@@ -114,7 +114,7 @@ const colors: McpAppInlinePreviewColors = {
 ## Utilities
 
 - `findMcpAppForMessage(message, mcpAppTools)` — matches a message to the MCP App tool it called and got a result from, or to a directly discovered tool. Returns `undefined` otherwise, with no guess while the message streams.
-- `resolveMcpAppToolCallSeed(message, toolName)` — extracts a message's real tool-call arguments/result as an `McpAppToolCallSeed`.
+- `resolveMcpAppToolCallSeed(message, toolName)` — builds an `McpAppToolCallSeed` from the message's tool call: real arguments and result text for a quick app; for a DIAL loop, display-derived arguments (flagged `isDisplayDerived`, never replayed) and the stage response as text plus `structuredContent` when it is a JSON object.
 - `resolveMcpAppToolResult(match, seed, callTool)` — resolves the tool result an app should be seeded with, live-re-calling `callTool` when the match is unambiguous.
 - `computeMcpAppSeedKey(toolCall)` — identifies which seed a cache entry was resolved from.
 - `collectToolCallNames(messages)` — collects every real tool-call name seen across a conversation's messages.

@@ -74,8 +74,8 @@ const resolveStageToolCalls = (
       args,
       result: response,
       isDisplayDerived: true,
-      structuredResult:
-        response == null ? undefined : parseJsonObject(response),
+      getStructuredResult:
+        response == null ? undefined : () => parseJsonObject(response),
     });
   }
   return calls;

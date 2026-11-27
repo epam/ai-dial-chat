@@ -154,6 +154,6 @@ export interface McpAppToolCall {
   result?: string;
   /** True when `args` were recovered from display text (for example a Markdown stage), so they may differ from what the tool received and must never be replayed. */
   isDisplayDerived?: boolean;
-  /** The result parsed as a JSON object, when the adapter can tell it is the tool's structured result. */
-  structuredResult?: Record<string, unknown>;
+  /** Parses the result as a JSON object when the adapter can tell it is the tool's structured result. Lazy, so a caller that only needs the call names never pays for the parse. */
+  getStructuredResult?: () => Record<string, unknown> | undefined;
 }

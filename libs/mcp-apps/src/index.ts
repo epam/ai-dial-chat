@@ -10,7 +10,6 @@ export { useMcpAppResponseCache } from './hooks/useMcpAppResponseCache/useMcpApp
 export { McpAppToolDiscovery, McpDeploymentKind } from './types/mcp-apps';
 export type {
   McpAppToolRef,
-  McpAppToolCall,
   McpAppToolCallSeed,
   FetchMcpAppResourceHtml,
   CallMcpAppTool,

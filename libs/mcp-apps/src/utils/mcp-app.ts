@@ -20,9 +20,10 @@ const waitFor = (ms: number): Promise<void> =>
 
 /**
  * Returns the `mcpAppTools` entry that best matches this message: the one
- * whose name was actually called and has returned a result (per
- * `custom_content.state`, in whichever of its two known orchestrator-specific
- * shapes is present).
+ * whose name was actually called and has returned a result, per the tool calls
+ * the tool-call adapters recover from the message (`custom_content.state` for a
+ * quick app, `custom_content.stages` for a DIAL loop; the first adapter that
+ * finds calls wins).
  *
  * If no real call matches, a `McpAppToolDiscovery.Direct` tool (the deployment
  * itself IS this MCP server, whether it's a bare Toolset or an Application —
@@ -78,13 +79,15 @@ export const computeMcpAppSeedKey = (
   toolCall == null ? undefined : JSON.stringify(toolCall.toolInput ?? null);
 
 /**
- * Seeds the mounted app's initial `toolInput`/`toolResult` from the
- * message's real tool-call data (`custom_content.state`, in whichever of its
- * two known orchestrator-specific shapes is present) — `toolInput` is the
- * tool call's real structured arguments; `toolResult` is still a lossy
- * wrapper around the result message's plain-text `content`, since that's
- * still all the orchestrator's state carries (no `_meta` or
- * `structuredContent` survives into it). When the same tool was called more
+ * Seeds the mounted app's initial `toolInput`/`toolResult` from the tool
+ * calls the tool-call adapters recover from the message. For a quick app
+ * (`custom_content.state`) `toolInput` is the call's real arguments and
+ * `toolResult` is a lossy wrapper around the result's plain-text `content`
+ * (no `_meta` or `structuredContent` survives into the state). For a DIAL loop
+ * (`custom_content.stages`) `toolInput` comes from display Markdown, so the
+ * seed is marked `isDisplayDerived` and its arguments are never replayed, and
+ * `toolResult` carries the stage response as text plus `structuredContent`
+ * when that response is a JSON object. When the same tool was called more
  * than once this turn (e.g. the model retried after a failed first attempt
  * with corrected arguments), the **last** matching call is used — an earlier
  * attempt's failure is superseded, not authoritative. Returns `undefined` if
@@ -99,6 +102,7 @@ export const resolveMcpAppToolCallSeed = (
     .find((call) => call.name === toolName);
   if (!matched) return undefined;
 
+  const structuredContent = matched.getStructuredResult?.();
   return {
     toolInput: matched.args,
     ...(matched.isDisplayDerived && { isDisplayDerived: true }),
@@ -106,9 +110,7 @@ export const resolveMcpAppToolCallSeed = (
       matched.result != null
         ? {
             content: [{ type: 'text', text: matched.result }],
-            ...(matched.structuredResult && {
-              structuredContent: matched.structuredResult,
-            }),
+            ...(structuredContent && { structuredContent }),
           }
         : undefined,
   };

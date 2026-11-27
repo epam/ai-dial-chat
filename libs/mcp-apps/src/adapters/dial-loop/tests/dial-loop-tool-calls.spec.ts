@@ -4,7 +4,7 @@ import {
   type Message,
   type Stage,
 } from '@epam/ai-dial-chat-shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { McpAppToolRef } from '../../../models/mcp-apps';
 import {
   McpAppToolDiscovery,
@@ -14,7 +14,10 @@ import {
   findMcpAppForMessage,
   resolveMcpAppToolCallSeed,
 } from '../../../utils/mcp-app';
-import { hasDialLoopToolCalls } from '../dial-loop-tool-calls';
+import {
+  extractDialLoopToolCalls,
+  hasDialLoopToolCalls,
+} from '../dial-loop-tool-calls';
 
 const configuredTool: McpAppToolRef = {
   toolsetId: 'toolsets/public/example/Entity%20Lookup%20MCP%20Server__2.0.0',
@@ -165,5 +168,20 @@ describe('stage-based tool calls (DIAL loop)', () => {
       resolveMcpAppToolCallSeed(makeMessage([nested]), 'show_entity_card')
         ?.toolResult,
     ).toEqual({ content: [{ type: 'text', text: 'first' }] });
+  });
+
+  it('parses the structured response only when it is asked for', () => {
+    const parseSpy = vi.spyOn(JSON, 'parse');
+    const stage: Stage = {
+      ...toolStage,
+      content: '**Request**\n\n**Response**\n\n```\n{"a":1}\n```',
+    };
+
+    const [call] = extractDialLoopToolCalls(makeMessage([stage]));
+    expect(parseSpy).not.toHaveBeenCalled();
+
+    expect(call.getStructuredResult?.()).toEqual({ a: 1 });
+    expect(parseSpy).toHaveBeenCalledOnce();
+    parseSpy.mockRestore();
   });
 });

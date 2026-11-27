@@ -33,6 +33,13 @@ Slicing strategy: vertical, risk-first. The adapter split (group 1) lands first 
 - [x] 4b.4 Add the hook test for a loop that declares `features.mcp` (direct and configured listings together). Verification: the spec "combines the listing of the loop itself and the configured listing when the loop declares mcp" passes.
 - [x] 4b.5 Update `docs/mcp-apps.md`, the delta spec and design D1 and D6 for the rules above. Verification: `npm run validate:docs` and `openspec validate mcp-app-adapters-dial-loop --strict` pass.
 
+## 4c. Review follow-ups (second PR review)
+
+- [x] 4c.1 Parse the stage response lazily: `McpAppToolCall.getStructuredResult` replaces the eager `structuredResult`, and only the seed calls it, in `libs/mcp-apps/src/utils/mcp-app.ts`. Verification: `npm run test:file -- libs/mcp-apps/src/adapters/dial-loop/tests/dial-loop-tool-calls.spec.ts` still passes (structured seed unchanged).
+- [x] 4c.2 Update the JSDoc of `findMcpAppForMessage` and `resolveMcpAppToolCallSeed` and the `libs/mcp-apps/README.md` line to describe the adapters and display-derived seeds, and drop the unreachable `McpAppToolCall` type from `libs/mcp-apps/src/index.ts`. Verification: `npm run validate:docs` passes.
+- [x] 4c.3 Add the sentence about details of another deployment (loop widgets not shown) to `docs/mcp-apps.md`. Verification: `npm run validate:docs` passes.
+- [x] 4c.4 Revert the docs formatting commit, which `development` made redundant. Verification: the PR diff against `development` no longer lists `docs/architecture.md` or `docs/chat-overlay-migration-guide.md`.
+
 ## 5. Integration and closing
 
 - [x] 5.1 Run `npm exec nx run-many -- -t typecheck lint -p @epam/ai-dial-mcp-apps @epam/ai-dial-chat-hooks chat` and verify 0 errors.
@@ -44,3 +51,4 @@ Slicing strategy: vertical, risk-first. The adapter split (group 1) lands first 
 - [ ] 6.1 Ask the loop team for a structured tool-call record in `custom_content.state` (`tool_execution_history` shape), so the stage adapter can be deleted. Verification: the loop emits the record and the DIAL loop adapter folders are removed with the quick-app path unchanged.
 - [ ] 6.2 Decide, with the loop team, whether the widget needs a live re-call once the loop reports arguments reliably. Verification: a recorded decision; the live re-call rule in `mcp-app-trigger` is updated if it changes.
 - [ ] 6.4 Stop a quick-app discovery result that resolves after a deployment switch from being appended to the new deployment's tools (existing behavior, noted in review). A plain cancel flag cannot be used because the effect re-runs on every message update; use a generation counter bumped on deployment change. Verification: a hook test switches deployment while a listing is pending and the late result is ignored.
+- [ ] 6.5 Memoize `findMcpAppForMessage` in `apps/chat/src/components/ConversationView/ConversationMessageItem.tsx` with `useMemo` keyed on `[msg, mcpAppTools]`, so tool calls are not parsed again on every render of an unchanged message. Verification: a render-count test shows one `findMcpAppForMessage` call per message change.
