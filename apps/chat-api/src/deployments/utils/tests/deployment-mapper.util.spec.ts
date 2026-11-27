@@ -108,13 +108,15 @@ describe('declared API interfaces', () => {
     expect(
       mapDeploymentFeatures(undefined, ['anthropicMessages']),
     ).toMatchObject({
-      chatCompletion: false,
-      responsesApi: false,
+      chatCompletion: undefined,
+      responsesApi: undefined,
       anthropicMessages: true,
     });
   });
 
-  it('uses each own declaration only when its OpenAI flag is unavailable', () => {
+  /* `responsesApi` selects the generation API, so a declaration must never
+   * stand in for a missing or malformed Core flag. */
+  it('never derives the OpenAI flags from declarations', () => {
     expect(
       mapDeploymentFeatures({ chat_completion: false, responses_api: 'true' }, [
         'openaiChatCompletions',
@@ -123,14 +125,17 @@ describe('declared API interfaces', () => {
       ]),
     ).toMatchObject({
       chatCompletion: false,
-      responsesApi: true,
+      responsesApi: undefined,
       anthropicMessages: true,
     });
     expect(
-      mapDeploymentFeatures(undefined, ['openaiEmbeddings']),
+      mapDeploymentFeatures(undefined, [
+        'openaiChatCompletions',
+        'openaiResponses',
+      ]),
     ).toMatchObject({
-      chatCompletion: false,
-      responsesApi: false,
+      chatCompletion: undefined,
+      responsesApi: undefined,
       anthropicMessages: false,
     });
   });

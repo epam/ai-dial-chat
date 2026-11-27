@@ -6,6 +6,10 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  GenerationApi,
+  resolveGenerationApi,
+} from '../../../conversations/generation/generation-api';
 import type { DialClientService } from '../../../dial/dial-client.service';
 import { DeploymentType } from '../../dto/deployment-type';
 import { DeploymentsDetailsService } from '../deployments-details.service';
@@ -731,13 +735,13 @@ describe('DeploymentsDetailsService', () => {
           },
         },
         expected: {
-          chatCompletion: false,
-          responsesApi: false,
+          chatCompletion: undefined,
+          responsesApi: undefined,
           anthropicMessages: true,
         },
       },
       {
-        name: 'interface-only mixed APIs',
+        name: 'interface-only mixed APIs without OpenAI flags',
         input: {
           interface_configs: {
             openaiChatCompletions: {},
@@ -746,8 +750,8 @@ describe('DeploymentsDetailsService', () => {
           },
         },
         expected: {
-          chatCompletion: true,
-          responsesApi: true,
+          chatCompletion: undefined,
+          responsesApi: undefined,
           anthropicMessages: true,
         },
       },
@@ -813,6 +817,25 @@ describe('DeploymentsDetailsService', () => {
       expect(result.modelDetails?.features?.anthropicMessages).toBeUndefined();
     });
 
+    it('keeps a model without responses_api on Chat Completions when it declares openaiResponses', async () => {
+      const { service, sdkClient } = makeService();
+      sdkClient.getModel.mockResolvedValue(
+        okResponse({
+          id: 'custom-model',
+          interface_configs: { openaiChatCompletions: {}, openaiResponses: {} },
+          features: { chat_completion: true },
+        }),
+      );
+      const result = await service.getDeploymentDetails(
+        'user1',
+        'custom-model',
+        'token',
+      );
+      expect(resolveGenerationApi(result.modelDetails?.features)).toBe(
+        GenerationApi.ChatCompletions,
+      );
+    });
+
     it('maps an application declaration without inventing a legacy Messages flag', async () => {
       const { service, sdkClient } = makeService();
       sdkClient.getApplication.mockResolvedValue(
@@ -825,8 +848,8 @@ describe('DeploymentsDetailsService', () => {
       );
       expect(result.applicationDetails?.features).toMatchObject({
         anthropicMessages: true,
-        chatCompletion: false,
-        responsesApi: false,
+        chatCompletion: undefined,
+        responsesApi: undefined,
       });
     });
 

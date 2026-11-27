@@ -1128,8 +1128,9 @@ is not configured, and expose `config.modelCatalogAvailable` on
 `modelDetails.features.anthropicMessages` (and the application equivalent)
 from Core's `interface_configs.anthropicMessages` or equivalent declared API
 metadata. A declaration can supply features even when Core omits its legacy
-`features` object. Explicit OpenAI booleans retain their values; missing or
-non-boolean flags fall back only to their own interface declaration. Missing
+`features` object. `chatCompletion`/`responsesApi` come only from Core's
+explicit booleans and are never derived from an OpenAI interface declaration,
+because the completion path picks the Responses API from `responsesApi`. Missing
 Messages metadata never becomes support through an `anthropic.*` ID or
 provider. No raw interface settings are added to this response.
 

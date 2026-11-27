@@ -203,7 +203,7 @@ This closes a race observed as an unstable toolset login/logout indicator: a det
 
 The three model fields `provider`, `deprecationDate` and `endOfService` SHALL be read from the typed `ModelData` of `@epam/ai-dial-typescript-sdk` (`0.3.0-dev.3` or later), with no cast and no defensive `getString` read. Each SHALL be absent from the JSON body when Core omits it. Regenerating `@epam/ai-dial-chat-api-client` SHALL add the three optional properties to `ModelDetailsDto` and remove `provider` from `ModelCatalogPropertiesDto`. `operationId: getDeploymentDetails` and `DeploymentsApi.getDeploymentDetails({ deployment })` do not change. The response still uses the user-scoped details cache (`deployments:details:<userSub>:<deployment>`, 60-second TTL), with unchanged invalidation.
 
-For model/application details, `anthropicMessages` SHALL be derived from declared-interface metadata rather than a legacy features flag. Explicit boolean `chat_completion`/`responses_api` values SHALL remain authoritative for their respective feature fields; when an individual flag is missing or malformed, only that API's own canonical declaration SHALL supply its fallback. If declarations supply any feature value, the features object SHALL exist even when the legacy features object does not. Toolset feature semantics SHALL remain unchanged. The additional generated property is optional `anthropicMessages`?: boolean; `getDeploymentDetails` and its normal generated method remain unchanged.
+For model/application details, `anthropicMessages` SHALL be derived from declared-interface metadata rather than a legacy features flag. `chatCompletion`/`responsesApi` SHALL come only from Core's explicit boolean `chat_completion`/`responses_api` flags; a missing or malformed flag SHALL stay omitted and SHALL NOT be derived from an `openaiChatCompletions`/`openaiResponses` declaration, because `GenerationApiSelector` routes completions on `responsesApi`. If declarations supply any feature value, the features object SHALL exist even when the legacy features object does not. Toolset feature semantics SHALL remain unchanged. The additional generated property is optional `anthropicMessages`?: boolean; `getDeploymentDetails` and its normal generated method remain unchanged.
 
 No `any` types are allowed in the success response shape.
 
@@ -315,7 +315,7 @@ GET /api/v1/deployments/{deployment}/details SHALL expose Anthropic Messages sup
 
 An object-valued `interface_configs` SHALL be the primary declaration source. A canonical key SHALL count as declared when its descriptor is an object, including an empty object; null, arrays and primitives SHALL NOT activate an interface. Unknown keys SHALL be ignored. Empty or unknown-only object metadata SHALL report no known declared APIs. When `interface_configs` is absent or not an object, equivalent canonical names in interfaces SHALL be accepted; categorical chat/mcp values and unknown names SHALL NOT count as API declarations. A nonempty array with no canonical names SHALL count as unavailable declaration metadata; an explicitly empty array SHALL count as an empty declaration.
 
-`anthropicMessages` SHALL be true when declared, false when usable metadata excludes it, and omitted when declaration metadata is unavailable. Missing legacy features MUST NOT prevent a declared capability from appearing. Explicit boolean `chat_completion` and `responses_api` flags SHALL retain their own values; absent/non-boolean flags SHALL fall back only to their corresponding `openaiChatCompletions`/`openaiResponses` declarations when usable metadata exists. Anthropic support SHALL NOT enable either OpenAI capability.
+`anthropicMessages` SHALL be true when declared, false when usable metadata excludes it, and omitted when declaration metadata is unavailable. Missing legacy features MUST NOT prevent a declared capability from appearing. Explicit boolean `chat_completion` and `responses_api` flags SHALL retain their own values; absent/non-boolean flags SHALL stay omitted even when the corresponding OpenAI interface is declared, so declaration metadata never changes the generation API. Anthropic support SHALL NOT enable either OpenAI capability.
 
 The response SHALL NOT expose `interface_configs`, interface defaults, default headers or upstream addresses as part of this metadata addition. All pre-existing detail fields SHALL remain intact.
 
@@ -339,7 +339,7 @@ Example Core input:
 Relevant response fields:
 
 ```json
-{"id":"messages-only","type":"model","modelDetails":{"features":{"chatCompletion":false,"responsesApi":false,"anthropicMessages":true}}}
+{"id":"messages-only","type":"model","modelDetails":{"features":{"anthropicMessages":true}}}
 ```
 
 #### Scenario: Mixed APIs retain independent capabilities
@@ -350,12 +350,12 @@ Relevant response fields:
 #### Scenario: Messages-only metadata has no legacy features
 
 - **WHEN** Core supplies `interface_configs`: { "`anthropicMessages`": {} } with no features or interfaces field
-- **THEN** `modelDetails.features` exists with `anthropicMessages`: true, `chatCompletion`: false and `responsesApi`: false
+- **THEN** `modelDetails.features` exists with `anthropicMessages`: true and omits `chatCompletion` and `responsesApi`
 
-#### Scenario: Interface-only mixed metadata recovers each own API
+#### Scenario: OpenAI declarations do not stand in for missing flags
 
 - **WHEN** Core declares all three APIs in `interface_configs` with no legacy features flags
-- **THEN** each corresponding detail feature is true, independently of the other declarations
+- **THEN** the detail features contain `anthropicMessages`: true and omit `chatCompletion` and `responsesApi`, so the completion keeps the Chat Completions API
 
 #### Scenario: Equivalent declared-interface names are accepted
 
