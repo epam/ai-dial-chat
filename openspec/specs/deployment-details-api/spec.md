@@ -203,7 +203,7 @@ This closes a race observed as an unstable toolset login/logout indicator: a det
 
 The three model fields `provider`, `deprecationDate` and `endOfService` SHALL be read from the typed `ModelData` of `@epam/ai-dial-typescript-sdk` (`0.3.0-dev.3` or later), with no cast and no defensive `getString` read. Each SHALL be absent from the JSON body when Core omits it. Regenerating `@epam/ai-dial-chat-api-client` SHALL add the three optional properties to `ModelDetailsDto` and remove `provider` from `ModelCatalogPropertiesDto`. `operationId: getDeploymentDetails` and `DeploymentsApi.getDeploymentDetails({ deployment })` do not change. The response still uses the user-scoped details cache (`deployments:details:<userSub>:<deployment>`, 60-second TTL), with unchanged invalidation.
 
-For model/application details, `anthropicMessages` SHALL be derived from declared-interface metadata rather than a legacy features flag. `chatCompletion`/`responsesApi` SHALL come only from Core's explicit boolean `chat_completion`/`responses_api` flags; a missing or malformed flag SHALL stay omitted and SHALL NOT be derived from an `openaiChatCompletions`/`openaiResponses` declaration, because `GenerationApiSelector` routes completions on `responsesApi`. If declarations supply any feature value, the features object SHALL exist even when the legacy features object does not. Toolset feature semantics SHALL remain unchanged. The additional generated property is optional `anthropicMessages`?: boolean; `getDeploymentDetails` and its normal generated method remain unchanged.
+For model/application details, `anthropicMessages` SHALL be derived from declared-interface metadata rather than a legacy features flag. `chatCompletion`/`responsesApi` SHALL come only from Core's explicit boolean `chat_completion`/`responses_api` flags; a missing or malformed flag SHALL stay omitted and SHALL NOT be derived from an `openaiChatCompletions`/`openaiResponses` declaration, because `GenerationApiSelector` routes completions on `responsesApi`. `anthropicMessages` SHALL be added to the features object mapped from Core's `features`; a payload without a features object SHALL keep omitting `features`, as Core's model and application payloads always carry one. Toolset feature semantics SHALL remain unchanged. The additional generated property is optional `anthropicMessages`?: boolean; `getDeploymentDetails` and its normal generated method remain unchanged.
 
 No `any` types are allowed in the success response shape.
 
@@ -313,9 +313,9 @@ Caching is unchanged: the field rides in the existing `deployments:details:<user
 
 GET /api/v1/deployments/{deployment}/details SHALL expose Anthropic Messages support as optional `modelDetails.features.anthropicMessages` (and `applicationDetails.features.anthropicMessages` when an application declares it). Support MUST come from Core's canonical `anthropicMessages` declaration, never from the deployment ID, provider, model type or a hypothetical legacy Messages flag.
 
-An object-valued `interface_configs` SHALL be the primary declaration source. A canonical key SHALL count as declared when its descriptor is an object, including an empty object; null, arrays and primitives SHALL NOT activate an interface. Unknown keys SHALL be ignored. Empty or unknown-only object metadata SHALL report no known declared APIs. When `interface_configs` is absent or not an object, equivalent canonical names in interfaces SHALL be accepted; categorical chat/mcp values and unknown names SHALL NOT count as API declarations. A nonempty array with no canonical names SHALL count as unavailable declaration metadata; an explicitly empty array SHALL count as an empty declaration.
+An object-valued `interface_configs` SHALL be the primary declaration source. A canonical key SHALL count as declared when its descriptor is an object, including an empty object; null, arrays and primitives SHALL NOT activate an interface. Unknown keys SHALL be ignored. Empty or unknown-only object metadata SHALL report no known declared APIs. `interface_configs` SHALL be the only declaration source: when it is absent or not an object, declaration metadata SHALL count as unavailable, and an `interfaces` list SHALL NOT be read as a declaration, because Core's model and application payloads carry declarations only in `interface_configs`.
 
-`anthropicMessages` SHALL be true when declared, false when usable metadata excludes it, and omitted when declaration metadata is unavailable. Missing legacy features MUST NOT prevent a declared capability from appearing. Explicit boolean `chat_completion` and `responses_api` flags SHALL retain their own values; absent/non-boolean flags SHALL stay omitted even when the corresponding OpenAI interface is declared, so declaration metadata never changes the generation API. Anthropic support SHALL NOT enable either OpenAI capability.
+`anthropicMessages` SHALL be true when declared, false when usable metadata excludes it, and omitted when declaration metadata is unavailable. Explicit boolean `chat_completion` and `responses_api` flags SHALL retain their own values; absent/non-boolean flags SHALL stay omitted even when the corresponding OpenAI interface is declared, so declaration metadata never changes the generation API. Anthropic support SHALL NOT enable either OpenAI capability.
 
 The response SHALL NOT expose `interface_configs`, interface defaults, default headers or upstream addresses as part of this metadata addition. All pre-existing detail fields SHALL remain intact.
 
@@ -333,13 +333,13 @@ Cookie: <session cookie>
 Example Core input:
 
 ```json
-{"id":"messages-only","object":"model","interface_configs":{"anthropicMessages":{}}}
+{"id":"messages-only","object":"model","features":{"chat_completion":false,"responses_api":false},"interface_configs":{"anthropicMessages":{}}}
 ```
 
 Relevant response fields:
 
 ```json
-{"id":"messages-only","type":"model","modelDetails":{"features":{"anthropicMessages":true}}}
+{"id":"messages-only","type":"model","modelDetails":{"features":{"chatCompletion":false,"responsesApi":false,"anthropicMessages":true}}}
 ```
 
 #### Scenario: Mixed APIs retain independent capabilities
@@ -347,20 +347,20 @@ Relevant response fields:
 - **WHEN** Core declares `openaiChatCompletions`, `openaiResponses` and `anthropicMessages` and reports both legacy OpenAI flags as true
 - **THEN** the model detail features contain `chatCompletion`: true, `responsesApi`: true and `anthropicMessages`: true
 
-#### Scenario: Messages-only metadata has no legacy features
+#### Scenario: Messages-only deployment
 
-- **WHEN** Core supplies `interface_configs`: { "`anthropicMessages`": {} } with no features or interfaces field
-- **THEN** `modelDetails.features` exists with `anthropicMessages`: true and omits `chatCompletion` and `responsesApi`
+- **WHEN** Core supplies `interface_configs`: { "`anthropicMessages`": {} } and features with `chat_completion`: false and `responses_api`: false
+- **THEN** `modelDetails.features` contains `anthropicMessages`: true, `chatCompletion`: false and `responsesApi`: false
 
 #### Scenario: OpenAI declarations do not stand in for missing flags
 
-- **WHEN** Core declares all three APIs in `interface_configs` with no legacy features flags
+- **WHEN** Core declares all three APIs in `interface_configs` and sends a features object without the legacy OpenAI flags
 - **THEN** the detail features contain `anthropicMessages`: true and omit `chatCompletion` and `responsesApi`, so the completion keeps the Chat Completions API
 
-#### Scenario: Equivalent declared-interface names are accepted
+#### Scenario: An interfaces list is not a declaration
 
-- **WHEN** `interface_configs` is absent and interfaces includes the canonical `anthropicMessages` name
-- **THEN** the details expose `anthropicMessages`: true without consulting the model ID
+- **WHEN** `interface_configs` is absent and `interfaces` includes the canonical `anthropicMessages` name
+- **THEN** the details omit `anthropicMessages`
 
 #### Scenario: Missing metadata preserves legacy OpenAI behavior
 
@@ -374,7 +374,7 @@ Relevant response fields:
 
 #### Scenario: Malformed and unknown metadata cannot manufacture Messages support
 
-- **WHEN** Core sends an unknown-only declaration map, an `anthropicMessages` descriptor that is null/a primitive/an array, or malformed `interface_configs` with no equivalent Messages declaration
+- **WHEN** Core sends an unknown-only declaration map, an `anthropicMessages` descriptor that is null/a primitive/an array, or malformed `interface_configs`
 - **THEN** the request succeeds without `anthropicMessages`: true, and explicit legacy OpenAI booleans are unchanged
 
 #### Scenario: Model and provider names are not capabilities

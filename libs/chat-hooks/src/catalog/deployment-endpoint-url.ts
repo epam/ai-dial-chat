@@ -1,5 +1,6 @@
 import type {
   CatalogItemApiDetails,
+  CodeSnippet,
   EndpointOption,
 } from '@epam/ai-dial-catalog';
 import { CodeLanguage } from '@epam/ai-dial-catalog';
@@ -38,6 +39,26 @@ export const buildAnthropicMessagesUrl = (baseUrl: string): string =>
 
 const quoteShellArgument = (value: string): string =>
   "'" + value.replaceAll("'", "'\\''") + "'";
+
+/*
+ * Builds a POST cURL example with the DIAL `Api-Key` placeholder. The body is
+ * JSON-serialised and every argument is shell-quoted, so a deployment id with
+ * quotes, apostrophes or `$(...)` still yields one inert argument.
+ */
+const buildCurlSnippet = (
+  url: string,
+  body: Record<string, unknown>,
+  extraHeaders: readonly string[] = [],
+): CodeSnippet => ({
+  language: CodeLanguage.Curl,
+  code: [
+    `curl -X POST ${quoteShellArgument(url)} \\`,
+    "  -H 'Content-Type: application/json' \\",
+    "  -H 'Api-Key: <key>' \\",
+    ...extraHeaders.map((header) => `  -H ${quoteShellArgument(header)} \\`),
+    `  -d ${quoteShellArgument(JSON.stringify(body))}`,
+  ].join('\n'),
+});
 
 /** Display labels for a deployment's generation APIs. */
 export interface DeploymentConnectLabels {
@@ -78,15 +99,7 @@ export const buildDeploymentConnectApi = (
   labels?: Partial<DeploymentConnectLabels>,
 ): CatalogItemApiDetails | undefined => {
   const endpoints: EndpointOption[] = [];
-  const texts: DeploymentConnectLabels = {
-    chatCompletions:
-      labels?.chatCompletions ??
-      DEFAULT_DEPLOYMENT_CONNECT_LABELS.chatCompletions,
-    responses: labels?.responses ?? DEFAULT_DEPLOYMENT_CONNECT_LABELS.responses,
-    anthropicMessages:
-      labels?.anthropicMessages ??
-      DEFAULT_DEPLOYMENT_CONNECT_LABELS.anthropicMessages,
-  };
+  const texts = { ...DEFAULT_DEPLOYMENT_CONNECT_LABELS, ...labels };
 
   if (hasChatCompletion) {
     const url = buildChatCompletionsUrl(baseUrl, id);
@@ -94,10 +107,9 @@ export const buildDeploymentConnectApi = (
       label: texts.chatCompletions,
       url,
       snippets: [
-        {
-          language: CodeLanguage.Curl,
-          code: `curl -X POST '${url}?api-version=<api-version>' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Api-Key: <key>' \\\n  -d '{"messages":[{"role":"user","content":"Hello"}]}'`,
-        },
+        buildCurlSnippet(`${url}?api-version=<api-version>`, {
+          messages: [{ role: 'user', content: 'Hello' }],
+        }),
       ],
     });
   }
@@ -107,36 +119,25 @@ export const buildDeploymentConnectApi = (
     endpoints.push({
       label: texts.responses,
       url,
-      snippets: [
-        {
-          language: CodeLanguage.Curl,
-          code: `curl -X POST '${url}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Api-Key: <key>' \\\n  -d '{"model":"${id}","input":"Hello"}'`,
-        },
-      ],
+      snippets: [buildCurlSnippet(url, { model: id, input: 'Hello' })],
     });
   }
 
   if (hasAnthropicMessages) {
     const url = buildAnthropicMessagesUrl(baseUrl);
-    const body = JSON.stringify({
-      model: id,
-      max_tokens: 128,
-      messages: [{ role: 'user', content: 'Hello' }],
-    });
     endpoints.push({
       label: texts.anthropicMessages,
       url,
       snippets: [
-        {
-          language: CodeLanguage.Curl,
-          code: [
-            `curl -X POST ${quoteShellArgument(url)} \\`,
-            "  -H 'Content-Type: application/json' \\",
-            "  -H 'Api-Key: <key>' \\",
-            "  -H 'anthropic-version: 2023-06-01' \\",
-            `  -d ${quoteShellArgument(body)}`,
-          ].join('\n'),
-        },
+        buildCurlSnippet(
+          url,
+          {
+            model: id,
+            max_tokens: 128,
+            messages: [{ role: 'user', content: 'Hello' }],
+          },
+          ['anthropic-version: 2023-06-01'],
+        ),
       ],
     });
   }

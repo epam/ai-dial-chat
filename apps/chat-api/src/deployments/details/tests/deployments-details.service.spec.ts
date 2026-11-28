@@ -725,7 +725,7 @@ describe('DeploymentsDetailsService', () => {
         },
       },
       {
-        name: 'Messages-only without features',
+        name: 'Messages-only',
         input: {
           interface_configs: {
             anthropicMessages: {
@@ -733,21 +733,23 @@ describe('DeploymentsDetailsService', () => {
               default_headers: { secret: 'private' },
             },
           },
+          features: { chat_completion: false, responses_api: false },
         },
         expected: {
-          chatCompletion: undefined,
-          responsesApi: undefined,
+          chatCompletion: false,
+          responsesApi: false,
           anthropicMessages: true,
         },
       },
       {
-        name: 'interface-only mixed APIs without OpenAI flags',
+        name: 'mixed declarations without OpenAI flags',
         input: {
           interface_configs: {
             openaiChatCompletions: {},
             openaiResponses: {},
             anthropicMessages: {},
           },
+          features: {},
         },
         expected: {
           chatCompletion: undefined,
@@ -839,7 +841,10 @@ describe('DeploymentsDetailsService', () => {
     it('maps an application declaration without inventing a legacy Messages flag', async () => {
       const { service, sdkClient } = makeService();
       sdkClient.getApplication.mockResolvedValue(
-        okResponse({ interface_configs: { anthropicMessages: {} } }),
+        okResponse({
+          interface_configs: { anthropicMessages: {} },
+          features: { chat_completion: false, responses_api: false },
+        }),
       );
       const result = await service.getDeploymentDetails(
         'user1',
@@ -848,8 +853,8 @@ describe('DeploymentsDetailsService', () => {
       );
       expect(result.applicationDetails?.features).toMatchObject({
         anthropicMessages: true,
-        chatCompletion: undefined,
-        responsesApi: undefined,
+        chatCompletion: false,
+        responsesApi: false,
       });
     });
 

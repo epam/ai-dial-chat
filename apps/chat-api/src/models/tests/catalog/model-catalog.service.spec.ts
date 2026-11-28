@@ -125,16 +125,9 @@ describe('ModelCatalogService', () => {
         supported: [],
       },
       {
-        name: 'equivalent declarations',
-        input: {
-          interfaces: [
-            'anthropicMessages',
-            'chat',
-            'openaiResponses',
-            'anthropicMessages',
-          ],
-        },
-        supported: ['openaiResponses', 'anthropicMessages'],
+        name: 'an interfaces list without interface_configs',
+        input: { interfaces: ['chat', 'anthropicMessages'] },
+        supported: undefined,
       },
       {
         name: 'malformed metadata',

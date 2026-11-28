@@ -1090,8 +1090,8 @@ is not configured, and expose `config.modelCatalogAvailable` on
   `provider` field instead. Entries without a string `id` are dropped. The BFF
   adds no per-user flag.
 - **Supported APIs.** Each catalog entry has optional `supportedInterfaces`,
-  normalized from object-valued Core `interface_configs` descriptors or
-  equivalent canonical `interfaces` names. Recognized names are
+  normalized from object-valued Core `interface_configs` descriptors; an
+  `interfaces` list is not read as a declaration. Recognized names are
   `openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses` and
   `anthropicMessages`, deduplicated in that order. Unknown names and malformed
   descriptors never activate an API. If declaration metadata is unavailable,
@@ -1126,9 +1126,9 @@ is not configured, and expose `config.modelCatalogAvailable` on
 
 `GET /api/v1/deployments/{deployment}/details` exposes optional
 `modelDetails.features.anthropicMessages` (and the application equivalent)
-from Core's `interface_configs.anthropicMessages` or equivalent declared API
-metadata. A declaration can supply features even when Core omits its legacy
-`features` object. `chatCompletion`/`responsesApi` come only from Core's
+from Core's `interface_configs.anthropicMessages`. It extends the `features`
+object Core always sends; a payload without one has no features, as before.
+`chatCompletion`/`responsesApi` come only from Core's
 explicit booleans and are never derived from an OpenAI interface declaration,
 because the completion path picks the Responses API from `responsesApi`. Missing
 Messages metadata never becomes support through an `anthropic.*` ID or

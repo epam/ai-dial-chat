@@ -361,11 +361,11 @@ With `HIDDEN_ENTITY_TAGS` unset or empty, both catalog routes SHALL retain the s
 
 ### Requirement: Model catalog exposes a minimal normalized supported-interface list
 
-GET /api/v1/model-catalog and GET /api/v1/model-catalog/{modelName} SHALL expose optional `supportedInterfaces`: string[] on each projected model entry, using the same declaration interpretation as deployment-details-api. The list SHALL be derived from `interface_configs` canonical keys with object descriptors, or equivalent declared API names when `interface_configs` is unavailable. Empty object descriptors SHALL count as advertisements; null/array/primitive descriptors SHALL NOT.
+GET /api/v1/model-catalog and GET /api/v1/model-catalog/{modelName} SHALL expose optional `supportedInterfaces`: string[] on each projected model entry, using the same declaration interpretation as deployment-details-api. The list SHALL be derived from `interface_configs` canonical keys with object descriptors; an `interfaces` list SHALL NOT be read as a declaration. Empty object descriptors SHALL count as advertisements; null/array/primitive descriptors SHALL NOT.
 
-The current canonical normalized values SHALL be `openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses` and `anthropicMessages`, emitted once each in that order when supported. Unknown names, categorical interfaces such as chat/mcp, and invalid values SHALL be ignored, without throwing or inferring support from the ID/provider.
+The current canonical normalized values SHALL be `openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses` and `anthropicMessages`, emitted once each in that order when supported. Unknown names and invalid values SHALL be ignored, without throwing or inferring support from the ID/provider.
 
-When declaration metadata is absent or malformed and no usable equivalent API declarations exist, the normalized list SHALL fall back to boolean legacy `features.chat_completion`/`features.responses_api` for their respective OpenAI names only. An explicitly empty valid declaration map/array SHALL produce an empty normalized list, not restore legacy flags into it. Unknown-only object declaration metadata SHALL produce an empty known-interface list. A nonempty interfaces array containing no canonical API names SHALL be unusable and retain the legacy fallback. When neither usable declarations nor boolean legacy OpenAI flags exist, `supportedInterfaces` SHALL be omitted; absence means unavailable metadata, not inferred Messages support.
+When `interface_configs` is absent or not an object, the normalized list SHALL fall back to boolean legacy `features.chat_completion`/`features.responses_api` for their respective OpenAI names only. An explicitly empty valid declaration map SHALL produce an empty normalized list, not restore legacy flags into it. Unknown-only object declaration metadata SHALL produce an empty known-interface list. When neither usable declarations nor boolean legacy OpenAI flags exist, `supportedInterfaces` SHALL be omitted; absence means unavailable metadata, not inferred Messages support.
 
 The list/detail request bodies remain absent. Both routes SHALL require a valid BFF session, and only the existing list fetch SHALL use `MODEL_CATALOG_API_KEY`. Existing 400 validation, 401 session, 404 unconfigured/missing/hidden model, 429 limits, 502 upstream/malformed catalog body and 503 key-rejected/unavailable errors SHALL remain unchanged; no declaration-parsing error status is added. The operationIds remain `listModelCatalog` and `getModelCatalogEntry`, request parameters remain unchanged, and generated normal `ModelsApi` methods SHALL expose `supportedInterfaces?: string[]` with the same wire field name and no runtime case conversion. SDK artifacts SHALL be generated from Swagger source, never edited manually.
 
@@ -402,7 +402,7 @@ Relevant detail response:
 
 #### Scenario: Messages-only metadata survives without legacy fields
 
-- **WHEN** the Core model has `interface_configs`: { "anthropicMessages": {} } and no interfaces/features field
+- **WHEN** the Core model has `interface_configs`: { "anthropicMessages": {} } and no features field
 - **THEN** the projected entry carries `supportedInterfaces`: ["anthropicMessages"]
 
 #### Scenario: Embeddings remain a distinct advertised interface
@@ -428,7 +428,7 @@ Relevant detail response:
 
 #### Scenario: Explicitly empty declarations remain empty
 
-- **WHEN** Core sends `interface_configs`: {} or an explicitly empty equivalent interfaces array
+- **WHEN** Core sends `interface_configs`: {}
 - **THEN** `supportedInterfaces` is [] without a legacy OpenAI union
 
 #### Scenario: Unknown and malformed interface descriptors are safe

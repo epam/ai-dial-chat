@@ -32,7 +32,7 @@ describe('declared API interfaces', () => {
     ]);
   });
 
-  it('preserves Messages-only declarations without a legacy features object', () => {
+  it('reads a Messages-only declaration', () => {
     expect(
       mapDeclaredInterfaces({ interface_configs: { anthropicMessages: {} } }),
     ).toEqual(['anthropicMessages']);
@@ -61,21 +61,14 @@ describe('declared API interfaces', () => {
     },
   );
 
-  it('accepts equivalent API names, deduplicates them and ignores classifications', () => {
-    expect(
-      mapDeclaredInterfaces({
-        interface_configs: null,
-        interfaces: [
-          'mcp',
-          'chat',
-          'anthropicMessages',
-          'openaiResponses',
-          'anthropicMessages',
-          1,
-        ],
-      }),
-    ).toEqual(['openaiResponses', 'anthropicMessages']);
-    expect(mapDeclaredInterfaces({ interfaces: [] })).toEqual([]);
+  /* Core's model and application payloads carry declarations only in
+   * `interface_configs`; an `interfaces` list is not read as one. */
+  it.each([
+    { interface_configs: null, interfaces: ['chat', 'anthropicMessages'] },
+    { interfaces: [] },
+    { interfaces: ['openaiResponses'] },
+  ])('treats %j as unavailable declaration metadata', (payload) => {
+    expect(mapDeclaredInterfaces(payload)).toBeUndefined();
   });
 
   it('falls back independently to legacy OpenAI booleans when declarations are unavailable', () => {
@@ -104,12 +97,11 @@ describe('declared API interfaces', () => {
     expect(mapSupportedInterfaces(payload)).toBeUndefined();
   });
 
-  it('builds Messages-only feature capabilities without raw features', () => {
+  it('adds Messages support to the Core features object', () => {
     expect(
-      mapDeploymentFeatures(undefined, ['anthropicMessages']),
+      mapDeploymentFeatures({ chat_completion: false }, ['anthropicMessages']),
     ).toMatchObject({
-      chatCompletion: undefined,
-      responsesApi: undefined,
+      chatCompletion: false,
       anthropicMessages: true,
     });
   });
@@ -129,10 +121,7 @@ describe('declared API interfaces', () => {
       anthropicMessages: true,
     });
     expect(
-      mapDeploymentFeatures(undefined, [
-        'openaiChatCompletions',
-        'openaiResponses',
-      ]),
+      mapDeploymentFeatures({}, ['openaiChatCompletions', 'openaiResponses']),
     ).toMatchObject({
       chatCompletion: undefined,
       responsesApi: undefined,
@@ -142,6 +131,9 @@ describe('declared API interfaces', () => {
 
   it('preserves legacy feature behavior without accepting a fabricated Messages flag', () => {
     expect(mapDeploymentFeatures(undefined)).toBeUndefined();
+    expect(
+      mapDeploymentFeatures(undefined, ['anthropicMessages']),
+    ).toBeUndefined();
     const features = mapDeploymentFeatures({
       chat_completion: true,
       responses_api: false,

@@ -225,6 +225,7 @@ Unlike a UI-triggered popover, this override is unconditional: it runs regardles
   - a `Chat Completions` entry (`buildChatCompletionsUrl` result, with a single `CodeLanguage.Curl` snippet POSTing a `messages` body to that URL with an `?api-version=<api-version>` query placeholder) when `hasChatCompletion` is `true`;
   - a `Responses` entry (`buildResponsesUrl` result, with a single `CodeLanguage.Curl` snippet POSTing a JSON body containing `"model": id` and an `input` field) when `hasResponsesApi` is `true`;
   - an `Anthropic Messages` entry (`buildAnthropicMessagesUrl` result, with a single cURL snippet containing `model: id`, positive `max_tokens` and user `messages`, plus `Content-Type: application/json`, a placeholder DIAL `Api-Key` and `anthropic-version: 2023-06-01`) when `hasAnthropicMessages` is `true`.
+- Build every snippet's JSON body with `JSON.stringify` and shell-quote the URL, each header and the body, so the deployment ID reaches `curl` as inert arguments in all three examples.
 - Return `undefined` from `buildDeploymentConnectApi` when all three flags are falsy, so the caller falls back to the backend-provided `api` data instead of an empty `endpoints` array.
 
 **Feature flag:** Not gated. **RTL impact:** None (URL string, not rendered UI). **i18n impact:** The optional `DeploymentConnectLabels` argument supplies host-translated API names with English defaults; code sample syntax is not localized. Existing calls without Messages support or labels retain their two-API behavior.
@@ -279,10 +280,10 @@ Unlike a UI-triggered popover, this override is unconditional: it runs regardles
 - **WHEN** Messages support is true and the host supplies no external Core base
 - **THEN** the endpoint is /anthropic/v1/messages and Connect remains present as with existing base-relative entries
 
-#### Scenario: The Messages snippet safely round-trips the selected ID
+#### Scenario: Every snippet safely round-trips the selected ID
 
 - **WHEN** an ID or URL contains quotes, apostrophes, backslashes, spaces or percent-encoded characters
-- **THEN** the copied snippet is syntactically valid shell and JSON, and its decoded request model equals the original selected ID without interpreting it as shell code
+- **THEN** each copied Chat Completions, Responses and Messages snippet is syntactically valid shell and JSON, and its URL and decoded request model carry the original selected ID without interpreting it as shell code
 
 ---
 

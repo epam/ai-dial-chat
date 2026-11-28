@@ -4,6 +4,8 @@ import {
   buildAnthropicMessagesUrl,
   buildChatCompletionsUrl,
   buildDeploymentConnectApi,
+  buildResponsesUrl,
+  type DeploymentGenerationApiSupport,
 } from '../deployment-endpoint-url';
 
 const baseUrl = 'https://dial.example.com';
@@ -93,9 +95,42 @@ describe('deployment Connect endpoints', () => {
     );
   });
 
-  describe.skipIf(process.platform === 'win32')(
-    'Messages cURL example in a POSIX shell',
-    () => {
+  describe.skipIf(process.platform === 'win32').each<{
+    name: string;
+    support: DeploymentGenerationApiSupport;
+    url: (base: string, id: string) => string;
+    headers: string[];
+    body: (id: string) => Record<string, unknown>;
+  }>([
+    {
+      name: 'Chat Completions',
+      support: { hasChatCompletion: true },
+      url: (base, id) =>
+        `${buildChatCompletionsUrl(base, id)}?api-version=<api-version>`,
+      headers: [],
+      body: () => ({ messages: [{ role: 'user', content: 'Hello' }] }),
+    },
+    {
+      name: 'Responses',
+      support: { hasResponsesApi: true },
+      url: (base) => buildResponsesUrl(base),
+      headers: [],
+      body: (id) => ({ model: id, input: 'Hello' }),
+    },
+    {
+      name: 'Anthropic Messages',
+      support: { hasAnthropicMessages: true },
+      url: (base) => buildAnthropicMessagesUrl(base),
+      headers: ['-H', 'anthropic-version: 2023-06-01'],
+      body: (id) => ({
+        model: id,
+        max_tokens: 128,
+        messages: [{ role: 'user', content: 'Hello' }],
+      }),
+    },
+  ])(
+    '$name cURL example in a POSIX shell',
+    ({ support, url, headers, body }) => {
       it.each([
         'applications/public/qa%202.0',
         'model "quoted" \\ value',
@@ -104,26 +139,19 @@ describe('deployment Connect endpoints', () => {
         'model $(printf injected) `printf injected`',
       ])('passes deployment ID %s to curl as inert arguments', (id) => {
         const coreBase = baseUrl + "/tenant's-core";
-        const api = buildDeploymentConnectApi(coreBase, id, {
-          hasAnthropicMessages: true,
-        });
+        const api = buildDeploymentConnectApi(coreBase, id, support);
         const code = api?.endpoints?.[0]?.snippets?.[0]?.code ?? '';
         expect(readCurlArguments(code)).toEqual([
           '-X',
           'POST',
-          `${coreBase}/anthropic/v1/messages`,
+          url(coreBase, id),
           '-H',
           'Content-Type: application/json',
           '-H',
           'Api-Key: <key>',
-          '-H',
-          'anthropic-version: 2023-06-01',
+          ...headers,
           '-d',
-          JSON.stringify({
-            model: id,
-            max_tokens: 128,
-            messages: [{ role: 'user', content: 'Hello' }],
-          }),
+          JSON.stringify(body(id)),
         ]);
       });
     },
@@ -152,10 +180,10 @@ describe('deployment Connect endpoints', () => {
     expect(
       buildDeploymentConnectApi(
         baseUrl,
-        'messages',
-        { hasAnthropicMessages: true },
-        { anthropicMessages: undefined },
-      )?.endpoints?.[0]?.label,
-    ).toBe('Anthropic Messages');
+        'mixed',
+        { hasChatCompletion: true, hasAnthropicMessages: true },
+        { chatCompletions: 'Chat traduit' },
+      )?.endpoints?.map((endpoint) => endpoint.label),
+    ).toEqual(['Chat traduit', 'Anthropic Messages']);
   });
 });

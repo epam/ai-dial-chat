@@ -4674,7 +4674,7 @@ const api = buildDeploymentConnectApi(baseUrl, deploymentId, {
 });
 ```
 
-`buildAnthropicMessagesUrl(baseUrl)` appends `/anthropic/v1/messages`, trims the existing trailing slash, and preserves base-relative behavior when the host supplies an empty base. Its cURL example contains the selected deployment ID, `max_tokens: 128`, user `messages`, `Content-Type: application/json`, a caller-owned DIAL `Api-Key` placeholder and `anthropic-version: 2023-06-01`. JSON and shell quoting preserve the supplied ID safely; Core supplies upstream authentication/routing. This does not route Chat conversations through the Messages protocol.
+`buildAnthropicMessagesUrl(baseUrl)` appends `/anthropic/v1/messages`, trims the existing trailing slash, and preserves base-relative behavior when the host supplies an empty base. Its cURL example contains the selected deployment ID, `max_tokens: 128`, user `messages`, `Content-Type: application/json`, a caller-owned DIAL `Api-Key` placeholder and `anthropic-version: 2023-06-01`. All three cURL examples JSON-serialise the body and shell-quote every argument, so an ID with quotes, apostrophes or `$(...)` stays one inert argument; Core supplies upstream authentication/routing. This does not route Chat conversations through the Messages protocol.
 
 The optional fourth argument is `Partial<DeploymentConnectLabels>`: `chatCompletions`, `responses` and `anthropicMessages`, with the defaults "Chat Completions", "Responses" and "Anthropic Messages". `DEFAULT_DEPLOYMENT_CONNECT_LABELS` exports these English defaults. Hosts pass translated values; existing three-argument calls stay compatible.
 
