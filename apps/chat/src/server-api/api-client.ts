@@ -21,6 +21,7 @@ import {
   ShareApi,
   SkillsApi,
   TextRefinementApi,
+  ThemesApi,
   ToolsetsApi,
   TranscriptionApi,
   UserApi,
@@ -116,3 +117,4 @@ export const healthApi = new HealthApi(config);
 export const transcriptionApi = new TranscriptionApi(config);
 export const customApiApi = new CustomApiApi(config);
 export const celebrationsApi = new CelebrationsApi(config);
+export const themesApi = new ThemesApi(config);

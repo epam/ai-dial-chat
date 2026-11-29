@@ -9,15 +9,19 @@ keys.
 
 ## Overview
 
-A DIAL deployment is rebranded by pointing `THEMES_CONFIG_URL` at a themes host; `chat-api` proxies
-its `config.json` at `GET /api/themes`. `ThemeProvider` applies the chosen theme's `colors` as CSS
+A DIAL deployment is rebranded by pointing `THEMES_CONFIG_URL` at a themes host; `chat-api`
+normalizes its `config.json` into the canonical camelCase catalog at `GET /api/v1/themes`
+(`themes-catalog-api`), which `ThemeProvider` loads through `getThemeCatalog` in
+`apps/chat/src/server-api/themes.api.ts`; the unchanged file stays available at the legacy
+`GET /api/themes`, which the app no longer calls. `ThemeProvider` applies the chosen theme's `colors` as CSS
 custom properties on the `<html>` element, over the light-theme hex fallbacks in
 `tools/tailwind/theme.css`. Every theme the host serves is selectable, not only `light` and `dark`.
 
 **State ownership**: `ThemeContext` (`apps/chat/src/context/ThemeContext.tsx`) owns the preference;
 `useThemeOptions` derives the picker's option list from it. No new context is introduced.
 
-**Backend**: none. No new endpoint, environment variable, or generated-client change.
+**Backend**: `GET /api/v1/themes`, consumed through the generated `ThemesApi.getThemeCatalog`
+(defined in `themes-catalog-api`). No environment variable is added.
 
 **i18n keys**: `settings.theme`, `settings.themeLight`, `settings.themeDark`, `settings.themeSystem`
 — declared as `SettingsI18nKeys.Theme`, `ThemeLight`, `ThemeDark`, `ThemeSystem` and used by
