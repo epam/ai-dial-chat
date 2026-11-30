@@ -9,10 +9,10 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONVERSATION_INPUT_CLASS } from '../../constants/public-class-names';
 import { SKELETON_REVEAL_DURATION_MS } from '../../constants/skeleton';
+import { useModelSelector } from '../useModelSelector';
 
 /* The kit's reveal class, which the hook must drop once the reveal has played. */
 const REVEAL_CLASS_NAME = 'animate-skeleton-reveal';
-import { useModelSelector } from '../useModelSelector';
 
 const mockDeployments = [
   { id: 'gpt-4o', displayName: 'GPT-4o', type: 'model' as const },
