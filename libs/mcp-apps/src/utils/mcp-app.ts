@@ -1,6 +1,6 @@
 import { MessageRole, type Message } from '@epam/ai-dial-chat-shared';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
-import { extractMessageToolCalls } from '../adapters/tool-calls';
+import { extractToolCallsForDiscovery } from '../adapters/tool-calls';
 import type {
   CallMcpAppTool,
   McpAppToolCallSeed,
@@ -19,11 +19,24 @@ const waitFor = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * Order in which discovery kinds are tried when matching a message. A fixed
+ * order keeps the chosen tool the same when a message gains a second source of
+ * tool calls while it streams (a DIAL loop reply that ends with `state`).
+ */
+const MATCH_ORDER: McpAppToolDiscovery[] = [
+  McpAppToolDiscovery.Direct,
+  McpAppToolDiscovery.Configured,
+  McpAppToolDiscovery.Indirect,
+];
+
+/**
  * Returns the `mcpAppTools` entry that best matches this message: the one
  * whose name was actually called and has returned a result, per the tool calls
- * the tool-call adapters recover from the message (`custom_content.state` for a
- * quick app, `custom_content.stages` for a DIAL loop; the first adapter that
- * finds calls wins).
+ * the tool calls that the tool's own adapter recovers from the message: an
+ * `Indirect` tool reads `custom_content.state` (quick app), a `Configured` tool
+ * reads `custom_content.stages` (DIAL loop), and a `Direct` tool takes the first
+ * adapter that finds calls. When several kinds match, `Direct` is tried first,
+ * then `Configured`, then `Indirect`.
  *
  * If no real call matches, a `McpAppToolDiscovery.Direct` tool (the deployment
  * itself IS this MCP server, whether it's a bare Toolset or an Application —
@@ -52,13 +65,20 @@ export const findMcpAppForMessage = (
   if (mcpAppTools.length === 0 || message.role !== MessageRole.Assistant) {
     return undefined;
   }
-  const finishedNames = new Set(
-    extractMessageToolCalls(message)
-      .filter((call) => call.result != null)
-      .map((call) => call.name),
-  );
-  const matched = mcpAppTools.find((tool) => finishedNames.has(tool.toolName));
-  if (matched) return matched;
+  for (const discovery of MATCH_ORDER) {
+    const candidates = mcpAppTools.filter(
+      (tool) => tool.discovery === discovery,
+    );
+    if (candidates.length === 0) continue;
+
+    const finishedNames = new Set(
+      extractToolCallsForDiscovery(message, discovery)
+        .filter((call) => call.result != null)
+        .map((call) => call.name),
+    );
+    const matched = candidates.find((tool) => finishedNames.has(tool.toolName));
+    if (matched) return matched;
+  }
   return mcpAppTools.find(
     (tool) => tool.discovery === McpAppToolDiscovery.Direct,
   );
@@ -80,7 +100,8 @@ export const computeMcpAppSeedKey = (
 
 /**
  * Seeds the mounted app's initial `toolInput`/`toolResult` from the tool
- * calls the tool-call adapters recover from the message. For a quick app
+ * calls that the adapter of the matched tool's `discovery` kind recovers from
+ * the message (the first adapter that finds calls when `discovery` is omitted). For a quick app
  * (`custom_content.state`) `toolInput` is the call's real arguments and
  * `toolResult` is a lossy wrapper around the result's plain-text `content`
  * (no `_meta` or `structuredContent` survives into the state). For a DIAL loop
@@ -96,8 +117,9 @@ export const computeMcpAppSeedKey = (
 export const resolveMcpAppToolCallSeed = (
   message: Message,
   toolName: string,
+  discovery?: McpAppToolDiscovery,
 ): McpAppToolCallSeed | undefined => {
-  const matched = extractMessageToolCalls(message)
+  const matched = extractToolCallsForDiscovery(message, discovery)
     .reverse()
     .find((call) => call.name === toolName);
   if (!matched) return undefined;

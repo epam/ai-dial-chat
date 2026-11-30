@@ -509,7 +509,11 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   const mcpAppToolCallSeed = useMemo(
     () =>
       mcpAppMatch
-        ? resolveMcpAppToolCallSeed(msg, mcpAppMatch.toolName)
+        ? resolveMcpAppToolCallSeed(
+            msg,
+            mcpAppMatch.toolName,
+            mcpAppMatch.discovery,
+          )
         : undefined,
     [msg, mcpAppMatch],
   );

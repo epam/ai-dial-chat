@@ -7,7 +7,7 @@
 **Revised three times** (supersedes stage-based correlation — see `design.md` D5, third revision — and the always-fallback bug fixed as tasks.md item 14.1/14.2). `libs/mcp-apps/src/utils/mcp-app.ts`'s `findMcpAppForMessage(message, mcpAppTools)` SHALL:
 
 1. Return `undefined` immediately if `mcpAppTools` is empty or `message.role` is not `MessageRole.Assistant`.
-2. Collect the set of tool names actually called this turn from the tool calls the tool-call adapters recover from the message (see the adapter requirement below): `custom_content.state` (`tool_messages` or `tool_execution_history`) for a quick app, or a stage-reported call for a DIAL loop. The first adapter that finds any call wins.
+2. For each discovery kind in a fixed order (`'direct'`, then `'configured'`, then `'indirect'`) that has at least one discovered tool, collect the set of tool names actually called this turn from the tool calls that kind's adapter recovers from the message (see the adapter requirement below): `custom_content.state` (`tool_messages` or `tool_execution_history`) for an `'indirect'` (quick-app) tool, a stage-reported call for a `'configured'` (DIAL loop) tool, and the first adapter that finds any call for a `'direct'` tool.
 3. Return the first entry of `mcpAppTools` whose `toolName` is the name of a call that already has a result, if any. A call without a result is still running; it never matches.
 4. Otherwise, return the first entry of `mcpAppTools` whose `discovery` is `'direct'` (the deployment itself is the MCP server — regardless of `kind`, i.e. whether it's registered as a Toolset or an Application, see tasks.md 14.6), if any — such a deployment's own response IS its MCP App responding, and it typically never populates `custom_content.state` in the first place, so it can never satisfy step 3.
 5. Otherwise, return `undefined`. There is no streaming-time guess: the signature is `findMcpAppForMessage(message, mcpAppTools)`. A message that has not yet reported a finished call to a discovered `discovery: 'indirect'` tool — still streaming or settled — never shows the trigger, even though the deployment supports MCP Apps in general.
@@ -54,19 +54,34 @@
 
 ## ADDED Requirements
 
-### Requirement: Tool calls are read by one adapter per kind of app, and the first adapter that finds calls wins
+### Requirement: Each kind of tool reads its own adapter, and the match order is fixed
 
-Each kind of app that reports tool calls differently SHALL have its own adapter, with a tool-call half (reads a message) and a discovery half (finds the UI tools). The generic matching, seeding, live re-call and rendering SHALL contain no kind-specific heuristic, so an adapter can be replaced or removed without changing them. Adapters are tried in priority order and the first one that recovers any tool call from a message supplies all of that message's calls: the quick-app adapter (structured `custom_content.state`) comes before the DIAL loop adapter (`custom_content.stages`). A message that carries structured `state` SHALL therefore never have its tool calls, arguments or results replaced or mixed with text recovered from stages. Each adapter is temporary and SHALL be documented, with the assumption it relies on and the condition for removing it, in `docs/mcp-apps.md`.
+Each kind of app that reports tool calls differently SHALL have its own adapter, with a tool-call half (reads a message) and a discovery half (finds the UI tools). The generic matching, seeding, live re-call and rendering SHALL contain no kind-specific heuristic, so an adapter can be replaced or removed without changing them. A discovered tool SHALL be matched and seeded only from the tool calls of the adapter of its own discovery kind: an `'indirect'` (quick-app) tool from `custom_content.state`, a `'configured'` (DIAL loop) tool from `custom_content.stages`. A `'direct'` tool takes the first adapter that finds any tool call, quick-app `state` before DIAL loop stages. When several tools match one message, `'direct'` SHALL be preferred, then `'configured'`, then `'indirect'`, whatever the order of the discovered tools. A message that gains a second source of tool calls while it streams, for example a DIAL loop reply that ends with `custom_content.state` holding prefixed tool calls, SHALL therefore keep the tool it already matched, and a quick app's `state` SHALL never be replaced or mixed with text recovered from stages. Each adapter is temporary and SHALL be documented, with the assumption it relies on and the condition for removing it, in `docs/mcp-apps.md`.
 
-#### Scenario: Structured state wins over stages in the same message
+#### Scenario: A loop reply keeps its tool when state arrives at the end
 
-- **WHEN** a message has both `custom_content.state.tool_execution_history` with a finished call to `show_entity_card` (arguments `{"id":"real"}`) and a stage reporting `show_entity_card` with different request text
-- **THEN** the seed's `toolInput` is `{ id: 'real' }` and its `toolResult` is the state's result
+- **WHEN** a message has a finished stage-reported call to `show_entity_card`, the discovered tools include a `'configured'` tool `show_entity_card` and an `'indirect'` tool `Entity_Lookup_show_entity_card`, and the message then also gains `custom_content.state` with a finished call to `Entity_Lookup_show_entity_card`
+- **THEN** `findMcpAppForMessage` returns the `'configured'` tool both before and after the state arrives, whatever the order of the discovered tools
 
-#### Scenario: A message with no structured calls falls through to the next adapter
+#### Scenario: Each tool is seeded from its own adapter
 
-- **WHEN** a message has no `tool_messages` or `tool_execution_history`, but has a stage-reported tool call
-- **THEN** that stage-reported call is used
+- **WHEN** a message has both a stage-reported call and a `state` call
+- **THEN** the seed of the `'configured'` tool is built from the stage (display-derived arguments), and the seed of the `'indirect'` tool is built from `state` (real arguments)
+
+#### Scenario: A quick-app message whose stages look like tool calls still matches through state
+
+- **WHEN** a message has `custom_content.state` with a finished call and stages that also look like tool calls, and only an `'indirect'` tool is discovered
+- **THEN** `findMcpAppForMessage` returns the `'indirect'` tool
+
+#### Scenario: A state-only loop message still matches the indirect tool
+
+- **WHEN** a message has `custom_content.state` with a finished call and no stages, and an `'indirect'` tool matches its name
+- **THEN** `findMcpAppForMessage` returns the `'indirect'` tool
+
+#### Scenario: A configured tool is not matched from state calls
+
+- **WHEN** a message has only `custom_content.state` calls and only a `'configured'` tool is discovered
+- **THEN** `findMcpAppForMessage` returns `undefined`
 
 ---
 

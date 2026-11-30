@@ -70,7 +70,7 @@ Spec: [`mcp-app-trigger`](../openspec/specs/mcp-app-trigger/spec.md).
 
 `findMcpAppForMessage(message, mcpAppTools)` runs per assistant message:
 
-1. A discovered tool whose `toolName` was called this turn and has already returned a result wins. A call still running does not match.
+1. A discovered tool whose `toolName` was called this turn and has already returned a result wins. A call still running does not match. Each tool reads the calls of its own adapter: an `indirect` tool reads `custom_content.state`, a `configured` (DIAL loop) tool reads the stages, and a `direct` tool takes the first adapter that finds calls. When several tools match, the kinds are tried in a fixed order — `direct`, `configured`, `indirect` — so a DIAL loop reply that ends with `state` holding prefixed tool calls keeps the tool it already showed instead of switching to a quick-app guess.
 2. Otherwise, a `discovery: 'direct'` tool — the deployment _is_ the MCP server and typically never reports tool calls at all.
 3. Otherwise nothing: there is no guess while the message streams. A message shows the app only once its tool call has finished, so the app never mounts on an answer that does not call the tool.
 
@@ -188,7 +188,7 @@ DIAL Core does not yet report MCP Apps tool calls or the toolset a call belongs 
 | Quick app               | A quick app that calls toolsets internally                     | Calls are recorded in `state` as `<ToolsetName>_<tool>` (`sanitizeToolName`), and the toolset is the one whose name prefixes the call | Core reports the toolset id on a tool call                              |
 | DIAL loop               | An application whose schema id ends in `dial-loop`             | Tool calls appear as stages with the `**Request**`/`**Response**` Markdown, and the toolsets are in `applicationProperties.toolsets`  | Core or the loop exposes tool calls and the toolsets' UI tools natively |
 
-Adding a kind: write its tool-call extractor, register it in `libs/mcp-apps/src/adapters/tool-calls.ts`, write its discovery function, and call it from `useMcpAppTools`. Removing a kind: delete its two folders and those two call sites. Applicability is decided by discovery: the extractors only read a message's own shape, and a call matters only if discovery produced a tool with that name.
+Adding a kind: write its tool-call extractor, add its case to `extractToolCallsForDiscovery` in `libs/mcp-apps/src/adapters/tool-calls.ts` (and its place in the match order in `findMcpAppForMessage`), write its discovery function, and call it from `useMcpAppTools`. Removing a kind: delete its two folders and those call sites. Applicability is decided by discovery: a tool reads only the calls of its own adapter, so a call matters only if discovery produced a tool of that kind with that name.
 
 Limits of the DIAL loop adapter: the stage text is display Markdown, not a contract, so the seed's `toolInput` is informational only and never replayed; request values that are not valid JSON stay strings, with Markdown escapes removed; the result is whatever the stage prints, so a tool whose `structuredContent` differs from its printed text is seeded with the printed JSON; and when two configured toolsets expose a tool with the same name, the first one wins.
 

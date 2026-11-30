@@ -12,7 +12,7 @@ MCP App widgets render in quick-app chats but not in DIAL loop chats, even thoug
   - direct (existing behavior, moved): the deployment is itself the MCP server.
 - Add DIAL loop support: a loop reply whose stage reports a finished tool call of a configured toolset shows the toolset's MCP App inline, seeded from the stage's printed response.
 - A loop match is **never re-called live**: its arguments come from display Markdown and can differ from what the tool received. The app is seeded from the stage's `**Response**` block instead (text content plus `structuredContent` when the block is a JSON object).
-- Adapter priority: the first adapter that finds tool calls in a message wins, so a quick app's structured `state` is never overridden by text recovered from stages.
+- Each kind of tool reads its own adapter (quick-app tools read `state`, loop tools read stages) and the match order is fixed (direct, configured, indirect), so a quick app's structured `state` is never overridden by text recovered from stages and a loop reply keeps its tool when `state` arrives at the end.
 - Reuse over new utilities: the loop check joins the existing schema helpers (`isQuickAppSchema` pattern), and one shared JSON-object parser serves both adapters.
 - Document the adapters (applies to, assumption, remove when) in `docs/mcp-apps.md`.
 - No **BREAKING** changes: quick-app and direct behavior is unchanged, public exports of `@epam/ai-dial-mcp-apps` are kept, and one is added (`hasDialLoopToolCalls`) plus one enum member (`McpAppToolDiscovery.Configured`).

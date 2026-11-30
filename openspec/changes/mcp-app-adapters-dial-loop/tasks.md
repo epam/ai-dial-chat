@@ -40,6 +40,12 @@ Slicing strategy: vertical, risk-first. The adapter split (group 1) lands first 
 - [x] 4c.3 Add the sentence about details of another deployment (loop widgets not shown) to `docs/mcp-apps.md`. Verification: `npm run validate:docs` passes.
 - [x] 4c.4 Revert the docs formatting commit, which `development` made redundant. Verification: the PR diff against `development` no longer lists `docs/architecture.md` or `docs/chat-overlay-migration-guide.md`.
 
+## 4d. Stable match for a loop reply that gains state (found in manual testing)
+
+- [x] 4d.1 Bind the tool-call source to the tool's discovery kind: `extractToolCallsForDiscovery` in `libs/mcp-apps/src/adapters/tool-calls.ts`, a fixed match order (direct, configured, indirect) in `findMcpAppForMessage`, and a `discovery` parameter on `resolveMcpAppToolCallSeed`, passed by `apps/chat/src/components/ConversationView/ConversationMessageItem.tsx`. Verification: `npm run test:file -- libs/mcp-apps/src/utils/tests/mcp-app.matchStability.spec.ts libs/mcp-apps/src/utils/tests/mcp-app.findMcpAppForMessage.spec.ts libs/mcp-apps/src/adapters/dial-loop/tests/dial-loop-tool-calls.spec.ts` passes, and the stability spec fails on the previous implementation.
+- [x] 4d.2 Update the delta spec, design D2 and D3, the proposal and `docs/mcp-apps.md` for the new rule. Verification: `npm run validate:docs` and `openspec validate mcp-app-adapters-dial-loop --strict` pass.
+- [x] 4d.3 Verify in a DIAL loop chat that a new reply keeps its card after the reply ends. Verification: the card stays rendered once the final `state` chunk arrives.
+
 ## 5. Integration and closing
 
 - [x] 5.1 Run `npm exec nx run-many -- -t typecheck lint -p @epam/ai-dial-mcp-apps @epam/ai-dial-chat-hooks chat` and verify 0 errors.
@@ -52,3 +58,4 @@ Slicing strategy: vertical, risk-first. The adapter split (group 1) lands first 
 - [ ] 6.2 Decide, with the loop team, whether the widget needs a live re-call once the loop reports arguments reliably. Verification: a recorded decision; the live re-call rule in `mcp-app-trigger` is updated if it changes.
 - [ ] 6.4 Stop a quick-app discovery result that resolves after a deployment switch from being appended to the new deployment's tools (existing behavior, noted in review). A plain cancel flag cannot be used because the effect re-runs on every message update; use a generation counter bumped on deployment change. Verification: a hook test switches deployment while a listing is pending and the late result is ignored.
 - [ ] 6.5 Memoize `findMcpAppForMessage` in `apps/chat/src/components/ConversationView/ConversationMessageItem.tsx` with `useMemo` keyed on `[msg, mcpAppTools]`, so tool calls are not parsed again on every render of an unchanged message. Verification: a render-count test shows one `findMcpAppForMessage` call per message change.
+- [ ] 6.6 Make the preview reload safe when the chosen tool changes for any reason: cache the `toolInput` with the `toolResult` and key the effect on the tool's identity (toolset, resource, tool name) rather than the object, in `libs/mcp-apps/src/hooks/useMcpAppInlinePreview/useMcpAppInlinePreview.ts`. Verification: a hook test re-renders with an equal match object and the app receives `tool-input` and `tool-result` together.
