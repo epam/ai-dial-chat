@@ -109,7 +109,7 @@ Page specs, referred to below as PAGE_SPECS: `apps/chat/src/pages/Conversation/t
 
 Depends on slice 7.
 
-- [ ] 8.1 Create `apps/chat/src/hooks/conversation/useConversationLoader.ts`. In this order, it owns:
+- [x] 8.1 Create `apps/chat/src/hooks/conversation/useConversationLoader.ts`. In this order, it owns:
   - `viewerLookupRef` with #2;
   - `autoStartedPathsRef` and `notificationShownForRef`;
   - `loadConversation` with its dependency list verbatim (after 7.2);
@@ -118,8 +118,8 @@ Depends on slice 7.
   - `clearedPrefetchIdRef` with #12.
 
   Move the `CompletionMode` import from `apps/chat/src/server-api/chat-stream.api.ts` into this hook. Take the `Params` listed in design D3. Call the hook at `loadConversation`'s position, after `useConversationDisplayNameWatch` and before `useConversationHandlers`.
-- [ ] 8.2 Confirm that the page no longer imports `server-api/chat-stream.api`, and that it contains exactly one `useEffect` (#1) and no `eslint-disable`.
-- [ ] 8.3 Add `apps/chat/src/hooks/conversation/tests/useConversationLoader.spec.ts`. Cover these cases:
+- [x] 8.2 Confirm that the page no longer imports `server-api/chat-stream.api`, and that it contains exactly one `useEffect` (#1) and no `eslint-disable`.
+- [x] 8.3 Add `apps/chat/src/hooks/conversation/tests/useConversationLoader.spec.ts`. Cover these cases:
   - the load runs only on a `conversationId` change, not when `startStream` identity changes;
   - a superseded load is aborted and ignored;
   - the not-found error removes the row and navigates to the exit route;
