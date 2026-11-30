@@ -1,5 +1,6 @@
 import type {
   CatalogItemApiDetails,
+  CodeSnippet,
   EndpointOption,
 } from '@epam/ai-dial-catalog';
 import { CodeLanguage } from '@epam/ai-dial-catalog';
@@ -32,36 +33,83 @@ export const buildChatCompletionsUrl = (baseUrl: string, id: string): string =>
 export const buildResponsesUrl = (baseUrl: string): string =>
   `${trimTrailingSlash(baseUrl)}/openai/v1/responses`;
 
-/** Which generation APIs a deployment reports supporting. */
-export interface DeploymentGenerationApiSupport {
-  hasChatCompletion?: boolean;
-  hasResponsesApi?: boolean;
+/** Builds the Anthropic Messages endpoint URL. */
+export const buildAnthropicMessagesUrl = (baseUrl: string): string =>
+  `${trimTrailingSlash(baseUrl)}/anthropic/v1/messages`;
+
+const quoteShellArgument = (value: string): string =>
+  "'" + value.replaceAll("'", "'\\''") + "'";
+
+/*
+ * Builds a POST cURL example with the DIAL `Api-Key` placeholder. The body is
+ * JSON-serialised and every argument is shell-quoted, so a deployment id with
+ * quotes, apostrophes or `$(...)` still yields one inert argument.
+ */
+const buildCurlSnippet = (
+  url: string,
+  body: Record<string, unknown>,
+  extraHeaders: readonly string[] = [],
+): CodeSnippet => ({
+  language: CodeLanguage.Curl,
+  code: [
+    `curl -X POST ${quoteShellArgument(url)} \\`,
+    "  -H 'Content-Type: application/json' \\",
+    "  -H 'Api-Key: <key>' \\",
+    ...extraHeaders.map((header) => `  -H ${quoteShellArgument(header)} \\`),
+    `  -d ${quoteShellArgument(JSON.stringify(body))}`,
+  ].join('\n'),
+});
+
+/** Display labels for a deployment's generation APIs. */
+export interface DeploymentConnectLabels {
+  /** Chat Completions option. Defaults to 'Chat Completions'. */
+  chatCompletions: string;
+  /** Responses option. Defaults to 'Responses'. */
+  responses: string;
+  /** Anthropic Messages option. Defaults to 'Anthropic Messages'. */
+  anthropicMessages: string;
 }
 
-/**
- * Builds the "Connect" tab's endpoint list for a model or application
- * deployment: the OpenAI-compatible Chat Completions endpoint and/or the
- * Responses API endpoint, each included only when the deployment reports
- * supporting it. DIAL Core routes both APIs the same way for models and
- * custom applications, keyed by the deployment id.
- */
+/** English generation API option labels. */
+export const DEFAULT_DEPLOYMENT_CONNECT_LABELS: DeploymentConnectLabels = {
+  chatCompletions: 'Chat Completions',
+  responses: 'Responses',
+  anthropicMessages: 'Anthropic Messages',
+};
+
+/** Which generation APIs a deployment reports supporting. */
+export interface DeploymentGenerationApiSupport {
+  /** Whether Chat Completions is supported. */
+  hasChatCompletion?: boolean;
+  /** Whether Responses is supported. */
+  hasResponsesApi?: boolean;
+  /** Whether Anthropic Messages is supported. */
+  hasAnthropicMessages?: boolean;
+}
+
+/** Returns Connect endpoint entries for the generation APIs a deployment supports. */
 export const buildDeploymentConnectApi = (
   baseUrl: string,
   id: string,
-  { hasChatCompletion, hasResponsesApi }: DeploymentGenerationApiSupport,
+  {
+    hasChatCompletion,
+    hasResponsesApi,
+    hasAnthropicMessages,
+  }: DeploymentGenerationApiSupport,
+  labels?: Partial<DeploymentConnectLabels>,
 ): CatalogItemApiDetails | undefined => {
   const endpoints: EndpointOption[] = [];
+  const texts = { ...DEFAULT_DEPLOYMENT_CONNECT_LABELS, ...labels };
 
   if (hasChatCompletion) {
     const url = buildChatCompletionsUrl(baseUrl, id);
     endpoints.push({
-      label: 'Chat Completions',
+      label: texts.chatCompletions,
       url,
       snippets: [
-        {
-          language: CodeLanguage.Curl,
-          code: `curl -X POST '${url}?api-version=<api-version>' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Api-Key: <key>' \\\n  -d '{"messages":[{"role":"user","content":"Hello"}]}'`,
-        },
+        buildCurlSnippet(`${url}?api-version=<api-version>`, {
+          messages: [{ role: 'user', content: 'Hello' }],
+        }),
       ],
     });
   }
@@ -69,13 +117,27 @@ export const buildDeploymentConnectApi = (
   if (hasResponsesApi) {
     const url = buildResponsesUrl(baseUrl);
     endpoints.push({
-      label: 'Responses',
+      label: texts.responses,
+      url,
+      snippets: [buildCurlSnippet(url, { model: id, input: 'Hello' })],
+    });
+  }
+
+  if (hasAnthropicMessages) {
+    const url = buildAnthropicMessagesUrl(baseUrl);
+    endpoints.push({
+      label: texts.anthropicMessages,
       url,
       snippets: [
-        {
-          language: CodeLanguage.Curl,
-          code: `curl -X POST '${url}' \\\n  -H 'Content-Type: application/json' \\\n  -H 'Api-Key: <key>' \\\n  -d '{"model":"${id}","input":"Hello"}'`,
-        },
+        buildCurlSnippet(
+          url,
+          {
+            model: id,
+            max_tokens: 128,
+            messages: [{ role: 'user', content: 'Hello' }],
+          },
+          ['anthropic-version: 2023-06-01'],
+        ),
       ],
     });
   }
