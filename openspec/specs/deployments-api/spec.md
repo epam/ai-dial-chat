@@ -133,6 +133,8 @@ The endpoint:
 - `isHidden?: boolean` — `true` when any of `topics` is in the `HIDDEN_ENTITY_TAGS` env list
 - `displayVersion?: string`, `createdAt?: number`, `updatedAt?: number` — `display_version`, `created_at`, `updated_at` from DIAL Core
 - `topics?: string[]` — `description_keywords` from DIAL Core, defaulting to `[]`
+- `provider?: string` — the provider DIAL Core reports at the top level of the item (e.g. `aws`), forwarded as sent; absent when Core sends none (see "DeploymentItemDto exposes the provider")
+- `modelKinds?: DeploymentModelKindsDto` — the configured model type from DIAL Core's `capabilities`, `{ chatCompletion?, completion?, embeddings? }`, each key only when Core sent a boolean; absent when Core sends none of the three. Other `capabilities` keys (`fine_tune`, `inference`, `scale_types`) are not forwarded (see "DeploymentItemDto exposes the model flags")
 - `applicationTypeSchemaId?: string` — `application_type_schema_id`, set only for `type === 'application'` items
 - `maxInputAttachments?: number` — `max_input_attachments` when it is a number
 - `applicationFolder?: string` — parent directory path of the application derived from `id` (everything before the last `/`); set only for `type === 'application'` items whose `id` contains a `/`; absent for root-level applications and all non-application types
@@ -465,3 +467,100 @@ Generated-client impact: `libs/chat-api-client/openapi.json` and the generated `
 
 - **WHEN** an application has no `viewer_url`, or it is an empty string
 - **THEN** the mapped item has no `viewerUrl`
+
+---
+
+### Requirement: DeploymentItemDto exposes the provider
+
+`DeploymentItemDto` (`apps/chat-api/src/deployments/dto/deployment-item.dto.ts`) SHALL carry an optional `provider?: string` (`@ApiPropertyOptional`). `RawDeploymentDto` (`apps/chat-api/src/deployments/dto/raw-deployment.dto.ts`) SHALL declare DIAL Core's top-level `provider?: string`, and `mapToDeploymentItem` (`apps/chat-api/src/deployments/utils/deployment-mapper.util.ts`) SHALL set `provider` from it when it is a non-empty string, as sent: no trimming, no case folding, no default, and no branching on the item type. A missing, empty or non-string value SHALL leave `provider` absent. Only the top-level field is read: a `provider` inside any `interface_configs` entry SHALL be ignored, because DIAL Core never puts it there.
+
+DIAL Core fills `provider` per model, so an item without one is normal and clients SHALL NOT treat it as an error. The endpoint shape is otherwise unchanged: `GET /api/v1/deployments` (operationId `listDeployments`) returns the same list, now with `provider` on the items that have one. Error codes, the cache key and the TTL are unchanged: the field rides on the existing deployments listing cache. `deployment-details-api` still returns the model's provider in `modelDetails.provider`; the list field does not replace it.
+
+Generated-client impact: `libs/chat-api-client/openapi.json` and the generated `DeploymentItemDto` model gain `provider?: string`; regenerated with `npm run openapi`.
+
+#### Scenario: Model with a provider
+
+- **WHEN** DIAL Core returns a model with `provider: "aws"`
+- **THEN** the mapped item has `provider: "aws"`
+
+#### Scenario: Value is forwarded as sent
+
+- **WHEN** DIAL Core returns models with `provider: "AWS"` and `provider: "aws"`
+- **THEN** the mapped items carry `"AWS"` and `"aws"` unchanged
+
+#### Scenario: No provider
+
+- **WHEN** DIAL Core returns a model with no `provider`, an empty string, or a non-string value
+- **THEN** the mapped item has no `provider`
+
+#### Scenario: Provider inside interface_configs is ignored
+
+- **WHEN** DIAL Core returns a model with no top-level `provider` and `interface_configs: { openaiChatCompletions: { provider: "nested" } }`
+- **THEN** the mapped item has no `provider`
+
+---
+
+### Requirement: DeploymentItemDto exposes the model flags
+
+`DeploymentFeaturesDto` (`apps/chat-api/src/deployments/dto/deployment-item.dto.ts`) SHALL carry four more optional properties, read by `mapToDeploymentItem` (`apps/chat-api/src/deployments/utils/deployment-mapper.util.ts`) from DIAL Core's `features` and declared on `RawDeploymentFeaturesDto` (`apps/chat-api/src/deployments/dto/raw-deployment.dto.ts`): `parallelToolCalls?: boolean` (`parallel_tool_calls`), `cache?: boolean` (`cache`), `autoCaching?: boolean` (`auto_caching`) and `reasoningEfforts?: string[]` (`reasoning_efforts`). A boolean flag SHALL be forwarded as sent, `false` included, because Core defaults `parallel_tool_calls` to true and a consumer needs to see an explicit `false`; a value that is not a boolean SHALL leave the property absent. `reasoningEfforts` SHALL keep only the string entries and SHALL be absent when none remain. These properties ride on the existing `features` object, so `features` is present under the existing rule (Core sent `features`, or the item is MCP-capable).
+
+`DeploymentItemDto` SHALL carry an optional `modelKinds?: DeploymentModelKindsDto` with optional booleans `chatCompletion`, `completion` and `embeddings`, read from DIAL Core's `capabilities` (`chat_completion`, `completion`, `embeddings`) and declared on `RawDeploymentDto` as `capabilities`. Each key SHALL be present only when Core sent a boolean for it; `modelKinds` SHALL be absent when `capabilities` is missing, is not an object, or holds none of the three. No other `capabilities` key is forwarded.
+
+Clients derive display values from these fields themselves; the BFF applies no rule beyond forwarding. The endpoint shape is otherwise unchanged, error codes, the cache key and the TTL are unchanged, and the fields ride on the existing deployments listing cache.
+
+Generated-client impact: `libs/chat-api-client/openapi.json` and the generated `DeploymentFeaturesDto` and `DeploymentItemDto` models gain the optional properties, and a `DeploymentModelKindsDto` model is added; regenerated with `npm run openapi`.
+
+#### Scenario: Flags are forwarded as sent
+
+- **WHEN** DIAL Core returns a model with `features: { tools: true, parallel_tool_calls: false, cache: true, auto_caching: false }`
+- **THEN** the mapped `features` carries `tools: true`, `parallelToolCalls: false`, `cache: true` and `autoCaching: false`
+
+#### Scenario: Missing or malformed flags are left out
+
+- **WHEN** a model's `features` has no such flags, or holds non-boolean values for them
+- **THEN** the mapped `features` has no `parallelToolCalls`, `cache` or `autoCaching`
+
+#### Scenario: Reasoning efforts keep their strings
+
+- **WHEN** a model's `features.reasoning_efforts` is `["low", "high", 3]`
+- **THEN** the mapped `features.reasoningEfforts` is `["low", "high"]`, and an empty or non-array value leaves it absent
+
+#### Scenario: Model kinds come from capabilities
+
+- **WHEN** DIAL Core returns `capabilities: { chat_completion: true, completion: false, embeddings: true, fine_tune: true }`
+- **THEN** the mapped item has `modelKinds: { chatCompletion: true, completion: false, embeddings: true }` and nothing about `fine_tune`
+
+#### Scenario: No model kinds
+
+- **WHEN** a model has no `capabilities`, a non-object `capabilities`, or none of the three kinds
+- **THEN** the mapped item has no `modelKinds`
+
+### Requirement: DeploymentItemDto exposes versionGroupId
+
+`DeploymentItemDto` SHALL gain an optional `versionGroupId?: string`. For an application item (toolsets are served by `toolset-listing`, see below) whose `id` carries a `__<version>` suffix, it SHALL be the owner bucket, the item's folder and its base name without that suffix, so every version of one resource saved by one owner in one folder shares the same value and two owners with the same folder and name do not. The base name is split at the last `RESOURCE_VERSION_SEPARATOR` (`__`, from `apps/chat-api/src/common/utils/next-free-path.ts`), so a name that itself contains `__` keeps it. The field SHALL be absent for models and for ids without a version suffix. It SHALL be computed by the BFF when the item is mapped; clients SHALL NOT parse `__` themselves.
+
+The listing's shape, its one-item-per-version rule and every existing field SHALL be unchanged; existing consumers ignore the new field. The OpenAPI schema SHALL document the field and `libs/chat-api-client` SHALL be regenerated.
+
+#### Scenario: Versions of one resource share the group
+- **WHEN** the listing holds `applications/abc/Design/Review__1.0.0` and `applications/abc/Design/Review__1.1.0`
+- **THEN** both items carry the same `versionGroupId`
+
+#### Scenario: Same folder and name of another owner is another group
+- **WHEN** the listing holds `applications/alice/Design/Review__1` and `applications/bob/Design/Review__2`
+- **THEN** their `versionGroupId` values differ
+
+#### Scenario: Same name in another folder is another group
+- **WHEN** the listing also holds `applications/abc/Research/Review__1.0.0`
+- **THEN** its `versionGroupId` differs from the `Design` items'
+
+#### Scenario: Name containing the separator
+- **WHEN** an item id is `applications/abc/Design/a__b__2.0`
+- **THEN** its `versionGroupId` is built from the owner bucket, the folder and `a__b`
+
+#### Scenario: Group is stable when the display name changes
+- **WHEN** an update changes only `displayName` and `displayVersion`, so the path keeps the version the resource was created with
+- **THEN** the item's `versionGroupId` is unchanged
+
+#### Scenario: Models carry no group
+- **WHEN** the listing item is a model
+- **THEN** `versionGroupId` is absent

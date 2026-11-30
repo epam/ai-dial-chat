@@ -37,7 +37,44 @@ only after React's ~300 ms fallback throttle. The composer's boundary held the
 home greeting — the LCP element — for that long. Render the loaded component
 directly when its module is already in memory, and keep `lazy` only as the
 fallback path (`ConversationInputLoader`, `conversation-input-loader.ts`);
-pick the path once per instance so the component never remounts.
+pick the path once per instance so the component never remounts. Conversation
+messages follow the same pattern (`ConversationMessageItemLoader`,
+`conversation-message-loader.ts`). Their chunk holds the markdown engine, which
+the home page never renders, so `app.tsx` fetches it at once on any entry
+route except `/`, and only after the page has loaded on `/`.
+
+`lazy` alone does not keep a closed overlay off the first paint: a mounted
+`lazy` component requests its chunk on its first render even when it renders
+nothing. The sources panel, the canvas, the sign-in dialog, the onboarding tour,
+both catalog modals and the skill details panel were all mounted closed at page
+load, and their chunks downloaded in waves alongside the home route's own. Gate
+a closed overlay with `useDeferredOverlayMount(isOpen)`
+(`apps/chat/src/hooks/useDeferredOverlayMount.ts`). It mounts the overlay,
+still closed, at the post-load idle point, or earlier if the overlay opens
+first, and keeps it mounted after that. Mounting closed keeps the first open's
+transition, which a mount-on-open would lose. A component a lib renders while
+closed (a host-supplied `detailsPanelComponent`, say) needs the same gate on
+the app side.
+
+The post-load idle point (`scheduleAfterLoadIdle`, `utils/load-idle.ts`) waits
+for both `load` and the first screen, which `ConversationView` reports through
+`markFirstScreenRendered`. `load` alone is not enough: a single-page app fires
+it while the route is still rendering, and deferred work scheduled from it ran
+inside the render that paints the LCP element.
+
+## Never `import()` another lib's root barrel either
+
+The same applies across libs. `McpAppInlinePreview` needs the MCP App renderer
+only for a message with an MCP App, but it imported it from the
+`@epam/ai-dial-attachment-canvas` root, so `zod`, `@mcp-ui/client` and the MCP
+SDK (102 KB gzip, ~230 ms of evaluation) sat in the home route's static graph.
+The entry imports that root statically, so an `import()` of it would split
+nothing off. The lib exports the component from a subpath
+(`./mcp-app-renderer`), and the consumer lazy-loads that subpath. A Vite config
+that aliases the package root to its source needs the subpath alias **before**
+the root one, because a string alias also matches every subpath of its key.
+Check a route's static closure with `node scripts/check-route-graph.mjs` against
+a `vite build --sourcemap` output.
 
 ## Never `import()` a lib barrel that the entry imports statically
 
@@ -90,14 +127,27 @@ the list instead.
 ## Synchronous head scripts
 
 A classic script the `index.html` head must run before the bundle stays in
-`apps/chat/public/` and is loaded through `hashedPublicScriptPlugin`
-(`tools/vite/hashed-public-script.mjs`), which serves a content-hashed copy
-that chat-api caches as `immutable`. Do not inline it: the app-shell CSP
-`script-src` deliberately allows no inline scripts.
+`apps/chat/public/` and is inlined by `inlinePublicScriptPlugin`
+(`tools/vite/inline-public-script.mjs`), so first paint does not wait on a
+request for it. chat-api allows each inline script of the built `index.html`
+by its SHA-256 hash (`collectInlineScriptHashes`), never `'unsafe-inline'`.
+Never add an inline script by hand or build it from runtime values: only the
+build-time bytes are hashed, and anything else is blocked.
+
+A GET the app awaits before its first screen starts from the head, not from
+the bundle: add its exact URL to `public/boot-prefetch.js` and
+`BOOT_PREFETCH_URLS` (`apps/chat/src/server-api/boot-prefetch.ts`). Otherwise
+every cold load pays the bundle download and that round trip one after the
+other. Only side-effect-free GETs belong there, because the head script sends
+them before the app decides whether it needs them.
 
 ## Check the entry before and after
 
 After touching `app.tsx`, `AppRoot.tsx`, a context provider or a lib barrel,
-build `chat` and compare the `<link rel="modulepreload">` list and the size of
-`assets/index-*.js` in `apps/chat/dist/index.html` with the previous build. A
-new heavy chunk in that list is a new cost on every page.
+build `chat` and run `node scripts/measure-initial-bundle.mjs`, comparing its
+totals with the previous build. Everything the entry imports statically lands
+in the `vendor` and `app-shell` chunks (`codeSplitting.groups` in
+`apps/chat/vite.config.mts`), so a heavy module shows up as growth of those two
+files, not as a new `<link rel="modulepreload">`. A new preload or stylesheet in
+`dist/index.html` means a group stopped matching — fix the group, do not accept
+the extra request.

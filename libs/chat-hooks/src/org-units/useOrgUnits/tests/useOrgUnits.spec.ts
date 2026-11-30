@@ -266,6 +266,45 @@ describe('useOrgUnits', () => {
     consoleError.mockRestore();
   });
 
+  describe('hasAdminAccess', () => {
+    it('is false until the status is Ready', () => {
+      const listOrgUnits = vi.fn(() => new Promise<never>(() => undefined));
+      const { result } = renderHook(() => useOrgUnits({ listOrgUnits }));
+
+      act(() => result.current.ensureUnits());
+
+      expect(result.current.hasAdminAccess).toBe(false);
+    });
+
+    it('follows the loaded access for a DIAL admin and for a unit-only role', async () => {
+      const load = async (overrides: Record<string, unknown>) => {
+        const listOrgUnits = vi
+          .fn()
+          .mockResolvedValue(listResult([ACME], overrides));
+        const { result } = renderHook(() => useOrgUnits({ listOrgUnits }));
+        act(() => result.current.ensureUnits());
+        await waitFor(() =>
+          expect(result.current.status).toBe(OrgUnitsStatus.Ready),
+        );
+        return result.current.hasAdminAccess;
+      };
+
+      await expect(load({ hasAdminAccess: true })).resolves.toBe(true);
+      await expect(load({ hasAdminAccess: false })).resolves.toBe(false);
+    });
+
+    it('is false when org units are off or the read fails', async () => {
+      const off = vi.fn().mockResolvedValue({ enabled: false });
+      const { result } = renderHook(() => useOrgUnits({ listOrgUnits: off }));
+      act(() => result.current.ensureUnits());
+      await waitFor(() =>
+        expect(result.current.status).toBe(OrgUnitsStatus.Disabled),
+      );
+
+      expect(result.current.hasAdminAccess).toBe(false);
+    });
+  });
+
   describe('canPublishDirectlyAt', () => {
     const ready = async (
       units: unknown[],
@@ -337,6 +376,79 @@ describe('useOrgUnits', () => {
       expect(result.current.canPublishDirectlyAt('Delivery/Teams', APPS)).toBe(
         false,
       );
+    });
+  });
+
+  describe('isPublicFolderVisible', () => {
+    it('lists only the org-unit tree once the units are ready', async () => {
+      const listOrgUnits = vi.fn().mockResolvedValue(listResult([ACME]));
+      const { result } = renderHook(() => useOrgUnits({ listOrgUnits }));
+      act(() => result.current.ensureUnits());
+      await waitFor(() =>
+        expect(result.current.status).toBe(OrgUnitsStatus.Ready),
+      );
+
+      expect(result.current.isPublicFolderVisible('Acme')).toBe(true);
+      expect(result.current.isPublicFolderVisible('Acme/Reports')).toBe(true);
+      expect(result.current.isPublicFolderVisible('Shared')).toBe(false);
+    });
+
+    it('follows the units a refresh brings', async () => {
+      const listOrgUnits = vi
+        .fn()
+        .mockResolvedValueOnce(listResult([ACME]))
+        .mockResolvedValueOnce(listResult([ACME, READ_ONLY]));
+      const { result } = renderHook(() => useOrgUnits({ listOrgUnits }));
+      act(() => result.current.ensureUnits());
+      await waitFor(() =>
+        expect(result.current.status).toBe(OrgUnitsStatus.Ready),
+      );
+      expect(result.current.isPublicFolderVisible('Reports')).toBe(false);
+
+      act(() => result.current.refreshUnits());
+
+      await waitFor(() =>
+        expect(result.current.isPublicFolderVisible('Reports')).toBe(true),
+      );
+    });
+
+    it.each<[string, (() => Promise<unknown>) | undefined]>([
+      ['Idle', undefined],
+      ['Loading', () => new Promise<never>(() => undefined)],
+      ['Disabled', () => Promise.resolve({ enabled: false })],
+      ['Error', () => Promise.reject(new Error('boom'))],
+    ])('hides nothing while the status is %s', async (_name, outcome) => {
+      const listOrgUnits = vi.fn(outcome as () => Promise<never>);
+      const { result } = renderHook(() => useOrgUnits({ listOrgUnits }));
+      if (outcome) act(() => result.current.ensureUnits());
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(result.current.isPublicFolderVisible('Shared')).toBe(true);
+      expect(result.current.canCreatePublicFolderIn('')).toBe(true);
+    });
+  });
+
+  describe('canCreatePublicFolderIn', () => {
+    it('allows a new folder only inside a unit once the units are ready', async () => {
+      const unit = {
+        ...ACME,
+        folder: 'public/Acme/Risk/',
+        path: 'public/Acme/Risk',
+      };
+      const listOrgUnits = vi.fn().mockResolvedValue(listResult([unit]));
+      const { result } = renderHook(() => useOrgUnits({ listOrgUnits }));
+      act(() => result.current.ensureUnits());
+      await waitFor(() =>
+        expect(result.current.status).toBe(OrgUnitsStatus.Ready),
+      );
+
+      expect(result.current.canCreatePublicFolderIn('Acme/Risk')).toBe(true);
+      expect(result.current.canCreatePublicFolderIn('Acme/Risk/Q1')).toBe(true);
+      expect(result.current.canCreatePublicFolderIn('Acme')).toBe(false);
+      expect(result.current.canCreatePublicFolderIn('')).toBe(false);
+      expect(result.current.canCreatePublicFolderIn('Shared')).toBe(false);
     });
   });
 });

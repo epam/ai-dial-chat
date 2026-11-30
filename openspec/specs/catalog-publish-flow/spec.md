@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Publishing a catalog entity: folder-tree destination picking, inline folder creation, access rules, and submission against real backend data.
+Publishing a catalog entity: folder-tree destination picking, inline folder creation, and submission against real backend data.
 
 ## Requirements
 
 ### Requirement: Folder selection uses the file-manager folder tree
-The catalog publish panel SHALL present the destination-folder picker using the `DialFoldersTree` component from `@epam/ai-dial-react-file-manager` (a peer dependency of `libs/publish-panel`) (`showFiles={false}`, with the per-row "Add child"/"Add sibling" context menu described below) rendered inside the shared `PublishFoldersTree` wrapper (exported from `@epam/ai-dial-publish-panel`), instead of the bespoke `PublishFolderPicker` tree. Selection SHALL remain single-folder: selecting a new folder replaces the prior selection.
+The catalog publish panel SHALL present the destination-folder picker using the `DialFoldersTree` component from `@epam/ai-dial-react-file-manager` (a peer dependency of `libs/publish-panel`) (`showFiles={false}`, with the per-row "Add child"/"Add sibling" context menu described below) rendered by the file manager's `FolderDestinationTree` wrapper (`@epam/ai-dial-react-file-manager`, which `PublishPanel` renders through `FolderDestinationPanelBody`; `@epam/ai-dial-publish-panel` does not export it), instead of the bespoke `PublishFolderPicker` tree. Selection SHALL remain single-folder: selecting a new folder replaces the prior selection.
 
 State ownership: `@epam/ai-dial-publish-panel`'s `usePublishFlow` hook (relocated from `libs/catalog/src/utils/use-publish-flow.ts`, now published as part of the shared publish-panel library) owns `selectedFolderPath`; `usePublishFolders` in `libs/chat-hooks/src/catalog/usePublishFolders/usePublishFolders.ts` (exported from `@epam/ai-dial-chat-hooks`) owns the folder-tree data and logic (`folderItems`, `expandedPaths`, `loadingPaths`, `loadedPaths`, lazy loading, local folder creation, remembered destinations) and is memoised with `useMemo`/`useCallback` so `PublishPanel` does not re-render on every host render. The app-level `apps/chat/src/hooks/publish/usePublishFolders.ts` is a thin wrapper that supplies `listPublicFiles` and persists remembered destinations in `localStorage` under `StorageKey.PublishDestinationFolders`.
 
@@ -22,7 +22,7 @@ RTL/direction impact: the tree and search input SHALL use CSS logical properties
 - **THEN** `usePublishFolders` adds the folder to `loadingPaths`, fetches its children via `listPublicFiles`, and on success adds the path to `loadedPaths` and merges the children into `folderItems`
 
 ### Requirement: The bucket root is a selectable publish destination, represented as a tree node
-`selectedFolderPath: string[] | undefined` SHALL use `undefined` to mean nothing is selected and `[]` to mean the bucket root itself (e.g. the Organization/public root) is selected as the destination — `[]` is a distinct, valid selection, not a "deselected" state. Matching the file manager's own folder-tree pattern (`useDialFileManager.ts`'s root `DialFile` node), `PublishFoldersTree` SHALL represent the bucket root as a real top-level tree node (`rootLabel` prop, default `'Organization'`) wrapping the rest of the tree as its children, selectable and expandable the same way as any folder — not as a control rendered outside the tree.
+`selectedFolderPath: string[] | undefined` SHALL use `undefined` to mean nothing is selected and `[]` to mean the bucket root itself (e.g. the Organization/public root) is selected as the destination — `[]` is a distinct, valid selection, not a "deselected" state. Matching the file manager's own folder-tree pattern (`useDialFileManager.ts`'s root `DialFile` node), the file manager's `FolderDestinationTree` SHALL represent the bucket root as a real top-level tree node (`rootLabel` prop, default `'Organization'`) wrapping the rest of the tree as its children, selectable and expandable the same way as any folder — not as a control rendered outside the tree.
 
 The root node SHALL always render expanded so its children remain visible without an extra interaction.
 
@@ -55,7 +55,7 @@ i18n keys: `CatalogI18nKeys.PublishFolderSearchPlaceholder`, `CatalogI18nKeys.Pu
 - **THEN** the filter resumes and the no-results empty state is shown again
 
 ### Requirement: Folders are displayed in name order
-`PublishFoldersTree` SHALL order folders by name at every level of the tree before converting them to `DialFile[]`, using a case-insensitive, digit-aware comparison (`localeCompare` with `sensitivity: 'base'` and `numeric: true`), so `"Report 2"` precedes `"Report 10"`. Ordering is a display concern owned by the tree: hosts MAY pass `items` in any order (backend listing order, lazily merged children, locally created folders appended at the end) and the rendered order SHALL be the same either way.
+The file manager's `FolderDestinationTree` SHALL order folders by name at every level of the tree before converting them to `DialFile[]`, using a case-insensitive, digit-aware comparison (`localeCompare` with `sensitivity: 'base'` and `numeric: true`), so `"Report 2"` precedes `"Report 10"`. Ordering is a display concern owned by the tree: hosts MAY pass `items` in any order (backend listing order, lazily merged children, locally created folders appended at the end) and the rendered order SHALL be the same either way.
 
 #### Scenario: Backend returns folders in an arbitrary order
 - **WHEN** the host passes folder nodes in listing order
@@ -66,11 +66,11 @@ i18n keys: `CatalogI18nKeys.PublishFolderSearchPlaceholder`, `CatalogI18nKeys.Pu
 - **THEN** the folder is rendered in its name-ordered position among its siblings, not appended to the end of the list
 
 ### Requirement: Inline folder creation via the file-manager tree
-Creating a new folder SHALL use `DialFoldersTree`'s built-in inline create-folder row (`onCreateFolderSave`, `onCreateFolderCancel`, `createdFolderPath`) instead of the bespoke picker's custom create row. `PublishFoldersTree` SHALL pass the target parent folder path through `createdFolderPath` and SHALL NOT insert a synthetic new-folder node into `items`; `DialFoldersTree` owns the temporary editable row beneath that parent. On save, the app-level `onCreatePublishFolder` callback SHALL be invoked with the parent path and new folder name; the new folder SHALL be merged into the in-memory tree and auto-selected immediately.
+Creating a new folder SHALL use `DialFoldersTree`'s built-in inline create-folder row (`onCreateFolderSave`, `onCreateFolderCancel`, `createdFolderPath`) instead of the bespoke picker's custom create row. The file manager's `FolderDestinationTree` SHALL pass the target parent folder path through `createdFolderPath` and SHALL NOT insert a synthetic new-folder node into `items`; `DialFoldersTree` owns the temporary editable row beneath that parent. On save, the app-level `onCreatePublishFolder` callback SHALL be invoked with the parent path and new folder name; the new folder SHALL be merged into the in-memory tree and auto-selected immediately.
 
 `onCreatePublishFolder` (`usePublishFolders` in `libs/chat-hooks`, surfaced to the app through `apps/chat/src/hooks/publish/usePublishFolders.ts`) SHALL NOT call the backend folder-creation endpoint. The folder exists only in the client-side tree until the user actually submits Publish, at which point the real publish request writes to the nested `folderPath`; DIAL Core storage creates any missing path segments implicitly, the same way writing a file to a new prefix does. This avoids leaving an orphaned empty folder on the backend when the user picks a new-folder name and then cancels or navigates away without publishing — unlike `useDialFileManager`'s "New folder" action (File Manager), which does create a real, immediately-persisted folder resource, since that flow's whole purpose is managing folders as first-class content.
 
-Pressing the inline row's "Cancel" button SHALL discard the new folder: `onCreatePublishFolder` is not called and nothing is added to the tree or selected. `DialFoldersTree`'s inline editor (`useEditableItem` in `@epam/ai-dial-ui-kit`) commits a press outside the editor, so the press on that button, and the blur raised when the editor is then removed, reach `onCreateFolderSave` before the button's click is handled. `PublishFoldersTree` therefore flags a pointer press on its own Cancel button with a capture-phase listener on `document` registered on mount, ahead of the editor's, and ignores `onCreateFolderSave` while the flag is set. The flag is cleared when the next creation starts. This is a host-side workaround for the editor's commit-on-outside-press behavior rather than a `DialFoldersTree` capability.
+Pressing the inline row's "Cancel" button SHALL discard the new folder: `onCreatePublishFolder` is not called and nothing is added to the tree or selected. `DialFoldersTree`'s inline editor (`useEditableItem` in `@epam/ai-dial-ui-kit`) commits a press outside the editor, so the press on that button, and the blur raised when the editor is then removed, reach `onCreateFolderSave` before the button's click is handled. The file manager's `FolderDestinationTree` therefore flags a pointer press on its own Cancel button with a capture-phase listener on `document` registered on mount, ahead of the editor's, and ignores `onCreateFolderSave` while the flag is set. The flag is cleared when the next creation starts. This is a host-side workaround for the editor's commit-on-outside-press behavior rather than a `DialFoldersTree` capability.
 
 #### Scenario: User creates a new folder under the selected parent
 - **WHEN** the user confirms a new folder name in the inline create row
@@ -92,7 +92,7 @@ Pressing the inline row's "Cancel" button SHALL discard the new folder: `onCreat
 - **THEN** no folder was ever created on the backend — nothing to roll back or clean up
 
 ### Requirement: Destinations already published to stay available in the tree
-Publishing creates a DIAL Core publication *request*, so a destination folder picked during publish is not a listable resource in the Organization/public files bucket the tree is built from (and never becomes one, since approved publications land in the resource type's own public namespace). `usePublishFolders` SHALL therefore expose `rememberPublishFolder(folderPath: string[])`, handing each used destination's path key to the host through `onRememberedFolderKeysChange`, which the app wrapper persists to `localStorage` under `StorageKey.PublishDestinationFolders` (most recent first, deduplicated, capped at 50 entries; the bucket root — an empty path — is not stored), and SHALL merge every remembered path into `folderItems` via `mergeFolderPaths`, creating any missing ancestor node and never duplicating a folder the public bucket already lists. Both publish hosts (`PublishConversationPanelContainer` and `CatalogView`) SHALL call it from their `onPublishSuccess` handler, so only destinations of a publish that actually succeeded are remembered.
+Publishing creates a DIAL Core publication *request*, so a destination folder picked during publish is not a listable resource in the Organization/public files bucket the tree is built from (and never becomes one, since approved publications land in the resource type's own public namespace). `usePublishFolders` SHALL therefore expose `rememberPublishFolder(folderPath: string[])`, handing each used destination's path key to the host through `onRememberedFolderKeysChange`, which the app wrapper persists to `localStorage` under `StorageKey.PublishDestinationFolders` (most recent first, deduplicated, capped at 50 entries; the bucket root — an empty path — is not stored), and SHALL merge every remembered path into `folderItems` via `mergeFolderPaths`, creating any missing ancestor node and never duplicating a folder the public bucket already lists. When the host passes `canPublishTo`, a remembered destination it refuses SHALL be left out of the merge (DIAL Core no longer lists a folder the user lost access to), and SHALL return once the rule allows it again; the stored list itself is not changed. Both publish hosts (`PublishConversationPanelContainer` and `CatalogView`) SHALL call it from their `onPublishSuccess` handler, so only destinations of a publish that actually succeeded are remembered.
 
 #### Scenario: User publishes a second item to a folder created during the first publish
 - **GIVEN** the user created a folder in the publish panel and published an item to it
@@ -103,8 +103,20 @@ Publishing creates a DIAL Core publication *request*, so a destination folder pi
 - **WHEN** `onPublish` rejects
 - **THEN** the destination is not remembered
 
+### Requirement: No folder creation under the Organization root in the chat app
+Organization folders, org units and the folders inside them included, are managed in DIAL Admin. The chat app's publish panels (catalog, conversation, project) and the Save panel SHALL pass `FolderDestinationTree` a `canCreateFolderIn` that is `false` for every Organization destination — `rootKey` `''` in a publish tree and `SaveDestinationRoot.Organization` in the Save tree — whatever the `features.orgUnitsEnabled` flag and the org-unit status. The tree then offers neither the trailing "Create new folder" button nor the "Add child"/"Add sibling" context-menu items there. The rule lives in `useOrgUnitFolderGuards` (`apps/chat/src/hooks/publish/useOrgUnitFolderGuards.ts`); the Personal root of the Save tree keeps folder creation.
+
+#### Scenario: User opens the publish destination tree
+- **GIVEN** `Acme/Risk` is an org unit
+- **WHEN** the user opens the Publish panel
+- **THEN** the destination tree shows no "Create new folder" button, and no folder row — the root, `Acme`, `Acme/Risk` or a folder inside it — offers "Add child" or "Add sibling"
+
+#### Scenario: User opens the Save panel
+- **WHEN** the user opens the Save panel of a resource editor
+- **THEN** folder creation is offered under the Personal root only
+
 ### Requirement: Per-row "Add sibling" / "Add child" folder creation
-In addition to the trailing "Create new folder" button, `PublishFoldersTree` SHALL expose a per-row context menu (`DialFoldersTree`'s `getContextMenuItems` prop) with two actions: "Add child" (creates the new folder inside the clicked folder) and "Add sibling" (creates the new folder as a sibling of the clicked folder, one level up). This mirrors the file manager's own "Add sibling"/"Add child" folder-creation actions (`useFolderCreation`'s `startTreeSiblingFolderCreation`/`startTreeChildFolderCreation` internal to `@epam/ai-dial-react-file-manager`'s `FileManager`, not exported from the package) — reimplemented against the tree's public context-menu API rather than importing the internal hook. "Add sibling" SHALL be omitted for the root node, which has no parent to create a sibling under. Both actions resolve a unique default name and validate exactly like the trailing button (see the two requirements above) — there is no separate code path.
+In addition to the trailing "Create new folder" button, the file manager's `FolderDestinationTree` SHALL expose a per-row context menu (`DialFoldersTree`'s `getContextMenuItems` prop) with two actions: "Add child" (creates the new folder inside the clicked folder) and "Add sibling" (creates the new folder as a sibling of the clicked folder, one level up). This mirrors the file manager's own "Add sibling"/"Add child" folder-creation actions (`useFolderCreation`'s `startTreeSiblingFolderCreation`/`startTreeChildFolderCreation` internal to `@epam/ai-dial-react-file-manager`'s `FileManager`, not exported from the package) — reimplemented against the tree's public context-menu API rather than importing the internal hook. "Add sibling" SHALL be omitted for the root node, which has no parent to create a sibling under. Both actions resolve a unique default name and validate exactly like the trailing button (see the two requirements above) — there is no separate code path.
 
 #### Scenario: User adds a child folder via the context menu
 - **WHEN** the user opens the context menu on a folder row and selects "Add child"
@@ -119,7 +131,7 @@ In addition to the trailing "Create new folder" button, `PublishFoldersTree` SHA
 - **THEN** only "Add child" is offered — "Add sibling" is not, since the root has no parent
 
 ### Requirement: Inline folder creation validates the name client-side
-Before invoking `onCreatePublishFolder`, `PublishFoldersTree` SHALL validate the confirmed name via `validateFolderName` (exported from `@epam/ai-dial-publish-panel`, relocated from `libs/catalog/src/utils/publish-folder-tree.ts`) and reject: an empty (post-trim) name, a name containing `..` or any of the forbidden characters `/ \ : ; , = { } &  "`, a name duplicating a sibling folder (case-insensitive), and a name equal to its parent folder's name (case-insensitive; a root has no parent name, so a top-level folder may share the root label). This mirrors the backend's `IsValidFilePath` path-traversal rule so an invalid destination is rejected in the UI instead of only failing the network request. The same validator SHALL be wired as `DialFoldersTree`'s `onRenameValidate` prop, which the file-manager tree also invokes for the create-folder row, so the input shows an inline error and blocks Save while invalid.
+Before invoking `onCreatePublishFolder`, the file manager's `FolderDestinationTree` SHALL validate the confirmed name with its own built-in folder-name rules (`PublishPanel` passes no `onValidateFolderName`; `validateFolderName`, still exported from `@epam/ai-dial-publish-panel`, is not on this path) and reject: an empty (post-trim) name, a name containing `..` or any of the forbidden characters `/ \ : ; , = { } &  "`, a name duplicating a sibling folder (case-insensitive), and a name equal to its parent folder's name (case-insensitive; a root has no parent name, so a top-level folder may share the root label). This mirrors the backend's `IsValidFilePath` path-traversal rule so an invalid destination is rejected in the UI instead of only failing the network request. The same validator SHALL be wired as `DialFoldersTree`'s `onRenameValidate` prop, which the file-manager tree also invokes for the create-folder row, so the input shows an inline error and blocks Save while invalid.
 
 #### Scenario: User enters a path-traversal or forbidden-character folder name
 - **WHEN** the user types `../EscapeFolder` (or any name containing `..` or a forbidden character) into the inline create row and confirms
@@ -232,54 +244,13 @@ Accessibility: the submit-error callout SHALL use `role="alert"`.
 - **WHEN** `libs/catalog/src/components/Details/DetailsPanel.tsx` is inspected
 - **THEN** it imports `PublishPanel` from `@epam/ai-dial-publish-panel` and passes `resource={{ title, version, type, iconUrl }}`, and no `item: CatalogItem` prop is passed to `PublishPanel`
 
-### Requirement: Catalog publish flow wires the shared access-rules editor and includes rules in the publish request
-
-`DetailsPanel`'s `usePublishFlow` instance SHALL supply `rules`/`setRules` to its inline `PublishPanel` render via the `rules`/`onRulesChange` props, together with `ruleSourceOptions`. `ruleSourceOptions` is threaded down from `CatalogProps.ruleSourceOptions?: string[]` through `Catalog` and `DetailsPanelProps`, the same way `publishFolderItems`/`publishLabels` are, and `DetailsPanel` defaults it to an empty list when absent. `CatalogView` supplies it from `useAppConfig().config.publicationFilterSources`.
-
-A host MAY opt out of the section with `CatalogProps.hidePublishAccessRules?: boolean` (default `false`, threaded `Catalog` → `DetailsPanel` → `DetailsPublishContent`, the same way `hideCreateButton` is). When it is set, `DetailsPublishContent` SHALL NOT pass `rules`/`onRulesChange` to `PublishPanel`, so the section and its "Add rule" control are not rendered. The publish flow still owns `rules`: when `onFetchExistingRules` is supplied it keeps pre-filling them for the selected folder, and `onPublish` receives them unchanged (an empty array when none were fetched), so publishing without the section never drops a folder's existing rules.
-
-`CatalogView` SHALL pass `handlePublish` from the app hook `useCatalogPublishing` (`apps/chat/src/hooks/useCatalogPublishing/useCatalogPublishing.ts`) as `onPublish`. Its signature is `(item, folderPath, rules, author, publishCredentials)`; it SHALL map `rules` through `toPublishRuleDto` and forward them to `publishCatalogEntity`, which includes them in the request body sent to `POST /api/v1/catalog/{entityType}/{entityId}/publish` (see `catalog-publish-api`).
-
-#### Scenario: Rules entered in the details panel reach the publish call
-- **GIVEN** the user has added one rule (`source: 'title'`, `function: 'EQUAL'`, `targets: ['Internal Tools']`) and selected a destination folder for an application
-- **WHEN** the user clicks Publish
-- **THEN** `publishCatalogEntity` is called with a request body whose `rules` array contains exactly that one rule
-
-#### Scenario: No rules added sends an empty array
-- **GIVEN** the user has not added any rules
-- **WHEN** the user clicks Publish for a toolset
-- **THEN** `publishCatalogEntity` is called with `rules: []`, identical to today's behavior
-
-#### Scenario: Hidden access rules render no section and still publish
-- **GIVEN** the host sets `hidePublishAccessRules`
-- **WHEN** the Publish sub-view opens in `DetailsPanel`
-- **THEN** no "Allow access if all match" section or "Add rule" control is rendered
-- **AND** after the user selects a folder and clicks Publish, `onPublish` is called with the rules `onFetchExistingRules` resolved for that folder, or `[]` when none were resolved
-
-#### Scenario: Same rules section appears for applications and toolsets
-- **WHEN** the Publish sub-view opens inside `DetailsPanel` for an Application and, separately, for a Toolset
-- **THEN** the same access-rules section renders identically in both cases, since `PublishPanel` has no entity-type-specific branching for this section
-
-### Requirement: Selecting a destination folder pre-fills the rules editor with that folder's existing rules
-
-`DetailsPanel`'s `usePublishFlow` instance SHALL be supplied an `onFetchExistingRules` option — a thin call to the same `apps/chat/src/server-api/publish-rules.api.ts`'s `getPublishRules(folderPath)` used by the conversation flow — passed down through `CatalogProps` from `CatalogView` (or supplied directly by `DetailsPanel` if threading through `Catalog` is unnecessary; decided at implementation time, matching however `onCreatePublishFolder` is currently threaded). For applications and toolsets, choosing a destination folder replaces the rules editor's contents with that folder's already-configured rules (or empties it, if none).
-
-#### Scenario: Selecting a folder with prior rules pre-fills the editor for an application
-- **GIVEN** the user opens the Publish sub-view for an application and selects a destination folder that already has a configured rule
-- **WHEN** the lookup resolves
-- **THEN** the rules editor shows that existing rule as a chip, without the user having entered it
-
-#### Scenario: A rules-lookup failure does not block the catalog publish flow
-- **GIVEN** the user selects a destination folder for a toolset and the rules lookup fails
-- **THEN** folder selection, manual rule entry, and the Publish submit action all remain fully usable; only the pre-fill did not occur
-
 ### Requirement: Catalog publish panel offers an editable author pre-filled with the publisher's name
 
 The catalog publish sub-view SHALL show the shared publish panel's author field, pre-filled with the signed-in user's display name, and SHALL send the submitted value with the publish request so it becomes the published entity's **Hosted by** value.
 
-State ownership: `DetailsPanel`'s existing `usePublishFlow` instance owns `author`/`setAuthor` (see `publish-panel-library`) and supplies them to its inline `PublishPanel` render via the new required `author`/`onAuthorChange` props, threaded the same way `rules`/`onRulesChange` already are.
+State ownership: `DetailsPanel`'s existing `usePublishFlow` instance owns `author`/`setAuthor` (see `publish-panel-library`) and supplies them to its inline `PublishPanel` render via the new required `author`/`onAuthorChange` props, threaded the same way `hidePublishAuthor` is.
 
-A host that collects the author elsewhere MAY opt out of the field with `CatalogProps.hidePublishAuthor?: boolean` (default `false`, threaded `Catalog` → `DetailsPanel` → `DetailsPublishContent`, the same way `hideCreateButton` is). When it is set, `DetailsPublishContent` SHALL NOT pass `author`/`onAuthorChange` to `PublishPanel`, so the field is not rendered, and `onPublish` receives `publishDefaultAuthor` (or an empty string) as its author argument. `pg-chat` sets both `hidePublishAuthor` and `hidePublishAccessRules` and does not pass `publishDefaultAuthor`, so its publish requests carry no `author` and the backend's session-derived fallback applies.
+A host that collects the author elsewhere MAY opt out of the field with `CatalogProps.hidePublishAuthor?: boolean` (default `false`, threaded `Catalog` → `DetailsPanel` → `DetailsPublishContent`, the same way `hideCreateButton` is). When it is set, `DetailsPublishContent` SHALL NOT pass `author`/`onAuthorChange` to `PublishPanel`, so the field is not rendered, and `onPublish` receives `publishDefaultAuthor` (or an empty string) as its author argument. `pg-chat` sets `hidePublishAuthor` and does not pass `publishDefaultAuthor`, so its publish requests carry no `author` and the backend's session-derived fallback applies.
 
 Prefill is host-resolved, not lib-resolved. `CatalogProps` and `DetailsPanelProps` (`libs/catalog/src/models/item-details-props.ts`) SHALL gain `publishDefaultAuthor?: string`, threaded `CatalogView` → `Catalog` → `DetailsPanel` → `usePublishFlow`'s `defaultAuthor` option, exactly as `publishFolderItems`/`publishLabels` already are. `CatalogView` SHALL resolve the value from `useUserProfile()`'s `displayName`. Neither `libs/catalog` nor `libs/publish-panel` reads `UserContext`, OIDC claims, or i18n for it, per AGENTS.md §Library isolation; `publishDefaultAuthor` is the app-level adapter contract that carries the host's session knowledge across the boundary.
 
@@ -515,7 +486,7 @@ i18n keys: `publish.dependenciesTitle`, `publish.dependenciesDescription`, `publ
 
 #### Scenario: Schema app saved by a direct write into an org unit
 - **WHEN** the committed destination is a unit folder the user may write to, and the app has form values
-- **THEN** the panel lists the private dependencies of those values and the rules editor stays hidden
+- **THEN** the panel lists the private dependencies of those values and no access-rules editor renders
 
 #### Scenario: Personal destination
 - **WHEN** the committed destination is under the Personal root
@@ -549,11 +520,11 @@ i18n keys: `publish.dependenciesTitle`, `publish.dependenciesDescription`, `publ
 ### Requirement: The catalog Publish panel writes directly into a unit folder the user may approve
 `DetailsPanel`'s publish flow SHALL receive from the host `canPublishDirectlyTo(item, folderPath, dependencies)` (backed by `useOrgUnitsContext` and the entity's namespace; `useDetailsPublish` adapts it to the flow's `canPublishDirectlyTo(folderPath)` and passes the loaded dependency list), `getPublishDirectUnavailableNote(item, folderPath, dependencies)` for the information note, and `onPublishDirectly(item, folderPath)`. When the selected folder satisfies `canPublishDirectlyTo`, submit SHALL call `onPublishDirectly`, which the host implements with the generated client's `copyCatalogEntityToOrgUnit` sending `{ folderPath, version }` with the item's version (no `version` for an unversioned type), and SHALL NOT call `onPublish`. Otherwise submit calls `onPublish` as before. The org-unit rights load and refresh when the panel becomes active, as they do today for the folder guards. `isPublishVisible` and the entity-type gate are unchanged: the panel is still offered for the user's own source item only.
 
-For a direct destination the panel SHALL hide the access rules editor and SHALL NOT fetch the folder's existing rules, SHALL hide the author field and the credentials checkbox, and SHALL show one neutral line (`catalog.publish.directCredentialsNote`) for a toolset that would otherwise offer credentials. The item's publish-history marker is ignored for a direct destination (a direct write leaves no history), a credentials choice made on an earlier request folder is cleared on entering a direct one, and the rules of an earlier request folder are neither sent nor shown; moving back to a request folder loads that folder's rules again. The submit button keeps its label. The dependencies section keeps its source (`getPublishDependencies`, DIAL Core, no iframe special case) and its wording; when the user would otherwise write directly but lacks `write` on the namespace of a listed dependency, the folder stays usable, submit files a publication request, and the panel shows an information note (`catalog.publish.directUnavailableDependencies`) naming the missing types and saying a request is sent instead of a direct save. The direct path is chosen only after the dependency list has settled (success or failure): the panel shows the request layout while the list loads and switches at most once, to direct, after it settles. A failed dependency read leaves an empty list, so direct is offered and the server's namespace check is the backstop. The taken-name check SHALL be the existing `onCheckTargetExists` with the item's version: it asks the path the direct copy writes, and a `409` of the copy SHALL be recognised by `isTargetTakenError` so the same callout shows.
+For a direct destination the panel SHALL hide the author field and the credentials checkbox, and SHALL show one neutral line (`catalog.publish.directCredentialsNote`) for a toolset that would otherwise offer credentials. The item's publish-history marker is ignored for a direct destination (a direct write leaves no history), a credentials choice made on an earlier request folder is cleared on entering a direct one. The submit button keeps its label. The dependencies section keeps its source (`getPublishDependencies`, DIAL Core, no iframe special case) and its wording; when the user would otherwise write directly but lacks `write` on the namespace of a listed dependency, the folder stays usable, submit files a publication request, and the panel shows a note (`catalog.publish.directUnavailableDependencies`) naming the missing types and saying a request is sent instead of a direct save. The same holds for an application whose listed dependencies include a folder of files when the user is not a DIAL admin: the folder stays usable, submit files a publication request, and the panel shows the note `catalog.publish.directUnavailableFolder`, saying a direct save is not possible because the application uses a folder of files. A DIAL admin is unaffected by it. When both reasons apply, the folder note is shown. Either note is the host's `directUnavailableNote`, which `PublishPanel` renders as the continuation of the text of the admin-approval callout (one callout), or as a callout of its own when another callout kind is shown. The direct path is chosen only after the dependency list has settled (success or failure): the panel shows the request layout while the list loads and switches at most once, to direct, after it settles. A failed dependency read leaves an empty list, so direct is offered and the server's namespace check and folder-reference check are the backstop. The taken-name check SHALL be the existing `onCheckTargetExists` with the item's version: it asks the path the direct copy writes, and a `409` of the copy SHALL be recognised by `isTargetTakenError` so the same callout shows.
 
-On success the host SHALL report a save into the folder (not "publish requested") with the Save panel's `resourceSavePanel.savedToFolder` text shown as a success notification, and keep the folder in the recent publish folders; like every other publish path it SHALL NOT refetch the catalog. On failure the panel SHALL stay open with the error announced assertively and submit enabled for a retry, which completes the copy and reuses what exists.
+On success the host SHALL report a save into the folder (not "publish requested") with the Save panel's `resourceSavePanel.savedToFolder` text shown as a success notification, and keep the folder in the recent publish folders; like every other publish path it SHALL NOT refetch the catalog. On failure the panel SHALL stay open with the error announced assertively and submit enabled for a retry, which completes the copy and reuses what exists. The server's `folderReferenceNeedsRequest` refusal, which can reach the panel only when the dependency read failed, is such a failure: it is shown as an error and the panel does not file the request by itself; the user chooses again.
 
-New strings: `catalog.publish.directCredentialsNote` and `catalog.publish.directUnavailableDependencies`; success and failure reuse the Save panel's `resourceSavePanel.savedToFolder` and the existing publish error notification. A missing `publications` right never disables a folder: the panel falls back to the request, so it has no reason string. RTL: no new directional UI. The feature stays gated by `features.orgUnitsEnabled`; with the flag off the panel never takes the direct path.
+New strings: `catalog.publish.directCredentialsNote`, `catalog.publish.directUnavailableDependencies` and `catalog.publish.directUnavailableFolder`; success and failure reuse the Save panel's `resourceSavePanel.savedToFolder` and the existing publish error notification. A missing `publications` right never disables a folder: the panel falls back to the request, so it has no reason string. RTL: no new directional UI. The feature stays gated by `features.orgUnitsEnabled`; with the flag off the panel never takes the direct path.
 
 #### Scenario: Approver publishes directly
 - **WHEN** the user holds the approval right in the unit and publishes their application to `Delivery/Teams`
@@ -565,7 +536,7 @@ New strings: `catalog.publish.directCredentialsNote` and `catalog.publish.direct
 
 #### Scenario: Direct destination hides publication-only controls
 - **WHEN** the selected folder is a direct destination
-- **THEN** the rules editor, the author field and the credentials checkbox are not rendered and no existing-rules fetch is made
+- **THEN** the author field and the credentials checkbox are not rendered
 
 #### Scenario: Taken name
 - **WHEN** the path the copy would write already exists
@@ -578,3 +549,81 @@ New strings: `catalog.publish.directCredentialsNote` and `catalog.publish.direct
 #### Scenario: Mid-copy failure
 - **WHEN** a dependency copy fails
 - **THEN** the panel stays open with the error and submit enabled, and submitting again completes the copy
+
+#### Scenario: Folder reference, regular user
+- **GIVEN** a user who holds the approval right in the unit but is not a DIAL admin, and an application whose dependencies include a folder of files
+- **WHEN** they select `Delivery/Teams`
+- **THEN** the panel shows the `directUnavailableFolder` note, submit calls `onPublish` and a publication request is created
+
+#### Scenario: Folder reference, DIAL admin
+- **WHEN** a DIAL admin publishes the same application to a unit folder
+- **THEN** `onPublishDirectly` is called and no note is shown
+
+### Requirement: The catalog and project publish panels pre-check the target in the selected folder
+
+The catalog publish panel (applications, toolsets, prompts, skills) and the project publish panel SHALL supply `usePublishFlow` an `onCheckTargetExists` that calls the target-check endpoint of the publish API with the item's entity type and id, the selected folder and, for applications and toolsets, the item's version. The panel has no version field of its own: the version is the saved resource's, so the user resolves a collision by renaming or re-versioning the resource itself, not in the panel. When the folder is selected, the panel SHALL ask; while the request runs Publish SHALL be disabled; when the target is taken the panel SHALL show a warning callout under the destination row and keep Publish disabled; when the check fails Publish SHALL stay enabled. If the item's version changes while a folder is selected, the check SHALL run again. The conversation publish panel is not changed.
+
+The callout text SHALL say that a resource with this name already exists in the folder and tell the user to rename it or choose another folder. For applications and toolsets it SHALL also tell the user to change the version. Prompts, skills and projects have no version, so their text SHALL NOT mention one. Each text SHALL be a translation key of its own.
+
+#### Scenario: Another author's agent holds the name and version
+- **GIVEN** another author already published an agent with the same name and version to folder `F`
+- **WHEN** the user selects `F` in the publish panel
+- **THEN** the callout says the agent name and version are taken and to rename it, change its version or choose another folder, and Publish is disabled
+
+#### Scenario: Item version changes while the panel is open
+- **GIVEN** the callout is shown for the item's version `1.0.0`
+- **WHEN** the item's version changes to one that is free in the folder
+- **THEN** the check runs again, the callout disappears and Publish is enabled
+
+#### Scenario: A prompt or skill holds the name
+- **GIVEN** another author's prompt with the same name is in the selected folder
+- **WHEN** the user selects the folder
+- **THEN** the callout tells the user to rename it or choose another folder and does not mention a version
+
+#### Scenario: A project holds the name
+- **GIVEN** another author's project with the same name is in the selected folder
+- **WHEN** the user selects the folder in the project publish panel
+- **THEN** the same callout without a version part is shown and Publish is disabled
+
+#### Scenario: Check in flight
+- **WHEN** the user selects a folder and the check has not answered yet
+- **THEN** Publish is disabled until it answers
+
+#### Scenario: Check fails
+- **WHEN** the target-check request fails
+- **THEN** no callout is shown and Publish stays enabled
+
+#### Scenario: Freshly created folder is not checked
+- **WHEN** the user creates a new folder in the panel and selects it
+- **THEN** no check request is sent
+
+### Requirement: A publish rejected as target-exists explains how to resolve it
+
+When the publish endpoint answers `409` with `code: "target-exists"`, the catalog and project publish flows SHALL treat it as a taken target: the panel SHALL show the same callout as after the pre-check instead of the generic "Publishing failed. Please try again." callout, and the error notification SHALL carry the same text instead of Core's raw message. The notification text SHALL follow the same version/no-version split as the callout.
+
+Any other publish failure SHALL keep the generic callout and the existing notification behaviour.
+
+#### Scenario: Taken target found only on submit
+- **GIVEN** the pre-check answered that the target is free (for example the copy is hidden from the user, or another publication landed in between)
+- **WHEN** the user submits and the endpoint answers `409` `target-exists`
+- **THEN** the panel shows the target-taken callout, the notification tells the user to rename it (or change its version) or choose another folder, and the raw Core message is not shown
+
+#### Scenario: Other failures are unchanged
+- **WHEN** the publish endpoint answers `502`
+- **THEN** the generic submit-error callout and the existing notification are shown
+
+### Requirement: The catalog Details publish panel passes the Versions history section through
+
+For an application or a toolset, the catalog Details publish panel (`DetailsPublishContent` in `libs/catalog`, which renders `PublishPanel` inside `DetailsPanel`) SHALL accept the Versions history props as resolved data and callbacks (rows, labels, colors, loading and error flags, a retry callback) and SHALL forward them to `PublishPanel` unchanged, so the section appears at the bottom of the panel as in the mockups. The catalog lib SHALL NOT import `@epam/ai-dial-chat-hooks`, call an API client or build the rows; the host builds them with the history hook (`CatalogView` in `apps/chat`). The panel and `Catalog` also accept `onPublishOpenChange(isOpen, item)`, called with `true` and the open item when the publish sub-view opens and with `false` when it closes or the panel unmounts, so the host builds the history for that item and loads statuses only while the sub-view is open. When the host passes no history props, the panel SHALL render exactly as it does today. The section SHALL NOT add a version input to the publish panel: publishing still uses the saved version.
+
+#### Scenario: Application publish panel shows the section
+- **WHEN** the user opens Publish for an application from its catalog details and the host supplies history rows
+- **THEN** a Versions history section is the last section of the publish panel
+
+#### Scenario: Host passes no history props
+- **WHEN** the host omits the history props
+- **THEN** the publish panel renders as before, without the section
+
+#### Scenario: Publishing still uses the saved version
+- **WHEN** the user publishes with the section visible
+- **THEN** the saved version is published and no version field is offered

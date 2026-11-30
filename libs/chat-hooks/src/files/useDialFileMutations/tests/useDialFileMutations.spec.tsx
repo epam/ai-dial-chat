@@ -205,8 +205,9 @@ describe('useDialFileMutations', () => {
         forbiddenSymbolsRegExp: /[:]/,
       });
 
+      let isCreated: boolean | undefined;
       await act(async () => {
-        await result.current.onCreateFolder(
+        isCreated = await result.current.onCreateFolder(
           uploadItem('reports:2026'),
           '/My files/reports:2026',
           'file-1',
@@ -214,6 +215,7 @@ describe('useDialFileMutations', () => {
       });
 
       expect(filesApi.createFolder).not.toHaveBeenCalled();
+      expect(isCreated).toBe(false);
     });
 
     it('does not call createFolder for an empty name', async () => {
@@ -295,13 +297,16 @@ describe('useDialFileMutations', () => {
         folderId: `${BUCKET}:files/${BUCKET}/reports/`,
       });
 
+      let isCreated: boolean | undefined;
       await act(async () => {
-        await result.current.onCreateFolder(
+        isCreated = await result.current.onCreateFolder(
           uploadItem('reports'),
           '/My files/reports',
           'file-4',
         );
       });
+
+      expect(isCreated).toBe(true);
 
       expect(filesApi.createFolder).toHaveBeenCalledWith({
         bucket: BUCKET,
@@ -390,14 +395,16 @@ describe('useDialFileMutations', () => {
       });
       vi.mocked(filesApi.createFolder).mockRejectedValue(new Error('failed'));
 
+      let isCreated: boolean | undefined;
       await act(async () => {
-        await result.current.onCreateFolder(
+        isCreated = await result.current.onCreateFolder(
           uploadItem('reports'),
           '/My files/reports',
           'file-7',
         );
       });
 
+      expect(isCreated).toBe(false);
       expect(onNotification).toHaveBeenCalledWith({
         variant: NotificationVariant.Error,
         reason: FileManagerNotificationReason.FolderCreateFailed,
@@ -1747,20 +1754,29 @@ describe('useDialFileMutations', () => {
         return result.current.folderPath;
       };
 
-      it('navigates to root when an ancestor of the browsed folder is deleted', async () => {
+      it.each([
+        [
+          'navigates to root when an ancestor of the browsed folder is deleted',
+          { folderPath: 'a/b/', deletedUrl: '/My files/a/', expected: '' },
+        ],
+        [
+          'navigates to the parent of the deleted ancestor when it is nested',
+          {
+            folderPath: 'x/a/b/c/',
+            deletedUrl: '/My files/x/a/',
+            expected: 'x/',
+          },
+        ],
+        [
+          'navigates to the parent when the browsed folder itself is deleted',
+          { folderPath: 'a/b/', deletedUrl: '/My files/a/b/', expected: 'a/' },
+        ],
+      ])('%s', async (_name, { folderPath, deletedUrl, expected }) => {
         await expect(
-          deleteAndGetFolderPath('a/b/', [
-            { sourceUrl: '/My files/a/', nodeType: DialFileNodeType.FOLDER },
+          deleteAndGetFolderPath(folderPath, [
+            { sourceUrl: deletedUrl, nodeType: DialFileNodeType.FOLDER },
           ]),
-        ).resolves.toBe('');
-      });
-
-      it('navigates to the parent of the deleted ancestor when it is nested', async () => {
-        await expect(
-          deleteAndGetFolderPath('x/a/b/c/', [
-            { sourceUrl: '/My files/x/a/', nodeType: DialFileNodeType.FOLDER },
-          ]),
-        ).resolves.toBe('x/');
+        ).resolves.toBe(expected);
       });
 
       it('navigates above the outermost deleted folder when several contain the browsed folder', async () => {
@@ -1770,14 +1786,6 @@ describe('useDialFileMutations', () => {
             { sourceUrl: '/My files/a/', nodeType: DialFileNodeType.FOLDER },
           ]),
         ).resolves.toBe('');
-      });
-
-      it('navigates to the parent when the browsed folder itself is deleted', async () => {
-        await expect(
-          deleteAndGetFolderPath('a/b/', [
-            { sourceUrl: '/My files/a/b/', nodeType: DialFileNodeType.FOLDER },
-          ]),
-        ).resolves.toBe('a/');
       });
 
       it('keeps the browsed folder when an unrelated folder is deleted', async () => {

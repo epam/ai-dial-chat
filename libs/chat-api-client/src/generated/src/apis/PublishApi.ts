@@ -16,11 +16,11 @@ import * as runtime from '../runtime';
 import type {
   ApplicationValuesDependenciesRequestDto,
   CopyCatalogEntityToOrgUnitDto,
+  OrgUnitCopyErrorDto,
   PublishCatalogEntityDto,
   PublishConflictDto,
   PublishHistoryEntryDto,
   PublishResultDto,
-  PublishRulesResultDto,
   PublishTargetCheckDto,
   ResourceDependenciesResultDto,
   ResourceIdResponseDto,
@@ -67,10 +67,6 @@ export interface GetCatalogVersionStatusesRequest {
   entityId: string;
 }
 
-export interface GetPublishRulesRequest {
-  folderPath: string;
-}
-
 export interface PublishCatalogEntityRequest {
   entityType: PublishCatalogEntityEntityTypeEnum;
   entityId: string;
@@ -88,7 +84,7 @@ export interface UnpublishCatalogEntityRequest {
  */
 export class PublishApi extends runtime.BaseAPI {
   /**
-   * Copies a catalog entity of the caller\'s own bucket into `folderPath` of the public bucket under the same name (or, when `version` is given, under the name a publication of that version would use), by proxying DIAL Core\'s resource copy. No publication request is created: DIAL Core decides whether the caller may write into the folder and applies its per-type rules to the copy, and its 403 and 409 are returned as they are. Applications, toolsets, prompts and skills are supported; other types answer 400. A target that already exists answers 409: the copy never overwrites. An application is copied together with its first-level private dependencies (in the caller\'s own bucket, written under a `.{application}.deps` folder next to it) and its uploaded icon, and refers to the copies; a dependency already copied is reused, and an icon that cannot be copied is dropped from the shared copy. A `publications` right is not checked here: DIAL Core does not enforce it on a copy. Before the first copy the caller must hold `write` in the folder\'s org unit on the namespace of the application and of every dependency to copy, otherwise the answer is 403 naming the missing namespaces and nothing is written. Answers 403 while the `features.orgUnitsEnabled` flag is off.
+   * Copies a catalog entity of the caller\'s own bucket into `folderPath` of the public bucket under the same name (or, when `version` is given, under the name a publication of that version would use), by proxying DIAL Core\'s resource copy. No publication request is created: DIAL Core decides whether the caller may write into the folder and applies its per-type rules to the copy, and its 403 and 409 are returned as they are. Applications, toolsets, prompts and skills are supported; other types answer 400. A target that already exists answers 409: the copy never overwrites. An application is copied together with its first-level private dependencies (in the caller\'s own bucket, written under a `.{application}.deps` folder next to it) and its uploaded icon, and refers to the copies; a dependency already copied is reused, and an icon that cannot be copied is dropped from the shared copy. A `publications` right is not checked here: DIAL Core does not enforce it on a copy. Before the first copy the caller must hold `write` in the folder\'s org unit on the namespace of the application and of every dependency to copy, otherwise the answer is 403 naming the missing namespaces and nothing is written. An application that refers to a folder of files, or whose application dependency to be copied does, is written only for a DIAL admin, because DIAL Core copies such an application only for one; every other caller gets 422 with `code` `folderReferenceNeedsRequest` and nothing is written, and has to use a publication request. Answers 403 while the `features.orgUnitsEnabled` flag is off.
    * Copy an own catalog entity into an org-unit folder
    */
   async copyCatalogEntityToOrgUnitRaw(
@@ -156,7 +152,7 @@ export class PublishApi extends runtime.BaseAPI {
   }
 
   /**
-   * Copies a catalog entity of the caller\'s own bucket into `folderPath` of the public bucket under the same name (or, when `version` is given, under the name a publication of that version would use), by proxying DIAL Core\'s resource copy. No publication request is created: DIAL Core decides whether the caller may write into the folder and applies its per-type rules to the copy, and its 403 and 409 are returned as they are. Applications, toolsets, prompts and skills are supported; other types answer 400. A target that already exists answers 409: the copy never overwrites. An application is copied together with its first-level private dependencies (in the caller\'s own bucket, written under a `.{application}.deps` folder next to it) and its uploaded icon, and refers to the copies; a dependency already copied is reused, and an icon that cannot be copied is dropped from the shared copy. A `publications` right is not checked here: DIAL Core does not enforce it on a copy. Before the first copy the caller must hold `write` in the folder\'s org unit on the namespace of the application and of every dependency to copy, otherwise the answer is 403 naming the missing namespaces and nothing is written. Answers 403 while the `features.orgUnitsEnabled` flag is off.
+   * Copies a catalog entity of the caller\'s own bucket into `folderPath` of the public bucket under the same name (or, when `version` is given, under the name a publication of that version would use), by proxying DIAL Core\'s resource copy. No publication request is created: DIAL Core decides whether the caller may write into the folder and applies its per-type rules to the copy, and its 403 and 409 are returned as they are. Applications, toolsets, prompts and skills are supported; other types answer 400. A target that already exists answers 409: the copy never overwrites. An application is copied together with its first-level private dependencies (in the caller\'s own bucket, written under a `.{application}.deps` folder next to it) and its uploaded icon, and refers to the copies; a dependency already copied is reused, and an icon that cannot be copied is dropped from the shared copy. A `publications` right is not checked here: DIAL Core does not enforce it on a copy. Before the first copy the caller must hold `write` in the folder\'s org unit on the namespace of the application and of every dependency to copy, otherwise the answer is 403 naming the missing namespaces and nothing is written. An application that refers to a folder of files, or whose application dependency to be copied does, is written only for a DIAL admin, because DIAL Core copies such an application only for one; every other caller gets 422 with `code` `folderReferenceNeedsRequest` and nothing is written, and has to use a publication request. Answers 403 while the `features.orgUnitsEnabled` flag is off.
    * Copy an own catalog entity into an org-unit folder
    */
   async copyCatalogEntityToOrgUnit(
@@ -605,68 +601,6 @@ export class PublishApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<Array<VersionStatusEntryDto>> {
     const response = await this.getCatalogVersionStatusesRaw(
-      requestParameters,
-      initOverrides,
-    );
-    return await response.value();
-  }
-
-  /**
-   * Returns the exact requested folder\'s own access-restriction rules by proxying DIAL Core\'s `getPublicationRules` — ancestor-folder rules in the underlying response are discarded, never returned.
-   * Get a destination folder\'s already-configured access rules
-   */
-  async getPublishRulesRaw(
-    requestParameters: GetPublishRulesRequest,
-    initOverrides?: RequestInit | runtime.InitOverrideFunction,
-  ): Promise<runtime.ApiResponse<PublishRulesResultDto>> {
-    if (requestParameters['folderPath'] == null) {
-      throw new runtime.RequiredError(
-        'folderPath',
-        'Required parameter "folderPath" was null or undefined when calling getPublishRules().',
-      );
-    }
-
-    const queryParameters: runtime.HTTPQuery = {};
-
-    if (requestParameters['folderPath'] != null) {
-      queryParameters['folderPath'] = requestParameters['folderPath'];
-    }
-
-    const headerParameters: runtime.HTTPHeaders = {};
-
-    if (this.configuration && this.configuration.accessToken) {
-      const token = this.configuration.accessToken;
-      const tokenString = await token('bearer', []);
-
-      if (tokenString) {
-        headerParameters['Authorization'] = `Bearer ${tokenString}`;
-      }
-    }
-
-    let urlPath = `/api/v1/publish/rules`;
-
-    const response = await this.request(
-      {
-        path: urlPath,
-        method: 'GET',
-        headers: headerParameters,
-        query: queryParameters,
-      },
-      initOverrides,
-    );
-
-    return new runtime.JSONApiResponse<PublishRulesResultDto>(response);
-  }
-
-  /**
-   * Returns the exact requested folder\'s own access-restriction rules by proxying DIAL Core\'s `getPublicationRules` — ancestor-folder rules in the underlying response are discarded, never returned.
-   * Get a destination folder\'s already-configured access rules
-   */
-  async getPublishRules(
-    requestParameters: GetPublishRulesRequest,
-    initOverrides?: RequestInit | runtime.InitOverrideFunction,
-  ): Promise<PublishRulesResultDto> {
-    const response = await this.getPublishRulesRaw(
       requestParameters,
       initOverrides,
     );

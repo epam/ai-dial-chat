@@ -89,11 +89,27 @@ describe('managed configuration environment', () => {
     );
   });
 
-  it('requires a mapping outside off mode', () => {
-    expectFailure(
-      { ...MANAGED, MANAGED_CONFIG_INSTANCES: '' },
-      'MANAGED_CONFIG_INSTANCES is required',
-    );
+  it.each([
+    [
+      'requires a mapping outside off mode',
+      { instances: '', message: 'MANAGED_CONFIG_INSTANCES is required' },
+    ],
+    [
+      'rejects mapping both the legacy and the current identifier',
+      {
+        instances: 'chat-ui=chat-dev,ai-dial-chat=chat-prod',
+        message: 'maps an application identifier twice',
+      },
+    ],
+    [
+      'rejects a malformed pair',
+      {
+        instances: 'Chat_UI=chat-dev',
+        message: 'Each MANAGED_CONFIG_INSTANCES entry must be appId=instanceId',
+      },
+    ],
+  ])('%s', (_name, { instances, message }) => {
+    expectFailure({ ...MANAGED, MANAGED_CONFIG_INSTANCES: instances }, message);
   });
 
   it('rejects a mapping for an identifier the deployment does not serve', () => {
@@ -145,23 +161,6 @@ describe('managed configuration environment', () => {
     ]);
   });
 
-  it('rejects mapping both the legacy and the current identifier', () => {
-    expectFailure(
-      {
-        ...MANAGED,
-        MANAGED_CONFIG_INSTANCES: 'chat-ui=chat-dev,ai-dial-chat=chat-prod',
-      },
-      'maps an application identifier twice',
-    );
-  });
-
-  it('rejects a malformed pair', () => {
-    expectFailure(
-      { ...MANAGED, MANAGED_CONFIG_INSTANCES: 'Chat_UI=chat-dev' },
-      'Each MANAGED_CONFIG_INSTANCES entry must be appId=instanceId',
-    );
-  });
-
   it('accepts and ignores active keys outside active mode, so the mode alone rolls back', () => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     for (const mode of ['off', 'shadow']) {
@@ -208,22 +207,42 @@ describe('managed configuration environment', () => {
     ).not.toThrow();
   });
 
-  /* Schema 1.1.0 manages the tour, the announcements and the celebrations;
-   * these keys follow in schema 1.2.0. */
-  it.each([
-    'welcomeScreen.description',
-    'usageLimits.spendingLimitsMode',
-    'features.usageLimitsControl',
-  ])('rejects the eligible but unmanaged key %s in the active list', (key) => {
-    expectFailure(
-      {
+  it('accepts the dev list plus the 1.2.0 keys and feature', () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    expect(() =>
+      validate({
         ...MANAGED,
         MANAGED_CONFIG_MODE: 'active',
-        MANAGED_CONFIG_ACTIVE_KEYS: `onboarding.hints,${key}`,
-      },
-      `MANAGED_CONFIG_ACTIVE_KEYS lists "${key}", which is not a managed key`,
-    );
+        MANAGED_CONFIG_ACTIVE_KEYS: [
+          'onboarding.hints',
+          'announcement.title',
+          'announcement.description',
+          'announcement.items',
+          'ui.activeEventId',
+          'welcomeScreen.description',
+          'fileManager.availableTabs',
+          'usageLimits.warningThresholdPercent',
+          'usageLimits.spendingLimitsMode',
+          'features.usageLimitsControl',
+        ].join(','),
+      }),
+    ).not.toThrow();
   });
+
+  /* Schema 1.2.0 manages neither key; both follow in a later version. */
+  it.each(['mcpApps.theme', 'features.projectsEnabled'])(
+    'rejects the eligible but unmanaged key %s in the active list',
+    (key) => {
+      expectFailure(
+        {
+          ...MANAGED,
+          MANAGED_CONFIG_MODE: 'active',
+          MANAGED_CONFIG_ACTIVE_KEYS: `onboarding.hints,${key}`,
+        },
+        `MANAGED_CONFIG_ACTIVE_KEYS lists "${key}", which is not a managed key`,
+      );
+    },
+  );
 
   describe('celebration delivery group', () => {
     const DELIVERY = [

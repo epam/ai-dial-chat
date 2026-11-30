@@ -1,52 +1,79 @@
 import { describe, expect, it } from 'vitest';
+import { DIAL_STORED_FILE_NAME_MAX_BYTES } from '../../common/validators/dial-entity-name.validator';
 import {
+  buildNewConversation,
   buildRenamedConversationPath,
   getConversationTitleFromName,
   getConversationName,
+  getConversationTitleMaxBytes,
   isApplicationDeploymentPath,
   prepareEntityName,
 } from '../utils/conversation.utils';
 
+const utf8Bytes = (value: string): number => Buffer.byteLength(value, 'utf8');
+
+/* The first message from the "Filename too long" report: 220 ASCII characters. */
+const LONG_FIRST_MESSAGE =
+  'Show the outstanding amount of general government debt securities for every reporting country in the euro area broken down by fixed-rate variable-rate and inflation-linked instruments for the last four quarters in euro';
+
 describe('conversation naming helpers', () => {
   describe('prepareEntityName', () => {
-    it('should return empty string when prompt is undefined', () => {
-      const result = prepareEntityName(undefined);
-      expect(result).toBe('');
-    });
-
-    it('should return empty string when prompt is empty', () => {
-      const result = prepareEntityName('');
-      expect(result).toBe('');
-    });
-
-    it('should return the first line of a multiline prompt', () => {
-      const result = prepareEntityName('First line\nSecond line');
-      expect(result).toBe('First line');
-    });
-
-    it('should handle Windows line endings (\\r\\n)', () => {
-      const result = prepareEntityName('First line\r\nSecond line');
-      expect(result).toBe('First line');
-    });
-
-    it('should handle Mac line endings (\\r)', () => {
-      const result = prepareEntityName('First line\rSecond line');
-      expect(result).toBe('First line');
-    });
-
-    it('should trim whitespace', () => {
-      const result = prepareEntityName('  Hello world  ');
-      expect(result).toBe('Hello world');
-    });
-
-    it('should remove trailing dots rejected by DIAL Core resource names', () => {
-      const result = prepareEntityName('Hello world.');
-      expect(result).toBe('Hello world');
-    });
-
-    it('should trim whitespace left after removing trailing dots', () => {
-      const result = prepareEntityName('Hello world .');
-      expect(result).toBe('Hello world');
+    it.each([
+      [
+        'should return empty string when prompt is undefined',
+        { prompt: undefined, expected: '' },
+      ],
+      [
+        'should return empty string when prompt is empty',
+        { prompt: '', expected: '' },
+      ],
+      [
+        'should return the first line of a multiline prompt',
+        { prompt: 'First line\nSecond line', expected: 'First line' },
+      ],
+      [
+        'should handle Windows line endings (\\r\\n)',
+        { prompt: 'First line\r\nSecond line', expected: 'First line' },
+      ],
+      [
+        'should handle Mac line endings (\\r)',
+        { prompt: 'First line\rSecond line', expected: 'First line' },
+      ],
+      [
+        'should trim whitespace',
+        { prompt: '  Hello world  ', expected: 'Hello world' },
+      ],
+      [
+        'should remove trailing dots rejected by DIAL Core resource names',
+        { prompt: 'Hello world.', expected: 'Hello world' },
+      ],
+      [
+        'should trim whitespace left after removing trailing dots',
+        { prompt: 'Hello world .', expected: 'Hello world' },
+      ],
+      [
+        'should filter out empty lines and use first non-empty line',
+        { prompt: '\n\nHello world\nAnother line', expected: 'Hello world' },
+      ],
+      [
+        'should strip null bytes',
+        { prompt: 'Hello\u0000world', expected: 'Hello world' },
+      ],
+      [
+        'should strip Unicode bidi override characters',
+        { prompt: 'Hello‮world', expected: 'Hello world' },
+      ],
+      [
+        'should strip Unicode bidi embedding codepoints',
+        { prompt: '‪Hello‬world‫', expected: 'Hello world' },
+      ],
+      [
+        'should strip Unicode bidi isolate codepoints',
+        { prompt: '⁦Hello⁩world', expected: 'Hello world' },
+      ],
+    ])('%s', (_name, { prompt, expected }) => {
+      const result = prepareEntityName(prompt);
+      expect(result).toBe(expected);
     });
 
     it('should truncate ASCII input to 255 UTF-8 bytes', () => {
@@ -68,29 +95,17 @@ describe('conversation naming helpers', () => {
       expect(result).toBe('a'.repeat(254));
     });
 
-    it('should filter out empty lines and use first non-empty line', () => {
-      const result = prepareEntityName('\n\nHello world\nAnother line');
-      expect(result).toBe('Hello world');
+    it('truncates to a smaller byte limit when one is given', () => {
+      expect(prepareEntityName('a'.repeat(300), 100)).toBe('a'.repeat(100));
     });
 
-    it('should strip null bytes', () => {
-      const result = prepareEntityName('Hello\u0000world');
-      expect(result).toBe('Hello world');
+    it('truncates multi-byte input to a given limit on a character boundary', () => {
+      // 33 × 3 = 99 bytes; a 34th '日' would make 102
+      expect(prepareEntityName('日'.repeat(100), 100)).toBe('日'.repeat(33));
     });
 
-    it('should strip Unicode bidi override characters', () => {
-      const result = prepareEntityName('Hello\u202Eworld');
-      expect(result).toBe('Hello world');
-    });
-
-    it('should strip Unicode bidi embedding codepoints', () => {
-      const result = prepareEntityName('\u202AHello\u202Cworld\u202B');
-      expect(result).toBe('Hello world');
-    });
-
-    it('should strip Unicode bidi isolate codepoints', () => {
-      const result = prepareEntityName('\u2066Hello\u2069world');
-      expect(result).toBe('Hello world');
+    it('returns an empty title for a zero byte limit', () => {
+      expect(prepareEntityName('Hello', 0)).toBe('');
     });
 
     it('should strip every character DIAL Core rejects in a resource name', () => {
@@ -134,37 +149,129 @@ describe('conversation naming helpers', () => {
   });
 
   describe('getConversationName', () => {
-    it('should use prompt if provided', () => {
-      const result = getConversationName('Default Name', 'Custom prompt');
-      expect(result).toBe('Custom prompt');
+    it.each([
+      [
+        'should use prompt if provided',
+        {
+          defaultName: 'Default Name',
+          prompt: 'Custom prompt',
+          expected: 'Custom prompt',
+        },
+      ],
+      [
+        'should use defaultName if prompt is not provided',
+        {
+          defaultName: 'Default Name',
+          prompt: undefined,
+          expected: 'Default Name',
+        },
+      ],
+      [
+        'should use defaultName if prompt contains only whitespace',
+        {
+          defaultName: 'Default Name',
+          prompt: '   \n ',
+          expected: 'Default Name',
+        },
+      ],
+      [
+        'should use defaultName if prompt contains only dots',
+        {
+          defaultName: 'Default Name',
+          prompt: '...',
+          expected: 'Default Name',
+        },
+      ],
+      [
+        'should apply name cleaning to defaultName when prompt is not provided',
+        {
+          defaultName: 'Default :Name;',
+          prompt: undefined,
+          expected: 'Default  Name',
+        },
+      ],
+      [
+        'should apply name cleaning to prompt when provided',
+        {
+          defaultName: 'Default Name',
+          prompt: 'Custom :prompt; with "special" chars',
+          expected: 'Custom  prompt  with  special  chars',
+        },
+      ],
+    ])('%s', (_name, { defaultName, prompt, expected }) => {
+      const result = getConversationName(defaultName, prompt);
+      expect(result).toBe(expected);
     });
 
-    it('should use defaultName if prompt is not provided', () => {
-      const result = getConversationName('Default Name');
-      expect(result).toBe('Default Name');
+    it('applies the byte limit to the prompt and to the default name', () => {
+      expect(getConversationName('New chat', 'Hello world', 5)).toBe('Hello');
+      expect(getConversationName('New chat', '', 3)).toBe('New');
     });
+  });
 
-    it('should use defaultName if prompt contains only whitespace', () => {
-      const result = getConversationName('Default Name', '   \n ');
-      expect(result).toBe('Default Name');
-    });
-
-    it('should use defaultName if prompt contains only dots', () => {
-      const result = getConversationName('Default Name', '...');
-      expect(result).toBe('Default Name');
-    });
-
-    it('should apply name cleaning to defaultName when prompt is not provided', () => {
-      const result = getConversationName('Default :Name;');
-      expect(result).toBe('Default  Name');
-    });
-
-    it('should apply name cleaning to prompt when provided', () => {
-      const result = getConversationName(
-        'Default Name',
-        'Custom :prompt; with "special" chars',
+  describe('getConversationTitleMaxBytes', () => {
+    it('leaves room for the deployment key, both separators and the UUID', () => {
+      expect(getConversationTitleMaxBytes('gpt-4o-mini1')).toBe(
+        DIAL_STORED_FILE_NAME_MAX_BYTES - 12 - 4 - 36,
       );
-      expect(result).toBe('Custom  prompt  with  special  chars');
+    });
+
+    it('counts the deployment key in UTF-8 bytes', () => {
+      expect(getConversationTitleMaxBytes('модель')).toBe(
+        DIAL_STORED_FILE_NAME_MAX_BYTES - 12 - 4 - 36,
+      );
+    });
+
+    it('never returns a negative budget', () => {
+      expect(getConversationTitleMaxBytes('a'.repeat(500))).toBe(0);
+    });
+  });
+
+  describe('buildNewConversation file name length', () => {
+    const build = (firstMessage: string, deploymentId: string) =>
+      buildNewConversation({
+        firstMessage,
+        deploymentId,
+        folderId: 'bucket',
+        toId: (fileName) => `bucket/${fileName}`,
+      });
+
+    it.each([
+      ['the reported long ASCII message', LONG_FIRST_MESSAGE],
+      ['a 300-byte ASCII message', 'a'.repeat(300)],
+      ['a long Cyrillic message', 'я'.repeat(200)],
+      ['a long emoji message', '👋🏽'.repeat(100)],
+    ])(
+      'keeps the file name of %s within the stored file name limit',
+      (_label, firstMessage) => {
+        const { fileName, conversation } = build(firstMessage, 'gpt-4o-mini1');
+
+        expect(utf8Bytes(fileName)).toBeLessThanOrEqual(
+          DIAL_STORED_FILE_NAME_MAX_BYTES,
+        );
+        expect(fileName).toBe(
+          `gpt-4o-mini1__${conversation.name}__${conversation.messages[0].id}`,
+        );
+        expect(conversation.messages[0].content).toBe(firstMessage);
+      },
+    );
+
+    it('keeps a short title whole', () => {
+      expect(build('What is AI?', 'gpt-4o').conversation.name).toBe(
+        'What is AI?',
+      );
+    });
+
+    it('counts only the last segment of an application deployment id', () => {
+      const deploymentId = 'applications/catalog/support-bot__1.0.0';
+      const { fileName, conversation } = build('a'.repeat(300), deploymentId);
+      const lastSegment = fileName.slice(fileName.lastIndexOf('/') + 1);
+
+      expect(fileName.startsWith('applications/catalog/')).toBe(true);
+      expect(utf8Bytes(lastSegment)).toBe(DIAL_STORED_FILE_NAME_MAX_BYTES);
+      expect(conversation.name).toBe(
+        'a'.repeat(getConversationTitleMaxBytes('support-bot__1.0.0')),
+      );
     });
   });
 

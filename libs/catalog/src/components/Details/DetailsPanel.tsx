@@ -13,7 +13,6 @@ import {
   CATALOG_PUBLISH_ALLOWS_REPLACE,
   defaultCredentialsManagementTitle,
   EMPTY_PUBLISH_FOLDERS,
-  EMPTY_RULE_SOURCE_OPTIONS,
   getDetailsPanelCssVars,
 } from '../../utils/details-panel';
 import { getCatalogDetailsTabs } from '../../utils/details-tabs';
@@ -55,6 +54,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
   onPublishExpandedPathsChange,
   publishLoadingPaths,
   getPublishDisabledReason,
+  canCreatePublishFolderIn,
   hasPublishWriteAccess,
   publishDefaultAuthor,
   onPublish,
@@ -63,9 +63,6 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
   onCreatePublishFolder,
   publishLabels,
   hidePublishAuthor = false,
-  hidePublishAccessRules = false,
-  ruleSourceOptions = EMPTY_RULE_SOURCE_OPTIONS,
-  onFetchExistingRules,
   onCheckTargetExists,
   isTargetTakenError,
   canPublishDirectlyTo,
@@ -82,6 +79,8 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
   onLoadContentFilePreview,
   renderContentFilePreview,
   renderContentFileTree,
+  renderDetailsIdentity,
+  renderAboutFooter,
   renderCredentials,
   onDelete,
   onUnshare,
@@ -146,7 +145,6 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
     onPublishSuccess,
     onPublishError,
     onCreatePublishFolder,
-    onFetchExistingRules,
     onCheckTargetExists,
     isTargetTakenError,
     canPublishDirectlyTo,
@@ -425,9 +423,8 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
             onPublishExpandedPathsChange={onPublishExpandedPathsChange}
             publishLoadingPaths={publishLoadingPaths}
             getPublishDisabledReason={getPublishDisabledReason}
+            canCreatePublishFolderIn={canCreatePublishFolderIn}
             hidePublishAuthor={hidePublishAuthor}
-            hidePublishAccessRules={hidePublishAccessRules}
-            ruleSourceOptions={ruleSourceOptions}
             publishLabels={publishLabels}
             resolvePublishDependenciesLabels={resolvePublishDependenciesLabels}
             resolvePublishApprovalLabels={resolvePublishApprovalLabels}
@@ -439,6 +436,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
           <>
             <Header
               item={item}
+              renderDetailsIdentity={renderDetailsIdentity}
               onUseInChat={onUseInChat}
               isPrimaryActionVisible={isPrimaryActionVisible}
               onShare={onShare}
@@ -502,6 +500,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
               isDetailsLoading={isDetailsLoading}
               contentFile={contentFile}
               renderContentFileTree={renderContentFileTree}
+              renderAboutFooter={renderAboutFooter}
               texts={texts}
               detailsStyles={detailsStyles}
               limitsFooterNote={limitsFooterNote}

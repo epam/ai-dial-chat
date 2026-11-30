@@ -267,47 +267,6 @@ The old `GET /api/v1/config` endpoint SHALL be removed in the same PR that intro
 
 ---
 
-### Requirement: client-config exposes publicationFilterSources
-
-`GET /api/v1/client-config` SHALL include an additional `visibility='client'` key under `config`: `publicationFilterSources: string[]` (sourced from `EnvironmentVariables.PUBLICATION_FILTER_SOURCES` via the `publish.publicationFilterSources` registry entry, default `['title', 'role', 'dial_roles']`) — added to the same cached response `client-config-endpoint` already returns, with no change to the endpoint's existing path, query parameters, authorization (none required), or cache key/TTL.
-
-`ClientConfigResponseDto.config` (`apps/chat-api/src/app-config/dto/client-config-response.dto.ts`) SHALL add an `@ApiProperty` field for `publicationFilterSources: string[]` so the generated `@epam/ai-dial-chat-api-client` types it concretely.
-
-**Generated client impact:** `operationId` `getClientConfig` is unchanged; its response type's `config` property gains `publicationFilterSources: string[]`. Request DTO unchanged. Frontend callers continue to use the normal (non-`Raw`) generated method.
-
-**RTL impact:** None. **i18n impact:** None — values are raw claim/category strings, not localized copy.
-
-#### Scenario: Default sources returned when unconfigured
-
-- **WHEN** `GET /api/v1/client-config?appId=ai-dial-chat` is called and `PUBLICATION_FILTER_SOURCES` is unset
-- **THEN** the response includes `config.publicationFilterSources: ["title", "role", "dial_roles"]`
-
-#### Scenario: Operator-configured sources are returned
-
-- **WHEN** `PUBLICATION_FILTER_SOURCES=roles,department` is set
-- **THEN** the response includes `config.publicationFilterSources: ["roles", "department"]`
-
-#### Scenario: Generated client type includes the new field
-
-- **WHEN** `npm run openapi` is run
-- **THEN** the generated `ClientConfigDto` type (the `config` property of `ClientConfigResponseDto`) includes `publicationFilterSources: string[]`
-
-### Requirement: Frontend AppConfigContext exposes publicationFilterSources with a safe default
-
-`AppConfigContext.tsx`'s `AppConfigState.config` SHALL gain `publicationFilterSources: string[]`, initialized in `INITIAL_STATE` and on fetch failure to a new `DEFAULT_PUBLICATION_FILTER_SOURCES = ['title', 'role', 'dial_roles']` constant (mirroring `DEFAULT_FILE_MANAGER_TABS`'s existing pattern), and populated in `loadConfig` from `response.config?.publicationFilterSources ?? DEFAULT_PUBLICATION_FILTER_SOURCES`. Consumers (`PublishConversationPanelContainer`, `CatalogView`) SHALL read this value via `useAppConfig().config.publicationFilterSources` to populate `ruleSourceOptions`, rather than hardcoding a list.
-
-#### Scenario: Source list is available before the panel opens
-
-- **WHEN** `AppConfigProvider` has resolved its initial fetch
-- **THEN** `useAppConfig().config.publicationFilterSources` reflects the value returned by `GET /api/v1/client-config`
-
-#### Scenario: Config fetch failure still yields a usable default
-
-- **WHEN** `getClientConfig` rejects (network error)
-- **THEN** `useAppConfig().config.publicationFilterSources` remains `DEFAULT_PUBLICATION_FILTER_SOURCES`, so the access-rules source picker is never left with zero options
-
----
-
 ### Requirement: client-config response includes the announcement title and description
 
 `GET /api/v1/client-config` SHALL include `announcementTitle` and `announcementDescription`, both of type `string | null`, in the `config` object of its response, sourced from the `announcement.title` and `announcement.description` registry keys. Each SHALL be `null` when its environment variable is not configured or resolves to a blank string.
@@ -606,6 +565,24 @@ The `ClientConfigResponseDto` response DTO SHALL declare this field with Swagger
 - **WHEN** `WELCOME_SCREEN_DESCRIPTION` is set to `Explore <b>everything</b> DIAL offers`
 - **THEN** the returned `config.welcomeScreenDescription` is the literal string `Explore <b>everything</b> DIAL offers`, unmodified
 
+### Requirement: client-config exposes the skill file count limit
+
+`GET /api/v1/client-config` SHALL return the validated chat-api setting `SKILL_UPLOAD_MAX_FILES` as the positive integer `config.skillUploadMaxFiles`. Its default is 100. The count includes the root `SKILL.md`. The field describes the limit enforced by chat-api independently of DIAL Core's settings.
+
+#### Scenario: Operator raises the file count limit
+
+- **WHEN** chat-api starts with `SKILL_UPLOAD_MAX_FILES=500` and the editor requests client configuration
+- **THEN** the response contains the number `500` in `config.skillUploadMaxFiles`
+
+### Requirement: client-config exposes skill upload byte limits
+
+The endpoint SHALL expose the validated byte limits `SKILL_FILE_UPLOAD_MAX_BYTES` and `SKILL_UPLOAD_MAX_TOTAL_BYTES` as `config.skillFileUploadMaxBytes` and `config.skillUploadMaxTotalBytes`. Both limits are inclusive and include the root manifest.
+
+#### Scenario: Operator raises skill upload sizes
+
+- **WHEN** the per-file limit is 10485760 and the total is 104857600
+- **THEN** the client configuration carries both numbers in bytes
+
 ### Requirement: client-config exposes maxAttachmentFileSizeBytes
 
 `GET /api/v1/client-config` SHALL include an additional `visibility='client'` key under `config`: `maxAttachmentFileSizeBytes: number` (sourced from `EnvironmentVariables.FILE_UPLOAD_MAX_BYTES` via the `attachments.maxFileSizeBytes` registry entry, default `536870912`) — added to the same cached response `client-config-endpoint` already returns, with no change to the endpoint's existing path, query parameters, authorization (none required), or cache key/TTL.
@@ -738,7 +715,7 @@ metrics, or exceptions.
 #### Scenario: Response field set and order are unchanged
 
 - **WHEN** `GET /api/v1/client-config?appId=ai-dial-chat` is called with all providers returning `undefined`
-- **THEN** `Object.keys(response.config)` lists the same fields in the same order as before the refactor, starting with `aiTextRefinementAvailable`, `appVersion`, `activeEventId` and ending with `publicationFilterSources`, `maxAttachmentFileSizeBytes`
+- **THEN** `Object.keys(response.config)` lists the same fields in the same order as before the refactor, starting with `aiTextRefinementAvailable`, `appVersion`, `activeEventId` and ending with `maxAttachmentFileSizeBytes`
 
 #### Scenario: app.version is resolved once, first
 
@@ -849,7 +826,6 @@ GET /api/v1/client-config?appId=ai-dial-chat
 200 OK
 {
   "config": {
-    "publicationFilterSources": ["title", "role", "dial_roles"],
     "additionalContentLocales": ["de", "fr-FR"]
   }
 }
@@ -1095,3 +1071,12 @@ A response to either identifier SHALL be identical and SHALL carry `"appId": "ai
 
 - **WHEN** the mapped instance returns a snapshot whose `appId` is `chat-ui`
 - **THEN** the snapshot is rejected with `identity_mismatch` and the previous snapshot, if any, is kept
+
+### Requirement: Client config publishes the project context count
+
+`GET /api/v1/client-config` SHALL return the positive integer `config.projectContextMaxFiles` from `PROJECT_CONTEXT_MAX_FILES`. The normal generated `getClientConfig` method exposes the optional field for compatibility with older servers. Chat passes the resolved count to the create and edit forms.
+
+#### Scenario: Configured count reaches the editor
+
+- **WHEN** chat-api starts with `PROJECT_CONTEXT_MAX_FILES=500`
+- **THEN** client config reports `projectContextMaxFiles: 500`.

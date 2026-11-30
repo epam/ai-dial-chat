@@ -184,7 +184,7 @@ export const loadNewYear = async () => {
 };
 ```
 
-Add a scene the event does not have with `addCelebrationScenes`. It appends only unknown ids to the scenes and the click pool, never to the secret pool, and merges `labels` under the event's own labels, so a bundled label id always wins. The host decides which ids may be added; it returns the same event when nothing is new:
+Add a scene the event does not have with `addCelebrationScenes`. It appends only unknown ids to the scenes and routes them to the secret pool when listed in the compiled event’s `secretTrigger.externalSceneIds`, otherwise to the click pool, and merges `labels` under the event's own labels, so a bundled label id always wins. The host decides which ids may be added; it returns the same event when nothing is new:
 
 ```ts
 import {
@@ -239,7 +239,7 @@ export const loadAnniversary = async () => {
 };
 ```
 
-`LottieScene` plays one `CelebrationSceneDescriptor` inside the provider's scene layer. It picks the variant matching the most of layout (`isMobile`), direction and color scheme, places a `viewport-stage-v1` stage by `fit` and `align` (`start`/`end` follow the supplied direction, never the document language) or a `composer-anchor-v1` stage on the measured composer (see below), flips a `mirror` scene in RTL, and clones the data before the player gets it. Under reduced motion, for an unsupported scene, or on a failure before playback, it shows the poster `<img alt="">` for `posterDurationMs` without loading the player or the data; after a failure past the first frame it renders nothing. A generated SVG with more than 800 elements counts as a failure before playback.
+`LottieScene` plays one `CelebrationSceneDescriptor` inside the provider's scene layer. It picks the variant matching the most of layout (`isMobile`), direction and color scheme, places a `viewport-stage-v1` stage by `fit` and `align` (`start`/`end` follow the supplied direction, never the document language) or a `composer-anchor-v1` stage on the measured composer (see below), flips a `mirror` scene in RTL, and clones the data before the player gets it. Reduced motion or an unsupported scene uses the poster `<img alt="">` for `posterDurationMs` without requesting the player or animation data. A failure before playback also uses the poster; after a failure past the first frame it renders nothing. History scenes additionally require a safe, readable poster region, as described below. A generated SVG with more than 800 elements counts as a failure before playback.
 
 ```tsx
 import { LottieScene } from '@epam/ai-dial-celebrations/packs';
@@ -288,6 +288,84 @@ export const giftWrappingPlacement: CelebrationComposerAnchorPlacement = {
 };
 ```
 
+#### Authored small button props (`interaction-button-props-v1`)
+
+The [Snow Circus preview](src/stories/SnowCircus.stories.tsx) uses this opt-in capability with `composer-anchor-v1` and `direction: 'none'`. A penguin turns borrowed buttons into snowballs, juggles, plays with a snowman, and returns the buttons. Native JSON/SVG is maintained in Themes under `authoring/snow-circus`; the Storybook fixtures are byte-identical verification copies, not runtime generators. The scene is an addition to the New Year `happy new year` secret pool only when the host admits `new-year/snow-circus` and selects a pack containing it.
+
+One identity root null, `bp-stage`, carries all art. One or two static `bp-reference:N` nulls specify button centers. `bp-weight:N` opacity tracks blend measured center offsets into the stage, keeping character contact and copies together; weights total at most 100. Direct-child `bp-prop:N` nulls declare position/opacity tracks. These metadata tracks share at most 128 ordered linear keys, start at zero and end at the composition out point. `bp:entry:N` and `bp:restore:N` markers require a prop at its reference with weight 100. Copies remain invisible outside their borrowing/fade windows. Optional `bp-drawn:N` layers supply snow clumps when targets are absent; the adapter removes them only for copied targets.
+
+The adapter scans through the existing bounded button discovery and restricts copies to two on desktop, one on mobile, 40 total nodes each, and 20–64 by 20–56 CSS pixels. Focused, disabled, expanded, editable, clipped or transformed/animated targets are excluded. Contact offsets over 400 native horizontal units or 140 vertical units use drawn props. It prepares a private asset copy once, creates no poses and performs no per-frame DOM reads. Copied text never mirrors. The real controls keep their layout, draft and selection; input, pointer/focus, scroll, viewport/target changes, hidden tabs and unmount cancel playback and restore originals. Each prop returns on its own authored clock; reduced motion uses the finite poster without snapshots or a player.
+
+Optional paired identity nulls `bp-bounds:min` and `bp-bounds:max` declare the conservative artwork envelope during contact motion. Both have static finite position corners inside the composition and zero opacity; incomplete, inverted or out-of-stage bounds reject the source. Without them the adapter uses the whole composition rectangle. Button eligibility runs before pair selection and requires that zero displacement and each available prop-slot translation keep the envelope inside the viewport. Nonnegative linear contact weights totaling at most 100 make every blend safe too. Unsafe targets use drawn snow; if even the unshifted envelope cannot fit, the scene uses its poster. This adds no per-frame measurements.
+
+Snow Circus lasts 26 seconds, uses two characters and one player, and caps each variant at 48 layers, 2500 keys, 160 paths/1000 vertices, 500 generated SVG nodes and 512 KiB JSON. Its poster is at most 30 KiB. The actual source is smaller; browser and artistic evidence are separate. Run `npm exec -- nx run @epam/ai-dial-celebrations:test-snow-circus-browser` for the production-player matrix and full mobile profile; outputs are in `tmp/snow-circus/browser`.
+
+The prepared standard `new-year-default@1.5.1` pack adds Snow Circus to all five scenes from Themes `development` pack `1.4.0`, preserving Santa and the polar bears. Its catalog selects the new version. After compatible runtime/assets are released, append `new-year/snow-circus` to the existing `UI_EVENT_EXTERNAL_SCENES` (or managed `ui.celebrationDelivery.externalScenes`) allowlist, retain `UI_EVENT=new-year` and `UI_EVENT_DELIVERY_MODE=prefer-external`, change `UI_EVENT_DELIVERY_REVISION`, redeploy and reload clients. Preserve other admitted scenes/events. Snow Circus and Santa are secret-only: `happy new year` randomly chooses among the four secret scenes. Ordinary gift clicks choose among the other five scenes. There is no per-pack override in host policy. Rollback removes only the new allowlist entry or restores retained catalog version `1.4.0` with a new catalog revision. Local preparation does not establish remote publication or deployment.
+
+#### Following conversation rows (`interaction-history-ladder-v1`)
+
+This capability uses `viewport-stage-v1`, `direction: 'none'` and no second interaction. The adapter maps authored stations into viewport coordinates once; the player does not apply a second contain/cover fit. It mirrors native artwork from the host's logical side and keeps copied DOM text upright.
+
+The asset declares six static reference nulls `hl-anchor:row-0` through `hl-anchor:row-5`, independent `hl-track:actor` / `hl-track:copy` position tracks, and optional rigid `hl-follow:row-N` roots. Contiguous marker streams `hl:actor:row-N` and `hl:copy:row-N` bind their respective keys. Single `hl:entry` / `hl:restore` markers delimit borrowing. The copy enters at its source reference with zero rotation, has fixed scale, and is visible only within the bounded entry/restore fade window. Native times, easing and key counts stay authored.
+
+The optional frame-zero `hl:edge-start` marker selects the logical start of each row (left in LTR), including the inert copy's pivot; assets without it keep the end-edge pivot. Native art mirrors in RTL, while copied text remains upright.
+
+An optional `hl-track:flight` and contiguous `hl:flight:*` windows may bind to `row-5`, `viewport-start` and `viewport-end`. This requires matching static `hl-anchor:viewport-start` / `hl-anchor:viewport-end` references and an invisible `hl-flight-bounds` rectangle in flight-local coordinates, enclosing the vehicle and seated rider. The actor may also bind to `viewport-end`. The adapter maps these points to the actual visible window edges, independently of the safety inset used for resting poses; it checks the full swept flight against protected controls while allowing clipping beyond the window. Times, easing and scale stay authored.
+
+A single optional `hl-if:drawn:top-line:row-0` shape, directly parented to `hl-follow:row-0`, can extend its first path vertex just beyond the visible top. It requires identity transforms, one static open vertical two-vertex path with zero tangents, and one or two strokes of at most 8 px. It has no masks or effects. Only the private endpoint changes; the extended line must clear protected controls.
+
+Six invisible static rectangles `hl-bounds:row-N` bound shared visible art at each station. Optional `hl-drawn-bounds` adds the alternative-only envelope without reserving hidden artwork width against real history headers. `hl-range` declares permitted horizontal drift and vertical gap. `hl-if:drawn` and optional `hl-if:history` layer prefixes choose native branches; the drawn alternative can use rope artwork and does not require cards. Malformed or duplicate slots, parent cycles, reserved names, uncovered keys or invalid transforms fail before copying UI. Preparation removes metadata from a private clone; actual rendered bounds still require browser verification.
+
+The host's existing `historyContainer` / `historyRowLink` anchors supply visible idle rows. Discovery is bounded to 120 links and 24 ancestors. Six distributed stations are chosen from a safe reachable corridor, preferring the lowest usable ending row and then the earliest compatible start. Unsafe leading/trailing rows or excessive gaps do not discard a shorter valid descent. At most 720 station envelopes are cached and 24 candidate copy paths are checked; candidate search does not remeasure the DOM. Focused, expanded, editable, clipped or oversized rows are excluded. At most one inert row is copied: 320×64 CSS px and 80 nodes, including its root. Noninteractive decorative `aria-hidden` descendants and static planar translations on ancestor wrappers are supported. Transforms shared with the viewport scene, including `body`/`html` or a custom portal ancestor, remain unsupported to avoid applying the measured offset twice. Hidden rows/ancestors, accessibility-hidden controls, transforms on the row itself, ancestor scale/rotation/skew/perspective/zoom and active/pending ancestor animations remain ineligible. Its swept translation/rotation bounds must avoid the viewport margins and protected controls. The real node remains in place; its appearance is restored on completion or any cancellation.
+
+Missing, closed, empty or unsafe history uses the complete authored alternative near the composer with zero snapshots. Santa's alternative is a rope descent with a slip, catch and recovery before the gift/phone/rescue ending. The adapter searches safe free regions around the composer and its heading/starters, without opening a sidebar. If no animated route fits, the shared safe-poster path protects the supplied composer and history surfaces. Reduced motion loads no player. If no readable poster fits or its image fails, only the host's existing notification remains. Interaction, content/geometry/anchor changes, scrolling, viewport changes, hidden tabs and host resets cancel immediately; no per-frame host measurement or React update is used.
+
+The [Santa history Storybook preview](src/stories/SantaHistoryDelivery.stories.tsx) contains a 12-second representative descent/catch and a separate unpublished 27-second full story: gifts, failed return climb, phone call, reindeer arrival, boarding and departure. The rope fallback, carried gift sack and centered head are revisions to the previously accepted assets. [Representative provenance](src/test-utils/santa-history-delivery.ts) and [full asset identities](src/test-utils/santa-history-full.ts) pin Themes native JSON/SVG bytes. Artwork/normal-speed acceptance, geometry, resource measurements and publication are separate outcomes; a local fixture does not establish a released pack.
+
+##### Future Santa activation and rollback
+
+After runtime and pack release prerequisites pass, append `new-year/santa-history-delivery` to the deployment's existing `UI_EVENT_EXTERNAL_SCENES`, keeping every existing entry, `UI_EVENT=new-year` and `UI_EVENT_DELIVERY_MODE=prefer-external`. Change `UI_EVENT_DELIVERY_REVISION` and reload/reset clients to adopt delivery changes. Santa joins the existing `happy new year` secret pool. Gift clicks never select Santa; the other click and secret scenes remain available. No Shift-click routing or separate event is introduced.
+
+Declare the new capability at scene level only, so older clients omit Santa while preserving supported scenes. Remove only its allowlist entry and refresh the delivery revision to roll it back. Ordinary-pack publication still requires a separately eligible retained-version retirement; the local preview does not change catalog defaults or immutable assets.
+
+#### Borrowing host buttons (`interaction-cat-borrow-v1`)
+
+A `composer-anchor-v1` scene with `direction: 'none'` may require `interaction-cat-borrow-v1`. After the player and data load, `LottieScene` does the following:
+
+- **Targets.** It measures the composer once, with up to two buttons in it or in the starter list (`anchors.composer`, `anchors.starterList`, `anchors.welcomeRegion`). A button qualifies with at most 60 descendants, 300 × 96 px and 24,000 px², and when it is not focused, editable, disabled, expanded, hidden or clipped. The composer is never copied or moved.
+- **Story.** It picks the asset's `two-prizes`, `one-prize` or `crossing` section from how many buttons the authored push reaches before the viewport edge.
+- **Stations.** It moves the keyframes of the `cat-root` null onto the measured perch, button edges and viewport edges. Each `cat:bind:<anchor>` marker range keeps its authored offset from the matching `anchor:<anchor>` null, mirrored for the measured side, and the `cat-facing` null flips with it. No keyframe is added, and no time or easing changes.
+- **Timing.** It writes a time remap on the `cat-rig` precomposition. The remap selects the section and lets the cat's reaction after a `cat:landing:<n>` marker follow the physical fall, at 0.8–1.25 × speed. A fall outside that range drops the button from the story.
+- **Floor.** It fits the `cat-floor` rectangle under copies that fall to the bottom.
+- **Copies.** It clones the buttons before readiness into an inert, aria-hidden layer beneath the renderer, and starts them on the Lottie clock. Each copy follows its `prize-<n>` track up to `cat:release:<n>`, then falls at 2,000 px/s² onto a starter button or the floor, tilts by at most 12°, rebounds when it is the last one, and fades back at `cat:restore`. Copies only translate and rotate, so copied RTL text stays readable. The original is hidden only between `cat:entry:<n>` and `cat:restore`.
+
+A browser without `Element.prototype.animate`, `ResizeObserver` or `MutationObserver` shows the poster. So does a malformed `cat:` marker or slot. Interaction, scrolling, viewport changes, a hidden tab, a moved or changed button, composer or support, or a change of any of the three anchors ends the scene, and the originals are restored. A failure after the first frame renders nothing.
+
+#### Copying host content along authored tracks (`interaction-copy-track-v1`)
+
+A `composer-anchor-v1` scene with `direction: 'none'` may require `interaction-copy-track-v1`. The asset is authored at reference geometry; the adapter only fits it to the page. After the player and data load, `LottieScene` does the following:
+
+- **Sections.** The asset declares `ct:section:<kind>` markers in priority order: `ledge-card`, `rim-card`, `rim`, `platform` or `rim-word`. The adapter plays the first one whose stage fits the page and whose copy role resolves.
+- **Stages.** `ledge` stands under the bottom starter row, `rim` stands on the composer's upper edge, and `platform` stands below the lowest host content. Each is measured once from `anchors.composer`, `anchors.starterList` and `anchors.welcomeRegion`. The longest span the welcome region allows is chosen between the asset's `anchor:<name>` and `anchor:<name>@min` references, from the maximum down in 8 px steps and then the minimum itself. A root null named `<base>#<kind>[,<kind>…]` gives the named sections their own reference (`anchor:<name>` or `anchor:<name>@min` for `span-start`, `span-end` and `far`), follow-group position (`ct-follow:<anchor>`) or travel (`ct-travel`); follow groups and the `ct-band` stay authored against the base references.
+- **Copy roles.** `starter-card` clones one starter button: at most four are inspected, and a card qualifies within 0.75–1.5 × the reference card's width (and at most 240 px) and 0.95–1.05 × its height, with at most 40 nodes, when it is enabled, idle, untransformed, visible and unclipped. `composer-word` copies the first word of the composer textarea's value or placeholder as an inert span over a cover in the background colour; the textarea is never touched.
+- **Tracks.** Keyframes of the `ct-track:*` nulls are bound to measured anchors (`ct:bind:<anchor>`), stretched between them by each track's own progress (`ct:stretch`), or held where a resting object was put. `ct-follow:<anchor>` groups move rigidly. No keyframe is added, and no time or easing changes. Travel toward −x mirrors the whole stage.
+- **Timing.** One time remap on the `ct-actor` precomposition splices the section's windows (`ct:cut:<kind>` / `ct:fill:<kind>`, equal lengths, so later beats keep their times) and repeats step cycles (`ct:cycle:<n>` over `ct:cycle-window:<n>`) a whole number of times (at most 24 per window) to cover the measured distance while the `ct-travel` null carries the actor. Each cycle's x offsets are scaled to the distance per cycle, so a planted foot stands still.
+- **Copies.** The copy is prepared before readiness beneath the renderer and starts on the Lottie clock. It follows the `ct-track:copy` track and the travel, is visible from `ct:entry`, and fades back to its original at `ct:restore`. Copies only translate and rotate. `ct-if:copy` and `ct-if:no-copy` layers show only when the chosen section has, or has no, copy. A card section's grips fit the `ct-if:copy card-ref` rectangle, the reference card. The `ct-band` rectangle is read in stage units, so its layer and group are never moved, scaled or rotated.
+
+A browser without `Element.prototype.animate`, `ResizeObserver` or `MutationObserver` shows the poster. So does a malformed `ct:` marker or slot (every rule that needs no page is checked before the page is measured, including closed cycles), or a page where no section fits. In every section, with or without a copy, interaction, typing, scrolling, viewport changes, a hidden tab, a moved or changed target, or a change of any of the three anchors ends the scene, and the original is restored. A failure after the first frame renders nothing.
+
+#### Carrying the composer (`interaction-composer-carry-v1`)
+
+This adapter supports a finite horizontal out-and-back story. It requires `composer-anchor-v1`, the top edge and `direction: 'none'`. A pack using it requires a compatible Chat runtime and Themes release that accept `interaction-composer-carry-v1`; publishing an asset alone does not deploy runtime support.
+
+The asset defines a root null named `composer-carry` and a direct-child null named `composer-decoration`. All artwork descends from the carrier. The carrier has identity scale, anchor and rotation, and a keyframed three-dimensional position with zero y/z. Its x values are in 0–1000, with the first and final keyframes at rest. The final keyframe is at the composition's out point. The adapter maps x1000 to a measured offscreen position and applies the same authored timing and easing to an inert copy of the entire composer. The decoration slot's reference width is 520; only that slot is fitted horizontally, preserving character proportions and readable RTL text.
+
+An optional direct-child null named `composer-side` binds its descendants to measured side or corner contacts. It has identity anchor, scale and rotation, and a static position or at most 64 ordered position keyframes within the composition. Positions are three-dimensional: x in −1–1, y in 0–1, and z zero. Relative to the composer's top center, the adapter maps these to `[x × width / (2 × stageScale), y × height / stageScale, 0]`. Thus `[1, 0.5, 0]` selects the right-side midpoint and `[-1, 1, 0]` the lower-left corner. Authored timing and easing remain intact; side changes and character poses stay in the asset. The slot neither resizes nor reframes the copy, and copied RTL text remains unmirrored. Assets without this slot retain their existing placement.
+
+For assets with `composer-side`, the composition height minus `anchorRect.y` declares the artwork's extent below that slot. The lowest measured attachment plus this scaled extent must leave 20 px below the artwork in the viewport. A bottom-docked composer without that room shows the poster before any copy is created.
+
+An eligible composer contains an enabled textarea, has at most 300 nodes, has no expanded popup, and has no transformed ancestor. The live input keeps its draft, focus and selection. Input, pointer interaction, scrolling, focus changes, geometry changes and cancellation remove the copy and restore the original. Unsupported or malformed assets and unsuitable targets show the existing finite poster fallback; reduced motion also uses the poster. The adapter has no manifest parameters or marker namespace.
+
 `StaticTriggerDecoration` is a native `<button type="button">` named by `label` (default `Play celebration` when empty), with an `aria-hidden` image from `imageUrl`. It calls `onActivate` on click, Enter and Space, draws its focus ring in `currentColor` and declares no colors of its own.
 
 ```tsx
@@ -304,7 +382,7 @@ export const Trigger = ({ onActivate }: { onActivate: () => void }) => (
 
 ## Capabilities
 
-`SUPPORTED_CELEBRATION_CAPABILITIES` is the read-only set of capability ids this release implements: `lottie-light-svg-v1`, `viewport-stage-v1`, `composer-anchor-v1`, `interaction-composer-outline-v1`, `static-poster-v1` and `static-trigger-v1`. Any other `interaction-*` id is unsupported. A host keeps only scenes whose `requiredCapabilities` are all in the set:
+`SUPPORTED_CELEBRATION_CAPABILITIES` is the read-only set of capability ids this release implements: `lottie-light-svg-v1`, `viewport-stage-v1`, `composer-anchor-v1`, `interaction-composer-outline-v1`, `interaction-cat-borrow-v1`, `interaction-copy-track-v1`, `interaction-button-props-v1`, `interaction-composer-carry-v1`, `interaction-history-ladder-v1`, `static-poster-v1` and `static-trigger-v1`. Any other `interaction-*` id is unsupported. A host keeps only scenes whose `requiredCapabilities` are all in the set:
 
 ```ts
 import {
@@ -365,7 +443,7 @@ export const halloweenLabels: Partial<HalloweenLabels> = {
 
 ### NewYearScene
 
-`PenguinStar` and `SnowmanDelivery` play on a gift click, picked at random.
+`PenguinStar`, `SnowmanDelivery`, `ElfFireworks` and `CatBauble` play on a gift click, picked at random.
 `GiftWrapping` and `ReindeerTakeoff` form the secret pool for `happy new year`,
 selected without consecutive repeats independently of gift clicks. Snow, confetti
 and sleigh scenes are no longer included.
@@ -374,7 +452,7 @@ and sleigh scenes are no longer included.
 
 From the main entry:
 
-- `CelebrationCapability`: `LottieLightSvgV1`, `ViewportStageV1`, `ComposerAnchorV1`, `InteractionComposerOutlineV1`, `StaticPosterV1`, `StaticTriggerV1`.
+- `CelebrationCapability`: `LottieLightSvgV1`, `ViewportStageV1`, `ComposerAnchorV1`, `InteractionComposerOutlineV1`, `InteractionCatBorrowV1`, `InteractionCopyTrackV1`, `InteractionComposerCarryV1`, `InteractionHistoryLadderV1`, `StaticPosterV1`, `StaticTriggerV1`.
 - `CelebrationDirectionMode`: `None`, `Mirror`, `Variant`.
 - `CelebrationLayout`: `Mobile`, `Desktop`.
 - `CelebrationColorScheme`: `Light`, `Dark`.
@@ -426,7 +504,7 @@ its reversible visual transform is cancelled when playback stops.
 Typing, pointer/focus interaction, scrolling, viewport or target changes,
 hidden tabs, navigation, scene replacement and motion-preference changes stop
 the scene and release its player, listeners, observers and timers. The gift
-picks the penguin or the snowman; the secret phrase picks the elves or reindeer.
+picks the penguin, the snowman, the fireworks elf or the cat; the secret phrase picks the elves or reindeer.
 Hosts can override `penguinStarToastMessage` through existing labels. The scene
 budgets 140 generated SVG artwork nodes, 32 animated properties, 80 keyframes
 per property and 120 KB of composition data. It uses no external assets,
@@ -465,7 +543,7 @@ host.
 Interaction, focus changes, scrolling, viewport or target changes, hidden tabs,
 navigation and motion-preference changes cancel playback and release the player.
 The secret phrase `happy new year` picks the elves or reindeer without
-consecutive repeats; a gift click picks the penguin or the snowman. Hosts can override `giftWrappingToastMessage`
+consecutive repeats; a gift click picks the penguin, the snowman, the fireworks elf or the cat. Hosts can override `giftWrappingToastMessage`
 through the existing New Year labels.
 
 New Year's reindeer takeoff, "Reindeer, Release the Brake!", has a chestnut
@@ -577,6 +655,91 @@ properties (48 on mobile), 128 keyframes per property, 1,300 keyframes in
 total, 170 KB of composition data and 10 snow puffs (4 on mobile). It uses no
 external assets, filters, masks, gradients or per-frame host measurements;
 these limits are not a frame-rate guarantee.
+
+New Year's elf fireworks, "Some Buttons Were Made for Launching", reuses the
+gift-wrapping master elf. He fades in on the composer's upper edge with a sack of
+rockets, sets the sack down and tosses the rockets one by one onto the rim, where
+each lands upright with a wobble. Wondering what could launch them, he looks
+along the rim, walks to the composer's send button, lowers a candy cane, hooks
+an inert visual copy of the button, tugs twice and yanks it over his shoulder
+onto the rim. A press by hand does nothing; he scratches his cap, then jumps on
+the button with both boots. The fuses spark, the rockets fire from the far end
+of the rack and burst across the whole viewport above the composer while he
+cheers with two hops on the squashed button. He hops off, kicks the copy back
+into its exact slot and walks to the last rocket, which only fizzles. He peers
+into it, it fires, and he rides it away holding on; his cap flutters down to the
+rim, the final burst goes off, he falls back beside the cap, shakes off the
+dizziness, puts the cap on, bows and leaves with his sack.
+
+The send button is the composer's inline-end-most button. It is borrowed only
+when it is idle, visible, unfocused, unhovered, untransformed, 24–120 × 24–64 px
+with at most 40 nodes, inside the composer and far enough toward its end, and
+when a cane of at most 200 px reaches its top; a disabled button still qualifies,
+since only its copy moves. Otherwise he pulls a drawn detonator out of the sack
+and the story is the same, without borrowing anything. Without an eligible
+composer that leaves 170 px of headroom (140 px on mobile), the scene shows a
+static elf under one burst. Reduced motion, unsupported browser APIs and player
+failures show the same still. RTL mirrors the rim and the travel but never the
+copied button's text. Mobile keeps the full story with fewer rockets and
+smaller bursts.
+
+One 25.6-second native Lottie SVG composition carries the elf, rockets, bursts
+and props; the provider allows 28.1 seconds. The button copy is an inert,
+`aria-hidden` snapshot driven by WAAPI keyframes generated from the same plan
+and started on the Lottie clock through the session's `onPlaybackStarted`
+callback; only the original's opacity is animated, from the hook until the copy
+is back in its rect, and the original is never clicked, focused or reparented.
+Typing, pointer/focus interaction, scrolling, viewport or target changes, hidden
+tabs, navigation and motion-preference changes stop the scene and release its
+player, copy, listeners, observers and timers. Hosts can override
+`elfFireworksToastMessage` through the New Year labels. The scene budgets one
+player, one button copy, at most 17 layers, 6 rockets with 5 bursts of 12 sparks
+plus an 18-spark finale (4 rockets, 3 × 8 + 12 sparks on mobile) and 220 KB of
+composition data (150 KB on mobile). It uses no external assets, filters, masks,
+gradients or per-frame host measurements; these limits are not a frame-rate
+guarantee.
+
+New Year's cat, "The bauble", stars a grey tabby with a red collar and a gold
+bell. It trots along the composer's upper rim toward a small fir at the rim's
+far end, where one hook hangs empty. Its pupils widen, it wiggles its rear and
+pounces at the lowest bauble, which swings away; it misses, lands forepaws
+first and grooms a paw as if nothing happened. Then it notices the composer's
+model selector, lies on the rim, stretches a foreleg over the edge and flicks
+an inert visual copy of the selector up onto the rim, then swats it. The copy
+slides into the fir's trunk, the fir shakes and leans toward the frozen cat
+(ears flat, tail puffed) and the copy pops onto the empty hook, where it hangs
+like a new ornament. The cat admires it, rears up, takes it in its mouth by the
+same grip near its fir-side end, carries it home, lowers it into its exact
+slot, curls up beside it, stretches and walks off.
+
+The fir stands at the rim end farther from the selector, so the story fits
+wherever the host places it; RTL mirrors the travel and artwork but never the
+copy's text. A selector is borrowed only when it is the first
+`composerModelSelector` element inside the composer: an idle, visible, enabled,
+unexpanded, unfocused, unhovered and untransformed button of 36–140 × 24–44 px
+with at most 40 nodes, short enough to hang clear of the rim and within the
+lying cat's reach (about 44 px below the rim on desktop, 36 px on mobile).
+Otherwise a drawn tangerine plays the same story and nothing is borrowed.
+Without a composer at least 320 px wide (260 px on mobile) with 180 px of
+headroom (150 px on mobile), the scene shows a static cat under the fir with a
+drawn ornament on the hook; reduced motion, unsupported browser APIs and player
+failures show the same still. Mobile keeps the whole story with a smaller cast.
+
+One 23-second native Lottie SVG composition carries the cat, the fir and the
+tangerine; the provider allows 25.5 seconds. The copy is an inert,
+`aria-hidden` snapshot driven by WAAPI keyframes generated from the same plan
+and started on the Lottie clock through the session's `onPlaybackStarted`
+callback; only the original's opacity is animated, from the paw contact until
+the copy is back in its rect, and the original is never clicked, focused or
+reparented. Typing, pointer/focus interaction, scrolling, viewport or target
+changes, hidden tabs, navigation and motion-preference changes stop the scene
+and release its player, copy, listeners, observers and timers. Hosts can
+override `catBaubleToastMessage` through the New Year labels. The scene budgets
+one player, one copy, at most 8 layers, 60 animated properties (48 on mobile),
+1,400 keyframes with 160 per property, 180 KB of composition data (130 KB on
+mobile) and 200 vector groups and shapes. It uses no external assets, filters,
+masks, gradients or per-frame host measurements; these limits are not a
+frame-rate guarantee.
 
 The Halloween portal briefly pulls visual copies of up to two adjacent, visible
 conversation-history rows into its claw, then restores the rows. It never changes

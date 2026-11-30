@@ -32,18 +32,18 @@ import {
 import {
   isCelebrationSceneSupported,
   isPackRendererWithinBudget,
-  prepareAnchoredSceneData,
   preparePackSceneData,
-  requiresComposerOutline,
   resolveVariantPlacement,
   resolvePosterObjectPosition,
+  requiresHistoryLadder,
   type PackScenePreparation,
 } from '../../utils/celebration-pack-scene';
 import {
   resolveStageAlignment,
   selectCelebrationVariant,
 } from '../../utils/celebration-variant';
-import { watchComposer } from '../../utils/composer-watch';
+import { resolvePackSceneAdapter } from '../../utils/pack-scene-adapter';
+import { ComposerCornerPoster } from '../ComposerCornerPoster/ComposerCornerPoster';
 import styles from './LottieScene.module.scss';
 
 /** Props of `LottieScene`. */
@@ -76,24 +76,32 @@ export const LottieScene: FC<LottieSceneProps> = ({
 }) => {
   const { anchors, isMobile } = useCelebrationEnvironment();
   const isReducedMotion = useReducedMotion();
-  const isAnchored =
-    scene.placement.template === CelebrationPlacementTemplate.ComposerAnchorV1;
+  const isHistoryLadder = requiresHistoryLadder(scene);
+  const hasSafePoster = isHistoryLadder;
+  /* Plain viewport scenes have no interaction adapter. */
+  const [adapter] = useState(() => resolvePackSceneAdapter(scene));
   /* Layout, anchors and motion preference are fixed at activation; a change ends the scene. */
-  const [initial] = useState(() => ({ anchors, isMobile, isReducedMotion }));
+  const [initial] = useState(() => ({
+    anchors,
+    isMobile,
+    isReducedMotion,
+    direction: context.direction,
+    colorScheme: context.colorScheme,
+  }));
   const isChanged =
     initial.isMobile !== isMobile ||
     initial.isReducedMotion !== isReducedMotion ||
-    (isAnchored && initial.anchors.composer !== anchors.composer);
-  /* Anchored scenes watch the composer, so they need both observers. */
-  const [hasObservers] = useState(
-    () =>
-      typeof ResizeObserver === 'function' &&
-      typeof MutationObserver === 'function',
-  );
+    initial.direction !== context.direction ||
+    initial.colorScheme !== context.colorScheme ||
+    (adapter?.watchedAnchors.some(
+      (name) => initial.anchors[name] !== anchors[name],
+    ) ??
+      false);
+  const [isAdapterAvailable] = useState(() => adapter?.isAvailable() ?? true);
   /* The variant and its placement are chosen together; a variant that changes
      the template makes the scene unsupported. */
   const [selected] = useState(() => {
-    if (!isCelebrationSceneSupported(scene) || (isAnchored && !hasObservers))
+    if (!isCelebrationSceneSupported(scene) || !isAdapterAvailable)
       return undefined;
     const match = selectCelebrationVariant(scene.variants, {
       ...context,
@@ -122,23 +130,18 @@ export const LottieScene: FC<LottieSceneProps> = ({
         playbackMs: scene.timing.playbackDurationMs,
       },
       /* An anchored preparation is a private copy built for one session. */
-      ownership: isAnchored
+      ownership: adapter
         ? LottieDataOwnership.Transferred
         : LottieDataOwnership.Shared,
       getAnimationData: ({ data }) => data,
       isRendererAccepted: isPackRendererWithinBudget,
-      onAnimationCreated: isAnchored
-        ? ({ preparation, host, addDisposer, cancel }) =>
-            watchComposer({
-              source: preparation.anchor?.source ?? null,
-              host,
-              addDisposer,
-              cancel,
-            })
-        : undefined,
-      onPlaybackStarted: () => setHasPlaybackStarted(true),
+      onAnimationCreated: adapter?.onAnimationCreated,
+      onPlaybackStarted: (started) => {
+        setHasPlaybackStarted(true);
+        adapter?.onPlaybackStarted?.(started);
+      },
     }),
-    [scene.timing, isAnchored],
+    [scene.timing, adapter],
   );
   const animationAssetId = variant?.animationAssetId;
   const loadData = useCallback(
@@ -152,29 +155,33 @@ export const LottieScene: FC<LottieSceneProps> = ({
     enabled: !initial.isReducedMotion && variant !== undefined && !isChanged,
     playback,
     /* Runs after the player and data load, so the composer is measured as it is then. */
-    prepare: (_player, data) =>
-      placement.template === CelebrationPlacementTemplate.ComposerAnchorV1
-        ? prepareAnchoredSceneData(
-            data,
-            placement,
-            initial.anchors.composer,
-            isMirrored,
-            requiresComposerOutline(scene),
-          )
-        : preparePackSceneData(data),
+    prepare: (_player, data) => {
+      if (!adapter) return preparePackSceneData(data);
+      return adapter.prepare(data, placement, {
+        anchors: initial.anchors,
+        isMirrored,
+        isMobile: initial.isMobile,
+        direction: context.direction,
+      });
+    },
     loadData,
   });
 
   useComposerInterrupts(
-    isAnchored &&
+    Boolean(adapter) &&
       !isChanged &&
       (phase === LottieScenePhase.Loading ||
         phase === LottieScenePhase.Prepared),
     cancel,
   );
 
+  useEffect(() => {
+    if (isChanged) cancel();
+  }, [isChanged, cancel]);
+
   const isPoster =
     !isChanged &&
+    (!hasSafePoster || phase !== LottieScenePhase.Ended) &&
     (initial.isReducedMotion ||
       variant === undefined ||
       (phase === LottieScenePhase.Failed && !hasPlaybackStarted));
@@ -209,7 +216,18 @@ export const LottieScene: FC<LottieSceneProps> = ({
 
   if (isChanged) return null;
   if (isPoster) {
-    if (!isPosterVisible) return null;
+    if (!isPosterVisible || !posterUrl) return null;
+    if (hasSafePoster)
+      return (
+        <ComposerCornerPoster
+          src={posterUrl}
+          anchors={anchors}
+          direction={context.direction}
+          isMirrored={isMirrored}
+          protectHistory={isHistoryLadder}
+          onDismiss={cancel}
+        />
+      );
     return (
       <div className={sceneClassName} dir={context.direction} inert>
         <img
@@ -232,7 +250,7 @@ export const LottieScene: FC<LottieSceneProps> = ({
     );
   }
   if (!preparation || phase !== LottieScenePhase.Prepared) return null;
-  if (preparation.anchor)
+  if (preparation.anchor || preparation.isViewportMapped)
     return (
       <div
         ref={hostRef}
@@ -240,7 +258,7 @@ export const LottieScene: FC<LottieSceneProps> = ({
         dir={context.direction}
         inert
         data-celebration-anchor={
-          preparation.anchor.source ? 'composer' : 'stage-anchor'
+          preparation.anchor?.source ? 'composer' : 'stage-anchor'
         }
       />
     );

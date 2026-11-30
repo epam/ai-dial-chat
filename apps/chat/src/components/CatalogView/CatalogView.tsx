@@ -1,6 +1,8 @@
 import {
   Catalog,
   type CatalogContentFileTreeRenderProps,
+  type CatalogFolderRoot,
+  CatalogFolderRootKind,
   type CatalogItem,
   CredentialsLevel,
   ToolsetAuthenticationType,
@@ -14,6 +16,7 @@ import {
   findSchemaDisplayName,
   getOrgUnitNamespace,
   getCatalogPublishDirectAvailability,
+  NO_DIRECT_AVAILABILITY,
   OrgUnitFolderGuardPurpose,
   resolveFavoriteEntityType,
   toPublishDisabledReason,
@@ -96,8 +99,8 @@ import {
   getCatalogSearchPlaceholder,
 } from '../../utils/catalog';
 import { resolveCatalogItemEntity } from '../../utils/entity-notification';
+import { buildDeploymentFolderLabels } from '../../utils/map-deployment-to-catalog-item';
 import {
-  getAccessRulesLabels,
   getPublishAuthorLabels,
   getPublishApprovalLabels,
   getApplicationPublishDependenciesLabels,
@@ -219,8 +222,8 @@ const CatalogView: FC<Props> = ({
     setSortKey,
     filterTopics: persistedFilterTopics,
     setFilterTopics,
-    isMyAppsActive,
-    setIsMyAppsActive,
+    folderSelection: persistedFolderSelection,
+    setFolderSelection,
   } = useCatalogSortFilterPreference();
 
   const isCatalogEnabled = useUiFeature(OverlayFeature.Catalog);
@@ -284,6 +287,20 @@ const CatalogView: FC<Props> = ({
   const isLoading =
     isDeploymentsLoading || isFavoritesLoading || isSkillsLoading;
 
+  /* Labelled like the items' own folder paths, so an item's first segment
+     matches its root. Personal is dropped while owned items are hidden. */
+  const folderRoots = useMemo<CatalogFolderRoot[]>(() => {
+    const labels = buildDeploymentFolderLabels(t);
+    const roots: CatalogFolderRoot[] = [
+      { kind: CatalogFolderRootKind.Personal, label: labels.personal },
+      { kind: CatalogFolderRootKind.Shared, label: labels.shared },
+      { kind: CatalogFolderRootKind.Organization, label: labels.public },
+    ];
+    return isCatalogHideMyAppsEnabled
+      ? roots.filter((root) => root.kind !== CatalogFolderRootKind.Personal)
+      : roots;
+  }, [t, isCatalogHideMyAppsEnabled]);
+
   /*
    * A skill-listing failure is reported once and leaves the rest of the
    * catalog usable — deployments, toolsets, and prompts load independently.
@@ -304,6 +321,7 @@ const CatalogView: FC<Props> = ({
     catalogItems,
     visibleCatalogItems,
     reconciledFilterTopics,
+    reconciledFolderSelection,
     availableTabIds,
     favorites,
     onFetchDetails,
@@ -333,6 +351,9 @@ const CatalogView: FC<Props> = ({
     visibleTypes,
     isCatalogHideMyAppsEnabled,
     persistedFilterTopics,
+    persistedFolderSelection,
+    folderRoots,
+    isLoading,
   });
 
   /*
@@ -363,21 +384,25 @@ const CatalogView: FC<Props> = ({
 
   const publishEntityType =
     publishOpenItem && toPublishEntityType(publishOpenItem.type);
-  const { isDestinationUsable, getDisabledReason: getPublishFolderReason } =
-    useOrgUnitFolderGuards({
-      purpose: OrgUnitFolderGuardPurpose.Publish,
-      namespace: publishEntityType
-        ? getOrgUnitNamespace(publishEntityType)
-        : undefined,
-      isActive: !isSelectorMode && publishOpenItem != null,
-      isQuickApp:
-        publishOpenItem != null &&
-        resolveCatalogItemEntity(
-          publishOpenItem.type,
-          findDeploymentByIdOrReference(deployments, publishOpenItem.id),
-          schemas,
-        ) === NotifiableEntity.QuickApp,
-    });
+  const {
+    isDestinationUsable,
+    getDisabledReason: getPublishFolderReason,
+    canCreateFolderIn: canCreatePublishFolderIn,
+  } = useOrgUnitFolderGuards({
+    purpose: OrgUnitFolderGuardPurpose.Publish,
+    namespace: publishEntityType
+      ? getOrgUnitNamespace(publishEntityType)
+      : undefined,
+    isActive: !isSelectorMode && publishOpenItem != null,
+    shouldRefreshOnOpen: true,
+    isQuickApp:
+      publishOpenItem != null &&
+      resolveCatalogItemEntity(
+        publishOpenItem.type,
+        findDeploymentByIdOrReference(deployments, publishOpenItem.id),
+        schemas,
+      ) === NotifiableEntity.QuickApp,
+  });
 
   const {
     folderItems: publishFolderItems,
@@ -480,7 +505,6 @@ const CatalogView: FC<Props> = ({
     handleUnpublish,
     handlePublishSuccess,
     handlePublishError,
-    handleFetchExistingRules,
     checkTargetExists,
     isTargetTakenError,
     isPublishVisible,
@@ -510,10 +534,10 @@ const CatalogView: FC<Props> = ({
         ? getCatalogPublishDirectAvailability(
             item.type,
             folderPath,
-            dependencies.map(({ type }) => type),
+            dependencies,
             orgUnits,
           )
-        : { isDirect: false, missingNamespaces: [], missingTypes: [] },
+        : NO_DIRECT_AVAILABILITY,
     [isOrgUnitsEnabled, orgUnits],
   );
 
@@ -533,11 +557,11 @@ const CatalogView: FC<Props> = ({
       folderPath: string[],
       dependencies: PublishDependency[],
     ) => {
-      const { missingTypes } = getPublishDirectAvailabilityFor(
-        item,
-        folderPath,
-        dependencies,
-      );
+      const { missingTypes, hasFolderReference } =
+        getPublishDirectAvailabilityFor(item, folderPath, dependencies);
+      if (hasFolderReference) {
+        return t(CatalogI18nKeys.PublishDirectUnavailableFolder);
+      }
       if (missingTypes.length === 0) return undefined;
       const { typeLabels } = getApplicationPublishDependenciesLabels(t);
       return t(CatalogI18nKeys.PublishDirectUnavailableDependencies, {
@@ -738,8 +762,11 @@ const CatalogView: FC<Props> = ({
         onSortChange={isSelectorMode ? undefined : setSortKey}
         filterTopics={isSelectorMode ? undefined : reconciledFilterTopics}
         onFilterTopicsChange={isSelectorMode ? undefined : setFilterTopics}
-        isMyAppsActive={isSelectorMode ? undefined : isMyAppsActive}
-        onMyAppsActiveChange={isSelectorMode ? undefined : setIsMyAppsActive}
+        folderRoots={folderRoots}
+        folderSelection={isSelectorMode ? undefined : reconciledFolderSelection}
+        onFolderSelectionChange={
+          isSelectorMode ? undefined : setFolderSelection
+        }
         activeTab={isSelectorMode ? undefined : activeTab}
         onActiveTabChange={isSelectorMode ? undefined : setActiveTab}
         onFetchDetails={onFetchDetails}
@@ -787,6 +814,7 @@ const CatalogView: FC<Props> = ({
         getPublishDisabledReason={toPublishDisabledReason(
           getPublishFolderReason,
         )}
+        canCreatePublishFolderIn={canCreatePublishFolderIn}
         onCreatePublishFolder={onCreatePublishFolder}
         hasPublishWriteAccess={hasPublishWriteAccess}
         publishDefaultAuthor={displayName}
@@ -798,8 +826,6 @@ const CatalogView: FC<Props> = ({
         onUnpublish={handleUnpublish}
         isUnpublishVisible={isUnpublishVisible}
         onPublishError={handlePublishError}
-        ruleSourceOptions={config.publicationFilterSources}
-        onFetchExistingRules={handleFetchExistingRules}
         onCheckTargetExists={checkTargetExists}
         isTargetTakenError={isTargetTakenError}
         publishLabels={{
@@ -817,7 +843,6 @@ const CatalogView: FC<Props> = ({
           submitError: t(PublishI18nKeys.SubmitErrorCallout),
           rootFolderLabel: t(BasicI18nKeys.Organization),
           selectFolderLabel: t(ButtonsI18nKeys.Select),
-          accessRulesLabels: getAccessRulesLabels(t),
           dependenciesLabels: getPublishDependenciesLabels(
             t,
             PublishI18nKeys.DependenciesEntityItem,
@@ -851,7 +876,7 @@ const CatalogView: FC<Props> = ({
           createMenuBackLabel: t(ButtonsI18nKeys.Back),
           createMenuCloseLabel: t(ButtonsI18nKeys.Close),
           favoritesTitle: t(FavoritesI18nKeys.Title),
-          browseTitle: t(ButtonsI18nKeys.Browse),
+          browseTitle: t(CatalogI18nKeys.AllEntities),
           searchPlaceholder,
           noResultsTitle: (_query, tab) => getCatalogNoResultsTitle(tab, t),
           noResultsDescription: t(BasicI18nKeys.NoResultsDescription),
@@ -868,9 +893,18 @@ const CatalogView: FC<Props> = ({
           gridViewLabel: t(CatalogI18nKeys.GridViewLabel),
           listViewLabel: t(CatalogI18nKeys.ListViewLabel),
           viewToggleLabel: t(CatalogI18nKeys.ViewToggleLabel),
-          filterFromLabel: t(CatalogI18nKeys.BrowseSettingsFrom),
-          filterMyAppsLabel: t(CatalogI18nKeys.BrowseSettingsMy),
           filterTopicsLabel: t(CatalogI18nKeys.BrowseSettingsTopics),
+          filterLabel: t(CatalogI18nKeys.FilterLabel),
+          filterClearAllLabel: t(CatalogI18nKeys.FilterClearAll),
+          appliedTopicsLabel: t(CatalogI18nKeys.FilterAppliedTags),
+          formatRemoveTopicLabel: (topic) =>
+            t(CatalogI18nKeys.FilterRemoveTag, { topic }),
+          folders: {
+            button: t(CatalogI18nKeys.FoldersButton),
+            tree: t(CatalogI18nKeys.FoldersTreeLabel),
+            breadcrumb: t(CatalogI18nKeys.FoldersBreadcrumbLabel),
+            showHiddenSegments: t(CatalogI18nKeys.FoldersShowHiddenSegments),
+          },
           browseSettings: {
             title: t(CatalogI18nKeys.BrowseSettingsTitle),
             view: t(CatalogI18nKeys.BrowseSettingsView),
@@ -878,8 +912,8 @@ const CatalogView: FC<Props> = ({
             filtering: t(CatalogI18nKeys.BrowseSettingsFiltering),
             gridView: t(CatalogI18nKeys.BrowseSettingsCards),
             listView: t(CatalogI18nKeys.BrowseSettingsList),
-            clear: t(ButtonsI18nKeys.Clear),
-            apply: t(ButtonsI18nKeys.Apply),
+            topics: t(CatalogI18nKeys.BrowseSettingsTopics),
+            clearAll: t(CatalogI18nKeys.FilterClearAll),
             back: t(ButtonsI18nKeys.Back),
             close: t(ButtonsI18nKeys.Close),
             formatFilterCount: (selected, total) =>

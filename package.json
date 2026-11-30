@@ -50,6 +50,8 @@
     "publish:dry": "nx run-many -t publish --output-style=static --projects=tag:publishable --dry=true --ver=0.0.0-preview.0 --tag=dev",
     "publish:lib:test": "node --test tools/publish-lib-package-json.spec.mjs",
     "lib:tailwind-utilities:test": "node --test tools/vite-lib-tailwind-utilities.spec.mjs",
+    "vite:inline-script:test": "node --test tools/vite-inline-public-script.spec.mjs",
+    "vite:precompress:test": "node --test tools/vite-precompress-assets.spec.mjs",
     "publish:lib:coherent-release-test": "node --test tools/coherent-release-install.spec.mjs",
     "validate:agent-docs": "node scripts/validate-agent-docs.mjs",
     "validate:agent-docs:test": "node --test scripts/validate-agent-docs.spec.mjs",
@@ -141,9 +143,9 @@
     "webpack-node-externals": "^3.0.0"
   },
   "dependencies": {
-    "@epam/ai-dial-react-file-manager": "0.4.3",
-    "@epam/ai-dial-react-pdf-highlighter": "0.3.3",
-    "@epam/ai-dial-ui-kit": "0.16.4",
+    "@epam/ai-dial-react-file-manager": "0.5.2",
+    "@epam/ai-dial-react-pdf-highlighter": "0.4.0",
+    "@epam/ai-dial-ui-kit": "^0.17.0",
     "@epam/pdf-highlighter-kit": "^0.0.23",
     "@fontsource-variable/inter": "5.3.0",
     "@mcp-ui/client": "^7.1.1",
@@ -198,6 +200,9 @@
     "yaml": "^2.9.1"
   },
   "overrides": {
+    "@epam/ai-dial-react-pdf-highlighter": {
+      "@epam/ai-dial-ui-kit": "$@epam/ai-dial-ui-kit"
+    },
     "express": "$express",
     "js-yaml": "^4.1.1 || ^5.4.1",
     "katex": "^0.19.1",
@@ -208,7 +213,7 @@
     "smol-toml": "^1.9.0",
     "shell-quote": "1.11.0",
     "axios": "1.20.0",
-    "basic-ftp": "6.2.1",
+    "basic-ftp": "6.2.6",
     "dompurify": "3.4.17",
     "follow-redirects": "1.16.2",
     "multer": "2.5.0",
@@ -230,6 +235,9 @@
     },
     "readdir-glob": {
       "minimatch": "^11.0.1"
+    },
+    "jsdom": {
+      "parse5": "^8.1.1"
     }
   },
   "workspaces": [

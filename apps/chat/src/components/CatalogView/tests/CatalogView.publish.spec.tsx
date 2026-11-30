@@ -93,10 +93,6 @@ vi.mock('../../../server-api/publish.api', async (importOriginal) => ({
   getCatalogUnpublishAccess: vi.fn(),
 }));
 
-vi.mock('../../../server-api/publish-rules.api', () => ({
-  getPublishRules: vi.fn().mockResolvedValue([]),
-}));
-
 vi.mock('../../../context/OrgUnitsContext', () => ({
   useOrgUnitsContext: vi.fn(),
 }));
@@ -297,6 +293,7 @@ const setupDefaults = () => {
     isDestinationUsable: undefined,
     getDisabledReason: undefined,
     canSaveDirectlyTo: undefined,
+    canCreateFolderIn: () => true,
   });
   vi.mocked(usePublishFolders).mockReturnValue({
     folderItems: [],
@@ -317,8 +314,8 @@ const setupDefaults = () => {
     setSortKey: vi.fn(),
     filterTopics: new Set(),
     setFilterTopics: vi.fn(),
-    isMyAppsActive: false,
-    setIsMyAppsActive: vi.fn(),
+    folderSelection: { path: [] },
+    setFolderSelection: vi.fn(),
   });
   vi.mocked(useAppConfig).mockReturnValue({
     status: UserConfigStatus.Ready,
@@ -355,7 +352,6 @@ const setupDefaults = () => {
       footerHtmlMessage: '',
       customVisualizers: [],
       applicationVisualizers: {},
-      publicationFilterSources: ['title', 'role', 'dial_roles'],
       maxAttachmentFileSizeBytes: 536_870_912,
       usageLimitsWarningThresholdPercent: 75,
       spendingLimitsMode: SpendingLimitsMode.Off,
@@ -389,6 +385,7 @@ const unit = (
 const setRights = (units: OrgUnit[], hasAdminAccess = false) => {
   const access = { hasAdminAccess, units };
   vi.mocked(useOrgUnitsContext).mockReturnValue({
+    hasAdminAccess,
     canPublishDirectlyAt: (path: string, namespace: OrgUnitNamespace) =>
       canWriteIntoOrgUnitAt(access, path, namespace) &&
       canApprovePublicationsAt(access, path),
@@ -540,6 +537,92 @@ describe('CatalogView — direct publish', () => {
           application,
           ['Plain'],
           [toolsetDependency],
+        ),
+      ).toBeUndefined();
+    });
+  });
+
+  describe('a folder of files the application refers to', () => {
+    const folderDependency = {
+      id: 'files/b1/App__1.0/',
+      name: 'App__1.0',
+      type: PublishDependencyType.File,
+      isFolder: true,
+      location: '',
+    } as PublishDependency;
+    const APPROVER_UNIT = unit('Delivery', {
+      applications: ['read', 'write'],
+      toolsets: ['read', 'write'],
+      publications: ['read', 'write'],
+    });
+
+    it('files a request for a user who is not a DIAL admin and says why in the note', () => {
+      setRights([APPROVER_UNIT]);
+      render(<CatalogView />);
+
+      expect(
+        captured.current.canPublishDirectlyTo?.(
+          application,
+          ['Delivery'],
+          [folderDependency],
+        ),
+      ).toBe(false);
+      expect(
+        captured.current.getPublishDirectUnavailableNote?.(
+          application,
+          ['Delivery'],
+          [folderDependency],
+        ),
+      ).toBe(CatalogI18nKeys.PublishDirectUnavailableFolder);
+    });
+
+    it('shows the folder note, not the dependency-types note, when both apply', () => {
+      setRights([
+        unit('Delivery', {
+          applications: ['read', 'write'],
+          publications: ['read', 'write'],
+        }),
+      ]);
+      render(<CatalogView />);
+
+      expect(
+        captured.current.getPublishDirectUnavailableNote?.(
+          application,
+          ['Delivery'],
+          [toolsetDependency, folderDependency],
+        ),
+      ).toBe(CatalogI18nKeys.PublishDirectUnavailableFolder);
+    });
+
+    it('keeps the direct write and shows no note for a DIAL admin', () => {
+      setRights([APPROVER_UNIT], true);
+      render(<CatalogView />);
+
+      expect(
+        captured.current.canPublishDirectlyTo?.(
+          application,
+          ['Delivery'],
+          [folderDependency],
+        ),
+      ).toBe(true);
+      expect(
+        captured.current.getPublishDirectUnavailableNote?.(
+          application,
+          ['Delivery'],
+          [folderDependency],
+        ),
+      ).toBeUndefined();
+    });
+
+    it('shows no note when the user could not publish there directly anyway', () => {
+      setRights([unit('Delivery', { applications: ['read', 'write'] })]);
+      render(<CatalogView />);
+
+      expect(
+        captured.current.getPublishDirectUnavailableNote?.(
+          application,
+          ['Delivery'],
+          [folderDependency],
         ),
       ).toBeUndefined();
     });

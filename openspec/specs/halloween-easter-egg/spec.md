@@ -3,7 +3,9 @@
 ## Purpose
 
 The seasonal Halloween module selected by `UI_EVENT=halloween`: eleven random start-page pumpkin scenes, a five-scene secret-phrase pool, and the guarantees that keep decoration from affecting ordinary chat or conversation data.
+
 ## Requirements
+
 ### Requirement: The secret phrase celebrates instead of sending
 
 Only the start-page `NewConversationComposer` SHALL route outgoing text through `consumeSecretPhrase` before creating a conversation and return early when it returns `true`. `ConversationView` SHALL send the phrase as ordinary text; editor previews SHALL also send normally because CelebrationProvider is disabled outside `/`.
@@ -26,9 +28,9 @@ While Halloween is the selected, loaded event on the start page, `NewConversatio
 
 The webs SHALL stay faint — they frame the screen rather than compete with it — and the faintness SHALL live on the web drawing, not on the corner wrapper, so the spiders keep their contrast.
 
-Each pumpkin click SHALL randomly select ghosts, a web-weaving celebration, bats, a cat with wisps, flying witches, a ghost train, a claw portal, perched ravens, candy rain, invisible paw prints, or dancing skeletons. Every scene SHALL be eligible on the first click. Later clicks SHALL exclude the preceding pumpkin scene, with all other scenes equally eligible. Each click SHALL replace the active effect. Keyboard Enter/Space and touch SHALL use the same selection behaviour.
+Each pumpkin click SHALL randomly select ghosts, a web-weaving celebration, bats, a cat that tests gravity on interface buttons, flying witches, a ghost train, a claw portal, perched ravens, candy rain, invisible paw prints, or dancing skeletons. Every scene SHALL be eligible on the first click. Later clicks SHALL exclude the preceding pumpkin scene, with all other scenes equally eligible. Each click SHALL replace the active effect. Keyboard Enter/Space and touch SHALL use the same selection behaviour.
 
-Every celebration SHALL raise a success notification and SHALL clear itself after its configured scene duration, which SHALL outlast its finite artwork animations. Scenes without an entry in `HALLOWEEN_SCENE_DURATIONS` (ghosts, web, descending spiders) SHALL default to `HALLOWEEN_BURST_DURATION_MS` (14000ms); bats, cat and witches use their scene duration plus 500ms, and the six additional click scenes use individual deadlines: train 12000ms, portal 10000ms, ravens 13000ms, candy `CANDY_DEADLINE_MS` (35500ms), footprints 12000ms and skeletons `SKELETON_DEADLINE_MS` (12000ms). Repeating the same celebration SHALL restart its animations rather than leave the layer untouched.
+Every celebration SHALL raise a success notification and SHALL clear itself after its configured scene duration, which SHALL outlast its finite artwork animations. Footprints is the one exception: its 12000ms deadline equals its 12000ms story, and the provider starts the deadline at activation while the story starts only after the scene has measured its targets, so the deadline can cut the story's last frames by that preparation delay. Scenes without an entry in `HALLOWEEN_SCENE_DURATIONS` (ghosts, web, descending spiders) SHALL default to `HALLOWEEN_BURST_DURATION_MS` (14000ms); bats, cat and witches use their scene duration plus 500ms, and the six additional click scenes use individual deadlines: train 12000ms, portal 10000ms, ravens 13000ms, candy `CANDY_DEADLINE_MS` (35500ms), footprints 12000ms and skeletons `SKELETON_DEADLINE_MS` (12000ms). Repeating the same celebration SHALL restart its animations rather than leave the layer untouched.
 
 The Halloween module and its artwork SHALL load on demand only when selected on the start page. CelebrationProvider SHALL own the portal, random selection and cleanup; HalloweenBurstOverlay supplies only scene artwork.
 
@@ -46,6 +48,12 @@ The Halloween module and its artwork SHALL load on demand only when selected on 
 
 - **WHEN** Halloween is not selected
 - **THEN** the empty-chat screen renders no cobwebs, spiders, or pumpkin, and neither the decor nor the celebration layer is loaded
+
+#### Scenario: Footprints has no margin before its deadline
+
+- **WHEN** Footprints plays uninterrupted
+- **THEN** the provider clears the scene 12000ms after activation, while its 12000ms story starts only once the targets are measured, so the last frames of the final prints and grin can be cut
+- **AND** every other scene with an entry in `HALLOWEEN_SCENE_DURATIONS` finishes its story before its deadline
 
 ### Requirement: The ghost celebration is a flock of individuals, not one sprite
 
@@ -263,7 +271,7 @@ Under reduced motion, complete webs and stationary spiders SHALL appear in their
 
 The bat scene SHALL stage the three-bat crosswind story when a usable composer is available, with its own eighteen-second lifetime. When attachment space or the composer is unavailable it SHALL retain sixteen small bats with staggered curved flights and flapping wings. The cat scene SHALL stage the gravity-testing story on eligible interface anchors, with a decorative crossing cat as fallback. The witch scene SHALL stage the two-witch “Wrong spell” lesson with a twenty-second animation and a 20.5-second mount lifetime. Each scene SHALL announce its own translated notification and respect the same navigation, configured-lifetime and click-through guarantees.
 
-Every added animation SHALL be disabled under reduced motion. Characters and wisps SHALL remain visible in separated static positions, not frozen off-screen. All character drawings SHALL be decorative SVG, with no sound.
+Every added animation SHALL be disabled under reduced motion. Characters SHALL remain visible in separated static positions, not frozen off-screen. All character drawings SHALL be decorative SVG, with no sound.
 
 #### Scenario: Another character scene is selected
 
@@ -505,7 +513,7 @@ The Halloween secret pool SHALL include descending spiders and four additional s
 
 ### Requirement: Secret scenes interact through temporary page snapshots
 
-Secret scenes SHALL interact through existing selectors without edits to core page components: history scenes use celebration-history; mummy uses CONVERSATION_INPUT_CLASS.wrapper. Mummy SHALL walk in from a side, plant both hands against the visible composer and make unsuccessful pushing efforts while the input remains stationary until at least 36% of its timeline. It SHALL then lean harder and move the full-size input snapshot horizontally, slowly at first and continuously until it completely leaves the viewport. Mummy and input SHALL move together while in contact. The original composer SHALL retain focus and draft, including when triggered from its focused textarea. Cauldron SHALL pull up to two visible rows into its brew and return them as bubbles. Mimic SHALL extend a tongue to up to two neighboring rows, visibly wrap them with its tip and keep the row bundle attached while retracting. Tongue, wrapping loop and snapshots SHALL share capture/pull progress and one clock. Rows SHALL stay in place until contact; the chest SHALL remain open until swallowing, then chew and spit the rows back. Pumpkin bowling SHALL calculate collisions between its rendered circular body and the visible title bounds of history rows (clipped to their containers, excluding empty trailing space) along one viewport-space trajectory. Only rows intersecting that trajectory SHALL scatter (up to six), with distinct rotations. Each row SHALL remain stationary until its own contact time, briefly hold its scattered position, then return to its original position. Ball travel, rotation and row motion SHALL share a synchronized timeline, including when the panel is on the opposite side in RTL. Scenes SHALL temporarily animate only the originals' opacity, preserving layout and data, and restore them by the end of their respective timelines. Copies SHALL preserve presentation and scroll positions, have unique IDs, and remain inert and aria-hidden. Copies SHALL NOT retain navigation links. Snapshot work SHALL be bounded to 1500 elements per target.
+Secret scenes SHALL interact through existing selectors without edits to core page components: history scenes read the host-supplied `CelebrationAnchors` `historyContainer` and `historyRowLink`; mummy reads the host-supplied `composer` anchor. The library SHALL NOT name an app class for either. Mummy SHALL walk in from a side, plant both hands against the visible composer and make unsuccessful pushing efforts while the input remains stationary until at least 36% of its timeline. It SHALL then lean harder and move the full-size input snapshot horizontally, slowly at first and continuously until it completely leaves the viewport. Mummy and input SHALL move together while in contact. The original composer SHALL retain focus and draft, including when triggered from its focused textarea. Cauldron SHALL pull up to two visible rows into its brew and return them as bubbles. Mimic SHALL extend a tongue to up to two neighboring rows, visibly wrap them with its tip and keep the row bundle attached while retracting. Tongue, wrapping loop and snapshots SHALL share capture/pull progress and one clock. Rows SHALL stay in place until contact; the chest SHALL remain open until swallowing, then chew and spit the rows back. Pumpkin bowling SHALL calculate collisions between its rendered circular body and the visible title bounds of history rows (clipped to their containers, excluding empty trailing space) along one viewport-space trajectory. Only rows intersecting that trajectory SHALL scatter (up to six), with distinct rotations. Each row SHALL remain stationary until its own contact time, briefly hold its scattered position, then return to its original position. Ball travel, rotation and row motion SHALL share a synchronized timeline, including when the panel is on the opposite side in RTL. Scenes SHALL temporarily animate only the originals' opacity, preserving layout and data, and restore them by the end of their respective timelines. Copies SHALL preserve presentation and scroll positions, have unique IDs, and remain inert and aria-hidden. Copies SHALL NOT retain navigation links. Snapshot work SHALL be bounded to 1500 elements per target.
 
 Keyboard input, beforeinput, input, compositionstart, pointerdown, focus, scrolling, resizing, visibility changes, original subtree mutation, scene replacement, navigation, unmount or enabling reduced motion SHALL immediately cancel borrowing, remove copies/tethers and restore originals. Hidden, clipped, focused or expanded history SHALL NOT be borrowed. A focused composer SHALL remain eligible, but subsequent user input SHALL immediately restore it without dropping input. Missing or empty history, excessive snapshot size and unavailable/failed animation APIs SHALL fall back to standalone artwork. The existing portal interaction SHALL remain unchanged.
 
@@ -521,6 +529,11 @@ Keyboard input, beforeinput, input, compositionstart, pointerdown, focus, scroll
 #### Scenario: No safe target exists
 - **WHEN** history is unavailable, hidden, clipped, focused, empty or beyond the snapshot budget, or reduced motion is requested
 - **THEN** only the scene artwork plays and the real interface stays unchanged
+
+#### Scenario: Targets come from host anchors
+
+- **WHEN** a host supplies `historyContainer`, `historyRowLink` and `composer` anchors with its own class names
+- **THEN** the history scenes borrow rows matching those anchors, Mummy pushes the composer matching that anchor, and no library code depends on the host's class names
 
 #### Scenario: Bowling hits only rows in its path
 - **WHEN** the pumpkin rolls toward the visible history
@@ -752,13 +765,19 @@ The component SHALL own one immutable activation plan and finite animation lifet
 
 ### Requirement: Skeletons playback is bounded and reversible
 
-Skeletons SHALL measure at most four composer candidates and one greeting heading (at most 16 text nodes) with cached reads and at most 32 ancestor checks, SHALL create no DOM snapshot and SHALL never animate, hide or mutate a live control or its text. It SHALL use at most 22 animations, 80 keyframes per track, 100 SVG nodes and two timers besides the deadline, without filters, masks, raster images or per-frame geometry reads or React updates.
+Skeletons SHALL measure at most four composer candidates and one greeting heading (at most 16 text nodes) with cached reads and at most 32 ancestor checks, SHALL create no DOM snapshot and SHALL never animate or mutate a live control or its text. The one exception is the greeting heading's last word: Skeletons SHALL hide it only visually through a CSS custom highlight, without changing the heading's DOM, text, focus or selection, and SHALL remove the highlight at the end of the timeline or on any interruption. It SHALL use at most 22 animations, 80 keyframes per track, 100 SVG nodes and two timers besides the deadline, without filters, masks, raster images or per-frame geometry reads or React updates.
 
 #### Scenario: Interaction interrupts the skeletons
 
 - **WHEN** typing/composition, pointer/focus, scrolling, resize, a relevant composer or greeting change, a hidden document, changed mobile/motion/anchor settings, replacement or unmount interrupts playback
 - **THEN** all owned animations, timers, highlights, listeners and observers are released idempotently and the draft, focus and selection are unchanged
 - **AND** cancelled preparation cannot restart later
+
+#### Scenario: Only the greeting word is hidden, and only visually
+
+- **WHEN** Skeletons steals the greeting's last word
+- **THEN** that word's glyphs are hidden through a CSS custom highlight while the heading's DOM, text, focus and selection stay unchanged
+- **AND** no other live control or text is hidden, animated or mutated
 
 ### Requirement: Mobile Mummy prepares after the activation viewport settles
 
@@ -819,3 +838,52 @@ Portal, Train and Web SHALL cancel their target-dependent effects when a selecte
 
 - **WHEN** the scene completes, is interrupted, replaced or unmounted
 - **THEN** its target observers are disconnected and subsequent host changes cause no scene work
+
+### Requirement: The Cat can be delivered from a pack
+
+The Cat SHALL play from the Halloween pack only when all of these hold:
+
+- the delivery mode is `prefer-external`
+- `halloween/cat` is in `UI_EVENT_EXTERNAL_SCENES`
+- the resolved pack declares `cat`
+- its capabilities are supported
+
+It replaces the scene by stable ID, so it stays in the pumpkin click pool and keeps `halloween.catToastMessage`. In every other case the compiled Cat plays, with its 25.5 s lifetime.
+
+#### Scenario: Default deployment
+- **WHEN** no delivery policy is configured
+- **THEN** a pumpkin click can play the compiled Cat exactly as before, and no celebrations request is made
+
+#### Scenario: Allowlisted external Cat
+- **WHEN** `prefer-external` is set, `halloween/cat` is allowlisted and `halloween-default@1.0.0` declares `cat`
+- **THEN** pumpkin clicks keep the same eleven scenes and no-repeat rule, only the Cat renders from the pack, its provider lifetime is 27,750 ms, and its notification is the app's translated `halloween.catToastMessage`
+
+#### Scenario: Rollback
+- **WHEN** an operator removes `halloween/cat` from `UI_EVENT_EXTERNAL_SCENES` and bumps `UI_EVENT_DELIVERY_REVISION` while the external Cat plays
+- **THEN** the external scene stops and restores the borrowed buttons, and the next activation plays the compiled Cat
+
+#### Scenario: Client without the cat-borrow adapter
+- **WHEN** a client older than S4 resolves the same pack
+- **THEN** it keeps the compiled Cat, because `interaction-cat-borrow-v1` is unsupported there
+
+### Requirement: The published Cat keeps the story and pacing within budget
+
+The pack scene SHALL keep the 25 s two-button and one-button stories and the crossing walk.
+
+- **Placement and direction:** `composer-anchor-v1` with `fallback: stage-anchor` and `direction: none`, and `interaction-cat-borrow-v1`.
+- **Assets:** one animation asset, whose mobile variant maps at scale 0.8.
+- **Timing:** `25000 / 2000 / 250 / 27750`.
+- **Poster:** the seated cat.
+- **Budget:** each variant SHALL stay within the v1 Lottie caps and 800 rendered SVG elements.
+
+#### Scenario: Publication check
+- **WHEN** the themes publication check reads `halloween-default@1.0.0`
+- **THEN** the Cat variant passes the profile subset and the cat-borrow marker and slot rules, and stays within the caps
+
+#### Scenario: Visual parity at actual size
+- **WHEN** reviewers watch the external and the compiled Cat side by side, continuously at normal speed, at 390 and 1280 px
+- **THEN** the artwork, beats and pacing match, apart from the deltas recorded in the change's evidence, and the review is recorded with the change
+
+#### Scenario: Reduced motion
+- **WHEN** reduced motion matches and the external Cat is selected
+- **THEN** only the poster shows for its `posterDurationMs`, no button is borrowed, and no animation data or player is requested

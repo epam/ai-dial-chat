@@ -16,6 +16,8 @@ const MESSAGES: Record<NewYearScene, keyof NewYearLabels> = {
   [NewYearScene.GiftWrapping]: 'giftWrappingToastMessage',
   [NewYearScene.SnowmanDelivery]: 'snowmanDeliveryToastMessage',
   [NewYearScene.ReindeerTakeoff]: 'reindeerTakeoffToastMessage',
+  [NewYearScene.ElfFireworks]: 'elfFireworksToastMessage',
+  [NewYearScene.CatBauble]: 'catBaubleToastMessage',
 };
 
 /** The New Year celebration event. */
@@ -36,5 +38,6 @@ export const newYearEvent: CelebrationEvent = {
     phrases: [NEW_YEAR_SECRET_PHRASE],
     hintPhrase: NEW_YEAR_SECRET_PHRASE,
     sceneIds: [NewYearScene.GiftWrapping, NewYearScene.ReindeerTakeoff],
+    externalSceneIds: ['santa-history-delivery', 'snow-circus'],
   },
 };

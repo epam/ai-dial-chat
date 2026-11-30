@@ -12,6 +12,7 @@ import {
   canRequestPublicationAt,
   canWriteAt,
   findOwningOrgUnit,
+  isOrgUnitTreeFolder,
   normalizeOrgUnitFolder,
 } from '../org-unit';
 
@@ -28,26 +29,29 @@ const unit = (
 });
 
 describe('normalizeOrgUnitFolder', () => {
-  it('decodes segments, strips the public root and keeps one trailing slash', () => {
-    expect(normalizeOrgUnitFolder('public/Acme/US%20Risk/')).toBe(
-      'Acme/US Risk/',
-    );
-  });
-
-  it('keeps a malformed escape as written', () => {
-    expect(normalizeOrgUnitFolder('public/100%/')).toBe('100%/');
-  });
-
-  it('returns an empty string for the public root', () => {
-    expect(normalizeOrgUnitFolder('public/')).toBe('');
-  });
-
-  it('returns an empty string for a folder outside the public root', () => {
-    expect(normalizeOrgUnitFolder('Acme/Risk/')).toBe('');
-  });
-
-  it('strips only the leading public root, not a unit named public', () => {
-    expect(normalizeOrgUnitFolder('public/public/')).toBe('public/');
+  it.each([
+    [
+      'decodes segments, strips the public root and keeps one trailing slash',
+      { folder: 'public/Acme/US%20Risk/', expected: 'Acme/US Risk/' },
+    ],
+    [
+      'keeps a malformed escape as written',
+      { folder: 'public/100%/', expected: '100%/' },
+    ],
+    [
+      'returns an empty string for the public root',
+      { folder: 'public/', expected: '' },
+    ],
+    [
+      'returns an empty string for a folder outside the public root',
+      { folder: 'Acme/Risk/', expected: '' },
+    ],
+    [
+      'strips only the leading public root, not a unit named public',
+      { folder: 'public/public/', expected: 'public/' },
+    ],
+  ])('%s', (_name, { folder, expected }) => {
+    expect(normalizeOrgUnitFolder(folder)).toBe(expected);
   });
 });
 
@@ -309,30 +313,26 @@ describe('canApprovePublicationsAt', () => {
     expect(canApprovePublicationsAt(data, 'Acme/Teams')).toBe(true);
   });
 
-  it('refuses read only', () => {
-    expect(canApprovePublicationsAt(data, 'RO/Teams')).toBe(false);
-  });
-
-  it('refuses write only', () => {
-    expect(canApprovePublicationsAt(data, 'WO/Teams')).toBe(false);
-  });
-
-  it('refuses a path under no unit', () => {
-    expect(canApprovePublicationsAt(data, 'Plain/Folder')).toBe(false);
-  });
-
   it('allows a DIAL admin anywhere', () => {
     expect(canApprovePublicationsAt(access([], true), 'Plain/Folder')).toBe(
       true,
     );
   });
 
-  it('does not match a sibling folder sharing leading characters', () => {
-    expect(canApprovePublicationsAt(data, 'Acme2/Teams')).toBe(false);
-  });
-
-  it('lets the child unit decide, not its parent', () => {
-    expect(canApprovePublicationsAt(data, 'Acme/Child/Teams')).toBe(false);
+  it.each([
+    ['refuses read only', { folder: 'RO/Teams' }],
+    ['refuses write only', { folder: 'WO/Teams' }],
+    ['refuses a path under no unit', { folder: 'Plain/Folder' }],
+    [
+      'does not match a sibling folder sharing leading characters',
+      { folder: 'Acme2/Teams' },
+    ],
+    [
+      'lets the child unit decide, not its parent',
+      { folder: 'Acme/Child/Teams' },
+    ],
+  ])('%s', (_name, { folder }) => {
+    expect(canApprovePublicationsAt(data, folder)).toBe(false);
   });
 });
 
@@ -362,5 +362,44 @@ describe('findOwningOrgUnit caching', () => {
     expect(findOwningOrgUnit(first, 'Acme/x')).toBeDefined();
     expect(findOwningOrgUnit(second, 'Acme/x')).toBeUndefined();
     expect(findOwningOrgUnit(second, 'Beta/x')).toBeDefined();
+  });
+});
+
+describe('isOrgUnitTreeFolder', () => {
+  const units = [unit('public/Acme/Risk/'), unit('public/Beta/US%20Risk/')];
+
+  it('keeps the public root', () => {
+    expect(isOrgUnitTreeFolder(units, '')).toBe(true);
+    expect(isOrgUnitTreeFolder([], '/')).toBe(true);
+  });
+
+  it('keeps a unit folder and a folder inside it', () => {
+    expect(isOrgUnitTreeFolder(units, 'Acme/Risk')).toBe(true);
+    expect(isOrgUnitTreeFolder(units, 'Acme/Risk/Reports/')).toBe(true);
+  });
+
+  it('keeps an ancestor of a unit folder', () => {
+    expect(isOrgUnitTreeFolder(units, 'Acme')).toBe(true);
+    expect(isOrgUnitTreeFolder(units, 'Beta/')).toBe(true);
+  });
+
+  it('matches a decoded path against an encoded unit folder', () => {
+    expect(isOrgUnitTreeFolder(units, 'Beta/US Risk/Q1')).toBe(true);
+  });
+
+  it('hides a plain sibling folder and its subtree', () => {
+    expect(isOrgUnitTreeFolder(units, 'Shared')).toBe(false);
+    expect(isOrgUnitTreeFolder(units, 'Acme/Other')).toBe(false);
+    expect(isOrgUnitTreeFolder(units, 'Shared/Acme/Risk')).toBe(false);
+  });
+
+  it('respects segment boundaries', () => {
+    expect(isOrgUnitTreeFolder(units, 'Ac')).toBe(false);
+    expect(isOrgUnitTreeFolder(units, 'Acme2')).toBe(false);
+    expect(isOrgUnitTreeFolder(units, 'Acme/Risk2')).toBe(false);
+  });
+
+  it('hides every folder when there are no units', () => {
+    expect(isOrgUnitTreeFolder([], 'Acme')).toBe(false);
   });
 });

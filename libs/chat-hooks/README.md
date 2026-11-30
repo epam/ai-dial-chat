@@ -224,12 +224,12 @@ Full peer set (the root `.` entry needs all of them; a subpath needs only its ow
 - `@epam/ai-dial-projects` \*
 - `@epam/ai-dial-publish-panel` \*
 - `@epam/ai-dial-quotations` \*
-- `@epam/ai-dial-react-file-manager` ^0.4.3
+- `@epam/ai-dial-react-file-manager` ^0.5.2
 - `@epam/ai-dial-scheduled-tasks` \*
 - `@epam/ai-dial-share` \*
 - `@epam/ai-dial-skill-editor` \*
 - `@epam/ai-dial-source-panel` \*
-- `@epam/ai-dial-ui-kit` ^0.16.0
+- `@epam/ai-dial-ui-kit` ^0.17.0
 - `@epam/ai-dial-usage-dashboard` \*
 - `@modelcontextprotocol/sdk` ^1.32.2
 - `@epam/pdf-highlighter-kit` ^0.0.23
@@ -484,7 +484,7 @@ const ProjectsPage = () => {
     projectsClient,
     isProjectsEnabled,
   );
-  const { project, isNotFound } = useProject(
+  const { project, isNotFound, isAccessDenied } = useProject(
     projectsClient,
     projectId,
     isProjectsEnabled,
@@ -508,6 +508,8 @@ successful load it watches the first 1000 listed ids:
 
 A client without `watchProjects` gets a one-off load, as before.
 
+`useProject` returns `{ project, isLoading, hasError, isNotFound, isAccessDenied, retry, refresh }`. A `404` sets `isNotFound`, and a `403` sets `isAccessDenied`: the caller lost access to a project in another user's bucket, because the owner stopped sharing it or deleted it (DIAL Core answers both the same way). Any other failure sets `hasError`, the only state where `retry` can help.
+
 `useProjects` also returns `refresh()`, which re-reads the list without the loading state and keeps the current list when the request fails. Use it for a change the watch cannot report, such as the caller dropping a shared project from their list (DIAL Core emits no `DELETE` event for that).
 
 `useProjectConversations` reads a project's whole conversation list once,
@@ -525,7 +527,7 @@ meanwhile), calls `onDelete` once on a delete, and reconnects with the same
 backoff as `useProjects`, followed by one `onChange`. `useProject().refresh()`
 and `useProjectConversations().refresh()` re-read without the loading state;
 `refresh` of `useProject` resolves a `ProjectRefreshOutcome` (`Updated`,
-`NotFound`, `Failed`, `Skipped`). `useProjectConversations().markViewed(id)`
+`NotFound`, `AccessLost` on a `403`, `Failed`, `Skipped`). `useProjectConversations().markViewed(id)`
 clears a row's `isUnread` at once and calls the optional
 `ProjectsApiClient.markProjectConversationViewed`.
 `useProjectArtifacts(client, projectId)` reads the files the agents of the
@@ -904,7 +906,12 @@ const ProjectPage = () => {
         conversations.refresh(),
         artifacts.refresh(),
       ]);
-      if (outcome === ProjectRefreshOutcome.NotFound) leavePage();
+      if (
+        outcome === ProjectRefreshOutcome.NotFound ||
+        outcome === ProjectRefreshOutcome.AccessLost
+      ) {
+        leavePage();
+      }
     },
     onDelete: leavePage,
   });
@@ -1174,7 +1181,16 @@ right. `canPublishDirectlyAt` is strict in the same way: it is `true` only when 
 path lies inside a listed unit, the user may write the namespace there and may
 approve publications (`read` and `write` on `publications`, or DIAL admin), which is
 what lets a publish panel write directly instead of filing a request. Each takes a decoded public-relative path and an `OrgUnitNamespace` from
-`@epam/ai-dial-chat-shared`. Available from the root and `./utils`.
+`@epam/ai-dial-chat-shared`. `hasAdminAccess` is a boolean, `false` until `Ready`: whether the user is a
+DIAL admin, the global role. A unit's own `admin` role does not count, and DIAL Core lets only a DIAL admin
+copy an application that refers to a folder of files. Two answers take the path alone and describe the
+org-unit tree rather than a right: `isPublicFolderVisible(publicPath)` is
+`isOrgUnitTreeFolder` from `@epam/ai-dial-chat-shared` (a unit, a folder inside
+one, or an ancestor of one), and `canCreatePublicFolderIn(publicPath)` is `true`
+only when the path lies inside a unit, so a folder created there stays listed
+(`false` for the public root and an ancestor-only folder). Both are `true` until
+the status is `Ready`, so a folder is never hidden or locked while the units are
+unknown. Available from the root and `./utils`.
 
 ```tsx
 import { OrgUnitsStatus, useOrgUnits } from '@epam/ai-dial-chat-hooks';
@@ -1204,7 +1220,7 @@ and `getDisabledReason`, plus `canSaveDirectlyTo` when the host passes the stric
 translated sentence) only for a disabled folder; without it `getDisabledReason`
 is `undefined`. Both `isDestinationUsable` and `getDisabledReason` take an optional `SaveDestinationRoot` as a second argument: only `SaveDestinationRoot.Organization` (also the meaning of an omitted root, since the publish panels have one tree) is matched against units, and a Personal folder is always usable even when it is named like a unit. With the flag off, a status
 other than `Ready`, or no namespace, both guards are `undefined`, so the panel
-keeps its default behaviour. `canSaveDirectlyTo` takes the same optional root and is `false` for any root but Organization, so a Personal folder named like a unit never direct-writes. `useFolderGuards({ purpose, namespace, isActive, isEnabled, orgUnits, shouldRefreshOnOpen?, getReason? })` wraps it for a panel: it calls `orgUnits.ensureUnits()` while `isActive`, re-reads loaded rights on open when `shouldRefreshOnOpen`, and returns the guards; `orgUnits` is the `useOrgUnits` result (or one shared through a host context) and `isEnabled` the host's flag. `toPublishDisabledReason(getDisabledReason)` adapts a guard's `getDisabledReason(folderPath)` to a publish panel's `getDisabledReason(destination)`. `toSaveDestinationRoot(rootKey)` turns a destination's `rootKey` into a `SaveDestinationRoot`, or `undefined`. `getDependencyOrgUnitNamespaces(dependencies)` lists the namespaces a direct write needs to copy the given dependencies (a `file` needs none), and `getMissingDirectWriteNamespaces({ isEnabled, status, canSaveDirectlyAt }, folderPath, namespaces)` returns those of `namespaces` the user may not write in the folder's unit, or none while the rights are not known. `getPublishDirectAvailability(folderPath, namespace, dependencyTypes, { canPublishDirectlyAt, canSaveDirectlyAt })` returns `{ isDirect, missingNamespaces }`: whether a publish writes directly and which dependency namespaces the user may not write there (plus `missingTypes`, the dependency kinds of those namespaces; both are empty when the entity itself may not be published directly, since a request is filed anyway). `getCatalogPublishDirectAvailability(itemType, folderPath, dependencyTypes, checks)` does the same for a catalog item type, taking the namespace from its publish entity type; a type that cannot be published is never direct. All are available from the root and `./utils`.
+keeps its default behaviour. `canSaveDirectlyTo` takes the same optional root and is `false` for any root but Organization, so a Personal folder named like a unit never direct-writes. `useFolderGuards({ purpose, namespace, isActive, isEnabled, orgUnits, shouldRefreshOnOpen?, getReason? })` wraps it for a panel: it calls `orgUnits.ensureUnits()` while `isActive`, re-reads loaded rights on open when `shouldRefreshOnOpen`, and returns the guards; `orgUnits` is the `useOrgUnits` result (or one shared through a host context) and `isEnabled` the host's flag. `toPublishDisabledReason(getDisabledReason)` adapts a guard's `getDisabledReason(folderPath)` to a publish panel's `getDisabledReason(destination)`. `toSaveDestinationRoot(rootKey)` turns a destination's `rootKey` into a `SaveDestinationRoot`, or `undefined`. `getDependencyOrgUnitNamespaces(dependencies)` lists the namespaces a direct write needs to copy the given dependencies (a `file` needs none), and `getMissingDirectWriteNamespaces({ isEnabled, status, canSaveDirectlyAt }, folderPath, namespaces)` returns those of `namespaces` the user may not write in the folder's unit, or none while the rights are not known. `getPublishDirectAvailability(folderPath, namespace, dependencies, { canPublishDirectlyAt, canSaveDirectlyAt, hasAdminAccess })` takes the listed dependencies (`{ type, isFolder? }`, not only their types) and returns `{ isDirect, missingNamespaces, missingTypes, hasFolderReference }`: whether a publish writes directly, which dependency namespaces the user may not write there (plus `missingTypes`, the dependency kinds of those namespaces), and whether an application refers to a folder of files and the user is not a DIAL admin, which also makes `isDirect` false; the lists and the flag are empty or `false` when the entity itself may not be published directly, since a request is filed anyway. `hasBlockingFolderReference(namespace, dependencies, hasAdminAccess)` is that last rule on its own. `NO_DIRECT_AVAILABILITY` is the frozen outcome for "not direct, nothing named" (both helpers return it for an entity that may not be published directly, and a host can use it while the rule does not apply); its lists are `readonly`. `getCatalogPublishDirectAvailability(itemType, folderPath, dependencies, checks)` does the same for a catalog item type, taking the namespace from its publish entity type; a type that cannot be published is never direct. All are available from the root and `./utils`.
 
 ```tsx
 import {
@@ -3152,7 +3168,7 @@ const FileManagerHost = ({
 
 #### API
 
-**Parameters** (`UseDialFileManagerOptions`): `filesApi`, `bucket`, `labels`, `locale`, `disabledNewButtonTooltip`, `downloadDestination`, and `buildValidationErrorMessage` are required; `rootLabel` (default `'My files'`), `activeTab` (default `MyFiles`), `isActive` (default `true`; `false` issues no request), `sessionKey` (a change resets navigation like a tab switch), `variant` (default `Attach`), `actionProfile`, `forbiddenSymbolsRegExp`, `onNotification`, and `onOperationSuccess` are optional. See the exported `UseDialFileManagerOptions` type for the complete shape.
+**Parameters** (`UseDialFileManagerOptions`): `filesApi`, `bucket`, `labels`, `locale`, `disabledNewButtonTooltip`, `downloadDestination`, and `buildValidationErrorMessage` are required; `rootLabel` (default `'My files'`), `activeTab` (default `MyFiles`), `isActive` (default `true`; `false` issues no request), `sessionKey` (a change resets navigation like a tab switch), `variant` (default `Attach`), `actionProfile`, `forbiddenSymbolsRegExp`, `isPublicFolderVisible`, `onNotification`, and `onOperationSuccess` are optional. `isPublicFolderVisible(publicPath)` (a decoded path relative to the public bucket, `Acme/Reports`) applies only on the Organization tab: a folder it refuses is dropped with its subtree from the tree, the grid and the Copy/Move destination, search results inside it are dropped, and a current folder inside it falls back to the root. `useDialFileListing` takes the same option, and `useDialFileManagerSections` passes it to every section. See the exported `UseDialFileManagerOptions` type for the complete shape.
 
 **Returns** (`UseDialFileManagerResult`): the full set of props `DialFileManager` needs — `items`, `isLoading`, `path`/`onPathChange`, search (`onSearchFiles`/`searchResults`/`isSearching`), tree expand state, upload (`onUploadFiles`/`onUploadArchive`/`uploadBatchState`), create/rename/move/copy/delete callbacks and their `isXxx` flags, sharing (`onUnshareFiles`/`onRemoveFilesAccess`), metadata (`onGetInfo`/`fileMetadata`), `actionLabels`, `visibleColumns`, and the aggregate `isAnyOperationInProgress`. See the exported `UseDialFileManagerResult` type for the complete shape.
 
@@ -3367,7 +3383,7 @@ const mutations = useDialFileMutations({
 
 **Parameters** (`UseDialFileMutationsOptions`, ~13 fields): most are the listing-cache seam threaded straight from `useDialFileListing`'s result (`folderPath`, `currentFolder`, `sharedRootMetaRef`, `listingPermissionsCache`, `invalidateFolders`, `bumpRetry`, `mergeCreatedFolder`, `setFolderPath`) plus `filesApi`, `bucket`, `rootLabel`, `activeTab`, `downloadDestination` (required), and the optional `onNotification`/`onOperationSuccess`/`forbiddenSymbolsRegExp`. See the exported `UseDialFileMutationsOptions` type for the complete shape.
 
-**Returns** (`UseDialFileMutationsResult`): `onCreateFolder`/`onCreateFolderValidate`, `onDownloadFiles`, `onDeleteFiles`, `onRenameValidate`/`onMoveToFiles`, `onCopyFiles`, `cancelCopyMove`, and an `isXxx` in-flight flag for each (`isCreatingFolder`, `isDownloading`, `isDeleting`, `isRenaming`, `isCopying`, `isMoving`). `onDownloadFiles` returns at once and runs each download as an entry of `downloadBatchState` (`FileDownloadBatchState`) with byte progress (`Content-Length` for a file, an estimate from the selected sizes for an archive, capped at 99% until done), cancel (`cancelDownloadFile(id)` / `cancelAllDownloads()`), a `failureReason` on failure, and `clearDownloadBatch()`. `isDownloading` is "a download is running" and does not feed `isAnyOperationInProgress`. `onCreateFolderValidate`/`onRenameValidate` return `FileNameValidationError | null` rather than a message string.
+**Returns** (`UseDialFileMutationsResult`): `onCreateFolder`/`onCreateFolderValidate`, `onDownloadFiles`, `onDeleteFiles`, `onRenameValidate`/`onMoveToFiles`, `onCopyFiles`, `cancelCopyMove`, and an `isXxx` in-flight flag for each (`isCreatingFolder`, `isDownloading`, `isDeleting`, `isRenaming`, `isCopying`, `isMoving`). `onDownloadFiles` returns at once and runs each download as an entry of `downloadBatchState` (`FileDownloadBatchState`) with byte progress (`Content-Length` for a file, an estimate from the selected sizes for an archive, capped at 99% until done), cancel (`cancelDownloadFile(id)` / `cancelAllDownloads()`), a `failureReason` on failure, and `clearDownloadBatch()`. `isDownloading` is "a download is running" and does not feed `isAnyOperationInProgress`. `onCreateFolderValidate`/`onRenameValidate` return `FileNameValidationError | null` rather than a message string. `onCreateFolder` resolves `true` once the folder exists and `false` when the name is invalid or the request failed (the failure is already reported through `onNotification`); it never rejects.
 
 ### useDialFileSharing
 
@@ -5538,8 +5554,13 @@ already first); a stored value that is not an array of strings is ignored.
 `hasPublishFolderWriteAccess(folderPath)` is `false` for a folder under a
 `Production` segment; it is the fallback `usePublishFolders` returns as
 `hasPublishWriteAccess` until the host passes `canPublishTo` (for example from
-`buildFolderGuards`), which then replaces it. Available from the root and
-`./catalog`.
+`buildFolderGuards`), which then replaces it and also hides a remembered
+destination the rule refuses. `usePublishFolders` also takes an optional
+`isFolderVisible(folderPath)`: a folder it refuses is dropped from
+`folderItems` with its whole subtree, also when it comes from a remembered key
+or a folder created in this session, so it never comes back through them (for
+example `isPublicFolderVisible` of `useOrgUnits`, with the path joined by `/`).
+Without it every folder is listed. Available from the root and `./catalog`.
 
 ```ts
 import {
@@ -5595,8 +5616,6 @@ returns `panelProps` to spread on `StandaloneSaveToFolderPanel` from
 - the version choice, checked against `versionPattern` and reported as a
   `ResourceSaveVersionError` (`Invalid`, `Unchanged`, `Exists`) that
   `labels.getVersionError` turns into text;
-- the access rules of the pending Organization folder, fetched with
-  `publishClient.getPublishRules`, and kept while the same folder stays chosen;
 - the private dependencies of what is being saved: pass `loadDependencies`
   (`() => Promise<PublishDependency[]>`, already mapped with
   `mapResourceDependencyDto`) and `panelProps.dependencies` holds its result while
@@ -5640,6 +5659,13 @@ namespaces)` (the namespaces, among those asked, where the user may not write
   and `iconNote` becomes `panelProps.destinationNote` only on a direct write into
   a unit folder where `getMissingNamespaces` reports `files` as missing; pass
   `iconNote` only when the saved resource has an uploaded icon.
+- the folder-reference rule: pass `hasAdminAccess` (from `useOrgUnits`) and
+  `folderReferenceNote`. When a listed dependency is a folder of files
+  (`isFolder`) and the user is not a DIAL admin, an Organization destination
+  that would otherwise be a direct write takes the publication request instead,
+  the folder stays selectable, and `folderReferenceNote` becomes
+  `panelProps.destinationNote` in place of the icon sentence. Without
+  `hasAdminAccess` the rule does not apply.
 
 The host owns everything else: the resource summary, the panel's own labels,
 `onClose`, and the notification it shows from `onSaved(result, choice)`. The
@@ -5648,7 +5674,8 @@ hook reads no i18n, app context or storage.
 `runResourceSave(adapter, choice, publish)` is the orchestrator the hook runs.
 With an edit adapter (`ResourceEditSaveAdapter`) it saves in place or as a
 new version, then moves into another Personal folder, or publishes to an
-Organization folder. With a create adapter (`ResourceCreateSaveAdapter`, told
+Organization folder. The publish request carries no access rules, so DIAL Core keeps any
+rules already stored on the folder. With a create adapter (`ResourceCreateSaveAdapter`, told
 apart by `isResourceCreateAdapter`) it calls `createIn` with the chosen
 Personal folder, or with the root before publishing; the result's `isCreated`
 is then `true`, and the panel offers no version choice. A failure after the save resolves with the
@@ -5659,11 +5686,15 @@ An Organization destination takes a direct write instead of a publish request
 when `choice.isDirectWrite` is `true` and the adapter has `saveIntoOrgUnit`
 (`ResourceOrgUnitWriter`): the steps before it are the Organization rows, then
 `saveIntoOrgUnit(savedId, folderPath)` replaces `publish`, and the result's
-`isWrittenToOrgUnit` is `true`. `useResourceSavePanel` sets `isDirectWrite`
+`isWrittenToOrgUnit` is `true`. When that direct write fails with the server's `422` code
+`folderReferenceNeedsRequest` (`OrgUnitCopyErrorCode` of the generated client, read through
+`getApiErrorDetails`; the application, or an application dependency the server would copy, refers to a folder of files and the user is not a DIAL
+admin), the save continues with `publish` for the saved id instead, the result's `isPublished` is
+`true` and `isWrittenToOrgUnit` stays `false`; a failed `publish` then gives
+`SavedButPublishFailed`, and any other direct-write failure stays
+`SavedButOrgUnitWriteFailed`. `useResourceSavePanel` sets `isDirectWrite`
 from its optional `canSaveDirectlyTo(folderPath)` parameter (for example from
-`buildFolderGuards`), only for the Organization root, and for such a
-destination it fetches no rules, does not wait for them and hides the rules
-editor through `accessRules.isHiddenFor`. Without the parameter every
+`buildFolderGuards`), only for the Organization root. Without the parameter every
 Organization destination keeps the publish rows. The optional
 `getDisabledReason(folderPath, root)` parameter (for example the guards'
 `getDisabledReason`) is returned to the panel as
@@ -5705,7 +5736,6 @@ const { panelProps } = useResourceSavePanel({
     ),
   getMissingNamespacesReason: (missing) =>
     `You have no write access to ${missing.join(', ')} in this folder`,
-  ruleSourceOptions: ['roles'],
   labels: {
     personalRoot: 'Personal',
     organizationRoot: 'Organization',
@@ -5988,6 +6018,8 @@ if (loadState === SkillEditorLoadState.Loading) {
 
 ### useSkillEditorSubmit
 
+`phase` uses `SkillEditorSubmitPhase`: `Idle = 'idle'`, `Submitting = 'submitting'`, `Success = 'success'`, and `Failure = 'failure'`. Import the enum from `@epam/ai-dial-chat-hooks` or `@epam/ai-dial-chat-hooks/skill-editor` and compare with `phase === SkillEditorSubmitPhase.Submitting` to disable submission while saving. Dirty tracking remains separate from the submit lifecycle.
+
 Owns a Skill Editor's create/edit submission flow: field validation, building and (in edit mode) merging the `SKILL.md` manifest, calling `client.createSkill`/`client.updateSkill`, and mapping the resulting success/error/conflict outcomes to presentable state. Accepts an already-configured `client`, a `messages` object, and `onNavigate`/`onNotify` callbacks rather than importing routing, notification, or i18n modules itself. Pass `getCreateReturnUrl` when the host needs to select the created skill; it receives the normalized skill path and keeps host routing out of the hook. Pass `publishClient` (an object with `copyCatalogEntityToOrgUnit`) to give the Save-panel adapters a direct write into an org-unit folder; without it they offer none.
 
 `isSubmitErrorRetryable` is `true` only when `submitError` came from something a plain re-send can clear, such as an unavailable service; `retrySubmit` then re-sends the failed attempt's values, reusing the manifest and file blobs it already built. Pair the two to offer the action only where it can help — `onRetrySubmit={isSubmitErrorRetryable ? retrySubmit : undefined}` on `SkillEditor`.
@@ -6084,6 +6116,9 @@ const {
   resolveManifestImport,
   contentRevisions,
 } = useSkillFileActions({
+  maxFiles: config.skillUploadMaxFiles,
+  maxFileBytes: config.skillFileUploadMaxBytes,
+  maxTotalBytes: config.skillUploadMaxTotalBytes,
   files,
   setFiles,
   filesContentRef,
@@ -6209,6 +6244,8 @@ if (error === SkillPreviewErrorKind.Forbidden) {
 
 Validates a staged skill-file upload batch against per-file/limit and path-safety rules, in-batch and against-existing duplicates, and projected total size/count — mirroring the BFF's authoritative limits for immediate feedback; the server remains the final gate. Detects at most one root `SKILL.md` in the batch as a manifest-import candidate.
 
+Pass the optional `maxFiles` to check the total count, including the root manifest. When omitted, the server enforces the count on save.
+
 A candidate with `replacesExisting: true` whose path is in `existingPaths` is a confirmed overwrite, not a duplicate: it is counted once toward the file limit, and the optional `existingFileBytes` (bytes per existing path) lets the projected size drop the replaced file's share. Two candidates at the same path are still both duplicates. A candidate at a path in the optional `existingFolderPaths` is always a duplicate — a file never replaces a folder.
 
 ```ts
@@ -6216,6 +6253,9 @@ import { validateSkillFileBatch } from '@epam/ai-dial-chat-hooks';
 
 const { results, batchErrors, manifestCandidate } =
   await validateSkillFileBatch(candidates, {
+    maxFiles: config.skillUploadMaxFiles,
+    maxFileBytes: config.skillFileUploadMaxBytes,
+    maxTotalBytes: config.skillUploadMaxTotalBytes,
     existingPaths: ['agents/analyzer.md'],
     existingTotalBytes: 2048,
     existingFileBytes: new Map([['agents/analyzer.md', 2048]]),
@@ -6240,7 +6280,6 @@ const { results, batchErrors, manifestCandidate } =
 ### Supporting types and constants
 
 - **`SkillSource`** — which skill namespace a catalog skill item came from: `Personal`, `SharedWithMe`, `Public`.
-- **`PUBLIC_SKILL_BUCKET`** — the DIAL Core bucket holding organisation-wide skills. Deprecated: an alias of `PUBLIC_BUCKET` from `@epam/ai-dial-chat-shared`.
 - **`SKILL_MANIFEST_MAX_BYTES`** / **`SKILL_LISTING_PAGE_SIZE`** / **`SKILL_LISTING_MAX_PAGES`** — size/pagination bounds for skill manifest reads and skill listings.
 - **`SkillEntityDetails`** — a skill's parsed manifest details (`{ about?: SkillAboutDetails }`).
 - **`ParsedSkillResourceUrl`** / **`parseSkillResourceUrl`** — splits a `skills/{bucket}/{path}` resource URL into its bucket and path, or `null` if it doesn't match that shape.

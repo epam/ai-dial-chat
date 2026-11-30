@@ -1830,7 +1830,7 @@
     },
     "/api/v1/user/usage/history": {
       "get": {
-        "description": "Returns the signed-in user's spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308); without budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller's session access token to ADAS, whose row policy confines the rows to the caller; a caller whose ADAS view is not row-restricted gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
+        "description": "Returns the signed-in user's spend and request counts from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: totals, one zero-filled entry per UTC date, the top 10 root deployments by spend plus an `other` remainder, and the split by client type when the `usage_client_identity` enrichment is available. Each user request counts once (root spans only), with its chain-inclusive price. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for, each at its own price, as DIAL Core logs the charged budget (ai-dial-core#2308); without budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller's session access token to ADAS, and every query keeps only the caller's own rows (`user_hash = caller.user_hash`, resolved by ADAS from the token), on top of the ADAS row policies, so an ADAS administrator also sees only their own usage; a caller who cannot read the usage log, an ADAS without query caller values, or a column policy that hides `user_hash` from the caller gets `forbidden`. When ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.",
         "operationId": "getUserUsageHistory",
         "parameters": [
           {
@@ -8912,7 +8912,7 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid entityType, entityId, folderPath, version, or rules"
+            "description": "Validation error — invalid entityType, entityId, folderPath, version or author, or an undeclared field"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"
@@ -9055,7 +9055,7 @@
     },
     "/api/v1/catalog/{entityType}/{entityId}/copy-to-org-unit": {
       "post": {
-        "description": "Copies a catalog entity of the caller's own bucket into `folderPath` of the public bucket under the same name (or, when `version` is given, under the name a publication of that version would use), by proxying DIAL Core's resource copy. No publication request is created: DIAL Core decides whether the caller may write into the folder and applies its per-type rules to the copy, and its 403 and 409 are returned as they are. Applications, toolsets, prompts and skills are supported; other types answer 400. A target that already exists answers 409: the copy never overwrites. An application is copied together with its first-level private dependencies (in the caller's own bucket, written under a `.{application}.deps` folder next to it) and its uploaded icon, and refers to the copies; a dependency already copied is reused, and an icon that cannot be copied is dropped from the shared copy. A `publications` right is not checked here: DIAL Core does not enforce it on a copy. Before the first copy the caller must hold `write` in the folder's org unit on the namespace of the application and of every dependency to copy, otherwise the answer is 403 naming the missing namespaces and nothing is written. Answers 403 while the `features.orgUnitsEnabled` flag is off.",
+        "description": "Copies a catalog entity of the caller's own bucket into `folderPath` of the public bucket under the same name (or, when `version` is given, under the name a publication of that version would use), by proxying DIAL Core's resource copy. No publication request is created: DIAL Core decides whether the caller may write into the folder and applies its per-type rules to the copy, and its 403 and 409 are returned as they are. Applications, toolsets, prompts and skills are supported; other types answer 400. A target that already exists answers 409: the copy never overwrites. An application is copied together with its first-level private dependencies (in the caller's own bucket, written under a `.{application}.deps` folder next to it) and its uploaded icon, and refers to the copies; a dependency already copied is reused, and an icon that cannot be copied is dropped from the shared copy. A `publications` right is not checked here: DIAL Core does not enforce it on a copy. Before the first copy the caller must hold `write` in the folder's org unit on the namespace of the application and of every dependency to copy, otherwise the answer is 403 naming the missing namespaces and nothing is written. An application that refers to a folder of files, or whose application dependency to be copied does, is written only for a DIAL admin, because DIAL Core copies such an application only for one; every other caller gets 422 with `code` `folderReferenceNeedsRequest` and nothing is written, and has to use a publication request. Answers 403 while the `features.orgUnitsEnabled` flag is off.",
         "operationId": "copyCatalogEntityToOrgUnit",
         "parameters": [
           {
@@ -9134,7 +9134,14 @@
             "description": "DIAL Core rejected the payload as too large"
           },
           "422": {
-            "description": "DIAL Core could not process the request"
+            "description": "The application, or an application dependency to be copied, refers to a folder of files and the caller is not a DIAL admin (`code` `folderReferenceNeedsRequest`); nothing is written, a publication request is the way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgUnitCopyErrorDto"
+                }
+              }
+            }
           },
           "429": {
             "description": "DIAL Core rate-limited the request"
@@ -9576,68 +9583,6 @@
           }
         },
         "summary": "List the private dependencies of unsaved application values",
-        "tags": ["publish"]
-      }
-    },
-    "/api/v1/publish/rules": {
-      "get": {
-        "description": "Returns the exact requested folder's own access-restriction rules by proxying DIAL Core's `getPublicationRules` — ancestor-folder rules in the underlying response are discarded, never returned.",
-        "operationId": "getPublishRules",
-        "parameters": [
-          {
-            "name": "folderPath",
-            "required": true,
-            "in": "query",
-            "description": "Destination folder under the Organization/public bucket to look up existing access rules for.",
-            "schema": {
-              "example": "Organization/Data Science/Shared chats",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The folder's own rules, or an empty array when it has none",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublishRulesResultDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error — invalid folderPath"
-          },
-          "401": {
-            "description": "Not authenticated — valid session cookie required"
-          },
-          "403": {
-            "description": "DIAL Core denied access to the resource"
-          },
-          "404": {
-            "description": "DIAL Core resource not found"
-          },
-          "409": {
-            "description": "DIAL Core reported a conflict with the current resource state"
-          },
-          "413": {
-            "description": "DIAL Core rejected the payload as too large"
-          },
-          "422": {
-            "description": "DIAL Core could not process the request"
-          },
-          "429": {
-            "description": "DIAL Core rate-limited the request"
-          },
-          "502": {
-            "description": "DIAL Core returned an error response"
-          },
-          "503": {
-            "description": "The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502)"
-          }
-        },
-        "summary": "Get a destination folder's already-configured access rules",
         "tags": ["publish"]
       }
     },
@@ -11598,7 +11543,7 @@
     },
     "/api/v1/projects/{id}/conversations": {
       "get": {
-        "description": "Lists every conversation stored in the project's `conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by their last message.",
+        "description": "Lists every conversation stored in the project's `conversations/` folder, newest first, with their authors. DIAL Core cannot page the folder in this order, so the list is not paged; the client pages it locally. Bodies are read for the 20 newest conversations only: the others have a cached title or carry `isTitlePending`, which `POST /api/v1/projects/:id/conversations/titles` resolves. A published project is the exception: its files all carry the time of the copy, so every body is read, no item is pending, and the conversations are ordered by the last change each body records.",
         "operationId": "listProjectConversations",
         "parameters": [
           {
@@ -12897,6 +12842,203 @@
         "summary": "Call a deployment-configured custom Core API DELETE operation",
         "tags": ["custom-api"]
       }
+    },
+    "/api/v1/content-sources/{sourceId}": {
+      "get": {
+        "description": "Lists the Markdown documents of a GitHub or GitLab source configured in CONTENT_SOURCES_CONFIG. The upstream token stays on the server.",
+        "operationId": "getContentSource",
+        "parameters": [
+          {
+            "name": "sourceId",
+            "required": true,
+            "in": "path",
+            "description": "Source id from the deployment-configured CONTENT_SOURCES_CONFIG registry.",
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "example": "release-notes",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The source and its documents",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentSourceResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "404": {
+            "description": "No such source, or the repository path does not exist"
+          },
+          "429": {
+            "description": "Too many concurrent content-source requests"
+          },
+          "502": {
+            "description": "The hosting provider rejected the credentials or returned an invalid or oversized response"
+          },
+          "503": {
+            "description": "The hosting provider is unreachable or timed out"
+          }
+        },
+        "summary": "List the documents of a deployment-configured content source",
+        "tags": ["content-sources"]
+      }
+    },
+    "/api/v1/content-sources/{sourceId}/document": {
+      "get": {
+        "description": "Returns the document Markdown unchanged. The path must be inside the source and match its include glob.",
+        "operationId": "getContentSourceDocument",
+        "parameters": [
+          {
+            "name": "sourceId",
+            "required": true,
+            "in": "path",
+            "description": "Source id from the deployment-configured CONTENT_SOURCES_CONFIG registry.",
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "example": "release-notes",
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "required": true,
+            "in": "query",
+            "description": "Repository-relative path, normalized by the server. Absolute paths, backslashes, NUL and \"..\" segments that escape the root are rejected.",
+            "schema": {
+              "maxLength": 1024,
+              "example": "docs/releases/1.0.0.md",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContentDocumentResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or unsafe path"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "404": {
+            "description": "No such source or document"
+          },
+          "429": {
+            "description": "Too many concurrent content-source requests"
+          },
+          "502": {
+            "description": "The hosting provider rejected the credentials or returned an invalid or oversized response"
+          },
+          "503": {
+            "description": "The hosting provider is unreachable or timed out"
+          }
+        },
+        "summary": "Read one Markdown document of a content source",
+        "tags": ["content-sources"]
+      }
+    },
+    "/api/v1/content-sources/{sourceId}/asset": {
+      "get": {
+        "description": "Returns image bytes (png, jpg, jpeg, gif, webp, svg) from within the source assets folder. SVG responses carry a sandboxing Content-Security-Policy.",
+        "operationId": "getContentSourceAsset",
+        "parameters": [
+          {
+            "name": "sourceId",
+            "required": true,
+            "in": "path",
+            "description": "Source id from the deployment-configured CONTENT_SOURCES_CONFIG registry.",
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+              "example": "release-notes",
+              "type": "string"
+            }
+          },
+          {
+            "name": "path",
+            "required": true,
+            "in": "query",
+            "description": "Repository-relative path, normalized by the server. Absolute paths, backslashes, NUL and \"..\" segments that escape the root are rejected.",
+            "schema": {
+              "maxLength": 1024,
+              "example": "docs/releases/1.0.0.md",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The image bytes",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/gif": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or unsafe path, or an unsupported file type"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "404": {
+            "description": "No such source or asset, or the path is outside the assets folder"
+          },
+          "429": {
+            "description": "Too many concurrent content-source requests"
+          },
+          "502": {
+            "description": "The hosting provider rejected the credentials or returned an invalid or oversized response"
+          },
+          "503": {
+            "description": "The hosting provider is unreachable or timed out"
+          }
+        },
+        "summary": "Read one image of a content source",
+        "tags": ["content-sources"]
+      }
     }
   },
   "info": {
@@ -12933,6 +13075,10 @@
     {
       "name": "custom-api",
       "description": "Deployment-configured custom Core API operations (CUSTOM_CORE_API_CONFIG)"
+    },
+    {
+      "name": "content-sources",
+      "description": "Read-only Markdown and image proxy for deployment-configured GitHub/GitLab sources (CONTENT_SOURCES_CONFIG)"
     }
   ],
   "servers": [
@@ -12997,8 +13143,8 @@
           },
           "pictureUrl": {
             "type": "string",
-            "example": "/api/v1/auth/me/picture",
-            "description": "URL of the user's profile picture: the IdP's absolute http(s) `picture` claim, or the same-origin `GET /auth/me/picture` path when the IdP supplied the image inline. Omitted when there is no picture."
+            "example": "/api/v1/auth/me/picture?u=Zm9vYmFyYmF6cXV4",
+            "description": "URL of the user's profile picture: the IdP's absolute http(s) `picture` claim, or the same-origin `GET /auth/me/picture` path when the IdP supplied the image inline. The inline path carries a per-user `u` query so a browser-cached picture is never reused for another user. Omitted when there is no picture."
           }
         },
         "required": ["sub", "providerId", "claims", "bucket", "isAdmin"]
@@ -13205,7 +13351,15 @@
           "tools-selector",
           "editor-setup",
           "active-chat",
-          "active-chat-actions"
+          "active-chat-actions",
+          "project-outputs",
+          "project-chat-list",
+          "scheduled-task-details",
+          "scheduled-task-skills",
+          "scheduled-task-instructions",
+          "scheduled-task-refine-instructions",
+          "scheduled-task-timezone",
+          "scheduled-task-start-date"
         ],
         "description": "The UI element the hint points at. A closed list; the client resolves it and skips the hint when that element is not on screen."
       },
@@ -13419,6 +13573,28 @@
             "description": "Whether a text refinement model is configured. Missing means unavailable.",
             "example": false
           },
+          "skillUploadMaxFiles": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Maximum files per skill, including the root SKILL.md.",
+            "example": 100
+          },
+          "projectContextMaxFiles": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Maximum number of context files in a project, including retained files on edit.",
+            "example": 100
+          },
+          "skillFileUploadMaxBytes": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Maximum bytes per skill file, including SKILL.md."
+          },
+          "skillUploadMaxTotalBytes": {
+            "type": "number",
+            "minimum": 1,
+            "description": "Maximum total bytes per skill, including SKILL.md."
+          },
           "activeEventId": {
             "type": "string",
             "description": "Active start-page celebration module ID selected by UI_EVENT. Null when UI_EVENT is absent or none. Event IDs are open-ended; clients ignore IDs not present in their local registry.",
@@ -13476,7 +13652,7 @@
             "nullable": true
           },
           "fileManagerTabs": {
-            "description": "Which File Manager tabs are shown to users. Defaults to the All tab plus the three source tabs.",
+            "description": "Which File Manager tabs are shown to users, as a set in the fixed order all, my_files, shared, organization. all is present only with at least two source tabs; a configured list with no source tab falls back to all four. Defaults to the All tab plus the three source tabs.",
             "example": ["all", "my_files", "shared", "organization"],
             "type": "array",
             "items": {
@@ -13582,14 +13758,6 @@
             "additionalProperties": true,
             "default": {}
           },
-          "publicationFilterSources": {
-            "description": "Allowed claim/category names selectable as a publication access rule's source. Sourced from PUBLICATION_FILTER_SOURCES; falls back to the legacy default when unset or empty.",
-            "example": ["title", "role", "dial_roles"],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
           "additionalContentLocales": {
             "description": "Additional content locales (canonical BCP-47 tags) a toolset's or application's Name/Description can be translated into. Sourced from ADDITIONAL_CONTENT_LOCALES, or the deprecated AVAILABLE_LOCALES when that is absent; empty when neither is set. May include the primary locale, which the client drops.",
             "example": ["de", "fr-FR"],
@@ -13682,7 +13850,6 @@
           "customVisualizers",
           "applicationVisualizers",
           "customVariables",
-          "publicationFilterSources",
           "additionalContentLocales",
           "maxAttachmentFileSizeBytes",
           "usageLimitsWarningThresholdPercent",
@@ -14421,9 +14588,45 @@
           "tools": {
             "type": "boolean",
             "description": "Whether the deployment supports tools/functions in chat completion requests"
+          },
+          "parallelToolCalls": {
+            "type": "boolean",
+            "description": "Whether parallel tool calls are enabled; DIAL Core defaults it to true, so it means something only for a model with tools"
+          },
+          "cache": {
+            "type": "boolean",
+            "description": "Whether the deployment supports prompt caching"
+          },
+          "autoCaching": {
+            "type": "boolean",
+            "description": "Whether the deployment caches prompts automatically"
+          },
+          "reasoningEfforts": {
+            "description": "Reasoning efforts the deployment accepts, as DIAL Core sends them; absent when it sends none",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["systemPrompt", "temperature"]
+      },
+      "DeploymentModelKindsDto": {
+        "type": "object",
+        "properties": {
+          "chatCompletion": {
+            "type": "boolean",
+            "description": "Whether the model is configured for chat completion"
+          },
+          "completion": {
+            "type": "boolean",
+            "description": "Whether the model is configured for text completion"
+          },
+          "embeddings": {
+            "type": "boolean",
+            "description": "Whether the model is configured for embeddings"
+          }
+        }
       },
       "ConversationStarterDto": {
         "type": "object",
@@ -14569,6 +14772,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "provider": {
+            "type": "string",
+            "description": "Provider of the model as DIAL Core reports it (e.g. \"aws\"); undefined when DIAL Core sends none"
+          },
+          "modelKinds": {
+            "description": "The model type DIAL Core configures (chat completion, completion, embeddings), from `capabilities`; says whether the model takes text input. Absent when DIAL Core sends none of the three.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DeploymentModelKindsDto"
+              }
+            ]
           },
           "maxInputAttachments": {
             "type": "number",
@@ -15538,7 +15753,7 @@
           "forbidden",
           "budget_unsupported"
         ],
-        "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, or the caller's view of the usage log is not restricted to their own rows. `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns."
+        "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns."
       },
       "UsageHistoryBudgetDto": {
         "type": "object",
@@ -15679,7 +15894,7 @@
             "example": true
           },
           "reason": {
-            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, or the caller's view of the usage log is not restricted to their own rows. `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.",
+            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/UsageHistoryUnavailableReason"
@@ -18533,30 +18748,6 @@
         },
         "required": ["path"]
       },
-      "PublishRuleDto": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "description": "Claim/category name this rule matches against.",
-            "example": "roles"
-          },
-          "function": {
-            "type": "string",
-            "enum": ["EQUAL", "CONTAIN", "REGEX"],
-            "example": "CONTAIN"
-          },
-          "targets": {
-            "description": "Values combined with OR; exactly one pattern when function is REGEX.",
-            "example": ["engineering", "support"],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          }
-        },
-        "required": ["source", "function", "targets"]
-      },
       "PublishConversationDto": {
         "type": "object",
         "properties": {
@@ -18570,14 +18761,6 @@
             "description": "Display author recorded on the publication as `displayAuthor`. Omitted, blank, or whitespace-only falls back to the session's own display name, which is what every caller got before this field existed.",
             "example": "DIAL Team",
             "maxLength": 200
-          },
-          "rules": {
-            "description": "Access-restriction rules combined with AND; forwarded to DIAL Core unchanged. Omitted or empty means no additional restriction.",
-            "default": [],
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PublishRuleDto"
-            }
           }
         },
         "required": ["folderPath"]
@@ -20750,14 +20933,6 @@
             "example": "DIAL Team",
             "maxLength": 200
           },
-          "rules": {
-            "description": "Access-restriction rules combined with AND; forwarded to DIAL Core unchanged. Omitted or empty means no additional restriction.",
-            "default": [],
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PublishRuleDto"
-            }
-          },
           "publishCredentials": {
             "type": "boolean",
             "description": "Publish the entity together with the publisher's own credentials for it. DIAL Core honours it by copying the credential onto the published copy, so members of the organization use the entity without authorising individually. Omitted or `false` sends exactly the request every caller sent before this field existed. The flag grants no additional authorization: Core still derives the actor from the bearer token, enforces target-folder write access, and holds the publication `PENDING` until an administrator approves it. No credential value ever crosses the wire — only this boolean.",
@@ -20868,6 +21043,37 @@
           }
         },
         "required": ["folderPath"]
+      },
+      "OrgUnitCopyErrorCode": {
+        "type": "string",
+        "enum": ["folderReferenceNeedsRequest"],
+        "description": "`folderReferenceNeedsRequest`: the application, or an application dependency to be copied, refers to a folder of files and the caller is not a DIAL admin, so it has to go through a publication request."
+      },
+      "OrgUnitCopyErrorDto": {
+        "type": "object",
+        "properties": {
+          "statusCode": {
+            "type": "number",
+            "example": 422
+          },
+          "error": {
+            "type": "string",
+            "example": "Unprocessable Entity"
+          },
+          "message": {
+            "type": "string",
+            "example": "This application refers to a folder of files, so it cannot be saved directly to the folder. Publish it through a publication request instead"
+          },
+          "code": {
+            "description": "`folderReferenceNeedsRequest`: the application, or an application dependency to be copied, refers to a folder of files and the caller is not a DIAL admin, so it has to go through a publication request.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OrgUnitCopyErrorCode"
+              }
+            ]
+          }
+        },
+        "required": ["statusCode", "error", "message", "code"]
       },
       "UnpublishCatalogEntityDto": {
         "type": "object",
@@ -21058,19 +21264,6 @@
           }
         },
         "required": ["schemaId", "properties"]
-      },
-      "PublishRulesResultDto": {
-        "type": "object",
-        "properties": {
-          "rules": {
-            "description": "The requested folder's own access-restriction rules, or an empty array when the folder has none configured.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PublishRuleDto"
-            }
-          }
-        },
-        "required": ["rules"]
       },
       "ScheduleCronDto": {
         "type": "object",
@@ -22186,6 +22379,7 @@
           "scheduled-task-description",
           "scheduled-task-instructions",
           "application-description",
+          "application-name",
           "toolset-description",
           "prompt-description",
           "prompt-instructions",
@@ -22210,7 +22404,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 32000,
-            "description": "Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, skill/task/prompt/project Instructions 32000.",
+            "description": "Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, application Name 256, skill/task/prompt/project Instructions 32000.",
             "example": "Use this skill to explain project documentation."
           }
         },
@@ -22246,6 +22440,103 @@
           }
         },
         "required": ["data"]
+      },
+      "ContentSourceKind": {
+        "type": "string",
+        "enum": ["file", "directory"]
+      },
+      "ContentSourceFeedDto": {
+        "type": "object",
+        "properties": {
+          "summaryHeading": {
+            "type": "string",
+            "description": "Heading text whose section a feed client uses as the document summary.",
+            "example": "Summary"
+          }
+        }
+      },
+      "ContentDocumentSummaryDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "example": "docs/releases/1.0.0.md"
+          },
+          "title": {
+            "type": "string",
+            "description": "First H1 of the document, or its file name without extension.",
+            "example": "Release 1.0.0"
+          },
+          "date": {
+            "type": "string",
+            "description": "Created or updated commit date; null when the source has no dates or the date is unknown.",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": ["path", "title", "date"]
+      },
+      "ContentSourceResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "release-notes"
+          },
+          "title": {
+            "type": "string",
+            "example": "Release notes"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContentSourceKind"
+              }
+            ]
+          },
+          "feed": {
+            "$ref": "#/components/schemas/ContentSourceFeedDto"
+          },
+          "webUrl": {
+            "type": "string",
+            "description": "Repository page of the source on the hosting provider.",
+            "example": "https://github.com/epam/ai-dial-chat/tree/development/docs/releases"
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContentDocumentSummaryDto"
+            }
+          }
+        },
+        "required": ["id", "title", "kind", "feed", "webUrl", "documents"]
+      },
+      "ContentDocumentResponseDto": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "example": "docs/releases/1.0.0.md"
+          },
+          "title": {
+            "type": "string",
+            "example": "Release 1.0.0"
+          },
+          "date": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "markdown": {
+            "type": "string",
+            "description": "Document Markdown exactly as stored in the repository. Untrusted: clients must sanitize their rendering and rewrite relative links themselves."
+          },
+          "webUrl": {
+            "type": "string",
+            "description": "Page of the document on the hosting provider."
+          }
+        },
+        "required": ["path", "title", "date", "markdown", "webUrl"]
       },
       "ConversationTitleStreamEventDto": {
         "description": "One `data:` JSON payload of the conversation title stream, discriminated by `type`.",

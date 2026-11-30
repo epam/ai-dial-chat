@@ -31,10 +31,6 @@ export interface CardColors {
   selectedBorder?: string;
   /** Background color of a selected card. Fallback: `--bg-layer-raised` (the card's regular background). */
   selectedBackground?: string;
-  /**
-   * @deprecated No effect: a selected card is marked by its border only and no longer renders a checkmark.
-   */
-  checkIcon?: string;
   /** Top border color of the footer row (folder path / star button). Fallback: `--stroke-tertiary`. */
   footerBorder?: string;
   /** Keyboard focus outline of a clickable card. Fallback: `--stroke-focus`. */
@@ -49,6 +45,25 @@ export interface CardStyles {
   colors?: CardColors;
   /** Typography class overrides for card text elements. */
   typography?: CardTypography;
+}
+
+/** What `Catalog`'s `renderCard` receives for one cell of the card grid. */
+export interface CatalogCardRenderProps {
+  /** The catalog item to draw. */
+  item: CatalogItem;
+  /** Active search query, for highlighting matches. */
+  query: string;
+  /** Whether this item is the one marked as selected in the grid. */
+  isSelected: boolean;
+  /** Whether the grid is read-only (no favorites, no management actions). */
+  isReadonly: boolean;
+  /** Active Browse tab; an item listed under it is labeled with that type. */
+  activeTab?: CatalogEntityType;
+  /**
+   * Opens the item the way a click on the built-in card does. Absent when the
+   * grid has no click handler.
+   */
+  onClick?: () => void;
 }
 
 /** Props for `Card`. */

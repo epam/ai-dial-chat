@@ -10,6 +10,8 @@ import type {
   CelebrationVariantContext,
 } from '../../../models/celebration-pack';
 import type { LottieComposition } from '../../../models/lottie-composition';
+import catSpike from '../../../stories/fixtures/cat-borrow-spike.lottie.json';
+import snowmanSpike from '../../../stories/fixtures/copy-track-snowman.desktop.lottie.json';
 import {
   lottieFixture,
   packSceneFixture,
@@ -20,6 +22,7 @@ import {
   CelebrationAnchorFallback,
   CelebrationCapability,
   CelebrationColorScheme,
+  CelebrationDirectionMode,
   CelebrationLayout,
   CelebrationPlacementTemplate,
   CelebrationStageAlign,
@@ -29,7 +32,11 @@ import { loadLottiePlayer } from '../../../utils/lottie-player';
 import outlineFixture from '../../../utils/tests/fixtures/composer-outline.lottie.json';
 import { LottieScene } from '../LottieScene';
 
-const state = vi.hoisted(() => ({ mobile: false, reduced: false }));
+const state = vi.hoisted(() => ({
+  mobile: false,
+  reduced: false,
+  starterList: undefined as string | undefined,
+}));
 vi.mock('../../../context/CelebrationEnvironmentContext', async () => {
   const { testAnchors, testEnvironment } =
     await import('../../../test-utils/environment');
@@ -37,7 +44,10 @@ vi.mock('../../../context/CelebrationEnvironmentContext', async () => {
     useCelebrationEnvironment: () =>
       testEnvironment({
         isMobile: state.mobile,
-        anchors: testAnchors({ composer: 'test-composer' }),
+        anchors: testAnchors({
+          composer: 'test-composer',
+          starterList: state.starterList,
+        }),
       }),
   };
 });
@@ -117,6 +127,7 @@ describe('LottieScene', () => {
     vi.clearAllMocks();
     state.mobile = false;
     state.reduced = false;
+    state.starterList = undefined;
     animations.length = 0;
     extraElements = 0;
     source = lottieFixture();
@@ -389,6 +400,159 @@ describe('LottieScene', () => {
     expect(container.innerHTML).toBe('');
     expect(animations[0].destroy).toHaveBeenCalledOnce();
   });
+  describe('LottieScene — safe history poster', () => {
+    let composer: HTMLDivElement;
+    const historyScene = () =>
+      packSceneFixture({
+        requiredCapabilities: [
+          CelebrationCapability.LottieLightSvgV1,
+          CelebrationCapability.ViewportStageV1,
+          CelebrationCapability.InteractionHistoryLadderV1,
+          CelebrationCapability.StaticPosterV1,
+        ],
+        placement: packSceneFixture().placement,
+        direction: CelebrationDirectionMode.None,
+      });
+    const loadPoster = (container: HTMLElement) => {
+      const image = poster(container) as HTMLImageElement;
+      Object.defineProperties(image, {
+        naturalWidth: { configurable: true, value: 100 },
+        naturalHeight: { configurable: true, value: 125 },
+      });
+      fireEvent.load(image);
+      return image;
+    };
+    beforeEach(() => {
+      state.reduced = true;
+      composer = document.createElement('div');
+      composer.className = 'test-composer';
+      document.body.append(composer);
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          return this === composer
+            ? new DOMRect(16, 610, 328, 90)
+            : new DOMRect(0, 0, 0, 0);
+        },
+      );
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(
+        360,
+      );
+      vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(
+        720,
+      );
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+    });
+    afterEach(() => {
+      composer.remove();
+      vi.unstubAllGlobals();
+    });
+
+    it('loads only a safely placed static image and keeps the existing expiry deadline', async () => {
+      const sceneLoaders = loaders();
+      const { container } = renderScene(historyScene(), sceneLoaders);
+      await flush();
+      expect(poster(container)?.style.visibility).toBe('hidden');
+      const image = loadPoster(container);
+      expect(image.style.visibility).toBe('visible');
+      expect(
+        parseFloat(image.style.top) + parseFloat(image.style.height),
+      ).toBeLessThanOrEqual(610);
+      expect(sceneLoaders.loadAnimationData).not.toHaveBeenCalled();
+      expect(loadLottiePlayer).not.toHaveBeenCalled();
+      act(() => vi.advanceTimersByTime(4000));
+      expect(poster(container)).toBeNull();
+    });
+
+    it('cancels a reduced-motion image while pending and cannot resurrect it on load', async () => {
+      const { container } = renderScene(historyScene());
+      await flush();
+      const image = poster(container) as HTMLImageElement;
+      fireEvent.input(window);
+      fireEvent.load(image);
+      await flush();
+      expect(poster(container)).toBeNull();
+      expect(loadLottiePlayer).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('uses the same safe static path after a failed animation preparation', async () => {
+      state.reduced = false;
+      const { container } = renderScene(historyScene());
+      await flush();
+      const image = loadPoster(container);
+      expect(image.style.visibility).toBe('visible');
+      expect(player.loadAnimation).not.toHaveBeenCalled();
+      fireEvent.pointerDown(window);
+      fireEvent.load(image);
+      expect(poster(container)).toBeNull();
+    });
+
+    it('uses the safe image for an invalid recognized combination without starting the player', async () => {
+      state.reduced = false;
+      const scene = {
+        ...historyScene(),
+        direction: CelebrationDirectionMode.Mirror,
+      };
+      const { container } = renderScene(scene);
+      await flush();
+      expect(loadPoster(container).style.visibility).toBe('visible');
+      expect(loadLottiePlayer).not.toHaveBeenCalled();
+    });
+
+    it('uses the safe image when no history variant matches without loading animation data', async () => {
+      state.reduced = false;
+      const scene = {
+        ...historyScene(),
+        variants: [
+          {
+            when: { layout: CelebrationLayout.Mobile },
+            animationAssetId: 'santa-mobile',
+          },
+        ],
+      };
+      const sceneLoaders = loaders();
+      const { container } = renderScene(scene, sceneLoaders);
+      await flush();
+      expect(loadPoster(container).style.visibility).toBe('visible');
+      expect(sceneLoaders.loadAnimationData).not.toHaveBeenCalled();
+      expect(loadLottiePlayer).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { ...LTR, direction: 'rtl' as const },
+      { ...LTR, colorScheme: CelebrationColorScheme.Dark },
+    ])(
+      'terminates a static activation when its supplied context changes',
+      async (context) => {
+        const scene = historyScene();
+        const sceneLoaders = loaders();
+        const { container, rerender } = renderScene(scene, sceneLoaders);
+        await flush();
+        loadPoster(container);
+        rerender(
+          <LottieScene
+            scene={scene}
+            loaders={sceneLoaders}
+            context={context}
+          />,
+        );
+        await flush();
+        expect(poster(container)).toBeNull();
+        rerender(
+          <LottieScene scene={scene} loaders={sceneLoaders} context={LTR} />,
+        );
+        await flush();
+        expect(poster(container)).toBeNull();
+      },
+    );
+  });
+
   describe('LottieScene — composer anchoring', () => {
     let composer: HTMLDivElement;
     let composerRect: DOMRect;
@@ -698,6 +862,382 @@ describe('LottieScene', () => {
         p: { k: [700, 700, 0] },
         s: { k: [-100, 100, 100] },
       });
+    });
+  });
+  describe('LottieScene — copy track', () => {
+    const rects = new Map<Element, DOMRect>();
+    const originalAnimate = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      'animate',
+    );
+    const originalTimeline = Object.getOwnPropertyDescriptor(
+      document,
+      'timeline',
+    );
+    const started: {
+      element: Element;
+      animation: { startTime: number | null; cancel: () => void };
+    }[] = [];
+    let card: HTMLButtonElement;
+
+    const copyTrackScene = () =>
+      packSceneFixture({
+        id: 'snowman-delivery',
+        requiredCapabilities: [
+          CelebrationCapability.LottieLightSvgV1,
+          CelebrationCapability.ComposerAnchorV1,
+          CelebrationCapability.InteractionCopyTrackV1,
+          CelebrationCapability.StaticPosterV1,
+        ],
+        placement: {
+          template: CelebrationPlacementTemplate.ComposerAnchorV1,
+          anchor: CelebrationAnchor.Composer,
+          anchorRect: { x: 0, y: 0, width: 240, height: 56 },
+          edge: CelebrationAnchorEdge.Top,
+          scale: { min: 0.9, max: 0.9 },
+          fallback: CelebrationAnchorFallback.StageAnchor,
+        },
+        direction: CelebrationDirectionMode.None,
+        timing: {
+          playbackDurationMs: 25000,
+          loadTimeoutMs: 2000,
+          readyTimeoutMs: 250,
+          maxLifetimeMs: 27500,
+        },
+        variants: [{ when: {}, animationAssetId: 'snowman-spike' }],
+      });
+
+    beforeEach(() => {
+      source = JSON.parse(JSON.stringify(snowmanSpike));
+      started.length = 0;
+      rects.clear();
+      state.starterList = 'starters';
+      const region = document.createElement('main');
+      region.setAttribute('role', 'region');
+      const composer = document.createElement('div');
+      composer.className = 'test-composer';
+      const starters = document.createElement('ul');
+      starters.className = 'starters';
+      card = document.createElement('button');
+      card.type = 'button';
+      card.textContent = 'Tell me a riddle';
+      starters.append(card);
+      region.append(composer, starters);
+      document.body.append(region);
+      rects.set(composer, new DOMRect(290, 425, 700, 114));
+      rects.set(starters, new DOMRect(389, 559, 164, 40));
+      rects.set(card, new DOMRect(389, 559, 164, 40));
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          return rects.get(this) ?? new DOMRect(0, 0, 0, 0);
+        },
+      );
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(
+        1280,
+      );
+      vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(
+        900,
+      );
+      const original = window.getComputedStyle;
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+        const style = original(element);
+        return {
+          ...style,
+          visibility: style.visibility || 'visible',
+          opacity: style.opacity || '1',
+        } as CSSStyleDeclaration;
+      });
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+      Object.defineProperty(document, 'timeline', {
+        configurable: true,
+        value: { currentTime: 4200 },
+      });
+      Object.defineProperty(Element.prototype, 'animate', {
+        configurable: true,
+        value(this: Element) {
+          const animation = { startTime: null, cancel: vi.fn() };
+          started.push({ element: this, animation });
+          return animation;
+        },
+      });
+    });
+
+    afterEach(() => {
+      document.body.replaceChildren();
+      vi.unstubAllGlobals();
+      if (originalTimeline)
+        Object.defineProperty(document, 'timeline', originalTimeline);
+      else Reflect.deleteProperty(document, 'timeline');
+      if (originalAnimate)
+        Object.defineProperty(Element.prototype, 'animate', originalAnimate);
+      else Reflect.deleteProperty(Element.prototype, 'animate');
+    });
+
+    it('starts the card copy and the original on the reported frame-0 time', async () => {
+      renderScene(copyTrackScene());
+      await flush();
+      animations[0].emit('DOMLoaded');
+      animations[0].emit('enterFrame');
+
+      expect(started.some(({ element }) => element === card)).toBe(true);
+      expect(started.length).toBeGreaterThan(1);
+      started.forEach(({ animation }) =>
+        expect(animation.startTime).toBe(4200),
+      );
+    });
+
+    it('ends the scene and restores the card when the starter anchor changes', async () => {
+      const { container, rerender } = renderScene(copyTrackScene());
+      await flush();
+      animations[0].emit('DOMLoaded');
+      animations[0].emit('enterFrame');
+      state.starterList = 'starters-b';
+      rerender(
+        <LottieScene
+          scene={copyTrackScene()}
+          loaders={loaders()}
+          context={LTR}
+        />,
+      );
+      await flush();
+
+      expect(container.querySelector('svg, img')).toBeNull();
+      started.forEach(({ animation }) =>
+        expect(animation.cancel).toHaveBeenCalledOnce(),
+      );
+    });
+
+    it('shows only the poster under reduced motion and loads nothing', async () => {
+      state.reduced = true;
+      const sceneLoaders = loaders();
+      const { container } = renderScene(copyTrackScene(), sceneLoaders);
+      await flush();
+
+      expect(poster(container)).toBeTruthy();
+      expect(sceneLoaders.loadAnimationData).not.toHaveBeenCalled();
+      expect(loadLottiePlayer).not.toHaveBeenCalled();
+      expect(started).toHaveLength(0);
+    });
+
+    it('plays a drawn-sled section on the stage anchor and copies nothing when the composer and the starters are missing', async () => {
+      document.body.replaceChildren();
+      const { container } = renderScene(copyTrackScene());
+      await flush();
+      animations[0]?.emit('DOMLoaded');
+      animations[0]?.emit('enterFrame');
+
+      expect(started).toHaveLength(0);
+      expect(card.isConnected).toBe(false);
+      expect(container.querySelector('svg')).toBeTruthy();
+      expect(poster(container)).toBeNull();
+    });
+
+    it('shows the poster without loading the player when Web Animations are missing', async () => {
+      Object.defineProperty(Element.prototype, 'animate', {
+        configurable: true,
+        value: undefined,
+      });
+      const { container } = renderScene(copyTrackScene());
+      await flush();
+
+      expect(poster(container)).toBeTruthy();
+      expect(loadLottiePlayer).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('LottieScene — cat borrowing', () => {
+    const rects = new Map<Element, DOMRect>();
+    const originalTimeline = Object.getOwnPropertyDescriptor(
+      document,
+      'timeline',
+    );
+    const originalAnimate = Object.getOwnPropertyDescriptor(
+      Element.prototype,
+      'animate',
+    );
+    const started: {
+      element: Element;
+      animation: { startTime: number | null; cancel: () => void };
+    }[] = [];
+    let send: HTMLButtonElement;
+
+    const catScene = (overrides: Partial<CelebrationSceneDescriptor> = {}) =>
+      packSceneFixture({
+        id: 'cat',
+        requiredCapabilities: [
+          CelebrationCapability.LottieLightSvgV1,
+          CelebrationCapability.ComposerAnchorV1,
+          CelebrationCapability.InteractionCatBorrowV1,
+          CelebrationCapability.StaticPosterV1,
+        ],
+        placement: {
+          template: CelebrationPlacementTemplate.ComposerAnchorV1,
+          anchor: CelebrationAnchor.Composer,
+          anchorRect: { x: 600, y: 98, width: 240, height: 56 },
+          edge: CelebrationAnchorEdge.Top,
+          scale: { min: 1, max: 1 },
+          fallback: CelebrationAnchorFallback.StageAnchor,
+        },
+        direction: CelebrationDirectionMode.None,
+        timing: {
+          playbackDurationMs: 9500,
+          loadTimeoutMs: 2000,
+          readyTimeoutMs: 250,
+          maxLifetimeMs: 12250,
+        },
+        variants: [{ when: {}, animationAssetId: 'cat-spike' }],
+        ...overrides,
+      });
+
+    const startPlayback = async () => {
+      await flush();
+      animations[0].emit('DOMLoaded');
+      animations[0].emit('enterFrame');
+    };
+
+    beforeEach(() => {
+      source = JSON.parse(JSON.stringify(catSpike));
+      started.length = 0;
+      rects.clear();
+      const region = document.createElement('main');
+      region.setAttribute('role', 'region');
+      const composer = document.createElement('div');
+      composer.className = 'test-composer';
+      send = document.createElement('button');
+      send.type = 'button';
+      send.textContent = 'Send';
+      composer.append(send);
+      region.append(composer);
+      document.body.append(region);
+      rects.set(composer, new DOMRect(290, 353, 700, 114));
+      rects.set(send, new DOMRect(933, 410, 40, 40));
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+        function (this: Element) {
+          return rects.get(this) ?? new DOMRect(0, 0, 0, 0);
+        },
+      );
+      vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(
+        1280,
+      );
+      vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(
+        800,
+      );
+      const original = window.getComputedStyle;
+      vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => {
+        const style = original(element);
+        return {
+          ...style,
+          visibility: style.visibility || 'visible',
+          opacity: style.opacity || '1',
+        } as CSSStyleDeclaration;
+      });
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          observe = vi.fn();
+          disconnect = vi.fn();
+        },
+      );
+      Object.defineProperty(document, 'timeline', {
+        configurable: true,
+        value: { currentTime: 4200 },
+      });
+      Object.defineProperty(Element.prototype, 'animate', {
+        configurable: true,
+        value(this: Element) {
+          const animation = { startTime: null, cancel: vi.fn() };
+          started.push({ element: this, animation });
+          return animation;
+        },
+      });
+    });
+
+    afterEach(() => {
+      document.body.replaceChildren();
+      vi.unstubAllGlobals();
+      if (originalTimeline)
+        Object.defineProperty(document, 'timeline', originalTimeline);
+      else Reflect.deleteProperty(document, 'timeline');
+      if (originalAnimate)
+        Object.defineProperty(Element.prototype, 'animate', originalAnimate);
+      else Reflect.deleteProperty(Element.prototype, 'animate');
+    });
+
+    it('starts the borrowed copy and the original on the reported frame-0 time', async () => {
+      const { container } = renderScene(catScene());
+      await startPlayback();
+
+      const copy = container.querySelector('[data-cat-prize="0"]');
+      expect(copy).toBeTruthy();
+      expect(started.map(({ element }) => element)).toEqual([copy, send]);
+      started.forEach(({ animation }) =>
+        expect(animation.startTime).toBe(4200),
+      );
+    });
+
+    it('ends the scene and restores the original when the starter anchor changes', async () => {
+      state.starterList = 'starters-a';
+      const { container, rerender } = renderScene(catScene());
+      await startPlayback();
+      state.starterList = 'starters-b';
+      rerender(
+        <LottieScene scene={catScene()} loaders={loaders()} context={LTR} />,
+      );
+      await flush();
+
+      expect(container.querySelector('[data-cat-prize]')).toBeNull();
+      expect(container.querySelector('svg, img')).toBeNull();
+      started.forEach(({ animation }) =>
+        expect(animation.cancel).toHaveBeenCalledOnce(),
+      );
+    });
+
+    it('shows the poster without loading the player when Web Animations are missing', async () => {
+      Object.defineProperty(Element.prototype, 'animate', {
+        configurable: true,
+        value: undefined,
+      });
+      const { container } = renderScene(catScene());
+      await flush();
+
+      expect(poster(container)).toBeTruthy();
+      expect(loadLottiePlayer).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'a mirrored cat-borrow scene',
+        { direction: CelebrationDirectionMode.Mirror },
+      ],
+      [
+        'a cat-borrow scene on a viewport stage',
+        { placement: packSceneFixture().placement },
+      ],
+    ])('shows the poster for %s', async (_case, overrides) => {
+      const { container } = renderScene(catScene(overrides));
+      await flush();
+
+      expect(poster(container)).toBeTruthy();
+      expect(loadLottiePlayer).not.toHaveBeenCalled();
+    });
+
+    it('renders nothing and restores the original when the player fails after the first frame', async () => {
+      const { container } = renderScene(catScene());
+      await startPlayback();
+      act(() => animations[0].emit('data_failed'));
+      await flush();
+
+      expect(poster(container)).toBeNull();
+      expect(container.querySelector('[data-cat-prize]')).toBeNull();
+      started.forEach(({ animation }) =>
+        expect(animation.cancel).toHaveBeenCalledOnce(),
+      );
     });
   });
 });

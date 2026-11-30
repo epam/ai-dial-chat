@@ -20,6 +20,12 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./mcp-app-renderer": {
+      "@epam/source": "./src/mcp-app-renderer.ts",
+      "types": "./dist/mcp-app-renderer.d.ts",
+      "import": "./dist/mcp-app-renderer.js",
+      "default": "./dist/mcp-app-renderer.js"
     }
   },
   "dependencies": {
@@ -27,7 +33,7 @@
     "@tabler/icons-react": "^3.50.0",
     "react-json-view-lite": "^2.5.0",
     "react-syntax-highlighter": "^16.1.2",
-    "@epam/ai-dial-react-pdf-highlighter": "0.3.3",
+    "@epam/ai-dial-react-pdf-highlighter": "0.4.0",
     "@epam/ai-dial-visualizer-connector": "*",
     "@epam/pdf-highlighter-kit": "^0.0.23",
     "@mcp-ui/client": "^7.1.1",
@@ -39,7 +45,7 @@
   },
   "peerDependencies": {
     "@epam/ai-dial-chat-shared": "*",
-    "@epam/ai-dial-ui-kit": "^0.16.0",
+    "@epam/ai-dial-ui-kit": "^0.17.0",
     "react": "^19.2.8"
   },
   "nx": {

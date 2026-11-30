@@ -1,6 +1,8 @@
+import { createHash } from 'crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { brotliCompressSync, gzipSync } from 'zlib';
 import {
   Controller,
   Get,
@@ -18,6 +20,7 @@ import {
   CSP_NONCE_PLACEHOLDER,
 } from '../../config/csp';
 import {
+  collectInlineScriptHashes,
   createFrontendMiddleware,
   HASHED_ASSET_CACHE_CONTROL,
   OVERLAY_SANDBOX_ROUTE,
@@ -390,6 +393,173 @@ describe('static assets serving', () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
+  it.each([CspMode.Enforce, CspMode.ReportOnly])(
+    'allows exactly the inline head script by hash in every HTML policy in %s mode',
+    async (mode) => {
+      const inlineScript = '(() => { paint(); })();';
+      const hash = createHash('sha256').update(inlineScript).digest('base64');
+      await writeFile(
+        join(staticRoot, 'index.html'),
+        CHAT_INDEX_HTML.replace(
+          '</head>',
+          `<script nonce="${CSP_NONCE_PLACEHOLDER}">${inlineScript}</script><script type="module" src="/assets/app.js"></script></head>`,
+        ),
+      );
+      await app.close();
+      app = await createStaticTestApp(
+        staticRoot,
+        overlaySandboxRoot,
+        false,
+        mode,
+      );
+
+      const response = await request(app.getHttpServer()).get('/').expect(200);
+      const policies = [response.headers['content-security-policy']];
+      if (mode === CspMode.ReportOnly) {
+        policies.push(response.headers['content-security-policy-report-only']);
+      }
+      for (const policy of policies) {
+        const scriptSrc = policy
+          .split(';')
+          .find((directive: string) => directive.startsWith('script-src '));
+        expect(scriptSrc).toBe(
+          `script-src 'self' 'sha256-${hash}' 'wasm-unsafe-eval'`,
+        );
+      }
+    },
+  );
+
+  it('adds no script hash when the HTML has no inline script', async () => {
+    const response = await request(app.getHttpServer()).get('/').expect(200);
+
+    expect(response.headers['content-security-policy']).not.toContain(
+      "'sha256-",
+    );
+  });
+
+  describe('precompressed assets', () => {
+    const SCRIPT = `console.log(${JSON.stringify('x'.repeat(2048))});`;
+
+    const writeVariants = async (
+      name: string,
+      body: string,
+      encodings: string[],
+    ) => {
+      await writeFile(join(staticRoot, 'assets', name), body);
+      if (encodings.includes('br')) {
+        await writeFile(
+          join(staticRoot, 'assets', `${name}.br`),
+          brotliCompressSync(body),
+        );
+      }
+      if (encodings.includes('gz')) {
+        await writeFile(
+          join(staticRoot, 'assets', `${name}.gz`),
+          gzipSync(body),
+        );
+      }
+      /* The variants are listed when the middleware is created. */
+      await app.close();
+      app = await createStaticTestApp(staticRoot, overlaySandboxRoot);
+    };
+
+    it('serves the Brotli variant with the original type and cache policy', async () => {
+      await writeVariants('index-abc.js', SCRIPT, ['br', 'gz']);
+
+      const response = await request(app.getHttpServer())
+        .get('/assets/index-abc.js')
+        .set('Accept-Encoding', 'gzip, deflate, br')
+        .expect(200);
+
+      expect(response.headers['content-encoding']).toBe('br');
+      expect(response.headers['content-type']).toContain('javascript');
+      expect(response.headers['cache-control']).toBe(
+        HASHED_ASSET_CACHE_CONTROL,
+      );
+      expect(response.headers['vary']).toContain('Accept-Encoding');
+      expect(Number(response.headers['content-length'])).toBeLessThan(
+        SCRIPT.length / 5,
+      );
+      expect(response.text).toBe(SCRIPT);
+    });
+
+    it('serves the gzip variant to a client without Brotli', async () => {
+      await writeVariants('index-abc.js', SCRIPT, ['br', 'gz']);
+
+      const response = await request(app.getHttpServer())
+        .get('/assets/index-abc.js')
+        .set('Accept-Encoding', 'gzip')
+        .expect(200);
+
+      expect(response.headers['content-encoding']).toBe('gzip');
+      expect(response.text).toBe(SCRIPT);
+    });
+
+    it('serves the original to a client that accepts no encoding', async () => {
+      await writeVariants('index-abc.js', SCRIPT, ['br', 'gz']);
+
+      const response = await request(app.getHttpServer())
+        .get('/assets/index-abc.js')
+        .set('Accept-Encoding', 'identity')
+        .expect(200);
+
+      expect(response.headers['content-encoding']).toBeUndefined();
+      expect(response.headers['vary']).toContain('Accept-Encoding');
+      expect(response.text).toBe(SCRIPT);
+    });
+
+    it('respects a coding the client refuses with q=0', async () => {
+      await writeVariants('index-abc.css', 'a{}'.repeat(600), ['br', 'gz']);
+
+      const response = await request(app.getHttpServer())
+        .get('/assets/index-abc.css')
+        .set('Accept-Encoding', 'br;q=0, gzip')
+        .expect(200);
+
+      expect(response.headers['content-encoding']).toBe('gzip');
+      expect(response.headers['content-type']).toContain('text/css');
+    });
+
+    it('serves a file without variants as it is', async () => {
+      await writeVariants('index-abc.js', SCRIPT, ['br']);
+
+      const response = await request(app.getHttpServer())
+        .get('/assets/app.js')
+        .set('Accept-Encoding', 'gzip, br')
+        .expect(200);
+
+      expect(response.headers['content-encoding']).toBeUndefined();
+      expect(response.headers['vary'] ?? '').not.toContain('Accept-Encoding');
+      expect(response.text).toBe('console.log("app");');
+    });
+
+    it('keeps the PDF worker policy on its precompressed variant', async () => {
+      await writeVariants('pdf.worker.min-abc123.mjs', SCRIPT, ['br']);
+
+      const response = await request(app.getHttpServer())
+        .get('/assets/pdf.worker.min-abc123.mjs')
+        .set('Accept-Encoding', 'br')
+        .expect(200);
+
+      expect(response.headers['content-encoding']).toBe('br');
+      expect(response.headers['content-security-policy']).toContain(
+        "'wasm-unsafe-eval'",
+      );
+    });
+
+    it('answers HEAD with the variant headers and no body', async () => {
+      await writeVariants('index-abc.js', SCRIPT, ['br']);
+
+      const response = await request(app.getHttpServer())
+        .head('/assets/index-abc.js')
+        .set('Accept-Encoding', 'br')
+        .expect(200);
+
+      expect(response.headers['content-encoding']).toBe('br');
+      expect(response.headers['content-type']).toContain('javascript');
+    });
+  });
+
   it('limits WASM to chat HTML and the bundled PDF worker', async () => {
     await writeFile(
       join(staticRoot, 'assets', 'pdf.worker.min-abc123.mjs'),
@@ -506,5 +676,16 @@ describe('static assets serving', () => {
     await expect(
       createFrontendMiddleware({ frontendRootPath: staticRoot }),
     ).rejects.toThrow('Rebuild the frontend');
+  });
+});
+
+describe('collectInlineScriptHashes', () => {
+  it('hashes inline scripts and skips external and empty ones', () => {
+    const html =
+      '<script nonce="n">a();</script><script src="/x.js"></script><script type="module" src="/y.js"></script><script></script>';
+
+    expect(collectInlineScriptHashes(html)).toEqual([
+      `sha256-${createHash('sha256').update('a();').digest('base64')}`,
+    ]);
   });
 });

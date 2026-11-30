@@ -6,11 +6,14 @@ import {
   IsString,
   IsUrl,
   Matches,
+  Max,
   Min,
 } from 'class-validator';
 import {
   DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
   DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
+  DEFAULT_PROJECT_CONTEXT_MAX_FILES,
+  DEFAULT_PROJECT_ARCHIVE_READ_MAX_BYTES,
   DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
   parseProjectContextExtensions,
   PROJECT_CONTEXT_EXTENSION_PATTERN,
@@ -35,13 +38,74 @@ export class IntegrationsEnv {
   CUSTOM_CORE_API_CONFIG?: string;
 
   /*
-   * Project context limits, enforced by `POST /api/v1/projects` and
-   * published to the browser as `projects.*` client config. Keep them at or
-   * below DIAL Core's `complexResource.types.projects` limits (built-in:
-   * 5 MiB per file, 64 MiB total). `validate` also requires
-   * TOTAL >= FILE, and TOTAL <= the 64 MiB project read limit minus the
-   * 1 MiB PROJECT.md limit (63 MiB), so every project stays editable.
+   * Server-only registry of GitHub/GitLab content sources served through
+   * GET /api/v1/content-sources/:sourceId (see
+   * openspec/changes/archive/2026-11-24-add-content-sources-proxy/design.md). JSON object,
+   * `{"version":1,"sources":[...]}`. Unset, empty or whitespace-only values
+   * mean no sources are configured. Parsed by ContentSourcesRegistryService,
+   * not by this schema, so an invalid value fails startup there with a
+   * field-identifying message. Never exposed through client-config,
+   * CUSTOM_CLIENT_VARIABLES or browser build variables.
    */
+  @IsOptional()
+  @IsString()
+  CONTENT_SOURCES_CONFIG?: string;
+
+  /*
+   * Secret JSON map `{"<credentialId>":"<token>"}` referenced by a source's
+   * `credentialId`. Server-only; never logged, never sent to the browser.
+   */
+  @IsOptional()
+  @IsString()
+  CONTENT_SOURCES_CREDENTIALS?: string;
+
+  /* How long a fetched content-source document, listing or date stays fresh. */
+  @IsOptional()
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsInt()
+  @Min(1000)
+  CONTENT_SOURCES_CACHE_TTL_MS?: number = 30 * 60 * 1000;
+
+  /* Deadline of each upstream GitHub/GitLab request. */
+  @IsOptional()
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsInt()
+  @Min(1000)
+  CONTENT_SOURCES_TIMEOUT_MS?: number = 10_000;
+
+  /* Concurrent upstream calls per content-source `baseUrl` + `credentialId`. */
+  @IsOptional()
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsInt()
+  @Min(1)
+  @Max(64)
+  CONTENT_SOURCES_UPSTREAM_CONCURRENCY?: number = 8;
+
+  /* Upstream calls that may wait for a slot per pool; 0 refuses at once (429). */
+  @IsOptional()
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsInt()
+  @Min(0)
+  @Max(1024)
+  CONTENT_SOURCES_UPSTREAM_QUEUE_SIZE?: number = 64;
+
+  /* Concurrent content-source requests per user that start upstream work. */
+  @IsOptional()
+  @Transform(({ value }) => parseInt(value, 10))
+  @IsInt()
+  @Min(1)
+  @Max(64)
+  CONTENT_SOURCES_PRINCIPAL_MISS_CONCURRENCY?: number = 8;
+
+  @IsInt()
+  @Min(1)
+  PROJECT_CONTEXT_MAX_FILES: number = DEFAULT_PROJECT_CONTEXT_MAX_FILES;
+
+  @IsInt()
+  @Min(1)
+  PROJECT_ARCHIVE_READ_MAX_BYTES: number =
+    DEFAULT_PROJECT_ARCHIVE_READ_MAX_BYTES;
+
   @IsOptional()
   @Transform(({ value }) => parseInt(value, 10))
   @IsInt()
@@ -84,7 +148,7 @@ export class IntegrationsEnv {
 
   /*
    * Base URL of DIAL Analytics (ADAS), read by GET /api/v1/user/usage/history
-   * (see openspec/changes/add-user-usage-history-api/design.md). Unset turns
+   * (see openspec/changes/archive/2026-11-20-add-user-usage-history-api/design.md). Unset turns
    * the route off: it answers `not_configured` and makes no outbound call.
    * Server-only: never exposed through client-config, CUSTOM_CLIENT_VARIABLES
    * or browser build variables.

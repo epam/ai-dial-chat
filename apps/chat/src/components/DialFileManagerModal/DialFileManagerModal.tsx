@@ -35,6 +35,10 @@ import { useAppConfig } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useSearchPlaceholderByTab } from '../../hooks/files/useSearchPlaceholderByTab';
 import { useUploadQueueLabels } from '../../hooks/files/useUploadQueueLabels';
+import {
+  getDestinationPanelTexts,
+  getDestinationPanelTitles,
+} from '../../utils/dial-file';
 import { useDialFileManagerHostOptions } from '../DialFileManagerShell/useDialFileManagerHostOptions';
 import { getFileDeleteConfirmTitle } from '../FileDeleteConfirmContent/file-delete-confirm-title';
 import { useFileUnshareConfirmation } from '../FileUnshareConfirmation/useFileUnshareConfirmation';
@@ -57,7 +61,6 @@ export interface Props {
   uploadFilesLabel: string;
   newFolderLabel: string;
   downloadLabel: string;
-  downloadingLabel: string;
   deleteLabel: string;
   deletingLabel: string;
   /** Delete confirmation title. Omitted titles one item "Delete folder" or "Delete file" by its `nodeType`, and several "Delete items". */
@@ -99,7 +102,6 @@ const DialFileManagerModal: FC<Props> = ({
   uploadFilesLabel,
   newFolderLabel,
   downloadLabel,
-  downloadingLabel,
   deleteLabel,
   deletingLabel,
   deleteConfirmTitle,
@@ -340,7 +342,6 @@ const DialFileManagerModal: FC<Props> = ({
       uploadArchiveAction: t(DialFileManagerI18nKeys.UploadArchiveAction),
       newFolderLabel,
       downloadLabel,
-      downloadingLabel,
       deleteLabel,
       deletingLabel,
       renameLabel: t(ButtonsI18nKeys.Rename),
@@ -349,28 +350,16 @@ const DialFileManagerModal: FC<Props> = ({
       moveLabel: t(DialFileManagerI18nKeys.MoveAction),
       duplicateLabel: t(ButtonsI18nKeys.Duplicate),
       addFolderLabel: t(DialFileManagerI18nKeys.FolderPickerAddFolderLabel),
-      hiddenFilesSwitcherLabel: t(DialFileManagerI18nKeys.HiddenFiles),
-      getCopyHeader: (count, name) =>
-        count === 1
-          ? t(DialFileManagerI18nKeys.CopyHeaderSingle, { name })
-          : t(DialFileManagerI18nKeys.CopyHeaderMultiple, { count }),
-      getMoveHeader: (count, name) =>
-        count === 1
-          ? t(DialFileManagerI18nKeys.MoveHeaderSingle, { name })
-          : t(DialFileManagerI18nKeys.MoveHeaderMultiple, { count }),
+      destinationPanelTexts: getDestinationPanelTexts(t),
+      ...getDestinationPanelTitles(t),
+      copyDestinationHeading: t(DialFileManagerI18nKeys.CopyDestinationHeading),
+      moveDestinationHeading: t(DialFileManagerI18nKeys.MoveDestinationHeading),
+      copyDestinationButton: t(ButtonsI18nKeys.Copy),
+      moveDestinationButton: t(ButtonsI18nKeys.Move),
       moveSourceDisabledTooltip: t(
         DialFileManagerI18nKeys.MoveSourceDisabledTooltip,
       ),
       movedIntoItselfTooltip: t(DialFileManagerI18nKeys.MovedIntoItselfTooltip),
-      folderPickerLoadingTooltip: t(
-        DialFileManagerI18nKeys.FolderPickerLoadingTooltip,
-      ),
-      folderPickerEmptyStateTitle: t(
-        DialFileManagerI18nKeys.FolderPickerEmptyStateTitle,
-      ),
-      folderPickerEmptyStateDescription: t(
-        DialFileManagerI18nKeys.FolderPickerEmptyStateDescription,
-      ),
       copyingLabel: t(DialFileManagerI18nKeys.CopyingLabel),
       movingLabel: t(DialFileManagerI18nKeys.MovingLabel),
       operationLoaderCopyTitle: t(
@@ -412,6 +401,18 @@ const DialFileManagerModal: FC<Props> = ({
       ),
       metadataSizeLabel: t(DialFileManagerI18nKeys.MetadataSizeLabel),
       metadataAuthorLabel: t(DialFileManagerI18nKeys.MetadataAuthorLabel),
+      sort: {
+        label: t(ButtonsI18nKeys.Sort),
+        fieldLabels: {
+          name: t(DialFileManagerI18nKeys.SortName),
+          updatedAt: t(DialFileManagerI18nKeys.SortModifiedDate),
+          size: t(DialFileManagerI18nKeys.SortSize),
+        },
+        directionLabels: {
+          asc: t(DialFileManagerI18nKeys.SortAscending),
+          desc: t(DialFileManagerI18nKeys.SortDescending),
+        },
+      },
     }),
     [
       title,
@@ -426,7 +427,6 @@ const DialFileManagerModal: FC<Props> = ({
       uploadFilesLabel,
       newFolderLabel,
       downloadLabel,
-      downloadingLabel,
       deleteLabel,
       deletingLabel,
       deleteConfirmTitle,

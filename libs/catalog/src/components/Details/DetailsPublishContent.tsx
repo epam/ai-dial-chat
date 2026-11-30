@@ -17,15 +17,13 @@ export interface DetailsPublishContentProps extends Pick<
   | 'onPublishExpandedPathsChange'
   | 'publishLoadingPaths'
   | 'getPublishDisabledReason'
+  | 'canCreatePublishFolderIn'
   | 'publishLabels'
   | 'resolvePublishDependenciesLabels'
   | 'resolvePublishApprovalLabels'
   | 'publishVersionHistory'
   | 'hidePublishAuthor'
-  | 'hidePublishAccessRules'
 > {
-  /** Rule source options, with the panel default already applied. */
-  ruleSourceOptions: string[];
   /** Publish form state, from `useDetailsPublish`. */
   publishFlow: DetailsPublishState['publishFlow'];
   /** Private dependencies to list, from `useDetailsPublish`; `undefined` when the host supplies no lookup. */
@@ -50,13 +48,12 @@ export const DetailsPublishContent: FC<DetailsPublishContentProps> = ({
   onPublishExpandedPathsChange,
   publishLoadingPaths,
   getPublishDisabledReason,
-  ruleSourceOptions,
+  canCreatePublishFolderIn,
   publishLabels,
   resolvePublishDependenciesLabels,
   resolvePublishApprovalLabels,
   publishVersionHistory,
   hidePublishAuthor,
-  hidePublishAccessRules,
 }) => (
   <div className="p-4 desktop:p-[22px]">
     <PublishPanel
@@ -77,6 +74,7 @@ export const DetailsPublishContent: FC<DetailsPublishContentProps> = ({
       onExpandedPathsChange={onPublishExpandedPathsChange}
       loadingPaths={publishLoadingPaths}
       getDisabledReason={getPublishDisabledReason}
+      canCreateFolderIn={canCreatePublishFolderIn}
       hasExistingPublicationInFolder={
         publishFlow.hasExistingPublicationInFolder
       }
@@ -94,11 +92,6 @@ export const DetailsPublishContent: FC<DetailsPublishContentProps> = ({
           ? publishFlow.setPublishCredentials
           : undefined
       }
-      rules={hidePublishAccessRules ? undefined : publishFlow.rules}
-      onRulesChange={hidePublishAccessRules ? undefined : publishFlow.setRules}
-      ruleSourceOptions={ruleSourceOptions}
-      isRulesLoading={publishFlow.isRulesLoading}
-      hasRulesLoadError={publishFlow.hasRulesLoadError}
       isDirectWrite={publishFlow.isDirectWrite}
       directUnavailableNote={publishDirectUnavailableNote}
       labels={{

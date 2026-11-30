@@ -80,10 +80,27 @@ vi.mock('@epam/ai-dial-react-pdf-highlighter', () => ({
 vi.mock('@epam/ai-dial-ui-kit', async () => ({
   ...(await vi
     .importActual<typeof import('@epam/ai-dial-ui-kit')>('@epam/ai-dial-ui-kit')
-    .then(({ LiveRegion, LiveRegionElement }) => ({
-      LiveRegion,
-      LiveRegionElement,
-    }))),
+    .then(
+      ({
+        LiveRegion,
+        LiveRegionElement,
+        Skeleton,
+        SkeletonShimmer,
+        SKELETON_BAR_CLASS_NAME,
+        SKELETON_BAR_HEIGHT,
+        SkeletonTone,
+        SkeletonVariant,
+      }) => ({
+        LiveRegion,
+        LiveRegionElement,
+        Skeleton,
+        SkeletonShimmer,
+        SKELETON_BAR_CLASS_NAME,
+        SKELETON_BAR_HEIGHT,
+        SkeletonTone,
+        SkeletonVariant,
+      }),
+    )),
   DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },
   DIAL_KIT_ICON_STROKE: 1.5,
   DropdownOverlayRole: { Menu: 'menu', Dialog: 'dialog', None: 'none' },
@@ -438,37 +455,26 @@ describe('PdfContent', () => {
       expect(panel.scrollTop).toBe(1978);
     });
 
-    it('resets to the current page when the committed value is out of range', () => {
+    it.each([
+      [
+        'resets to the current page when the committed value is out of range',
+        { value: '999' },
+      ],
+      [
+        'resets to the current page when the committed value is empty',
+        { value: '' },
+      ],
+      [
+        'resets to the current page when the committed value is not an integer',
+        { value: '3.5' },
+      ],
+    ])('%s', (_name, { value }) => {
       render(<PdfContent url="doc.pdf" highlights={[]} />);
       setTotalPages(50);
       openThumbnailsPanel();
 
       const input = screen.getByLabelText('Page number') as HTMLInputElement;
-      fireEvent.change(input, { target: { value: '999' } });
-      fireEvent.blur(input);
-
-      expect(input.value).toBe('1');
-    });
-
-    it('resets to the current page when the committed value is empty', () => {
-      render(<PdfContent url="doc.pdf" highlights={[]} />);
-      setTotalPages(50);
-      openThumbnailsPanel();
-
-      const input = screen.getByLabelText('Page number') as HTMLInputElement;
-      fireEvent.change(input, { target: { value: '' } });
-      fireEvent.blur(input);
-
-      expect(input.value).toBe('1');
-    });
-
-    it('resets to the current page when the committed value is not an integer', () => {
-      render(<PdfContent url="doc.pdf" highlights={[]} />);
-      setTotalPages(50);
-      openThumbnailsPanel();
-
-      const input = screen.getByLabelText('Page number') as HTMLInputElement;
-      fireEvent.change(input, { target: { value: '3.5' } });
+      fireEvent.change(input, { target: { value } });
       fireEvent.blur(input);
 
       expect(input.value).toBe('1');
@@ -520,15 +526,24 @@ describe('PdfContent', () => {
           url="doc.pdf"
           highlights={[]}
           configurePdfWorker={configurePdfWorker}
+          labels={{ loadingLabel: 'Preparing PDF…' }}
         />,
       );
       expect(configurePdfWorker).toHaveBeenCalledOnce();
       expect(documentPreviewState.props).toBeUndefined();
+      const loadingStatus = screen
+        .getAllByRole('status')
+        .find((status) => status.textContent === 'Preparing PDF…');
+      expect(loadingStatus).toBeTruthy();
+      expect(screen.queryByText('spinner')).toBeNull();
+      // eslint-disable-next-line testing-library/no-node-access -- the skeleton is decorative and hidden from accessible role queries
+      expect(loadingStatus?.querySelector('[aria-busy="true"]')).toBeTruthy();
 
       await act(async () => {
         resolvePreparation();
       });
       expect(documentPreviewState.props).toBeDefined();
+      expect(screen.queryByText('Preparing PDF…')).toBeNull();
     });
 
     it('shares one in-flight preparation across two concurrent opens', async () => {

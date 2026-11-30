@@ -1,7 +1,5 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
-  PublicationRule,
-  PublicationRuleFunction,
   PublishDependency,
   PublishDependencyType,
   PublishFolderNode,
@@ -198,8 +196,10 @@ vi.mock('../Header/Header', () => ({
     hasPublishedFolders,
     isPublishHistoryResolved,
     onRequestPublishHistory,
+    renderDetailsIdentity,
   }: {
     item: CatalogItem;
+    renderDetailsIdentity?: (props: { item: CatalogItem }) => React.ReactNode;
     onOpenPublish?: () => void;
     onDownload?: (item: CatalogItem) => void;
     isDownloadVisible?: (item: CatalogItem) => boolean;
@@ -216,6 +216,7 @@ vi.mock('../Header/Header', () => ({
     onRequestPublishHistory?: () => void;
   }) => (
     <>
+      {renderDetailsIdentity?.({ item })}
       {isPublishHistoryResolved && <span>PublishHistorySettled</span>}
       <button onClick={onOpenPublish}>Publish</button>
       {/* Stands in for hovering/opening the real Manage menu, which is what
@@ -279,7 +280,12 @@ vi.mock(
   }),
 );
 vi.mock('../TabsContent/About', () => ({
-  AboutTab: () => <div>about content</div>,
+  AboutTab: ({ footer }: { footer?: React.ReactNode }) => (
+    <div>
+      about content
+      {footer}
+    </div>
+  ),
 }));
 vi.mock('../TabsContent/Overview', () => ({
   Overview: () => <div>Overview</div>,
@@ -319,11 +325,6 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
       onCreateFolder,
       author,
       onAuthorChange,
-      rules,
-      onRulesChange,
-      ruleSourceOptions,
-      isRulesLoading,
-      hasRulesLoadError,
       publishCredentials,
       onPublishCredentialsChange,
       allowReplace,
@@ -332,6 +333,7 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
       dependencies,
       versionHistory,
       getDisabledReason,
+      canCreateFolderIn,
       isDirectWrite,
       directUnavailableNote,
       labels,
@@ -343,6 +345,10 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
         rootKey: string;
         path: string[];
       }) => string | undefined;
+      canCreateFolderIn?: (destination: {
+        rootKey: string;
+        path: string[];
+      }) => boolean;
       allowReplace?: boolean;
       isTargetTaken?: boolean;
       isTargetChecking?: boolean;
@@ -353,11 +359,6 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
       onCreateFolder: (parentPath: string[], name: string) => Promise<void>;
       author?: string;
       onAuthorChange?: (author: string) => void;
-      rules?: PublicationRule[];
-      onRulesChange?: (rules: PublicationRule[]) => void;
-      ruleSourceOptions: string[];
-      isRulesLoading?: boolean;
-      hasRulesLoadError?: boolean;
       publishCredentials?: boolean;
       onPublishCredentialsChange?: (value: boolean) => void;
     }) => (
@@ -367,6 +368,12 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
           disabledReason:
           {getDisabledReason?.({ rootKey: '', path: ['Acme', 'Secret'] }) ??
             'none'}
+        </span>
+        <span>
+          canCreateIn:
+          {String(
+            canCreateFolderIn?.({ rootKey: '', path: ['Shared'] }) ?? 'any',
+          )}
         </span>
         <span>panelAllowReplace:{String(allowReplace)}</span>
         <span>targetTaken:{String(isTargetTaken)}</span>
@@ -396,12 +403,6 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
             </button>
           </>
         )}
-        <span>ruleSourceOptions:{ruleSourceOptions.join(',')}</span>
-        {onRulesChange != null && (
-          <span>rules:{(rules ?? []).map((r) => r.source).join(',')}</span>
-        )}
-        <span>rulesLoading:{String(isRulesLoading)}</span>
-        <span>rulesLoadError:{String(hasRulesLoadError)}</span>
         {onPublishCredentialsChange != null && (
           <button
             onClick={() =>
@@ -422,22 +423,6 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
         <button onClick={() => void onCreateFolder(['Shared'], 'New')}>
           Create folder
         </button>
-        {onRulesChange != null && (
-          <button
-            onClick={() =>
-              onRulesChange([
-                ...(rules ?? []),
-                {
-                  source: 'role',
-                  function: PublicationRuleFunction.Contain,
-                  targets: ['engineering'],
-                },
-              ])
-            }
-          >
-            Add mock rule
-          </button>
-        )}
       </div>
     ),
     PublishFooter: ({
@@ -921,13 +906,7 @@ describe('DetailsPanel — publish credentials opt-in', () => {
     await userEvent.click(credentialsToggle() as HTMLElement);
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
-    expect(onPublish).toHaveBeenCalledWith(
-      eligibleItem,
-      ['Shared'],
-      [],
-      '',
-      true,
-    );
+    expect(onPublish).toHaveBeenCalledWith(eligibleItem, ['Shared'], '', true);
   });
 
   /* [#5074](https://github.com/epam/ai-dial-chat/issues/5074): the option survived a publish and the next open started ticked. */
@@ -1882,6 +1861,16 @@ describe('DetailsPanel', () => {
     expect(screen.getByText('disabledReason:No access')).toBeTruthy();
   });
 
+  it('forwards canCreatePublishFolderIn to the publish panel as canCreateFolderIn', async () => {
+    renderPanel({
+      canCreatePublishFolderIn: ({ path }) => path[0] !== 'Shared',
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+    expect(screen.getByText('canCreateIn:false')).toBeTruthy();
+  });
+
   it('disables no publish folder without getPublishDisabledReason', async () => {
     renderPanel();
 
@@ -1909,7 +1898,7 @@ describe('DetailsPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await selectSharedFolder();
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(onPublish).toHaveBeenCalledWith(item, ['Shared'], [], '', false);
+    expect(onPublish).toHaveBeenCalledWith(item, ['Shared'], '', false);
     expect(onPublishSuccess).toHaveBeenCalledWith(item, ['Shared'], false);
   });
 
@@ -1932,26 +1921,17 @@ describe('DetailsPanel', () => {
     expect(screen.queryByRole('button', { name: 'Set author' })).toBeNull();
   });
 
-  it('hides the access-rules section when hidePublishAccessRules is set', async () => {
-    renderPanel({ hidePublishAccessRules: true });
-    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
-
-    expect(screen.getByText('Publish panel')).toBeTruthy();
-    expect(screen.queryByText(/^rules:/)).toBeNull();
-  });
-
-  it('publishes with an empty author and no rules when both sections are hidden', async () => {
+  it('publishes with an empty author when the author section is hidden', async () => {
     const onPublish = vi.fn().mockResolvedValue(undefined);
     renderPanel({
       onPublish,
       hidePublishAuthor: true,
-      hidePublishAccessRules: true,
     });
     await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await selectSharedFolder();
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
-    expect(onPublish).toHaveBeenCalledWith(item, ['Shared'], [], '', false);
+    expect(onPublish).toHaveBeenCalledWith(item, ['Shared'], '', false);
   });
 
   it('forwards an edited author to onPublish', async () => {
@@ -1965,7 +1945,6 @@ describe('DetailsPanel', () => {
     expect(onPublish).toHaveBeenCalledWith(
       item,
       ['Shared'],
-      [],
       'DIAL Team',
       false,
     );
@@ -1981,76 +1960,9 @@ describe('DetailsPanel', () => {
     expect(onPublish).toHaveBeenCalledWith(
       item,
       ['Shared'],
-      [],
       'Daniil Pavlov',
       false,
     );
-  });
-
-  it('forwards rules added in the publish panel to onPublish', async () => {
-    const onPublish = vi.fn().mockResolvedValue(undefined);
-    renderPanel({ onPublish });
-    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
-    await selectSharedFolder();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Add mock rule' }),
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-
-    expect(onPublish).toHaveBeenCalledWith(
-      item,
-      ['Shared'],
-      [
-        {
-          source: 'role',
-          function: PublicationRuleFunction.Contain,
-          targets: ['engineering'],
-        },
-      ],
-      '',
-      false,
-    );
-  });
-
-  it('forwards ruleSourceOptions from CatalogProps/DetailsPanelProps down to the publish panel', async () => {
-    renderPanel({ ruleSourceOptions: ['roles', 'department'] });
-    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
-    expect(screen.getByText('ruleSourceOptions:roles,department')).toBeTruthy();
-  });
-
-  it('calls onFetchExistingRules on folder selection and pre-fills the editor', async () => {
-    const onFetchExistingRules = vi.fn().mockResolvedValue([
-      {
-        source: 'title',
-        function: PublicationRuleFunction.Equal,
-        targets: ['Internal Tools'],
-      },
-    ]);
-    renderPanel({ onFetchExistingRules });
-    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
-    await selectSharedFolder();
-
-    expect(onFetchExistingRules).toHaveBeenCalledWith(['Shared']);
-    await waitFor(() => {
-      expect(screen.getByText('rules:title')).toBeTruthy();
-    });
-  });
-
-  it('a rules-lookup failure does not block folder selection or submission', async () => {
-    const onFetchExistingRules = vi
-      .fn()
-      .mockRejectedValue(new Error('network'));
-    const onPublish = vi.fn().mockResolvedValue(undefined);
-    renderPanel({ onFetchExistingRules, onPublish });
-    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
-    await selectSharedFolder();
-
-    await waitFor(() => {
-      expect(screen.getByText('rulesLoadError:true')).toBeTruthy();
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(onPublish).toHaveBeenCalled();
   });
 
   it('returns to the details content after a successful publish submit', async () => {
@@ -3297,6 +3209,64 @@ describe('DetailsPanel — empty tabs', () => {
     // AboutTab is mocked in this file as 'about content'.
     expect(screen.getByText('about content')).toBeTruthy();
     expect(screen.queryByText('No data')).toBeNull();
+  });
+});
+
+describe('DetailsPanel — host slots', () => {
+  it('passes renderDetailsIdentity on to the header', () => {
+    renderPanel({
+      renderDetailsIdentity: ({ item: shown }) => (
+        <span>Identity of {shown.name}</span>
+      ),
+    });
+
+    expect(screen.getByText('Identity of GPT-4o')).toBeTruthy();
+  });
+
+  it('renders the About footer slot inside the About tab', () => {
+    renderPanel({
+      item: makeItem({ description: 'A capable model' }),
+      renderAboutFooter: ({ item: shown }) => (
+        <span>Footer of {shown.name}</span>
+      ),
+    });
+
+    expect(screen.getByText('Footer of Claude')).toBeTruthy();
+  });
+
+  it('does not show the empty state for a bare item whose About footer renders something', () => {
+    renderPanel({
+      item: makeItem({ description: '', topics: [] }),
+      renderAboutFooter: () => <span>Capabilities</span>,
+    });
+
+    expect(screen.getByText('Capabilities')).toBeTruthy();
+    expect(screen.queryByText('No data')).toBeNull();
+  });
+
+  it('shows the empty state for a bare item whose About footer renders nothing', () => {
+    renderPanel({
+      item: makeItem({ description: '', topics: [] }),
+      renderAboutFooter: () => null,
+    });
+
+    expect(screen.getByText('No data')).toBeTruthy();
+  });
+
+  it('does not call the About footer slot for another tab', async () => {
+    const renderAboutFooter = vi.fn(() => <span>Capabilities</span>);
+    renderPanel({
+      item: makeItem({
+        description: 'A capable model',
+        details: { overview: { sections: [] } },
+      }),
+      renderAboutFooter,
+    });
+    renderAboutFooter.mockClear();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Overview' }));
+
+    expect(renderAboutFooter).not.toHaveBeenCalled();
   });
 });
 

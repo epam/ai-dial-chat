@@ -52,9 +52,10 @@ vi.mock('../../../server-api/projects.api', () => ({
   getProject: vi.fn(),
   updateProject: vi.fn(),
 }));
+const fileManagerModal = vi.hoisted(() => vi.fn((_props: object) => null));
 vi.mock(
   '../../../components/ProjectFileManagerModal/ProjectFileManagerModal',
-  () => ({ default: () => null }),
+  () => ({ default: fileManagerModal }),
 );
 vi.mock('../../../hooks/attachment/useAttachmentCanvasResolvers', async () => {
   const { previewCanvasResolvers: stub } =
@@ -192,6 +193,7 @@ const READY_CONFIG = {
   config: {
     aiTextRefinementAvailable: false,
     projectContextAllowedExtensions: ['csv', 'pdf', 'xlsx'],
+    projectContextMaxFiles: 500,
     projectContextFileMaxBytes: 1_048_576,
     projectContextTotalMaxBytes: 10_485_760,
   },
@@ -256,6 +258,10 @@ describe('ProjectEditPage', () => {
       'tickets.csv',
       'survey.xlsx',
     ]);
+    expect(fileManagerModal.mock.lastCall?.[0]).toMatchObject({
+      maximumAttachmentsAmount: 500,
+      existingAttachmentsAmount: 2,
+    });
   });
 
   it('sends the project to its view page when it cannot be edited', async () => {
@@ -274,6 +280,24 @@ describe('ProjectEditPage', () => {
       ),
     );
     expect(formProps.current).toBeUndefined();
+  });
+
+  it('explains lost access instead of the editor and offers only the way back', async () => {
+    vi.mocked(getProject).mockRejectedValue(responseError(403, {}));
+    const { router } = renderAt();
+
+    expect(
+      (await screen.findAllByText(ProjectsI18nKeys.ViewAccessDenied)).length,
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getByText(ProjectsI18nKeys.ViewAccessDeniedDescription),
+    ).toBeTruthy();
+    expect(formProps.current).toBeUndefined();
+    expect(screen.queryByRole('button', { name: 'buttons.retry' })).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: ProjectsI18nKeys.ViewBrowseProjects }),
+    );
+    expect(router.state.location.pathname).toBe('/projects');
   });
 
   it('leaves without a prompt when nothing changed', async () => {

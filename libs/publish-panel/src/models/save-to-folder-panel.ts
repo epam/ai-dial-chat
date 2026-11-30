@@ -1,21 +1,16 @@
-import type { CSSProperties, Ref, RefObject } from 'react';
-import type { PublishAccessRulesLabels } from '../components/PublishAccessRules/PublishAccessRules';
-import type {
-  SaveToFolderView,
-  SaveVersionMode,
-} from '../types/save-to-folder';
+import type { FolderDestinationTreeStyles } from '@epam/ai-dial-react-file-manager';
+import type { CSSProperties, RefObject } from 'react';
+import type { SaveVersionMode } from '../types/save-to-folder';
 import type {
   FolderDestination,
   FolderDestinationRoot,
 } from './folder-destination';
-import type { PublicationRule, PublishResourceSummary } from './publish';
-import type { PublishAccessRulesStyles } from './publish-access-rules-styles';
+import type { PublishResourceSummary } from './publish';
 import type {
   PublishDependenciesLabels,
   PublishDependenciesStyles,
 } from './publish-dependencies-list';
 import type { PublishDependency } from './publish-dependency';
-import type { PublishFoldersTreeStyles } from './publish-folders-tree';
 import type { VersionHistorySectionProps } from './version-history';
 
 /** Text overrides for the body of the save-to-folder panel. */
@@ -58,22 +53,20 @@ export interface SaveToFolderPanelLabels {
   createFolderDuplicateNameError?: string;
   /** Inline error for a new folder named like its parent folder. */
   createFolderSameAsParentNameError?: string;
+  /** Non-blocking notice for a new folder name starting with a dot, which hides the folder. Plain text. */
+  createFolderHiddenNameWarning?: string;
   /** Label of the action that retries a failed folder listing. Defaults to `'Retry'`. */
   retryLabel?: string;
+  /** Error announced when creating a folder fails and the host passes no `submitError`. Defaults to `'Failed to create the folder. Please try again.'`. */
+  createFolderFailedMessage?: string;
 }
 
-/** Color overrides for the body of the save-to-folder panel. */
+/** Color overrides for the sections the save-to-folder panel adds to the main view. */
 export interface SaveToFolderPanelColors {
   /** Section heading text color. Defaults to `--text-primary`. */
   headingText?: string;
-  /** Destination path text color. Defaults to `--text-secondary`. */
-  destinationText?: string;
   /** Text color of `dependenciesNote` and `destinationNote`. Defaults to `--text-secondary`. */
   noteText?: string;
-  /** Summary row border color. Defaults to `--stroke-tertiary`. */
-  summaryBorder?: string;
-  /** Summary row background color. Defaults to `--bg-layer-sunken`. */
-  summaryBackground?: string;
 }
 
 /** Style overrides for the body of the save-to-folder panel. */
@@ -81,7 +74,7 @@ export interface SaveToFolderPanelStyles {
   /** Color overrides. */
   colors?: SaveToFolderPanelColors;
   /** Style overrides forwarded to the folder tree. */
-  folderTree?: PublishFoldersTreeStyles;
+  folderTree?: FolderDestinationTreeStyles;
   /** Additional CSS custom properties applied to the body root. */
   cssVars?: CSSProperties;
 }
@@ -104,28 +97,28 @@ export interface SaveToFolderVersionProps {
   newVersionError?: string;
 }
 
-/** Access-rules props; the rules section renders below the tree while a folder of a root with `hasAccessRules` is selected. */
-export interface SaveToFolderAccessRulesProps {
-  /** Access rules of the selected folder, combined with AND. */
-  rules: PublicationRule[];
-  /** Called with the full next rules array on add, remove, or clear. */
-  onRulesChange: (rules: PublicationRule[]) => void;
-  /** Options offered in the rule editor's source picker. */
-  sourceOptions: string[];
-  /** Whether the selected folder's existing rules are being fetched. Defaults to `false`. */
-  isLoading?: boolean;
-  /** Whether the most recent existing-rules fetch failed. Defaults to `false`. */
-  hasLoadError?: boolean;
-  /** Text overrides for the rules section. */
-  labels?: PublishAccessRulesLabels;
-  /** Style overrides for the rules section. */
-  styles?: PublishAccessRulesStyles;
-  /** Returns `true` for a destination that takes no rules, which hides the section while it is selected. Omit to show the section for every folder of a root with `hasAccessRules`. */
-  isHiddenFor?: (destination: FolderDestination) => boolean;
+/** Text overrides for the shell of the standalone save-to-folder panel. */
+export interface StandaloneSaveToFolderPanelLabels {
+  /** Main view title and dialog name. Defaults to `'Save'`. */
+  title?: string;
+  /** Folder view title. Defaults to `'Change folder'`. */
+  changeFolderTitle?: string;
+  /** Accessible name of the close button. Defaults to `'Close'`. */
+  closeAriaLabel?: string;
+  /** Accessible name of the folder view's back button. Defaults to `'Back'`. */
+  backAriaLabel?: string;
+  /** Cancel button label. Defaults to `'Cancel'`. */
+  cancelLabel?: string;
+  /** Save button label. Defaults to `'Save'`. */
+  saveLabel?: string;
+  /** Save button label while saving. Defaults to `'Saving…'`. */
+  savingLabel?: string;
+  /** Select button label in the folder view. Defaults to `'Select'`. */
+  selectLabel?: string;
 }
 
-/** Props shared by the body and the standalone shell of the save-to-folder panel. */
-export interface SaveToFolderPanelBaseProps {
+/** Props of the standalone save-to-folder panel. */
+export interface StandaloneSaveToFolderPanelProps {
   /** Summary row content; a `type` renders the entity header with icon and type badge. */
   resource: PublishResourceSummary;
   /** Top-level destination roots, in display order. */
@@ -134,18 +127,20 @@ export interface SaveToFolderPanelBaseProps {
   destination: FolderDestination;
   /** Called with the destination the user selected and confirmed in the folder tree. */
   onDestinationChange: (destination: FolderDestination) => void;
-  /** Reason a folder is unavailable as a destination, or `undefined` when it is usable; forwarded to the folder tree, see `PublishFoldersTreeProps.getDisabledReason`. */
+  /** Reason a folder is unavailable as a destination, or `undefined` when it is usable; forwarded to the folder tree, see `FolderDestinationTreeProps.getDisabledReason`. */
   getDisabledReason?: (destination: FolderDestination) => string | undefined;
+  /** Whether a new folder may be created inside `destination`; forwarded to the folder tree, see `FolderDestinationTreeProps.canCreateFolderIn`. */
+  canCreateFolderIn?: (destination: FolderDestination) => boolean;
   /** Called when a new folder name is confirmed under `rootKey` at `parentPath`. */
   onCreateFolder: (
     rootKey: string,
     parentPath: string[],
     name: string,
   ) => Promise<void>;
+  /** Called with the rejection when `onCreateFolder` fails, after the panel has announced `panelLabels.createFolderFailedMessage`; the new folder is not selected. */
+  onCreateFolderError?: (error: unknown) => void;
   /** Version choice; omit for an unversioned resource. */
   version?: SaveToFolderVersionProps;
-  /** Access rules for a destination under a root with `hasAccessRules`; omit to hide the section. */
-  accessRules?: SaveToFolderAccessRulesProps;
   /** Resources the item refers to that are not in the public bucket, listed in the main view as in `PublishPanel`; informational only, it never blocks Save. The host passes them only when they apply (for example, an Organization destination); the section is hidden while this is empty or omitted. */
   dependencies?: PublishDependency[];
   /** One sentence shown in the dependencies section, under its heading, while `dependencies` is omitted or empty; ignored while the list has rows. The host passes it only when the panel cannot list the dependencies itself. Plain text in reading order, not a live region. */
@@ -176,62 +171,6 @@ export interface SaveToFolderPanelBaseProps {
   headingClassName?: string;
   /** Typography class of the destination path. Defaults to `'dial-small-semi-text'`. */
   destinationClassName?: string;
-}
-
-/** Props of the body of the save-to-folder panel. */
-export interface SaveToFolderPanelProps extends SaveToFolderPanelBaseProps {
-  /** Which view to render. */
-  view: SaveToFolderView;
-  /** Called when the user activates Change in the main view. */
-  onChangeFolderClick: () => void;
-  /** Ref attached to the Change button, for returning focus after the folder view closes. */
-  changeFolderButtonRef?: Ref<HTMLButtonElement>;
-  /** Destination selected in the folder view but not yet confirmed. */
-  pendingDestination?: FolderDestination;
-  /** Called when the user selects or deselects a folder in the folder view. */
-  onPendingDestinationChange: (
-    destination: FolderDestination | undefined,
-  ) => void;
-}
-
-/** Text overrides for the shell of the standalone save-to-folder panel. */
-export interface StandaloneSaveToFolderPanelLabels {
-  /** Main view title and dialog name. Defaults to `'Save'`. */
-  title?: string;
-  /** Folder view title. Defaults to `'Change folder'`. */
-  changeFolderTitle?: string;
-  /** Accessible name of the close button. Defaults to `'Close'`. */
-  closeAriaLabel?: string;
-  /** Accessible name of the folder view's back button. Defaults to `'Back'`. */
-  backAriaLabel?: string;
-  /** Cancel button label. Defaults to `'Cancel'`. */
-  cancelLabel?: string;
-  /** Save button label. Defaults to `'Save'`. */
-  saveLabel?: string;
-  /** Save button label while saving. Defaults to `'Saving…'`. */
-  savingLabel?: string;
-  /** Select button label in the folder view. Defaults to `'Select'`. */
-  selectLabel?: string;
-}
-
-/** Color overrides for the shell of the standalone save-to-folder panel. */
-export interface StandaloneSaveToFolderPanelColors {
-  /** Backdrop background color. Defaults to `--bg-backdrop`. */
-  backdropBackground?: string;
-  /** Panel background color. Defaults to `--bg-layer-raised`. */
-  panelBackground?: string;
-  /** Panel leading-edge border color. Defaults to `--stroke-secondary`. */
-  panelBorder?: string;
-  /** Divider color below the header and above the footer. Defaults to `--stroke-tertiary`. */
-  dividerBorder?: string;
-  /** Scrollbar thumb color of the scrollable body. Defaults to `--stroke-secondary`. */
-  scrollbarThumb?: string;
-  /** Header title text color. Defaults to `--text-primary`. */
-  titleText?: string;
-}
-
-/** Props of the standalone save-to-folder panel. */
-export interface StandaloneSaveToFolderPanelProps extends SaveToFolderPanelBaseProps {
   /** Whether the panel is open. */
   isOpen: boolean;
   /** Called when the panel asks to close: Close, Cancel in the main view, backdrop, or Escape. */
@@ -248,8 +187,6 @@ export interface StandaloneSaveToFolderPanelProps extends SaveToFolderPanelBaseP
   ) => void;
   /** Text overrides for the shell. */
   labels?: StandaloneSaveToFolderPanelLabels;
-  /** Color overrides for the shell. */
-  colors?: StandaloneSaveToFolderPanelColors;
   /** Typography class of the header title. Defaults to `'dial-body-semi-text'`. */
   titleClassName?: string;
 }

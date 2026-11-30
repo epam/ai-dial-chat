@@ -8,6 +8,16 @@ export enum CelebrationCapability {
   ComposerAnchorV1 = 'composer-anchor-v1',
   /** Fits the `composer-outline` and `composer-parcel` layers to the measured composer. */
   InteractionComposerOutlineV1 = 'interaction-composer-outline-v1',
+  /** Borrows reversible copies of host buttons and retargets the cat's stations onto them. */
+  InteractionCatBorrowV1 = 'interaction-cat-borrow-v1',
+  /** The copy-track adapter (S7 batch 1): stage templates, copy roles and authored tracks on measured geometry. */
+  InteractionCopyTrackV1 = 'interaction-copy-track-v1',
+  /** Binds up to two small reversible button props to authored contact tracks. */
+  InteractionButtonPropsV1 = 'interaction-button-props-v1',
+  /** Carries one inert composer copy along an authored horizontal out-and-back track. */
+  InteractionComposerCarryV1 = 'interaction-composer-carry-v1',
+  /** Binds native tracks to six history stations and one reversible row copy. */
+  InteractionHistoryLadderV1 = 'interaction-history-ladder-v1',
   /** Shows a static poster image instead of motion. */
   StaticPosterV1 = 'static-poster-v1',
   /** Renders a static image button as an external event's decoration. */

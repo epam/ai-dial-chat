@@ -4,6 +4,8 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  ServiceUnavailableException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApplicationsService } from '../../applications/applications.service';
@@ -12,6 +14,7 @@ import type { OrgUnitsService } from '../../org-units/org-units.service';
 import type { ToolsetsListingService } from '../../toolsets/listing/toolsets-listing.service';
 import type { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
+import { OrgUnitCopyErrorCode } from '../dto/org-unit-copy-error.dto';
 import { OrgUnitCopyService } from '../org-unit-copy.service';
 
 const ENTITY_ID = 'applications/b1/agent__1.0.0';
@@ -70,11 +73,13 @@ const makeService = () => {
     plan: vi
       .fn()
       .mockResolvedValue({ dependencies: [], toCopy: [], targets: new Map() }),
+    hasFolderInCopiedApplications: vi.fn().mockResolvedValue(false),
     stage: vi.fn().mockResolvedValue(STAGED_COPY),
     deleteCopy: vi.fn().mockResolvedValue(undefined),
   };
   const orgUnitsService = {
     findMissingWriteNamespaces: vi.fn().mockResolvedValue([]),
+    isDialAdmin: vi.fn().mockResolvedValue(false),
   };
   const service = new OrgUnitCopyService(
     dialClient,
@@ -905,5 +910,273 @@ describe('OrgUnitCopyService', () => {
 
       await expect(run(made.service)).resolves.toEqual({ id: APP_TARGET });
     });
+  });
+});
+
+describe('OrgUnitCopyService folder reference', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const withFolderReference = (
+    made: ReturnType<typeof makeService>,
+    plan: Record<string, unknown> = {},
+  ) =>
+    made.preparation.plan.mockResolvedValue({
+      dependencies: [],
+      toCopy: [],
+      targets: new Map(),
+      hasFolderReference: true,
+      ...plan,
+    });
+  const refusalOf = async (promise: Promise<unknown>) => {
+    const rejection = await promise.then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    return rejection as UnprocessableEntityException;
+  };
+
+  it('refuses a folder-reference application for a caller who is not a DIAL admin, copying nothing', async () => {
+    const made = makeService();
+    withFolderReference(made);
+
+    const refusal = await refusalOf(copy(made.service));
+
+    expect(refusal).toBeInstanceOf(UnprocessableEntityException);
+    expect(refusal.getResponse()).toMatchObject({
+      statusCode: 422,
+      code: OrgUnitCopyErrorCode.FolderReferenceNeedsRequest,
+    });
+    expect(made.orgUnitsService.isDialAdmin).toHaveBeenCalledWith(
+      'user1',
+      'token',
+    );
+    expect(made.copyResource).not.toHaveBeenCalled();
+    expect(made.preparation.stage).not.toHaveBeenCalled();
+    expect(made.getCustomApplication).not.toHaveBeenCalled();
+    expect(
+      made.orgUnitsService.findMissingWriteNamespaces,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('refuses before the single copy of an application whose only reference is the folder', async () => {
+    const made = makeService();
+    withFolderReference(made);
+
+    await expect(copy(made.service)).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+
+    expect(made.copyResource).not.toHaveBeenCalled();
+  });
+
+  it('refuses before a taken-name or rights answer', async () => {
+    const made = makeService();
+    withFolderReference(made, {
+      dependencies: [{ type: 'skill', id: 'skills/b1/Plan' }],
+    });
+    made.getApplicationMetadata.mockResolvedValue({
+      response: { status: 200 },
+    });
+    made.orgUnitsService.findMissingWriteNamespaces.mockResolvedValue([
+      'skills',
+    ]);
+
+    await expect(copy(made.service)).rejects.toBeInstanceOf(
+      UnprocessableEntityException,
+    );
+  });
+
+  it('lets a DIAL admin write a folder-reference application as before', async () => {
+    const made = makeService();
+    withFolderReference(made);
+    made.orgUnitsService.isDialAdmin.mockResolvedValue(true);
+
+    await expect(copy(made.service)).resolves.toEqual({
+      id: 'applications/public/Acme/agent__1.0.0',
+    });
+
+    expect(made.copyResource).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the answer to DIAL Core when the rights cannot be read or org units are off', async () => {
+    const made = makeService();
+    withFolderReference(made);
+    made.orgUnitsService.isDialAdmin.mockResolvedValue(undefined);
+
+    await expect(copy(made.service)).resolves.toEqual({
+      id: 'applications/public/Acme/agent__1.0.0',
+    });
+
+    expect(made.copyResource).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask for admin rights when the application refers to no folder', async () => {
+    const made = makeService();
+
+    await copy(made.service);
+
+    expect(made.orgUnitsService.isDialAdmin).not.toHaveBeenCalled();
+  });
+
+  describe('a dependency that refers to a folder', () => {
+    const planWith = (type: string, name: string) => {
+      const item = {
+        dependency: { id: `${type}s/b1/${name}`, name, type },
+        sourceUrl: `${type}s/b1/${name}`,
+        targetUrl: `${type}s/public/Acme/.agent__1.0.0.deps/b1/${name}`,
+      };
+      return {
+        dependencies: [item.dependency],
+        toCopy: [item],
+        targets: new Map(),
+        hasFolderReference: false,
+      };
+    };
+    const withNestedFolder = (made: ReturnType<typeof makeService>) => {
+      made.preparation.plan.mockResolvedValue(
+        planWith('application', 'Helper'),
+      );
+      made.preparation.hasFolderInCopiedApplications.mockResolvedValue(true);
+    };
+
+    it('refuses a caller who is not a DIAL admin before anything is written', async () => {
+      const made = makeService();
+      withNestedFolder(made);
+
+      const refusal = await refusalOf(copy(made.service));
+
+      expect(refusal).toBeInstanceOf(UnprocessableEntityException);
+      expect(refusal.getResponse()).toMatchObject({
+        statusCode: 422,
+        code: OrgUnitCopyErrorCode.FolderReferenceNeedsRequest,
+      });
+      expect(made.copyResource).not.toHaveBeenCalled();
+      expect(made.preparation.stage).not.toHaveBeenCalled();
+      expect(made.getCustomApplication).not.toHaveBeenCalled();
+      expect(
+        made.orgUnitsService.findMissingWriteNamespaces,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('lets a DIAL admin copy the application and its dependency without reading the dependency', async () => {
+      const made = makeService();
+      withNestedFolder(made);
+      made.orgUnitsService.isDialAdmin.mockResolvedValue(true);
+
+      await expect(copy(made.service)).resolves.toBeDefined();
+
+      expect(
+        made.preparation.hasFolderInCopiedApplications,
+      ).not.toHaveBeenCalled();
+      expect(made.preparation.stage).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the answer to DIAL Core when the rights cannot be read', async () => {
+      const made = makeService();
+      withNestedFolder(made);
+      made.orgUnitsService.isDialAdmin.mockResolvedValue(undefined);
+
+      await expect(copy(made.service)).resolves.toBeDefined();
+
+      expect(
+        made.preparation.hasFolderInCopiedApplications,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('copies normally when no dependency refers to a folder and asks for admin rights once', async () => {
+      const made = makeService();
+      made.preparation.plan.mockResolvedValue(
+        planWith('application', 'Helper'),
+      );
+
+      await expect(copy(made.service)).resolves.toBeDefined();
+
+      expect(made.orgUnitsService.isDialAdmin).toHaveBeenCalledOnce();
+      expect(
+        made.preparation.hasFolderInCopiedApplications,
+      ).toHaveBeenCalledWith(
+        'user1',
+        'token',
+        expect.objectContaining({
+          toCopy: [
+            expect.objectContaining({ sourceUrl: 'applications/b1/Helper' }),
+          ],
+        }),
+      );
+      expect(made.preparation.stage).toHaveBeenCalledOnce();
+    });
+
+    it('asks for admin rights once when the application and a dependency both qualify', async () => {
+      const made = makeService();
+      withFolderReference(made, {
+        ...planWith('application', 'Helper'),
+        hasFolderReference: true,
+      });
+
+      await refusalOf(copy(made.service));
+
+      expect(made.orgUnitsService.isDialAdmin).toHaveBeenCalledOnce();
+      expect(
+        made.preparation.hasFolderInCopiedApplications,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('checks a plan that mixes a toolset with an application dependency', async () => {
+      const made = makeService();
+      const toolset = planWith('toolset', 'Tools');
+      const application = planWith('application', 'Helper');
+      made.preparation.plan.mockResolvedValue({
+        ...application,
+        dependencies: [...toolset.dependencies, ...application.dependencies],
+        toCopy: [...toolset.toCopy, ...application.toCopy],
+      });
+      made.preparation.hasFolderInCopiedApplications.mockResolvedValue(true);
+
+      await expect(refusalOf(copy(made.service))).resolves.toBeInstanceOf(
+        UnprocessableEntityException,
+      );
+      expect(made.orgUnitsService.isDialAdmin).toHaveBeenCalledOnce();
+    });
+
+    it('reads nothing when no application dependency is copied', async () => {
+      const made = makeService();
+      made.preparation.plan.mockResolvedValue(planWith('toolset', 'Tools'));
+
+      await copy(made.service);
+
+      expect(made.orgUnitsService.isDialAdmin).not.toHaveBeenCalled();
+      expect(
+        made.preparation.hasFolderInCopiedApplications,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('fails and writes nothing when the dependency cannot be read', async () => {
+      const made = makeService();
+      made.preparation.plan.mockResolvedValue(
+        planWith('application', 'Helper'),
+      );
+      made.preparation.hasFolderInCopiedApplications.mockRejectedValue(
+        new Error('application read failed with status 403'),
+      );
+
+      await expect(copy(made.service)).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+
+      expect(made.copyResource).not.toHaveBeenCalled();
+      expect(made.preparation.stage).not.toHaveBeenCalled();
+    });
+  });
+
+  it('does not apply to other entity types', async () => {
+    const made = makeService();
+    withFolderReference(made);
+
+    await copy(made.service, { folderPath: 'Acme' }, CatalogEntityType.Toolset);
+
+    expect(made.preparation.plan).not.toHaveBeenCalled();
+    expect(made.orgUnitsService.isDialAdmin).not.toHaveBeenCalled();
   });
 });

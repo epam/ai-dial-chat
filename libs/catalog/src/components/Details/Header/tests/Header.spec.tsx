@@ -1274,17 +1274,6 @@ describe('Header', () => {
     expect(screen.queryByRole('button', { name: 'Revoke access' })).toBeNull();
   });
 
-  it('offers Revoke access for every owned item when no count resolver is supplied', async () => {
-    render(
-      <Header
-        item={makeItem(CatalogEntityType.Toolset)}
-        onRevokeShare={vi.fn()}
-      />,
-    );
-    await openManage();
-    expect(screen.getByRole('button', { name: 'Revoke access' })).toBeTruthy();
-  });
-
   it('re-requests the recipient count for a newly displayed item', async () => {
     const onFetchRecipientsCount = vi.fn().mockResolvedValue(1);
     const { rerender } = render(
@@ -1849,6 +1838,69 @@ describe('Header', () => {
       );
       expect(screen.getByText('No more requests')).toBeTruthy();
     });
+  });
+});
+
+describe('Header — renderDetailsIdentity', () => {
+  it('renders the host identity in place of the built-in one and keeps the action row', () => {
+    render(
+      <Header
+        item={makeItem(CatalogEntityType.Model)}
+        renderDetailsIdentity={({ item }) => (
+          <div>Host identity of {item.name}</div>
+        )}
+      />,
+    );
+
+    expect(screen.getByText('Host identity of Claude')).toBeTruthy();
+    expect(screen.queryByText(CatalogEntityType.Model)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use in chat' })).toBeTruthy();
+  });
+
+  it('hands the host the limit status badge', () => {
+    render(
+      <Header
+        item={{
+          ...makeItem(CatalogEntityType.Model),
+          details: {
+            limits: { groups: [], status: CatalogLimitStatus.RunningLow },
+          },
+        }}
+        renderDetailsIdentity={({ statusBadge }) => <div>{statusBadge}</div>}
+      />,
+    );
+
+    expect(screen.getByText('Running low')).toBeTruthy();
+  });
+
+  it('hands the host a folder path node only for an item in a folder', () => {
+    const renderDetailsIdentity = vi.fn(() => <div />);
+    const { rerender } = render(
+      <Header
+        item={makeItem(CatalogEntityType.Model)}
+        renderDetailsIdentity={renderDetailsIdentity}
+      />,
+    );
+
+    expect(renderDetailsIdentity).toHaveBeenLastCalledWith({
+      item: expect.objectContaining({ id: '1' }),
+      statusBadge: undefined,
+      footer: undefined,
+    });
+
+    rerender(
+      <Header
+        item={{
+          ...makeItem(CatalogEntityType.Model),
+          folder: ['Team', 'Docs'],
+        }}
+        renderDetailsIdentity={renderDetailsIdentity}
+      />,
+    );
+
+    expect(renderDetailsIdentity).toHaveBeenLastCalledWith(
+      expect.objectContaining({ footer: expect.anything() }),
+    );
   });
 });
 

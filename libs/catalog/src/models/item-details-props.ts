@@ -1,7 +1,6 @@
 import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type {
   FolderDestination,
-  PublicationRule,
   PublishDependenciesLabels,
   PublishDependency,
   VersionHistorySectionProps,
@@ -16,6 +15,10 @@ import type {
   ToolsetAuthenticationType,
 } from '../types/toolset-auth';
 import type { CatalogItem } from './catalog-item';
+import type {
+  CatalogAboutFooterRenderProps,
+  CatalogDetailsIdentityRenderProps,
+} from './details-slots';
 import type {
   CatalogContentFilePreview,
   CatalogContentFileTreeRenderProps,
@@ -358,7 +361,7 @@ export interface ItemDetailsTexts {
   unpublishingStatusLabel?: string;
   /** Status text announced to assistive tech while a logout is in progress. Default: `'Logging out'`. */
   loggingOutStatusLabel?: string;
-  /** Generic "Cancel" label, used by every confirmation step. Default: `'Cancel'`. */
+  /** Generic "Cancel" label, used by every confirmation step and the personal API key popover. Default: `'Cancel'`. */
   cancelLabel?: string;
   /** Status text announced to assistive tech while the primary Download action is in progress. Default: `'Downloading'`. */
   downloadingStatusLabel?: string;
@@ -624,6 +627,8 @@ export interface DetailsPanelProps {
   getPublishDisabledReason?: (
     destination: FolderDestination,
   ) => string | undefined;
+  /** Whether a new folder may be created inside a publish destination (`rootKey` is `''`); forwarded to the panel's tree as `canCreateFolderIn`. Without it creation follows `getPublishDisabledReason` only. */
+  canCreatePublishFolderIn?: (destination: FolderDestination) => boolean;
   /** Resolves whether the current user can publish to a given folder path. */
   hasPublishWriteAccess?: (folderPath: string[]) => boolean;
   /**
@@ -633,15 +638,13 @@ export interface DetailsPanelProps {
    */
   publishDefaultAuthor?: string;
   /**
-   * Called with the destination folder path, current access rules, trimmed
-   * display author, and the credentials opt-in when the user confirms
-   * publish/update. The fifth argument is additive — a callback declaring only
-   * the first four parameters stays assignable.
+   * Called with the destination folder path, trimmed display author, and the
+   * credentials opt-in when the user confirms publish/update. A callback
+   * declaring only the first three parameters stays assignable.
    */
   onPublish?: (
     item: CatalogItem,
     folderPath: string[],
-    rules: PublicationRule[],
     author: string,
     publishCredentials: boolean,
   ) => Promise<void>;
@@ -668,20 +671,6 @@ export interface DetailsPanelProps {
    */
   hidePublishAuthor?: boolean;
   /**
-   * Hides the access-rules section in the publish panel. Set it when access
-   * is managed elsewhere; the publish callback then receives the rules
-   * resolved by `onFetchExistingRules`, or an empty list. Default: `false`.
-   */
-  hidePublishAccessRules?: boolean;
-  /** Options offered in the access-rules editor's source picker. Defaults to `[]` when absent. */
-  ruleSourceOptions?: string[];
-  /**
-   * Resolves the access rules already configured for a destination folder,
-   * called whenever the selected folder changes. The result fully replaces
-   * the rules editor's contents. Omit to skip pre-filling entirely.
-   */
-  onFetchExistingRules?: (folderPath: string[]) => Promise<PublicationRule[]>;
-  /**
    * Resolves whether another resource already holds the published path of
    * `item` in a destination folder, called when the selected folder changes
    * and when the item's version changes. A taken target shows a warning and
@@ -706,7 +695,7 @@ export interface DetailsPanelProps {
    * settles. A failed read leaves the list empty, so direct is offered and the
    * server's namespace check is the backstop. Together with `onPublishDirectly` it selects the
    * direct path; omit either and a request is always filed. For a direct
-   * folder the panel hides the access rules, author and credentials controls.
+   * folder the panel hides the author and credentials controls.
    */
   canPublishDirectlyTo?: (
     item: CatalogItem,
@@ -809,6 +798,22 @@ export interface DetailsPanelProps {
   renderContentFileTree?: (
     props: CatalogContentFileTreeRenderProps,
   ) => ReactNode;
+  /**
+   * Draws the header's identity block (icon, caption, name, version, featured
+   * chip, status badge and folder path) in place of the built-in one, e.g. so
+   * a host can show its own caption row. The action row stays the panel's own;
+   * omitted, the built-in block renders. Forwarded to `Header`.
+   */
+  renderDetailsIdentity?: (
+    props: CatalogDetailsIdentityRenderProps,
+  ) => ReactNode;
+  /**
+   * Draws the About tab's footer, under the description, in place of the
+   * built-in topic tags. Return `null` to show nothing there. The tab counts
+   * as empty when the item has no description and the slot returns nothing.
+   * Omitted, the topic tags render.
+   */
+  renderAboutFooter?: (props: CatalogAboutFooterRenderProps) => ReactNode;
   /**
    * Called immediately when the "Delete" button is clicked, with no
    * confirmation step. Shown only when the item's `isMyApp` is `true` and

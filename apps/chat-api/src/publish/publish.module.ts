@@ -4,6 +4,7 @@ import { ApplicationSchemasModule } from '../application-schemas/application-sch
 import { ApplicationsModule } from '../applications/applications.module';
 import { AuthModule } from '../auth/auth.module';
 import { DeploymentsModule } from '../deployments/deployments.module';
+import { FilesListingModule } from '../files/listing/files-listing.module';
 import { OrgUnitsModule } from '../org-units/org-units.module';
 import { ToolsetsListingModule } from '../toolsets/listing/toolsets-listing.module';
 import { ApplicationPublishCopyService } from './application-publish-copy.service';
@@ -12,8 +13,6 @@ import { ApplicationDependencyResolver } from './dependencies/application-depend
 import { PublishDependenciesService } from './dependencies/publish-dependencies.service';
 import { OrgUnitCopyService } from './org-unit-copy.service';
 import { PublishDependenciesController } from './publish-dependencies.controller';
-import { PublishRulesController } from './publish-rules.controller';
-import { PublishRulesService } from './publish-rules.service';
 import { PublishController } from './publish.controller';
 import { PublishService } from './publish.service';
 import { VersionStatusesService } from './version-statuses.service';
@@ -25,21 +24,17 @@ import { VersionStatusesService } from './version-statuses.service';
     AuthModule,
     ApplicationSchemasModule,
     DeploymentsModule,
+    FilesListingModule,
     OrgUnitsModule,
     ToolsetsListingModule,
   ],
-  controllers: [
-    PublishController,
-    PublishDependenciesController,
-    PublishRulesController,
-  ],
+  controllers: [PublishController, PublishDependenciesController],
   providers: [
     PublishService,
     ApplicationPublishCopyService,
     ApplicationPublishPreparationService,
     OrgUnitCopyService,
     VersionStatusesService,
-    PublishRulesService,
     PublishDependenciesService,
     ApplicationDependencyResolver,
   ],

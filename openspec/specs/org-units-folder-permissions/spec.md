@@ -1,7 +1,7 @@
 # org-units-folder-permissions Specification
 
 ## Purpose
-What every save and publish folder tree allows inside a DIAL Core org unit, decided by the current user's rights there: unusable folders are disabled with a reason, and a user who may write into a unit saves directly, without a request. Plain `public/` outside units is unchanged.
+What every save and publish folder tree allows inside a DIAL Core org unit, decided by the current user's rights there: unusable folders are disabled with a reason, and a user who may write into a unit saves directly, without a request. Plain `public/` folders outside the org-unit tree are hidden (see `org-units-folder-visibility`); the Organization root and ancestor-only folders keep today's flows.
 
 ## Requirements
 
@@ -11,9 +11,10 @@ Every panel that lists public-bucket folders as a destination SHALL decide each 
 For a folder inside a unit, the resource type decides the Core namespace (`applications` for a Quick App and any other application, `toolsets`, `prompts`, `skills`, `projects`, `conversations`), and the owning unit is the nearest unit above the folder (see `org-units-client-state`):
 - a **save** destination is usable when the owner grants `write` on that namespace;
 - a **publish** destination is usable when a publication request can be sent: the owner grants `read` on that namespace.
-A DIAL admin may use every folder. In the Save panel only the Organization root is judged; a Personal folder is never disabled, whatever its name. A folder outside every unit is never disabled by this change: the Organization root and plain `public/` folders keep today's save-then-request and request flows.
 
-The File storage page and file-manager modals are not covered.
+A DIAL admin may use every folder. In the Save panel only the Organization root is judged; a Personal folder is never disabled, whatever its name. A folder outside every unit is never disabled by this rule. With the rule `Ready`, a plain public folder that is neither inside a unit nor an ancestor of one is not listed at all (see `org-units-folder-visibility`). The Organization root and ancestor-only folders stay listed, and keep today's save-then-request and request flows.
+
+The File storage page and file-manager modals are not covered by the disabling rule; they apply only the visibility rule of `org-units-folder-visibility`.
 
 #### Scenario: Save panel disables a unit without write
 - **WHEN** the flag is on, the rights are `Ready`, and the Change folder view of a Quick App save lists the unit `Sales` where the user holds only `read` on `applications`
@@ -23,9 +24,13 @@ The File storage page and file-manager modals are not covered.
 - **WHEN** the user opens the publish panel of a prompt and the unit `Marketing` grants no `read` on `prompts`
 - **THEN** the `Marketing` row is disabled
 
-#### Scenario: Plain public folder stays usable
-- **WHEN** the tree lists `Shared/Reports`, which lies under no unit, and the user is not an admin
-- **THEN** the row is enabled in the save panel and in the publish panel
+#### Scenario: Plain public folder is hidden, not disabled
+- **WHEN** the rights are `Ready`, `Shared/Reports` lies under no unit and is no unit's ancestor, and the user is not an admin
+- **THEN** neither the save panel nor the publish panel lists `Shared` or `Shared/Reports`, and no row is disabled for it
+
+#### Scenario: Ancestor-only folder stays usable
+- **WHEN** the rights are `Ready`, `Acme/Risk/` is a unit and `Acme/` is not
+- **THEN** the `Acme` row is listed and enabled in the save panel and in the publish panel
 
 #### Scenario: Same rule in every panel
 - **WHEN** one user holds `write` on `applications` and `read` on `prompts` in unit `Delivery`
@@ -37,11 +42,11 @@ The File storage page and file-manager modals are not covered.
 
 #### Scenario: Flag off
 - **WHEN** `features.orgUnitsEnabled` is off
-- **THEN** no row in any panel is disabled and no rights request is made
+- **THEN** no row in any panel is disabled or hidden and no rights request is made
 
 #### Scenario: Rights not loaded
 - **WHEN** the rights read failed or is still running
-- **THEN** no row is disabled
+- **THEN** no row is disabled or hidden
 
 ### Requirement: A disabled row explains itself and cannot be chosen
 A row that the rule disables SHALL render disabled (`aria-disabled="true"`), SHALL NOT change the destination on click, Enter or Space, and SHALL stay in the keyboard order so a screen-reader user can reach it and hear the reason. Its reason SHALL be a visible tooltip on hover and focus, and also reach assistive technology through an accessible description (`aria-describedby`) so touch and keyboard users are not left without it. The reason text is typed by the resource: for a save, "You have no access to save your {type} to this folder."; for a publish, "You have no access to publish your {type} to this folder." `{type}` is the resource word ("QuickApp" for a Quick App, "application" for any other application, "toolset", "prompt", "skill", "conversation", "project"), chosen in one place, `getOrgUnitAccessReasonKey` in `apps/chat/src/utils/org-unit-access.ts`. A disabled folder SHALL still expand and collapse, and its child folders are decided by their own owner, so a child the user may use stays selectable. Search keeps showing a matching disabled row. Inline folder creation (the trailing button and the per-row "Add child" / "Add sibling" items) SHALL be offered under a disabled folder only as the folder rule allows, and never creates under a folder the user cannot use. A destination already committed in the save panel that becomes disabled after a rights refresh SHALL be shown as not allowed and SHALL disable the panel's Save until another folder is chosen.
@@ -65,13 +70,13 @@ All strings come from `*Labels` props with English defaults in the libraries and
 - **THEN** the main view marks it as not allowed and Save is disabled
 
 ### Requirement: A unit writer saves directly into a unit folder
-When a save panel's committed destination is a folder inside an org unit whose owner grants `write` on the resource type's namespace, and the rights are `Ready`, Save SHALL write the resource into that folder directly and SHALL NOT create a publication request. This holds for a user who is not an admin; an admin on a folder inside a unit takes the same direct path, while for a DIAL admin plain `public/` outside units is unchanged. The panel SHALL NOT show the access rules editor or the admin-approval banner for such a destination (Core stores no rules inside units). Success is reported through the existing operation notifications as a save into the folder, not as "publish requested". A destination outside every unit keeps the current sequence (save in place, then a publication request). The owning unit's `read` right alone never selects the direct path.
+When a save panel's committed destination is a folder inside an org unit whose owner grants `write` on the resource type's namespace, and the rights are `Ready`, Save SHALL write the resource into that folder directly and SHALL NOT create a publication request, except for an application that refers to a folder of files saved by a user who is not a DIAL admin, which takes the publication request (see `resource-save-panel`). This holds for a user who is not an admin; an admin on a folder inside a unit takes the same direct path, while for a DIAL admin plain `public/` outside units is unchanged. The panel SHALL NOT show the admin-approval banner for such a destination. Success is reported through the existing operation notifications as a save into the folder, not as "publish requested". A destination outside every unit keeps the current sequence (save in place, then a publication request). The owning unit's `read` right alone never selects the direct path.
 
-For an application the direct path also copies its first-level private dependencies (`org-unit-application-dependencies`), which needs `write` in the same unit on the namespace of each of them. When the panel knows the dependencies (a schema-form application, from the list the panel loads), a unit folder where the user lacks `write` on the namespace of any of them SHALL be disabled with a reason that names the missing types, through the same disabled-row channel as the application's own namespace. When the panel cannot know them (an application with an embedded editor), the check runs on the server after the save, and a refusal is reported as a failure of the write into the folder with the server's reason. The application's icon needs `write` on `files` but never disables a folder (see `org-unit-application-dependencies`).
+For an application the direct path also copies its first-level private dependencies (`org-unit-application-dependencies`), which needs `write` in the same unit on the namespace of each of them. When the panel knows the dependencies (a schema-form application, from the list the panel loads), a unit folder where the user lacks `write` on the namespace of any of them SHALL be disabled with a reason that names the missing types, through the same disabled-row channel as the application's own namespace. When the panel cannot know them (an application with an embedded editor), the check runs on the server after the save, and a refusal is reported as a failure of the write into the folder with the server's reason, except the folder-reference refusal (`folderReferenceNeedsRequest`), after which the save continues with the publication request. The application's icon needs `write` on `files` but never disables a folder (see `org-unit-application-dependencies`).
 
 A publish panel writes directly only where `A publish panel writes directly when the user may approve publications` says; otherwise it creates a request that someone with `read` and `write` on `publications` in the unit approves, for a unit as for plain `public/`.
 
-**Known risk (Core rules the chat neither prevents nor handles).** A copy by a non-admin into a unit makes Core reset `forward_auth_token` on the copy, keep interceptors but not add new ones, and drop the admin consent of declared `resource_dependencies`; files an application's schemas point to are duplicated and need `read` on each (folders are not copied). The same rules apply to the copies of an application's dependencies. Users meet these rules with a direct write, from the Save panel and, where the user may approve publications, from the Publish panel.
+**Known risk (Core rules the chat neither prevents nor handles).** A copy by a non-admin into a unit makes Core reset `forward_auth_token` on the copy, keep interceptors but not add new ones, and drop the admin consent of declared `resource_dependencies`; files an application's schemas point to are duplicated and need `read` on each (a folder is never copied for a non-admin, so such an application takes the publication request instead). The same rules apply to the copies of an application's dependencies. Users meet these rules with a direct write, from the Save panel and, where the user may approve publications, from the Publish panel.
 
 The direct path honours Core's per-type limits:
 - **Skills and projects.** A name equal to a unit's folder name is refused by Core with 409; the chat shows Core's refusal on the name field and has no client-side rule of its own.
@@ -100,9 +105,9 @@ The direct path honours Core's per-type limits:
 - **WHEN** a non-admin saves to the folder `Shared/Reports` under no unit
 - **THEN** the resource is saved in place and a publication request is created, as before this change
 
-#### Scenario: No access rules for a unit destination
+#### Scenario: No admin-approval banner for a unit destination
 - **WHEN** the committed destination is a folder inside a unit the user may write to
-- **THEN** the access rules editor and the admin-approval banner are not shown
+- **THEN** the admin-approval banner is not shown
 
 #### Scenario: Skill named like a unit folder
 - **WHEN** the user saves a skill whose name equals a unit folder name and Core answers 409
@@ -112,14 +117,19 @@ The direct path honours Core's per-type limits:
 - **WHEN** the same user, holding `write` on `applications` but not `read` and `write` on `publications` in unit `Delivery`, opens the publish panel of that Quick App and chooses `Delivery/Teams`
 - **THEN** a publication request is created, not a direct write
 
+#### Scenario: Folder reference by a user who is not a DIAL admin
+- **GIVEN** an application that refers to a folder of files and a user with `write` on `applications` in the unit who is not a DIAL admin
+- **WHEN** the user saves it into a folder of the unit
+- **THEN** the application is saved, a publication request is created for that folder, and no direct write is made
+
 #### Scenario: Core refuses the write
 - **WHEN** Core answers 403 to the direct write
 - **THEN** the panel stays open with its controls enabled and the failure announced assertively
 
 ### Requirement: A publish panel writes directly when the user may approve publications
-When the committed destination of the catalog Publish panel (application, toolset, prompt or skill) is a folder inside an org unit and the rights are `Ready`, the panel SHALL write the entity into that folder directly, and SHALL NOT create a publication request, if and only if the user is a DIAL admin or the owning unit grants all of: `write` on the entity's namespace, `read` on `publications`, and `write` on `publications`. For an application the unit SHALL also grant `write` on the namespace of each private dependency to be copied. The right to approve is what lets the direct path stand in for filing and approving one's own request, which DIAL Core allows (with the known differences below); `read` alone on `publications` never selects it, `write` on `publications` alone never selects it, and neither does `write` on the entity's namespace alone. A folder outside every unit, even for a DIAL admin, keeps the publication request. Conversations and projects keep the request.
+When the committed destination of the catalog Publish panel (application, toolset, prompt or skill) is a folder inside an org unit and the rights are `Ready`, the panel SHALL write the entity into that folder directly, and SHALL NOT create a publication request, if and only if the user is a DIAL admin or the owning unit grants all of: `write` on the entity's namespace, `read` on `publications`, and `write` on `publications`. For an application the unit SHALL also grant `write` on the namespace of each private dependency to be copied. The right to approve is what lets the direct path stand in for filing and approving one's own request, which DIAL Core allows (with the known differences below); `read` alone on `publications` never selects it, `write` on `publications` alone never selects it, and neither does `write` on the entity's namespace alone. A folder outside every unit, even for a DIAL admin, keeps the publication request. Conversations and projects keep the request. An application that refers to a folder of files takes the direct path only for a DIAL admin; any other user files a publication request, with the note `catalog.publish.directUnavailableFolder`.
 
-For a direct destination the panel SHALL NOT show the access rules editor, the author field or the credentials checkbox: DIAL Core stores no rules inside a unit and a copy takes neither a display author nor a toolset's credentials. The author of the copy is the source's own author. The panel SHALL show one neutral line that credentials are not shared by a direct save, for a toolset that would otherwise offer them. When the user would otherwise write directly but lacks `write` on the namespace of a dependency the panel knows, the folder SHALL stay usable and the panel SHALL file a publication request as it does today, with a note naming the missing types and saying that a request is sent instead of a direct save; the server checks the namespaces again before the first copy.
+For a direct destination the panel SHALL NOT show the author field or the credentials checkbox: a copy takes neither a display author nor a toolset's credentials. The author of the copy is the source's own author. The panel SHALL show one neutral line that credentials are not shared by a direct save, for a toolset that would otherwise offer them. When the user would otherwise write directly but lacks `write` on the namespace of a dependency the panel knows, the folder SHALL stay usable and the panel SHALL file a publication request as it does today, with a note naming the missing types and saying that a request is sent instead of a direct save; the server checks the namespaces again before the first copy.
 
 **Known differences from an approved publication (Core rules the chat neither prevents nor handles; the known risk of the direct write above applies as well).** The copy keeps the source's author; a toolset is copied without credentials; a non-admin's copy drops the admin consent of declared `resource_dependencies`, which an admin can grant afterwards; the copy keeps the source application's `reference`. No publication record exists, so the item's publish history does not list the folder.
 
@@ -148,3 +158,8 @@ For a direct destination the panel SHALL NOT show the access rules editor, the a
 #### Scenario: Conversation and project panels
 - **WHEN** the user publishes a conversation or a project into a unit folder
 - **THEN** a publication request is created as before
+
+#### Scenario: Folder reference by a user who is not a DIAL admin
+- **GIVEN** a user who holds the approval right in the unit but is not a DIAL admin, and an application that refers to a folder of files
+- **WHEN** the user publishes it to a folder of the unit
+- **THEN** a publication request is created and the panel shows the folder note

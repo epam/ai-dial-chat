@@ -19,7 +19,10 @@ import {
   type ApplicationPublishCopy,
 } from './application-publish-copy.service';
 import { PublishDependenciesService } from './dependencies/publish-dependencies.service';
-import { selectPublishableDependencies } from './dependencies/publish-dependency.util';
+import {
+  hasFolderDependency,
+  selectPublishableDependencies,
+} from './dependencies/publish-dependency.util';
 import { replaceSchemaResources } from './dependencies/schema-resource-collector.util';
 import { CatalogEntityType } from './dto/catalog-entity-params.dto';
 import {
@@ -63,6 +66,8 @@ export interface ApplicationDependencyPlan {
   toCopy: PlannedDependency[];
   /** Dependency id to target url, for every dependency in `dependencies`. */
   targets: Map<string, string>;
+  /** Whether the application refers to a folder of files, which is never in `dependencies`. */
+  hasFolderReference: boolean;
 }
 
 /**
@@ -81,6 +86,30 @@ const withIcon = (
   } = body as DialApplication & Record<string, unknown>;
   return (iconUrl == null ? rest : { ...rest, iconUrl }) as DialApplication;
 };
+
+/**
+ * A plan with nothing to copy or reuse; a new one each call, so no two callers share its `Map`.
+ * @param hasFolderReference - whether the application still refers to a folder of files
+ */
+export const createEmptyDependencyPlan = (
+  hasFolderReference = false,
+): ApplicationDependencyPlan => ({
+  dependencies: [],
+  toCopy: [],
+  targets: new Map(),
+  hasFolderReference,
+});
+
+/**
+ * The application dependencies of a plan that still have to be copied.
+ * @param plan - the plan of an application's dependencies
+ */
+export const selectApplicationsToCopy = (
+  plan: ApplicationDependencyPlan,
+): PlannedDependency[] =>
+  plan.toCopy.filter(
+    ({ dependency }) => dependency.type === ResourceDependencyType.Application,
+  );
 
 /** The DIAL Core resource type of each dependency kind that is copied; a `file` has none. */
 export const DIAL_TYPE_BY_DEPENDENCY: Partial<
@@ -204,9 +233,10 @@ export class ApplicationPublishPreparationService {
           CatalogEntityType.Application,
           entityId,
         ));
+    const hasFolderReference = hasFolderDependency(found);
     const dependencies = selectPublishableDependencies(found, bucket);
     if (dependencies.length === 0) {
-      return { dependencies, toCopy: [], targets: new Map() };
+      return createEmptyDependencyPlan(hasFolderReference);
     }
 
     const headers = getBearerAuthHeaders(accessToken);
@@ -234,7 +264,38 @@ export class ApplicationPublishPreparationService {
         targetUrl,
       });
     });
-    return { dependencies, toCopy, targets };
+    return { dependencies, toCopy, targets, hasFolderReference };
+  }
+
+  /**
+   * Whether an application dependency that still has to be copied refers to a
+   * folder of files. Reads only the schema references of those dependencies
+   * (one level, nothing is copied or listed), so a failed read is thrown, never
+   * taken for "no folder". Detection only: replace it by a check on the full
+   * dependency tree if DIAL Core ever returns one.
+   * @param userSub - caller's session subject
+   * @param accessToken - caller's bearer token
+   * @param plan - the plan returned by `plan()`
+   * @throws {Error} When the dependencies of a dependency cannot be read
+   */
+  async hasFolderInCopiedApplications(
+    userSub: string,
+    accessToken: string,
+    plan: ApplicationDependencyPlan,
+  ): Promise<boolean> {
+    const results = await Promise.all(
+      selectApplicationsToCopy(plan).map(({ dependency }) =>
+        this.dependenciesService.getDependenciesStrict(
+          accessToken,
+          userSub,
+          CatalogEntityType.Application,
+          dependency.id,
+        ),
+      ),
+    );
+    return results.some(({ dependencies }) =>
+      hasFolderDependency(dependencies),
+    );
   }
 
   /**

@@ -42,7 +42,7 @@ Page shell with:
 
 - an `<h1>` title, and a subtitle when `labels.subtitle` is set;
 - a search input inside a `role="search"` landmark;
-- a sort control inside a `role="group"` named by `labels.sortLabel`. Its trigger shows the applied option's label, or `labels.sortLabel` when `sortKey` matches no option;
+- an icon-only sort button (`SortMenuButton` from `@epam/ai-dial-chat-shared`) named and tooltipped by `labels.sortLabel`. Its menu marks the applied option with a trailing check;
 - the content region.
 
 Search matches project names case-insensitively, using the trimmed `searchQuery`, and highlights the match. Projects with `isPinned: true` come first in every order. When `onTogglePin(id, isPinned)` is supplied, every card has a pin toggle in its top inline-end corner, named by `labels.pinLabel` (default `'Pin'`) with `aria-pressed` for the state; an unpinned card's toggle shows on hover or keyboard focus, and stays visible on touch screens. Without the callback, a pinned card shows a static marker there instead, with visually hidden `labels.pinnedLabel` text (default `'Pinned'`). In both date orders, projects without `updatedAt` come last. Name A–Z collates with `Intl.Collator(locale, { sensitivity: 'base', numeric: true })`.
@@ -121,7 +121,7 @@ import {
 
 The layout is mobile-first:
 
-- On mobile, there is no visible title row (the `<h1>` stays for assistive tech and the subtitle is not shown), the toolbar keeps a standard-size search and a small sort control on one row, and cards use a single column with a 16px gap.
+- On mobile, there is no visible title row (the `<h1>` stays for assistive tech and the subtitle is not shown), the toolbar keeps a standard-size search and a small sort button on one row, and cards use a single column with a 16px gap.
 - From the `desktop` breakpoint, the title row is shown, the search is large, and the grid has three columns with a 20px gap, at most 1116px wide and centred.
 - The empty and no-results states sit at the top of the content area; loading and error states are centred in it.
 
@@ -133,7 +133,7 @@ Only logical properties are used, so the layout follows the inherited `dir`.
 | ------------------ | ------------------- |
 | `background`       | `--bg-layer-base`   |
 | `subtitleText`     | `--text-secondary`  |
-| `sortButtonText`   | `--text-accent`     |
+| `sortButtonText`   | `--text-secondary`  |
 | `cardBackground`   | `--bg-layer-raised` |
 | `cardTitleText`    | `--text-primary`    |
 | `updatedAtText`    | `--text-secondary`  |
@@ -158,12 +158,14 @@ Controlled New project form inside the builder-form shell: a header with a back 
 
 - **Name** is required. `validateProjectName` checks it after the field is first blurred; a host `errors.name` (for example a taken name) takes precedence, is announced as an alert, and moves focus back to the field when editable. The error is linked through `aria-describedby`. With `isNameReadOnly` (default `false`) the input gets the native `readOnly` and `disabled` attributes, so it cannot be edited and is skipped in the tab order. `onFieldChange('name', …)` is never called. `labels.nameReadOnlyHint` (default `"The project name can't be changed after creation"`) is the input's hover tooltip and renders under it as a `CaptionText` that the input's `aria-describedby` also names, keeping the explanation available on touch devices. The lib does not decide when to lock the name: the host sets the flag.
 - **Instructions** (the kit markdown editor) get a Refine with AI action when `onRefineInstructions` is supplied. The form has no description field.
-- **Context** files come from the kit `FileDropzone` (a click or a drop opens and takes the device picker) or a drag anywhere over the form. `labels.dropZoneLabel` places two link elements in its sentence: an underlined "from device" span — the whole zone opens the device picker — and, when `onPickFromFileManager` is supplied, a "file manager" button that opens the host's picker instead. `labels.dropZoneAriaLabel` names the zone's file input. `checkContextFiles` filters the files against `maxFileBytes` and `maxTotalBytes`; each rejection, and a host `errors.context` after them, shows as the kit drop zone's `errorText` — one per line in the error color, with an error border, linked to the file input through `aria-describedby` / `aria-invalid` — and is announced. Each file renders as an `AttachmentCard` with a named remove button. When the host passes `onContextFileClick`, each card is also a button named `labels.openFileLabel(name)` (optional, defaulting to `Preview {name}`) that reports the card's `ProjectContextFile.id`, and the card whose id equals `selectedContextFileId` renders selected (`aria-pressed`); what a click opens, and where its bytes come from, is the host's decision, so the lib never loads a file. When the host passes `onContextFileDownload`, each card also shows a download button named `labels.downloadFileLabel(name)` (optional, defaulting to `Download {name}`) that reports the card's `ProjectContextFile.id`; the lib downloads nothing itself. The form shows no capacity meter.
+- **Context** files come from the kit `FileDropzone` (a click or a drop opens and takes the device picker) or a drag anywhere over the form. `labels.dropZoneLabel` places two link elements in its sentence: an underlined "from device" span — the whole zone opens the device picker — and, when `onPickFromFileManager` is supplied, a "file manager" button that opens the host's picker instead. `labels.dropZoneAriaLabel` names the zone's file input. `checkContextFiles` checks the optional `maxFiles` count, `maxFileBytes` and `maxTotalBytes`; each rejection, and a host `errors.context` after them, shows as the kit drop zone's `errorText` — one per line in the error color, with an error border, linked to the file input through `aria-describedby` / `aria-invalid` — and is announced. Each file renders as an `AttachmentCard` with a named remove button. When the host passes `onContextFileClick`, each card is also a button named `labels.openFileLabel(name)` (optional, defaulting to `Preview {name}`) that reports the card's `ProjectContextFile.id`, and the card whose id equals `selectedContextFileId` renders selected (`aria-pressed`); what a click opens, and where its bytes come from, is the host's decision, so the lib never loads a file. When the host passes `onContextFileDownload`, each card also shows a download button named `labels.downloadFileLabel(name)` (optional, defaulting to `Download {name}`) that reports the card's `ProjectContextFile.id`; the lib downloads nothing itself. The form shows no capacity meter.
 - **Create** is disabled while the name is invalid, the host reports `errors.name` on an editable name (the host clears it when the name changes), a refinement is pending, or `isSubmitting` is true.
 
 The form shows no unsaved-changes dialog: leaving is the host's decision through `onBack` / `onCancel`.
 
-The same form edits an existing project: the host passes the project's files as `StoredProjectContextFile`s (`size`, `isStored: true`) alongside newly added `Attachment`s, and supplies the edit strings through `labels` (`title`, `createLabel`, `submittingLabel`, `creatingStatus`). Stored files count toward `maxTotalBytes` and render as removable cards; `isStoredContextFile` separates them when the host builds its save request. In `apps/chat`, every edit page passes `isNameReadOnly` and `labels.nameReadOnlyHint`: owners and shared editors can edit instructions and files, but cannot rename an existing project. New-project names remain editable.
+`styles.contextListClassName` is merged after the default layout classes of the context files list, e.g. `'grid grid-cols-4'` for four columns.
+
+The same form edits an existing project: the host passes the project's files as `StoredProjectContextFile`s (`size`, `isStored: true`) alongside newly added `Attachment`s, and supplies the edit strings through `labels` (`title`, `createLabel`, `submittingLabel`, `creatingStatus`). Stored files count toward `maxFiles` and `maxTotalBytes` and render as removable cards; `isStoredContextFile` separates them when the host builds its save request. In `apps/chat`, every edit page passes `isNameReadOnly` and `labels.nameReadOnlyHint`: owners and shared editors can edit instructions and files, but cannot rename an existing project. New-project names remain editable.
 
 ```tsx
 import { ProjectCreateForm } from '@epam/ai-dial-projects';
@@ -220,6 +222,8 @@ import { cloneElement } from 'react';
     openFileLabel: (name) => `Preview ${name}`,
     downloadFileLabel: (name) => `Download ${name}`,
     fileRejections: {
+      [ContextFileRejection.TooManyFiles]: (name) =>
+        `${name}: too many context files`,
       [ContextFileRejection.UnsupportedType]: (name) =>
         `${name}: this file format isn't supported`,
       [ContextFileRejection.TooLarge]: (name) =>
@@ -260,6 +264,8 @@ import { cloneElement } from 'react';
 
 A project's home page: a header with back (its arrow mirrored in RTL), the name (an `<h1>`, truncated with a tooltip), a Pin button (`IconPin` with `labels.pinLabel`, or a crossed-out `IconPin` with `labels.unpinLabel` while `isPinned`, still focusable while `isPinPending`), Publish and Edit buttons with icons and a ⋮ menu (Share, Download, Delete, each with an icon), then a Details panel — an `<aside>` headed by an `<h2>`, a 488px column on the inline end on desktop framed only by an inline-start border (a top border when stacked under the header on mobile) — with the description, the instructions rendered as markdown, and the context: a search that filters and highlights the files and announces the match count, and one `AttachmentCard` per file. The view shows no capacity meter. On mobile, Publish and Edit move into the ⋮ menu.
 
+When the host supplies `headerLeading` (any node, such as a toggle for its own side panel), it renders at the start of the header in place of the back button, and `onBack` is not called. The lib gives the node no label or behaviour of its own: the host names it and handles its activation.
+
 When the host supplies `onUnpublish`, an Unpublish action (`IconWorldOff`, `labels.unpublishLabel`, default `'Unpublish'`) takes Publish's place in both placements and Publish is not rendered, whatever `onPublish` is. The lib knows nothing about publish history or who may unpublish: the host decides and passes one callback or the other.
 
 When the host supplies `onRemoveFromMyList` (a project shared with the user, which they cannot delete), a non-danger "Remove from My List" item (`IconTrashX`, `labels.removeFromMyListLabel`, default `'Remove from My List'`) sits in the ⋮ menu where Delete sits for an owner. The lib sends no request and knows nothing about sharing: the host decides who may remove and confirms before acting.
@@ -268,7 +274,9 @@ When the host supplies `onRemoveFromMyList` (a project shared with the user, whi
 
 Activating a context card calls `onContextFileClick` with the file's name, and the card whose name equals `selectedContextFileId` renders selected (`aria-pressed`). When the host passes `onContextFileDownload`, each card also shows a download button named `labels.downloadFileLabel(name)` (optional, defaulting to `Download {name}`) that calls it with the file's name. The lib downloads and opens nothing: the host decides, for example by previewing the file in a canvas beside the page. While such a preview takes the inline end, the host sets `isDetailsStacked` (default `false`) so the Details panel and its cards move below the main column at every width, with a top border instead of the inline-start one, and stay reachable.
 
-Read-only mode is the host omitting `onPublish`, `onUnpublish`, `onEdit`, `onShare`, `onDelete` and `onRemoveFromMyList`: each hides its action. Exactly one state renders — loading (`isLoading`), error with Retry (`hasError`), not found with a way back (`isNotFound`), or the loaded `project`.
+Read-only mode is the host omitting `onPublish`, `onUnpublish`, `onEdit`, `onShare`, `onDelete` and `onRemoveFromMyList`: each hides its action. Exactly one state renders — loading (`isLoading`), access denied (`isAccessDenied`), error with Retry (`hasError`), not found with a way back (`isNotFound`), or the loaded `project`, checked in that order.
+
+The access-denied state is for a project the user can no longer open, because its owner stopped sharing it or deleted it. It shows `labels.accessDeniedLabel` (default `'You no longer have access to this project'`), `labels.accessDeniedDescription` (default `'The owner may have stopped sharing it or deleted it.'`) in the secondary text colour and `helperClassName`, and one button, `labels.browseProjectsLabel`, which calls `onBrowseProjects`. It offers no Retry. The title of the access-denied and error states is announced through a live region that stays mounted while loading.
 
 ```tsx
 import { ProjectView } from '@epam/ai-dial-projects';
@@ -291,6 +299,7 @@ import { ProjectView } from '@epam/ai-dial-projects';
   onContextFileDownload={(id) => {}}
   selectedContextFileId={undefined}
   isDetailsStacked={false}
+  isAccessDenied={false}
   onRetry={() => {}}
   onBrowseProjects={() => {}}
   labels={{
@@ -320,12 +329,15 @@ import { ProjectView } from '@epam/ai-dial-projects';
     retryLabel: 'Retry',
     notFoundLabel: 'Project not found',
     browseProjectsLabel: 'Back to projects',
+    accessDeniedLabel: 'You no longer have access to this project',
+    accessDeniedDescription:
+      'The owner may have stopped sharing it or deleted it.',
     loadingAriaLabel: 'Loading project',
   }}
 />;
 ```
 
-`styles.colors` fields fall back to `--bg-layer-base` (`background`), `--stroke-tertiary` (`border`), `--text-primary` (`headingText`, `bodyText`) and `--text-secondary` (`secondaryText`). `styles.typography` defaults to `'dial-h1-text'` (`titleClassName`), `'dial-body-semi-text'` (`panelTitleClassName`), `'dial-tiny-text'` (`sectionTitleClassName`, `helperClassName`) and `'dial-small-text'` (`bodyClassName`).
+`styles.colors` fields fall back to `--bg-layer-base` (`background`), `--stroke-tertiary` (`border`), `--text-primary` (`headingText`, `bodyText`) and `--text-secondary` (`secondaryText`). `styles.typography` defaults to `'dial-h1-text'` (`titleClassName`), `'dial-body-semi-text'` (`panelTitleClassName`), `'dial-tiny-text'` (`sectionTitleClassName`, `helperClassName`) and `'dial-small-text'` (`bodyClassName`). `styles.contextListClassName` is merged after the default layout classes of the context files list, so a host can pick its own columns, e.g. `'grid grid-cols-2'`.
 
 ### ProjectConversationList
 
@@ -451,7 +463,7 @@ import { ProjectOutputs } from '@epam/ai-dial-projects';
 />;
 ```
 
-`styles.colors` fields fall back to `--text-primary` (`headingText`) and `--text-secondary` (`secondaryText`). `styles.typography` defaults to `'dial-body-semi-text'` (`titleClassName`) and `'dial-tiny-text'` (`helperClassName`).
+`styles.colors` fields fall back to `--text-primary` (`headingText`) and `--text-secondary` (`secondaryText`). `styles.typography` defaults to `'dial-body-semi-text'` (`titleClassName`) and `'dial-tiny-text'` (`helperClassName`). `styles.listClassName` is merged after the default layout classes of the outputs list, e.g. `'grid grid-cols-3'` for three columns.
 
 ### ProjectChatHeader
 
@@ -500,6 +512,16 @@ import { validateProjectName } from '@epam/ai-dial-projects';
 validateProjectName('Q4/launch'); // ProjectNameError.InvalidCharacters
 ```
 
+### isProjectInstructionsTooLong
+
+Returns whether Instructions exceed `PROJECT_INSTRUCTIONS_MAX_LENGTH` (32000 Unicode code points, the BFF limit). `ProjectCreateForm` uses it to mark the editor invalid, show `labels.instructionsTooLongError` (default `Use 32000 characters or fewer.`) and disable submit.
+
+```ts
+import { isProjectInstructionsTooLong } from '@epam/ai-dial-projects';
+
+isProjectInstructionsTooLong('a'.repeat(32001)); // true
+```
+
 ### checkContextFiles
 
 Splits incoming `File`s into staged `Attachment`s to append and `{ name, reason }` rejections, against the files already present — stored or newly added: an allowed extension, the per-file limit, the running total, a unique name and a valid name. `getContextFilesSize` sums the bytes of every context file (a stored file's `size`, an added file's `File.size`), `isStoredContextFile` tells a `StoredProjectContextFile` from an added `Attachment`, and `filterContextFileItems` keeps the files whose name contains a trimmed query.
@@ -530,7 +552,7 @@ Why a name was rejected: `Required` (`'required'`), `InvalidCharacters` (`'inval
 
 ### ContextFileRejection
 
-Why a context file was not added: `UnsupportedType` (`'unsupported-type'`), `TooLarge` (`'too-large'`), `CapacityExceeded` (`'capacity-exceeded'`), `Duplicate` (`'duplicate'`), `InvalidName` (`'invalid-name'`).
+Why a context file was not added: `TooManyFiles` (`'too-many-files'`), `UnsupportedType` (`'unsupported-type'`), `TooLarge` (`'too-large'`), `CapacityExceeded` (`'capacity-exceeded'`), `Duplicate` (`'duplicate'`), `InvalidName` (`'invalid-name'`).
 
 ## Types
 

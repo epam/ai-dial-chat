@@ -27,6 +27,37 @@ export class ClientConfigDto {
   })
   aiTextRefinementAvailable?: boolean;
 
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    description: 'Maximum files per skill, including the root SKILL.md.',
+    example: 100,
+  })
+  skillUploadMaxFiles?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    description:
+      'Maximum number of context files in a project, including retained files on edit.',
+    example: 100,
+  })
+  projectContextMaxFiles?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    description: 'Maximum bytes per skill file, including SKILL.md.',
+  })
+  skillFileUploadMaxBytes?: number;
+
+  @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    description: 'Maximum total bytes per skill, including SKILL.md.',
+  })
+  skillUploadMaxTotalBytes?: number;
+
   @ApiProperty({
     description:
       'Active start-page celebration module ID selected by UI_EVENT. Null when UI_EVENT is absent or none. Event IDs are open-ended; clients ignore IDs not present in their local registry.',
@@ -126,7 +157,7 @@ export class ClientConfigDto {
 
   @ApiProperty({
     description:
-      'Which File Manager tabs are shown to users. Defaults to the All tab plus the three source tabs.',
+      'Which File Manager tabs are shown to users, as a set in the fixed order all, my_files, shared, organization. all is present only with at least two source tabs; a configured list with no source tab falls back to all four. Defaults to the All tab plus the three source tabs.',
     type: [String],
     example: ['all', 'my_files', 'shared', 'organization'],
   })
@@ -260,14 +291,6 @@ export class ClientConfigDto {
     default: {},
   })
   customVariables!: Record<string, unknown>;
-
-  @ApiProperty({
-    description:
-      "Allowed claim/category names selectable as a publication access rule's source. Sourced from PUBLICATION_FILTER_SOURCES; falls back to the legacy default when unset or empty.",
-    type: [String],
-    example: ['title', 'role', 'dial_roles'],
-  })
-  publicationFilterSources!: string[];
 
   @ApiProperty({
     description:

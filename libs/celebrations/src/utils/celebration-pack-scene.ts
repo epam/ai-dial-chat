@@ -1,4 +1,6 @@
 import { SUPPORTED_CELEBRATION_CAPABILITIES } from '../constants/celebration-capabilities';
+import type { ButtonPropsPreparation } from '../models/button-props';
+import type { CatBorrowPreparation } from '../models/cat-borrow';
 import type {
   CelebrationComposerAnchorPlacement,
   CelebrationPlacementDescriptor,
@@ -7,11 +9,16 @@ import type {
   CelebrationStageAlignment,
   CelebrationTextDirection,
 } from '../models/celebration-pack';
+import type { ComposerCarryPreparation } from '../models/composer-carry';
+import type { CopyTrackPreparation } from '../models/copy-track-preparation';
+import type { HistoryLadderPreparation } from '../models/history-ladder';
 import {
   CelebrationCapability,
+  CelebrationDirectionMode,
   CelebrationPlacementTemplate,
   CelebrationStageEdge,
 } from '../types/celebration-pack';
+import { PackSceneCompanionKind } from '../types/pack-scene';
 import {
   rebaseStageOntoViewport,
   resolveComposerAnchor,
@@ -30,18 +37,82 @@ export interface PackScenePreparation {
   aspectRatio: number;
   /** How an anchored stage maps onto the viewport; absent for a viewport stage. */
   anchor?: ComposerAnchorMapping;
+  /** Whether a generic interaction has mapped native units directly onto the viewport. */
+  isViewportMapped?: boolean;
+  /** The payload of the adapter that prepared the scene; each adapter reads only its own kind. */
+  companion?: PackSceneCompanion;
 }
 
-/** Whether this release can play the scene's renderer, capabilities and placement. */
+/** An adapter's payload on a pack preparation, tagged with its kind. */
+export type PackSceneCompanion =
+  | ({ kind: PackSceneCompanionKind.ButtonProps } & ButtonPropsPreparation)
+  | ({ kind: PackSceneCompanionKind.CatBorrow } & CatBorrowPreparation)
+  | ({ kind: PackSceneCompanionKind.CopyTrack } & CopyTrackPreparation)
+  | ({ kind: PackSceneCompanionKind.ComposerCarry } & ComposerCarryPreparation)
+  | ({ kind: PackSceneCompanionKind.HistoryLadder } & HistoryLadderPreparation);
+
+/** Whether the scene asks for the `interaction-cat-borrow-v1` adapter. */
+export const requiresCatBorrow = (scene: CelebrationSceneDescriptor): boolean =>
+  scene.requiredCapabilities.includes(
+    CelebrationCapability.InteractionCatBorrowV1,
+  );
+
+/** Whether the scene asks for the `interaction-copy-track-v1` adapter. */
+export const requiresCopyTrack = (scene: CelebrationSceneDescriptor): boolean =>
+  scene.requiredCapabilities.includes(
+    CelebrationCapability.InteractionCopyTrackV1,
+  );
+
+/** Whether the scene asks to carry an inert copy of the whole composer. */
+export const requiresComposerCarry = (
+  scene: CelebrationSceneDescriptor,
+): boolean =>
+  scene.requiredCapabilities.includes(
+    CelebrationCapability.InteractionComposerCarryV1,
+  );
+
+/** Whether the scene requires six measured history stations and one copy. */
+export const requiresHistoryLadder = (
+  scene: CelebrationSceneDescriptor,
+): boolean =>
+  scene.requiredCapabilities.includes(
+    CelebrationCapability.InteractionHistoryLadderV1,
+  );
+
+/** Whether this release can play the scene's renderer, capabilities and placement; more than one `interaction-*` entry, even a repeated ID, cannot play. */
 export const isCelebrationSceneSupported = (
   scene: CelebrationSceneDescriptor,
 ): boolean => {
   const { template } = scene.placement;
   const isAnchored = template === CelebrationPlacementTemplate.ComposerAnchorV1;
+  const interactions = scene.requiredCapabilities.filter((capability) =>
+    capability.startsWith('interaction-'),
+  );
+  const isCatBorrow = requiresCatBorrow(scene);
+  const isCopyTrack = requiresCopyTrack(scene);
+  const isComposerCarry = requiresComposerCarry(scene);
+  const isHistoryLadder = requiresHistoryLadder(scene);
+  const isButtonProps = scene.requiredCapabilities.includes(
+    CelebrationCapability.InteractionButtonPropsV1,
+  );
   return (
     scene.renderer === CelebrationCapability.LottieLightSvgV1 &&
     (isAnchored || template === CelebrationPlacementTemplate.ViewportStageV1) &&
-    (isAnchored || !requiresComposerOutline(scene)) &&
+    (isAnchored || interactions.length === 0 || isHistoryLadder) &&
+    interactions.length <= 1 &&
+    (!(isCatBorrow || isCopyTrack || isComposerCarry || isButtonProps) ||
+      scene.direction === CelebrationDirectionMode.None) &&
+    (!isHistoryLadder ||
+      (!isAnchored &&
+        scene.direction === CelebrationDirectionMode.None &&
+        scene.requiredCapabilities.includes(
+          CelebrationCapability.ViewportStageV1,
+        ) &&
+        scene.variants.every(
+          (variant) =>
+            (variant.placement ?? scene.placement).template ===
+            CelebrationPlacementTemplate.ViewportStageV1,
+        ))) &&
     scene.requiredCapabilities.every((capability) =>
       SUPPORTED_CELEBRATION_CAPABILITIES.has(capability),
     )

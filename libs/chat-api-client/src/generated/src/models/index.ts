@@ -1915,6 +1915,30 @@ export interface ClientConfigDto {
    */
   aiTextRefinementAvailable?: boolean;
   /**
+   * Maximum files per skill, including the root SKILL.md.
+   * @type {number}
+   * @memberof ClientConfigDto
+   */
+  skillUploadMaxFiles?: number;
+  /**
+   * Maximum number of context files in a project, including retained files on edit.
+   * @type {number}
+   * @memberof ClientConfigDto
+   */
+  projectContextMaxFiles?: number;
+  /**
+   * Maximum bytes per skill file, including SKILL.md.
+   * @type {number}
+   * @memberof ClientConfigDto
+   */
+  skillFileUploadMaxBytes?: number;
+  /**
+   * Maximum total bytes per skill, including SKILL.md.
+   * @type {number}
+   * @memberof ClientConfigDto
+   */
+  skillUploadMaxTotalBytes?: number;
+  /**
    * Active start-page celebration module ID selected by UI_EVENT. Null when UI_EVENT is absent or none. Event IDs are open-ended; clients ignore IDs not present in their local registry.
    * @type {string}
    * @memberof ClientConfigDto
@@ -1975,7 +1999,7 @@ export interface ClientConfigDto {
    */
   mcpAppHostName?: string | null;
   /**
-   * Which File Manager tabs are shown to users. Defaults to the All tab plus the three source tabs.
+   * Which File Manager tabs are shown to users, as a set in the fixed order all, my_files, shared, organization. all is present only with at least two source tabs; a configured list with no source tab falls back to all four. Defaults to the All tab plus the three source tabs.
    * @type {Array<string>}
    * @memberof ClientConfigDto
    */
@@ -2064,12 +2088,6 @@ export interface ClientConfigDto {
    * @memberof ClientConfigDto
    */
   customVariables: { [key: string]: unknown };
-  /**
-   * Allowed claim/category names selectable as a publication access rule's source. Sourced from PUBLICATION_FILTER_SOURCES; falls back to the legacy default when unset or empty.
-   * @type {Array<string>}
-   * @memberof ClientConfigDto
-   */
-  publicationFilterSources: Array<string>;
   /**
    * Additional content locales (canonical BCP-47 tags) a toolset's or application's Name/Description can be translated into. Sourced from ADDITIONAL_CONTENT_LOCALES, or the deprecated AVAILABLE_LOCALES when that is absent; empty when neither is set. May include the primary locale, which the client drops.
    * @type {Array<string>}
@@ -2273,6 +2291,137 @@ export interface CommitApplicationVersionDto {
    */
   snapshotId: string;
 }
+/**
+ *
+ * @export
+ * @interface ContentDocumentResponseDto
+ */
+export interface ContentDocumentResponseDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ContentDocumentResponseDto
+   */
+  path: string;
+  /**
+   *
+   * @type {string}
+   * @memberof ContentDocumentResponseDto
+   */
+  title: string;
+  /**
+   *
+   * @type {string}
+   * @memberof ContentDocumentResponseDto
+   */
+  date: string | null;
+  /**
+   * Document Markdown exactly as stored in the repository. Untrusted: clients must sanitize their rendering and rewrite relative links themselves.
+   * @type {string}
+   * @memberof ContentDocumentResponseDto
+   */
+  markdown: string;
+  /**
+   * Page of the document on the hosting provider.
+   * @type {string}
+   * @memberof ContentDocumentResponseDto
+   */
+  webUrl: string;
+}
+/**
+ *
+ * @export
+ * @interface ContentDocumentSummaryDto
+ */
+export interface ContentDocumentSummaryDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ContentDocumentSummaryDto
+   */
+  path: string;
+  /**
+   * First H1 of the document, or its file name without extension.
+   * @type {string}
+   * @memberof ContentDocumentSummaryDto
+   */
+  title: string;
+  /**
+   * Created or updated commit date; null when the source has no dates or the date is unknown.
+   * @type {string}
+   * @memberof ContentDocumentSummaryDto
+   */
+  date: string | null;
+}
+/**
+ *
+ * @export
+ * @interface ContentSourceFeedDto
+ */
+export interface ContentSourceFeedDto {
+  /**
+   * Heading text whose section a feed client uses as the document summary.
+   * @type {string}
+   * @memberof ContentSourceFeedDto
+   */
+  summaryHeading?: string;
+}
+
+/**
+ *
+ * @export
+ */
+export const ContentSourceKind = {
+  File: 'file',
+  Directory: 'directory',
+} as const;
+export type ContentSourceKind =
+  (typeof ContentSourceKind)[keyof typeof ContentSourceKind];
+
+/**
+ *
+ * @export
+ * @interface ContentSourceResponseDto
+ */
+export interface ContentSourceResponseDto {
+  /**
+   *
+   * @type {string}
+   * @memberof ContentSourceResponseDto
+   */
+  id: string;
+  /**
+   *
+   * @type {string}
+   * @memberof ContentSourceResponseDto
+   */
+  title: string;
+  /**
+   *
+   * @type {ContentSourceKind}
+   * @memberof ContentSourceResponseDto
+   */
+  kind: ContentSourceKind;
+  /**
+   *
+   * @type {ContentSourceFeedDto}
+   * @memberof ContentSourceResponseDto
+   */
+  feed: ContentSourceFeedDto;
+  /**
+   * Repository page of the source on the hosting provider.
+   * @type {string}
+   * @memberof ContentSourceResponseDto
+   */
+  webUrl: string;
+  /**
+   *
+   * @type {Array<ContentDocumentSummaryDto>}
+   * @memberof ContentSourceResponseDto
+   */
+  documents: Array<ContentDocumentSummaryDto>;
+}
+
 /**
  *
  * @export
@@ -4461,6 +4610,30 @@ export interface DeploymentFeaturesDto {
    * @memberof DeploymentFeaturesDto
    */
   tools?: boolean;
+  /**
+   * Whether parallel tool calls are enabled; DIAL Core defaults it to true, so it means something only for a model with tools
+   * @type {boolean}
+   * @memberof DeploymentFeaturesDto
+   */
+  parallelToolCalls?: boolean;
+  /**
+   * Whether the deployment supports prompt caching
+   * @type {boolean}
+   * @memberof DeploymentFeaturesDto
+   */
+  cache?: boolean;
+  /**
+   * Whether the deployment caches prompts automatically
+   * @type {boolean}
+   * @memberof DeploymentFeaturesDto
+   */
+  autoCaching?: boolean;
+  /**
+   * Reasoning efforts the deployment accepts, as DIAL Core sends them; absent when it sends none
+   * @type {Array<string>}
+   * @memberof DeploymentFeaturesDto
+   */
+  reasoningEfforts?: Array<string>;
 }
 /**
  *
@@ -4570,6 +4743,18 @@ export interface DeploymentItemDto {
    * @memberof DeploymentItemDto
    */
   topics?: Array<string>;
+  /**
+   * Provider of the model as DIAL Core reports it (e.g. "aws"); undefined when DIAL Core sends none
+   * @type {string}
+   * @memberof DeploymentItemDto
+   */
+  provider?: string;
+  /**
+   * The model type DIAL Core configures (chat completion, completion, embeddings), from `capabilities`; says whether the model takes text input. Absent when DIAL Core sends none of the three.
+   * @type {DeploymentModelKindsDto}
+   * @memberof DeploymentItemDto
+   */
+  modelKinds?: DeploymentModelKindsDto;
   /**
    * Maximum number of attachments allowed per message; undefined when not specified by DIAL Core
    * @type {number}
@@ -4715,6 +4900,31 @@ export interface DeploymentLimitsResponseDto {
    * @memberof DeploymentLimitsResponseDto
    */
   monthCostStats?: LimitStatsDto;
+}
+/**
+ *
+ * @export
+ * @interface DeploymentModelKindsDto
+ */
+export interface DeploymentModelKindsDto {
+  /**
+   * Whether the model is configured for chat completion
+   * @type {boolean}
+   * @memberof DeploymentModelKindsDto
+   */
+  chatCompletion?: boolean;
+  /**
+   * Whether the model is configured for text completion
+   * @type {boolean}
+   * @memberof DeploymentModelKindsDto
+   */
+  completion?: boolean;
+  /**
+   * Whether the model is configured for embeddings
+   * @type {boolean}
+   * @memberof DeploymentModelKindsDto
+   */
+  embeddings?: boolean;
 }
 /**
  *
@@ -7542,9 +7752,59 @@ export const OnboardingHintTarget = {
   EditorSetup: 'editor-setup',
   ActiveChat: 'active-chat',
   ActiveChatActions: 'active-chat-actions',
+  ProjectOutputs: 'project-outputs',
+  ProjectChatList: 'project-chat-list',
+  ScheduledTaskDetails: 'scheduled-task-details',
+  ScheduledTaskSkills: 'scheduled-task-skills',
+  ScheduledTaskInstructions: 'scheduled-task-instructions',
+  ScheduledTaskRefineInstructions: 'scheduled-task-refine-instructions',
+  ScheduledTaskTimezone: 'scheduled-task-timezone',
+  ScheduledTaskStartDate: 'scheduled-task-start-date',
 } as const;
 export type OnboardingHintTarget =
   (typeof OnboardingHintTarget)[keyof typeof OnboardingHintTarget];
+
+/**
+ * `folderReferenceNeedsRequest`: the application, or an application dependency to be copied, refers to a folder of files and the caller is not a DIAL admin, so it has to go through a publication request.
+ * @export
+ */
+export const OrgUnitCopyErrorCode = {
+  FolderReferenceNeedsRequest: 'folderReferenceNeedsRequest',
+} as const;
+export type OrgUnitCopyErrorCode =
+  (typeof OrgUnitCopyErrorCode)[keyof typeof OrgUnitCopyErrorCode];
+
+/**
+ *
+ * @export
+ * @interface OrgUnitCopyErrorDto
+ */
+export interface OrgUnitCopyErrorDto {
+  /**
+   *
+   * @type {number}
+   * @memberof OrgUnitCopyErrorDto
+   */
+  statusCode: number;
+  /**
+   *
+   * @type {string}
+   * @memberof OrgUnitCopyErrorDto
+   */
+  error: string;
+  /**
+   *
+   * @type {string}
+   * @memberof OrgUnitCopyErrorDto
+   */
+  message: string;
+  /**
+   * `folderReferenceNeedsRequest`: the application, or an application dependency to be copied, refers to a folder of files and the caller is not a DIAL admin, so it has to go through a publication request.
+   * @type {OrgUnitCopyErrorCode}
+   * @memberof OrgUnitCopyErrorDto
+   */
+  code: OrgUnitCopyErrorCode;
+}
 
 /**
  *
@@ -8271,12 +8531,6 @@ export interface PublishCatalogEntityDto {
    */
   author?: string;
   /**
-   * Access-restriction rules combined with AND; forwarded to DIAL Core unchanged. Omitted or empty means no additional restriction.
-   * @type {Array<PublishRuleDto>}
-   * @memberof PublishCatalogEntityDto
-   */
-  rules?: Array<PublishRuleDto>;
-  /**
    * Publish the entity together with the publisher's own credentials for it. DIAL Core honours it by copying the credential onto the published copy, so members of the organization use the entity without authorising individually. Omitted or `false` sends exactly the request every caller sent before this field existed. The flag grants no additional authorization: Core still derives the actor from the bearer token, enforces target-folder write access, and holds the publication `PENDING` until an administrator approves it. No credential value ever crosses the wire — only this boolean.
    * @type {boolean}
    * @memberof PublishCatalogEntityDto
@@ -8345,12 +8599,6 @@ export interface PublishConversationDto {
    * @memberof PublishConversationDto
    */
   author?: string;
-  /**
-   * Access-restriction rules combined with AND; forwarded to DIAL Core unchanged. Omitted or empty means no additional restriction.
-   * @type {Array<PublishRuleDto>}
-   * @memberof PublishConversationDto
-   */
-  rules?: Array<PublishRuleDto>;
 }
 /**
  *
@@ -8508,56 +8756,6 @@ export type PublishResultDtoEntityTypeEnum =
 /**
  *
  * @export
- * @interface PublishRuleDto
- */
-export interface PublishRuleDto {
-  /**
-   * Claim/category name this rule matches against.
-   * @type {string}
-   * @memberof PublishRuleDto
-   */
-  source: string;
-  /**
-   *
-   * @type {string}
-   * @memberof PublishRuleDto
-   */
-  function: PublishRuleDtoFunctionEnum;
-  /**
-   * Values combined with OR; exactly one pattern when function is REGEX.
-   * @type {Array<string>}
-   * @memberof PublishRuleDto
-   */
-  targets: Array<string>;
-}
-
-/**
- * @export
- */
-export const PublishRuleDtoFunctionEnum = {
-  Equal: 'EQUAL',
-  Contain: 'CONTAIN',
-  Regex: 'REGEX',
-} as const;
-export type PublishRuleDtoFunctionEnum =
-  (typeof PublishRuleDtoFunctionEnum)[keyof typeof PublishRuleDtoFunctionEnum];
-
-/**
- *
- * @export
- * @interface PublishRulesResultDto
- */
-export interface PublishRulesResultDto {
-  /**
-   * The requested folder's own access-restriction rules, or an empty array when the folder has none configured.
-   * @type {Array<PublishRuleDto>}
-   * @memberof PublishRulesResultDto
-   */
-  rules: Array<PublishRuleDto>;
-}
-/**
- *
- * @export
  * @interface PublishTargetCheckDto
  */
 export interface PublishTargetCheckDto {
@@ -8629,7 +8827,7 @@ export interface RefineTextRequestDto {
    */
   purpose: TextRefinementPurpose;
   /**
-   * Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, skill/task/prompt/project Instructions 32000.
+   * Exact nonblank draft. Unicode code point limits: skill/project Description 4000, task Description 500, application/toolset/prompt Description 2000, application Name 256, skill/task/prompt/project Instructions 32000.
    * @type {string}
    * @memberof RefineTextRequestDto
    */
@@ -9980,6 +10178,7 @@ export const TextRefinementPurpose = {
   ScheduledTaskDescription: 'scheduled-task-description',
   ScheduledTaskInstructions: 'scheduled-task-instructions',
   ApplicationDescription: 'application-description',
+  ApplicationName: 'application-name',
   ToolsetDescription: 'toolset-description',
   PromptDescription: 'prompt-description',
   PromptInstructions: 'prompt-instructions',
@@ -11365,7 +11564,7 @@ export interface UsageHistoryTotalsDto {
 }
 
 /**
- * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, or the caller's view of the usage log is not restricted to their own rows. `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
+ * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
  * @export
  */
 export const UsageHistoryUnavailableReason = {
@@ -11538,7 +11737,7 @@ export interface UserProfileDto {
    */
   isAdmin: boolean;
   /**
-   * URL of the user's profile picture: the IdP's absolute http(s) `picture` claim, or the same-origin `GET /auth/me/picture` path when the IdP supplied the image inline. Omitted when there is no picture.
+   * URL of the user's profile picture: the IdP's absolute http(s) `picture` claim, or the same-origin `GET /auth/me/picture` path when the IdP supplied the image inline. The inline path carries a per-user `u` query so a browser-cached picture is never reused for another user. Omitted when there is no picture.
    * @type {string}
    * @memberof UserProfileDto
    */
@@ -11557,7 +11756,7 @@ export interface UserUsageHistoryResponseDto {
    */
   available: boolean;
   /**
-   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, or the caller's view of the usage log is not restricted to their own rows. `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
+   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
    * @type {UsageHistoryUnavailableReason}
    * @memberof UserUsageHistoryResponseDto
    */

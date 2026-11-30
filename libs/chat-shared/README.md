@@ -44,8 +44,8 @@ Peers:
 
 - `react` ^19.2.8
 - `react-dom` ^19.2.8 (`NotificationStack` portals into `document.body`)
-- `@epam/ai-dial-ui-kit` ^0.16.0
-- `@epam/ai-dial-react-file-manager` ^0.4.3
+- `@epam/ai-dial-ui-kit` ^0.17.0
+- `@epam/ai-dial-react-file-manager` ^0.5.2
 
 Installed for you as dependencies: `ag-grid-community`, `@tabler/icons-react`, `react-markdown`,
 `react-syntax-highlighter`, `remark-breaks`, `remark-gfm`, `remark-math`, `rehype-katex`,
@@ -133,6 +133,11 @@ grid. Their headless contracts — `FileManagerController`, both label interface
 reaching this entry.
 The package declares only CSS/SCSS side effects so unused UI can be tree-shaken.
 Continue importing `@epam/ai-dial-chat-shared/styles.css` once in the host.
+
+`DialFileManagerShellLabels.sort` (`DialFileManagerShellSortLabels`) is optional: it carries the
+sort button's name and the menu's field (`name`, `updatedAt`, `size`) and direction (`asc`,
+`desc`) labels, which the shell forwards as the file manager's `sortOptions`. Omitted, the
+shell passes no `sortOptions` and the file manager shows its English defaults.
 
 ```tsx
 import {
@@ -725,10 +730,18 @@ is `true` for an admin and outside units (Core's folder rules decide there) and
 needs `read` on the owner inside a unit. A unit listed without its parents still
 owns its own folders; missing parents are not guessed.
 
+`isOrgUnitTreeFolder(units, publicPath)` tells whether a public folder belongs
+to the org-unit tree, i.e. stays listed while org units are on: the public root,
+a unit's own folder, a folder inside a unit, or an ancestor of a unit folder at a
+segment boundary (`Acme` when only `Acme/Risk/` is a unit; `Ac` is not). Any
+other public folder, and so its subtree, is a plain folder no unit owns. It
+describes the folder kind, not a right, so admin access is not consulted.
+
 ```ts
 import {
   canWriteAt,
   findOwningOrgUnit,
+  isOrgUnitTreeFolder,
   OrgUnitNamespace,
   type OrgUnitAccess,
 } from '@epam/ai-dial-chat-shared';
@@ -736,6 +749,8 @@ import {
 const access: OrgUnitAccess = { hasAdminAccess: false, units };
 findOwningOrgUnit(access.units, 'Acme/US Risk/Reports'); // the `Acme/US Risk/` unit
 canWriteAt(access, 'Acme/US Risk/Reports', OrgUnitNamespace.Applications);
+isOrgUnitTreeFolder(access.units, 'Acme'); // true: an ancestor of `Acme/US Risk/`
+isOrgUnitTreeFolder(access.units, 'Drafts'); // false: no unit owns or lies under it
 ```
 
 ### NewVersionAlert
@@ -804,6 +819,30 @@ import { ItemHeader } from '@epam/ai-dial-chat-shared';
   titleClassName="dial-small-semi-text"
   postfixClassName="dial-tiny-text"
   colors={{ title: 'var(--text-primary)', count: 'var(--text-secondary)' }}
+/>;
+```
+
+### SortMenuButton
+
+Icon-only sort trigger (`IconArrowsSort` with a tooltip) that opens a menu of
+orders and marks the applied one with a trailing check. The trigger is named by
+`label` (default `'Sort'`) whichever order is applied, and it renders nothing
+when `options` is empty. It holds no sort state of its own: it shows `value` and
+reports picks through `onChange`. `colors.icon` sets the glyph color (default
+`--text-secondary`); `open` / `onOpenChange` control the menu when the host
+needs to close it.
+
+```tsx
+import { SortMenuButton } from '@epam/ai-dial-chat-shared';
+
+<SortMenuButton
+  label="Sort"
+  options={[
+    { value: 'newest', label: 'Newest' },
+    { value: 'oldest', label: 'Oldest' },
+  ]}
+  value={sortKey}
+  onChange={setSortKey}
 />;
 ```
 
@@ -1223,6 +1262,26 @@ useControlErrorAssociation(
 <ErrorText id={errorId} text={error} />;
 ```
 
+### useHasBeenTrue
+
+Returns `true` from the first render in which its argument is `true`, and keeps
+returning `true` afterwards. Use it to mount a lazily loaded overlay the first
+time it opens: a mounted `React.lazy` component requests its chunk even while it
+renders nothing. The overlay then stays mounted after it closes, so its close
+transition and focus return behave as before.
+
+```tsx
+import { useHasBeenTrue } from '@epam/ai-dial-chat-shared';
+
+const hasOpened = useHasBeenTrue(isOpen);
+
+return hasOpened ? (
+  <Suspense fallback={null}>
+    <LazyPanel isOpen={isOpen} />
+  </Suspense>
+) : null;
+```
+
 ### useIsMobile
 
 Returns `true` when the viewport matches the mobile breakpoint.
@@ -1556,7 +1615,7 @@ The two components that render the grid — `DialFileManagerShell` and `FileMana
 
 ### DialFileManagerShell
 
-Full-featured file-manager grid (backed by `@epam/ai-dial-react-file-manager`) that binds a `FileManagerController` to the complete set of file-management actions. The shell owns the grid rendering, search, upload progress modal, operation loader modal, and bulk-action toolbar. Tabs, active tab, selection, destination picker, and browser-download callback are explicit host props.
+Full-featured file-manager grid (backed by `@epam/ai-dial-react-file-manager`) that binds a `FileManagerController` to the complete set of file-management actions. The shell owns the grid rendering, search, upload progress modal, operation loader modal, and bulk-action toolbar. Tabs, active tab, selection, and the browser-download callback are explicit host props. Copy and Move open the shell's own end-edge destination panel (`FolderDestinationPanel` from the file manager, rendered by `FileManagerDestinationPanel`) over the section the items come from, so the host supplies no destination picker; the panel's text comes from `DialFileManagerShellLabels`.
 
 ```tsx
 import {
@@ -1582,7 +1641,7 @@ import { DialFileManagerShell } from '@epam/ai-dial-chat-shared/file-manager';
 
 ### FileManagerController
 
-Structural interface consumed by `DialFileManagerShell`. Contains exactly the fields of `UseDialFileManagerResult` that the shell reads. A `UseDialFileManagerResult` (or `UseDialFileManagerSectionsResult`) value is structurally assignable to this interface without a cast. Tabs, active tab, selection, destination picker, and host callbacks are outside this contract.
+Structural interface consumed by `DialFileManagerShell`. Contains exactly the fields of `UseDialFileManagerResult` that the shell reads. A `UseDialFileManagerResult` (or `UseDialFileManagerSectionsResult`) value is structurally assignable to this interface without a cast. Tabs, active tab, selection, and host callbacks are outside this contract.
 
 The optional `sectionTab` is the source tab of the browsed folder when the host shows the combined All tab. The shell gates its per-tab behaviour — the upload-archive toolbar entry, the root empty state — on `sectionTab ?? activeTab`, while `activeTab` stays the tab-strip value and the `treeHeaderByTab` key.
 
@@ -1592,7 +1651,7 @@ import type { FileManagerController } from '@epam/ai-dial-chat-shared';
 
 ### DialFileManagerShellLabels
 
-Pre-translated strings the shell renders as-is. The shell never calls `useTranslation` — every host passes these via its own i18n. `treeHeaderByTab` and `emptyStateByTab` are keyed by every `DialFileManagerTabs` member, `all` included. The optional `searchPlaceholderByTab` sets the search field placeholder for the browsed folder's source tab (`sectionTab ?? activeTab`); a tab without an entry keeps the file manager's default.
+Pre-translated strings the shell renders as-is. The Copy/Move panel reads the required `getCopyDestinationTitle`, `getMoveDestinationTitle`, `copyDestinationHeading`, `moveDestinationHeading`, `copyDestinationButton`, `moveDestinationButton`, `addFolderLabel`, `moveSourceDisabledTooltip` and `movedIntoItselfTooltip`, plus the optional `destinationPanelTexts` (`FileManagerDestinationPanelTexts`): Cancel and close, folder search and its empty state, the add sibling/child and cancel-creation actions, the four folder-name errors, the hidden-name notice, Retry, and `createFolderFailedMessage`, announced when creating a folder fails. A field left unset keeps the file manager package's English default. The shell never calls `useTranslation` — every host passes these via its own i18n. `treeHeaderByTab` and `emptyStateByTab` are keyed by every `DialFileManagerTabs` member, `all` included. The optional `searchPlaceholderByTab` sets the search field placeholder for the browsed folder's source tab (`sectionTab ?? activeTab`); a tab without an entry keeps the file manager's default.
 
 ```ts
 import type { DialFileManagerShellLabels } from '@epam/ai-dial-chat-shared';

@@ -57,6 +57,12 @@ vi.mock(
   }),
 );
 vi.mock('../../../../context/auth/UserContext');
+const { mockRefetchToolsets } = vi.hoisted(() => ({
+  mockRefetchToolsets: vi.fn(() => Promise.resolve()),
+}));
+vi.mock('../../../../context/DeploymentsContext', () => ({
+  useDeployments: () => ({ refetchToolsets: mockRefetchToolsets }),
+}));
 vi.mock('../../../../context/ThemeContext');
 vi.mock('../../../../server-api/toolsets', () => ({
   getToolset: vi.fn(),
@@ -87,14 +93,23 @@ vi.mock(
 vi.mock('@epam/ai-dial-ui-kit', () => ({
   Popup: ({
     children,
+    hideClose,
     onClose,
+    mainButtons,
   }: {
     children: React.ReactNode;
+    hideClose?: boolean;
     onClose: () => void;
+    mainButtons?: { label: string; onClick: () => void }[];
   }) => (
     <div role="dialog">
       {children}
-      <button onClick={onClose}>Close credentials</button>
+      {!hideClose && <button onClick={onClose}>Close credentials</button>}
+      {mainButtons?.map((button) => (
+        <button key={button.label} onClick={button.onClick}>
+          {button.label}
+        </button>
+      ))}
     </div>
   ),
   NeutralButton: ({
@@ -1214,6 +1229,8 @@ describe('AppEditorIframe — toolset login request', () => {
         'https://editor.example.com',
       ),
     );
+    // The Catalog renders the toolset's sign-in badge from the shared list.
+    expect(mockRefetchToolsets).toHaveBeenCalledTimes(1);
   });
 
   it('refetches toolset details the same way Catalog does and includes credentials in the success result', async () => {
@@ -1450,6 +1467,7 @@ describe('AppEditorIframe — toolset logout request', () => {
         'https://editor.example.com',
       ),
     );
+    expect(mockRefetchToolsets).toHaveBeenCalledTimes(1);
   });
 
   it('includes refreshed credentials from getDeploymentDetails in the success result', async () => {
@@ -1497,6 +1515,7 @@ describe('AppEditorIframe — toolset logout request', () => {
         'https://editor.example.com',
       ),
     );
+    expect(mockRefetchToolsets).not.toHaveBeenCalled();
   });
 
   it('does not deliver an old logout result after loading another app at the same origin', async () => {
@@ -1775,7 +1794,8 @@ describe('application credential requests from Quick apps', () => {
         'Credentials for applications/public/agent%20with%20space',
       ),
     ).toBeTruthy();
-    fireEvent.click(screen.getByText('Close credentials'));
+    expect(screen.queryByText('Close credentials')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /cancel/i }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

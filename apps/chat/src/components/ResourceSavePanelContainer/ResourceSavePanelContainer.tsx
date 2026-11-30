@@ -8,6 +8,7 @@ import {
   getOrgUnitNamespace,
   mapResourceDependencyDto,
   OrgUnitFolderGuardPurpose,
+  OrgUnitsStatus,
   ResourceNameConflictKind,
   ResourceSaveVersionError,
   useResourceSavePanel,
@@ -31,11 +32,12 @@ import {
   ButtonsI18nKeys,
   CatalogI18nKeys,
   ConversationPublishI18nKeys,
+  DialFileManagerI18nKeys,
   EditorI18nKeys,
   OrgUnitAccessI18nKeys,
   ResourceSavePanelI18nKeys,
 } from '../../constants/translation-keys';
-import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
+import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useOrgUnitsContext } from '../../context/OrgUnitsContext';
 import { useOrgUnitFolderGuards } from '../../hooks/publish/useOrgUnitFolderGuards';
 import { usePublishDependencyIconResolver } from '../../hooks/publish/usePublishDependencyIconResolver';
@@ -45,14 +47,12 @@ import {
   type SaveNotifiableEntity,
   useResourceSaveNotification,
 } from '../../hooks/resource-save/useResourceSaveNotification';
-import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
   publishApiClient,
   publishCatalogEntity,
 } from '../../server-api/publish.api';
 import { NotifiableEntity } from '../../types/entity-notification';
 import {
-  getAccessRulesLabels,
   getPublishFolderLabel,
   getApplicationPublishDependenciesLabels,
   getPublishPanelCommonLabels,
@@ -102,7 +102,6 @@ interface Props {
 
 const publishClient = {
   publishCatalogEntity,
-  getPublishRules,
   checkPublishTarget: (
     ...args: Parameters<typeof publishApiClient.checkPublishTarget>
   ) => publishApiClient.checkPublishTarget(...args),
@@ -143,17 +142,15 @@ const ResourceSavePanelContainer: FC<Props> = ({
       }),
     [editorAdapter, t],
   );
-  const {
-    config: { publicationFilterSources },
-  } = useAppConfig();
   const organization = usePublishFolders();
-  const { canSaveDirectlyTo, getDisabledReason } = useOrgUnitFolderGuards({
-    purpose: OrgUnitFolderGuardPurpose.Save,
-    namespace: getOrgUnitNamespace(editorAdapter.publishEntityType),
-    isActive: isOpen,
-    isQuickApp: notifiableEntity === NotifiableEntity.QuickApp,
-    shouldRefreshOnOpen: true,
-  });
+  const { canSaveDirectlyTo, getDisabledReason, canCreateFolderIn } =
+    useOrgUnitFolderGuards({
+      purpose: OrgUnitFolderGuardPurpose.Save,
+      namespace: getOrgUnitNamespace(editorAdapter.publishEntityType),
+      isActive: isOpen,
+      isQuickApp: notifiableEntity === NotifiableEntity.QuickApp,
+      shouldRefreshOnOpen: true,
+    });
   const notifySaved = useResourceSaveNotification({
     resourceName,
     notifiableEntity,
@@ -184,7 +181,6 @@ const ResourceSavePanelContainer: FC<Props> = ({
         }
         return t(ResourceSavePanelI18nKeys.VersionExists, { version });
       },
-      accessRules: getAccessRulesLabels(t),
     }),
     [t],
   );
@@ -205,7 +201,13 @@ const ResourceSavePanelContainer: FC<Props> = ({
   );
 
   const isOrgUnitsEnabled = useFeatureFlag('orgUnitsEnabled');
-  const { status: orgUnitsStatus, canSaveDirectlyAt } = useOrgUnitsContext();
+  const {
+    status: orgUnitsStatus,
+    canSaveDirectlyAt,
+    hasAdminAccess,
+  } = useOrgUnitsContext();
+  const isFolderReferenceRuleOn =
+    isOrgUnitsEnabled && orgUnitsStatus === OrgUnitsStatus.Ready;
   const getMissingNamespaces = useCallback(
     (folderPath: string[], namespaces: OrgUnitNamespace[]) =>
       getMissingDirectWriteNamespaces(
@@ -268,13 +270,14 @@ const ResourceSavePanelContainer: FC<Props> = ({
     getMissingNamespaces,
     getMissingNamespacesReason,
     getTargetTakenReason,
+    hasAdminAccess: isFolderReferenceRuleOn ? hasAdminAccess : undefined,
+    folderReferenceNote: t(ResourceSavePanelI18nKeys.DirectUnavailableFolder),
     dependenciesNote: isFormStateEmbedded
       ? t(ResourceSavePanelI18nKeys.DependenciesEmbeddedNote)
       : undefined,
     iconNote: hasUploadedIcon
       ? t(ResourceSavePanelI18nKeys.IconNotCopiedNotice)
       : undefined,
-    ruleSourceOptions: publicationFilterSources,
     labels: flowLabels,
     onSaved: handleSaved,
   });
@@ -304,7 +307,9 @@ const ResourceSavePanelContainer: FC<Props> = ({
       newVersionPlaceholder: t(ResourceSavePanelI18nKeys.NewVersionPlaceholder),
       searchPlaceholder: t(CatalogI18nKeys.PublishFolderSearchPlaceholder),
       clearSearchAriaLabel: commonLabels.clearSearchAriaLabel,
-      folderEmptyStateLabel: t(CatalogI18nKeys.PublishFolderEmptyState),
+      folderEmptyStateLabel: t(CatalogI18nKeys.PublishFolderEmptyState, {
+        query: '{query}',
+      }),
       cancelCreatingFolderLabel: t(ButtonsI18nKeys.Cancel),
       addSiblingFolderLabel: commonLabels.addSiblingFolderLabel,
       addChildFolderLabel: commonLabels.addChildFolderLabel,
@@ -320,7 +325,11 @@ const ResourceSavePanelContainer: FC<Props> = ({
       createFolderSameAsParentNameError: t(
         ConversationPublishI18nKeys.SameAsParentFolderNameError,
       ),
+      createFolderHiddenNameWarning: t(
+        DialFileManagerI18nKeys.RenameHiddenItemWarning,
+      ),
       retryLabel: t(ButtonsI18nKeys.Retry),
+      createFolderFailedMessage: t(DialFileManagerI18nKeys.FolderCreateError),
     }),
     [
       commonLabels.addChildFolderLabel,
@@ -353,6 +362,7 @@ const ResourceSavePanelContainer: FC<Props> = ({
   return (
     <StandaloneSaveToFolderPanel
       {...panelProps}
+      canCreateFolderIn={canCreateFolderIn}
       versionHistory={versionHistory}
       isOpen={isOpen}
       onClose={onClose}

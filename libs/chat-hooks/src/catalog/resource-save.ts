@@ -1,10 +1,11 @@
+import { OrgUnitCopyErrorCode } from '@epam/ai-dial-chat-api-client';
 import {
   SaveVersionMode,
   toFolderPathKey,
   type FolderDestination,
-  type PublicationRule,
 } from '@epam/ai-dial-publish-panel';
-import { toPublishRuleDto, type PublishApiClient } from './create-publish-api';
+import { getApiErrorDetails, getApiErrorStatus } from '../api-error/api-error';
+import type { PublishApiClient } from './create-publish-api';
 import type { CatalogPublishEntityType } from './publish';
 import {
   isResourceCreateAdapter,
@@ -62,8 +63,6 @@ export interface ResourceSaveChoice {
   versionMode: SaveVersionMode;
   /** The new version, used when `versionMode` is `New`. */
   newVersion: string;
-  /** Access rules sent with the publish request for an Organization destination. */
-  rules?: PublicationRule[];
   /** Whether the Organization destination takes a direct write (an org unit the user may write to) instead of a publish request. Defaults to `false`. */
   isDirectWrite?: boolean;
 }
@@ -74,7 +73,6 @@ export type PublishSavedResource = (
   id: string,
   folderPath: string[],
   version: string | undefined,
-  rules: PublicationRule[],
 ) => Promise<void>;
 
 /** The result of a save whose first step succeeded. */
@@ -95,6 +93,18 @@ export interface ResourceSaveResult {
   error?: unknown;
 }
 
+/**
+ * Whether a failed direct write is the server's refusal of an application that
+ * refers to a folder of files (`422`, code `folderReferenceNeedsRequest`),
+ * which a publication request carries instead.
+ * @param error - the rejection of the adapter's direct write
+ */
+const isFolderReferenceRefusal = async (error: unknown): Promise<boolean> => {
+  if (getApiErrorStatus(error) !== 422) return false;
+  const { code } = await getApiErrorDetails(error);
+  return code === OrgUnitCopyErrorCode.FolderReferenceNeedsRequest;
+};
+
 const isSameFolder = (a: string[], b: string[]): boolean =>
   toFolderPathKey(a) === toFolderPathKey(b);
 
@@ -103,11 +113,10 @@ export const createPublishSavedResource =
   (
     client: Pick<PublishApiClient, 'publishCatalogEntity'>,
   ): PublishSavedResource =>
-  async (entityType, id, folderPath, version, rules) => {
+  async (entityType, id, folderPath, version) => {
     await client.publishCatalogEntity(entityType, id, {
       folderPath: folderPath.join('/'),
       ...(version ? { version } : {}),
-      rules: rules.map(toPublishRuleDto),
     });
   };
 
@@ -179,25 +188,29 @@ export const runResourceSave = async (
     }
   }
 
+  let isRequestedInstead = false;
   if (isOrganization && isDirectWrite) {
     try {
       await adapter.saveIntoOrgUnit?.(result.savedId, choice.destination.path);
       result.isWrittenToOrgUnit = true;
     } catch (error) {
-      return {
-        ...result,
-        outcome: ResourceSaveOutcome.SavedButOrgUnitWriteFailed,
-        error,
-      };
+      if (!(await isFolderReferenceRefusal(error))) {
+        return {
+          ...result,
+          outcome: ResourceSaveOutcome.SavedButOrgUnitWriteFailed,
+          error,
+        };
+      }
+      isRequestedInstead = true;
     }
-  } else if (isOrganization) {
+  }
+  if (isOrganization && (!isDirectWrite || isRequestedInstead)) {
     try {
       await publish(
         adapter.publishEntityType,
         result.savedId,
         choice.destination.path,
         isNewVersion ? choice.newVersion : choice.currentVersion,
-        choice.rules ?? [],
       );
       result.isPublished = true;
     } catch (error) {

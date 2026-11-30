@@ -6,7 +6,6 @@ import {
 import { describe, expect, it } from 'vitest';
 import {
   SKILL_FILE_UPLOAD_MAX_BYTES,
-  SKILL_UPLOAD_MAX_FILES,
   SKILL_UPLOAD_MAX_TOTAL_BYTES,
 } from '../skill';
 import {
@@ -39,6 +38,7 @@ const buildCandidate = (
 });
 
 const baseContext = {
+  maxFiles: 500,
   existingPaths: [] as string[],
   existingTotalBytes: 0,
   manifestByteLength: 100,
@@ -68,6 +68,36 @@ describe('validateSkillFileBatch', () => {
 
     expect(results[0].status).toBe(SkillFileValidationStatus.Invalid);
     expect(results[0].error).toContain('Too large');
+  });
+
+  it('accepts the configured byte limits exactly and rejects one extra byte', async () => {
+    const maxFileBytes = 10 * 1024 * 1024;
+    const maxTotalBytes = 100 * 1024 * 1024;
+    const context = {
+      ...baseContext,
+      maxFileBytes,
+      maxTotalBytes,
+      existingTotalBytes:
+        maxTotalBytes - maxFileBytes - baseContext.manifestByteLength,
+    };
+    const candidate = buildCandidate('data.bin', new Uint8Array(maxFileBytes));
+    const atLimit = await validateSkillFileBatch([candidate], context);
+    expect(atLimit.results[0].status).toBe(SkillFileValidationStatus.Valid);
+    expect(atLimit.batchErrors).toEqual([]);
+
+    const overTotal = await validateSkillFileBatch([candidate], {
+      ...context,
+      existingTotalBytes: context.existingTotalBytes + 1,
+    });
+    expect(overTotal.batchErrors).toContainEqual({
+      message: messages.totalSizeExceeded,
+    });
+
+    const overFile = await validateSkillFileBatch(
+      [buildCandidate('data.bin', new Blob([candidate.file, 'x']))],
+      context,
+    );
+    expect(overFile.results[0].status).toBe(SkillFileValidationStatus.Invalid);
   });
 
   it('rejects an invalid or unsafe path', async () => {
@@ -145,7 +175,7 @@ describe('validateSkillFileBatch', () => {
 
   it('frees the bytes and count of a replaced file from the projected totals', async () => {
     const existingPaths = Array.from(
-      { length: SKILL_UPLOAD_MAX_FILES - 1 },
+      { length: baseContext.maxFiles - 1 },
       (_, index) => `file-${index}.md`,
     );
     const candidate = {
@@ -175,7 +205,7 @@ describe('validateSkillFileBatch', () => {
   it('rejects the whole batch when projected total file count exceeds the limit', async () => {
     const candidate = buildCandidate('extra.md');
     const existingPaths = Array.from(
-      { length: SKILL_UPLOAD_MAX_FILES - 1 },
+      { length: baseContext.maxFiles - 1 },
       (_, i) => `file-${i}.md`,
     );
     const { batchErrors } = await validateSkillFileBatch([candidate], {

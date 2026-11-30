@@ -16,9 +16,7 @@ const labels: OnboardingTargetLabels = {
   addAttachment: 'Add',
   catalogCreate: 'Create',
   catalogViewMode: 'View mode',
-  catalogFilterFrom: 'From',
-  catalogFilterMy: 'My',
-  catalogSortOptions: ['Recently Updated', 'Newest', 'Name A-Z'],
+  catalogFilter: 'Filter by topic',
   catalogBrowseSettings: 'Browse settings',
   addToFavorites: 'Add to favorites',
   removeFromFavorites: 'Remove from favorites',
@@ -44,18 +42,18 @@ const labels: OnboardingTargetLabels = {
   projectContextSearch: 'Search context files',
   projectChatBack: 'Back to',
   scheduledTaskConfiguration: 'Configuration',
+  scheduledTaskDetails: 'Details',
+  scheduledTaskSkills: 'Skills',
+  scheduledTaskInstructions: 'Instructions',
+  scheduledTaskRefine: ['Refine with AI', 'Refining', 'Regenerate'],
+  scheduledTaskTimezone: 'Change timezone',
+  scheduledTaskStartDate: 'Start date',
   scheduledTaskRepeat: 'Repeat',
   scheduledTaskModel: 'Model or Agent',
   scheduledTaskStartNow: 'Start now',
   scheduledTaskStarting: 'Starting…',
   scheduledTaskHistory: 'History',
   scheduledTaskActive: 'Active',
-  scheduledTasksSortOptions: [
-    'First to run',
-    'Last to run',
-    'Newest',
-    'Name A-Z',
-  ],
   extensions: 'Extensions',
   theme: 'Theme',
   language: 'Language',
@@ -80,6 +78,8 @@ const labels: OnboardingTargetLabels = {
   projectsCreate: 'New project',
   projectsSearch: 'Search projects',
   projectChats: 'Project chats',
+  projectOutputs: 'Outputs',
+  projectChatList: 'Chats',
   projectDetails: 'Details',
   scheduledTasksCreate: 'New task',
   scheduledTasksSearch: 'Search scheduled tasks by name',
@@ -245,16 +245,16 @@ describe('resolveOnboardingTarget', () => {
   });
 
   describe('catalog browsing', () => {
-    const CatalogPage = ({ filter = 'From' }: { filter?: string }) => (
+    const CatalogPage = () => (
       <main id="main-content">
         <button type="button">Newest</button>
         <section aria-label="Catalog">
-          <button type="button" aria-expanded="false">
-            {filter}
-          </button>
-          <button type="button" aria-haspopup="menu">
-            Recently Updated
-          </button>
+          <button
+            type="button"
+            aria-expanded="false"
+            aria-label="Filter by topic"
+          />
+          <button type="button" aria-haspopup="menu" aria-label="Sort" />
           <article aria-label="GPT-4o">
             <button type="button" aria-label="Remove from favorites" />
           </article>
@@ -269,10 +269,10 @@ describe('resolveOnboardingTarget', () => {
       render(<CatalogPage />);
       const catalog = screen.getByRole('region', { name: 'Catalog' });
       expect(resolve(OnboardingHintTarget.CatalogFilter)).toBe(
-        within(catalog).getByRole('button', { name: 'From' }),
+        within(catalog).getByRole('button', { name: 'Filter by topic' }),
       );
       expect(resolve(OnboardingHintTarget.CatalogSort)).toBe(
-        within(catalog).getByRole('button', { name: 'Recently Updated' }),
+        within(catalog).getByRole('button', { name: 'Sort' }),
       );
       expect(resolve(OnboardingHintTarget.CatalogCard)).toBe(
         within(catalog).getByRole('article', { name: 'GPT-4o' }),
@@ -282,15 +282,18 @@ describe('resolveOnboardingTarget', () => {
       );
     });
 
-    it.each(['From: 2 of 5', 'My', 'My · 2'])(
-      'finds the filter while it reads %s',
-      (filter) => {
-        render(<CatalogPage filter={filter} />);
-        expect(resolve(OnboardingHintTarget.CatalogFilter)).toBe(
-          screen.getByRole('button', { name: filter }),
-        );
-      },
-    );
+    it('falls back to the browse-settings button for filtering on a phone', () => {
+      render(
+        <main id="main-content">
+          <section aria-label="Catalog">
+            <button type="button" aria-label="Browse settings" />
+          </section>
+        </main>,
+      );
+      expect(resolve(OnboardingHintTarget.CatalogFilter)).toBe(
+        screen.getByRole('button', { name: 'Browse settings' }),
+      );
+    });
 
     it('falls back to the browse-settings button for sorting on a phone', () => {
       render(
@@ -563,6 +566,77 @@ describe('resolveOnboardingTarget', () => {
       );
     });
 
+    it("finds the scheduled task form's details, skills, instructions, timezone and start date", () => {
+      render(
+        <main id="main-content">
+          <div role="group" aria-label="Details">
+            <button type="button">Change timezone</button>
+            <span id="start-label">Start date</span>
+            <span id="start-value">Pick start date</span>
+            <div role="button" aria-labelledby="start-label start-value" />
+          </div>
+          <div role="group" aria-label="Configuration">
+            <label htmlFor="skills">Skills</label>
+            <button type="button" role="combobox" id="skills" />
+            <div role="group" aria-labelledby="instructions-label">
+              <label id="instructions-label" htmlFor="instructions">
+                Instructions*
+              </label>
+              <button type="button">Refine with AI</button>
+              <textarea id="instructions" />
+            </div>
+          </div>
+        </main>,
+      );
+      expect(resolve(OnboardingHintTarget.ScheduledTaskDetails)).toBe(
+        screen.getByRole('group', { name: 'Details' }),
+      );
+      expect(resolve(OnboardingHintTarget.ScheduledTaskSkills)).toBe(
+        screen.getByRole('combobox', { name: 'Skills' }),
+      );
+      expect(resolve(OnboardingHintTarget.ScheduledTaskInstructions)).toBe(
+        screen.getByRole('group', { name: 'Instructions*' }),
+      );
+      expect(
+        resolve(OnboardingHintTarget.ScheduledTaskRefineInstructions),
+      ).toBe(screen.getByRole('button', { name: 'Refine with AI' }));
+      expect(resolve(OnboardingHintTarget.ScheduledTaskTimezone)).toBe(
+        screen.getByRole('button', { name: 'Change timezone' }),
+      );
+      expect(resolve(OnboardingHintTarget.ScheduledTaskStartDate)).toBe(
+        screen.getByRole('button', { name: 'Start date Pick start date' }),
+      );
+    });
+
+    it('finds the instructions textarea when the field cannot be refined', () => {
+      render(
+        <main id="main-content">
+          <div role="group" aria-label="Configuration">
+            <label htmlFor="instructions">Instructions</label>
+            <textarea id="instructions" />
+          </div>
+        </main>,
+      );
+      expect(resolve(OnboardingHintTarget.ScheduledTaskInstructions)).toBe(
+        screen.getByRole('textbox', { name: 'Instructions' }),
+      );
+      expect(
+        resolve(OnboardingHintTarget.ScheduledTaskRefineInstructions),
+      ).toBeNull();
+    });
+
+    it("skips the scheduled task form's controls inside an inert subtree", () => {
+      render(
+        <main id="main-content">
+          <div role="group" aria-label="Details" inert>
+            <button type="button">Change timezone</button>
+          </div>
+        </main>,
+      );
+      expect(resolve(OnboardingHintTarget.ScheduledTaskDetails)).toBeNull();
+      expect(resolve(OnboardingHintTarget.ScheduledTaskTimezone)).toBeNull();
+    });
+
     it('finds no form submit button on a page without its form', () => {
       render(
         <main id="main-content">
@@ -575,6 +649,40 @@ describe('resolveOnboardingTarget', () => {
   });
 
   describe('project view', () => {
+    it('finds the Outputs section and the Chats list inside the project chats', () => {
+      render(
+        <main id="main-content">
+          <section aria-label="Project chats">
+            <section aria-labelledby="outputs-heading">
+              <h2 id="outputs-heading">Outputs</h2>
+            </section>
+            <section aria-labelledby="chats-heading">
+              <h2 id="chats-heading">Chats</h2>
+            </section>
+          </section>
+        </main>,
+      );
+      expect(resolve(OnboardingHintTarget.ProjectOutputs)).toBe(
+        screen.getByRole('region', { name: 'Outputs' }),
+      );
+      expect(resolve(OnboardingHintTarget.ProjectChatList)).toBe(
+        screen.getByRole('region', { name: 'Chats' }),
+      );
+    });
+
+    it('finds no Outputs section before the project has outputs, nor one outside the project', () => {
+      render(
+        <main id="main-content">
+          <section aria-label="Project chats" />
+          <section aria-labelledby="outputs-heading">
+            <h2 id="outputs-heading">Outputs</h2>
+          </section>
+        </main>,
+      );
+      expect(resolve(OnboardingHintTarget.ProjectOutputs)).toBeNull();
+      expect(resolve(OnboardingHintTarget.ProjectChatList)).toBeNull();
+    });
+
     it('finds the header actions next to the details panel', () => {
       render(
         <main id="main-content">
@@ -589,7 +697,6 @@ describe('resolveOnboardingTarget', () => {
               <input aria-label="Search context files" />
             </div>
           </aside>
-          <div role="group" aria-label="Sort" />
         </main>,
       );
       expect(resolve(OnboardingHintTarget.ProjectViewPin)).toBe(
@@ -607,8 +714,26 @@ describe('resolveOnboardingTarget', () => {
       expect(resolve(OnboardingHintTarget.ProjectContextSearch)).toBe(
         screen.getByRole('search'),
       );
+    });
+
+    it('finds the projects sort button next to the projects search', () => {
+      render(
+        <main id="main-content">
+          <section aria-label="Catalog">
+            <button type="button" aria-label="Sort" />
+          </section>
+          <div role="toolbar" aria-label="Projects toolbar">
+            <div role="search">
+              <input aria-label="Search projects" />
+            </div>
+            <button type="button" aria-label="Sort" />
+          </div>
+        </main>,
+      );
       expect(resolve(OnboardingHintTarget.ProjectsSort)).toBe(
-        screen.getByRole('group', { name: 'Sort' }),
+        within(
+          screen.getByRole('toolbar', { name: 'Projects toolbar' }),
+        ).getByRole('button', { name: 'Sort' }),
       );
     });
   });
@@ -644,18 +769,20 @@ describe('resolveOnboardingTarget', () => {
       render(
         <main id="main-content">
           <section aria-label="Catalog">
-            <button type="button">Newest</button>
+            <button type="button" aria-label="Sort" />
           </section>
-          <div>
+          <div aria-label="Scheduled tasks toolbar" role="toolbar">
             <div role="search">
               <input aria-label="Search scheduled tasks by name" />
             </div>
-            <button type="button">First to run</button>
+            <button type="button" aria-label="Sort" />
           </div>
         </main>,
       );
       expect(resolve(OnboardingHintTarget.ScheduledTasksSort)).toBe(
-        screen.getByRole('button', { name: 'First to run' }),
+        within(
+          screen.getByRole('toolbar', { name: 'Scheduled tasks toolbar' }),
+        ).getByRole('button', { name: 'Sort' }),
       );
     });
   });

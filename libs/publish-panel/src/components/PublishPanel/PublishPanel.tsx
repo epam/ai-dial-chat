@@ -4,6 +4,11 @@ import {
   ResourceSummary,
 } from '@epam/ai-dial-chat-shared';
 import {
+  FolderDestinationPanelBody,
+  FolderDestinationView,
+  type FolderDestination as PanelDestination,
+} from '@epam/ai-dial-react-file-manager';
+import {
   Checkbox,
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
@@ -14,22 +19,12 @@ import {
   Notification,
   NotificationType,
   NotificationVariant,
-  Search,
 } from '@epam/ai-dial-ui-kit';
 import { IconFolder } from '@tabler/icons-react';
-import {
-  FC,
-  ReactNode,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { FC, ReactNode, useEffect, useId, useMemo, useRef } from 'react';
 import { PUBLISH_PANEL_CLASS } from '../../constants/public-class-names';
 import type { FolderDestination } from '../../models/folder-destination';
 import {
-  PublicationRule,
   PublishCalloutKind,
   PublishFolderNode,
   PublishResourceSummary,
@@ -40,21 +35,22 @@ import type { PublishPanelStyles } from '../../models/publish-panel-styles';
 import type { VersionHistorySectionProps } from '../../models/version-history';
 import { PublishPanelView } from '../../types/publish-panel';
 import { derivePublishState } from '../../utils/publish-state';
-import {
-  PublishAccessRules,
-  PublishAccessRulesLabels,
-} from '../PublishAccessRules/PublishAccessRules';
 import { PublishDependenciesList } from '../PublishDependenciesList/PublishDependenciesList';
-import { PublishFoldersTree } from '../PublishFoldersTree/PublishFoldersTree';
 import { VersionHistorySection } from '../VersionHistorySection/VersionHistorySection';
 import styles from './PublishPanel.module.scss';
 
+/* The Publish flow has one root; the key is empty so a host's `getDisabledReason` sees the same `rootKey` as before. */
+const SINGLE_ROOT_KEY = '';
+
+const noop = (): void => undefined;
+
+const toPanelDestination = (
+  path: string[] | undefined,
+): PanelDestination | undefined =>
+  path == null ? undefined : { rootKey: SINGLE_ROOT_KEY, path };
+
 /** Matches the publish endpoints' own `author` limit, so the field cannot compose a request the backend rejects. */
 const MAX_AUTHOR_LENGTH = 200;
-
-/** Stable defaults, so an omitted prop does not hand the rules section a new array every render. */
-const EMPTY_RULES: PublicationRule[] = [];
-const EMPTY_RULE_SOURCE_OPTIONS: string[] = [];
 
 /** Text overrides for all user-visible strings in {@link PublishPanel}. */
 export interface PublishPanelLabels {
@@ -116,8 +112,6 @@ export interface PublishPanelLabels {
   createFolderSameAsParentNameError?: string;
   /** Label used for the bucket root as a destination and as `{folder}` in callouts when it is selected. Default: `'Organization'`. */
   rootFolderLabel?: string;
-  /** Text overrides for the access-rules section. */
-  accessRulesLabels?: PublishAccessRulesLabels;
   /** Text overrides for the private-dependencies section. */
   dependenciesLabels?: PublishDependenciesLabels;
 }
@@ -162,8 +156,10 @@ export interface PublishPanelProps {
   onPendingFolderPathChange: (path: string[] | undefined) => void;
   /** Called when the user confirms a new folder name. */
   onCreateFolder: (parentPath: string[], name: string) => Promise<void>;
-  /** Reason a folder is unavailable as a destination, or `undefined` when it is usable; forwarded to the folder view's tree (`rootKey` is `''`), see `PublishFoldersTreeProps.getDisabledReason`. */
+  /** Reason a folder is unavailable as a destination, or `undefined` when it is usable; forwarded to the folder view's tree (`rootKey` is `''`), see `FolderDestinationTreeProps.getDisabledReason`. */
   getDisabledReason?: (destination: FolderDestination) => string | undefined;
+  /** Whether a new folder may be created inside `destination`; forwarded to the folder tree, see `FolderDestinationTreeProps.canCreateFolderIn` in `@epam/ai-dial-react-file-manager`. */
+  canCreateFolderIn?: (destination: FolderDestination) => boolean;
   /**
    * Externally-controlled set of expanded folder path keys. Pass this
    * together with `onExpandedPathsChange` when the host lazily fetches a
@@ -221,30 +217,16 @@ export interface PublishPanelProps {
    * own for the value.
    */
   onPublishCredentialsChange?: (value: boolean) => void;
-  /** Current access rules, combined with AND. Default: `[]`. */
-  rules?: PublicationRule[];
-  /**
-   * Called with the full next rules array on add, remove, or clear. Supplying
-   * it is what renders the access-rules section at all — a host that does not
-   * manage rules here omits it and gets a panel without the section.
-   */
-  onRulesChange?: (rules: PublicationRule[]) => void;
-  /** Options offered in the access-rules editor's source picker. Default: `[]`. */
-  ruleSourceOptions?: string[];
   /**
    * Whether the selected folder is written directly instead of filed as a
-   * request. For `true` the author field, the credentials opt-in and the
-   * access-rules section are not rendered, the admin-approval callout is
+   * request. For `true` the author field and the credentials opt-in are
+   * not rendered, the admin-approval callout is
    * dropped and `labels.directWriteNote` takes the credentials opt-in's place.
    * The host passes the publish flow's `isDirectWrite`. Default: `false`.
    */
   isDirectWrite?: boolean;
-  /** A finished sentence shown as an information callout when the host knows why a direct write is unavailable (a request is filed instead). Default: none. */
+  /** A finished sentence for when the host knows why a direct write is unavailable (a request is filed instead). It continues the text of the admin-approval callout while that callout shows. When another callout replaces it and submit is still possible (a retry, or a replace that is allowed) it is an information callout of its own; when submit is blocked it is hidden. Never rendered for a direct write. Default: none. */
   directUnavailableNote?: string;
-  /** Whether existing rules are currently being fetched for the selected folder. Default: `false`. */
-  isRulesLoading?: boolean;
-  /** Whether the most recent existing-rules fetch failed. Default: `false`. */
-  hasRulesLoadError?: boolean;
   /** Text overrides for all user-visible strings. */
   labels?: PublishPanelLabels;
   /** Typography class for the default summary title (unused when `renderSummary` or `resource.type` is passed). Default: `'dial-body-semi-text'`. */
@@ -261,7 +243,7 @@ export interface PublishPanelProps {
   styles?: PublishPanelStyles;
 }
 
-/** Scrollable body of the Publish flow: entity summary, destination row with callout, author, credentials and access rules, or the destination folder tree. */
+/** Scrollable body of the Publish flow: entity summary, destination row with callout, author and credentials, or the destination folder tree. */
 export const PublishPanel: FC<PublishPanelProps> = ({
   view = PublishPanelView.Main,
   onChangeFolderClick,
@@ -275,6 +257,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
   onPendingFolderPathChange,
   onCreateFolder,
   getDisabledReason,
+  canCreateFolderIn,
   expandedPaths,
   onExpandedPathsChange,
   loadingPaths,
@@ -289,11 +272,6 @@ export const PublishPanel: FC<PublishPanelProps> = ({
   onAuthorChange,
   publishCredentials = false,
   onPublishCredentialsChange,
-  rules = EMPTY_RULES,
-  onRulesChange,
-  ruleSourceOptions = EMPTY_RULE_SOURCE_OPTIONS,
-  isRulesLoading = false,
-  hasRulesLoadError = false,
   isDirectWrite = false,
   directUnavailableNote,
   labels = {},
@@ -307,7 +285,6 @@ export const PublishPanel: FC<PublishPanelProps> = ({
   const {
     colors,
     folderTree: folderTreeStyles,
-    accessRules: accessRulesStyles,
     dependencies: dependenciesStyles,
   } = stylesProp;
   const cssVars = {
@@ -349,7 +326,6 @@ export const PublishPanel: FC<PublishPanelProps> = ({
     createFolderDuplicateNameError,
     createFolderSameAsParentNameError,
     rootFolderLabel = 'Organization',
-    accessRulesLabels,
     dependenciesLabels,
     searchPlaceholder,
     clearSearchAriaLabel,
@@ -361,16 +337,11 @@ export const PublishPanel: FC<PublishPanelProps> = ({
     credentialsHint = 'Members will use this without signing in themselves. Your credential itself is never shown to them.',
   } = labels;
 
-  const [searchQuery, setSearchQuery] = useState('');
   /* The kit associates the field with its visible label through this id, so the label is real rather than an aria-label. */
   const authorFieldId = useId();
 
   const changeFolderButtonRef = useRef<HTMLButtonElement>(null);
   const folderViewRef = useRef<HTMLDivElement>(null);
-
-  const handleSearchChange = (value?: string) => {
-    setSearchQuery(value ?? '');
-  };
 
   /*
    * Switching views moves focus into the folder view, and leaving it hands
@@ -431,6 +402,60 @@ export const PublishPanel: FC<PublishPanelProps> = ({
     </span>
   );
 
+  const panelRoots = useMemo(
+    () => [
+      {
+        key: SINGLE_ROOT_KEY,
+        label: rootFolderLabel,
+        items: folderItems,
+        expandedPaths,
+        onExpandedPathsChange,
+        loadingPaths,
+      },
+    ],
+    [
+      rootFolderLabel,
+      folderItems,
+      expandedPaths,
+      onExpandedPathsChange,
+      loadingPaths,
+    ],
+  );
+  const folderPanelLabels = useMemo(
+    () => ({
+      searchPlaceholder,
+      clearSearchAriaLabel,
+      folderEmptyStateLabel,
+      addSiblingFolderLabel,
+      addChildFolderLabel,
+      cancelCreatingFolderLabel,
+      createFolderEmptyNameError,
+      createFolderInvalidNameError,
+      createFolderDuplicateNameError,
+      createFolderSameAsParentNameError,
+    }),
+    [
+      searchPlaceholder,
+      clearSearchAriaLabel,
+      folderEmptyStateLabel,
+      addSiblingFolderLabel,
+      addChildFolderLabel,
+      cancelCreatingFolderLabel,
+      createFolderEmptyNameError,
+      createFolderInvalidNameError,
+      createFolderDuplicateNameError,
+      createFolderSameAsParentNameError,
+    ],
+  );
+  const handlePendingDestinationChange = (
+    destination: PanelDestination | undefined,
+  ) => onPendingFolderPathChange(destination?.path);
+  const handleCreateFolder = (
+    _rootKey: string,
+    parentPath: string[],
+    name: string,
+  ) => onCreateFolder(parentPath, name);
+
   if (view === PublishPanelView.ChangeFolder) {
     return (
       <div
@@ -444,36 +469,24 @@ export const PublishPanel: FC<PublishPanelProps> = ({
         )}
         style={cssVars}
       >
-        <div role="search">
-          <Search
-            value={searchQuery}
-            onChange={handleSearchChange}
-            placeholder={searchPlaceholder}
-            clearLabel={clearSearchAriaLabel}
-            aria-label={searchPlaceholder}
-          />
-        </div>
-        <PublishFoldersTree
-          items={folderItems}
-          selectedPath={pendingFolderPath}
-          onSelectedPathChange={onPendingFolderPathChange}
-          onCreateFolder={onCreateFolder}
+        <FolderDestinationPanelBody
+          view={FolderDestinationView.ChangeFolder}
+          item={{ title: resource?.title ?? '' }}
+          roots={panelRoots}
+          destination={{
+            rootKey: SINGLE_ROOT_KEY,
+            path: selectedFolderPath ?? [],
+          }}
+          onDestinationChange={noop}
+          onChangeFolderClick={noop}
+          pendingDestination={toPanelDestination(pendingFolderPath)}
+          onPendingDestinationChange={handlePendingDestinationChange}
+          onCreateFolder={handleCreateFolder}
           getDisabledReason={getDisabledReason}
-          expandedPaths={expandedPaths}
-          onExpandedPathsChange={onExpandedPathsChange}
-          loadingPaths={loadingPaths}
-          searchQuery={searchQuery}
-          disabled={isSubmitting}
-          noResultsLabel={folderEmptyStateLabel}
-          addSiblingFolderLabel={addSiblingFolderLabel}
-          addChildFolderLabel={addChildFolderLabel}
-          cancelCreatingFolderLabel={cancelCreatingFolderLabel}
-          emptyFolderNameError={createFolderEmptyNameError}
-          invalidFolderNameError={createFolderInvalidNameError}
-          duplicateFolderNameError={createFolderDuplicateNameError}
-          sameAsParentFolderNameError={createFolderSameAsParentNameError}
-          rootLabel={rootFolderLabel}
-          styles={folderTreeStyles}
+          canCreateFolderIn={canCreateFolderIn}
+          isSubmitting={isSubmitting}
+          panelLabels={folderPanelLabels}
+          panelStyles={{ folderTree: folderTreeStyles }}
         />
       </div>
     );
@@ -557,7 +570,11 @@ export const PublishPanel: FC<PublishPanelProps> = ({
               type={NotificationType.SectionMessage}
               variant={NotificationVariant.Info}
               title={adminApprovalTitle}
-              message={adminApprovalMessage}
+              message={
+                directUnavailableNote == null
+                  ? adminApprovalMessage
+                  : `${adminApprovalMessage} ${directUnavailableNote}`
+              }
             />
           </div>
         )}
@@ -582,19 +599,22 @@ export const PublishPanel: FC<PublishPanelProps> = ({
             </div>
           )}
 
-        {/* Sits with the destination rather than in its own section: the
-            folder and the author together say what this publication is, and
-            the rules below say who may see it. An empty author is a valid
-            state, so nothing here can block submit. */}
-        {directUnavailableNote != null && !isDirectWrite && (
-          <div className="mt-4">
-            <Notification
-              type={NotificationType.SectionMessage}
-              variant={NotificationVariant.Info}
-              message={directUnavailableNote}
-            />
-          </div>
-        )}
+        {/* The host sentence continues the admin-approval callout's text in the same
+            block. When another callout replaces it and submit stays possible (a retry, or a
+            replace that is allowed), it stands alone; when submit is blocked it is hidden, since the
+            user has to change something first. */}
+        {directUnavailableNote != null &&
+          !isDirectWrite &&
+          derived.calloutKind !== PublishCalloutKind.Info &&
+          !derived.isSubmitDisabled && (
+            <div className="mt-4">
+              <Notification
+                type={NotificationType.SectionMessage}
+                variant={NotificationVariant.Info}
+                message={directUnavailableNote}
+              />
+            </div>
+          )}
 
         {onAuthorChange != null && !isDirectWrite && (
           <div className="mt-4">
@@ -634,25 +654,6 @@ export const PublishPanel: FC<PublishPanelProps> = ({
               isSelected={publishCredentials}
               onChange={onPublishCredentialsChange}
               disabled={isSubmitting}
-            />
-          </div>
-        )}
-
-        {/* Nested inside the destination-folder block, and tighter than the
-            inter-section gap, so the rules read as scoped to the selection
-            above rather than as an independent control. */}
-        {onRulesChange != null && !isDirectWrite && (
-          <div className="mt-4">
-            <PublishAccessRules
-              rules={rules}
-              onRulesChange={onRulesChange}
-              sourceOptions={ruleSourceOptions}
-              folderName={isFolderSelected ? folderName : undefined}
-              disabled={isSubmitting}
-              isLoading={isRulesLoading}
-              hasLoadError={hasRulesLoadError}
-              labels={accessRulesLabels}
-              styles={accessRulesStyles}
             />
           </div>
         )}

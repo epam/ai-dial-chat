@@ -1,24 +1,30 @@
-import { McpAppCanvasRenderer } from '@epam/ai-dial-attachment-canvas';
 import type { McpAppDisplayMode } from '@epam/ai-dial-attachment-canvas';
 import { buildCssVars } from '@epam/ai-dial-chat-shared';
 import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   ElementSize,
-  EllipsisTooltip,
   GhostIconButton,
   Spinner,
   mergeClasses,
   LiveRegion,
   LiveRegionElement,
 } from '@epam/ai-dial-ui-kit';
-import type { Implementation } from '@modelcontextprotocol/sdk/types.js';
 import {
   IconAlertTriangle,
   IconArrowsMaximize,
   IconRefresh,
 } from '@tabler/icons-react';
-import { FC, memo, useCallback, useEffect, useState } from 'react';
+import {
+  FC,
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { MCP_APPS_CLASS } from '../../constants/public-class-names';
 import { useMcpAppInlinePreview } from '../../hooks/useMcpAppInlinePreview/useMcpAppInlinePreview';
 import {
@@ -30,7 +36,27 @@ import {
   type McpAppToolCallSeed,
   type McpAppToolRef,
 } from '../../models/mcp-apps';
+import { RendererLoadBoundary } from '../RendererLoadBoundary/RendererLoadBoundary';
 import styles from './McpAppInlinePreview.module.scss';
+
+/*
+ * The renderer pulls in `@mcp-ui/client`, the MCP SDK and `zod`, which only a
+ * message with an MCP App needs. It comes from its own subpath: the host's
+ * entry already imports the package root statically, so an `import()` of the
+ * root would split nothing off.
+ */
+const loadMcpAppCanvasRenderer = async () => {
+  const module =
+    await import('@epam/ai-dial-attachment-canvas/mcp-app-renderer');
+  return { default: module.McpAppCanvasRenderer };
+};
+
+/*
+ * A `lazy()` reference keeps a rejected import forever, so a reload needs a
+ * new one; the preview creates it per load attempt, as `AttachmentCanvasBody`
+ * does for its own renderers.
+ */
+const createMcpAppCanvasRenderer = () => lazy(loadMcpAppCanvasRenderer);
 
 /** Props for the `McpAppInlinePreview` component. */
 export interface McpAppInlinePreviewProps {
@@ -57,10 +83,16 @@ export interface McpAppInlinePreviewProps {
   /** Accessible label of the spinner shown while the app loads. Defaults to `'Loading app'`. */
   loadingAriaLabel?: string;
   /**
+   * Called with the error when the renderer fails to load or throws while
+   * rendering, so the host can log it; the preview then shows
+   * `loadErrorLabel`.
+   */
+  onRendererError?: (error: Error) => void;
+  /**
    * Whether this message's MCP App is currently open in the full-width
-   * canvas. When `true`, the header stays (so the tool/app identity is still
-   * visible) but the body shows `openedInCanvasLabel` centered instead of
-   * mounting the app — only one live app instance exists at a time.
+   * canvas. When `true`, the header's actions stay but the body shows
+   * `openedInCanvasLabel` centered instead of mounting the app — only one
+   * live app instance exists at a time.
    */
   isOpenedInCanvas?: boolean;
   /** Message shown centered in the body when `isOpenedInCanvas` is `true`. */
@@ -84,20 +116,13 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
   actionsGroupAriaLabel = 'MCP app actions',
   loadErrorLabel,
   loadingAriaLabel = 'Loading app',
+  onRendererError,
   isOpenedInCanvas = false,
   openedInCanvasLabel,
   colors,
   typography,
 }) => {
-  const {
-    headerNameClassName = 'dial-tiny-lead-semi-text',
-    messageClassName = 'dial-body-text',
-  } = typography ?? {};
-  /* Populated once `ui/initialize` completes; reset per `cacheKey` — see mcp-app-trigger spec.md. */
-  const [appInfo, setAppInfo] = useState<Implementation | undefined>(undefined);
-  useEffect(() => {
-    setAppInfo(undefined);
-  }, [cacheKey]);
+  const { messageClassName = 'dial-body-text' } = typography ?? {};
 
   /* Maps an app's `ui/request-display-mode` to `onExpand` for 'fullscreen' — see mcp-app-trigger spec.md. */
   const handleRequestDisplayMode = useCallback(
@@ -115,7 +140,6 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
     '--mcpapp-preview-bg': colors?.previewBackground,
     '--mcpapp-preview-border': colors?.previewBorder,
     '--mcpapp-preview-header-border': colors?.previewHeaderBorder,
-    '--mcpapp-header-text': colors?.headerText,
     '--mcpapp-placeholder-text': colors?.placeholderText,
     '--mcpapp-error-icon': colors?.errorIcon,
     '--mcpapp-error-text': colors?.errorText,
@@ -130,14 +154,40 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
     handleRequestDisplayMode,
   );
 
+  /* Starts the renderer download while the resource is still being fetched. */
+  useEffect(() => {
+    loadMcpAppCanvasRenderer().catch(() => undefined);
+  }, []);
+
+  const McpAppCanvasRenderer = useMemo(createMcpAppCanvasRenderer, [attemptId]);
+  /* The attempt whose renderer failed to load; a reload starts a new one. */
+  const [failedRendererAttempt, setFailedRendererAttempt] = useState<
+    number | undefined
+  >(undefined);
+  const isRendererFailed = failedRendererAttempt === attemptId;
+  const handleRendererError = useCallback(
+    (error: Error) => {
+      setFailedRendererAttempt(attemptId);
+      onRendererError?.(error);
+    },
+    [attemptId, onRendererError],
+  );
+
   if (status === McpAppInlinePreviewStatus.Unavailable) {
     return null;
   }
 
+  const isError =
+    status === McpAppInlinePreviewStatus.Error || isRendererFailed;
   let statusText = '';
   if (isOpenedInCanvas) statusText = openedInCanvasLabel;
-  else if (status === McpAppInlinePreviewStatus.Error)
-    statusText = loadErrorLabel;
+  else if (isError) statusText = loadErrorLabel;
+
+  const spinner = (
+    <div className="absolute inset-0 flex items-center justify-center">
+      <Spinner ariaLabel={loadingAriaLabel} />
+    </div>
+  );
 
   return (
     <div
@@ -156,27 +206,10 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
       <div
         className={mergeClasses(
           styles.previewHeader,
-          'flex min-h-10 items-center justify-between gap-2 border-b px-4 py-2',
+          'flex min-h-10 items-center justify-end gap-2 border-b px-4 py-2',
           MCP_APPS_CLASS.previewHeader,
         )}
       >
-        <EllipsisTooltip
-          text={
-            appInfo != null ? (
-              <>
-                <span className={headerNameClassName}>{match.mcpToolName}</span>
-                <span
-                  aria-hidden
-                  className="mx-1.5 inline-block h-3 w-0 border-s border-current align-middle"
-                />
-                <span className={headerNameClassName}>{appInfo.name}</span>
-              </>
-            ) : (
-              <span className={headerNameClassName}>{match.mcpToolName}</span>
-            )
-          }
-          className={styles.headerText}
-        />
         <div
           role="toolbar"
           aria-label={actionsGroupAriaLabel}
@@ -230,12 +263,8 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
           </div>
         ) : (
           <>
-            {status === McpAppInlinePreviewStatus.Loading && (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <Spinner ariaLabel={loadingAriaLabel} />
-              </div>
-            )}
-            {status === McpAppInlinePreviewStatus.Error && (
+            {status === McpAppInlinePreviewStatus.Loading && spinner}
+            {isError && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4">
                 <IconAlertTriangle
                   size={40}
@@ -255,15 +284,22 @@ const McpAppInlinePreviewBase: FC<McpAppInlinePreviewProps> = ({
                 </p>
               </div>
             )}
-            {status === McpAppInlinePreviewStatus.Ready && content && (
-              <McpAppCanvasRenderer
+            {status === McpAppInlinePreviewStatus.Ready &&
+              content &&
+              !isRendererFailed && (
                 /* Remounts on reload so a prior error doesn't stick — see `openspec/changes/archive/2026-09-30-mcp-apps-support/design.md` D23. */
-                key={attemptId}
-                content={content}
-                errorLabel={loadErrorLabel}
-                onAppInfo={setAppInfo}
-              />
-            )}
+                <RendererLoadBoundary
+                  key={attemptId}
+                  onError={handleRendererError}
+                >
+                  <Suspense fallback={spinner}>
+                    <McpAppCanvasRenderer
+                      content={content}
+                      errorLabel={loadErrorLabel}
+                    />
+                  </Suspense>
+                </RendererLoadBoundary>
+              )}
           </>
         )}
       </div>

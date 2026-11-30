@@ -32,10 +32,13 @@ import {
   CATALOG_TYPE_BY_DEPENDENCY,
   DIAL_TYPE_BY_DEPENDENCY,
   ApplicationPublishPreparationService,
+  createEmptyDependencyPlan,
+  selectApplicationsToCopy,
   type ApplicationDependencyPlan,
 } from './application-publish-preparation.service';
 import { CatalogEntityType } from './dto/catalog-entity-params.dto';
 import type { CopyCatalogEntityToOrgUnitDto } from './dto/copy-catalog-entity-to-org-unit.dto';
+import { createFolderReferenceNeedsRequest } from './dto/org-unit-copy-error.dto';
 import { createTargetExistsConflict } from './dto/publish-conflict.dto';
 import {
   getPublishedIconTargetUrl,
@@ -237,6 +240,7 @@ export class OrgUnitCopyService {
    * @throws {BadRequestException} When the entity type has no org-unit copy, or `entityId` is not a full id where one is required
    * @throws {ForbiddenException} When the entity is not in the caller's own bucket or Core refuses the write
    * @throws {ConflictException} When the target already exists, or Core refuses the copy as a conflict
+   * @throws {UnprocessableEntityException} When an application refers to a folder of files and the caller is not a DIAL admin
    */
   async copyIntoOrgUnit(
     userSub: string,
@@ -306,6 +310,42 @@ export class OrgUnitCopyService {
   }
 
   /**
+   * Whether the direct write must be refused because the application, or an
+   * application dependency to be copied, refers to a folder of files and the
+   * caller is not a DIAL admin. Asks for admin rights once, and only when
+   * there is something to refuse.
+   * @param userSub - caller's session subject
+   * @param accessToken - caller's bearer token
+   * @param plan - the application's dependency plan
+   * @throws {Error} When the dependencies of a dependency to be copied cannot be read
+   */
+  private async refusesFolderReference(
+    userSub: string,
+    accessToken: string,
+    plan: ApplicationDependencyPlan,
+  ): Promise<boolean> {
+    if (
+      !plan.hasFolderReference &&
+      selectApplicationsToCopy(plan).length === 0
+    ) {
+      return false;
+    }
+    const isDialAdmin = await this.orgUnitsService.isDialAdmin(
+      userSub,
+      accessToken,
+    );
+    if (isDialAdmin !== false) return false;
+    return (
+      plan.hasFolderReference ||
+      (await this.preparation.hasFolderInCopiedApplications(
+        userSub,
+        accessToken,
+        plan,
+      ))
+    );
+  }
+
+  /**
    * Copies an application together with its first-level private dependencies
    * and icon: rights check, icon, staging copy, each missing dependency, the
    * staging copy to the target, and the staging copy's deletion. An
@@ -314,6 +354,7 @@ export class OrgUnitCopyService {
    * @param params - the caller, the own source and the destination of the application
    * @returns the dependencies this call copied, for cache clearing
    * @throws {ForbiddenException} When the caller may not write a namespace the write needs
+   * @throws {UnprocessableEntityException} `folderReferenceNeedsRequest` when the application, or an application dependency to be copied, refers to a folder of files and the caller is not a DIAL admin
    */
   private async copyApplication(
     params: CopyApplicationParams,
@@ -324,15 +365,19 @@ export class OrgUnitCopyService {
     const entityId = toDialResourceUrl(DialResourceType.Applications, source);
     const headers = getBearerAuthHeaders(accessToken);
     const leaf = targetName;
-    const plan = (await this.preparation.plan(
-      userSub,
-      accessToken,
-      userBucket,
-      entityId,
-      folderPath,
-      leaf,
-      true,
-    )) ?? { dependencies: [], toCopy: [], targets: new Map() };
+    const plan =
+      (await this.preparation.plan(
+        userSub,
+        accessToken,
+        userBucket,
+        entityId,
+        folderPath,
+        leaf,
+        true,
+      )) ?? createEmptyDependencyPlan();
+    if (await this.refusesFolderReference(userSub, accessToken, plan)) {
+      throw createFolderReferenceNeedsRequest();
+    }
     const iconUrl = await readPublishableApplicationIconUrl(
       this.dialClient.client,
       accessToken,

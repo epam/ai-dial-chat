@@ -1,7 +1,6 @@
 import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type {
   FolderDestination,
-  PublicationRule,
   PublishDependenciesLabels,
   PublishDependency,
   PublishFolderNode,
@@ -13,18 +12,28 @@ import type {
 import { DropdownItem, TabModel } from '@epam/ai-dial-ui-kit';
 import type { ReactNode } from 'react';
 import type { ListViewColumnVisibility } from '../components/ListView/columns';
+import type {
+  CatalogFolderRoot,
+  CatalogFolderSelection,
+} from '../types/catalog-folders';
 import type { CatalogSortKey } from '../types/sort';
 import type { CredentialsLevel } from '../types/toolset-auth';
 import type { CatalogViewMode } from '../types/view-mode';
+import type { CatalogCardRenderProps } from './card-props';
+import type { CatalogFolderLabels } from './catalog-folders';
 import type { CatalogItem } from './catalog-item';
 import type { CatalogStyles } from './catalog-styles';
+import type {
+  CatalogAboutFooterRenderProps,
+  CatalogDetailsIdentityRenderProps,
+} from './details-slots';
 import type {
   CatalogContentFilePreview,
   CatalogContentFileTreeRenderProps,
   CatalogItemDetailsFetchResult,
 } from './item-details-data';
 import type { ItemDetailsTexts } from './item-details-props';
-import type { BrowseSettingsSheetLabels } from './toolbar-props';
+import type { BrowseSettingsSheetLabels, ToolbarProps } from './toolbar-props';
 
 /**
  * Live search/filter/tab state passed to `CatalogProps.renderEmptyState` when
@@ -37,8 +46,8 @@ export interface CatalogEmptyStateContext {
   activeTab: string;
   /** Whether at least one Topics filter value is currently selected. */
   hasTopicFilters: boolean;
-  /** Current state of the "My Apps" filter toggle. */
-  isMyAppsActive: boolean;
+  /** Current folder selection; `{ path: [] }` for All entities. */
+  folderSelection: CatalogFolderSelection;
 }
 
 /** Text labels used by the `Catalog` surface. */
@@ -49,7 +58,7 @@ export interface CatalogTitles {
   createLabel?: string;
   /** Favorites section heading. Default: 'Your Favorites'. */
   favoritesTitle?: string;
-  /** Browse section heading. Default: 'Browse'. */
+  /** Browse section heading while All entities is selected, and the first breadcrumb segment. An empty string also falls back to the default. Default: 'All entities'. */
   browseTitle?: string;
   /** Search input placeholder. Default: 'Search models, tools, agents…'. */
   searchPlaceholder?: string;
@@ -65,14 +74,15 @@ export interface CatalogTitles {
   /** Secondary line under `emptyTitle`, or a function of the active tab returning it. Omitted when not set. */
   emptyDescription?: string | ((activeTab: string) => string);
   /**
-   * Returns the empty-state heading shown while the "My Apps" filter is on, no
-   * search or topic filter is applied and the active tab has nothing to show.
+   * Returns the empty-state heading shown while the Personal folder is
+   * selected, no search or topic filter is applied and the active tab has
+   * nothing to show.
    * Default: () => 'No personal items yet'.
    */
   myAppsEmptyTitle?: (activeTab: string) => string;
-  /** Secondary line of the "My Apps" empty state. Default: "Create your first one, it'll show up right here.". */
+  /** Secondary line of the Personal folder empty state. Default: "Create your first one, it'll show up right here.". */
   myAppsEmptyDescription?: string;
-  /** The sort control's own name, prepended to its accessible name. Default: 'Sort'. */
+  /** Accessible name and tooltip of the icon-only sort button. Default: 'Sort'. */
   sortLabel?: string;
   /** Label for the "Recently Updated" sort option. Default: 'Recently Updated'. */
   sortRecentlyUpdatedLabel?: string;
@@ -103,12 +113,18 @@ export interface CatalogTitles {
    * Toolset → 'Toolsets', Skill → 'Skills', Prompt → 'Prompts'.
    */
   tabLabels?: Partial<Record<CatalogEntityType, string>>;
-  /** Label for the filter button when nothing is filtered. Default: 'From'. */
-  filterFromLabel?: string;
-  /** Label for the "My Apps" filter checkbox. Default: 'My'. */
-  filterMyAppsLabel?: string;
   /** Label for the Topics section inside the filter dropdown. Default: 'Topics'. */
   filterTopicsLabel?: string;
+  /** Accessible name and tooltip of the icon-only topic filter trigger. Default: 'Filter by topic'. */
+  filterLabel?: string;
+  /** Text of the buttons that clear every topic. Default: 'Clear all'. */
+  filterClearAllLabel?: string;
+  /** Accessible name of the applied-topic tag group. Default: 'Applied topics'. */
+  appliedTopicsLabel?: string;
+  /** Returns the accessible name of a tag's remove button. Default: `` (topic) => `Remove ${topic}` ``. */
+  formatRemoveTopicLabel?: (topic: string) => string;
+  /** Text of the folder navigation, merged field by field over `DEFAULT_CATALOG_FOLDER_LABELS`; `browseTitle` also sets `allEntities`. */
+  folders?: Partial<CatalogFolderLabels>;
   /** Placeholder and accessible name of the Create menu's search field. Default: 'Search'. */
   createSearchPlaceholder?: string;
   /** Accessible name of the Create menu search field's clear button. Default: 'Clear search'. */
@@ -178,6 +194,42 @@ export interface CatalogProps {
    * is not rendered alongside it — include it in the supplied node if needed.
    */
   browseHeaderRenderer?: ReactNode;
+  /**
+   * Renders the Browse toolbar (heading, search, view toggle, sort and
+   * filters) in place of the built-in one, so a host can give it its own
+   * design. It is called on every render with the props the built-in
+   * `Toolbar` would receive; `Catalog` keeps owning the state behind them
+   * (query, view mode, sort, topic and "My" filters), so the host only reads
+   * values and calls the `on*Change` callbacks.
+   *
+   * The result is placed inside the same wrapper as the built-in toolbar,
+   * above the entity-type tabs. The host takes over what `Toolbar` normally
+   * provides: attach `searchInputRef` to its search `<input>` (the
+   * "Scroll to top" control focuses it), call `onViewModeIntent` when the
+   * view toggle is about to be used, choose its own layout below the phone
+   * breakpoint, and add `CATALOG_CLASS.toolbar` if it wants to keep that
+   * public selector. When omitted, the built-in toolbar renders and nothing
+   * changes.
+   */
+  renderToolbar?: (props: ToolbarProps) => ReactNode;
+  /**
+   * Draws each card of the Browse grid in place of the built-in `Card`, so a
+   * host can give cards its own design. It is called for every visible cell
+   * with the item, the search query, whether it is selected, the read-only
+   * flag, the active tab and an `onClick` that opens the item as the built-in
+   * card does. The grid keeps owning the cell, its size and the
+   * virtualization: draw within `cardHeight`, and keep this function stable
+   * (memoized), because the rows are memoized on it. It does not affect the
+   * list view or the Favorites strip. When omitted, the built-in cards render
+   * and nothing changes.
+   */
+  renderCard?: (props: CatalogCardRenderProps) => ReactNode;
+  /**
+   * Height in px of each card in the Browse grid; the grid positions and
+   * virtualizes its rows from it. Set it together with `renderCard` to the real
+   * height of the host's cards. Default: 248, the built-in card's height.
+   */
+  cardHeight?: number;
   /** Whether catalog data is loading (reserved for future loading state). */
   isLoading?: boolean;
   /** Error to display if data loading failed (reserved for future error state). */
@@ -262,6 +314,8 @@ export interface CatalogProps {
   getPublishDisabledReason?: (
     destination: FolderDestination,
   ) => string | undefined;
+  /** Whether a new folder may be created inside a publish destination (`rootKey` is `''`); forwarded to the panel's tree as `canCreateFolderIn`. Without it creation follows `getPublishDisabledReason` only. */
+  canCreatePublishFolderIn?: (destination: FolderDestination) => boolean;
   /** Resolves whether the current user can publish to a given folder path. */
   hasPublishWriteAccess?: (folderPath: string[]) => boolean;
   /**
@@ -271,15 +325,13 @@ export interface CatalogProps {
    */
   publishDefaultAuthor?: string;
   /**
-   * Called with the destination folder path, current access rules, trimmed
-   * display author, and the credentials opt-in when the user confirms
-   * publish/update. The fifth argument is additive — a callback declaring only
-   * the first four parameters stays assignable.
+   * Called with the destination folder path, trimmed display author, and the
+   * credentials opt-in when the user confirms publish/update. A callback
+   * declaring only the first three parameters stays assignable.
    */
   onPublish?: (
     item: CatalogItem,
     folderPath: string[],
-    rules: PublicationRule[],
     author: string,
     publishCredentials: boolean,
   ) => Promise<void>;
@@ -306,20 +358,6 @@ export interface CatalogProps {
    */
   hidePublishAuthor?: boolean;
   /**
-   * Hides the access-rules section in the publish panel. Set it when access
-   * is managed elsewhere; the publish callback then receives the rules
-   * resolved by `onFetchExistingRules`, or an empty list. Default: `false`.
-   */
-  hidePublishAccessRules?: boolean;
-  /** Options offered in the access-rules editor's source picker. Defaults to `[]` when absent. */
-  ruleSourceOptions?: string[];
-  /**
-   * Resolves the access rules already configured for a destination folder,
-   * called whenever the selected folder changes. The result fully replaces
-   * the rules editor's contents. Omit to skip pre-filling entirely.
-   */
-  onFetchExistingRules?: (folderPath: string[]) => Promise<PublicationRule[]>;
-  /**
    * Resolves whether another resource already holds the published path of
    * `item` in a destination folder, called when the selected folder changes
    * and when the item's version changes. A taken target shows a warning and
@@ -344,7 +382,7 @@ export interface CatalogProps {
    * settles. A failed read leaves the list empty, so direct is offered and the
    * server's namespace check is the backstop. Together with `onPublishDirectly` it selects the
    * direct path; omit either and a request is always filed. For a direct
-   * folder the panel hides the access rules, author and credentials controls.
+   * folder the panel hides the author and credentials controls.
    */
   canPublishDirectlyTo?: (
     item: CatalogItem,
@@ -422,6 +460,26 @@ export interface CatalogProps {
   renderContentFileTree?: (
     props: CatalogContentFileTreeRenderProps,
   ) => ReactNode;
+  /**
+   * Draws the details panel's identity block (icon, caption, name, version,
+   * featured chip, status badge and folder path) in place of the built-in one,
+   * so a host can give it its own design, e.g. a provider and a topic above
+   * the name. The action row below stays the panel's own. The slot receives
+   * the item plus the panel's `statusBadge` and folder-path `footer` nodes to
+   * place. Omitted, the built-in block renders. Forwarded to
+   * `DetailsPanel.renderDetailsIdentity`.
+   */
+  renderDetailsIdentity?: (
+    props: CatalogDetailsIdentityRenderProps,
+  ) => ReactNode;
+  /**
+   * Draws the footer of the details panel's About tab, under the description,
+   * in place of the built-in topic tags, e.g. capability tags. Return `null`
+   * to show nothing; the tab is empty when the item has no description and the
+   * slot returns nothing. Omitted, the topic tags render. Forwarded to
+   * `DetailsPanel.renderAboutFooter`.
+   */
+  renderAboutFooter?: (props: CatalogAboutFooterRenderProps) => ReactNode;
   /**
    * Called immediately when the "Delete" button in the details panel is
    * clicked, with no confirmation step. Shown only when the item's `isMyApp`
@@ -603,20 +661,22 @@ export interface CatalogProps {
   /** Called when the user changes the sort option; required to control `sortKey`. */
   onSortChange?: (key: CatalogSortKey) => void;
   /**
-   * Externally-controlled set of active "From" topic filter values. When
+   * Externally-controlled set of active topic filter values. When
    * omitted, `Catalog` manages its own filter state internally, defaulting to
    * an empty set (no topics filtered).
    */
   filterTopics?: Set<string>;
   /** Called when the user applies a new topic filter selection; required to control `filterTopics`. */
   onFilterTopicsChange?: (topics: Set<string>) => void;
+  /** Folder roots listed under All entities, in display order. Default: `DEFAULT_CATALOG_FOLDER_ROOTS`. */
+  folderRoots?: CatalogFolderRoot[];
   /**
-   * Externally-controlled "My Apps" filter toggle. When omitted, `Catalog`
-   * manages its own state internally, defaulting to `false`.
+   * Externally-controlled folder selection. When omitted, `Catalog` manages
+   * its own state internally, defaulting to All entities (`{ path: [] }`).
    */
-  isMyAppsActive?: boolean;
-  /** Called when the user toggles the "My Apps" filter; required to control `isMyAppsActive`. */
-  onMyAppsActiveChange?: (isActive: boolean) => void;
+  folderSelection?: CatalogFolderSelection;
+  /** Called when the user picks a folder; required to control `folderSelection`. */
+  onFolderSelectionChange?: (selection: CatalogFolderSelection) => void;
   /**
    * Externally-controlled active entity-type tab id. When omitted, `Catalog`
    * manages its own tab state internally, defaulting to the first tab

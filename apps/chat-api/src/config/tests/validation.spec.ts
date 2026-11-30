@@ -590,25 +590,6 @@ describe('validate', () => {
     });
   });
 
-  it('parses publication filter sources up to 200 characters', () => {
-    const source = 'a'.repeat(200);
-    const config = validate({
-      ...baseConfig,
-      PUBLICATION_FILTER_SOURCES: `${source}, role`,
-    });
-
-    expect(config.PUBLICATION_FILTER_SOURCES).toEqual([source, 'role']);
-  });
-
-  it('fails fast when a publication filter source exceeds 200 characters', () => {
-    expect(() =>
-      validate({
-        ...baseConfig,
-        PUBLICATION_FILTER_SOURCES: 'a'.repeat(201),
-      }),
-    ).toThrow(/Environment validation failed/);
-  });
-
   describe('content locales', () => {
     it('accepts a comma-separated list of BCP-47 tags', () => {
       expect(
@@ -755,6 +736,15 @@ describe('validate', () => {
         }),
       ).toThrow(/PROJECT_CONTEXT_ALLOWED_EXTENSIONS/);
     });
+
+    it.each(['PROJECT_CONTEXT_MAX_FILES', 'PROJECT_ARCHIVE_READ_MAX_BYTES'])(
+      'rejects invalid %s at startup',
+      (key) => {
+        for (const value of ['0', '-1', '1.5', 'invalid']) {
+          expect(() => validate({ ...baseConfig, [key]: value })).toThrow(key);
+        }
+      },
+    );
 
     it('accepts custom byte limits', () => {
       const config = validate({

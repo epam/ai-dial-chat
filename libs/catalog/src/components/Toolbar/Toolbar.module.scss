@@ -2,10 +2,6 @@
   background: var(--cat-bg, var(--bg-layer-base, #f5f7fa));
 }
 
-.divider {
-  background: var(--cat-browse-divider, var(--stroke-secondary, #d1dbea));
-}
-
 .settingsDot {
   background: var(--cat-browse-settings-dot, var(--bg-control-accent, #1d4ed8));
 }
@@ -16,4 +12,8 @@
  * `.dial-kit-input` height regardless of stylesheet order. */
 .searchField.searchField {
   height: 48px;
+}
+
+.folderCount {
+  color: var(--cat-toolbar-count, var(--text-secondary, #57647a));
 }
