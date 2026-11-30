@@ -107,6 +107,13 @@ interface CopiedDependency {
   targetUrl: string;
 }
 
+/** One Core resource copy with the caller's headers and the call's log context already bound. */
+type ResourceTransfer = (
+  type: DialResourceType,
+  from: DialResourceLocation,
+  to: DialResourceLocation,
+) => Promise<void>;
+
 /** What {@link OrgUnitCopyService} needs to copy one application with its dependencies. */
 interface CopyApplicationParams {
   userSub: string;
@@ -119,6 +126,22 @@ interface CopyApplicationParams {
   targetName: string;
   context: string;
 }
+
+/**
+ * The dependency scope of one application copy. The caller may name the
+ * application by its bare name; the dependency resolver needs the full id.
+ * @param params - the caller, the own source and the destination of the application
+ */
+const toApplicationCopyScope = (
+  params: CopyApplicationParams,
+): ApplicationPublicationScope => ({
+  userSub: params.userSub,
+  accessToken: params.accessToken,
+  bucket: params.userBucket,
+  entityId: toDialResourceUrl(DialResourceType.Applications, params.source),
+  folderPath: params.folderPath,
+  targetResourceName: params.targetName,
+});
 
 /** Message of the copy endpoint's `409` for a target that already exists; unchanged by the added code. */
 const COPY_TARGET_EXISTS_MESSAGE = 'Target resource already exists';
@@ -360,48 +383,19 @@ export class OrgUnitCopyService {
   private async copyApplication(
     params: CopyApplicationParams,
   ): Promise<CopiedDependency[]> {
-    const { userSub, userBucket, accessToken, folderPath } = params;
-    const { source, destination, targetName, context } = params;
-    /* The caller may name the application by its bare name; the dependency resolver needs the full id. */
-    const entityId = toDialResourceUrl(DialResourceType.Applications, source);
+    const { userSub, accessToken, folderPath } = params;
+    const { source, destination, targetName: leaf, context } = params;
     const headers = getBearerAuthHeaders(accessToken);
-    const leaf = targetName;
-    const scope: ApplicationPublicationScope = {
-      userSub,
-      accessToken,
-      bucket: userBucket,
-      entityId,
-      folderPath,
-      targetResourceName: leaf,
-    };
-    const plan =
-      (await this.preparation.plan(scope, true)) ?? createEmptyDependencyPlan();
-    if (await this.refusesFolderReference(userSub, accessToken, plan)) {
-      throw createFolderReferenceNeedsRequest();
-    }
+    const scope = toApplicationCopyScope(params);
+    const plan = await this.planCopy(scope);
     const iconUrl = await readPublishableApplicationIconUrl(
       this.dialClient.client,
       accessToken,
-      entityId,
+      scope.entityId,
       this.logger,
       'copying',
     );
-    const transfer = (
-      type: DialResourceType,
-      from: DialResourceLocation,
-      to: DialResourceLocation,
-    ) =>
-      transferDialResource({
-        client: this.dialClient.client,
-        operation: 'copyResource',
-        type,
-        headers,
-        source: from,
-        destination: to,
-        context,
-        logger: this.logger,
-      });
-
+    const transfer = this.createTransfer(headers, context);
     const transferToTarget = (from: DialResourceLocation) =>
       this.copyToTarget(
         DialResourceType.Applications,
@@ -416,6 +410,97 @@ export class OrgUnitCopyService {
       return [];
     }
 
+    const mayWriteFiles = await this.assertCopyWritable(
+      params,
+      plan,
+      iconUrl,
+      headers,
+    );
+    const stagedIcon =
+      iconUrl == null
+        ? undefined
+        : await this.copyIcon(
+            iconUrl,
+            mayWriteFiles,
+            folderPath,
+            leaf,
+            headers,
+            transfer,
+          );
+    const copy = await this.preparation.stage(scope, plan, stagedIcon);
+    const copied: CopiedDependency[] = [];
+    try {
+      await this.copyPlannedDependencies(plan, transfer, headers, copied);
+      await transferToTarget(copy.resource);
+    } catch (err) {
+      await this.invalidateDependencies(userSub, copied, context);
+      throw err;
+    } finally {
+      await this.preparation.deleteCopy(userSub, accessToken, copy);
+    }
+    return copied;
+  }
+
+  /**
+   * A Core resource copy bound to the caller's headers and the call's log context.
+   * @param headers - the caller's bearer headers
+   * @param context - what the call is doing, for the log
+   */
+  private createTransfer(
+    headers: ReturnType<typeof getBearerAuthHeaders>,
+    context: string,
+  ): ResourceTransfer {
+    return (type, from, to) =>
+      transferDialResource({
+        client: this.dialClient.client,
+        operation: 'copyResource',
+        type,
+        headers,
+        source: from,
+        destination: to,
+        context,
+        logger: this.logger,
+      });
+  }
+
+  /**
+   * Plans the application's dependencies strictly and refuses a folder
+   * reference the caller may not write directly.
+   * @param scope - the caller and the application to copy
+   * @throws {UnprocessableEntityException} `folderReferenceNeedsRequest` when the caller is not a DIAL admin and a folder of files is referenced
+   */
+  private async planCopy(
+    scope: ApplicationPublicationScope,
+  ): Promise<ApplicationDependencyPlan> {
+    const plan =
+      (await this.preparation.plan(scope, true)) ?? createEmptyDependencyPlan();
+    if (
+      await this.refusesFolderReference(scope.userSub, scope.accessToken, plan)
+    ) {
+      throw createFolderReferenceNeedsRequest();
+    }
+    return plan;
+  }
+
+  /**
+   * Refuses a target that already exists, then a caller without `write` in
+   * the unit on a namespace the copy needs. `files` is not required: without
+   * it the icon is dropped.
+   * @param params - the caller and the destination of the application
+   * @param plan - the application's dependency plan
+   * @param iconUrl - the application's own icon, when it has one
+   * @param headers - the caller's bearer headers
+   * @returns whether the caller may write `files` in the unit
+   * @throws {ConflictException} With the taken-target code when the target exists
+   * @throws {ForbiddenException} When the caller may not write a namespace the write needs
+   */
+  private async assertCopyWritable(
+    params: CopyApplicationParams,
+    plan: ApplicationDependencyPlan,
+    iconUrl: string | undefined,
+    headers: ReturnType<typeof getBearerAuthHeaders>,
+  ): Promise<boolean> {
+    const { userSub, accessToken, folderPath, destination } = params;
     if (
       await resourceExists(
         this.dialClient.client,
@@ -445,56 +530,49 @@ export class OrgUnitCopyService {
         `Write access in this org unit is missing for: ${missingRequired.join(', ')}`,
       );
     }
-    const mayWriteFiles = !(missing ?? []).includes(DialResourceType.Files);
+    return !(missing ?? []).includes(DialResourceType.Files);
+  }
 
-    const stagedIcon =
-      iconUrl == null
-        ? undefined
-        : await this.copyIcon(
-            iconUrl,
-            mayWriteFiles,
-            folderPath,
-            leaf,
-            headers,
-            transfer,
-          );
-    const copy = await this.preparation.stage(scope, plan, stagedIcon);
-    const copied: CopiedDependency[] = [];
-    try {
-      for (const planned of plan.toCopy) {
-        const type = DIAL_TYPE_BY_DEPENDENCY[planned.dependency.type];
-        if (type == null) continue;
-        try {
-          await transfer(
-            type,
-            parseDialResourceUrl(planned.sourceUrl),
-            parseDialResourceUrl(planned.targetUrl),
-          );
-          copied.push({
-            dependency: planned.dependency,
-            targetUrl: planned.targetUrl,
-          });
-        } catch (err) {
-          /* The target appeared since the plan was made: reuse it, as the plan does for an existing one. A conflict with nothing at the target is not that. */
-          if (!(err instanceof ConflictException)) throw err;
-          const { bucket, path } = parseDialResourceUrl(planned.targetUrl);
-          const isPresent = await resourceExists(
-            this.dialClient.client,
-            type,
-            { bucket, path },
-            headers,
-          );
-          if (!isPresent) throw err;
-        }
+  /**
+   * Copies each planned dependency to its target, reusing a target that
+   * appeared since the plan was made.
+   * @param plan - the application's dependency plan
+   * @param transfer - the copy call
+   * @param headers - the caller's bearer headers
+   * @param copied - receives each dependency as soon as it is copied, so a later failure still knows what to invalidate
+   */
+  private async copyPlannedDependencies(
+    plan: ApplicationDependencyPlan,
+    transfer: ResourceTransfer,
+    headers: ReturnType<typeof getBearerAuthHeaders>,
+    copied: CopiedDependency[],
+  ): Promise<void> {
+    for (const planned of plan.toCopy) {
+      const type = DIAL_TYPE_BY_DEPENDENCY[planned.dependency.type];
+      if (type == null) continue;
+      try {
+        await transfer(
+          type,
+          parseDialResourceUrl(planned.sourceUrl),
+          parseDialResourceUrl(planned.targetUrl),
+        );
+        copied.push({
+          dependency: planned.dependency,
+          targetUrl: planned.targetUrl,
+        });
+      } catch (err) {
+        /* The target appeared since the plan was made: reuse it, as the plan does for an existing one. A conflict with nothing at the target is not that. */
+        if (!(err instanceof ConflictException)) throw err;
+        const { bucket, path } = parseDialResourceUrl(planned.targetUrl);
+        const isPresent = await resourceExists(
+          this.dialClient.client,
+          type,
+          { bucket, path },
+          headers,
+        );
+        if (!isPresent) throw err;
       }
-      await transferToTarget(copy.resource);
-    } catch (err) {
-      await this.invalidateDependencies(userSub, copied, context);
-      throw err;
-    } finally {
-      await this.preparation.deleteCopy(userSub, accessToken, copy);
     }
-    return copied;
   }
 
   /**
@@ -560,11 +638,7 @@ export class OrgUnitCopyService {
     folderPath: string,
     leaf: string,
     headers: ReturnType<typeof getBearerAuthHeaders>,
-    transfer: (
-      type: DialResourceType,
-      from: DialResourceLocation,
-      to: DialResourceLocation,
-    ) => Promise<void>,
+    transfer: ResourceTransfer,
   ): Promise<string | null> {
     if (!mayWriteFiles) return null;
     const targetUrl = getPublishedIconTargetUrl(folderPath, leaf, iconUrl);

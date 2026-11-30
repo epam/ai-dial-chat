@@ -54,16 +54,16 @@ Per-slice verification (named "standard checks" below). Run tests from `C:\` (up
   - the 2 `toHaveBeenCalledWith` lists and 7 index reads in `apps/chat-api/src/publish/tests/org-unit-copy.service.spec.ts` (`mock.calls[0][0].entityId`, `mock.calls[0][1]` for `isStrict`, `mock.calls[0][2]` for `stage`'s `iconUrl`);
   - the `prepare` expectations in `apps/chat-api/src/publish/tests/publish.service.spec.ts`.
 - [x] 4.6 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/application-publish-preparation.service.spec.ts apps/chat-api/src/publish/tests/org-unit-copy.service.spec.ts apps/chat-api/src/publish/tests/publish.service.spec.ts apps/chat-api/src/publish/tests/dependencies/org-unit-copy-contract.spec.ts apps/chat-api/src/publish/tests/dependencies/core-publication-contract.spec.ts`.
-- [ ] 4.7 Commit: `refactor(chat-api): share one application publication scope between publish and org-unit copy`.
+- [x] 4.7 Commit: `refactor(chat-api): share one application publication scope between publish and org-unit copy`.
 
 ## 5. Slice 5 — `copyApplication` as ordered stages
 
-- [ ] 5.1 In `apps/chat-api/src/publish/org-unit-copy.service.ts`, extract these stages from design D6, keeping the call order:
+- [x] 5.1 In `apps/chat-api/src/publish/org-unit-copy.service.ts`, extract these stages from design D6, keeping the call order:
   - `planCopy(scope)` (the plan and `refusesFolderReference`);
   - `assertCopyWritable(...)` (`resourceExists`, then `findMissingWriteNamespaces`, returning `mayWriteFiles`);
   - `copyPlannedDependencies(plan, transfer, headers)` (keeping the conflict-then-exists reuse).
-- [ ] 5.2 Keep the `try`/`catch`/`finally` (invalidate copied dependencies, `deleteCopy`) in `copyApplication`. Make sure `copyApplication` is at most 60 lines.
-- [ ] 5.3 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/org-unit-copy.service.spec.ts apps/chat-api/src/publish/tests/org-unit-copy.controller.spec.ts apps/chat-api/src/publish/tests/dependencies/org-unit-copy-contract.spec.ts`. Confirm that the diff of every spec file is empty.
+- [x] 5.2 Keep the `try`/`catch`/`finally` (invalidate copied dependencies, `deleteCopy`) in `copyApplication`. Make sure `copyApplication` is at most 60 lines.
+- [x] 5.3 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/org-unit-copy.service.spec.ts apps/chat-api/src/publish/tests/org-unit-copy.controller.spec.ts apps/chat-api/src/publish/tests/dependencies/org-unit-copy-contract.spec.ts`. Confirm that the diff of every spec file is empty.
 - [ ] 5.4 Commit: `refactor(chat-api): split org-unit application copy into stages`.
 
 ## 6. Close-out
