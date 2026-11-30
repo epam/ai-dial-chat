@@ -303,7 +303,7 @@ const options: VisualizerConnectorOptions = {
   - `loaderClass?`
   - `loaderInnerHTML?`
 - `VisualizerConnectorRequest` is the `{ type, requestId?, payload? }` shape of every posted message.
-- `VisualizerConnectorLoaderStyles` is a partial map of CSS declarations, merged over the loader defaults.
+- `VisualizerConnectorLoaderStyles` is a partial map of CSS declarations, merged over the loader defaults. The loader background reads `--dial-visualizer-loader-background` (default `white`). The built-in spinner also reads `--dial-visualizer-loader-color` (its `currentColor` stroke, default `#7f8792`), so a host can retheme it from any ancestor without `loaderStyles`; with a custom `loaderInnerHTML` the loader sets no `color`, and the content keeps the color its `loaderClass` or ancestors give it.
 - `ChatVisualizerCallbacks` is `{ onData?, onGroupedData?, onEditorMessage? }`. The callbacks receive `VisualizerAttachmentData` (`{ mimeType, visualizerData }`) and `VisualizerGroupedAttachmentsData` (`{ attachments: VisualizerGroupedAttachmentItem[], layout }`).
 - `AppsEditorMessage` is `{ type: AppsEditorMessages, payload?, ...fields }`. Which fields sit at the top level and which under `payload` is per message, as the enum's JSDoc says (`SAVE_SUCCESS` → `hasChanges`, `SAVE_ERROR` → `error`, `DIRTY_STATE` → `payload.isDirty`, `VALIDITY_STATE` → `payload.isValid`, `REQUEST_TOOLSET_LOGIN` / `LOGOUT` → `toolsetId`, `REQUEST_APPLICATION_CREDENTIALS` → `appId`, `REQUEST_EXTERNAL_SERVICE_LOGIN` → `appId`, `serviceId`, `offlineUsageConsent`, `EXTERNAL_SERVICE_LOGIN_RESULT` → `appId`, `serviceId`, `success`, `reason`).
 - `ChatVisualizerEventType` is the union of the event enums `ChatVisualizerConnector.send()` accepts.

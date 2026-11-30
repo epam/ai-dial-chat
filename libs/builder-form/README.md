@@ -74,7 +74,7 @@ import { BuilderFormContainer } from '@epam/ai-dial-builder-form';
   isSubmitDisabled={!isValid || isSubmitting}
   isSubmitting={isSubmitting}
   styles={{
-    colors: { background: 'var(--bg-layer-2)' },
+    colors: { background: 'var(--bg-layer-base)' },
     header: { typography: { fontClassName: 'dial-h1-text' } },
     cssVars,
   }}

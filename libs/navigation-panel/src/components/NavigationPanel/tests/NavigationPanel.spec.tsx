@@ -53,6 +53,22 @@ describe('NavigationPanel', () => {
     expect(screen.getByRole('navigation', { name: 'Primary' })).toBeTruthy();
   });
 
+  it('sets the icon gradient ends from styles.colors on the rail', () => {
+    render(
+      <NavigationPanel
+        items={items}
+        labels={labels}
+        styles={{
+          colors: { itemGradientStart: '#111111', itemGradientEnd: '#222222' },
+        }}
+      />,
+    );
+    const nav = screen.getByRole('navigation', { name: 'Primary' });
+
+    expect(nav.style.getPropertyValue('--np-gradient-start')).toBe('#111111');
+    expect(nav.style.getPropertyValue('--np-gradient-end')).toBe('#222222');
+  });
+
   it('renders one labelled button per item', () => {
     render(<NavigationPanel items={items} labels={labels} />);
     expect(screen.getByRole('button', { name: 'Home' })).toBeTruthy();

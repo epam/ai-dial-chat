@@ -53,6 +53,8 @@ export const NavigationPanel: FC<NavigationPanelProps> = memo(
           '--np-item-active-icon':
             colors?.itemActiveIcon ?? `url(#${activeGradientId})`,
           '--np-item-active-bg': colors?.itemActiveBackground,
+          '--np-gradient-start': colors?.itemGradientStart,
+          '--np-gradient-end': colors?.itemGradientEnd,
           '--np-font-family': typography?.fontFamily,
         }),
       [colors, typography?.fontFamily, hoverGradientId, activeGradientId],
@@ -72,8 +74,9 @@ export const NavigationPanel: FC<NavigationPanelProps> = memo(
       >
         {/* Paint servers for the icon glyphs, each a CSS `linear-gradient`
             mapped onto the 24×24 Tabler viewBox; `display: none` would drop
-            them. Hover stroke: `231.48deg, #1d4ed8 -19.06%, #885df2 112.96%`.
-            Selected fill: `234.7deg, #1d4ed8 -20.66%, #885df2 93.19%`. */}
+            them. Both run from `--np-gradient-start` to `--np-gradient-end`
+            (`--bg-gradient-1` / `--bg-gradient-2` by default); hover stroke
+            at 231.48deg, selected fill at 234.7deg. */}
         <svg aria-hidden className="absolute size-0" focusable="false">
           <defs>
             <linearGradient
@@ -84,8 +87,8 @@ export const NavigationPanel: FC<NavigationPanelProps> = memo(
               x2="-4.6"
               y2="25.2"
             >
-              <stop offset="0" stopColor="#1d4ed8" />
-              <stop offset="1" stopColor="#885df2" />
+              <stop offset="0" className={styles.gradientStart} />
+              <stop offset="1" className={styles.gradientEnd} />
             </linearGradient>
             <linearGradient
               id={activeGradientId}
@@ -95,8 +98,8 @@ export const NavigationPanel: FC<NavigationPanelProps> = memo(
               x2="0.2"
               y2="20.4"
             >
-              <stop offset="0" stopColor="#1d4ed8" />
-              <stop offset="1" stopColor="#885df2" />
+              <stop offset="0" className={styles.gradientStart} />
+              <stop offset="1" className={styles.gradientEnd} />
             </linearGradient>
           </defs>
         </svg>

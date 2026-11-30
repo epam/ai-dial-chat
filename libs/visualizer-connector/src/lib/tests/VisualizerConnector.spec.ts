@@ -3,7 +3,14 @@ import {
   VisualizerConnectorEvents,
   VisualizerConnectorRequests,
 } from '../../types/visualizer-connector';
+import { setStyles } from '../internal/set-styles';
 import { VisualizerConnector } from '../VisualizerConnector';
+
+vi.mock('../internal/set-styles', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../internal/set-styles')>();
+  return { ...actual, setStyles: vi.fn(actual.setStyles) };
+});
 
 const DOMAIN = 'https://viz.example.com';
 const NAME = 'my-viz';
@@ -149,6 +156,39 @@ describe('VisualizerConnector', () => {
         'web-share',
         'encrypted-media',
       ].forEach((feature) => expect(allow).toContain(feature));
+    });
+
+    it('paints the built-in spinner from --dial-visualizer-loader-color', () => {
+      createConnector({ loaderClass: 'viz-loader' });
+      const loader = root.querySelector<HTMLElement>('.viz-loader');
+
+      /* jsdom drops `var()` values from `element.style`, so the declarations are read where they are applied. */
+      expect(setStyles).toHaveBeenCalledWith(
+        loader,
+        expect.objectContaining({
+          background: 'var(--dial-visualizer-loader-background, white)',
+          color: 'var(--dial-visualizer-loader-color, #7f8792)',
+        }),
+      );
+    });
+
+    it('leaves the color of a custom loaderInnerHTML to the host', () => {
+      createConnector({
+        loaderClass: 'viz-loader',
+        loaderInnerHTML: '<span>Loading…</span>',
+      });
+      const loader = root.querySelector<HTMLElement>('.viz-loader');
+
+      expect(setStyles).toHaveBeenCalledWith(
+        loader,
+        expect.objectContaining({
+          background: 'var(--dial-visualizer-loader-background, white)',
+        }),
+      );
+      expect(setStyles).not.toHaveBeenCalledWith(
+        loader,
+        expect.objectContaining({ color: expect.anything() }),
+      );
     });
 
     it('hides the loader once the iframe reports READY', () => {
