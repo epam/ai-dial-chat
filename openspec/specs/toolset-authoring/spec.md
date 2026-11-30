@@ -139,9 +139,9 @@ The editor SHALL persist the toolset via the backend write API on save and SHALL
 - in create mode the panel creates the toolset create-only in the chosen Personal folder (`createToolsetCreateAdapter`), or at the Personal root and then publishes it to an Organization folder; it offers no version choice;
 - in edit mode the toolset may be saved in place, moved to another Personal folder, saved as a new version, or saved and then published to an Organization folder. In edit mode the Version field SHALL be read-only.
 
-A toolset shared with the user saves in place without the panel. A toolset created through the panel in this session (including the draft the editor saves before a Log In) is then edited as the user's own.
+A toolset shared with the user saves in place without the panel. A toolset created in this session, through the panel or as the draft the editor saves before a Log In, is then edited as the user's own.
 
-The editor passes `onPersist` a `ToolsetPersistReason`: `Save` for the primary action, `LogIn` for the draft it persists before a Log In. For an existing toolset, a `LogIn` persist SHALL update the toolset in place and SHALL NOT open the Save panel, so Log In never shows a save step or leaves the OAuth popup blank behind one. Only a Log In in create mode, where no toolset exists yet, goes through the panel.
+The editor passes `onPersist` a `ToolsetPersistReason`: `Save` for the primary action, `LogIn` for the draft it persists before a Log In. A `LogIn` persist SHALL NOT open the Save panel, so Log In never shows a save step or leaves the OAuth popup blank behind one. For an existing toolset it SHALL update the toolset in place. In create mode, where no toolset exists yet, it SHALL create the toolset in the Personal root with `createOnly: true`; the created toolset is then edited as the user's own, so a later Save goes through the panel, where it can be moved.
 
 On a successful save the panel raises the success notification and the editor navigates to the return URL (the catalog, `ROUTES.Catalog`). When the save itself fails, the panel shows the error, stays open, and the editor stays put.
 
@@ -162,6 +162,10 @@ The success notification SHALL be raised through `useOperationNotification` with
 #### Scenario: Log In on an existing toolset does not open the Save panel
 - **WHEN** a user editing their own toolset with a static OAuth client changes a field and clicks Log In
 - **THEN** the system updates the toolset in place, no Save panel opens, and the OAuth popup continues to the provider
+
+#### Scenario: Log In while creating a toolset does not open the Save panel
+- **WHEN** a user creating a new toolset with a static OAuth client clicks Log In
+- **THEN** the system creates the toolset in the Personal root with `createOnly: true`, no Save panel opens, and the OAuth popup continues to the provider
 
 #### Scenario: Version is read-only in edit mode
 - **WHEN** a user opens an existing toolset in the editor
