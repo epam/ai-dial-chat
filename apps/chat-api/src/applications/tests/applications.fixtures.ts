@@ -6,6 +6,7 @@ import type { DialClientService } from '../../dial/dial-client.service';
 import { ResourceIdentityService } from '../../resource-identity/resource-identity.service';
 import { ApplicationResourceService } from '../application-resource.service';
 import { ApplicationVersionService } from '../application-version.service';
+import { ApplicationsWriteService } from '../applications-write.service';
 import { ApplicationsService } from '../applications.service';
 import type { ApplicationsResponseDto } from '../dto/application.dto';
 
@@ -95,12 +96,18 @@ export const createApplicationsService = (
     identity,
   );
   const versions = new ApplicationVersionService(dialClient, resources);
-  const service = new ApplicationsService(
+  const writes = new ApplicationsWriteService(
     dialClient,
     cache,
     deploymentsService,
     deploymentsDetailsService,
     resources,
+  );
+  const service = new ApplicationsService(
+    dialClient,
+    cache,
+    resources,
+    writes,
     versions,
   );
   return { service, resources };

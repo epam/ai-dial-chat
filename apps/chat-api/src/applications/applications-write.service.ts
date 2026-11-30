@@ -1,0 +1,399 @@
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
+import type { Cache } from 'cache-manager';
+import {
+  handleDialFetchError,
+  mapDialHttpStatus,
+} from '../common/dial/dial-error.mapper';
+import type { LocalizedText } from '../common/types/localized-text';
+import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { buildFolderResourcePath } from '../common/utils/dial-resource-transfer';
+import {
+  MAX_CREATE_PATH_ATTEMPTS,
+  buildNextFreeLeaf,
+} from '../common/utils/next-free-path';
+import {
+  DEFAULT_RESOURCE_VERSION,
+  getResourceIdentityFolder,
+  resolveDisplayedName,
+} from '../common/utils/resource-identity';
+import { DeploymentsService } from '../deployments/deployments.service';
+import { DeploymentsDetailsService } from '../deployments/details/deployments-details.service';
+import { DialClientService } from '../dial/dial-client.service';
+import {
+  ApplicationResourceService,
+  getApplicationsListCacheKey,
+} from './application-resource.service';
+import type {
+  CreateApplicationBodyDto,
+  CreatedApplicationDto,
+} from './dto/create-application.dto';
+import type {
+  UpdateApplicationBodyDto,
+  UpdatedApplicationDto,
+} from './dto/update-application.dto';
+import type { DialApplication } from './types/dial-application';
+import {
+  buildCreatedApplicationBody,
+  mergeUpdatedApplicationBody,
+  normalizeStoredApplication,
+} from './utils/application-body-mapping';
+import { throwApplicationSaveError } from './utils/application-save-error';
+
+/* Application create, update and delete, each run as named stages. */
+@Injectable()
+export class ApplicationsWriteService {
+  private readonly logger = new Logger(ApplicationsWriteService.name);
+
+  constructor(
+    private readonly dialClient: DialClientService,
+    @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
+    private readonly deploymentsService: DeploymentsService,
+    private readonly deploymentsDetailsService: DeploymentsDetailsService,
+    private readonly resources: ApplicationResourceService,
+  ) {}
+
+  async createApplication(
+    userSub: string,
+    accessToken: string,
+    body: CreateApplicationBodyDto,
+  ): Promise<CreatedApplicationDto> {
+    const authHeaders = getBearerAuthHeaders(accessToken);
+
+    try {
+      const bucket = await this.resources.getUserBucket(
+        authHeaders,
+        'get user bucket',
+      );
+      const version = body.version ?? DEFAULT_RESOURCE_VERSION;
+      if (body.createOnly) {
+        await this.resources.assertNoDuplicateIdentity(
+          userSub,
+          accessToken,
+          bucket,
+          { folder: body.folderPath ?? '', name: body.name, version },
+        );
+      }
+
+      const dialBody = buildCreatedApplicationBody(body, version);
+      const { appPath, encodedPath } = await this.saveAtNextFreePath(
+        userSub,
+        accessToken,
+        bucket,
+        body,
+        dialBody,
+        version,
+      );
+      await this.invalidateAfterCreate(userSub, appPath);
+
+      return { id: `applications/${bucket}/${encodedPath}` };
+    } catch (err) {
+      return handleDialFetchError(err, 'create application', this.logger, 0);
+    }
+  }
+
+  /*
+   * The storage path is derived from the name at creation and never
+   * follows a later rename, so a path can be held by an app the user now
+   * sees under another name. Instead of rejecting a name nothing visible
+   * owns, a create-only request moves on to the next free path; each try
+   * is still atomic via `If-None-Match`, so no existing app is overwritten.
+   * A `412` can also mean a concurrent create just took the same identity,
+   * so the check runs again on fresh lists before the next candidate and
+   * only a path held under a different identity moves on.
+   */
+  private async saveAtNextFreePath(
+    userSub: string,
+    accessToken: string,
+    bucket: string,
+    body: CreateApplicationBodyDto,
+    dialBody: DialApplication,
+    version: string,
+  ): Promise<{ appPath: string; encodedPath: string }> {
+    const authHeaders = getBearerAuthHeaders(accessToken);
+    const assertUnique = () =>
+      this.resources.assertNoDuplicateIdentity(userSub, accessToken, bucket, {
+        folder: body.folderPath ?? '',
+        name: body.name,
+        version,
+      });
+    const maxAttempts = body.createOnly ? MAX_CREATE_PATH_ATTEMPTS : 1;
+    let appPath = '';
+    let encodedPath = '';
+    for (let attempt = 1; ; attempt++) {
+      appPath = buildNextFreeLeaf(body.name, version, attempt);
+      encodedPath = buildFolderResourcePath(
+        body.folderPath ?? '',
+        encodeURIComponent(appPath),
+      );
+      const response = await this.dialClient.client.saveCustomApplication(
+        bucket,
+        encodedPath,
+        {
+          headers: {
+            ...authHeaders,
+            ...(body.createOnly ? { 'If-None-Match': '*' } : {}),
+          },
+          body: dialBody,
+        },
+      );
+      if (!response.error) break;
+      if (body.createOnly && response.response.status === 412) {
+        await assertUnique();
+        if (attempt < maxAttempts) continue;
+        throw new ConflictException('Application name already taken');
+      }
+      return throwApplicationSaveError(
+        response.response.status,
+        response.error,
+        'create application',
+        this.logger,
+      );
+    }
+    return { appPath, encodedPath };
+  }
+
+  /*
+   * The DIAL Core create already succeeded above — a cache-layer hiccup
+   * here must not turn a successful create into an error response, so
+   * it's logged and swallowed rather than propagated.
+   */
+  private async invalidateAfterCreate(
+    userSub: string,
+    appPath: string,
+  ): Promise<void> {
+    try {
+      await Promise.all([
+        this.cacheManager.del(getApplicationsListCacheKey(userSub)),
+        this.deploymentsService.invalidateListCache(userSub),
+      ]);
+      this.logger.debug(
+        `Created application ${appPath}, invalidated applications list and deployments list caches for sub: ${userSub}`,
+      );
+    } catch (err) {
+      handleDialFetchError(
+        err,
+        `invalidate list caches after creating application "${appPath}" (sub: ${userSub})`,
+        this.logger,
+        0,
+        { swallow: true },
+      );
+    }
+  }
+
+  async updateApplication(
+    userSub: string,
+    accessToken: string,
+    applicationName: string,
+    body: UpdateApplicationBodyDto,
+  ): Promise<UpdatedApplicationDto> {
+    const authHeaders = getBearerAuthHeaders(accessToken);
+    let bucket: string;
+    let path: string;
+
+    try {
+      ({ bucket, path } = await this.resources.resolveApplicationResource(
+        authHeaders,
+        applicationName,
+      ));
+
+      const stored = await this.readStoredApplication(
+        authHeaders,
+        bucket,
+        path,
+        applicationName,
+      );
+      await this.assertUpdateKeepsIdentity(
+        userSub,
+        accessToken,
+        authHeaders,
+        bucket,
+        path,
+        stored,
+        body,
+      );
+
+      const mergedBody = mergeUpdatedApplicationBody(stored, body);
+      const saveResponse = await this.dialClient.client.saveCustomApplication(
+        bucket,
+        path,
+        { headers: authHeaders, body: mergedBody },
+      );
+      if (saveResponse.error) {
+        return throwApplicationSaveError(
+          saveResponse.response.status,
+          saveResponse.error,
+          `update application "${applicationName}"`,
+          this.logger,
+        );
+      }
+    } catch (err) {
+      return handleDialFetchError(
+        err,
+        `update application "${applicationName}"`,
+        this.logger,
+        0,
+      );
+    }
+
+    await this.invalidateAfterUpdate(userSub, applicationName);
+    return { id: `applications/${bucket}/${path}` };
+  }
+
+  private async readStoredApplication(
+    authHeaders: ReturnType<typeof getBearerAuthHeaders>,
+    bucket: string,
+    path: string,
+    applicationName: string,
+  ): Promise<DialApplication> {
+    const existingResponse = await this.dialClient.client.getCustomApplication(
+      bucket,
+      path,
+      { headers: authHeaders },
+    );
+    if (existingResponse.error) {
+      return mapDialHttpStatus(
+        existingResponse.response.status,
+        `get application "${applicationName}"`,
+        this.logger,
+      );
+    }
+    return normalizeStoredApplication(existingResponse.data);
+  }
+
+  /*
+   * Runs the duplicate name and version check only when the update changes
+   * the displayed name or the version; the caller's own bucket is still
+   * asked from DIAL Core for the check.
+   */
+  private async assertUpdateKeepsIdentity(
+    userSub: string,
+    accessToken: string,
+    authHeaders: ReturnType<typeof getBearerAuthHeaders>,
+    bucket: string,
+    path: string,
+    stored: DialApplication,
+    body: UpdateApplicationBodyDto,
+  ): Promise<void> {
+    /*
+     * A stored display name is a string or a locale map; the SDK types it
+     * narrower than DIAL Core writes it, so it is widened here.
+     */
+    const storedName = resolveDisplayedName(
+      stored.displayName as LocalizedText,
+    );
+    const storedVersion = stored.displayVersion ?? DEFAULT_RESOURCE_VERSION;
+    const nextVersion = body.version ?? storedVersion;
+    if (body.name.trim() !== storedName || nextVersion !== storedVersion) {
+      const applicationId = `applications/${bucket}/${path}`;
+      await this.resources.assertNoDuplicateIdentity(
+        userSub,
+        accessToken,
+        await this.resources.getUserBucket(authHeaders, 'get user bucket'),
+        {
+          folder: getResourceIdentityFolder(applicationId),
+          name: body.name,
+          version: nextVersion,
+        },
+        applicationId,
+      );
+    }
+  }
+
+  /*
+   * The DIAL Core update already succeeded above — a cache-layer hiccup
+   * here must not turn a successful update into an error response, so it's
+   * logged and swallowed rather than propagated.
+   */
+  private async invalidateAfterUpdate(
+    userSub: string,
+    applicationName: string,
+  ): Promise<void> {
+    try {
+      await this.cacheManager.del(getApplicationsListCacheKey(userSub));
+      await this.deploymentsService.invalidateListCache(userSub);
+      /*
+       * `GET .../details` caches the mapped DeploymentDetailsDto (including
+       * application_properties) for up to 60 s under this same applicationName
+       * as its `deployment` key. Without invalidating it here, re-opening Edit
+       * right after a save could load the pre-update configuration and write
+       * it straight back, silently reverting the just-saved change.
+       */
+      await this.deploymentsDetailsService.invalidateDetailsCache(
+        userSub,
+        applicationName,
+      );
+      this.logger.debug(
+        `Updated application ${applicationName}, invalidated applications list, deployments list, and deployment details caches (sub: ${userSub})`,
+      );
+    } catch (err) {
+      handleDialFetchError(
+        err,
+        `invalidate list/details caches after updating application "${applicationName}" (sub: ${userSub})`,
+        this.logger,
+        0,
+        { swallow: true },
+      );
+    }
+  }
+
+  async deleteApplication(
+    userSub: string,
+    accessToken: string,
+    applicationName: string,
+  ): Promise<void> {
+    const authHeaders = getBearerAuthHeaders(accessToken);
+
+    try {
+      const { bucket, path } = await this.resources.resolveApplicationResource(
+        authHeaders,
+        applicationName,
+      );
+      const response = await this.dialClient.client.deleteCustomApplication(
+        bucket,
+        path,
+        {
+          headers: authHeaders,
+        },
+      );
+      if (response.error) {
+        return mapDialHttpStatus(
+          response.response.status,
+          `delete application "${applicationName}"`,
+          this.logger,
+        );
+      }
+    } catch (err) {
+      return handleDialFetchError(
+        err,
+        `delete application "${applicationName}"`,
+        this.logger,
+        0,
+      );
+    }
+
+    await this.invalidateAfterDelete(userSub, applicationName);
+  }
+
+  /*
+   * The DIAL Core delete already succeeded above — a cache-layer hiccup
+   * here must not turn a successful delete into an error response, so it's
+   * logged and swallowed rather than propagated.
+   */
+  private async invalidateAfterDelete(
+    userSub: string,
+    applicationName: string,
+  ): Promise<void> {
+    try {
+      await this.cacheManager.del(getApplicationsListCacheKey(userSub));
+      await this.deploymentsService.invalidateListCache(userSub);
+      this.logger.debug(
+        `Deleted application ${applicationName}, invalidated applications and deployments list caches (sub: ${userSub})`,
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Deleted application ${applicationName} but failed to invalidate list caches (sub: ${userSub}): ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+}

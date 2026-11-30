@@ -14,6 +14,7 @@ import { DialClientService } from '../../dial/dial-client.service';
 import { ResourceIdentityService } from '../../resource-identity/resource-identity.service';
 import { ApplicationResourceService } from '../application-resource.service';
 import { ApplicationVersionService } from '../application-version.service';
+import { ApplicationsWriteService } from '../applications-write.service';
 import { ApplicationsService } from '../applications.service';
 import {
   mockApp,
@@ -231,6 +232,7 @@ describe('ApplicationsModule wiring', () => {
         ApplicationsService,
         ApplicationResourceService,
         ApplicationVersionService,
+        ApplicationsWriteService,
         { provide: DialClientService, useValue: dialClient },
         { provide: CACHE_MANAGER, useValue: cacheManager },
         { provide: DeploymentsService, useValue: deploymentsService },
