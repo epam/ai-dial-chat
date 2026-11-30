@@ -59,8 +59,8 @@ Page specs, referred to below as PAGE_SPECS: `apps/chat/src/pages/Conversation/t
 
 ## 4. Sources sidebar sync (#4, #6)
 
-- [ ] 4.1 Create `apps/chat/src/hooks/conversation/useSourcesSidebarConversationSync.ts`. It reads `useSourcesSidebar` and owns #4 and #6 in that order. Move the #8840 comment unchanged, and keep #6's dependencies limited to the three stable callbacks. Param: `conversation`. Call it at #4's position. The page stops reading `useSourcesSidebar`.
-- [ ] 4.2 Add `apps/chat/src/hooks/conversation/tests/useSourcesSidebarConversationSync.spec.ts`. Cover these cases: it publishes messages and the model id (`assistantModelId` before `model.id`); a message change does not close the sidebar; unmount closes and clears.
+- [x] 4.1 Create `apps/chat/src/hooks/conversation/useSourcesSidebarConversationSync.ts`. It reads `useSourcesSidebar` and owns #4 and #6 in that order. Move the #8840 comment unchanged, and keep #6's dependencies limited to the three stable callbacks. Param: `conversation`. Call it at #4's position. The page stops reading `useSourcesSidebar`.
+- [x] 4.2 Add `apps/chat/src/hooks/conversation/tests/useSourcesSidebarConversationSync.spec.ts`. Cover these cases: it publishes messages and the model id (`assistantModelId` before `model.id`); a message change does not close the sidebar; unmount closes and clears.
 - Verification: `npm run test:file -- apps/chat/src/hooks/conversation/tests/useSourcesSidebarConversationSync.spec.ts PAGE_SPECS`, then `npm run verify:changed`.
 
 ## 5. Display-name watch (#8, #9)

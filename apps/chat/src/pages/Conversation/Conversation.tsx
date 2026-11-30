@@ -60,11 +60,11 @@ import { useDeployments } from '../../context/DeploymentsContext';
 import { useGeneration } from '../../context/GenerationContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
-import { useSourcesSidebar } from '../../context/SourcesSidebarContext';
 import { useActiveConversationBridge } from '../../hooks/conversation/useActiveConversationBridge';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
+import { useSourcesSidebarConversationSync } from '../../hooks/conversation/useSourcesSidebarConversationSync';
 import { useVisualizerMessageSendHandler } from '../../hooks/conversation/useVisualizerMessageSendHandler';
 import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
 import { useLanguage } from '../../hooks/language/useLanguage';
@@ -191,11 +191,6 @@ export const ConversationPage: FC<Props> = ({
   useEffect(() => {
     toolIdsRef.current = toolIds;
   }, [toolIds]);
-  const {
-    handleClose: handleCloseSourcesSidebar,
-    setMessages,
-    setConversationModelId,
-  } = useSourcesSidebar();
   const { user } = useUser();
   const bucket = user?.bucket ?? '';
   const { status: activeScheduledTaskStatus } = useActiveScheduledTask();
@@ -313,18 +308,7 @@ export const ConversationPage: FC<Props> = ({
     t,
   ]);
 
-  useEffect(() => {
-    setMessages(conversation?.messages ?? []);
-    setConversationModelId(
-      conversation?.assistantModelId || conversation?.model.id,
-    );
-  }, [
-    conversation?.messages,
-    conversation?.assistantModelId,
-    conversation?.model.id,
-    setMessages,
-    setConversationModelId,
-  ]);
+  useSourcesSidebarConversationSync({ conversation });
 
   /*
    * A DIAL app can switch a tool toggle per assistant message through its
@@ -346,26 +330,6 @@ export const ConversationPage: FC<Props> = ({
     appliedFormSchemaKeyRef.current = sync.key;
     restoreToolConfiguration(sync.values);
   }, [conversation, conversationId, restoreToolConfiguration, toolIds]);
-
-  /*
-   * Cleanup must run only on unmount. Both callbacks are stable, so keeping
-   * `conversation?.messages` out of the deps stops the sources sidebar from
-   * closing on every message mutation (stream chunk, the post-stream
-   * conversation refetch, send, regenerate, edit, delete, status message).
-   * Resets within `/conversations/*` are owned by
-   * `useCloseSourcesSidebarOnSubjectChange` (mounted in the sources panel),
-   * which closes the sidebar only when its subject changes — not on every
-   * conversation-id change, so switching between runs of the same task keeps
-   * it open ([#8840](https://github.com/epam/ai-dial-chat/issues/8840)).
-   */
-  useEffect(
-    () => () => {
-      handleCloseSourcesSidebar();
-      setMessages([]);
-      setConversationModelId(undefined);
-    },
-    [handleCloseSourcesSidebar, setMessages, setConversationModelId],
-  );
 
   const addStatusMessage = useCallback(
     (msg: Message) => {
