@@ -39,8 +39,10 @@ introduced and no icon is mirrored.
 ### Requirement: The stored theme preference is restored on load
 
 `ThemeProvider` (`apps/chat/src/context/ThemeContext.tsx`) SHALL own the theme preference state and
-SHALL restore it from `localStorage` under `StorageKey.Theme` once the theme configuration from
-`GET /api/themes` has resolved.
+SHALL restore it from `localStorage` under `StorageKey.Theme` once the canonical theme catalog from
+`GET /api/v1/themes` (`themes-catalog-api`), loaded only through `getThemeCatalog` in
+`apps/chat/src/server-api/themes.api.ts`, has resolved. The provider SHALL NOT call the legacy
+`GET /api/themes`.
 
 Resolution order for the initially selected theme id:
 
@@ -108,9 +110,20 @@ The provider SHALL NOT fall back to `config.themes[0].id`; the only fallback is 
 
 #### Scenario: No theme configuration is available
 
-- **WHEN** `GET /api/themes` fails or returns no themes
+- **WHEN** `GET /api/v1/themes` fails (`404`, `502`, `503` or a network error) or returns no themes
 - **THEN** no custom properties are written, the built-in Tailwind light palette remains in effect,
-  and the application renders without an error
+  `isLoading` becomes `false`, and the application renders without an error
+
+#### Scenario: Catalog request goes through the wrapper
+
+- **WHEN** `ThemeProvider` mounts
+- **THEN** it calls `getThemeCatalog` from `apps/chat/src/server-api/themes.api.ts` exactly once,
+  and makes no request to `GET /api/themes`
+
+#### Scenario: A late catalog response after unmount
+
+- **WHEN** `ThemeProvider` unmounts before the catalog request settles
+- **THEN** the late result updates no state and applies no colors
 
 ---
 
@@ -234,3 +247,45 @@ inherits direction from the document. No physical-direction classes are introduc
 
 - **WHEN** `OverlayFeature.HideUserSettings` is active
 - **THEN** the theme row is not rendered regardless of how many themes are configured
+
+### Requirement: Logo and favicon come from the canonical catalog images
+
+`ThemeProvider` SHALL take `currentThemeLogo` from `images.chatLogoDark` for a resolved `dark`
+theme and from `images.chatLogoLight` otherwise, and take `currentThemeFavicon` and the document
+favicon from `images.chatFavicon`. It SHALL expose `themes` as the catalog's `ThemeCatalogThemeDto`
+list and SHALL read no kebab-case key. Its context fields and its selection behaviour SHALL stay
+unchanged.
+
+#### Scenario: Context ownership and memoisation unchanged
+
+- **WHEN** the provider is migrated
+- **THEN** `ThemeContext` still owns the state with no new context, the context value stays in
+  `useMemo`, `setTheme` and `applyResolvedTheme` stay in `useCallback`, and no UI, string, i18n key,
+  RTL behaviour or feature gate is added
+
+#### Scenario: Dark logo selected from camelCase field
+
+- **WHEN** the catalog has `images.chatLogoDark: "chat-logo-dark.svg"` and the resolved theme is
+  `dark`
+- **THEN** `currentThemeLogo` is `"chat-logo-dark.svg"`
+
+#### Scenario: Custom theme uses the light logo
+
+- **WHEN** the resolved theme is `contoso-night`
+- **THEN** `currentThemeLogo` is `images.chatLogoLight`, as before the migration
+
+#### Scenario: Favicon applied from the catalog
+
+- **WHEN** the catalog has `images.chatFavicon: "chat-favicon.png"`
+- **THEN** `currentThemeFavicon` is `"chat-favicon.png"` and the document favicon is set from it
+
+#### Scenario: Catalog without a favicon
+
+- **WHEN** the catalog `images` has no `chatFavicon`
+- **THEN** `currentThemeFavicon` is `undefined` and the document favicon is left unchanged
+
+#### Scenario: Picker options unchanged
+
+- **WHEN** the catalog serves `light`, `dark` and `contoso-night`
+- **THEN** `useThemeOptions` offers the same options in the same order as it did for the legacy
+  configuration with the same themes
