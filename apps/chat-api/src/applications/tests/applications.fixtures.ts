@@ -5,6 +5,7 @@ import { DeploymentsDetailsService } from '../../deployments/details/deployments
 import type { DialClientService } from '../../dial/dial-client.service';
 import { ResourceIdentityService } from '../../resource-identity/resource-identity.service';
 import { ApplicationResourceService } from '../application-resource.service';
+import { ApplicationVersionService } from '../application-version.service';
 import { ApplicationsService } from '../applications.service';
 import type { ApplicationsResponseDto } from '../dto/application.dto';
 
@@ -93,12 +94,14 @@ export const createApplicationsService = (
     deploymentsDetailsService,
     identity,
   );
+  const versions = new ApplicationVersionService(dialClient, resources);
   const service = new ApplicationsService(
     dialClient,
     cache,
     deploymentsService,
     deploymentsDetailsService,
     resources,
+    versions,
   );
   return { service, resources };
 };

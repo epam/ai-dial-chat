@@ -13,6 +13,7 @@ import { DeploymentsDetailsService } from '../../deployments/details/deployments
 import { DialClientService } from '../../dial/dial-client.service';
 import { ResourceIdentityService } from '../../resource-identity/resource-identity.service';
 import { ApplicationResourceService } from '../application-resource.service';
+import { ApplicationVersionService } from '../application-version.service';
 import { ApplicationsService } from '../applications.service';
 import {
   mockApp,
@@ -229,6 +230,7 @@ describe('ApplicationsModule wiring', () => {
       providers: [
         ApplicationsService,
         ApplicationResourceService,
+        ApplicationVersionService,
         { provide: DialClientService, useValue: dialClient },
         { provide: CACHE_MANAGER, useValue: cacheManager },
         { provide: DeploymentsService, useValue: deploymentsService },
