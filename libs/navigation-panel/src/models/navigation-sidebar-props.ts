@@ -38,9 +38,9 @@ export interface NavigationSidebarColors {
   itemSelectedBackground?: string;
   /** Icon paint of the active item; replaces the built-in gradient. Defaults to a blue-to-violet gradient. */
   itemActiveIcon?: string;
-  /** First color of the built-in active-icon gradient. Defaults to `#1d4ed8`. */
+  /** First color of the built-in active-icon gradient. Defaults to `--bg-gradient-1`. */
   itemActiveGradientStart?: string;
-  /** Last color of the built-in active-icon gradient. Defaults to `#885df2`. */
+  /** Last color of the built-in active-icon gradient. Defaults to `--bg-gradient-2`. */
   itemActiveGradientEnd?: string;
   /** Keyboard focus ring color of an item. Defaults to `--stroke-focus`. */
   focusOutline?: string;

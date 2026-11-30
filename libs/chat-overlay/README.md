@@ -270,14 +270,16 @@ participate in the `--cs-*` / `buildCssVars` theming channel), but each one is
 read through a custom property with a literal fallback. Set these on any
 ancestor of the overlay root to retheme without an `!important` override:
 
-| Custom property                       | Default   | Applies to                                               |
-| ------------------------------------- | --------- | -------------------------------------------------------- |
-| `--dial-overlay-loader-background`    | `#ffffff` | Loader backdrop.                                         |
-| `--dial-overlay-loader-color`         | `#2764d9` | Loader foreground — the spinner's `currentColor` stroke. |
-| `--dial-overlay-btn-background`       | `#2764d9` | `ChatOverlayManager` chrome buttons.                     |
-| `--dial-overlay-btn-color`            | `#ffffff` | Chrome button icon.                                      |
-| `--dial-overlay-btn-background-hover` | `#1d4fb8` | Chrome button on `:hover` / `:focus-visible`.            |
-| `--dial-overlay-btn-outline`          | `#1d4fb8` | Chrome button focus outline.                             |
+| Custom property                       | Default                          | Applies to                                               |
+| ------------------------------------- | -------------------------------- | -------------------------------------------------------- |
+| `--dial-overlay-loader-background`    | `#ffffff`                        | Loader backdrop.                                         |
+| `--dial-overlay-loader-color`         | `#2764d9`                        | Loader foreground — the spinner's `currentColor` stroke. |
+| `--dial-overlay-btn-background`       | `#2764d9`                        | `ChatOverlayManager` chrome buttons.                     |
+| `--dial-overlay-btn-color`            | `#ffffff`                        | Chrome button icon.                                      |
+| `--dial-overlay-btn-background-hover` | `#1d4fb8`                        | Chrome button on `:hover` / `:focus-visible`.            |
+| `--dial-overlay-btn-outline`          | `#1d4fb8`                        | Chrome button focus outline.                             |
+| `--dial-overlay-panel-background`     | `#ffffff`                        | `ChatOverlayManager` panel behind the iframe.            |
+| `--dial-overlay-panel-shadow`         | `0 8px 24px rgba(0, 0, 0, 0.24)` | `ChatOverlayManager` panel `box-shadow`.                 |
 
 ```css
 :root {

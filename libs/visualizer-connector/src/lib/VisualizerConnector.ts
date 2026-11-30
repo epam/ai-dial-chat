@@ -174,7 +174,8 @@ export class VisualizerConnector {
     }
     setStyles(loader, {
       position: 'absolute',
-      background: 'white',
+      background: 'var(--dial-visualizer-loader-background, white)',
+      color: 'var(--dial-visualizer-loader-color, #7f8792)',
       display: this.loaderDisplayCss,
       alignItems: 'center',
       justifyContent: 'center',

@@ -1,7 +1,7 @@
 .stopStart {
-  stop-color: var(--np-sidebar-gradient-start, #1d4ed8);
+  stop-color: var(--np-sidebar-gradient-start, var(--bg-gradient-1, #1d4ed8));
 }
 
 .stopEnd {
-  stop-color: var(--np-sidebar-gradient-end, #885df2);
+  stop-color: var(--np-sidebar-gradient-end, var(--bg-gradient-2, #885df2));
 }
