@@ -20,12 +20,15 @@ export type {
 export { McpAppInlinePreviewStatus } from './models/mcp-apps';
 export {
   collectToolCallNames,
+  sanitizeToolName,
+} from './adapters/quick-app/quick-app-tool-calls';
+export { hasDialLoopToolCalls } from './adapters/dial-loop/dial-loop-tool-calls';
+export {
   findMcpAppForMessage,
   mcpAppCanvasKey,
   computeMcpAppSeedKey,
   resolveMcpAppToolCallSeed,
   resolveMcpAppToolResult,
-  sanitizeToolName,
 } from './utils/mcp-app';
 export { MCP_APPS_CLASS } from './constants/public-class-names';
 export type {
