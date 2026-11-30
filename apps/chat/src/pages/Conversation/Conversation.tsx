@@ -11,7 +11,6 @@ import {
   getLatestToolConfiguration,
   isAwaitingGenerationResume,
   isConversationNotFoundError,
-  shouldWatchForDisplayNameUpdate,
   useConversationHandlers,
   useConversationStream,
   useToolsMenu,
@@ -62,6 +61,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useActiveConversationBridge } from '../../hooks/conversation/useActiveConversationBridge';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
+import { useConversationDisplayNameWatch } from '../../hooks/conversation/useConversationDisplayNameWatch';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
 import { useSourcesSidebarConversationSync } from '../../hooks/conversation/useSourcesSidebarConversationSync';
@@ -139,8 +139,6 @@ export const ConversationPage: FC<Props> = ({
     currentConversationIdRef.current = conversationId;
   }, [conversationId]);
   const conversationRef = useRef<Conversation | null>(null);
-  const displayNameWatchCleanupRef = useRef<(() => void) | null>(null);
-  const displayNameWatchKeyRef = useRef<string | null>(null);
   const notificationShownForRef = useRef<string | null>(null);
   const restoredToolConfigIdRef = useRef<string | null>(null);
   /* Key of the last assistant `form_schema` tool values applied to the toggles. */
@@ -483,58 +481,13 @@ export const ConversationPage: FC<Props> = ({
     markConversationViewed,
   ]);
 
-  useEffect(() => {
-    return () => {
-      displayNameWatchCleanupRef.current?.();
-    };
-  }, []);
-
-  const messageCount = conversation?.messages.length ?? 0;
-  const conversationName = conversation?.name ?? '';
-
-  useEffect(() => {
-    if (
-      !conversationId ||
-      !conversation ||
-      !shouldWatchForDisplayNameUpdate(conversation)
-    ) {
-      displayNameWatchKeyRef.current = null;
-      displayNameWatchCleanupRef.current?.();
-      displayNameWatchCleanupRef.current = null;
-      return;
-    }
-
-    const watchKey = `${conversationId}:${messageCount}`;
-    if (displayNameWatchKeyRef.current === watchKey) return;
-    displayNameWatchKeyRef.current = watchKey;
-
-    displayNameWatchCleanupRef.current?.();
-    displayNameWatchCleanupRef.current = watchForDisplayNameUpdate(
-      conversationId,
-      conversationName,
-      (title) => {
-        setConversation((prev) =>
-          prev
-            ? ({ ...prev, name: title, llmNamingDone: true } as Conversation)
-            : prev,
-        );
-        if (conversationRef.current) {
-          conversationRef.current = {
-            ...conversationRef.current,
-            name: title,
-            llmNamingDone: true,
-          } as Conversation;
-        }
-        displayNameWatchCleanupRef.current = null;
-      },
-    );
-  }, [
-    conversation,
+  useConversationDisplayNameWatch({
     conversationId,
-    conversationName,
-    messageCount,
+    conversation,
     watchForDisplayNameUpdate,
-  ]);
+    setConversation,
+    conversationRef,
+  });
 
   const loadConversation = useCallback(
     async (

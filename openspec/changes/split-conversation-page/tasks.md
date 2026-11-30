@@ -65,8 +65,8 @@ Page specs, referred to below as PAGE_SPECS: `apps/chat/src/pages/Conversation/t
 
 ## 5. Display-name watch (#8, #9)
 
-- [ ] 5.1 Create `apps/chat/src/hooks/conversation/useConversationDisplayNameWatch.ts`. It owns `displayNameWatchCleanupRef`, `displayNameWatchKeyRef`, and #8 then #9 verbatim, including the derived `messageCount` and `conversationName`. Params: `conversationId`, `conversation`, `watchForDisplayNameUpdate`, `setConversation`, `conversationRef`. Call it at #8's position.
-- [ ] 5.2 Add `apps/chat/src/hooks/conversation/tests/useConversationDisplayNameWatch.spec.ts`. Cover these cases:
+- [x] 5.1 Create `apps/chat/src/hooks/conversation/useConversationDisplayNameWatch.ts`. It owns `displayNameWatchCleanupRef`, `displayNameWatchKeyRef`, and #8 then #9 verbatim, including the derived `messageCount` and `conversationName`. Params: `conversationId`, `conversation`, `watchForDisplayNameUpdate`, `setConversation`, `conversationRef`. Call it at #8's position.
+- [x] 5.2 Add `apps/chat/src/hooks/conversation/tests/useConversationDisplayNameWatch.spec.ts`. Cover these cases:
   - no watch when `shouldWatchForDisplayNameUpdate` is false;
   - one watch per id and message count;
   - the title callback updates state and the ref;
