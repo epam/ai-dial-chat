@@ -821,7 +821,7 @@ describe('ConversationList', () => {
   });
 
   describe('loading skeleton timing', () => {
-    /* The kit shimmer marks the loading region ; it has no role or text of its own. */
+    /* The kit shimmer marks the loading region `aria-busy`; it has no role or text of its own. */
     const getBusyRegion = () =>
       // eslint-disable-next-line testing-library/no-node-access
       document.querySelector('[aria-busy="true"]');

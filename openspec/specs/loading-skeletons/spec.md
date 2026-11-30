@@ -58,7 +58,7 @@ A skeleton SHALL have the same structure and size as the content it replaces, so
 
 ### Requirement: Timing follows `useSkeletonTiming`
 
-Every skeleton SHALL take its timing from `useSkeletonTiming` with the kit defaults and SHALL NOT override them (no `delay: 0`):
+Every skeleton SHALL take its timing from `useSkeletonTiming` with the kit defaults and SHALL NOT override them. The one exception is the fallback of a `Suspense` boundary inside an already-open popup, dropdown or overlay, which SHALL pass `{ delay: 0 }` as the kit guide requires, because a blank open surface for `SKELETON_DELAY_MS` reads as broken:
 
 - the skeleton is drawn only when loading outlasts `SKELETON_DELAY_MS`; during the delay the area keeps its space and draws nothing (`placeholderClassName` is `invisible`);
 - once drawn it stays at least `SKELETON_MIN_DURATION_MS`;
@@ -68,7 +68,7 @@ Every skeleton SHALL take its timing from `useSkeletonTiming` with the kit defau
 
 The skeleton markup SHALL be mounted for the whole load (`showPlaceholder`) and hidden with `placeholderClassName`, not mounted only once drawn (`showSkeleton`), when its container is sized by its content. A fade-in class SHALL be applied to a wrapper that stays mounted, or be dropped once it has played, so that remounting rows (a menu that reopens, a search filter) does not replay it.
 
-A skeleton used as a `Suspense` fallback unmounts as soon as the chunk resolves, so its minimum display time cannot apply; the component that renders it states that trade-off in a comment (`apps/chat/src/components/DeploymentSelector/DeploymentSelectorSkeleton.tsx`).
+A skeleton used as a `Suspense` fallback unmounts as soon as the chunk resolves, so `SKELETON_MIN_DURATION_MS` cannot apply; the component that renders it states that trade-off in a comment (`apps/chat/src/components/DeploymentSelector/DeploymentSelectorSkeleton.tsx`).
 
 #### Scenario: A fast load never shows a skeleton
 

@@ -9,6 +9,9 @@ import type { MouseEvent as ReactMouseEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONVERSATION_INPUT_CLASS } from '../../constants/public-class-names';
 import { SKELETON_REVEAL_DURATION_MS } from '../../constants/skeleton';
+
+/* The kit's reveal class, which the hook must drop once the reveal has played. */
+const REVEAL_CLASS_NAME = 'animate-skeleton-reveal';
 import { useModelSelector } from '../useModelSelector';
 
 const mockDeployments = [
@@ -233,9 +236,12 @@ describe('useModelSelector — menuItems', () => {
         vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
       });
 
-      /* The kit's reveal class is dropped, so every row's class list shrinks. */
-      getRowClassNames().forEach((settled, index) => {
-        expect(settled.length).toBeLessThan(revealingClassNames[index].length);
+      /* The kit's reveal class is on every row first, then dropped from each. */
+      revealingClassNames.forEach((className) => {
+        expect(className).toContain(REVEAL_CLASS_NAME);
+      });
+      getRowClassNames().forEach((settled) => {
+        expect(settled).not.toContain(REVEAL_CLASS_NAME);
       });
     });
   });

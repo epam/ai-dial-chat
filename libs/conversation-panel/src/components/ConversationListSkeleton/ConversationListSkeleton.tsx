@@ -21,6 +21,10 @@ interface ConversationListSkeletonProps {
  * Placeholder rows (avatar circle plus title bar) for the conversation list
  * while it loads. The list's own always-mounted live region announces the
  * loading state, so the shimmer carries no `label` of its own.
+ *
+ * TODO: move this circle-and-bar row configuration to `@epam/ai-dial-ui-kit` as
+ * a shared list-row skeleton recipe; it is duplicated in `ModelSelectorSkeletonRows`
+ * and `DeploymentSelectorSkeleton`.
  */
 export const ConversationListSkeleton: FC<ConversationListSkeletonProps> = ({
   className,

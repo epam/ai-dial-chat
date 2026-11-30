@@ -47,6 +47,10 @@ interface ModelSelectorSkeletonRowsProps {
  * always-mounted live region, so the shimmer carries no `label`. The parent
  * owns the timing and passes `useSkeletonTiming`'s `placeholderClassName`, so
  * the rows hold their space, invisibly, during the show delay.
+ *
+ * TODO: move this circle-and-bar row configuration to `@epam/ai-dial-ui-kit` as
+ * a shared list-row skeleton recipe; it is duplicated in `ConversationListSkeleton`
+ * and `DeploymentSelectorSkeleton`.
  */
 export const ModelSelectorSkeletonRows: FC<ModelSelectorSkeletonRowsProps> = ({
   className,

@@ -19,19 +19,25 @@ const ROW_COUNT = 5;
 
 /*
  * `Suspense` fallback of the model picker overlay, which is already open while
- * its chunk loads. `showPlaceholder` is true from the first render, so the rows
- * hold the popup's height invisibly during the show delay (no 0px popup, no
- * flash on a fast chunk load); the label is announced once they are drawn.
+ * its chunk loads. The kit guide asks for `{ delay: 0 }` here: a blank popup for
+ * the default `SKELETON_DELAY_MS` reads as broken, so the rows are drawn at once.
+ * They are mounted from the first render (`showPlaceholder`), so the popup never
+ * opens at 0 px; the label is announced once `showSkeleton` is true.
  *
  * As a `Suspense` fallback it unmounts the moment the chunk resolves, so the
- * hook's 500 ms minimum display time cannot apply: a chunk landing just after
- * the delay shows the rows briefly. That is accepted, because it happens only on
- * the first open before the chunk is cached, and holding the real content back
- * to honour the minimum would make the first open slower.
+ * hook's `SKELETON_MIN_DURATION_MS` cannot apply. That is accepted: it happens
+ * only on the first open before the chunk is cached, and holding the real
+ * content back to honour the minimum would make the first open slower.
+ *
+ * TODO: move this circle-and-bar row configuration to `@epam/ai-dial-ui-kit` as
+ * a shared list-row skeleton recipe; it is duplicated in `ConversationListSkeleton`
+ * and `ModelSelectorSkeletonRows`.
  */
 const DeploymentSelectorSkeleton: FC = () => {
   const { t } = useTranslation();
-  const { showSkeleton, placeholderClassName } = useSkeletonTiming(true);
+  const { showSkeleton, placeholderClassName } = useSkeletonTiming(true, {
+    delay: 0,
+  });
 
   return (
     <SkeletonShimmer
