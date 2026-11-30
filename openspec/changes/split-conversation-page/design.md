@@ -160,7 +160,7 @@ The `handleConversationChange` comment stays in the page unchanged.
   - Every slice's review checks the hook call order against the list in D2.
   - The client-channel, mid-load and `form_schema` cases fail on the known order bugs.
 - **[The loader's `Params` misses a dependency, and `loadConversation` goes stale]** → Mitigations:
-  - The dependency list moves verbatim.
+  - The dependency list moves verbatim. The only additions are the stable page setters and `conversationRef`, which `react-hooks/exhaustive-deps` cannot recognise as stable once they arrive as params. This is also why the title-watch effect lists `setConversation` and `conversationRef`.
   - `react-hooks/exhaustive-deps` lints the `useCallback` inside the hook.
   - The not-found, superseded-load and reload-conflict cases cover the paths.
 - **[Characterization cases pin incidental details]** → Assert observable effects only: sidebar setter arguments, the `navigate` call, the overlay call and title application. Do not assert the number of renders.

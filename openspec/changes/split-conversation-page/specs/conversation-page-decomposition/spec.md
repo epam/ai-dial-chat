@@ -49,7 +49,7 @@ It introduces no endpoint, cache, feature gate, telemetry, user-visible string o
 
 ### Requirement: Effect order and dependency semantics survive the split
 
-Each extracted hook SHALL be called at the position of the first effect it owns. Inside each hook, the effects SHALL stay in their original relative order, with the same dependency arrays. Specifically:
+Each extracted hook SHALL be called at the position of the first effect it owns. Inside each hook, the effects SHALL stay in their original relative order, with the same dependency arrays, except that a page-owned `useState` setter or `conversationRef` a hook now receives as a param joins the array where the hook reads it. Those values are stable, so adding them changes no re-run. Specifically:
 
 - `useConversationLoader` SHALL run the `loadConversationRef` sync effect before the load-on-`conversationId` effect, and that effect before the prefetched-state clear. The load effect SHALL still depend only on `conversationId`. It reads `loadConversation` through the ref, so a new `startStream` identity after a client-channel reconnect does not re-fetch the conversation.
 - `useFormSchemaToolSync` SHALL keep its `toolIdsRef` sync effect before the load effect in the commit. The load-time restore step SHALL write `restoredToolConfigIdRef` and `appliedFormSchemaKeyRef` exactly as `loadConversation` does today. The `form_schema` effect SHALL still wait until `restoredToolConfigIdRef` equals the open `conversationId`.
@@ -61,7 +61,7 @@ These memoization constraints SHALL hold:
 
 - `handleSetPendingInputContent` and `handleInsertText` SHALL remain `useCallback`s with empty dependency arrays.
 - The load-time restore step returned by `useFormSchemaToolSync` SHALL depend only on `restoreToolConfiguration`.
-- `loadConversation` SHALL keep its current dependency list. The restore step replaces `restoreToolConfiguration` in that list.
+- `loadConversation` SHALL keep its current dependency list, plus the stable page setters (`setConversation`, `setIsFetching`, `setLoadedConversationId`) and `conversationRef` it now receives as params. The restore step replaces `restoreToolConfiguration` in that list.
 
 #### Scenario: A client-channel reconnect does not reload the conversation
 

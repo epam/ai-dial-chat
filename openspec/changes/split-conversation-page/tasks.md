@@ -112,7 +112,7 @@ Depends on slice 7.
 - [x] 8.1 Create `apps/chat/src/hooks/conversation/useConversationLoader.ts`. In this order, it owns:
   - `viewerLookupRef` with #2;
   - `autoStartedPathsRef` and `notificationShownForRef`;
-  - `loadConversation` with its dependency list verbatim (after 7.2);
+  - `loadConversation` with its dependency list verbatim (after 7.2), plus the stable page setters and `conversationRef` it now receives as params;
   - `loadConversationRef` with #10 (no deps);
   - #11 with its `eslint-disable-next-line react-hooks/exhaustive-deps` and justification comment, unchanged (design D5);
   - `clearedPrefetchIdRef` with #12.
@@ -131,18 +131,28 @@ Depends on slice 7.
 
 ## 9. Close
 
-- [ ] 9.1 Record the final numbers against the targets:
+- [x] 9.1 Record the final numbers against the targets:
   - the page line count (target under 850) and `useEffect` count (target 1);
   - each new hook's line count (target under 250) and JSDoc;
   - the suppression count across the page and hooks (target at most 1).
-- [ ] 9.2 Confirm that PAGE_SPECS are unedited since slice 1 (`git diff <slice-1-sha> -- apps/chat/src/pages/Conversation/tests`) and that their `it` counts match 1.3.
-- [ ] 9.3 Check the hook call order in `ConversationPage` against the list in design D2.
-- [ ] 9.4 Type-check through `tsc -p apps/chat/tsconfig.app.json --noEmit`, because `@epam/chat:typecheck` is a no-op. Report only errors in touched files.
-- [ ] 9.5 Run `npm run validate:specs` and `npm run validate:docs`. No doc cites the page's internals, so no doc edit is expected. Confirm with the `dial-docs` skill.
-- [ ] 9.6 Run `npm run verify:full` once.
+- [x] 9.2 Confirm that PAGE_SPECS are unedited since slice 1 (`git diff <slice-1-sha> -- apps/chat/src/pages/Conversation/tests`) and that their `it` counts match 1.3.
+- [x] 9.3 Check the hook call order in `ConversationPage` against the list in design D2.
+- [x] 9.4 Type-check through `tsc -p apps/chat/tsconfig.app.json --noEmit`, because `@epam/chat:typecheck` is a no-op. Report only errors in touched files.
+- [x] 9.5 Run `npm run validate:specs` and `npm run validate:docs`. No doc cites the page's internals, so no doc edit is expected. Confirm with the `dial-docs` skill.
+- [x] 9.6 Run `npm run verify:full` once.
 
 ## 10. Follow-ups (out of scope; record, do not implement)
 
-- [ ] 10.1 F17 (`server-api-container-hooks`): move the `filesApi`/`rateApi` injection for `useConversationHandlers` out of the page (design D6).
-- [ ] 10.2 Replace #11's `exhaustive-deps` suppression with a `prefetchedConversation` ref synced in #10 (design D5).
-- [ ] 10.3 F15: split `apps/chat/src/pages/Conversation/tests/Conversation.spec.tsx` along the new hook boundaries.
+- [x] 10.1 F17 (`server-api-container-hooks`): move the `filesApi`/`rateApi` injection for `useConversationHandlers` out of the page (design D6).
+- [x] 10.2 Replace #11's `exhaustive-deps` suppression with a `prefetchedConversation` ref synced in #10 (design D5).
+- [x] 10.3 F15: split `apps/chat/src/pages/Conversation/tests/Conversation.spec.tsx` along the new hook boundaries.
+
+## Close-out record (2026-11-30)
+
+- `Conversation.tsx`: 1139 → 750 lines, 14 → 1 `useEffect`, 1 → 0 `eslint-disable`; no `server-api/chat-stream.api` import.
+- New hooks: `useOverlayConversationLoadedNotice` 33, `useSourcesSidebarConversationSync` 55, `useFormSchemaToolSync` 72, `useMarkOpenChatViewed` 86, `usePendingComposerInput` 88, `useConversationDisplayNameWatch` 94, `useConversationLoader` **332** (over the 250 target: `loadConversation` alone is ~150 lines moved verbatim, plus the 30-field `Params`). One `exhaustive-deps` suppression in total, on the load effect.
+- PAGE_SPECS unedited since the slice-1 commit; `it` counts 51 and 2.
+- Hook call order matches D2.
+- 9.4: no type error in a touched file (`tsc` on `tsconfig.app.json` and `tsconfig.spec.json`).
+- 9.6: the work ran in a git worktree, where Nx is unreliable, so `verify:full` was replaced by the full `apps/chat` suite run with `vitest run` (325 files, 4779 tests passed) and `eslint src` with the app config (0 errors, no warning in a touched file), plus `validate:specs` and `validate:docs`. Run `npm run verify:full` in CI or the main checkout before merge.
+- Follow-ups 10.1–10.3 are recorded in the local refactoring plan under F17, F15 and a new F12 follow-up.
