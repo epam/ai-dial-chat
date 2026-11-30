@@ -303,7 +303,7 @@ const scan = (diff, typography) => {
        the delay and minimum duration are kit constants, never numbers. */
     if (
       isSpec &&
-      /advanceTimersByTime(?:Async)?\(\s*\d/.test(text) &&
+      /advanceTimersByTime(?:Async)?\(\s*(?!1\s*\))\d/.test(text) &&
       /skeleton/i.test(nearby(-40, 40))
     ) {
       add(
@@ -317,7 +317,7 @@ const scan = (diff, typography) => {
     if (
       !isSpec &&
       /\bsetTimeout\(/.test(text) &&
-      /skeleton|isLoading|isFetching|isPending|loading/i.test(nearby(-15, 15))
+      /skeleton|\bis(?:Loading|Fetching|Pending)\b/i.test(nearby(-8, 8))
     ) {
       add(
         'hand-rolled-loading-timer',

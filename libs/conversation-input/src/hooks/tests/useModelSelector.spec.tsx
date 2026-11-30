@@ -1,6 +1,5 @@
 import type { DeploymentItem } from '@epam/ai-dial-chat-shared';
 import {
-  type DropdownItem,
   DropdownItemType,
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
@@ -9,6 +8,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONVERSATION_INPUT_CLASS } from '../../constants/public-class-names';
+import { SKELETON_REVEAL_DURATION_MS } from '../../constants/skeleton';
 import { useModelSelector } from '../useModelSelector';
 
 const mockDeployments = [
@@ -227,17 +227,16 @@ describe('useModelSelector — menuItems', () => {
       });
       const getRowClassNames = () =>
         result.current.menuItems.map((item) => item.className ?? '');
-      expect(
-        getRowClassNames().every((c) => /animate-skeleton-reveal/.test(c)),
-      ).toBe(true);
+      const revealingClassNames = getRowClassNames();
 
       act(() => {
-        vi.advanceTimersByTime(180);
+        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
       });
 
-      expect(
-        getRowClassNames().some((c) => /animate-skeleton-reveal/.test(c)),
-      ).toBe(false);
+      /* The kit's reveal class is dropped, so every row's class list shrinks. */
+      getRowClassNames().forEach((settled, index) => {
+        expect(settled.length).toBeLessThan(revealingClassNames[index].length);
+      });
     });
   });
 

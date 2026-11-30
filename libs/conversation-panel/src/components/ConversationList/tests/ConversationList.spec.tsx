@@ -1,5 +1,12 @@
 import { ConversationKind, FilterTab } from '@epam/ai-dial-chat-shared';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONVERSATION_PANEL_CLASS } from '../../../constants/public-class-names';
@@ -21,9 +28,10 @@ const renderedRange = vi.hoisted(() => ({
 const rowRenderLog = vi.hoisted((): string[] => []);
 
 /* The kit's own timing constants: the mocked module below carries only what the component renders. */
-const { SKELETON_DELAY_MS, SKELETON_MIN_DURATION_MS } = await vi.importActual<
-  typeof import('@epam/ai-dial-ui-kit')
->('@epam/ai-dial-ui-kit');
+const { SKELETON_DELAY_MS, SKELETON_MIN_DURATION_MS, useSkeletonTiming } =
+  await vi.importActual<typeof import('@epam/ai-dial-ui-kit')>(
+    '@epam/ai-dial-ui-kit',
+  );
 
 vi.mock('@epam/ai-dial-ui-kit', async () => ({
   /* The real live region: a hand-rolled stub would hide its always-mounted markup. */
@@ -914,11 +922,22 @@ describe('ConversationList', () => {
       });
       const emptyMessage = screen.getAllByText('No conversations yet').at(-1);
 
-      /* The kit's reveal class is the contract; the wrapper's own layout classes are not. */
+      /* The reveal class is whatever the kit's hook hands out once a load ends, so the test names no kit class. */
+      const view = renderHook(({ isLoading }) => useSkeletonTiming(isLoading), {
+        initialProps: { isLoading: true },
+      });
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      view.rerender({ isLoading: false });
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+      });
+      const { contentClassName } = view.result.current;
+      expect(contentClassName).toBeTruthy();
+
       // eslint-disable-next-line testing-library/no-node-access
-      const wrapper = emptyMessage?.closest(
-        '[class*="animate-skeleton-reveal"]',
-      );
+      const wrapper = emptyMessage?.closest(`[class*="${contentClassName}"]`);
       expect(wrapper).toBeTruthy();
     });
   });

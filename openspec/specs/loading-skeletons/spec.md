@@ -60,9 +60,9 @@ A skeleton SHALL have the same structure and size as the content it replaces, so
 
 Every skeleton SHALL take its timing from `useSkeletonTiming` with the kit defaults and SHALL NOT override them (no `delay: 0`):
 
-- the skeleton is drawn only when loading outlasts `SKELETON_DELAY_MS` (400 ms); during the delay the area keeps its space and draws nothing (`placeholderClassName` is `invisible`);
-- once drawn it stays at least `SKELETON_MIN_DURATION_MS` (500 ms);
-- when the content is ready the shimmer stops and the content fades in over 180 ms through `contentClassName`, whether the content is a list, an empty state or a no-results state;
+- the skeleton is drawn only when loading outlasts `SKELETON_DELAY_MS`; during the delay the area keeps its space and draws nothing (`placeholderClassName` is `invisible`);
+- once drawn it stays at least `SKELETON_MIN_DURATION_MS`;
+- when the content is ready the shimmer stops and the content fades in through `contentClassName`, whether the content is a list, an empty state or a no-results state;
 - the empty, no-results and error states wait until the skeleton is gone, because content that has not loaded is unknown, not empty. A failed load replaces the skeleton with the surface's error state, with the same fade-in;
 - with `prefers-reduced-motion: reduce` the shimmer does not run and the fade-in is off.
 

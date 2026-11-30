@@ -54,3 +54,12 @@ never copy those numbers here or into a call site.
   than hardcoding the values.
 - Assert on roles and accessible names, not on the kit's DOM structure or its
   utility classes.
+
+## Recorded exception: the reveal duration
+
+The kit exports no constant for the 180 ms content fade-in. `useModelSelector`
+(`libs/conversation-input`) mirrors it as `SKELETON_REVEAL_DURATION_MS` in
+`libs/conversation-input/src/constants/skeleton.ts`, to drop the reveal class
+from dropdown items that remount on every open. This is the only hand-rolled
+skeleton timer allowed; replace it with a kit export once one exists, and do
+not copy the value anywhere else.
