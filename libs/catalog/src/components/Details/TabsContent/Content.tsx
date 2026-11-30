@@ -11,6 +11,7 @@ import {
   InlineSelectTrigger,
   LiveRegion,
   LiveRegionElement,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { FC, type ReactNode, useId } from 'react';
 import type {
@@ -29,6 +30,7 @@ import {
 } from '../../../utils/catalog-content-tree';
 import styles from './Content.module.scss';
 import { ContentFileTree } from './ContentFileTree/ContentFileTree';
+import { ContentPreviewSkeleton } from './ContentPreviewSkeleton';
 
 const noop = () => undefined;
 
@@ -141,16 +143,20 @@ export const ContentTab: FC<ContentTabProps> = ({
   };
 
   /*
-   * While loading, the body is forced blank regardless of a stale preview or
-   * the base content — otherwise the previous file's text could flash under
-   * the newly-selected file's name until its own load settles.
+   * The skeleton replaces the preview for the whole load, so a stale preview
+   * or the base content never shows under the newly-selected file's name.
    */
-  const previewToRender: CatalogContentFilePreview = isFileLoading
-    ? { type: CatalogContentPreviewType.Text, text: '' }
-    : (filePreview ?? {
-        type: CatalogContentPreviewType.Markdown,
-        text: content,
-      });
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    contentClassName,
+  } = useSkeletonTiming(isFileLoading);
+
+  const previewToRender: CatalogContentFilePreview = filePreview ?? {
+    type: CatalogContentPreviewType.Markdown,
+    text: content,
+  };
 
   const renderPreview = () => {
     if (filePreviewContent != null) return filePreviewContent;
@@ -279,11 +285,15 @@ export const ContentTab: FC<ContentTabProps> = ({
           filePreviewContent == null && bodyClassName,
         )}
       >
-        {/* Always mounted so the region exists before the file starts loading. */}
+        {/* Always mounted so the region exists before the file starts loading; the text waits until the skeleton is drawn. */}
         <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-          {isFileLoading ? fileLoadingLabel : ''}
+          {showSkeleton ? fileLoadingLabel : ''}
         </LiveRegion>
-        {renderPreview()}
+        {showPlaceholder ? (
+          <ContentPreviewSkeleton className={placeholderClassName} />
+        ) : (
+          <div className={contentClassName}>{renderPreview()}</div>
+        )}
       </div>
     </div>
   );
