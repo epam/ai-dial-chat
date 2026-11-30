@@ -201,6 +201,63 @@ describe('useToolsMenu', () => {
     expect(result.current.toolsMenuItems[0].isSelected).toBe(false);
   });
 
+  it('does not reset toggles when the same deployment configuration is refetched', () => {
+    const initial = makeParams({
+      selectedDeploymentConfiguration: {
+        properties: { deep_research: boolProp },
+      },
+    });
+    const { result, rerender } = renderHook(
+      (props: UseToolsMenuParams) => useToolsMenu(props),
+      { initialProps: initial },
+    );
+
+    act(() => {
+      result.current.onToolToggle('deep_research');
+    });
+    expect(result.current.toolsMenuItems[0].isSelected).toBe(true);
+
+    /* Same deployment, fresh schema object with identical defaults. */
+    rerender(
+      makeParams({
+        selectedDeploymentConfiguration: {
+          properties: { deep_research: { ...boolProp } },
+        },
+      }),
+    );
+
+    expect(result.current.toolsMenuItems[0].isSelected).toBe(true);
+    expect(result.current.toolConfigurationValue).toEqual({
+      deep_research: true,
+    });
+  });
+
+  it('does not reset a restored toggle when the configuration arrives after the restore', () => {
+    const { result, rerender } = renderHook(
+      (props: UseToolsMenuParams) => useToolsMenu(props),
+      {
+        initialProps: makeParams({
+          selectedDeploymentConfiguration: null,
+        }),
+      },
+    );
+
+    /* Conversation load restores the toggle before the schema is fetched. */
+    act(() => {
+      result.current.restoreToolConfiguration({ deep_research: true });
+    });
+
+    rerender(
+      makeParams({
+        selectedDeploymentConfiguration: {
+          properties: { deep_research: boolProp },
+        },
+      }),
+    );
+
+    expect(result.current.toolsMenuItems[0].isSelected).toBe(true);
+  });
+
   it('returns stable toolsMenuItems reference when nothing changes', () => {
     const initial = makeParams({});
     const { result, rerender } = renderHook(

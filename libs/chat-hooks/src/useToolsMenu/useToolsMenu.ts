@@ -98,22 +98,38 @@ export const useToolsMenu = (
     [toolDefinitions],
   );
 
-  const [selections, setSelections] =
-    useState<Record<string, boolean>>(defaultSelections);
+  /*
+   * Restores toggle state from a persisted configuration record. Values for
+   * tool ids the schema does not (yet) declare are kept in a ref and applied
+   * as soon as the schema arrives — the conversation load can restore before
+   * the deployment configuration fetch resolves, and dropping those values
+   * would lose the toggle the last user message carried.
+   */
+  const pendingRestoreRef = useRef<Record<string, boolean>>({});
+
+  const [selections, setSelections] = useState<Record<string, boolean>>({});
 
   /*
-   * The effect below must not re-run just because the host handed us a new
-   * schema object with identical contents — that would reset the toggles on
-   * every render. Compare the defaults by value, and read the latest object
-   * through a ref when a reset is actually due.
+   * Reset only on a real deployment change. A refetch of the SAME deployment's
+   * configuration produces a new schema object (and thus new default values)
+   * without changing selectedItemId — resetting on that would wipe a toggle
+   * the user just flipped, or one restored from the conversation's last user
+   * message, back to the schema default. Read the latest defaults through a
+   * ref so a genuine deployment change still applies the new model's defaults.
    */
-  const defaultSelectionsSignature = JSON.stringify(defaultSelections);
   const defaultSelectionsRef = useRef(defaultSelections);
   defaultSelectionsRef.current = defaultSelections;
 
   useEffect(() => {
-    setSelections(defaultSelectionsRef.current);
-  }, [selectedItemId, defaultSelectionsSignature]);
+    setSelections((prev) => {
+      const next = { ...defaultSelectionsRef.current };
+      /* A restore that landed before the schema arrived wins over defaults. */
+      for (const [id, value] of Object.entries(pendingRestoreRef.current)) {
+        if (id in next) next[id] = value;
+      }
+      return next;
+    });
+  }, [selectedItemId]);
 
   const onToolToggle = useCallback(
     (id: string) => {
@@ -128,12 +144,18 @@ export const useToolsMenu = (
   const restoreToolConfiguration = useCallback(
     (configurationValue: Record<string, unknown> | undefined) => {
       if (configurationValue == null) return;
+      const booleans = Object.fromEntries(
+        Object.entries(configurationValue).filter(
+          (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+        ),
+      );
+      pendingRestoreRef.current = { ...pendingRestoreRef.current, ...booleans };
       setSelections((prev) => {
         let hasChange = false;
         const restored = { ...prev };
         for (const id of Object.keys(prev)) {
-          const value = configurationValue[id];
-          if (typeof value === 'boolean' && value !== prev[id]) {
+          const value = pendingRestoreRef.current[id];
+          if (value !== undefined && value !== prev[id]) {
             restored[id] = value;
             hasChange = true;
           }
@@ -143,6 +165,29 @@ export const useToolsMenu = (
     },
     [setSelections],
   );
+
+  /*
+   * Apply restored values for tool ids that appear once the schema loads.
+   * Keyed on the tool-id signature, not the definitions array identity, so a
+   * refetched schema object with identical contents does not re-run it.
+   */
+  /*
+   * Seed selections from the schema defaults whenever the tool-id set
+   * changes (initial load, schema arriving after mount, deployment switch),
+   * then overlay any restored values. Keyed on the id signature so a refetch
+   * of the same schema does not wipe user toggles.
+   */
+  const toolIdsSignature = toolDefinitions.map(({ id }) => id).join(',');
+  useEffect(() => {
+    setSelections(() => {
+      const next = { ...defaultSelectionsRef.current };
+      for (const [id, value] of Object.entries(pendingRestoreRef.current)) {
+        if (id in next) next[id] = value;
+      }
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolIdsSignature]);
 
   const toolsMenuItems: ToolMenuItem[] = useMemo(
     () =>

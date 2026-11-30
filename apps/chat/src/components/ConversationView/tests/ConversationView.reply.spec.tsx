@@ -289,12 +289,27 @@ describe('ConversationView', () => {
       );
     });
     it.each([
-      { isChatMessageInputDisabled: true, isAccepted: false },
-      { isChatMessageInputDisabled: false, isAccepted: true },
+      { hasInputDisablingFormSchema: true, isAccepted: false },
+      { hasInputDisablingFormSchema: false, isAccepted: true },
     ])(
-      'page file drop with isChatMessageInputDisabled=$isChatMessageInputDisabled',
-      async ({ isChatMessageInputDisabled, isAccepted }) => {
-        mocks.deploymentConfiguration = { isChatMessageInputDisabled };
+      'page file drop with last-message input flag=$hasInputDisablingFormSchema',
+      async ({ hasInputDisablingFormSchema, isAccepted }) => {
+        const viewMessages = hasInputDisablingFormSchema
+          ? [
+              ...messages,
+              {
+                role: MessageRole.Assistant,
+                content: 'Form',
+                timestamp: '2026-09-27',
+                custom_content: {
+                  form_schema: {
+                    'dial:chatMessageInputDisabled': true,
+                    properties: {},
+                  },
+                },
+              },
+            ]
+          : messages;
         const upload = vi.fn(async (attachment: Attachment) => ({
           url: `files/bucket/${attachment.name}`,
           name: attachment.name,
@@ -302,6 +317,7 @@ describe('ConversationView', () => {
         render(
           <ConversationView
             {...defaults}
+            messages={viewMessages}
             onSend={vi.fn()}
             onUploadAttachment={upload}
           />,

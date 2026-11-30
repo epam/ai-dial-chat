@@ -6,9 +6,8 @@ import {
   findDeploymentByIdOrReference,
   getApiErrorDetails,
   getConversationPath,
-  getFormSchemaToolSyncKey,
   getLastDeploymentId,
-  getLatestToolConfiguration,
+  getLastUserMessageToolConfiguration,
   isAwaitingGenerationResume,
   isConversationNotFoundError,
   shouldWatchForDisplayNameUpdate,
@@ -141,8 +140,6 @@ export const ConversationPage: FC<Props> = ({
   const displayNameWatchKeyRef = useRef<string | null>(null);
   const notificationShownForRef = useRef<string | null>(null);
   const restoredToolConfigIdRef = useRef<string | null>(null);
-  /* Key of the last assistant `form_schema` tool values applied to the toggles. */
-  const appliedFormSchemaKeyRef = useRef<string | null>(null);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { language } = useLanguage();
@@ -175,20 +172,6 @@ export const ConversationPage: FC<Props> = ({
       />
     ),
   });
-  /*
-   * `toolsMenuItems` is a new array on every render (the inline `toolIcon`
-   * is part of its memo), so the ids are memoised by value instead.
-   */
-  const toolIdsSignature = JSON.stringify(toolsMenuItems.map(({ id }) => id));
-  const toolIds = useMemo(
-    (): string[] => JSON.parse(toolIdsSignature),
-    [toolIdsSignature],
-  );
-  /* Read by `loadConversation` without making it depend on the tool list. */
-  const toolIdsRef = useRef(toolIds);
-  useEffect(() => {
-    toolIdsRef.current = toolIds;
-  }, [toolIds]);
   const {
     handleClose: handleCloseSourcesSidebar,
     setMessages,
@@ -339,27 +322,6 @@ export const ConversationPage: FC<Props> = ({
     setMessages,
     setConversationModelId,
   ]);
-
-  /*
-   * A DIAL app can switch a tool toggle per assistant message through its
-   * `form_schema` (e.g. `deep_research` on while a run streams, off with the
-   * final report). Each distinct value is applied once, so a toggle the user
-   * flips afterwards survives re-renders until the app sends a new value.
-   * Waits for the load-time restore of this id: until then `conversation`
-   * may still hold the previous conversation's messages.
-   */
-  useEffect(() => {
-    if (!conversationId || !conversation) return;
-    if (restoredToolConfigIdRef.current !== conversationId) return;
-    const sync = getFormSchemaToolSyncKey(
-      conversationId,
-      conversation.messages,
-      toolIds,
-    );
-    if (!sync || sync.key === appliedFormSchemaKeyRef.current) return;
-    appliedFormSchemaKeyRef.current = sync.key;
-    restoreToolConfiguration(sync.values);
-  }, [conversation, conversationId, restoreToolConfiguration, toolIds]);
 
   /*
    * Cleanup must run only on unmount. Both callbacks are stable, so keeping
@@ -644,10 +606,9 @@ export const ConversationPage: FC<Props> = ({
 
         if (restoredToolConfigIdRef.current !== id) {
           restoredToolConfigIdRef.current = id;
-          restoreToolConfiguration(getLatestToolConfiguration(result.messages));
-          appliedFormSchemaKeyRef.current =
-            getFormSchemaToolSyncKey(id, result.messages, toolIdsRef.current)
-              ?.key ?? null;
+          restoreToolConfiguration(
+            getLastUserMessageToolConfiguration(result.messages),
+          );
         }
 
         const lastMsg = result.messages[result.messages.length - 1];
@@ -855,14 +816,6 @@ export const ConversationPage: FC<Props> = ({
     overlay.notifyConversationLoaded();
   }, [overlay, isFetching, conversation, conversationId]);
 
-  const handleSetPendingInputContent = useCallback((content: string) => {
-    setPendingInputContent((prev) => ({
-      revision: prev.revision + 1,
-      value: content,
-      isPending: true,
-    }));
-  }, []);
-
   /*
    * The overlay content is a one-shot hand-off, spent once ConversationView has
    * rendered with it. This page is not remounted between conversations, so
@@ -890,6 +843,14 @@ export const ConversationPage: FC<Props> = ({
     isReadOnly,
     handleSend,
   });
+
+  const handleSetPendingInputContent = useCallback((content: string) => {
+    setPendingInputContent((prev) => ({
+      revision: prev.revision + 1,
+      value: content,
+      isPending: true,
+    }));
+  }, []);
 
   useActiveConversationBridge({
     conversation,
