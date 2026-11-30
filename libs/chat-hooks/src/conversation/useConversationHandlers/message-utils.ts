@@ -21,6 +21,33 @@ export const withToolConfiguration = (
     ? { ...customContent, configuration_value: toolConfigurationValue }
     : customContent;
 
+/*
+ * The `custom_content` fields the completion endpoint stores on a user
+ * message. Anything else on a stored message — `configuration_schema` written
+ * by the earlier chat, or `stages`/`annotations` — is not part of the request
+ * (GitHub #10080).
+ */
+const COMPLETION_CUSTOM_CONTENT_KEYS = [
+  'attachments',
+  'configuration_value',
+  'form_value',
+  'state',
+  'skills',
+] as const satisfies readonly (keyof MessageCustomContent)[];
+
+/** Returns the part of a stored user message's `custom_content` a completion request carries, or `undefined` when nothing is left. */
+export const toCompletionCustomContent = (
+  customContent: MessageCustomContent | undefined,
+): MessageCustomContent | undefined => {
+  if (customContent == null) return undefined;
+  const entries = COMPLETION_CUSTOM_CONTENT_KEYS.filter(
+    (key) => customContent[key] !== undefined,
+  ).map((key) => [key, customContent[key]]);
+  return entries.length > 0
+    ? (Object.fromEntries(entries) as MessageCustomContent)
+    : undefined;
+};
+
 /** Whether two `custom_content.skills` lists differ (compared by url, in order). */
 const isSkillsChanged = (
   original: RequestSkill[] | undefined,
