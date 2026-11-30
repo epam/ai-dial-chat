@@ -16,6 +16,10 @@ import {
   MessageBubble,
   type MessageActionsProps,
 } from '@epam/ai-dial-conversation-messages';
+import {
+  findMcpAppForMessage,
+  type McpAppToolRef,
+} from '@epam/ai-dial-mcp-apps';
 import type { AnnotationGroup } from '@epam/ai-dial-quotations';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -42,6 +46,15 @@ vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
     useAttachmentAction: () => ({
       handleAttachmentClick: mockHandleAttachmentClick,
     }),
+  };
+});
+
+vi.mock('@epam/ai-dial-mcp-apps', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@epam/ai-dial-mcp-apps')>();
+  return {
+    ...actual,
+    findMcpAppForMessage: vi.fn(actual.findMcpAppForMessage),
   };
 });
 
@@ -1373,6 +1386,46 @@ describe('ConversationMessageItem', () => {
       timestamp: '2024-01-01T00:00:01Z',
       wasStoppedByUser: true,
     };
+
+    it('matches the message to an MCP app once per message, not on every re-render', () => {
+      const tools: McpAppToolRef[] = [];
+      const assistantMessage: Message = {
+        ...STOPPED_EMPTY_ASSISTANT,
+        content: 'Hi',
+      };
+      const matchSpy = vi.mocked(findMcpAppForMessage);
+      const { rerender } = render(
+        <ConversationMessageItem
+          {...defaultProps}
+          msg={assistantMessage}
+          index={1}
+          mcpAppTools={tools}
+        />,
+      );
+      const callsAfterMount = matchSpy.mock.calls.length;
+
+      rerender(
+        <ConversationMessageItem
+          {...defaultProps}
+          msg={assistantMessage}
+          index={1}
+          mcpAppTools={tools}
+          isAssistantTyping
+        />,
+      );
+      expect(matchSpy.mock.calls.length).toBe(callsAfterMount);
+
+      rerender(
+        <ConversationMessageItem
+          {...defaultProps}
+          msg={{ ...assistantMessage, content: 'Hi again' }}
+          index={1}
+          mcpAppTools={tools}
+          isAssistantTyping
+        />,
+      );
+      expect(matchSpy.mock.calls.length).toBe(callsAfterMount + 1);
+    });
 
     it('shows the stopped-generating label for an empty stopped assistant message', () => {
       render(

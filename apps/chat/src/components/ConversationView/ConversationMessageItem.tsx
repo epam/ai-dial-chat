@@ -505,7 +505,10 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
       openAnnotationAttachment(attachment, resolveAttachmentDownloadUrl);
   }, []);
 
-  const mcpAppMatch = findMcpAppForMessage(msg, mcpAppTools);
+  const mcpAppMatch = useMemo(
+    () => findMcpAppForMessage(msg, mcpAppTools),
+    [msg, mcpAppTools],
+  );
   const mcpAppToolCallSeed = useMemo(
     () =>
       mcpAppMatch
