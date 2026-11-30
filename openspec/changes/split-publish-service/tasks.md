@@ -60,17 +60,17 @@ Per-slice verification (named "standard checks" below). Run tests from `C:\` (up
 
 - [x] 5.1 In `apps/chat-api/src/publish/org-unit-copy.service.ts`, extract these stages from design D6, keeping the call order:
   - `planCopy(scope)` (the plan and `refusesFolderReference`);
-  - `assertCopyWritable(...)` (`resourceExists`, then `findMissingWriteNamespaces`, returning `mayWriteFiles`);
+  - `resolveCopyWriteAccess(...)` (`resourceExists`, then `findMissingWriteNamespaces`, returning `mayWriteFiles`);
   - `copyPlannedDependencies(plan, transfer, headers)` (keeping the conflict-then-exists reuse).
 - [x] 5.2 Keep the `try`/`catch`/`finally` (invalidate copied dependencies, `deleteCopy`) in `copyApplication`. Make sure `copyApplication` is at most 60 lines.
 - [x] 5.3 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/org-unit-copy.service.spec.ts apps/chat-api/src/publish/tests/org-unit-copy.controller.spec.ts apps/chat-api/src/publish/tests/dependencies/org-unit-copy-contract.spec.ts`. Confirm that the diff of every spec file is empty.
-- [ ] 5.4 Commit: `refactor(chat-api): split org-unit application copy into stages`.
+- [x] 5.4 Commit: `refactor(chat-api): split org-unit application copy into stages`.
 
 ## 6. Close-out
 
-- [ ] 6.1 Check the acceptance criteria in `proposal.md`: line counts of `publish`, `unpublish` and `copyApplication`, the longest method in `publish.service.ts`, and no positional `publish`/`unpublish`/`plan`/`prepare`/`stage` calls left. Record the before and after line counts in the PR description.
-- [ ] 6.2 Run `npm run openapi:check` (no diff) and `npm exec nx build chat-api`.
-- [ ] 6.3 Run `npm run validate:specs` and `openspec validate split-publish-service`.
-- [ ] 6.4 Run the five-axis review (`code-review-and-quality` skill) on the branch diff.
+- [x] 6.1 Check the acceptance criteria in `proposal.md`: line counts of `publish`, `unpublish` and `copyApplication`, the longest method in `publish.service.ts`, and no positional `publish`/`unpublish`/`plan`/`prepare`/`stage` calls left. Record the before and after line counts in the PR description.
+- [x] 6.2 Run `npm run openapi:check` (no diff) and `npm exec nx build chat-api`.
+- [x] 6.3 Run `npm run validate:specs` and `openspec validate split-publish-service`.
+- [x] 6.4 Run the five-axis review (`code-review-and-quality` skill) on the branch diff.
 - [ ] 6.5 Run `npm run verify:full` once.
-- [ ] 6.6 Follow-up, out of scope: open a refactoring-plan item to extract the publication read side (`getPublishHistory`, `getBucketPublications`, the `list*Publications` helpers, `findPublishedTargetUrl`, `fetchPublication`) into its own provider (design D8). Note in B16 that `publish.service.spec.ts` now has stage-aligned seams.
+- [x] 6.6 Follow-up, out of scope: open a refactoring-plan item to extract the publication read side (`getPublishHistory`, `getBucketPublications`, the `list*Publications` helpers, `findPublishedTargetUrl`, `fetchPublication`) into its own provider (design D8). Note in B16 that `publish.service.spec.ts` now has stage-aligned seams.

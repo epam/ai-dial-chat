@@ -410,7 +410,7 @@ export class OrgUnitCopyService {
       return [];
     }
 
-    const mayWriteFiles = await this.assertCopyWritable(
+    const mayWriteFiles = await this.resolveCopyWriteAccess(
       params,
       plan,
       iconUrl,
@@ -494,7 +494,7 @@ export class OrgUnitCopyService {
    * @throws {ConflictException} With the taken-target code when the target exists
    * @throws {ForbiddenException} When the caller may not write a namespace the write needs
    */
-  private async assertCopyWritable(
+  private async resolveCopyWriteAccess(
     params: CopyApplicationParams,
     plan: ApplicationDependencyPlan,
     iconUrl: string | undefined,

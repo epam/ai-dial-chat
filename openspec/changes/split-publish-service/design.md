@@ -156,7 +156,7 @@ The stages are:
 1. `planCopy(scope)`: `plan` with `isStrict`, then `refusesFolderReference`.
 2. `readIcon`.
 3. The early single transfer when there are no dependencies and no icon.
-4. `assertCopyWritable`: `resourceExists`, then `findMissingWriteNamespaces`, which returns `mayWriteFiles`.
+4. `resolveCopyWriteAccess`: `resourceExists`, then `findMissingWriteNamespaces`, which returns `mayWriteFiles`.
 5. `copyIcon` (existing).
 6. `stage`.
 7. `copyPlannedDependencies(plan, transfer, headers)`, which returns `CopiedDependency[]` and keeps the conflict-then-exists reuse.
