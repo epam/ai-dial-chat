@@ -12,7 +12,7 @@
     var(--bg-gradient-1, #1d4ed8) 100%
   );
   background-size: 220% 100%;
-  /* The glow is the theme's accent at 14% opacity. */
+  /* The glow is the gradient's first stop (`--bg-gradient-1`) at 14% opacity. */
   filter: drop-shadow(
     0 12px 26px
       color-mix(in srgb, var(--bg-gradient-1, #1d4ed8) 14%, transparent)
