@@ -2,9 +2,13 @@ import type { Message } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
 import { McpAppToolDiscovery } from '../../types/mcp-apps';
 import { findMcpAppForMessage } from '../../utils/mcp-app';
-import { extractToolCallsForDiscovery } from '../tool-calls';
+import {
+  extractToolCallsForDiscovery,
+  TOOL_CALL_ADAPTERS,
+} from '../tool-calls';
 import {
   ADAPTER_CASES,
+  DIRECT_TOOL,
   MALFORMED_MESSAGES,
   makeAssistantMessage,
 } from './adapter-fixtures';
@@ -53,30 +57,31 @@ describe.each(ADAPTER_CASES)('tool-call adapter: $name', (adapter) => {
     },
   );
 
-  it('does not modify the message it reads', () => {
-    const [{ message }] = adapter.samples;
-    const frozen = deepFreeze(structuredClone(message));
+  it.each(adapter.samples)(
+    'does not modify the message it reads ($description)',
+    ({ message }) => {
+      const frozen = deepFreeze(structuredClone(message));
 
-    expect(() => adapter.extract(frozen)).not.toThrow();
-  });
+      expect(() =>
+        adapter.extract(frozen).forEach((call) => call.getStructuredResult?.()),
+      ).not.toThrow();
+    },
+  );
 
-  it('returns equal results when called twice', () => {
-    const [{ message }] = adapter.samples;
+  it.each(adapter.samples)(
+    'returns equal results when called twice ($description)',
+    ({ message }) => {
+      const summarize = () =>
+        adapter.extract(message).map((call) => ({
+          name: call.name,
+          args: call.args,
+          result: call.result,
+          structured: call.getStructuredResult?.(),
+        }));
 
-    expect(
-      adapter.extract(message).map(({ name, args, result }) => ({
-        name,
-        args,
-        result,
-      })),
-    ).toEqual(
-      adapter.extract(message).map(({ name, args, result }) => ({
-        name,
-        args,
-        result,
-      })),
-    );
-  });
+      expect(summarize()).toEqual(summarize());
+    },
+  );
 });
 
 describe('adapter coverage', () => {
@@ -87,6 +92,12 @@ describe('adapter coverage', () => {
     );
 
     expect(withOwnAdapter.filter((kind) => !covered.has(kind))).toEqual([]);
+  });
+
+  it('has a conformance case for every registered tool-call adapter', () => {
+    expect(new Set(ADAPTER_CASES.map((adapter) => adapter.extract))).toEqual(
+      new Set(TOOL_CALL_ADAPTERS),
+    );
   });
 
   it.each(ADAPTER_CASES)(
@@ -193,5 +204,42 @@ describe('matching across adapters', () => {
         );
       }
     }
+  });
+
+  describe('direct tools', () => {
+    const loopSample = ADAPTER_CASES[1].samples[0].message;
+    const quickAppSample = ADAPTER_CASES[0].samples[0].message;
+
+    it('prefers a direct tool over configured and indirect tools that also match, in any tool order', () => {
+      const tools = [...allTools, DIRECT_TOOL];
+
+      expect(findMcpAppForMessage(loopSample, tools)).toBe(DIRECT_TOOL);
+      expect(findMcpAppForMessage(loopSample, [...tools].reverse())).toBe(
+        DIRECT_TOOL,
+      );
+    });
+
+    it('matches a direct tool by name through the first adapter that finds calls', () => {
+      const directQuickAppTool = {
+        ...DIRECT_TOOL,
+        toolName: ADAPTER_CASES[0].tool.toolName,
+      };
+
+      expect(
+        findMcpAppForMessage(quickAppSample, [
+          ADAPTER_CASES[0].tool,
+          directQuickAppTool,
+        ]),
+      ).toBe(directQuickAppTool);
+    });
+
+    it('falls back to the direct tool when no call matches', () => {
+      expect(
+        findMcpAppForMessage(makeAssistantMessage(), [
+          ...allTools,
+          DIRECT_TOOL,
+        ]),
+      ).toBe(DIRECT_TOOL);
+    });
   });
 });

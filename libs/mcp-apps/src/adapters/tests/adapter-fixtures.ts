@@ -58,6 +58,14 @@ const loopStage: Stage = {
     '**Request**\n\n- `id`: dial-rag\n\n**Response**\n\n```\n{"entity":{"name":"DIAL RAG"}}\n```',
 };
 
+/** A tool the deployment itself exposes (a loop or app with `features.mcp`). It deliberately shares its name with the DIAL loop's tool. */
+export const DIRECT_TOOL: McpAppToolRef = {
+  ...baseTool,
+  toolsetId: 'applications/example/loop__1.0.0',
+  kind: McpDeploymentKind.Application,
+  discovery: McpAppToolDiscovery.Direct,
+};
+
 /** Add one entry here for every new tool-call adapter, with samples taken from the agent's real output with names replaced by neutral ones. */
 export const ADAPTER_CASES: AdapterCase[] = [
   {

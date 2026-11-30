@@ -4,11 +4,11 @@
 
 ### Requirement: Each assistant message is matched against the discovered tools at the message level, not via `Stage`
 
-**Revised three times** (supersedes stage-based correlation — see `design.md` D5, third revision — and the always-fallback bug fixed as tasks.md item 14.1/14.2). `libs/mcp-apps/src/utils/mcp-app.ts`'s `findMcpAppForMessage(message, mcpAppTools)` SHALL:
+**Revised four times** (supersedes stage-based correlation — see `design.md` D5, third revision — and the always-fallback bug fixed as tasks.md item 14.1/14.2). `libs/mcp-apps/src/utils/mcp-app.ts`'s `findMcpAppForMessage(message, mcpAppTools)` SHALL:
 
 1. Return `undefined` immediately if `mcpAppTools` is empty or `message.role` is not `MessageRole.Assistant`.
 2. For each discovery kind in a fixed order (`'direct'`, then `'configured'`, then `'indirect'`) that has at least one discovered tool, collect the set of tool names actually called this turn from the tool calls that kind's adapter recovers from the message (see the adapter requirement below): `custom_content.state` (`tool_messages` or `tool_execution_history`) for an `'indirect'` (quick-app) tool, a stage-reported call for a `'configured'` (DIAL loop) tool, and the first adapter that finds any call for a `'direct'` tool.
-3. Return the first entry of `mcpAppTools` whose `toolName` is the name of a call that already has a result, if any. A call without a result is still running; it never matches.
+3. Return the first discovered tool, within the first kind in that order that has one, whose `toolName` is the name of a call that already has a result. A call without a result is still running; it never matches.
 4. Otherwise, return the first entry of `mcpAppTools` whose `discovery` is `'direct'` (the deployment itself is the MCP server — regardless of `kind`, i.e. whether it's registered as a Toolset or an Application, see tasks.md 14.6), if any — such a deployment's own response IS its MCP App responding, and it typically never populates `custom_content.state` in the first place, so it can never satisfy step 3.
 5. Otherwise, return `undefined`. There is no streaming-time guess: the signature is `findMcpAppForMessage(message, mcpAppTools)`. A message that has not yet reported a finished call to a discovered `discovery: 'indirect'` tool — still streaming or settled — never shows the trigger, even though the deployment supports MCP Apps in general.
 

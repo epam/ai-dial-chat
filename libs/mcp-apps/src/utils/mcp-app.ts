@@ -23,7 +23,7 @@ const waitFor = (ms: number): Promise<void> =>
  * order keeps the chosen tool the same when a message gains a second source of
  * tool calls while it streams (a DIAL loop reply that ends with `state`).
  */
-const MATCH_ORDER: McpAppToolDiscovery[] = [
+const MATCH_ORDER: readonly McpAppToolDiscovery[] = [
   McpAppToolDiscovery.Direct,
   McpAppToolDiscovery.Configured,
   McpAppToolDiscovery.Indirect,
@@ -32,7 +32,7 @@ const MATCH_ORDER: McpAppToolDiscovery[] = [
 /**
  * Returns the `mcpAppTools` entry that best matches this message: the one
  * whose name was actually called and has returned a result, per the tool calls
- * the tool calls that the tool's own adapter recovers from the message: an
+ * that the tool's own adapter recovers from the message: an
  * `Indirect` tool reads `custom_content.state` (quick app), a `Configured` tool
  * reads `custom_content.stages` (DIAL loop), and a `Direct` tool takes the first
  * adapter that finds calls. When several kinds match, `Direct` is tried first,
@@ -101,8 +101,8 @@ export const computeMcpAppSeedKey = (
 /**
  * Seeds the mounted app's initial `toolInput`/`toolResult` from the tool
  * calls that the adapter of the matched tool's `discovery` kind recovers from
- * the message (the first adapter that finds calls when `discovery` is omitted). For a quick app
- * (`custom_content.state`) `toolInput` is the call's real arguments and
+ * the message (the first adapter that finds calls when `discovery` is omitted).
+ * For a quick app (`custom_content.state`) `toolInput` is the call's real arguments and
  * `toolResult` is a lossy wrapper around the result's plain-text `content`
  * (no `_meta` or `structuredContent` survives into the state). For a DIAL loop
  * (`custom_content.stages`) `toolInput` comes from display Markdown, so the

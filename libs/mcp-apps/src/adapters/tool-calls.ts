@@ -12,7 +12,7 @@ import { extractQuickAppToolCalls } from './quick-app/quick-app-tool-calls';
  * by, text recovered from stages. To drop a kind, delete its folder and its
  * line here, and its case in `extractToolCallsForDiscovery`.
  */
-const TOOL_CALL_ADAPTERS: ReadonlyArray<
+export const TOOL_CALL_ADAPTERS: ReadonlyArray<
   (message: Message) => McpAppToolCall[]
 > = [extractQuickAppToolCalls, extractDialLoopToolCalls];
 
@@ -47,7 +47,12 @@ export const extractToolCallsForDiscovery = (
       return extractQuickAppToolCalls(message);
     case McpAppToolDiscovery.Configured:
       return extractDialLoopToolCalls(message);
-    default:
+    case McpAppToolDiscovery.Direct:
+    case undefined:
       return extractMessageToolCalls(message);
+    default: {
+      const unhandled: never = discovery;
+      return unhandled;
+    }
   }
 };
