@@ -2,6 +2,7 @@ import {
   buildCssVars,
   CatalogEntityType,
   DeploymentIcon,
+  DeploymentListSkeleton,
   mergeClasses,
   SELECT_LIST_MAX_HEIGHT_CLASS_NAME,
   SELECT_LIST_MAX_HEIGHT_PX,
@@ -62,6 +63,7 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
   searchQuery,
   onSearchQueryChange,
   favorites,
+  isLoading = false,
   extraOptions = NO_EXTRA_OPTIONS,
   pinnedItem,
   canFavoritePinnedItem = true,
@@ -91,6 +93,7 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     addToFavoritesLabel = 'Add to favorites',
     listAriaLabel = 'Select model',
     unavailableLabel = 'Unavailable',
+    loadingLabel = 'Loading…',
   } = labels;
   const isSectioned = layout === DeploymentSelectorLayout.Sectioned;
 
@@ -178,7 +181,7 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
         ),
       );
     }
-  }, [filteredItems, filteredExtraOptions, showSelected]);
+  }, [filteredItems, filteredExtraOptions, showSelected, isLoading]);
 
   /*
    * Panel is remounted fresh each time the popover opens, so without this the
@@ -503,7 +506,9 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
               {filteredExtraOptions.map(renderExtraRow)}
             </ul>
           )}
-          {isSectioned ? renderSectionedList() : renderFlatList()}
+          {isLoading && <DeploymentListSkeleton loadingLabel={loadingLabel} />}
+          {!isLoading &&
+            (isSectioned ? renderSectionedList() : renderFlatList())}
         </div>
       </div>
 

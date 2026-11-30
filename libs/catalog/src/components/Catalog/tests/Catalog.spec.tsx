@@ -39,6 +39,31 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
   Spinner: ({ ariaLabel }: { ariaLabel?: string }) => (
     <div role="status" aria-label={ariaLabel} />
   ),
+  CardShell: ({ children }: { children?: React.ReactNode }) => (
+    <article>{children}</article>
+  ),
+  Skeleton: () => <div data-testid="skeleton" />,
+  SkeletonShimmer: ({
+    label,
+    children,
+  }: {
+    label?: string;
+    children?: React.ReactNode;
+  }) => (
+    <div aria-busy="true">
+      <div role="status" aria-label={label}>
+        {label}
+      </div>
+      {children}
+    </div>
+  ),
+  SkeletonTone: { Sunken: 'sunken', Base: 'base' },
+  SkeletonVariant: { Circular: 'circular', Text: 'text' },
+  SKELETON_BAR_CLASS_NAME: 'bar',
+  SKELETON_BAR_HEIGHT: 20,
+  SKELETON_BAR_WIDTHS: ['70%', '45%', '60%', '85%', '50%'],
+  SKELETON_SHORT_BAR_WIDTH: 120,
+  SKELETON_CIRCLE_SIZE_CARD: 48,
   FabButton: ({
     icon,
     onClick,
@@ -2228,5 +2253,54 @@ describe('Catalog — scroll to top', () => {
     );
 
     expect(screen.getByRole('status', { name: 'Chargement…' })).toBeTruthy();
+  });
+});
+
+describe('Catalog loading layout', () => {
+  const loadingItems = [makeItem('1', 'Claude')];
+
+  it('keeps the page heading and toolbar while loading', () => {
+    render(<Catalog items={[]} favorites={[]} isLoading />);
+
+    expect(screen.getByRole('heading', { name: 'Catalog' })).toBeTruthy();
+    expect(screen.getByPlaceholderText('search')).toBeTruthy();
+    expect(screen.getByRole('status', { name: 'Loading…' })).toBeTruthy();
+  });
+
+  it('shows the spinner instead of the results while loading', () => {
+    render(<Catalog items={loadingItems} favorites={[]} isLoading />);
+
+    expect(screen.queryByText('Claude')).toBeNull();
+  });
+
+  it('shows a favorites skeleton while favorites load', () => {
+    render(<Catalog items={loadingItems} favorites={[]} isFavoritesLoading />);
+
+    expect(screen.getByRole('status', { name: 'Loading…' })).toBeTruthy();
+    expect(screen.getByText('Your favorites')).toBeTruthy();
+  });
+
+  it('replaces the skeleton with the favorites once loaded', () => {
+    const favorite = makeItem('f1', 'Fav One');
+    const { rerender } = render(
+      <Catalog items={[favorite]} favorites={[]} isFavoritesLoading />,
+    );
+    rerender(<Catalog items={[favorite]} favorites={[favorite]} />);
+
+    expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull();
+    expect(screen.getAllByText('Fav One').length).toBeGreaterThan(0);
+  });
+
+  it('omits the favorites skeleton for a read-only catalog', () => {
+    render(
+      <Catalog
+        items={loadingItems}
+        favorites={[]}
+        isFavoritesLoading
+        isReadonly
+      />,
+    );
+
+    expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull();
   });
 });

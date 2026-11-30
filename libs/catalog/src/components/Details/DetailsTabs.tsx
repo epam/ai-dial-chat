@@ -1,10 +1,5 @@
 import { mergeClasses, PanelEmptyState } from '@epam/ai-dial-chat-shared';
-import {
-  LiveRegion,
-  LiveRegionElement,
-  Skeleton,
-  Tabs,
-} from '@epam/ai-dial-ui-kit';
+import { LiveRegion, LiveRegionElement, Tabs } from '@epam/ai-dial-ui-kit';
 import { type FC, useMemo } from 'react';
 import type { ToolsLabels } from '../../models/item-details-data';
 import type { DetailsPanelProps } from '../../models/item-details-props';
@@ -13,6 +8,7 @@ import { hasConnectableApi } from '../../utils/details-tabs';
 import { getCatalogMarkdownLabels } from '../../utils/item-details-texts';
 import { ApiDetails } from './ApiDetails';
 import styles from './DetailsPanel.module.scss';
+import { DetailsTabSkeleton } from './DetailsTabSkeleton';
 import type { useDetailsContentFile } from './hooks/useDetailsContentFile';
 import { AboutTab } from './TabsContent/About';
 import { ContentTab } from './TabsContent/Content';
@@ -95,6 +91,12 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
     return labels;
   }, [texts]);
 
+  /* About comes from the list item; every other tab, Content included, waits for the fetched details. */
+  const isDetailsBodyLoading =
+    isDetailsLoading &&
+    activeTab !== CatalogDetailsTab.About &&
+    !(activeTab === CatalogDetailsTab.Content && promptContent != null);
+
   const emptyTabLabel = texts?.emptyTabLabel ?? 'No data';
   /*
    * The footer slot is asked only while About is showing, so a host's
@@ -141,16 +143,6 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
             ? (texts?.detailsLoadingAriaLabel ?? 'Loading details')
             : ''}
         </LiveRegion>
-        {isDetailsLoading && (
-          <div aria-hidden className="shrink-0">
-            <Skeleton
-              showTitle={false}
-              paragraph={{ rows: 1, width: '72px' }}
-              active
-              color={styles.skeletonColor}
-            />
-          </div>
-        )}
       </div>
 
       <div
@@ -177,7 +169,7 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
             markdownLabels={markdownLabels}
           />
         )}
-        {activeTab === CatalogDetailsTab.Content && (
+        {!isDetailsBodyLoading && activeTab === CatalogDetailsTab.Content && (
           <ContentTab
             content={promptContent?.content ?? ''}
             filePreview={resolveContentFilePreview()}
@@ -200,21 +192,26 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
             markdownLabels={markdownLabels}
           />
         )}
-        {activeTab === CatalogDetailsTab.Overview && isOverviewEmpty
+        {isDetailsBodyLoading && <DetailsTabSkeleton />}
+        {!isDetailsBodyLoading &&
+        activeTab === CatalogDetailsTab.Overview &&
+        isOverviewEmpty
           ? emptyTabState
           : null}
-        {activeTab === CatalogDetailsTab.Overview && !isOverviewEmpty && (
-          <Overview
-            sections={item.details?.overview?.sections}
-            sectionClassName={overviewSectionClassName}
-            labelClassName={overviewLabelClassName}
-            valueClassName={overviewValueClassName}
-            valueTrueClassName={overviewValueTrueClassName}
-            yesLabel={overviewYesLabel}
-            noLabel={overviewNoLabel}
-          />
-        )}
-        {activeTab === CatalogDetailsTab.Pricing && (
+        {!isDetailsBodyLoading &&
+          activeTab === CatalogDetailsTab.Overview &&
+          !isOverviewEmpty && (
+            <Overview
+              sections={item.details?.overview?.sections}
+              sectionClassName={overviewSectionClassName}
+              labelClassName={overviewLabelClassName}
+              valueClassName={overviewValueClassName}
+              valueTrueClassName={overviewValueTrueClassName}
+              yesLabel={overviewYesLabel}
+              noLabel={overviewNoLabel}
+            />
+          )}
+        {!isDetailsBodyLoading && activeTab === CatalogDetailsTab.Pricing && (
           <Pricing
             pricing={item.details?.pricing}
             pricesSectionLabel={texts?.pricingPricesSectionLabel}
@@ -224,13 +221,14 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
             limitsSectionLabel={texts?.pricingLimitsSectionLabel}
           />
         )}
-        {activeTab === CatalogDetailsTab.Limits && (
+        {!isDetailsBodyLoading && activeTab === CatalogDetailsTab.Limits && (
           <LimitsTab
             limits={item.details?.limits}
             footerNote={limitsFooterNote}
           />
         )}
-        {activeTab === CatalogDetailsTab.Api &&
+        {!isDetailsBodyLoading &&
+          activeTab === CatalogDetailsTab.Api &&
           hasConnectableApi(item.details?.api) && (
             <ApiDetails
               api={item.details?.api}
@@ -245,7 +243,7 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
               copiedStatusLabel={texts?.copiedCodeStatusLabel}
             />
           )}
-        {activeTab === CatalogDetailsTab.Tools && (
+        {!isDetailsBodyLoading && activeTab === CatalogDetailsTab.Tools && (
           <Tools tools={item.details?.tools} labels={toolsLabels} />
         )}
       </div>

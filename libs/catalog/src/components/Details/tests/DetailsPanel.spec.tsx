@@ -81,6 +81,15 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
     ariaLabel: string;
   }) => <button onClick={onClose}>{ariaLabel}</button>,
   Skeleton: () => <div>skeleton</div>,
+  SkeletonShimmer: ({ children }: { children?: React.ReactNode }) => (
+    <div data-testid="details-skeleton">{children}</div>
+  ),
+  SkeletonTone: { Sunken: 'sunken', Base: 'base' },
+  SkeletonVariant: { Text: 'text' },
+  SKELETON_BAR_CLASS_NAME: 'bar',
+  SKELETON_BAR_HEIGHT: 20,
+  SKELETON_BAR_WIDTHS: ['70%', '45%', '60%', '85%', '50%'],
+  SKELETON_SHORT_BAR_WIDTH: 120,
   InlineSelectTrigger: ({
     label,
     onClick,
@@ -3313,5 +3322,76 @@ describe('DetailsPanel — versions history', () => {
     unmount();
 
     expect(onPublishOpenChange).toHaveBeenLastCalledWith(false, item);
+  });
+});
+
+describe('DetailsPanel — details loading skeleton', () => {
+  const modelWithOverview = makeItem({
+    description: 'A capable model',
+    details: {
+      overview: {
+        sections: [
+          { title: 'Prompt', specs: [{ label: 'Folder', value: 'Work' }] },
+        ],
+      },
+    },
+  });
+
+  const openTab = async (name: string) => {
+    await userEvent.click(within(screen.getByRole('tablist')).getByText(name));
+  };
+
+  it('shows the skeleton instead of a fetched tab while details load', async () => {
+    renderPanel({ item: modelWithOverview, isDetailsLoading: true });
+    await openTab('Overview');
+
+    expect(screen.getByTestId('details-skeleton')).toBeTruthy();
+  });
+
+  it('does not show the empty state behind the skeleton', async () => {
+    renderPanel({
+      item: makeItem({ description: 'A capable model', details: {} }),
+      isDetailsLoading: true,
+    });
+
+    expect(screen.queryByText('No data')).toBeNull();
+  });
+
+  it('leaves the About tab, which comes from the list item, unmasked', () => {
+    renderPanel({ item: modelWithOverview, isDetailsLoading: true });
+
+    expect(screen.getByText('about content')).toBeTruthy();
+    expect(screen.queryByTestId('details-skeleton')).toBeNull();
+  });
+
+  it('shows the fetched tab once loading ends', async () => {
+    renderPanel({ item: modelWithOverview, isDetailsLoading: false });
+    await openTab('Overview');
+
+    expect(screen.queryByTestId('details-skeleton')).toBeNull();
+  });
+});
+
+describe('DetailsPanel — Content tab loading skeleton', () => {
+  it('shows the skeleton on a skill whose instructions have not arrived', () => {
+    renderPanel({
+      item: makeItem({ type: CatalogEntityType.Skill, description: '' }),
+      isDetailsLoading: true,
+    });
+
+    expect(screen.getByTestId('details-skeleton')).toBeTruthy();
+  });
+
+  it('shows the skill instructions, not the skeleton, once they are in', () => {
+    renderPanel({
+      item: makeItem({
+        type: CatalogEntityType.Skill,
+        description: '',
+        details: { promptContent: { content: '# Revenue skill' } },
+      }),
+      isDetailsLoading: true,
+    });
+
+    expect(screen.queryByTestId('details-skeleton')).toBeNull();
   });
 });

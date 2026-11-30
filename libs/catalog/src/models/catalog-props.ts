@@ -218,8 +218,10 @@ export interface CatalogProps {
    * height of the host's cards. Default: 248, the built-in card's height.
    */
   cardHeight?: number;
-  /** Whether catalog data is loading (reserved for future loading state). */
+  /** Whether catalog data is loading; a spinner replaces the browse results while the page chrome stays rendered. Default: false. */
   isLoading?: boolean;
+  /** Whether the favorites are loading; a skeleton strip stands in for the Favorites section. Default: false. */
+  isFavoritesLoading?: boolean;
   /** Error to display if data loading failed (reserved for future error state). */
   error?: Error | null;
   /** Called when any item's star is toggled. */

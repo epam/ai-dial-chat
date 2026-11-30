@@ -431,8 +431,6 @@ export interface ItemDetailsColors {
   divider?: string;
   /** Scrollbar thumb color of the scrollable content area. Fallback: `--stroke-secondary`. */
   scrollbar?: string;
-  /** Shimmer color of the tab-row loading skeleton. Fallback: `--bg-control-disable-primary`. */
-  skeleton?: string;
   /** Entity name text color in the header. Fallback: `--text-primary`. */
   nameText?: string;
   /** Title text color of a sub-view (publish or a confirmation step). Fallback: `--text-primary`. */

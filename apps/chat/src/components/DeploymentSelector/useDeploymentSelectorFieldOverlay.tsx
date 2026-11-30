@@ -71,7 +71,12 @@ export function useDeploymentSelectorFieldOverlay(
   const { t } = useTranslation();
   const { items, isLoading, error } = useDeployments();
   const { themesBaseUrl } = useAppConfig().config;
-  const { favoriteIds, toggleFavorite } = useFavoriteApplications();
+  const {
+    favoriteIds,
+    isLoading: isFavoritesLoading,
+    toggleFavorite,
+  } = useFavoriteApplications();
+  const isPanelLoading = isLoading || isFavoritesLoading;
   const { language } = useLanguage();
   const isToolsetsEnabled = useUiFeature(OverlayFeature.Toolsets);
 
@@ -126,8 +131,11 @@ export function useDeploymentSelectorFieldOverlay(
 
   const renderOverlay = useCallback(
     (onClose: () => void): ReactNode => (
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={<DeploymentSelectorFallback className={panelClassName} />}
+      >
         <DeploymentSelectorOverlay
+          isLoading={isPanelLoading}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           favorites={favoriteCatalogItems}
@@ -143,6 +151,7 @@ export function useDeploymentSelectorFieldOverlay(
       </Suspense>
     ),
     [
+      isPanelLoading,
       searchQuery,
       favoriteCatalogItems,
       extraOptions,

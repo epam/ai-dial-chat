@@ -24,6 +24,8 @@ export interface DeploymentSelectorPanelLabels {
   listAriaLabel?: string;
   /** Note on a selected row whose deployment the operator has hidden. Default: `'Unavailable'`. */
   unavailableLabel?: string;
+  /** Text announced while the list is loading. Default: `'Loading…'`. */
+  loadingLabel?: string;
 }
 
 /** Color overrides for `DeploymentSelectorPanel`, applied as CSS custom properties. */
@@ -48,6 +50,8 @@ export interface DeploymentSelectorPanelProps {
   onSearchQueryChange?: (query: string) => void;
   /** Starred catalog items to display in the Favorites list. */
   favorites: CatalogItem[];
+  /** Whether the deployments or favorites are still loading; skeleton rows replace the list, and no empty hint shows. Default: `false`. */
+  isLoading?: boolean;
   /** Non-deployment rows rendered above every catalog section. Defaults to none. */
   extraOptions?: DeploymentSelectorExtraOption[];
   /** Operator-default item pinned ahead of favorites, whether starred or not. */

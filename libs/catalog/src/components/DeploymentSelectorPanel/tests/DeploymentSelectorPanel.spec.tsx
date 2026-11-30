@@ -647,3 +647,43 @@ describe('DeploymentSelectorPanel', () => {
     });
   });
 });
+
+describe('DeploymentSelectorPanel — loading', () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('shows skeleton rows instead of the empty hint while loading', () => {
+    renderPanel([], { isLoading: true });
+
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(
+      screen.queryByText('Star a model or agent to pin it here.'),
+    ).toBeNull();
+  });
+
+  it('keeps the search field and the catalog button usable while loading', () => {
+    renderPanel([], { isLoading: true });
+
+    expect(screen.getByPlaceholderText('Search models, agents…')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Catalog' })).toBeTruthy();
+  });
+
+  it('names the skeleton with labels.loadingLabel', () => {
+    renderPanel([], {
+      isLoading: true,
+      labels: { loadingLabel: 'Chargement…' },
+    });
+
+    expect(screen.getByText('Chargement…')).toBeTruthy();
+  });
+
+  it('renders the favorites, not the skeleton, once loaded', () => {
+    renderPanel([makeItem('model-1', CatalogEntityType.Model)], {
+      isLoading: false,
+    });
+
+    expect(screen.getByText('model-1')).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+});

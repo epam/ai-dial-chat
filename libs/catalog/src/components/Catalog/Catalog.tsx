@@ -3,7 +3,7 @@ import {
   mergeClasses,
   useIsPhone,
 } from '@epam/ai-dial-chat-shared';
-import { SelectOption, Spinner, Tabs } from '@epam/ai-dial-ui-kit';
+import { SelectOption, Tabs } from '@epam/ai-dial-ui-kit';
 import {
   FC,
   startTransition,
@@ -41,8 +41,10 @@ import { getCatalogMarkdownLabels } from '../../utils/item-details-texts';
 import { getStyles } from '../../utils/styles';
 import { isLevelSignedIn, sleep } from '../../utils/toolset-credentials';
 import { CardGrid } from '../CardGrid/CardGrid';
+import { CardGridSkeleton } from '../CardGrid/CardGridSkeleton';
 import { DetailsPanel } from '../Details/DetailsPanel';
 import { Favorites } from '../Favorites/Favorites';
+import { FavoritesSkeleton } from '../Favorites/FavoritesSkeleton';
 import { ListView } from '../ListView/ListView';
 import { PersonalEmptyState } from '../PersonalEmptyState/PersonalEmptyState';
 import { ScrollToTopButton } from '../ScrollToTopButton/ScrollToTopButton';
@@ -151,6 +153,7 @@ export const Catalog: FC<CatalogProps> = ({
   selectedItemId,
   onCardClick,
   isLoading,
+  isFavoritesLoading = false,
   styles: catalogStyles,
   detailsTexts,
   detailsLimitsFooterNote,
@@ -588,7 +591,8 @@ export const Catalog: FC<CatalogProps> = ({
   });
   /* A read-only catalog cannot favorite anything, so the strip has no way to
    * gain or lose entries and is dropped rather than shown frozen. */
-  const isFavoritesVisible = isFavoritesRendered && !isReadonly;
+  const isFavoritesVisible =
+    (isFavoritesRendered || isFavoritesLoading) && !isReadonly;
 
   /* A search or a topic filter narrowed the tab to nothing, so the empty
    * state explains how to widen it; otherwise the tab itself is empty. */
@@ -696,14 +700,6 @@ export const Catalog: FC<CatalogProps> = ({
       ? { ...createButtonProps, ...tabCreateButton }
       : undefined;
 
-  if (isLoading) {
-    return (
-      <div className="flex size-full min-h-0 flex-1 items-center justify-center">
-        <Spinner ariaLabel={titles?.loadingLabel ?? 'Loading…'} />
-      </div>
-    );
-  }
-
   const toolbarProps: ToolbarProps = {
     totalCount: myAppsFiltered.length,
     viewMode,
@@ -804,25 +800,32 @@ export const Catalog: FC<CatalogProps> = ({
       >
         {isFavoritesVisible && (
           <div className="w-full px-4 desktop:px-8">
-            <Favorites
-              items={favorites}
-              totalCount={favorites.length}
-              title={favoritesTitle}
-              onToggleFavorite={onToggleFavorite}
-              isFavoriteVisible={isFavoriteVisible}
-              onItemClick={onCardClick ?? handleOpenDetails}
-              isLeaving={isFavoritesLeaving}
-              onExitComplete={handleFavoritesExitComplete}
-              selectedItemId={selectedItemId}
-              credentialsBadgeLoggedOutLabel={
-                detailsTexts?.credentialsBadgeLoggedOutLabel
-              }
-              addToFavoritesAriaLabel={detailsTexts?.addToFavoritesAriaLabel}
-              removeFromFavoritesAriaLabel={
-                detailsTexts?.removeFromFavoritesAriaLabel
-              }
-              isPaginationHidden={isFavoritesPaginationHidden}
-            />
+            {isFavoritesLoading ? (
+              <FavoritesSkeleton
+                title={favoritesTitle}
+                loadingLabel={titles?.loadingLabel}
+              />
+            ) : (
+              <Favorites
+                items={favorites}
+                totalCount={favorites.length}
+                title={favoritesTitle}
+                onToggleFavorite={onToggleFavorite}
+                isFavoriteVisible={isFavoriteVisible}
+                onItemClick={onCardClick ?? handleOpenDetails}
+                isLeaving={isFavoritesLeaving}
+                onExitComplete={handleFavoritesExitComplete}
+                selectedItemId={selectedItemId}
+                credentialsBadgeLoggedOutLabel={
+                  detailsTexts?.credentialsBadgeLoggedOutLabel
+                }
+                addToFavoritesAriaLabel={detailsTexts?.addToFavoritesAriaLabel}
+                removeFromFavoritesAriaLabel={
+                  detailsTexts?.removeFromFavoritesAriaLabel
+                }
+                isPaginationHidden={isFavoritesPaginationHidden}
+              />
+            )}
           </div>
         )}
 
@@ -885,6 +888,12 @@ export const Catalog: FC<CatalogProps> = ({
             tabFiltered.length === 0 && 'px-4 py-6 desktop:px-8',
           )}
         >
+          {isLoading && (
+            <CardGridSkeleton
+              loadingLabel={titles?.loadingLabel}
+              cardHeight={cardHeight}
+            />
+          )}
           {customEmptyState != null && customEmptyState}
           {customEmptyState == null && isPersonalEmptyStateVisible && (
             <PersonalEmptyState
@@ -893,74 +902,76 @@ export const Catalog: FC<CatalogProps> = ({
               createButton={emptyStateCreateButton}
             />
           )}
-          {customEmptyState == null && !isPersonalEmptyStateVisible && (
-            <>
-              <div
-                inert={viewMode !== CatalogViewMode.Grid}
-                className={mergeClasses(
-                  tabFiltered.length > 0 ? 'pb-8' : 'size-full flex-1',
-                  viewMode !== CatalogViewMode.Grid && 'hidden',
-                )}
-              >
-                <CardGrid
-                  items={tabFiltered}
-                  query={query}
-                  onToggleFavorite={onToggleFavorite}
-                  isFavoriteVisible={isFavoriteVisible}
-                  onItemClick={onCardClick ?? handleOpenDetails}
-                  titles={cardGridTitles}
-                  selectedItemId={selectedItemId}
-                  isReadonly={isReadonly}
-                  isFullWidth={isFullWidth}
-                  featuredChipStyle={catalogStyles?.colors?.featuredChipStyle}
-                  markdownLabels={cardMarkdownLabels}
-                  activeTab={activeTab as CatalogEntityType}
-                  renderCard={renderCard}
-                  cardHeight={cardHeight}
-                />
-              </div>
+          {!isLoading &&
+            customEmptyState == null &&
+            !isPersonalEmptyStateVisible && (
+              <>
+                <div
+                  inert={viewMode !== CatalogViewMode.Grid}
+                  className={mergeClasses(
+                    tabFiltered.length > 0 ? 'pb-8' : 'size-full flex-1',
+                    viewMode !== CatalogViewMode.Grid && 'hidden',
+                  )}
+                >
+                  <CardGrid
+                    items={tabFiltered}
+                    query={query}
+                    onToggleFavorite={onToggleFavorite}
+                    isFavoriteVisible={isFavoriteVisible}
+                    onItemClick={onCardClick ?? handleOpenDetails}
+                    titles={cardGridTitles}
+                    selectedItemId={selectedItemId}
+                    isReadonly={isReadonly}
+                    isFullWidth={isFullWidth}
+                    featuredChipStyle={catalogStyles?.colors?.featuredChipStyle}
+                    markdownLabels={cardMarkdownLabels}
+                    activeTab={activeTab as CatalogEntityType}
+                    renderCard={renderCard}
+                    cardHeight={cardHeight}
+                  />
+                </div>
 
-              {listMountState !== ListMountState.Unmounted && (
-                /* The first preparation needs real width for ag-grid's
+                {listMountState !== ListMountState.Unmounted && (
+                  /* The first preparation needs real width for ag-grid's
                    layout, but must not add height to the card view. Shown,
                    the box takes the height left in the scroll body, since the
                    grid scrolls its own rows; the floor keeps a short viewport
                    usable, the scroll body scrolling first. */
-                <div
-                  inert={viewMode !== CatalogViewMode.Cards}
-                  className={mergeClasses(
-                    viewMode === CatalogViewMode.Cards &&
-                      'h-full min-h-[360px] pb-8',
-                    viewMode !== CatalogViewMode.Cards &&
-                      (listMountState === ListMountState.Prepared
-                        ? 'invisible h-0 overflow-hidden'
-                        : 'hidden'),
-                  )}
-                >
-                  <ListView
-                    ref={listViewRef}
-                    onRowsScroll={handleRowsScroll}
-                    type={activeTab as CatalogEntityType}
-                    items={tabFiltered}
-                    query={query}
-                    ariaLabel={resolvedAriaLabel}
-                    emptyStateTitle={emptyTitle}
-                    emptyStateDescription={emptyDescription}
-                    isEmptyStateLive={isNarrowed}
-                    onToggleFavorite={onToggleFavorite}
-                    isFavoriteVisible={isFavoriteVisible}
-                    columnVisibility={columnVisibility}
-                    onItemClick={onCardClick ?? handleOpenDetails}
-                    selectedItemId={selectedItemId}
-                    credentialsBadgeLoggedOutLabel={
-                      detailsTexts?.credentialsBadgeLoggedOutLabel
-                    }
-                    isReadonly={isReadonly}
-                  />
-                </div>
-              )}
-            </>
-          )}
+                  <div
+                    inert={viewMode !== CatalogViewMode.Cards}
+                    className={mergeClasses(
+                      viewMode === CatalogViewMode.Cards &&
+                        'h-full min-h-[360px] pb-8',
+                      viewMode !== CatalogViewMode.Cards &&
+                        (listMountState === ListMountState.Prepared
+                          ? 'invisible h-0 overflow-hidden'
+                          : 'hidden'),
+                    )}
+                  >
+                    <ListView
+                      ref={listViewRef}
+                      onRowsScroll={handleRowsScroll}
+                      type={activeTab as CatalogEntityType}
+                      items={tabFiltered}
+                      query={query}
+                      ariaLabel={resolvedAriaLabel}
+                      emptyStateTitle={emptyTitle}
+                      emptyStateDescription={emptyDescription}
+                      isEmptyStateLive={isNarrowed}
+                      onToggleFavorite={onToggleFavorite}
+                      isFavoriteVisible={isFavoriteVisible}
+                      columnVisibility={columnVisibility}
+                      onItemClick={onCardClick ?? handleOpenDetails}
+                      selectedItemId={selectedItemId}
+                      credentialsBadgeLoggedOutLabel={
+                        detailsTexts?.credentialsBadgeLoggedOutLabel
+                      }
+                      isReadonly={isReadonly}
+                    />
+                  </div>
+                )}
+              </>
+            )}
         </div>
       </div>
 

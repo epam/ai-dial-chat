@@ -21,6 +21,8 @@ const DeploymentSelectorOverlay = lazy(
   () => import('./DeploymentSelectorOverlay'),
 );
 
+import DeploymentSelectorFallback from './DeploymentSelectorFallback';
+
 const CatalogModal = lazy(async () => {
   const module = await import('./CatalogModal');
   return { default: module.default };
@@ -43,11 +45,21 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
   }, []);
 
   const { t } = useTranslation();
-  const { items, selectedItemId, setSelectedItemId } = useDeployments();
+  const {
+    items,
+    isLoading: isDeploymentsLoading,
+    selectedItemId,
+    setSelectedItemId,
+  } = useDeployments();
   const { config: appConfig } = useAppConfig();
   const { themesBaseUrl } = appConfig;
   const isDefaultDeploymentPinned = useFeatureFlag('defaultDeploymentPinned');
-  const { favoriteIds, toggleFavorite } = useFavoriteApplications();
+  const {
+    favoriteIds,
+    isLoading: isFavoritesLoading,
+    toggleFavorite,
+  } = useFavoriteApplications();
+  const isLoading = isDeploymentsLoading || isFavoritesLoading;
   const { language } = useLanguage();
   const isToolsetsEnabled = useUiFeature(OverlayFeature.Toolsets);
 
@@ -121,8 +133,9 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
 
   const renderOverlay = useCallback(
     (onClose: () => void): ReactNode => (
-      <Suspense fallback={null}>
+      <Suspense fallback={<DeploymentSelectorFallback />}>
         <DeploymentSelectorOverlay
+          isLoading={isLoading}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           favorites={favoriteCatalogItems}
@@ -137,6 +150,7 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
       </Suspense>
     ),
     [
+      isLoading,
       searchQuery,
       favoriteCatalogItems,
       pinnedCatalogItem,

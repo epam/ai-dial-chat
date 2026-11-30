@@ -628,8 +628,8 @@ const searchInputRef = useRef<HTMLInputElement>(null);
 
 #### Loading
 
-While `isLoading` is set, `Catalog` renders only a `Spinner` named by
-`titles.loadingLabel` (default `'Loading…'`).
+While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and shows a card-grid skeleton announced as
+`titles.loadingLabel` (default `'Loading…'`) in the results area only. `isFavoritesLoading` swaps the Favorites strip for a skeleton row.
 
 ### CardGrid
 

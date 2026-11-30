@@ -21,10 +21,6 @@
   color: var(--cg-description-text, var(--text-secondary, #57647a));
 }
 
-.skeletonCard {
-  background: var(--cg-skeleton-card-bg, var(--bg-layer-raised, #fcfcfc));
-}
-
 /*
  * Outline-only selected state: no shadow, no tint, a 1.5px accent stroke.
  * `CardShell` draws a 2px transparent border, so the half pixel the thinner
@@ -45,13 +41,6 @@
 
 .footer {
   border-top-color: var(--cg-footer-border, var(--stroke-tertiary, #e0e6f0));
-}
-
-:export {
-  skeletonColor: var(
-    --cg-skeleton-color,
-    var(--bg-control-disable-primary, #dce0e8)
-  );
 }
 
 /* A clickable card's keyboard focus sits on its visually hidden button, so
