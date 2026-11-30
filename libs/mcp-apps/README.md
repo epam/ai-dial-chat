@@ -114,10 +114,11 @@ const colors: McpAppInlinePreviewColors = {
 ## Utilities
 
 - `findMcpAppForMessage(message, mcpAppTools)` — matches a message to the MCP App tool it called and got a result from, or to a directly discovered tool. Returns `undefined` otherwise, with no guess while the message streams.
-- `resolveMcpAppToolCallSeed(message, toolName)` — extracts a message's real tool-call arguments/result as an `McpAppToolCallSeed`.
+- `resolveMcpAppToolCallSeed(message, toolName, discovery?)` — reads the calls of the adapter of the matched tool's `discovery` kind (the first adapter that finds calls when omitted) and builds an `McpAppToolCallSeed` from the message's tool call: real arguments and result text for a quick app; for a DIAL loop, display-derived arguments (flagged `isDisplayDerived`, never replayed) and the stage response as text plus `structuredContent` when it is a JSON object.
 - `resolveMcpAppToolResult(match, seed, callTool)` — resolves the tool result an app should be seeded with, live-re-calling `callTool` when the match is unambiguous.
 - `computeMcpAppSeedKey(toolCall)` — identifies which seed a cache entry was resolved from.
 - `collectToolCallNames(messages)` — collects every real tool-call name seen across a conversation's messages.
+- `hasDialLoopToolCalls(messages)` — whether any message carries a stage that reports a tool call (a DIAL loop does this), stopping at the first one. Temporary adapter; see `docs/mcp-apps.md`, "Temporary adapters".
 - `sanitizeToolName(input)` — reproduces the orchestrator's tool-name sanitization (runs of characters outside `[a-zA-Z0-9_-]` become `_`, a leading `_` is added when the name does not start with a letter or `_`, capped at 64 characters), so a toolset display name such as `Entity MCP Server` can be matched against the tool-call name `Entity_MCP_Server_<tool>`. Temporary heuristic until MCP Apps are fully supported.
 - `mcpAppCanvasKey(messageIndex)` — stable per-message cache/canvas key.
 
@@ -130,9 +131,10 @@ import { McpAppToolDiscovery, McpDeploymentKind } from '@epam/ai-dial-mcp-apps';
 McpDeploymentKind.Toolset; // 'toolset'
 McpDeploymentKind.Application; // 'application' — an application that is itself an MCP server
 
-// How a tool was discovered; only a `Direct` match is live-re-called.
+// How a tool was discovered. A `Direct` match, and an `Indirect` match with real tool-call arguments, are live-re-called; a `Configured` match never is.
 McpAppToolDiscovery.Direct; // 'direct' — the active deployment is this MCP server
 McpAppToolDiscovery.Indirect; // 'indirect' — matched by a toolset display-name prefix guess
+McpAppToolDiscovery.Configured; // 'configured' — a toolset listed in a DIAL loop application's configuration, matched by the real tool name
 ```
 
 ## Types
