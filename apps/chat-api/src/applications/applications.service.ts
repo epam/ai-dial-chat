@@ -1,11 +1,5 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
-import {
-  BadGatewayException,
-  ConflictException,
-  Inject,
-  Injectable,
-  Logger,
-} from '@nestjs/common';
+import { ConflictException, Inject, Injectable, Logger } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
 import {
   handleDialFetchError,
@@ -16,12 +10,7 @@ import type {
   ResourceIdResponseDto,
 } from '../common/dto/resource-folder.dto';
 import type { LocalizedText } from '../common/types/localized-text';
-import { isQuickAppSchema } from '../common/utils/application-schema';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
-import {
-  composeLocalizedFields,
-  toLocalizedValue,
-} from '../common/utils/compose-localized-fields';
 import { type DialApplicationResource } from '../common/utils/dial-application-resource';
 import {
   DialResourceType,
@@ -59,7 +48,8 @@ import type {
 } from './dto/update-application.dto';
 import type { DialApplication } from './types/dial-application';
 import {
-  hoistApplicationFields,
+  buildCreatedApplicationBody,
+  mergeUpdatedApplicationBody,
   normalizeStoredApplication,
 } from './utils/application-body-mapping';
 import { throwApplicationSaveError } from './utils/application-save-error';
@@ -135,167 +125,125 @@ export class ApplicationsService {
     body: CreateApplicationBodyDto,
   ): Promise<CreatedApplicationDto> {
     const authHeaders = getBearerAuthHeaders(accessToken);
-    const cacheKey = getApplicationsListCacheKey(userSub);
 
     try {
-      const bucketResponse = await this.dialClient.client.getUserBucket({
-        headers: authHeaders,
-      });
-      if (bucketResponse.error) {
-        return mapDialHttpStatus(
-          bucketResponse.response.status,
-          'get user bucket',
-          this.logger,
-        );
-      }
-      const { bucket } = bucketResponse.data ?? {};
-      if (bucket == null) {
-        throw new BadGatewayException('DIAL Core returned an empty bucket');
-      }
-
-      const version = body.version ?? DEFAULT_RESOURCE_VERSION;
-
-      const assertUnique = () =>
-        this.resources.assertNoDuplicateIdentity(userSub, accessToken, bucket, {
-          folder: body.folderPath ?? '',
-          name: body.name,
-          version,
-        });
-      if (body.createOnly) await assertUnique();
-
-      const {
-        endpoint,
-        features,
-        inputAttachmentTypes,
-        maxInputAttachments,
-        remainingProperties,
-      } = body.preserveApplicationProperties
-        ? { remainingProperties: body.applicationProperties ?? {} }
-        : hoistApplicationFields(body.applicationProperties);
-
-      const { displayName, description } = composeLocalizedFields(
-        body.name,
-        body.description,
-        body.locales,
-        body.primaryLocale,
+      const bucket = await this.resources.getUserBucket(
+        authHeaders,
+        'get user bucket',
       );
-      const dialBody: DialApplication = {
-        displayName: toLocalizedValue(displayName),
-        displayVersion: version,
-      };
-      if (body.type) dialBody.application_type_schema_id = body.type;
-      if (Object.keys(remainingProperties).length > 0)
-        dialBody.application_properties = remainingProperties;
-      if (description != null)
-        dialBody.description = description as unknown as string;
-      if (body.iconUrl != null) dialBody.iconUrl = body.iconUrl;
-      if (body.topics != null && body.topics.length > 0)
-        dialBody.descriptionKeywords = body.topics;
-      if (endpoint != null) dialBody.endpoint = endpoint;
-      const effectiveFeatures = body.features ?? features;
-      if (effectiveFeatures != null)
-        dialBody.features = effectiveFeatures as (typeof dialBody)['features'];
-      /*
-       * Quick App creation has no `skills_supported` UI control in chat (unlike
-       * the Admin app, which exposes one), so a chat-created Quick App would
-       * otherwise never get the flag set and silently lose skills. Rather than
-       * push this into every individual Quick App implementation or leave
-       * skills broken, the BFF force-sets it here whenever the schema is a
-       * Quick App — a deliberate coupling of generic application-write logic
-       * to Quick-App-specific business rules, accepted as the least-bad of
-       * those three options.
-       *
-       * `system_prompt_supported` is also written as `false` on creation only:
-       * DIAL Core treats an unset flag as supported, so without it the chat
-       * shows the system prompt field for a Quick App whose prompt is owned by
-       * its orchestrator config. Updates leave it untouched. Explicit top-level
-       * `features` are stored as supplied (e.g. copied from a template that
-       * leaves the flag unset), so the default applies only without them.
-       */
-      if (isQuickAppSchema(body.type)) {
-        dialBody.features = {
-          ...(body.features == null ? { system_prompt_supported: false } : {}),
-          ...dialBody.features,
-          skills_supported: true,
-        } as (typeof dialBody)['features'];
-      }
-      const attachmentTypes = body.inputAttachmentTypes ?? inputAttachmentTypes;
-      const attachmentLimit = body.maxInputAttachments ?? maxInputAttachments;
-      if (attachmentTypes != null)
-        dialBody.inputAttachmentTypes = attachmentTypes;
-      if (attachmentLimit != null)
-        dialBody.maxInputAttachments = attachmentLimit;
-
-      /*
-       * The storage path is derived from the name at creation and never
-       * follows a later rename, so a path can be held by an app the user now
-       * sees under another name. Instead of rejecting a name nothing visible
-       * owns, a create-only request moves on to the next free path; each try
-       * is still atomic via `If-None-Match`, so no existing app is overwritten.
-       * A `412` can also mean a concurrent create just took the same identity,
-       * so the check runs again on fresh lists before the next candidate and
-       * only a path held under a different identity moves on.
-       */
-      const maxAttempts = body.createOnly ? MAX_CREATE_PATH_ATTEMPTS : 1;
-      let appPath = '';
-      let encodedPath = '';
-      for (let attempt = 1; ; attempt++) {
-        appPath = buildNextFreeLeaf(body.name, version, attempt);
-        encodedPath = buildFolderResourcePath(
-          body.folderPath ?? '',
-          encodeURIComponent(appPath),
-        );
-        const response = await this.dialClient.client.saveCustomApplication(
+      const version = body.version ?? DEFAULT_RESOURCE_VERSION;
+      if (body.createOnly) {
+        await this.resources.assertNoDuplicateIdentity(
+          userSub,
+          accessToken,
           bucket,
-          encodedPath,
-          {
-            headers: {
-              ...authHeaders,
-              ...(body.createOnly ? { 'If-None-Match': '*' } : {}),
-            },
-            body: dialBody,
-          },
-        );
-        if (!response.error) break;
-        if (body.createOnly && response.response.status === 412) {
-          await assertUnique();
-          if (attempt < maxAttempts) continue;
-          throw new ConflictException('Application name already taken');
-        }
-        return throwApplicationSaveError(
-          response.response.status,
-          response.error,
-          'create application',
-          this.logger,
+          { folder: body.folderPath ?? '', name: body.name, version },
         );
       }
 
-      /*
-       * The DIAL Core create already succeeded above — a cache-layer hiccup
-       * here must not turn a successful create into an error response, so
-       * it's logged and swallowed rather than propagated.
-       */
-      try {
-        await Promise.all([
-          this.cacheManager.del(cacheKey),
-          this.deploymentsService.invalidateListCache(userSub),
-        ]);
-        this.logger.debug(
-          `Created application ${appPath}, invalidated applications list and deployments list caches for sub: ${userSub}`,
-        );
-      } catch (err) {
-        handleDialFetchError(
-          err,
-          `invalidate list caches after creating application "${appPath}" (sub: ${userSub})`,
-          this.logger,
-          0,
-          { swallow: true },
-        );
-      }
+      const dialBody = buildCreatedApplicationBody(body, version);
+      const { appPath, encodedPath } = await this.saveAtNextFreePath(
+        userSub,
+        accessToken,
+        bucket,
+        body,
+        dialBody,
+        version,
+      );
+      await this.invalidateAfterCreate(userSub, appPath);
 
       return { id: `applications/${bucket}/${encodedPath}` };
     } catch (err) {
       return handleDialFetchError(err, 'create application', this.logger, 0);
+    }
+  }
+
+  /*
+   * The storage path is derived from the name at creation and never
+   * follows a later rename, so a path can be held by an app the user now
+   * sees under another name. Instead of rejecting a name nothing visible
+   * owns, a create-only request moves on to the next free path; each try
+   * is still atomic via `If-None-Match`, so no existing app is overwritten.
+   * A `412` can also mean a concurrent create just took the same identity,
+   * so the check runs again on fresh lists before the next candidate and
+   * only a path held under a different identity moves on.
+   */
+  private async saveAtNextFreePath(
+    userSub: string,
+    accessToken: string,
+    bucket: string,
+    body: CreateApplicationBodyDto,
+    dialBody: DialApplication,
+    version: string,
+  ): Promise<{ appPath: string; encodedPath: string }> {
+    const authHeaders = getBearerAuthHeaders(accessToken);
+    const assertUnique = () =>
+      this.resources.assertNoDuplicateIdentity(userSub, accessToken, bucket, {
+        folder: body.folderPath ?? '',
+        name: body.name,
+        version,
+      });
+    const maxAttempts = body.createOnly ? MAX_CREATE_PATH_ATTEMPTS : 1;
+    let appPath = '';
+    let encodedPath = '';
+    for (let attempt = 1; ; attempt++) {
+      appPath = buildNextFreeLeaf(body.name, version, attempt);
+      encodedPath = buildFolderResourcePath(
+        body.folderPath ?? '',
+        encodeURIComponent(appPath),
+      );
+      const response = await this.dialClient.client.saveCustomApplication(
+        bucket,
+        encodedPath,
+        {
+          headers: {
+            ...authHeaders,
+            ...(body.createOnly ? { 'If-None-Match': '*' } : {}),
+          },
+          body: dialBody,
+        },
+      );
+      if (!response.error) break;
+      if (body.createOnly && response.response.status === 412) {
+        await assertUnique();
+        if (attempt < maxAttempts) continue;
+        throw new ConflictException('Application name already taken');
+      }
+      return throwApplicationSaveError(
+        response.response.status,
+        response.error,
+        'create application',
+        this.logger,
+      );
+    }
+    return { appPath, encodedPath };
+  }
+
+  /*
+   * The DIAL Core create already succeeded above — a cache-layer hiccup
+   * here must not turn a successful create into an error response, so
+   * it's logged and swallowed rather than propagated.
+   */
+  private async invalidateAfterCreate(
+    userSub: string,
+    appPath: string,
+  ): Promise<void> {
+    try {
+      await Promise.all([
+        this.cacheManager.del(getApplicationsListCacheKey(userSub)),
+        this.deploymentsService.invalidateListCache(userSub),
+      ]);
+      this.logger.debug(
+        `Created application ${appPath}, invalidated applications list and deployments list caches for sub: ${userSub}`,
+      );
+    } catch (err) {
+      handleDialFetchError(
+        err,
+        `invalidate list caches after creating application "${appPath}" (sub: ${userSub})`,
+        this.logger,
+        0,
+        { swallow: true },
+      );
     }
   }
 
@@ -315,127 +263,28 @@ export class ApplicationsService {
         applicationName,
       ));
 
-      const existingResponse =
-        await this.dialClient.client.getCustomApplication(bucket, path, {
-          headers: authHeaders,
-        });
-      if (existingResponse.error) {
-        return mapDialHttpStatus(
-          existingResponse.response.status,
-          `get application "${applicationName}"`,
-          this.logger,
-        );
-      }
-
-      const stored = normalizeStoredApplication(existingResponse.data);
-      /*
-       * A stored display name is a string or a locale map; the SDK types it
-       * narrower than DIAL Core writes it, so it is widened here.
-       */
-      const storedName = resolveDisplayedName(
-        stored.displayName as LocalizedText,
+      const stored = await this.readStoredApplication(
+        authHeaders,
+        bucket,
+        path,
+        applicationName,
       );
-      const storedVersion = stored.displayVersion ?? DEFAULT_RESOURCE_VERSION;
-      const nextVersion = body.version ?? storedVersion;
-      if (body.name.trim() !== storedName || nextVersion !== storedVersion) {
-        const applicationId = `applications/${bucket}/${path}`;
-        await this.resources.assertNoDuplicateIdentity(
-          userSub,
-          accessToken,
-          await this.resources.getUserBucket(authHeaders, 'get user bucket'),
-          {
-            folder: getResourceIdentityFolder(applicationId),
-            name: body.name,
-            version: nextVersion,
-          },
-          applicationId,
-        );
-      }
-
-      /*
-       * `application_type_schema_id` is never in the body and is always
-       * carried through unchanged, so this update can never mutate an
-       * application's schema type. `application_properties` is carried
-       * through unchanged unless the body supplies `applicationProperties`,
-       * in which case it is fully replaced below.
-       */
-      const { displayName, description } = composeLocalizedFields(
-        body.name,
-        body.description,
-        body.locales,
-        body.primaryLocale,
+      await this.assertUpdateKeepsIdentity(
+        userSub,
+        accessToken,
+        authHeaders,
+        bucket,
+        path,
+        stored,
+        body,
       );
-      const mergedBody: DialApplication = {
-        ...stored,
-        /*
-         * This is a full replacement, not a per-locale merge with whatever
-         * the existing resource had — consistent with every other
-         * General-step field.
-         */
-        displayName: toLocalizedValue(displayName),
-      };
-      if (description != null)
-        mergedBody.description = description as unknown as string;
-      /*
-       * An empty `iconUrl` is an explicit clear: the key is dropped from the
-       * merged body so the fully replaced resource no longer carries an icon.
-       * Omitted or `null` keeps the stored icon, like every other field here.
-       */
-      if (body.iconUrl === '') delete mergedBody.iconUrl;
-      else if (body.iconUrl != null) mergedBody.iconUrl = body.iconUrl;
-      if (body.topics != null && body.topics.length > 0) {
-        mergedBody.descriptionKeywords = body.topics;
-      }
-      if (body.version != null) mergedBody.displayVersion = body.version;
-      if (body.endpoint != null) mergedBody.endpoint = body.endpoint;
-      if (body.features != null)
-        mergedBody.features = body.features as (typeof mergedBody)['features'];
-      if (body.inputAttachmentTypes != null)
-        mergedBody.inputAttachmentTypes = body.inputAttachmentTypes;
-      if (body.maxInputAttachments != null)
-        mergedBody.maxInputAttachments = body.maxInputAttachments;
-      /*
-       * Same rationale as `createApplication` above: chat has no UI control
-       * for `skills_supported`, so every update to a Quick App re-asserts the
-       * flag, regardless of whether this request body touches `features` at
-       * all — it's a standing guarantee, not a one-time default set only on
-       * creation.
-       */
-      if (isQuickAppSchema(mergedBody.application_type_schema_id)) {
-        mergedBody.features = {
-          ...mergedBody.features,
-          skills_supported: true,
-        } as (typeof mergedBody)['features'];
-      }
 
-      /*
-       * `applicationProperties` fully replaces the stored
-       * `application_properties` when supplied (including `{}` — a
-       * deliberate clear), rather than being merged with the previous
-       * value — see the `applications-write-api` spec's "applicationProperties
-       * replacement semantics". Unlike `createApplication`, this is stored
-       * verbatim with NO hoisting of endpoint/features/inputAttachmentTypes/
-       * maxInputAttachments out of it: a Quick App's own `application_properties`
-       * may itself carry a schema-specific `features` key (e.g. `timestamp`),
-       * and hoisting would silently move that key to the top-level DIAL Core
-       * `features` field, destroying it. A caller that wants to set the
-       * top-level fields uses this DTO's own separate `endpoint`/`features`/
-       * `inputAttachmentTypes`/`maxInputAttachments` properties (handled
-       * above), not `applicationProperties`.
-       */
-      if (body.applicationProperties != null) {
-        mergedBody.application_properties = body.applicationProperties;
-      }
-
+      const mergedBody = mergeUpdatedApplicationBody(stored, body);
       const saveResponse = await this.dialClient.client.saveCustomApplication(
         bucket,
         path,
-        {
-          headers: authHeaders,
-          body: mergedBody,
-        },
+        { headers: authHeaders, body: mergedBody },
       );
-
       if (saveResponse.error) {
         return throwApplicationSaveError(
           saveResponse.response.status,
@@ -453,11 +302,79 @@ export class ApplicationsService {
       );
     }
 
+    await this.invalidateAfterUpdate(userSub, applicationName);
+    return { id: `applications/${bucket}/${path}` };
+  }
+
+  private async readStoredApplication(
+    authHeaders: ReturnType<typeof getBearerAuthHeaders>,
+    bucket: string,
+    path: string,
+    applicationName: string,
+  ): Promise<DialApplication> {
+    const existingResponse = await this.dialClient.client.getCustomApplication(
+      bucket,
+      path,
+      { headers: authHeaders },
+    );
+    if (existingResponse.error) {
+      return mapDialHttpStatus(
+        existingResponse.response.status,
+        `get application "${applicationName}"`,
+        this.logger,
+      );
+    }
+    return normalizeStoredApplication(existingResponse.data);
+  }
+
+  /*
+   * Runs the duplicate name and version check only when the update changes
+   * the displayed name or the version; the caller's own bucket is still
+   * asked from DIAL Core for the check.
+   */
+  private async assertUpdateKeepsIdentity(
+    userSub: string,
+    accessToken: string,
+    authHeaders: ReturnType<typeof getBearerAuthHeaders>,
+    bucket: string,
+    path: string,
+    stored: DialApplication,
+    body: UpdateApplicationBodyDto,
+  ): Promise<void> {
     /*
-     * The DIAL Core update already succeeded above — a cache-layer hiccup
-     * here must not turn a successful update into an error response, so it's
-     * logged and swallowed rather than propagated.
+     * A stored display name is a string or a locale map; the SDK types it
+     * narrower than DIAL Core writes it, so it is widened here.
      */
+    const storedName = resolveDisplayedName(
+      stored.displayName as LocalizedText,
+    );
+    const storedVersion = stored.displayVersion ?? DEFAULT_RESOURCE_VERSION;
+    const nextVersion = body.version ?? storedVersion;
+    if (body.name.trim() !== storedName || nextVersion !== storedVersion) {
+      const applicationId = `applications/${bucket}/${path}`;
+      await this.resources.assertNoDuplicateIdentity(
+        userSub,
+        accessToken,
+        await this.resources.getUserBucket(authHeaders, 'get user bucket'),
+        {
+          folder: getResourceIdentityFolder(applicationId),
+          name: body.name,
+          version: nextVersion,
+        },
+        applicationId,
+      );
+    }
+  }
+
+  /*
+   * The DIAL Core update already succeeded above — a cache-layer hiccup
+   * here must not turn a successful update into an error response, so it's
+   * logged and swallowed rather than propagated.
+   */
+  private async invalidateAfterUpdate(
+    userSub: string,
+    applicationName: string,
+  ): Promise<void> {
     try {
       await this.cacheManager.del(getApplicationsListCacheKey(userSub));
       await this.deploymentsService.invalidateListCache(userSub);
@@ -484,8 +401,6 @@ export class ApplicationsService {
         { swallow: true },
       );
     }
-
-    return { id: `applications/${bucket}/${path}` };
   }
 
   async deleteApplication(
@@ -523,11 +438,18 @@ export class ApplicationsService {
       );
     }
 
-    /*
-     * The DIAL Core delete already succeeded above — a cache-layer hiccup
-     * here must not turn a successful delete into an error response, so it's
-     * logged and swallowed rather than propagated.
-     */
+    await this.invalidateAfterDelete(userSub, applicationName);
+  }
+
+  /*
+   * The DIAL Core delete already succeeded above — a cache-layer hiccup
+   * here must not turn a successful delete into an error response, so it's
+   * logged and swallowed rather than propagated.
+   */
+  private async invalidateAfterDelete(
+    userSub: string,
+    applicationName: string,
+  ): Promise<void> {
     try {
       await this.cacheManager.del(getApplicationsListCacheKey(userSub));
       await this.deploymentsService.invalidateListCache(userSub);
