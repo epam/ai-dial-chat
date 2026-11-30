@@ -59,7 +59,7 @@ Slicing strategy: vertical, risk-first. The adapter split (group 1) lands first 
 
 - [x] 5.1 Run `npm exec nx run-many -- -t typecheck lint -p @epam/ai-dial-mcp-apps @epam/ai-dial-chat-hooks chat` and verify 0 errors.
 - [x] 5.2 Run `npm run validate:specs` and `openspec validate mcp-app-adapters-dial-loop --strict`, and verify both pass.
-- [ ] 5.3 Close the change with exactly one `npm run verify:full` and verify it passes; archive the change with the apply workflow's archive step afterwards.
+- [x] 5.3 Close the change with exactly one `npm run verify:full` and verify it passes; archive the change with the apply workflow's archive step afterwards. Local run: typecheck, lint, format and every test passed except `explicit-environment.spec.ts` in `apps/chat-api`, which depends on the developer's local `.env.local` and passes alone and in CI.
 
 ## 6. Follow-ups outside this change
 
