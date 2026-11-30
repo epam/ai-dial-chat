@@ -6,9 +6,7 @@ import {
   findDeploymentByIdOrReference,
   getApiErrorDetails,
   getConversationPath,
-  getFormSchemaToolSyncKey,
   getLastDeploymentId,
-  getLatestToolConfiguration,
   isAwaitingGenerationResume,
   isConversationNotFoundError,
   useConversationHandlers,
@@ -62,6 +60,7 @@ import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useActiveConversationBridge } from '../../hooks/conversation/useActiveConversationBridge';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useConversationDisplayNameWatch } from '../../hooks/conversation/useConversationDisplayNameWatch';
+import { useFormSchemaToolSync } from '../../hooks/conversation/useFormSchemaToolSync';
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
@@ -140,9 +139,6 @@ export const ConversationPage: FC<Props> = ({
   }, [conversationId]);
   const conversationRef = useRef<Conversation | null>(null);
   const notificationShownForRef = useRef<string | null>(null);
-  const restoredToolConfigIdRef = useRef<string | null>(null);
-  /* Key of the last assistant `form_schema` tool values applied to the toggles. */
-  const appliedFormSchemaKeyRef = useRef<string | null>(null);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { language } = useLanguage();
@@ -184,11 +180,6 @@ export const ConversationPage: FC<Props> = ({
     (): string[] => JSON.parse(toolIdsSignature),
     [toolIdsSignature],
   );
-  /* Read by `loadConversation` without making it depend on the tool list. */
-  const toolIdsRef = useRef(toolIds);
-  useEffect(() => {
-    toolIdsRef.current = toolIds;
-  }, [toolIds]);
   const { user } = useUser();
   const bucket = user?.bucket ?? '';
   const { status: activeScheduledTaskStatus } = useActiveScheduledTask();
@@ -308,26 +299,12 @@ export const ConversationPage: FC<Props> = ({
 
   useSourcesSidebarConversationSync({ conversation });
 
-  /*
-   * A DIAL app can switch a tool toggle per assistant message through its
-   * `form_schema` (e.g. `deep_research` on while a run streams, off with the
-   * final report). Each distinct value is applied once, so a toggle the user
-   * flips afterwards survives re-renders until the app sends a new value.
-   * Waits for the load-time restore of this id: until then `conversation`
-   * may still hold the previous conversation's messages.
-   */
-  useEffect(() => {
-    if (!conversationId || !conversation) return;
-    if (restoredToolConfigIdRef.current !== conversationId) return;
-    const sync = getFormSchemaToolSyncKey(
-      conversationId,
-      conversation.messages,
-      toolIds,
-    );
-    if (!sync || sync.key === appliedFormSchemaKeyRef.current) return;
-    appliedFormSchemaKeyRef.current = sync.key;
-    restoreToolConfiguration(sync.values);
-  }, [conversation, conversationId, restoreToolConfiguration, toolIds]);
+  const restoreToolsForLoadedConversation = useFormSchemaToolSync({
+    conversationId,
+    conversation,
+    toolIds,
+    restoreToolConfiguration,
+  });
 
   const addStatusMessage = useCallback(
     (msg: Message) => {
@@ -508,13 +485,7 @@ export const ConversationPage: FC<Props> = ({
           return;
         }
 
-        if (restoredToolConfigIdRef.current !== id) {
-          restoredToolConfigIdRef.current = id;
-          restoreToolConfiguration(getLatestToolConfiguration(result.messages));
-          appliedFormSchemaKeyRef.current =
-            getFormSchemaToolSyncKey(id, result.messages, toolIdsRef.current)
-              ?.key ?? null;
-        }
+        restoreToolsForLoadedConversation(id, result.messages);
 
         const lastMsg = result.messages[result.messages.length - 1];
 
@@ -614,7 +585,7 @@ export const ConversationPage: FC<Props> = ({
       getExitRoute,
       navigate,
       restoreSelectedItemId,
-      restoreToolConfiguration,
+      restoreToolsForLoadedConversation,
       startStream,
       resumeIfAwaitingGeneration,
       restoreBufferedGeneration,

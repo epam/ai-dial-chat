@@ -89,15 +89,15 @@ Page specs, referred to below as PAGE_SPECS: `apps/chat/src/pages/Conversation/t
 
 ## 7. Form-schema tool sync (#3, #5)
 
-- [ ] 7.1 Create `apps/chat/src/hooks/conversation/useFormSchemaToolSync.ts`. It owns:
+- [x] 7.1 Create `apps/chat/src/hooks/conversation/useFormSchemaToolSync.ts`. It owns:
   - `toolIdsRef` with #3;
   - `restoredToolConfigIdRef` and `appliedFormSchemaKeyRef`;
   - #5 verbatim;
   - `restoreToolsForLoadedConversation(id, messages)`, a `useCallback` on `[restoreToolConfiguration]` that holds the restore block moved verbatim out of `loadConversation` (design D4).
 
   Params: `conversationId`, `conversation`, `toolIds`, `restoreToolConfiguration`. Call it at #5's position. `toolIds` stays computed in the page.
-- [ ] 7.2 In `loadConversation` (still in the page), replace the inline restore block with `restoreToolsForLoadedConversation(id, result.messages)` at the same point, after the viewer early return. In its dependency list, replace `restoreToolConfiguration` with the new callback.
-- [ ] 7.3 Add `apps/chat/src/hooks/conversation/tests/useFormSchemaToolSync.spec.ts`. Cover these cases:
+- [x] 7.2 In `loadConversation` (still in the page), replace the inline restore block with `restoreToolsForLoadedConversation(id, result.messages)` at the same point, after the viewer early return. In its dependency list, replace `restoreToolConfiguration` with the new callback.
+- [x] 7.3 Add `apps/chat/src/hooks/conversation/tests/useFormSchemaToolSync.spec.ts`. Cover these cases:
   - the restore runs once per id;
   - #5 waits for the restore of the current id;
   - the same key is not re-applied;
