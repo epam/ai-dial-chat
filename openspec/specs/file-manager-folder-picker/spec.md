@@ -84,17 +84,34 @@ A rejected `onCreateFolder` SHALL be announced in the panel's assertive error sl
 
 ### Requirement: Copy and Move disable unusable destinations
 
-For Move, `FileManagerDestinationPanel` SHALL give `getDisabledReason` a reason for the folder the items start from (`moveSourceDisabledTooltip`) and, for a moved folder, that folder and its subfolders (`movedIntoItselfTooltip`); a disabled destination disables the Move button. Copy has no disabled destinations. The BFF rejects an invalid move as a fallback (see `file-manager-copy-move`).
+For both Copy and Move, `FileManagerDestinationPanel` SHALL give `getDisabledReason` a reason for the folder the items start from (`sourceFolderTooltip`, filled from `moveSourceDisabledTooltip`) and, when a folder is among the items, for that folder and its subfolders (`movedIntoItselfTooltip`); a disabled destination disables the panel's Copy or Move button. Every folder in the tree stays selectable, and the panel still opens on the source folder, so it opens with its Copy or Move button disabled until another folder is picked. Copying an item into its own folder is the Duplicate action (see `file-manager-duplicate`), not a destination of this panel. The BFF rejects an invalid move as a fallback (see `file-manager-copy-move`).
+
+The panel shows the same two tooltips in both modes, so in copy mode the subtree reason still reads "A folder can't be moved into itself or its subfolders".
 
 #### Scenario: Move disables the source folder
 
 - **WHEN** the user moves items that all live in `/My files/reports/`
-- **THEN** that folder cannot be chosen as the destination, and the translated `moveSourceDisabledTooltip` explains why
+- **THEN** the panel opens on that folder, which stays selectable in the tree, but Move is unavailable and the translated `moveSourceDisabledTooltip` explains why
 
 #### Scenario: Move disables the moved folder and its subfolders
 
 - **WHEN** the user moves the folder `/My files/reports/` and picks it or a folder inside it
 - **THEN** Move is unavailable, with the translated `movedIntoItselfTooltip` shown
+
+#### Scenario: Copy disables the source folder
+
+- **WHEN** the user copies items that all live in `/My files/reports/`
+- **THEN** the panel opens on that folder, which stays selectable in the tree, but Copy is unavailable and the translated `moveSourceDisabledTooltip` explains why
+
+#### Scenario: Copy disables the copied folder and its subfolders
+
+- **WHEN** the user copies the folder `/My files/reports/` and picks it or a folder inside it
+- **THEN** Copy is unavailable, with the translated `movedIntoItselfTooltip` shown
+
+#### Scenario: Picking another folder enables the action
+
+- **WHEN** the panel is open on the source folder in copy or move mode and the user picks a folder outside the source folder and outside every affected folder
+- **THEN** the Copy or Move button becomes available once that folder's contents are loaded
 
 ---
 
