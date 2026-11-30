@@ -1,3 +1,4 @@
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
   ForbiddenException,
   BadGatewayException,
@@ -5,8 +6,14 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DialClientService } from '../../dial/dial-client.service';
+import { DeploymentsService } from '../../deployments/deployments.service';
+import { DeploymentsDetailsService } from '../../deployments/details/deployments-details.service';
+import { DialClientService } from '../../dial/dial-client.service';
+import { ResourceIdentityService } from '../../resource-identity/resource-identity.service';
+import { ApplicationResourceService } from '../application-resource.service';
+import { ApplicationsService } from '../applications.service';
 import {
   mockApp,
   mockList,
@@ -204,5 +211,49 @@ describe('ApplicationsService', () => {
         expect.anything(),
       );
     });
+  });
+});
+
+describe('ApplicationsModule wiring', () => {
+  it('resolves the facade from the module providers and reaches the provided DIAL client', async () => {
+    const {
+      dialClient,
+      cacheManager,
+      deploymentsService,
+      deploymentsDetailsService,
+    } = makeDeps();
+    vi.mocked(dialClient.client.deleteCustomApplication).mockResolvedValue(
+      okResponse(undefined),
+    );
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        ApplicationsService,
+        ApplicationResourceService,
+        { provide: DialClientService, useValue: dialClient },
+        { provide: CACHE_MANAGER, useValue: cacheManager },
+        { provide: DeploymentsService, useValue: deploymentsService },
+        {
+          provide: DeploymentsDetailsService,
+          useValue: deploymentsDetailsService,
+        },
+        {
+          provide: ResourceIdentityService,
+          useValue: makeIdentity(deploymentsService),
+        },
+      ],
+    }).compile();
+
+    const service = moduleRef.get(ApplicationsService);
+    await service.deleteApplication(
+      'user1',
+      'token',
+      'applications/test-bucket/agent__1.0.0',
+    );
+
+    expect(dialClient.client.deleteCustomApplication).toHaveBeenCalledWith(
+      'test-bucket',
+      'agent__1.0.0',
+      expect.anything(),
+    );
   });
 });

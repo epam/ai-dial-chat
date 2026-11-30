@@ -1,6 +1,4 @@
-import type { components } from '@epam/ai-dial-typescript-sdk';
-
-type DialApplication = components['schemas']['Application'];
+import type { DialApplication } from '../types/dial-application';
 
 /**
  * `endpoint`, `features`, `inputAttachmentTypes`, and `maxInputAttachments` are

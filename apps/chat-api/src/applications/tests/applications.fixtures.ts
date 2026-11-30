@@ -4,6 +4,7 @@ import type { DeploymentsService } from '../../deployments/deployments.service';
 import { DeploymentsDetailsService } from '../../deployments/details/deployments-details.service';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { ResourceIdentityService } from '../../resource-identity/resource-identity.service';
+import { ApplicationResourceService } from '../application-resource.service';
 import { ApplicationsService } from '../applications.service';
 import type { ApplicationsResponseDto } from '../dto/application.dto';
 
@@ -85,14 +86,21 @@ export const createApplicationsService = (
   identity: ResourceIdentityService,
 ) => {
   const cache = cacheManager as Cache;
-  const service = new ApplicationsService(
+  const resources = new ApplicationResourceService(
     dialClient,
     cache,
     deploymentsService,
     deploymentsDetailsService,
     identity,
   );
-  return { service };
+  const service = new ApplicationsService(
+    dialClient,
+    cache,
+    deploymentsService,
+    deploymentsDetailsService,
+    resources,
+  );
+  return { service, resources };
 };
 
 export const makeService = () => {

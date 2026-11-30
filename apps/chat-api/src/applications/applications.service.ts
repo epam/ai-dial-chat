@@ -1,4 +1,3 @@
-import type { components } from '@epam/ai-dial-typescript-sdk';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
   BadGatewayException,
@@ -36,7 +35,6 @@ import {
   listDialResourceFolders,
   transferDialResource,
 } from '../common/utils/dial-resource-transfer';
-import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
 import {
   MAX_CREATE_PATH_ATTEMPTS,
   RESOURCE_VERSION_SEPARATOR,
@@ -44,17 +42,17 @@ import {
 } from '../common/utils/next-free-path';
 import {
   DEFAULT_RESOURCE_VERSION,
-  ResourceIdentityKind,
-  ResourceIdentityTab,
   getResourceIdentityFolder,
-  getResourceIdentityTabs,
   resolveDisplayedName,
 } from '../common/utils/resource-identity';
 import { DeploymentsService } from '../deployments/deployments.service';
 import { DeploymentsDetailsService } from '../deployments/details/deployments-details.service';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
-import { ResourceIdentityService } from '../resource-identity/resource-identity.service';
+import {
+  ApplicationResourceService,
+  getApplicationsListCacheKey,
+} from './application-resource.service';
 import type {
   CommitApplicationVersionDto,
   ForkApplicationVersionDto,
@@ -68,13 +66,14 @@ import type {
   UpdateApplicationBodyDto,
   UpdatedApplicationDto,
 } from './dto/update-application.dto';
+import type { DialApplication } from './types/dial-application';
 import {
   hoistApplicationFields,
   normalizeStoredApplication,
 } from './utils/application-body-mapping';
 import { throwApplicationSaveError } from './utils/application-save-error';
 
-export type DialApplication = components['schemas']['Application'];
+export type { DialApplication } from './types/dial-application';
 
 @Injectable()
 export class ApplicationsService {
@@ -85,103 +84,21 @@ export class ApplicationsService {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly deploymentsService: DeploymentsService,
     private readonly deploymentsDetailsService: DeploymentsDetailsService,
-    private readonly identityService: ResourceIdentityService,
+    private readonly resources: ApplicationResourceService,
   ) {}
 
-  /**
-   * Rejects a write that would give an application the displayed name and
-   * version of another own entity in the same folder and a shared catalog tab.
-   * A new application competes as an agent; an existing one competes in the
-   * tabs its `interfaces` place it in, read from its entry in the deployments
-   * list (a stored body carries none). A name or version the write does not set
-   * is taken from that entry, and an application the caller does not own is not
-   * checked.
-   * @param userSub - session user the lists are cached under
-   * @param accessToken - bearer token for DIAL Core
-   * @param bucket - the caller's own bucket
-   * @param candidate - folder, and the name and version when the write sets them
-   * @param sourceId - id of the existing application the write starts from, if any
-   * @param excludeSource - skip the source itself in the comparison (an update
-   *   or move rewrites it; a fork leaves it in place beside the new copy)
+  /*
+   * Kept for the publish domain, which still injects this service to reach
+   * the resource primitives (design D4 of split-applications-service).
    */
-  private async assertNoDuplicateIdentity(
-    userSub: string,
-    accessToken: string,
-    bucket: string,
-    candidate: { folder: string; name?: string; version?: string },
-    sourceId?: string,
-    excludeSource = true,
-  ): Promise<void> {
-    const deployments = await this.identityService.listFreshDeployments(
-      userSub,
-      accessToken,
-      bucket,
-    );
-    const source =
-      sourceId == null
-        ? undefined
-        : deployments.find((item) => item.id === sourceId);
-    if (source?.isMy === false) return;
-
-    const name =
-      candidate.name ??
-      (source == null ? undefined : resolveDisplayedName(source.displayName));
-    if (name == null) return;
-
-    await this.identityService.assertUnique({
-      userSub,
-      accessToken,
-      bucket,
-      candidate: {
-        folder: candidate.folder,
-        name,
-        version:
-          candidate.version ??
-          source?.displayVersion ??
-          DEFAULT_RESOURCE_VERSION,
-      },
-      tabs: source
-        ? getResourceIdentityTabs(
-            ResourceIdentityKind.Application,
-            source.interfaces,
-          )
-        : [ResourceIdentityTab.Agents],
-      selfId: excludeSource ? sourceId : undefined,
-      deployments,
-    });
-  }
-
-  private async getUserBucket(
-    authHeaders: ReturnType<typeof getBearerAuthHeaders>,
-    context: string,
-  ): Promise<string> {
-    const result = await this.dialClient.client.getUserBucket({
-      headers: authHeaders,
-    });
-    if (result.error) {
-      return mapDialHttpStatus(result.response.status, context, this.logger);
-    }
-    const { bucket } = result.data ?? {};
-    if (bucket == null) {
-      throw new BadGatewayException('DIAL Core returned an empty bucket');
-    }
-    return bucket;
-  }
-
-  private async resolveApplicationResource(
-    authHeaders: ReturnType<typeof getBearerAuthHeaders>,
-    applicationName: string,
-  ): Promise<DialApplicationResource> {
-    const resource = parseDialApplicationResource(applicationName);
-    if (resource != null) {
-      return resource;
-    }
-
-    return {
-      bucket: await this.getUserBucket(authHeaders, 'get user bucket'),
-      path: encodeDialResourcePath(applicationName),
-    };
-  }
+  resolveOwnApplication = this.resources.resolveOwnApplication.bind(
+    this.resources,
+  );
+  readApplication = this.resources.readApplication.bind(this.resources);
+  writeApplication = this.resources.writeApplication.bind(this.resources);
+  invalidateAfterWrite = this.resources.invalidateAfterWrite.bind(
+    this.resources,
+  );
 
   async listApplications(
     userSub: string,
@@ -189,7 +106,7 @@ export class ApplicationsService {
   ): Promise<ApplicationsResponseDto> {
     return withCachedDialRequest({
       cacheManager: this.cacheManager,
-      cacheKey: `applications:list:${userSub}`,
+      cacheKey: getApplicationsListCacheKey(userSub),
       ttlMs: 30 * 1000,
       context: 'list applications',
       logger: this.logger,
@@ -219,7 +136,7 @@ export class ApplicationsService {
     body: CreateApplicationBodyDto,
   ): Promise<CreatedApplicationDto> {
     const authHeaders = getBearerAuthHeaders(accessToken);
-    const cacheKey = `applications:list:${userSub}`;
+    const cacheKey = getApplicationsListCacheKey(userSub);
 
     try {
       const bucketResponse = await this.dialClient.client.getUserBucket({
@@ -240,7 +157,7 @@ export class ApplicationsService {
       const version = body.version ?? DEFAULT_RESOURCE_VERSION;
 
       const assertUnique = () =>
-        this.assertNoDuplicateIdentity(userSub, accessToken, bucket, {
+        this.resources.assertNoDuplicateIdentity(userSub, accessToken, bucket, {
           folder: body.folderPath ?? '',
           name: body.name,
           version,
@@ -394,7 +311,7 @@ export class ApplicationsService {
     let path: string;
 
     try {
-      ({ bucket, path } = await this.resolveApplicationResource(
+      ({ bucket, path } = await this.resources.resolveApplicationResource(
         authHeaders,
         applicationName,
       ));
@@ -423,10 +340,10 @@ export class ApplicationsService {
       const nextVersion = body.version ?? storedVersion;
       if (body.name.trim() !== storedName || nextVersion !== storedVersion) {
         const applicationId = `applications/${bucket}/${path}`;
-        await this.assertNoDuplicateIdentity(
+        await this.resources.assertNoDuplicateIdentity(
           userSub,
           accessToken,
-          await this.getUserBucket(authHeaders, 'get user bucket'),
+          await this.resources.getUserBucket(authHeaders, 'get user bucket'),
           {
             folder: getResourceIdentityFolder(applicationId),
             name: body.name,
@@ -543,7 +460,7 @@ export class ApplicationsService {
      * logged and swallowed rather than propagated.
      */
     try {
-      await this.cacheManager.del(`applications:list:${userSub}`);
+      await this.cacheManager.del(getApplicationsListCacheKey(userSub));
       await this.deploymentsService.invalidateListCache(userSub);
       /*
        * `GET .../details` caches the mapped DeploymentDetailsDto (including
@@ -580,7 +497,7 @@ export class ApplicationsService {
     const authHeaders = getBearerAuthHeaders(accessToken);
 
     try {
-      const { bucket, path } = await this.resolveApplicationResource(
+      const { bucket, path } = await this.resources.resolveApplicationResource(
         authHeaders,
         applicationName,
       );
@@ -613,7 +530,7 @@ export class ApplicationsService {
      * logged and swallowed rather than propagated.
      */
     try {
-      await this.cacheManager.del(`applications:list:${userSub}`);
+      await this.cacheManager.del(getApplicationsListCacheKey(userSub));
       await this.deploymentsService.invalidateListCache(userSub);
       this.logger.debug(
         `Deleted application ${applicationName}, invalidated applications and deployments list caches (sub: ${userSub})`,
@@ -625,114 +542,16 @@ export class ApplicationsService {
     }
   }
 
-  /**
-   * Resolves `applicationName` to a resource in the caller's own bucket.
-   * Moving or versioning someone else's application is never a personal
-   * folder operation, even where a share grants write access.
-   * @param authHeaders - bearer headers for DIAL Core
-   * @param applicationName - bare name or full application id
-   * @param userBucket - the caller's own bucket when already known (the session's); without it DIAL Core is asked
-   */
-  async resolveOwnApplication(
-    authHeaders: ReturnType<typeof getBearerAuthHeaders>,
-    applicationName: string,
-    userBucket?: string,
-  ): Promise<DialApplicationResource> {
-    const bucket =
-      userBucket ?? (await this.getUserBucket(authHeaders, 'get user bucket'));
-    const resource = parseDialApplicationResource(applicationName) ?? {
-      bucket,
-      path: encodeDialResourcePath(applicationName),
-    };
-    assertOwnBucket(resource, bucket);
-    return resource;
-  }
-
-  /*
-   * The DIAL Core write already succeeded — a cache-layer hiccup must not turn
-   * it into an error response, so it is logged and swallowed. The details
-   * cache is keyed by application id, so every id the write touched is
-   * cleared to keep a re-opened editor from loading stale configuration.
-   */
-  async invalidateAfterWrite(
-    userSub: string,
-    applicationIds: string[],
-    context: string,
-  ): Promise<void> {
-    try {
-      await this.cacheManager.del(`applications:list:${userSub}`);
-      await this.deploymentsService.invalidateListCache(userSub);
-      for (const id of applicationIds) {
-        await this.deploymentsDetailsService.invalidateDetailsCache(
-          userSub,
-          id,
-        );
-      }
-    } catch (err) {
-      handleDialFetchError(
-        err,
-        `invalidate caches after ${context} (sub: ${userSub})`,
-        this.logger,
-        0,
-        { swallow: true },
-      );
-    }
-  }
-
-  async readApplication(
-    authHeaders: ReturnType<typeof getBearerAuthHeaders>,
-    resource: DialApplicationResource,
-    context: string,
-  ): Promise<{ body: DialApplication; etag: string | undefined }> {
-    const response = await this.dialClient.client.getCustomApplication(
-      resource.bucket,
-      resource.path,
-      { headers: authHeaders },
-    );
-    if (response.error) {
-      return mapDialHttpStatus(response.response.status, context, this.logger);
-    }
-    return {
-      body: normalizeStoredApplication(response.data),
-      etag: response.response.headers?.get('etag') ?? undefined,
-    };
-  }
-
-  async writeApplication(
-    authHeaders: ReturnType<typeof getBearerAuthHeaders>,
-    resource: DialApplicationResource,
-    body: DialApplication,
-    context: string,
-    ifMatch?: string,
-  ): Promise<void> {
-    const response = await this.dialClient.client.saveCustomApplication(
-      resource.bucket,
-      resource.path,
-      {
-        headers: {
-          ...authHeaders,
-          ...(ifMatch ? { 'If-Match': ifMatch } : {}),
-        },
-        body,
-      },
-    );
-    if (!response.error) return;
-    if (response.response.status === 412) {
-      this.logger.warn(`DIAL Core returned 412 for ${context}`);
-      throw new ConflictException(
-        'The application changed while it was being saved',
-      );
-    }
-    return mapDialHttpStatus(response.response.status, context, this.logger);
-  }
-
   async listApplicationFolders(
     accessToken: string,
     folderPath: string,
   ): Promise<ResourceFoldersResponseDto> {
     const authHeaders = getBearerAuthHeaders(accessToken);
     try {
-      const bucket = await this.getUserBucket(authHeaders, 'get user bucket');
+      const bucket = await this.resources.getUserBucket(
+        authHeaders,
+        'get user bucket',
+      );
       const folders = await listDialResourceFolders(
         this.dialClient.client,
         DialResourceType.Applications,
@@ -762,7 +581,7 @@ export class ApplicationsService {
     const context = `move application "${applicationName}"`;
     let destination: DialApplicationResource;
     try {
-      const source = await this.resolveOwnApplication(
+      const source = await this.resources.resolveOwnApplication(
         authHeaders,
         applicationName,
       );
@@ -771,7 +590,7 @@ export class ApplicationsService {
         path: buildFolderResourcePath(folderPath, getResourceLeaf(source.path)),
       };
       if (destination.path !== source.path) {
-        await this.assertNoDuplicateIdentity(
+        await this.resources.assertNoDuplicateIdentity(
           userSub,
           accessToken,
           source.bucket,
@@ -794,7 +613,11 @@ export class ApplicationsService {
     }
 
     const id = `applications/${destination.bucket}/${destination.path}`;
-    await this.invalidateAfterWrite(userSub, [applicationName, id], context);
+    await this.resources.invalidateAfterWrite(
+      userSub,
+      [applicationName, id],
+      context,
+    );
     return { id };
   }
 
@@ -815,7 +638,7 @@ export class ApplicationsService {
     const context = `fork application "${applicationName}"`;
     let snapshot: DialApplicationResource;
     try {
-      const source = await this.resolveOwnApplication(
+      const source = await this.resources.resolveOwnApplication(
         authHeaders,
         applicationName,
       );
@@ -824,7 +647,7 @@ export class ApplicationsService {
       const separatorIndex = leaf.lastIndexOf(RESOURCE_VERSION_SEPARATOR);
       const baseName =
         separatorIndex === -1 ? leaf : leaf.slice(0, separatorIndex);
-      await this.assertNoDuplicateIdentity(
+      await this.resources.assertNoDuplicateIdentity(
         userSub,
         accessToken,
         source.bucket,
@@ -851,12 +674,12 @@ export class ApplicationsService {
       });
 
       try {
-        const { body: copied, etag } = await this.readApplication(
+        const { body: copied, etag } = await this.resources.readApplication(
           authHeaders,
           snapshot,
           context,
         );
-        await this.writeApplication(
+        await this.resources.writeApplication(
           authHeaders,
           snapshot,
           { ...copied, displayVersion: body.version },
@@ -877,7 +700,7 @@ export class ApplicationsService {
     }
 
     const id = `applications/${snapshot.bucket}/${snapshot.path}`;
-    await this.invalidateAfterWrite(userSub, [id], context);
+    await this.resources.invalidateAfterWrite(userSub, [id], context);
     return { id };
   }
 
@@ -892,7 +715,7 @@ export class ApplicationsService {
     context: string,
   ): Promise<void> {
     try {
-      await this.writeApplication(
+      await this.resources.writeApplication(
         authHeaders,
         snapshot,
         preEditBody,
@@ -925,7 +748,7 @@ export class ApplicationsService {
     const authHeaders = getBearerAuthHeaders(accessToken);
     const context = `commit application version "${applicationName}"`;
     try {
-      const source = await this.resolveOwnApplication(
+      const source = await this.resources.resolveOwnApplication(
         authHeaders,
         applicationName,
       );
@@ -938,10 +761,10 @@ export class ApplicationsService {
       assertOwnBucket(snapshot, source.bucket);
 
       const [sourceState, snapshotState] = await Promise.all([
-        this.readApplication(authHeaders, source, context),
-        this.readApplication(authHeaders, snapshot, context),
+        this.resources.readApplication(authHeaders, source, context),
+        this.resources.readApplication(authHeaders, snapshot, context),
       ]);
-      await this.writeApplication(
+      await this.resources.writeApplication(
         authHeaders,
         snapshot,
         {
@@ -952,7 +775,7 @@ export class ApplicationsService {
         snapshotState.etag,
       );
       try {
-        await this.writeApplication(
+        await this.resources.writeApplication(
           authHeaders,
           source,
           {
@@ -975,7 +798,7 @@ export class ApplicationsService {
       return handleDialFetchError(err, context, this.logger, 0);
     }
 
-    await this.invalidateAfterWrite(
+    await this.resources.invalidateAfterWrite(
       userSub,
       [applicationName, body.snapshotId],
       context,
