@@ -1,9 +1,6 @@
-import {
-  MessageRole,
-  type Message,
-  type MessageState,
-} from '@epam/ai-dial-chat-shared';
+import { MessageRole, type Message } from '@epam/ai-dial-chat-shared';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { extractToolCallsForDiscovery } from '../adapters/tool-calls';
 import type {
   CallMcpAppTool,
   McpAppToolCallSeed,
@@ -21,109 +18,25 @@ const LIVE_CALL_RETRY_JITTER_MS = 500;
 const waitFor = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-/** A tool-call request paired with its result content, keyed by `tool_call_id`. */
-interface ResolvedToolCall {
-  name: string;
-  args: Record<string, unknown>;
-  result?: string;
-}
-
-/** Parses an OpenAI tool call's raw JSON-encoded `function.arguments` string, tolerating a malformed/non-object payload. */
-const parseOpenAiToolArgs = (raw: string): Record<string, unknown> => {
-  try {
-    const parsed = JSON.parse(raw);
-    return typeof parsed === 'object' && parsed !== null
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-};
-
 /**
- * Pairs each tool-call request with its result, by `tool_call_id`, across
- * whichever of `state`'s two known orchestrator-specific shapes is present:
- * `tool_messages` (LangChain-style, `type: 'ai'|'tool'`) or
- * `tool_execution_history` (OpenAI chat-completion-style, `role:
- * 'assistant'|'tool'`, `tool_calls[].function.{name,arguments}`).
+ * Order in which discovery kinds are tried when matching a message. A fixed
+ * order keeps the chosen tool the same when a message gains a second source of
+ * tool calls while it streams (a DIAL loop reply that ends with `state`).
  */
-const resolveToolCalls = (
-  state: MessageState | undefined,
-): Map<string, ResolvedToolCall> => {
-  const calls = new Map<string, ResolvedToolCall>();
-
-  for (const toolMessage of state?.tool_messages ?? []) {
-    for (const call of toolMessage.tool_calls ?? []) {
-      calls.set(call.id, { name: call.name, args: call.args });
-    }
-    if (toolMessage.type === 'tool' && toolMessage.tool_call_id) {
-      const call = calls.get(toolMessage.tool_call_id);
-      if (call) call.result = toolMessage.content;
-    }
-  }
-
-  for (const historyMessage of state?.tool_execution_history ?? []) {
-    for (const call of historyMessage.tool_calls ?? []) {
-      calls.set(call.id, {
-        name: call.function.name,
-        args: parseOpenAiToolArgs(call.function.arguments),
-      });
-    }
-    if (historyMessage.role === 'tool' && historyMessage.tool_call_id) {
-      const call = calls.get(historyMessage.tool_call_id);
-      if (call) call.result = historyMessage.content;
-    }
-  }
-
-  return calls;
-};
-
-const INVALID_TOOL_NAME_CHARS = /[^a-zA-Z0-9_-]+/g;
-const MAX_TOOL_NAME_LENGTH = 64;
-
-/**
- * Reproduces the tool-name sanitization QuickApps applies to
- * `${toolsetName}_${toolName}` before sending a tool to the LLM
- * (`sanitize_toolname` in `epam/ai-dial-quickapps-backend`,
- * `src/quickapp/common/utils.py`): every run of characters outside
- * `[a-zA-Z0-9_-]` becomes a single `_`, a name not starting with a letter or `_`
- * gets a leading `_`, and the result is cut to 64 characters.
- *
- * Temporary heuristic: the host has no toolset id on a tool call, so it can only
- * correlate a call with a toolset by guessing this name. Replace it once MCP Apps
- * are fully supported and the orchestrator reports the toolset a call belongs to.
- * @param input - raw `${toolsetName}_${toolName}` (or `${toolsetName}_` prefix)
- */
-export const sanitizeToolName = (input: string): string => {
-  let sanitized = input.replace(INVALID_TOOL_NAME_CHARS, '_');
-  if (sanitized !== '' && !/^[a-zA-Z_]/.test(sanitized)) {
-    sanitized = `_${sanitized}`;
-  }
-  return sanitized.slice(0, MAX_TOOL_NAME_LENGTH);
-};
-
-/**
- * Collects every real tool-call name seen across `messages`' `custom_content.state`
- * (in whichever known orchestrator shape is present). Used to discover an MCP-capable
- * toolset that a non-MCP application delegates to internally.
- */
-export const collectToolCallNames = (messages: Message[]): Set<string> => {
-  const names = new Set<string>();
-  for (const message of messages) {
-    for (const call of resolveToolCalls(
-      message.custom_content?.state,
-    ).values()) {
-      names.add(call.name);
-    }
-  }
-  return names;
-};
+const MATCH_ORDER: readonly McpAppToolDiscovery[] = [
+  McpAppToolDiscovery.Direct,
+  McpAppToolDiscovery.Configured,
+  McpAppToolDiscovery.Indirect,
+];
 
 /**
  * Returns the `mcpAppTools` entry that best matches this message: the one
- * whose name was actually called and has returned a result (per
- * `custom_content.state`, in whichever of its two known orchestrator-specific
- * shapes is present).
+ * whose name was actually called and has returned a result, per the tool calls
+ * that the tool's own adapter recovers from the message: an
+ * `Indirect` tool reads `custom_content.state` (quick app), a `Configured` tool
+ * reads `custom_content.stages` (DIAL loop), and a `Direct` tool takes the first
+ * adapter that finds calls. When several kinds match, `Direct` is tried first,
+ * then `Configured`, then `Indirect`.
  *
  * If no real call matches, a `McpAppToolDiscovery.Direct` tool (the deployment
  * itself IS this MCP server, whether it's a bare Toolset or an Application —
@@ -152,13 +65,20 @@ export const findMcpAppForMessage = (
   if (mcpAppTools.length === 0 || message.role !== MessageRole.Assistant) {
     return undefined;
   }
-  const finishedNames = new Set(
-    [...resolveToolCalls(message.custom_content?.state).values()]
-      .filter((call) => call.result != null)
-      .map((call) => call.name),
-  );
-  const matched = mcpAppTools.find((tool) => finishedNames.has(tool.toolName));
-  if (matched) return matched;
+  for (const discovery of MATCH_ORDER) {
+    const candidates = mcpAppTools.filter(
+      (tool) => tool.discovery === discovery,
+    );
+    if (candidates.length === 0) continue;
+
+    const finishedNames = new Set(
+      extractToolCallsForDiscovery(message, discovery)
+        .filter((call) => call.result != null)
+        .map((call) => call.name),
+    );
+    const matched = candidates.find((tool) => finishedNames.has(tool.toolName));
+    if (matched) return matched;
+  }
   return mcpAppTools.find(
     (tool) => tool.discovery === McpAppToolDiscovery.Direct,
   );
@@ -179,13 +99,16 @@ export const computeMcpAppSeedKey = (
   toolCall == null ? undefined : JSON.stringify(toolCall.toolInput ?? null);
 
 /**
- * Seeds the mounted app's initial `toolInput`/`toolResult` from the
- * message's real tool-call data (`custom_content.state`, in whichever of its
- * two known orchestrator-specific shapes is present) — `toolInput` is the
- * tool call's real structured arguments; `toolResult` is still a lossy
- * wrapper around the result message's plain-text `content`, since that's
- * still all the orchestrator's state carries (no `_meta` or
- * `structuredContent` survives into it). When the same tool was called more
+ * Seeds the mounted app's initial `toolInput`/`toolResult` from the tool
+ * calls that the adapter of the matched tool's `discovery` kind recovers from
+ * the message (the first adapter that finds calls when `discovery` is omitted).
+ * For a quick app (`custom_content.state`) `toolInput` is the call's real arguments and
+ * `toolResult` is a lossy wrapper around the result's plain-text `content`
+ * (no `_meta` or `structuredContent` survives into the state). For a DIAL loop
+ * (`custom_content.stages`) `toolInput` comes from display Markdown, so the
+ * seed is marked `isDisplayDerived` and its arguments are never replayed, and
+ * `toolResult` carries the stage response as text plus `structuredContent`
+ * when that response is a JSON object. When the same tool was called more
  * than once this turn (e.g. the model retried after a failed first attempt
  * with corrected arguments), the **last** matching call is used — an earlier
  * attempt's failure is superseded, not authoritative. Returns `undefined` if
@@ -194,20 +117,23 @@ export const computeMcpAppSeedKey = (
 export const resolveMcpAppToolCallSeed = (
   message: Message,
   toolName: string,
+  discovery?: McpAppToolDiscovery,
 ): McpAppToolCallSeed | undefined => {
-  const state = message.custom_content?.state;
-  if (!state) return undefined;
-
-  const matched = [...resolveToolCalls(state).values()]
+  const matched = extractToolCallsForDiscovery(message, discovery)
     .reverse()
     .find((call) => call.name === toolName);
   if (!matched) return undefined;
 
+  const structuredContent = matched.getStructuredResult?.();
   return {
     toolInput: matched.args,
+    ...(matched.isDisplayDerived && { isDisplayDerived: true }),
     toolResult:
       matched.result != null
-        ? { content: [{ type: 'text', text: matched.result }] }
+        ? {
+            content: [{ type: 'text', text: matched.result }],
+            ...(structuredContent && { structuredContent }),
+          }
         : undefined,
   };
 };
@@ -235,6 +161,14 @@ export const resolveMcpAppToolCallSeed = (
  *   Once a real call is confirmed, re-calling it with the exact same `toolsetId`/args it was
  *   really invoked with carries no more risk than the direct case.
  *
+ * Arguments are replayed only when they are the real ones. A seed marked
+ * `isDisplayDerived` (arguments recovered from a stage's display Markdown:
+ * escaped characters, decoded percent-escapes) never supplies them, whatever
+ * the discovery kind: a `Direct` match is then re-called with `{}`, and an
+ * `Indirect` match is not re-called. A `McpAppToolDiscovery.Configured` match
+ * is never re-called; it keeps `seed?.toolResult`, which carries the stage's
+ * parsed `structuredContent`.
+ *
  * An `indirect` match with no seed is skipped — that toolset/tool pairing
  * is unconfirmed, and re-calling it could hit the wrong tool or re-trigger a
  * non-idempotent side effect; it keeps `seed?.toolResult` as-is. Falls back to
@@ -247,19 +181,17 @@ export const resolveMcpAppToolResult = async (
   seed: McpAppToolCallSeed | undefined,
   callTool: CallMcpAppTool,
 ): Promise<CallToolResult | undefined> => {
+  const replayInput =
+    seed?.isDisplayDerived === true ? undefined : seed?.toolInput;
   const isConfirmed =
-    match.discovery === McpAppToolDiscovery.Direct || seed?.toolInput != null;
+    match.discovery === McpAppToolDiscovery.Direct ||
+    (match.discovery === McpAppToolDiscovery.Indirect && replayInput != null);
   if (!isConfirmed) {
     return seed?.toolResult;
   }
 
   const liveCall = () =>
-    callTool(
-      match.toolsetId,
-      match.mcpToolName,
-      seed?.toolInput ?? {},
-      match.kind,
-    );
+    callTool(match.toolsetId, match.mcpToolName, replayInput ?? {}, match.kind);
 
   try {
     return await liveCall();

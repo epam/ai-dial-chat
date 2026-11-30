@@ -226,19 +226,20 @@ review is the only gate.
 
 Use the repository skills and rules as the source of truth before applying generic advice:
 
-| Change area                            | Read / apply                                                                                                                       |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Workspace structure, project ownership | `openspec/config.yaml`, `AGENTS.md`, `.agents/skills/nx-workspace/SKILL.md`                                                        |
-| Multi-file implementation or refactor  | thin vertical slices + per-slice verify (`openspec/config.yaml` task rules)                                                        |
-| HTTP API contract or generated client  | `.agents/skills/api-design/SKILL.md`                                                                                               |
-| `apps/chat-api/**`                     | `apps/chat-api/AGENTS.md`                                                                                                          |
-| `libs/*` React components              | `openspec/config.yaml`, library isolation rules from `AGENTS.md`, `openspec/lib-styling-guide.md` plus exported-symbol JSDoc rules |
-| User-visible text, i18n                | `.claude/skills/i18n-strings/SKILL.md` — run its scanner with `--base` and verify each hit                                         |
-| Colors and typography in `libs/*`      | `.claude/skills/lib-theming/SKILL.md` — run its scanner with `--base` and verify each hit                                          |
-| UI kit components                      | `.claude/skills/ui-kit-review/SKILL.md`; use the `@epam/ai-dial-ui-kit` MCP tools before recommending raw HTML primitives          |
-| Responsive / mobile parity             | `.claude/skills/responsive-design/SKILL.md`                                                                                        |
-| READMEs, `docs/**`, lib public API     | `.claude/rules/docs.md` plus `npm run validate:docs`; use the `dial-docs` skill to find the authoritative doc                      |
-| CI status or self-healing fixes        | `.agents/skills/monitor-ci/SKILL.md`; do not replace it with ad hoc polling                                                        |
+| Change area                                                                           | Read / apply                                                                                                                                                                |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace structure, project ownership                                                | `openspec/config.yaml`, `AGENTS.md`, `.agents/skills/nx-workspace/SKILL.md`                                                                                                 |
+| Multi-file implementation or refactor                                                 | thin vertical slices + per-slice verify (`openspec/config.yaml` task rules)                                                                                                 |
+| HTTP API contract or generated client                                                 | `.agents/skills/api-design/SKILL.md`                                                                                                                                        |
+| `apps/chat-api/**`                                                                    | `apps/chat-api/AGENTS.md`                                                                                                                                                   |
+| `libs/*` React components                                                             | `openspec/config.yaml`, library isolation rules from `AGENTS.md`, `openspec/lib-styling-guide.md` plus exported-symbol JSDoc rules                                          |
+| User-visible text, i18n                                                               | `.claude/skills/i18n-strings/SKILL.md` — run its scanner with `--base` and verify each hit                                                                                  |
+| Colors and typography in `libs/*`                                                     | `.claude/skills/lib-theming/SKILL.md` — run its scanner with `--base` and verify each hit                                                                                   |
+| UI kit components                                                                     | `.claude/skills/ui-kit-review/SKILL.md`; use the `@epam/ai-dial-ui-kit` MCP tools before recommending raw HTML primitives                                                   |
+| Responsive / mobile parity                                                            | `.claude/skills/responsive-design/SKILL.md`                                                                                                                                 |
+| MCP App adapters (`libs/mcp-apps/src/adapters/**`, `libs/chat-hooks/src/mcp-apps/**`) | `.claude/rules/mcp-apps-adapters.md` — kind-specific code stays in its adapter, no adapter imports another, the conformance suite has a sample and `docs/mcp-apps.md` a row |
+| READMEs, `docs/**`, lib public API                                                    | `.claude/rules/docs.md` plus `npm run validate:docs`; use the `dial-docs` skill to find the authoritative doc                                                               |
+| CI status or self-healing fixes                                                       | `.agents/skills/monitor-ci/SKILL.md`; do not replace it with ad hoc polling                                                                                                 |
 
 Do not import generic standards that conflict with these repo rules. For example, do not require a new REST response envelope, direct frontend REST helpers, raw HTML controls, or a generic project structure when local conventions say otherwise.
 
@@ -376,6 +377,7 @@ Use as a literal template when writing a review:
 - [ ] Every lib color added in the diff comes from a `*Colors` prop as `var(--<prefix>-x, fallback)` and every lib typography class from a `*ClassName` prop default (`lib-theming` scanner run, hits verified)
 - [ ] Every user-visible string added in the diff is translated (`i18n-strings` scanner run, hits verified)
 - [ ] `libs/chat-api-client` changes, if any, are generated OpenAPI client changes
+- [ ] MCP App adapter changes, if any, follow `.claude/rules/mcp-apps-adapters.md` (kind-specific code stays in its adapter, conformance suite passes, `docs/mcp-apps.md` row updated)
 - [ ] Coupling and abstraction level appropriate
 - [ ] API/generated-client/OpenSpec contract rules followed when relevant
 - [ ] Relative TypeScript source imports are extensionless
