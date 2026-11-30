@@ -169,9 +169,9 @@ The restore SHALL run at most once per conversation id per component mount. Whil
 - **WHEN** the user opens a conversation whose last user message has `configuration_value: { "deep_research": true }`
 - **THEN** the Tools toggle displays as selected for that conversation
 
-#### Scenario: Assistant form_schema after the last user message wins on load
+#### Scenario: Assistant form_schema after the last user message does NOT win on load
 - **WHEN** the user opens a conversation whose last user message has `configuration_value: { "deep_research": true }` AND the following assistant message has `form_schema.properties.deep_research.default = false`
-- **THEN** the Tools toggle still displays as selected — the message `form_schema` does NOT override the restored `configuration_value` (superseded behavior: form_schema no longer drives tool state; the scenario title is kept verbatim from the current spec so the MODIFIED block replaces it cleanly)
+- **THEN** the Tools toggle still displays as selected — the message `form_schema` does NOT override the restored `configuration_value` (form_schema no longer drives tool state)
 
 #### Scenario: No configuration on the last user message — falls back to schema default
 - **WHEN** the conversation's last user message has no `configuration_value` (or no value for that tool id)

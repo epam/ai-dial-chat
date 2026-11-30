@@ -4442,6 +4442,16 @@ import { getLastDeploymentId } from '@epam/ai-dial-chat-hooks';
 getLastDeploymentId(conversation.messages); // string | null
 ```
 
+### isChatMessageInputDisabledByFormSchema / isChatMessageInputDisabledByLastMessage
+
+Whether free-text input is disabled by a message-level flag. `isChatMessageInputDisabledByFormSchema(schema)` reads `dial:chatMessageInputDisabled === true` off a single `form_schema` top level; `isChatMessageInputDisabledByLastMessage(messages)` applies it to the conversation's LAST message only when that message is an assistant message — each agent reply re-arms or lifts the block, and a non-assistant last message (or an empty conversation) never disables the input. The deployment-configuration flag of the same name governs the welcome screen only.
+
+```ts
+import { isChatMessageInputDisabledByLastMessage } from '@epam/ai-dial-chat-hooks';
+
+isChatMessageInputDisabledByLastMessage(conversation.messages); // boolean
+```
+
 ### getEffectiveDeploymentIds
 
 `getEffectiveDeploymentIds(messages, initialModelId?)` returns, index for index, the deployment each message ran on: its own `deploymentId`, otherwise the model set by the latest preceding `model_changed` status message, otherwise `initialModelId`. One linear pass. Available from the root and `./conversation`.

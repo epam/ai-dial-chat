@@ -9,6 +9,8 @@ import {
   getEffectiveDeploymentIds,
   getLastDeploymentId,
   getLastUserMessageToolConfiguration,
+  isChatMessageInputDisabledByFormSchema,
+  isChatMessageInputDisabledByLastMessage,
   isMessageStreaming,
   messageHasStages,
 } from '../message-utils';
@@ -183,6 +185,68 @@ describe('getLastUserMessageToolConfiguration', () => {
     expect(getLastUserMessageToolConfiguration([withConfig])).toEqual({
       deep_research: true,
     });
+  });
+});
+
+/*
+ * ---------------------------------------------------------------------------
+ * isChatMessageInputDisabledByFormSchema / isChatMessageInputDisabledByLastMessage
+ * ---------------------------------------------------------------------------
+ */
+
+const assistantWithFormSchema = (formSchema: unknown): Message => ({
+  ...assistantMessage(),
+  custom_content: { form_schema: formSchema as never },
+});
+
+describe('isChatMessageInputDisabledByFormSchema', () => {
+  it('returns true only when the schema top-level flag is true', () => {
+    expect(
+      isChatMessageInputDisabledByFormSchema({
+        'dial:chatMessageInputDisabled': true,
+        properties: {},
+      }),
+    ).toBe(true);
+    expect(
+      isChatMessageInputDisabledByFormSchema({
+        'dial:chatMessageInputDisabled': false,
+        properties: {},
+      }),
+    ).toBe(false);
+    expect(isChatMessageInputDisabledByFormSchema({ properties: {} })).toBe(
+      false,
+    );
+    expect(isChatMessageInputDisabledByFormSchema(undefined)).toBe(false);
+  });
+});
+
+describe('isChatMessageInputDisabledByLastMessage', () => {
+  it('returns false for an empty conversation', () => {
+    expect(isChatMessageInputDisabledByLastMessage([])).toBe(false);
+  });
+
+  it('returns false when the last message is a user message, even after a flagged assistant reply', () => {
+    const messages: Message[] = [
+      assistantWithFormSchema({ 'dial:chatMessageInputDisabled': true }),
+      userMessage(),
+    ];
+    expect(isChatMessageInputDisabledByLastMessage(messages)).toBe(false);
+  });
+
+  it('returns true when the last assistant message carries the flag', () => {
+    const messages: Message[] = [
+      userMessage(),
+      assistantWithFormSchema({ 'dial:chatMessageInputDisabled': true }),
+    ];
+    expect(isChatMessageInputDisabledByLastMessage(messages)).toBe(true);
+  });
+
+  it('returns false when a later assistant reply has no flag (re-enables input)', () => {
+    const messages: Message[] = [
+      assistantWithFormSchema({ 'dial:chatMessageInputDisabled': true }),
+      assistantMessage('plain reply'),
+    ];
+    expect(isChatMessageInputDisabledByLastMessage(messages)).toBe(false);
   });
 });
 
