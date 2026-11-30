@@ -224,7 +224,7 @@ Full peer set (the root `.` entry needs all of them; a subpath needs only its ow
 - `@epam/ai-dial-projects` \*
 - `@epam/ai-dial-publish-panel` \*
 - `@epam/ai-dial-quotations` \*
-- `@epam/ai-dial-react-file-manager` ^0.5.1
+- `@epam/ai-dial-react-file-manager` ^0.5.2
 - `@epam/ai-dial-scheduled-tasks` \*
 - `@epam/ai-dial-share` \*
 - `@epam/ai-dial-skill-editor` \*
@@ -6837,7 +6837,7 @@ export const mcpAppsApiClient = createMcpAppsApiClient(toolsetsApi);
 
 ### useMcpAppTools
 
-Discovers the active conversation's MCP-Apps-capable tools (direct deployment capability, plus indirect discovery through a toolset an application delegates to internally).
+Discovers the active conversation's MCP-Apps-capable tools: the deployment's own capability, the toolset a quick app delegates to (found by tool-call name), and the toolsets configured on a DIAL loop application (read from `deploymentDetails`, queried once a message reports a tool call as a stage). Each source is a temporary adapter; see `docs/mcp-apps.md`, "Temporary adapters".
 
 ```tsx
 import { useMcpAppTools } from '@epam/ai-dial-chat-hooks/mcp-apps';
@@ -6847,6 +6847,7 @@ const mcpAppTools = useMcpAppTools(
   selectedDeployment,
   messages,
   toolsets,
+  selectedDeploymentDetails,
 );
 ```
 
