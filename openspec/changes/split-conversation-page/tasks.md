@@ -48,13 +48,13 @@ Page specs, referred to below as PAGE_SPECS: `apps/chat/src/pages/Conversation/t
 
 ## 3. Pending composer input (#14)
 
-- [ ] 3.1 Create `apps/chat/src/hooks/conversation/usePendingComposerInput.ts`. It owns:
+- [x] 3.1 Create `apps/chat/src/hooks/conversation/usePendingComposerInput.ts`. It owns:
   - the `pendingInputContent` and `pendingInputInsertion` state;
   - `handleSetPendingInputContent` and `handleInsertText` (`useCallback`, `[]`);
   - effect #14.
 
   Its param is `isConversationViewShown`. Call it at #14's position, after #13 and before `useActiveConversationBridge`. Keep the #8754 comment.
-- [ ] 3.2 Add `apps/chat/src/hooks/conversation/tests/usePendingComposerInput.spec.ts`. Cover these cases: the revision increments; content stays pending until the view is shown, then is spent; insertion does not affect content; both handlers are stable.
+- [x] 3.2 Add `apps/chat/src/hooks/conversation/tests/usePendingComposerInput.spec.ts`. Cover these cases: the revision increments; content stays pending until the view is shown, then is spent; insertion does not affect content; both handlers are stable.
 - Verification: `npm run test:file -- apps/chat/src/hooks/conversation/tests/usePendingComposerInput.spec.ts PAGE_SPECS`, then `npm run verify:changed`.
 
 ## 4. Sources sidebar sync (#4, #6)

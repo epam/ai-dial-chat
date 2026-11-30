@@ -64,6 +64,7 @@ import { useSourcesSidebar } from '../../context/SourcesSidebarContext';
 import { useActiveConversationBridge } from '../../hooks/conversation/useActiveConversationBridge';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
+import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
 import { useVisualizerMessageSendHandler } from '../../hooks/conversation/useVisualizerMessageSendHandler';
 import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
 import { useLanguage } from '../../hooks/language/useLanguage';
@@ -222,21 +223,6 @@ export const ConversationPage: FC<Props> = ({
     refresh: refreshConversations,
   } = listSync;
   const overlay = useOptionalOverlay();
-  /*
-   * One-shot text hand-off into the composer's textarea. The two writers differ
-   * in kind, so they own separate channels: the overlay bridge's setInputContent
-   * replaces the whole draft, while a picked prompt is inserted at the caret and
-   * must leave the user's own writing alone ([#8754](https://github.com/epam/ai-dial-chat/issues/8754)).
-   */
-  const [pendingInputContent, setPendingInputContent] = useState({
-    revision: 0,
-    value: '',
-    isPending: false,
-  });
-  const [pendingInputInsertion, setPendingInputInsertion] = useState({
-    revision: 0,
-    text: '',
-  });
 
   const {
     isAudioMessageSupported,
@@ -855,34 +841,14 @@ export const ConversationPage: FC<Props> = ({
     conversationId,
   });
 
-  const handleSetPendingInputContent = useCallback((content: string) => {
-    setPendingInputContent((prev) => ({
-      revision: prev.revision + 1,
-      value: content,
-      isPending: true,
-    }));
-  }, []);
-
-  /*
-   * The overlay content is a one-shot hand-off, spent once ConversationView has
-   * rendered with it. This page is not remounted between conversations, so
-   * without this a later view remount (opening an uncached conversation shows
-   * the spinner) would seed the stale text again and save it as that
-   * conversation's draft.
-   */
   const isConversationViewShown =
     !isFetching && !!conversation && !isCustomViewerResolving && !customViewer;
-  useEffect(() => {
-    if (!isConversationViewShown || !pendingInputContent.isPending) return;
-    setPendingInputContent((prev) => ({ ...prev, isPending: false }));
-  }, [isConversationViewShown, pendingInputContent.isPending]);
-
-  const handleInsertText = useCallback((text: string) => {
-    setPendingInputInsertion((prev) => ({
-      revision: prev.revision + 1,
-      text,
-    }));
-  }, []);
+  const {
+    pendingInputContent,
+    pendingInputInsertion,
+    handleSetPendingInputContent,
+    handleInsertText,
+  } = usePendingComposerInput({ isConversationViewShown });
 
   const handleVisualizerSendMessage = useVisualizerMessageSendHandler({
     conversationId,
