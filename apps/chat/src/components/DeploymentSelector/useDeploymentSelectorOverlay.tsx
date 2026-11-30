@@ -16,12 +16,12 @@ import { useLanguage } from '../../hooks/language/useLanguage';
 import { useDeferredOverlayMount } from '../../hooks/useDeferredOverlayMount';
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { mapDeploymentToCatalogItem } from '../../utils/map-deployment-to-catalog-item';
+import DeploymentSelectorSkeleton from './DeploymentSelectorSkeleton';
 
 const DeploymentSelectorOverlay = lazy(
   () => import('./DeploymentSelectorOverlay'),
 );
 
-import DeploymentSelectorFallback from './DeploymentSelectorFallback';
 
 const CatalogModal = lazy(async () => {
   const module = await import('./CatalogModal');
@@ -133,7 +133,7 @@ export function useDeploymentSelectorOverlay(): UseDeploymentSelectorOverlayResu
 
   const renderOverlay = useCallback(
     (onClose: () => void): ReactNode => (
-      <Suspense fallback={<DeploymentSelectorFallback />}>
+      <Suspense fallback={<DeploymentSelectorSkeleton />}>
         <DeploymentSelectorOverlay
           isLoading={isLoading}
           searchQuery={searchQuery}

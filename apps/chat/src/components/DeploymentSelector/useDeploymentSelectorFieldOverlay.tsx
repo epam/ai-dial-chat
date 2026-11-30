@@ -17,6 +17,7 @@ import { useLanguage } from '../../hooks/language/useLanguage';
 import { useDeferredOverlayMount } from '../../hooks/useDeferredOverlayMount';
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { mapDeploymentToCatalogItem } from '../../utils/map-deployment-to-catalog-item';
+import DeploymentSelectorSkeleton from './DeploymentSelectorSkeleton';
 
 const DeploymentSelectorOverlay = lazy(
   () => import('./DeploymentSelectorOverlay'),
@@ -131,9 +132,7 @@ export function useDeploymentSelectorFieldOverlay(
 
   const renderOverlay = useCallback(
     (onClose: () => void): ReactNode => (
-      <Suspense
-        fallback={<DeploymentSelectorFallback className={panelClassName} />}
-      >
+      <Suspense fallback={<DeploymentSelectorSkeleton />}>
         <DeploymentSelectorOverlay
           isLoading={isPanelLoading}
           searchQuery={searchQuery}

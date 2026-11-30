@@ -13,7 +13,7 @@ import styles from './InlineGroupedVisualizer.module.scss';
 
 /** Color overrides for `InlineGroupedVisualizer`, applied as CSS custom properties. */
 export interface InlineGroupedVisualizerColors {
-  /** Background of the frame. Defaults to `--bg-layer-2`. */
+  /** Background of the frame. Defaults to `--bg-layer-base`. */
   background?: string;
   /** Border color of the frame and the header's bottom edge. Defaults to `--stroke-tertiary`. */
   border?: string;

@@ -2,6 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OverlayAuthUiMode, OverlayFeature } from '../../protocol';
 import { ChatOverlay } from '../ChatOverlay';
 import { ChatOverlayManager } from '../ChatOverlayManager';
+import { setStyles } from '../internal/dom-styles';
+
+vi.mock('../internal/dom-styles', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../internal/dom-styles')>();
+  return { ...actual, setStyles: vi.fn(actual.setStyles) };
+});
 
 const DOMAIN = 'https://chat.example.com/embed';
 
@@ -78,6 +85,24 @@ describe('ChatOverlayManager', () => {
     );
 
     await expect(readyPromise).resolves.toBe(true);
+  });
+
+  it('paints the panel from the --dial-overlay-panel-* variables with built-in fallbacks', () => {
+    manager = new ChatOverlayManager();
+    manager.createOverlay({ overlayId: 'test', domain: DOMAIN });
+
+    const container = document.body.querySelector(
+      '[data-dial-overlay-container="test"]',
+    ) as HTMLElement;
+
+    /* jsdom drops `var()` values from `element.style`, so the declarations are read where they are applied. */
+    expect(setStyles).toHaveBeenCalledWith(
+      container,
+      expect.objectContaining({
+        background: 'var(--dial-overlay-panel-background, #ffffff)',
+        boxShadow: expect.stringContaining('var(--dial-overlay-panel-shadow,'),
+      }),
+    );
   });
 
   it('shows the panel and hides the toggle button on showOverlay', () => {

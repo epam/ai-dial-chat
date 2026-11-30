@@ -172,9 +172,16 @@ export class VisualizerConnector {
     if (styles.display) {
       this.loaderDisplayCss = styles.display;
     }
+    /* Only the built-in spinner is painted by the loader color: a host's own
+     * `loaderInnerHTML` keeps the color its `loaderClass` gives it. */
+    const defaultLoaderColor: VisualizerConnectorLoaderStyles =
+      loaderInnerHTML === undefined
+        ? { color: 'var(--dial-visualizer-loader-color, #7f8792)' }
+        : {};
     setStyles(loader, {
       position: 'absolute',
-      background: 'white',
+      background: 'var(--dial-visualizer-loader-background, white)',
+      ...defaultLoaderColor,
       display: this.loaderDisplayCss,
       alignItems: 'center',
       justifyContent: 'center',

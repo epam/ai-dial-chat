@@ -3,6 +3,15 @@
   font-family: var(--np-font-family, inherit);
 }
 
+/* Ends of the built-in hover and active icon gradients. */
+.gradientStart {
+  stop-color: var(--np-gradient-start, var(--bg-gradient-1, #1d4ed8));
+}
+
+.gradientEnd {
+  stop-color: var(--np-gradient-end, var(--bg-gradient-2, #885df2));
+}
+
 .item {
   color: var(--np-item-text, var(--text-primary, #161b2d));
 

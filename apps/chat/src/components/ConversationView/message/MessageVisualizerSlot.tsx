@@ -46,7 +46,7 @@ const MessageVisualizerSlot: FC<MessageVisualizerSlotProps> = ({
         (isGroupedVisualizerOpenedInCanvas ? (
           <div
             aria-hidden
-            className="bg-layer-2 flex h-[120px] w-[280px] items-center justify-center rounded"
+            className="flex h-[120px] w-[280px] items-center justify-center rounded bg-layer-base"
           >
             <span className="dial-body-text text-primary">
               {openedInCanvasLabel}

@@ -1,5 +1,8 @@
 .loadingOverlay {
-  background-color: var(--ac-mcp-app-loading-bg, var(--bg-layer-1, #e0e6f0));
+  background-color: var(
+    --ac-mcp-app-loading-bg,
+    var(--bg-layer-sunken, #eef1f7)
+  );
 }
 
 /*

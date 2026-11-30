@@ -32,6 +32,10 @@ export interface NavigationPanelColors {
   itemHoverIcon?: string;
   /** Item background while pressed. */
   itemActiveBackground?: string;
+  /** First color of the built-in hover and active icon gradients. Defaults to `--bg-gradient-1`. */
+  itemGradientStart?: string;
+  /** Last color of the built-in hover and active icon gradients. Defaults to `--bg-gradient-2`. */
+  itemGradientEnd?: string;
 }
 
 /** Typography overrides for `NavigationPanel`. */
