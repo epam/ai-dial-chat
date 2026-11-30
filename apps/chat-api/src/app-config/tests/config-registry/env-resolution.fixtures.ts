@@ -378,6 +378,12 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
     nonDefault: 'true',
   },
   {
+    key: 'features.toolsetLoginAll',
+    variable: 'TOOLSET_LOGIN_ALL_ENABLED',
+    typedDefault: 'false',
+    nonDefault: 'true',
+  },
+  {
     key: 'features.scheduledTasksEnabled',
     variable: 'SCHEDULED_TASKS_ENABLED',
     typedDefault: 'false',
@@ -508,6 +514,11 @@ const ROLE_GATED: ReadonlyArray<
     'LIVE_CHAT_INTERACTION_ENABLED_ROLES',
   ],
   [
+    'features.toolsetLoginAll',
+    'TOOLSET_LOGIN_ALL_ENABLED',
+    'TOOLSET_LOGIN_ALL_ENABLED_ROLES',
+  ],
+  [
     'features.scheduledTasksEnabled',
     'SCHEDULED_TASKS_ENABLED',
     'SCHEDULED_TASKS_ENABLED_ROLES',
@@ -516,7 +527,7 @@ const ROLE_GATED: ReadonlyArray<
 ];
 
 /**
- * The four role-gated features: enabled, not enabled and unset, each with no
+ * The five role-gated features: enabled, not enabled and unset, each with no
  * role list, an empty one and `beta`, for an allowed, a restricted and an
  * anonymous caller. ASR is enabled through `ASR_MODEL`.
  */

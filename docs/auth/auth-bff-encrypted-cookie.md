@@ -346,6 +346,21 @@ Both kinds share the exact same channel plumbing:
   status. The callback then closes itself, which still works when the opener's stale
   `WindowProxy` cannot close it. A real manual close is treated as cancellation when focus returns
   to the initiating tab. OAuth codes and credentials are never persisted by this handoff.
+- **Log in all** (behind `features.toolsetLoginAll`, `TOOLSET_LOGIN_ALL_ENABLED` /
+  `TOOLSET_LOGIN_ALL_ENABLED_ROLES`, default off) signs in to every pending toolset target from one
+  click: API-key targets first, then OAuth targets, one at a time. The click opens one same-origin
+  window on the callback route that waits for the run's commands. For each OAuth step the
+  initiating tab applies the stale-credential logout (at most once per toolset in a run), builds the
+  step's `state` and authorize URL, and sends `{ runId, windowId, stepId, url, redirectState }` on a
+  per-run `BroadcastChannel`; the window stores the redirect state in its own `sessionStorage` and
+  navigates itself, so the run survives a provider that severs the tab's `WindowProxy`. The callback
+  exchanges the code exactly as for a single login, reports on the step's flow channel, and after the
+  acknowledgement waits for the next step instead of closing. Commands carry no token, key, secret or
+  code. A failed step leaves its row for an individual retry; a lost window pauses the run behind a
+  `Continue with <name>` action that opens a replacement from that click, and a success that arrives
+  after its step looked lost still confirms the toolset. Every pending event is reported
+  individually on the channel it was raised on, and a failed report is retried alone, without
+  another login.
 
 #### Proactive application credential forms
 

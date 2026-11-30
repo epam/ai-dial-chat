@@ -1,12 +1,15 @@
 import {
+  type SigninInterruptDialogFocusRequest,
   type SigninInterruptDialogLabels,
   type SigninInterruptDialogRow,
+  type SigninInterruptDialogRun,
   SigninInterruptDialog as SigninInterruptDialogView,
 } from '@epam/ai-dial-catalog';
 import {
   type SigninInterruptAnnouncement,
   SigninInterruptAnnouncementKind,
   SigninInterruptRowError,
+  SigninInterruptRunPhase,
   useSigninInterrupt,
 } from '@epam/ai-dial-chat-hooks';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
@@ -39,6 +42,10 @@ const getRowErrorKey = (
       return ToolsetSigninI18nKeys.AdminConsentRequired;
     case SigninInterruptRowError.OfflineUnavailable:
       return ToolsetSigninI18nKeys.OfflineUnavailable;
+    case SigninInterruptRowError.ApiKeyRequired:
+      return ToolsetSigninI18nKeys.ApiKeyRequired;
+    case SigninInterruptRowError.ReportFailed:
+      return ToolsetSigninI18nKeys.ErrorReportFailed;
     default:
       return ToolsetSigninI18nKeys.ErrorLoginFailed;
   }
@@ -60,14 +67,17 @@ const getAnnouncementKey = (
 const SigninInterruptDialog: FC = () => {
   const { t } = useTranslation();
   const { language } = useLanguage();
-  const { pendingEvents, reportEvent } = useClientChannel();
+  const { pendingEvents, reportEvent, channelId } = useClientChannel();
   const { toolsets, refetchToolsets } = useDeployments();
-  const { login: loginToolset } = useToolsetLogin();
+  const { login: loginToolset, createBatchSession } = useToolsetLogin();
   const { login: loginExternalService } = useExternalServiceLogin();
   const isLiveChatInteractionUiEnabled = useUiFeature(
     OverlayFeature.LiveChatInteraction,
   );
   const isLiveChatInteractionCapable = useFeatureFlag('liveChatInteraction');
+  const isToolsetLoginAllEnabled = useFeatureFlag('toolsetLoginAll');
+  const isDialogEnabled =
+    isLiveChatInteractionUiEnabled && isLiveChatInteractionCapable;
 
   const {
     rows,
@@ -79,6 +89,13 @@ const SigninInterruptDialog: FC = () => {
     login,
     decline,
     declineAll,
+    retryReport,
+    canLogInAll,
+    run,
+    logInAll,
+    continueRun,
+    stopRun,
+    apiKeyFocusRequest,
   } = useSigninInterrupt({
     pendingEvents,
     toolsets,
@@ -90,6 +107,9 @@ const SigninInterruptDialog: FC = () => {
     loginExternalService,
     refetchToolsets,
     reportEvent,
+    channelId,
+    isBulkLoginEnabled: isDialogEnabled && isToolsetLoginAllEnabled,
+    createBatchSession,
   });
 
   const labels = useMemo(
@@ -108,6 +128,13 @@ const SigninInterruptDialog: FC = () => {
       noCredentialsRequired: t(ToolsetSigninI18nKeys.NoCredentialsRequired),
       offlineUsageConsent: t(ToolsetSigninI18nKeys.OfflineUsageConsent),
       offlineUsageConsentHint: t(ToolsetSigninI18nKeys.OfflineUsageConsentHint),
+      logInAll: t(ToolsetSigninI18nKeys.LogInAll),
+      queueProgress: (name: string, position: number, total: number) =>
+        t(ToolsetSigninI18nKeys.QueueProgress, { name, position, total }),
+      continueWith: (name: string) =>
+        t(ToolsetSigninI18nKeys.ContinueWith, { name }),
+      stopQueue: t(ToolsetSigninI18nKeys.StopQueue),
+      retryReport: t(ToolsetSigninI18nKeys.RetryReport),
     }),
     [t],
   );
@@ -125,11 +152,33 @@ const SigninInterruptDialog: FC = () => {
         requiresNoCredentials: row.requiresNoCredentials,
         showDialNativeHint: row.isDialNative,
         errorMessage: row.error ? t(getRowErrorKey(row.error)) : undefined,
+        isLoginDisabled: row.isLoginDisabled,
+        isReportRetry: row.isReportRetry,
       })),
     [rows, t],
   );
 
-  if (!isLiveChatInteractionUiEnabled || !isLiveChatInteractionCapable) {
+  const dialogRun = useMemo(
+    (): SigninInterruptDialogRun | undefined =>
+      run && {
+        isPaused: run.phase === SigninInterruptRunPhase.Paused,
+        name: run.name,
+        position: run.position,
+        total: run.total,
+      },
+    [run],
+  );
+
+  const focusRequest = useMemo(
+    (): SigninInterruptDialogFocusRequest | undefined =>
+      apiKeyFocusRequest && {
+        rowId: apiKeyFocusRequest.eventId,
+        requestId: apiKeyFocusRequest.requestId,
+      },
+    [apiKeyFocusRequest],
+  );
+
+  if (!isDialogEnabled) {
     return null;
   }
 
@@ -148,6 +197,13 @@ const SigninInterruptDialog: FC = () => {
       onLogin={login}
       onDecline={decline}
       onDeclineAll={declineAll}
+      onRetryReport={retryReport}
+      onLogInAll={isToolsetLoginAllEnabled ? logInAll : undefined}
+      canLogInAll={canLogInAll}
+      run={dialogRun}
+      onContinueRun={continueRun}
+      onStopRun={stopRun}
+      apiKeyFocusRequest={focusRequest}
       labels={labels}
     />
   );

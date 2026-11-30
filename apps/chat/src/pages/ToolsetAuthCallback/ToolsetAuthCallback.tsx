@@ -17,6 +17,7 @@
  */
 import {
   createOAuthCallbackExchange,
+  ToolsetOAuthBatchWindowPhase,
   useOAuthCallbackCompletion,
 } from '@epam/ai-dial-chat-hooks';
 import {
@@ -24,6 +25,7 @@ import {
   ButtonAppearance,
   ButtonVariant,
   ElementSize,
+  LiveRegion,
   Notification,
   NotificationType,
   NotificationVariant,
@@ -41,7 +43,10 @@ import { signInExternalService } from '../../server-api/external-services';
 import { signInOfflineCredentials } from '../../server-api/offline-credentials';
 import { loginToolset } from '../../server-api/toolsets';
 import { ROUTES } from '../../types/routes';
-import { getToolsetOAuthFailureMessageKey } from '../../utils/toolsets';
+import {
+  getToolsetOAuthBatchWindowMessageKey,
+  getToolsetOAuthFailureMessageKey,
+} from '../../utils/toolsets';
 
 /* Stateless, so built once rather than per render. */
 const exchange = createOAuthCallbackExchange({
@@ -58,24 +63,68 @@ const ToolsetAuthCallback: FC = () => {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
 
-  const { isInProgress, failureReason } = useOAuthCallbackCompletion({
-    searchParams,
-    /*
-     * Only reached for a redirect state written before `redirectUri` was
-     * stored on it; this is the route those older flows registered as their
-     * `redirect_uri`.
-     */
-    callbackPath: ROUTES.ToolsetEditorCallback,
-    exchange,
-  });
+  const { isInProgress, failureReason, batchWindow, isBatchWindow } =
+    useOAuthCallbackCompletion({
+      searchParams,
+      /*
+       * Only reached for a redirect state written before `redirectUri` was
+       * stored on it; this is the route those older flows registered as their
+       * `redirect_uri`.
+       */
+      callbackPath: ROUTES.ToolsetEditorCallback,
+      exchange,
+    });
 
   const handleClose = useCallback(() => {
     window.close();
   }, []);
 
+  const batchMessage = batchWindow
+    ? t(getToolsetOAuthBatchWindowMessageKey(batchWindow), {
+        ...batchWindow.progress,
+      })
+    : '';
+  /*
+   * A bulk sign-in window mounts this in every state from its first render,
+   * before its text, so the run's progress is announced as it changes.
+   */
+  const batchStatus = isBatchWindow ? (
+    <LiveRegion visuallyHidden>{batchMessage}</LiveRegion>
+  ) : null;
+
+  if (batchWindow) {
+    const isIdle = batchWindow.phase === ToolsetOAuthBatchWindowPhase.Idle;
+    return (
+      <div className="flex size-full items-center justify-center p-4">
+        {batchStatus}
+        <div className="flex w-full max-w-md flex-col items-center gap-3 text-center">
+          {!isIdle && (
+            <span aria-hidden>
+              <Spinner />
+            </span>
+          )}
+          {/* Announced through the status region above, so read once. */}
+          <p aria-hidden className="dial-body-text">
+            {batchMessage}
+          </p>
+          {isIdle && (
+            <Button
+              variant={ButtonVariant.Neutral}
+              appearance={ButtonAppearance.Outlined}
+              size={ElementSize.Small}
+              label={t(ButtonsI18nKeys.Close)}
+              onClick={handleClose}
+            />
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (isInProgress) {
     return (
       <div className="flex size-full items-center justify-center p-4">
+        {batchStatus}
         <Spinner ariaLabel={t(ToolsetSigninI18nKeys.CallbackInProgress)} />
       </div>
     );
@@ -98,6 +147,7 @@ const ToolsetAuthCallback: FC = () => {
 
   return (
     <div className="flex size-full items-center justify-center p-4">
+      {batchStatus}
       <div className="w-full max-w-md">
         {failureReason != null ? (
           <Notification

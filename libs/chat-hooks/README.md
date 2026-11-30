@@ -4002,6 +4002,25 @@ popup opens inside the click. A failed attempt leaves the event pending with a
 (`SigninInterruptAnnouncementKind.LoginSucceeded` / `Declined` plus the resource name)
 carries the latest resolution for a status region. `offlineUsageConsent` defaults to
 `true`; `isOfflineUsageConsentShown` is `true` while any row uses an API key or OAuth.
+Every success report is awaited per event id. With `channelId`, every report is bound to
+the channel current when its login started (`reportEvent` then receives it as the third
+argument). A report that fails after a successful login leaves its row with
+`SigninInterruptRowError.ReportFailed` and `isReportRetry`; `retryReport(eventId)`
+resends only that report.
+
+**Log in all.** With `isBulkLoginEnabled` and at least two distinct toolset targets
+(toolset id and credentials level, with resolved metadata), `canLogInAll` is `true`.
+`logInAll` refuses to start while a target's API key is empty — it sets
+`SigninInterruptRowError.ApiKeyRequired` and an `apiKeyFocusRequest` — and otherwise
+snapshots the targets and the offline-use consent, opens one window through
+`createBatchSession` (typically `useToolsetLogin().createBatchSession`) synchronously, and
+runs API-key targets first, then OAuth targets, one at a time. A failed step keeps its row
+error and the run moves on; a lost window pauses the run (`run.phase` is
+`SigninInterruptRunPhase.Paused`) until `continueRun`, which opens a replacement inside
+the click. Each target is logged out at most once per run, and a success that arrives
+after its step looked lost confirms it. `stopRun` ends the run without declining anything;
+`declineAll`, losing `isBulkLoginEnabled`, a changed `channelId` and unmounting stop it too.
+While a run is active every row has `isLoginDisabled`.
 
 The hook never constructs a client and holds no copy: the host passes its configured
 fetch, login and report operations and the locales, and maps errors and announcements
@@ -4033,7 +4052,17 @@ const { rows, announcement, login, decline, declineAll, changeApiKey } =
     loginToolset,
     loginExternalService,
     refetchToolsets,
-    reportEvent, // (eventId, 'success' | 'denied') => Promise<unknown>
+    reportEvent, // (eventId, 'success' | 'denied', channelId?) => Promise<unknown>
+  });
+
+// Log in all: opt in and supply the batch window factory.
+const { createBatchSession } = useToolsetLogin(toolsetLoginOptions);
+const { canLogInAll, logInAll, run, continueRun, stopRun, retryReport } =
+  useSigninInterrupt({
+    ...signinOptions,
+    channelId,
+    isBulkLoginEnabled: true,
+    createBatchSession,
   });
 ```
 
@@ -4261,6 +4290,36 @@ if (result.type === ToolsetOAuthResultType.Success) {
 }
 ```
 
+### createToolsetOAuthBatchSession
+
+The initiating tab's side of a bulk sign-in run that reuses **one** window for successive OAuth providers. `openWindow()` opens it synchronously (call it inside the click) on `callbackPath` with the run and window ids in the query; that page waits for commands. `runStep(params)` waits for the window, builds the step's `state`, authorize URL and redirect state with `buildToolsetOAuthBatchStep`, sends them on the run's same-origin `BroadcastChannel` until the window accepts, and resolves `ToolsetOAuthBatchStepOutcomeType` `Success`, `Failure` (with its reason), `WindowLost`, `InvalidConfig` or `Stopped`. The window navigates itself, so a provider that severs this tab's `WindowProxy` does not break the run. Every step's result listener stays open until `close()`: a success that arrives after its step resolved `WindowLost` reaches `onLateSuccess`, and a window that answers again while the run has none reaches `onWindowAvailable`. `showProgress` sends the upcoming target to the window. Commands carry no token, key, secret or code. Hosts usually create it through `useToolsetLogin().createBatchSession`.
+
+**Options**: `callbackPath`, `onLateSuccess`, `onWindowAvailable`, and the timeouts `readyTimeoutMs` (30 s), `acceptTimeoutMs` (10 s), `resultTimeoutMs` (5 min), `retryIntervalMs` (500 ms) and `closeGraceMs` (5 s).
+
+```ts
+import {
+  createToolsetOAuthBatchSession,
+  ToolsetCredentialsLevel,
+  ToolsetOAuthBatchStepOutcomeType,
+} from '@epam/ai-dial-chat-hooks';
+
+const session = createToolsetOAuthBatchSession({
+  callbackPath: '/auth/toolset-signin',
+});
+session.openWindow(); // inside the click
+const outcome = await session.runStep({
+  auth: oauthSettings,
+  toolsetId: 'toolsets/public/jira',
+  credentialsLevel: ToolsetCredentialsLevel.User,
+});
+if (outcome.type === ToolsetOAuthBatchStepOutcomeType.Success) {
+  // report the toolset's events
+}
+session.close();
+```
+
+`openToolsetOAuthBatchWindow`, `getToolsetOAuthBatchWindowUrl` and `buildToolsetOAuthBatchStep` (popup helpers) are the pieces the session uses; `ToolsetRedirectState.batch` (`ToolsetOAuthBatchCorrelation`: `runId`, `windowId`, `stepId`) ties a stored redirect state to its run.
+
 ### useToolsetLogin
 
 Toolset API-key and OAuth login orchestration, so no two surfaces fork the popup handshake or the stale-credential-clearing rule. Every backend call arrives as an injected callback — the hook constructs no client instance and reads no app context. It resolves an outcome and shows nothing itself; mapping an outcome to notifications is the caller's job.
@@ -4277,7 +4336,7 @@ For OAuth, a reported cancellation is re-checked against the backend through `ge
 | `getToolset`               | `(toolsetId: string) => Promise<DialToolsetDto>`                      | Re-reads a toolset to verify a reported cancellation.                                                                                                                                                                                                                   |
 | `shouldFetchOAuthSettings` | `boolean`                                                             | Optional, default `false`. An OAuth login opens the popup first, then reads the toolset's current OAuth settings with `getToolset` instead of using `params.oauthSettings`; a popup closed meanwhile resolves cancelled, a toolset no longer on OAuth resolves failure. |
 
-**Returns**: `{ login: (params: ToolsetLoginParams) => Promise<ToolsetLoginOutcome> }` — `login` is `useCallback`-stable while the injected callbacks are unchanged.
+**Returns**: `{ login: (params: ToolsetLoginParams) => Promise<ToolsetLoginOutcome>; createBatchSession: (options?) => ToolsetOAuthBatchSession }` — both are `useCallback`-stable while the injected callbacks are unchanged. With `params.batchSession`, an OAuth login opens no popup of its own: it applies the `forceStale` logout, then runs as one step of that run, and a lost window that the backend does not show as signed in resolves `ToolsetLoginOutcomeType.WindowLost`. `createBatchSession` creates such a run on this hook's `callbackPath`.
 
 ```tsx
 import {
@@ -4325,10 +4384,14 @@ The hook itself has no per-resource-kind branching — it sees only the one inje
 
 **Returns**:
 
-| Name            | Type                                | Description                                                    |
-| --------------- | ----------------------------------- | -------------------------------------------------------------- |
-| `isInProgress`  | `boolean`                           | `true` until the flow has reported an outcome.                 |
-| `failureReason` | `ToolsetOAuthFailureReason \| null` | The failure reason, or `null` while in progress or on success. |
+| Name            | Type                                   | Description                                                                                                                                 |
+| --------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isInProgress`  | `boolean`                              | `true` until the flow has reported an outcome.                                                                                              |
+| `failureReason` | `ToolsetOAuthFailureReason \| null`    | The failure reason, or `null` while in progress or on success.                                                                              |
+| `batchWindow`   | `ToolsetOAuthBatchWindowState \| null` | What a bulk sign-in window shows: `phase` (`ToolsetOAuthBatchWindowPhase.Waiting` / `Idle`) and the run's `progress`; `null` outside a run. |
+| `isBatchWindow` | `boolean`                              | Whether the window belongs to a bulk sign-in run, known from the first render.                                                              |
+
+A window opened for a run (`toolsetOAuthBatchRun` / `toolsetOAuthBatchWindow` in the query, no `code`) waits for the run's commands without an exchange. A window whose stored redirect state carries `batch` completes its step as usual and, once the run acknowledges the result, waits for the next step instead of closing. A waiting window that hears nothing for 60 seconds goes `Idle`.
 
 ```tsx
 import {

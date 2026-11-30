@@ -192,6 +192,23 @@ describe('CONFIG_DEFINITIONS', () => {
     });
   });
 
+  it('contains the client-visible, role-gated, local-only features.toolsetLoginAll entry, off by default', () => {
+    const entry = CONFIG_DEFINITIONS.find(
+      (definition) => definition.key === 'features.toolsetLoginAll',
+    );
+
+    expect(entry).toMatchObject({
+      key: 'features.toolsetLoginAll',
+      type: 'feature',
+      valueType: 'boolean',
+      visibility: 'client',
+      defaultValue: false,
+      critical: false,
+      envVar: 'TOOLSET_LOGIN_ALL_ENABLED',
+      allowedRolesEnvVar: 'TOOLSET_LOGIN_ALL_ENABLED_ROLES',
+    });
+  });
+
   it.each([
     [
       'projects.contextFileMaxBytes',
@@ -360,12 +377,12 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('declares exactly the 52 known keys: 15 managed, 28 local-only and 9 eligible', () => {
-    expect(CONFIG_DEFINITIONS).toHaveLength(52);
+  it('declares exactly the 53 known keys: 15 managed, 29 local-only and 9 eligible', () => {
+    expect(CONFIG_DEFINITIONS).toHaveLength(53);
     expect(managed).toHaveLength(15);
     expect(
       CONFIG_DEFINITIONS.filter((d) => localOnlyReasonOf(d) !== undefined),
-    ).toHaveLength(28);
+    ).toHaveLength(29);
     expect(
       CONFIG_DEFINITIONS.filter((d) => d.management === undefined),
     ).toHaveLength(9);
@@ -442,6 +459,7 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     ['features.responsesBackgroundEnabled', LocalOnlyReason.Capability],
     ['features.orgUnitsEnabled', LocalOnlyReason.Capability],
     ['features.liveChatInteraction', LocalOnlyReason.Capability],
+    ['features.toolsetLoginAll', LocalOnlyReason.Capability],
     ['features.scheduledTasksEnabled', LocalOnlyReason.Capability],
     ['dialCore.externalUrl', LocalOnlyReason.DeploymentTopology],
     ['mcpApps.sandboxUrl', LocalOnlyReason.DeploymentTopology],

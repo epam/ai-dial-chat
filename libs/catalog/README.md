@@ -2327,11 +2327,57 @@ import { SigninInterruptDialog } from '@epam/ai-dial-catalog';
 />;
 ```
 
+**Log in all.** When the host passes `onLogInAll`, the footer offers
+`Log in all` instead of `Log in to <name>` while `canLogInAll` is set and more
+than one row is listed; `onLogInAll` must open the run's window synchronously.
+While `run` (`SigninInterruptDialogRun`: `isPaused`, `name`, `position`,
+`total`) is set, the dialog shows the run's progress above the rows with `Stop`
+(`onStopRun`), plus `Continue with <name>` (`onContinueRun`) while the run is
+paused; the footer shows only `Decline all`, the polite region announces the
+progress instead of `statusMessage`, and the offline-use consent is locked.
+Focus moves to Stop when a run starts, to Continue when it pauses, and to the
+first actionable row control when it ends. A row with `isLoginDisabled` keeps
+its Decline action but disables Log in; a row with `isReportRetry` reads
+`retryReport` and calls `onRetryReport` instead of logging in again.
+`apiKeyFocusRequest` (`SigninInterruptDialogFocusRequest`: `rowId`,
+`requestId`) moves focus to that row's API key field whenever `requestId`
+changes. Without `onLogInAll` the dialog behaves as before.
+
+```tsx
+<SigninInterruptDialog
+  rows={rows}
+  offlineUsageConsent={offlineUsageConsent}
+  onOfflineUsageConsentChange={setOfflineUsageConsent}
+  onApiKeyChange={changeApiKey}
+  onLogin={login}
+  onDecline={decline}
+  onDeclineAll={declineAll}
+  onRetryReport={retryReport}
+  onLogInAll={logInAll}
+  canLogInAll={canLogInAll}
+  run={
+    run && {
+      isPaused,
+      name: run.name,
+      position: run.position,
+      total: run.total,
+    }
+  }
+  onContinueRun={continueRun}
+  onStopRun={stopRun}
+  apiKeyFocusRequest={apiKeyFocusRequest}
+/>
+```
+
 `labels` (`SigninInterruptDialogLabels`) overrides `title`, `description`,
 `declineAll`, `cancel`, `logInTo` (a function of the row name, defaulting to
 `` (name) => `Log in to ${name}` ``), `decline` (the icon button's accessible
 name), `logIn`, `retry`, `apiKeyLabel`, `apiKeyPlaceholder`, `dialNativeHint`,
-`noCredentialsRequired`, `offlineUsageConsent` and `offlineUsageConsentHint`;
+`noCredentialsRequired`, `offlineUsageConsent`, `offlineUsageConsentHint`,
+`logInAll`, `queueProgress` (a function of the name, position and total,
+defaulting to `` (name, position, total) => `Signing in to ${name} (${position} of ${total})` ``),
+`continueWith` (a function of the name, defaulting to
+`` (name) => `Continue with ${name}` ``), `stopQueue` and `retryReport`;
 each defaults to its English text. `colors` (`SigninInterruptDialogColors`) sets
 `rowHoverBackground` (`--bg-control-neutral-hover-muted`), `nameText`
 (`--text-primary`), `errorText` (`--text-error`), `hintText` and `descriptionText`

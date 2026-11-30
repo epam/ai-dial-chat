@@ -1,7 +1,11 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { emitToolsetLoginSuccess } from '../../../shared/toolset-login-events';
-import { waitForToolsetOAuthResult } from '../../handshake';
+import {
+  createToolsetOAuthBatchSession,
+  type ToolsetOAuthBatchSession,
+  waitForToolsetOAuthResult,
+} from '../../handshake';
 import {
   initiateOAuthLogin,
   navigateToolsetOAuthPopup,
@@ -11,6 +15,8 @@ import {
   OAuthResourceKind,
   ToolsetAuthTypes,
   ToolsetCredentialsLevel,
+  ToolsetOAuthBatchStepOutcomeType,
+  ToolsetOAuthFailureReason,
   ToolsetOAuthInitiationResultType,
   ToolsetOAuthResultType,
 } from '../../types';
@@ -27,6 +33,7 @@ vi.mock('../../popup', () => ({
 }));
 
 vi.mock('../../handshake', () => ({
+  createToolsetOAuthBatchSession: vi.fn(),
   waitForToolsetOAuthResult: vi.fn(),
 }));
 
@@ -503,6 +510,161 @@ describe('useToolsetLogin', () => {
       });
 
       expect(outcome).toEqual({ type: ToolsetLoginOutcomeType.Cancelled });
+    });
+  });
+
+  describe('OAuth login in a bulk sign-in run', () => {
+    const AUTH = {
+      clientId: 'client',
+      authorizationEndpoint: 'https://auth.example.com/authorize',
+    };
+
+    const createSession = (
+      outcome: Awaited<ReturnType<ToolsetOAuthBatchSession['runStep']>>,
+    ): ToolsetOAuthBatchSession => ({
+      runId: 'run-1',
+      hasWindow: vi.fn().mockReturnValue(true),
+      openWindow: vi.fn().mockReturnValue(true),
+      showProgress: vi.fn(),
+      runStep: vi.fn().mockResolvedValue(outcome),
+      close: vi.fn(),
+    });
+
+    const loginInRun = (
+      session: ToolsetOAuthBatchSession,
+      overrides: Partial<UseToolsetLoginParams> = {},
+      forceStale = true,
+    ) =>
+      renderToolsetLogin(overrides).result.current.login({
+        toolsetId: TOOLSET_ID,
+        credentialsLevel: ToolsetCredentialsLevel.User,
+        authenticationType: ToolsetAuthTypes.OAuth,
+        oauthSettings: AUTH,
+        forceStale,
+        offlineUsageConsent: true,
+        batchSession: session,
+      });
+
+    it('logs the level out, then runs the step in the run window without a popup of its own', async () => {
+      const session = createSession({
+        type: ToolsetOAuthBatchStepOutcomeType.Success,
+      });
+
+      const outcome = await loginInRun(session);
+
+      expect(outcome).toEqual({ type: ToolsetLoginOutcomeType.Success });
+      expect(logoutToolset).toHaveBeenCalledOnce();
+      expect(session.runStep).toHaveBeenCalledWith({
+        auth: AUTH,
+        toolsetId: TOOLSET_ID,
+        credentialsLevel: ToolsetCredentialsLevel.User,
+        resourceKind: OAuthResourceKind.Toolset,
+        offlineUsageConsent: true,
+      });
+      expect(openToolsetOAuthPopup).not.toHaveBeenCalled();
+      expect(initiateOAuthLogin).not.toHaveBeenCalled();
+      expect(emitToolsetLoginSuccess).toHaveBeenCalledWith({
+        toolsetId: TOOLSET_ID,
+        credentialsLevel: ToolsetCredentialsLevel.User,
+      });
+    });
+
+    it('skips the logout when the run already applied it to this toolset', async () => {
+      const session = createSession({
+        type: ToolsetOAuthBatchStepOutcomeType.Success,
+      });
+
+      await loginInRun(session, {}, false);
+
+      expect(logoutToolset).not.toHaveBeenCalled();
+    });
+
+    it('reads fresh OAuth settings before the step when asked to', async () => {
+      getToolset.mockResolvedValue({
+        authSettings: {
+          authenticationType: ToolsetAuthTypes.OAuth,
+          clientId: 'fresh',
+          authorizationEndpoint: 'https://fresh.example.com/authorize',
+        },
+      });
+      const session = createSession({
+        type: ToolsetOAuthBatchStepOutcomeType.Success,
+      });
+
+      await loginInRun(session, { shouldFetchOAuthSettings: true });
+
+      expect(session.runStep).toHaveBeenCalledWith(
+        expect.objectContaining({
+          auth: expect.objectContaining({ clientId: 'fresh' }),
+        }),
+      );
+    });
+
+    it('reports a provider failure as a failure', async () => {
+      const session = createSession({
+        type: ToolsetOAuthBatchStepOutcomeType.Failure,
+        reason: ToolsetOAuthFailureReason.LoginRequestFailed,
+      });
+
+      await expect(loginInRun(session)).resolves.toEqual({
+        type: ToolsetLoginOutcomeType.Failure,
+      });
+      expect(emitToolsetLoginSuccess).not.toHaveBeenCalled();
+    });
+
+    it('reports a stopped run as cancelled', async () => {
+      const session = createSession({
+        type: ToolsetOAuthBatchStepOutcomeType.Stopped,
+      });
+
+      await expect(loginInRun(session)).resolves.toEqual({
+        type: ToolsetLoginOutcomeType.Cancelled,
+      });
+    });
+
+    it('treats a lost window as success when the backend shows the level signed in', async () => {
+      getToolset.mockResolvedValue({
+        authSettings: {
+          authenticationType: ToolsetAuthTypes.OAuth,
+          userLevelAuthStatus: 'SIGNED_IN',
+        },
+      });
+      const session = createSession({
+        type: ToolsetOAuthBatchStepOutcomeType.WindowLost,
+      });
+
+      await expect(loginInRun(session)).resolves.toEqual({
+        type: ToolsetLoginOutcomeType.Success,
+      });
+    });
+
+    it('reports a lost window when the backend does not show the level signed in', async () => {
+      getToolset.mockRejectedValue(new Error('offline'));
+      const session = createSession({
+        type: ToolsetOAuthBatchStepOutcomeType.WindowLost,
+      });
+
+      await expect(loginInRun(session)).resolves.toEqual({
+        type: ToolsetLoginOutcomeType.WindowLost,
+      });
+      expect(emitToolsetLoginSuccess).not.toHaveBeenCalled();
+    });
+
+    it('creates bulk sign-in runs on the host callback route', () => {
+      const session = createSession({
+        type: ToolsetOAuthBatchStepOutcomeType.Success,
+      });
+      vi.mocked(createToolsetOAuthBatchSession).mockReturnValue(session);
+      const onLateSuccess = vi.fn();
+      const { result } = renderToolsetLogin();
+
+      expect(result.current.createBatchSession({ onLateSuccess })).toBe(
+        session,
+      );
+      expect(createToolsetOAuthBatchSession).toHaveBeenCalledWith({
+        onLateSuccess,
+        callbackPath: CALLBACK_PATH,
+      });
     });
   });
 });

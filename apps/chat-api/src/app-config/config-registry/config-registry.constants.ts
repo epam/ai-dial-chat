@@ -745,6 +745,23 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     management: localOnlyKey(LocalOnlyReason.Capability),
   },
   {
+    key: 'features.toolsetLoginAll',
+    type: 'feature',
+    valueType: 'boolean',
+    visibility: 'client',
+    defaultValue: false,
+    critical: false,
+    description:
+      'Whether the toolset sign-in dialog offers Log in all, which signs in to every ' +
+      'pending toolset in one run and reuses one window for successive OAuth providers. ' +
+      'Takes effect only where liveChatInteraction is enabled. Set ' +
+      'TOOLSET_LOGIN_ALL_ENABLED_ROLES to restrict to specific roles.',
+    owner: 'chat-team',
+    envVar: 'TOOLSET_LOGIN_ALL_ENABLED',
+    allowedRolesEnvVar: 'TOOLSET_LOGIN_ALL_ENABLED_ROLES',
+    management: localOnlyKey(LocalOnlyReason.Capability),
+  },
+  {
     key: 'features.scheduledTasksEnabled',
     type: 'feature',
     valueType: 'boolean',
