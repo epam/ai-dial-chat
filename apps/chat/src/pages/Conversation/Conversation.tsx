@@ -62,6 +62,7 @@ import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useActiveConversationBridge } from '../../hooks/conversation/useActiveConversationBridge';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useConversationDisplayNameWatch } from '../../hooks/conversation/useConversationDisplayNameWatch';
+import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
 import { useSourcesSidebarConversationSync } from '../../hooks/conversation/useSourcesSidebarConversationSync';
@@ -76,7 +77,6 @@ import {
 import { CompletionMode } from '../../server-api/chat-stream.api';
 import { ROUTES } from '../../types/routes';
 import { buildNetworkUploadErrorNotification } from '../../utils/attachment-network-error-notification';
-import { conversationIdsMatch } from '../../utils/conversation-id-match';
 import { logConversationStreamError } from '../../utils/conversation-stream-transport';
 import { resolveCustomViewer } from '../../utils/custom-viewer';
 
@@ -432,54 +432,17 @@ export const ConversationPage: FC<Props> = ({
     [bumpConversationActivity, markConversationUnread, startConversationStream],
   );
 
-  /*
-   * An open regular chat is read once nothing is generating for it. The panel's
-   * active-conversation sync cannot own this: it fires on every re-entry into a
-   * chat and cannot tell that the answer is still being produced, so a mark
-   * written then would hide the dot for good. `isStreaming` is the right
-   * signal once the conversation has loaded: coming back to a generating chat
-   * resumes it in the same batch that applies the loaded conversation, so
-   * there is no loaded render with the stream still unflagged. The effect
-   * re-runs when the stream ends, so watching it to the end marks the chat
-   * read; leaving first never marks it, and the chat stays unread.
-   */
-  const isOpenChatUnread = useMemo(() => {
-    if (listSync.shouldMarkOpenChatViewed) return true;
-    const openRow = conversationId
-      ? conversations.find((c) => conversationIdsMatch(c.id, conversationId))
-      : undefined;
-    return !!openRow && !openRow.isScheduledTask && !!openRow.isUnread;
-  }, [conversations, conversationId, listSync.shouldMarkOpenChatViewed]);
-  const isOpenChatLoaded =
-    !isFetching && !!conversation && loadedConversationId === conversationId;
-  /*
-   * A recovery that failed (attach, watch and the final reload) also ends with
-   * `isStreaming` false, but only the placeholder is shown: the answer was not
-   * seen, so the chat stays unread until a retry succeeds and clears the error.
-   *
-   * A failed viewed write is not retried by this effect on its own: the context
-   * keeps the chat read locally, so the effect runs again only when a later list
-   * reports it unread. That is at most one request per list refresh, and a
-   * backend that keeps failing this write fails the list itself as well.
-   */
-  const isRecoveryFailed = hasConversationReloadError;
-  useEffect(() => {
-    if (
-      conversationId &&
-      isOpenChatLoaded &&
-      isOpenChatUnread &&
-      !isStreaming &&
-      !isRecoveryFailed
-    )
-      void markConversationViewed(conversationId);
-  }, [
+  useMarkOpenChatViewed({
     conversationId,
-    isOpenChatLoaded,
-    isOpenChatUnread,
+    conversations,
+    shouldMarkOpenChatViewed: listSync.shouldMarkOpenChatViewed,
+    isFetching,
+    conversation,
+    loadedConversationId,
     isStreaming,
-    isRecoveryFailed,
+    hasConversationReloadError,
     markConversationViewed,
-  ]);
+  });
 
   useConversationDisplayNameWatch({
     conversationId,

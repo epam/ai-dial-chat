@@ -75,13 +75,13 @@ Page specs, referred to below as PAGE_SPECS: `apps/chat/src/pages/Conversation/t
 
 ## 6. Mark open chat viewed (#7)
 
-- [ ] 6.1 Create `apps/chat/src/hooks/conversation/useMarkOpenChatViewed.ts`. It owns `isOpenChatUnread`, `isOpenChatLoaded`, `isRecoveryFailed` and #7 with the same dependencies. Move both explanatory comments unchanged. Params:
+- [x] 6.1 Create `apps/chat/src/hooks/conversation/useMarkOpenChatViewed.ts`. It owns `isOpenChatUnread`, `isOpenChatLoaded`, `isRecoveryFailed` and #7 with the same dependencies. Move both explanatory comments unchanged. Params:
   - `conversationId`, `conversations`, `shouldMarkOpenChatViewed`;
   - `isFetching`, `conversation`, `loadedConversationId`;
   - `isStreaming`, `hasConversationReloadError`, `markConversationViewed`.
 
   Call it right after `startStream`, which follows `useConversationStream`.
-- [ ] 6.2 Add `apps/chat/src/hooks/conversation/tests/useMarkOpenChatViewed.spec.ts`. Cover these cases:
+- [x] 6.2 Add `apps/chat/src/hooks/conversation/tests/useMarkOpenChatViewed.spec.ts`. Cover these cases:
   - it marks when the chat is loaded, unread and idle;
   - it does not mark while streaming, after a failed recovery, for a scheduled run, or before `loadedConversationId` matches;
   - `shouldMarkOpenChatViewed` forces the mark.
