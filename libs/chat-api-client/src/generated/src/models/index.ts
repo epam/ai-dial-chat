@@ -2677,6 +2677,12 @@ export interface ConversationMessageCustomContentDto {
    */
   configurationValue?: object;
   /**
+   * JSON schema the `configuration_value` was submitted against, as the earlier DIAL Chat stored it on user messages. Accepted so a conversation holding such messages can be saved and resubmitted; a completion request does not copy it onto the user message it creates.
+   * @type {object}
+   * @memberof ConversationMessageCustomContentDto
+   */
+  configurationSchema?: object;
+  /**
    * Key-value map of form field values submitted via an embedded form widget.
    * @type {object}
    * @memberof ConversationMessageCustomContentDto
@@ -6917,6 +6923,12 @@ export interface MessageCustomContentDto {
    * @memberof MessageCustomContentDto
    */
   configurationValue?: object;
+  /**
+   * JSON schema the `configuration_value` was submitted against, as the earlier DIAL Chat stored it on user messages. Accepted so a conversation holding such messages can be saved and resubmitted; a completion request does not copy it onto the user message it creates.
+   * @type {object}
+   * @memberof MessageCustomContentDto
+   */
+  configurationSchema?: object;
   /**
    * Key-value map of form field values submitted via an embedded form widget.
    * @type {object}

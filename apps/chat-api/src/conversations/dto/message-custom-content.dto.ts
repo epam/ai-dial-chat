@@ -58,6 +58,15 @@ export class MessageCustomContentDto {
 
   @ApiPropertyOptional({
     description:
+      'JSON schema the `configuration_value` was submitted against, as the earlier DIAL Chat stored it on user messages. Accepted so a conversation holding such messages can be saved and resubmitted; a completion request does not copy it onto the user message it creates.',
+  })
+  @IsOptional()
+  @IsObject()
+  @IsShallowObject({ maxDepth: 10, maxKeys: 500 })
+  configuration_schema?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description:
       'Key-value map of form field values submitted via an embedded form widget.',
     example: { field1: 'value', field2: 42 },
   })
