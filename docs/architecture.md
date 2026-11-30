@@ -1184,7 +1184,6 @@ Import direction is enforced by lint. Every Nx project carries exactly one `type
 | `react-i18next` / `i18next`             | Internationalisation                                                            |
 | `class-validator` + `class-transformer` | NestJS DTO validation                                                           |
 | `@nestjs/swagger`                       | OpenAPI documentation                                                           |
-| `@nestjs/throttler`                     | Rate limiting                                                                   |
 | `@nestjs/cache-manager`                 | In-memory cache                                                                 |
 | `helmet`                                | Security headers                                                                |
 | `compression`                           | Brotli/gzip for JSON API responses                                              |
