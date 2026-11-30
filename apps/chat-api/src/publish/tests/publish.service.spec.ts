@@ -13,10 +13,25 @@ import { ApplicationPublishPreparationService } from '../application-publish-pre
 import { ApplicationDependencyResolver } from '../dependencies/application-dependency.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
+import type { PublishRequest } from '../publish-request';
 import { PublishService } from '../publish.service';
 
 /* The caller's session bucket, passed through to every publish call. */
 const TEST_BUCKET = 'bucket-123';
+
+/* A toolset publish by the test caller; `userSub` defaults to the bucket, as the positional signature once did. */
+const buildPublishRequest = (
+  overrides: Partial<PublishRequest> = {},
+): PublishRequest => ({
+  accessToken: 'token-abc',
+  bucket: TEST_BUCKET,
+  userSub: TEST_BUCKET,
+  entityType: CatalogEntityType.Toolset,
+  entityId: 'toolsets/bucket-123/tool-abc123__1.2.0',
+  folderPath: 'Organization/Data Science',
+  author: 'Test User',
+  ...overrides,
+});
 
 const okResponse = (data: unknown) =>
   ({ data, response: { ok: true, status: 200 } as Response }) as never;
@@ -83,15 +98,7 @@ describe('PublishService', () => {
         }),
       );
 
-      const result = await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/tool-abc123__1.2.0',
-        'Organization/Data Science',
-        undefined,
-        'Test User',
-      );
+      const result = await service.publish(buildPublishRequest());
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith({
         headers: { Authorization: 'Bearer token-abc' },
@@ -131,15 +138,7 @@ describe('PublishService', () => {
         okResponse(undefined),
       );
 
-      const result = await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/tool-abc123__1.2.0',
-        'Organization/Data Science',
-        undefined,
-        'Test User',
-      );
+      const result = await service.publish(buildPublishRequest());
 
       expect(result.publishedBy).toBe('Test User');
       expect(new Date(result.publishedAt).toString()).not.toBe('Invalid Date');
@@ -162,13 +161,7 @@ describe('PublishService', () => {
       );
 
       const result = await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/tool-abc123__1.2.0',
-        'Organization/Data Science',
-        undefined,
-        'DIAL Team',
+        buildPublishRequest({ author: 'DIAL Team' }),
       );
 
       expect(result.publishedBy).toBe('DIAL Team');
@@ -185,15 +178,7 @@ describe('PublishService', () => {
         }),
       );
 
-      const result = await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/tool-abc123__1.2.0',
-        'Organization/Data Science',
-        undefined,
-        'Test User',
-      );
+      const result = await service.publish(buildPublishRequest());
 
       expect(result.publishedBy).toBe('user@example.com');
     });
@@ -208,13 +193,10 @@ describe('PublishService', () => {
       );
 
       const result = await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Skill,
-        'skills/bucket-123/team-a/docs-helper',
-        'Organization/Data Science',
-        undefined,
-        'Test User',
+        buildPublishRequest({
+          entityType: CatalogEntityType.Skill,
+          entityId: 'skills/bucket-123/team-a/docs-helper',
+        }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith({
@@ -255,13 +237,11 @@ describe('PublishService', () => {
       );
 
       const result = await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Project,
-        'projects/bucket-123/q4-launch',
-        'Marketing',
-        undefined,
-        'Test User',
+        buildPublishRequest({
+          entityType: CatalogEntityType.Project,
+          entityId: 'projects/bucket-123/q4-launch',
+          folderPath: 'Marketing',
+        }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -291,15 +271,7 @@ describe('PublishService', () => {
         okResponse({}),
       );
 
-      await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/tool-abc123__1.2.0',
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-      );
+      await service.publish(buildPublishRequest({ version: '1.2.0' }));
 
       const [[{ body }]] = vi.mocked(dialClient.client.createPublication).mock
         .calls;
@@ -313,14 +285,7 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/tool-abc123__1.2.0',
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-        true,
+        buildPublishRequest({ version: '1.2.0', publishCredentials: true }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -351,14 +316,7 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/tool-abc123__1.2.0',
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-        false,
+        buildPublishRequest({ version: '1.2.0', publishCredentials: false }),
       );
 
       const [[call]] = vi.mocked(dialClient.client.createPublication).mock
@@ -374,15 +332,7 @@ describe('PublishService', () => {
         okResponse({}),
       );
 
-      await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/tool-abc123__1.2.0',
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-      );
+      await service.publish(buildPublishRequest({ version: '1.2.0' }));
 
       const [[call]] = vi.mocked(dialClient.client.createPublication).mock
         .calls as unknown as [
@@ -398,13 +348,12 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/my-tool__1.0.0',
-        'Team',
-        '1.0.1',
-        'Test User',
+        buildPublishRequest({
+          accessToken: 'token',
+          entityId: 'toolsets/bucket-123/my-tool__1.0.0',
+          folderPath: 'Team',
+          version: '1.0.1',
+        }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -430,13 +379,12 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/my-tool__1.0.0',
-        'Team',
-        '../evil',
-        'Test User',
+        buildPublishRequest({
+          accessToken: 'token',
+          entityId: 'toolsets/bucket-123/my-tool__1.0.0',
+          folderPath: 'Team',
+          version: '../evil',
+        }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -459,13 +407,12 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Application,
-        'applications/bucket-123/My App Name__0.0.1',
-        'DK Test with nested/Level 1',
-        '0.0.1',
-        'Test User',
+        buildPublishRequest({
+          entityType: CatalogEntityType.Application,
+          entityId: 'applications/bucket-123/My App Name__0.0.1',
+          folderPath: 'DK Test with nested/Level 1',
+          version: '0.0.1',
+        }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith({
@@ -496,13 +443,12 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Application,
-        'applications/bucket-123/My App__0.0.1',
-        'Team',
-        '0.0.2',
-        'Test User',
+        buildPublishRequest({
+          entityType: CatalogEntityType.Application,
+          entityId: 'applications/bucket-123/My App__0.0.1',
+          folderPath: 'Team',
+          version: '0.0.2',
+        }),
       );
 
       expect(dialClient.client.getCustomApplication).toHaveBeenCalledWith(
@@ -547,13 +493,11 @@ describe('PublishService', () => {
         );
 
         await service.publish(
-          'token-abc',
-          TEST_BUCKET,
-          CatalogEntityType.Application,
-          'applications/bucket-123/my-app__0.0.1',
-          'Team',
-          undefined,
-          'Test User',
+          buildPublishRequest({
+            entityType: CatalogEntityType.Application,
+            entityId: 'applications/bucket-123/my-app__0.0.1',
+            folderPath: 'Team',
+          }),
         );
 
         expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -587,13 +531,11 @@ describe('PublishService', () => {
         );
 
         await service.publish(
-          'token-abc',
-          TEST_BUCKET,
-          CatalogEntityType.Application,
-          'applications/bucket-123/my-app__0.0.1',
-          'Team',
-          undefined,
-          'Test User',
+          buildPublishRequest({
+            entityType: CatalogEntityType.Application,
+            entityId: 'applications/bucket-123/my-app__0.0.1',
+            folderPath: 'Team',
+          }),
         );
 
         expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -619,13 +561,10 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/tool__1.0.0',
-        'Team',
-        undefined,
-        'Test User',
+        buildPublishRequest({
+          entityId: 'toolsets/bucket-123/tool__1.0.0',
+          folderPath: 'Team',
+        }),
       );
 
       expect(dialClient.client.getCustomApplication).not.toHaveBeenCalled();
@@ -638,13 +577,12 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Application,
-        'applications/bucket-123/My App Name__0.0.1',
-        '',
-        '0.0.1',
-        'Test User',
+        buildPublishRequest({
+          entityType: CatalogEntityType.Application,
+          entityId: 'applications/bucket-123/My App Name__0.0.1',
+          folderPath: '',
+          version: '0.0.1',
+        }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -668,13 +606,12 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Application,
-        'applications/bucket-123/Untitled%20app123123123123__0.0.1',
-        'test 14.04',
-        '0.0.1',
-        'Test User',
+        buildPublishRequest({
+          entityType: CatalogEntityType.Application,
+          entityId: 'applications/bucket-123/Untitled%20app123123123123__0.0.1',
+          folderPath: 'test 14.04',
+          version: '0.0.1',
+        }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -699,13 +636,7 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        'toolsets/bucket-123/tool-abc123__1.2.0',
-        'Organization/Data Science',
-        '1.2.0',
-        'Unknown Author',
+        buildPublishRequest({ version: '1.2.0', author: 'Unknown Author' }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -725,13 +656,12 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Application,
-        'applications/bucket-123/Untitled%20app%202222232__0.0.1',
-        'folder02',
-        '0.0.1',
-        'Test User',
+        buildPublishRequest({
+          entityType: CatalogEntityType.Application,
+          entityId: 'applications/bucket-123/Untitled%20app%202222232__0.0.1',
+          folderPath: 'folder02',
+          version: '0.0.1',
+        }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -750,13 +680,11 @@ describe('PublishService', () => {
       );
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Prompt,
-        'prompts/bucket-123/test space',
-        '01folder',
-        undefined,
-        'Test User',
+        buildPublishRequest({
+          entityType: CatalogEntityType.Prompt,
+          entityId: 'prompts/bucket-123/test space',
+          folderPath: '01folder',
+        }),
       );
 
       expect(dialClient.client.createPublication).toHaveBeenCalledWith(
@@ -781,13 +709,10 @@ describe('PublishService', () => {
 
       await expect(
         service.publish(
-          'token-abc',
-          TEST_BUCKET,
-          CatalogEntityType.Toolset,
-          'toolsets/bucket-123/tool-abc123__1.2.0',
-          'Organization/Production',
-          '1.2.0',
-          'Test User',
+          buildPublishRequest({
+            folderPath: 'Organization/Production',
+            version: '1.2.0',
+          }),
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
@@ -799,15 +724,7 @@ describe('PublishService', () => {
       );
 
       await expect(
-        service.publish(
-          'token-abc',
-          TEST_BUCKET,
-          CatalogEntityType.Toolset,
-          'toolsets/bucket-123/tool-abc123__1.2.0',
-          'Organization/Data Science',
-          '1.2.0',
-          'Test User',
-        ),
+        service.publish(buildPublishRequest({ version: '1.2.0' })),
       ).rejects.toBeInstanceOf(BadGatewayException);
     });
 
@@ -818,30 +735,14 @@ describe('PublishService', () => {
       );
 
       await expect(
-        service.publish(
-          'token-abc',
-          TEST_BUCKET,
-          CatalogEntityType.Toolset,
-          'toolsets/bucket-123/tool-abc123__1.2.0',
-          'Organization/Data Science',
-          '1.2.0',
-          'Test User',
-        ),
+        service.publish(buildPublishRequest({ version: '1.2.0' })),
       ).rejects.toBeInstanceOf(BadGatewayException);
       expect(cacheManager.del).not.toHaveBeenCalled();
     });
 
     describe('when Core rejects because the target exists', () => {
       const publishToolset = (service: PublishService) =>
-        service.publish(
-          'token-abc',
-          TEST_BUCKET,
-          CatalogEntityType.Toolset,
-          'toolsets/bucket-123/tool-abc123__1.2.0',
-          'Organization/Data Science',
-          '1.2.0',
-          'Test User',
-        );
+        service.publish(buildPublishRequest({ version: '1.2.0' }));
       const rejection = (status: number, message?: string) =>
         ({
           error: message == null ? {} : { error: { message } },
@@ -928,13 +829,11 @@ describe('PublishService', () => {
 
           await expect(
             service.publish(
-              'token-abc',
-              TEST_BUCKET,
-              type as CatalogEntityType,
-              entityId,
-              'Organization',
-              undefined,
-              'Test User',
+              buildPublishRequest({
+                entityType: type as CatalogEntityType,
+                entityId,
+                folderPath: 'Organization',
+              }),
             ),
           ).rejects.toMatchObject({ response: { code: 'target-exists' } });
         },
@@ -1085,13 +984,11 @@ describe('PublishService', () => {
       ] as const;
 
       await service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Toolset,
-        args[0],
-        args[1],
-        args[2],
-        'Test User',
+        buildPublishRequest({
+          entityId: args[0],
+          folderPath: args[1],
+          version: args[2],
+        }),
       );
       await service.checkPublishTarget(
         'token-abc',
@@ -1888,15 +1785,14 @@ describe('PublishService, publishing an application with its dependencies', () =
     );
     const publish = (version?: string, publishCredentials?: boolean) =>
       service.publish(
-        'token-abc',
-        TEST_BUCKET,
-        CatalogEntityType.Application,
-        APP_ID,
-        'Organization/Agents',
-        version,
-        'Test User',
-        publishCredentials,
-        'user-1',
+        buildPublishRequest({
+          userSub: 'user-1',
+          entityType: CatalogEntityType.Application,
+          entityId: APP_ID,
+          folderPath: 'Organization/Agents',
+          version,
+          publishCredentials,
+        }),
       );
     return {
       client,
@@ -2196,15 +2092,12 @@ describe('PublishService, publishing an application with its dependencies', () =
     });
 
     await service.publish(
-      'token-abc',
-      TEST_BUCKET,
-      CatalogEntityType.Application,
-      'applications/other-bucket/Helper__1.0.0',
-      'Organization/Agents',
-      undefined,
-      'Test User',
-      undefined,
-      'user-1',
+      buildPublishRequest({
+        userSub: 'user-1',
+        entityType: CatalogEntityType.Application,
+        entityId: 'applications/other-bucket/Helper__1.0.0',
+        folderPath: 'Organization/Agents',
+      }),
     );
 
     expect(client.copyResource).not.toHaveBeenCalled();

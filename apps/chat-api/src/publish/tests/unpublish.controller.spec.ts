@@ -102,14 +102,14 @@ describe('PublishController — POST /api/v1/catalog/:entityType/:entityId/unpub
       .expect(200);
 
     expect(res.body).toEqual(unpublishResult);
-    expect(service.unpublish).toHaveBeenCalledWith(
-      TEST_USER,
-      'toolset',
-      'tool-abc123',
-      'Organization/Data Science',
-      '1.2.0',
-      'Test User',
-    );
+    expect(service.unpublish).toHaveBeenCalledWith({
+      user: TEST_USER,
+      entityType: 'toolset',
+      entityId: 'tool-abc123',
+      folderPath: 'Organization/Data Science',
+      version: '1.2.0',
+      author: 'Test User',
+    });
   });
 
   it('passes an omitted version through as undefined', async () => {
@@ -118,14 +118,14 @@ describe('PublishController — POST /api/v1/catalog/:entityType/:entityId/unpub
       .send({ folderPath: 'Organization/Prompts' })
       .expect(200);
 
-    expect(service.unpublish).toHaveBeenCalledWith(
-      TEST_USER,
-      'prompt',
-      'Work/AI/summarize',
-      'Organization/Prompts',
-      undefined,
-      'Test User',
-    );
+    expect(service.unpublish).toHaveBeenCalledWith({
+      user: TEST_USER,
+      entityType: 'prompt',
+      entityId: 'Work/AI/summarize',
+      folderPath: 'Organization/Prompts',
+      version: undefined,
+      author: 'Test User',
+    });
   });
 
   it('accepts an empty folderPath, targeting the public root', async () => {
@@ -134,14 +134,14 @@ describe('PublishController — POST /api/v1/catalog/:entityType/:entityId/unpub
       .send({ folderPath: '' })
       .expect(200);
 
-    expect(service.unpublish).toHaveBeenCalledWith(
-      TEST_USER,
-      'toolset',
-      'tool-abc123',
-      '',
-      undefined,
-      'Test User',
-    );
+    expect(service.unpublish).toHaveBeenCalledWith({
+      user: TEST_USER,
+      entityType: 'toolset',
+      entityId: 'tool-abc123',
+      folderPath: '',
+      version: undefined,
+      author: 'Test User',
+    });
   });
 
   it('rejects a path-traversal folderPath with 400 before reaching the service', async () => {

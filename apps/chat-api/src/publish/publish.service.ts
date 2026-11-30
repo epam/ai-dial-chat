@@ -49,6 +49,7 @@ import {
   resolvePublicationsForSource,
   toPublicationList,
 } from './publication.util';
+import type { PublishRequest, UnpublishRequest } from './publish-request';
 import {
   PUBLIC_URL_PREFIX,
   getPublicationsListScope,
@@ -157,34 +158,29 @@ export class PublishService {
   ) {}
 
   /**
-   * @param publishCredentials When true, asks DIAL Core to copy the publisher's
-   * own credential for the entity onto the published copy so members of the
-   * organization use it without authorising individually. Carries the
-   * publisher's intent only — it changes no authorization here or in Core.
-   *
-   * @param userSub Caller's session subject; scopes cached schemas and lists when an application is published with its dependencies. Defaults to the bucket.
-   *
    * An application with private dependencies is published together with them in
    * the one request, through a temporary rewritten copy (see
    * `ApplicationPublishCopyService`); any other entity, and an application
    * without such dependencies, sends the request it always did.
    *
+   * @param request - the caller, the entity and the target folder (see `PublishRequest`)
    * @throws {NotFoundException} When Core reports the entity or folder as unknown
    * @throws {ForbiddenException} When the caller lacks write access to `folderPath`
    * @throws {ApplicationBeingPublishedException} When the same application is already being published
    * @throws {BadGatewayException} When Core returns an unexpected error, a 5xx, or is unreachable
    */
-  async publish(
-    accessToken: string,
-    bucket: string,
-    entityType: CatalogEntityType,
-    entityId: string,
-    folderPath: string,
-    version: string | undefined,
-    author: string,
-    publishCredentials?: boolean,
-    userSub: string = bucket,
-  ): Promise<PublishResultDto> {
+  async publish(request: PublishRequest): Promise<PublishResultDto> {
+    const {
+      accessToken,
+      bucket,
+      userSub,
+      entityType,
+      entityId,
+      folderPath,
+      version,
+      author,
+      publishCredentials,
+    } = request;
     /*
      * `entityId` arrives as plain, unencoded text (e.g. a prompt path can
      * end in a literal space, `prompts/{bucket}/test space`) — DIAL Core
@@ -476,18 +472,13 @@ export class PublishService {
    * Only an administrator or the copy's publisher may ask (see
    * `canUnpublish`); anyone else is refused before Core is called.
    *
+   * @param request - the caller, the entity and the folder to remove it from (see `UnpublishRequest`)
    * @throws {NotFoundException} When Core reports the entity or target as unknown
    * @throws {ForbiddenException} When the caller is neither an administrator nor the publisher, or lacks write access to `folderPath`
    * @throws {BadGatewayException} When Core returns an unexpected error, a 5xx, or is unreachable
    */
-  async unpublish(
-    user: SessionUser,
-    entityType: CatalogEntityType,
-    entityId: string,
-    folderPath: string,
-    version: string | undefined,
-    author: string,
-  ): Promise<UnpublishResultDto> {
+  async unpublish(request: UnpublishRequest): Promise<UnpublishResultDto> {
+    const { user, entityType, entityId, folderPath, version, author } = request;
     const { at: accessToken, bucket } = user;
     if (!(await this.canUnpublish(user, entityType, entityId))) {
       this.logger.warn(
