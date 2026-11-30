@@ -42,8 +42,8 @@ Page specs, referred to below as PAGE_SPECS: `apps/chat/src/pages/Conversation/t
 
 ## 2. Overlay load notice (#13)
 
-- [ ] 2.1 Create `apps/chat/src/hooks/conversation/useOverlayConversationLoadedNotice.ts`, which owns `notifiedLoadedConversationIdRef` and effect #13 verbatim. Params: `overlay` (the page's existing `useOptionalOverlay()` value), `isFetching`, `conversation`, `conversationId`. Call it at #13's position.
-- [ ] 2.2 Add `apps/chat/src/hooks/conversation/tests/useOverlayConversationLoadedNotice.spec.ts`. Cover these cases: no overlay is a no-op; it notifies once per id; it waits while fetching; a new id notifies again.
+- [x] 2.1 Create `apps/chat/src/hooks/conversation/useOverlayConversationLoadedNotice.ts`, which owns `notifiedLoadedConversationIdRef` and effect #13 verbatim. Params: `overlay` (the page's existing `useOptionalOverlay()` value), `isFetching`, `conversation`, `conversationId`. Call it at #13's position.
+- [x] 2.2 Add `apps/chat/src/hooks/conversation/tests/useOverlayConversationLoadedNotice.spec.ts`. Cover these cases: no overlay is a no-op; it notifies once per id; it waits while fetching; a new id notifies again.
 - Verification: `npm run test:file -- apps/chat/src/hooks/conversation/tests/useOverlayConversationLoadedNotice.spec.ts PAGE_SPECS`, then `npm run verify:changed`.
 
 ## 3. Pending composer input (#14)

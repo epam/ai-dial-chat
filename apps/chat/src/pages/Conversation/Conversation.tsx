@@ -63,6 +63,7 @@ import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useSourcesSidebar } from '../../context/SourcesSidebarContext';
 import { useActiveConversationBridge } from '../../hooks/conversation/useActiveConversationBridge';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
+import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { useVisualizerMessageSendHandler } from '../../hooks/conversation/useVisualizerMessageSendHandler';
 import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
 import { useLanguage } from '../../hooks/language/useLanguage';
@@ -236,7 +237,6 @@ export const ConversationPage: FC<Props> = ({
     revision: 0,
     text: '',
   });
-  const notifiedLoadedConversationIdRef = useRef<string | null>(null);
 
   const {
     isAudioMessageSupported,
@@ -848,12 +848,12 @@ export const ConversationPage: FC<Props> = ({
     toolConfigurationValue,
   });
 
-  useEffect(() => {
-    if (!overlay || isFetching || !conversation || !conversationId) return;
-    if (notifiedLoadedConversationIdRef.current === conversationId) return;
-    notifiedLoadedConversationIdRef.current = conversationId;
-    overlay.notifyConversationLoaded();
-  }, [overlay, isFetching, conversation, conversationId]);
+  useOverlayConversationLoadedNotice({
+    overlay,
+    isFetching,
+    conversation,
+    conversationId,
+  });
 
   const handleSetPendingInputContent = useCallback((content: string) => {
     setPendingInputContent((prev) => ({
