@@ -166,6 +166,20 @@ interface ResolvedPublication {
   publicationVersion: string;
 }
 
+/** The published copy one unpublish removes, and the request's title. */
+interface UnpublishTarget {
+  /** The entity's percent-encoded resource url. */
+  sourceUrl: string;
+  /** `targetFolder` of the request: the folder under `public/`. */
+  publicTargetFolder: string;
+  /** The copy's url read off the folder's own publication, when it could be read. */
+  publishedTargetUrl: string | undefined;
+  /** `publishedTargetUrl`, or the url derived from the entity when it is unset. */
+  targetUrl: string;
+  title: string;
+  publicationVersion: string;
+}
+
 /**
  * Publishes catalog entities (Toolset, Application, Prompt, Skill) to an Organization
  * folder and reads their publish history by proxying DIAL Core's
@@ -584,8 +598,42 @@ export class PublishService {
    * @throws {BadGatewayException} When Core returns an unexpected error, a 5xx, or is unreachable
    */
   async unpublish(request: UnpublishRequest): Promise<UnpublishResultDto> {
-    const { user, entityType, entityId, folderPath, version, author } = request;
-    const { at: accessToken, bucket } = user;
+    const { user, entityType, entityId } = request;
+    await this.assertCanUnpublish(request);
+    const target = await this.resolveUnpublishTarget(request);
+    const result = await this.submitUnpublication(request, target);
+
+    /* See the matching `openapi-fetch` empty-body guard comment in `publish` above. */
+    if (!result.response.ok || result.error != null) {
+      return mapDialHttpStatus(
+        result.response.status,
+        `unpublish ${entityType} "${entityId}"`,
+        this.logger,
+        result.error,
+        extractDialErrorMessage(result.error),
+      );
+    }
+
+    /* No dependencies are removed with an entity, so only its own history and the bucket's publications are cleared. */
+    await this.invalidatePublishCaches(
+      entityType,
+      entityId,
+      user.bucket,
+      undefined,
+    );
+    return this.toUnpublishResult(
+      request,
+      target.publicationVersion,
+      result.data,
+    );
+  }
+
+  /**
+   * Refuses an unpublish by anyone but an administrator or the copy's publisher.
+   * @throws {ForbiddenException} When the caller may not unpublish the entity
+   */
+  private async assertCanUnpublish(request: UnpublishRequest): Promise<void> {
+    const { user, entityType, entityId } = request;
     if (!(await this.canUnpublish(user, entityType, entityId))) {
       this.logger.warn(
         `Refused unpublish of ${entityType} "${entityId}": caller is neither an administrator nor its publisher`,
@@ -594,10 +642,15 @@ export class PublishService {
         'You can only unpublish resources you published',
       );
     }
+  }
 
-    /* See the matching `sourceUrl` encoding comment in `publish` above. */
+  /** Resolves the published copy an unpublish removes, and the request's title and version. */
+  private async resolveUnpublishTarget(
+    request: UnpublishRequest,
+  ): Promise<UnpublishTarget> {
+    const { user, entityId, folderPath, version } = request;
+    /* See the matching `sourceUrl` encoding comment in `resolvePublication` above. */
     const sourceUrl = encodeDialResourcePath(entityId);
-    const publicTargetFolder = getPublicTargetFolder(folderPath);
     const resourceTypePrefix = getResourceTypePrefix(sourceUrl);
     /*
      * The copy in this folder may carry a different version than the entity
@@ -607,8 +660,8 @@ export class PublishService {
      * whose publication cannot be read.
      */
     const publishedTargetUrl = await this.findPublishedTargetUrl(
-      accessToken,
-      bucket,
+      user.at,
+      user.bucket,
       entityId,
       folderPath,
       version,
@@ -624,9 +677,26 @@ export class PublishService {
           version,
         ),
       );
-    const { name: entityName, version: resourceVersion } =
-      splitEntityNameAndVersion(sourceUrl);
-    const publicationVersion = version || resourceVersion;
+    return {
+      sourceUrl,
+      publicTargetFolder: getPublicTargetFolder(folderPath),
+      publishedTargetUrl,
+      targetUrl,
+      ...toPublicationTitle(sourceUrl, version),
+    };
+  }
+
+  /**
+   * Builds the `DELETE` publication request, with the application's published
+   * files when it has them, and submits it.
+   * @throws {BadGatewayException} When the call to Core itself fails
+   */
+  private async submitUnpublication(
+    request: UnpublishRequest,
+    target: UnpublishTarget,
+  ): Promise<CreatePublicationResult> {
+    const { user, entityType, entityId, folderPath } = request;
+    const { sourceUrl, publishedTargetUrl, targetUrl } = target;
     /*
      * The Publish panel unpublishes through the published copy's own url, which
      * no publication names as a source, so `publishedTargetUrl` is unset there.
@@ -641,7 +711,7 @@ export class PublishService {
       (publishedTargetUrl != null ||
         getResourceBucket(sourceUrl) === PUBLIC_URL_PREFIX)
         ? await this.buildPublishedFileDeleteResources(
-            accessToken,
+            user.at,
             folderPath,
             entityId,
             targetUrl,
@@ -655,46 +725,27 @@ export class PublishService {
      * request grants nobody anything.
      */
     const requestBody = {
-      name: `${entityName} ${publicationVersion}`.trim(),
-      targetFolder: publicTargetFolder,
+      name: target.title,
+      targetFolder: target.publicTargetFolder,
       resources: [
         { action: 'DELETE' as const, sourceUrl, targetUrl },
         ...publishedFileResources,
       ],
-      displayAuthor: author,
+      displayAuthor: request.author,
     };
-    let result;
-    try {
-      result = await this.dialClient.client.createPublication({
-        headers: getBearerAuthHeaders(accessToken),
-        body: requestBody,
-      });
-    } catch (err) {
-      this.logger.error(
-        `Unexpected error requesting unpublish of ${entityType} "${entityId}"`,
-        err instanceof Error ? err.stack : undefined,
-      );
-      throw new BadGatewayException(
-        'Failed to submit unpublish request to DIAL Core',
-      );
-    }
+    return this.createPublicationOrThrow(user.at, requestBody, {
+      log: `Unexpected error requesting unpublish of ${entityType} "${entityId}"`,
+      message: 'Failed to submit unpublish request to DIAL Core',
+    });
+  }
 
-    /* See the matching `openapi-fetch` empty-body guard comment in `publish` above. */
-    if (!result.response.ok || result.error != null) {
-      return mapDialHttpStatus(
-        result.response.status,
-        `unpublish ${entityType} "${entityId}"`,
-        this.logger,
-        result.error,
-        extractDialErrorMessage(result.error),
-      );
-    }
-
-    await this.cacheManager.del(historyCacheKey(entityType, entityId));
-    await this.cacheManager.del(bucketPublicationsCacheKey(bucket));
-
-    /* See the matching comment in `publish` above: `result.data` can be undefined. */
-    const publication = result.data;
+  /** The unpublish result; see `toPublishResult` above: Core's `result.data` can be undefined. */
+  private toUnpublishResult(
+    request: UnpublishRequest,
+    publicationVersion: string,
+    publication: CreatePublicationResult['data'],
+  ): UnpublishResultDto {
+    const { entityType, entityId, folderPath, author } = request;
     this.logger.debug(
       `Requested unpublish of ${entityType} "${entityId}" from "${folderPath}"`,
     );

@@ -32,15 +32,15 @@ Per-slice verification (named "standard checks" below). Run tests from `C:\` (up
 - [x] 2.6 Extract `throwPublishRejection(request, resolved, result)` (return type `never`), wrapping `isTargetTakenRejection`, the warn log, `createTargetExistsConflict()` and `mapDialHttpStatus`. Do not add a pre-submit read (design D2).
 - [x] 2.7 Extract `invalidatePublishCaches(entityType, entityId, bucket, prepared)` (same `cacheManager.del` order) and `toPublishResult(...)`. Make sure `publish` is at most 40 lines.
 - [x] 2.8 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/publish.service.spec.ts`. Confirm that the spec file's diff for this slice is empty.
-- [ ] 2.9 Commit: `refactor(chat-api): split publish into resolve, submit and rejection stages`.
+- [x] 2.9 Commit: `refactor(chat-api): split publish into resolve, submit and rejection stages`.
 
 ## 3. Slice 3 — `unpublish()` as ordered stages on the shared submit helper
 
-- [ ] 3.1 Extract `resolveUnpublishTarget(request)` in `apps/chat-api/src/publish/publish.service.ts`. It returns `sourceUrl`, `publicTargetFolder`, `publishedTargetUrl`, the derived-fallback `targetUrl`, the title and `publicationVersion`, and uses `toPublicationTitle`.
-- [ ] 3.2 Extract `assertCanUnpublish(request)` (the existing `canUnpublish` call, warn log and `ForbiddenException`).
-- [ ] 3.3 Route the unpublish `createPublication` call through `createPublicationOrThrow` with the existing log and message text. Keep plain `mapDialHttpStatus` for a non-ok result.
-- [ ] 3.4 Extract the unpublish cache invalidation (history key, then bucket-publications key) and the `UnpublishResultDto` builder. Make sure `unpublish` is at most 40 lines and no method in the file is longer than 60 lines.
-- [ ] 3.5 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/unpublish.service.spec.ts apps/chat-api/src/publish/tests/unpublish-access.service.spec.ts apps/chat-api/src/publish/tests/publish.service.spec.ts`. Confirm that the diff of every spec file is empty.
+- [x] 3.1 Extract `resolveUnpublishTarget(request)` in `apps/chat-api/src/publish/publish.service.ts`. It returns `sourceUrl`, `publicTargetFolder`, `publishedTargetUrl`, the derived-fallback `targetUrl`, the title and `publicationVersion`, and uses `toPublicationTitle`.
+- [x] 3.2 Extract `assertCanUnpublish(request)` (the existing `canUnpublish` call, warn log and `ForbiddenException`).
+- [x] 3.3 Route the unpublish `createPublication` call through `createPublicationOrThrow` with the existing log and message text. Keep plain `mapDialHttpStatus` for a non-ok result.
+- [x] 3.4 Extract the unpublish cache invalidation (history key, then bucket-publications key) and the `UnpublishResultDto` builder. Make sure `unpublish` is at most 40 lines and no method in the file is longer than 60 lines.
+- [x] 3.5 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/unpublish.service.spec.ts apps/chat-api/src/publish/tests/unpublish-access.service.spec.ts apps/chat-api/src/publish/tests/publish.service.spec.ts`. Confirm that the diff of every spec file is empty.
 - [ ] 3.6 Commit: `refactor(chat-api): split unpublish into stages sharing the publication submit`.
 
 ## 4. Slice 4 — shared `ApplicationPublicationScope`
