@@ -232,6 +232,54 @@ describe('useToolsMenu', () => {
     });
   });
 
+  it('resets a restored toggle to the new deployment defaults on selectedItemId change', () => {
+    const { result, rerender } = renderHook(
+      (props: UseToolsMenuParams) => useToolsMenu(props),
+      { initialProps: makeParams({}) },
+    );
+
+    act(() => {
+      result.current.restoreToolConfiguration({ deep_research: true });
+    });
+    expect(result.current.toolsMenuItems[0].isSelected).toBe(true);
+
+    /* Switch to a deployment whose schema defaults the tool to false. */
+    rerender(
+      makeParams({
+        selectedItemId: 'deploy-2',
+        selectedDeploymentConfiguration: {
+          properties: { deep_research: { type: 'boolean', default: false } },
+        },
+      }),
+    );
+
+    expect(result.current.toolsMenuItems[0].isSelected).toBe(false);
+    expect(result.current.toolConfigurationValue).toEqual({
+      deep_research: false,
+    });
+  });
+
+  it('keeps a manual toggle off when the schema leaves and returns for the same deployment', () => {
+    const { result, rerender } = renderHook(
+      (props: UseToolsMenuParams) => useToolsMenu(props),
+      { initialProps: makeParams({}) },
+    );
+
+    act(() => {
+      result.current.restoreToolConfiguration({ deep_research: true });
+    });
+    act(() => {
+      result.current.onToolToggle('deep_research');
+    });
+    expect(result.current.toolsMenuItems[0].isSelected).toBe(false);
+
+    /* Schema goes null and comes back: the tool-id set changes twice. */
+    rerender(makeParams({ selectedDeploymentConfiguration: null }));
+    rerender(makeParams({}));
+
+    expect(result.current.toolsMenuItems[0].isSelected).toBe(false);
+  });
+
   it('does not reset a restored toggle when the configuration arrives after the restore', () => {
     const { result, rerender } = renderHook(
       (props: UseToolsMenuParams) => useToolsMenu(props),

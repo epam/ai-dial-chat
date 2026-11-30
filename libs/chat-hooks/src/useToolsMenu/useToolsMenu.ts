@@ -107,7 +107,8 @@ export const useToolsMenu = (
    */
   const pendingRestoreRef = useRef<Record<string, boolean>>({});
 
-  const [selections, setSelections] = useState<Record<string, boolean>>({});
+  const [selections, setSelections] =
+    useState<Record<string, boolean>>(defaultSelections);
 
   /*
    * Reset only on a real deployment change. A refetch of the SAME deployment's
@@ -120,16 +121,30 @@ export const useToolsMenu = (
   const defaultSelectionsRef = useRef(defaultSelections);
   defaultSelectionsRef.current = defaultSelections;
 
+  /* Seeds selections from schema defaults, overlaying any pending restore. */
+  const seedFromDefaults = useCallback(() => {
+    const next = { ...defaultSelectionsRef.current };
+    /* A restore that landed before the schema arrived wins over defaults. */
+    for (const [id, value] of Object.entries(pendingRestoreRef.current)) {
+      if (id in next) next[id] = value;
+    }
+    return next;
+  }, []);
+
+  /*
+   * A restore is a one-shot load-time application: once its values have been
+   * applied to the declared ids, drop them so a later schema re-arrival for
+   * the same deployment does not re-apply them over a manual toggle.
+   */
+  const consumePendingRestore = useCallback(() => {
+    pendingRestoreRef.current = {};
+  }, []);
+
   useEffect(() => {
-    setSelections((prev) => {
-      const next = { ...defaultSelectionsRef.current };
-      /* A restore that landed before the schema arrived wins over defaults. */
-      for (const [id, value] of Object.entries(pendingRestoreRef.current)) {
-        if (id in next) next[id] = value;
-      }
-      return next;
-    });
-  }, [selectedItemId]);
+    /* A deployment change is a fresh start: drop any stale restore. */
+    pendingRestoreRef.current = {};
+    setSelections(seedFromDefaults());
+  }, [selectedItemId, seedFromDefaults]);
 
   const onToolToggle = useCallback(
     (id: string) => {
@@ -167,27 +182,16 @@ export const useToolsMenu = (
   );
 
   /*
-   * Apply restored values for tool ids that appear once the schema loads.
-   * Keyed on the tool-id signature, not the definitions array identity, so a
-   * refetched schema object with identical contents does not re-run it.
-   */
-  /*
    * Seed selections from the schema defaults whenever the tool-id set
-   * changes (initial load, schema arriving after mount, deployment switch),
-   * then overlay any restored values. Keyed on the id signature so a refetch
-   * of the same schema does not wipe user toggles.
+   * changes (initial load, schema arriving after mount), then overlay any
+   * pending restore. Keyed on the id signature, not the definitions array
+   * identity, so a refetch of the same schema does not wipe user toggles.
    */
   const toolIdsSignature = toolDefinitions.map(({ id }) => id).join(',');
   useEffect(() => {
-    setSelections(() => {
-      const next = { ...defaultSelectionsRef.current };
-      for (const [id, value] of Object.entries(pendingRestoreRef.current)) {
-        if (id in next) next[id] = value;
-      }
-      return next;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [toolIdsSignature]);
+    setSelections(seedFromDefaults());
+    consumePendingRestore();
+  }, [toolIdsSignature, seedFromDefaults, consumePendingRestore]);
 
   const toolsMenuItems: ToolMenuItem[] = useMemo(
     () =>
