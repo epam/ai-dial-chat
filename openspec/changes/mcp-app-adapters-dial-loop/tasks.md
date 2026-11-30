@@ -46,6 +46,11 @@ Slicing strategy: vertical, risk-first. The adapter split (group 1) lands first 
 - [x] 4d.2 Update the delta spec, design D2 and D3, the proposal and `docs/mcp-apps.md` for the new rule. Verification: `npm run validate:docs` and `openspec validate mcp-app-adapters-dial-loop --strict` pass.
 - [x] 4d.3 Verify in a DIAL loop chat that a new reply keeps its card after the reply ends. Verification: the card stays rendered once the final `state` chunk arrives.
 
+## 4e. Guard rails for the adapters
+
+- [x] 4e.1 Add the adapter conformance and matching suite: `libs/mcp-apps/src/adapters/tests/adapters.conformance.spec.ts` with samples in `adapter-fixtures.ts`. It checks that each adapter recognizes only its own shape, tolerates missing data, does not modify the message, that every discovery kind has a case, and that a message carrying two kinds of calls resolves to the same tool in any tool order. Verification: `npm run test:file -- libs/mcp-apps/src/adapters/tests/adapters.conformance.spec.ts` passes, and swapping the match order in `libs/mcp-apps/src/utils/mcp-app.ts` makes it fail.
+- [x] 4e.2 Add the path-scoped rule `.claude/rules/mcp-apps-adapters.md` with its `.cursor/rules` link, a pointer in `AGENTS.md`, and the adapter checks in `.claude/skills/code-review-and-quality/SKILL.md`. Verification: `npm run validate:agent-docs` and `npm run validate:docs` pass.
+
 ## 5. Integration and closing
 
 - [x] 5.1 Run `npm exec nx run-many -- -t typecheck lint -p @epam/ai-dial-mcp-apps @epam/ai-dial-chat-hooks chat` and verify 0 errors.
