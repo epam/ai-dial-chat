@@ -30,7 +30,7 @@ export interface SigninInterruptDialogLabels {
   description?: string;
   /** Footer action declining every row, shown while more than one row is listed. Defaults to `'Decline all'`. */
   declineAll?: string;
-  /** Footer action that declines the only row and closes the dialog, shown while one row is listed. Defaults to `'Cancel'`. */
+  /** Footer action that declines every row and closes the dialog, always shown. Defaults to `'Cancel'`. */
   cancel?: string;
   /** Footer action logging in to the next actionable row, given its name. Defaults to `` (name) => `Log in to ${name}` ``. */
   logInTo?: (name: string) => string;
@@ -86,7 +86,7 @@ export interface SigninInterruptDialogProps {
   onLogin: (rowId: string) => void;
   /** Called with a row id on `Decline`. */
   onDecline: (rowId: string) => void;
-  /** Called on the footer's `Decline all` (more than one row, shown with `Log in to …`) or `Cancel` (one row). */
+  /** Called on the footer's `Cancel` or, while more than one row is listed, `Decline all`. */
   onDeclineAll: () => void;
   /** Copy overrides. */
   labels?: SigninInterruptDialogLabels;

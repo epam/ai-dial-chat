@@ -204,8 +204,9 @@ describe('SigninInterruptDialog', () => {
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Decline all' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(onDeclineAll).toHaveBeenCalledOnce();
+    expect(onDeclineAll).toHaveBeenCalledTimes(2);
   });
 
   it('logs in to the first idle, submittable row needing credentials from the footer', async () => {
