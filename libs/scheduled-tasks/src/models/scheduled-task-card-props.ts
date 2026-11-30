@@ -29,7 +29,7 @@ export interface ScheduledTaskCardColors {
   locationLabelText?: string;
   /** Leaf (last) location breadcrumb segment text color. Fallback: `--text-secondary`. */
   locationLeafText?: string;
-  /** "New" badge background. Fallback: `--controls-bg-accent-primary`. */
+  /** "New" badge background. Fallback: `--bg-control-accent`. */
   newBadgeBackground?: string;
   /** "New" badge text color. Fallback: `--text-control-permanent`. */
   newBadgeText?: string;

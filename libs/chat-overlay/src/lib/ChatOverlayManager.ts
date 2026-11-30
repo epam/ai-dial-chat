@@ -40,7 +40,8 @@ const STYLE_ELEMENT_ID = 'dial-overlay-manager-styles';
 
 /*
  * The chrome palette is read through custom properties with literal fallbacks,
- * so a host retheming the toggle sets `--dial-overlay-btn-*` on any ancestor
+ * so a host retheming the toggle sets `--dial-overlay-btn-*` (and the panel's
+ * `--dial-overlay-panel-*`) on any ancestor
  * instead of overriding the injected source order. See `OverlayCssVariable`
  * for the loader's equivalent knobs.
  */
@@ -188,8 +189,9 @@ export class ChatOverlayManager {
       flexDirection: 'column',
       overflow: 'hidden',
       borderRadius: '12px',
-      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.24)',
-      background: '#ffffff',
+      boxShadow:
+        'var(--dial-overlay-panel-shadow, 0 8px 24px rgba(0, 0, 0, 0.24))',
+      background: 'var(--dial-overlay-panel-background, #ffffff)',
     });
 
     const header = document.createElement('div');
