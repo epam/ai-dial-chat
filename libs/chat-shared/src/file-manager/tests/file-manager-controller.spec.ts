@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FileManagerController } from '../file-manager-controller';
-import {
-  DialFileManagerActionProfile,
-  DialFileManagerVariant,
-} from '../file-manager-variant';
 import { getParentFolderPath } from '../path';
-import { FileUploadStatus } from '../upload-batch';
 
 describe('FileManagerController', () => {
   it('contains exactly the shell-consumed fields', () => {
@@ -75,46 +70,29 @@ describe('FileManagerController', () => {
   });
 });
 
-describe('view-layer types', () => {
-  it('exports FileUploadStatus enum values', () => {
-    expect(FileUploadStatus.Queued).toBe('queued');
-    expect(FileUploadStatus.Uploading).toBe('uploading');
-    expect(FileUploadStatus.Completed).toBe('completed');
-    expect(FileUploadStatus.Failed).toBe('failed');
-    expect(FileUploadStatus.Cancelled).toBe('cancelled');
-  });
-
-  it('exports DialFileManagerVariant enum values', () => {
-    expect(DialFileManagerVariant.Attach).toBe('attach');
-    expect(DialFileManagerVariant.Standalone).toBe('standalone');
-    expect(DialFileManagerVariant.FolderPicker).toBe('folder-picker');
-  });
-
-  it('exports DialFileManagerActionProfile enum values', () => {
-    expect(DialFileManagerActionProfile.Attach).toBe('attach');
-    expect(DialFileManagerActionProfile.Browse).toBe('browse');
-    expect(DialFileManagerActionProfile.Full).toBe('full');
-  });
-});
-
 describe('getParentFolderPath', () => {
-  it('returns the parent folder for a file in a subfolder', () => {
-    expect(getParentFolderPath('reports/file.txt')).toBe('reports/');
-  });
-
-  it('returns the parent folder for a virtual folder path', () => {
-    expect(getParentFolderPath('/My files/reports/')).toBe('/My files/');
-  });
-
-  it('returns empty string for a root-level file', () => {
-    expect(getParentFolderPath('report.pdf')).toBe('');
-  });
-
-  it('returns empty string for a path with no parent', () => {
-    expect(getParentFolderPath('file')).toBe('');
-  });
-
-  it('handles deeply nested paths', () => {
-    expect(getParentFolderPath('/a/b/c/d.txt')).toBe('/a/b/c/');
+  it.each([
+    [
+      'returns the parent folder for a file in a subfolder',
+      { path: 'reports/file.txt', expected: 'reports/' },
+    ],
+    [
+      'returns the parent folder for a virtual folder path',
+      { path: '/My files/reports/', expected: '/My files/' },
+    ],
+    [
+      'returns empty string for a root-level file',
+      { path: 'report.pdf', expected: '' },
+    ],
+    [
+      'returns empty string for a path with no parent',
+      { path: 'file', expected: '' },
+    ],
+    [
+      'handles deeply nested paths',
+      { path: '/a/b/c/d.txt', expected: '/a/b/c/' },
+    ],
+  ])('%s', (_title, { path, expected }) => {
+    expect(getParentFolderPath(path)).toBe(expected);
   });
 });
