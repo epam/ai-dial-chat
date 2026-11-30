@@ -489,14 +489,14 @@ export class PublishService {
       request;
     if (entityType !== CatalogEntityType.Application) return undefined;
     try {
-      return await this.applicationPublishPreparation.prepare(
+      return await this.applicationPublishPreparation.prepare({
         userSub,
         accessToken,
         bucket,
         entityId,
         folderPath,
-        resolved.targetResourceName,
-      );
+        targetResourceName: resolved.targetResourceName,
+      });
     } catch (err) {
       if (err instanceof ApplicationBeingPublishedException) throw err;
       this.logger.warn(

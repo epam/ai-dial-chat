@@ -40,6 +40,7 @@ import { CatalogEntityType } from './dto/catalog-entity-params.dto';
 import type { CopyCatalogEntityToOrgUnitDto } from './dto/copy-catalog-entity-to-org-unit.dto';
 import { createFolderReferenceNeedsRequest } from './dto/org-unit-copy-error.dto';
 import { createTargetExistsConflict } from './dto/publish-conflict.dto';
+import type { ApplicationPublicationScope } from './publish-request';
 import {
   getPublishedIconTargetUrl,
   readPublishableApplicationIconUrl,
@@ -365,16 +366,16 @@ export class OrgUnitCopyService {
     const entityId = toDialResourceUrl(DialResourceType.Applications, source);
     const headers = getBearerAuthHeaders(accessToken);
     const leaf = targetName;
+    const scope: ApplicationPublicationScope = {
+      userSub,
+      accessToken,
+      bucket: userBucket,
+      entityId,
+      folderPath,
+      targetResourceName: leaf,
+    };
     const plan =
-      (await this.preparation.plan(
-        userSub,
-        accessToken,
-        userBucket,
-        entityId,
-        folderPath,
-        leaf,
-        true,
-      )) ?? createEmptyDependencyPlan();
+      (await this.preparation.plan(scope, true)) ?? createEmptyDependencyPlan();
     if (await this.refusesFolderReference(userSub, accessToken, plan)) {
       throw createFolderReferenceNeedsRequest();
     }
@@ -457,14 +458,7 @@ export class OrgUnitCopyService {
             headers,
             transfer,
           );
-    const copy = await this.preparation.stage(
-      userSub,
-      accessToken,
-      userBucket,
-      entityId,
-      plan,
-      stagedIcon,
-    );
+    const copy = await this.preparation.stage(scope, plan, stagedIcon);
     const copied: CopiedDependency[] = [];
     try {
       for (const planned of plan.toCopy) {

@@ -41,19 +41,19 @@ Per-slice verification (named "standard checks" below). Run tests from `C:\` (up
 - [x] 3.3 Route the unpublish `createPublication` call through `createPublicationOrThrow` with the existing log and message text. Keep plain `mapDialHttpStatus` for a non-ok result.
 - [x] 3.4 Extract the unpublish cache invalidation (history key, then bucket-publications key) and the `UnpublishResultDto` builder. Make sure `unpublish` is at most 40 lines and no method in the file is longer than 60 lines.
 - [x] 3.5 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/unpublish.service.spec.ts apps/chat-api/src/publish/tests/unpublish-access.service.spec.ts apps/chat-api/src/publish/tests/publish.service.spec.ts`. Confirm that the diff of every spec file is empty.
-- [ ] 3.6 Commit: `refactor(chat-api): split unpublish into stages sharing the publication submit`.
+- [x] 3.6 Commit: `refactor(chat-api): split unpublish into stages sharing the publication submit`.
 
 ## 4. Slice 4 — shared `ApplicationPublicationScope`
 
-- [ ] 4.1 Add the `ApplicationPublicationScope` interface to `apps/chat-api/src/publish/publish-request.ts` (design D1/D5).
-- [ ] 4.2 In `apps/chat-api/src/publish/application-publish-preparation.service.ts`, change the signatures to `prepare(scope)`, `plan(scope, isStrict = false)` and `stage(scope, plan, iconUrl?)`. The bodies read from `scope`. `hasFolderInCopiedApplications`, `deleteCopy` and `cleanup` stay unchanged.
-- [ ] 4.3 In `PublishService.prepareApplicationPublication`, build the scope once from the request and `resolved.targetResourceName`.
-- [ ] 4.4 In `OrgUnitCopyService.copyApplication` (`apps/chat-api/src/publish/org-unit-copy.service.ts`), build the scope once from `CopyApplicationParams`, with `entityId` set to the full id and `targetResourceName` set to `targetName`. Pass it to `plan` and `stage`.
-- [ ] 4.5 Update the call shapes only:
+- [x] 4.1 Add the `ApplicationPublicationScope` interface to `apps/chat-api/src/publish/publish-request.ts` (design D1/D5).
+- [x] 4.2 In `apps/chat-api/src/publish/application-publish-preparation.service.ts`, change the signatures to `prepare(scope)`, `plan(scope, isStrict = false)` and `stage(scope, plan, iconUrl?)`. The bodies read from `scope`. `hasFolderInCopiedApplications`, `deleteCopy` and `cleanup` stay unchanged.
+- [x] 4.3 In `PublishService.prepareApplicationPublication`, build the scope once from the request and `resolved.targetResourceName`.
+- [x] 4.4 In `OrgUnitCopyService.copyApplication` (`apps/chat-api/src/publish/org-unit-copy.service.ts`), build the scope once from `CopyApplicationParams`, with `entityId` set to the full id and `targetResourceName` set to `targetName`. Pass it to `plan` and `stage`.
+- [x] 4.5 Update the call shapes only:
   - the 20 positional calls in `apps/chat-api/src/publish/tests/application-publish-preparation.service.spec.ts`;
   - the 2 `toHaveBeenCalledWith` lists and 7 index reads in `apps/chat-api/src/publish/tests/org-unit-copy.service.spec.ts` (`mock.calls[0][0].entityId`, `mock.calls[0][1]` for `isStrict`, `mock.calls[0][2]` for `stage`'s `iconUrl`);
   - the `prepare` expectations in `apps/chat-api/src/publish/tests/publish.service.spec.ts`.
-- [ ] 4.6 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/application-publish-preparation.service.spec.ts apps/chat-api/src/publish/tests/org-unit-copy.service.spec.ts apps/chat-api/src/publish/tests/publish.service.spec.ts apps/chat-api/src/publish/tests/dependencies/org-unit-copy-contract.spec.ts apps/chat-api/src/publish/tests/dependencies/core-publication-contract.spec.ts`.
+- [x] 4.6 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/application-publish-preparation.service.spec.ts apps/chat-api/src/publish/tests/org-unit-copy.service.spec.ts apps/chat-api/src/publish/tests/publish.service.spec.ts apps/chat-api/src/publish/tests/dependencies/org-unit-copy-contract.spec.ts apps/chat-api/src/publish/tests/dependencies/core-publication-contract.spec.ts`.
 - [ ] 4.7 Commit: `refactor(chat-api): share one application publication scope between publish and org-unit copy`.
 
 ## 5. Slice 5 — `copyApplication` as ordered stages

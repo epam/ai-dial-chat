@@ -43,3 +43,23 @@ export interface UnpublishRequest {
   /** Display author of the removal request. */
   author: string;
 }
+
+/**
+ * The caller and the application whose dependencies are planned and staged,
+ * shared by `ApplicationPublishPreparationService.prepare`, `plan` and `stage`.
+ * Both `PublishService` and `OrgUnitCopyService` build one.
+ */
+export interface ApplicationPublicationScope {
+  /** Caller's session subject; scopes cached schemas and lists. */
+  userSub: string;
+  /** Caller's bearer token. */
+  accessToken: string;
+  /** Caller's own bucket; only an application in it has dependencies planned. */
+  bucket: string;
+  /** The application's full resource path. */
+  entityId: string;
+  /** Plain target folder. */
+  folderPath: string;
+  /** Last segment of the application's own target, under which its dependencies are placed. */
+  targetResourceName: string;
+}
