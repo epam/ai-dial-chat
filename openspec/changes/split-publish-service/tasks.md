@@ -20,18 +20,18 @@ Per-slice verification (named "standard checks" below). Run tests from `C:\` (up
   - Add `buildUnpublishRequest` to `apps/chat-api/src/publish/tests/unpublish.service.spec.ts` and convert its calls.
   - Convert the `toHaveBeenCalledWith` lists in `apps/chat-api/src/publish/tests/publish.controller.spec.ts` (8) and `apps/chat-api/src/publish/tests/unpublish.controller.spec.ts` (3) to single-object expectations.
 - [x] 1.7 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/publish.service.spec.ts apps/chat-api/src/publish/tests/unpublish.service.spec.ts apps/chat-api/src/publish/tests/publish.controller.spec.ts apps/chat-api/src/publish/tests/unpublish.controller.spec.ts`. Then run `npm exec nx build chat-api` and `npm run openapi && npm run openapi:check`, and confirm that `libs/chat-api-client/openapi.json` has no diff.
-- [ ] 1.8 Commit: `refactor(chat-api): pass publish and unpublish a request object`.
+- [x] 1.8 Commit: `refactor(chat-api): pass publish and unpublish a request object`.
 
 ## 2. Slice 2 — `publish()` as ordered stages
 
-- [ ] 2.1 In `apps/chat-api/src/publish/publish.service.ts`, add the module helper `toPublicationTitle(sourceUrl, version)`, which returns `{ title, publicationVersion }`, and the module-private `ResolvedPublication` interface (design D3/D4).
-- [ ] 2.2 Extract `resolvePublication(request)`: `getPublicTargetFolder`, `resolvePublishTarget`, `readPublishableApplicationIconUrl` and the title. The `sourceUrl` encoding comment moves with it.
-- [ ] 2.3 Change `prepareApplicationPublication` to take `(request, resolved)`. The fallback logic and log text stay unchanged.
-- [ ] 2.4 Extract the private `createPublicationOrThrow(accessToken, body, failure)` (design D4).
-- [ ] 2.5 Extract `submitPublication(request, resolved, prepared)`. Move the body literal verbatim (the conditional `publishCredentials` spread, the icon resource and the dependency resources, with no `rules`) and keep the `finally` cleanup.
-- [ ] 2.6 Extract `throwPublishRejection(request, resolved, result)` (return type `never`), wrapping `isTargetTakenRejection`, the warn log, `createTargetExistsConflict()` and `mapDialHttpStatus`. Do not add a pre-submit read (design D2).
-- [ ] 2.7 Extract `invalidatePublishCaches(entityType, entityId, bucket, prepared)` (same `cacheManager.del` order) and `toPublishResult(...)`. Make sure `publish` is at most 40 lines.
-- [ ] 2.8 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/publish.service.spec.ts`. Confirm that the spec file's diff for this slice is empty.
+- [x] 2.1 In `apps/chat-api/src/publish/publish.service.ts`, add the module helper `toPublicationTitle(sourceUrl, version)`, which returns `{ title, publicationVersion }`, and the module-private `ResolvedPublication` interface (design D3/D4).
+- [x] 2.2 Extract `resolvePublication(request)`: `getPublicTargetFolder`, `resolvePublishTarget`, `readPublishableApplicationIconUrl` and the title. The `sourceUrl` encoding comment moves with it.
+- [x] 2.3 Change `prepareApplicationPublication` to take `(request, resolved)`. The fallback logic and log text stay unchanged.
+- [x] 2.4 Extract the private `createPublicationOrThrow(accessToken, body, failure)` (design D4).
+- [x] 2.5 Extract `submitPublication(request, resolved, prepared)`. Move the body literal verbatim (the conditional `publishCredentials` spread, the icon resource and the dependency resources, with no `rules`) and keep the `finally` cleanup.
+- [x] 2.6 Extract `throwPublishRejection(request, resolved, result)` (return type `never`), wrapping `isTargetTakenRejection`, the warn log, `createTargetExistsConflict()` and `mapDialHttpStatus`. Do not add a pre-submit read (design D2).
+- [x] 2.7 Extract `invalidatePublishCaches(entityType, entityId, bucket, prepared)` (same `cacheManager.del` order) and `toPublishResult(...)`. Make sure `publish` is at most 40 lines.
+- [x] 2.8 Verification: run the standard checks with `npm run test:file -- apps/chat-api/src/publish/tests/publish.service.spec.ts`. Confirm that the spec file's diff for this slice is empty.
 - [ ] 2.9 Commit: `refactor(chat-api): split publish into resolve, submit and rejection stages`.
 
 ## 3. Slice 3 — `unpublish()` as ordered stages on the shared submit helper

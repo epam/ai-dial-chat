@@ -128,6 +128,45 @@ const getPublishedVersion = (
 };
 
 /**
+ * A publication request's title and version: `"{entity name} {version}"`,
+ * where the version is the requested one or the entity's own suffix.
+ */
+const toPublicationTitle = (
+  sourceUrl: string,
+  version: string | undefined,
+): { title: string; publicationVersion: string } => {
+  const { name: entityName, version: resourceVersion } =
+    splitEntityNameAndVersion(sourceUrl);
+  const publicationVersion = version || resourceVersion;
+  /* A prompt carries no version, so the title must not gain a trailing space. */
+  return {
+    title: `${entityName} ${publicationVersion}`.trim(),
+    publicationVersion,
+  };
+};
+
+type CreatePublication = DialClientService['client']['createPublication'];
+
+type CreatePublicationResult = Awaited<ReturnType<CreatePublication>>;
+
+type CreatePublicationBody = Parameters<CreatePublication>[0]['body'];
+
+/** Where and under which title one publish lands, resolved before anything is written. */
+interface ResolvedPublication {
+  /** `targetFolder` of the request: the folder under `public/`. */
+  publicTargetFolder: string;
+  /** The entity's percent-encoded resource url. */
+  sourceUrl: string;
+  /** Last segment of `targetUrl`, which names the published copy. */
+  targetResourceName: string;
+  targetUrl: string;
+  /** The application's own uploaded icon to publish with it, when it has one. */
+  iconUrl: string | undefined;
+  title: string;
+  publicationVersion: string;
+}
+
+/**
  * Publishes catalog entities (Toolset, Application, Prompt, Skill) to an Organization
  * folder and reads their publish history by proxying DIAL Core's
  * Publication API (`createPublication`/`getPublications`) — this service
@@ -170,17 +209,47 @@ export class PublishService {
    * @throws {BadGatewayException} When Core returns an unexpected error, a 5xx, or is unreachable
    */
   async publish(request: PublishRequest): Promise<PublishResultDto> {
-    const {
-      accessToken,
-      bucket,
-      userSub,
-      entityType,
-      entityId,
-      folderPath,
-      version,
-      author,
-      publishCredentials,
-    } = request;
+    const resolved = await this.resolvePublication(request);
+    const prepared = await this.prepareApplicationPublication(
+      request,
+      resolved,
+    );
+    const result = await this.submitPublication(request, resolved, prepared);
+
+    /*
+     * `openapi-fetch` short-circuits on an empty response body (e.g. a
+     * `Content-Length: 0` error response) and returns `{ error: undefined }`
+     * without reading the body, even for a non-2xx status — so `result.error`
+     * alone cannot be trusted to detect failure (see the same guard in
+     * `models.service.ts` and `files-listing.service.ts`).
+     */
+    if (!result.response.ok || result.error != null) {
+      return this.throwPublishRejection(request, resolved, result);
+    }
+
+    await this.invalidatePublishCaches(
+      request.entityType,
+      request.entityId,
+      request.bucket,
+      prepared,
+    );
+    return this.toPublishResult(
+      request,
+      resolved.publicationVersion,
+      prepared,
+      result.data,
+    );
+  }
+
+  /**
+   * Resolves where and under which title an entity is published: the public
+   * target folder, the encoded source and target urls, the application's
+   * uploaded icon, and the request title and version.
+   */
+  private async resolvePublication(
+    request: PublishRequest,
+  ): Promise<ResolvedPublication> {
+    const { accessToken, entityId, folderPath, version } = request;
     /*
      * `entityId` arrives as plain, unencoded text (e.g. a prompt path can
      * end in a literal space, `prompts/{bucket}/test space`) — DIAL Core
@@ -202,24 +271,31 @@ export class PublishService {
       this.logger,
       'publishing',
     );
-    const { name: entityName, version: resourceVersion } =
-      splitEntityNameAndVersion(sourceUrl);
-    const publicationVersion = version || resourceVersion;
-    const prepared = await this.prepareApplicationPublication(
-      entityType,
-      userSub,
-      accessToken,
-      bucket,
-      entityId,
-      folderPath,
+    return {
+      publicTargetFolder,
+      sourceUrl,
       targetResourceName,
-    );
-    let result;
+      targetUrl,
+      iconUrl,
+      ...toPublicationTitle(sourceUrl, version),
+    };
+  }
+
+  /**
+   * Builds the `ADD` publication request and submits it, removing the
+   * temporary rewritten copy of a prepared application whatever the outcome.
+   * @throws {BadGatewayException} When the call to Core itself fails
+   */
+  private async submitPublication(
+    request: PublishRequest,
+    resolved: ResolvedPublication,
+    prepared: PreparedApplicationPublication | undefined,
+  ): Promise<CreatePublicationResult> {
+    const { accessToken, userSub, entityType, entityId, folderPath } = request;
     try {
       const requestBody = {
-        /* A prompt carries no version, so the title must not gain a trailing space. */
-        name: `${entityName} ${publicationVersion}`.trim(),
-        targetFolder: publicTargetFolder,
+        name: resolved.title,
+        targetFolder: resolved.publicTargetFolder,
         /*
          * `publishCredentials` is omitted entirely when false rather than sent as
          * `false`, so the Core request stays byte-identical to the pre-change
@@ -229,19 +305,19 @@ export class PublishService {
           {
             action: 'ADD' as const,
             /* The icon, names and version above come from the original; only this source is the rewritten copy. */
-            sourceUrl: prepared ? prepared.copy.id : sourceUrl,
-            targetUrl,
-            ...(publishCredentials ? { publishCredentials: true } : {}),
+            sourceUrl: prepared ? prepared.copy.id : resolved.sourceUrl,
+            targetUrl: resolved.targetUrl,
+            ...(request.publishCredentials ? { publishCredentials: true } : {}),
           },
-          ...(iconUrl != null
+          ...(resolved.iconUrl != null
             ? [
                 {
                   action: 'ADD' as const,
-                  sourceUrl: iconUrl,
+                  sourceUrl: resolved.iconUrl,
                   targetUrl: getPublishedIconTargetUrl(
                     folderPath,
-                    targetResourceName,
-                    iconUrl,
+                    resolved.targetResourceName,
+                    resolved.iconUrl,
                   ),
                 },
               ]
@@ -250,20 +326,12 @@ export class PublishService {
           ...(prepared?.dependencyResources ?? []),
         ],
         /* No `rules`: an absent key leaves the target folder's stored DIAL Core rules untouched, while `[]` could replace them. */
-        displayAuthor: author,
+        displayAuthor: request.author,
       };
-      try {
-        result = await this.dialClient.client.createPublication({
-          headers: getBearerAuthHeaders(accessToken),
-          body: requestBody,
-        });
-      } catch (err) {
-        this.logger.error(
-          `Unexpected error publishing ${entityType} "${entityId}"`,
-          err instanceof Error ? err.stack : undefined,
-        );
-        throw new BadGatewayException('Failed to publish to DIAL Core');
-      }
+      return await this.createPublicationOrThrow(accessToken, requestBody, {
+        log: `Unexpected error publishing ${entityType} "${entityId}"`,
+        message: 'Failed to publish to DIAL Core',
+      });
     } finally {
       if (prepared) {
         await this.applicationPublishPreparation.cleanup(
@@ -273,38 +341,75 @@ export class PublishService {
         );
       }
     }
+  }
 
-    /*
-     * `openapi-fetch` short-circuits on an empty response body (e.g. a
-     * `Content-Length: 0` error response) and returns `{ error: undefined }`
-     * without reading the body, even for a non-2xx status — so `result.error`
-     * alone cannot be trusted to detect failure (see the same guard in
-     * `models.service.ts` and `files-listing.service.ts`).
-     */
-    if (!result.response.ok || result.error != null) {
-      const upstreamMessage = extractDialErrorMessage(result.error);
-      if (
-        await this.isTargetTakenRejection(
-          accessToken,
-          result.response.status,
-          targetUrl,
-          upstreamMessage,
-        )
-      ) {
-        this.logger.warn(
-          `Publish of ${entityType} "${entityId}" rejected: target already exists`,
-        );
-        throw createTargetExistsConflict();
-      }
-      return mapDialHttpStatus(
-        result.response.status,
-        `publish ${entityType} "${entityId}"`,
-        this.logger,
-        result.error,
-        upstreamMessage,
+  /**
+   * Submits one publication request to Core. A call that fails outright is
+   * logged with `failure.log` and answered with a 502 carrying
+   * `failure.message`; a non-ok response is returned for the caller to map.
+   * @throws {BadGatewayException} When the call to Core itself fails
+   */
+  private async createPublicationOrThrow(
+    accessToken: string,
+    body: CreatePublicationBody,
+    failure: { log: string; message: string },
+  ): Promise<CreatePublicationResult> {
+    try {
+      return await this.dialClient.client.createPublication({
+        headers: getBearerAuthHeaders(accessToken),
+        body,
+      });
+    } catch (err) {
+      this.logger.error(
+        failure.log,
+        err instanceof Error ? err.stack : undefined,
       );
+      throw new BadGatewayException(failure.message);
     }
+  }
 
+  /**
+   * Turns Core's refusal of a publish into the exception the caller gets: a
+   * `409` `target-exists` when the target is confirmed taken, otherwise the
+   * mapped Core status. Runs only after Core rejected the request; no target
+   * is read before submitting.
+   */
+  private async throwPublishRejection(
+    request: PublishRequest,
+    resolved: ResolvedPublication,
+    result: CreatePublicationResult,
+  ): Promise<never> {
+    const { accessToken, entityType, entityId } = request;
+    const upstreamMessage = extractDialErrorMessage(result.error);
+    if (
+      await this.isTargetTakenRejection(
+        accessToken,
+        result.response.status,
+        resolved.targetUrl,
+        upstreamMessage,
+      )
+    ) {
+      this.logger.warn(
+        `Publish of ${entityType} "${entityId}" rejected: target already exists`,
+      );
+      throw createTargetExistsConflict();
+    }
+    return mapDialHttpStatus(
+      result.response.status,
+      `publish ${entityType} "${entityId}"`,
+      this.logger,
+      result.error,
+      upstreamMessage,
+    );
+  }
+
+  /** Clears the publish history of the entity and of every dependency published with it, then the caller's bucket publications. */
+  private async invalidatePublishCaches(
+    entityType: CatalogEntityType,
+    entityId: string,
+    bucket: string,
+    prepared: PreparedApplicationPublication | undefined,
+  ): Promise<void> {
     await this.cacheManager.del(historyCacheKey(entityType, entityId));
     for (const dependency of prepared?.publishedDependencies ?? []) {
       const dependencyType = CATALOG_TYPE_BY_DEPENDENCY[dependency.type];
@@ -314,15 +419,24 @@ export class PublishService {
       );
     }
     await this.cacheManager.del(bucketPublicationsCacheKey(bucket));
+  }
 
-    /*
-     * Core returns 200 with no parseable body for some auto-approved
-     * publications (observed for a resource published for the first time),
-     * leaving `result.data` undefined even though the request succeeded —
-     * fall back to what the caller already supplied rather than reading off
-     * a body that may not exist.
-     */
-    const publication = result.data;
+  /**
+   * The publish result, read off Core's publication when it returned one.
+   *
+   * Core returns 200 with no parseable body for some auto-approved
+   * publications (observed for a resource published for the first time),
+   * leaving `result.data` undefined even though the request succeeded —
+   * fall back to what the caller already supplied rather than reading off
+   * a body that may not exist.
+   */
+  private toPublishResult(
+    request: PublishRequest,
+    publicationVersion: string,
+    prepared: PreparedApplicationPublication | undefined,
+    publication: CreatePublicationResult['data'],
+  ): PublishResultDto {
+    const { entityType, entityId, folderPath, author } = request;
     this.logger.debug(
       `Published ${entityType} "${entityId}" to "${folderPath}"`,
     );
@@ -349,24 +463,16 @@ export class PublishService {
    * failure but "already being published" is logged and answered with
    * `undefined`, so the application is published the way it was before
    * dependencies were published with it.
-   * @param entityType - catalog entity kind being published
-   * @param userSub - caller's session subject
-   * @param accessToken - caller's bearer token
-   * @param bucket - caller's own bucket
-   * @param entityId - the entity's resource path
-   * @param folderPath - plain publish target folder
-   * @param targetResourceName - last segment of the entity's published `targetUrl`
+   * @param request - the publish being prepared
+   * @param resolved - its resolved target; `targetResourceName` names the published copy
    * @throws {ApplicationBeingPublishedException} When the same application is already being published
    */
   private async prepareApplicationPublication(
-    entityType: CatalogEntityType,
-    userSub: string,
-    accessToken: string,
-    bucket: string,
-    entityId: string,
-    folderPath: string,
-    targetResourceName: string,
+    request: PublishRequest,
+    resolved: ResolvedPublication,
   ): Promise<PreparedApplicationPublication | undefined> {
+    const { userSub, accessToken, bucket, entityType, entityId, folderPath } =
+      request;
     if (entityType !== CatalogEntityType.Application) return undefined;
     try {
       return await this.applicationPublishPreparation.prepare(
@@ -375,7 +481,7 @@ export class PublishService {
         bucket,
         entityId,
         folderPath,
-        targetResourceName,
+        resolved.targetResourceName,
       );
     } catch (err) {
       if (err instanceof ApplicationBeingPublishedException) throw err;
