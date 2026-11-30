@@ -1,21 +1,27 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import {
-  MODEL_SELECTOR_SKELETON_ROW_COUNT,
-  ModelSelectorSkeletonRows,
-} from './ModelSelectorSkeleton';
+import { ModelSelectorSkeletonRows } from './ModelSelectorSkeleton';
+
+/* The placeholders are decorative (no role, text or test id), so the shimmer
+   container is found by its busy state, which the kit sets for assistive tech. */
+const getBusyRegion = (): Element | null =>
+  // eslint-disable-next-line testing-library/no-node-access
+  document.querySelector('[aria-busy="true"]');
 
 describe('ModelSelectorSkeletonRows', () => {
-  it('renders seven placeholder rows hidden from assistive tech, with no status region of its own', () => {
-    const { container } = render(<ModelSelectorSkeletonRows />);
+  it('renders one busy shimmer container that announces nothing itself', () => {
+    render(<ModelSelectorSkeletonRows />);
 
-    expect(screen.queryByRole('status')).toBeNull();
-    // The skeleton rows are purely decorative (aria-hidden, no role/text/testid),
-    // so there is no semantic query for "how many placeholder rows rendered".
-    // eslint-disable-next-line testing-library/no-node-access
-    const root = container.firstElementChild;
-    expect(root?.getAttribute('aria-hidden')).toBe('true');
-    // eslint-disable-next-line testing-library/no-node-access
-    expect(root?.children).toHaveLength(MODEL_SELECTOR_SKELETON_ROW_COUNT);
+    expect(getBusyRegion()).toBeTruthy();
+    /* The shimmer's own live region stays empty: the parent announces loading. */
+    for (const status of screen.queryAllByRole('status')) {
+      expect(status.textContent).toBe('');
+    }
+  });
+
+  it('merges the caller class onto the shimmer container', () => {
+    render(<ModelSelectorSkeletonRows className="caller-class" />);
+
+    expect(getBusyRegion()?.classList.contains('caller-class')).toBe(true);
   });
 });
