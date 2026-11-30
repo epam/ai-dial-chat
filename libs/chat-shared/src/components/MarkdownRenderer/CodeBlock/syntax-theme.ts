@@ -6,7 +6,7 @@ type PrismStyleMap = Record<string, CSSProperties>;
 const MUTED: CSSProperties = { color: 'var(--text-secondary, #57647A)' };
 const BLUE: CSSProperties = { color: 'var(--text-accent, #1d4ed8)' };
 const VIOLET: CSSProperties = {
-  color: 'var(--text-accent-tertiary, #7e39ec)',
+  color: 'var(--text-visual-violet-1, #7c3aed)',
 };
 const INK: CSSProperties = { color: 'var(--text-primary, #161b2d)' };
 

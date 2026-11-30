@@ -371,7 +371,7 @@ export interface AttachmentCanvasColors {
   focusOutline?: string;
   /** Background color of the code viewer. Defaults to `--bg-layer-raised`, or `--bg-layer-base` on a light syntax theme. */
   codeBackground?: string;
-  /** Background color of the overlay shown while an MCP App loads. Defaults to `--bg-layer-1`. */
+  /** Background color of the overlay shown while an MCP App loads. Defaults to `--bg-layer-sunken`. */
   mcpAppLoadingBackground?: string;
   /** Text color of the MCP App loading and error message. Defaults to `--text-primary`. */
   mcpAppStatusText?: string;

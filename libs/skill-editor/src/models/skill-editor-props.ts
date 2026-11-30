@@ -326,7 +326,7 @@ export interface SkillEditorColors {
   dialogFooterBorder?: string;
   /** Border color of the layout header row and Files sidebar divider. Defaults to `--stroke-tertiary`. */
   border?: string;
-  /** Color of the upload icon on the file-drop overlay. Defaults to `--text-accent-primary`. */
+  /** Color of the upload icon on the file-drop overlay. Defaults to `--text-accent`. */
   dropOverlayIcon?: string;
   /** Color of the file tree Add-menu entry icons. Defaults to `--text-secondary`. */
   menuIcon?: string;

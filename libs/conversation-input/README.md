@@ -143,7 +143,7 @@ variables set on your own wrapper do not.
       className: 'rounded-xl',
       itemClassName: 'rounded-lg',
       colors: {
-        searchHeaderBackground: 'var(--bg-layer-0)',
+        searchHeaderBackground: 'var(--bg-layer-sunken)',
         selectedItemBackground: 'var(--bg-control-accent-alpha)',
         selectedItemText: 'var(--text-accent)',
         checkIcon: 'var(--text-accent)',
