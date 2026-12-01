@@ -217,19 +217,7 @@ with the same identity gets the coded `409` instead of a silent duplicate at the
 
 ### Requirement: The Save panel shows the conflict inline
 
-The Save panel renders a failed write inline only for a `ResourceSaveError` it is given,
-and otherwise shows the backend `message` or, for a failed new-version write answered
-with `409`, its generic "version already exists" text. The save adapters `apps/chat`
-gives the panel SHALL therefore be wrapped so that a `409` carrying `code`
-`name-taken-agent` or `name-taken-toolset` becomes a `ResourceSaveError` with the message
-below, for create, new-version (create-only and fork) and in-place saves alike, so the
-panel stays open and every field value is kept. The wrapper and the mapping from the
-duplicate codes to the kind of conflicting entity live in the shared hooks library
-(`libs/chat-hooks`); the app supplies the translated message for each kind, so no
-endpoint, route or i18n knowledge enters the library. A `409` without these codes keeps today's
-rendering. The message SHALL name the conflicting kind and SHALL use the following i18n
-keys (enum members added in `apps/chat/src/constants/translation-keys.ts`, strings in
-`apps/chat/src/i18n/locales/en.json`):
+The Save panel renders a failed write inline only for a `ResourceSaveError` it is given, and otherwise shows the backend `message` or, for a failed new-version write answered with `409`, its generic "version already exists" text. The save adapters `apps/chat` gives the panel SHALL therefore be wrapped so that a `409` carrying `code` `name-taken-agent` or `name-taken-toolset` becomes a `ResourceSaveError` with the message below, for create, new-version (create-only and fork) and in-place saves alike, so the panel stays open and every field value is kept. The wrapper and the mapping from the duplicate codes to the kind of conflicting entity live in the shared hooks library (`libs/chat-hooks`); the app supplies the translated message for each kind, so no endpoint, route or i18n knowledge enters the library. A `409` without these codes keeps today's rendering. The message SHALL name the conflicting kind and SHALL use the following i18n keys (enum members added in `apps/chat/src/constants/translation-keys.ts`, strings in `apps/chat/src/i18n/locales/en.json`):
 
 | Key | English |
 | --- | --- |
