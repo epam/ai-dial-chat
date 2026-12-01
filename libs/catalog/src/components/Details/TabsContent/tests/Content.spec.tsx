@@ -15,6 +15,7 @@ import {
   CatalogContentPreviewType,
 } from '../../../../types/catalog-content-type';
 import { ContentTab, type ContentTabProps } from '../Content';
+import styles from '../Content.module.scss';
 
 vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-ui-kit')>()),
@@ -94,6 +95,19 @@ describe('ContentTab', () => {
 
     expect(screen.getByRole('heading', { name: 'Instructions' })).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('keeps markdown blocks within the direct-child spacing selector', () => {
+    render(
+      <ContentTab
+        content={'## Instructions\n\nFirst paragraph.\n\nSecond paragraph.'}
+      />,
+    );
+    const selector = `.${styles.body} > div > * + *`;
+
+    /* The margin belongs to this structural CSS selector, not to the markdown blocks themselves. */
+    expect(screen.getByText('First paragraph.').matches(selector)).toBe(true);
+    expect(screen.getByText('Second paragraph.').matches(selector)).toBe(true);
   });
 
   it('renders the description above the body when present', () => {
@@ -575,6 +589,45 @@ describe('ContentTab — file preview', () => {
 
     expect(screen.getByText('Attachment canvas preview')).toBeTruthy();
     expect(screen.queryByText('built-in preview')).toBeNull();
+  });
+
+  it('keeps a full-height host viewer directly inside the sized preview slot', () => {
+    render(
+      <ContentTab
+        content="Base"
+        filePreviewContent={
+          <div role="region" aria-label="Host file preview" className="h-full" />
+        }
+      />,
+    );
+    const preview = screen.getByRole('region', { name: 'Host file preview' });
+
+    /* Percentage-height viewers need the sized flex item as their direct parent. */
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(preview.parentElement?.className).toContain('min-h-full');
+  });
+
+  it('applies reveal animation to the sized slot without wrapping the host viewer', () => {
+    vi.useFakeTimers();
+    const previewContent = (
+      <div role="region" aria-label="Host file preview" className="h-full" />
+    );
+    const { rerender } = render(
+      <ContentTab
+        content="Base"
+        filePreviewContent={previewContent}
+        isFileLoading
+      />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<ContentTab content="Base" filePreviewContent={previewContent} />);
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+    const preview = screen.getByRole('region', { name: 'Host file preview' });
+    // eslint-disable-next-line testing-library/no-node-access
+    const slot = preview.parentElement;
+    expect(slot?.className).toContain('min-h-full');
+    expect(slot?.className).toContain('animate-skeleton-reveal');
   });
 
   it('renders a markdown preview through the safe markdown path', () => {

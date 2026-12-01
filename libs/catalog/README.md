@@ -1890,6 +1890,10 @@ For hosts that already own a complete file-preview surface,
 It takes precedence over both loading callbacks. The catalog still owns the
 tree and selection, and exposes only the opaque id plus the tree node's
 basename; fetching, MIME handling, state, and rendering remain host-owned.
+The resolved renderer stays a direct child of the existing preview slot: the
+reveal animation is applied to that slot, not an extra auto-height wrapper.
+This preserves full-height host viewers and the direct-child Markdown spacing
+rules used by ordinary prompt and skill bodies.
 
 ```tsx
 <DetailsPanel

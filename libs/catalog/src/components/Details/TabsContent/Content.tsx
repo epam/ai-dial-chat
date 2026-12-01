@@ -283,6 +283,7 @@ export const ContentTab: FC<ContentTabProps> = ({
           filePreviewContent == null && 'wrap-break-word',
           filePreviewContent == null && styles.body,
           filePreviewContent == null && bodyClassName,
+          !showPlaceholder && contentClassName,
         )}
       >
         {/* Always mounted so the region exists before the file starts loading; the text waits until the skeleton is drawn. */}
@@ -292,7 +293,7 @@ export const ContentTab: FC<ContentTabProps> = ({
         {showPlaceholder ? (
           <ContentPreviewSkeleton className={placeholderClassName} />
         ) : (
-          <div className={contentClassName}>{renderPreview()}</div>
+          renderPreview()
         )}
       </div>
     </div>

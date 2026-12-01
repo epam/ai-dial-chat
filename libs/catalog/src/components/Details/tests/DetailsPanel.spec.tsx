@@ -306,9 +306,6 @@ vi.mock('../TabsContent/About', () => ({
     </div>
   ),
 }));
-vi.mock('../TabsContent/Overview', () => ({
-  Overview: () => <div>Overview</div>,
-}));
 vi.mock('../TabsContent/Pricing', () => ({
   Pricing: () => <div>Pricing</div>,
 }));
@@ -1074,8 +1071,9 @@ describe('DetailsPanel — Content tab', () => {
     expect(
       within(screen.getByRole('tablist')).getAllByRole('button')[0].textContent,
     ).toBe('Details');
-    /* Overview shows only as a tab button, so Details is still the active tab. */
+    /* The real Overview's values stay hidden while Details is the active tab. */
     expect(screen.getAllByText('Overview')).toHaveLength(1);
+    expect(screen.queryByText('Work')).toBeNull();
   });
 
   it('renders the skill manifest in the Content tab by default', () => {
@@ -1104,12 +1102,10 @@ describe('DetailsPanel — Content tab', () => {
       }),
     });
 
-    /*
-     * The body renders, and "Overview" appears once — as its tab button only,
-     * not as the mocked Overview panel — so Details is the active tab.
-     */
+    /* The Content body renders and the real Overview's values stay hidden. */
     expect(screen.getByText('Summarize:')).toBeTruthy();
     expect(screen.getAllByText('Overview')).toHaveLength(1);
+    expect(screen.queryByText('Work')).toBeNull();
     expect(
       within(screen.getByRole('tablist')).getAllByRole('button')[0].textContent,
     ).toBe('Details');
@@ -1140,8 +1136,9 @@ describe('DetailsPanel — Content tab', () => {
     expect(
       within(screen.getByRole('tablist')).getAllByRole('button')[0].textContent,
     ).toBe('Details');
-    /* Overview shows only as a tab button, so Details is still the active tab. */
+    /* The real Overview's values stay hidden while Details is the active tab. */
     expect(screen.getAllByText('Overview')).toHaveLength(1);
+    expect(screen.queryByText('Work')).toBeNull();
   });
 
   it('prefers the fetched promptContent description over the item description', () => {
@@ -2062,7 +2059,10 @@ describe('DetailsPanel', () => {
   it('announces a fetched body only after its loading delay', async () => {
     vi.useFakeTimers();
     try {
-      renderPanel({ item: makeItem(), isDetailsLoading: true });
+      renderPanel({
+        item: makeItem({ details: { overview: { sections: [] } } }),
+        isDetailsLoading: true,
+      });
       const regions = screen.getAllByRole('status');
       expect(screen.queryByText('Loading details')).toBeNull();
       const user = userEvent.setup({ delay: null });
@@ -2091,7 +2091,7 @@ describe('DetailsPanel', () => {
     vi.useFakeTimers();
     try {
       renderPanel({
-        item: makeItem(),
+        item: makeItem({ details: { overview: { sections: [] } } }),
         isDetailsLoading: true,
         texts: { detailsLoadingAriaLabel: 'Fetching details' },
       });
@@ -3390,7 +3390,10 @@ describe('DetailsPanel — details loading skeleton', () => {
   });
 
   it('does not show an empty state during loading or the minimum skeleton duration', async () => {
-    const emptyModel = makeItem({ description: 'A capable model', details: {} });
+    const emptyModel = makeItem({
+      description: 'A capable model',
+      details: { overview: { sections: [] } },
+    });
     const { rerender } = renderPanel({
       item: emptyModel,
       isDetailsLoading: true,
@@ -3530,7 +3533,10 @@ describe('DetailsPanel — Content tab loading skeleton', () => {
     renderPanel({
       item: makeItem({
         type: CatalogEntityType.Skill,
-        details: { promptContent: { content: 'Cached instructions' } },
+        details: {
+          promptContent: { content: 'Cached instructions' },
+          overview: { sections: [] },
+        },
       }),
       isDetailsLoading: true,
     });

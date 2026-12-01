@@ -82,6 +82,21 @@ While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/component
 - **WHEN** the favorite ids have loaded, the user has favorites, and deployments are still loading
 - **THEN** `Catalog` receives `isLoading` and `isFavoritesLoading` both `true`
 
+### Requirement: Content reveal preserves the preview slot
+
+`ContentTab` (`libs/catalog/src/components/Details/TabsContent/Content.tsx`) SHALL apply the timing reveal class to its existing preview slot and render the resolved preview directly inside it. It SHALL NOT introduce an auto-height wrapper between the slot and the renderer. Viewport-based host previews SHALL retain the slot's full-height sizing basis, and Markdown blocks SHALL retain the direct-child vertical rhythm defined by `libs/catalog/src/components/Details/TabsContent/Content.module.scss`.
+
+#### Scenario: Markdown block spacing survives reveal
+
+- **WHEN** a prompt or skill body contains a heading followed by paragraphs
+- **THEN** those blocks still match the preview slot's direct-child spacing selector after loading
+
+#### Scenario: A host viewer fills the allocated slot
+
+- **WHEN** a host supplies a full-height preview through `filePreviewContent`
+- **THEN** it remains directly inside the sized preview slot before and after a loading reveal
+- **AND** the reveal class does not add an intervening auto-height block
+
 ### Requirement: The details panel shows a skeleton while details are fetched
 
 While `DetailsPanelProps.isDetailsLoading` is `true`, `DetailsTabs` (`libs/catalog/src/components/Details/DetailsTabs.tsx`) SHALL keep the tab row real and reserve the body of a selected fetched-details tab — Overview, Pricing, Limits, API, Tools and Content — with `DetailsTabSkeleton` (`libs/catalog/src/components/Details/DetailsTabSkeleton.tsx`). `useSkeletonTiming` SHALL apply the kit defaults: invisible placeholders during the delay, a minimum display duration once visible, and resolved content or empty states only afterwards. Timing SHALL be scoped to the current item and start only for a selected body that actually awaits data. About SHALL stay readable without a body skeleton or loading announcement, because its content comes from the list item.
