@@ -37,7 +37,7 @@ Forbidden-symbol validation SHALL use the same effective symbol set as folder cr
 | `dialFileManager.renameReservedName` | `"This name is reserved"` |
 | `dialFileManager.forbiddenSymbolsTooltip` | `"File name should not contain special symbols {{notAllowedSymbols}}"` |
 | `dialFileManager.folderNameInvalidChars` | `"Folder name should not contain special symbols {{notAllowedSymbols}}"` |
-| `dialFileManager.renameNameTooLong` | `"Name must be 255 characters or fewer"` |
+| `dialFileManager.renameNameTooLong` | `"The name is too long. Shorten it and try again."` |
 | `dialFileManager.renameHiddenItemWarning` | `"A dot at the start of the name will make the item hidden"` |
 
 The ui-kit `renameValidationMessages` prop is built by each host (`DialFileManagerPage`, `DialFileManagerModal`) from `renameNameEmpty` (`emptyName`), `renameDuplicateName` (`duplicateName`), and `renameHiddenItemWarning` prefixed with `${NotificationVariant.Warning}__` (`hiddenItemWarning`), and reaches the shell through `labels.renameValidationMessages`.
