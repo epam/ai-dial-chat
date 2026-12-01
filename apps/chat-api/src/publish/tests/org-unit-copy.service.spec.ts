@@ -292,12 +292,14 @@ describe('OrgUnitCopyService', () => {
       await copy(made.service, { folderPath: 'Acme/Teams', version: '2.0' });
 
       expect(made.preparation.plan).toHaveBeenCalledWith(
-        'user1',
-        'token',
-        'b1',
-        ENTITY_ID,
-        'Acme/Teams',
-        'agent__2.0',
+        {
+          userSub: 'user1',
+          accessToken: 'token',
+          bucket: 'b1',
+          entityId: ENTITY_ID,
+          folderPath: 'Acme/Teams',
+          targetResourceName: 'agent__2.0',
+        },
         true,
       );
       const destinations = made.copyResource.mock.calls.map(
@@ -587,10 +589,12 @@ describe('OrgUnitCopyService', () => {
         STAGED_COPY.id,
       );
       expect(made.preparation.stage).toHaveBeenCalledWith(
-        'user1',
-        'token',
-        'b1',
-        ENTITY_ID,
+        expect.objectContaining({
+          userSub: 'user1',
+          accessToken: 'token',
+          bucket: 'b1',
+          entityId: ENTITY_ID,
+        }),
         expect.anything(),
         ICON_TARGET,
       );
@@ -674,7 +678,7 @@ describe('OrgUnitCopyService', () => {
       await expect(run(made.service)).resolves.toEqual({ id: APP_TARGET });
 
       expect(copied(made)).toEqual([APP_TARGET]);
-      expect(made.preparation.stage.mock.calls[0][5]).toBeNull();
+      expect(made.preparation.stage.mock.calls[0][2]).toBeNull();
     });
 
     it('drops the icon and goes on when copying it fails', async () => {
@@ -689,7 +693,7 @@ describe('OrgUnitCopyService', () => {
 
       await expect(run(made.service)).resolves.toEqual({ id: APP_TARGET });
 
-      expect(made.preparation.stage.mock.calls[0][5]).toBeNull();
+      expect(made.preparation.stage.mock.calls[0][2]).toBeNull();
       expect(copied(made)).toEqual([ICON_TARGET, APP_TARGET]);
     });
 
@@ -706,7 +710,7 @@ describe('OrgUnitCopyService', () => {
 
       await expect(run(made.service)).resolves.toEqual({ id: APP_TARGET });
 
-      expect(made.preparation.stage.mock.calls[0][5]).toBe(ICON_TARGET);
+      expect(made.preparation.stage.mock.calls[0][2]).toBe(ICON_TARGET);
     });
 
     it('drops the icon when its copy conflicts with nothing at the target', async () => {
@@ -722,7 +726,7 @@ describe('OrgUnitCopyService', () => {
 
       await expect(run(made.service)).resolves.toEqual({ id: APP_TARGET });
 
-      expect(made.preparation.stage.mock.calls[0][5]).toBeNull();
+      expect(made.preparation.stage.mock.calls[0][2]).toBeNull();
     });
 
     it('answers 403 naming the namespace and copies nothing when a dependency namespace is missing', async () => {
@@ -750,7 +754,7 @@ describe('OrgUnitCopyService', () => {
         BadGatewayException,
       );
 
-      expect(made.preparation.plan.mock.calls[0][6]).toBe(true);
+      expect(made.preparation.plan.mock.calls[0][1]).toBe(true);
       expect(made.copyResource).not.toHaveBeenCalled();
       expect(made.preparation.stage).not.toHaveBeenCalled();
     });
@@ -850,8 +854,8 @@ describe('OrgUnitCopyService', () => {
         { folderPath: 'Acme/Teams' },
       );
 
-      expect(made.preparation.plan.mock.calls[0][3]).toBe(ENTITY_ID);
-      expect(made.preparation.stage.mock.calls[0][3]).toBe(ENTITY_ID);
+      expect(made.preparation.plan.mock.calls[0][0].entityId).toBe(ENTITY_ID);
+      expect(made.preparation.stage.mock.calls[0][0].entityId).toBe(ENTITY_ID);
       expect(made.getCustomApplication).toHaveBeenCalledWith(
         'b1',
         'agent__1.0.0',

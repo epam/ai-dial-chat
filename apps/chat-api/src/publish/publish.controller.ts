@@ -117,17 +117,17 @@ export class PublishController {
     }: PublishCatalogEntityDto,
   ): Promise<PublishResultDto> {
     const { at, bucket, claims, sub } = req.user as SessionUser;
-    return this.publishService.publish(
-      at,
+    return this.publishService.publish({
+      accessToken: at,
       bucket,
+      userSub: sub,
       entityType,
       entityId,
       folderPath,
       version,
-      resolveDisplayAuthor(author, claims),
+      author: resolveDisplayAuthor(author, claims),
       publishCredentials,
-      sub,
-    );
+    });
   }
 
   @Get(':entityType/:entityId/publish-target')
@@ -310,14 +310,14 @@ export class PublishController {
     @Body() { folderPath, version }: UnpublishCatalogEntityDto,
   ): Promise<UnpublishResultDto> {
     const user = req.user as SessionUser;
-    return this.publishService.unpublish(
+    return this.publishService.unpublish({
       user,
       entityType,
       entityId,
       folderPath,
       version,
-      getUserDisplayName(user.claims),
-    );
+      author: getUserDisplayName(user.claims),
+    });
   }
 
   @Get(':entityType/:entityId/unpublish-access')
