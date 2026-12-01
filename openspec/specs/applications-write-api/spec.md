@@ -421,7 +421,11 @@ side effects. The endpoint's request/response shape, `operationId`, and generate
 `npm run openapi` regeneration is required.
 
 **Module wiring**: `ApplicationsModule` SHALL import `DeploymentsModule` (mirroring
-`ToolsetsModule`) so `ApplicationsService` can constructor-inject `DeploymentsService`.
+`ToolsetsModule`) so the applications services that clear caches after a write can
+constructor-inject `DeploymentsService`. Today those are `ApplicationsWriteService`, which
+runs the delete, and `ApplicationResourceService` (see `applications-service-decomposition`).
+The `ApplicationsService` facade the controller calls delegates the delete and does not
+inject `DeploymentsService` itself.
 
 #### Scenario: Successful delete
 - **WHEN** an authenticated user sends `DELETE /api/v1/applications/my-app__1.0`
@@ -553,10 +557,7 @@ Example: `POST …/applications%2Fb1%2Fagent__1.0.0/versions` `{"version":"1.1.0
 
 ### Requirement: Application writes reject a duplicate name and version
 
-`POST /api/v1/applications`, `PATCH /api/v1/applications/:applicationName`,
-`POST /api/v1/applications/:applicationName/versions` (fork) and
-`POST /api/v1/applications/:applicationName/move` SHALL apply the duplicate rule of the
-`resource-name-uniqueness` capability before writing:
+`POST /api/v1/applications`, `PATCH /api/v1/applications/:applicationName`, `POST /api/v1/applications/:applicationName/versions` (fork) and `POST /api/v1/applications/:applicationName/move` SHALL apply the duplicate rule of the `resource-name-uniqueness` capability before writing:
 
 - **Create** compares the new application with the Agents tab of the caller's own bucket
   in the target folder (`folderPath`, default the bucket root) when it is create-only.
@@ -606,3 +607,4 @@ within an identity that fork already validated and SHALL NOT repeat the check.
 
 - **WHEN** the caller renames own application `A` and the fresh deployments list has no entry with its id
 - **THEN** the check compares `B` with the Agents tab only
+
