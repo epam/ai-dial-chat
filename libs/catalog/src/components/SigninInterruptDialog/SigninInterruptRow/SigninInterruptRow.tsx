@@ -10,7 +10,7 @@ import {
   Spinner,
 } from '@epam/ai-dial-ui-kit';
 import { IconAlertCircleFilled } from '@tabler/icons-react';
-import type { FC } from 'react';
+import type { FC, Ref } from 'react';
 import type {
   SigninInterruptDialogLabels,
   SigninInterruptDialogProps,
@@ -20,7 +20,7 @@ import styles from '../SigninInterruptDialog.module.scss';
 
 interface SigninInterruptRowProps extends Pick<
   SigninInterruptDialogProps,
-  'onApiKeyChange' | 'onLogin' | 'onDecline'
+  'onApiKeyChange' | 'onLogin' | 'onDecline' | 'onRetryReport'
 > {
   /** Host-resolved presentation of this request. */
   row: SigninInterruptDialogRow;
@@ -35,8 +35,11 @@ interface SigninInterruptRowProps extends Pick<
       | 'apiKeyPlaceholder'
       | 'dialNativeHint'
       | 'noCredentialsRequired'
+      | 'retryReport'
     >
   >;
+  /** Ref to the API key input, for focus requests. */
+  apiKeyInputRef?: Ref<HTMLInputElement>;
   /** Typography class of the row name. */
   nameClassName: string;
   /** Typography class of the row error. */
@@ -55,9 +58,18 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
   onApiKeyChange,
   onLogin,
   onDecline,
+  onRetryReport,
+  apiKeyInputRef,
 }) => {
   const { id, isProcessing } = row;
-  const loginLabel = row.errorMessage ? labels.retry : labels.logIn;
+  const isReportRetry = row.isReportRetry === true && onRetryReport != null;
+  let loginLabel = labels.logIn;
+  if (isReportRetry) loginLabel = labels.retryReport;
+  else if (row.errorMessage) loginLabel = labels.retry;
+  const handleLogin = () => {
+    if (isReportRetry) onRetryReport(id);
+    else onLogin(id);
+  };
 
   return (
     <div
@@ -107,8 +119,12 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
                   <Spinner size={16} ariaLabel={loginLabel} />
                 ) : undefined
               }
-              disabled={isProcessing || !row.canSubmitLogin}
-              onClick={() => onLogin(id)}
+              disabled={
+                isProcessing ||
+                row.isLoginDisabled === true ||
+                (!isReportRetry && !row.canSubmitLogin)
+              }
+              onClick={handleLogin}
             />
           </>
         )}
@@ -121,6 +137,7 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
           value={row.apiKey}
           placeholder={labels.apiKeyPlaceholder}
           labelProps={{ label: labels.apiKeyLabel }}
+          inputRef={apiKeyInputRef}
           disabled={isProcessing}
           onChange={(value) => onApiKeyChange(id, value ?? '')}
         />

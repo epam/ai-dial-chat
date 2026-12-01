@@ -255,7 +255,9 @@ export type {
 export { SigninInterruptDialog } from './components/SigninInterruptDialog/SigninInterruptDialog';
 export type {
   SigninInterruptDialogColors,
+  SigninInterruptDialogFocusRequest,
   SigninInterruptDialogLabels,
   SigninInterruptDialogProps,
   SigninInterruptDialogRow,
+  SigninInterruptDialogRun,
 } from './models/signin-interrupt-dialog';

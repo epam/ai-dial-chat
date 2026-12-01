@@ -50,10 +50,14 @@ interface ClientChannelContextValue {
   channelId: string | null;
   /** Pending `toolset/signin` events awaiting a login/decline resolution, keyed by RPC event id. */
   pendingEvents: PendingSigninEvent[];
-  /** Reports `{ id: eventId, result }` back to DIAL Core and removes the event from `pendingEvents` on success. Throws (and leaves the event pending) on failure. */
+  /**
+   * Reports `{ id: eventId, result }` back to DIAL Core and removes the event from `pendingEvents` on success. Throws (and leaves the event pending) on failure.
+   * With `channelId`, reports only on that channel: it throws without a request when the current channel is another one, and removes nothing when the channel changed while the report was in flight.
+   */
   reportEvent: (
     eventId: string,
     result: ClientChannelReportResult,
+    channelId?: string | null,
   ) => Promise<void>;
   /** Best-effort: triggers an immediate reconnect attempt if currently disconnected, without blocking the caller. */
   ensureConnected: () => void;
@@ -569,12 +573,21 @@ export const ClientChannelProvider: FC<Props> = ({ children }) => {
     async (
       eventId: string,
       result: ClientChannelReportResult,
+      channelId?: string | null,
     ): Promise<void> => {
       const currentChannelId = channelIdRef.current;
       if (!currentChannelId) {
         throw new Error('No active client channel to report on');
       }
+      if (channelId != null && channelId !== currentChannelId) {
+        throw new Error('The event belongs to a replaced client channel');
+      }
       await reportClientChannel(currentChannelId, { id: eventId, result });
+      /*
+       * An event id can reappear on a replacement channel, so a report that
+       * outlived its channel must not resolve the new channel's event.
+       */
+      if (channelIdRef.current !== currentChannelId) return;
       resolvedIdsRef.current.add(eventId);
       removeEvent(eventId);
 

@@ -1,10 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getToolsetOAuthBatchChannelName } from '../batch-channel';
 import {
+  createToolsetOAuthBatchSession,
   getToolsetOAuthChannelName,
+  type ToolsetOAuthBatchSession,
   waitForToolsetOAuthResult,
 } from '../handshake';
+import type {
+  ToolsetOAuthBatchMessage,
+  ToolsetOAuthChannelMessage,
+} from '../models';
 import {
   ToolsetCredentialsLevel,
+  ToolsetOAuthBatchMessageType,
+  ToolsetOAuthBatchStepOutcomeType,
+  ToolsetOAuthCallbackQuery,
   ToolsetOAuthChannelControlType,
   ToolsetOAuthFailureReason,
   ToolsetOAuthResultType,
@@ -461,5 +471,426 @@ describe('waitForToolsetOAuthResult', () => {
     });
     expect(popup.close).toHaveBeenCalledOnce();
     await vi.advanceTimersByTimeAsync(1);
+  });
+});
+
+describe('createToolsetOAuthBatchSession', () => {
+  const AUTH = {
+    clientId: 'client',
+    authorizationEndpoint: 'https://auth.example.com/authorize',
+  };
+  const LEVEL = ToolsetCredentialsLevel.User;
+
+  interface FakeBatchProxy {
+    location: { href: string };
+    opener: unknown;
+    closed: boolean;
+    close: ReturnType<typeof vi.fn>;
+  }
+
+  const createProxy = (): FakeBatchProxy => ({
+    location: { href: 'about:blank' },
+    opener: {},
+    closed: false,
+    close: vi.fn(function (this: FakeBatchProxy) {
+      this.closed = true;
+    }),
+  });
+
+  const windowIdOf = (proxy: FakeBatchProxy): string =>
+    new URL(proxy.location.href).searchParams.get(
+      ToolsetOAuthCallbackQuery.BatchWindow,
+    ) ?? '';
+
+  /** Plays the window side of the run channel by hand. */
+  const createWindowEnd = (runId: string) => {
+    const received: ToolsetOAuthBatchMessage[] = [];
+    const channel = new BroadcastChannel(
+      getToolsetOAuthBatchChannelName(runId),
+    );
+    channel.onmessage = (event: MessageEvent<ToolsetOAuthBatchMessage>) => {
+      received.push(event.data);
+    };
+    const post = (message: ToolsetOAuthBatchMessage) =>
+      channel.postMessage(message);
+    return {
+      navigates: () =>
+        received.flatMap((message) =>
+          message.type === ToolsetOAuthBatchMessageType.Navigate
+            ? [message]
+            : [],
+        ),
+      ofType: (type: ToolsetOAuthBatchMessageType) =>
+        received.filter((message) => message.type === type),
+      ready: (windowId: string, lastStepId: number) =>
+        post({
+          type: ToolsetOAuthBatchMessageType.Ready,
+          runId,
+          windowId,
+          lastStepId,
+        }),
+      accept: (windowId: string, stepId: number) =>
+        post({
+          type: ToolsetOAuthBatchMessageType.Accepted,
+          runId,
+          windowId,
+          stepId,
+        }),
+      release: (windowId: string) =>
+        post({ type: ToolsetOAuthBatchMessageType.Released, runId, windowId }),
+      close: () => channel.close(),
+    };
+  };
+
+  /** Reports a step result as the callback page does and records the acknowledgements. */
+  const reportStepResult = (
+    flowId: string,
+    message: ToolsetOAuthChannelMessage,
+  ) => {
+    const acknowledgements: unknown[] = [];
+    const channel = new BroadcastChannel(getToolsetOAuthChannelName(flowId));
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      acknowledgements.push(event.data);
+    };
+    channel.postMessage(message);
+    return {
+      acknowledgements,
+      repeat: () => channel.postMessage(message),
+      close: () => channel.close(),
+    };
+  };
+
+  const success = (toolsetId: string): ToolsetOAuthChannelMessage => ({
+    type: ToolsetOAuthResultType.Success,
+    toolsetId,
+    credentialsLevel: LEVEL,
+  });
+
+  const disposers: (() => void)[] = [];
+  let session: ToolsetOAuthBatchSession;
+  let windowEnd: ReturnType<typeof createWindowEnd>;
+
+  const startSession = (
+    options: Partial<Parameters<typeof createToolsetOAuthBatchSession>[0]> = {},
+  ) => {
+    session = createToolsetOAuthBatchSession({
+      callbackPath: CALLBACK_PATH,
+      retryIntervalMs: 10,
+      readyTimeoutMs: 300,
+      acceptTimeoutMs: 300,
+      resultTimeoutMs: 2000,
+      closeGraceMs: 200,
+      ...options,
+    });
+    windowEnd = createWindowEnd(session.runId);
+    disposers.push(() => session.close(), windowEnd.close);
+  };
+
+  const openWindow = (): FakeBatchProxy => {
+    const proxy = createProxy();
+    vi.spyOn(window, 'open').mockReturnValue(asWindow(proxy));
+    expect(session.openWindow()).toBe(true);
+    return proxy;
+  };
+
+  /** Runs a step up to its acceptance and returns its pending outcome and command. */
+  const startAcceptedStep = async (
+    windowId: string,
+    toolsetId: string,
+    stepId: number,
+  ) => {
+    const outcome = session.runStep({
+      auth: AUTH,
+      toolsetId,
+      credentialsLevel: LEVEL,
+    });
+    const findCommand = () =>
+      windowEnd.navigates().find((message) => message.stepId === stepId);
+    await vi.waitFor(() => expect(findCommand()).toBeTruthy());
+    windowEnd.accept(windowId, stepId);
+    const command = findCommand();
+    return { outcome, flowId: command?.redirectState.state ?? '', command };
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    for (const dispose of disposers.splice(0)) dispose();
+    vi.restoreAllMocks();
+  });
+
+  it('runs two providers one after another in a single window', async () => {
+    startSession();
+    const proxy = openWindow();
+    const windowId = windowIdOf(proxy);
+    windowEnd.ready(windowId, 0);
+
+    const first = await startAcceptedStep(windowId, 'toolsets/public/a', 1);
+    expect(first.command?.redirectState).toMatchObject({
+      toolsetId: 'toolsets/public/a',
+      batch: { runId: session.runId, windowId, stepId: 1 },
+    });
+    const firstReport = reportStepResult(
+      first.flowId,
+      success('toolsets/public/a'),
+    );
+    disposers.push(firstReport.close);
+    await expect(first.outcome).resolves.toEqual({
+      type: ToolsetOAuthBatchStepOutcomeType.Success,
+    });
+    await vi.waitFor(() =>
+      expect(firstReport.acknowledgements).toContainEqual({
+        type: ToolsetOAuthChannelControlType.ResultAcknowledged,
+      }),
+    );
+
+    windowEnd.ready(windowId, 1);
+    const second = await startAcceptedStep(windowId, 'toolsets/public/b', 2);
+    expect(second.flowId).not.toBe(first.flowId);
+    const secondReport = reportStepResult(
+      second.flowId,
+      success('toolsets/public/b'),
+    );
+    disposers.push(secondReport.close);
+    await expect(second.outcome).resolves.toEqual({
+      type: ToolsetOAuthBatchStepOutcomeType.Success,
+    });
+
+    expect(window.open).toHaveBeenCalledOnce();
+    expect(proxy.close).not.toHaveBeenCalled();
+  });
+
+  it('resolves a provider failure with its reason', async () => {
+    startSession();
+    const windowId = windowIdOf(openWindow());
+    windowEnd.ready(windowId, 0);
+
+    const step = await startAcceptedStep(windowId, 'toolsets/public/a', 1);
+    disposers.push(
+      reportStepResult(step.flowId, {
+        type: ToolsetOAuthResultType.Failure,
+        reason: ToolsetOAuthFailureReason.StateMismatch,
+      }).close,
+    );
+
+    await expect(step.outcome).resolves.toEqual({
+      type: ToolsetOAuthBatchStepOutcomeType.Failure,
+      reason: ToolsetOAuthFailureReason.StateMismatch,
+    });
+  });
+
+  it('keeps the first result and acknowledges every repeat of it', async () => {
+    startSession();
+    const windowId = windowIdOf(openWindow());
+    windowEnd.ready(windowId, 0);
+
+    const step = await startAcceptedStep(windowId, 'toolsets/public/a', 1);
+    const report = reportStepResult(step.flowId, success('toolsets/public/a'));
+    disposers.push(report.close);
+    report.repeat();
+
+    await expect(step.outcome).resolves.toEqual({
+      type: ToolsetOAuthBatchStepOutcomeType.Success,
+    });
+    await vi.waitFor(() =>
+      expect(report.acknowledgements.length).toBeGreaterThanOrEqual(2),
+    );
+  });
+
+  it('sends the latest progress again when the window first answers', async () => {
+    startSession();
+    const windowId = windowIdOf(openWindow());
+    const progress = { name: 'Jira', position: 1, total: 2 };
+
+    session.showProgress(progress);
+    windowEnd.ready(windowId, 0);
+
+    await vi.waitFor(() =>
+      expect(windowEnd.ofType(ToolsetOAuthBatchMessageType.Progress)).toEqual([
+        {
+          type: ToolsetOAuthBatchMessageType.Progress,
+          runId: session.runId,
+          windowId,
+          progress,
+        },
+        {
+          type: ToolsetOAuthBatchMessageType.Progress,
+          runId: session.runId,
+          windowId,
+          progress,
+        },
+      ]),
+    );
+  });
+
+  it('reports a lost window when it never becomes ready, and adopts it when it answers later', async () => {
+    const onWindowAvailable = vi.fn();
+    startSession({ readyTimeoutMs: 40, onWindowAvailable });
+    const windowId = windowIdOf(openWindow());
+
+    await expect(
+      session.runStep({ auth: AUTH, toolsetId: 'a', credentialsLevel: LEVEL }),
+    ).resolves.toEqual({ type: ToolsetOAuthBatchStepOutcomeType.WindowLost });
+    expect(session.hasWindow()).toBe(false);
+
+    windowEnd.ready(windowId, 0);
+
+    await vi.waitFor(() => expect(onWindowAvailable).toHaveBeenCalledOnce());
+    expect(session.hasWindow()).toBe(true);
+  });
+
+  it('reports a lost window when the window never accepts the step', async () => {
+    startSession({ acceptTimeoutMs: 40 });
+    const windowId = windowIdOf(openWindow());
+    windowEnd.ready(windowId, 0);
+
+    await expect(
+      session.runStep({ auth: AUTH, toolsetId: 'a', credentialsLevel: LEVEL }),
+    ).resolves.toEqual({ type: ToolsetOAuthBatchStepOutcomeType.WindowLost });
+    expect(session.hasWindow()).toBe(false);
+  });
+
+  it('reports a lost window as soon as the window releases itself', async () => {
+    startSession({ readyTimeoutMs: 5000 });
+    const windowId = windowIdOf(openWindow());
+
+    const outcome = session.runStep({
+      auth: AUTH,
+      toolsetId: 'a',
+      credentialsLevel: LEVEL,
+    });
+    windowEnd.release(windowId);
+
+    await expect(outcome).resolves.toEqual({
+      type: ToolsetOAuthBatchStepOutcomeType.WindowLost,
+    });
+  });
+
+  it('delivers a success that arrives after the window looked closed as one late success', async () => {
+    const onLateSuccess = vi.fn();
+    startSession({ onLateSuccess });
+    const proxy = openWindow();
+    const windowId = windowIdOf(proxy);
+    windowEnd.ready(windowId, 0);
+
+    const step = await startAcceptedStep(windowId, 'toolsets/public/a', 1);
+    /* Let the acceptance arrive, then a provider severs the WindowProxy and the user returns. */
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    proxy.closed = true;
+    window.dispatchEvent(new Event('focus'));
+
+    await expect(step.outcome).resolves.toEqual({
+      type: ToolsetOAuthBatchStepOutcomeType.WindowLost,
+    });
+
+    const report = reportStepResult(step.flowId, success('toolsets/public/a'));
+    disposers.push(report.close);
+    report.repeat();
+
+    await vi.waitFor(() =>
+      expect(report.acknowledgements.length).toBeGreaterThanOrEqual(2),
+    );
+    expect(onLateSuccess).toHaveBeenCalledOnce();
+    expect(onLateSuccess).toHaveBeenCalledWith({
+      toolsetId: 'toolsets/public/a',
+      credentialsLevel: LEVEL,
+    });
+  });
+
+  it('resolves InvalidConfig without sending a command when the auth config cannot build a URL', async () => {
+    startSession();
+    const windowId = windowIdOf(openWindow());
+    windowEnd.ready(windowId, 0);
+
+    await expect(
+      session.runStep({
+        auth: { authorizationEndpoint: 'https://auth.example.com/authorize' },
+        toolsetId: 'a',
+        credentialsLevel: LEVEL,
+      }),
+    ).resolves.toEqual({
+      type: ToolsetOAuthBatchStepOutcomeType.InvalidConfig,
+    });
+    expect(windowEnd.navigates()).toEqual([]);
+    expect(session.hasWindow()).toBe(true);
+  });
+
+  it('has no window when the browser blocks it', async () => {
+    startSession();
+    vi.spyOn(window, 'open').mockReturnValue(null);
+
+    expect(session.openWindow()).toBe(false);
+    expect(session.hasWindow()).toBe(false);
+    await expect(
+      session.runStep({ auth: AUTH, toolsetId: 'a', credentialsLevel: LEVEL }),
+    ).resolves.toEqual({ type: ToolsetOAuthBatchStepOutcomeType.WindowLost });
+  });
+
+  it('closes a replaced window when it opens a new one and again when the old one answers', async () => {
+    startSession();
+    const firstId = windowIdOf(openWindow());
+    const secondId = windowIdOf(openWindow());
+
+    windowEnd.ready(firstId, 0);
+    windowEnd.ready('unknown-window', 0);
+
+    const closeFirst = {
+      type: ToolsetOAuthBatchMessageType.Close,
+      runId: session.runId,
+      windowId: firstId,
+    };
+    await vi.waitFor(() =>
+      expect(windowEnd.ofType(ToolsetOAuthBatchMessageType.Close)).toEqual([
+        closeFirst,
+        closeFirst,
+      ]),
+    );
+    expect(firstId).not.toBe(secondId);
+  });
+
+  it('closes every window and stops a running step on close', async () => {
+    startSession();
+    const proxy = openWindow();
+    const windowId = windowIdOf(proxy);
+    windowEnd.ready(windowId, 0);
+    const step = await startAcceptedStep(windowId, 'a', 1);
+
+    session.close();
+
+    await expect(step.outcome).resolves.toEqual({
+      type: ToolsetOAuthBatchStepOutcomeType.Stopped,
+    });
+    expect(proxy.close).toHaveBeenCalledOnce();
+    await vi.waitFor(() =>
+      expect(
+        windowEnd.ofType(ToolsetOAuthBatchMessageType.Close),
+      ).toContainEqual({
+        type: ToolsetOAuthBatchMessageType.Close,
+        runId: session.runId,
+      }),
+    );
+    expect(session.hasWindow()).toBe(false);
+    expect(session.openWindow()).toBe(false);
+  });
+
+  it('tells a window that answers just after close to close as well', async () => {
+    startSession();
+    const windowId = windowIdOf(openWindow());
+
+    session.close();
+    windowEnd.ready(windowId, 1);
+
+    const closeThisWindow = {
+      type: ToolsetOAuthBatchMessageType.Close,
+      runId: session.runId,
+      windowId,
+    };
+    await vi.waitFor(() =>
+      expect(
+        windowEnd.ofType(ToolsetOAuthBatchMessageType.Close),
+      ).toContainEqual(closeThisWindow),
+    );
   });
 });

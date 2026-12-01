@@ -11,6 +11,14 @@ import {
   ExternalServiceLoginOutcomeType,
   type ExternalServiceLoginParams,
 } from '../../external-services/useExternalServiceLogin';
+import type {
+  CreateToolsetOAuthBatchSessionOptions,
+  ToolsetOAuthBatchSession,
+} from '../../oauth/handshake';
+import type {
+  ToolsetOAuthBatchLateSuccess,
+  ToolsetOAuthSettings,
+} from '../../oauth/models';
 import {
   ToolsetAuthTypes,
   type ToolsetCredentialsLevel,
@@ -29,7 +37,9 @@ import {
 import { buildExternalServiceScopeId } from '../../shared/external-services';
 import type {
   SigninInterruptAnnouncement,
+  SigninInterruptFocusRequest,
   SigninInterruptRow,
+  SigninInterruptRunState,
   SigninRowInfo,
 } from '../models';
 import {
@@ -41,6 +51,7 @@ import {
   SigninInterruptAnnouncementKind,
   SigninInterruptRowError,
   SigninInterruptRowStatus,
+  SigninInterruptRunPhase,
 } from '../types';
 
 /** Host data and operations `useSigninInterrupt` resolves pending sign-in events with. */
@@ -68,11 +79,23 @@ export interface UseSigninInterruptOptions {
   ) => Promise<ExternalServiceLoginOutcome>;
   /** Refreshes the host's toolset list after a successful toolset login, before success is reported. */
   refetchToolsets: () => Promise<unknown>;
-  /** Reports an event's resolution on the client channel; a rejection leaves the event pending. */
+  /**
+   * Reports an event's resolution on the client channel; a rejection leaves the event pending.
+   * Receives the channel the event was raised on as `channelId` whenever `channelId` is given.
+   */
   reportEvent: (
     eventId: string,
     result: ReportClientChannelDtoResultEnum,
+    channelId?: string | null,
   ) => Promise<unknown>;
+  /** Current client-channel id; reports of a login are bound to the channel current when it started. */
+  channelId?: string | null;
+  /** Whether Log in all is offered. Defaults to `false`. */
+  isBulkLoginEnabled?: boolean;
+  /** Creates a bulk sign-in run for OAuth steps, e.g. `useToolsetLogin().createBatchSession`; required for Log in all with OAuth toolsets. */
+  createBatchSession?: (
+    options: Omit<CreateToolsetOAuthBatchSessionOptions, 'callbackPath'>,
+  ) => ToolsetOAuthBatchSession;
 }
 
 /** Rows, announcement and actions of a sign-in interrupt dialog. */
@@ -93,20 +116,81 @@ export interface UseSigninInterruptResult {
   login: (eventId: string) => void;
   /** Reports a row as `denied`. */
   decline: (eventId: string) => Promise<void>;
-  /** Declines every pending event. */
+  /** Stops a Log in all run, then declines every pending event. */
   declineAll: () => void;
+  /** Resends only the outstanding success report of a row whose login succeeded. */
+  retryReport: (eventId: string) => Promise<void>;
+  /** Whether Log in all can start now. */
+  canLogInAll: boolean;
+  /** Progress of the active Log in all run, or `undefined` without one. */
+  run?: SigninInterruptRunState;
+  /** Starts Log in all; synchronous up to opening the run's window, so call it inside the click. */
+  logInAll: () => void;
+  /** Resumes a paused run; opens a replacement window inside the click when the run needs one. */
+  continueRun: () => void;
+  /** Stops the run without declining any pending event. */
+  stopRun: () => void;
+  /** Latest request to focus a row's API key field. */
+  apiKeyFocusRequest?: SigninInterruptFocusRequest;
 }
 
 interface RowState {
   status: SigninInterruptRowStatus;
   error?: SigninInterruptRowError;
   apiKey: string;
+  /** Channel the row's confirmed login must be reported on, once its report failed. */
+  confirmedChannelId?: string | null;
+  isLoginConfirmed?: boolean;
 }
 
 const DEFAULT_ROW_STATE: RowState = {
   status: SigninInterruptRowStatus.Idle,
   apiKey: '',
 };
+
+/** One toolset and credentials level a run signs in to. */
+interface BulkTarget {
+  key: string;
+  toolsetId: string;
+  credentialsLevel: ToolsetCredentialsLevel;
+  authenticationType: ToolsetAuthTypes;
+  displayName: string;
+  oauthSettings?: ToolsetOAuthSettings;
+  apiKey: string;
+}
+
+interface BulkRun {
+  token: symbol;
+  channelId: string | null | undefined;
+  targets: BulkTarget[];
+  index: number;
+  consent: boolean;
+  session?: ToolsetOAuthBatchSession;
+  /* A run logs each target's stale level out at most once. */
+  staleApplied: Set<string>;
+  confirmed: Set<string>;
+  processingIds: Set<string>;
+  lateReports: Set<Promise<void>>;
+  isLooping: boolean;
+  isPaused: boolean;
+}
+
+enum StepResultType {
+  Confirmed = 'confirmed',
+  Failed = 'failed',
+  WindowLost = 'window-lost',
+  Stopped = 'stopped',
+}
+
+interface StepResult {
+  type: StepResultType;
+  error?: SigninInterruptRowError;
+}
+
+const BULK_AUTH_TYPES = new Set<string>([
+  ToolsetAuthTypes.ApiKey,
+  ToolsetAuthTypes.OAuth,
+]);
 
 const resolveFallbackInfo = (
   event: PendingSigninEvent,
@@ -121,6 +205,9 @@ const resolveFallbackInfo = (
       )
     : resolveExternalServiceSigninRowInfo(event.serviceName, undefined);
 
+const getTargetKey = (event: PendingSigninEvent, info: SigninRowInfo): string =>
+  `${getSigninEventResourceKey(event)}::${info.credentialsLevel}`;
+
 /** Resolves pending sign-in events into dialog rows and runs their login, decline and result reporting. */
 export const useSigninInterrupt = ({
   pendingEvents,
@@ -133,6 +220,9 @@ export const useSigninInterrupt = ({
   loginExternalService,
   refetchToolsets,
   reportEvent,
+  channelId,
+  isBulkLoginEnabled = false,
+  createBatchSession,
 }: UseSigninInterruptOptions): UseSigninInterruptResult => {
   const [rowStates, setRowStates] = useState<Record<string, RowState>>({});
   const [resolvedToolsets, setResolvedToolsets] = useState<
@@ -151,9 +241,34 @@ export const useSigninInterrupt = ({
    * "Log in" click.
    */
   const [offlineUsageConsent, setOfflineUsageConsent] = useState(true);
+  const [run, setRun] = useState<SigninInterruptRunState>();
+  const [apiKeyFocusRequest, setApiKeyFocusRequest] =
+    useState<SigninInterruptFocusRequest>();
   const fetchingToolsetsRef = useRef(new Set<string>());
   const fetchingExternalServicesRef = useRef(new Set<string>());
   const autoResolvedRef = useRef(new Set<string>());
+  const runRef = useRef<BulkRun | null>(null);
+
+  /*
+   * A run outlives the render that started it, so it reads the latest props
+   * and operations through this ref instead of a captured closure.
+   */
+  const latestRef = useRef({
+    pendingEvents,
+    channelId,
+    isBulkLoginEnabled,
+    loginToolset,
+    refetchToolsets,
+    reportEvent,
+  });
+  latestRef.current = {
+    pendingEvents,
+    channelId,
+    isBulkLoginEnabled,
+    loginToolset,
+    refetchToolsets,
+    reportEvent,
+  };
 
   const getRowState = useCallback(
     (eventId: string): RowState => rowStates[eventId] ?? DEFAULT_ROW_STATE,
@@ -192,6 +307,20 @@ export const useSigninInterrupt = ({
         ...prev,
         [eventId]: { ...(prev[eventId] ?? DEFAULT_ROW_STATE), ...patch },
       }));
+    },
+    [],
+  );
+
+  const setRowsState = useCallback(
+    (eventIds: string[], patch: Partial<RowState>) => {
+      if (eventIds.length === 0) return;
+      setRowStates((prev) => {
+        const next = { ...prev };
+        for (const eventId of eventIds) {
+          next[eventId] = { ...(prev[eventId] ?? DEFAULT_ROW_STATE), ...patch };
+        }
+        return next;
+      });
     },
     [],
   );
@@ -300,16 +429,73 @@ export const useSigninInterrupt = ({
       resolveFallbackInfo(event, primaryLocale),
     [infoByResourceKey, primaryLocale],
   );
+  const getInfoRef = useRef(getInfo);
+  getInfoRef.current = getInfo;
+
+  /* Reports one event, bound to `boundChannelId` when the host tracks channels. */
+  const report = useCallback(
+    (
+      eventId: string,
+      result: ReportClientChannelDtoResultEnum,
+      boundChannelId: string | null | undefined,
+    ): Promise<unknown> =>
+      boundChannelId === undefined
+        ? latestRef.current.reportEvent(eventId, result)
+        : latestRef.current.reportEvent(eventId, result, boundChannelId),
+    [],
+  );
 
   const reportSuccessOnce = useCallback(
     async (eventId: string, displayName: string) => {
-      await reportEvent(eventId, ReportClientChannelDtoResultEnum.Success);
+      await report(
+        eventId,
+        ReportClientChannelDtoResultEnum.Success,
+        latestRef.current.channelId,
+      );
       setAnnouncement({
         kind: SigninInterruptAnnouncementKind.LoginSucceeded,
         name: displayName,
       });
     },
-    [reportEvent],
+    [report],
+  );
+
+  /*
+   * Awaits one success report per event of a confirmed login. A failed report
+   * leaves its row with a report retry that never signs in again.
+   */
+  const reportConfirmedLogin = useCallback(
+    async (
+      eventIds: string[],
+      boundChannelId: string | null | undefined,
+      displayName: string,
+    ): Promise<void> => {
+      const outcomes = await Promise.allSettled(
+        eventIds.map((eventId) =>
+          report(
+            eventId,
+            ReportClientChannelDtoResultEnum.Success,
+            boundChannelId,
+          ),
+        ),
+      );
+      const failedIds = eventIds.filter(
+        (_eventId, index) => outcomes[index].status === 'rejected',
+      );
+      setRowsState(failedIds, {
+        status: SigninInterruptRowStatus.Idle,
+        error: SigninInterruptRowError.ReportFailed,
+        isLoginConfirmed: true,
+        confirmedChannelId: boundChannelId,
+      });
+      if (failedIds.length < eventIds.length) {
+        setAnnouncement({
+          kind: SigninInterruptAnnouncementKind.LoginSucceeded,
+          name: displayName,
+        });
+      }
+    },
+    [report, setRowsState],
   );
 
   /* A resolved-to-NONE external service needs no credentials — auto-resolve it once, rather than showing a dead-end row. */
@@ -339,7 +525,11 @@ export const useSigninInterrupt = ({
         error: undefined,
       });
       try {
-        await reportEvent(eventId, ReportClientChannelDtoResultEnum.Denied);
+        await report(
+          eventId,
+          ReportClientChannelDtoResultEnum.Denied,
+          latestRef.current.channelId,
+        );
         const event = pendingEvents.find((item) => item.id === eventId);
         setAnnouncement({
           kind: SigninInterruptAnnouncementKind.Declined,
@@ -355,14 +545,8 @@ export const useSigninInterrupt = ({
         });
       }
     },
-    [reportEvent, setRowState, pendingEvents, infoByResourceKey],
+    [report, setRowState, pendingEvents, infoByResourceKey],
   );
-
-  const declineAll = useCallback(() => {
-    for (const event of pendingEvents) {
-      void decline(event.id);
-    }
-  }, [pendingEvents, decline]);
 
   const resolveSiblingIds = useCallback(
     (event: PendingSigninEvent, info: SigninRowInfo): string[] =>
@@ -381,22 +565,19 @@ export const useSigninInterrupt = ({
   );
 
   const finishLogin = useCallback(
-    async (event: PendingSigninEvent, info: SigninRowInfo) => {
+    async (
+      event: PendingSigninEvent,
+      info: SigninRowInfo,
+      boundChannelId: string | null | undefined,
+    ) => {
       const siblingIds = resolveSiblingIds(event, info);
-      try {
-        await reportSuccessOnce(event.id, info.displayName);
-      } catch {
-        setRowState(event.id, {
-          status: SigninInterruptRowStatus.Idle,
-          error: SigninInterruptRowError.LoginFailed,
-        });
-        return;
-      }
-      for (const siblingId of siblingIds) {
-        void reportEvent(siblingId, ReportClientChannelDtoResultEnum.Success);
-      }
+      await reportConfirmedLogin(
+        [event.id, ...siblingIds],
+        boundChannelId,
+        info.displayName,
+      );
     },
-    [resolveSiblingIds, reportSuccessOnce, reportEvent, setRowState],
+    [resolveSiblingIds, reportConfirmedLogin],
   );
 
   const failRow = useCallback(
@@ -411,6 +592,7 @@ export const useSigninInterrupt = ({
       event: PendingToolsetSigninEvent,
       info: SigninRowInfo,
       apiKey: string,
+      boundChannelId: string | null | undefined,
     ): Promise<void> => {
       const outcome = await loginToolset({
         toolsetId: event.toolsetId,
@@ -425,7 +607,7 @@ export const useSigninInterrupt = ({
       switch (outcome.type) {
         case ToolsetLoginOutcomeType.Success:
           await refetchToolsets();
-          await finishLogin(event, info);
+          await finishLogin(event, info, boundChannelId);
           return;
         case ToolsetLoginOutcomeType.PopupBlocked:
           failRow(event.id, SigninInterruptRowError.PopupBlocked);
@@ -445,6 +627,7 @@ export const useSigninInterrupt = ({
       event: PendingExternalServiceSigninEvent,
       info: SigninRowInfo,
       apiKey: string,
+      boundChannelId: string | null | undefined,
     ): Promise<void> => {
       const outcome = await loginExternalService({
         appId: event.appId,
@@ -460,7 +643,7 @@ export const useSigninInterrupt = ({
       });
       switch (outcome.type) {
         case ExternalServiceLoginOutcomeType.Success:
-          await finishLogin(event, info);
+          await finishLogin(event, info, boundChannelId);
           return;
         case ExternalServiceLoginOutcomeType.AdminConsentRequired:
           failRow(event.id, SigninInterruptRowError.AdminConsentRequired);
@@ -483,10 +666,12 @@ export const useSigninInterrupt = ({
 
   const login = useCallback(
     (eventId: string) => {
+      if (runRef.current) return;
       const event = pendingEvents.find((item) => item.id === eventId);
       if (!event) return;
       const info = getInfo(event);
       const { apiKey } = getRowState(eventId);
+      const boundChannelId = latestRef.current.channelId;
       /*
        * Must stay synchronous up to the login call for the OAuth popup-open
        * to remain inside the click's call stack — no `await` before it.
@@ -496,9 +681,9 @@ export const useSigninInterrupt = ({
         error: undefined,
       });
       if (event.kind === PendingSigninEventKind.Toolset) {
-        void runToolsetLogin(event, info, apiKey);
+        void runToolsetLogin(event, info, apiKey, boundChannelId);
       } else {
-        void runExternalServiceLogin(event, info, apiKey);
+        void runExternalServiceLogin(event, info, apiKey, boundChannelId);
       }
     },
     [
@@ -511,11 +696,463 @@ export const useSigninInterrupt = ({
     ],
   );
 
+  const retryReport = useCallback(
+    async (eventId: string) => {
+      const state = rowStates[eventId];
+      if (!state?.isLoginConfirmed) return;
+      const event = pendingEvents.find((item) => item.id === eventId);
+      setRowState(eventId, {
+        status: SigninInterruptRowStatus.Processing,
+        error: undefined,
+      });
+      try {
+        await report(
+          eventId,
+          ReportClientChannelDtoResultEnum.Success,
+          state.confirmedChannelId,
+        );
+        setAnnouncement({
+          kind: SigninInterruptAnnouncementKind.LoginSucceeded,
+          name: event ? getInfo(event).displayName : '',
+        });
+      } catch {
+        setRowState(eventId, {
+          status: SigninInterruptRowStatus.Idle,
+          error: SigninInterruptRowError.ReportFailed,
+        });
+      }
+    },
+    [rowStates, pendingEvents, setRowState, report, getInfo],
+  );
+
+  /* ---- Log in all ---- */
+
+  const getLiveEventIds = useCallback(
+    (target: BulkTarget): string[] =>
+      latestRef.current.pendingEvents
+        .filter(
+          (event) =>
+            event.kind === PendingSigninEventKind.Toolset &&
+            getTargetKey(event, getInfoRef.current(event)) === target.key,
+        )
+        .map((event) => event.id),
+    [],
+  );
+
+  const publishRun = useCallback(
+    (activeRun: BulkRun, phase: SigninInterruptRunPhase) => {
+      const target = activeRun.targets[activeRun.index];
+      if (!target) return;
+      setRun({
+        phase,
+        name: target.displayName,
+        position: activeRun.index + 1,
+        total: activeRun.targets.length,
+        eventId: getLiveEventIds(target)[0],
+      });
+    },
+    [getLiveEventIds],
+  );
+
+  const releaseProcessingRows = useCallback((activeRun: BulkRun) => {
+    const ids = Array.from(activeRun.processingIds);
+    activeRun.processingIds.clear();
+    setRowStates((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const id of ids) {
+        if (next[id]?.status === SigninInterruptRowStatus.Processing) {
+          next[id] = { ...next[id], status: SigninInterruptRowStatus.Idle };
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, []);
+
+  const endRun = useCallback(() => {
+    const activeRun = runRef.current;
+    if (!activeRun) return;
+    runRef.current = null;
+    activeRun.session?.close();
+    releaseProcessingRows(activeRun);
+    setRun(undefined);
+  }, [releaseProcessingRows]);
+
+  const reportTarget = useCallback(
+    async (activeRun: BulkRun, target: BulkTarget) => {
+      await latestRef.current.refetchToolsets();
+      await reportConfirmedLogin(
+        getLiveEventIds(target),
+        activeRun.channelId,
+        target.displayName,
+      );
+    },
+    [getLiveEventIds, reportConfirmedLogin],
+  );
+
+  const runTargetLogin = useCallback(
+    async (activeRun: BulkRun, target: BulkTarget): Promise<StepResult> => {
+      const isOAuth = target.authenticationType === ToolsetAuthTypes.OAuth;
+      if (isOAuth && !activeRun.session) {
+        return { type: StepResultType.WindowLost };
+      }
+      const forceStale = !activeRun.staleApplied.has(target.key);
+      activeRun.staleApplied.add(target.key);
+      const outcome = await latestRef.current.loginToolset({
+        toolsetId: target.toolsetId,
+        credentialsLevel: target.credentialsLevel,
+        authenticationType: target.authenticationType,
+        apiKey: target.apiKey,
+        oauthSettings: target.oauthSettings,
+        forceStale,
+        offlineUsageConsent: activeRun.consent,
+        batchSession: isOAuth ? activeRun.session : undefined,
+      });
+      switch (outcome.type) {
+        case ToolsetLoginOutcomeType.Success:
+          return { type: StepResultType.Confirmed };
+        case ToolsetLoginOutcomeType.Failure:
+          return {
+            type: StepResultType.Failed,
+            error: SigninInterruptRowError.LoginFailed,
+          };
+        case ToolsetLoginOutcomeType.PopupBlocked:
+        case ToolsetLoginOutcomeType.WindowLost:
+          return { type: StepResultType.WindowLost };
+        default:
+          return { type: StepResultType.Stopped };
+      }
+    },
+    [],
+  );
+
+  const runLoop = useCallback(
+    async (token: symbol): Promise<void> => {
+      const activeRun = runRef.current;
+      if (!activeRun || activeRun.token !== token || activeRun.isLooping) {
+        return;
+      }
+      const isActive = () => runRef.current?.token === token;
+      activeRun.isLooping = true;
+      activeRun.isPaused = false;
+      try {
+        while (isActive()) {
+          if (
+            !latestRef.current.isBulkLoginEnabled ||
+            latestRef.current.channelId !== activeRun.channelId
+          ) {
+            endRun();
+            return;
+          }
+          /* A late confirmation finishes before the run picks its next target. */
+          await Promise.all(activeRun.lateReports);
+          if (!isActive()) return;
+
+          let target = activeRun.targets[activeRun.index];
+          while (
+            target &&
+            (activeRun.confirmed.has(target.key) ||
+              getLiveEventIds(target).length === 0)
+          ) {
+            activeRun.index += 1;
+            target = activeRun.targets[activeRun.index];
+          }
+          if (!target) {
+            endRun();
+            return;
+          }
+
+          publishRun(activeRun, SigninInterruptRunPhase.Running);
+          activeRun.session?.showProgress({
+            name: target.displayName,
+            position: activeRun.index + 1,
+            total: activeRun.targets.length,
+          });
+          const stepIds = getLiveEventIds(target);
+          for (const id of stepIds) activeRun.processingIds.add(id);
+          setRowsState(stepIds, {
+            status: SigninInterruptRowStatus.Processing,
+            error: undefined,
+          });
+
+          const result = await runTargetLogin(activeRun, target);
+          if (!isActive()) return;
+
+          switch (result.type) {
+            case StepResultType.Confirmed:
+              if (!activeRun.confirmed.has(target.key)) {
+                activeRun.confirmed.add(target.key);
+                await reportTarget(activeRun, target);
+              }
+              activeRun.processingIds.clear();
+              activeRun.index += 1;
+              break;
+            case StepResultType.Failed:
+              releaseProcessingRows(activeRun);
+              setRowsState(getLiveEventIds(target), { error: result.error });
+              activeRun.index += 1;
+              break;
+            case StepResultType.WindowLost:
+              releaseProcessingRows(activeRun);
+              activeRun.isPaused = true;
+              publishRun(activeRun, SigninInterruptRunPhase.Paused);
+              return;
+            default:
+              return;
+          }
+        }
+      } finally {
+        activeRun.isLooping = false;
+      }
+    },
+    [
+      endRun,
+      getLiveEventIds,
+      publishRun,
+      releaseProcessingRows,
+      reportTarget,
+      runTargetLogin,
+      setRowsState,
+    ],
+  );
+
+  const resumeIfPaused = useCallback(
+    (token: symbol) => {
+      const activeRun = runRef.current;
+      if (!activeRun || activeRun.token !== token || !activeRun.isPaused) {
+        return;
+      }
+      if (activeRun.lateReports.size > 0) return;
+      void runLoop(token);
+    },
+    [runLoop],
+  );
+
+  const handleLateSuccess = useCallback(
+    (
+      token: symbol,
+      { toolsetId, credentialsLevel }: ToolsetOAuthBatchLateSuccess,
+    ) => {
+      const activeRun = runRef.current;
+      if (!activeRun || activeRun.token !== token) return;
+      const target = activeRun.targets.find(
+        (item) =>
+          item.toolsetId === toolsetId &&
+          item.credentialsLevel === credentialsLevel,
+      );
+      if (!target || activeRun.confirmed.has(target.key)) return;
+      activeRun.confirmed.add(target.key);
+      const pending = reportTarget(activeRun, target);
+      activeRun.lateReports.add(pending);
+      void pending.finally(() => {
+        activeRun.lateReports.delete(pending);
+        if (activeRun.session?.hasWindow()) resumeIfPaused(token);
+      });
+    },
+    [reportTarget, resumeIfPaused],
+  );
+
+  const toolsetTargetEvents = useMemo(
+    () =>
+      pendingEvents.filter(
+        (event): event is PendingToolsetSigninEvent =>
+          event.kind === PendingSigninEventKind.Toolset,
+      ),
+    [pendingEvents],
+  );
+
+  const canLogInAll = useMemo(() => {
+    if (!isBulkLoginEnabled || run) return false;
+    if (
+      pendingEvents.some(
+        (event) =>
+          getRowState(event.id).status === SigninInterruptRowStatus.Processing,
+      )
+    ) {
+      return false;
+    }
+    const keys = new Set<string>();
+    for (const event of toolsetTargetEvents) {
+      const info = getInfo(event);
+      /* Unresolved metadata leaves the target's authentication unknown. */
+      if (info.authenticationType == null) return false;
+      if (BULK_AUTH_TYPES.has(info.authenticationType)) {
+        keys.add(getTargetKey(event, info));
+      }
+    }
+    return keys.size >= 2;
+  }, [
+    isBulkLoginEnabled,
+    run,
+    pendingEvents,
+    getRowState,
+    toolsetTargetEvents,
+    getInfo,
+  ]);
+
+  const logInAll = useCallback(() => {
+    if (!canLogInAll || runRef.current) return;
+
+    const targetsByKey = new Map<string, BulkTarget>();
+    const firstIdByKey = new Map<string, string>();
+    for (const event of toolsetTargetEvents) {
+      const info = getInfo(event);
+      if (!BULK_AUTH_TYPES.has(info.authenticationType ?? '')) continue;
+      const key = getTargetKey(event, info);
+      const typedKey = getRowState(event.id).apiKey.trim();
+      const existing = targetsByKey.get(key);
+      if (existing) {
+        if (!existing.apiKey && typedKey) existing.apiKey = typedKey;
+        continue;
+      }
+      firstIdByKey.set(key, event.id);
+      targetsByKey.set(key, {
+        key,
+        toolsetId: event.toolsetId,
+        credentialsLevel: info.credentialsLevel as ToolsetCredentialsLevel,
+        authenticationType:
+          info.authenticationType === ExternalServiceAuthType.OAuth
+            ? ToolsetAuthTypes.OAuth
+            : ToolsetAuthTypes.ApiKey,
+        displayName: info.displayName,
+        oauthSettings: info.oauthSettings,
+        apiKey: typedKey,
+      });
+    }
+    const targets = Array.from(targetsByKey.values());
+
+    const missingKey = targets.find(
+      (target) =>
+        target.authenticationType === ToolsetAuthTypes.ApiKey && !target.apiKey,
+    );
+    if (missingKey) {
+      const eventId = firstIdByKey.get(missingKey.key) ?? '';
+      setRowState(eventId, { error: SigninInterruptRowError.ApiKeyRequired });
+      setApiKeyFocusRequest((previous) => ({
+        eventId,
+        requestId: (previous?.requestId ?? 0) + 1,
+      }));
+      return;
+    }
+
+    const ordered = [
+      ...targets.filter(
+        (target) => target.authenticationType === ToolsetAuthTypes.ApiKey,
+      ),
+      ...targets.filter(
+        (target) => target.authenticationType === ToolsetAuthTypes.OAuth,
+      ),
+    ];
+    const token = Symbol('signin-run');
+    const hasOAuth = ordered.some(
+      (target) => target.authenticationType === ToolsetAuthTypes.OAuth,
+    );
+    /* Opened before anything awaits, so the browser treats it as part of the click. */
+    const session =
+      hasOAuth && createBatchSession
+        ? createBatchSession({
+            onLateSuccess: (result) => handleLateSuccess(token, result),
+            onWindowAvailable: () => resumeIfPaused(token),
+          })
+        : undefined;
+    session?.openWindow();
+
+    runRef.current = {
+      token,
+      channelId: latestRef.current.channelId,
+      targets: ordered,
+      index: 0,
+      consent: offlineUsageConsent,
+      session,
+      staleApplied: new Set(),
+      confirmed: new Set(),
+      processingIds: new Set(),
+      lateReports: new Set(),
+      isLooping: false,
+      isPaused: false,
+    };
+    publishRun(runRef.current, SigninInterruptRunPhase.Running);
+    void runLoop(token);
+  }, [
+    canLogInAll,
+    toolsetTargetEvents,
+    getInfo,
+    getRowState,
+    setRowState,
+    createBatchSession,
+    handleLateSuccess,
+    resumeIfPaused,
+    offlineUsageConsent,
+    publishRun,
+    runLoop,
+  ]);
+
+  const continueRun = useCallback(() => {
+    const activeRun = runRef.current;
+    if (!activeRun?.isPaused || activeRun.isLooping) return;
+    const needsWindow = activeRun.targets
+      .slice(activeRun.index)
+      .some(
+        (target) =>
+          target.authenticationType === ToolsetAuthTypes.OAuth &&
+          !activeRun.confirmed.has(target.key) &&
+          getLiveEventIds(target).length > 0,
+      );
+    if (needsWindow && activeRun.session && !activeRun.session.hasWindow()) {
+      /* Opened inside the Continue click, before anything awaits. */
+      if (!activeRun.session.openWindow()) {
+        const target = activeRun.targets[activeRun.index];
+        if (target) {
+          setRowsState(getLiveEventIds(target), {
+            error: SigninInterruptRowError.PopupBlocked,
+          });
+        }
+        return;
+      }
+    }
+    void runLoop(activeRun.token);
+  }, [getLiveEventIds, runLoop, setRowsState]);
+
+  const stopRun = useCallback(() => {
+    endRun();
+  }, [endRun]);
+
+  const declineAll = useCallback(() => {
+    endRun();
+    for (const event of pendingEvents) {
+      void decline(event.id);
+    }
+  }, [endRun, pendingEvents, decline]);
+
+  /* Losing eligibility or the channel stops the run; so does unmounting. */
+  useEffect(() => {
+    const activeRun = runRef.current;
+    if (
+      activeRun &&
+      (!isBulkLoginEnabled || channelId !== activeRun.channelId)
+    ) {
+      endRun();
+    }
+  }, [isBulkLoginEnabled, channelId, endRun]);
+
+  useEffect(
+    () => () => {
+      const activeRun = runRef.current;
+      runRef.current = null;
+      activeRun?.session?.close();
+    },
+    [],
+  );
+
+  const isRunActive = run != null;
   const rows = useMemo(
     (): SigninInterruptRow[] =>
       pendingEvents.map((event) => {
         const info = getInfo(event);
-        const { status, error, apiKey } = getRowState(event.id);
+        const { status, error, apiKey, isLoginConfirmed } = getRowState(
+          event.id,
+        );
         const requiresApiKey =
           info.authenticationType === ExternalServiceAuthType.ApiKey;
         return {
@@ -531,9 +1168,13 @@ export const useSigninInterrupt = ({
           isDialNative:
             info.authenticationType === ExternalServiceAuthType.DialNative,
           canSubmitLogin: !requiresApiKey || apiKey.trim().length > 0,
+          isLoginDisabled: isRunActive,
+          isReportRetry:
+            isLoginConfirmed === true &&
+            error === SigninInterruptRowError.ReportFailed,
         };
       }),
-    [pendingEvents, getInfo, getRowState],
+    [pendingEvents, getInfo, getRowState, isRunActive],
   );
 
   const isOfflineUsageConsentShown = useMemo(
@@ -560,5 +1201,12 @@ export const useSigninInterrupt = ({
     login,
     decline,
     declineAll,
+    retryReport,
+    canLogInAll,
+    run,
+    logInAll,
+    continueRun,
+    stopRun,
+    apiKeyFocusRequest,
   };
 };

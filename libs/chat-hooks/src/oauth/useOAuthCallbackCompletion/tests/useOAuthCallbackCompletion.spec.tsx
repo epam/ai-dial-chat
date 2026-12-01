@@ -1,16 +1,19 @@
 import { encodeJsonToBase64 } from '@epam/ai-dial-chat-shared';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import type { FC } from 'react';
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getToolsetOAuthBatchChannelName } from '../../batch-channel';
 import { getToolsetOAuthChannelName } from '../../handshake';
 import type {
+  ToolsetOAuthBatchMessage,
   ToolsetOAuthChannelMessage,
   ToolsetRedirectState,
 } from '../../models';
 import {
   TOOLSET_REDIRECT_STATE_KEY,
   ToolsetCredentialsLevel,
+  ToolsetOAuthBatchMessageType,
   ToolsetOAuthCallbackQuery,
   ToolsetOAuthChannelControlType,
   ToolsetOAuthFailureReason,
@@ -52,16 +55,22 @@ const Harness: FC<HarnessProps> = ({
   search,
   callbackPath = CALLBACK_PATH,
 }) => {
-  const { isInProgress, failureReason } = useOAuthCallbackCompletion({
-    searchParams: new URLSearchParams(search),
-    callbackPath,
-    exchange,
-  });
+  const { isInProgress, failureReason, batchWindow, isBatchWindow } =
+    useOAuthCallbackCompletion({
+      searchParams: new URLSearchParams(search),
+      callbackPath,
+      exchange,
+    });
 
   return (
     <div>
       <span>{isInProgress ? 'in-progress' : 'settled'}</span>
       <span>{failureReason ?? 'no-failure'}</span>
+      <span>{`batch:${batchWindow?.phase ?? 'none'}`}</span>
+      <span>{isBatchWindow ? 'run-window' : 'single-window'}</span>
+      {batchWindow?.progress && (
+        <span>{`next:${batchWindow.progress.name} ${batchWindow.progress.position}/${batchWindow.progress.total}`}</span>
+      )}
     </div>
   );
 };
@@ -410,6 +419,173 @@ describe('useOAuthCallbackCompletion', () => {
       expect(
         await screen.findByText(ToolsetOAuthFailureReason.LoginRequestFailed),
       ).toBeTruthy();
+    });
+
+    it('reports no bulk sign-in window outside a run', async () => {
+      setRedirectState({ toolsetId: TOOLSET_ID, state: 'flow-18' });
+      const reported = listenForResult('flow-18');
+      renderCompletion('?code=test-code&state=flow-18');
+
+      await reported;
+
+      expect(await screen.findByText('batch:none')).toBeTruthy();
+    });
+  });
+
+  describe('bulk sign-in window', () => {
+    /** The run's end of its window channel, recording what the window sends. */
+    const listenOnRun = (runId: string) => {
+      const received: ToolsetOAuthBatchMessage[] = [];
+      const channel = new BroadcastChannel(
+        getToolsetOAuthBatchChannelName(runId),
+      );
+      channel.onmessage = (event: MessageEvent<ToolsetOAuthBatchMessage>) => {
+        received.push(event.data);
+      };
+      return {
+        received,
+        post: (message: ToolsetOAuthBatchMessage) =>
+          channel.postMessage(message),
+        /* Ends the window's waiting loop, then this end. */
+        close: () => {
+          channel.postMessage({
+            type: ToolsetOAuthBatchMessageType.Close,
+            runId,
+          });
+          setTimeout(() => channel.close(), 10);
+        },
+      };
+    };
+
+    const batchSearch = (runId: string, windowId: string) =>
+      `?${ToolsetOAuthCallbackQuery.BatchRun}=${runId}&${ToolsetOAuthCallbackQuery.BatchWindow}=${windowId}`;
+
+    it('knows from the first render whether the window belongs to a run', () => {
+      setRedirectState({
+        toolsetId: TOOLSET_ID,
+        state: 'flow-b0',
+        batch: { runId: 'run-0', windowId: 'window-0', stepId: 1 },
+      });
+      const { unmount } = renderCompletion('?code=test-code&state=flow-b0');
+      expect(screen.getByText('run-window')).toBeTruthy();
+      unmount();
+
+      sessionStorage.clear();
+      renderCompletion('?code=test-code&state=flow-b0');
+      expect(screen.getByText('single-window')).toBeTruthy();
+    });
+
+    it('waits for its run without an exchange when opened for a run, shows progress and closes on request', async () => {
+      const run = listenOnRun('run-1');
+      renderCompletion(batchSearch('run-1', 'window-1'));
+
+      await waitFor(() =>
+        expect(run.received).toContainEqual({
+          type: ToolsetOAuthBatchMessageType.Ready,
+          runId: 'run-1',
+          windowId: 'window-1',
+          lastStepId: 0,
+        }),
+      );
+      expect(screen.getByText('batch:waiting')).toBeTruthy();
+      expect(screen.getByText('settled')).toBeTruthy();
+      expect(exchange).not.toHaveBeenCalled();
+
+      run.post({
+        type: ToolsetOAuthBatchMessageType.Progress,
+        runId: 'run-1',
+        windowId: 'window-1',
+        progress: { name: 'Jira', position: 1, total: 2 },
+      });
+      expect(await screen.findByText('next:Jira 1/2')).toBeTruthy();
+
+      run.close();
+      await waitFor(() => expect(mockClose).toHaveBeenCalledOnce());
+    });
+
+    it('reports a run step result and then waits for the next step instead of closing', async () => {
+      const run = listenOnRun('run-2');
+      setRedirectState({
+        toolsetId: TOOLSET_ID,
+        state: 'flow-b1',
+        batch: { runId: 'run-2', windowId: 'window-2', stepId: 3 },
+      });
+      const reported = listenForResult('flow-b1');
+      renderCompletion('?code=test-code&state=flow-b1');
+
+      await expect(reported).resolves.toMatchObject({
+        type: ToolsetOAuthResultType.Success,
+      });
+      await waitFor(() =>
+        expect(run.received).toContainEqual({
+          type: ToolsetOAuthBatchMessageType.Ready,
+          runId: 'run-2',
+          windowId: 'window-2',
+          lastStepId: 3,
+        }),
+      );
+      expect(screen.getByText('batch:waiting')).toBeTruthy();
+      expect(mockClose).not.toHaveBeenCalled();
+      expect(mockReplaceState).toHaveBeenLastCalledWith(
+        {},
+        document.title,
+        `${window.location.pathname}${batchSearch('run-2', 'window-2')}`,
+      );
+
+      run.close();
+      await waitFor(() => expect(mockClose).toHaveBeenCalledOnce());
+    });
+
+    it('shows the run, not the failure, after a failed run step', async () => {
+      exchange.mockResolvedValue(ToolsetOAuthFailureReason.LoginRequestFailed);
+      const run = listenOnRun('run-3');
+      setRedirectState({
+        toolsetId: TOOLSET_ID,
+        state: 'flow-b2',
+        batch: { runId: 'run-3', windowId: 'window-3', stepId: 1 },
+      });
+      const reported = listenForResult('flow-b2');
+      renderCompletion('?code=test-code&state=flow-b2');
+
+      await expect(reported).resolves.toEqual({
+        type: ToolsetOAuthResultType.Failure,
+        reason: ToolsetOAuthFailureReason.LoginRequestFailed,
+      });
+      await waitFor(() =>
+        expect(run.received).toContainEqual(
+          expect.objectContaining({
+            type: ToolsetOAuthBatchMessageType.Ready,
+            lastStepId: 1,
+          }),
+        ),
+      );
+      expect(screen.getByText('batch:waiting')).toBeTruthy();
+
+      run.close();
+      await waitFor(() => expect(mockClose).toHaveBeenCalledOnce());
+    });
+
+    it('goes idle when the run never acknowledges a step result', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        setRedirectState({
+          toolsetId: TOOLSET_ID,
+          state: 'flow-b3',
+          batch: { runId: 'run-4', windowId: 'window-4', stepId: 1 },
+        });
+        renderCompletion('?code=test-code&state=flow-b3');
+        await waitFor(() => expect(exchange).toHaveBeenCalledOnce());
+        await screen.findByText('batch:waiting');
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(60 * 1000);
+        });
+
+        expect(screen.getByText('batch:idle')).toBeTruthy();
+        expect(mockClose).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

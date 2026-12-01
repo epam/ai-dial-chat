@@ -2,6 +2,7 @@ import type { DialToolsetDto } from '@epam/ai-dial-chat-api-client';
 import { ResponseError } from '@epam/ai-dial-chat-api-client';
 import {
   ToolsetAuthTypes,
+  ToolsetOAuthBatchWindowPhase,
   ToolsetOAuthFailureReason,
   WithLogin,
 } from '@epam/ai-dial-chat-hooks';
@@ -14,6 +15,7 @@ import {
   extractToolsetApiErrorMessage,
   fetchToolsetAuthSettings,
   formToToolsetBody,
+  getToolsetOAuthBatchWindowMessageKey,
   getToolsetOAuthFailureMessageKey,
   toolsetDtoToForm,
 } from '../toolsets';
@@ -582,5 +584,30 @@ describe('getToolsetOAuthFailureMessageKey', () => {
     ],
   ])('maps %s to its translation key', (reason, key) => {
     expect(getToolsetOAuthFailureMessageKey(reason)).toBe(key);
+  });
+});
+
+describe('getToolsetOAuthBatchWindowMessageKey', () => {
+  it.each([
+    [
+      { phase: ToolsetOAuthBatchWindowPhase.Waiting },
+      ToolsetSigninI18nKeys.CallbackQueueWaiting,
+    ],
+    [
+      {
+        phase: ToolsetOAuthBatchWindowPhase.Waiting,
+        progress: { name: 'Jira', position: 1, total: 2 },
+      },
+      ToolsetSigninI18nKeys.CallbackQueueProgress,
+    ],
+    [
+      {
+        phase: ToolsetOAuthBatchWindowPhase.Idle,
+        progress: { name: 'Jira', position: 1, total: 2 },
+      },
+      ToolsetSigninI18nKeys.CallbackQueueIdle,
+    ],
+  ])('maps the window state %o to its translation key', (state, key) => {
+    expect(getToolsetOAuthBatchWindowMessageKey(state)).toBe(key);
   });
 });

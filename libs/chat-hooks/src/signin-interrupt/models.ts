@@ -9,6 +9,7 @@ import type {
   SigninInterruptAnnouncementKind,
   SigninInterruptRowError,
   SigninInterruptRowStatus,
+  SigninInterruptRunPhase,
 } from './types';
 
 /** Display and login metadata resolved for the resource behind a pending sign-in event. */
@@ -47,6 +48,32 @@ export interface SigninInterruptRow {
   isDialNative: boolean;
   /** Whether `Log in` can be submitted: always, except an API-key row with a blank key. */
   canSubmitLogin: boolean;
+  /** Whether `Log in` is unavailable because a Log in all run owns the window. */
+  isLoginDisabled: boolean;
+  /** Whether the row's login succeeded and only its report is outstanding, so the row offers a report retry. */
+  isReportRetry: boolean;
+}
+
+/** Progress of a running Log in all run. */
+export interface SigninInterruptRunState {
+  /** Whether a step runs or the run waits for Continue. */
+  phase: SigninInterruptRunPhase;
+  /** Display name of the current target. */
+  name: string;
+  /** One-based position of the current target in the run. */
+  position: number;
+  /** Number of targets in the run. */
+  total: number;
+  /** Id of the first pending event of the current target, when it still has one. */
+  eventId?: string;
+}
+
+/** Request to move focus to a row's API key field; a new `requestId` repeats the request. */
+export interface SigninInterruptFocusRequest {
+  /** Event id of the row whose key field takes focus. */
+  eventId: string;
+  /** Increases with every request. */
+  requestId: number;
 }
 
 /** Status a sign-in interrupt announces after resolving an event. */
