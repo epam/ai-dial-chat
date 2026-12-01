@@ -121,7 +121,7 @@ export const makeService = () => {
     deploymentsDetailsService,
   } = makeDeps();
   const toolsetsListing = makeToolsetsListing();
-  const { service } = createApplicationsService(
+  const { service, resources } = createApplicationsService(
     dialClient,
     cacheManager,
     deploymentsService,
@@ -130,6 +130,7 @@ export const makeService = () => {
   );
   return {
     service,
+    resources,
     cacheManager,
     deploymentsService,
     deploymentsDetailsService,
@@ -172,7 +173,7 @@ export const makeIntegrationDeps = () => {
     cacheManager as never,
     { get: vi.fn() } as never,
   );
-  const { service: applicationsService } = createApplicationsService(
+  const { service: applicationsService, resources } = createApplicationsService(
     dialClient,
     cacheManager,
     deploymentsService,
@@ -180,7 +181,13 @@ export const makeIntegrationDeps = () => {
     makeIdentity(deploymentsService),
   );
 
-  return { sdkClient, applicationsService, deploymentsDetailsService, store };
+  return {
+    sdkClient,
+    applicationsService,
+    resources,
+    deploymentsDetailsService,
+    store,
+  };
 };
 
 export const client = (service: ApplicationsService) =>

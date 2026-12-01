@@ -1,9 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ApplicationSchemasService } from '../application-schemas/application-schemas.service';
-import {
-  ApplicationsService,
-  type DialApplication,
-} from '../applications/applications.service';
+import { ApplicationResourceService } from '../applications/application-resource.service';
+import type { DialApplication } from '../applications/types/dial-application';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import { parseDialApplicationResource } from '../common/utils/dial-application-resource';
 import {
@@ -148,7 +146,7 @@ export class ApplicationPublishPreparationService {
     private readonly dialClient: DialClientService,
     private readonly dependenciesService: PublishDependenciesService,
     private readonly copyService: ApplicationPublishCopyService,
-    private readonly applicationsService: ApplicationsService,
+    private readonly applicationsService: ApplicationResourceService,
     private readonly schemasService: ApplicationSchemasService,
   ) {}
 

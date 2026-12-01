@@ -16,6 +16,6 @@ import { ApplicationsService } from './applications.service';
     ApplicationVersionService,
     ApplicationsWriteService,
   ],
-  exports: [ApplicationsService],
+  exports: [ApplicationsService, ApplicationResourceService],
 })
 export class ApplicationsModule {}

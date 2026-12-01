@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
-import { ApplicationsService } from '../applications/applications.service';
-import type { DialApplication } from '../applications/applications.service';
+import { ApplicationResourceService } from '../applications/application-resource.service';
+import type { DialApplication } from '../applications/types/dial-application';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import type { DialApplicationResource } from '../common/utils/dial-application-resource';
 import {
@@ -58,7 +58,7 @@ export class ApplicationPublishCopyService {
 
   constructor(
     private readonly dialClient: DialClientService,
-    private readonly applicationsService: ApplicationsService,
+    private readonly applicationsService: ApplicationResourceService,
   ) {}
 
   /**

@@ -91,19 +91,19 @@ Baseline on `origin/development` (3619a1e82): `src/applications/tests` plus the 
 
 ## 6. Slice 6 — publish domain injects `ApplicationResourceService` (after B18)
 
-- [ ] 6.1 Before starting, check that `refactor/split-publish-service` has merged into `origin/development`. Rebase onto it, or onto that branch, if it has not. Run `openspec list` for other active changes that touch `apps/chat-api/src/publish/`.
-- [ ] 6.2 Change the injected type from `ApplicationsService` to `ApplicationResourceService` in these three files. Keep the field name `applicationsService` so no call line changes. Import `DialApplication` from `../applications/types/dial-application`.
+- [x] 6.1 Before starting, check that `refactor/split-publish-service` has merged into `origin/development`. Rebase onto it, or onto that branch, if it has not. Run `openspec list` for other active changes that touch `apps/chat-api/src/publish/`.
+- [x] 6.2 Change the injected type from `ApplicationsService` to `ApplicationResourceService` in these three files. Keep the field name `applicationsService` so no call line changes. Import `DialApplication` from `../applications/types/dial-application`.
   - `apps/chat-api/src/publish/org-unit-copy.service.ts`
   - `apps/chat-api/src/publish/application-publish-preparation.service.ts`
   - `apps/chat-api/src/publish/application-publish-copy.service.ts`
-- [ ] 6.3 Change the `as unknown as ApplicationsService` casts and their type imports in these specs. The mock objects do not change.
+- [x] 6.3 Change the `as unknown as ApplicationsService` casts and their type imports in these specs. The mock objects do not change.
   - `apps/chat-api/src/publish/tests/application-publish-copy.service.spec.ts`
   - `apps/chat-api/src/publish/tests/application-publish-preparation.service.spec.ts` (two casts)
   - `apps/chat-api/src/publish/tests/org-unit-copy.service.spec.ts`
   - `apps/chat-api/src/publish/tests/dependencies/org-unit-copy-contract.spec.ts`
-- [ ] 6.4 Add `ApplicationResourceService` to `exports` in `applications.module.ts`. Remove the four resource bindings and the `DialApplication` re-export from the facade. In `tests/application-resource.service.spec.ts`, change the receiver of `resolveOwnApplication` and `invalidateAfterWrite` from the facade to `resources`, taken from `makeService()` or `makeIntegrationDeps()`. This is the only edit in that file.
-- [ ] 6.5 Verification: run the standard checks on `src/applications/tests` and the four publish specs from 6.3. Confirm with `grep -rn "ApplicationsService" apps/chat-api/src/publish` that no publish file references the facade any more.
-- [ ] 6.6 Commit: `refactor(chat-api): inject the application resource service into the publish domain`.
+- [x] 6.4 Add `ApplicationResourceService` to `exports` in `applications.module.ts`. Remove the four resource bindings and the `DialApplication` re-export from the facade. In `tests/application-resource.service.spec.ts`, change the receiver of `resolveOwnApplication` and `invalidateAfterWrite` from the facade to `resources`, taken from `makeService()` or `makeIntegrationDeps()`. This is the only edit in that file.
+- [x] 6.5 Verification: run the standard checks on `src/applications/tests` and the four publish specs from 6.3. Confirm with `grep -rn "ApplicationsService" apps/chat-api/src/publish` that no publish file references the facade any more.
+- [x] 6.6 Commit: `refactor(chat-api): inject the application resource service into the publish domain`.
 
 ## 7. Close-out
 

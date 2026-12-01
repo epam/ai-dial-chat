@@ -21,8 +21,6 @@ import { ApplicationVersionService } from './application-version.service';
 import { ApplicationsWriteService } from './applications-write.service';
 import type { ApplicationsResponseDto } from './dto/application.dto';
 
-export type { DialApplication } from './types/dial-application';
-
 /*
  * Thin facade for ApplicationsController. It serves the two reads itself
  * and delegates every other public method to exactly one applications
@@ -52,19 +50,6 @@ export class ApplicationsService {
   );
   commitApplicationVersion = this.versions.commitApplicationVersion.bind(
     this.versions,
-  );
-
-  /*
-   * Kept for the publish domain, which still injects this service to reach
-   * the resource primitives (design D4 of split-applications-service).
-   */
-  resolveOwnApplication = this.resources.resolveOwnApplication.bind(
-    this.resources,
-  );
-  readApplication = this.resources.readApplication.bind(this.resources);
-  writeApplication = this.resources.writeApplication.bind(this.resources);
-  invalidateAfterWrite = this.resources.invalidateAfterWrite.bind(
-    this.resources,
   );
 
   async listApplications(

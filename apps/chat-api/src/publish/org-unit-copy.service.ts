@@ -5,7 +5,7 @@ import {
   Injectable,
   Logger,
 } from '@nestjs/common';
-import { ApplicationsService } from '../applications/applications.service';
+import { ApplicationResourceService } from '../applications/application-resource.service';
 import { handleDialFetchError } from '../common/dial/dial-error.mapper';
 import type { ResourceIdResponseDto } from '../common/dto/resource-folder.dto';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
@@ -191,7 +191,7 @@ export class OrgUnitCopyService {
 
   constructor(
     private readonly dialClient: DialClientService,
-    private readonly applicationsService: ApplicationsService,
+    private readonly applicationsService: ApplicationResourceService,
     private readonly toolsetsListingService: ToolsetsListingService,
     private readonly preparation: ApplicationPublishPreparationService,
     private readonly orgUnitsService: OrgUnitsService,

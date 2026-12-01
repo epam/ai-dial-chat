@@ -8,7 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApplicationsService } from '../../applications/applications.service';
+import type { ApplicationResourceService } from '../../applications/application-resource.service';
 import type { DialClientService } from '../../dial/dial-client.service';
 import type { OrgUnitsService } from '../../org-units/org-units.service';
 import type { ToolsetsListingService } from '../../toolsets/listing/toolsets-listing.service';
@@ -83,7 +83,7 @@ const makeService = () => {
   };
   const service = new OrgUnitCopyService(
     dialClient,
-    applicationsService as unknown as ApplicationsService,
+    applicationsService as unknown as ApplicationResourceService,
     toolsetsListingService as unknown as ToolsetsListingService,
     preparation as unknown as ApplicationPublishPreparationService,
     orgUnitsService as unknown as OrgUnitsService,

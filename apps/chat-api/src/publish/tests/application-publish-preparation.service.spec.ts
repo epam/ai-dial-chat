@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApplicationSchemasService } from '../../application-schemas/application-schemas.service';
-import type { ApplicationsService } from '../../applications/applications.service';
+import type { ApplicationResourceService } from '../../applications/application-resource.service';
 import type { DialClientService } from '../../dial/dial-client.service';
 import type { ApplicationPublishCopyService } from '../application-publish-copy.service';
 import {
@@ -90,7 +90,7 @@ const makeService = (
     { client } as unknown as DialClientService,
     dependenciesService as unknown as PublishDependenciesService,
     copyService as unknown as ApplicationPublishCopyService,
-    applicationsService as unknown as ApplicationsService,
+    applicationsService as unknown as ApplicationResourceService,
     schemasService as unknown as ApplicationSchemasService,
   );
   return { service, copyService, dependenciesService, applicationsService };
@@ -191,7 +191,7 @@ describe('ApplicationPublishPreparationService', () => {
         } as unknown as DialClientService,
         failingResolver(),
         made.copyService as unknown as ApplicationPublishCopyService,
-        made.applicationsService as unknown as ApplicationsService,
+        made.applicationsService as unknown as ApplicationResourceService,
         {} as unknown as ApplicationSchemasService,
       );
       return { ...made, service };

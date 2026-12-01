@@ -12,22 +12,22 @@ describe('ApplicationResourceService', () => {
     const headers = { Authorization: 'Bearer token' };
 
     it('asks DIAL Core for the bucket when none is given', async () => {
-      const { service } = makeService();
-      const getUserBucket = (service['dialClient'] as DialClientService).client
-        .getUserBucket;
+      const { resources } = makeService();
+      const getUserBucket = (resources['dialClient'] as DialClientService)
+        .client.getUserBucket;
 
-      const resource = await service.resolveOwnApplication(headers, 'agent');
+      const resource = await resources.resolveOwnApplication(headers, 'agent');
 
       expect(getUserBucket).toHaveBeenCalledOnce();
       expect(resource.bucket).toBe('test-bucket');
     });
 
     it('uses the given bucket and does not ask DIAL Core', async () => {
-      const { service } = makeService();
-      const getUserBucket = (service['dialClient'] as DialClientService).client
-        .getUserBucket;
+      const { resources } = makeService();
+      const getUserBucket = (resources['dialClient'] as DialClientService)
+        .client.getUserBucket;
 
-      const resource = await service.resolveOwnApplication(
+      const resource = await resources.resolveOwnApplication(
         headers,
         'agent',
         'session-bucket',
@@ -38,10 +38,10 @@ describe('ApplicationResourceService', () => {
     });
 
     it('rejects an application of another bucket against the given bucket', async () => {
-      const { service } = makeService();
+      const { resources } = makeService();
 
       await expect(
-        service.resolveOwnApplication(
+        resources.resolveOwnApplication(
           headers,
           'applications/other/agent__1.0.0',
           'session-bucket',
@@ -52,12 +52,8 @@ describe('ApplicationResourceService', () => {
 
   describe('invalidateAfterWrite', () => {
     it('fences every id an application write touched and retains nothing afterwards', async () => {
-      const {
-        sdkClient,
-        applicationsService,
-        deploymentsDetailsService,
-        store,
-      } = makeIntegrationDeps();
+      const { sdkClient, resources, deploymentsDetailsService, store } =
+        makeIntegrationDeps();
       const cachedId = 'applications/bucket/cached-app__1.0.0';
       const inFlightId = 'applications/bucket/in-flight-app__1.0.0';
       let releaseInFlight: () => void = () => undefined;
@@ -85,7 +81,7 @@ describe('ApplicationResourceService', () => {
         expect(sdkClient.getApplication).toHaveBeenCalledTimes(2),
       );
 
-      await applicationsService.invalidateAfterWrite(
+      await resources.invalidateAfterWrite(
         'user1',
         [cachedId, inFlightId],
         'test write',
