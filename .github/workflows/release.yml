@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   release:
-    uses: epam/ai-dial-ci/.github/workflows/node_release.yml@4.13.2
+    uses: epam/ai-dial-ci/.github/workflows/node_release.yml@6.0.0
     with:
       promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
       node-version: 24
@@ -30,88 +30,74 @@ jobs:
       trivy-severity: "CRITICAL,HIGH,MEDIUM,LOW"
       trivy-severity-for-sarif: "CRITICAL,HIGH,MEDIUM,LOW"
       draft-stable-releases: true
+      dockerhub-enabled: true
     secrets: inherit
 
-  # Builds & pushes apps/mcp-app-sandbox as its own image, alongside (not inside) the
-  # `release` job above. Independent job so it builds in parallel; recalculates the
-  # version/tags itself since node_release.yml's calculate_version job only builds one
-  # image per call and doesn't expose its outputs to sibling top-level jobs.
-  release_mcp_app_sandbox_image:
-    name: Build & push mcp-app-sandbox image
+  # node_release.yml calculates the version inside its own jobs and does not expose it,
+  # so the sibling image jobs below calculate it here, once for both. The action checks
+  # the repository out itself (full history and tags).
+  calculate_version:
+    name: Calculate version
     runs-on: ubuntu-24.04
     permissions:
       contents: read
-      packages: write
-      security-events: write
+    outputs:
+      next-version: ${{ steps.semantic_versioning.outputs.next-version }}
+      is-latest: ${{ steps.semantic_versioning.outputs.is-latest }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          lfs: true
       - name: Calculate version
         id: semantic_versioning
-        uses: epam/ai-dial-ci/actions/semantic_versioning@4.13.2
+        uses: epam/ai-dial-ci/actions/semantic_versioning@6.0.0
         with:
           promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
-      # HACK: jobs.<job_id>.if does not support hashFiles function, so we check it on the step
-      - if: ${{ hashFiles('apps/mcp-app-sandbox/Dockerfile') != '' }}
-        uses: epam/ai-dial-ci/actions/build_docker@4.13.2
-        with:
-          ghcr-username: ${{ github.actor }}
-          ghcr-password: ${{ secrets.ACTIONS_BOT_TOKEN }}
-          dockerhub-username: ${{ secrets.DOCKERHUB_LOGIN }}
-          dockerhub-password: ${{ secrets.DOCKERHUB_TOKEN }}
-          image-names: |
-            ${{ env.IMAGE_NAME }}
-            ghcr.io/${{ env.IMAGE_NAME }}
-          image-tags: |
-            type=raw,value=${{ startsWith(github.ref, 'refs/heads/release-') && steps.semantic_versioning.outputs.next-version || 'development' }}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/heads/release-') && steps.semantic_versioning.outputs.is-latest == 'true' }}
-          push-enabled: true
-          dockerfile-path: apps/mcp-app-sandbox/Dockerfile
-        env:
-          IMAGE_NAME: ${{ github.repository }}-mcp-app-sandbox
 
-  # Builds & pushes the BFF-only image (apps/chat-api/Dockerfile: the root image minus
-  # the React SPA and overlay sandbox bundles) alongside `release`, for deployments that
-  # host the frontend elsewhere. Sibling job for the same reason as the sandbox job above.
-  # Unlike that job it stamps the root package.json with the computed version first, as
-  # node_release.yml does for the main image, so /api/health reports the same `version`
-  # (and version-derived `buildId`) as ai-dial-chat from the same run.
-  release_bff_image:
-    name: Build & push BFF image
-    runs-on: ubuntu-24.04
+  # Builds & pushes the extra images alongside (not inside) the `release` job above, in
+  # parallel with it, with the tags taken from `calculate_version`, since node_release.yml
+  # only builds one image per call:
+  # - mcp-app-sandbox (apps/mcp-app-sandbox/Dockerfile)
+  # - bff (apps/chat-api/Dockerfile: the root image minus the React SPA and overlay sandbox
+  #   bundles, for deployments that host the frontend elsewhere). Only this one stamps the
+  #   root package.json with the computed version first (`stamp-version` ->
+  #   `pre-build-script`, as node_release.yml does for the main image), so /api/health
+  #   reports the same `version` (and version-derived `buildId`) as ai-dial-chat from the
+  #   same run.
+  # `fail-fast: false` keeps one failed image from cancelling the other. `meta-images` also
+  # names the digest artifacts and the Trivy SARIF category, so every image needs a
+  # different first entry. Registry logins come from `registry-auths` (GHCR through
+  # ACTIONS_BOT_TOKEN, as in node_release.yml; no `packages: write` needed).
+  release_images:
+    name: Build & push ${{ matrix.image.name }} image
+    needs: calculate_version
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - name: mcp-app-sandbox
+            dockerfile: apps/mcp-app-sandbox/Dockerfile
+            stamp-version: false
+          - name: bff
+            dockerfile: apps/chat-api/Dockerfile
+            stamp-version: true
     permissions:
       contents: read
-      packages: write
-      security-events: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          lfs: true
-      - name: Calculate version
-        id: semantic_versioning
-        uses: epam/ai-dial-ci/actions/semantic_versioning@4.13.2
-        with:
-          promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
-      - name: Stamp release version
-        run: npm version "$NEXT_VERSION" --no-git-tag-version --allow-same-version
-        env:
-          NEXT_VERSION: ${{ steps.semantic_versioning.outputs.next-version }}
-      # HACK: jobs.<job_id>.if does not support hashFiles function, so we check it on the step
-      - if: ${{ hashFiles('apps/chat-api/Dockerfile') != '' }}
-        uses: epam/ai-dial-ci/actions/build_docker@4.13.2
-        with:
-          ghcr-username: ${{ github.actor }}
-          ghcr-password: ${{ secrets.ACTIONS_BOT_TOKEN }}
-          dockerhub-username: ${{ secrets.DOCKERHUB_LOGIN }}
-          dockerhub-password: ${{ secrets.DOCKERHUB_TOKEN }}
-          image-names: |
-            ${{ env.IMAGE_NAME }}
-            ghcr.io/${{ env.IMAGE_NAME }}
-          image-tags: |
-            type=raw,value=${{ startsWith(github.ref, 'refs/heads/release-') && steps.semantic_versioning.outputs.next-version || 'development' }}
-            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/heads/release-') && steps.semantic_versioning.outputs.is-latest == 'true' }}
-          push-enabled: true
-          dockerfile-path: apps/chat-api/Dockerfile
-        env:
-          IMAGE_NAME: ${{ github.repository }}-bff
+      security-events: write # upload Trivy SARIF
+    uses: epam/ai-dial-ci/.github/workflows/docker.yml@6.0.0
+    with:
+      push: true
+      meta-images: |
+        ghcr.io/${{ github.repository }}-${{ matrix.image.name }}
+        docker.io/${{ github.repository }}-${{ matrix.image.name }}
+      meta-tags: |
+        type=raw,value=${{ startsWith(github.ref, 'refs/heads/release-') && needs.calculate_version.outputs.next-version || 'development' }}
+        type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/heads/release-') && needs.calculate_version.outputs.is-latest == 'true' }}
+      dockerfile-path: ${{ matrix.image.dockerfile }}
+      pre-build-script: ${{ matrix.image.stamp-version && format('npm version "{0}" --no-git-tag-version --allow-same-version', needs.calculate_version.outputs.next-version) || '' }}
+      runs-on: '["ubuntu-24.04"]'
+    secrets:
+      registry-auths: |
+        - registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.ACTIONS_BOT_TOKEN }}
+        - registry: docker.io
+          username: ${{ secrets.DOCKERHUB_LOGIN }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
