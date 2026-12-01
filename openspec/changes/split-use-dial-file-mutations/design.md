@@ -83,7 +83,7 @@ Helpers already shared from `libs/chat-hooks/src/files/` (all publicly exported 
 - One module per concern, each owning only its concern's state, refs, effect and callbacks.
 - Byte-identical public surface: names, types, field order and result identity behaviour.
 - The same dependency arrays and the same order of side effects inside each operation.
-- `useDialFileMutations.ts` under 120 lines, `useDialFileTransfer.ts` under 400, `useDialFileDownloads.ts` under 320, the others under 220. The transfer target was first 350: the hook measures 379 lines after prettier, about 275 moved lines plus about 104 lines of required boilerplate (imports, the two `Pick` types, JSDoc, signature, the validator wrapper and the return), so the target is relaxed rather than reshaping `onMoveToFiles` beyond D3.
+- `useDialFileMutations.ts` under 120 lines, `useDialFileTransfer.ts` under 400, `useDialFileDownloads.ts` under 340, the others under 220. The transfer target was first 350: the hook measures 379 lines after prettier, about 275 moved lines plus about 104 lines of required boilerplate (imports, the two `Pick` types, JSDoc, signature, the validator wrapper and the return), so the target is relaxed rather than reshaping `onMoveToFiles` beyond D3. The downloads target was first 320 for the same reason: the hook measures 327 lines after prettier, about 252 moved lines plus about 75 lines of imports, `Pick` types, JSDoc, signature and return.
 - The spec split per concern with no lost case.
 
 **Non-Goals:**

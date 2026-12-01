@@ -39,7 +39,7 @@ The spec splits along the same seams. A shared `tests/dial-file-mutations-harnes
 
 ### Acceptance criteria
 
-- `useDialFileMutations.ts` is under 120 lines. `useDialFileTransfer.ts` is under 400 lines, `useDialFileDownloads.ts` under 320, and every other new module under 220. Each has a JSDoc summary. The actual numbers are recorded in `tasks.md`.
+- `useDialFileMutations.ts` is under 120 lines. `useDialFileTransfer.ts` is under 400 lines, `useDialFileDownloads.ts` under 340, and every other new module under 220. Each has a JSDoc summary. The actual numbers are recorded in `tasks.md`.
 - The exports of `libs/chat-hooks/src/index.ts` and `libs/chat-hooks/src/entry-points/file-manager.ts` are unchanged. No new name is reachable from either.
 - Every `useCallback` keeps its dependency array, apart from renames forced by moving the code (design D4). No `react-hooks/exhaustive-deps` suppression is added.
 - The per-concern spec files hold the original 62 `it`/`it.each` occurrences (64 executed tests) with unchanged assertions. No spec file is over about 450 lines, and each fixture is defined once.
