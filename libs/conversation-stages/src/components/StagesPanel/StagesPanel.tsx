@@ -40,7 +40,6 @@ export const StagesPanelView: FC<StagesPanelViewProps> = ({
     '--cs-stage-text': colors?.stageTextColor,
     '--cs-failed-text': colors?.failedColor,
     '--cs-tag-text': colors?.tagTextColor,
-    '--cs-count-text': colors?.countTextColor,
     '--cs-duration-text': colors?.durationTextColor,
     '--cs-icon-secondary': colors?.iconSecondaryColor,
     '--cs-icon-completed': colors?.iconCompletedColor,
@@ -81,10 +80,7 @@ export const StagesPanelView: FC<StagesPanelViewProps> = ({
   );
 };
 
-/**
- * Inline list of agent stages, nested by `parent_stage_index`; repeated
- * identical names within one sibling list collapse into a ×N group row.
- */
+/** Inline list of agent stages, nested by `parent_stage_index`. */
 export const StagesPanel: FC<StagesPanelProps> = (props) => {
   const expansion = useStageExpansion();
   return <StagesPanelView {...props} expansion={expansion} />;

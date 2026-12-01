@@ -7,7 +7,6 @@ export enum ConversationI18nKeys {
   StagesRunning = 'conversation.stages.running',
   StagesFailed = 'conversation.stages.failed',
   StagesFailedCount = 'conversation.stages.failedCount',
-  StagesAttempt = 'conversation.stages.attempt',
   StagesCopyContent = 'conversation.stages.copyContent',
   StagesPreviewAttachment = 'conversation.stages.previewAttachment',
   AttachMenuDialFileSystem = 'conversation.attachMenuDialFileSystem',

@@ -43,7 +43,6 @@ export const CollapsedGroup: FC<CollapsedGroupProps> = ({
     tableScrollRegionAriaLabel,
     mathScrollRegionAriaLabel,
     failedAriaLabel,
-    attemptLabel,
     attachmentClickLabel,
     attachmentDownloadLabel,
   } = labels ?? {};
@@ -83,7 +82,6 @@ export const CollapsedGroup: FC<CollapsedGroupProps> = ({
     '--cs-stage-text': panelColors?.stageTextColor,
     '--cs-failed-text': panelColors?.failedColor,
     '--cs-tag-text': panelColors?.tagTextColor,
-    '--cs-count-text': panelColors?.countTextColor,
     '--cs-duration-text': panelColors?.durationTextColor,
     '--cs-icon-secondary': panelColors?.iconSecondaryColor,
     '--cs-icon-completed': panelColors?.iconCompletedColor,
@@ -103,7 +101,6 @@ export const CollapsedGroup: FC<CollapsedGroupProps> = ({
     mathScrollRegionAriaLabel,
     runningAriaLabel,
     failedAriaLabel,
-    attemptLabel,
     attachmentClickLabel,
     attachmentDownloadLabel,
   };

@@ -520,7 +520,6 @@
       "running": "Running",
       "failed": "Failed",
       "failedCount": "{{count}} failed",
-      "attempt": "Attempt {{number}}",
       "copyContent": "Copy stage content",
       "previewAttachment": "Preview search result"
     },
