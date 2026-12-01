@@ -154,11 +154,14 @@ export const ConversationPage: FC<Props> = ({
     isLoading: isDeploymentsLoading,
     schemas,
   } = useDeployments();
-  /* Read by `loadConversation` without making it depend on the catalog. */
+  /*
+   * Read by `loadConversation` without making it depend on the catalog.
+   * Assigned during render (not in an effect) so a mount-time load on a full
+   * page reload — which can run before the catalog fetch resolves and the
+   * effect would fire — still sees the latest deployments once they arrive.
+   */
   const viewerLookupRef = useRef({ deployments, schemas });
-  useEffect(() => {
-    viewerLookupRef.current = { deployments, schemas };
-  }, [deployments, schemas]);
+  viewerLookupRef.current = { deployments, schemas };
   /*
    * `configuration_schema` of the last assistant message: its boolean
    * properties that the deployment schema does not declare are surfaced as
@@ -630,6 +633,19 @@ export const ConversationPage: FC<Props> = ({
         const lastDeploymentId = getLastDeploymentId(result.messages);
         const modelToSelect =
           lastDeploymentId ?? (result.assistantModelId || result.model.id);
+        /*
+         * Normalise to the catalog id exactly like restoreSelectedItemId does:
+         * a conversation may address an application by its short reference
+         * (e.g. `toggle_button_2`) while the selection holds the full
+         * `applications/<bucket>/...` id, and the tool-config restore below is
+         * bound to the selection by that id.
+         */
+        const selectedDeploymentId = modelToSelect
+          ? (findDeploymentByIdOrReference(
+              viewerLookupRef.current.deployments,
+              modelToSelect,
+            )?.id ?? modelToSelect)
+          : null;
         if (modelToSelect) {
           restoreSelectedItemId(modelToSelect);
         }
@@ -664,7 +680,7 @@ export const ConversationPage: FC<Props> = ({
            */
           restoreToolConfiguration(
             getLatestToolConfiguration(result.messages),
-            modelToSelect,
+            selectedDeploymentId,
           );
           appliedConfigurationSchemaKeyRef.current =
             getConfigurationSchemaToolSyncKey(

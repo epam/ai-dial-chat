@@ -1347,6 +1347,53 @@ describe('Conversation', () => {
       );
     });
 
+    it('restores the toggle when the conversation addresses the app by reference but the selection holds the catalog id', async () => {
+      const appId = 'applications/bucket/toggle_button_2__1.0.0';
+      const appItem = {
+        id: appId,
+        reference: 'toggle_button_2',
+        displayName: 'Toggle',
+        type: 'application',
+      } as never;
+      const restoreSelectedItemId = vi.fn();
+      const deploymentsValue = (selectedItemId: string | null) =>
+        createDeploymentsContextValue({
+          items: [appItem],
+          selectedItemId,
+          selectedDeploymentConfiguration: toolSchema(),
+          restoreSelectedItemId,
+        });
+      vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+        deploymentsValue('default-model'),
+      );
+      /* restoreSelectedItemId normalises the reference to the catalog id. */
+      restoreSelectedItemId.mockImplementation(() => {
+        vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+          deploymentsValue(appId),
+        );
+      });
+      mockGetConversation.mockResolvedValueOnce({
+        ...makeConversation(),
+        model: { id: 'toggle_button_2' },
+        assistantModelId: 'toggle_button_2',
+        messages: [userTurn({ deep_research: true }), assistantTurn('report')],
+      } as never);
+
+      const { rerender } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await waitFor(() =>
+        expect(restoreSelectedItemId).toHaveBeenCalledWith('toggle_button_2'),
+      );
+      /* The batched selection change lands in the same update as the restore. */
+      rerender(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('true'),
+      );
+    });
   });
 
   describe('ConversationPage — Custom Viewer', () => {

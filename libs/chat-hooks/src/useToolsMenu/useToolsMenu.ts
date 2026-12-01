@@ -152,6 +152,18 @@ export const useToolsMenu = (
     forDeployment: string | null;
   }>({ values: {}, forDeployment: null });
 
+  /*
+   * Tool ids a restore has already applied to the selections. A restore is a
+   * one-shot load-time application: once an id landed, a later schema
+   * re-arrival for the same deployment must not re-apply it over a manual
+   * toggle. Cleared on deployment change (a fresh start).
+   */
+  const appliedRestoreIdsRef = useRef<Set<string>>(new Set());
+
+  /* Latest tool definitions, readable from callbacks without adding them as deps. */
+  const toolDefinitionsRef = useRef(toolDefinitions);
+  toolDefinitionsRef.current = toolDefinitions;
+
   const [selections, setSelections] =
     useState<Record<string, boolean>>(defaultSelections);
 
@@ -179,12 +191,16 @@ export const useToolsMenu = (
   }, []);
 
   /*
-   * A restore is a one-shot load-time application: once its values have been
-   * applied to the declared ids, drop them so a later schema re-arrival for
-   * the same deployment does not re-apply them over a manual toggle.
+   * Marks restore ids as applied. The pending values themselves stay in the
+   * ref — the deployment-change effect still needs them to overlay a restore
+   * that landed in the same batched update as the selection change — but the
+   * reconcile effect skips already-applied ids, so a schema re-arrival does
+   * not re-apply them over a manual toggle. While the schema has not arrived
+   * yet (`toolIdsSignature` empty) nothing is marked, so the pending restore
+   * survives until the schema lands.
    */
-  const consumePendingRestore = useCallback(() => {
-    pendingRestoreRef.current = { values: {}, forDeployment: null };
+  const markRestoreApplied = useCallback((appliedIds: string[]) => {
+    for (const id of appliedIds) appliedRestoreIdsRef.current.add(id);
   }, []);
 
   useEffect(() => {
@@ -201,6 +217,7 @@ export const useToolsMenu = (
     ) {
       pendingRestoreRef.current = { values: {}, forDeployment: null };
     }
+    appliedRestoreIdsRef.current = new Set();
     setSelections(seedFromDefaults());
   }, [selectedItemId, seedFromDefaults]);
 
@@ -229,11 +246,23 @@ export const useToolsMenu = (
         values: { ...pendingRestoreRef.current.values, ...booleans },
         forDeployment,
       };
+      /*
+       * Ids the current tool set already declares are applied right away and
+       * marked as applied, so a later schema re-arrival does not re-apply them
+       * over a manual toggle. Ids the schema does not (yet) declare stay
+       * pending until the schema arrives.
+       */
+      const declaredIds = new Set(
+        toolDefinitionsRef.current.map(({ id }) => id),
+      );
+      const appliedIds = Object.keys(booleans).filter((id) =>
+        declaredIds.has(id),
+      );
       setSelections((prev) => {
         let hasChange = false;
         const restored = { ...prev };
         for (const id of Object.keys(prev)) {
-          const value = pendingRestoreRef.current.values[id];
+          const value = booleans[id];
           if (value !== undefined && value !== prev[id]) {
             restored[id] = value;
             hasChange = true;
@@ -241,12 +270,10 @@ export const useToolsMenu = (
         }
         return hasChange ? restored : prev;
       });
+      markRestoreApplied(appliedIds);
     },
-    [selectedItemId, setSelections],
+    [selectedItemId, setSelections, markRestoreApplied],
   );
-
-  const toolDefinitionsRef = useRef(toolDefinitions);
-  toolDefinitionsRef.current = toolDefinitions;
 
   /*
    * Reconcile selections whenever the tool-id set changes (initial load, the
@@ -265,30 +292,28 @@ export const useToolsMenu = (
      * (e.g. the conversation's model) must not leak into the toggles of the
      * deployment the user actually selected.
      */
+    const pending = pendingRestoreRef.current;
+    const applies =
+      pending.forDeployment == null || pending.forDeployment === selectedItemId;
+    const appliedIds: string[] = [];
     setSelections((prev) => {
       const next: Record<string, boolean> = {};
       for (const { id, defaultValue } of toolDefinitionsRef.current) {
         next[id] = id in prev ? prev[id] : defaultValue;
       }
-      /*
-       * Overlay a pending restore only when it targets the currently
-       * selected deployment (or is unbound): a restore recorded for another
-       * deployment (e.g. the conversation's model) must not leak into the
-       * toggles of the deployment the user actually selected.
-       */
-      const pending = pendingRestoreRef.current;
-      if (
-        pending.forDeployment == null ||
-        pending.forDeployment === selectedItemId
-      ) {
+      if (applies) {
         for (const [id, value] of Object.entries(pending.values)) {
-          if (id in next) next[id] = value;
+          /* Skip ids a restore already applied — a manual toggle wins. */
+          if (id in next && !appliedRestoreIdsRef.current.has(id)) {
+            next[id] = value;
+            appliedIds.push(id);
+          }
         }
       }
       return next;
     });
-    consumePendingRestore();
-  }, [toolIdsSignature, selectedItemId, consumePendingRestore]);
+    markRestoreApplied(appliedIds);
+  }, [toolIdsSignature, selectedItemId, markRestoreApplied]);
 
   const toolsMenuItems: ToolMenuItem[] = useMemo(
     () =>
