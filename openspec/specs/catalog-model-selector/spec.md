@@ -173,6 +173,23 @@ Both surfaces that render a conversation input — `ConversationView` and `NewCo
 
 ---
 
+### Requirement: Picker data loading uses the kit timing
+
+`DeploymentSelectorPanel` (`libs/catalog/src/components/DeploymentSelectorPanel/DeploymentSelectorPanel.tsx`) SHALL drive its data-loading placeholder through `useSkeletonTiming` with the kit defaults. It SHALL mount `DeploymentListSkeleton` invisibly during the delay, keep a visible skeleton for the minimum duration, and defer deployment rows and empty hints until `showContent` is true. Search, non-deployment `extraOptions` and the Catalog footer button SHALL remain rendered and usable.
+
+An always-mounted panel `LiveRegion` SHALL announce `labels.loadingLabel` only while `showSkeleton` is true. The shared skeleton SHALL receive an empty loading label so it does not duplicate that announcement. The zero-delay exception for a chunk-loading `Suspense` fallback SHALL NOT override the mounted panel's data-loading timing.
+
+#### Scenario: A fast picker data response
+
+- **WHEN** picker data arrives before the kit's delay expires
+- **THEN** rows are revealed without a visible skeleton or loading announcement
+
+#### Scenario: Picker data resolves after the skeleton appears
+
+- **WHEN** loading finishes after the skeleton becomes visible
+- **THEN** rows or the empty hint stay hidden until the minimum skeleton duration ends
+- **AND** the loading message is added to the same live region that was mounted before the delay
+
 ### Requirement: Only conversational favorites populate the selector
 
 `DeploymentSelectorPanel.tsx` (`apps/chat/src/components/DeploymentSelector/`) SHALL build the selector's list from the user's favorited catalog items, filtered to conversational items only: an item is conversational when its tab membership (`getCatalogItemTabs(item)` from `@epam/ai-dial-catalog`) includes `CatalogEntityType.Model` or `CatalogEntityType.Agent`. Non-conversational items — `Toolset`, `Skill`, any other `CatalogEntityType`, and applications listed only under Toolsets (MCP-only, `catalogTabs: [Toolset]`) — SHALL be excluded; they are not things a user can talk to. Items with `isHidden` set (operator `HIDDEN_ENTITY_TAGS`) are excluded as well. An optional `pinnedItem` is placed first, ahead of the favorites, and goes through the same filter; the currently selected item is shown in its own section and is removed from the favorites list.

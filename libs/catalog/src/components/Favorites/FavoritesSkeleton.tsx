@@ -5,15 +5,10 @@ import {
 } from '@epam/ai-dial-chat-shared';
 import {
   CardShell,
-  SKELETON_BAR_CLASS_NAME,
-  SKELETON_BAR_HEIGHT,
   SKELETON_BAR_WIDTHS,
   SKELETON_CIRCLE_SIZE_CARD,
-  SKELETON_SHORT_BAR_WIDTH,
-  Skeleton,
+  SkeletonListRow,
   SkeletonShimmer,
-  SkeletonTone,
-  SkeletonVariant,
 } from '@epam/ai-dial-ui-kit';
 import { FC } from 'react';
 import { useFavColumns } from '../../utils/use-fav-columns';
@@ -26,8 +21,10 @@ const ROW_SKELETON_COUNT = 3;
 export interface FavoritesSkeletonProps {
   /** Section heading shown above the placeholders. Default: 'Your Favorites'. */
   title?: string;
-  /** Text announced while the placeholders are shown. Default: 'Loading…'. */
+  /** Text announced while the placeholders are shown; omitted when the host announces loading. */
   loadingLabel?: string;
+  /** Timing class applied to the placeholder cards, leaving the heading visible. */
+  className?: string;
   /** Typography class for the heading. Default: `'dial-body-semi-text'`. */
   titleClassName?: string;
 }
@@ -35,7 +32,8 @@ export interface FavoritesSkeletonProps {
 /** Placeholder for the Favorites strip while the favorites load: one row of card-shaped skeletons. */
 export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
   title = 'Your Favorites',
-  loadingLabel = 'Loading…',
+  loadingLabel,
+  className,
   titleClassName = 'dial-body-semi-text',
 }) => {
   const isRow = useIsMobile();
@@ -54,6 +52,7 @@ export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
           isRow
             ? 'auto-cols-[328px] grid-flow-col gap-2 overflow-hidden'
             : 'gap-5',
+          className,
         )}
         style={{
           gridTemplateColumns: isRow
@@ -69,33 +68,16 @@ export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
             {/* One shimmer per card keeps the wave on the placeholders, off the gaps between cards. The label sits on the first card so it is announced once. */}
             <SkeletonShimmer
               label={index === 0 ? loadingLabel : undefined}
-              className="flex min-w-0 flex-1 items-center gap-3"
+              className="flex min-w-0 flex-1"
             >
-              <Skeleton
-                variant={SkeletonVariant.Circular}
-                width={SKELETON_CIRCLE_SIZE_CARD}
-                height={SKELETON_CIRCLE_SIZE_CARD}
-                tone={SkeletonTone.Sunken}
-                className="shrink-0"
+              <SkeletonListRow
+                iconSize={SKELETON_CIRCLE_SIZE_CARD}
+                textWidth={
+                  SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length]
+                }
+                showSecondaryLine
+                className="min-w-0 flex-1"
               />
-              <div className="flex min-w-0 flex-1 flex-col gap-3">
-                <Skeleton
-                  variant={SkeletonVariant.Text}
-                  width={
-                    SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length]
-                  }
-                  height={SKELETON_BAR_HEIGHT}
-                  tone={SkeletonTone.Sunken}
-                  className={SKELETON_BAR_CLASS_NAME}
-                />
-                <Skeleton
-                  variant={SkeletonVariant.Text}
-                  width={SKELETON_SHORT_BAR_WIDTH}
-                  height={SKELETON_BAR_HEIGHT}
-                  tone={SkeletonTone.Base}
-                  className={SKELETON_BAR_CLASS_NAME}
-                />
-              </div>
             </SkeletonShimmer>
           </CardShell>
         ))}

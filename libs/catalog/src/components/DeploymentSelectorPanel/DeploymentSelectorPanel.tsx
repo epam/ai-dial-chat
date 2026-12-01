@@ -15,10 +15,12 @@ import {
   EllipsisTooltip,
   GhostButton,
   Highlight,
+  LiveRegion,
   MenuItem,
   MenuItemMark,
   Search,
   ToggleIconButton,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconStar, IconStarFilled } from '@tabler/icons-react';
 import {
@@ -96,6 +98,7 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     loadingLabel = 'Loading…',
   } = labels;
   const isSectioned = layout === DeploymentSelectorLayout.Sectioned;
+  const loading = useSkeletonTiming(isLoading);
 
   const [localQuery, setLocalQuery] = useState('');
   const query = searchQuery ?? localQuery;
@@ -181,7 +184,12 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
         ),
       );
     }
-  }, [filteredItems, filteredExtraOptions, showSelected, isLoading]);
+  }, [
+    filteredItems,
+    filteredExtraOptions,
+    showSelected,
+    loading.showPlaceholder,
+  ]);
 
   /*
    * Panel is remounted fresh each time the popover opens, so without this the
@@ -472,6 +480,9 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
         }),
       }}
     >
+      <LiveRegion visuallyHidden>
+        {loading.showSkeleton ? loadingLabel : ''}
+      </LiveRegion>
       <div
         role="search"
         className={mergeClasses(
@@ -506,9 +517,18 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
               {filteredExtraOptions.map(renderExtraRow)}
             </ul>
           )}
-          {isLoading && <DeploymentListSkeleton loadingLabel={loadingLabel} />}
-          {!isLoading &&
-            (isSectioned ? renderSectionedList() : renderFlatList())}
+          {loading.showPlaceholder && (
+            <DeploymentListSkeleton
+              className={loading.placeholderClassName}
+              /* The persistent panel live region owns the announcement. */
+              loadingLabel=""
+            />
+          )}
+          {loading.showContent && (
+            <div className={loading.contentClassName}>
+              {isSectioned ? renderSectionedList() : renderFlatList()}
+            </div>
+          )}
         </div>
       </div>
 

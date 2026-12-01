@@ -74,7 +74,7 @@ export interface ApplicationCredentialsTypography {
 export interface ApplicationCredentialsProps {
   /** Host-resolved service presentations in display order. */
   services: ApplicationCredential[];
-  /** Whether metadata is being loaded. Defaults to false. */
+  /** Whether metadata is being loaded; shows a timed skeleton only when no services are available yet. Defaults to false. */
   isLoading?: boolean;
   /** Whether metadata loading failed. Defaults to false. */
   hasError?: boolean;

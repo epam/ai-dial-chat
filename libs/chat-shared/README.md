@@ -44,7 +44,7 @@ Peers:
 
 - `react` ^19.2.8
 - `react-dom` ^19.2.8 (`NotificationStack` portals into `document.body`)
-- `@epam/ai-dial-ui-kit` ^0.17.0
+- `@epam/ai-dial-ui-kit` ^0.17.1
 - `@epam/ai-dial-react-file-manager` ^0.5.3
 
 Installed for you as dependencies: `ag-grid-community`, `@tabler/icons-react`, `react-markdown`,
@@ -683,8 +683,8 @@ import { ActionMenu } from '@epam/ai-dial-chat-shared';
 
 ### DeploymentListSkeleton
 
-Placeholder rows (icon, name, version) for a model or agent picker list, built
-from the kit's skeleton primitives inside one `SkeletonShimmer`. Use it where a
+Placeholder icon, name and version rows for a model or agent picker list, built
+from the kit's `SkeletonListRow` under one shimmer. Use it where a
 picker waits for its data or its code, so the popup keeps its height instead of
 opening empty. `loadingLabel` (default `'Loading…'`) is announced while the
 rows show; `className` merges over the wrapper's defaults.

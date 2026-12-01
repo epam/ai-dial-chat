@@ -22,7 +22,6 @@ const DeploymentSelectorOverlay = lazy(
   () => import('./DeploymentSelectorOverlay'),
 );
 
-
 const CatalogModal = lazy(async () => {
   const module = await import('./CatalogModal');
   return { default: module.default };

@@ -29,6 +29,35 @@ The forms SHALL be usable before any conversation completion or client-channel s
 - **WHEN** either backend capability or the overlay UI setting is disabled
 - **THEN** `CatalogView` does not mount the application credential forms
 
+### Requirement: Initial credential metadata uses the shared details skeleton
+
+When `ApplicationCredentials` in `libs/catalog/src/components/ApplicationCredentials/ApplicationCredentials.tsx` is loading and has no service presentations yet, it SHALL reuse `DetailsTabSkeleton` from `libs/catalog/src/components/Details/DetailsTabSkeleton.tsx`, rather than rendering a spinner. `useSkeletonTiming` SHALL apply the kit defaults: invisible placeholders reserve the section during the delay, fast requests do not flash a skeleton, and a visible skeleton remains for its minimum display duration before forms, empty content or retry errors appear.
+
+The existing always-mounted `LiveRegion` SHALL announce `texts.loading` only while the skeleton is visible. The skeleton SHALL have no label of its own. Already-loaded service forms SHALL remain mounted and usable during metadata refreshes, preserving their drafts. Close and other panel controls SHALL remain outside the loading placeholder.
+
+#### Scenario: Initial metadata is still pending
+
+- **WHEN** an agent's credentials section opens with no services and metadata loading is pending
+- **THEN** the shared details skeleton reserves the section during the delay and is shown afterwards
+- **AND** no loading spinner is rendered in that section
+- **AND** the loading message is added to the same live region that was mounted before the delay
+
+#### Scenario: Metadata finishes quickly
+
+- **WHEN** metadata arrives before the kit's skeleton delay ends
+- **THEN** the credential forms or empty content appear without a visible skeleton or loading announcement
+
+#### Scenario: Metadata resolves after the skeleton appears
+
+- **WHEN** metadata succeeds or fails after the skeleton becomes visible
+- **THEN** forms, empty content or the retry error are deferred until the minimum skeleton display duration ends
+
+#### Scenario: A background refresh preserves an existing form
+
+- **WHEN** service presentations are already rendered and metadata is refreshed
+- **THEN** no section-level skeleton replaces them
+- **AND** existing drafts and controls remain mounted and usable
+
 ### Requirement: Credential state belongs to the host application
 
 `useApplicationCredentials({ appId, externalServicesClient, offlineCredentialsClient })` in `libs/chat-hooks` SHALL own the service list, loading/error state, offline connection state and a memoized `refresh`. It SHALL receive stable, host-configured API clients and call the normal generated `listExternalServices` operation defined by `external-service-authentication`. It SHALL additionally query `getOfflineCredentials` only when at least one service is DIAL-native. An offline-status failure SHALL use the same load-error/retry state.

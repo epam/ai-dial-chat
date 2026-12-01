@@ -72,13 +72,11 @@ interface MockDropdownItem {
 
 /* The real Dropdown renders into a floating overlay; the mock renders items
    inline so the assertions stay about menu content, not positioning. */
-/* The mobile sheet is the real kit `BottomSheet`; the rest stays stubbed. */
+/* Keep the real kit, including `BottomSheet`, except the controls stubbed below. */
 vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
-  const { BottomSheet, NotificationVariant } =
-    await importOriginal<typeof import('@epam/ai-dial-ui-kit')>();
+  const actual = await importOriginal<typeof import('@epam/ai-dial-ui-kit')>();
   return {
-    BottomSheet,
-    NotificationVariant,
+    ...actual,
     DIAL_KIT_ICON_STROKE: 1.5,
     BASE_ICON_SIZE: 20,
     DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },

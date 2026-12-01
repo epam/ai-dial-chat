@@ -1,4 +1,5 @@
-import { PanelEmptyState } from '@epam/ai-dial-chat-shared';
+import { mergeClasses, PanelEmptyState } from '@epam/ai-dial-chat-shared';
+import { LiveRegion, useSkeletonTiming } from '@epam/ai-dial-ui-kit';
 import { type FC, memo, useMemo } from 'react';
 import { CARD_HEIGHT } from '../../constants/virtual-grid';
 import type { CardRowData } from '../../models/card-row-data';
@@ -36,6 +37,7 @@ export const CardGrid: FC<CardGridProps> = memo(
       titles?.credentialsBadgeLoggedOutLabel ??
       'Authorize to use this toolset.';
     const noFolderLabel = titles?.noFolderLabel ?? 'No folder';
+    const loading = useSkeletonTiming(isLoading ?? false);
 
     const { containerRef, startRow, endRow, columnCount, totalHeight } =
       useScrollVirtualizer(items.length, { isFullWidth, cardHeight });
@@ -83,40 +85,54 @@ export const CardGrid: FC<CardGridProps> = memo(
       ],
     );
 
-    if (isLoading) {
-      return (
-        <CardGridSkeleton
-          columnCount={columnCount}
-          cardHeight={cardHeight}
-          loadingLabel={titles?.loadingLabel}
-        />
-      );
-    }
-
-    if (items.length === 0) {
-      return (
-        <div className="flex size-full flex-col items-center justify-center">
-          <PanelEmptyState
-            label={noResultsTitle}
-            description={titles?.noResultsDescription}
-          />
-        </div>
-      );
-    }
-
     return (
-      <div
-        ref={containerRef}
-        className="relative"
-        style={{ height: totalHeight }}
-      >
-        {Array.from({ length: endRow - startRow }, (_, i) => {
-          const rowIndex = startRow + i;
-          return (
-            <CardRowRenderer key={rowIndex} rowIndex={rowIndex} {...rowData} />
-          );
-        })}
-      </div>
+      <>
+        <LiveRegion visuallyHidden>
+          {loading.showSkeleton ? (titles?.loadingLabel ?? 'Loading…') : ''}
+        </LiveRegion>
+        <div
+          ref={containerRef}
+          className={mergeClasses(
+            'relative',
+            loading.showContent && items.length === 0 && 'size-full',
+          )}
+          style={
+            loading.showContent && items.length > 0
+              ? { height: totalHeight }
+              : undefined
+          }
+        >
+          {loading.showPlaceholder && (
+            <CardGridSkeleton
+              columnCount={columnCount}
+              cardHeight={cardHeight}
+              className={loading.placeholderClassName}
+            />
+          )}
+          {loading.showContent && items.length === 0 && (
+            <div className="flex size-full flex-col items-center justify-center">
+              <PanelEmptyState
+                label={noResultsTitle}
+                description={titles?.noResultsDescription}
+              />
+            </div>
+          )}
+          {loading.showContent && items.length > 0 && (
+            <div className={loading.contentClassName}>
+              {Array.from({ length: endRow - startRow }, (_, i) => {
+                const rowIndex = startRow + i;
+                return (
+                  <CardRowRenderer
+                    key={rowIndex}
+                    rowIndex={rowIndex}
+                    {...rowData}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </>
     );
   },
 );

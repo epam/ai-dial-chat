@@ -1,0 +1,102 @@
+import { act, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SKELETON_ROW_COUNT } from '../../../constants/virtual-grid';
+import { CardGridSkeleton } from '../CardGridSkeleton';
+
+const observers = new Set<() => void>();
+let containerWidth = 1100;
+
+/* CSS grid columns have no semantic representation, so these layout assertions inspect the inline style. */
+const getSkeletonGrid = (container: HTMLElement): HTMLElement => {
+  // eslint-disable-next-line testing-library/no-node-access
+  const grid = container.querySelector<HTMLElement>(
+    '[style*="grid-template-columns"]',
+  );
+  if (grid == null) throw new Error('Skeleton grid is missing');
+  return grid;
+};
+
+const resize = (width: number) => {
+  containerWidth = width;
+  act(() => observers.forEach((callback) => callback()));
+};
+
+describe('CardGridSkeleton', () => {
+  beforeEach(() => {
+    containerWidth = 1100;
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
+      () => containerWidth,
+    );
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(768);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {
+          observers.add(callback);
+        }
+        observe() {
+          /* The supplied callback is triggered by resize(). */
+        }
+        disconnect() {
+          observers.delete(this.callback);
+        }
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    observers.clear();
+  });
+
+  it.each([
+    { viewport: 360, width: 328, columns: 1 },
+    { viewport: 650, width: 618, columns: 1 },
+    { viewport: 900, width: 868, columns: 2 },
+    { viewport: 1024, width: 992, columns: 3 },
+    { viewport: 1280, width: 1156, columns: 3 },
+    { viewport: 1920, width: 1796, columns: 4 },
+    { viewport: 1920, width: 1116, columns: 3 },
+  ])(
+    'uses $columns columns for a $width-pixel container at a $viewport-pixel viewport',
+    ({ viewport, width, columns }) => {
+      vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(viewport);
+      containerWidth = width;
+      const { container } = render(<CardGridSkeleton isFullWidth />);
+      const grid = getSkeletonGrid(container);
+
+      expect(grid.style.gridTemplateColumns).toBe(
+        `repeat(${columns}, minmax(0, 1fr))`,
+      );
+      // eslint-disable-next-line testing-library/no-node-access
+      expect(grid.childElementCount).toBe(columns * SKELETON_ROW_COUNT);
+    },
+  );
+
+  it('updates the columns when the container resizes without a viewport change', () => {
+    const { container } = render(<CardGridSkeleton />);
+    const grid = getSkeletonGrid(container);
+
+    resize(360);
+    expect(grid.style.gridTemplateColumns).toBe('repeat(1, minmax(0, 1fr))');
+    resize(900);
+    expect(grid.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
+    resize(1300);
+    expect(grid.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
+  });
+
+  it('honors a column count supplied by the loaded grid', () => {
+    const { container } = render(<CardGridSkeleton columnCount={2} />);
+    const grid = getSkeletonGrid(container);
+
+    resize(1300);
+    expect(grid.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
+  });
+
+  it('applies the timing class so the placeholders hold space during the delay', () => {
+    const { container } = render(<CardGridSkeleton className="invisible" />);
+
+    expect(getSkeletonGrid(container).className).toContain('invisible');
+  });
+});

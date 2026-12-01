@@ -1,8 +1,20 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
-import { render, screen, waitFor } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ComponentProps } from 'react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { CatalogItem } from '../../../models/catalog-item';
 import { DeploymentSelectorLayout } from '../../../types/deployment-selector-layout';
 import { DeploymentSelectorPanel } from '../DeploymentSelectorPanel';
@@ -652,36 +664,103 @@ describe('DeploymentSelectorPanel — loading', () => {
   beforeAll(() => {
     Element.prototype.scrollIntoView = vi.fn();
   });
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
 
-  it('shows skeleton rows instead of the empty hint while loading', () => {
+  it('holds the empty hint back and announces loading only after the delay', () => {
     renderPanel([], { isLoading: true });
+    const region = screen.getAllByRole('status')[0];
 
-    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(region.textContent).toBe('');
     expect(
       screen.queryByText('Star a model or agent to pin it here.'),
     ).toBeNull();
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(screen.getByText('Loading…')).toBe(region);
   });
 
-  it('keeps the search field and the catalog button usable while loading', () => {
+  it('keeps the search field and the catalog button usable during the delay', () => {
     renderPanel([], { isLoading: true });
 
     expect(screen.getByPlaceholderText('Search models, agents…')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Catalog' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Catalog' })).toHaveProperty(
+      'disabled',
+      false,
+    );
   });
 
-  it('names the skeleton with labels.loadingLabel', () => {
+  it('announces labels.loadingLabel through the persistent panel region', () => {
     renderPanel([], {
       isLoading: true,
       labels: { loadingLabel: 'Chargement…' },
     });
+    const region = screen.getAllByRole('status')[0];
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
 
-    expect(screen.getByText('Chargement…')).toBeTruthy();
+    expect(screen.getByText('Chargement…')).toBe(region);
   });
 
-  it('renders the favorites, not the skeleton, once loaded', () => {
-    renderPanel([makeItem('model-1', CatalogEntityType.Model)], {
-      isLoading: false,
-    });
+  it('renders a fast response without announcing a skeleton', () => {
+    const model = makeItem('model-1', CatalogEntityType.Model);
+    const options = {
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <DeploymentSelectorPanel {...options} favorites={[]} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
+    rerender(<DeploymentSelectorPanel {...options} favorites={[model]} />);
+
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.getByRole('menuitemradio', { name: /model-1/ })).toBeTruthy();
+  });
+
+  it('holds loaded favorites back until the shown skeleton minimum duration ends', () => {
+    const model = makeItem('model-1', CatalogEntityType.Model);
+    const options = {
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <DeploymentSelectorPanel {...options} favorites={[]} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<DeploymentSelectorPanel {...options} favorites={[model]} />);
+
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
+    expect(screen.queryByRole('menuitemradio', { name: /model-1/ })).toBeNull();
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByRole('menuitemradio', { name: /model-1/ })).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
+  it('does not show the empty hint during the minimum skeleton duration', () => {
+    const options = {
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <DeploymentSelectorPanel {...options} favorites={[]} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<DeploymentSelectorPanel {...options} favorites={[]} />);
+
+    expect(
+      screen.queryByText('Star a model or agent to pin it here.'),
+    ).toBeNull();
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+    expect(
+      screen.getByText('Star a model or agent to pin it here.'),
+    ).toBeTruthy();
+  });
+
+  it('renders the favorites directly when the panel is already loaded', () => {
+    renderPanel([makeItem('model-1', CatalogEntityType.Model)]);
 
     expect(screen.getByText('model-1')).toBeTruthy();
     expect(screen.queryByText('Loading…')).toBeNull();

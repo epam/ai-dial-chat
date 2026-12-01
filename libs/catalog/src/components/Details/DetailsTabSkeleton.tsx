@@ -1,3 +1,4 @@
+import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   SKELETON_BAR_CLASS_NAME,
   SKELETON_BAR_HEIGHT,
@@ -13,9 +14,19 @@ import { FC } from 'react';
 /** Label/value groups drawn in the placeholder; the kit asks for at least three lines. */
 const SKELETON_GROUP_COUNT = 4;
 
+/** Props for DetailsTabSkeleton. */
+export interface DetailsTabSkeletonProps {
+  /** Timing class applied to the shimmer, so placeholders hold space during the delay. */
+  className?: string;
+}
+
 /** Placeholder for the body of a details tab whose data is still being fetched. */
-export const DetailsTabSkeleton: FC = () => (
-  <SkeletonShimmer className="flex flex-col gap-4 px-6 py-4">
+export const DetailsTabSkeleton: FC<DetailsTabSkeletonProps> = ({
+  className,
+}) => (
+  <SkeletonShimmer
+    className={mergeClasses('flex flex-col gap-4 px-6 py-4', className)}
+  >
     {Array.from({ length: SKELETON_GROUP_COUNT }, (_, index) => (
       <div key={index} className="flex flex-col gap-3">
         <Skeleton

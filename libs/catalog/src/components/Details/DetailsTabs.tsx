@@ -1,5 +1,10 @@
 import { mergeClasses, PanelEmptyState } from '@epam/ai-dial-chat-shared';
-import { LiveRegion, LiveRegionElement, Tabs } from '@epam/ai-dial-ui-kit';
+import {
+  LiveRegion,
+  LiveRegionElement,
+  Tabs,
+  useSkeletonTiming,
+} from '@epam/ai-dial-ui-kit';
 import { type FC, useMemo } from 'react';
 import type { ToolsLabels } from '../../models/item-details-data';
 import type { DetailsPanelProps } from '../../models/item-details-props';
@@ -91,11 +96,24 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
     return labels;
   }, [texts]);
 
-  /* About comes from the list item; every other tab, Content included, waits for the fetched details. */
-  const isDetailsBodyLoading =
+  /* Separate timing keeps an already-loaded Content tab independent of other fetched tabs. */
+  const structuredLoading = useSkeletonTiming(
     isDetailsLoading &&
-    activeTab !== CatalogDetailsTab.About &&
-    !(activeTab === CatalogDetailsTab.Content && promptContent != null);
+      activeTab !== CatalogDetailsTab.About &&
+      activeTab !== CatalogDetailsTab.Content,
+  );
+  const contentLoading = useSkeletonTiming(
+    isDetailsLoading &&
+      activeTab === CatalogDetailsTab.Content &&
+      promptContent == null,
+  );
+  const bodyLoading =
+    activeTab === CatalogDetailsTab.Content
+      ? contentLoading
+      : structuredLoading;
+  /* About comes from the list item and never waits for fetched details. */
+  const isDetailsBodyLoading =
+    activeTab !== CatalogDetailsTab.About && bodyLoading.showPlaceholder;
 
   const emptyTabLabel = texts?.emptyTabLabel ?? 'No data';
   /*
@@ -137,9 +155,9 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
           )}
           tabClassName="shrink-0"
         />
-        {/* Always mounted, so the loading text is announced when fetching starts. */}
+        {/* Mounted before the placeholder; announce only while a fetched body skeleton is visible. */}
         <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-          {isDetailsLoading
+          {isDetailsBodyLoading && bodyLoading.showSkeleton
             ? (texts?.detailsLoadingAriaLabel ?? 'Loading details')
             : ''}
         </LiveRegion>
@@ -155,6 +173,9 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
           activeTab !== CatalogDetailsTab.Overview &&
             activeTab !== CatalogDetailsTab.Content &&
             'px-6',
+          activeTab !== CatalogDetailsTab.About &&
+            !isDetailsBodyLoading &&
+            bodyLoading.contentClassName,
         )}
       >
         {activeTab === CatalogDetailsTab.About && isAboutEmpty
@@ -192,7 +213,9 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
             markdownLabels={markdownLabels}
           />
         )}
-        {isDetailsBodyLoading && <DetailsTabSkeleton />}
+        {isDetailsBodyLoading && (
+          <DetailsTabSkeleton className={bodyLoading.placeholderClassName} />
+        )}
         {!isDetailsBodyLoading &&
         activeTab === CatalogDetailsTab.Overview &&
         isOverviewEmpty

@@ -1,5 +1,9 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import {
   act,
   fireEvent,
   render,
@@ -36,7 +40,8 @@ const PERSONAL_FOLDER = { root: CatalogFolderRootKind.Personal, path: [] };
 
 const listViewScrollToTop = vi.hoisted(() => vi.fn());
 
-vi.mock('@epam/ai-dial-ui-kit', () => ({
+vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@epam/ai-dial-ui-kit')>()),
   DIAL_KIT_ICON_STROKE: 1.5,
   DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },
   Spinner: ({ ariaLabel }: { ariaLabel?: string }) => (
@@ -46,19 +51,9 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     <article>{children}</article>
   ),
   Skeleton: () => <div data-testid="skeleton" />,
-  SkeletonShimmer: ({
-    label,
-    children,
-  }: {
-    label?: string;
-    children?: React.ReactNode;
-  }) => (
-    <div aria-busy="true">
-      <div role="status" aria-label={label}>
-        {label}
-      </div>
-      {children}
-    </div>
+  SkeletonListRow: () => <div data-testid="skeleton" />,
+  SkeletonShimmer: ({ children }: { children?: React.ReactNode }) => (
+    <div aria-busy="true">{children}</div>
   ),
   SkeletonTone: { Sunken: 'sunken', Base: 'base' },
   SkeletonVariant: { Circular: 'circular', Text: 'text' },
@@ -2255,13 +2250,18 @@ describe('Catalog — scroll to top', () => {
     expect(screen.queryByRole('button', { name: 'Scroll to top' })).toBeNull();
   });
 
-  it('names the loading spinner with the English default', () => {
+  it('announces loading with the English default after the skeleton delay', () => {
+    vi.useFakeTimers();
     render(<Catalog items={items} favorites={[]} isLoading />);
 
-    expect(screen.getByRole('status', { name: 'Loading…' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('');
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(screen.getByRole('status').textContent).toBe('Loading…');
+    vi.useRealTimers();
   });
 
-  it('names the loading spinner with titles.loadingLabel', () => {
+  it('announces loading with titles.loadingLabel after the skeleton delay', () => {
+    vi.useFakeTimers();
     render(
       <Catalog
         items={items}
@@ -2271,43 +2271,128 @@ describe('Catalog — scroll to top', () => {
       />,
     );
 
-    expect(screen.getByRole('status', { name: 'Chargement…' })).toBeTruthy();
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(screen.getByRole('status').textContent).toBe('Chargement…');
+    vi.useRealTimers();
   });
 });
 
 describe('Catalog loading layout', () => {
   const loadingItems = [makeItem('1', 'Claude')];
 
-  it('keeps the page heading and toolbar while loading', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('keeps the page heading and toolbar visible during the skeleton delay', () => {
     render(<Catalog items={[]} favorites={[]} isLoading />);
 
     expect(screen.getByRole('heading', { name: 'Catalog' })).toBeTruthy();
     expect(screen.getByPlaceholderText('search')).toBeTruthy();
-    expect(screen.getByRole('status', { name: 'Loading…' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
-  it('shows the spinner instead of the results while loading', () => {
+  it('hides the results throughout loading and announces only after the delay', () => {
     render(<Catalog items={loadingItems} favorites={[]} isLoading />);
+    const region = screen.getByRole('status');
 
+    expect(screen.queryByText('Claude')).toBeNull();
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region.textContent).toBe('Loading…');
     expect(screen.queryByText('Claude')).toBeNull();
   });
 
-  it('shows a favorites skeleton while favorites load', () => {
-    render(<Catalog items={loadingItems} favorites={[]} isFavoritesLoading />);
+  it('reveals a fast response without announcing a skeleton', () => {
+    const { rerender } = render(
+      <Catalog items={[]} favorites={[]} isLoading />,
+    );
+    const region = screen.getByRole('status');
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
+    rerender(<Catalog items={loadingItems} favorites={[]} />);
 
-    expect(screen.getByRole('status', { name: 'Loading…' })).toBeTruthy();
-    expect(screen.getByText('Your favorites')).toBeTruthy();
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region.textContent).toBe('');
+    expect(screen.getByText('Claude')).toBeTruthy();
   });
 
-  it('replaces the skeleton with the favorites once loaded', () => {
+  it('keeps the shown skeleton for the minimum duration before revealing results', () => {
+    const { rerender } = render(
+      <Catalog items={[]} favorites={[]} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<Catalog items={loadingItems} favorites={[]} />);
+
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
+    expect(screen.queryByText('Claude')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Loading…');
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText('Claude')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('defers custom empty state rendering until the minimum skeleton duration ends', () => {
+    const renderEmptyState = vi.fn(() => <p>Nothing loaded</p>);
+    const { rerender } = render(
+      <Catalog
+        items={[]}
+        favorites={[]}
+        isLoading
+        renderEmptyState={renderEmptyState}
+      />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(
+      <Catalog items={[]} favorites={[]} renderEmptyState={renderEmptyState} />,
+    );
+
+    expect(renderEmptyState).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+    expect(screen.getByText('Nothing loaded')).toBeTruthy();
+  });
+
+  it('keeps the favorites heading visible and delays the loading announcement', () => {
+    render(<Catalog items={loadingItems} favorites={[]} isFavoritesLoading />);
+    const region = screen.getByRole('status');
+
+    expect(screen.getByText('Your favorites')).toBeTruthy();
+    expect(region.textContent).toBe('');
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(screen.getByRole('status')).toBe(region);
+    expect(region.textContent).toBe('Loading…');
+  });
+
+  it('keeps the favorites skeleton for its minimum duration after favorites load', () => {
     const favorite = makeItem('f1', 'Fav One');
     const { rerender } = render(
       <Catalog items={[favorite]} favorites={[]} isFavoritesLoading />,
     );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
     rerender(<Catalog items={[favorite]} favorites={[favorite]} />);
 
-    expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull();
-    expect(screen.getAllByText('Fav One').length).toBeGreaterThan(0);
+    expect(screen.queryByText('fav-Fav One')).toBeNull();
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+    expect(screen.getByText('fav-Fav One')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('keeps the favorites skeleton until its minimum duration ends even if there are no favorites', () => {
+    const { rerender } = render(
+      <Catalog items={loadingItems} favorites={[]} isFavoritesLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<Catalog items={loadingItems} favorites={[]} />);
+
+    expect(screen.getByText('Your favorites')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+    expect(screen.queryByText('Your favorites')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('announces simultaneous results and favorites loading only once', () => {
+    render(<Catalog items={[]} favorites={[]} isLoading isFavoritesLoading />);
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+
+    expect(screen.getByRole('status').textContent).toBe('Loading…');
   });
 
   it('omits the favorites skeleton for a read-only catalog', () => {
@@ -2319,7 +2404,9 @@ describe('Catalog loading layout', () => {
         isReadonly
       />,
     );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
 
-    expect(screen.queryByRole('status', { name: 'Loading…' })).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(screen.queryByText('Your favorites')).toBeNull();
   });
 });

@@ -43,6 +43,7 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         LiveRegionElement,
         LiveRegionPoliteness,
         Skeleton,
+        SkeletonListRows,
         SkeletonShimmer,
         SkeletonTone,
         SkeletonVariant,
@@ -58,6 +59,7 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         /* The real skeleton set and timing hook, so the show delay, the minimum
            display time and the reveal class are exercised, not restated. */
         Skeleton,
+        SkeletonListRows,
         SkeletonShimmer,
         SkeletonTone,
         SkeletonVariant,

@@ -24,7 +24,8 @@ vi.mock('../../../utils/icon-path');
 vi.mock('@epam/ai-dial-attachment-canvas', () => ({
   useAttachmentCanvas: () => ({ closeCanvas: vi.fn() }),
 }));
-vi.mock('@epam/ai-dial-ui-kit', () => ({
+vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@epam/ai-dial-ui-kit')>()),
   DIAL_KIT_ICON_STROKE: 1.5,
   /* Read at import time by conversation-input's UsageLimitBannerView. */
   NotificationVariant: { Warning: 'warning', Error: 'error' },

@@ -1,6 +1,10 @@
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ApplicationCredential,
   ApplicationCredentialsProps,
@@ -27,6 +31,125 @@ const props = (): ApplicationCredentialsProps => ({
 });
 
 describe('ApplicationCredentials', () => {
+  describe('initial metadata loading', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('reserves space with an invisible details skeleton instead of a spinner during the delay', () => {
+      const { container } = render(
+        <ApplicationCredentials {...props()} services={[]} isLoading />,
+      );
+
+      /* The timing class belongs to an unnamed decorative container, so this is a CSS-level assertion. */
+      // eslint-disable-next-line testing-library/no-node-access, testing-library/no-container
+      const placeholder = container.querySelector('[aria-busy="true"]');
+      expect(placeholder).toBeTruthy();
+      expect(placeholder?.className).toContain('invisible');
+      expect(screen.queryByRole('img', { name: 'Loading…' })).toBeNull();
+      expect(screen.queryByText('Loading…')).toBeNull();
+    });
+
+    it('announces localized loading only after the skeleton delay using the same live region', () => {
+      render(
+        <ApplicationCredentials
+          {...props()}
+          services={[]}
+          isLoading
+          texts={{ loading: 'Loading credentials' }}
+        />,
+      );
+      const region = screen.getAllByRole('status')[0];
+      expect(region.textContent).toBe('');
+
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      expect(screen.getByText('Loading credentials')).toBe(region);
+      expect(
+        screen.queryByRole('img', { name: 'Loading credentials' }),
+      ).toBeNull();
+    });
+
+    it('reveals metadata that arrives quickly without a loading announcement', () => {
+      const options = props();
+      const { rerender } = render(
+        <ApplicationCredentials {...options} services={[]} isLoading />,
+      );
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
+      rerender(<ApplicationCredentials {...options} />);
+
+      expect(screen.queryByText('Loading…')).toBeNull();
+      expect(screen.getByRole('group', { name: 'Finance' })).toBeTruthy();
+    });
+
+    it('keeps a shown skeleton for its minimum duration before revealing the service forms', () => {
+      const options = props();
+      const { rerender } = render(
+        <ApplicationCredentials {...options} services={[]} isLoading />,
+      );
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      rerender(<ApplicationCredentials {...options} />);
+
+      act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
+      expect(screen.queryByRole('group', { name: 'Finance' })).toBeNull();
+      expect(screen.getByText('Loading…')).toBeTruthy();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByRole('group', { name: 'Finance' })).toBeTruthy();
+      expect(screen.queryByText('Loading…')).toBeNull();
+    });
+
+    it('defers a load error until the minimum skeleton duration ends', () => {
+      const options = props();
+      const { rerender } = render(
+        <ApplicationCredentials {...options} services={[]} isLoading />,
+      );
+      const region = screen.getAllByRole('status')[0];
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      rerender(<ApplicationCredentials {...options} services={[]} hasError />);
+
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+      expect(region.textContent).toBe('Loading…');
+      act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+      expect(region.textContent).toBe('Unable to load credentials');
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    });
+
+    it('defers the explicit empty state until the minimum skeleton duration ends', () => {
+      const options = props();
+      const { rerender } = render(
+        <ApplicationCredentials
+          {...options}
+          services={[]}
+          isLoading
+          showEmptyState
+        />,
+      );
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      rerender(
+        <ApplicationCredentials {...options} services={[]} showEmptyState />,
+      );
+
+      expect(screen.queryByText('No credentials required')).toBeNull();
+      act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+      expect(screen.getAllByRole('status')[0].textContent).toBe(
+        'No credentials required',
+      );
+      expect(screen.queryByText('Loading…')).toBeNull();
+    });
+
+    it('keeps loaded service controls mounted and usable during a background refresh', () => {
+      const options = props();
+      const { rerender } = render(<ApplicationCredentials {...options} />);
+      const input = screen.getByLabelText('API key');
+      const addButton = screen.getByRole('button', { name: 'Add' });
+      rerender(<ApplicationCredentials {...options} isLoading />);
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+
+      expect(screen.getByLabelText('API key')).toBe(input);
+      expect(screen.getByRole('button', { name: 'Add' })).toBe(addButton);
+      expect(addButton).toHaveProperty('disabled', false);
+      expect(screen.queryByText('Loading…')).toBeNull();
+    });
+  });
+
   it('uses the toolset API-key Add action, validates empty input, and submits unchecked consent by default', async () => {
     const user = userEvent.setup();
     const options = props();

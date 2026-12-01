@@ -1,5 +1,9 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import {
   PublishDependency,
   PublishDependencyType,
   PublishFolderNode,
@@ -8,7 +12,7 @@ import {
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ComponentProps } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogItem } from '../../../models/catalog-item';
 import type {
   CatalogContentFilePreview,
@@ -81,8 +85,14 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
     ariaLabel: string;
   }) => <button onClick={onClose}>{ariaLabel}</button>,
   Skeleton: () => <div>skeleton</div>,
-  SkeletonShimmer: ({ children }: { children?: React.ReactNode }) => (
-    <div data-testid="details-skeleton">{children}</div>
+  SkeletonShimmer: ({
+    children,
+    className,
+  }: {
+    children?: React.ReactNode;
+    className?: string;
+  }) => (
+    <div className={className}>{children}</div>
   ),
   SkeletonTone: { Sunken: 'sunken', Base: 'base' },
   SkeletonVariant: { Text: 'text' },
@@ -2028,20 +2038,20 @@ describe('DetailsPanel', () => {
     });
   });
 
-  it('shows a loading placeholder next to the tab row when isDetailsLoading is true', () => {
-    render(
-      <DetailsPanel
-        item={makeItem()}
-        isOpen
-        isDetailsLoading
-        onClose={vi.fn()}
-      />,
-    );
-    expect(
-      screen
-        .getAllByRole('status')
-        .some((status) => status.textContent === 'Loading details'),
-    ).toBe(true);
+  it('announces a fetched body only after its loading delay', async () => {
+    vi.useFakeTimers();
+    try {
+      renderPanel({ item: makeItem(), isDetailsLoading: true });
+      const regions = screen.getAllByRole('status');
+      expect(screen.queryByText('Loading details')).toBeNull();
+      const user = userEvent.setup({ delay: null });
+      await user.click(within(screen.getByRole('tablist')).getByText('Overview'));
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+
+      expect(regions).toContain(screen.getByText('Loading details'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('does not show a loading placeholder when isDetailsLoading is false', () => {
@@ -2056,21 +2066,22 @@ describe('DetailsPanel', () => {
     expect(screen.queryByText('Loading details')).toBeNull();
   });
 
-  it('uses a custom detailsLoadingAriaLabel', () => {
-    render(
-      <DetailsPanel
-        item={makeItem()}
-        isOpen
-        isDetailsLoading
-        onClose={vi.fn()}
-        texts={{ detailsLoadingAriaLabel: 'Fetching details' }}
-      />,
-    );
-    expect(
-      screen
-        .getAllByRole('status')
-        .some((status) => status.textContent === 'Fetching details'),
-    ).toBe(true);
+  it('uses a custom detailsLoadingAriaLabel after the body skeleton delay', async () => {
+    vi.useFakeTimers();
+    try {
+      renderPanel({
+        item: makeItem(),
+        isDetailsLoading: true,
+        texts: { detailsLoadingAriaLabel: 'Fetching details' },
+      });
+      const user = userEvent.setup({ delay: null });
+      await user.click(within(screen.getByRole('tablist')).getByText('Overview'));
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+
+      expect(screen.getByText('Fetching details')).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders the description on the About tab, not in the summary section', () => {
@@ -3337,61 +3348,178 @@ describe('DetailsPanel — details loading skeleton', () => {
     },
   });
 
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
   const openTab = async (name: string) => {
-    await userEvent.click(within(screen.getByRole('tablist')).getByText(name));
+    const user = userEvent.setup({ delay: null });
+    await user.click(within(screen.getByRole('tablist')).getByText(name));
   };
 
-  it('shows the skeleton instead of a fetched tab while details load', async () => {
+  it('hides fetched values during the delay and announces only when the skeleton is visible', async () => {
     renderPanel({ item: modelWithOverview, isDetailsLoading: true });
+    const regions = screen.getAllByRole('status');
     await openTab('Overview');
 
-    expect(screen.getByTestId('details-skeleton')).toBeTruthy();
+    expect(screen.queryByText('Work')).toBeNull();
+    expect(screen.queryByText('Loading details')).toBeNull();
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(regions).toContain(screen.getByText('Loading details'));
+    expect(screen.queryByText('Work')).toBeNull();
   });
 
-  it('does not show the empty state behind the skeleton', async () => {
-    renderPanel({
-      item: makeItem({ description: 'A capable model', details: {} }),
+  it('does not show an empty state during loading or the minimum skeleton duration', async () => {
+    const emptyModel = makeItem({ description: 'A capable model', details: {} });
+    const { rerender } = renderPanel({
+      item: emptyModel,
       isDetailsLoading: true,
     });
+    await openTab('Overview');
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<DetailsPanel item={emptyModel} isOpen onClose={vi.fn()} />);
 
     expect(screen.queryByText('No data')).toBeNull();
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+    expect(screen.getByText('No data')).toBeTruthy();
   });
 
-  it('leaves the About tab, which comes from the list item, unmasked', () => {
+  it('leaves About readable without a skeleton or loading announcement', () => {
     renderPanel({ item: modelWithOverview, isDetailsLoading: true });
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
 
     expect(screen.getByText('about content')).toBeTruthy();
-    expect(screen.queryByTestId('details-skeleton')).toBeNull();
+    expect(screen.queryAllByText('skeleton')).toHaveLength(0);
+    expect(screen.queryByText('Loading details')).toBeNull();
   });
 
-  it('shows the fetched tab once loading ends', async () => {
-    renderPanel({ item: modelWithOverview, isDetailsLoading: false });
+  it('reveals a fast details response without announcing a skeleton', async () => {
+    const { rerender } = renderPanel({
+      item: modelWithOverview,
+      isDetailsLoading: true,
+    });
     await openTab('Overview');
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
+    rerender(<DetailsPanel item={modelWithOverview} isOpen onClose={vi.fn()} />);
 
-    expect(screen.queryByTestId('details-skeleton')).toBeNull();
+    expect(screen.getByText('Work')).toBeTruthy();
+    expect(screen.queryByText('Loading details')).toBeNull();
+  });
+
+  it('holds a shown skeleton for its minimum duration before revealing fetched values', async () => {
+    const { rerender } = renderPanel({
+      item: modelWithOverview,
+      isDetailsLoading: true,
+    });
+    await openTab('Overview');
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<DetailsPanel item={modelWithOverview} isOpen onClose={vi.fn()} />);
+
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
+    expect(screen.queryByText('Work')).toBeNull();
+    expect(screen.getByText('Loading details')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText('Work')).toBeTruthy();
+    expect(screen.queryByText('Loading details')).toBeNull();
   });
 });
 
 describe('DetailsPanel — Content tab loading skeleton', () => {
-  it('shows the skeleton on a skill whose instructions have not arrived', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('announces a skill loading only after the instructions skeleton becomes visible', () => {
     renderPanel({
       item: makeItem({ type: CatalogEntityType.Skill, description: '' }),
       isDetailsLoading: true,
     });
 
-    expect(screen.getByTestId('details-skeleton')).toBeTruthy();
+    expect(screen.queryByText('Loading details')).toBeNull();
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(screen.getByText('Loading details')).toBeTruthy();
   });
 
-  it('shows the skill instructions, not the skeleton, once they are in', () => {
+  it('does not mask instructions that were available before the details refresh', () => {
     renderPanel({
       item: makeItem({
         type: CatalogEntityType.Skill,
         description: '',
-        details: { promptContent: { content: '# Revenue skill' } },
+        details: { promptContent: { content: 'Cached instructions' } },
       }),
       isDetailsLoading: true,
     });
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
 
-    expect(screen.queryByTestId('details-skeleton')).toBeNull();
+    expect(screen.getByText('Cached instructions')).toBeTruthy();
+    expect(screen.queryByText('Loading details')).toBeNull();
+  });
+
+  it('holds new instructions back until the visible skeleton minimum duration ends', () => {
+    const skill = makeItem({
+      id: 'skill-1',
+      type: CatalogEntityType.Skill,
+      description: '',
+    });
+    const { rerender } = renderPanel({ item: skill, isDetailsLoading: true });
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(
+      <DetailsPanel
+        item={{
+          ...skill,
+          details: { promptContent: { content: 'Loaded instructions' } },
+        }}
+        isOpen
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText('Loaded instructions')).toBeNull();
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+    expect(screen.getByText('Loaded instructions')).toBeTruthy();
+    expect(screen.queryByText('Loading details')).toBeNull();
+  });
+
+  it('does not carry a previous item minimum duration onto an already-loaded prompt', () => {
+    const { rerender } = renderPanel({
+      item: makeItem({
+        id: 'skill-1',
+        type: CatalogEntityType.Skill,
+        description: '',
+      }),
+      isDetailsLoading: true,
+    });
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(
+      <DetailsPanel
+        item={makeItem({
+          id: 'prompt-2',
+          type: CatalogEntityType.Prompt,
+          details: { promptContent: { content: 'Cached prompt' } },
+        })}
+        isOpen
+        isDetailsLoading
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Cached prompt')).toBeTruthy();
+    expect(screen.queryByText('Loading details')).toBeNull();
+  });
+
+  it('shows cached Content immediately when switching away from a loading Overview', async () => {
+    renderPanel({
+      item: makeItem({
+        type: CatalogEntityType.Skill,
+        details: { promptContent: { content: 'Cached instructions' } },
+      }),
+      isDetailsLoading: true,
+    });
+    const user = userEvent.setup({ delay: null });
+    await user.click(within(screen.getByRole('tablist')).getByText('Overview'));
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(screen.getByText('Loading details')).toBeTruthy();
+    await user.click(within(screen.getByRole('tablist')).getByText('Details'));
+
+    expect(screen.getByText('Cached instructions')).toBeTruthy();
+    expect(screen.queryByText('Loading details')).toBeNull();
   });
 });

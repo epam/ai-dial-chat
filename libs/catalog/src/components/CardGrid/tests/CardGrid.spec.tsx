@@ -1,7 +1,11 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
-import { render, screen } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CARD_HEIGHT, CARD_ROW_GAP } from '../../../constants/virtual-grid';
 import type { CatalogCardRenderProps } from '../../../models/card-props';
 import type { CatalogItem } from '../../../models/catalog-item';
@@ -99,6 +103,55 @@ describe('CardGrid', () => {
       render(<CardGrid items={items} renderCard={renderCard} />);
 
       expect(renderCard.mock.calls[0][0].onClick).toBeUndefined();
+    });
+  });
+
+  describe('loading', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      /* jsdom has no layout; the virtualizer needs a measured container and scroll viewport. */
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(
+        1100,
+      );
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(
+        768,
+      );
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('keeps the loading region mounted before announcing and hides stale cards', () => {
+      const { rerender } = render(<CardGrid items={items} />);
+      const region = screen.getByRole('status');
+      rerender(<CardGrid items={items} isLoading />);
+
+      expect(region.textContent).toBe('');
+      expect(screen.queryByText('builtin-alpha')).toBeNull();
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      expect(screen.getByText('Loading…')).toBe(region);
+    });
+
+    it('reveals a fast response without announcing loading', () => {
+      const { rerender } = render(<CardGrid items={[]} isLoading />);
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
+      rerender(<CardGrid items={items} />);
+
+      expect(screen.queryByText('Loading…')).toBeNull();
+      expect(screen.getByText('builtin-alpha')).toBeTruthy();
+    });
+
+    it('waits for the shown skeleton minimum duration before revealing cards', () => {
+      const { rerender } = render(<CardGrid items={[]} isLoading />);
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      rerender(<CardGrid items={items} />);
+
+      act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
+      expect(screen.queryByText('builtin-alpha')).toBeNull();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.getByText('builtin-alpha')).toBeTruthy();
+      expect(screen.queryByText('Loading…')).toBeNull();
     });
   });
 

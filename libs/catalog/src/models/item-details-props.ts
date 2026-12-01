@@ -147,7 +147,7 @@ export interface ItemDetailsTexts {
   pricingCharacterPricesSectionLabel?: string;
   /** "Usage limits" section heading in the Pricing tab. Default: `'Usage limits'`. */
   pricingLimitsSectionLabel?: string;
-  /** Accessible label for the loading placeholder shown next to the tab row while structured details are being fetched. Default: `'Loading details'`. */
+  /** Loading text announced while a fetched details-body skeleton is visible. Default: `'Loading details'`. */
   detailsLoadingAriaLabel?: string;
   /** "Log in" action button label, shown when the item's credentials are not signed in. Default: `'Log in'`. */
   loginActionLabel?: string;

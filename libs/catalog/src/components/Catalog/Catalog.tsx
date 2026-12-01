@@ -3,7 +3,12 @@ import {
   mergeClasses,
   useIsPhone,
 } from '@epam/ai-dial-chat-shared';
-import { SelectOption, Tabs } from '@epam/ai-dial-ui-kit';
+import {
+  LiveRegion,
+  SelectOption,
+  Tabs,
+  useSkeletonTiming,
+} from '@epam/ai-dial-ui-kit';
 import {
   FC,
   startTransition,
@@ -203,6 +208,9 @@ export const Catalog: FC<CatalogProps> = ({
   const viewToggleLabel = titles?.viewToggleLabel ?? 'View mode';
   const resolvedAriaLabel = titles?.ariaLabel ?? 'Catalog';
   const scrollToTopLabel = titles?.scrollToTopLabel ?? 'Scroll to top';
+  const loadingLabel = titles?.loadingLabel ?? 'Loading…';
+  const browseLoading = useSkeletonTiming(isLoading ?? false);
+  const favoritesLoading = useSkeletonTiming(isFavoritesLoading && !isReadonly);
 
   const sortLabel = titles?.sortLabel ?? 'Sort';
 
@@ -555,7 +563,7 @@ export const Catalog: FC<CatalogProps> = ({
     [folderFiltered, activeTab],
   );
 
-  const canPrepareList = !isLoading && tabFiltered.length > 0;
+  const canPrepareList = browseLoading.showContent && tabFiltered.length > 0;
 
   /*
    * Mount the hidden list table when the user reaches for the view toggle,
@@ -611,7 +619,7 @@ export const Catalog: FC<CatalogProps> = ({
   /* A read-only catalog cannot favorite anything, so the strip has no way to
    * gain or lose entries and is dropped rather than shown frozen. */
   const isFavoritesVisible =
-    (isFavoritesRendered || isFavoritesLoading) && !isReadonly;
+    (isFavoritesRendered || favoritesLoading.showPlaceholder) && !isReadonly;
 
   /* A search or a topic filter narrowed the tab to nothing, so the empty
    * state explains how to widen it; otherwise the tab itself is empty. */
@@ -677,7 +685,8 @@ export const Catalog: FC<CatalogProps> = ({
    * from, so the reported context is correct whether each value is managed
    * internally or externally controlled.
    */
-  const isResultSetEmpty = !isLoading && tabFiltered.length === 0;
+  const isResultSetEmpty =
+    browseLoading.showContent && tabFiltered.length === 0;
   const customEmptyState = isResultSetEmpty
     ? renderEmptyState?.({
         query,
@@ -763,6 +772,11 @@ export const Catalog: FC<CatalogProps> = ({
       )}
       style={cssVars}
     >
+      <LiveRegion visuallyHidden>
+        {browseLoading.showSkeleton || favoritesLoading.showSkeleton
+          ? loadingLabel
+          : ''}
+      </LiveRegion>
       {(!hidePageTitle || isCreateButtonVisible) && (
         <div className={mergeClasses('shrink-0', styles.heading)}>
           <div
@@ -824,10 +838,10 @@ export const Catalog: FC<CatalogProps> = ({
       >
         {isFavoritesVisible && (
           <div className="w-full px-4 desktop:px-8">
-            {isFavoritesLoading ? (
+            {favoritesLoading.showPlaceholder ? (
               <FavoritesSkeleton
                 title={favoritesTitle}
-                loadingLabel={titles?.loadingLabel}
+                className={favoritesLoading.placeholderClassName}
               />
             ) : (
               <Favorites
@@ -837,6 +851,7 @@ export const Catalog: FC<CatalogProps> = ({
                 onToggleFavorite={onToggleFavorite}
                 isFavoriteVisible={isFavoriteVisible}
                 onItemClick={onCardClick ?? handleOpenDetails}
+                isEnterAnimationEnabled={false}
                 isLeaving={isFavoritesLeaving}
                 onExitComplete={handleFavoritesExitComplete}
                 selectedItemId={selectedItemId}
@@ -896,7 +911,7 @@ export const Catalog: FC<CatalogProps> = ({
         )}
         <div
           className={mergeClasses(
-            tabFiltered.length > 0
+            tabFiltered.length > 0 || browseLoading.showPlaceholder
               ? [
                   /* `flex-1`, not `min-h-full`: 100% of the scroll body plus
                      the Favorites/Toolbar/Tabs above it always overflowed, so
@@ -910,11 +925,13 @@ export const Catalog: FC<CatalogProps> = ({
                 ]
               : 'min-h-[180px] flex-1',
             tabFiltered.length === 0 && 'px-4 py-6 desktop:px-8',
+            browseLoading.showContent && browseLoading.contentClassName,
           )}
         >
-          {isLoading && (
+          {browseLoading.showPlaceholder && (
             <CardGridSkeleton
-              loadingLabel={titles?.loadingLabel}
+              className={browseLoading.placeholderClassName}
+              isFullWidth={isFullWidth}
               cardHeight={cardHeight}
             />
           )}
@@ -926,7 +943,7 @@ export const Catalog: FC<CatalogProps> = ({
               createButton={emptyStateCreateButton}
             />
           )}
-          {!isLoading &&
+          {browseLoading.showContent &&
             customEmptyState == null &&
             !isPersonalEmptyStateVisible && (
               <>

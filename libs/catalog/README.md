@@ -27,7 +27,7 @@ It already includes the styles of the publish flow from `@epam/ai-dial-publish-p
 ## Peer Dependencies
 
 - `react`
-- `@epam/ai-dial-ui-kit` ^0.17.0 (requires the public `/grid` entry)
+- `@epam/ai-dial-ui-kit` ^0.17.1 (requires the public `/grid` entry)
 - `@epam/ai-dial-chat-shared`
 
 `ag-grid-community` and `@epam/ai-dial-publish-panel` are normal package
@@ -169,6 +169,11 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
   ahead of the favourites; `canFavoritePinnedItem={false}` drops its star.
 - `extraOptions` — non-deployment rows (`DeploymentSelectorExtraOption`) above
   every section, such as "Default agent" modes.
+- `isLoading` — replaces only the deployment rows with a timed skeleton. The
+  kit's default delay and minimum duration apply; search, extra options and the
+  Catalog button stay real. `labels.loadingLabel` is announced by a persistent
+  panel live region only once the skeleton is visible. Empty hints and loaded
+  rows wait until the placeholder is gone.
 - `labels` (`DeploymentSelectorPanelLabels`) — every string, English defaults.
 - `colors` (`DeploymentSelectorPanelColors`) — `surface`, `sectionHeading`,
   `emptyHint`, `footerBorder`, `starFilled`, set as `--ds-*` custom properties.
@@ -683,14 +688,29 @@ const searchInputRef = useRef<HTMLInputElement>(null);
 
 #### Loading
 
-While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and shows a card-grid skeleton announced as
-`titles.loadingLabel` (default `'Loading…'`) in the results area only. `isFavoritesLoading` swaps the Favorites strip for a skeleton row.
+While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then reveals the results; fast responses never flash a skeleton. `isFavoritesLoading` independently applies the same timing to the Favorites strip, keeping its heading visible. Empty states are deferred until the placeholder is gone.
+
+An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading…'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the four-column full-width layout.
+
+The Favorites handoff does not replay the section's zero-height entrance or
+fade its heading. `Catalog` disables that mount animation while keeping the
+strip's existing card, pagination and exit animations.
+
+Fetched details-tab bodies use the same kit timing. About stays readable,
+and Content that was already available before the details refresh is not
+masked. A visible body skeleton completes its minimum duration before new
+content or empty states appear. Loading is announced only while that body
+skeleton is visible; switching to another item resets its timing.
 
 ### CardGrid
 
 Virtualized grid view of catalog cards. Switching views preserves the hidden
 grid's measured layout and mounted cards. Hidden views ignore scroll/resize
 measurements until they become visible; unchanged visible rows are reused.
+With `isLoading`, `CardGrid` keeps the container mounted and measured, applies
+the kit's skeleton timing, and announces `titles.loadingLabel` (default
+`'Loading…'`) through an always-mounted live region. Loaded cards and empty
+states stay hidden until the minimum placeholder duration ends.
 
 ```tsx
 import { CardGrid } from '@epam/ai-dial-catalog';
@@ -1001,6 +1021,12 @@ every favorite sits in a single row the user swipes through, and the pager
 steps that row one card at a time. Pass `isPaginationHidden` to drop the pager:
 the desktop grid then shows every favorite at once and the mobile row is only
 swiped. `Catalog` forwards its own `isFavoritesPaginationHidden` prop here.
+
+`isEnterAnimationEnabled` defaults to `true` and is sampled on mount. Set it to
+`false` when the section replaces a loading placeholder: the wrapper keeps its
+natural height and the heading does not play an entrance fade. `Catalog` passes
+`false` so its reserved Favorites slot does not collapse on reveal. Exit and
+card-reordering animations are unaffected.
 
 ```tsx
 import { Favorites } from '@epam/ai-dial-catalog';
@@ -2248,8 +2274,13 @@ non-removable redirect-based connection without exposing provider details. A
 callbacks refresh and supply new service data. Key the component by application
 identity to reset drafts when switching applications.
 
-`isLoading` and `hasError` expose metadata loading/retry states. With no services,
-the default is no content; `showEmptyState` enables an explicit empty message.
+`isLoading` and `hasError` expose metadata loading/retry states. The initial
+metadata request reuses the details-tab skeleton with the kit's delay and
+minimum display duration; `texts.loading` is announced through an always-mounted
+live region only when that skeleton becomes visible. Loaded service forms remain
+mounted during background refreshes, preserving drafts and usable controls.
+With no services, the default is no content; `showEmptyState` enables an explicit
+empty message after loading and any minimum skeleton duration end.
 `ApplicationCredentialLoginParams` and `ApplicationCredentialsProps` are exported
 alongside the service and text models. Text overrides use English defaults and the
 same credentials CSS variables as the toolset rows.

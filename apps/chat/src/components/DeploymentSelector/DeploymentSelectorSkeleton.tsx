@@ -1,15 +1,5 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
-import {
-  SKELETON_BAR_CLASS_NAME,
-  SKELETON_BAR_HEIGHT,
-  SKELETON_BAR_WIDTHS,
-  SKELETON_CIRCLE_SIZE_LIST,
-  Skeleton,
-  SkeletonShimmer,
-  SkeletonTone,
-  SkeletonVariant,
-  useSkeletonTiming,
-} from '@epam/ai-dial-ui-kit';
+import { SkeletonListRows, useSkeletonTiming } from '@epam/ai-dial-ui-kit';
 import { memo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeploymentSelectorI18nKeys } from '../../constants/translation-keys';
@@ -28,10 +18,6 @@ const ROW_COUNT = 5;
  * hook's `SKELETON_MIN_DURATION_MS` cannot apply. That is accepted: it happens
  * only on the first open before the chunk is cached, and holding the real
  * content back to honour the minimum would make the first open slower.
- *
- * TODO: move this circle-and-bar row configuration to `@epam/ai-dial-ui-kit` as
- * a shared list-row skeleton recipe; it is duplicated in `ConversationListSkeleton`
- * and `ModelSelectorSkeletonRows`.
  */
 const DeploymentSelectorSkeleton: FC = () => {
   const { t } = useTranslation();
@@ -40,29 +26,11 @@ const DeploymentSelectorSkeleton: FC = () => {
   });
 
   return (
-    <SkeletonShimmer
+    <SkeletonListRows
+      rowCount={ROW_COUNT}
       label={showSkeleton ? t(DeploymentSelectorI18nKeys.Loading) : undefined}
-      className={mergeClasses('flex flex-col gap-4 p-3', placeholderClassName)}
-    >
-      {Array.from({ length: ROW_COUNT }, (_, index) => (
-        <div key={index} className="flex items-center gap-3">
-          <Skeleton
-            variant={SkeletonVariant.Circular}
-            width={SKELETON_CIRCLE_SIZE_LIST}
-            height={SKELETON_CIRCLE_SIZE_LIST}
-            tone={SkeletonTone.Sunken}
-            className="shrink-0"
-          />
-          <Skeleton
-            variant={SkeletonVariant.Text}
-            width={SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length]}
-            height={SKELETON_BAR_HEIGHT}
-            tone={index % 2 === 0 ? SkeletonTone.Sunken : SkeletonTone.Base}
-            className={mergeClasses(SKELETON_BAR_CLASS_NAME, 'min-w-0')}
-          />
-        </div>
-      ))}
-    </SkeletonShimmer>
+      className={mergeClasses('p-3', placeholderClassName)}
+    />
   );
 };
 

@@ -8,12 +8,22 @@ Defines how `@epam/ai-dial-catalog`'s `Catalog` shows loading: the page chrome s
 
 ### Requirement: Loading never replaces the whole catalog page
 
-While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/components/Catalog/Catalog.tsx`) SHALL keep rendering its page heading, Create button, toolbar and tabs, and SHALL NOT return a page-wide spinner in their place. A `CardGridSkeleton` (`libs/catalog/src/components/CardGrid/CardGridSkeleton.tsx`), announced as `titles.loadingLabel` (default `'Loading…'`), SHALL occupy only the content area below the toolbar and tabs, in place of the card grid, the list view, the personal empty state and any `renderEmptyState` result.
+While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/components/Catalog/Catalog.tsx`) SHALL keep rendering its page heading, Create button, toolbar and tabs, and SHALL NOT return a page-wide spinner in their place. A `CardGridSkeleton` (`libs/catalog/src/components/CardGrid/CardGridSkeleton.tsx`) SHALL occupy only the content area below the toolbar and tabs, in place of the card grid, the list view, the personal empty state and any `renderEmptyState` result. Results and Favorites SHALL use `useSkeletonTiming` with the kit defaults independently: mount placeholders invisibly during the delay, retain visible skeletons for the minimum display duration, and defer loaded, empty and error states until `showContent` is true. One always-mounted `LiveRegion` SHALL announce `titles.loadingLabel` (default `'Loading…'`) only while at least one skeleton is visible, with no duplicate announcement when both load.
 
 #### Scenario: The chrome stays while data loads
 
 - **WHEN** `Catalog` renders with `isLoading` and no items
-- **THEN** the page heading and the search field are present and the skeleton cards are shown in the content area with one status named `Loading…`
+- **THEN** the page heading and the search field are present, invisible placeholder cards reserve the content area during the delay, and the visible skeleton is announced once after the delay
+
+#### Scenario: Fast requests do not flash a skeleton
+
+- **WHEN** results or Favorites finish loading before the kit delay expires
+- **THEN** their content is rendered without a visible skeleton or loading announcement
+
+#### Scenario: Visible skeletons meet their minimum display duration
+
+- **WHEN** results or Favorites finish loading after their skeleton becomes visible
+- **THEN** that skeleton remains until the kit minimum display duration ends, and neither loaded items nor an empty state appears behind it
 
 #### Scenario: Loaded results are hidden behind the skeleton
 
@@ -22,22 +32,46 @@ While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/component
 
 ### Requirement: Favorites load behind their own skeleton
 
-`CatalogProps.isFavoritesLoading` (default `false`) SHALL make `Catalog` render `FavoritesSkeleton` (`libs/catalog/src/components/Favorites/FavoritesSkeleton.tsx`) in the Favorites slot instead of `Favorites`, independently of `isLoading`. Both skeletons SHALL be built from kit primitives only — `CardShell` for the card (its radius and shadow), one `SkeletonShimmer` inside each card, so the wave covers only the placeholders and never the gaps or padding between cards, with the label on the first card only, and `Skeleton` bars and circles with `SkeletonTone` and the `SKELETON_*` sizing constants — with no hand-set colour, radius or shadow. The favorites skeleton SHALL show the favorites heading (`titles.favoritesTitle`) above one row of card-shaped `Skeleton` placeholders — `useFavColumns` columns on desktop, three cards in a swipe row below the desktop breakpoint — and SHALL announce `titles.loadingLabel` through `SkeletonShimmer`, which marks the container busy and the placeholders hidden. A read-only catalog SHALL NOT show it, matching the strip it stands in for. When `isFavoritesLoading` turns `false`, the skeleton SHALL give way to `Favorites` if there are favorites and disappear if there are none.
+`CatalogProps.isFavoritesLoading` (default `false`) SHALL make `Catalog` render `FavoritesSkeleton` (`libs/catalog/src/components/Favorites/FavoritesSkeleton.tsx`) in the Favorites slot instead of `Favorites`, independently of `isLoading`. Both skeletons SHALL be built from kit primitives only — `CardShell` for the card (its radius and shadow), one `SkeletonShimmer` inside each card, so the wave covers only the placeholders and never the gaps or padding between cards, and `Skeleton` bars and circles with `SkeletonTone` and the `SKELETON_*` sizing constants — with no hand-set colour, radius or shadow. The skeletons SHALL omit their own labels because the catalog's always-mounted live region owns the announcement. The favorites skeleton SHALL show the favorites heading (`titles.favoritesTitle`) above one row of card-shaped `Skeleton` placeholders — `useFavColumns` columns on desktop, three cards in a swipe row below the desktop breakpoint — with only the cards hidden during the timing delay. `SkeletonShimmer` marks the placeholder content busy and hidden. A read-only catalog SHALL NOT show it, matching the strip it stands in for. When `isFavoritesLoading` turns `false`, the skeleton SHALL complete its minimum display duration before giving way to `Favorites` if there are favorites or disappearing if there are none.
 
 #### Scenario: Skeleton while favorites load
 
 - **WHEN** `Catalog` renders with `isFavoritesLoading` and no favorites
-- **THEN** a status named `Loading…` and the heading `Your favorites` are shown
+- **THEN** the heading `Your favorites` is shown during the delay, and `Loading…` is announced only once the skeleton becomes visible
 
 #### Scenario: Skeleton gives way to the strip
 
 - **WHEN** `isFavoritesLoading` becomes `false` and `favorites` holds one item
-- **THEN** the status is gone and the favorite card is rendered
+- **THEN** after the minimum skeleton duration ends, the loading announcement is cleared and the favorite card is rendered
+
+#### Scenario: Favorites reveal does not restart a zero-height entrance
+
+- **WHEN** the Favorites skeleton gives way to loaded favorites
+- **THEN** the section keeps its natural height instead of collapsing to zero and expanding again
+- **AND** its heading does not fade out and re-enter
+- **AND** the toolbar and results do not make an intermediate zero-height jump
+
+`FavoritesProps.isEnterAnimationEnabled` SHALL default to `true` for standalone consumers and be sampled on mount. `Catalog` SHALL set it to `false`. This disables only the section's height and entrance animation; card-reordering and exit behavior remain unchanged.
 
 #### Scenario: Read-only catalog has no skeleton
 
 - **WHEN** `Catalog` renders with `isFavoritesLoading` and `isReadonly`
-- **THEN** no status is rendered
+- **THEN** no Favorites skeleton or loading announcement is shown
+
+### Requirement: Placeholder columns match the loaded grid
+
+`CardGridSkeleton` SHALL use the same container-width calculation as the loaded `CardGrid`, through `useScrollVirtualizer` and `getColumnCount` in `libs/catalog/src/utils/`. The results container SHALL use the same padding and width cap while loading, even when no items have arrived. Full-width catalogs SHALL support the same four-column layout in both states. Arbitrary viewport breakpoint classes SHALL NOT determine skeleton columns. Container measurements SHALL settle before the loaded cards paint so the reveal does not change the column count.
+
+#### Scenario: A narrow results container inside a wider viewport
+
+- **WHEN** the results container is narrower than the two-column threshold even though the viewport is wider
+- **THEN** placeholders and loaded cards both use one column
+
+#### Scenario: Full-width and capped catalogs
+
+- **WHEN** a full-width results container reaches the four-column threshold
+- **THEN** placeholders and loaded cards both use four columns
+- **AND** a capped catalog at the same viewport uses its narrower container to determine the columns
 
 ### Requirement: The host splits loading between results and favorites
 
@@ -50,12 +84,16 @@ While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/component
 
 ### Requirement: The details panel shows a skeleton while details are fetched
 
-While `DetailsPanelProps.isDetailsLoading` is `true`, `DetailsTabs` (`libs/catalog/src/components/Details/DetailsTabs.tsx`) SHALL keep the tab row real and replace the body of every tab drawn from the fetched details — Overview, Pricing, Limits, API, Tools and Content — with `DetailsTabSkeleton` (`libs/catalog/src/components/Details/DetailsTabSkeleton.tsx`), and SHALL NOT show that tab's empty state behind it. The Content tab — the default for prompts and skills, whose instructions come from the fetched details — SHALL show the skeleton until `item.details.promptContent` is present, and its own content afterwards. The About tab SHALL stay as it is, because it comes from the list item. The skeleton SHALL be one `SkeletonShimmer` of at least three label/value bar groups built from the kit's `SKELETON_*` constants and `SkeletonTone`. The loading text SHALL be announced only by the tab row's always-mounted `LiveRegion` (`texts.detailsLoadingAriaLabel`), so the skeleton carries no label of its own. `DetailsColors.skeleton` SHALL NOT exist, since skeleton colour comes from kit tones.
+While `DetailsPanelProps.isDetailsLoading` is `true`, `DetailsTabs` (`libs/catalog/src/components/Details/DetailsTabs.tsx`) SHALL keep the tab row real and reserve the body of a selected fetched-details tab — Overview, Pricing, Limits, API, Tools and Content — with `DetailsTabSkeleton` (`libs/catalog/src/components/Details/DetailsTabSkeleton.tsx`). `useSkeletonTiming` SHALL apply the kit defaults: invisible placeholders during the delay, a minimum display duration once visible, and resolved content or empty states only afterwards. Timing SHALL be scoped to the current item and start only for a selected body that actually awaits data. About SHALL stay readable without a body skeleton or loading announcement, because its content comes from the list item.
+
+Content that is already present before a details refresh SHALL remain readable. Content timing SHALL be independent of the other fetched tabs, so switching from a loading Overview to cached Content does not mask it. Newly fetched instructions SHALL wait for any visible Content skeleton's minimum duration. Switching items SHALL reset the timers so a previous item's placeholder cannot delay already-loaded prompt content.
+
+The skeleton SHALL be one `SkeletonShimmer` of at least three label/value bar groups built from the kit's `SKELETON_*` constants and `SkeletonTone`. The loading text SHALL be announced only by the tab row's always-mounted `LiveRegion` (`texts.detailsLoadingAriaLabel`) while the body skeleton is visible, so the skeleton carries no label of its own. `DetailsColors.skeleton` SHALL NOT exist, since skeleton colour comes from kit tones.
 
 #### Scenario: A fetched tab shows the skeleton while loading
 
 - **WHEN** the panel renders with `isDetailsLoading` and the Overview tab is opened
-- **THEN** the skeleton is shown in the tab body
+- **THEN** invisible placeholders reserve the tab body during the delay and the skeleton is shown afterwards
 
 #### Scenario: No empty state flashes before the details arrive
 
@@ -65,7 +103,17 @@ While `DetailsPanelProps.isDetailsLoading` is `true`, `DetailsTabs` (`libs/catal
 #### Scenario: A skill shows the skeleton until its instructions arrive
 
 - **WHEN** the panel renders a skill with `isDetailsLoading` and no `promptContent`
-- **THEN** the skeleton is shown in the Content tab, and once `promptContent` is present the skeleton is gone
+- **THEN** placeholders reserve the Content tab, the skeleton appears after the delay, and newly fetched instructions are revealed once its minimum display duration ends
+
+#### Scenario: Cached Content bypasses another tab's loading timer
+
+- **WHEN** an item already has Content and the user switches from a loading Overview to Content
+- **THEN** cached Content is rendered immediately without another tab's placeholder or loading announcement
+
+#### Scenario: A previous item's timer does not delay a loaded prompt
+
+- **WHEN** the user switches from an item with a visible body skeleton to a prompt whose Content is already available
+- **THEN** the prompt Content is shown immediately
 
 #### Scenario: About is not masked
 
