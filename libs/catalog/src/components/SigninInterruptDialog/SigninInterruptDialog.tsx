@@ -19,7 +19,7 @@ import { SigninInterruptRow } from './SigninInterruptRow/SigninInterruptRow';
 
 const FOCUSABLE_ENABLED_BUTTON = 'button:not([disabled])';
 
-/** Non-dismissible dialog listing pending sign-in requests as compact rows with per-row Log in / Decline actions. */
+/** Non-dismissible dialog listing pending sign-in requests as compact rows with per-row Cancel / Log in actions. */
 export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   rows,
   statusMessage = '',
@@ -88,7 +88,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   const continueWith =
     labels?.continueWith ?? ((name: string): string => `Continue with ${name}`);
   const rowLabels = {
-    decline: labels?.decline ?? 'Decline',
+    cancel: labels?.cancel ?? 'Cancel',
     logIn: labels?.logIn ?? 'Log in',
     retry: labels?.retry ?? 'Retry',
     apiKeyLabel: labels?.apiKeyLabel ?? 'API key',
@@ -105,7 +105,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     : '';
 
   /*
-   * Cancel is always available. With several rows the footer also offers
+   * Cancel acts on its row. With several rows the footer also offers
    * Decline all and, while idle, a login action. An active run has its own
    * Stop and Continue controls above the rows.
    */
@@ -124,21 +124,23 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
         )
       : undefined;
 
-  const mainButtons: Parameters<typeof Popup>[0]['mainButtons'] = [
-    { label: labels?.cancel ?? 'Cancel', onClick: onDeclineAll },
-  ];
+  let mainButtons: Parameters<typeof Popup>[0]['mainButtons'];
   if (isLogInAllOffered) {
-    mainButtons.push({
-      label: labels?.logInAll ?? 'Log in all',
-      variant: ButtonVariant.Primary,
-      onClick: onLogInAll,
-    });
+    mainButtons = [
+      {
+        label: labels?.logInAll ?? 'Log in all',
+        variant: ButtonVariant.Primary,
+        onClick: onLogInAll,
+      },
+    ];
   } else if (nextRow) {
-    mainButtons.push({
-      label: logInTo(nextRow.displayName),
-      variant: ButtonVariant.Primary,
-      onClick: () => onLogin(nextRow.id),
-    });
+    mainButtons = [
+      {
+        label: logInTo(nextRow.displayName),
+        variant: ButtonVariant.Primary,
+        onClick: () => onLogin(nextRow.id),
+      },
+    ];
   }
 
   return (

@@ -1,16 +1,15 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   DIAL_ICON_SIZE,
-  DIAL_KIT_ICON_STROKE,
   ElementSize,
-  GhostIconButton,
   Input,
   LiveRegion,
   LiveRegionPoliteness,
+  NeutralButton,
   PrimaryButton,
   Spinner,
 } from '@epam/ai-dial-ui-kit';
-import { IconAlertCircleFilled, IconX } from '@tabler/icons-react';
+import { IconAlertCircleFilled } from '@tabler/icons-react';
 import type { FC, Ref } from 'react';
 import type {
   SigninInterruptDialogLabels,
@@ -29,7 +28,7 @@ interface SigninInterruptRowProps extends Pick<
   labels: Required<
     Pick<
       SigninInterruptDialogLabels,
-      | 'decline'
+      | 'cancel'
       | 'logIn'
       | 'retry'
       | 'apiKeyLabel'
@@ -49,7 +48,7 @@ interface SigninInterruptRowProps extends Pick<
   hintClassName: string;
 }
 
-/** One pending sign-in request: a single line with name, decline and login actions, plus an optional API key field, error and hint below it. */
+/** One pending sign-in request: a single line with name, Cancel and login actions, plus an optional API key field, error and hint below it. */
 export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
   row,
   labels,
@@ -105,16 +104,9 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
           </span>
         ) : (
           <>
-            <GhostIconButton
+            <NeutralButton
               size={ElementSize.Small}
-              icon={
-                <IconX
-                  aria-hidden
-                  size={DIAL_ICON_SIZE.SM}
-                  stroke={DIAL_KIT_ICON_STROKE}
-                />
-              }
-              aria-label={labels.decline}
+              label={labels.cancel}
               disabled={isProcessing}
               onClick={() => onDecline(id)}
             />

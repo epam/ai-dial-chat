@@ -242,7 +242,7 @@ describe('SigninInterruptDialog', () => {
 
     render(<SigninInterruptDialog />);
     await user.click(
-      screen.getByRole('button', { name: ToolsetSigninI18nKeys.RowDecline }),
+      screen.getByRole('button', { name: ButtonsI18nKeys.Cancel }),
     );
 
     await waitFor(() =>

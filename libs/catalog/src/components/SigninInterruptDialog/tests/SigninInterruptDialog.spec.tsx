@@ -109,7 +109,7 @@ describe('SigninInterruptDialog', () => {
     renderDialog();
 
     await user.click(screen.getByRole('button', { name: 'Log in' }));
-    await user.click(screen.getByRole('button', { name: 'Decline' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onLogin).toHaveBeenCalledWith('evt-1');
     expect(onDecline).toHaveBeenCalledWith('evt-1');
@@ -124,7 +124,7 @@ describe('SigninInterruptDialog', () => {
         .getAttribute('aria-busy'),
     ).toBe('true');
     expect(
-      screen.getByRole('button', { name: 'Decline' }).hasAttribute('disabled'),
+      screen.getByRole('button', { name: 'Cancel' }).hasAttribute('disabled'),
     ).toBe(true);
     expect(
       screen.getByRole('button', { name: 'Log in' }).hasAttribute('disabled'),
@@ -170,17 +170,18 @@ describe('SigninInterruptDialog', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText('No credentials required')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Decline' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
   });
 
-  it('cancels a single-row dialog from the footer and hides the close icon', async () => {
+  it('cancels a row with its labelled Cancel action and hides the close icon', async () => {
     const user = userEvent.setup();
     renderDialog({ labels: { cancel: 'Abort' } });
 
     expect(screen.queryByRole('button', { name: /close/i })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Abort' }));
 
-    expect(onDeclineAll).toHaveBeenCalledOnce();
+    expect(onDecline).toHaveBeenCalledWith('evt-1');
+    expect(onDeclineAll).not.toHaveBeenCalled();
   });
 
   it('renders Decline all and Log in to … only while more than one row is listed', async () => {
@@ -190,7 +191,7 @@ describe('SigninInterruptDialog', () => {
     expect(
       screen.queryByRole('button', { name: 'Log in to My Toolset' }),
     ).toBeNull();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(1);
 
     rerender(
       <SigninInterruptDialog
@@ -203,10 +204,11 @@ describe('SigninInterruptDialog', () => {
         onDeclineAll={onDeclineAll}
       />,
     );
+    // One Cancel per row; the footer adds none.
+    expect(screen.getAllByRole('button', { name: 'Cancel' })).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: 'Decline all' }));
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(onDeclineAll).toHaveBeenCalledTimes(2);
+    expect(onDeclineAll).toHaveBeenCalledOnce();
   });
 
   it('logs in to the first idle, submittable row needing credentials from the footer', async () => {
@@ -418,7 +420,7 @@ describe('SigninInterruptDialog', () => {
       ).toBe(true);
       expect(
         screen
-          .getAllByRole('button', { name: 'Decline' })
+          .getAllByRole('button', { name: 'Cancel' })
           .every((button) => !button.hasAttribute('disabled')),
       ).toBe(true);
 
@@ -467,7 +469,7 @@ describe('SigninInterruptDialog', () => {
 
       await waitFor(() =>
         expect(focusedElement()).toBe(
-          screen.getByRole('button', { name: 'Decline' }),
+          screen.getByRole('button', { name: 'Cancel' }),
         ),
       );
     });
