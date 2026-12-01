@@ -84,7 +84,12 @@ const PRODUCTION_ONLY_IGNORED_BINARIES = [
 const WORKSPACE_OVERRIDES: Record<string, WorkspaceOverride> = {
   'apps/chat-api': {
     entry: ['src/main.ts!', 'webpack.config.js', 'webpack.hmr.config.js'],
-    nonProduction: ['src/openapi-spec.ts', 'src/managed-config-schema.ts'],
+    nonProduction: [
+      'src/openapi-spec.ts',
+      'src/managed-config-schema.ts',
+      /* Test corpus: the chat-api specs import it and a `libs/chat-shared` spec reads it by file name. */
+      'src/common/validators/resource-version.corpus.ts',
+    ],
   },
   'apps/mcp-app-sandbox': {
     entry: ['src/main.ts!', 'webpack.config.js'],

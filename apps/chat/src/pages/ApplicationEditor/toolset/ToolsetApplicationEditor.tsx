@@ -211,10 +211,34 @@ const ToolsetApplicationEditor: FC = () => {
         return null;
       }
       /*
-       * Log In on an existing toolset only needs Core to hold the current
-       * auth settings, so it updates in place: opening the Save panel there
-       * left the OAuth popup blank behind it (Issue #10046).
+       * Log In only needs Core to hold the current auth settings, so it never
+       * opens the Save panel: that left the OAuth popup blank behind it
+       * (Issue #10046). A new toolset is created in the Personal root, and a
+       * later Save goes through the panel, where it can still be moved.
        */
+      if (!toolsetId && reason === ToolsetPersistReason.LogIn) {
+        try {
+          const result = await toolsetsApi.createToolset({
+            createToolsetBodyDto: {
+              ...formToToolsetBody(form, getToolsetRedirectUri()),
+              createOnly: true,
+            },
+          });
+          setCreatedToolsetId(result.id);
+          setIsOwnToolset(true);
+          void refetchToolsets().catch(() => undefined);
+          return result.id;
+        } catch (err) {
+          const { traceId } = await getApiErrorDetails(err);
+          const upstreamMessage = await extractToolsetApiErrorMessage(err);
+          showErrorNotification({
+            message:
+              upstreamMessage ?? t(ToolsetEditorI18nKeys.ErrorCreateFailed),
+            requestId: traceId,
+          });
+          return null;
+        }
+      }
       const isSaveThroughPanel =
         !toolsetId || (isOwnToolset && reason === ToolsetPersistReason.Save);
       if (isSaveThroughPanel) {
@@ -268,7 +292,14 @@ const ToolsetApplicationEditor: FC = () => {
         return null;
       }
     },
-    [avatarPicker, creationDecision, isOwnToolset, t, showErrorNotification],
+    [
+      avatarPicker,
+      creationDecision,
+      isOwnToolset,
+      refetchToolsets,
+      t,
+      showErrorNotification,
+    ],
   );
 
   /* The panel notifies on its own, so the editor's own success toast is skipped once. */

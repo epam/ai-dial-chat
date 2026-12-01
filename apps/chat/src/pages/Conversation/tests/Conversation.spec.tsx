@@ -190,18 +190,25 @@ vi.mock('../../../context/GenerationContext', async (importOriginal) => {
   };
 });
 vi.mock('../../../context/NotificationContext');
-vi.mock('../../../context/overlay/OverlayContext', () => ({
-  useOptionalOverlay: () => undefined,
+/* `undefined` outside overlay mode; a test sets it to play the overlay host. */
+const overlayMocks = vi.hoisted(() => ({
+  overlay: undefined as undefined | { notifyConversationLoaded: () => void },
 }));
+vi.mock('../../../context/overlay/OverlayContext', () => ({
+  useOptionalOverlay: () => overlayMocks.overlay,
+}));
+/* Stable like the real context's callbacks, so the sidebar sync is observable. */
 const sourcesSidebarMocks = vi.hoisted(() => ({
   handleClose: vi.fn(),
+  setMessages: vi.fn(),
+  setConversationModelId: vi.fn(),
 }));
 
 vi.mock('../../../context/SourcesSidebarContext', () => ({
   useSourcesSidebar: () => ({
     handleClose: sourcesSidebarMocks.handleClose,
-    setMessages: vi.fn(),
-    setConversationModelId: vi.fn(),
+    setMessages: sourcesSidebarMocks.setMessages,
+    setConversationModelId: sourcesSidebarMocks.setConversationModelId,
   }),
 }));
 
@@ -298,6 +305,26 @@ const notFoundError = { response: { status: 404, json: vi.fn() } };
 const getHandlerParams = () =>
   handlersMocks.lastParams as unknown as UseConversationHandlersParams;
 
+/*
+ * Opens otherId after the first conversation has loaded and holds its fetch,
+ * so the previous conversation is still shown under the new route.
+ */
+const switchRouteWithPendingLoad = async (
+  rerender: (ui: ReactElement) => void,
+  otherId: string,
+) => {
+  let finishLoad!: (conversation: Conversation) => void;
+  mockGetConversation.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishLoad = resolve as typeof finishLoad;
+    }) as never,
+  );
+  routerMocks.conversationId = otherId;
+  rerender(<ConversationPage />);
+  await act(async () => undefined);
+  return finishLoad;
+};
+
 describe('Conversation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -308,6 +335,7 @@ describe('Conversation', () => {
     handlersMocks.lastParams = undefined;
     overlayContentMocks.setOverlayInputContent = undefined;
     overlayContentMocks.mountedRevisions = [];
+    overlayMocks.overlay = undefined;
 
     mockUseClientChannel.mockReturnValue({
       channelId: 'channel-1',
@@ -996,6 +1024,210 @@ describe('Conversation', () => {
       unmount();
 
       expect(sourcesSidebarMocks.handleClose).toHaveBeenCalledOnce();
+    });
+
+    it('clears the messages and model id it published when the page unmounts', async () => {
+      mockGetConversation.mockResolvedValueOnce(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        makeConversation() as any,
+      );
+      const { unmount } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await screen.findByText('conversation-view');
+
+      vi.clearAllMocks();
+      unmount();
+
+      expect(sourcesSidebarMocks.setMessages).toHaveBeenCalledWith([]);
+      expect(sourcesSidebarMocks.setConversationModelId).toHaveBeenCalledWith(
+        undefined,
+      );
+    });
+  });
+
+  describe('ConversationPage — sources sidebar sync', () => {
+    it("publishes the loaded conversation's messages and model id", async () => {
+      const conversation = makeConversation();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      mockGetConversation.mockResolvedValueOnce(conversation as any);
+
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+      await screen.findByText('conversation-view');
+
+      expect(sourcesSidebarMocks.setMessages).toHaveBeenLastCalledWith(
+        conversation.messages,
+      );
+      expect(
+        sourcesSidebarMocks.setConversationModelId,
+      ).toHaveBeenLastCalledWith('gpt-4o');
+    });
+  });
+
+  describe('ConversationPage — LLM title watch', () => {
+    /* Two exchanged messages and no LLM name yet, so the page watches for one. */
+    const makeAwaitingName = (): Conversation =>
+      ({
+        ...makeConversation(),
+        messages: [
+          { role: 'user', content: 'hi', timestamp: 't' },
+          { role: 'assistant', content: 'hello', timestamp: 't' },
+        ],
+      }) as Conversation;
+
+    const getWatch = () =>
+      mockUseConversations().watchForDisplayNameUpdate as unknown as ReturnType<
+        typeof vi.fn
+      >;
+
+    it('watches once for the name of a conversation awaiting it and applies it', async () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      mockGetConversation.mockResolvedValueOnce(makeAwaitingName() as any);
+
+      const { rerender } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await screen.findByText('conversation-view');
+      rerender(<ConversationPage />);
+
+      const watch = getWatch();
+      expect(watch).toHaveBeenCalledOnce();
+      expect(watch).toHaveBeenCalledWith(
+        CONVERSATION_ID,
+        'Hello',
+        expect.any(Function),
+      );
+
+      act(() => watch.mock.calls[0][2]('Trip plan'));
+
+      await waitFor(() =>
+        expect(getHandlerParams().conversation).toMatchObject({
+          name: 'Trip plan',
+          llmNamingDone: true,
+        }),
+      );
+    });
+
+    it('stops the running watch when the page unmounts', async () => {
+      const stopWatch = vi.fn();
+      mockUseConversations.mockReturnValue({
+        ...mockUseConversations(),
+        watchForDisplayNameUpdate: vi.fn(() => stopWatch),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      mockGetConversation.mockResolvedValueOnce(makeAwaitingName() as any);
+
+      const { unmount } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await screen.findByText('conversation-view');
+      unmount();
+
+      expect(stopWatch).toHaveBeenCalledOnce();
+    });
+
+    it('stops the previous watch on a route switch and watches the next conversation only once it loads', async () => {
+      const OTHER_ID = 'conversations/bucket/claude__Small';
+      const stopWatch = vi.fn();
+      const watch = vi.fn(() => stopWatch);
+      mockUseConversations.mockReturnValue({
+        ...mockUseConversations(),
+        watchForDisplayNameUpdate: watch,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } as any);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      mockGetConversation.mockResolvedValueOnce(makeAwaitingName() as any);
+      const { rerender } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await screen.findByText('conversation-view');
+      expect(watch).toHaveBeenCalledOnce();
+
+      const finishLoad = await switchRouteWithPendingLoad(rerender, OTHER_ID);
+
+      expect(stopWatch).toHaveBeenCalledOnce();
+      expect(watch).toHaveBeenCalledOnce();
+
+      await act(async () =>
+        finishLoad({
+          ...makeAwaitingName(),
+          id: OTHER_ID,
+          name: 'Small',
+        } as Conversation),
+      );
+
+      await waitFor(() => expect(watch).toHaveBeenCalledTimes(2));
+      expect(watch).toHaveBeenLastCalledWith(
+        OTHER_ID,
+        'Small',
+        expect.any(Function),
+      );
+    });
+  });
+
+  describe('ConversationPage — router state of a just-created conversation', () => {
+    it('replaces the history entry without the prefetched state exactly once', async () => {
+      routerMocks.state = { conversation: makeConversation() };
+
+      const { rerender } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await screen.findByText('conversation-view');
+      rerender(<ConversationPage />);
+
+      expect(routerMocks.navigate).toHaveBeenCalledOnce();
+      expect(routerMocks.navigate).toHaveBeenCalledWith(
+        `/conversations/${CONVERSATION_ID}`,
+        { replace: true, state: null },
+      );
+      expect(mockGetConversation).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('ConversationPage — overlay load notice', () => {
+    it('tells the overlay once per loaded conversation', async () => {
+      const notifyConversationLoaded = vi.fn();
+      overlayMocks.overlay = { notifyConversationLoaded };
+      mockGetConversation.mockResolvedValueOnce(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        makeConversation() as any,
+      );
+
+      const { rerender } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await screen.findByText('conversation-view');
+      rerender(<ConversationPage />);
+
+      expect(notifyConversationLoaded).toHaveBeenCalledOnce();
+    });
+
+    it('does not report the next conversation loaded before its own load settles', async () => {
+      const OTHER_ID = 'conversations/bucket/claude__Small';
+      const notifyConversationLoaded = vi.fn();
+      overlayMocks.overlay = { notifyConversationLoaded };
+      mockGetConversation.mockResolvedValueOnce(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        makeConversation() as any,
+      );
+      const { rerender } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await screen.findByText('conversation-view');
+      expect(notifyConversationLoaded).toHaveBeenCalledOnce();
+
+      const finishLoad = await switchRouteWithPendingLoad(rerender, OTHER_ID);
+
+      expect(notifyConversationLoaded).toHaveBeenCalledOnce();
+
+      await act(async () =>
+        finishLoad({ ...makeConversation(), id: OTHER_ID } as Conversation),
+      );
+
+      await waitFor(() =>
+        expect(notifyConversationLoaded).toHaveBeenCalledTimes(2),
+      );
     });
   });
 

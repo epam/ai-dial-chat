@@ -327,6 +327,121 @@ describe('ClientChannelProvider', () => {
     expect(result.current.pendingEvents).toHaveLength(0);
   });
 
+  it('reports on the channel the caller names while it is still current', async () => {
+    mockUseFeatureFlag.mockReturnValue(true);
+    const { stream, push } = makeControllableStream();
+    mockSubscribe.mockResolvedValue({ body: stream, channelId: 'channel-1' });
+
+    const { result } = renderHook(() => useClientChannel(), { wrapper });
+    createDemand(result.current);
+    await waitFor(() => expect(result.current.channelId).toBe('channel-1'));
+    await act(async () => {
+      push(
+        'data: {"id":"evt-1","method":"toolset/signin","params":{"toolsetId":"toolsets/b/my-toolset"}}\n\n',
+      );
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.pendingEvents).toHaveLength(1));
+
+    await act(async () => {
+      await result.current.reportEvent('evt-1', 'success', 'channel-1');
+    });
+
+    expect(mockReport).toHaveBeenCalledWith('channel-1', {
+      id: 'evt-1',
+      result: 'success',
+    });
+    expect(result.current.pendingEvents).toHaveLength(0);
+  });
+
+  it('refuses without a request to report on a channel that is no longer current', async () => {
+    mockUseFeatureFlag.mockReturnValue(true);
+    const { stream, push } = makeControllableStream();
+    mockSubscribe.mockResolvedValue({ body: stream, channelId: 'channel-2' });
+
+    const { result } = renderHook(() => useClientChannel(), { wrapper });
+    createDemand(result.current);
+    await waitFor(() => expect(result.current.channelId).toBe('channel-2'));
+    await act(async () => {
+      push(
+        'data: {"id":"evt-1","method":"toolset/signin","params":{"toolsetId":"toolsets/b/my-toolset"}}\n\n',
+      );
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.pendingEvents).toHaveLength(1));
+
+    await expect(
+      act(async () => {
+        await result.current.reportEvent('evt-1', 'success', 'channel-1');
+      }),
+    ).rejects.toThrow('replaced client channel');
+
+    expect(mockReport).not.toHaveBeenCalled();
+    expect(result.current.pendingEvents).toHaveLength(1);
+  });
+
+  it('leaves a replacement channel event in place when a report outlives its channel', async () => {
+    mockUseFeatureFlag.mockReturnValue(true);
+    const { stream, push } = makeControllableStream();
+    mockSubscribe.mockResolvedValue({ body: stream, channelId: 'channel-1' });
+    let finishReport: () => void = () => undefined;
+    mockReport.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishReport = resolve;
+        }),
+    );
+
+    const { result, rerender } = renderHook(() => useClientChannel(), {
+      wrapper,
+    });
+    createDemand(result.current);
+    await waitFor(() => expect(result.current.channelId).toBe('channel-1'));
+    const frame =
+      'data: {"id":"evt-1","method":"toolset/signin","params":{"toolsetId":"toolsets/b/my-toolset"}}\n\n';
+    await act(async () => {
+      push(frame);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.pendingEvents).toHaveLength(1));
+
+    let pendingReport: Promise<void> = Promise.resolve();
+    act(() => {
+      pendingReport = result.current.reportEvent(
+        'evt-1',
+        'success',
+        'channel-1',
+      );
+    });
+    await waitFor(() => expect(mockReport).toHaveBeenCalledOnce());
+
+    /* The flag flips off and on: the channel is torn down and a new one subscribes. */
+    const replacement = makeControllableStream();
+    mockSubscribe.mockResolvedValue({
+      body: replacement.stream,
+      channelId: 'channel-2',
+    });
+    mockUseFeatureFlag.mockReturnValue(false);
+    rerender();
+    await waitFor(() => expect(result.current.channelId).toBeNull());
+    mockUseFeatureFlag.mockReturnValue(true);
+    rerender();
+    createDemand(result.current);
+    await waitFor(() => expect(result.current.channelId).toBe('channel-2'));
+    await act(async () => {
+      replacement.push(frame);
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(result.current.pendingEvents).toHaveLength(1));
+
+    await act(async () => {
+      finishReport();
+      await pendingReport;
+    });
+
+    expect(result.current.pendingEvents).toHaveLength(1);
+  });
+
   it('keeps the event pending and rethrows when the report call fails', async () => {
     mockUseFeatureFlag.mockReturnValue(true);
     const { stream, push } = makeControllableStream();

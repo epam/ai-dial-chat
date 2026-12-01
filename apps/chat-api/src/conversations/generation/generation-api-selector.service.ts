@@ -4,13 +4,11 @@ import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flag
 import { FeatureKey } from '../../app-config/feature-flags/feature-key.enum';
 import { StringUtils } from '../../common/utils/string-utils';
 import { DeploymentsService } from '../../deployments/deployments.service';
+import { DeploymentApiInterface } from '../../deployments/dto/deployment-api-interface.enum';
 import { GenerationApi, resolveGenerationApi } from './generation-api';
 import type { GenerationApiSelection } from './generation.types';
 
 const SERVER_APP_CONFIG_CONTEXT: AppConfigEvalContext = { appId: 'chat-api' };
-
-/** DIAL Core interface name advertising full Responses support, including background jobs. */
-const OPENAI_RESPONSES_INTERFACE = 'openaiResponses';
 
 /**
  * Chooses the generation API for one completion from the deployment's
@@ -83,7 +81,7 @@ export class GenerationApiSelector {
       generationApi === GenerationApi.Responses &&
       responsesBackgroundEnabled &&
       (await this.readDeploymentInterfaces(sub, model, token)).includes(
-        OPENAI_RESPONSES_INTERFACE,
+        DeploymentApiInterface.Responses,
       );
 
     const safeModel = StringUtils.sanitizeForLog(model);

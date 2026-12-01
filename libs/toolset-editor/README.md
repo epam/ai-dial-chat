@@ -337,8 +337,9 @@ Passed as the third argument of `onPersist`.
 | `LogIn` | `'log-in'` | Log In needs the current settings stored before it proceeds |
 
 A host that opens its own save step from `onPersist` should open it only for
-`Save`: for an existing toolset, persist a `LogIn` draft in place, so the
-login is never blocked behind a save dialog.
+`Save`: persist a `LogIn` draft directly — in place for an existing toolset,
+at a default location for a new one — so the login is never blocked behind a
+save dialog.
 
 The auth enums the form model uses (`ToolsetAuthTypes`, `WithLogin`,
 `ToolsetCredentialsLevel`) are owned by `@epam/ai-dial-chat-hooks` and are

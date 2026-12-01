@@ -1,0 +1,42 @@
+{
+  "themes": [
+    {
+      "id": "light",
+      "displayName": "Light",
+      "colors": {
+        "bg-layer-0": "#FCFCFC",
+        "text-primary": "#141A23"
+      },
+      "topicColors": { "red": "#F00" },
+      "authColors": { "bg-login": "#FFF" },
+      "colorScheme": "light"
+    },
+    {
+      "id": "dark",
+      "displayName": "Dark",
+      "colors": {
+        "bg-layer-0": "#090D13",
+        "text-primary": "#F3F4F6"
+      },
+      "app-logo": "logo-dark.svg",
+      "topicColors": { "red": "#900" },
+      "authColors": { "bg-login": "#000" },
+      "colorScheme": "dark",
+      "branding": { "logoAssetId": "acme-logo-3f9a1c2b7d4e5f60" }
+    }
+  ],
+  "images": {
+    "chat-logo-light": "chat-logo-light.svg",
+    "chat-logo-dark": "chat-logo-dark.svg",
+    "chat-favicon": "chat-favicon.png",
+    "default-addon": "default-addon.svg",
+    "default-model": "default-model.svg",
+    "favicon": "favicon.png",
+    "model-garden-logo-light": "model-garden-logo-light.svg",
+    "model-garden-logo-dark": "model-garden-logo-dark.svg",
+    "model-garden-favicon": "model-garden-favicon.png",
+    "admin-logo": "admin-logo.svg"
+  },
+  "schemaVersion": 1,
+  "defaultThemeId": "light"
+}

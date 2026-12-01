@@ -1264,7 +1264,7 @@
     },
     "/api/v1/deployments/{deployment}/details": {
       "get": {
-        "description": "Fetches the full per-entity payload for a model, application, or toolset by id (dispatching to DIAL Core's getModel/getApplication/getToolset based on the resolved deployment type) and maps it into a frontend-safe DeploymentDetailsDto. Results are cached server-side for 60 seconds per user; the response sets Cache-Control to private, no-store so browsers and intermediaries never reuse a stale copy after the active user or toolset credentials change.",
+        "description": "Fetches the full per-entity payload for a model, application, or toolset by id (dispatching to DIAL Core's getModel/getApplication/getToolset based on the resolved deployment type) and maps it into a frontend-safe DeploymentDetailsDto. Generation API capabilities include declared Anthropic Messages support without exposing interface settings. Results are cached server-side for 60 seconds per user; the response sets Cache-Control to private, no-store so browsers and intermediaries never reuse a stale copy after the active user or toolset credentials change.",
         "operationId": "getDeploymentDetails",
         "parameters": [
           {
@@ -2008,7 +2008,7 @@
     },
     "/api/v1/model-catalog": {
       "get": {
-        "description": "Returns the DIAL Core models visible to the server-side MODEL_CATALOG_API_KEY, including models the caller's own roles cannot access. Display data only: GET /api/v1/models still decides what the user can use, and Core invocation settings (defaults, responses_defaults, max_retry_attempts, tokenizer_model) are omitted. Models whose description_keywords contain a HIDDEN_ENTITY_TAGS tag are omitted, as in the Chat Catalog. One server-side cache entry, shared by all users, is kept for 5 minutes.",
+        "description": "Returns the DIAL Core models visible to the server-side MODEL_CATALOG_API_KEY, including models the caller's own roles cannot access. Display data only: GET /api/v1/models still decides what the user can use, and Core invocation settings (defaults, responses_defaults, max_retry_attempts, tokenizer_model) are omitted. supportedInterfaces contains normalized advertised API names, without interface defaults or headers. Models whose description_keywords contain a HIDDEN_ENTITY_TAGS tag are omitted, as in the Chat Catalog. One server-side cache entry, shared by all users, is kept for 5 minutes.",
         "operationId": "listModelCatalog",
         "parameters": [],
         "responses": {
@@ -2056,7 +2056,7 @@
     },
     "/api/v1/model-catalog/{modelName}": {
       "get": {
-        "description": "Returns one model from the cached model catalog, without a separate DIAL Core call. A model hidden from the catalog key answers 404, never 403, so its existence is not revealed. A model omitted through HIDDEN_ENTITY_TAGS also answers 404.",
+        "description": "Returns one model from the cached model catalog, without a separate DIAL Core call. Includes the same normalized supportedInterfaces metadata as the list entry. A model hidden from the catalog key answers 404, never 403, so its existence is not revealed. A model omitted through HIDDEN_ENTITY_TAGS also answers 404.",
         "operationId": "getModelCatalogEntry",
         "parameters": [
           {
@@ -7064,6 +7064,37 @@
           }
         },
         "summary": "Get theme icon",
+        "tags": ["themes"],
+        "security": []
+      }
+    },
+    "/api/v1/themes": {
+      "get": {
+        "description": "Returns the configured themes and shared images in canonical camelCase, normalized from the themes host's config.json. Malformed themes and values are dropped; keys Chat does not read (Model Garden and admin images, topicColors, authColors) are omitted. Use this instead of the legacy getThemes passthrough. Results are cached for 5 minutes.",
+        "operationId": "getThemeCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The canonical theme catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeCatalogDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Theme configuration not found on the external service"
+          },
+          "502": {
+            "description": "External theme service returned an error response, or its configuration has an invalid structure"
+          },
+          "503": {
+            "description": "Theme service is unavailable or request timed out"
+          }
+        },
+        "summary": "Get the canonical theme catalog",
         "tags": ["themes"],
         "security": []
       }
@@ -15088,6 +15119,10 @@
             "type": "boolean",
             "description": "Supports the responses API"
           },
+          "anthropicMessages": {
+            "type": "boolean",
+            "description": "Supports Anthropic Messages, derived from DIAL Core declared-interface metadata"
+          },
           "skillsSupported": {
             "type": "boolean",
             "description": "Supports custom skills in chat requests"
@@ -15753,7 +15788,12 @@
           "forbidden",
           "budget_unsupported"
         ],
-        "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns."
+        "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.25). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns."
+      },
+      "UsageHistoryBudgetBreakdown": {
+        "type": "string",
+        "enum": ["model", "root", "root_nested"],
+        "description": "How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server with `budget`; optional so that a client also reads a server without it."
       },
       "UsageHistoryBudgetDto": {
         "type": "object",
@@ -15767,6 +15807,15 @@
             "type": "string",
             "description": "Policy of the budget the history is narrowed to.",
             "example": "policies/company/pro"
+          },
+          "breakdown": {
+            "description": "How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server with `budget`; optional so that a client also reads a server without it.",
+            "example": "root_nested",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryBudgetBreakdown"
+              }
+            ]
           }
         },
         "required": ["costObject", "policy"]
@@ -15834,7 +15883,7 @@
             "additionalProperties": {
               "type": "number"
             },
-            "description": "That date's spend per deployment, keyed by the deployment names of the top-level `byModel` (including `other`). Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.",
+            "description": "That date's spend per entry, keyed by the `deployment` names of the top-level `byModel` (including `other` and `unattributed`). Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.",
             "example": {
               "gpt-4o": 0.9,
               "my-app": 0.1
@@ -15843,12 +15892,33 @@
         },
         "required": ["date", "spend", "requests", "byModel"]
       },
+      "UsageHistoryServedByEntryDto": {
+        "type": "object",
+        "properties": {
+          "deployment": {
+            "type": "string",
+            "description": "Model that served the root's paid calls, or `other` for the difference when the served-by read of the window returned its limit of 1000 (root, model) pairs.",
+            "example": "gpt-4o"
+          },
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.",
+            "example": 0.8
+          },
+          "requests": {
+            "type": "number",
+            "description": "Number of model calls the budget paid for, of this model under the root.",
+            "example": 30
+          }
+        },
+        "required": ["deployment", "spend", "requests"]
+      },
       "UsageHistoryModelEntryDto": {
         "type": "object",
         "properties": {
           "deployment": {
             "type": "string",
-            "description": "Root deployment the user called (with `budget`: the model the budget paid for), or `other` for the remainder beyond the top 10 by spend.",
+            "description": "Without `budget`: the root deployment the user called. With `budget` and `breakdown` `model`: the model the budget paid for. With `breakdown` `root` or `root_nested`: the deployment or route the user called (DIAL Core's `root_deployment`). Reserved names: `other` holds the remainder beyond the top 10 by spend; `unattributed` (budget with a root breakdown only, always last) holds the paid calls whose rows carry no root, for example rows written before DIAL Core recorded it. In a root breakdown a real root named `other` or `unattributed` is never listed by name: it is counted in `other`, so both names always mean the remainder and the calls without a root.",
             "example": "gpt-4o"
           },
           "spend": {
@@ -15858,8 +15928,15 @@
           },
           "requests": {
             "type": "number",
-            "description": "Number for this deployment. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.",
+            "description": "Number for this entry. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.",
             "example": 39
+          },
+          "servedBy": {
+            "description": "Present only with `budget` and `breakdown` `root_nested`, on every named root (never on `other` or `unattributed`). The models that served the paid calls of this root in the window, by spend descending, then requests descending, then name. Their exact spend and requests sum to this entry's, except for paid calls ingested between the two DIAL Analytics reads, which can make them sum slightly above it. Each spend is rounded on its own, so the rounded values may differ from this entry's by up to 0.0000005 each. When the served-by read returns its limit of 1000 (root, model) pairs, the lowest-spend pairs may be cut, and a final `other` entry holds what the listed models leave of this entry.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UsageHistoryServedByEntryDto"
+            }
           }
         },
         "required": ["deployment", "spend", "requests"]
@@ -15894,7 +15971,7 @@
             "example": true
           },
           "reason": {
-            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.",
+            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.25). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/UsageHistoryUnavailableReason"
@@ -15902,7 +15979,7 @@
             ]
           },
           "budget": {
-            "description": "Present only when `available` is `true` and the request named a budget: every figure is then that budget's, from the model calls it paid for. Rows written before DIAL Core logged the charged budget carry none and are not counted.",
+            "description": "Present only when `available` is `true` and the request named a budget: every figure is then that budget's, from the model calls it paid for, grouped as `breakdown` says. Rows written before DIAL Core logged the charged budget carry none and are not counted.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/UsageHistoryBudgetDto"
@@ -15938,7 +16015,7 @@
             }
           },
           "byModel": {
-            "description": "Present only when `available` is `true`. Root deployments by spend descending, at most 10, followed by one `other` entry with the remainder when more than 10 have usage. When the request named a budget, the entries are the models whose calls that budget paid for, including models called by an application or other deployment, not root deployments.",
+            "description": "Present only when `available` is `true`. Root deployments by spend descending, at most 10, followed by one `other` entry with the remainder when more than 10 have usage. When the request named a budget, the entries are the models whose calls that budget paid for, including models called by an application or other deployment (`breakdown` `model`), or the deployments or routes the user called (`root`, `root_nested`), then `other`, then `unattributed` for paid calls without a root.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UsageHistoryModelEntryDto"
@@ -16417,6 +16494,18 @@
                 "$ref": "#/components/schemas/ModelCatalogPropertiesDto"
               }
             ]
+          },
+          "supportedInterfaces": {
+            "description": "Normalized supported API names from DIAL Core declarations, with legacy OpenAI fallback when metadata is unavailable; no interface defaults or headers",
+            "example": [
+              "openaiChatCompletions",
+              "openaiResponses",
+              "anthropicMessages"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["id", "object"]
@@ -17412,6 +17501,10 @@
               "button": 1
             }
           },
+          "configuration_schema": {
+            "type": "object",
+            "description": "Legacy field: the JSON schema `configuration_value` was submitted against, which the earlier DIAL Chat stored on user messages. Conversation reads return it as stored. A completion request accepts it and does not copy it onto the user message it creates; creating a conversation stores it on the first message as given."
+          },
           "form_value": {
             "type": "object",
             "description": "Key-value map of form field values submitted via an embedded form widget.",
@@ -17881,6 +17974,10 @@
             "example": {
               "button": 1
             }
+          },
+          "configuration_schema": {
+            "type": "object",
+            "description": "Legacy field: the JSON schema `configuration_value` was submitted against, which the earlier DIAL Chat stored on user messages. Conversation reads return it as stored. A completion request accepts it and does not copy it onto the user message it creates; creating a conversation stores it on the first message as given."
           },
           "form_value": {
             "type": "object",
@@ -19912,6 +20009,94 @@
           },
           "images": {
             "$ref": "#/components/schemas/ThemeImagesDto"
+          }
+        },
+        "required": ["themes", "images"]
+      },
+      "ThemeCatalogThemeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique theme ID. Duplicates are dropped; the first wins.",
+            "example": "dark"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Human-readable theme name shown in the theme picker.",
+            "example": "Dark"
+          },
+          "colors": {
+            "type": "object",
+            "description": "CSS custom-property values keyed by token name (without the `--` prefix). Token names are not camel-cased.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "bg-layer-0": "#090D13",
+              "text-primary": "#F3F4F6"
+            }
+          },
+          "appLogo": {
+            "type": "string",
+            "description": "Theme logo file name, usable with GET /api/themes/icon. From the legacy `app-logo` key.",
+            "example": "logo-dark.svg"
+          }
+        },
+        "required": ["id", "displayName", "colors"]
+      },
+      "ThemeCatalogImagesDto": {
+        "type": "object",
+        "properties": {
+          "chatLogoLight": {
+            "type": "string",
+            "description": "Logo file name for light themes. From `chat-logo-light`.",
+            "example": "chat-logo-light.svg"
+          },
+          "chatLogoDark": {
+            "type": "string",
+            "description": "Logo file name for the dark theme. From `chat-logo-dark`.",
+            "example": "chat-logo-dark.svg"
+          },
+          "chatFavicon": {
+            "type": "string",
+            "description": "Favicon file name. From `chat-favicon`.",
+            "example": "chat-favicon.png"
+          },
+          "defaultAddon": {
+            "type": "string",
+            "description": "Fallback add-on icon file name. From `default-addon`.",
+            "example": "default-addon.svg"
+          },
+          "defaultModel": {
+            "type": "string",
+            "description": "Fallback model icon file name. From `default-model`.",
+            "example": "default-model.svg"
+          },
+          "favicon": {
+            "type": "string",
+            "description": "Legacy favicon file name. From `favicon`.",
+            "example": "favicon.png"
+          }
+        }
+      },
+      "ThemeCatalogDto": {
+        "type": "object",
+        "properties": {
+          "themes": {
+            "description": "Every valid configured theme, in configuration order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThemeCatalogThemeDto"
+            }
+          },
+          "images": {
+            "description": "Global images shared by every theme.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThemeCatalogImagesDto"
+              }
+            ]
           }
         },
         "required": ["themes", "images"]

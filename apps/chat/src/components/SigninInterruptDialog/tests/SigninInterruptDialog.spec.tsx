@@ -132,7 +132,10 @@ describe('SigninInterruptDialog', () => {
       notifyGenerationSettled: vi.fn(),
     });
     mockUseDeployments.mockReturnValue(makeDeploymentsValue() as never);
-    mockUseToolsetLogin.mockReturnValue({ login: vi.fn() });
+    mockUseToolsetLogin.mockReturnValue({
+      login: vi.fn(),
+      createBatchSession: vi.fn(),
+    });
 
     const { container } = render(<SigninInterruptDialog />);
     expect(container.innerHTML).toBe('');
@@ -150,7 +153,10 @@ describe('SigninInterruptDialog', () => {
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([apiKeyToolset]) as never,
     );
-    mockUseToolsetLogin.mockReturnValue({ login: vi.fn() });
+    mockUseToolsetLogin.mockReturnValue({
+      login: vi.fn(),
+      createBatchSession: vi.fn(),
+    });
 
     render(<SigninInterruptDialog />);
 
@@ -175,7 +181,7 @@ describe('SigninInterruptDialog', () => {
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([apiKeyToolset]) as never,
     );
-    mockUseToolsetLogin.mockReturnValue({ login });
+    mockUseToolsetLogin.mockReturnValue({ login, createBatchSession: vi.fn() });
 
     render(<SigninInterruptDialog />);
 
@@ -211,7 +217,7 @@ describe('SigninInterruptDialog', () => {
       ),
     );
     await waitFor(() =>
-      expect(reportEvent).toHaveBeenCalledWith('evt-1', 'success'),
+      expect(reportEvent).toHaveBeenCalledWith('evt-1', 'success', 'channel-1'),
     );
   });
 
@@ -229,15 +235,18 @@ describe('SigninInterruptDialog', () => {
     mockUseDeployments.mockReturnValue(
       makeDeploymentsValue([apiKeyToolset]) as never,
     );
-    mockUseToolsetLogin.mockReturnValue({ login: vi.fn() });
+    mockUseToolsetLogin.mockReturnValue({
+      login: vi.fn(),
+      createBatchSession: vi.fn(),
+    });
 
     render(<SigninInterruptDialog />);
     await user.click(
-      screen.getByRole('button', { name: ToolsetSigninI18nKeys.RowDecline }),
+      screen.getByRole('button', { name: ButtonsI18nKeys.Cancel }),
     );
 
     await waitFor(() =>
-      expect(reportEvent).toHaveBeenCalledWith('evt-1', 'denied'),
+      expect(reportEvent).toHaveBeenCalledWith('evt-1', 'denied', 'channel-1'),
     );
   });
 
@@ -260,7 +269,10 @@ describe('SigninInterruptDialog', () => {
         notifyGenerationSettled: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
-      mockUseToolsetLogin.mockReturnValue({ login: vi.fn() });
+      mockUseToolsetLogin.mockReturnValue({
+        login: vi.fn(),
+        createBatchSession: vi.fn(),
+      });
 
       render(<SigninInterruptDialog />);
 
@@ -279,7 +291,10 @@ describe('SigninInterruptDialog', () => {
         notifyGenerationSettled: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
-      mockUseToolsetLogin.mockReturnValue({ login: vi.fn() });
+      mockUseToolsetLogin.mockReturnValue({
+        login: vi.fn(),
+        createBatchSession: vi.fn(),
+      });
 
       render(<SigninInterruptDialog />);
 
@@ -303,7 +318,10 @@ describe('SigninInterruptDialog', () => {
         notifyGenerationSettled: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
-      mockUseToolsetLogin.mockReturnValue({ login: vi.fn() });
+      mockUseToolsetLogin.mockReturnValue({
+        login: vi.fn(),
+        createBatchSession: vi.fn(),
+      });
 
       render(<SigninInterruptDialog />);
       await screen.findByText('FinHub API');
@@ -331,7 +349,11 @@ describe('SigninInterruptDialog', () => {
         ),
       );
       await waitFor(() =>
-        expect(reportEvent).toHaveBeenCalledWith('evt-1', 'success'),
+        expect(reportEvent).toHaveBeenCalledWith(
+          'evt-1',
+          'success',
+          'channel-1',
+        ),
       );
     });
 
@@ -364,7 +386,10 @@ describe('SigninInterruptDialog', () => {
           notifyGenerationSettled: vi.fn(),
         });
         mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
-        mockUseToolsetLogin.mockReturnValue({ login: vi.fn() });
+        mockUseToolsetLogin.mockReturnValue({
+          login: vi.fn(),
+          createBatchSession: vi.fn(),
+        });
         render(<SigninInterruptDialog />);
         await screen.findByText('DIAL native');
         expect(screen.queryByRole('checkbox')).toBeNull();
@@ -398,12 +423,19 @@ describe('SigninInterruptDialog', () => {
         notifyGenerationSettled: vi.fn(),
       });
       mockUseDeployments.mockReturnValue(makeDeploymentsValue([]) as never);
-      mockUseToolsetLogin.mockReturnValue({ login: vi.fn() });
+      mockUseToolsetLogin.mockReturnValue({
+        login: vi.fn(),
+        createBatchSession: vi.fn(),
+      });
 
       render(<SigninInterruptDialog />);
 
       await waitFor(() =>
-        expect(reportEvent).toHaveBeenCalledWith('evt-1', 'success'),
+        expect(reportEvent).toHaveBeenCalledWith(
+          'evt-1',
+          'success',
+          'channel-1',
+        ),
       );
     });
 
@@ -425,7 +457,10 @@ describe('SigninInterruptDialog', () => {
       mockUseDeployments.mockReturnValue(
         makeDeploymentsValue([apiKeyToolset]) as never,
       );
-      mockUseToolsetLogin.mockReturnValue({ login: vi.fn() });
+      mockUseToolsetLogin.mockReturnValue({
+        login: vi.fn(),
+        createBatchSession: vi.fn(),
+      });
 
       render(<SigninInterruptDialog />);
       await user.click(
@@ -433,11 +468,233 @@ describe('SigninInterruptDialog', () => {
       );
 
       await waitFor(() =>
-        expect(reportEvent).toHaveBeenCalledWith('evt-1', 'denied'),
+        expect(reportEvent).toHaveBeenCalledWith(
+          'evt-1',
+          'denied',
+          'channel-1',
+        ),
       );
       await waitFor(() =>
-        expect(reportEvent).toHaveBeenCalledWith('evt-2', 'denied'),
+        expect(reportEvent).toHaveBeenCalledWith(
+          'evt-2',
+          'denied',
+          'channel-1',
+        ),
       );
+    });
+  });
+
+  describe('Log in all', () => {
+    const oauthToolset = (id: string, name: string) => ({
+      id,
+      toolset: name,
+      displayName: name,
+      displayVersion: '1.0',
+      authSettings: {
+        authenticationType: ToolsetAuthTypes.OAuth,
+        clientId: 'client',
+        authorizationEndpoint: `https://${name.toLowerCase()}.example.com/authorize`,
+      },
+    });
+    const JIRA = oauthToolset('toolsets/bucket/Jira__1.0', 'Jira');
+    const DOCS = oauthToolset('toolsets/bucket/Docs__1.0', 'Docs');
+
+    const createSession = () => ({
+      runId: 'run-1',
+      hasWindow: vi.fn().mockReturnValue(true),
+      openWindow: vi.fn().mockReturnValue(true),
+      showProgress: vi.fn(),
+      runStep: vi.fn(),
+      close: vi.fn(),
+    });
+
+    const setUp = ({
+      pendingEvents = [
+        toolsetEvent('jira-1', JIRA.id),
+        toolsetEvent('docs-1', DOCS.id),
+      ] as ReturnType<typeof toolsetEvent | typeof externalServiceEvent>[],
+      login = vi
+        .fn()
+        .mockResolvedValue({ type: ToolsetLoginOutcomeType.Success }),
+      isLoginAllEnabled = true,
+    } = {}) => {
+      const reportEvent = vi.fn().mockResolvedValue(undefined);
+      const session = createSession();
+      const createBatchSession = vi.fn().mockReturnValue(session);
+      mockUseFeatureFlag.mockImplementation((key: string) =>
+        key === 'toolsetLoginAll' ? isLoginAllEnabled : true,
+      );
+      mockUseClientChannel.mockReturnValue({
+        channelId: 'channel-1',
+        pendingEvents,
+        reportEvent,
+        ensureConnected: vi.fn(),
+        waitForChannel: vi.fn().mockResolvedValue('channel-1'),
+        notifyGenerationSettled: vi.fn(),
+      });
+      mockUseDeployments.mockReturnValue(
+        makeDeploymentsValue([JIRA, DOCS, apiKeyToolset]) as never,
+      );
+      mockUseToolsetLogin.mockReturnValue({ login, createBatchSession });
+      return { reportEvent, session, createBatchSession, login };
+    };
+
+    it('starts a run in one window from Log in all and reports every event on its channel', async () => {
+      const user = userEvent.setup();
+      const { reportEvent, session, createBatchSession, login } = setUp();
+
+      render(<SigninInterruptDialog />);
+      expect(
+        screen.queryByRole('button', {
+          name: ToolsetSigninI18nKeys.LogInTo,
+        }),
+      ).toBeNull();
+      await user.click(
+        screen.getByRole('button', { name: ToolsetSigninI18nKeys.LogInAll }),
+      );
+
+      expect(createBatchSession).toHaveBeenCalledOnce();
+      expect(session.openWindow).toHaveBeenCalledOnce();
+      await waitFor(() =>
+        expect(reportEvent).toHaveBeenCalledWith(
+          'docs-1',
+          'success',
+          'channel-1',
+        ),
+      );
+      expect(reportEvent).toHaveBeenCalledWith(
+        'jira-1',
+        'success',
+        'channel-1',
+      );
+      expect(login).toHaveBeenCalledTimes(2);
+      expect(login).toHaveBeenCalledWith(
+        expect.objectContaining({ toolsetId: JIRA.id, batchSession: session }),
+      );
+    });
+
+    it('keeps the next-row footer action when the deployment has no Log in all', () => {
+      setUp({ isLoginAllEnabled: false });
+
+      render(<SigninInterruptDialog />);
+
+      expect(
+        screen.queryByRole('button', { name: ToolsetSigninI18nKeys.LogInAll }),
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: ToolsetSigninI18nKeys.LogInTo }),
+      ).toBeTruthy();
+    });
+
+    it('does not count an external service as a second target', () => {
+      setUp({
+        pendingEvents: [
+          toolsetEvent('jira-1', JIRA.id),
+          externalServiceEvent(
+            'svc-1',
+            'applications/public/app__1.0.0',
+            'svc',
+          ),
+        ],
+      });
+
+      render(<SigninInterruptDialog />);
+
+      expect(
+        screen.queryByRole('button', { name: ToolsetSigninI18nKeys.LogInAll }),
+      ).toBeNull();
+    });
+
+    it('shows progress with Stop during a run and starts no further step once the feature turns off', async () => {
+      const user = userEvent.setup();
+      let finishJira: (value: unknown) => void = () => undefined;
+      const login = vi.fn().mockReturnValueOnce(
+        new Promise((resolve) => {
+          finishJira = resolve;
+        }),
+      );
+      mockGetExternalService.mockResolvedValue({
+        displayName: 'FinHub API',
+        authenticationType: 'API_KEY' as never,
+      });
+      const { session } = setUp({
+        login,
+        pendingEvents: [
+          toolsetEvent('jira-1', JIRA.id),
+          toolsetEvent('docs-1', DOCS.id),
+          externalServiceEvent(
+            'svc-1',
+            'applications/public/app__1.0.0',
+            'svc',
+          ),
+        ],
+      });
+
+      render(<SigninInterruptDialog />);
+      await screen.findByText('FinHub API');
+      await user.click(
+        screen.getByRole('button', { name: ToolsetSigninI18nKeys.LogInAll }),
+      );
+
+      expect(
+        await screen.findByRole('button', {
+          name: ToolsetSigninI18nKeys.StopQueue,
+        }),
+      ).toBeTruthy();
+      expect(
+        screen
+          .getAllByRole('status')
+          .some(
+            (region) =>
+              region.textContent === ToolsetSigninI18nKeys.QueueProgress,
+          ),
+      ).toBe(true);
+
+      /*
+       * The flag flips. The mocked flag re-renders nothing by itself, unlike
+       * the app context, so typing into the external service's key re-renders.
+       */
+      mockUseFeatureFlag.mockImplementation(
+        (key: string) => key !== 'toolsetLoginAll',
+      );
+      fireEvent.change(
+        screen.getByLabelText(ToolsetSigninI18nKeys.ApiKeyLabel),
+        { target: { value: 'k' } },
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', {
+            name: ToolsetSigninI18nKeys.StopQueue,
+          }),
+        ).toBeNull(),
+      );
+      expect(session.close).toHaveBeenCalled();
+      finishJira({ type: ToolsetLoginOutcomeType.Success });
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(login).toHaveBeenCalledOnce();
+    });
+
+    it('stops a run on Stop without declining anything', async () => {
+      const user = userEvent.setup();
+      const login = vi.fn().mockReturnValue(new Promise(() => undefined));
+      const { session, reportEvent } = setUp({ login });
+
+      render(<SigninInterruptDialog />);
+      await user.click(
+        screen.getByRole('button', { name: ToolsetSigninI18nKeys.LogInAll }),
+      );
+      await user.click(
+        await screen.findByRole('button', {
+          name: ToolsetSigninI18nKeys.StopQueue,
+        }),
+      );
+
+      expect(session.close).toHaveBeenCalledOnce();
+      expect(
+        screen.queryByRole('button', { name: ToolsetSigninI18nKeys.StopQueue }),
+      ).toBeNull();
+      expect(reportEvent).not.toHaveBeenCalled();
     });
   });
 });

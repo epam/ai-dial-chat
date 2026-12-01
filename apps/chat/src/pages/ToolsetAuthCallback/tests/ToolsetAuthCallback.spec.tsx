@@ -6,7 +6,13 @@ import {
   type ToolsetRedirectState,
 } from '@epam/ai-dial-chat-hooks';
 import { encodeJsonToBase64 } from '@epam/ai-dial-chat-shared';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -266,5 +272,59 @@ describe('ToolsetAuthCallback', () => {
         }),
       ),
     );
+  });
+
+  describe('bulk sign-in window', () => {
+    const waitingSearch =
+      '?toolsetOAuthBatchRun=run-1&toolsetOAuthBatchWindow=window-1';
+
+    it('waits for the run without an exchange and announces it in an always-mounted region', async () => {
+      renderCallback(waitingSearch);
+
+      const message = await screen.findByText(
+        ToolsetSigninI18nKeys.CallbackQueueWaiting,
+        { selector: 'p' },
+      );
+      expect(message.getAttribute('aria-hidden')).toBe('true');
+      expect(
+        screen
+          .getAllByRole('status')
+          .some(
+            (region) =>
+              region.textContent === ToolsetSigninI18nKeys.CallbackQueueWaiting,
+          ),
+      ).toBe(true);
+      expect(toolsetsApi.loginToolset).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole('button', { name: ButtonsI18nKeys.Close }),
+      ).toBeNull();
+      expect(mockClose).not.toHaveBeenCalled();
+    });
+
+    it('offers Close once the run falls silent', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        renderCallback(waitingSearch);
+        await screen.findByText(ToolsetSigninI18nKeys.CallbackQueueWaiting, {
+          selector: 'p',
+        });
+
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(60 * 1000);
+        });
+
+        expect(
+          screen.getByText(ToolsetSigninI18nKeys.CallbackQueueIdle, {
+            selector: 'p',
+          }),
+        ).toBeTruthy();
+        fireEvent.click(
+          screen.getByRole('button', { name: ButtonsI18nKeys.Close }),
+        );
+        expect(mockClose).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

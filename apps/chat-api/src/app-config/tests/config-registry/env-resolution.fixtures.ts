@@ -305,6 +305,12 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
     nonDefault: '5000',
   },
   {
+    key: 'analytics.budgetBreakdown',
+    variable: 'ANALYTICS_BUDGET_BREAKDOWN',
+    typedDefault: 'model',
+    nonDefault: 'root_nested',
+  },
+  {
     key: 'features.responsesApiEnabled',
     variable: 'RESPONSES_API_ENABLED',
     typedDefault: 'false',
@@ -374,6 +380,12 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
   {
     key: 'features.liveChatInteraction',
     variable: 'LIVE_CHAT_INTERACTION_ENABLED',
+    typedDefault: 'false',
+    nonDefault: 'true',
+  },
+  {
+    key: 'features.toolsetLoginAll',
+    variable: 'TOOLSET_LOGIN_ALL_ENABLED',
     typedDefault: 'false',
     nonDefault: 'true',
   },
@@ -508,6 +520,11 @@ const ROLE_GATED: ReadonlyArray<
     'LIVE_CHAT_INTERACTION_ENABLED_ROLES',
   ],
   [
+    'features.toolsetLoginAll',
+    'TOOLSET_LOGIN_ALL_ENABLED',
+    'TOOLSET_LOGIN_ALL_ENABLED_ROLES',
+  ],
+  [
     'features.scheduledTasksEnabled',
     'SCHEDULED_TASKS_ENABLED',
     'SCHEDULED_TASKS_ENABLED_ROLES',
@@ -516,7 +533,7 @@ const ROLE_GATED: ReadonlyArray<
 ];
 
 /**
- * The four role-gated features: enabled, not enabled and unset, each with no
+ * The five role-gated features: enabled, not enabled and unset, each with no
  * role list, an empty one and `beta`, for an allowed, a restricted and an
  * anonymous caller. ASR is enabled through `ASR_MODEL`.
  */

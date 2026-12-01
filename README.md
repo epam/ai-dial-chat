@@ -292,7 +292,7 @@ ai-dial-chat/
 
 **Development Tools**
 
-- Nx 24.0
+- Nx 24.1
 - ESLint 9.39
 - Prettier 3.9
 - Vitest 4.1

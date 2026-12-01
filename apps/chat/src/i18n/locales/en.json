@@ -170,6 +170,9 @@
       "skillDownloadError": "Couldn't download this skill. Please try again.",
       "tabLimits": "Limits",
       "api": {
+        "chatCompletions": "Chat Completions",
+        "responses": "Responses",
+        "anthropicMessages": "Anthropic Messages",
         "resourceSection": "Resource",
         "snippetSection": "Code snippet",
         "modelId": "Model ID",
@@ -517,7 +520,6 @@
       "running": "Running",
       "failed": "Failed",
       "failedCount": "{{count}} failed",
-      "attempt": "Attempt {{number}}",
       "copyContent": "Copy stage content",
       "previewAttachment": "Preview search result"
     },
@@ -1653,7 +1655,6 @@
   "toolsetSignin": {
     "dialogTitle": "Sign-in required",
     "dialogDescription": "One or more tools or services need you to sign in before the conversation can continue.",
-    "rowDecline": "Decline",
     "declineAll": "Decline all",
     "logInTo": "Log in to {{name}}",
     "apiKeyLabel": "API key",
@@ -1673,7 +1674,17 @@
     "callbackSuccess": "Sign-in complete. You can close this window.",
     "callbackFailedTitle": "Sign-in failed",
     "callbackMissingCode": "The sign-in provider did not return an authorization code. Close this window and try again.",
-    "callbackRequestUnverified": "This sign-in request could not be verified or has expired. Close this window and start sign-in again."
+    "callbackRequestUnverified": "This sign-in request could not be verified or has expired. Close this window and start sign-in again.",
+    "logInAll": "Log in all",
+    "queueProgress": "Signing in to {{name}} ({{position}} of {{total}})",
+    "continueWith": "Continue with {{name}}",
+    "stopQueue": "Stop",
+    "retryReport": "Retry confirmation",
+    "apiKeyRequired": "Enter the API key to log in to all services.",
+    "errorReportFailed": "Signed in, but the confirmation could not be sent. Retry the confirmation.",
+    "callbackQueueProgress": "Signing in to {{name}} ({{position}} of {{total}})…",
+    "callbackQueueWaiting": "Preparing the next sign-in…",
+    "callbackQueueIdle": "Nothing more to sign in here. You can close this window."
   },
   "voiceRecording": {
     "micLabel": "Dictate",
