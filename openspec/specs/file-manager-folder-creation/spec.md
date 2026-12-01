@@ -201,7 +201,7 @@ This optimistic entry is **not** preserved across a refetch. Every listing fetch
 | `dialFileManager.folderNameEmpty` | `"Folder name cannot be empty"` |
 | `dialFileManager.folderNameInvalidChars` | `"Folder name should not contain special symbols {{notAllowedSymbols}}"` |
 | `dialFileManager.folderNameReserved` | `"This folder name is reserved"` |
-| `dialFileManager.folderNameTooLong` | `"Folder name is too long"` |
+| `dialFileManager.folderNameTooLong` | `"The name is too long. Shorten it and try again."` |
 
 ---
 
