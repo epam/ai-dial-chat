@@ -210,6 +210,7 @@ export const Filter: FC<FilterProps> = ({
             <div
               role="menu"
               aria-label={topicsLabel}
+              tabIndex={-1}
               className={mergeClasses(
                 SELECT_LIST_MAX_HEIGHT_CLASS_NAME,
                 'flex min-h-0 flex-col gap-1 overflow-y-auto',

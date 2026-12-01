@@ -7,6 +7,7 @@ import { PanelEmpty, PanelNoResults } from '@epam/ai-dial-sidebar';
 import {
   LiveRegion,
   LiveRegionElement,
+  SkeletonListRows,
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import {
@@ -40,12 +41,12 @@ import {
   getRowHeight,
   isProjectExpanded,
   isSameIdSequence,
+  SKELETON_ROW_COUNT,
 } from '../../utils/conversation-row';
 import {
   computeAllowedDropGroups,
   findGroupKeyForItem,
 } from '../../utils/drag';
-import { ConversationListSkeleton } from '../ConversationListSkeleton/ConversationListSkeleton';
 import panelStyles from '../ConversationPanel/ConversationPanel.module.scss';
 import { RowRenderer } from '../RowRenderer/RowRenderer';
 
@@ -678,7 +679,12 @@ export const ConversationList: FC<ConversationListProps> = memo(
      * state that replaces the skeleton fades in as one block. */
     const renderBody = () => {
       if (showPlaceholder) {
-        return <ConversationListSkeleton className={placeholderClassName} />;
+        return (
+          <SkeletonListRows
+            rowCount={SKELETON_ROW_COUNT}
+            className={mergeClasses('px-2 py-3', placeholderClassName)}
+          />
+        );
       }
       return (
         <div className={mergeClasses('h-full', contentClassName)}>

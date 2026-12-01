@@ -84,7 +84,6 @@ describe('Favorites — mount animation', () => {
 
     // eslint-disable-next-line testing-library/no-node-access
     const section = getCards()[0].closest('section');
-    // eslint-disable-next-line testing-library/no-node-access
     expect(section?.parentElement?.style.height).toBe('');
     expect(section?.className).not.toMatch(/sectionEntering/);
   });

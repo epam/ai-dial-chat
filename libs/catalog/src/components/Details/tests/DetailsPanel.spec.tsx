@@ -1,14 +1,14 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
-  SKELETON_DELAY_MS,
-  SKELETON_MIN_DURATION_MS,
-} from '@epam/ai-dial-ui-kit';
-import {
   PublishDependency,
   PublishDependencyType,
   PublishFolderNode,
   PublishHistoryEntry,
 } from '@epam/ai-dial-publish-panel';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ComponentProps } from 'react';
@@ -91,9 +91,7 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
   }: {
     children?: React.ReactNode;
     className?: string;
-  }) => (
-    <div className={className}>{children}</div>
-  ),
+  }) => <div className={className}>{children}</div>,
   SkeletonTone: { Sunken: 'sunken', Base: 'base' },
   SkeletonVariant: { Text: 'text' },
   SKELETON_BAR_CLASS_NAME: 'bar',
@@ -2066,7 +2064,9 @@ describe('DetailsPanel', () => {
       const regions = screen.getAllByRole('status');
       expect(screen.queryByText('Loading details')).toBeNull();
       const user = userEvent.setup({ delay: null });
-      await user.click(within(screen.getByRole('tablist')).getByText('Overview'));
+      await user.click(
+        within(screen.getByRole('tablist')).getByText('Overview'),
+      );
       act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
 
       expect(regions).toContain(screen.getByText('Loading details'));
@@ -2096,7 +2096,9 @@ describe('DetailsPanel', () => {
         texts: { detailsLoadingAriaLabel: 'Fetching details' },
       });
       const user = userEvent.setup({ delay: null });
-      await user.click(within(screen.getByRole('tablist')).getByText('Overview'));
+      await user.click(
+        within(screen.getByRole('tablist')).getByText('Overview'),
+      );
       act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
 
       expect(screen.getByText('Fetching details')).toBeTruthy();
@@ -3423,7 +3425,9 @@ describe('DetailsPanel — details loading skeleton', () => {
     });
     await openTab('Overview');
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
-    rerender(<DetailsPanel item={modelWithOverview} isOpen onClose={vi.fn()} />);
+    rerender(
+      <DetailsPanel item={modelWithOverview} isOpen onClose={vi.fn()} />,
+    );
 
     expect(screen.getByText('Work')).toBeTruthy();
     expect(screen.queryByText('Loading details')).toBeNull();
@@ -3436,7 +3440,9 @@ describe('DetailsPanel — details loading skeleton', () => {
     });
     await openTab('Overview');
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
-    rerender(<DetailsPanel item={modelWithOverview} isOpen onClose={vi.fn()} />);
+    rerender(
+      <DetailsPanel item={modelWithOverview} isOpen onClose={vi.fn()} />,
+    );
 
     act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
     expect(screen.queryByText('Work')).toBeNull();

@@ -596,14 +596,17 @@ describe('ContentTab — file preview', () => {
       <ContentTab
         content="Base"
         filePreviewContent={
-          <div role="region" aria-label="Host file preview" className="h-full" />
+          <div
+            role="region"
+            aria-label="Host file preview"
+            className="h-full"
+          />
         }
       />,
     );
     const preview = screen.getByRole('region', { name: 'Host file preview' });
 
     /* Percentage-height viewers need the sized flex item as their direct parent. */
-    // eslint-disable-next-line testing-library/no-node-access
     expect(preview.parentElement?.className).toContain('min-h-full');
   });
 
