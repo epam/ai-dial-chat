@@ -11,6 +11,9 @@ import { ConfigService } from '@nestjs/config';
 import type { Cache } from 'cache-manager';
 import { EnvironmentVariables } from '../config/environment.config';
 import { ThemeConfigResponseDto } from '../openapi/openapi-response.dto';
+import { ThemeCatalogDto } from './dto/theme-catalog.dto';
+import { normalizeThemeCatalog } from './theme-catalog.normalizer';
+import type { ThemeCatalogNormalization } from './types/theme-catalog';
 
 /**
  * Service for fetching theme configuration and icons from an external theme service.
@@ -34,6 +37,11 @@ export class ThemeService {
   private readonly timeout: number | undefined;
   private readonly THEMES_CACHE_KEY = 'themes:config';
   private readonly ICON_CACHE_PREFIX = 'themes:icon:';
+  /* Keyed by the cached document reference; expires with that cache entry. */
+  private readonly catalogMemo = new WeakMap<
+    object,
+    ThemeCatalogNormalization
+  >();
 
   /**
    * Creates an instance of ThemeService.
@@ -80,9 +88,61 @@ export class ThemeService {
    * ```
    */
   async getThemes(): Promise<ThemeConfigResponseDto> {
-    const cached = await this.cacheManager.get<ThemeConfigResponseDto>(
-      this.THEMES_CACHE_KEY,
-    );
+    return (await this.loadConfigDocument()) as ThemeConfigResponseDto;
+  }
+
+  /**
+   * Returns the canonical camelCase theme catalog, normalized from the same
+   * cached upstream document `getThemes()` serves.
+   *
+   * @remarks
+   * Normalization is memoized per cached document, so its warnings about
+   * dropped entries or an invalid structure are logged once per fetched
+   * `config.json`, not per request.
+   *
+   * @throws {NotFoundException} When the configuration file is not found (HTTP 404)
+   * @throws {BadGatewayException} When the external service returns an error response,
+   * or the document root is not an object or its `themes` is not an array
+   * @throws {ServiceUnavailableException} When the request times out or the service is unreachable
+   */
+  async getThemeCatalog(): Promise<ThemeCatalogDto> {
+    const document = await this.loadConfigDocument();
+    const result = this.normalizeOnce(document);
+
+    if (!result.ok) {
+      throw new BadGatewayException(
+        'Theme configuration has an invalid structure',
+      );
+    }
+    return result.catalog;
+  }
+
+  private normalizeOnce(document: unknown): ThemeCatalogNormalization {
+    const isMemoizable = typeof document === 'object' && document != null;
+    const memoized = isMemoizable ? this.catalogMemo.get(document) : undefined;
+    if (memoized) return memoized;
+
+    const result = normalizeThemeCatalog(document);
+    if (!result.ok) {
+      this.logger.warn(
+        `Theme configuration cannot be normalized: ${result.failure}`,
+      );
+    } else if (result.dropped.length > 0) {
+      this.logger.warn(
+        `Dropped invalid theme configuration entries: ${result.dropped.join('; ')}`,
+      );
+    }
+    if (isMemoizable) this.catalogMemo.set(document, result);
+    return result;
+  }
+
+  /*
+   * Loads the upstream `config.json` through the shared `themes:config` cache
+   * entry. Both the legacy passthrough and the canonical catalog read it, so
+   * one upstream fetch serves both; callers must not mutate the result.
+   */
+  private async loadConfigDocument(): Promise<unknown> {
+    const cached = await this.cacheManager.get<unknown>(this.THEMES_CACHE_KEY);
     if (cached) {
       this.logger.debug('Returning cached theme configuration');
       return cached;
@@ -119,7 +179,7 @@ export class ThemeService {
       // Cache the result
       await this.cacheManager.set(this.THEMES_CACHE_KEY, data);
 
-      return data as ThemeConfigResponseDto;
+      return data;
     } catch (er) {
       const error = er as { name: string; message: string; stack?: string };
       clearTimeout(timeoutId);

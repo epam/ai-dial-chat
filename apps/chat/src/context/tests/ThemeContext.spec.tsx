@@ -1,16 +1,16 @@
+import type { ThemeCatalogDto } from '@epam/ai-dial-chat-api-client';
 import * as hooksUtils from '@epam/ai-dial-chat-hooks/utils';
-import { ThemeConfiguration } from '@epam/ai-dial-chat-shared';
 import { act, render, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as useFaviconModule from '../../hooks/favicon/useFavicon';
-import * as serverApi from '../../server-api/base';
+import * as themesApi from '../../server-api/themes.api';
 import { StorageKey } from '../../types/storage-key';
 import * as localStorage from '../../utils/local-storage';
 import { THEME_PRELOAD_ATTRIBUTE } from '../../utils/theme-preload';
 import { ThemeProvider, useTheme } from '../ThemeContext';
 
 // Mock modules
-vi.mock('../../server-api/base');
+vi.mock('../../server-api/themes.api');
 vi.mock('../../utils/local-storage');
 vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks/utils')>()),
@@ -20,12 +20,12 @@ vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => ({
 vi.mock('../../hooks/favicon/useFavicon');
 
 describe('ThemeContext', () => {
-  const mockGet = vi.mocked(serverApi.get);
+  const mockGet = vi.mocked(themesApi.getThemeCatalog);
   const mockGetFromLocalStorage = vi.mocked(localStorage.getFromLocalStorage);
   const mockApplyThemeColors = vi.mocked(hooksUtils.applyThemeColors);
   const mockUseFavicon = vi.mocked(useFaviconModule.useFavicon);
 
-  const mockThemeConfig: ThemeConfiguration = {
+  const mockThemeConfig: ThemeCatalogDto = {
     themes: [
       {
         id: 'dark',
@@ -34,7 +34,7 @@ describe('ThemeContext', () => {
           'primary-color': '#000000',
           'secondary-color': '#ffffff',
         },
-        'app-logo': 'https://example.com/logo-dark.svg',
+        appLogo: 'https://example.com/logo-dark.svg',
       },
       {
         id: 'light',
@@ -43,16 +43,16 @@ describe('ThemeContext', () => {
           'primary-color': '#ffffff',
           'secondary-color': '#000000',
         },
-        'app-logo': 'https://example.com/logo-light.svg',
+        appLogo: 'https://example.com/logo-light.svg',
       },
     ],
     images: {
-      'default-addon': 'https://example.com/addon.png',
-      'default-model': 'https://example.com/model.png',
+      defaultAddon: 'https://example.com/addon.png',
+      defaultModel: 'https://example.com/model.png',
       favicon: 'https://example.com/default-favicon.ico',
-      'chat-logo-dark': 'logo-dark.svg',
-      'chat-logo-light': 'logo-light.svg',
-      'chat-favicon': 'https://example.com/chat-favicon.png',
+      chatLogoDark: 'logo-dark.svg',
+      chatLogoLight: 'logo-light.svg',
+      chatFavicon: 'https://example.com/chat-favicon.png',
     },
   };
 
@@ -74,15 +74,15 @@ describe('ThemeContext', () => {
     });
 
     await waitFor(() => {
-      expect(mockGet).toHaveBeenCalledWith(serverApi.ApiEndpoints.THEMES);
+      expect(mockGet).toHaveBeenCalledOnce();
     });
   });
 
   it('should expose loading state while themes are being fetched', async () => {
-    let resolveGet: ((value: ThemeConfiguration) => void) | undefined;
+    let resolveGet: ((value: ThemeCatalogDto) => void) | undefined;
     mockGet.mockImplementationOnce(
       () =>
-        new Promise<ThemeConfiguration>((resolve) => {
+        new Promise<ThemeCatalogDto>((resolve) => {
           resolveGet = resolve;
         }),
     );
@@ -209,7 +209,7 @@ describe('ThemeContext', () => {
    * next load. These cover the resolution order that replaced it.
    */
   describe('restoring the stored preference', () => {
-    const customThemeConfig: ThemeConfiguration = {
+    const customThemeConfig: ThemeCatalogDto = {
       ...mockThemeConfig,
       themes: [
         ...mockThemeConfig.themes,
@@ -217,7 +217,7 @@ describe('ThemeContext', () => {
           id: 'contoso-night',
           displayName: 'Contoso Night',
           colors: { 'primary-color': '#101010' },
-          'app-logo': 'https://example.com/logo-contoso.svg',
+          appLogo: 'https://example.com/logo-contoso.svg',
         },
       ],
     };
@@ -362,7 +362,6 @@ describe('ThemeContext', () => {
             id: 'contoso-night',
             displayName: 'Contoso Night',
             colors: { 'primary-color': '#101010' },
-            'app-logo': '',
           },
         ],
       });
@@ -427,7 +426,7 @@ describe('ThemeContext', () => {
     });
 
     it('reports the stored theme before the configuration loads', () => {
-      mockGet.mockReturnValue(new Promise<ThemeConfiguration>(() => undefined));
+      mockGet.mockReturnValue(new Promise<ThemeCatalogDto>(() => undefined));
       mockGetFromLocalStorage.mockReturnValue('dark');
 
       const { result } = renderHook(() => useTheme(), {
@@ -550,15 +549,15 @@ describe('ThemeContext', () => {
     });
   });
 
-  it('should handle backward compatibility when chat-favicon is missing', async () => {
-    const configWithoutFavicon: ThemeConfiguration = {
+  it('should handle backward compatibility when chatFavicon is missing', async () => {
+    const configWithoutFavicon: ThemeCatalogDto = {
       ...mockThemeConfig,
       images: {
-        'default-addon': 'https://example.com/addon.png',
-        'default-model': 'https://example.com/model.png',
+        defaultAddon: 'https://example.com/addon.png',
+        defaultModel: 'https://example.com/model.png',
         favicon: 'https://example.com/default-favicon.ico',
-        'chat-logo-dark': 'logo-dark.svg',
-        'chat-logo-light': 'logo-light.svg',
+        chatLogoDark: 'logo-dark.svg',
+        chatLogoLight: 'logo-light.svg',
       },
     };
 
@@ -570,6 +569,112 @@ describe('ThemeContext', () => {
 
     await waitFor(() => {
       expect(mockUseFavicon).toHaveBeenCalledWith(undefined);
+    });
+  });
+
+  describe('canonical catalog', () => {
+    it('loads the catalog only through the themes wrapper, never the legacy endpoint', async () => {
+      const fetchSpy = vi.fn<typeof fetch>();
+      vi.stubGlobal('fetch', fetchSpy);
+
+      renderHook(() => useTheme(), { wrapper: ThemeProvider });
+
+      await waitFor(() => {
+        expect(mockGet).toHaveBeenCalledOnce();
+      });
+      expect(fetchSpy).not.toHaveBeenCalledWith(
+        expect.stringMatching(/^\/api\/themes/),
+        expect.anything(),
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it('keeps the built-in palette and stops loading when the catalog request fails', async () => {
+      mockGet.mockRejectedValue(new Error('503'));
+
+      const { result } = renderHook(() => useTheme(), {
+        wrapper: ThemeProvider,
+      });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(mockApplyThemeColors).not.toHaveBeenCalled();
+      expect(result.current.currentThemeFavicon).toBeUndefined();
+    });
+
+    it('applies nothing when the catalog resolves after the provider unmounts', async () => {
+      let resolveCatalog: ((value: ThemeCatalogDto) => void) | undefined;
+      mockGet.mockImplementationOnce(
+        () =>
+          new Promise<ThemeCatalogDto>((resolve) => {
+            resolveCatalog = resolve;
+          }),
+      );
+
+      const { unmount } = renderHook(() => useTheme(), {
+        wrapper: ThemeProvider,
+      });
+      unmount();
+
+      await act(async () => {
+        resolveCatalog?.(mockThemeConfig);
+      });
+
+      expect(mockApplyThemeColors).not.toHaveBeenCalled();
+      expect(localStorage.setToLocalStorage).not.toHaveBeenCalled();
+    });
+
+    it('uses the light logo for a custom resolved theme', async () => {
+      mockGet.mockResolvedValue({
+        ...mockThemeConfig,
+        themes: [
+          ...mockThemeConfig.themes,
+          {
+            id: 'contoso-night',
+            displayName: 'Contoso Night',
+            colors: { 'primary-color': '#101010' },
+          },
+        ],
+      });
+      mockGetFromLocalStorage.mockReturnValue('contoso-night');
+
+      const { result } = renderHook(() => useTheme(), {
+        wrapper: ThemeProvider,
+      });
+
+      await waitFor(() => {
+        expect(result.current.currentThemeLogo).toBe('logo-light.svg');
+      });
+      expect(result.current.currentTheme).toBe('contoso-night');
+    });
+
+    it('exposes the catalog favicon as currentThemeFavicon', async () => {
+      const { result } = renderHook(() => useTheme(), {
+        wrapper: ThemeProvider,
+      });
+
+      await waitFor(() => {
+        expect(result.current.currentThemeFavicon).toBe(
+          'https://example.com/chat-favicon.png',
+        );
+      });
+    });
+
+    it('reports no favicon when the catalog has no chatFavicon', async () => {
+      mockGet.mockResolvedValue({
+        ...mockThemeConfig,
+        images: { chatLogoLight: 'logo-light.svg' },
+      });
+
+      const { result } = renderHook(() => useTheme(), {
+        wrapper: ThemeProvider,
+      });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.currentThemeFavicon).toBeUndefined();
     });
   });
 });

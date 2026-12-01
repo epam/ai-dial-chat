@@ -784,22 +784,25 @@ Interactive API documentation is available at `/api/docs` when the application i
 Business endpoints are URI-versioned: `main.ts` sets a global `api` prefix and
 enables `VersioningType.URI`, so a controller declared as
 `@Controller({ path: 'conversations', version: '1' })` resolves to
-`/api/v1/conversations`. Infrastructure endpoints (health, themes) are
-unversioned by design.
+`/api/v1/conversations`. Infrastructure endpoints (health) are unversioned by
+design, and so are the legacy theme passthroughs `/api/themes` and
+`/api/themes/icon`, kept byte-for-byte for existing readers; the chat reads
+themes from the canonical `/api/v1/themes`.
 
 Swagger at `/api/docs` is the authoritative per-route reference — the table below
 maps each backend domain to its base path.
 
 ### Infrastructure
 
-| Method | Path                                            | Description                                                                                                                                                 |
-| ------ | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/health`                                   | Health status: `{ status, timestamp, version, buildId }` (`version` from `CHAT_VERSION`; `buildId` — see [Docker image (BFF only)](#docker-image-bff-only)) |
-| `GET`  | `/api/themes`                                   | Theme configuration. Errors: 404, 502, 503                                                                                                                  |
-| `GET`  | `/api/themes/icon`                              | Theme icon SVG by validated `iconName`. Errors: 400, 404, 502, 503                                                                                          |
-| `GET`  | `/api/v1/celebrations`                          | Public celebration catalog from `<THEMES_CONFIG_URL>/celebrations/index.json`, cached 60 s with an `ETag`. Errors: 404, 502, 503                            |
-| `GET`  | `/api/v1/celebrations/packs/{packId}/{version}` | Validated celebration pack manifest, immutable. Errors: 400, 404, 502, 503                                                                                  |
-| `GET`  | `/api/v1/celebrations/assets/{assetId}`         | Size- and hash-verified pack asset (Lottie JSON, SVG, PNG, WebP), immutable, `br`/`gzip` for JSON and SVG. Errors: 400, 404, 502, 503                       |
+| Method | Path                                            | Description                                                                                                                                                                                                    |
+| ------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/health`                                   | Health status: `{ status, timestamp, version, buildId }` (`version` from `CHAT_VERSION`; `buildId` — see [Docker image (BFF only)](#docker-image-bff-only))                                                    |
+| `GET`  | `/api/themes`                                   | Legacy passthrough of the themes host's `config.json`, unchanged (kebab-case keys). Errors: 404, 502, 503                                                                                                      |
+| `GET`  | `/api/v1/themes`                                | Canonical camelCase theme catalog (`getThemeCatalog`) normalized from `config.json`; Model Garden/admin keys dropped, malformed entries skipped, shares the 5-min `themes:config` cache. Errors: 404, 502, 503 |
+| `GET`  | `/api/themes/icon`                              | Theme icon SVG by validated `iconName`. Errors: 400, 404, 502, 503                                                                                                                                             |
+| `GET`  | `/api/v1/celebrations`                          | Public celebration catalog from `<THEMES_CONFIG_URL>/celebrations/index.json`, cached 60 s with an `ETag`. Errors: 404, 502, 503                                                                               |
+| `GET`  | `/api/v1/celebrations/packs/{packId}/{version}` | Validated celebration pack manifest, immutable. Errors: 400, 404, 502, 503                                                                                                                                     |
+| `GET`  | `/api/v1/celebrations/assets/{assetId}`         | Size- and hash-verified pack asset (Lottie JSON, SVG, PNG, WebP), immutable, `br`/`gzip` for JSON and SVG. Errors: 400, 404, 502, 503                                                                          |
 
 ### Versioned domains (`/api/v1/...`)
 

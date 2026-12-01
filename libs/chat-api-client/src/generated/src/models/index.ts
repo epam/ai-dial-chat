@@ -10203,6 +10203,99 @@ export type TextRefinementPurpose =
 /**
  *
  * @export
+ * @interface ThemeCatalogDto
+ */
+export interface ThemeCatalogDto {
+  /**
+   * Every valid configured theme, in configuration order.
+   * @type {Array<ThemeCatalogThemeDto>}
+   * @memberof ThemeCatalogDto
+   */
+  themes: Array<ThemeCatalogThemeDto>;
+  /**
+   * Global images shared by every theme.
+   * @type {ThemeCatalogImagesDto}
+   * @memberof ThemeCatalogDto
+   */
+  images: ThemeCatalogImagesDto;
+}
+/**
+ *
+ * @export
+ * @interface ThemeCatalogImagesDto
+ */
+export interface ThemeCatalogImagesDto {
+  /**
+   * Logo file name for light themes. From `chat-logo-light`.
+   * @type {string}
+   * @memberof ThemeCatalogImagesDto
+   */
+  chatLogoLight?: string;
+  /**
+   * Logo file name for the dark theme. From `chat-logo-dark`.
+   * @type {string}
+   * @memberof ThemeCatalogImagesDto
+   */
+  chatLogoDark?: string;
+  /**
+   * Favicon file name. From `chat-favicon`.
+   * @type {string}
+   * @memberof ThemeCatalogImagesDto
+   */
+  chatFavicon?: string;
+  /**
+   * Fallback add-on icon file name. From `default-addon`.
+   * @type {string}
+   * @memberof ThemeCatalogImagesDto
+   */
+  defaultAddon?: string;
+  /**
+   * Fallback model icon file name. From `default-model`.
+   * @type {string}
+   * @memberof ThemeCatalogImagesDto
+   */
+  defaultModel?: string;
+  /**
+   * Legacy favicon file name. From `favicon`.
+   * @type {string}
+   * @memberof ThemeCatalogImagesDto
+   */
+  favicon?: string;
+}
+/**
+ *
+ * @export
+ * @interface ThemeCatalogThemeDto
+ */
+export interface ThemeCatalogThemeDto {
+  /**
+   * Unique theme ID. Duplicates are dropped; the first wins.
+   * @type {string}
+   * @memberof ThemeCatalogThemeDto
+   */
+  id: string;
+  /**
+   * Human-readable theme name shown in the theme picker.
+   * @type {string}
+   * @memberof ThemeCatalogThemeDto
+   */
+  displayName: string;
+  /**
+   * CSS custom-property values keyed by token name (without the `--` prefix). Token names are not camel-cased.
+   * @type {{ [key: string]: string; }}
+   * @memberof ThemeCatalogThemeDto
+   */
+  colors: { [key: string]: string };
+  /**
+   * Theme logo file name, usable with GET /api/themes/icon. From the legacy `app-logo` key.
+   * @type {string}
+   * @memberof ThemeCatalogThemeDto
+   */
+  appLogo?: string;
+}
+/**
+ *
+ * @export
  * @interface ThemeConfigResponseDto
  */
 export interface ThemeConfigResponseDto {

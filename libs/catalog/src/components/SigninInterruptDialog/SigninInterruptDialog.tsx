@@ -105,10 +105,9 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     : '';
 
   /*
-   * With several rows the footer offers `Decline all` and either `Log in all`
-   * or `Log in to …`. A single row carries its own Log in, so the footer only
-   * offers Cancel, the explicit way out of the non-dismissible dialog. A run
-   * shows its own Stop and Continue above the rows instead.
+   * Cancel is always available. With several rows the footer also offers
+   * Decline all and, while idle, a login action. An active run has its own
+   * Stop and Continue controls above the rows.
    */
   const hasFooter = rows.length > 1;
   const isLogInAllOffered =
@@ -125,23 +124,21 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
         )
       : undefined;
 
-  let mainButtons: Parameters<typeof Popup>[0]['mainButtons'];
+  const mainButtons: Parameters<typeof Popup>[0]['mainButtons'] = [
+    { label: labels?.cancel ?? 'Cancel', onClick: onDeclineAll },
+  ];
   if (isLogInAllOffered) {
-    mainButtons = [
-      {
-        label: labels?.logInAll ?? 'Log in all',
-        variant: ButtonVariant.Primary,
-        onClick: onLogInAll,
-      },
-    ];
+    mainButtons.push({
+      label: labels?.logInAll ?? 'Log in all',
+      variant: ButtonVariant.Primary,
+      onClick: onLogInAll,
+    });
   } else if (nextRow) {
-    mainButtons = [
-      {
-        label: logInTo(nextRow.displayName),
-        variant: ButtonVariant.Primary,
-        onClick: () => onLogin(nextRow.id),
-      },
-    ];
+    mainButtons.push({
+      label: logInTo(nextRow.displayName),
+      variant: ButtonVariant.Primary,
+      onClick: () => onLogin(nextRow.id),
+    });
   }
 
   return (
@@ -157,15 +154,17 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
           {hasFooter && <Badge label={String(rows.length)} />}
         </span>
       }
-      additionalButtonsOnLeft={hasFooter}
-      additionalButtons={[
-        {
-          label: hasFooter
-            ? (labels?.declineAll ?? 'Decline all')
-            : (labels?.cancel ?? 'Cancel'),
-          onClick: onDeclineAll,
-        },
-      ]}
+      additionalButtonsOnLeft
+      additionalButtons={
+        hasFooter
+          ? [
+              {
+                label: labels?.declineAll ?? 'Decline all',
+                onClick: onDeclineAll,
+              },
+            ]
+          : undefined
+      }
       mainButtons={mainButtons}
     >
       {/* The popup is portalled, so the color vars are set inside it. */}

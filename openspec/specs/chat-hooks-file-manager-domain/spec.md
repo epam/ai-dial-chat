@@ -65,7 +65,8 @@ using the injected `DialFilesApi` instance rather than importing
 `hasDialFileWritePermission`, `findDialFileByPath`,
 `isCopyMoveDuplicateAllowed`, `isShareActionsAllowed`,
 `parseNewFolderVirtualPath`, `dialCorePathToRelative`,
-`buildSharedItemVirtualPath`, `resolveOwnerCoords`, `mapCorePermissions`,
+`buildSharedItemVirtualPath`, `resolveOwnerCoords`,
+`getSharedRootPathInBucket`, `mapCorePermissions`,
 `findFirstSuccessfulCopyMoveItem`, `buildFromCache`,
 `mergeCreatedFolderIntoCache`, `updateEntry`, `mapSearchItem`,
 `mapFileMetadataToDialFile`, `prepareCopyItems`, `prepareMoveRenameItems`,
@@ -105,6 +106,15 @@ own package (`@epam/ai-dial-chat-shared`), not from
   virtual path resolves through `sharedRootMetaRef`
 - **THEN** it returns the resolved owner bucket and path, not the current
   user's own bucket
+
+#### Scenario: A shared root path reaches the BFF decoded
+
+- **WHEN** a Shared-tab root's DIAL Core url is percent-encoded (for example
+  `files/owner/New%20folder/`) and the user opens, searches, uploads into or
+  changes an item under it
+- **THEN** `getSharedRootPathInBucket` decodes each segment, so the BFF gets
+  `New folder/` and encodes it once for DIAL Core; passing the encoded url on
+  would encode it twice and DIAL Core would answer 403 (Issue #9879)
 
 #### Scenario: `getParentFolderPath` has one public owner
 

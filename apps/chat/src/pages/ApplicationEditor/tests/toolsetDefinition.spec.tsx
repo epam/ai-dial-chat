@@ -22,6 +22,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ButtonsI18nKeys,
   CatalogI18nKeys,
+  ToolsetEditorI18nKeys,
   UnsavedChangesI18nKeys,
 } from '../../../constants/translation-keys';
 import { useNotification } from '../../../context/NotificationContext';
@@ -533,6 +534,55 @@ describe('ApplicationEditorPage — toolset', () => {
         name: `Save ${CatalogI18nKeys.CreateToolset}`,
       }),
     ).toBeNull();
+  });
+
+  it('creates a new toolset create-only without the Save panel when Log In persists a draft', async () => {
+    renderPage();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'adapter-persist-for-login' }),
+    );
+
+    expect(
+      await screen.findByText(`persist-result-${NEW_TOOLSET_ID}`),
+    ).toBeTruthy();
+    expect(toolsetsApiClient.createToolset).toHaveBeenCalledOnce();
+    expect(toolsetsApiClient.createToolset).toHaveBeenCalledWith({
+      createToolsetBodyDto: expect.objectContaining({
+        name: 'Typed toolset',
+        version: '1.0.0',
+        createOnly: true,
+      }),
+    });
+    expect(
+      screen.queryByRole('dialog', {
+        name: `Save ${CatalogI18nKeys.CreateToolset}`,
+      }),
+    ).toBeNull();
+
+    // The created draft is the user's own, so the next Save goes through the panel.
+    await user.click(screen.getByRole('button', { name: 'adapter-persist' }));
+    expect(await screen.findByRole('dialog')).toBeTruthy();
+    expect(toolsetsApi.updateToolset).not.toHaveBeenCalled();
+  });
+
+  it('notifies and resolves null when the Log In create fails', async () => {
+    vi.mocked(toolsetsApiClient.createToolset).mockRejectedValue(
+      new Error('boom'),
+    );
+    renderPage();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'adapter-persist-for-login' }),
+    );
+
+    expect(await screen.findByText('persist-result-null')).toBeTruthy();
+    expect(mockShowNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: ToolsetEditorI18nKeys.ErrorCreateFailed,
+      }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   describe('creation permissions', () => {

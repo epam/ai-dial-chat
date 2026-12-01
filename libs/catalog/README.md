@@ -2287,10 +2287,11 @@ while `errorMessage` is set), or the no-credentials label when
 an always-mounted assertive region for `errorMessage` and an optional DIAL-native
 hint below it. A processing row is `aria-busy`, its controls are disabled and
 its login action shows a spinner. While more than one row is listed, the heading
-shows the row count and the footer holds `Decline all` plus `Log in to <name>`,
-which calls `onLogin` with the first row that is idle, needs credentials and can
-submit (omitted when there is none). With a single row the footer holds only
-`Cancel`, which calls `onDeclineAll`; the dialog never shows a close icon. The
+shows the row count and the footer holds `Decline all` at its start plus
+`Cancel` and `Log in to <name>` at its end; `Log in to <name>` calls `onLogin`
+with the first row that is idle, needs credentials and can submit (omitted when
+there is none). With a single row the footer holds only `Cancel`. `Cancel` and
+`Decline all` both call `onDeclineAll`; the dialog never shows a close icon. The
 offline-use consent checkbox renders
 only when `isOfflineUsageConsentShown` is set, and
 `statusMessage` is announced in a visually hidden polite region. An empty `rows`

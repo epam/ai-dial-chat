@@ -26,10 +26,24 @@ THEMES_SERVICE_TIMEOUT_MS=5000
 `THEMES_SERVICE_TIMEOUT_MS` is optional and defaults to `5000`.
 
 The frontend never talks to the themes host directly. `chat-api` fetches
-`<THEMES_CONFIG_URL>/config.json` and exposes it at `/api/themes`; image assets
-are proxied through `/api/themes/icon?iconName=<name>`, which validates the name
-against path traversal. Both responses are cached for 5 minutes, so a change on
-the themes host takes up to 5 minutes (plus that host's own cache) to appear.
+`<THEMES_CONFIG_URL>/config.json` once into a shared 5-minute cache and exposes
+it twice:
+
+- `GET /api/v1/themes` — the canonical catalog the chat reads. It renames the
+  kebab-case keys to camelCase (`chat-logo-dark` → `chatLogoDark`,
+  `app-logo` → `appLogo`), keeps `colors` token names as they are, drops keys
+  Chat does not read (Model Garden and admin images, `topicColors`,
+  `authColors`) and skips malformed themes or values instead of failing. It
+  answers `502` only when the file's root is not an object or `themes` is not an
+  array. The full mapping table is in the
+  [`celebration-pack-contracts` spec](../openspec/specs/celebration-pack-contracts/spec.md).
+- `GET /api/themes` — the legacy passthrough, returning the file unchanged for
+  existing readers. The chat no longer calls it.
+
+Image assets are proxied through `/api/themes/icon?iconName=<name>`, which
+validates the name against path traversal. All three responses are cached for 5
+minutes, so a change on the themes host takes up to 5 minutes (plus that host's
+own cache) to appear.
 
 When `THEMES_CONFIG_URL` is unset, the configuration request fails, the
 application logs the failure and continues with its built-in palette: the
@@ -132,7 +146,7 @@ user picks something.
 
 ### First paint on reload
 
-The configuration arrives only after the bundle has loaded and `/api/themes`
+The configuration arrives only after the bundle has loaded and `/api/v1/themes`
 has answered, so painting from it alone flashed the built-in light palette on
 every reload for a user on a dark theme. To avoid that, the app keeps the
 colours of every configured theme in local storage (`themeColors`, written each
@@ -153,17 +167,18 @@ the script from `public/`.
 The cache is per device. On the very first visit, or after the storage is
 cleared, there is nothing to paint and the page starts in the built-in palette
 as before. A theme whose colours changed on the themes host shows its previous
-colours until `/api/themes` answers.
+colours until `/api/v1/themes` answers.
 
 ### Logos and icons
 
-The application reads exactly three image fields:
+The application reads exactly three image fields. Authors write the
+`config.json` name; the chat reads the camelCase name from `/api/v1/themes`:
 
-| Field                    | Used for                                                                                                          |
-| ------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `images.chat-logo-light` | Header logo while the resolved theme is not `dark`                                                                |
-| `images.chat-logo-dark`  | Header logo while the resolved theme is `dark`                                                                    |
-| `images.chat-favicon`    | Browser tab favicon, brand icon on the Sign In page, and the navigation icon slot (SVG, or PNG 32×32 recommended) |
+| `config.json` field      | Catalog field          | Used for                                                                                                          |
+| ------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `images.chat-logo-light` | `images.chatLogoLight` | Header logo while the resolved theme is not `dark`                                                                |
+| `images.chat-logo-dark`  | `images.chatLogoDark`  | Header logo while the resolved theme is `dark`                                                                    |
+| `images.chat-favicon`    | `images.chatFavicon`   | Browser tab favicon, brand icon on the Sign In page, and the navigation icon slot (SVG, or PNG 32×32 recommended) |
 
 Every image is served through `/api/themes/icon`, which derives the
 `Content-Type` from the file extension. The favicon `<link>` gets a matching
@@ -174,8 +189,9 @@ a PNG if they matter. SVG responses carry their own sandboxed
 SVG never run, even when the file is opened directly.
 
 The remaining fields carried by the configuration contract — `themes[].app-logo`,
-`images.favicon`, `images.default-addon`, `images.default-model` — are accepted
-and ignored. Keep them in the file if the legacy chat is still served from the
+`images.favicon`, `images.default-addon`, `images.default-model` — are passed
+through the catalog (as `appLogo`, `favicon`, `defaultAddon`, `defaultModel`)
+and ignored by the chat. Keep them in the file if the legacy chat is still served from the
 same themes host; do not expect them to change anything here.
 
 Values are file names relative to the themes host; they are fetched through the
