@@ -166,7 +166,7 @@ const { controller: hookResult /* onDeleteFiles, isDeleting, ... */ } =
 const { isAnyOperationInProgress } = hookResult;
 ```
 
-`useDialFileManager` computes `isAnyOperationInProgress` over every in-flight mutation flag (`isCreatingFolder`, `isDownloading`, `isDeleting`, `isRenaming`, `isCopying`, `isMoving`, `isUnsharing`, `isRemovingAccess`) and an in-progress upload batch.
+`useDialFileManager` computes `isAnyOperationInProgress` over every in-flight mutation flag (`isCreatingFolder`, `isDeleting`, `isRenaming`, `isCopying`, `isMoving`, `isUnsharing`, `isRemovingAccess`) and an in-progress upload batch.
 
 #### deleteConfirmationOptions (memoized, in `DialFileManagerShell`)
 
