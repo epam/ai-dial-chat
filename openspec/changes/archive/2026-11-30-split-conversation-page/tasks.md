@@ -139,7 +139,7 @@ Depends on slice 7.
 - [x] 9.3 Check the hook call order in `ConversationPage` against the list in design D2.
 - [x] 9.4 Type-check through `tsc -p apps/chat/tsconfig.app.json --noEmit`, because `@epam/chat:typecheck` is a no-op. Report only errors in touched files.
 - [x] 9.5 Run `npm run validate:specs` and `npm run validate:docs`. No doc cites the page's internals, so no doc edit is expected. Confirm with the `dial-docs` skill.
-- [x] 9.6 Run `npm run verify:full` once.
+- [ ] 9.6 Run `npm run verify:full` once. Not run: replaced by the checks listed under 9.6 in the close-out record.
 
 ## 10. Follow-ups (out of scope; record, do not implement)
 
@@ -150,7 +150,7 @@ Depends on slice 7.
 ## Close-out record (2026-11-30)
 
 - `Conversation.tsx`: 1139 → 750 lines, 14 → 1 `useEffect`, 1 → 0 `eslint-disable`; no `server-api/chat-stream.api` import.
-- New hooks: `useOverlayConversationLoadedNotice` 33, `useSourcesSidebarConversationSync` 55, `useFormSchemaToolSync` 72, `useMarkOpenChatViewed` 86, `usePendingComposerInput` 88, `useConversationDisplayNameWatch` 94, `useConversationLoader` **332** (over the 250 target: `loadConversation` alone is ~150 lines moved verbatim, plus the 30-field `Params`). One `exhaustive-deps` suppression in total, on the load effect.
+- New hooks: `useOverlayConversationLoadedNotice` 33, `useSourcesSidebarConversationSync` 55, `useFormSchemaToolSync` 72, `useMarkOpenChatViewed` 86, `usePendingComposerInput` 88, `useConversationDisplayNameWatch` 94, `useConversationLoader` **332** (over the 250 target: `loadConversation` alone is ~150 lines moved verbatim, plus the 24-field `Params`). One `exhaustive-deps` suppression in total, on the load effect.
 - PAGE_SPECS unedited since the slice-1 commit; `it` counts 51 and 2.
 - Hook call order matches D2.
 - 9.4: no type error in a touched file (`tsc` on `tsconfig.app.json` and `tsconfig.spec.json`).

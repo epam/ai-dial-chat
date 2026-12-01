@@ -69,7 +69,10 @@ describe('useOverlayConversationLoadedNotice', () => {
 
   it('notifies again when another conversation loads', () => {
     const { rerender } = renderNotice();
-    rerender({ conversationId: 'conversations/b/other' });
+    rerender({
+      conversationId: 'conversations/b/other',
+      conversation: { id: 'conversations/b/other' } as Conversation,
+    });
 
     expect(notifyConversationLoaded).toHaveBeenCalledTimes(2);
   });

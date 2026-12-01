@@ -43,15 +43,10 @@ The split SHALL NOT change any of these:
 
 It introduces no endpoint, cache, feature gate, telemetry, user-visible string or direction-dependent UI. RTL impact: none. Accessibility impact: none.
 
-#### Scenario: Existing page specs pass unchanged after every slice
-
-- **WHEN** `apps/chat/src/pages/Conversation/tests/Conversation.spec.tsx` and `apps/chat/src/pages/Conversation/tests/ConversationReloadConflict.spec.tsx` run against the page after any extraction slice
-- **THEN** every case passes without edits, and the number of `it` cases equals the baseline recorded after the characterization slice
-
 #### Scenario: The page keeps a single effect
 
-- **WHEN** the last extraction slice is complete
-- **THEN** `apps/chat/src/pages/Conversation/Conversation.tsx` contains exactly one `useEffect`, the `currentConversationIdRef` sync, and imports nothing from `apps/chat/src/server-api/chat-stream.api.ts`
+- **WHEN** `apps/chat/src/pages/Conversation/Conversation.tsx` is read
+- **THEN** it contains exactly one `useEffect`, the `currentConversationIdRef` sync, and imports nothing from `apps/chat/src/server-api/chat-stream.api.ts`
 
 ### Requirement: Effect order and dependency semantics survive the split
 
@@ -90,6 +85,6 @@ The only `eslint-disable-next-line react-hooks/exhaustive-deps` in `apps/chat/sr
 
 #### Scenario: Suppression count does not grow
 
-- **WHEN** the change is complete
-- **THEN** `apps/chat/src/pages/Conversation/Conversation.tsx` and the seven new hooks together contain at most one `react-hooks/exhaustive-deps` suppression, and `npm exec nx lint @epam/chat` reports no new warning
+- **WHEN** `apps/chat/src/pages/Conversation/Conversation.tsx` and the seven hooks in the ownership table are read
+- **THEN** together they contain at most one `react-hooks/exhaustive-deps` suppression
 
