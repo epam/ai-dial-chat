@@ -3,7 +3,6 @@
 ## Purpose
 Lets a user with write access to a target folder publish a catalog entity (toolset, application, prompt, or skill — `model` is accepted as an `entityType` value) to the shared public catalog, and retrieve that entity's publish history, via BFF endpoints that proxy DIAL Core's Publication API. `chat-api` holds no durable publish state of its own — DIAL Core's Publication API is the sole source of truth.
 ## Requirements
-
 ### Requirement: Publish endpoint proxies DIAL Core's Publication API
 
 The backend SHALL expose authenticated `POST /api/v1/catalog/{entityType}/{entityId}/publish` through the existing `apps/chat-api/src/publish/` domain. The controller remains thin and delegates to `PublishService`, which calls `DialClientService.client.createPublication` and stores no publish records locally. DIAL Core remains the authorization and persistence authority.
@@ -20,7 +19,7 @@ The backend SHALL expose authenticated `POST /api/v1/catalog/{entityType}/{entit
 
 Existing callers MAY continue sending `version`. When it is absent or empty, `PublishService` SHALL recover it from a versioned `{name}__{version}` resource id. An unversioned Prompt or Skill SHALL use an empty string in `PublishResultDto.version`, and the Core publication title SHALL contain only the decoded resource name without a synthetic version or trailing space.
 
-`author` SHALL be the display author recorded on the publication. `PublishController.publish` SHALL resolve the effective value with `resolveDisplayAuthor(author, claims)` (`apps/chat-api/src/common/utils/user-display-name.ts`, which returns `author?.trim() || getUserDisplayName(claims)`) and pass that single string to `PublishService.publish`, whose signature and its `displayAuthor: author` line on the `createPublication` body SHALL remain unchanged. A request that omits `author`, or sends it blank or whitespace-only, SHALL therefore behave exactly as it did before this change.
+`author` SHALL be the display author recorded on the publication. `PublishController.publish` SHALL resolve the effective value with `resolveDisplayAuthor(author, claims)` (`apps/chat-api/src/common/utils/user-display-name.ts`, which returns `author?.trim() || getUserDisplayName(claims)`) and pass that single string as the `author` field of the `PublishRequest` object (`apps/chat-api/src/publish/publish-request.ts`) that `PublishService.publish` receives; the service SHALL send it unchanged as `displayAuthor` on the `createPublication` body (see `publish-service-decomposition`). A request that omits `author`, or sends it blank or whitespace-only, SHALL therefore behave exactly as it did before this change.
 
 `author` SHALL NOT affect authorization or the recorded actor. DIAL Core continues to derive the publication's `author` from the caller's bearer token and to enforce target-folder write access against it; `displayAuthor` is presentation only. `PublishResultDto.publishedBy` SHALL report the publication's display author, reading `publication.displayAuthor` before `publication.author` (`readPublicationDisplayAuthor`), so the response and publish history name the author the publisher chose. Core always records its own `author`, so reading that first would leave a submitted display author unobservable in every response this API returns.
 
@@ -597,3 +596,4 @@ Wherever publishing and unpublishing clear the `publish-history` cache entry of 
 #### Scenario: publish-history output is unchanged
 - **WHEN** `publish-history` is requested for any entity after the shared detail resolution was split
 - **THEN** its entries are identical to those returned before the split
+

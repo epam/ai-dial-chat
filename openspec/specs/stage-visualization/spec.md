@@ -178,7 +178,7 @@ When a `StageItem`'s content body is expanded and `stage.attachments` contains e
 
 ### Requirement: Stage attachment previews resolve through caller-supplied URL resolvers
 
-`StageItem` SHALL accept an optional `attachmentDisplayResolvers: AttachmentDisplayResolvers` prop (the type exported by `@epam/ai-dial-chat-shared`), threaded unchanged through `CollapsedGroup`, `StagesPanel` and every nesting level of the stage list, including the attempts of a `×N` group. `mapStageAttachmentsToDisplay` SHALL forward it to the shared mapper, so an image tile's `previewUrl` and an audio tile's `playUrl` come from the host's `resolvePreviewUrl` / `resolvePlayUrl`. The library SHALL NOT construct a download URL, endpoint path or any other host-owned URL itself; without resolvers a tile falls back to the attachment's raw `url`. A DIAL file id (`files/<bucket>/<path>`) is not a loadable image source on its own, so the host SHALL supply resolvers wherever stage attachments may be DIAL files.
+`StageItem` SHALL accept an optional `attachmentDisplayResolvers: AttachmentDisplayResolvers` prop (the type exported by `@epam/ai-dial-chat-shared`), threaded unchanged through `CollapsedGroup`, `StagesPanel` and every nesting level of the stage list. `mapStageAttachmentsToDisplay` SHALL forward it to the shared mapper, so an image tile's `previewUrl` and an audio tile's `playUrl` come from the host's `resolvePreviewUrl` / `resolvePlayUrl`. The library SHALL NOT construct a download URL, endpoint path or any other host-owned URL itself; without resolvers a tile falls back to the attachment's raw `url`. A DIAL file id (`files/<bucket>/<path>`) is not a loadable image source on its own, so the host SHALL supply resolvers wherever stage attachments may be DIAL files.
 
 #### Scenario: An image stage attachment previews through the host resolver
 - **WHEN** an expanded stage has `attachments: [{ title: "render.png", type: "image/png", url: "files/bucket/appdata/app/render.png" }]` and `attachmentDisplayResolvers.resolvePreviewUrl` is supplied
@@ -189,14 +189,14 @@ When a `StageItem`'s content body is expanded and `stage.attachments` contains e
 - **THEN** the image tile's `previewUrl` is the attachment's own `url`
 
 #### Scenario: Nested stages receive the same resolvers
-- **WHEN** resolvers are passed to `CollapsedGroup` and an image attachment belongs to a grandchild stage or to one attempt of a `×N` group
+- **WHEN** resolvers are passed to `CollapsedGroup` and an image attachment belongs to a grandchild stage
 - **THEN** that tile's preview is resolved by the same host resolver
 
 ---
 
 ### Requirement: `StagesPanel` renders a hierarchy of stages
 
-`StagesPanel` SHALL accept `stages: Stage[]`, `isStreaming: boolean`, and optional `className`, `styles`, and `labels` props. It SHALL derive a hierarchy from `parent_stage_index` and render a root `<ul role="list">` with one `<li role="listitem">` per root row and nested lists for children. Root and sibling order SHALL follow input encounter order. Inputs without parent metadata SHALL retain the existing flat rendering and grouping behavior. Each normalized stage SHALL appear exactly once in the hierarchy, possibly within a repeated-attempt group. While `isStreaming` is `true`, every stage with `status === null` SHALL receive `isLive={true}` and show a running spinner. The arrival of a later unresolved stage MUST NOT change an earlier unresolved stage to a completed check. A collapsed repeated-stage row SHALL remain live while any attempt in that row has `status === null`.
+`StagesPanel` SHALL accept `stages: Stage[]`, `isStreaming: boolean`, and optional `className`, `styles`, and `labels` props. It SHALL derive a hierarchy from `parent_stage_index` and render a root `<ul role="list">` with one `<li role="listitem">` per root row and nested lists for children. Root and sibling order SHALL follow input encounter order. Inputs without parent metadata SHALL render as one flat list. Each normalized stage SHALL appear exactly once in the hierarchy as its own row. While `isStreaming` is `true`, every stage with `status === null` SHALL receive `isLive={true}` and show a running spinner. The arrival of a later unresolved stage MUST NOT change an earlier unresolved stage to a completed check.
 
 #### Scenario: Panel renders all stage rows
 - **WHEN** `StagesPanel` receives 3 root stages with distinct names
@@ -209,10 +209,6 @@ When a `StageItem`'s content body is expanded and `stage.attachments` contains e
 #### Scenario: A stage becomes completed only after its status update
 - **WHEN** stages 0 and 2 have `status: null`, then a later chunk changes only stage 0 to `status: 'completed'`
 - **THEN** stage 0 renders a completed check and stage 2 continues to render a running spinner
-
-#### Scenario: Repeated-stage group remains unresolved
-- **WHEN** a collapsed repeated-stage row contains one completed attempt and one attempt with `status: null` while streaming
-- **THEN** the group summary renders a running spinner until the unresolved attempt receives a terminal status
 
 #### Scenario: No stage is live when not streaming
 - **WHEN** `isStreaming` is `false`
@@ -232,7 +228,7 @@ When a `StageItem`'s content body is expanded and `stage.attachments` contains e
 
 ### Requirement: `StagesPanel` is themed via CSS custom properties
 
-When `styles.colors` is provided, `StagesPanel` SHALL apply its values as CSS custom properties on the root element using `buildCssVars`. Supported variables are `--cs-text`, `--cs-row-hover`, `--cs-button-bg`, `--cs-stage-text`, `--cs-failed-text`, `--cs-tag-text`, `--cs-count-text`, `--cs-duration-text`, `--cs-icon-secondary`, `--cs-icon-completed`, `--cs-icon-error`, `--cs-code-bg`, `--cs-code-border`, `--cs-code-text`, and `--cs-border`.
+When `styles.colors` is provided, `StagesPanel` SHALL apply its values as CSS custom properties on the root element using `buildCssVars`. Supported variables are `--cs-text`, `--cs-row-hover`, `--cs-button-bg`, `--cs-stage-text`, `--cs-failed-text`, `--cs-tag-text`, `--cs-duration-text`, `--cs-icon-secondary`, `--cs-icon-completed`, `--cs-icon-error`, `--cs-code-bg`, `--cs-code-border`, `--cs-code-text`, and `--cs-border`.
 
 #### Scenario: Supplied colors become custom properties
 
@@ -248,17 +244,12 @@ When `styles.colors` is provided, `StagesPanel` SHALL apply its values as CSS cu
 
 ### Requirement: Stage summaries show no total execution time
 
-Neither the `CollapsedGroup` summary line nor a collapsed repeated-stage (`×N`) row in `StagesPanel` SHALL show a total execution time computed from stage durations. Each individual stage row SHALL continue to show its own duration label when its name carries parseable duration metadata.
+The `CollapsedGroup` summary line SHALL NOT show a total execution time computed from stage durations. Each individual stage row SHALL continue to show its own duration label when its name carries parseable duration metadata.
 
 #### Scenario: The `CollapsedGroup` summary shows no total time
 
 - **WHEN** a finished `CollapsedGroup` renders stages whose names carry parseable duration metadata
 - **THEN** its summary line shows the step (and failure) counts only, with no total execution time across all stages
-
-#### Scenario: A repeated-stage row shows no total time
-
-- **WHEN** two finished attempts of one repeated stage each declare a duration of 40 seconds
-- **THEN** the collapsed `×2` row shows the count only, with neither `40.0s` nor `1m 20s`
 
 ---
 
@@ -286,7 +277,7 @@ In `ConversationMessageItem.tsx`, the `messageHasStages` utility (imported from 
 
 ### Requirement: Stage status rendering has unit tests
 
-Tests SHALL be placed under the component-local `tests/` folders for `StageIcon`, `StageItem`, and `StagesPanel`. They MUST cover explicit completed and failed statuses, unresolved live and non-live states, multiple simultaneous `status: null` stages, the `null` to `completed` transition, and unresolved repeated-stage groups.
+Tests SHALL be placed under the component-local `tests/` folders for `StageIcon`, `StageItem`, and `StagesPanel`. They MUST cover explicit completed and failed statuses, unresolved live and non-live states, multiple simultaneous `status: null` stages, the `null` to `completed` transition, and same-named siblings rendering as separate rows.
 
 #### Scenario: Test suite covers icon mapping
 - **WHEN** the conversation-stages test suite runs
@@ -324,35 +315,31 @@ A usable parent reference SHALL be a nonnegative integer resolving to another st
 - **WHEN** parent 0 is initially missing for child 2, then the next complete stage array includes parent 0
 - **THEN** derived rendering places child 2 under parent 0 without modifying its stored parent reference
 
-### Requirement: Repeated attempts group within one sibling list
+### Requirement: Stage structure comes only from parent references
 
-The consecutive cleaned-name `×N` rule SHALL apply independently to root nodes and to each parent's child list. An attempt SHALL retain its own descendants and body. Group counts SHALL count the attempts in that sibling run only. Repeated-attempt status rules SHALL retain their existing meaning over those attempts.
+`StagesPanel` SHALL derive structure from `parent_stage_index` alone. Sibling stages with equal names (for example parallel calls to one tool with different arguments) SHALL NOT be merged into a count row or relabelled as attempts; each SHALL render as its own row with its own name, status, body and descendants.
 
-#### Scenario: Equal names under different parents
-- **WHEN** child 1 of parent 0 and child 3 of parent 2 have the same name
-- **THEN** they remain separate children and do not share a `×2` group
-
-#### Scenario: Consecutive sibling attempts
+#### Scenario: Same-named siblings stay separate
 - **WHEN** two children of parent 0 have the same cleaned name, followed by a differently named child
-- **THEN** the first two form a `×2` group under parent 0 and the third remains separate
+- **THEN** parent 0's child list shows three rows, each under its own name, and no `×N` count
 
-#### Scenario: Repeated parents retain distinct subtrees
+#### Scenario: Same-named parents retain distinct subtrees
 - **WHEN** roots 0 and 2 have the same name and each has a child in the interleaved flat array
-- **THEN** the root attempt group contains two attempts, each revealing only its own child subtree
+- **THEN** two root rows render, each revealing only its own child subtree
 
 ### Requirement: Nested disclosures keep local state and message-wide summaries
 
-Stage and retry expansion SHALL be local to the panel/component subtree and keyed by stable stage identity, without a new context or persisted expansion metadata. Stage and retry disclosures SHALL initially be collapsed; the outer `CollapsedGroup` SHALL retain its streaming-open and finish-collapse policy. Updates to names/content/status and insertion of siblings SHALL preserve expansion choices for surviving stages, including when a second attempt introduces a group. Message-wide step/failure counts and live-stage selection SHALL operate over the flat input once.
+Stage expansion SHALL be local to the panel/component subtree and keyed by stable stage identity, without a new context or persisted expansion metadata. Stage disclosures SHALL initially be collapsed; the outer `CollapsedGroup` SHALL retain its streaming-open and finish-collapse policy. Updates to names/content/status and insertion of siblings SHALL preserve expansion choices for surviving stages, including when a same-named sibling arrives. Message-wide step/failure counts and live-stage selection SHALL operate over the flat input once.
 
 #### Scenario: Streaming updates do not close a stage
 - **GIVEN** a user expanded stage 1
 - **WHEN** its content grows, a sibling appears, or its name/status changes
 - **THEN** stage 1 remains expanded
 
-#### Scenario: A second attempt creates a group
-- **GIVEN** the first attempt's body was expanded
-- **WHEN** another sibling with the same cleaned name arrives and forms `×2`
-- **THEN** expanding the new retry group retains the first attempt's previous body expansion choice
+#### Scenario: A same-named sibling arrives
+- **GIVEN** stage 0's body was expanded
+- **WHEN** sibling stage 1 with the same cleaned name arrives
+- **THEN** stage 0 remains expanded and stage 1 renders as a separate collapsed row
 
 #### Scenario: Summary includes children once
 - **WHEN** a finished run has one completed parent and two children, one failed
@@ -360,7 +347,7 @@ Stage and retry expansion SHALL be local to the panel/component subtree and keye
 
 ### Requirement: Nested stage interaction is accessible, responsive and localized
 
-Nested stages SHALL use semantic lists and independently operable disclosure buttons with accessible names, `aria-expanded`, and associated regions. Enter/Space SHALL toggle the focused control; collapsing an ancestor SHALL prevent keyboard focus entering hidden descendants using `inert` or unmounting. Existing polite message/progress announcements SHALL remain, without multiplying live regions per nesting level. The app SHALL provide localized existing label slots using `conversation.stages.running`, `.failed`, `.failedCount`, `.attempt`, `.copyContent`, and `.previewAttachment`, plus the existing `.executed` and `.step` keys. Libraries SHALL receive strings/functions as props and remain independent of i18n.
+Nested stages SHALL use semantic lists and independently operable disclosure buttons with accessible names, `aria-expanded`, and associated regions. Enter/Space SHALL toggle the focused control; collapsing an ancestor SHALL prevent keyboard focus entering hidden descendants using `inert` or unmounting. Existing polite message/progress announcements SHALL remain, without multiplying live regions per nesting level. The app SHALL provide localized existing label slots using `conversation.stages.running`, `.failed`, `.failedCount`, `.copyContent`, and `.previewAttachment`, plus the existing `.executed` and `.step` keys. Libraries SHALL receive strings/functions as props and remain independent of i18n.
 
 Nested layout SHALL use logical inline properties, inherit `dir`, and mirror only directional icons. Additional cumulative indentation SHALL stop after the third nesting level without hiding deeper nodes. At 360px, headers, bodies and attachment controls SHALL remain usable without page-level horizontal overflow, with mobile touch targets at least 44 by 44 CSS pixels. The same controls SHALL remain available at 900, 1280 and 1920px using the repository's named breakpoints. Existing styles/typography SHALL reach every level.
 

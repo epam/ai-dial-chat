@@ -517,6 +517,33 @@ describe('fetchByTab', () => {
     });
   });
 
+  it('lists a Shared folder whose name DIAL Core percent-encodes by its decoded path', async () => {
+    const filesApi = makeFilesApi({
+      listFiles: vi.fn().mockResolvedValue({ items: [], permissions: [] }),
+    });
+    const sharedRootMeta = new Map<string, SharedRootMeta>([
+      [
+        'New folder',
+        {
+          bucket: 'owner-bucket',
+          dialCorePath: 'files/owner-bucket/Team%20docs/New%20folder/',
+        },
+      ],
+    ]);
+    await fetchByTab(
+      filesApi,
+      DialFileManagerTabs.Shared,
+      'bucket',
+      'New folder',
+      sharedRootMeta,
+    );
+    expect(filesApi.listFiles).toHaveBeenCalledWith({
+      bucket: 'owner-bucket',
+      path: 'Team docs/New folder/',
+      permissions: true,
+    });
+  });
+
   it('resolves to an empty list for an unknown Shared root', async () => {
     const filesApi = makeFilesApi();
     const result = await fetchByTab(

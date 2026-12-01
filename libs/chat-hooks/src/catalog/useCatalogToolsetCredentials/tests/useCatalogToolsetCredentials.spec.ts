@@ -318,6 +318,7 @@ describe('useCatalogToolsetCredentials', () => {
       login: vi
         .fn()
         .mockResolvedValue({ type: ToolsetLoginOutcomeType.Cancelled }),
+      createBatchSession: vi.fn(),
     });
     const { result, onNotify, refetchToolsets } = renderCredentials();
 

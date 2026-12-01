@@ -67,6 +67,15 @@ export class MessageCustomContentDto {
 
   @ApiPropertyOptional({
     description:
+      'Legacy field: the JSON schema `configuration_value` was submitted against, which the earlier DIAL Chat stored on user messages. Conversation reads return it as stored. A completion request accepts it and does not copy it onto the user message it creates; creating a conversation stores it on the first message as given.',
+  })
+  @IsOptional()
+  @IsObject()
+  @IsShallowObject({ maxDepth: 10, maxKeys: 500 })
+  configuration_schema?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
+    description:
       'Key-value map of form field values submitted via an embedded form widget.',
     example: { field1: 'value', field2: 42 },
   })

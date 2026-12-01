@@ -131,6 +131,18 @@ export const dialCorePathToRelative = (
 };
 
 /**
+ * Returns the decoded path of a shared root item inside its owner's bucket
+ * (e.g. "New folder/" for "files/owner/New%20folder/"). The BFF percent-encodes
+ * every path it sends to DIAL Core, so passing the encoded DIAL Core url on
+ * would encode it twice and point at a path nobody shared (DIAL Core 403).
+ */
+export const getSharedRootPathInBucket = (meta: SharedRootMeta): string =>
+  dialCorePathToRelative(meta.dialCorePath, meta.bucket)
+    .split('/')
+    .map(safeDecodeURI)
+    .join('/');
+
+/**
  * Converts a bucket-relative path (e.g. "reports/q1.pdf") to the virtual
  * DialFile.path format ("/My files/reports/q1.pdf") that ui-kit compares
  * row items against for `sharedByMePaths`/`sharedWithMeIds` gating — the
@@ -170,10 +182,7 @@ export const resolveOwnerCoords = (
     firstSlash === -1 ? apiPath : apiPath.slice(0, firstSlash);
   const meta = sharedRootMeta.get(sharedRootName);
   if (!meta) return { bucket: fallbackBucket, path: apiPath };
-  const rootPathInBucket = dialCorePathToRelative(
-    meta.dialCorePath,
-    meta.bucket,
-  );
+  const rootPathInBucket = getSharedRootPathInBucket(meta);
   const subPath = firstSlash === -1 ? '' : apiPath.slice(firstSlash + 1);
   return { bucket: meta.bucket, path: rootPathInBucket + subPath };
 };

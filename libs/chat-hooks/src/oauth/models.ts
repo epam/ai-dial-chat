@@ -1,6 +1,9 @@
 import type {
   OAuthResourceKind,
   ToolsetCredentialsLevel,
+  ToolsetOAuthBatchMessageType,
+  ToolsetOAuthBatchStepOutcomeType,
+  ToolsetOAuthBatchWindowPhase,
   ToolsetOAuthChannelControlType,
   ToolsetOAuthFailureReason,
   ToolsetOAuthInitiationResultType,
@@ -80,6 +83,105 @@ export interface ToolsetRedirectState {
    * route has no other way to learn it. Absent means "not granted".
    */
   offlineUsageConsent?: boolean;
+  /** Bulk sign-in step this flow belongs to; absent for a single login. */
+  batch?: ToolsetOAuthBatchCorrelation;
+}
+
+/** Non-secret ids that tie one OAuth flow to a bulk sign-in run, its window and its step. */
+export interface ToolsetOAuthBatchCorrelation {
+  /** Random id of the run. */
+  runId: string;
+  /** Random id of the window within the run. */
+  windowId: string;
+  /** Step number within the run; strictly increasing. */
+  stepId: number;
+}
+
+/** Upcoming target a bulk sign-in window shows. */
+export interface ToolsetOAuthBatchProgress {
+  /** Display name of the target. */
+  name: string;
+  /** One-based position of the target in the run. */
+  position: number;
+  /** Number of targets in the run. */
+  total: number;
+}
+
+/** What a waiting bulk sign-in window shows. */
+export interface ToolsetOAuthBatchWindowState {
+  /** Whether the window waits for a command or has gone idle. */
+  phase: ToolsetOAuthBatchWindowPhase;
+  /** Upcoming target, once the run has sent one. */
+  progress?: ToolsetOAuthBatchProgress;
+}
+
+/** One provider step built by the initiating tab for a bulk sign-in window. */
+export interface ToolsetOAuthBatchStep {
+  /** OAuth `state` of the step; names its result channel. */
+  flowId: string;
+  /** Provider authorize URL. */
+  url: string;
+  /** Redirect state the window stores before navigating. */
+  redirectState: ToolsetRedirectState;
+}
+
+/** Message on a bulk sign-in run's window channel. */
+export type ToolsetOAuthBatchMessage =
+  | {
+      type: ToolsetOAuthBatchMessageType.Ready;
+      runId: string;
+      windowId: string;
+      lastStepId: number;
+    }
+  | {
+      type: ToolsetOAuthBatchMessageType.Navigate;
+      runId: string;
+      windowId: string;
+      stepId: number;
+      url: string;
+      redirectState: ToolsetRedirectState;
+    }
+  | {
+      type: ToolsetOAuthBatchMessageType.Accepted;
+      runId: string;
+      windowId: string;
+      stepId: number;
+    }
+  | {
+      type: ToolsetOAuthBatchMessageType.Progress;
+      runId: string;
+      windowId: string;
+      progress: ToolsetOAuthBatchProgress;
+    }
+  | {
+      type: ToolsetOAuthBatchMessageType.Close;
+      runId: string;
+      /** Window to close; every window of the run when absent. */
+      windowId?: string;
+    }
+  | {
+      type: ToolsetOAuthBatchMessageType.Released;
+      runId: string;
+      windowId: string;
+    };
+
+/** Outcome of `ToolsetOAuthBatchSession.runStep`. */
+export type ToolsetOAuthBatchStepOutcome =
+  | { type: ToolsetOAuthBatchStepOutcomeType.Success }
+  | {
+      type: ToolsetOAuthBatchStepOutcomeType.Failure;
+      reason: ToolsetOAuthFailureReason;
+    }
+  | { type: ToolsetOAuthBatchStepOutcomeType.WindowLost }
+  | { type: ToolsetOAuthBatchStepOutcomeType.InvalidConfig }
+  | { type: ToolsetOAuthBatchStepOutcomeType.Stopped };
+
+/** A success that arrived after its step had already resolved as lost. */
+export interface ToolsetOAuthBatchLateSuccess {
+  /** Resource id of the step. */
+  toolsetId: string;
+  /** Credentials level of the step. */
+  credentialsLevel: ToolsetCredentialsLevel;
 }
 
 export type ToolsetOAuthInitiationResult =

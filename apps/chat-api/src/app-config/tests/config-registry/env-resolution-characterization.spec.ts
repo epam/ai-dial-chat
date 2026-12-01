@@ -213,6 +213,15 @@ const KEY_EXPECTATIONS: Readonly<
         'Environment validation failed:\nANALYTICS_TIMEOUT_MS must not be less than 1000',
     },
   },
+  'analytics.budgetBreakdown': {
+    [EnvCaseName.Absent]: { provider: undefined, effective: 'model' },
+    [EnvCaseName.TypedDefault]: { provider: 'model', effective: 'model' },
+    [EnvCaseName.NonDefault]: {
+      provider: 'root_nested',
+      effective: 'root_nested',
+    },
+    [EnvCaseName.Empty]: { provider: undefined, effective: 'model' },
+  },
   'features.responsesApiEnabled': {
     [EnvCaseName.Absent]: { provider: undefined, effective: false },
     [EnvCaseName.TypedDefault]: { provider: false, effective: false },
@@ -312,6 +321,12 @@ const KEY_EXPECTATIONS: Readonly<
     },
   },
   'features.liveChatInteraction': {
+    [EnvCaseName.Absent]: { provider: undefined, effective: false },
+    [EnvCaseName.TypedDefault]: { provider: false, effective: false },
+    [EnvCaseName.NonDefault]: { provider: true, effective: true },
+    [EnvCaseName.Empty]: { provider: true, effective: true },
+  },
+  'features.toolsetLoginAll': {
     [EnvCaseName.Absent]: { provider: undefined, effective: false },
     [EnvCaseName.TypedDefault]: { provider: false, effective: false },
     [EnvCaseName.NonDefault]: { provider: true, effective: true },
@@ -638,6 +653,114 @@ const ROLE_GATE_EXPECTATIONS: Readonly<Record<string, Outcome>> = {
     effective: false,
   },
   'features.liveChatInteraction unset, roles beta, anonymous': {
+    provider: undefined,
+    effective: false,
+  },
+  'features.toolsetLoginAll enabled, no roles, allowed': {
+    provider: true,
+    effective: true,
+  },
+  'features.toolsetLoginAll enabled, no roles, restricted': {
+    provider: true,
+    effective: true,
+  },
+  'features.toolsetLoginAll enabled, no roles, anonymous': {
+    provider: true,
+    effective: true,
+  },
+  'features.toolsetLoginAll enabled, empty roles, allowed': {
+    provider: true,
+    effective: true,
+  },
+  'features.toolsetLoginAll enabled, empty roles, restricted': {
+    provider: true,
+    effective: true,
+  },
+  'features.toolsetLoginAll enabled, empty roles, anonymous': {
+    provider: true,
+    effective: true,
+  },
+  'features.toolsetLoginAll enabled, roles beta, allowed': {
+    provider: true,
+    effective: true,
+  },
+  'features.toolsetLoginAll enabled, roles beta, restricted': {
+    provider: true,
+    effective: false,
+  },
+  'features.toolsetLoginAll enabled, roles beta, anonymous': {
+    provider: true,
+    effective: false,
+  },
+  'features.toolsetLoginAll disabled, no roles, allowed': {
+    provider: false,
+    effective: false,
+  },
+  'features.toolsetLoginAll disabled, no roles, restricted': {
+    provider: false,
+    effective: false,
+  },
+  'features.toolsetLoginAll disabled, no roles, anonymous': {
+    provider: false,
+    effective: false,
+  },
+  'features.toolsetLoginAll disabled, empty roles, allowed': {
+    provider: false,
+    effective: false,
+  },
+  'features.toolsetLoginAll disabled, empty roles, restricted': {
+    provider: false,
+    effective: false,
+  },
+  'features.toolsetLoginAll disabled, empty roles, anonymous': {
+    provider: false,
+    effective: false,
+  },
+  'features.toolsetLoginAll disabled, roles beta, allowed': {
+    provider: false,
+    effective: false,
+  },
+  'features.toolsetLoginAll disabled, roles beta, restricted': {
+    provider: false,
+    effective: false,
+  },
+  'features.toolsetLoginAll disabled, roles beta, anonymous': {
+    provider: false,
+    effective: false,
+  },
+  'features.toolsetLoginAll unset, no roles, allowed': {
+    provider: undefined,
+    effective: false,
+  },
+  'features.toolsetLoginAll unset, no roles, restricted': {
+    provider: undefined,
+    effective: false,
+  },
+  'features.toolsetLoginAll unset, no roles, anonymous': {
+    provider: undefined,
+    effective: false,
+  },
+  'features.toolsetLoginAll unset, empty roles, allowed': {
+    provider: undefined,
+    effective: false,
+  },
+  'features.toolsetLoginAll unset, empty roles, restricted': {
+    provider: undefined,
+    effective: false,
+  },
+  'features.toolsetLoginAll unset, empty roles, anonymous': {
+    provider: undefined,
+    effective: false,
+  },
+  'features.toolsetLoginAll unset, roles beta, allowed': {
+    provider: undefined,
+    effective: false,
+  },
+  'features.toolsetLoginAll unset, roles beta, restricted': {
+    provider: undefined,
+    effective: false,
+  },
+  'features.toolsetLoginAll unset, roles beta, anonymous': {
     provider: undefined,
     effective: false,
   },
@@ -1305,7 +1428,7 @@ describe('ENV resolution characterization', () => {
       const roleVariables = CONFIG_DEFINITIONS.flatMap((definition) =>
         definition.allowedRolesEnvVar ? [definition.allowedRolesEnvVar] : [],
       );
-      expect(roleVariables.length).toBe(4);
+      expect(roleVariables.length).toBe(5);
       for (const variable of roleVariables) {
         expect(initialized[variable]).toEqual([]);
       }

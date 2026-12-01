@@ -549,6 +549,16 @@ const browseSettings: Partial<BrowseSettingsSheetLabels> = {
 <Catalog items={items} titles={{ browseSettings }} />;
 ```
 
+#### Create button: plain or dropdown, icon
+
+Without `createOptions` and `createSearch` the header Create button is a plain
+button that calls `onCreateClick`, so a host that offers one entity type omits
+the options and passes only `onCreateClick` and `titles.createLabel`. The plain
+button shows a `+` icon before the label; dropdown and searchable buttons show
+none. Set `createIcon` to put an icon before the label of any variant (for
+example a `+` icon on a dropdown), or to `null` to remove the plain button's
+icon; the floating mobile button always shows its own `+`.
+
 #### Create menu sections
 
 `createOptions` may contain `DropdownItemType.Divider` and
@@ -1315,6 +1325,8 @@ The rest of the details view is public for the same hosts:
 - `ApiTab` is the Connect tab (`ApiTabProps`), rendering `details.api`.
 - `CredentialsBanner` is the note under the header about which credentials are active. `getCredentialsBannerState` (also on `@epam/ai-dial-catalog/mapping`) returns its `CredentialsBannerState`, or `undefined` when no banner applies.
 - `CredentialsApiKeyOverlay` is the API-key popover on its own (pass `level` from `getDirectCredentialsLevel`), and `CredentialsManagementPanel` the admin view of personal and organization credentials.
+
+`details.api.endpoints` is an arbitrary list of resolved `EndpointOption` values, not a two-API limit. A host can supply Chat Completions, Responses and Anthropic Messages together, or a single Messages endpoint. Multiple entries render a selector; a single entry renders a plain title. Each entry carries its own URL, display label and optional snippets, which remain copy-only and use the existing accessible copy feedback. A nonempty endpoint list keeps Connect visible. The host owns support metadata, endpoint construction and translated option labels; the catalog never infers APIs from a model ID or provider.
 
 `texts.entityTypeLabels` (shared with `DetailsPanel`) sets the visible type in the
 header per entity type, e.g. translated names; a type without an entry keeps the raw
@@ -2279,16 +2291,17 @@ Its keyboard and Browse behavior is exercised by the packed scheduler consumer.
 application or toolset waits for the user to sign in mid-flow. Rows are
 separated by spacing, not rules, and tint on hover or focus. Each
 `SigninInterruptDialogRow` is one line — the resource name, its version in
-secondary text, an icon-only Decline action and a Log in action (labelled Retry
+secondary text, a Cancel action that calls `onDecline` and a Log in action (labelled Retry
 while `errorMessage` is set), or the no-credentials label when
 `requiresNoCredentials` is set — with an optional password-type API key field,
 an always-mounted assertive region for `errorMessage` and an optional DIAL-native
 hint below it. A processing row is `aria-busy`, its controls are disabled and
 its login action shows a spinner. While more than one row is listed, the heading
-shows the row count and the footer holds `Decline all` plus `Log in to <name>`,
-which calls `onLogin` with the first row that is idle, needs credentials and can
-submit (omitted when there is none). With a single row the footer holds only
-`Cancel`, which calls `onDeclineAll`; the dialog never shows a close icon. The
+shows the row count and the footer holds `Decline all` (calling `onDeclineAll`)
+at its start and `Log in to <name>` at its end; `Log in to <name>` calls `onLogin`
+with the first row that is idle, needs credentials and can submit (omitted when
+there is none). With a single row there is no footer. The dialog never shows a
+close icon; each row's Cancel takes its place. The
 offline-use consent checkbox renders
 only when `isOfflineUsageConsentShown` is set, and
 `statusMessage` is announced in a visually hidden polite region. An empty `rows`
@@ -2327,11 +2340,56 @@ import { SigninInterruptDialog } from '@epam/ai-dial-catalog';
 />;
 ```
 
+**Log in all.** When the host passes `onLogInAll`, the footer offers
+`Log in all` instead of `Log in to <name>` while `canLogInAll` is set and more
+than one row is listed; `onLogInAll` must open the run's window synchronously.
+While `run` (`SigninInterruptDialogRun`: `isPaused`, `name`, `position`,
+`total`) is set, the dialog shows the run's progress above the rows with `Stop`
+(`onStopRun`), plus `Continue with <name>` (`onContinueRun`) while the run is
+paused; the footer shows only `Decline all`, the polite region announces the
+progress instead of `statusMessage`, and the offline-use consent is locked.
+Focus moves to Stop when a run starts, to Continue when it pauses, and to the
+first actionable row control when it ends. A row with `isLoginDisabled` keeps
+its Decline action but disables Log in; a row with `isReportRetry` reads
+`retryReport` and calls `onRetryReport` instead of logging in again.
+`apiKeyFocusRequest` (`SigninInterruptDialogFocusRequest`: `rowId`,
+`requestId`) moves focus to that row's API key field whenever `requestId`
+changes. Without `onLogInAll` the dialog behaves as before.
+
+```tsx
+<SigninInterruptDialog
+  rows={rows}
+  offlineUsageConsent={offlineUsageConsent}
+  onOfflineUsageConsentChange={setOfflineUsageConsent}
+  onApiKeyChange={changeApiKey}
+  onLogin={login}
+  onDecline={decline}
+  onDeclineAll={declineAll}
+  onRetryReport={retryReport}
+  onLogInAll={logInAll}
+  canLogInAll={canLogInAll}
+  run={
+    run && {
+      isPaused,
+      name: run.name,
+      position: run.position,
+      total: run.total,
+    }
+  }
+  onContinueRun={continueRun}
+  onStopRun={stopRun}
+  apiKeyFocusRequest={apiKeyFocusRequest}
+/>
+```
+
 `labels` (`SigninInterruptDialogLabels`) overrides `title`, `description`,
-`declineAll`, `cancel`, `logInTo` (a function of the row name, defaulting to
-`` (name) => `Log in to ${name}` ``), `decline` (the icon button's accessible
-name), `logIn`, `retry`, `apiKeyLabel`, `apiKeyPlaceholder`, `dialNativeHint`,
-`noCredentialsRequired`, `offlineUsageConsent` and `offlineUsageConsentHint`;
+`declineAll`, `logInTo` (a function of the row name, defaulting to
+`` (name) => `Log in to ${name}` ``), `cancel` (the per-row action), `logIn`, `retry`, `apiKeyLabel`, `apiKeyPlaceholder`, `dialNativeHint`,
+`noCredentialsRequired`, `offlineUsageConsent`, `offlineUsageConsentHint`,
+`logInAll`, `queueProgress` (a function of the name, position and total,
+defaulting to `` (name, position, total) => `Signing in to ${name} (${position} of ${total})` ``),
+`continueWith` (a function of the name, defaulting to
+`` (name) => `Continue with ${name}` ``), `stopQueue` and `retryReport`;
 each defaults to its English text. `colors` (`SigninInterruptDialogColors`) sets
 `rowHoverBackground` (`--bg-control-neutral-hover-muted`), `nameText`
 (`--text-primary`), `errorText` (`--text-error`), `hintText` and `descriptionText`

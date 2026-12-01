@@ -1,5 +1,6 @@
 import { getResourceDisplayNameFallback } from '../../common/utils/resource-name';
 import { getVersionGroupId } from '../../common/utils/version-group';
+import { DeploymentApiInterface } from '../dto/deployment-api-interface.enum';
 import type {
   DeploymentFeaturesDetailsDto,
   ModelCatalogPropertiesDto,
@@ -57,6 +58,35 @@ export const getStringArray = (
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === 'string')
     : undefined;
+};
+
+const API_INTERFACES = Object.values(DeploymentApiInterface);
+
+/**
+ * Returns the canonical API names declared in Core's `interface_configs`, or
+ * undefined when the payload has no `interface_configs` object. Core omits the
+ * map when a deployment declares no interface.
+ */
+export const mapDeclaredInterfaces = (raw: unknown): string[] | undefined => {
+  if (!isRecord(raw) || !isRecord(raw.interface_configs)) return undefined;
+  const configs = raw.interface_configs;
+  return API_INTERFACES.filter(
+    (name) => Object.hasOwn(configs, name) && isRecord(configs[name]),
+  );
+};
+
+/** Returns normalized advertised APIs, with legacy OpenAI fallback when declarations are unavailable. */
+export const mapSupportedInterfaces = (raw: unknown): string[] | undefined => {
+  const declared = mapDeclaredInterfaces(raw);
+  if (declared != null) return declared;
+  if (!isRecord(raw) || !isRecord(raw.features)) return undefined;
+  const hasChatCompletion = getBoolean(raw.features, 'chat_completion');
+  const hasResponsesApi = getBoolean(raw.features, 'responses_api');
+  if (hasChatCompletion == null && hasResponsesApi == null) return undefined;
+  const supported: string[] = [];
+  if (hasChatCompletion) supported.push(DeploymentApiInterface.ChatCompletions);
+  if (hasResponsesApi) supported.push(DeploymentApiInterface.Responses);
+  return supported;
 };
 
 export const mapConversationStarters = (
@@ -211,6 +241,7 @@ export const mapCatalogProperties = (
 
 export const mapDeploymentFeatures = (
   raw: unknown,
+  declaredInterfaces?: readonly string[],
 ): DeploymentFeaturesDetailsDto | undefined => {
   if (!isRecord(raw)) return undefined;
 
@@ -242,8 +273,17 @@ export const mapDeploymentFeatures = (
       raw,
       'assistant_attachments_in_request',
     ),
+    /* The OpenAI flags come only from Core's explicit `features`: the
+     * completion path routes on `responsesApi`, so a declaration fallback here
+     * would move generations to the Responses API. Declarations supply only
+     * `anthropicMessages`. */
     chatCompletion: getBoolean(raw, 'chat_completion'),
     responsesApi: getBoolean(raw, 'responses_api'),
+    ...(declaredInterfaces != null && {
+      anthropicMessages: declaredInterfaces.includes(
+        DeploymentApiInterface.Messages,
+      ),
+    }),
     skillsSupported: getBoolean(raw, 'skills_supported'),
     maxTokensSupported: getBoolean(raw, 'max_tokens_supported'),
     maxCompletionTokensSupported: getBoolean(

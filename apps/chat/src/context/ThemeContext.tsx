@@ -1,8 +1,11 @@
+import type {
+  ThemeCatalogDto,
+  ThemeCatalogThemeDto,
+} from '@epam/ai-dial-chat-api-client';
 import {
   applyThemeColors,
   getOsPreferredTheme,
 } from '@epam/ai-dial-chat-hooks/utils';
-import { Theme, ThemeConfiguration } from '@epam/ai-dial-chat-shared';
 import {
   createContext,
   ReactNode,
@@ -13,7 +16,7 @@ import {
   useState,
 } from 'react';
 import { useFavicon } from '../hooks/favicon/useFavicon';
-import { ApiEndpoints, get } from '../server-api/base';
+import { getThemeCatalog } from '../server-api/themes.api';
 import { StorageKey } from '../types/storage-key';
 import { ThemeId } from '../types/theme-id';
 import { getFromLocalStorage, setToLocalStorage } from '../utils/local-storage';
@@ -28,7 +31,7 @@ interface ThemeContextType {
   selectedTheme: string;
   currentThemeLogo?: string;
   currentThemeFavicon?: string;
-  themes?: Theme[];
+  themes?: ThemeCatalogThemeDto[];
   setTheme: (themeId: string) => void;
   isLoading: boolean;
 }
@@ -36,7 +39,7 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
-  const [config, setConfig] = useState<ThemeConfiguration | null>(null);
+  const [config, setConfig] = useState<ThemeCatalogDto | null>(null);
   /*
    * Starts from the stored preference, which `public/theme-init.js` has
    * already painted, so consumers keyed on the theme (celebrations, logo
@@ -63,8 +66,8 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       setCurrentThemeId(resolvedId);
       const updatedLogo =
         resolvedId === ThemeId.Dark
-          ? config?.images['chat-logo-dark']
-          : config?.images['chat-logo-light'];
+          ? config?.images.chatLogoDark
+          : config?.images.chatLogoLight;
       setCurrentLogo(updatedLogo);
     },
     [config],
@@ -89,7 +92,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
         setIsLoading(true);
 
         try {
-          const data = await get<ThemeConfiguration>(ApiEndpoints.THEMES);
+          const data = await getThemeCatalog();
           if (cancelled) return;
           setConfig(data);
           cacheThemeColors(data.themes);
@@ -184,7 +187,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   );
 
   // Extract favicon URL from theme configuration and apply it
-  const faviconUrl = config?.images?.['chat-favicon'];
+  const faviconUrl = config?.images?.chatFavicon;
   useFavicon(faviconUrl);
 
   return (
@@ -194,7 +197,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
           currentTheme: currentThemeId,
           selectedTheme: selectedThemeId,
           currentThemeLogo: currentLogo,
-          currentThemeFavicon: config?.images?.['chat-favicon'],
+          currentThemeFavicon: config?.images?.chatFavicon,
           setTheme,
           themes: config?.themes,
           isLoading,

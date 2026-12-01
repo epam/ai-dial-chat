@@ -84,10 +84,52 @@ export enum ToolsetOAuthChannelControlType {
   ResultAcknowledged = 'result-acknowledged',
 }
 
-/** Query parameters written into the callback popup URL after an OAuth flow completes. */
+/** Query parameters of the callback popup URL. */
 export enum ToolsetOAuthCallbackQuery {
+  /** Written after an OAuth flow completes: its result type. */
   Result = 'toolsetOAuthResult',
+  /** Written after a failed OAuth flow: its failure reason. */
   FailureReason = 'toolsetOAuthFailureReason',
+  /** Bulk sign-in run a waiting window belongs to. */
+  BatchRun = 'toolsetOAuthBatchRun',
+  /** Id of a waiting bulk sign-in window within its run. */
+  BatchWindow = 'toolsetOAuthBatchWindow',
+}
+
+/** Messages exchanged on a bulk sign-in run's window channel. */
+export enum ToolsetOAuthBatchMessageType {
+  /** Window → tab: the window waits for a command after the step it names. */
+  Ready = 'batch-ready',
+  /** Tab → window: run one provider step in this window. */
+  Navigate = 'batch-navigate',
+  /** Window → tab: the window accepted a step and navigates to its provider. */
+  Accepted = 'batch-accepted',
+  /** Tab → window: show the run's upcoming target. */
+  Progress = 'batch-progress',
+  /** Tab → window: close the window. */
+  Close = 'batch-close',
+  /** Window → tab: the window accepts no further commands. */
+  Released = 'batch-released',
+}
+
+/** What a bulk sign-in window shows while it is not running a provider step. */
+export enum ToolsetOAuthBatchWindowPhase {
+  /** Waiting for the run's next command. */
+  Waiting = 'waiting',
+  /** No command arrived in time; the window can be closed. */
+  Idle = 'idle',
+}
+
+/** Outcome of one provider step run in a bulk sign-in window. */
+export enum ToolsetOAuthBatchStepOutcomeType {
+  Success = 'success',
+  Failure = 'failure',
+  /** The window was blocked, closed, or stopped answering before the step's result. */
+  WindowLost = 'window-lost',
+  /** The OAuth configuration cannot produce an authorize URL. */
+  InvalidConfig = 'invalid-config',
+  /** The session was closed while the step was running. */
+  Stopped = 'stopped',
 }
 
 /** `sessionStorage` key the flow writes its `ToolsetRedirectState` under, in the popup it opens. */

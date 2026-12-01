@@ -28,8 +28,6 @@ export interface StageItemProps {
   typography?: StageTypography;
   /** User-visible strings. */
   labels?: StagesPanelLabels;
-  /** Overrides the displayed name; used to relabel individual attempts (e.g. `'Attempt 2'`) inside a `×N` group. */
-  nameOverride?: string;
   /** Called when a stage attachment tile is clicked/activated. Receives the mapped display attachment. */
   onAttachmentClick?: (attachment: DisplayAttachment) => void;
   /** Called when a stage attachment tile's download button is activated. See {@link StagesPanelProps.onAttachmentDownload}. */
@@ -115,7 +113,6 @@ export const StageItem: FC<StageItemProps> = ({
   isLive,
   typography,
   labels,
-  nameOverride,
   onAttachmentClick,
   onAttachmentDownload,
   isAttachmentDownloadable,
@@ -154,8 +151,7 @@ export const StageItem: FC<StageItemProps> = ({
     [stage.attachments, attachmentDisplayResolvers],
   );
   const { name: cleanedName, durationLabel } = cleanStageName(stage.name);
-  const displayName = nameOverride ?? cleanedName;
-  const isMono = !nameOverride && isIdentifierLike(cleanedName);
+  const isMono = isIdentifierLike(cleanedName);
   const isFailed = stage.status === StageStatus.Failed;
 
   const hasOwnContent = !!stage.content || !!stage.attachments?.length;
@@ -181,7 +177,7 @@ export const StageItem: FC<StageItemProps> = ({
           isFailed && styles.stageNameFailed,
         )}
       >
-        <EllipsisTooltip text={displayName || stage.status || ''} />
+        <EllipsisTooltip text={cleanedName || stage.status || ''} />
       </span>
       {stage.tag && (
         <span

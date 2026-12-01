@@ -1,4 +1,4 @@
-import { Theme } from '@epam/ai-dial-chat-shared';
+import type { ThemeCatalogThemeDto } from '@epam/ai-dial-chat-api-client';
 import { StorageKey } from '../types/storage-key';
 import { ThemeId } from '../types/theme-id';
 import { setToLocalStorage } from './local-storage';
@@ -11,11 +11,13 @@ export const THEME_PRELOAD_ATTRIBUTE = 'data-theme-preload';
 
 /**
  * Stores every configured theme's colours by id, so `public/theme-init.js`
- * can paint the stored theme on the next load before `/api/themes` answers.
+ * can paint the stored theme on the next load before `/api/v1/themes` answers.
  * All themes are kept, not just the selected one: `system` needs both `light`
  * and `dark`, and resolves only when the script runs.
  */
-export const cacheThemeColors = (themes: readonly Theme[] = []): void => {
+export const cacheThemeColors = (
+  themes: readonly Pick<ThemeCatalogThemeDto, 'id' | 'colors'>[] = [],
+): void => {
   const colorsById = Object.fromEntries(
     themes
       .filter((theme) => theme.colors != null)

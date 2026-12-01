@@ -742,7 +742,7 @@ back to the app theme token: besides the content-body fields, `headerBorder`
 (`--stroke-tertiary`) colors the panel header's bottom border, `focusOutline`
 (`--stroke-focus`) the XLSX formula field's focus ring, `codeBackground`
 (`--bg-layer-raised`, or `--bg-layer-base` on a light syntax theme) the code
-viewer, and `mcpAppLoadingBackground` (`--bg-layer-1`) and `mcpAppStatusText`
+viewer, and `mcpAppLoadingBackground` (`--bg-layer-sunken`) and `mcpAppStatusText`
 (`--text-primary`) the MCP App loading/error overlay, whose error icon and
 detail line follow `errorIcon` and `statusText`.
 Use `xlsxFormulaLabel` to localize the persistent XLSX `fx` bar's accessible

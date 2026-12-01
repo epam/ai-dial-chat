@@ -37,6 +37,57 @@ const DEFAULT_TIMEZONE = 'UTC';
 
 /** Matches one APScheduler-convention weekday, `0` (Monday) – `6` (Sunday). */
 const WEEKDAY_PATTERN = /^[0-6]$/;
+
+/**
+ * Maps text weekday names (short and full, case-insensitive) to APScheduler
+ * numeric format where Monday=0 and Sunday=6.
+ */
+const WEEKDAY_NAME_TO_NUMBER = new Map<string, string>([
+  ['mon', '0'],
+  ['monday', '0'],
+  ['tue', '1'],
+  ['tuesday', '1'],
+  ['wed', '2'],
+  ['wednesday', '2'],
+  ['thu', '3'],
+  ['thursday', '3'],
+  ['fri', '4'],
+  ['friday', '4'],
+  ['sat', '5'],
+  ['saturday', '5'],
+  ['sun', '6'],
+  ['sunday', '6'],
+]);
+
+/** Normalizes a weekday value: text names become numeric, numeric passes through. */
+const normalizeWeekday = (day: string): string =>
+  WEEKDAY_NAME_TO_NUMBER.get(day.toLowerCase()) ?? day;
+
+/**
+ * Expands one `day_of_week` token — a single weekday (`mon`, `2`) or an
+ * inclusive ascending range (`mon-fri`, `0-4`) — into APScheduler weekday
+ * strings. Returns `undefined` for anything else, including a reversed range.
+ */
+const expandWeekdayToken = (token: string): string[] | undefined => {
+  const parts = token.split('-');
+  if (parts.length === 1) {
+    const day = normalizeWeekday(token);
+    return WEEKDAY_PATTERN.test(day) ? [day] : undefined;
+  }
+  if (parts.length !== 2) return undefined;
+
+  const [startDay, endDay] = parts.map(normalizeWeekday);
+  if (!WEEKDAY_PATTERN.test(startDay) || !WEEKDAY_PATTERN.test(endDay)) {
+    return undefined;
+  }
+  const start = Number(startDay);
+  const end = Number(endDay);
+  if (start > end) return undefined;
+  return Array.from({ length: end - start + 1 }, (_, index) =>
+    String(start + index),
+  );
+};
+
 const PLAIN_NUMBER_PATTERN = /^\d+$/;
 const LOCAL_DATE_TIME_PATTERN = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(?::(\d{2}))?/;
 const DATE_ONLY_LENGTH = 10;
@@ -262,11 +313,14 @@ const parseCronFields = (
   }
   const time = `${padTwoDigits(Number(fields.hour))}:${padTwoDigits(Number(fields.minute))}`;
 
-  const weekdays = hasDayOfWeek ? String(fields.day_of_week).split(',') : [];
-  if (
-    weekdays.some((day) => !WEEKDAY_PATTERN.test(day)) ||
-    new Set(weekdays).size !== weekdays.length
-  ) {
+  const expandedTokens = hasDayOfWeek
+    ? String(fields.day_of_week).split(',').map(expandWeekdayToken)
+    : [];
+  if (expandedTokens.some((tokenDays) => tokenDays === undefined)) {
+    return { ok: false };
+  }
+  const weekdays = expandedTokens.flatMap((tokenDays) => tokenDays ?? []);
+  if (new Set(weekdays).size !== weekdays.length) {
     return { ok: false };
   }
   if (weekdays.length > 1) {

@@ -120,7 +120,7 @@ export interface StandalonePublishPanelProps {
 
 /** Color overrides for {@link StandalonePublishPanel}, applied as CSS custom properties with app theme fallbacks. */
 export interface StandalonePublishPanelColors {
-  /** Backdrop background color. Fallback: `--bg-blackout`. */
+  /** Backdrop background color. Fallback: `--bg-backdrop`. */
   backdropBackground?: string;
   /** Panel background color. Fallback: `--bg-layer-raised`. */
   panelBackground?: string;

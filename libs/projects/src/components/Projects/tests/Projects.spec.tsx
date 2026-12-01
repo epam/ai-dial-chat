@@ -318,6 +318,26 @@ describe('Projects', () => {
     expect(onCreateProject).toHaveBeenCalledOnce();
   });
 
+  it('renders no icon in the New project button by default', () => {
+    render(<Harness onCreateProject={vi.fn()} />);
+
+    const button = screen.getByRole('button', { name: 'New project' });
+    // eslint-disable-next-line testing-library/no-node-access -- the button icon is a decorative aria-hidden svg with no role or text to query
+    expect(button.querySelector('svg')).toBeNull();
+  });
+
+  it('shows the createIcon passed before the New project label', () => {
+    render(
+      <Harness
+        onCreateProject={vi.fn()}
+        createIcon={<span>custom icon</span>}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: /New project/ });
+    expect(within(button).getByText('custom icon')).toBeTruthy();
+  });
+
   it('adds a second New project button to the empty state', async () => {
     const onCreateProject = vi.fn();
     render(<Harness projects={[]} onCreateProject={onCreateProject} />);

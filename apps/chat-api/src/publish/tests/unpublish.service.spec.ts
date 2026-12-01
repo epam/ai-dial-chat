@@ -8,6 +8,7 @@ import type { AdminRoleService } from '../../auth/admin-role.service';
 import type { SessionUser } from '../../auth/session/session.types';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
+import type { UnpublishRequest } from '../publish-request';
 import { PublishService } from '../publish.service';
 
 /* The caller's session bucket, passed through to every publish call. */
@@ -20,6 +21,18 @@ const TEST_USER = {
   bucket: TEST_BUCKET,
   claims: { name: 'Test User' },
 } as SessionUser;
+
+/* An unpublish of the test toolset by the test caller. */
+const buildUnpublishRequest = (
+  overrides: Partial<UnpublishRequest> = {},
+): UnpublishRequest => ({
+  user: TEST_USER,
+  entityType: CatalogEntityType.Toolset,
+  entityId: TOOLSET_ID,
+  folderPath: 'Organization/Data Science',
+  author: 'Test User',
+  ...overrides,
+});
 
 const okResponse = (data: unknown) =>
   ({ data, response: { ok: true, status: 200 } as Response }) as never;
@@ -95,12 +108,11 @@ describe('PublishService.unpublish', () => {
     );
 
     await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      'toolsets/bucket-123/my-tool__1.0.0',
-      'Team',
-      '1.0.1',
-      'Test User',
+      buildUnpublishRequest({
+        entityId: 'toolsets/bucket-123/my-tool__1.0.0',
+        folderPath: 'Team',
+        version: '1.0.1',
+      }),
     );
 
     expect(createPublicationBody(dialClient).resources).toEqual([
@@ -143,12 +155,11 @@ describe('PublishService.unpublish', () => {
     );
 
     await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      'toolsets/bucket-123/my-tool__1.0.0',
-      'Team',
-      '1.0.0',
-      'Test User',
+      buildUnpublishRequest({
+        entityId: 'toolsets/bucket-123/my-tool__1.0.0',
+        folderPath: 'Team',
+        version: '1.0.0',
+      }),
     );
 
     expect(createPublicationBody(dialClient).resources).toEqual([
@@ -168,12 +179,7 @@ describe('PublishService.unpublish', () => {
     );
 
     const result = await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      TOOLSET_ID,
-      'Organization/Data Science',
-      '1.2.0',
-      'Test User',
+      buildUnpublishRequest({ version: '1.2.0' }),
     );
 
     expect(dialClient.client.createPublication).toHaveBeenCalledWith({
@@ -215,12 +221,7 @@ describe('PublishService.unpublish', () => {
     );
 
     const result = await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      TOOLSET_ID,
-      'Organization/Data Science',
-      '1.2.0',
-      'Test User',
+      buildUnpublishRequest({ version: '1.2.0' }),
     );
 
     expect(result.requestedBy).toBe('Test User');
@@ -239,12 +240,7 @@ describe('PublishService.unpublish', () => {
     );
 
     const result = await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      TOOLSET_ID,
-      'Organization/Data Science',
-      '1.2.0',
-      'DIAL Team',
+      buildUnpublishRequest({ version: '1.2.0', author: 'DIAL Team' }),
     );
 
     expect(result.requestedBy).toBe('DIAL Team');
@@ -261,22 +257,17 @@ describe('PublishService.unpublish', () => {
       okResponse({ createdAt: 1_700_000_000_000 }),
     );
 
-    await service.publish(
-      'token-abc',
-      TEST_BUCKET,
-      CatalogEntityType.Toolset,
-      TOOLSET_ID,
-      'test 14.04/Ünïcode',
-      undefined,
-      'Test User',
-    );
+    await service.publish({
+      accessToken: 'token-abc',
+      bucket: TEST_BUCKET,
+      userSub: TEST_BUCKET,
+      entityType: CatalogEntityType.Toolset,
+      entityId: TOOLSET_ID,
+      folderPath: 'test 14.04/Ünïcode',
+      author: 'Test User',
+    });
     await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      TOOLSET_ID,
-      'test 14.04/Ünïcode',
-      undefined,
-      'Test User',
+      buildUnpublishRequest({ folderPath: 'test 14.04/Ünïcode' }),
     );
 
     const publishBody = createPublicationBody(dialClient, 0);
@@ -297,12 +288,7 @@ describe('PublishService.unpublish', () => {
     );
 
     await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      TOOLSET_ID,
-      '',
-      '1.2.0',
-      'Test User',
+      buildUnpublishRequest({ folderPath: '', version: '1.2.0' }),
     );
 
     const body = createPublicationBody(dialClient);
@@ -318,14 +304,7 @@ describe('PublishService.unpublish', () => {
       okResponse({ createdAt: 1_700_000_000_000 }),
     );
 
-    await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      TOOLSET_ID,
-      'Organization/Data Science',
-      '1.2.0',
-      'Test User',
-    );
+    await service.unpublish(buildUnpublishRequest({ version: '1.2.0' }));
 
     expect(createPublicationBody(dialClient)).not.toHaveProperty('rules');
   });
@@ -336,14 +315,7 @@ describe('PublishService.unpublish', () => {
       okResponse({ createdAt: 1_700_000_000_000 }),
     );
 
-    const result = await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      TOOLSET_ID,
-      'Organization/Data Science',
-      undefined,
-      'Test User',
-    );
+    const result = await service.unpublish(buildUnpublishRequest());
 
     expect(result.version).toBe('1.2.0');
     expect(createPublicationBody(dialClient).name).toBe('tool-abc123 1.2.0');
@@ -356,12 +328,11 @@ describe('PublishService.unpublish', () => {
     );
 
     const result = await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Prompt,
-      'prompts/bucket-123/Work/AI/summarize',
-      'Organization/Prompts',
-      undefined,
-      'Test User',
+      buildUnpublishRequest({
+        entityType: CatalogEntityType.Prompt,
+        entityId: 'prompts/bucket-123/Work/AI/summarize',
+        folderPath: 'Organization/Prompts',
+      }),
     );
 
     const body = createPublicationBody(dialClient);
@@ -396,14 +367,7 @@ describe('PublishService.unpublish', () => {
     );
 
     await expect(
-      service.unpublish(
-        TEST_USER,
-        CatalogEntityType.Toolset,
-        TOOLSET_ID,
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-      ),
+      service.unpublish(buildUnpublishRequest({ version: '1.2.0' })),
     ).rejects.toBeInstanceOf(expected);
     expect(cacheManager.del).not.toHaveBeenCalled();
   });
@@ -415,14 +379,7 @@ describe('PublishService.unpublish', () => {
     );
 
     await expect(
-      service.unpublish(
-        TEST_USER,
-        CatalogEntityType.Toolset,
-        TOOLSET_ID,
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-      ),
+      service.unpublish(buildUnpublishRequest({ version: '1.2.0' })),
     ).rejects.toBeInstanceOf(BadGatewayException);
     expect(cacheManager.del).not.toHaveBeenCalled();
   });
@@ -434,14 +391,7 @@ describe('PublishService.unpublish', () => {
     );
 
     await expect(
-      service.unpublish(
-        TEST_USER,
-        CatalogEntityType.Toolset,
-        TOOLSET_ID,
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-      ),
+      service.unpublish(buildUnpublishRequest({ version: '1.2.0' })),
     ).rejects.toBeInstanceOf(BadGatewayException);
     expect(cacheManager.del).not.toHaveBeenCalled();
   });
@@ -716,12 +666,11 @@ describe('PublishService.unpublish — who may ask', () => {
 
     await expect(
       service.unpublish(
-        TEST_USER,
-        CatalogEntityType.Toolset,
-        COPY_ID,
-        'Team',
-        '1.0.0',
-        'Test User',
+        buildUnpublishRequest({
+          entityId: COPY_ID,
+          folderPath: 'Team',
+          version: '1.0.0',
+        }),
       ),
     ).rejects.toThrow(
       new ForbiddenException('You can only unpublish resources you published'),
@@ -753,12 +702,11 @@ describe('PublishService.unpublish — who may ask', () => {
       .mockResolvedValue(okResponse({ createdAt: 1_800_000_000_000 }));
 
     await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      COPY_ID,
-      'Team',
-      '1.0.0',
-      'Test User',
+      buildUnpublishRequest({
+        entityId: COPY_ID,
+        folderPath: 'Team',
+        version: '1.0.0',
+      }),
     );
 
     expect(createPublication).toHaveBeenCalledOnce();
@@ -775,12 +723,11 @@ describe('PublishService.unpublish — who may ask', () => {
       .mockResolvedValue(okResponse({ createdAt: 1_800_000_000_000 }));
 
     await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      COPY_ID,
-      'Team',
-      '1.0.0',
-      'Test User',
+      buildUnpublishRequest({
+        entityId: COPY_ID,
+        folderPath: 'Team',
+        version: '1.0.0',
+      }),
     );
 
     expect(createPublication).toHaveBeenCalledOnce();
@@ -795,12 +742,11 @@ describe('PublishService.unpublish — who may ask', () => {
 
     await expect(
       service.unpublish(
-        TEST_USER,
-        CatalogEntityType.Toolset,
-        COPY_ID,
-        'Team',
-        '1.0.0',
-        'Test User',
+        buildUnpublishRequest({
+          entityId: COPY_ID,
+          folderPath: 'Team',
+          version: '1.0.0',
+        }),
       ),
     ).rejects.toBeInstanceOf(BadGatewayException);
     expect(createPublication).not.toHaveBeenCalled();
@@ -830,12 +776,12 @@ describe('PublishService.unpublish, published files of an application', () => {
 
   const unpublishApp = (service: PublishService) =>
     service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Application,
-      APP_ID,
-      'Team',
-      '1.0.0',
-      'Test User',
+      buildUnpublishRequest({
+        entityType: CatalogEntityType.Application,
+        entityId: APP_ID,
+        folderPath: 'Team',
+        version: '1.0.0',
+      }),
     );
 
   it('also deletes the files published with the application, so the same version can be published again', async () => {
@@ -880,12 +826,12 @@ describe('PublishService.unpublish, published files of an application', () => {
     vi.spyOn(service, 'canUnpublish').mockResolvedValue(true);
 
     await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Application,
-      APP_TARGET,
-      'Team',
-      '1.0.0',
-      'Test User',
+      buildUnpublishRequest({
+        entityType: CatalogEntityType.Application,
+        entityId: APP_TARGET,
+        folderPath: 'Team',
+        version: '1.0.0',
+      }),
     );
 
     expect(createPublicationBody(dialClient).resources).toEqual([
@@ -975,12 +921,11 @@ describe('PublishService.unpublish, published files of an application', () => {
     );
 
     await service.unpublish(
-      TEST_USER,
-      CatalogEntityType.Toolset,
-      'toolsets/bucket-123/my-tool__1.0.0',
-      'Team',
-      '1.0.0',
-      'Test User',
+      buildUnpublishRequest({
+        entityId: 'toolsets/bucket-123/my-tool__1.0.0',
+        folderPath: 'Team',
+        version: '1.0.0',
+      }),
     );
 
     expect(filesListingService.expandFolderContents).not.toHaveBeenCalled();

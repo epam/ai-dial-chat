@@ -165,6 +165,43 @@ describe('CreateButton', () => {
     expect(screen.getAllByText(/^r$/i, { selector: 'mark' })).toHaveLength(2);
   });
 
+  it('shows a plus icon before the label of a plain button', () => {
+    render(<CreateButton label="Create" onClick={vi.fn()} />);
+
+    const button = screen.getByRole('button', { name: 'Create' });
+    // eslint-disable-next-line testing-library/no-node-access -- the label icon is a decorative aria-hidden svg with no role or text to query
+    expect(button.querySelector('svg.tabler-icon-plus')).toBeTruthy();
+  });
+
+  it('renders no label icon on a dropdown button by default', () => {
+    render(<CreateButton label="Create" options={SECTIONED_OPTIONS} />);
+
+    const button = screen.getByRole('button', { name: 'Create' });
+    // eslint-disable-next-line testing-library/no-node-access -- the label icon is a decorative aria-hidden svg with no role or text to query
+    expect(button.querySelector('svg.tabler-icon-plus')).toBeNull();
+  });
+
+  it('shows the icon passed before the label of a dropdown button', () => {
+    render(
+      <CreateButton
+        label="Create"
+        options={SECTIONED_OPTIONS}
+        icon={<span>custom icon</span>}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: /Create/ });
+    expect(button.textContent).toContain('custom icon');
+  });
+
+  it('renders no label icon on a plain button when icon is null', () => {
+    render(<CreateButton label="Create" onClick={vi.fn()} icon={null} />);
+
+    const button = screen.getByRole('button', { name: 'Create' });
+    // eslint-disable-next-line testing-library/no-node-access -- the label icon is a decorative aria-hidden svg with no role or text to query
+    expect(button.querySelector('svg')).toBeNull();
+  });
+
   it('renders a section divider and header in the menu without search', async () => {
     render(<CreateButton label="Create" options={SECTIONED_OPTIONS} />);
 

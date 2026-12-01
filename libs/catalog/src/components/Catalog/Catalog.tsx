@@ -151,6 +151,7 @@ export const Catalog: FC<CatalogProps> = ({
   onLogout,
   onCreateClick,
   createOptions,
+  createIcon,
   createSearch,
   createMenuByTab,
   hideCreateButton = false,
@@ -695,6 +696,7 @@ export const Catalog: FC<CatalogProps> = ({
   const createButtonProps: CreateButtonProps = {
     label: createLabel,
     options: createOptions,
+    icon: createIcon,
     onClick: onCreateClick,
     search: createSearch,
     searchPlaceholder: titles?.createSearchPlaceholder,

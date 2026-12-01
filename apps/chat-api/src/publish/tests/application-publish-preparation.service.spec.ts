@@ -11,6 +11,7 @@ import {
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { ResourceDependencyType } from '../dto/resource-dependency.dto';
+import type { ApplicationPublicationScope } from '../publish-request';
 
 const BUCKET = 'bucket-123';
 const ENTITY_ID = `applications/${BUCKET}/Design/Helper__1.0.0`;
@@ -95,7 +96,14 @@ const makeService = (
   return { service, copyService, dependenciesService, applicationsService };
 };
 
-const prepareArgs = ['user-1', 'token', BUCKET, ENTITY_ID, 'Teams'] as const;
+const SCOPE: ApplicationPublicationScope = {
+  userSub: 'user-1',
+  accessToken: 'token',
+  bucket: BUCKET,
+  entityId: ENTITY_ID,
+  folderPath: 'Teams',
+  targetResourceName: 'Helper__1.0.0',
+};
 
 describe('ApplicationPublishPreparationService', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -106,7 +114,7 @@ describe('ApplicationPublishPreparationService', () => {
         [PROMPT_TARGET]: true,
       });
 
-      const plan = await service.plan(...prepareArgs, 'Helper__1.0.0');
+      const plan = await service.plan(SCOPE);
 
       expect(plan?.dependencies).toEqual([SKILL, PROMPT]);
       expect(plan?.toCopy).toEqual([
@@ -121,7 +129,7 @@ describe('ApplicationPublishPreparationService', () => {
     it('returns an empty plan when nothing is publishable', async () => {
       const { service } = makeService([FOREIGN, FILE]);
 
-      const plan = await service.plan(...prepareArgs, 'Helper__1.0.0');
+      const plan = await service.plan(SCOPE);
 
       expect(plan).toEqual({
         dependencies: [],
@@ -134,7 +142,7 @@ describe('ApplicationPublishPreparationService', () => {
     it('reports a folder reference even when no other dependency is publishable', async () => {
       const { service } = makeService([FOLDER]);
 
-      const plan = await service.plan(...prepareArgs, 'Helper__1.0.0');
+      const plan = await service.plan(SCOPE);
 
       expect(plan?.hasFolderReference).toBe(true);
       expect(plan?.dependencies).toEqual([]);
@@ -143,7 +151,7 @@ describe('ApplicationPublishPreparationService', () => {
     it('reports a folder reference next to publishable dependencies and in another bucket', async () => {
       const { service } = makeService([SKILL, FOREIGN_FOLDER]);
 
-      const plan = await service.plan(...prepareArgs, 'Helper__1.0.0');
+      const plan = await service.plan(SCOPE);
 
       expect(plan?.hasFolderReference).toBe(true);
       expect(plan?.dependencies).toEqual([SKILL]);
@@ -152,7 +160,7 @@ describe('ApplicationPublishPreparationService', () => {
     it('does not report a plain file reference as a folder', async () => {
       const { service } = makeService([SKILL, FILE]);
 
-      const plan = await service.plan(...prepareArgs, 'Helper__1.0.0');
+      const plan = await service.plan(SCOPE);
 
       expect(plan?.hasFolderReference).toBe(false);
     });
@@ -160,14 +168,7 @@ describe('ApplicationPublishPreparationService', () => {
     it("returns undefined for another user's application without reading anything", async () => {
       const { service, dependenciesService } = makeService([SKILL]);
 
-      const plan = await service.plan(
-        'user-1',
-        'token',
-        'someone-else',
-        ENTITY_ID,
-        'Teams',
-        'Helper__1.0.0',
-      );
+      const plan = await service.plan({ ...SCOPE, bucket: 'someone-else' });
 
       expect(plan).toBeUndefined();
       expect(dependenciesService.getDependencies).not.toHaveBeenCalled();
@@ -200,28 +201,26 @@ describe('ApplicationPublishPreparationService', () => {
       vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
       const { service, copyService } = build();
 
-      expect(
-        await service.prepare(...prepareArgs, 'Helper__1.0.0'),
-      ).toBeUndefined();
+      expect(await service.prepare(SCOPE)).toBeUndefined();
       expect(copyService.create).not.toHaveBeenCalled();
     });
 
     it('reaches the caller when the plan is strict', async () => {
       const { service, copyService } = build();
 
-      await expect(
-        service.plan(...prepareArgs, 'Helper__1.0.0', true),
-      ).rejects.toThrow('schema read failed');
+      await expect(service.plan(SCOPE, true)).rejects.toThrow(
+        'schema read failed',
+      );
       expect(copyService.create).not.toHaveBeenCalled();
     });
 
     it('uses the strict read only when asked to', async () => {
       const { service, dependenciesService } = makeService([SKILL]);
 
-      await service.plan(...prepareArgs, 'Helper__1.0.0');
+      await service.plan(SCOPE);
       expect(dependenciesService.getDependenciesStrict).not.toHaveBeenCalled();
 
-      await service.plan(...prepareArgs, 'Helper__1.0.0', true);
+      await service.plan(SCOPE, true);
       expect(dependenciesService.getDependenciesStrict).toHaveBeenCalledTimes(
         1,
       );
@@ -231,13 +230,10 @@ describe('ApplicationPublishPreparationService', () => {
   describe('stage', () => {
     it('rewrites the schema references to the plan targets and leaves the icon alone by default', async () => {
       const { service, copyService } = makeService([SKILL]);
-      const plan = await service.plan(...prepareArgs, 'Helper__1.0.0');
+      const plan = await service.plan(SCOPE);
 
       const copy = await service.stage(
-        'user-1',
-        'token',
-        BUCKET,
-        ENTITY_ID,
+        SCOPE,
         plan as ApplicationDependencyPlan,
       );
 
@@ -253,21 +249,19 @@ describe('ApplicationPublishPreparationService', () => {
 
     it('sets the icon when given a url and removes it when given null', async () => {
       const { service, copyService } = makeService([]);
-      const plan = (await service.plan(
-        ...prepareArgs,
-        'Helper__1.0.0',
-      )) as ApplicationDependencyPlan;
+      const plan = (await service.plan(SCOPE)) as ApplicationDependencyPlan;
       const source = { displayName: 'A', iconUrl: 'files/old', icon_url: 'x' };
 
       await service.stage(
-        'u',
-        't',
-        BUCKET,
-        ENTITY_ID,
+        { ...SCOPE, userSub: 'u', accessToken: 't' },
         plan,
         'files/public/new',
       );
-      await service.stage('u', 't', BUCKET, ENTITY_ID, plan, null);
+      await service.stage(
+        { ...SCOPE, userSub: 'u', accessToken: 't' },
+        plan,
+        null,
+      );
 
       const setIcon = await copyService.create.mock.calls[0][3](source);
       const removeIcon = await copyService.create.mock.calls[1][3](source);
@@ -416,18 +410,9 @@ describe('ApplicationPublishPreparationService', () => {
         [PROMPT_TARGET]: true,
       });
 
-      const prepared = await service.prepare(...prepareArgs, 'Helper__1.0.0');
-      const plan = (await service.plan(
-        ...prepareArgs,
-        'Helper__1.0.0',
-      )) as ApplicationDependencyPlan;
-      const copy = await service.stage(
-        'user-1',
-        'token',
-        BUCKET,
-        ENTITY_ID,
-        plan,
-      );
+      const prepared = await service.prepare(SCOPE);
+      const plan = (await service.plan(SCOPE)) as ApplicationDependencyPlan;
+      const copy = await service.stage(SCOPE, plan);
 
       expect(prepared).toEqual({
         copy,
@@ -444,16 +429,14 @@ describe('ApplicationPublishPreparationService', () => {
         FOREIGN,
       ]);
 
-      expect(
-        await service.prepare(...prepareArgs, 'Helper__1.0.0'),
-      ).toBeUndefined();
+      expect(await service.prepare(SCOPE)).toBeUndefined();
       expect(copyService.create).not.toHaveBeenCalled();
       expect(applicationsService.resolveOwnApplication).not.toHaveBeenCalled();
     });
 
     it('cleanup deletes the staged copy', async () => {
       const { service, copyService } = makeService([SKILL]);
-      const prepared = await service.prepare(...prepareArgs, 'Helper__1.0.0');
+      const prepared = await service.prepare(SCOPE);
       if (prepared == null) throw new Error('expected a prepared publication');
 
       await service.cleanup('user-1', 'token', prepared);

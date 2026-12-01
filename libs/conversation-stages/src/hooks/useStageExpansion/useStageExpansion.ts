@@ -3,9 +3,9 @@ import type { StageExpansionState } from '../../models/stage-tree';
 
 /**
  * Holds the expand/collapse choices of one stage surface. Keys are stable
- * stage identities, so streaming updates, new siblings and retry-group
- * formation keep a still-present stage's choice. Every disclosure starts
- * collapsed; nothing is persisted.
+ * stage identities, so streaming updates and new siblings keep a
+ * still-present stage's choice. Every disclosure starts collapsed; nothing
+ * is persisted.
  */
 export const useStageExpansion = (): StageExpansionState => {
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(

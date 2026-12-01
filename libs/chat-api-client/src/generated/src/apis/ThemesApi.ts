@@ -13,7 +13,7 @@
  */
 
 import * as runtime from '../runtime';
-import type { ThemeConfigResponseDto } from '../models/index';
+import type { ThemeCatalogDto, ThemeConfigResponseDto } from '../models/index';
 
 export interface GetThemeIconRequest {
   iconName: string;
@@ -23,6 +23,43 @@ export interface GetThemeIconRequest {
  *
  */
 export class ThemesApi extends runtime.BaseAPI {
+  /**
+   * Returns the configured themes and shared images in canonical camelCase, normalized from the themes host\'s config.json. Malformed themes and values are dropped; keys Chat does not read (Model Garden and admin images, topicColors, authColors) are omitted. Use this instead of the legacy getThemes passthrough. Results are cached for 5 minutes.
+   * Get the canonical theme catalog
+   */
+  async getThemeCatalogRaw(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ThemeCatalogDto>> {
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    let urlPath = `/api/v1/themes`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<ThemeCatalogDto>(response);
+  }
+
+  /**
+   * Returns the configured themes and shared images in canonical camelCase, normalized from the themes host\'s config.json. Malformed themes and values are dropped; keys Chat does not read (Model Garden and admin images, topicColors, authColors) are omitted. Use this instead of the legacy getThemes passthrough. Results are cached for 5 minutes.
+   * Get the canonical theme catalog
+   */
+  async getThemeCatalog(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ThemeCatalogDto> {
+    const response = await this.getThemeCatalogRaw(initOverrides);
+    return await response.value();
+  }
+
   /**
    * Fetches a theme icon as SVG or PNG content from the external themes service. The icon name is validated to prevent path traversal attacks - only alphanumeric characters, dashes, underscores, and dots are allowed. Results are cached for 5 minutes.
    * Get theme icon

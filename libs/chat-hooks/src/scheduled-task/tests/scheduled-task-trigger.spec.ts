@@ -450,6 +450,90 @@ describe('scheduled-task-trigger', () => {
       ).toBe(ScheduledTaskRepeat.Weekly);
     });
 
+    it.each([
+      ['mon', '0'],
+      ['Mon', '0'],
+      ['MON', '0'],
+      ['monday', '0'],
+      ['Monday', '0'],
+      ['tue', '1'],
+      ['wed', '2'],
+      ['thu', '3'],
+      ['fri', '4'],
+      ['sat', '5'],
+      ['sun', '6'],
+      ['sunday', '6'],
+    ])(
+      'normalizes text weekday name %s to numeric %s for Weekly',
+      (textDay, expectedNumeric) => {
+        const values = mapValues(
+          cronDto({ hour: '9', minute: '0', day_of_week: textDay }),
+        );
+
+        expect(values.repeat).toBe(ScheduledTaskRepeat.Weekly);
+        expect(values.dayOfWeek).toBe(expectedNumeric);
+      },
+    );
+
+    it('normalizes a comma-separated list of text weekday names for Custom', () => {
+      const values = mapValues(
+        cronDto({ hour: '9', minute: '0', day_of_week: 'mon,wed,fri' }),
+      );
+
+      expect(values.repeat).toBe(ScheduledTaskRepeat.Custom);
+      expect(values.daysOfWeek).toEqual(['0', '2', '4']);
+    });
+
+    it('normalizes mixed text and numeric weekday values', () => {
+      const values = mapValues(
+        cronDto({ hour: '9', minute: '0', day_of_week: 'mon,2,fri' }),
+      );
+
+      expect(values.repeat).toBe(ScheduledTaskRepeat.Custom);
+      expect(values.daysOfWeek).toEqual(['0', '2', '4']);
+    });
+
+    it.each([
+      ['mon-fri', ['0', '1', '2', '3', '4']],
+      ['0-4', ['0', '1', '2', '3', '4']],
+      ['Mon-Wed', ['0', '1', '2']],
+      ['sat-sun', ['5', '6']],
+      ['0-6', ['0', '1', '2', '3', '4', '5', '6']],
+    ])('expands the day range %s to Custom weekdays %j', (range, days) => {
+      const values = mapValues(
+        cronDto({ hour: '9', minute: '0', day_of_week: range }),
+      );
+
+      expect(values.repeat).toBe(ScheduledTaskRepeat.Custom);
+      expect(values.daysOfWeek).toEqual(days);
+    });
+
+    it('maps a single-day range to Weekly', () => {
+      const values = mapValues(
+        cronDto({ hour: '9', minute: '0', day_of_week: 'fri-fri' }),
+      );
+
+      expect(values.repeat).toBe(ScheduledTaskRepeat.Weekly);
+      expect(values.dayOfWeek).toBe('4');
+    });
+
+    it('combines a range with a single day, rejecting overlaps', () => {
+      expect(
+        mapValues(
+          cronDto({ hour: '9', minute: '0', day_of_week: 'mon-wed,fri' }),
+        ).daysOfWeek,
+      ).toEqual(['0', '1', '2', '4']);
+
+      expect(
+        mapScheduledTaskDtoToFormValues(
+          cronDto({ hour: '9', minute: '0', day_of_week: 'mon-wed,tue' }),
+        ),
+      ).toEqual({
+        ok: false,
+        reason: UnsupportedTriggerReason.UnsupportedCronShape,
+      });
+    });
+
     it('maps a skill-only task without catalog metadata', () => {
       const result = mapScheduledTaskDtoToFormValues({
         ...cronDto({ hour: '9', minute: '0' }),
@@ -479,8 +563,11 @@ describe('scheduled-task-trigger', () => {
       { hour: '9', minute: '0', year: '2026' },
       { hour: '9', minute: '0', second: '5' },
       { day_of_week: '0,2', hour: '9', minute: '0', day: '5' },
-      { hour: '9', minute: '0', day_of_week: '0-4' },
       { hour: '9', minute: '0', day_of_week: '*/2' },
+      { hour: '9', minute: '0', day_of_week: 'fri-mon' },
+      { hour: '9', minute: '0', day_of_week: 'mon-funday' },
+      { hour: '9', minute: '0', day_of_week: '0-7' },
+      { hour: '9', minute: '0', day_of_week: 'mon-fri-sun' },
       { hour: '*', minute: '0', day: '5' },
       { hour: '9', minute: '0', day: 'last' },
       { hour: '9', minute: '0', day: '32' },

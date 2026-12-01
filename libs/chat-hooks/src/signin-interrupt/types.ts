@@ -18,6 +18,18 @@ export enum SigninInterruptRowError {
   AdminConsentRequired = 'admin-consent-required',
   /** Offline access is not configured for the user's account. */
   OfflineUnavailable = 'offline-unavailable',
+  /** Log in all cannot start while this row's API key is empty. */
+  ApiKeyRequired = 'api-key-required',
+  /** The login succeeded, but reporting it to DIAL Core failed; only the report is retried. */
+  ReportFailed = 'report-failed',
+}
+
+/** Phase of a running Log in all run. */
+export enum SigninInterruptRunPhase {
+  /** A step is running or about to start. */
+  Running = 'running',
+  /** The run's authorization window was lost; the run waits for Continue. */
+  Paused = 'paused',
 }
 
 /** Kind of status a sign-in interrupt announces after resolving an event. */

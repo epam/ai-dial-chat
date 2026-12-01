@@ -86,8 +86,8 @@ tbody .row:hover td {
   mask-image: linear-gradient(
     to right,
     transparent 0,
-    var(--cm-table-fade, var(--stroke-focus-black, #161b2d)) 1rem,
-    var(--cm-table-fade, var(--stroke-focus-black, #161b2d)) 100%
+    var(--cm-table-fade, var(--stroke-focus, #161b2d)) 1rem,
+    var(--cm-table-fade, var(--stroke-focus, #161b2d)) 100%
   );
 }
 
@@ -95,8 +95,8 @@ tbody .row:hover td {
   mask-image: linear-gradient(
     to left,
     transparent 0,
-    var(--cm-table-fade, var(--stroke-focus-black, #161b2d)) 1rem,
-    var(--cm-table-fade, var(--stroke-focus-black, #161b2d)) 100%
+    var(--cm-table-fade, var(--stroke-focus, #161b2d)) 1rem,
+    var(--cm-table-fade, var(--stroke-focus, #161b2d)) 100%
   );
 }
 
@@ -104,8 +104,8 @@ tbody .row:hover td {
   mask-image: linear-gradient(
     to right,
     transparent 0,
-    var(--cm-table-fade, var(--stroke-focus-black, #161b2d)) 1rem,
-    var(--cm-table-fade, var(--stroke-focus-black, #161b2d)) calc(100% - 1rem),
+    var(--cm-table-fade, var(--stroke-focus, #161b2d)) 1rem,
+    var(--cm-table-fade, var(--stroke-focus, #161b2d)) calc(100% - 1rem),
     transparent 100%
   );
 }

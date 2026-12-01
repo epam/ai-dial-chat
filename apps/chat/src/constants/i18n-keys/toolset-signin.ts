@@ -1,7 +1,6 @@
 export enum ToolsetSigninI18nKeys {
   DialogTitle = 'toolsetSignin.dialogTitle',
   DialogDescription = 'toolsetSignin.dialogDescription',
-  RowDecline = 'toolsetSignin.rowDecline',
   DeclineAll = 'toolsetSignin.declineAll',
   LogInTo = 'toolsetSignin.logInTo',
   ApiKeyLabel = 'toolsetSignin.apiKeyLabel',
@@ -22,4 +21,14 @@ export enum ToolsetSigninI18nKeys {
   CallbackFailedTitle = 'toolsetSignin.callbackFailedTitle',
   CallbackMissingCode = 'toolsetSignin.callbackMissingCode',
   CallbackRequestUnverified = 'toolsetSignin.callbackRequestUnverified',
+  LogInAll = 'toolsetSignin.logInAll',
+  QueueProgress = 'toolsetSignin.queueProgress',
+  ContinueWith = 'toolsetSignin.continueWith',
+  StopQueue = 'toolsetSignin.stopQueue',
+  RetryReport = 'toolsetSignin.retryReport',
+  ApiKeyRequired = 'toolsetSignin.apiKeyRequired',
+  ErrorReportFailed = 'toolsetSignin.errorReportFailed',
+  CallbackQueueProgress = 'toolsetSignin.callbackQueueProgress',
+  CallbackQueueWaiting = 'toolsetSignin.callbackQueueWaiting',
+  CallbackQueueIdle = 'toolsetSignin.callbackQueueIdle',
 }

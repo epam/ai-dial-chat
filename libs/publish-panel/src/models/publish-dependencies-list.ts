@@ -40,7 +40,7 @@ export interface PublishDependenciesColors {
   metaText?: string;
   /** Caption text color under the heading, in the `Published` appearance. Defaults to `--text-secondary`. */
   captionText?: string;
-  /** Type label color above each name, in the `Published` appearance. Defaults to `--text-accent-tertiary`. */
+  /** Type label color above each name, in the `Published` appearance. Defaults to `--text-visual-violet-1`. */
   typeText?: string;
   /** Divider color between rows, in the `Published` appearance. Defaults to `--stroke-tertiary`. */
   divider?: string;

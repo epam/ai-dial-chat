@@ -21,6 +21,7 @@ import { UploadNetworkError } from './create-upload-file-with-progress';
 import {
   buildSharedItemVirtualPath,
   dialCorePathToRelative,
+  getSharedRootPathInBucket,
 } from './dial-file-manager-path.util';
 import {
   CORE_PERMISSION_MAP,
@@ -242,10 +243,7 @@ export const fetchByTab = (
       firstSlash === -1 ? folderPath : folderPath.slice(0, firstSlash);
     const meta = sharedRootMeta.get(sharedRootName);
     if (meta) {
-      const rootPathInBucket = dialCorePathToRelative(
-        meta.dialCorePath,
-        meta.bucket,
-      );
+      const rootPathInBucket = getSharedRootPathInBucket(meta);
       const subPath = firstSlash === -1 ? '' : folderPath.slice(firstSlash + 1);
       const actualPath = rootPathInBucket + subPath;
       return filesApi
@@ -289,10 +287,7 @@ export const fetchForSearch = async (
       firstSlash === -1 ? folderPath : folderPath.slice(0, firstSlash);
     const meta = sharedRootMeta.get(sharedRootName);
     if (!meta) return { items: [] };
-    const rootPathInBucket = dialCorePathToRelative(
-      meta.dialCorePath,
-      meta.bucket,
-    );
+    const rootPathInBucket = getSharedRootPathInBucket(meta);
     const subPath = firstSlash === -1 ? '' : folderPath.slice(firstSlash + 1);
     const actualPath = rootPathInBucket + subPath;
     const { items } = await filesApi.listFiles({
@@ -349,7 +344,7 @@ export const buildSharedSearchScope = (
   const subPath = firstSlash === -1 ? '' : folderPath.slice(firstSlash + 1);
   return {
     virtualRoot: `/${rootLabel}/${folderPath.replace(/\/$/, '')}`,
-    apiRoot: dialCorePathToRelative(meta.dialCorePath, meta.bucket) + subPath,
+    apiRoot: getSharedRootPathInBucket(meta) + subPath,
   };
 };
 

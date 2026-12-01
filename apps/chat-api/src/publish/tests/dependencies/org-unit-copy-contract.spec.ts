@@ -10,6 +10,7 @@ import type { ApplicationPublishPreparationService } from '../../application-pub
 import { CatalogEntityType } from '../../dto/catalog-entity-params.dto';
 import { ResourceDependencyType } from '../../dto/resource-dependency.dto';
 import { OrgUnitCopyService } from '../../org-unit-copy.service';
+import type { ApplicationPublicationScope } from '../../publish-request';
 import { getPublishedDependencyTargetUrl } from '../../publish-target.util';
 
 const FIXTURES = join(__dirname, 'fixtures');
@@ -77,14 +78,10 @@ describe('Org-unit copy contract fixtures', () => {
         plan: vi
           .fn()
           .mockImplementation(
-            (
-              _sub: string,
-              _token: string,
-              _bucket: string,
-              _id: string,
-              folderPath: string,
-              targetName: string,
-            ) =>
+            ({
+              folderPath,
+              targetResourceName: targetName,
+            }: ApplicationPublicationScope) =>
               Promise.resolve({
                 dependencies: [],
                 toCopy: [

@@ -8,7 +8,9 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { EnvironmentVariables } from '../config/environment.config';
 import { DialAnalyticsClientService } from '../dial/dial-analytics-client.service';
 import {
   handleDialAnalyticsFailure,
@@ -19,18 +21,26 @@ import {
   buildClientSplitQuery,
   buildDailyTopModelsQuery,
   buildDailyTotalsQuery,
+  buildDailyUnattributedQuery,
   buildModelRankingQuery,
+  buildServedByQuery,
   BUDGET_FIELDS,
   CLIENT_TYPE_FIELD,
+  isRootBreakdown,
+  isRootNestedBreakdown,
+  ROOT_DEPLOYMENT_FIELD,
   toStructuredQuery,
   USAGE_LOG_ENTITY,
   type UsageBudget,
+  type UsageBudgetRequest,
   type UsageQuery,
 } from './queries/usage-history.queries';
+import { UsageHistoryBudgetBreakdown } from './types/usage-history-budget-breakdown';
 import type { UsageHistoryPeriod } from './types/usage-history-period';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
 import {
   buildAvailableHistory,
+  needsUnattributedQuery,
   rankDeployments,
   selectTopDeployments,
 } from './usage-history.mapper';
@@ -64,12 +74,14 @@ const describeError = (error: unknown): string => {
 };
 
 /*
- * Outcome of schema discovery: whether the client-identity field and the
- * budget columns are visible; `error` is set when the schema read failed.
+ * Outcome of schema discovery: whether the client-identity field, the budget
+ * columns and the root column are visible; `error` is set when the schema
+ * read failed.
  */
 interface SchemaDiscovery {
   exposed: boolean;
   budgetColumns: boolean;
+  rootColumn: boolean;
   error?: unknown;
 }
 
@@ -95,6 +107,7 @@ const discover = (schema: QueryEntitySchemaDto): SchemaDiscovery => {
   return {
     exposed: names.has(CLIENT_TYPE_FIELD),
     budgetColumns: BUDGET_FIELDS.every((name) => names.has(name)),
+    rootColumn: names.has(ROOT_DEPLOYMENT_FIELD),
   };
 };
 
@@ -108,22 +121,38 @@ const discover = (schema: QueryEntitySchemaDto): SchemaDiscovery => {
  * openspec/changes/archive/2026-11-20-filter-usage-history-own-rows/design.md (D2, D3).
  * ADAS is reached through the shared DIAL Analytics SDK client
  * (openspec/changes/archive/2026-11-26-integrate-dial-analytics-sdk/design.md D6).
+ * A budget's breakdown mode (`ANALYTICS_BUDGET_BREAKDOWN`) and its root-column
+ * check follow openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D7).
  */
 @Injectable()
 export class UsageHistoryService {
   private readonly logger = new Logger(UsageHistoryService.name);
+  /* How a budget's history groups its spend; read once, at startup. */
+  private readonly breakdown: UsageHistoryBudgetBreakdown;
 
-  constructor(private readonly analytics: DialAnalyticsClientService) {}
+  constructor(
+    private readonly analytics: DialAnalyticsClientService,
+    configService: ConfigService<EnvironmentVariables>,
+  ) {
+    this.breakdown =
+      configService.get('ANALYTICS_BUDGET_BREAKDOWN', { infer: true }) ??
+      UsageHistoryBudgetBreakdown.Model;
+  }
 
   /**
-   * @param budget narrows every figure to the model calls this budget paid
-   * for; without it the history covers all of the caller's root requests.
+   * @param budgetRequest narrows every figure to the model calls this budget
+   * paid for, grouped by the configured `ANALYTICS_BUDGET_BREAKDOWN`; without
+   * it the history covers all of the caller's root requests.
    */
   async getUsageHistory(
     accessToken: string,
     period: UsageHistoryPeriod,
-    budget?: UsageBudget,
+    budgetRequest?: UsageBudgetRequest,
   ): Promise<UserUsageHistoryResponseDto> {
+    const budget: UsageBudget | undefined =
+      budgetRequest === undefined
+        ? undefined
+        : { ...budgetRequest, breakdown: this.breakdown };
     if (!this.analytics.isConfigured) {
       this.logger.debug(
         `Usage history (${period}) not configured: ANALYTICS_URL is unset`,
@@ -144,6 +173,7 @@ export class UsageHistoryService {
       (error: unknown): SchemaDiscovery => ({
         exposed: false,
         budgetColumns: false,
+        rootColumn: false,
         error,
       }),
     );
@@ -151,10 +181,11 @@ export class UsageHistoryService {
     /*
      * Step 1, budget scope only: the budget columns must be visible, or the
      * queries would fail on an unknown field instead of saying the narrowing
-     * is unsupported.
+     * is unsupported; then a root breakdown needs the root column, with no
+     * fallback to `model` and no query that names a missing column.
      */
     if (budget) {
-      const { budgetColumns, error } = await discovery;
+      const { budgetColumns, rootColumn, error } = await discovery;
       if (error !== undefined) {
         if (isRefusal(error)) return this.forbidden(period, error);
         return this.unavailableAfter(period, error);
@@ -165,6 +196,14 @@ export class UsageHistoryService {
             'schema of dial_usage_log has no budget columns (ai-dial-analytics V18, ai-dial-core#2308)',
         );
         return unavailable(UsageHistoryUnavailableReason.BudgetUnsupported);
+      }
+      if (isRootBreakdown(budget) && !rootColumn) {
+        this.logger.warn(
+          `Usage history (${period}) for a budget unavailable: ANALYTICS_BUDGET_BREAKDOWN=` +
+            `${budget.breakdown} groups by ${ROOT_DEPLOYMENT_FIELD}, which the caller's DIAL ` +
+            'Analytics schema of dial_usage_log does not list (ADAS 0.25, ai-dial-analytics#107)',
+        );
+        return unavailable(UsageHistoryUnavailableReason.Unavailable);
       }
     }
 
@@ -189,19 +228,36 @@ export class UsageHistoryService {
         this.runQuery(accessToken, buildModelRankingQuery(window, budget)),
       ]);
       hasAcceptedOwnRows = true;
-      const ranked = rankDeployments(ranking);
+      const ranked = rankDeployments(ranking, budget);
 
-      /* Step 3: the per-day split of the ranked top deployments. */
-      const topNames = selectTopDeployments(ranked).map(
+      /*
+       * Step 3, sent together: the per-day split of the ranked top groups,
+       * in a root breakdown the per-day rows without a root, and in
+       * root_nested the models that served the top roots.
+       */
+      const topNames = selectTopDeployments(ranked, budget).top.map(
         (entry) => entry.deployment,
       );
-      const dailyTopModels =
+      const [dailyTopModels, dailyUnattributed, servedBy] = await Promise.all([
         topNames.length > 0
-          ? await this.runQuery(
+          ? this.runQuery(
               accessToken,
               buildDailyTopModelsQuery(window, topNames, budget),
             )
-          : undefined;
+          : undefined,
+        needsUnattributedQuery(ranked, budget)
+          ? this.runQuery(
+              accessToken,
+              buildDailyUnattributedQuery(window, budget),
+            )
+          : undefined,
+        isRootNestedBreakdown(budget) && topNames.length > 0
+          ? this.runQuery(
+              accessToken,
+              buildServedByQuery(window, topNames, budget),
+            )
+          : undefined,
+      ]);
 
       return buildAvailableHistory({
         period,
@@ -210,6 +266,8 @@ export class UsageHistoryService {
         dailyTotals,
         ranked,
         dailyTopModels,
+        dailyUnattributed,
+        servedBy,
         clientSplit: await clientSplit,
       });
     } catch (error) {

@@ -20,6 +20,30 @@ export interface SigninInterruptDialogRow {
   showDialNativeHint: boolean;
   /** Translated recoverable error, rendered under the name while the row's login action reads Retry; omitted when the row has none. */
   errorMessage?: string;
+  /** Whether the row's login action is disabled because a Log in all run is active. Defaults to `false`. */
+  isLoginDisabled?: boolean;
+  /** Whether the row's login succeeded and only its report is outstanding; its action then reads the report retry and calls `onRetryReport`. Defaults to `false`. */
+  isReportRetry?: boolean;
+}
+
+/** Progress of a Log in all run, as the dialog shows it. */
+export interface SigninInterruptDialogRun {
+  /** Whether the run waits for Continue because its window was lost. */
+  isPaused: boolean;
+  /** Display name of the current target. */
+  name: string;
+  /** One-based position of the current target. */
+  position: number;
+  /** Number of targets in the run. */
+  total: number;
+}
+
+/** Request to move focus to a row's API key field; a new `requestId` repeats the request. */
+export interface SigninInterruptDialogFocusRequest {
+  /** Id of the row whose key field takes focus. */
+  rowId: string;
+  /** Increases with every request. */
+  requestId: number;
 }
 
 /** Localizable copy of `SigninInterruptDialog`; omitted values use English defaults. */
@@ -30,12 +54,10 @@ export interface SigninInterruptDialogLabels {
   description?: string;
   /** Footer action declining every row, shown while more than one row is listed. Defaults to `'Decline all'`. */
   declineAll?: string;
-  /** Footer action that declines the only row and closes the dialog, shown while one row is listed. Defaults to `'Cancel'`. */
-  cancel?: string;
   /** Footer action logging in to the next actionable row, given its name. Defaults to `` (name) => `Log in to ${name}` ``. */
   logInTo?: (name: string) => string;
-  /** Accessible name of the per-row icon-only decline action. Defaults to `'Decline'`. */
-  decline?: string;
+  /** Per-row action declining that row. Defaults to `'Cancel'`. */
+  cancel?: string;
   /** Per-row login action and its spinner's accessible name. Defaults to `'Log in'`. */
   logIn?: string;
   /** Per-row login action while the row shows an error. Defaults to `'Retry'`. */
@@ -52,6 +74,16 @@ export interface SigninInterruptDialogLabels {
   offlineUsageConsent?: string;
   /** Offline-use consent checkbox caption. Defaults to `'Required for scheduled and background runs.'`. */
   offlineUsageConsentHint?: string;
+  /** Footer action starting Log in all. Defaults to `'Log in all'`. */
+  logInAll?: string;
+  /** Run progress, given the current target's name, position and the total. Defaults to `` (name, position, total) => `Signing in to ${name} (${position} of ${total})` ``. */
+  queueProgress?: (name: string, position: number, total: number) => string;
+  /** Action resuming a paused run, given the current target's name. Defaults to `` (name) => `Continue with ${name}` ``. */
+  continueWith?: (name: string) => string;
+  /** Action stopping a run. Defaults to `'Stop'`. */
+  stopQueue?: string;
+  /** Row action resending only an outstanding success report. Defaults to `'Retry confirmation'`. */
+  retryReport?: string;
 }
 
 /** Color overrides of `SigninInterruptDialog`, applied as `--cat-signin-*` custom properties. */
@@ -84,10 +116,24 @@ export interface SigninInterruptDialogProps {
   onApiKeyChange: (rowId: string, value: string) => void;
   /** Called with a row id on its `Log in` / Retry action, or with the first idle, submittable row needing credentials on the footer's `Log in to …`; must open any OAuth popup synchronously. */
   onLogin: (rowId: string) => void;
-  /** Called with a row id on `Decline`. */
+  /** Called with a row id on its `Cancel`. */
   onDecline: (rowId: string) => void;
-  /** Called on the footer's `Decline all` (more than one row, shown with `Log in to …`) or `Cancel` (one row). */
+  /** Called on the footer's `Decline all`, shown while more than one row is listed. */
   onDeclineAll: () => void;
+  /** Called with a row id on its report retry; required for rows with `isReportRetry`. */
+  onRetryReport?: (rowId: string) => void;
+  /** Starts Log in all; when given, the footer offers Log in all instead of `Log in to …` while `canLogInAll` holds. Must open the run's window synchronously. */
+  onLogInAll?: () => void;
+  /** Whether Log in all can start now. Defaults to `false`. */
+  canLogInAll?: boolean;
+  /** Active Log in all run; while present the dialog shows its progress with Stop, and Continue while it is paused. */
+  run?: SigninInterruptDialogRun;
+  /** Resumes a paused run; must open a replacement window synchronously. */
+  onContinueRun?: () => void;
+  /** Stops the run without declining any request. */
+  onStopRun?: () => void;
+  /** Latest request to focus a row's API key field. */
+  apiKeyFocusRequest?: SigninInterruptDialogFocusRequest;
   /** Copy overrides. */
   labels?: SigninInterruptDialogLabels;
   /** Color overrides. */

@@ -104,6 +104,7 @@
     "@opentelemetry/exporter-metrics-otlp-http": "^0.223.0",
     "@opentelemetry/exporter-prometheus": "^0.223.0",
     "@opentelemetry/exporter-trace-otlp-http": "^0.223.0",
+    "@opentelemetry/instrumentation": "^0.223.0",
     "@opentelemetry/instrumentation-http": "^0.223.0",
     "@opentelemetry/resources": "^2.12.0",
     "@opentelemetry/sdk-logs": "^0.223.0",
@@ -114,13 +115,9 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "helmet": "^8.3.0",
-    "multer": "2.5.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
     "tslib": "^2.9.1"
-  },
-  "devDependencies": {
-    "@nestjs/testing": "^11.2.8"
   },
   "overrides": {
     "multer": "2.5.0",

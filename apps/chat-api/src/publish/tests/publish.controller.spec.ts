@@ -181,17 +181,17 @@ describe('PublishController (integration)', () => {
         .expect(201);
 
       expect(res.body).toEqual(publishResult);
-      expect(service.publish).toHaveBeenCalledWith(
-        TEST_USER.at,
-        TEST_USER.bucket,
-        'toolset',
-        'tool-abc123',
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-        undefined,
-        TEST_USER.sub,
-      );
+      expect(service.publish).toHaveBeenCalledWith({
+        accessToken: TEST_USER.at,
+        bucket: TEST_USER.bucket,
+        userSub: TEST_USER.sub,
+        entityType: 'toolset',
+        entityId: 'tool-abc123',
+        folderPath: 'Organization/Data Science',
+        version: '1.2.0',
+        author: 'Test User',
+        publishCredentials: undefined,
+      });
     });
 
     it('returns 400 for a request that still sends access rules', async () => {
@@ -209,17 +209,17 @@ describe('PublishController (integration)', () => {
         .send({ ...validBody, author: 'DIAL Team' })
         .expect(201);
 
-      expect(service.publish).toHaveBeenCalledWith(
-        TEST_USER.at,
-        TEST_USER.bucket,
-        'toolset',
-        'tool-abc123',
-        'Organization/Data Science',
-        '1.2.0',
-        'DIAL Team',
-        undefined,
-        TEST_USER.sub,
-      );
+      expect(service.publish).toHaveBeenCalledWith({
+        accessToken: TEST_USER.at,
+        bucket: TEST_USER.bucket,
+        userSub: TEST_USER.sub,
+        entityType: 'toolset',
+        entityId: 'tool-abc123',
+        folderPath: 'Organization/Data Science',
+        version: '1.2.0',
+        author: 'DIAL Team',
+        publishCredentials: undefined,
+      });
     });
 
     it('trims a submitted author before forwarding it', async () => {
@@ -228,17 +228,17 @@ describe('PublishController (integration)', () => {
         .send({ ...validBody, author: '  DIAL Team  ' })
         .expect(201);
 
-      expect(service.publish).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
-        'toolset',
-        'tool-abc123',
-        'Organization/Data Science',
-        '1.2.0',
-        'DIAL Team',
-        undefined,
-        TEST_USER.sub,
-      );
+      expect(service.publish).toHaveBeenCalledWith({
+        accessToken: expect.anything(),
+        bucket: expect.anything(),
+        userSub: TEST_USER.sub,
+        entityType: 'toolset',
+        entityId: 'tool-abc123',
+        folderPath: 'Organization/Data Science',
+        version: '1.2.0',
+        author: 'DIAL Team',
+        publishCredentials: undefined,
+      });
     });
 
     it('falls back to the session display name when author is blank', async () => {
@@ -247,17 +247,17 @@ describe('PublishController (integration)', () => {
         .send({ ...validBody, author: '   ' })
         .expect(201);
 
-      expect(service.publish).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.anything(),
-        'toolset',
-        'tool-abc123',
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-        undefined,
-        TEST_USER.sub,
-      );
+      expect(service.publish).toHaveBeenCalledWith({
+        accessToken: expect.anything(),
+        bucket: expect.anything(),
+        userSub: TEST_USER.sub,
+        entityType: 'toolset',
+        entityId: 'tool-abc123',
+        folderPath: 'Organization/Data Science',
+        version: '1.2.0',
+        author: 'Test User',
+        publishCredentials: undefined,
+      });
     });
 
     it('forwards publishCredentials: true from the request body to the service', async () => {
@@ -266,17 +266,17 @@ describe('PublishController (integration)', () => {
         .send({ ...validBody, publishCredentials: true })
         .expect(201);
 
-      expect(service.publish).toHaveBeenCalledWith(
-        TEST_USER.at,
-        TEST_USER.bucket,
-        'toolset',
-        'tool-abc123',
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-        true,
-        TEST_USER.sub,
-      );
+      expect(service.publish).toHaveBeenCalledWith({
+        accessToken: TEST_USER.at,
+        bucket: TEST_USER.bucket,
+        userSub: TEST_USER.sub,
+        entityType: 'toolset',
+        entityId: 'tool-abc123',
+        folderPath: 'Organization/Data Science',
+        version: '1.2.0',
+        author: 'Test User',
+        publishCredentials: true,
+      });
     });
 
     /* The controller never derives, infers, or overrides the flag. */
@@ -286,17 +286,17 @@ describe('PublishController (integration)', () => {
         .send({ ...validBody, publishCredentials: false })
         .expect(201);
 
-      expect(service.publish).toHaveBeenCalledWith(
-        TEST_USER.at,
-        TEST_USER.bucket,
-        'toolset',
-        'tool-abc123',
-        'Organization/Data Science',
-        '1.2.0',
-        'Test User',
-        false,
-        TEST_USER.sub,
-      );
+      expect(service.publish).toHaveBeenCalledWith({
+        accessToken: TEST_USER.at,
+        bucket: TEST_USER.bucket,
+        userSub: TEST_USER.sub,
+        entityType: 'toolset',
+        entityId: 'tool-abc123',
+        folderPath: 'Organization/Data Science',
+        version: '1.2.0',
+        author: 'Test User',
+        publishCredentials: false,
+      });
     });
 
     it('returns 400 for a non-boolean publishCredentials without calling Core', async () => {
@@ -353,17 +353,17 @@ describe('PublishController (integration)', () => {
         .expect(201);
 
       expect(res.body).toEqual(publishResult);
-      expect(service.publish).toHaveBeenCalledWith(
-        TEST_USER.at,
-        TEST_USER.bucket,
-        'skill',
-        'skills/bucket-123/team-a/docs-helper',
-        'Organization/Data Science',
-        undefined,
-        'Test User',
-        undefined,
-        TEST_USER.sub,
-      );
+      expect(service.publish).toHaveBeenCalledWith({
+        accessToken: TEST_USER.at,
+        bucket: TEST_USER.bucket,
+        userSub: TEST_USER.sub,
+        entityType: 'skill',
+        entityId: 'skills/bucket-123/team-a/docs-helper',
+        folderPath: 'Organization/Data Science',
+        version: undefined,
+        author: 'Test User',
+        publishCredentials: undefined,
+      });
     });
 
     it('returns 403 when the service throws ForbiddenException', async () => {
@@ -425,17 +425,17 @@ describe('PublishController (integration)', () => {
           .expect(201);
 
         expect(res.body).toEqual(publishResult);
-        expect(service.publish).toHaveBeenCalledWith(
-          TEST_USER.at,
-          TEST_USER.bucket,
-          'application',
-          'applications/bucket-123/Helper__1.0.0',
-          'Organization/Data Science',
-          '1.2.0',
-          'Test User',
-          undefined,
-          TEST_USER.sub,
-        );
+        expect(service.publish).toHaveBeenCalledWith({
+          accessToken: TEST_USER.at,
+          bucket: TEST_USER.bucket,
+          userSub: TEST_USER.sub,
+          entityType: 'application',
+          entityId: 'applications/bucket-123/Helper__1.0.0',
+          folderPath: 'Organization/Data Science',
+          version: '1.2.0',
+          author: 'Test User',
+          publishCredentials: undefined,
+        });
       });
     });
   });

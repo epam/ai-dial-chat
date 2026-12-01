@@ -55,7 +55,7 @@ A visually hidden `role="status"` region announces:
 
 Each card is an `<article>` named by the project. It shows the last-updated time relative to the page visit (`Intl.RelativeTimeFormat(locale)`, e.g. `3 days ago`) in a `<time>` element when `updatedAt` is set, then the name, then the folder path. The folder path is the kit `FolderPath`, named by `labels.folderPathLabel`. When `getProjectHref` is supplied, the name is a link to `getProjectHref(id)` stretched over the whole card; the name and the folder path stay above the link, so their truncation tooltips still open. A plain primary click calls `onOpenProject(id)` when it is supplied, and otherwise follows the `href`, as does a modified or middle click, so the project opens in a new tab. Without `getProjectHref`, cards are not interactive.
 
-When `onCreateProject` is supplied, a primary **New project** button labelled `labels.createProjectLabel` sits at the inline end of the title row (on mobile, a round icon-only `+` button named by the same label floats at the bottom inline-end corner instead), and a secondary one is the empty state's action. None renders without the callback.
+When `onCreateProject` is supplied, a primary **New project** button labelled `labels.createProjectLabel` sits at the inline end of the title row (on mobile, a round icon-only `+` button named by the same label floats at the bottom inline-end corner instead), and a secondary one is the empty state's action. None renders without the callback. The desktop buttons show no icon by default; set `createIcon` (for example a `+` icon) to put one before the label.
 
 ```tsx
 import {
