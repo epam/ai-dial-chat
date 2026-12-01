@@ -1,12 +1,18 @@
 import type { AnalyticsComponents } from '@epam/ai-dial-typescript-sdk';
+import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import type { UsageWindow } from '../usage-period';
 
 /*
  * The only DIAL Analytics (ADAS) structured queries the usage history route
  * sends (POST /v1/queries/execute). Each document is fixed: only the window's
- * epoch-millisecond timestamp literals and, for the per-day model query, the
- * deployment names ADAS itself returned vary, and for a budget scope its cost
- * object and policy (validated request input, sent only as string literals).
+ * epoch-millisecond timestamp literals and, for the per-day model and
+ * served-by queries, the deployment or root names ADAS itself returned vary,
+ * and for a budget scope its cost object and policy (validated request input,
+ * sent only as string literals). The budget's breakdown mode only chooses
+ * among the documents: `model` groups by `deployment`, a root breakdown by
+ * `root_deployment` (ai-dial-core#2419, ai-dial-analytics#107), and rows
+ * without a root are read by their own fixed query, since `in` excludes NULL
+ * and the structured `fn` has no `coalesce`.
  * Two mechanisms confine the rows to the caller: the ADAS row policies of the
  * caller's read, and OWN_ROWS_PREDICATE in every filter, a caller value ADAS
  * resolves from the request's own token (ai-dial-analytics#86), so the BFF
@@ -15,8 +21,9 @@ import type { UsageWindow } from '../usage-period';
  * expression. The documents have local wire types (`UsageQuery`), because the
  * SDK's `StructuredQuery` does not describe ADAS's wire format. See
  * openspec/changes/archive/2026-11-20-add-user-usage-history-api/design.md (D3),
- * openspec/changes/archive/2026-11-20-filter-usage-history-own-rows/design.md (D1)
- * and openspec/changes/archive/2026-11-26-integrate-dial-analytics-sdk/design.md (D7).
+ * openspec/changes/archive/2026-11-20-filter-usage-history-own-rows/design.md (D1),
+ * openspec/changes/archive/2026-11-26-integrate-dial-analytics-sdk/design.md (D7)
+ * and openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D3, D4).
  */
 
 /** The ADAS entity every usage query reads. */
@@ -27,6 +34,8 @@ export const MODEL_RANKING_LIMIT = 1000;
 export const TOP_MODEL_COUNT = 10;
 export const DAILY_TOP_MODELS_LIMIT = DAILY_TOTALS_LIMIT * TOP_MODEL_COUNT;
 export const CLIENT_SPLIT_LIMIT = 100;
+export const DAILY_UNATTRIBUTED_LIMIT = DAILY_TOTALS_LIMIT;
+export const SERVED_BY_LIMIT = MODEL_RANKING_LIMIT;
 
 /** Field name of the client type contributed by the `usage_client_identity` enrichment. */
 export const CLIENT_TYPE_FIELD = 'usage_client_identity.client_type';
@@ -37,6 +46,12 @@ export const REQUESTS_ALIAS = 'usage_requests';
 export const CLIENT_ALIAS = 'usage_client';
 export const SPEND_RANK_ALIAS = 'usage_spend_rank';
 export const DEPLOYMENT_FIELD = 'deployment';
+/**
+ * The deployment or route the client called in the request that started the
+ * chain, on every row of that request (ai-dial-core#2419); a nullable column
+ * from DIAL Analytics 0.25 (ai-dial-analytics#107).
+ */
+export const ROOT_DEPLOYMENT_FIELD = 'root_deployment';
 
 /*
  * The charged budget DIAL Core writes on model rows (ai-dial-core#2308), as
@@ -54,11 +69,32 @@ export const BUDGET_FIELDS = [
 /** The outcome of a call a budget paid for; the other outcomes charge nothing. */
 export const PAID_OUTCOME = 'paid';
 
-/** A budget the queries are narrowed to: one policy of one cost object. */
-export interface UsageBudget {
+/** A budget as the request names it: one policy of one cost object. */
+export interface UsageBudgetRequest {
   costObject: string;
   policy: string;
 }
+
+/** A budget the queries are narrowed to, with the configured breakdown mode. */
+export interface UsageBudget extends UsageBudgetRequest {
+  breakdown: UsageHistoryBudgetBreakdown;
+}
+
+/** Whether the budget's rows are grouped by the root the user called. */
+export const isRootBreakdown = (budget?: UsageBudget): boolean =>
+  budget !== undefined &&
+  budget.breakdown !== UsageHistoryBudgetBreakdown.Model;
+
+/** Whether every named root also lists the models that served it. */
+export const isRootNestedBreakdown = (budget?: UsageBudget): boolean =>
+  budget?.breakdown === UsageHistoryBudgetBreakdown.RootNested;
+
+/**
+ * The field the model ranking and the per-day split group on: the root in a
+ * root breakdown, otherwise the deployment.
+ */
+export const groupField = (budget?: UsageBudget): string =>
+  isRootBreakdown(budget) ? ROOT_DEPLOYMENT_FIELD : DEPLOYMENT_FIELD;
 
 type StructuredQuery = AnalyticsComponents['schemas']['StructuredQuery'];
 
@@ -180,14 +216,19 @@ const timestampValue = (instant: Date): TimestampValue => ({
   value: String(instant.getTime()),
 });
 
+const nullValue = (): NullValue => ({
+  type: 'value',
+  value_type: 'null',
+  value: null,
+});
+
 /* `eq` against a null literal renders `IS NULL` in ADAS. */
-const ROOT_SPAN_PREDICATE: UsageComparison = {
+const isNull = (name: string): UsageComparison => ({
   op: 'eq',
-  args: [
-    field('parent_deployment'),
-    { type: 'value', value_type: 'null', value: null },
-  ],
-};
+  args: [field(name), nullValue()],
+});
+
+const ROOT_SPAN_PREDICATE: UsageComparison = isNull('parent_deployment');
 
 /**
  * The caller's own rows: ADAS compares `user_hash` with the hash of whoever
@@ -285,30 +326,37 @@ export const buildDailyTotalsQuery = (
   page: page(DAILY_TOTALS_LIMIT),
 });
 
-/** Q2: every root deployment of the window, ranked by spend. */
+/*
+ * Q2: every group of the window, ranked by spend: the root deployments of the
+ * user scope, the models a budget paid for, or the roots of a root breakdown
+ * (one of them null for the rows without a root).
+ */
 export const buildModelRankingQuery = (
   window: UsageWindow,
   budget?: UsageBudget,
-): UsageQuery => ({
-  entity: USAGE_LOG_ENTITY,
-  mode: 'aggregate',
-  filter: windowFilter(window, budget),
-  select: [
-    { expr: field(DEPLOYMENT_FIELD), as: DEPLOYMENT_FIELD },
-    spendSelect(budget),
-    spendRankSelect(budget),
-    REQUESTS_SELECT,
-  ],
-  group_by: [DEPLOYMENT_FIELD],
-  sort: [
-    { field: SPEND_RANK_ALIAS, dir: 'desc', nulls: 'last' },
-    { field: REQUESTS_ALIAS, dir: 'desc' },
-    { field: DEPLOYMENT_FIELD, dir: 'asc' },
-  ],
-  page: page(MODEL_RANKING_LIMIT),
-});
+): UsageQuery => {
+  const group = groupField(budget);
+  return {
+    entity: USAGE_LOG_ENTITY,
+    mode: 'aggregate',
+    filter: windowFilter(window, budget),
+    select: [
+      { expr: field(group), as: group },
+      spendSelect(budget),
+      spendRankSelect(budget),
+      REQUESTS_SELECT,
+    ],
+    group_by: [group],
+    sort: [
+      { field: SPEND_RANK_ALIAS, dir: 'desc', nulls: 'last' },
+      { field: REQUESTS_ALIAS, dir: 'desc' },
+      { field: group, dir: 'asc' },
+    ],
+    page: page(MODEL_RANKING_LIMIT),
+  };
+};
 
-/** Q3: spend and requests per UTC day for the already-ranked top deployments. */
+/** Q3: spend and requests per UTC day for the already-ranked top groups. */
 export const buildDailyTopModelsQuery = (
   window: UsageWindow,
   deployments: readonly string[],
@@ -319,28 +367,53 @@ export const buildDailyTopModelsQuery = (
       `The per-day model query takes 1 to ${TOP_MODEL_COUNT} deployments, got ${deployments.length}`,
     );
   }
+  const group = groupField(budget);
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
     filter: windowFilter(window, budget, {
       op: 'in',
       args: [
-        field(DEPLOYMENT_FIELD),
+        field(group),
         { type: 'array', items: deployments.map(stringValue) },
       ],
     }),
     select: [
       DAY_SELECT,
-      { expr: field(DEPLOYMENT_FIELD), as: DEPLOYMENT_FIELD },
+      { expr: field(group), as: group },
       spendSelect(budget),
       REQUESTS_SELECT,
     ],
-    group_by: [DAY_ALIAS, DEPLOYMENT_FIELD],
+    group_by: [DAY_ALIAS, group],
     sort: [
       { field: DAY_ALIAS, dir: 'asc' },
-      { field: DEPLOYMENT_FIELD, dir: 'asc' },
+      { field: group, dir: 'asc' },
     ],
     page: page(DAILY_TOP_MODELS_LIMIT),
+  };
+};
+
+/*
+ * Q5, root breakdown only: spend and requests per UTC day of the budget's
+ * paid rows without a root, which Q3's `in` cannot match.
+ */
+export const buildDailyUnattributedQuery = (
+  window: UsageWindow,
+  budget: UsageBudget | undefined,
+): UsageQuery => {
+  if (!isRootBreakdown(budget)) {
+    throw new Error(
+      'The per-day query without a root takes a budget in a root breakdown',
+    );
+  }
+  return {
+    entity: USAGE_LOG_ENTITY,
+    mode: 'aggregate',
+    filter: windowFilter(window, budget, isNull(ROOT_DEPLOYMENT_FIELD)),
+    select: [DAY_SELECT, spendSelect(budget), REQUESTS_SELECT],
+    group_by: [DAY_ALIAS],
+    sort: [{ field: DAY_ALIAS, dir: 'asc' }],
+    page: page(DAILY_UNATTRIBUTED_LIMIT),
   };
 };
 
@@ -362,3 +435,51 @@ export const buildClientSplitQuery = (
   sort: [{ field: SPEND_RANK_ALIAS, dir: 'desc', nulls: 'last' }],
   page: page(CLIENT_SPLIT_LIMIT),
 });
+
+/*
+ * Q6, root_nested only: spend and requests of every model that served one of
+ * the already-ranked top roots, highest spend first, so a full page cuts the
+ * lowest-spend (root, model) pairs.
+ */
+export const buildServedByQuery = (
+  window: UsageWindow,
+  roots: readonly string[],
+  budget: UsageBudget | undefined,
+): UsageQuery => {
+  if (!isRootNestedBreakdown(budget)) {
+    throw new Error(
+      'The served-by query takes a budget in the root_nested breakdown',
+    );
+  }
+  if (roots.length === 0 || roots.length > TOP_MODEL_COUNT) {
+    throw new Error(
+      `The served-by query takes 1 to ${TOP_MODEL_COUNT} roots, got ${roots.length}`,
+    );
+  }
+  return {
+    entity: USAGE_LOG_ENTITY,
+    mode: 'aggregate',
+    filter: windowFilter(window, budget, {
+      op: 'in',
+      args: [
+        field(ROOT_DEPLOYMENT_FIELD),
+        { type: 'array', items: roots.map(stringValue) },
+      ],
+    }),
+    select: [
+      { expr: field(ROOT_DEPLOYMENT_FIELD), as: ROOT_DEPLOYMENT_FIELD },
+      { expr: field(DEPLOYMENT_FIELD), as: DEPLOYMENT_FIELD },
+      spendSelect(budget),
+      spendRankSelect(budget),
+      REQUESTS_SELECT,
+    ],
+    group_by: [ROOT_DEPLOYMENT_FIELD, DEPLOYMENT_FIELD],
+    sort: [
+      { field: SPEND_RANK_ALIAS, dir: 'desc', nulls: 'last' },
+      { field: REQUESTS_ALIAS, dir: 'desc' },
+      { field: ROOT_DEPLOYMENT_FIELD, dir: 'asc' },
+      { field: DEPLOYMENT_FIELD, dir: 'asc' },
+    ],
+    page: page(SERVED_BY_LIMIT),
+  };
+};

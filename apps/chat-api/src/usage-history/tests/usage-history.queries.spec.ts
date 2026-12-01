@@ -1,12 +1,17 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import {
   buildClientSplitQuery,
   buildDailyTopModelsQuery,
   buildDailyTotalsQuery,
+  buildDailyUnattributedQuery,
   buildModelRankingQuery,
+  buildServedByQuery,
   OWN_ROWS_PREDICATE,
   type UsageBudget,
 } from '../queries/usage-history.queries';
+import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { resolveUsageWindow } from '../usage-period';
 
@@ -85,6 +90,61 @@ const REQUESTS = {
 const BUDGET: UsageBudget = {
   costObject: 'engineering',
   policy: 'policies/company/pro',
+  breakdown: UsageHistoryBudgetBreakdown.Model,
+};
+
+const ROOT_BUDGET: UsageBudget = {
+  ...BUDGET,
+  breakdown: UsageHistoryBudgetBreakdown.Root,
+};
+
+const ROOT_NESTED_BUDGET: UsageBudget = {
+  ...BUDGET,
+  breakdown: UsageHistoryBudgetBreakdown.RootNested,
+};
+
+/*
+ * The four documents as JSON, captured from the builders before the root
+ * breakdown existed: user scope and `model` must stay byte-identical.
+ */
+const GOLDEN = JSON.parse(
+  readFileSync(join(__dirname, 'usage-history.queries.golden.json'), 'utf8'),
+) as Record<'user' | 'model', Record<string, string>>;
+
+const goldenDocuments = (budget?: UsageBudget) => ({
+  dailyTotals: JSON.stringify(buildDailyTotalsQuery(MONTH, budget)),
+  modelRanking: JSON.stringify(buildModelRankingQuery(MONTH, budget)),
+  dailyTopModels: JSON.stringify(
+    buildDailyTopModelsQuery(MONTH, ['gpt-4o', "o'brien"], budget),
+  ),
+  clientSplit: JSON.stringify(buildClientSplitQuery(MONTH, budget)),
+});
+
+/* The paid-row predicates of BUDGET, after the window and own-rows conjuncts. */
+const budgetEquals = (name: string, value: string) => ({
+  op: 'eq',
+  args: [field(name), { type: 'value', value_type: 'string', value }],
+});
+
+const BUDGET_FILTER = [
+  ...WINDOW_AND_ROOT.slice(0, 3),
+  budgetEquals('budget_cost_object', 'engineering'),
+  budgetEquals('budget_policy', 'policies/company/pro'),
+  budgetEquals('budget_outcome', 'paid'),
+];
+
+const PAID_SPEND = {
+  expr: {
+    type: 'fn',
+    name: 'to_string',
+    args: [{ type: 'fn', name: 'sum', args: [field('deployment_price')] }],
+  },
+  as: 'usage_spend',
+};
+
+const PAID_SPEND_RANK = {
+  expr: { type: 'fn', name: 'sum', args: [field('deployment_price')] },
+  as: 'usage_spend_rank',
 };
 
 const ALL_QUERIES = (window = MONTH, budget?: UsageBudget) => [
@@ -291,6 +351,221 @@ describe('usage history queries', () => {
       group_by: ['usage_day'],
       sort: [{ field: 'usage_day', dir: 'asc' }],
       page: { type: 'offset', offset: 0, limit: 31 },
+    });
+  });
+
+  describe('breakdown modes', () => {
+    it.each([
+      ['the user scope', 'user', undefined],
+      ['a budget in model mode', 'model', BUDGET],
+    ] as const)(
+      'keeps every document of %s byte-identical to before the root breakdown',
+      (_label, key, budget) => {
+        expect(goldenDocuments(budget)).toEqual(GOLDEN[key]);
+      },
+    );
+
+    it('ranks a root breakdown by root_deployment over the paid rows', () => {
+      expect(buildModelRankingQuery(MONTH, ROOT_BUDGET)).toEqual({
+        entity: 'dial_usage_log',
+        mode: 'aggregate',
+        filter: { op: 'and', args: BUDGET_FILTER },
+        select: [
+          { expr: field('root_deployment'), as: 'root_deployment' },
+          PAID_SPEND,
+          PAID_SPEND_RANK,
+          REQUESTS,
+        ],
+        group_by: ['root_deployment'],
+        sort: [
+          { field: 'usage_spend_rank', dir: 'desc', nulls: 'last' },
+          { field: 'usage_requests', dir: 'desc' },
+          { field: 'root_deployment', dir: 'asc' },
+        ],
+        page: { type: 'offset', offset: 0, limit: 1000 },
+      });
+    });
+
+    it('splits the ranked roots per day by root_deployment', () => {
+      expect(
+        buildDailyTopModelsQuery(MONTH, ['pro-tier', 'my-app'], ROOT_BUDGET),
+      ).toEqual({
+        entity: 'dial_usage_log',
+        mode: 'aggregate',
+        filter: {
+          op: 'and',
+          args: [
+            ...BUDGET_FILTER,
+            {
+              op: 'in',
+              args: [
+                field('root_deployment'),
+                {
+                  type: 'array',
+                  items: [
+                    { type: 'value', value_type: 'string', value: 'pro-tier' },
+                    { type: 'value', value_type: 'string', value: 'my-app' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        select: [
+          DAY,
+          { expr: field('root_deployment'), as: 'root_deployment' },
+          PAID_SPEND,
+          REQUESTS,
+        ],
+        group_by: ['usage_day', 'root_deployment'],
+        sort: [
+          { field: 'usage_day', dir: 'asc' },
+          { field: 'root_deployment', dir: 'asc' },
+        ],
+        page: { type: 'offset', offset: 0, limit: 310 },
+      });
+    });
+
+    it('reads the rows without a root per day with a null comparison and no name', () => {
+      const query = buildDailyUnattributedQuery(MONTH, ROOT_BUDGET);
+
+      expect(query).toEqual({
+        entity: 'dial_usage_log',
+        mode: 'aggregate',
+        filter: {
+          op: 'and',
+          args: [
+            ...BUDGET_FILTER,
+            {
+              op: 'eq',
+              args: [
+                field('root_deployment'),
+                { type: 'value', value_type: 'null', value: null },
+              ],
+            },
+          ],
+        },
+        select: [DAY, PAID_SPEND, REQUESTS],
+        group_by: ['usage_day'],
+        sort: [{ field: 'usage_day', dir: 'asc' }],
+        page: { type: 'offset', offset: 0, limit: 31 },
+      });
+      expect(JSON.stringify(query.filter)).not.toContain('"type":"fn"');
+      expect(JSON.stringify(query)).not.toContain('coalesce');
+    });
+
+    it.each([
+      ['the user scope', undefined],
+      ['a budget in model mode', BUDGET],
+    ])('refuses the per-day query without a root for %s', (_label, budget) => {
+      expect(() => buildDailyUnattributedQuery(MONTH, budget)).toThrow(
+        /root breakdown/,
+      );
+    });
+
+    it('names root_deployment only in the documents of a root breakdown', () => {
+      for (const budget of [undefined, BUDGET]) {
+        expect(JSON.stringify(ALL_QUERIES(MONTH, budget))).not.toContain(
+          'root_deployment',
+        );
+      }
+      for (const budget of [ROOT_BUDGET, ROOT_NESTED_BUDGET]) {
+        expect(JSON.stringify(buildModelRankingQuery(MONTH, budget))).toContain(
+          'root_deployment',
+        );
+        expect(
+          JSON.stringify(buildDailyTopModelsQuery(MONTH, ['a'], budget)),
+        ).toContain('root_deployment');
+      }
+    });
+
+    it.each([ROOT_BUDGET, ROOT_NESTED_BUDGET])(
+      'keeps the daily totals and client split identical in every budget mode',
+      (budget) => {
+        expect(JSON.stringify(buildDailyTotalsQuery(MONTH, budget))).toBe(
+          JSON.stringify(buildDailyTotalsQuery(MONTH, BUDGET)),
+        );
+        expect(JSON.stringify(buildClientSplitQuery(MONTH, budget))).toBe(
+          JSON.stringify(buildClientSplitQuery(MONTH, BUDGET)),
+        );
+      },
+    );
+
+    it('reads the models behind the ranked roots, sorted by numeric spend', () => {
+      expect(
+        buildServedByQuery(MONTH, ['pro-tier', 'my-app'], ROOT_NESTED_BUDGET),
+      ).toEqual({
+        entity: 'dial_usage_log',
+        mode: 'aggregate',
+        filter: {
+          op: 'and',
+          args: [
+            ...BUDGET_FILTER,
+            {
+              op: 'in',
+              args: [
+                field('root_deployment'),
+                {
+                  type: 'array',
+                  items: [
+                    { type: 'value', value_type: 'string', value: 'pro-tier' },
+                    { type: 'value', value_type: 'string', value: 'my-app' },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        select: [
+          { expr: field('root_deployment'), as: 'root_deployment' },
+          { expr: field('deployment'), as: 'deployment' },
+          PAID_SPEND,
+          PAID_SPEND_RANK,
+          REQUESTS,
+        ],
+        group_by: ['root_deployment', 'deployment'],
+        sort: [
+          { field: 'usage_spend_rank', dir: 'desc', nulls: 'last' },
+          { field: 'usage_requests', dir: 'desc' },
+          { field: 'root_deployment', dir: 'asc' },
+          { field: 'deployment', dir: 'asc' },
+        ],
+        page: { type: 'offset', offset: 0, limit: 1000 },
+      });
+    });
+
+    it.each([0, 11])('refuses a served-by query for %i roots', (count) => {
+      const roots = Array.from({ length: count }, (_, index) => `r-${index}`);
+
+      expect(() =>
+        buildServedByQuery(MONTH, roots, ROOT_NESTED_BUDGET),
+      ).toThrow(/1 to 10 roots/);
+    });
+
+    it.each([
+      ['the user scope', undefined],
+      ['a budget in model mode', BUDGET],
+      ['a budget in root mode', ROOT_BUDGET],
+    ])('refuses a served-by query for %s', (_label, budget) => {
+      expect(() => buildServedByQuery(MONTH, ['a'], budget)).toThrow(
+        /root_nested/,
+      );
+    });
+
+    it('confines every root-breakdown document to the caller own rows with no user literal', () => {
+      const documents = [
+        ...ALL_QUERIES(MONTH, ROOT_BUDGET),
+        buildDailyUnattributedQuery(MONTH, ROOT_BUDGET),
+        buildServedByQuery(MONTH, ['pro-tier'], ROOT_NESTED_BUDGET),
+      ];
+
+      for (const query of documents) {
+        expect(query.filter.args).toContainEqual(OWN_ROWS_PREDICATE);
+        expect(userHashComparisons(query)).toEqual([OWN_ROWS_PREDICATE]);
+      }
+      for (const identifier of ['user_ref', 'user_email', 'jwt_']) {
+        expect(JSON.stringify(documents)).not.toContain(identifier);
+      }
     });
   });
 

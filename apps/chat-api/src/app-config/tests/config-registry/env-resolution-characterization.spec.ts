@@ -213,6 +213,15 @@ const KEY_EXPECTATIONS: Readonly<
         'Environment validation failed:\nANALYTICS_TIMEOUT_MS must not be less than 1000',
     },
   },
+  'analytics.budgetBreakdown': {
+    [EnvCaseName.Absent]: { provider: undefined, effective: 'model' },
+    [EnvCaseName.TypedDefault]: { provider: 'model', effective: 'model' },
+    [EnvCaseName.NonDefault]: {
+      provider: 'root_nested',
+      effective: 'root_nested',
+    },
+    [EnvCaseName.Empty]: { provider: undefined, effective: 'model' },
+  },
   'features.responsesApiEnabled': {
     [EnvCaseName.Absent]: { provider: undefined, effective: false },
     [EnvCaseName.TypedDefault]: { provider: false, effective: false },

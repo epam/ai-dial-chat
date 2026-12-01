@@ -3,13 +3,19 @@ import type {
   UsageHistoryClientEntryDto,
   UsageHistoryDailyEntryDto,
   UsageHistoryModelEntryDto,
+  UsageHistoryServedByEntryDto,
   UserUsageHistoryResponseDto,
 } from './dto/user-usage-history-response.dto';
 import {
   CLIENT_ALIAS,
   DAY_ALIAS,
   DEPLOYMENT_FIELD,
+  groupField,
+  isRootBreakdown,
+  MODEL_RANKING_LIMIT,
   REQUESTS_ALIAS,
+  ROOT_DEPLOYMENT_FIELD,
+  SERVED_BY_LIMIT,
   SPEND_ALIAS,
   TOP_MODEL_COUNT,
   type UsageBudget,
@@ -19,6 +25,8 @@ import type { UsageWindow } from './usage-period';
 
 /** Name of the remainder entry beyond the top deployments. */
 export const OTHER_DEPLOYMENT = 'other';
+/** Name of the entry for a budget's paid rows without a root (root breakdown only). */
+export const UNATTRIBUTED_DEPLOYMENT = 'unattributed';
 /** Client name for root spans the client-identity enrichment has no value for. */
 export const UNKNOWN_CLIENT = 'unknown';
 export const USAGE_CURRENCY = 'USD';
@@ -166,30 +174,102 @@ const byUsageThenName = <T extends Usage>(
   };
 };
 
-/** Q2 rows → deployments in rank order. */
-export const rankDeployments = (
-  rankingBody: StructuredQueryResultDto,
-): RankedDeployment[] =>
-  readRows(rankingBody)
-    .map((row) => ({
-      deployment: parseName(row[DEPLOYMENT_FIELD], 'deployment'),
-      ...parseUsage(row),
-    }))
-    .sort(byUsageThenName((entry) => entry.deployment));
+/** Q2 rows, read: the named groups in rank order, and what the page says about the rest. */
+export interface DeploymentRanking {
+  /** The named deployments (or roots, in a root breakdown), in rank order. */
+  named: RankedDeployment[];
+  /** Whether a row of the page has no root (a root breakdown only). */
+  hasUnrooted: boolean;
+  /** Whether the page is full, so a group beyond it may be unseen. */
+  isFullPage: boolean;
+}
 
 /**
- * The named deployments of `byModel`: the top 10, or every one when there are
- * at most 10. When a remainder exists, a real deployment called `other` is
- * folded into it so the `other` key stays unambiguous.
+ * Q2 rows → the named groups in rank order. In a root breakdown a null root
+ * is the group of rows without a root: it is not named, and its figures come
+ * from the per-day query without a root. Anywhere else a null name is an
+ * unexpected response.
+ */
+export const rankDeployments = (
+  rankingBody: StructuredQueryResultDto,
+  budget?: UsageBudget,
+): DeploymentRanking => {
+  const rows = readRows(rankingBody);
+  const group = groupField(budget);
+  const acceptsNullRoot = isRootBreakdown(budget);
+  const named: RankedDeployment[] = [];
+  let hasUnrooted = false;
+  for (const row of rows) {
+    const usage = parseUsage(row);
+    if (acceptsNullRoot && row[group] === null) {
+      hasUnrooted = true;
+      continue;
+    }
+    named.push({ deployment: parseName(row[group], group), ...usage });
+  }
+  return {
+    named: named.sort(byUsageThenName((entry) => entry.deployment)),
+    hasUnrooted,
+    isFullPage: rows.length >= MODEL_RANKING_LIMIT,
+  };
+};
+
+/** The named entries of `byModel`, and whether an `other` remainder follows them. */
+export interface TopDeployments {
+  top: RankedDeployment[];
+  hasOther: boolean;
+}
+
+/* The names `byModel` reserves in a root breakdown, never listed as a root. */
+const RESERVED_ROOT_NAMES: ReadonlySet<string> = new Set([
+  OTHER_DEPLOYMENT,
+  UNATTRIBUTED_DEPLOYMENT,
+]);
+
+/**
+ * The named entries of `byModel`: the top 10, or every one when no remainder
+ * exists. In a root breakdown a real root called `other` or `unattributed` is
+ * never listed, so it lands in the remainder, which then exists, and both
+ * reserved keys always mean the remainder and the rows without a root.
+ * Elsewhere a real deployment called `other` is listed by name, unless a
+ * remainder exists, which it is then folded into.
  */
 export const selectTopDeployments = (
-  ranked: readonly RankedDeployment[],
-): RankedDeployment[] => {
-  if (ranked.length <= TOP_MODEL_COUNT) return [...ranked];
-  return ranked
-    .filter((entry) => entry.deployment !== OTHER_DEPLOYMENT)
-    .slice(0, TOP_MODEL_COUNT);
+  ranking: DeploymentRanking,
+  budget?: UsageBudget,
+): TopDeployments => {
+  const { named } = ranking;
+  if (isRootBreakdown(budget)) {
+    const listable = named.filter(
+      (entry) => !RESERVED_ROOT_NAMES.has(entry.deployment),
+    );
+    return {
+      top: listable.slice(0, TOP_MODEL_COUNT),
+      hasOther:
+        listable.length > TOP_MODEL_COUNT || listable.length < named.length,
+    };
+  }
+  if (named.length <= TOP_MODEL_COUNT) {
+    return { top: [...named], hasOther: false };
+  }
+  return {
+    top: named
+      .filter((entry) => entry.deployment !== OTHER_DEPLOYMENT)
+      .slice(0, TOP_MODEL_COUNT),
+    hasOther: true,
+  };
 };
+
+/**
+ * Whether the per-day query without a root is needed: in a root breakdown,
+ * when the ranking lists a row without a root, or fills its page and so may
+ * hide one.
+ */
+export const needsUnattributedQuery = (
+  ranking: DeploymentRanking,
+  budget?: UsageBudget,
+): boolean =>
+  isRootBreakdown(budget) && (ranking.hasUnrooted || ranking.isFullPage);
 
 export interface UsageHistorySources {
   period: UsageHistoryPeriod;
@@ -199,9 +279,13 @@ export interface UsageHistorySources {
   /** Q1 response. */
   dailyTotals: StructuredQueryResultDto;
   /** Q2 rows, already ranked. */
-  ranked: readonly RankedDeployment[];
-  /** Q3 response; absent when Q2 returned no deployment. */
+  ranked: DeploymentRanking;
+  /** Q3 response; absent when no deployment or root is listed by name. */
   dailyTopModels?: StructuredQueryResultDto;
+  /** Q5 response (root breakdown only); absent when no row can lack a root. */
+  dailyUnattributed?: StructuredQueryResultDto;
+  /** Q6 response (root_nested only); absent when no root is listed by name. */
+  servedBy?: StructuredQueryResultDto;
   /** Q4 response; absent when the enrichment is unavailable. */
   clientSplit?: StructuredQueryResultDto;
 }
@@ -222,11 +306,12 @@ const mapDailyTopModels = (
   body: StructuredQueryResultDto,
   dates: ReadonlySet<string>,
   topNames: ReadonlySet<string>,
+  group: string,
 ): Map<string, Map<string, Usage>> => {
   const byDate = new Map<string, Map<string, Usage>>();
   for (const row of readRows(body)) {
     const date = parseDay(row[DAY_ALIAS], dates);
-    const deployment = parseName(row[DEPLOYMENT_FIELD], 'deployment');
+    const deployment = parseName(row[group], group);
     if (!topNames.has(deployment)) {
       throw new UsageHistoryMappingError(
         'A per-day model row names a deployment that was not requested',
@@ -237,6 +322,76 @@ const mapDailyTopModels = (
     byDate.set(date, day);
   }
   return byDate;
+};
+
+/** Q6 rows, read: the models of each requested root, and whether the page is full. */
+interface ServedByRows {
+  byRoot: Map<string, Map<string, Usage>>;
+  /** Whether Q6 returned its limit, so its lowest-spend pairs may be cut. */
+  isFullPage: boolean;
+}
+
+/** Q6 rows → the models of each requested root, with their usage. */
+const mapServedBy = (
+  body: StructuredQueryResultDto,
+  topNames: ReadonlySet<string>,
+): ServedByRows => {
+  const rows = readRows(body);
+  const byRoot = new Map<string, Map<string, Usage>>();
+  for (const row of rows) {
+    const root = parseName(row[ROOT_DEPLOYMENT_FIELD], ROOT_DEPLOYMENT_FIELD);
+    if (!topNames.has(root)) {
+      throw new UsageHistoryMappingError(
+        'A served-by row names a root that was not requested',
+      );
+    }
+    const model = parseName(row[DEPLOYMENT_FIELD], DEPLOYMENT_FIELD);
+    const models = byRoot.get(root) ?? new Map<string, Usage>();
+    models.set(model, addUsage(models.get(model) ?? ZERO, parseUsage(row)));
+    byRoot.set(root, models);
+  }
+  return { byRoot, isFullPage: rows.length >= SERVED_BY_LIMIT };
+};
+
+/*
+ * A root's `servedBy`: its models by spend, each spend rounded on its own.
+ * Below the served-by limit every model of the root is listed. At the limit
+ * the page may have cut the lowest-spend pairs, so a final `other` holds what
+ * the listed models leave of the root's figures, and a real model called
+ * `other` is folded into it. Q6 runs after the ranking, so calls ingested in
+ * between can make the listed models sum slightly above their root.
+ */
+const buildServedBy = (
+  root: Usage,
+  models: ReadonlyMap<string, Usage> | undefined,
+  isFullPage: boolean,
+): UsageHistoryServedByEntryDto[] => {
+  const listed = [...(models ?? new Map<string, Usage>()).entries()].map(
+    ([deployment, usage]) => ({ deployment, ...usage }),
+  );
+  const rest = isFullPage
+    ? remainder(root, listed.reduce(addUsage, ZERO))
+    : ZERO;
+  const hasRest = !isEmptyUsage(rest);
+  const entries = listed
+    .filter((entry) => !hasRest || entry.deployment !== OTHER_DEPLOYMENT)
+    .sort(byUsageThenName((entry) => entry.deployment))
+    .map(({ deployment, spend, requests }) => ({
+      deployment,
+      spend: toRoundedSpend(spend),
+      requests,
+    }));
+  if (hasRest) {
+    const other = listed
+      .filter((entry) => entry.deployment === OTHER_DEPLOYMENT)
+      .reduce(addUsage, rest);
+    entries.push({
+      deployment: OTHER_DEPLOYMENT,
+      spend: toRoundedSpend(other.spend),
+      requests: other.requests,
+    });
+  }
+  return entries;
 };
 
 /** Q4 rows → clients by spend, with missing enrichment values merged into `unknown`. */
@@ -273,25 +428,61 @@ export const buildAvailableHistory = (
   const dailyTotals = mapDailyTotals(sources.dailyTotals, dates);
   const totals = [...dailyTotals.values()].reduce(addUsage, ZERO);
 
-  const top = selectTopDeployments(sources.ranked);
+  const { top, hasOther } = selectTopDeployments(
+    sources.ranked,
+    sources.budget,
+  );
   const topNames = new Set(top.map((entry) => entry.deployment));
-  const hasOther = sources.ranked.length > TOP_MODEL_COUNT;
   const dailyTopModels =
     sources.dailyTopModels === undefined
       ? new Map<string, Map<string, Usage>>()
-      : mapDailyTopModels(sources.dailyTopModels, dates, topNames);
+      : mapDailyTopModels(
+          sources.dailyTopModels,
+          dates,
+          topNames,
+          groupField(sources.budget),
+        );
+  /* Its own query, so rows without a root never count in `other`. */
+  const dailyUnattributed =
+    sources.dailyUnattributed === undefined
+      ? new Map<string, Usage>()
+      : mapDailyTotals(sources.dailyUnattributed, dates);
+  const unattributed = [...dailyUnattributed.values()].reduce(addUsage, ZERO);
+  const servedBy =
+    sources.servedBy === undefined
+      ? undefined
+      : mapServedBy(sources.servedBy, topNames);
 
   const byModel: UsageHistoryModelEntryDto[] = top.map((entry) => ({
     deployment: entry.deployment,
     spend: toRoundedSpend(entry.spend),
     requests: entry.requests,
+    ...(servedBy === undefined
+      ? {}
+      : {
+          servedBy: buildServedBy(
+            entry,
+            servedBy.byRoot.get(entry.deployment),
+            servedBy.isFullPage,
+          ),
+        }),
   }));
   if (hasOther) {
-    const other = remainder(totals, top.reduce(addUsage, ZERO));
+    const other = remainder(
+      totals,
+      addUsage(top.reduce(addUsage, ZERO), unattributed),
+    );
     byModel.push({
       deployment: OTHER_DEPLOYMENT,
       spend: toRoundedSpend(other.spend),
       requests: other.requests,
+    });
+  }
+  if (!isEmptyUsage(unattributed)) {
+    byModel.push({
+      deployment: UNATTRIBUTED_DEPLOYMENT,
+      spend: toRoundedSpend(unattributed.spend),
+      requests: unattributed.requests,
     });
   }
 
@@ -299,6 +490,7 @@ export const buildAvailableHistory = (
     (date) => {
       const dayTotal = dailyTotals.get(date) ?? ZERO;
       const dayModels = dailyTopModels.get(date) ?? new Map<string, Usage>();
+      const dayUnattributed = dailyUnattributed.get(date) ?? ZERO;
       const byModelOfDay: Record<string, number> = {};
       for (const entry of top) {
         const usage = dayModels.get(entry.deployment);
@@ -309,11 +501,19 @@ export const buildAvailableHistory = (
       if (hasOther) {
         const other = remainder(
           dayTotal,
-          [...dayModels.values()].reduce(addUsage, ZERO),
+          addUsage(
+            [...dayModels.values()].reduce(addUsage, ZERO),
+            dayUnattributed,
+          ),
         );
         if (!isEmptyUsage(other)) {
           byModelOfDay[OTHER_DEPLOYMENT] = toRoundedSpend(other.spend);
         }
+      }
+      if (!isEmptyUsage(dayUnattributed)) {
+        byModelOfDay[UNATTRIBUTED_DEPLOYMENT] = toRoundedSpend(
+          dayUnattributed.spend,
+        );
       }
       return {
         date,
@@ -337,6 +537,7 @@ export const buildAvailableHistory = (
           budget: {
             costObject: sources.budget.costObject,
             policy: sources.budget.policy,
+            breakdown: sources.budget.breakdown,
           },
         }),
     currency: USAGE_CURRENCY,
