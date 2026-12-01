@@ -3,7 +3,8 @@ import {
   initiateOAuthLogin,
   navigateToolsetOAuthPopup,
   openToolsetOAuthPopup,
-  ToolsetCredentialsLevel,
+  resolveToolsetCredentialsLevel,
+  type ToolsetCredentialsLevel,
   type ToolsetOAuthInitiationResult,
   ToolsetOAuthInitiationResultType,
   ToolsetOAuthResultType,
@@ -28,6 +29,7 @@ import { fetchToolsetAuthSettings } from '../../utils/toolsets';
 const settleInitiation = async (
   initiation: ToolsetOAuthInitiationResult,
   toolsetId: string,
+  credentialsLevel: ToolsetCredentialsLevel,
 ): Promise<ToolsetOAuthLoginResult> => {
   if (initiation.type === ToolsetOAuthInitiationResultType.Blocked) {
     return { status: ToolsetOAuthLoginStatus.PopupBlocked };
@@ -46,7 +48,7 @@ const settleInitiation = async (
     initiation.flowId,
     {
       toolsetId,
-      credentialsLevel: ToolsetCredentialsLevel.User,
+      credentialsLevel,
       callbackPath: ROUTES.ToolsetSignIn,
     },
   );
@@ -135,6 +137,7 @@ export const useToolsetEditorOAuthLogin = (): ToolsetOAuthLoginHandler =>
       const prepared = await openPopupWithStoredAuth(ensureSaved);
       if ('status' in prepared) return prepared;
       const { popup, toolsetId, storedAuth } = prepared;
+      const credentialsLevel = resolveToolsetCredentialsLevel(toolsetId);
 
       const settled = await settleInitiation(
         navigateToolsetOAuthPopup(
@@ -142,9 +145,10 @@ export const useToolsetEditorOAuthLogin = (): ToolsetOAuthLoginHandler =>
           storedAuth,
           toolsetId,
           ROUTES.ToolsetSignIn,
-          ToolsetCredentialsLevel.User,
+          credentialsLevel,
         ),
         toolsetId,
+        credentialsLevel,
       );
       /*
        * Registration assigned the client fields, so they are reported back
@@ -164,6 +168,7 @@ export const useToolsetEditorOAuthLogin = (): ToolsetOAuthLoginHandler =>
       const prepared = await openPopupWithStoredAuth(ensureSaved);
       if ('status' in prepared) return prepared;
       const { popup, toolsetId, storedAuth } = prepared;
+      const credentialsLevel = resolveToolsetCredentialsLevel(toolsetId);
 
       const settled = await settleInitiation(
         navigateToolsetOAuthPopup(
@@ -171,9 +176,10 @@ export const useToolsetEditorOAuthLogin = (): ToolsetOAuthLoginHandler =>
           { ...auth, resource: storedAuth.resource },
           toolsetId,
           ROUTES.ToolsetSignIn,
-          ToolsetCredentialsLevel.User,
+          credentialsLevel,
         ),
         toolsetId,
+        credentialsLevel,
       );
       // Only the resource: the rest of the stored settings lack the typed secret.
       return { ...settled, auth: { resource: storedAuth.resource } };
@@ -182,8 +188,16 @@ export const useToolsetEditorOAuthLogin = (): ToolsetOAuthLoginHandler =>
     const savedToolsetId = await ensureSaved();
     if (!savedToolsetId) return { status: ToolsetOAuthLoginStatus.Cancelled };
 
+    const credentialsLevel = resolveToolsetCredentialsLevel(savedToolsetId);
+
     return settleInitiation(
-      initiateOAuthLogin(auth, savedToolsetId, ROUTES.ToolsetSignIn),
+      initiateOAuthLogin(
+        auth,
+        savedToolsetId,
+        ROUTES.ToolsetSignIn,
+        credentialsLevel,
+      ),
       savedToolsetId,
+      credentialsLevel,
     );
   }, []);

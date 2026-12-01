@@ -7,6 +7,7 @@ import {
   WithLogin,
   type ToolsetRedirectState,
 } from '@epam/ai-dial-chat-hooks';
+import { waitForToolsetOAuthResult } from '@epam/ai-dial-chat-hooks/oauth';
 import {
   decodeJsonFromBase64,
   encodeJsonToBase64,
@@ -21,11 +22,21 @@ import { ROUTES } from '../../../types/routes';
 import { fetchToolsetAuthSettings } from '../../../utils/toolsets';
 import { useToolsetEditorOAuthLogin } from '../useToolsetEditorOAuthLogin';
 
+vi.mock('@epam/ai-dial-chat-hooks/oauth', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@epam/ai-dial-chat-hooks/oauth')>();
+  return {
+    ...actual,
+    waitForToolsetOAuthResult: vi.fn(actual.waitForToolsetOAuthResult),
+  };
+});
+
 vi.mock('../../../utils/toolsets', () => ({
   fetchToolsetAuthSettings: vi.fn(),
 }));
 
 const TOOLSET_ID = 'toolsets/b/my__1.0.0';
+const PUBLIC_TOOLSET_ID = 'toolsets/public/my__1.0.0';
 
 /** Minimal fake popup `Window` — enough surface for the OAuth helpers. */
 const makeFakePopup = () => {
@@ -49,6 +60,12 @@ const readFlowId = () =>
     capturedPopup?.sessionStorage.getItem(TOOLSET_REDIRECT_STATE_KEY) ??
       encodeJsonToBase64({}),
   ).state as string;
+
+const readRedirectState = () =>
+  decodeJsonFromBase64<ToolsetRedirectState>(
+    capturedPopup?.sessionStorage.getItem(TOOLSET_REDIRECT_STATE_KEY) ??
+      encodeJsonToBase64({}),
+  );
 
 const postOAuthResult = (flowId: string, message: Record<string, unknown>) => {
   const channel = new BroadcastChannel(getToolsetOAuthChannelName(flowId));
@@ -110,7 +127,7 @@ describe('useToolsetEditorOAuthLogin', () => {
           encodeJsonToBase64({}),
       );
       expect(state.toolsetId).toBe(TOOLSET_ID);
-      expect(state.credentialsLevel).toBe(ToolsetCredentialsLevel.User);
+      expect(state.credentialsLevel).toBe(ToolsetCredentialsLevel.Global);
       expect(capturedPopup?.location.href).toContain(
         'https://auth.example.com/authorize',
       );
@@ -118,11 +135,48 @@ describe('useToolsetEditorOAuthLogin', () => {
       postOAuthResult(readFlowId(), {
         type: ToolsetOAuthResultType.Success,
         toolsetId: TOOLSET_ID,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel: ToolsetCredentialsLevel.Global,
       });
       await expect(promise).resolves.toEqual({
         status: ToolsetOAuthLoginStatus.Success,
       });
+      expect(waitForToolsetOAuthResult).toHaveBeenCalledOnce();
+      expect(waitForToolsetOAuthResult).toHaveBeenCalledWith(
+        capturedPopup,
+        expect.any(String),
+        expect.objectContaining({
+          toolsetId: TOOLSET_ID,
+          credentialsLevel: ToolsetCredentialsLevel.Global,
+          callbackPath: ROUTES.ToolsetSignIn,
+        }),
+      );
+    });
+
+    it('keeps the user level for a toolset in the public bucket', async () => {
+      const { promise } = runLogin(
+        configuredAuth(),
+        vi.fn().mockResolvedValue(PUBLIC_TOOLSET_ID),
+      );
+      await vi.waitFor(() => expect(capturedPopup).toBeDefined());
+
+      expect(readRedirectState().credentialsLevel).toBe(
+        ToolsetCredentialsLevel.User,
+      );
+
+      postOAuthResult(readFlowId(), {
+        type: ToolsetOAuthResultType.Success,
+        toolsetId: PUBLIC_TOOLSET_ID,
+        credentialsLevel: ToolsetCredentialsLevel.User,
+      });
+      await promise;
+      expect(waitForToolsetOAuthResult).toHaveBeenCalledWith(
+        capturedPopup,
+        expect.any(String),
+        expect.objectContaining({
+          toolsetId: PUBLIC_TOOLSET_ID,
+          credentialsLevel: ToolsetCredentialsLevel.User,
+        }),
+      );
     });
 
     it('reports a cancel without opening a popup when the save was abandoned', async () => {
@@ -166,7 +220,7 @@ describe('useToolsetEditorOAuthLogin', () => {
       postOAuthResult(readFlowId(), {
         type: ToolsetOAuthResultType.Failure,
         toolsetId: TOOLSET_ID,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel: ToolsetCredentialsLevel.Global,
       });
 
       await expect(promise).resolves.toEqual({
@@ -248,11 +302,14 @@ describe('useToolsetEditorOAuthLogin', () => {
           'resource',
         ),
       ).toBe(STORED_RESOURCE);
+      expect(readRedirectState().credentialsLevel).toBe(
+        ToolsetCredentialsLevel.Global,
+      );
 
       postOAuthResult(readFlowId(), {
         type: ToolsetOAuthResultType.Success,
         toolsetId: TOOLSET_ID,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel: ToolsetCredentialsLevel.Global,
       });
 
       /* Only the resource comes back, so the typed client secret survives. */
@@ -260,6 +317,14 @@ describe('useToolsetEditorOAuthLogin', () => {
         status: ToolsetOAuthLoginStatus.Success,
         auth: { resource: STORED_RESOURCE },
       });
+      expect(waitForToolsetOAuthResult).toHaveBeenCalledWith(
+        capturedPopup,
+        expect.any(String),
+        expect.objectContaining({
+          toolsetId: TOOLSET_ID,
+          credentialsLevel: ToolsetCredentialsLevel.Global,
+        }),
+      );
     });
 
     it('authorizes without a resource when Core stored none', async () => {
@@ -310,7 +375,7 @@ describe('useToolsetEditorOAuthLogin', () => {
       postOAuthResult(readFlowId(), {
         type: ToolsetOAuthResultType.Success,
         toolsetId: TOOLSET_ID,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel: ToolsetCredentialsLevel.Global,
       });
       await expect(promise).resolves.toEqual({
         status: ToolsetOAuthLoginStatus.Success,
@@ -352,13 +417,75 @@ describe('useToolsetEditorOAuthLogin', () => {
       postOAuthResult(readFlowId(), {
         type: ToolsetOAuthResultType.Success,
         toolsetId: TOOLSET_ID,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel: ToolsetCredentialsLevel.Global,
       });
 
       await expect(promise).resolves.toEqual({
         status: ToolsetOAuthLoginStatus.Success,
         auth: registeredAuth,
       });
+    });
+
+    it('stores the resolved level and waits at it for a private toolset', async () => {
+      vi.mocked(fetchToolsetAuthSettings).mockResolvedValue({
+        ...configuredAuth(),
+        clientId: 'dcr-client-id',
+      });
+      const { promise } = runLogin(dynamicAuth());
+      await vi.waitFor(() =>
+        expect(capturedPopup?.location.href).toContain('client_id='),
+      );
+
+      expect(readRedirectState().credentialsLevel).toBe(
+        ToolsetCredentialsLevel.Global,
+      );
+
+      postOAuthResult(readFlowId(), {
+        type: ToolsetOAuthResultType.Success,
+        toolsetId: TOOLSET_ID,
+        credentialsLevel: ToolsetCredentialsLevel.Global,
+      });
+      await promise;
+      expect(waitForToolsetOAuthResult).toHaveBeenCalledWith(
+        capturedPopup,
+        expect.any(String),
+        expect.objectContaining({
+          toolsetId: TOOLSET_ID,
+          credentialsLevel: ToolsetCredentialsLevel.Global,
+        }),
+      );
+    });
+
+    it('stores and waits at the user level for a public toolset', async () => {
+      vi.mocked(fetchToolsetAuthSettings).mockResolvedValue({
+        ...configuredAuth(),
+        clientId: 'dcr-client-id',
+      });
+      const { promise } = runLogin(
+        dynamicAuth(),
+        vi.fn().mockResolvedValue(PUBLIC_TOOLSET_ID),
+      );
+      await vi.waitFor(() =>
+        expect(capturedPopup?.location.href).toContain('client_id='),
+      );
+
+      expect(readRedirectState().credentialsLevel).toBe(
+        ToolsetCredentialsLevel.User,
+      );
+
+      postOAuthResult(readFlowId(), {
+        type: ToolsetOAuthResultType.Success,
+        toolsetId: PUBLIC_TOOLSET_ID,
+        credentialsLevel: ToolsetCredentialsLevel.User,
+      });
+      await promise;
+      expect(waitForToolsetOAuthResult).toHaveBeenCalledWith(
+        capturedPopup,
+        expect.any(String),
+        expect.objectContaining({
+          credentialsLevel: ToolsetCredentialsLevel.User,
+        }),
+      );
     });
 
     it('closes the popup and reports a cancel when persisting is abandoned', async () => {
@@ -411,7 +538,7 @@ describe('useToolsetEditorOAuthLogin', () => {
       postOAuthResult(readFlowId(), {
         type: ToolsetOAuthResultType.Success,
         toolsetId: TOOLSET_ID,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel: ToolsetCredentialsLevel.Global,
       });
       await promise;
     });
@@ -429,7 +556,7 @@ describe('useToolsetEditorOAuthLogin', () => {
       postOAuthResult(readFlowId(), {
         type: ToolsetOAuthResultType.Success,
         toolsetId: TOOLSET_ID,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel: ToolsetCredentialsLevel.Global,
       });
       await promise;
     });
