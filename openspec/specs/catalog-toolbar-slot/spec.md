@@ -42,3 +42,9 @@ Lets a host replace the catalog's Browse toolbar with its own design through one
 ### Requirement: The host owns what the built-in toolbar provided
 
 With `renderToolbar` supplied, the host SHALL attach `searchInputRef` to its search input so the "Scroll to top" control can focus it (`catalog-scroll-to-top`), and SHALL provide its own layout below the phone breakpoint, because the browse-settings sheet belongs to the replaced toolbar (`catalog-mobile-browse-settings`). `CatalogPickerModal` does not use `Catalog`'s toolbar and SHALL be unaffected by this prop.
+
+#### Scenario: A host toolbar keeps the Scroll to top focus target
+
+- **GIVEN** a host that supplies `renderToolbar` and attaches `searchInputRef` to its own search input
+- **WHEN** the user activates the "Scroll to top" control
+- **THEN** focus moves to the host's search input

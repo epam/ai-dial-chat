@@ -782,6 +782,7 @@ describe('UsageHistoryService', () => {
 
     it.each([
       [403, 'forbidden'],
+      [404, 'forbidden'],
       [502, 'unavailable'],
     ])(
       'answers %s schema reads with %s and runs no query',
@@ -955,6 +956,7 @@ describe('UsageHistoryService', () => {
 
     it.each([
       [403, 'forbidden'],
+      [404, 'forbidden'],
       [502, 'unavailable'],
     ])(
       'answers a %i schema read with %s in root mode and runs no query',
@@ -1151,6 +1153,7 @@ describe('UsageHistoryService', () => {
 
     it.each([
       [403, 'forbidden'],
+      [404, 'forbidden'],
       [502, 'unavailable'],
     ])(
       'answers a %i schema read with %s in root_nested mode and runs no query',

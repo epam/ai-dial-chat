@@ -554,6 +554,16 @@ const browseSettings: Partial<BrowseSettingsSheetLabels> = {
 <Catalog items={items} titles={{ browseSettings }} />;
 ```
 
+#### Create button: plain or dropdown, icon
+
+Without `createOptions` and `createSearch` the header Create button is a plain
+button that calls `onCreateClick`, so a host that offers one entity type omits
+the options and passes only `onCreateClick` and `titles.createLabel`. The plain
+button shows a `+` icon before the label; dropdown and searchable buttons show
+none. Set `createIcon` to put an icon before the label of any variant (for
+example a `+` icon on a dropdown), or to `null` to remove the plain button's
+icon; the floating mobile button always shows its own `+`.
+
 #### Create menu sections
 
 `createOptions` may contain `DropdownItemType.Divider` and

@@ -46,3 +46,9 @@ Lets a host draw the Browse grid's cards with its own design through one render 
 ### Requirement: The host keeps `renderCard` stable
 
 Because the rows are memoized on their props, the host SHALL pass a memoized `renderCard`; a new function on every render redraws every visible card.
+
+#### Scenario: A host re-render with the same `renderCard` redraws no card
+
+- **GIVEN** a host that passes a memoized `renderCard`
+- **WHEN** the host re-renders `Catalog` without changing the items or `renderCard`
+- **THEN** the memoized rows receive equal props and no visible card is redrawn
