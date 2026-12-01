@@ -338,6 +338,31 @@ describe('buildConversationHistory', () => {
       expect(assistantMessageIndex).toBe(1);
     });
 
+    /* GitHub #10080: the earlier chat stored it; resent content still carries it. */
+    it('does not copy a legacy configuration_schema onto the new user message', () => {
+      const conv = makeConversation([
+        { role: ConversationMessageRole.User, content: 'old question' },
+        { role: ConversationMessageRole.Assistant, content: 'old answer' },
+      ]);
+      const { conversation } = buildConversationHistory(
+        CompletionMode.Edit,
+        conv,
+        'new question',
+        0,
+        {
+          configuration_value: { starter: 1 },
+          configuration_schema: { type: 'object' },
+        },
+        'gpt-4o',
+      );
+      expect(conversation.messages[0].custom_content).not.toHaveProperty(
+        'configuration_schema',
+      );
+      expect(
+        conversation.messages[0].custom_content?.configuration_value,
+      ).toEqual({ starter: 1 });
+    });
+
     it('keeps the original timestamp of the first message it replaces', () => {
       const conv = makeConversation([
         { role: ConversationMessageRole.User, content: 'old question' },
