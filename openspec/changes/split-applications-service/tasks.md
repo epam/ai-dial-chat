@@ -107,8 +107,18 @@ Baseline on `origin/development` (3619a1e82): `src/applications/tests` plus the 
 
 ## 7. Close-out
 
-- [ ] 7.1 Check the acceptance criteria in `proposal.md`: line counts of the four service files, `createApplication` and `updateApplication` at most 60 lines, 117 moved tests plus the wiring test and the builder tests, and no diff in the controller or its spec. Record the before and after line counts in the PR description.
+- [x] 7.1 Check the acceptance criteria in `proposal.md`: line counts of the four service files, `createApplication` and `updateApplication` at most 60 lines, 117 moved tests plus the wiring test and the builder tests, and no diff in the controller or its spec. Record the before and after line counts in the PR description.
 - [x] 7.2 Run `npm run validate:specs` and `openspec validate split-applications-service --strict`.
 - [x] 7.3 Run the five-axis review (`code-review-and-quality` skill) on the branch diff.
 - [ ] 7.4 Leave `npm run verify:full`, `nx build chat-api` and `npm run openapi:check` to CI on the PR. They are not reliable in this junctioned worktree. Confirm that each one is green in CI before merging.
-- [ ] 7.5 Follow-up, out of scope: open a refactoring-plan item to retarget the moved tests from the facade to `ApplicationsWriteService` and `ApplicationVersionService` directly (design, Open Questions).
+- [x] 7.5 Follow-up, out of scope: open a refactoring-plan item to retarget the moved tests from the facade to `ApplicationsWriteService` and `ApplicationVersionService` directly (design, Open Questions).
+
+## Close-out record (2026-12-01)
+
+- `applications.service.ts`: 985 → 113 lines (facade: two reads + delegation). `application-resource.service.ts` 252, `application-version.service.ts` 222, `applications-write.service.ts` 463 (target relaxed to under 500, design D10), `utils/application-body-mapping.ts` 265.
+- `createApplication` 38 lines, `updateApplication` 58.
+- Tests: the 117 moved cases keep their names, plus the wiring test and the builder tests. `src/applications` + `src/publish`: 35 files, 916 tests pass.
+- `applications.controller.ts`, its spec and `libs/chat-api-client/openapi.json`: no diff.
+- No publish file references `ApplicationsService`.
+- 7.4 stays open for CI.
+- 7.5: recorded in the local refactoring plan under B13.
