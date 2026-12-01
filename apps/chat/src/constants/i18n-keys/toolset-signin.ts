@@ -1,7 +1,6 @@
 export enum ToolsetSigninI18nKeys {
   DialogTitle = 'toolsetSignin.dialogTitle',
   DialogDescription = 'toolsetSignin.dialogDescription',
-  RowDecline = 'toolsetSignin.rowDecline',
   DeclineAll = 'toolsetSignin.declineAll',
   LogInTo = 'toolsetSignin.logInTo',
   ApiKeyLabel = 'toolsetSignin.apiKeyLabel',
