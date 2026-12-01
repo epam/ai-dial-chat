@@ -134,7 +134,7 @@ Delete the throwaway config afterwards.
 
 ## 5. Close
 
-- [ ] 5.1 Run `npm run knip -- --include files,exports,enumMembers --no-progress`
+- [x] 5.1 Run `npm run knip -- --include files,exports,enumMembers --no-progress`
       and `npm run knip:production -- --include files,exports,enumMembers --no-progress`.
       **Verify:** neither lists `apps/chat/src/utils/session-storage.ts`,
       `createToolset`, `signOutOfflineCredentials`, `TypeLabel`,
@@ -143,19 +143,19 @@ Delete the throwaway config afterwards.
       reports are unchanged and no new finding appears. Compare with the base
       counts recorded in design.md: comprehensive, 1 unused file and 18 unused
       enum members; production, 22 unused enum members.
-- [ ] 5.2 `npm run validate:specs` (no errors), `npm run validate:docs`,
+- [x] 5.2 `npm run validate:specs` (no errors), `npm run validate:docs`,
       `npm run spec:impact` (advisory, read the output),
       `openspec validate frontend-dead-code-cleanup --strict`, and
       `openspec validate offline-credentials --type spec` /
       `openspec validate scheduled-task-detail-page --type spec`. There is no
       dedicated i18n validation script in `package.json`. The typecheck and
       `validate:specs` cover key/enum consistency.
-- [ ] 5.3 Leave `npm run verify:full` to the PR's CI, and say so in the PR
+- [x] 5.3 Leave `npm run verify:full` to the PR's CI, and say so in the PR
       description, together with the junction note from 4.3.
 
 ## 6. Follow-ups (not in this change)
 
-- [ ] 6.1 Record the design.md "Open questions" in the local refactoring plan:
+- [x] 6.1 Record the design.md "Open questions" in the local refactoring plan:
       `ButtonsI18nKeys.Apply`/`Clear` against the
       `catalog-mobile-browse-settings` spec, the Knip ignore for the
       `UsageI18nKeys` mirror members, the monaco dependencies,
