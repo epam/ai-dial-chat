@@ -83,7 +83,7 @@ Helpers already shared from `libs/chat-hooks/src/files/` (all publicly exported 
 - One module per concern, each owning only its concern's state, refs, effect and callbacks.
 - Byte-identical public surface: names, types, field order and result identity behaviour.
 - The same dependency arrays and the same order of side effects inside each operation.
-- `useDialFileMutations.ts` under 120 lines, `useDialFileTransfer.ts` under 350, `useDialFileDownloads.ts` under 320, the others under 220.
+- `useDialFileMutations.ts` under 120 lines, `useDialFileTransfer.ts` under 400, `useDialFileDownloads.ts` under 320, the others under 220. The transfer target was first 350: the hook measures 379 lines after prettier, about 275 moved lines plus about 104 lines of required boilerplate (imports, the two `Pick` types, JSDoc, signature, the validator wrapper and the return), so the target is relaxed rather than reshaping `onMoveToFiles` beyond D3.
 - The spec split per concern with no lost case.
 
 **Non-Goals:**
@@ -108,7 +108,7 @@ The inventory shows four disjoint state groups: folder (S1, R5, C1, C2), downloa
 
 Each sub-hook needs part of `UseDialFileMutationsOptions`. Importing it from `useDialFileMutations.ts` would create a module cycle (the composer imports the hooks). This is the same cycle `split-use-conversation-stream` D1 removed. The two interfaces move verbatim, JSDoc included, to `dial-file-mutations.types.ts`. `useDialFileMutations.ts` re-exports them with `export type { UseDialFileMutationsOptions, UseDialFileMutationsResult } from './dial-file-mutations.types'`, so the entry points' `export *` exposes the same names.
 
-Each sub-hook declares its params as a `Pick<UseDialFileMutationsOptions, …>` and its result as a `Pick<UseDialFileMutationsResult, …>`. These types are exported from the sub-hook module because the composer imports them. They are not re-exported from any entry point, which satisfies `.claude/rules/libs.md` "Public API surface" (an exported symbol must have an importer).
+Each sub-hook declares its params as a `Pick<UseDialFileMutationsOptions, …>` and its result as a `Pick<UseDialFileMutationsResult, …>`. These types are not exported: the composer only destructures each hook's result and never names them, and `.claude/rules/libs.md` "Public API surface" forbids an export that nothing imports. The same holds for the outcome interfaces in `transfer-outcome.ts`.
 
 `createDownloadEntryId` and its counter stay module-level in `useDialFileDownloads.ts`. One module still means one counter.
 

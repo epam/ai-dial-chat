@@ -4,10 +4,7 @@ import type {
 } from '@epam/ai-dial-chat-api-client';
 import {
   ArchiveItemDtoNodeTypeEnum,
-  CopyItemDtoNodeTypeEnum,
   DeleteItemDtoNodeTypeEnum,
-  MoveItemDtoNodeTypeEnum,
-  RenameItemDtoNodeTypeEnum,
 } from '@epam/ai-dial-chat-api-client';
 import {
   type FileDownloadBatchState,
@@ -17,7 +14,6 @@ import {
   isDownloadInProgress,
 } from '@epam/ai-dial-chat-shared';
 import type {
-  DialCopiedItem,
   DialDeletedItem,
   DialFile,
   DialUploadFileItem,
@@ -28,16 +24,8 @@ import {
 } from '@epam/ai-dial-react-file-manager';
 import { NOT_ALLOWED_SYMBOLS, NotificationVariant } from '@epam/ai-dial-ui-kit';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { resolveTransferFailureReason } from '../dial-file-manager-mapping.util';
 import {
-  prepareCopyItems,
-  prepareMoveRenameItems,
-} from '../dial-file-manager-copy-move.util';
-import {
-  findFirstSuccessfulCopyMoveItem,
-  resolveTransferFailureReason,
-} from '../dial-file-manager-mapping.util';
-import {
-  formatOperationFolderName,
   getVirtualPathName,
   hasForbiddenNameSymbols,
   parseNewFolderVirtualPath,
@@ -50,7 +38,6 @@ import {
   FileNameValidationErrorReason,
   FileOperationKind,
 } from '../dial-file-manager.types';
-import type { DialFilesApi } from '../dial-files-api';
 import { DownloadDestinationType } from '../download-destination';
 import {
   createDownloadResponseError,
@@ -59,7 +46,6 @@ import {
   getDownloadPercent,
   withDownloadProgress,
 } from '../download-progress';
-import { splitFileNameExtension } from '../file-name';
 import {
   resolveDialFileApiPath,
   virtualPathToApiPath,
@@ -68,6 +54,7 @@ import type {
   UseDialFileMutationsOptions,
   UseDialFileMutationsResult,
 } from './dial-file-mutations.types';
+import { useDialFileTransfer } from './useDialFileTransfer';
 
 export type {
   UseDialFileMutationsOptions,
@@ -117,10 +104,6 @@ export const useDialFileMutations = ({
   );
   const downloadPercentFrameRef = useRef<number | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isRenaming, setIsRenaming] = useState(false);
-  const [isCopying, setIsCopying] = useState(false);
-  const [isMoving, setIsMoving] = useState(false);
-  const copyMoveAbortControllerRef = useRef<AbortController | null>(null);
 
   /*
    * The host `DialFileManager` grid shows this validation result inline
@@ -620,369 +603,27 @@ export const useDialFileMutations = ({
     ],
   );
 
-  const onRenameValidate = useCallback(
-    (value: string, item: DialFile): FileNameValidationError | null => {
-      if (!value || value.trim() === '') {
-        return { reason: FileNameValidationErrorReason.Empty };
-      }
-      /*
-       * The file manager appends the original extension to a renamed file
-       * before validating, so a file typed as `.dial_folder` arrives as
-       * `.dial_folder<ext>`; the reserved name is checked against both forms.
-       */
-      const originalExtension =
-        item.nodeType === DialFileNodeType.ITEM
-          ? splitFileNameExtension(item.name).extension
-          : '';
-      if (
-        value === RESERVED_MARKER_NAME ||
-        (originalExtension !== '' &&
-          value === `${RESERVED_MARKER_NAME}${originalExtension}`)
-      ) {
-        return { reason: FileNameValidationErrorReason.ReservedName };
-      }
-      if (hasForbiddenNameSymbols(value, forbiddenSymbolsRegExp)) {
-        return {
-          reason: FileNameValidationErrorReason.ForbiddenSymbols,
-          symbols: NOT_ALLOWED_SYMBOLS,
-        };
-      }
-      if (value.length > 255) {
-        return {
-          reason: FileNameValidationErrorReason.TooLong,
-          maxLength: 255,
-        };
-      }
-      const siblings = currentFolder?.items ?? [];
-      const lowerValue = value.toLowerCase();
-      const matched = siblings.find(
-        (s) => s.path !== item.path && s.name.toLowerCase() === lowerValue,
-      );
-      if (matched) {
-        return {
-          reason: FileNameValidationErrorReason.DuplicateName,
-          existingName: matched.name,
-        };
-      }
-      return null;
-    },
-    [forbiddenSymbolsRegExp, currentFolder],
-  );
-
-  const onCopyFiles = useCallback(
-    (copiedItems: DialCopiedItem[], destinationFolder: string) => {
-      if (copiedItems.length === 0 || isCopying || isMoving) return;
-
-      const controller = new AbortController();
-      copyMoveAbortControllerRef.current = controller;
-
-      const run = async () => {
-        setIsCopying(true);
-
-        const preparedItems = prepareCopyItems(copiedItems, bucket, rootLabel);
-        const dtos = preparedItems.map(({ dto }) => dto);
-
-        try {
-          const { results } = await filesApi.copyFiles(dtos, controller.signal);
-          const failedCount = results.filter((r) => !r.success).length;
-          const successCount = results.length - failedCount;
-
-          if (successCount > 0) {
-            const firstSuccessfulItem = findFirstSuccessfulCopyMoveItem(
-              preparedItems,
-              results,
-            );
-
-            /* The Duplicate action is a copy into each item's own folder. */
-            const isDuplicate = dtos.every(
-              (dto) =>
-                getParentFolderPath(dto.sourcePath) ===
-                getParentFolderPath(dto.destinationPath),
-            );
-            let kind: FileOperationKind;
-            if (isDuplicate) {
-              kind =
-                successCount === 1
-                  ? FileOperationKind.FileDuplicated
-                  : FileOperationKind.FilesDuplicated;
-            } else {
-              kind =
-                successCount === 1
-                  ? FileOperationKind.FileCopied
-                  : FileOperationKind.FilesCopied;
-            }
-
-            onOperationSuccess?.({
-              kind,
-              name: firstSuccessfulItem?.destinationName,
-              count: successCount,
-              isFolder:
-                firstSuccessfulItem?.dto.nodeType ===
-                CopyItemDtoNodeTypeEnum.Folder,
-              destinationFolderName: formatOperationFolderName(
-                destinationFolder,
-                rootLabel,
-              ),
-            });
-          }
-
-          if (failedCount > 0 && failedCount < results.length) {
-            onNotification?.({
-              variant: NotificationVariant.Error,
-              reason: FileManagerNotificationReason.CopyPartiallyFailed,
-              count: failedCount,
-            });
-          } else if (failedCount === results.length) {
-            onNotification?.({
-              variant: NotificationVariant.Error,
-              reason: FileManagerNotificationReason.CopyFailed,
-            });
-          }
-        } catch {
-          if (!controller.signal.aborted) {
-            onNotification?.({
-              variant: NotificationVariant.Error,
-              reason: FileManagerNotificationReason.CopyFailed,
-            });
-          }
-        } finally {
-          const affectedKeys = new Set(
-            dtos.flatMap((dto) => [
-              getParentFolderPath(dto.sourcePath),
-              getParentFolderPath(dto.destinationPath),
-            ]),
-          );
-
-          invalidateFolders([...affectedKeys]);
-          bumpRetry();
-          setIsCopying(false);
-          copyMoveAbortControllerRef.current = null;
-        }
-      };
-
-      void run();
-    },
-    [
-      bucket,
-      rootLabel,
-      onNotification,
-      onOperationSuccess,
-      filesApi,
-      isCopying,
-      isMoving,
-      invalidateFolders,
-      bumpRetry,
-    ],
-  );
-
-  const cancelCopyMove = useCallback(() => {
-    copyMoveAbortControllerRef.current?.abort();
-  }, []);
-
-  const onMoveToFiles = useCallback(
-    (
-      copiedItems: DialCopiedItem[],
-      _sourceFolder: string,
-      destinationFolder: string,
-    ) => {
-      if (copiedItems.length === 0 || isCopying || isMoving || isRenaming) {
-        return;
-      }
-
-      const { renameDtos, preparedMoveItems } = prepareMoveRenameItems(
-        copiedItems,
-        bucket,
-        rootLabel,
-      );
-      const moveDtos = preparedMoveItems.map(({ dto }) => dto);
-
-      const controller = new AbortController();
-      if (moveDtos.length > 0) {
-        copyMoveAbortControllerRef.current = controller;
-      }
-
-      const run = async () => {
-        if (renameDtos.length > 0) setIsRenaming(true);
-        if (moveDtos.length > 0) setIsMoving(true);
-
-        const runRename = async (): Promise<{
-          results: Awaited<ReturnType<DialFilesApi['renameFiles']>>['results'];
-          threw: boolean;
-        }> => {
-          if (renameDtos.length === 0) return { results: [], threw: false };
-          try {
-            const { results } = await filesApi.renameFiles(renameDtos);
-            return { results, threw: false };
-          } catch {
-            return { results: [], threw: true };
-          }
-        };
-
-        const runMove = async (): Promise<{
-          results: Awaited<ReturnType<DialFilesApi['moveFiles']>>['results'];
-          threw: boolean;
-          aborted: boolean;
-        }> => {
-          if (moveDtos.length === 0) {
-            return { results: [], threw: false, aborted: false };
-          }
-          try {
-            const { results } = await filesApi.moveFiles(
-              moveDtos,
-              controller.signal,
-            );
-            return { results, threw: false, aborted: false };
-          } catch {
-            return {
-              results: [],
-              threw: true,
-              aborted: controller.signal.aborted,
-            };
-          }
-        };
-
-        const [renameOutcome, moveOutcome] = await Promise.all([
-          runRename(),
-          runMove(),
-        ]);
-
-        const renameFailedCount = renameOutcome.threw
-          ? renameDtos.length
-          : renameOutcome.results.filter((r) => !r.success).length;
-        const moveWasAborted = moveOutcome.threw && moveOutcome.aborted;
-        const moveTotal = moveWasAborted ? 0 : moveDtos.length;
-        let moveFailedCount: number;
-        if (moveWasAborted) {
-          moveFailedCount = 0;
-        } else if (moveOutcome.threw) {
-          moveFailedCount = moveDtos.length;
-        } else {
-          moveFailedCount = moveOutcome.results.filter(
-            (r) => !r.success,
-          ).length;
-        }
-        const moveSuccessCount = moveOutcome.threw
-          ? 0
-          : moveOutcome.results.filter((r) => r.success).length;
-
-        const totalCount = renameDtos.length + moveTotal;
-        const totalFailed = renameFailedCount + moveFailedCount;
-        const useMoveCopy = moveFailedCount > 0;
-
-        if (moveSuccessCount > 0) {
-          const firstSuccessfulItem = findFirstSuccessfulCopyMoveItem(
-            preparedMoveItems,
-            moveOutcome.results,
-          );
-
-          onOperationSuccess?.({
-            kind:
-              moveSuccessCount === 1
-                ? FileOperationKind.FileMoved
-                : FileOperationKind.FilesMoved,
-            name: firstSuccessfulItem?.destinationName,
-            count: moveSuccessCount,
-            isFolder:
-              firstSuccessfulItem?.dto.nodeType ===
-              MoveItemDtoNodeTypeEnum.Folder,
-            destinationFolderName: formatOperationFolderName(
-              destinationFolder,
-              rootLabel,
-            ),
-          });
-        }
-
-        /*
-         * Renaming from the grid is always a single item, so a fully successful
-         * single rename is confirmed by name. A multi-item rename batch — which
-         * the UI cannot produce today — stays silent rather than claiming a name
-         * that only covers part of the batch.
-         */
-        if (renameDtos.length === 1 && renameFailedCount === 0) {
-          const [renamedDto] = renameDtos;
-          onOperationSuccess?.({
-            kind: FileOperationKind.FileRenamed,
-            name: getVirtualPathName(
-              renamedDto.destinationPath,
-              renamedDto.destinationPath,
-            ),
-            isFolder: renamedDto.nodeType === RenameItemDtoNodeTypeEnum.Folder,
-          });
-        }
-
-        if (totalFailed > 0) {
-          if (totalFailed === totalCount) {
-            onNotification?.({
-              variant: NotificationVariant.Error,
-              reason: useMoveCopy
-                ? FileManagerNotificationReason.MoveFailed
-                : FileManagerNotificationReason.RenameFailed,
-            });
-          } else {
-            onNotification?.({
-              variant: NotificationVariant.Error,
-              reason: useMoveCopy
-                ? FileManagerNotificationReason.MovePartiallyFailed
-                : FileManagerNotificationReason.RenamePartiallyFailed,
-              count: totalFailed,
-            });
-          }
-        }
-
-        // Navigate away if the current folder was renamed successfully.
-        const renamedFolderDto = renameDtos.find(
-          (dto) =>
-            dto.nodeType === RenameItemDtoNodeTypeEnum.Folder &&
-            renameOutcome.results.some(
-              (result) =>
-                result.success && result.sourcePath === dto.sourcePath,
-            ),
-        );
-        if (renamedFolderDto != null) {
-          const srcPrefix = renamedFolderDto.sourcePath.endsWith('/')
-            ? renamedFolderDto.sourcePath
-            : `${renamedFolderDto.sourcePath}/`;
-          if (folderPath === srcPrefix || folderPath.startsWith(srcPrefix)) {
-            const destPrefix = renamedFolderDto.destinationPath.endsWith('/')
-              ? renamedFolderDto.destinationPath
-              : `${renamedFolderDto.destinationPath}/`;
-            setFolderPath(folderPath.replace(srcPrefix, destPrefix));
-          }
-        }
-
-        const affectedKeys = new Set(
-          [...renameDtos, ...moveDtos].flatMap((dto) => [
-            getParentFolderPath(dto.sourcePath),
-            getParentFolderPath(dto.destinationPath),
-          ]),
-        );
-
-        invalidateFolders([...affectedKeys]);
-        bumpRetry();
-        setIsRenaming(false);
-        setIsMoving(false);
-        if (moveDtos.length > 0) {
-          copyMoveAbortControllerRef.current = null;
-        }
-      };
-
-      void run();
-    },
-    [
-      bucket,
-      rootLabel,
-      folderPath,
-      onOperationSuccess,
-      onNotification,
-      filesApi,
-      isCopying,
-      isMoving,
-      isRenaming,
-      invalidateFolders,
-      bumpRetry,
-      setFolderPath,
-    ],
-  );
+  const {
+    isRenaming,
+    isCopying,
+    isMoving,
+    onRenameValidate,
+    onMoveToFiles,
+    onCopyFiles,
+    cancelCopyMove,
+  } = useDialFileTransfer({
+    filesApi,
+    bucket,
+    rootLabel,
+    folderPath,
+    currentFolder,
+    invalidateFolders,
+    bumpRetry,
+    setFolderPath,
+    onNotification,
+    onOperationSuccess,
+    forbiddenSymbolsRegExp,
+  });
 
   return {
     isCreatingFolder,
