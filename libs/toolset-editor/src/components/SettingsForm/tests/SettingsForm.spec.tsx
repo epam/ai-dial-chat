@@ -221,6 +221,16 @@ describe('SettingsForm', () => {
     });
   });
 
+  describe('SettingsForm — API key optional', () => {
+    it('passes isApiKeyOptional through to the auth section', () => {
+      renderSettings({ isApiKeyOptional: true });
+
+      expect(authSectionSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ isApiKeyOptional: true }),
+      );
+    });
+  });
+
   describe('SettingsForm — endpoint field', () => {
     it('renders the endpoint error message when errors.endpoint is provided', () => {
       renderSettings({ errors: { endpoint: 'Endpoint is required' } });
@@ -287,6 +297,25 @@ describe('SettingsForm', () => {
       expect(
         await screen.findByPlaceholderText('Add tools, comma separated'),
       ).toBeTruthy();
+    });
+
+    it('does not fetch tool names for an existing logged-out API-key toolset without a key', () => {
+      const listToolNames = vi.fn().mockResolvedValue(['echo']);
+      renderSettings({
+        form: makeForm({
+          auth: {
+            authenticationType: ToolsetAuthTypes.ApiKey,
+            withLogin: WithLogin.WithLogin,
+            isLoggedIn: false,
+            keyHeader: 'X-API-Key',
+            apiKey: '',
+          },
+        }),
+        isApiKeyOptional: true,
+        listToolNames,
+      });
+
+      expect(listToolNames).not.toHaveBeenCalled();
     });
 
     it('does not fetch tool names before the toolset is persisted', () => {

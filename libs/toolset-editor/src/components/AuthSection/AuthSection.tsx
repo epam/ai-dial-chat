@@ -71,6 +71,7 @@ export const AuthSection: FC<AuthSectionProps> = ({
   authActions,
   onOAuthLogin,
   resolveCredentialsLevel,
+  isApiKeyOptional = false,
   onNotifySuccess,
   onNotifyError,
   onAuthChange,
@@ -469,7 +470,7 @@ export const AuthSection: FC<AuthSectionProps> = ({
             onChange={(value) => onAuthChange({ apiKey: value ?? '' })}
             labelProps={{
               label: labels?.apiKeyLabel ?? 'API key',
-              required: true,
+              required: !isApiKeyOptional,
             }}
             placeholder={labels?.apiKeyPlaceholder ?? 'Enter API key'}
             showPasswordLabel={labels?.showApiKeyLabel ?? 'Show API key'}

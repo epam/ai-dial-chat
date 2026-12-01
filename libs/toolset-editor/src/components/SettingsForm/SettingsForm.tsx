@@ -25,6 +25,7 @@ export const SettingsForm: FC<SettingsFormProps> = ({
   authActions,
   onOAuthLogin,
   resolveCredentialsLevel,
+  isApiKeyOptional,
   onNotifySuccess,
   onNotifyError,
   onChange,
@@ -171,6 +172,7 @@ export const SettingsForm: FC<SettingsFormProps> = ({
         authActions={authActions}
         onOAuthLogin={onOAuthLogin}
         resolveCredentialsLevel={resolveCredentialsLevel}
+        isApiKeyOptional={isApiKeyOptional}
         onNotifySuccess={onNotifySuccess}
         onNotifyError={onNotifyError}
         onAuthChange={onAuthChange}

@@ -60,7 +60,10 @@ import '@epam/ai-dial-toolset-editor/styles.css';
 ### `ToolsetEditor`
 
 ```tsx
-import { ToolsetAuthTypes } from '@epam/ai-dial-chat-hooks';
+import {
+  ToolsetAuthTypes,
+  ToolsetCredentialsLevel,
+} from '@epam/ai-dial-chat-hooks';
 import {
   getDefaultToolsetForm,
   ToolsetEditor,
@@ -82,6 +85,12 @@ const ToolsetEditorPage = () => {
     fetchAuthSettings: (toolsetId) => api.fetchToolsetAuthSettings(toolsetId),
   };
 
+  // The host's rule for the level a toolset's credentials live at.
+  const resolveCredentialsLevel = (toolsetId: string) =>
+    isPublicToolset(toolsetId)
+      ? ToolsetCredentialsLevel.User
+      : ToolsetCredentialsLevel.Global;
+
   if (!initialForm) return <Loading />;
 
   return (
@@ -97,9 +106,13 @@ const ToolsetEditorPage = () => {
       }}
       onPostSaveLogin={async (toolsetId, auth) => {
         if (auth.authenticationType === ToolsetAuthTypes.ApiKey) {
-          await api.loginToolset(toolsetId, buildLoginBody(auth));
+          await api.loginToolset(toolsetId, {
+            ...buildLoginBody(auth),
+            credentialsLevel: resolveCredentialsLevel(toolsetId),
+          });
         }
       }}
+      resolveCredentialsLevel={resolveCredentialsLevel}
       onToolsetsChanged={() => refetchToolsets()}
       onSaveSuccess={(form) => toast(`${form.name} saved`)}
       onSaveComplete={() => navigate(returnUrl)}
@@ -133,12 +146,37 @@ once the data has arrived. Create mode passes `toolsetId=""`; the editor then
 owns the draft id returned by the first `onPersist` and uses it for the
 auth flows, the allowed-tools fetch, and the Connect section.
 
+The optional `resolveCredentialsLevel(toolsetId)` maps a persisted toolset id
+to the `ToolsetCredentialsLevel` that the Log In and Log Out requests carry in
+`credentialsLevel`. It is called with the persisted id the action acts on: the
+id `onPersist` returned for Log In (so a toolset created by that Log In is
+resolved by its new id), the editor's current persisted id for Log Out. The
+rule that picks the level stays in the host; the editor never reads the id.
+When omitted, both requests use `ToolsetCredentialsLevel.User`. The host
+applies the same level to `onPostSaveLogin` and to the OAuth flow it runs
+through `onOAuthLogin`; the editor does not set either.
+
+**API key on save.** An existing toolset that was last saved as API key with
+login and is still API key with login can be saved without an API key: Save
+stays enabled, the API-key-required error is not raised, and the key field is
+not marked required. The key header stays required. In that case, when no key
+is typed, the editor saves the configuration and does not call
+`onPostSaveLogin`, so the toolset stays logged out until the user logs in.
+When a key is typed, `onPostSaveLogin` runs as before. The relaxation does not
+apply to a toolset being created (including one created by a Log In persist in
+the same session), nor to an existing toolset being switched to API key with
+login from OAuth, no authentication or API key without login: those still need
+the key. Log In and the allowed-tools list keep requiring a typed key or a
+logged-in state.
+
 `onPersist` returns the persisted toolset id, or `null` when the request
 failed (the host surfaces its own failure notification — the editor stays
 open with the user's input). Save ordering is: `onPersist` →
 `onToolsetsChanged` → `onSaveSuccess` → `onPostSaveLogin` →
 `onSaveComplete`; a rejected `onPostSaveLogin` shows a login-failure error
-and does not navigate. The Log In flow persists unsaved changes first
+and does not navigate. The login step is skipped, and `onSaveComplete` still
+runs, when the auth is API key with login and no key was typed (see "API key
+on save" below). The Log In flow persists unsaved changes first
 (`buildMcpUrl`'s and every subsequent call in that attempt use the id the
 persist resolved) and skips the request entirely when the form is unchanged
 since the last persist. The third `onPersist` argument,
@@ -292,8 +330,14 @@ OAuth-with-config toolset stays saveable without retyping it.
 ```ts
 import { isToolsetFormValid } from '@epam/ai-dial-toolset-editor';
 
-isToolsetFormValid(form, isEditMode);
+isToolsetFormValid(form, isEditMode, savedAuth);
 ```
+
+`savedAuth` is optional and is the auth the toolset was last saved with. When
+it is given, an existing (`isEditMode`) API-key-with-login toolset that is
+still API key with login is valid without an API key (the key header is still
+required). Without `savedAuth` the function behaves as if the key were always
+required for API key with login.
 
 Returns whether the whole editor form can be saved (name/version via
 `builder-form`'s shared validation, endpoint URL, and auth block).

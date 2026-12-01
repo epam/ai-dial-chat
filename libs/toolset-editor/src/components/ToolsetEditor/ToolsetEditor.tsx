@@ -29,6 +29,8 @@ import type {
 import { ToolsetPersistReason } from '../../models/toolset-form';
 import {
   getToolsetMetadataValidationOptions,
+  isApiKeyOptionalOnSave,
+  isApiKeyWithLogin,
   isToolsetFormValid,
   isValidEndpointUrl,
   isValidOAuthResource,
@@ -148,9 +150,17 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
     () => JSON.stringify(form) !== JSON.stringify(baselineForm),
     [form, baselineForm],
   );
+
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
+
+  const savedAuth = baselineForm.auth;
+  const isApiKeyOptional = isApiKeyOptionalOnSave(
+    form.auth,
+    isEditMode,
+    savedAuth,
+  );
 
   const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState<ToolsetFormErrors>({});
@@ -306,7 +316,8 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
           }
           if (
             data.auth.withLogin === WithLogin.WithLogin &&
-            !data.auth.apiKey?.trim()
+            !data.auth.apiKey?.trim() &&
+            !isApiKeyOptionalOnSave(data.auth, isEditMode, savedAuth)
           ) {
             nextErrors.apiKey =
               validationLabels?.apiKeyRequired ?? 'API key is required';
@@ -350,7 +361,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
       }
       return nextErrors;
     },
-    [labels, isEditMode],
+    [labels, isEditMode, savedAuth],
   );
 
   const handleSave = useCallback(async () => {
@@ -380,6 +391,10 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
        * the user created it.
        */
       onSaveSuccess(form);
+      if (isApiKeyWithLogin(form.auth) && !form.auth.apiKey?.trim()) {
+        onSaveComplete();
+        return;
+      }
       try {
         await onPostSaveLogin(id, form.auth);
         onSaveComplete();
@@ -441,8 +456,8 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
   );
 
   const isSaveDisabled = useMemo(
-    () => !isToolsetFormValid(form, isEditMode),
-    [form, isEditMode],
+    () => !isToolsetFormValid(form, isEditMode, savedAuth),
+    [form, isEditMode, savedAuth],
   );
 
   const visibleErrors = useMemo(() => {
@@ -552,6 +567,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
           authActions={authActions}
           onOAuthLogin={onOAuthLogin}
           resolveCredentialsLevel={resolveCredentialsLevel}
+          isApiKeyOptional={isApiKeyOptional}
           onNotifySuccess={onNotifySuccess}
           onNotifyError={onNotifyError}
           onChange={handleChange}

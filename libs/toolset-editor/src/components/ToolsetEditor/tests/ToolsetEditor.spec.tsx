@@ -140,6 +140,7 @@ vi.mock('../../SettingsForm/SettingsForm', () => ({
       authorizationEndpoint?: string;
       tokenEndpoint?: string;
       resource?: string;
+      apiKey?: string;
     };
     isSaving?: boolean;
     toolsetId?: string;
@@ -175,6 +176,32 @@ vi.mock('../../SettingsForm/SettingsForm', () => ({
           <p className="field-error">{errors.tokenEndpoint}</p>
         )}
         {errors?.resource && <p className="field-error">{errors.resource}</p>}
+        {errors?.apiKey && <p className="field-error">{errors.apiKey}</p>}
+        <button
+          type="button"
+          onClick={() => onAuthChange({ apiKey: '', isLoggedIn: false })}
+        >
+          clear-api-key
+        </button>
+        <button
+          type="button"
+          onClick={() => onAuthChange({ apiKey: 'secret' })}
+        >
+          type-api-key
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            onAuthChange({
+              authenticationType: ToolsetAuthTypes.ApiKey,
+              withLogin: WithLogin.WithLogin,
+              keyHeader: 'X-API-Key',
+              apiKey: '',
+            })
+          }
+        >
+          switch-to-api-key-login
+        </button>
         <label>
           resource
           <input
@@ -1030,6 +1057,157 @@ describe('ToolsetEditor — dirty state', () => {
 
     await waitFor(() => expect(onPersist).toHaveBeenCalledOnce());
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+});
+
+describe('ToolsetEditor — API key optional on save', () => {
+  const user = userEvent.setup({ delay: null });
+
+  const savedApiKeyForm = (overrides?: Partial<ToolsetFormData>) =>
+    makeForm({
+      endpoint: 'https://example.com/mcp',
+      auth: {
+        authenticationType: ToolsetAuthTypes.ApiKey,
+        withLogin: WithLogin.WithLogin,
+        isLoggedIn: false,
+        keyHeader: 'X-API-Key',
+      },
+      ...overrides,
+    });
+
+  const renderExisting = (initialForm: ToolsetFormData) =>
+    renderEditor({ initialForm, toolsetId: EDIT_TOOLSET_ID });
+
+  const getSave = () =>
+    screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    onPersist.mockResolvedValue(EDIT_TOOLSET_ID);
+    onPostSaveLogin.mockResolvedValue(undefined);
+    onToolsetsChanged.mockResolvedValue(undefined);
+  });
+
+  it('enables Save and shows no API key error for an existing API-key-with-login toolset without a key', () => {
+    renderExisting(savedApiKeyForm());
+
+    expect(getSave().disabled).toBe(false);
+    expect(fieldErrors()).not.toContain('API key is required');
+  });
+
+  it('skips the post-save login and completes the save when no key was typed', async () => {
+    renderExisting(savedApiKeyForm());
+
+    await user.click(getSave());
+
+    await waitFor(() => expect(onSaveComplete).toHaveBeenCalledOnce());
+    expect(onPersist).toHaveBeenCalledOnce();
+    expect(onPostSaveLogin).not.toHaveBeenCalled();
+  });
+
+  it('runs the post-save login with the typed key', async () => {
+    renderExisting(savedApiKeyForm());
+
+    await user.click(
+      await screen.findByRole('button', { name: 'type-api-key' }),
+    );
+    await user.click(getSave());
+
+    await waitFor(() =>
+      expect(onPostSaveLogin).toHaveBeenCalledWith(
+        EDIT_TOOLSET_ID,
+        expect.objectContaining({ apiKey: 'secret' }),
+      ),
+    );
+    expect(onSaveComplete).toHaveBeenCalledOnce();
+  });
+
+  it('keeps Save disabled when an existing OAuth toolset is switched to API-key login without a key', async () => {
+    renderExisting(
+      makeForm({
+        endpoint: 'https://example.com/mcp',
+        auth: {
+          authenticationType: ToolsetAuthTypes.OAuth,
+          withLogin: WithLogin.WithLogin,
+          isLoggedIn: false,
+        },
+      }),
+    );
+    expect(getSave().disabled).toBe(false);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'switch-to-api-key-login' }),
+    );
+
+    await waitFor(() => expect(getSave().disabled).toBe(true));
+  });
+
+  it('keeps Save disabled when an existing toolset without authentication is switched to API-key login without a key', async () => {
+    renderExisting(makeForm({ endpoint: 'https://example.com/mcp' }));
+
+    await user.click(
+      await screen.findByRole('button', { name: 'switch-to-api-key-login' }),
+    );
+
+    await waitFor(() => expect(getSave().disabled).toBe(true));
+  });
+
+  it('keeps Save disabled when an existing API-key-without-login toolset is switched to API-key login without a key', async () => {
+    renderExisting(
+      makeForm({
+        endpoint: 'https://example.com/mcp',
+        auth: {
+          authenticationType: ToolsetAuthTypes.ApiKey,
+          withLogin: WithLogin.WithoutLogin,
+          isLoggedIn: false,
+          keyHeader: 'X-API-Key',
+        },
+      }),
+    );
+    expect(getSave().disabled).toBe(false);
+
+    await user.click(
+      await screen.findByRole('button', { name: 'switch-to-api-key-login' }),
+    );
+
+    await waitFor(() => expect(getSave().disabled).toBe(true));
+  });
+
+  it('keeps the create-mode rule for a toolset created by a Log In persist and then logged out', async () => {
+    onPersist.mockResolvedValue(NEW_TOOLSET_ID);
+    renderEditor();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'fill-api-key-toolset' }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'invoke-ensure-saved' }),
+    );
+    await screen.findByText(`ensure-saved-result-${NEW_TOOLSET_ID}`);
+    await user.click(screen.getByRole('button', { name: 'clear-api-key' }));
+
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true),
+    );
+  });
+
+  it('still requires the key for a toolset being created', async () => {
+    renderEditor();
+
+    await user.click(
+      await screen.findByRole('button', { name: 'fill-api-key-toolset' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'clear-api-key' }));
+
+    await waitFor(() =>
+      expect(
+        (screen.getByRole('button', { name: 'Create' }) as HTMLButtonElement)
+          .disabled,
+      ).toBe(true),
+    );
   });
 });
 

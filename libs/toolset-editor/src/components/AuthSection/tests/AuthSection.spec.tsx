@@ -929,6 +929,35 @@ describe('AuthSection', () => {
     });
   });
 
+  describe('API key field', () => {
+    const apiKeyLabelText = (): string =>
+      (screen.getByLabelText(/^API key/) as HTMLInputElement).labels?.[0]
+        ?.textContent ?? '';
+
+    it('marks the API key field as required by default', () => {
+      renderSection({ auth: apiKeyAuth() });
+      expect(apiKeyLabelText()).toContain('(required)');
+    });
+
+    it('does not mark the API key field as required when the key is optional', () => {
+      renderSection({ auth: apiKeyAuth(), isApiKeyOptional: true });
+      expect(apiKeyLabelText()).not.toContain('(required)');
+    });
+
+    it('keeps Log in disabled without a key for an existing logged-out toolset even when the key is optional', async () => {
+      renderSection({
+        auth: { ...apiKeyAuth(), apiKey: '' },
+        isApiKeyOptional: true,
+      });
+      const btn = screen.getByRole('button', {
+        name: 'Log in',
+      }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(true);
+      await user.click(btn);
+      expect(authActions.login).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Logout', () => {
     it('calls logout, shows a success notification, and closes the confirm dialog', async () => {
       authActions.logout.mockResolvedValue(undefined);

@@ -99,6 +99,12 @@ export interface SettingsFormProps {
    * `ToolsetCredentialsLevel.User`.
    */
   resolveCredentialsLevel?: (toolsetId: string) => ToolsetCredentialsLevel;
+  /**
+   * Whether the API key may stay empty: an existing toolset saved as API key
+   * with login that is still API key with login. Only the field's required
+   * marker follows it; Log In still needs a key. Defaults to `false`.
+   */
+  isApiKeyOptional?: boolean;
   /** Shows a success notification with the given message. */
   onNotifySuccess: (message: string) => void;
   /** Shows an error notification with the given message and optional trace id. */
