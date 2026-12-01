@@ -254,40 +254,6 @@ describe('useConversationHandlers', () => {
       },
     );
 
-    it('leaves a legacy configuration_schema out of the request but keeps it on the message', () => {
-      const storedCustomContent = {
-        configuration_value: { starter: 1 },
-        configuration_schema: { type: 'object' },
-      };
-      const conversation = makeConversation({
-        messages: [
-          {
-            role: 'user' as never,
-            content: 'hi',
-            timestamp: 't',
-            custom_content: storedCustomContent as never,
-          },
-          { role: 'assistant' as never, content: 'old', timestamp: 't' },
-        ],
-      });
-      const { result } = renderHook(() => useHarness({ conversation }));
-
-      act(() => result.current.handlers.handleRegenerateMessage(1));
-
-      expect(result.current.startStream).toHaveBeenCalledWith(
-        conversation.id,
-        'hi',
-        1,
-        'selected-model',
-        { configuration_value: { starter: 1 } },
-        expect.any(String),
-        'regenerate',
-      );
-      expect(result.current.conversation?.messages[0].custom_content).toEqual(
-        storedCustomContent,
-      );
-    });
-
     it('does nothing while streaming', () => {
       const conversation = makeConversation({
         messages: [
@@ -757,37 +723,6 @@ describe('useConversationHandlers', () => {
         );
       },
     );
-
-    it('leaves a legacy configuration_schema out of the edit request', async () => {
-      const conversation = editableConversation();
-      conversation.messages[0].custom_content = {
-        ...conversation.messages[0].custom_content,
-        configuration_schema: { type: 'object' },
-      } as never;
-      const { result } = renderHook(() => useHarness({ conversation }));
-
-      await act(() =>
-        result.current.handlers.handleEditMessage(
-          0,
-          'Edited question',
-          [{ id: 'files/bucket/kept.pdf', name: 'kept.pdf' } as never],
-          [],
-        ),
-      );
-
-      expect(result.current.startStream).toHaveBeenCalledWith(
-        conversation.id,
-        'Edited question',
-        1,
-        'selected-model',
-        {
-          configuration_value: { deep_research: true },
-          attachments: [expect.objectContaining({ title: 'kept.pdf' })],
-        },
-        expect.any(String),
-        'edit',
-      );
-    });
 
     it('forwards an active tool configuration when the edited message had no custom_content', async () => {
       const conversation = makeConversation({

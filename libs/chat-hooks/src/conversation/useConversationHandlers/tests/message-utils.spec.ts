@@ -13,7 +13,6 @@ import {
   isAnswerIncomplete,
   isMessageChanged,
   shouldRerunGenerationOnEdit,
-  toCompletionCustomContent,
   withToolConfiguration,
 } from '../message-utils';
 
@@ -142,43 +141,6 @@ describe('withToolConfiguration', () => {
     expect(withToolConfiguration(undefined, { web: true })).toEqual({
       configuration_value: { web: true },
     });
-  });
-});
-
-describe('toCompletionCustomContent', () => {
-  it('keeps the fields a completion request carries', () => {
-    const customContent = {
-      attachments: [{ title: 'a.pdf', url: 'files/bucket/a.pdf' }],
-      configuration_value: { starter: 1 },
-      form_value: { field: 'value' },
-      state: { step: 2 },
-      skills: [{ url: 'skills/bucket/skill' }],
-    } as MessageCustomContent;
-
-    expect(toCompletionCustomContent(customContent)).toEqual(customContent);
-  });
-
-  it('drops a legacy configuration_schema and the assistant-only fields', () => {
-    const customContent = {
-      configuration_value: { starter: 1 },
-      configuration_schema: { type: 'object' },
-      stages: [],
-      annotations: [],
-      form_schema: { type: 'object' },
-    } as MessageCustomContent;
-
-    expect(toCompletionCustomContent(customContent)).toEqual({
-      configuration_value: { starter: 1 },
-    });
-  });
-
-  it('returns undefined when nothing the request carries is left', () => {
-    expect(toCompletionCustomContent(undefined)).toBeUndefined();
-    expect(
-      toCompletionCustomContent({
-        configuration_schema: { type: 'object' },
-      } as MessageCustomContent),
-    ).toBeUndefined();
   });
 });
 

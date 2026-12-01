@@ -30,7 +30,6 @@ import { createMessagePair } from './message-factory';
 import {
   hasActiveToolConfig,
   shouldRerunGenerationOnEdit,
-  toCompletionCustomContent,
   withToolConfiguration,
 } from './message-utils';
 import { getStarterDisplayText, getStarterSubmitText } from './starter-option';
@@ -280,7 +279,7 @@ export const useConversationHandlers = ({
         userMsg.content,
         messageIndex,
         modelId,
-        toCompletionCustomContent(customContent),
+        customContent,
         generateUUID(),
         CompletionMode.Regenerate,
       );
@@ -638,7 +637,7 @@ export const useConversationHandlers = ({
         text,
         updatedMessages.length - 1,
         modelId,
-        toCompletionCustomContent(updatedCustomContent),
+        updatedCustomContent,
         generateUUID(),
         CompletionMode.Edit,
       );

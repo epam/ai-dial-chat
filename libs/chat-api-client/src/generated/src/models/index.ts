@@ -2677,7 +2677,7 @@ export interface ConversationMessageCustomContentDto {
    */
   configurationValue?: object;
   /**
-   * JSON schema the `configuration_value` was submitted against, as the earlier DIAL Chat stored it on user messages. Accepted so a conversation holding such messages can be saved and resubmitted; a completion request does not copy it onto the user message it creates.
+   * Legacy field: the JSON schema `configuration_value` was submitted against, which the earlier DIAL Chat stored on user messages. Conversation reads return it as stored. A completion request accepts it and does not copy it onto the user message it creates; creating a conversation stores it on the first message as given.
    * @type {object}
    * @memberof ConversationMessageCustomContentDto
    */
@@ -6924,7 +6924,7 @@ export interface MessageCustomContentDto {
    */
   configurationValue?: object;
   /**
-   * JSON schema the `configuration_value` was submitted against, as the earlier DIAL Chat stored it on user messages. Accepted so a conversation holding such messages can be saved and resubmitted; a completion request does not copy it onto the user message it creates.
+   * Legacy field: the JSON schema `configuration_value` was submitted against, which the earlier DIAL Chat stored on user messages. Conversation reads return it as stored. A completion request accepts it and does not copy it onto the user message it creates; creating a conversation stores it on the first message as given.
    * @type {object}
    * @memberof MessageCustomContentDto
    */
