@@ -111,15 +111,15 @@ Delete the throwaway config afterwards.
 
 ## 4. publish-panel internal helper — `chore(publish-panel)`
 
-- [ ] 4.1 Remove `getRootTokenKeys` and its JSDoc from
+- [x] 4.1 Remove `getRootTokenKeys` and its JSDoc from
       `libs/publish-panel/src/utils/folder-destination.ts`. Keep `toRootToken`,
       because the other helpers use it, and do not change its `export` (that is
       file-local cleanup, out of scope). Leave `src/index.ts`, `README.md` and
       `package.json` unchanged, because the public API is unchanged.
-- [ ] 4.2 Architecture guard: the diff only deletes code, and adds no import,
+- [x] 4.2 Architecture guard: the diff only deletes code, and adds no import,
       host knowledge (`/api` paths, generated client, app context, storage,
       env, routing) or user-visible string to the lib.
-- [ ] 4.3 Verification:
+- [x] 4.3 Verification:
       - `git grep -nw getRootTokenKeys` is empty.
       - `cd C:/tmp/f21/libs/publish-panel && npx vitest run src/utils/tests/folder-destination.spec.ts src/components/SaveToFolderPanel`
         passes.
@@ -129,7 +129,7 @@ Delete the throwaway config afterwards.
         `@epam/ai-dial-publish-panel` through the `node_modules` junction to the
         main checkout, so only CI runs the app specs against this edit.
         `apps/chat` never imported the removed helper.
-- [ ] 4.4 Commit: `chore(publish-panel): remove the unused getRootTokenKeys helper`,
+- [x] 4.4 Commit: `chore(publish-panel): remove the unused getRootTokenKeys helper`,
       with that one path.
 
 ## 5. Close
