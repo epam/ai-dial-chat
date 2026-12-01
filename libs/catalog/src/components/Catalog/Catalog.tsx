@@ -601,8 +601,7 @@ export const Catalog: FC<CatalogProps> = ({
    * "+" pinned to the bottom of the catalog, as on other mobile screens. */
   const isFloatingCreateVisible = isCreateButtonVisible && isPhone;
 
-  /* State, not a ref: the scroll body mounts only after loading, and the
-     scroll-to-top hook must subscribe to it once it exists. */
+  /* State lets the scroll-to-top hook subscribe once the scroll body element exists. */
   const [scrollBody, setScrollBody] = useState<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const listViewRef = useRef<ListViewHandle>(null);

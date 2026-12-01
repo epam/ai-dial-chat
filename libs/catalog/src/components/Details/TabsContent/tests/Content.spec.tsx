@@ -733,7 +733,7 @@ describe('ContentTab — file preview', () => {
     );
   });
 
-  it('never announces or hides the preview for a load that ends within the show delay', () => {
+  it('reveals a fast response without showing or announcing a skeleton', () => {
     vi.useFakeTimers();
     const { rerender } = render(
       <ContentTab
