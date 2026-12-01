@@ -43,11 +43,12 @@ text itself via `react-i18next`.
 ### Requirement: `isAnyOperationInProgress` preserves its exact inclusion list
 
 `isAnyOperationInProgress` SHALL be the logical OR of exactly
-`isCreatingFolder`, `isDownloading`, `isDeleting`, `isRenaming`,
+`isCreatingFolder`, `isDeleting`, `isRenaming`,
 `isCopying`, `isMoving`, `isUnsharing`, `isRemovingAccess`, and
 `isUploadInProgress(uploadBatchState)` (some file still `Queued` or
 `Uploading`), deliberately excluding `isLoading`,
-`isSearching`, and `isFileMetadataLoading`.
+`isSearching`, `isFileMetadataLoading` and `isDownloading`. A download runs
+in the background and does not block other actions (`chat-hooks-file-manager-mutations`).
 
 #### Scenario: A pending listing fetch does not count as an operation in progress
 

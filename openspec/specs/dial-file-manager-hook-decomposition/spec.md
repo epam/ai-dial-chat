@@ -51,4 +51,4 @@ None of the five sub-hooks SHALL import `apps/chat/src/server-api/files.api`, `A
 #### Scenario: isAnyOperationInProgress preserves its exact inclusion list
 
 - **WHEN** the composer computes `isAnyOperationInProgress`
-- **THEN** it SHALL be the logical OR of exactly `isCreatingFolder`, `isDownloading`, `isDeleting`, `isRenaming`, `isCopying`, `isMoving`, `isUnsharing`, `isRemovingAccess`, and `isUploadInProgress(uploadBatchState)` (from `@epam/ai-dial-chat-shared`), deliberately excluding `isLoading`, `isSearching`, and `isFileMetadataLoading`, exactly as before the move to `@epam/ai-dial-chat-hooks`
+- **THEN** it SHALL be the logical OR of exactly `isCreatingFolder`, `isDeleting`, `isRenaming`, `isCopying`, `isMoving`, `isUnsharing`, `isRemovingAccess`, and `isUploadInProgress(uploadBatchState)` (from `@epam/ai-dial-chat-shared`), deliberately excluding `isLoading`, `isSearching`, `isFileMetadataLoading` and `isDownloading` (a download runs in the background, see `chat-hooks-file-manager-mutations`)
