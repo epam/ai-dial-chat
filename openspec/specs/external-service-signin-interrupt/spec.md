@@ -54,7 +54,7 @@ The existing global, non-dismissible sign-in dialog (renamed `SigninInterruptDia
 
 When at least one pending row resolves to `API_KEY` or `OAUTH`, the dialog SHALL show an offline-usage-consent `Checkbox` (`ToolsetSigninI18nKeys.OfflineUsageConsent`, caption `OfflineUsageConsentHint`), checked by default; its value is passed as `offlineUsageConsent` to every login started from the dialog. The `Decline all` footer action SHALL appear only when more than one event is pending.
 
-i18n keys: there is no `externalServiceSignin` namespace — external-service rows reuse the `toolsetSignin` keys (`ToolsetSigninI18nKeys.RowDecline`, `ApiKeyPlaceholder`, `ApiKeyLabel`, `NoCredentialsRequired`, `DialNativeHint`, `AdminConsentRequired`, `OfflineUnavailable`, `OfflineUsageConsent`, `OfflineUsageConsentHint`, `DeclineAll`) and `ButtonsI18nKeys.LogIn` for the `Log in` button.
+i18n keys: there is no `externalServiceSignin` namespace — external-service rows reuse the `toolsetSignin` keys (`ToolsetSigninI18nKeys.ApiKeyPlaceholder`, `ApiKeyLabel`, `NoCredentialsRequired`, `DialNativeHint`, `AdminConsentRequired`, `OfflineUnavailable`, `OfflineUsageConsent`, `OfflineUsageConsentHint`, `DeclineAll`), `ButtonsI18nKeys.LogIn` for the `Log in` button and `ButtonsI18nKeys.Cancel` for the row's `Cancel`.
 
 RTL: dialog and row layout reuse the existing logical-Tailwind-utility layout already specified for `ToolsetSigninDialog`; no new directional icons are introduced.
 
@@ -66,7 +66,7 @@ Memoization: per-row resolved metadata and disabled state SHALL be memoized with
 
 #### Scenario: Dialog lists an external-service event
 - **WHEN** the first `external-service/signin` event is received while `liveChatInteraction` is enabled
-- **THEN** the global dialog renders that event as a row with `Log in`/`Decline` actions appropriate to its resolved `authenticationType`
+- **THEN** the global dialog renders that event as a row with `Cancel`/`Log in` actions appropriate to its resolved `authenticationType`
 
 #### Scenario: API key row
 - **WHEN** a pending external-service event resolves to `authenticationType: "API_KEY"`
@@ -115,7 +115,7 @@ The hook itself does not report to the client channel. `SigninInterruptDialog`, 
 - **THEN** `useExternalServiceLogin` re-verifies the real external-service auth status before deciding whether to report success or leave the event pending
 
 #### Scenario: Decline reports denied
-- **WHEN** the user clicks `Decline` on a pending external-service event and the report call succeeds
+- **WHEN** the user clicks `Cancel` on a pending external-service event and the report call succeeds
 - **THEN** that event is removed from the dialog; other pending events (of either kind) are unaffected
 
 #### Scenario: DIAL-native login without admin consent
