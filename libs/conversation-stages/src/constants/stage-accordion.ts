@@ -13,7 +13,7 @@ export const STAGE_ACCORDION_HEADER_CLASS_NAME =
   'min-w-0 justify-start gap-2 rounded-lg px-2 py-1.5 text-start mobile:min-h-11';
 
 /**
- * Nesting levels (child lists and retry-attempt lists) that still add inline
+ * Nesting levels of child lists that still add inline
  * indentation. Deeper levels align with the last indented one, so a deep
  * hierarchy never runs out of width; semantic nesting is not capped.
  */

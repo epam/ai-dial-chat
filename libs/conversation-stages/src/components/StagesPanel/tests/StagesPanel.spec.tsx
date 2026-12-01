@@ -237,7 +237,7 @@ describe('StagesPanel', () => {
     expect(screen.getAllByRole('status', { name: 'Running' })).toHaveLength(1);
   });
 
-  it('collapses repeated identical names into one ×N row that expands to the individual attempts', () => {
+  it('renders sibling stages with identical names as separate rows', () => {
     render(
       <StagesPanel
         stages={[
@@ -249,95 +249,16 @@ describe('StagesPanel', () => {
           {
             index: 1,
             name: 'Search weather forecast',
-            status: StageStatus.Completed,
+            status: null,
           },
-          {
-            index: 2,
-            name: 'Search weather forecast',
-            status: StageStatus.Completed,
-          },
-        ]}
-        isStreaming={false}
-      />,
-    );
-
-    const toggle = screen.getByRole('button');
-    expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getByText('×3')).toBeTruthy();
-    expect(screen.queryByText('Attempt 1')).toBeNull();
-
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText('Attempt 1')).toBeTruthy();
-    expect(screen.getByText('Attempt 2')).toBeTruthy();
-    expect(screen.getByText('Attempt 3')).toBeTruthy();
-
-    fireEvent.click(toggle);
-    expect(screen.queryByText('Attempt 1')).toBeNull();
-    fireEvent.click(toggle);
-    expect(screen.getByText('Attempt 1')).toBeTruthy();
-  });
-
-  it('keeps a repeated-stage group running while any attempt is unresolved', () => {
-    const completedAttempt = {
-      index: 0,
-      name: 'Search weather forecast',
-      status: StageStatus.Completed,
-    };
-    const runningAttempt = {
-      index: 1,
-      name: 'Search weather forecast',
-      status: null,
-    };
-    const { rerender } = render(
-      <StagesPanel stages={[completedAttempt, runningAttempt]} isStreaming />,
-    );
-
-    expect(
-      within(screen.getByRole('button')).getByRole('status', {
-        name: 'Running',
-      }),
-    ).toBeTruthy();
-
-    rerender(
-      <StagesPanel
-        stages={[
-          completedAttempt,
-          { ...runningAttempt, status: StageStatus.Completed },
         ]}
         isStreaming
       />,
     );
 
-    expect(
-      within(screen.getByRole('button')).queryByRole('status', {
-        name: 'Running',
-      }),
-    ).toBeNull();
-  });
-
-  it('shows no total time on a collapsed stage row', () => {
-    render(
-      <StagesPanel
-        stages={[
-          {
-            index: 0,
-            name: 'Search (40s, Start: 11:21:00, End: 11:21:40)',
-            status: StageStatus.Completed,
-          },
-          {
-            index: 1,
-            name: 'Search (40s, Start: 11:21:00, End: 11:21:40)',
-            status: StageStatus.Completed,
-          },
-        ]}
-        isStreaming={false}
-      />,
-    );
-
-    expect(screen.getByText('×2')).toBeTruthy();
-    expect(screen.queryByText('40.0s')).toBeNull();
-    expect(screen.queryByText('1m 20s')).toBeNull();
+    expect(screen.getAllByText('Search weather forecast')).toHaveLength(2);
+    expect(screen.getAllByRole('status', { name: 'Running' })).toHaveLength(1);
+    expect(screen.queryByText(/×/)).toBeNull();
   });
 
   it('passes onAttachmentClick through to a rendered stage attachment tile', () => {
@@ -514,7 +435,7 @@ describe('StagesPanel — nested stages', () => {
     expect(screen.getByText('Search output')).toBeTruthy();
   });
 
-  it('keeps the first attempt expanded after a second attempt forms a retry group', async () => {
+  it('keeps an expanded stage open when a same-named sibling arrives', async () => {
     const user = userEvent.setup();
     const first = nested(0, 'Search', undefined, { content: 'first output' });
     const { rerender } = render(
@@ -529,30 +450,14 @@ describe('StagesPanel — nested stages', () => {
       />,
     );
 
-    const group = disclosure(/Search\s*×2/);
-    expect(group.getAttribute('aria-expanded')).toBe('false');
-    await user.click(group);
-    expect(disclosure(/Attempt 1/).getAttribute('aria-expanded')).toBe('true');
-    expect(disclosure(/Attempt 2/).getAttribute('aria-expanded')).toBe('false');
+    const [firstRow, secondRow] = screen.getAllByRole('button', {
+      name: /Search/,
+    });
+    expect(firstRow.getAttribute('aria-expanded')).toBe('true');
+    expect(secondRow.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('does not group equal child names under different parents', () => {
-    render(
-      <StagesPanel
-        stages={[
-          nested(0, 'Plan A'),
-          nested(1, 'Search', 0),
-          nested(2, 'Plan B'),
-          nested(3, 'Search', 2),
-        ]}
-        isStreaming={false}
-      />,
-    );
-
-    expect(screen.queryByText(/×/)).toBeNull();
-  });
-
-  it('groups sibling attempts under their parent and keeps the third sibling separate', async () => {
+  it('renders same-named children of one parent as separate rows', async () => {
     const user = userEvent.setup();
     render(
       <StagesPanel
@@ -569,13 +474,12 @@ describe('StagesPanel — nested stages', () => {
     await user.click(disclosure(/Plan/));
 
     const region = regionOf(disclosure(/Plan/));
-    expect(
-      within(region).getByRole('button', { name: /Search\s*×2/ }),
-    ).toBeTruthy();
+    expect(within(region).getAllByText('Search')).toHaveLength(2);
     expect(within(region).getByText('Read')).toBeTruthy();
+    expect(screen.queryByText(/×/)).toBeNull();
   });
 
-  it('reveals only its own subtree from each grouped parent attempt', async () => {
+  it('reveals only its own subtree from each same-named parent', async () => {
     const user = userEvent.setup();
     render(
       <StagesPanel
@@ -589,12 +493,12 @@ describe('StagesPanel — nested stages', () => {
       />,
     );
 
-    await user.click(disclosure(/Plan\s*×2/));
-    await user.click(disclosure(/Attempt 1/));
+    const [firstPlan] = screen.getAllByRole('button', { name: /Plan/ });
+    await user.click(firstPlan);
 
-    const firstAttempt = regionOf(disclosure(/Attempt 1/));
-    expect(within(firstAttempt).getByText('Search one')).toBeTruthy();
-    expect(within(firstAttempt).queryByText('Search two')).toBeNull();
+    const firstRegion = regionOf(firstPlan);
+    expect(within(firstRegion).getByText('Search one')).toBeTruthy();
+    expect(within(firstRegion).queryByText('Search two')).toBeNull();
   });
 
   it('renders a flat payload as one list without nested disclosures', () => {
@@ -640,17 +544,13 @@ describe('StagesPanel — nested stages', () => {
           }),
         ]}
         isStreaming
-        labels={{
-          attemptLabel: (n) => `Try ${n}`,
-          runningAriaLabel: 'In progress',
-        }}
+        labels={{ runningAriaLabel: 'In progress' }}
         onAttachmentClick={onAttachmentClick}
       />,
     );
 
     await user.click(disclosure(/Plan/));
-    await user.click(disclosure(/Search\s*×2/));
-    await user.click(disclosure(/Try 1/));
+    await user.click(disclosure(/Search/));
     const read = disclosure(/Read/);
     expect(
       within(read).getByRole('status', { name: 'In progress' }),
