@@ -1,6 +1,6 @@
 import type { AnalyticsComponents } from '@epam/ai-dial-typescript-sdk';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
-import type { UsageWindow } from '../usage-period';
+import type { UsageInterval } from '../usage-period';
 
 /*
  * The only DIAL Analytics (ADAS) structured queries the usage history route
@@ -259,9 +259,13 @@ const scopePredicates = (budget?: UsageBudget): UsageComparison[] =>
       ]
     : [ROOT_SPAN_PREDICATE];
 
+/*
+ * The window bounds, then the caller's own rows, then the scope conjuncts,
+ * then any extra conjunct; this order is part of every fixed document.
+ */
 const windowFilter = (
-  window: UsageWindow,
-  budget: UsageBudget | undefined,
+  window: UsageInterval,
+  scope: readonly UsageComparison[],
   ...extra: UsageComparison[]
 ): UsageFilter => ({
   op: 'and',
@@ -269,7 +273,7 @@ const windowFilter = (
     { op: 'ge', args: [field('request_time'), timestampValue(window.from)] },
     { op: 'lt', args: [field('request_time'), timestampValue(window.to)] },
     OWN_ROWS_PREDICATE,
-    ...scopePredicates(budget),
+    ...scope,
     ...extra,
   ],
 });
@@ -290,8 +294,8 @@ const DAY_SELECT: UsageColumn = {
 };
 
 /* `to_string` returns the exact decimal text, so money is never a float in transit. */
-const spendSelect = (budget?: UsageBudget): UsageColumn => ({
-  expr: fn('to_string', fn('sum', priceField(budget))),
+const spendSelect = (price: FieldExpr): UsageColumn => ({
+  expr: fn('to_string', fn('sum', price)),
   as: SPEND_ALIAS,
 });
 
@@ -314,13 +318,13 @@ const page = (limit: number): UsageOffsetPage => ({
 
 /** Q1: spend and requests per UTC day of the window. */
 export const buildDailyTotalsQuery = (
-  window: UsageWindow,
+  window: UsageInterval,
   budget?: UsageBudget,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, budget),
-  select: [DAY_SELECT, spendSelect(budget), REQUESTS_SELECT],
+  filter: windowFilter(window, scopePredicates(budget)),
+  select: [DAY_SELECT, spendSelect(priceField(budget)), REQUESTS_SELECT],
   group_by: [DAY_ALIAS],
   sort: [{ field: DAY_ALIAS, dir: 'asc' }],
   page: page(DAILY_TOTALS_LIMIT),
@@ -332,17 +336,17 @@ export const buildDailyTotalsQuery = (
  * (one of them null for the rows without a root).
  */
 export const buildModelRankingQuery = (
-  window: UsageWindow,
+  window: UsageInterval,
   budget?: UsageBudget,
 ): UsageQuery => {
   const group = groupField(budget);
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
-    filter: windowFilter(window, budget),
+    filter: windowFilter(window, scopePredicates(budget)),
     select: [
       { expr: field(group), as: group },
-      spendSelect(budget),
+      spendSelect(priceField(budget)),
       spendRankSelect(budget),
       REQUESTS_SELECT,
     ],
@@ -358,7 +362,7 @@ export const buildModelRankingQuery = (
 
 /** Q3: spend and requests per UTC day for the already-ranked top groups. */
 export const buildDailyTopModelsQuery = (
-  window: UsageWindow,
+  window: UsageInterval,
   deployments: readonly string[],
   budget?: UsageBudget,
 ): UsageQuery => {
@@ -371,7 +375,7 @@ export const buildDailyTopModelsQuery = (
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
-    filter: windowFilter(window, budget, {
+    filter: windowFilter(window, scopePredicates(budget), {
       op: 'in',
       args: [
         field(group),
@@ -381,7 +385,7 @@ export const buildDailyTopModelsQuery = (
     select: [
       DAY_SELECT,
       { expr: field(group), as: group },
-      spendSelect(budget),
+      spendSelect(priceField(budget)),
       REQUESTS_SELECT,
     ],
     group_by: [DAY_ALIAS, group],
@@ -398,7 +402,7 @@ export const buildDailyTopModelsQuery = (
  * paid rows without a root, which Q3's `in` cannot match.
  */
 export const buildDailyUnattributedQuery = (
-  window: UsageWindow,
+  window: UsageInterval,
   budget: UsageBudget | undefined,
 ): UsageQuery => {
   if (!isRootBreakdown(budget)) {
@@ -409,8 +413,12 @@ export const buildDailyUnattributedQuery = (
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
-    filter: windowFilter(window, budget, isNull(ROOT_DEPLOYMENT_FIELD)),
-    select: [DAY_SELECT, spendSelect(budget), REQUESTS_SELECT],
+    filter: windowFilter(
+      window,
+      scopePredicates(budget),
+      isNull(ROOT_DEPLOYMENT_FIELD),
+    ),
+    select: [DAY_SELECT, spendSelect(priceField(budget)), REQUESTS_SELECT],
     group_by: [DAY_ALIAS],
     sort: [{ field: DAY_ALIAS, dir: 'asc' }],
     page: page(DAILY_UNATTRIBUTED_LIMIT),
@@ -419,15 +427,15 @@ export const buildDailyUnattributedQuery = (
 
 /** Q4: spend and requests per client type from the client-identity enrichment. */
 export const buildClientSplitQuery = (
-  window: UsageWindow,
+  window: UsageInterval,
   budget?: UsageBudget,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, budget),
+  filter: windowFilter(window, scopePredicates(budget)),
   select: [
     { expr: field(CLIENT_TYPE_FIELD), as: CLIENT_ALIAS },
-    spendSelect(budget),
+    spendSelect(priceField(budget)),
     spendRankSelect(budget),
     REQUESTS_SELECT,
   ],
@@ -442,7 +450,7 @@ export const buildClientSplitQuery = (
  * lowest-spend (root, model) pairs.
  */
 export const buildServedByQuery = (
-  window: UsageWindow,
+  window: UsageInterval,
   roots: readonly string[],
   budget: UsageBudget | undefined,
 ): UsageQuery => {
@@ -459,7 +467,7 @@ export const buildServedByQuery = (
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
-    filter: windowFilter(window, budget, {
+    filter: windowFilter(window, scopePredicates(budget), {
       op: 'in',
       args: [
         field(ROOT_DEPLOYMENT_FIELD),
@@ -469,7 +477,7 @@ export const buildServedByQuery = (
     select: [
       { expr: field(ROOT_DEPLOYMENT_FIELD), as: ROOT_DEPLOYMENT_FIELD },
       { expr: field(DEPLOYMENT_FIELD), as: DEPLOYMENT_FIELD },
-      spendSelect(budget),
+      spendSelect(priceField(budget)),
       spendRankSelect(budget),
       REQUESTS_SELECT,
     ],

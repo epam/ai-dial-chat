@@ -2,10 +2,14 @@ import { UsageHistoryPeriod } from './types/usage-history-period';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The half-open window `[from, to)` of one request, and every UTC date it touches. */
-export interface UsageWindow {
+/** A half-open UTC interval `[from, to)`, all a usage query filter reads. */
+export interface UsageInterval {
   from: Date;
   to: Date;
+}
+
+/** The half-open window `[from, to)` of one request, and every UTC date it touches. */
+export interface UsageWindow extends UsageInterval {
   /** `YYYY-MM-DD`, ascending, from the date of `from` through the date of `to`. */
   dates: string[];
 }
