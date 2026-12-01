@@ -305,6 +305,12 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
     nonDefault: '5000',
   },
   {
+    key: 'analytics.budgetBreakdown',
+    variable: 'ANALYTICS_BUDGET_BREAKDOWN',
+    typedDefault: 'model',
+    nonDefault: 'root_nested',
+  },
+  {
     key: 'features.responsesApiEnabled',
     variable: 'RESPONSES_API_ENABLED',
     typedDefault: 'false',

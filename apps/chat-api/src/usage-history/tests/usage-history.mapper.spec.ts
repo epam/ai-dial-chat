@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import type { UsageBudget } from '../queries/usage-history.queries';
+import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import {
   buildAvailableHistory,
   mapClientSplit,
+  needsUnattributedQuery,
   parseSpend,
   rankDeployments,
   toRoundedSpend,
@@ -46,28 +49,87 @@ const dailyModelRow = (
   usage_requests: requests,
 });
 
+/* A ranking or per-day row of a root breakdown; `null` is the group without a root. */
+const rootRow = (root: string | null, spend: string, requests: number) => ({
+  root_deployment: root,
+  usage_spend: spend,
+  usage_spend_rank: Number(spend),
+  usage_requests: requests,
+});
+
+const dailyRootRow = (
+  date: string,
+  root: string | null,
+  spend: string,
+  requests: number,
+) => ({
+  usage_day: day(date),
+  root_deployment: root,
+  usage_spend: spend,
+  usage_requests: requests,
+});
+
+const servedRow = (
+  root: string,
+  model: string,
+  spend: string,
+  requests: number,
+) => ({
+  root_deployment: root,
+  deployment: model,
+  usage_spend: spend,
+  usage_spend_rank: Number(spend),
+  usage_requests: requests,
+});
+
+const BUDGET: UsageBudget = {
+  costObject: 'engineering',
+  policy: 'policies/company/pro',
+  breakdown: UsageHistoryBudgetBreakdown.Model,
+};
+
+const ROOT_BUDGET: UsageBudget = {
+  ...BUDGET,
+  breakdown: UsageHistoryBudgetBreakdown.Root,
+};
+
+const ROOT_NESTED_BUDGET: UsageBudget = {
+  ...BUDGET,
+  breakdown: UsageHistoryBudgetBreakdown.RootNested,
+};
+
 type Rows = Record<string, unknown>[];
 
 const build = ({
   window = WEEK,
+  budget,
   daily = [] as Rows,
   models = [] as Rows,
   dailyModels,
+  dailyUnattributed,
+  servedBy,
   clients,
 }: {
   window?: UsageWindow;
+  budget?: UsageBudget;
   daily?: Rows;
   models?: Rows;
   dailyModels?: Rows;
+  dailyUnattributed?: Rows;
+  servedBy?: Rows;
   clients?: Rows;
 }) =>
   buildAvailableHistory({
     period: UsageHistoryPeriod.Week,
     window,
+    budget,
     dailyTotals: { rows: daily },
-    ranked: rankDeployments({ rows: models }),
+    ranked: rankDeployments({ rows: models }, budget),
     dailyTopModels:
       dailyModels === undefined ? undefined : { rows: dailyModels },
+    dailyUnattributed:
+      dailyUnattributed === undefined ? undefined : { rows: dailyUnattributed },
+    servedBy: servedBy === undefined ? undefined : { rows: servedBy },
     clientSplit: clients === undefined ? undefined : { rows: clients },
   });
 
@@ -203,7 +265,7 @@ describe('usage history mapper', () => {
           dailyTotals: { data: [] } as Parameters<
             typeof buildAvailableHistory
           >[0]['dailyTotals'],
-          ranked: [],
+          ranked: rankDeployments({ rows: [] }),
         }),
       ).toThrow(UsageHistoryMappingError);
     });
@@ -312,7 +374,7 @@ describe('usage history mapper', () => {
         ],
       });
 
-      expect(ranked.map((entry) => entry.deployment)).toEqual([
+      expect(ranked.named.map((entry) => entry.deployment)).toEqual([
         'd',
         'c',
         'a',
@@ -412,6 +474,438 @@ describe('usage history mapper', () => {
           rows: [{ usage_client: 42, usage_spend: '1', usage_requests: 1 }],
         }),
       ).toThrow(UsageHistoryMappingError);
+    });
+  });
+
+  describe('root breakdown', () => {
+    const twelveRoots = Array.from({ length: 12 }, (_, index) =>
+      rootRow(`root-${String(index).padStart(2, '0')}`, String(12 - index), 1),
+    );
+    const names = (history: ReturnType<typeof build>) =>
+      history.byModel?.map((entry) => entry.deployment) ?? [];
+
+    it('lists the top ten roots, then other, then unattributed, summing to the totals', () => {
+      const history = build({
+        budget: ROOT_BUDGET,
+        daily: [dailyRow('2026-11-16', '83', 14)],
+        models: [...twelveRoots, rootRow(null, '5', 2)],
+        dailyModels: twelveRoots
+          .slice(0, 10)
+          .map((row) =>
+            dailyRootRow('2026-11-16', row.root_deployment, row.usage_spend, 1),
+          ),
+        dailyUnattributed: [dailyRow('2026-11-16', '5', 2)],
+      });
+
+      expect(names(history)).toEqual([
+        ...twelveRoots.slice(0, 10).map((row) => row.root_deployment),
+        'other',
+        'unattributed',
+      ]);
+      expect(history.byModel?.slice(-2)).toEqual([
+        { deployment: 'other', spend: 3, requests: 2 },
+        { deployment: 'unattributed', spend: 5, requests: 2 },
+      ]);
+      expect(
+        history.byModel?.reduce((sum, entry) => sum + entry.spend, 0),
+      ).toBe(history.totals?.spend);
+      expect(Object.keys(history.daily?.[0].byModel ?? {})).toEqual(
+        names(history),
+      );
+      expect(history.daily?.[0].byModel).toMatchObject({
+        other: 3,
+        unattributed: 5,
+      });
+    });
+
+    it('lists only unattributed when no paid row has a root', () => {
+      const history = build({
+        budget: ROOT_BUDGET,
+        daily: [
+          dailyRow('2026-11-16', '1.5', 2),
+          dailyRow('2026-11-18', '1', 1),
+        ],
+        models: [rootRow(null, '2.5', 3)],
+        dailyUnattributed: [
+          dailyRow('2026-11-16', '1.5', 2),
+          dailyRow('2026-11-18', '1', 1),
+        ],
+      });
+
+      expect(history.byModel).toEqual([
+        { deployment: 'unattributed', spend: 2.5, requests: 3 },
+      ]);
+      expect(history.daily?.map((entry) => entry.byModel)).toEqual([
+        { unattributed: 1.5 },
+        {},
+        { unattributed: 1 },
+        {},
+      ]);
+    });
+
+    it('takes unattributed from its own query, not from the ranking row', () => {
+      const history = build({
+        budget: ROOT_BUDGET,
+        daily: [dailyRow('2026-11-16', '7', 3)],
+        models: [rootRow('pro-tier', '5', 1), rootRow(null, '1', 1)],
+        dailyModels: [dailyRootRow('2026-11-16', 'pro-tier', '5', 1)],
+        dailyUnattributed: [dailyRow('2026-11-16', '2', 2)],
+      });
+
+      expect(history.byModel?.at(-1)).toEqual({
+        deployment: 'unattributed',
+        spend: 2,
+        requests: 2,
+      });
+    });
+
+    it('counts a real root named unattributed in other', () => {
+      const history = build({
+        budget: ROOT_BUDGET,
+        daily: [dailyRow('2026-11-16', '6', 3)],
+        models: [rootRow('pro-tier', '5', 2), rootRow('unattributed', '1', 1)],
+        dailyModels: [dailyRootRow('2026-11-16', 'pro-tier', '5', 2)],
+      });
+
+      expect(history.byModel).toEqual([
+        { deployment: 'pro-tier', spend: 5, requests: 2 },
+        { deployment: 'other', spend: 1, requests: 1 },
+      ]);
+      expect(history.daily?.[0].byModel).toEqual({ 'pro-tier': 5, other: 1 });
+    });
+
+    it('splits a day into other and unattributed when no root is listed by name', () => {
+      const history = build({
+        budget: ROOT_BUDGET,
+        daily: [dailyRow('2026-11-16', '3', 3)],
+        models: [rootRow('unattributed', '1', 1), rootRow(null, '2', 2)],
+        dailyUnattributed: [dailyRow('2026-11-16', '2', 2)],
+      });
+
+      expect(history.byModel).toEqual([
+        { deployment: 'other', spend: 1, requests: 1 },
+        { deployment: 'unattributed', spend: 2, requests: 2 },
+      ]);
+      expect(history.daily?.[0].byModel).toEqual({ other: 1, unattributed: 2 });
+    });
+
+    it('folds a real root named other into the remainder a real unattributed root creates', () => {
+      const history = build({
+        budget: ROOT_BUDGET,
+        daily: [dailyRow('2026-11-16', '8', 3)],
+        models: [
+          rootRow('pro-tier', '5', 1),
+          rootRow('other', '2', 1),
+          rootRow('unattributed', '1', 1),
+        ],
+        dailyModels: [dailyRootRow('2026-11-16', 'pro-tier', '5', 1)],
+      });
+
+      expect(history.byModel).toEqual([
+        { deployment: 'pro-tier', spend: 5, requests: 1 },
+        { deployment: 'other', spend: 3, requests: 2 },
+      ]);
+    });
+
+    it('never lists a real root named other, even with no other remainder', () => {
+      const history = build({
+        budget: ROOT_BUDGET,
+        daily: [dailyRow('2026-11-16', '14', 3)],
+        models: [rootRow('other', '9', 2), rootRow('pro-tier', '5', 1)],
+        dailyModels: [dailyRootRow('2026-11-16', 'pro-tier', '5', 1)],
+      });
+
+      expect(history.byModel).toEqual([
+        { deployment: 'pro-tier', spend: 5, requests: 1 },
+        { deployment: 'other', spend: 9, requests: 2 },
+      ]);
+      expect(history.daily?.[0].byModel).toEqual({ 'pro-tier': 5, other: 9 });
+    });
+
+    it('accepts a null group only in a root breakdown', () => {
+      const nullDeployment = {
+        rows: [{ ...modelRow('x', '1', 1), deployment: null }],
+      };
+
+      expect(() => rankDeployments(nullDeployment)).toThrow(
+        UsageHistoryMappingError,
+      );
+      expect(() => rankDeployments(nullDeployment, BUDGET)).toThrow(
+        UsageHistoryMappingError,
+      );
+      expect(
+        rankDeployments({ rows: [rootRow(null, '1', 1)] }, ROOT_BUDGET),
+      ).toEqual({ named: [], hasUnrooted: true, isFullPage: false });
+    });
+
+    it.each([42, '', undefined])('rejects a root cell of %j', (cell) => {
+      expect(() =>
+        rankDeployments(
+          { rows: [{ ...rootRow('x', '1', 1), root_deployment: cell }] },
+          ROOT_BUDGET,
+        ),
+      ).toThrow(UsageHistoryMappingError);
+    });
+
+    it('rejects a per-day row without a root, which the per-day split never requests', () => {
+      expect(() =>
+        build({
+          budget: ROOT_BUDGET,
+          daily: [dailyRow('2026-11-16', '1', 1)],
+          models: [rootRow('pro-tier', '1', 1)],
+          dailyModels: [dailyRootRow('2026-11-16', null, '1', 1)],
+        }),
+      ).toThrow(UsageHistoryMappingError);
+    });
+
+    it('asks for the rows without a root only when the ranking shows one or fills its page', () => {
+      const ranking = (rows: Rows) => rankDeployments({ rows }, ROOT_BUDGET);
+      const fullPage = Array.from({ length: 1000 }, (_, index) =>
+        rootRow(`root-${index}`, '1', 1),
+      );
+
+      expect(
+        needsUnattributedQuery(ranking([rootRow('a', '1', 1)]), ROOT_BUDGET),
+      ).toBe(false);
+      expect(
+        needsUnattributedQuery(ranking([rootRow(null, '1', 1)]), ROOT_BUDGET),
+      ).toBe(true);
+      expect(needsUnattributedQuery(ranking(fullPage), ROOT_BUDGET)).toBe(true);
+      expect(
+        needsUnattributedQuery(
+          rankDeployments({ rows: [modelRow('a', '1', 1)] }, BUDGET),
+          BUDGET,
+        ),
+      ).toBe(false);
+    });
+  });
+
+  describe('models that served a root', () => {
+    /* One root `pro-tier` with the given figures and the given served-by rows. */
+    const nested = (spend: string, requests: number, served: Rows) =>
+      build({
+        budget: ROOT_NESTED_BUDGET,
+        daily: [dailyRow('2026-11-16', spend, requests)],
+        models: [rootRow('pro-tier', spend, requests)],
+        dailyModels: [dailyRootRow('2026-11-16', 'pro-tier', spend, requests)],
+        servedBy: served,
+      }).byModel?.[0].servedBy;
+
+    it('lists the models behind an alias with their spend and calls', () => {
+      expect(
+        nested('1.1', 37, [
+          servedRow('pro-tier', 'gpt-4o', '0.8', 30),
+          servedRow('pro-tier', 'gpt-4o-mini', '0.3', 7),
+        ]),
+      ).toEqual([
+        { deployment: 'gpt-4o', spend: 0.8, requests: 30 },
+        { deployment: 'gpt-4o-mini', spend: 0.3, requests: 7 },
+      ]);
+    });
+
+    it('orders the models by spend, then requests, then name', () => {
+      const served = nested('5', 8, [
+        servedRow('pro-tier', 'b', '1', 1),
+        servedRow('pro-tier', 'a', '1', 1),
+        servedRow('pro-tier', 'c', '1', 5),
+        servedRow('pro-tier', 'd', '2', 1),
+      ]);
+
+      expect(served?.map((entry) => entry.deployment)).toEqual([
+        'd',
+        'c',
+        'a',
+        'b',
+      ]);
+    });
+
+    it('adds no remainder when the models sum exactly to the root', () => {
+      expect(
+        nested('0.3', 3, [
+          servedRow('pro-tier', 'gpt-4o', '0.1', 1),
+          servedRow('pro-tier', 'gpt-4o-mini', '0.2', 2),
+        ]),
+      ).toEqual([
+        { deployment: 'gpt-4o-mini', spend: 0.2, requests: 2 },
+        { deployment: 'gpt-4o', spend: 0.1, requests: 1 },
+      ]);
+    });
+
+    it('rounds each served spend on its own', () => {
+      const history = build({
+        budget: ROOT_NESTED_BUDGET,
+        daily: [dailyRow('2026-11-16', '0.2469128', 2)],
+        models: [rootRow('pro-tier', '0.2469128', 2)],
+        servedBy: [
+          servedRow('pro-tier', 'm1', '0.1234564', 1),
+          servedRow('pro-tier', 'm2', '0.1234564', 1),
+        ],
+      });
+
+      expect(history.byModel?.[0]).toEqual({
+        deployment: 'pro-tier',
+        spend: 0.246913,
+        requests: 2,
+        servedBy: [
+          { deployment: 'm1', spend: 0.123456, requests: 1 },
+          { deployment: 'm2', spend: 0.123456, requests: 1 },
+        ],
+      });
+    });
+
+    /* Pads the served-by rows to their limit with zero-usage models of `pro-tier`. */
+    const fullPage = (rows: Rows): Rows => [
+      ...rows,
+      ...Array.from({ length: 1000 - rows.length }, (_, index) =>
+        servedRow('pro-tier', `pad-${String(index).padStart(3, '0')}`, '0', 0),
+      ),
+    ];
+    const withoutPads = (served: ReturnType<typeof nested>) =>
+      served?.filter((entry) => !entry.deployment.startsWith('pad-'));
+
+    it('ends with other holding the difference when the page cut the lowest pairs', () => {
+      const served = nested(
+        '5',
+        5,
+        fullPage([servedRow('pro-tier', 'gpt-4o', '3', 3)]),
+      );
+
+      expect(served).toHaveLength(1001);
+      expect(withoutPads(served)).toEqual([
+        { deployment: 'gpt-4o', spend: 3, requests: 3 },
+        { deployment: 'other', spend: 2, requests: 2 },
+      ]);
+    });
+
+    it('folds a real model named other into that remainder', () => {
+      expect(
+        withoutPads(
+          nested(
+            '5',
+            5,
+            fullPage([
+              servedRow('pro-tier', 'gpt-4o', '3', 3),
+              servedRow('pro-tier', 'other', '1', 1),
+            ]),
+          ),
+        ),
+      ).toEqual([
+        { deployment: 'gpt-4o', spend: 3, requests: 3 },
+        { deployment: 'other', spend: 2, requests: 2 },
+      ]);
+    });
+
+    it.each([
+      ['below', '3', 3],
+      ['above (calls ingested after the ranking)', '1.3', 7],
+    ])(
+      'adds no other below the limit when the models sum %s the root',
+      (_label, spend, requests) => {
+        expect(
+          nested('1', 5, [servedRow('pro-tier', 'gpt-4o', spend, requests)]),
+        ).toEqual([{ deployment: 'gpt-4o', spend: Number(spend), requests }]);
+      },
+    );
+
+    it('lists a real model named other by name when nothing was cut', () => {
+      expect(
+        nested('4', 4, [
+          servedRow('pro-tier', 'gpt-4o', '3', 3),
+          servedRow('pro-tier', 'other', '1', 1),
+        ]),
+      ).toEqual([
+        { deployment: 'gpt-4o', spend: 3, requests: 3 },
+        { deployment: 'other', spend: 1, requests: 1 },
+      ]);
+    });
+
+    it('gives servedBy to every named root and never to other or unattributed', () => {
+      const roots = Array.from({ length: 11 }, (_, index) =>
+        rootRow(
+          `root-${String(index).padStart(2, '0')}`,
+          String(11 - index),
+          1,
+        ),
+      );
+      const history = build({
+        budget: ROOT_NESTED_BUDGET,
+        daily: [dailyRow('2026-11-16', '67', 12)],
+        models: [...roots, rootRow(null, '1', 1)],
+        dailyUnattributed: [dailyRow('2026-11-16', '1', 1)],
+        servedBy: roots
+          .slice(0, 10)
+          .map((row) =>
+            servedRow(
+              row.root_deployment as string,
+              'gpt-4o',
+              row.usage_spend,
+              1,
+            ),
+          ),
+      });
+
+      const entries = history.byModel ?? [];
+      expect(
+        entries.slice(0, 10).every((entry) => entry.servedBy?.length === 1),
+      ).toBe(true);
+      expect(entries.slice(-2)).toEqual([
+        { deployment: 'other', spend: 1, requests: 1 },
+        { deployment: 'unattributed', spend: 1, requests: 1 },
+      ]);
+    });
+
+    it('gives no servedBy to a real root named other, which counts in the remainder', () => {
+      const history = build({
+        budget: ROOT_NESTED_BUDGET,
+        daily: [dailyRow('2026-11-16', '14', 3)],
+        models: [rootRow('other', '9', 2), rootRow('pro-tier', '5', 1)],
+        dailyModels: [dailyRootRow('2026-11-16', 'pro-tier', '5', 1)],
+        servedBy: [servedRow('pro-tier', 'gpt-4o', '5', 1)],
+      });
+
+      expect(history.byModel).toEqual([
+        {
+          deployment: 'pro-tier',
+          spend: 5,
+          requests: 1,
+          servedBy: [{ deployment: 'gpt-4o', spend: 5, requests: 1 }],
+        },
+        { deployment: 'other', spend: 9, requests: 2 },
+      ]);
+    });
+
+    it('has no servedBy in root mode', () => {
+      const history = build({
+        budget: ROOT_BUDGET,
+        daily: [dailyRow('2026-11-16', '1', 1)],
+        models: [rootRow('pro-tier', '1', 1)],
+        dailyModels: [dailyRootRow('2026-11-16', 'pro-tier', '1', 1)],
+      });
+
+      expect(history.byModel).toEqual([
+        { deployment: 'pro-tier', spend: 1, requests: 1 },
+      ]);
+    });
+
+    it.each([
+      ['a root that was not requested', servedRow('my-app', 'gpt-4o', '1', 1)],
+      ['an empty model', servedRow('pro-tier', '', '1', 1)],
+    ])('rejects a served-by row naming %s', (_label, row) => {
+      expect(() => nested('1', 1, [row])).toThrow(UsageHistoryMappingError);
+    });
+  });
+
+  describe('budget echo', () => {
+    it('echoes the budget with its breakdown mode', () => {
+      expect(build({ budget: BUDGET }).budget).toEqual({
+        costObject: 'engineering',
+        policy: 'policies/company/pro',
+        breakdown: 'model',
+      });
+    });
+
+    it('has no budget for the user scope', () => {
+      expect('budget' in build({})).toBe(false);
     });
   });
 });

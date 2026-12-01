@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   IsArray,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -18,6 +19,7 @@ import {
   parseProjectContextExtensions,
   PROJECT_CONTEXT_EXTENSION_PATTERN,
 } from '../../projects/constants/project-context.constants';
+import { UsageHistoryBudgetBreakdown } from '../../usage-history/types/usage-history-budget-breakdown';
 
 /** DIAL Scheduler, DIAL Analytics, custom Core API and project-context limits. */
 export class IntegrationsEnv {
@@ -163,4 +165,19 @@ export class IntegrationsEnv {
   @IsInt()
   @Min(1000)
   ANALYTICS_TIMEOUT_MS?: number = 10_000;
+
+  /*
+   * How a usage history narrowed to a budget groups its spend: `model` (by
+   * the model that served each call), `root` (by the `root_deployment` the
+   * user called; needs DIAL Analytics 0.25) or `root_nested` (`root` with the
+   * models that served each root). An empty value reads as unset. Server-only
+   * (see openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md D2).
+   */
+  @IsOptional()
+  @Transform(({ value }) => (value == null || value === '' ? undefined : value))
+  @IsEnum(UsageHistoryBudgetBreakdown, {
+    message: 'ANALYTICS_BUDGET_BREAKDOWN must be model, root or root_nested',
+  })
+  ANALYTICS_BUDGET_BREAKDOWN?: UsageHistoryBudgetBreakdown =
+    UsageHistoryBudgetBreakdown.Model;
 }

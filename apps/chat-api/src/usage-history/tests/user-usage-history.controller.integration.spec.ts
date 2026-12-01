@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
+import { type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +19,7 @@ import {
   type RecordedRequest,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
+import { openApiDocumentOptions } from '../../openapi/openapi.config';
 import { UsageHistoryService } from '../usage-history.service';
 import { UserUsageHistoryController } from '../user-usage-history.controller';
 
@@ -328,6 +330,144 @@ describe('UserUsageHistoryController (integration)', () => {
 
       expect(response.body).toEqual({ available: false, reason });
       expect(response.headers['cache-control']).toBe('private, no-store');
+    });
+
+    it('answers a root_nested budget history in the shape OpenAPI documents', async () => {
+      await app?.close();
+      vi.stubEnv('ANALYTICS_BUDGET_BREAKDOWN', 'root_nested');
+      app = await buildApp();
+      const today = new Date().toISOString().slice(0, 10);
+      const usage = (spend: string, requests: number) => ({
+        usage_spend: spend,
+        usage_spend_rank: Number(spend),
+        usage_requests: requests,
+      });
+      analytics.setHandler((recorded) => {
+        if (recorded.path === '/v1/queries/entities/schema/dial_usage_log') {
+          return ok({
+            fields: [
+              { name: 'deployment' },
+              { name: 'root_deployment' },
+              { name: 'budget_cost_object' },
+              { name: 'budget_policy' },
+              { name: 'budget_outcome' },
+            ],
+          });
+        }
+        const { group_by: groupBy, filter } = recorded.body as {
+          group_by: string[];
+          filter: unknown;
+        };
+        const day = { usage_day: `${today} 00:00:00.000` };
+        switch (groupBy.join()) {
+          case 'usage_day':
+            return JSON.stringify(filter).includes('root_deployment')
+              ? ok({ rows: [{ ...day, ...usage('0.05', 1) }] })
+              : ok({ rows: [{ ...day, ...usage('1.15', 38) }] });
+          case 'root_deployment':
+            return ok({
+              rows: [
+                { root_deployment: 'pro-tier', ...usage('1.1', 37) },
+                { root_deployment: null, ...usage('0.05', 1) },
+              ],
+            });
+          case 'usage_day,root_deployment':
+            return ok({
+              rows: [
+                { ...day, root_deployment: 'pro-tier', ...usage('1.1', 37) },
+              ],
+            });
+          case 'root_deployment,deployment':
+            return ok({
+              rows: [
+                {
+                  root_deployment: 'pro-tier',
+                  deployment: 'gpt-4o',
+                  ...usage('0.8', 30),
+                },
+                {
+                  root_deployment: 'pro-tier',
+                  deployment: 'gpt-4o-mini',
+                  ...usage('0.3', 7),
+                },
+              ],
+            });
+          default:
+            return { status: 500 };
+        }
+      });
+
+      const response = await request(app?.getHttpServer())
+        .get(
+          `${HISTORY_PATH}?period=today&costObject=engineering&policy=policies%2Fcompany%2Fpro`,
+        )
+        .expect(200);
+
+      expect(response.headers['cache-control']).toBe('private, no-store');
+      expect(response.body).toMatchObject({
+        available: true,
+        budget: {
+          costObject: 'engineering',
+          policy: 'policies/company/pro',
+          breakdown: 'root_nested',
+        },
+        totals: { spend: 1.15, requests: 38 },
+        daily: [
+          {
+            date: today,
+            spend: 1.15,
+            requests: 38,
+            byModel: { 'pro-tier': 1.1, unattributed: 0.05 },
+          },
+        ],
+      });
+      expect(response.body.byModel).toEqual([
+        {
+          deployment: 'pro-tier',
+          spend: 1.1,
+          requests: 37,
+          servedBy: [
+            { deployment: 'gpt-4o', spend: 0.8, requests: 30 },
+            { deployment: 'gpt-4o-mini', spend: 0.3, requests: 7 },
+          ],
+        },
+        { deployment: 'unattributed', spend: 0.05, requests: 1 },
+      ]);
+
+      /* Every key of the body is a documented property of its schema. */
+      const document: OpenAPIObject = SwaggerModule.createDocument(
+        app as INestApplication,
+        { openapi: '3.0.0', info: { title: 'test', version: '1.0.0' } },
+        openApiDocumentOptions,
+      );
+      const schema = (name: string) =>
+        document.components?.schemas?.[name] as {
+          properties?: Record<string, unknown>;
+          required?: string[];
+          enum?: string[];
+        };
+      const expectDocumented = (value: object, name: string) => {
+        const { properties = {}, required = [] } = schema(name);
+        expect(Object.keys(properties)).toEqual(
+          expect.arrayContaining(Object.keys(value)),
+        );
+        expect(Object.keys(value)).toEqual(expect.arrayContaining(required));
+      };
+      const body = response.body as {
+        budget: { breakdown: string };
+        byModel: { servedBy?: object[] }[];
+      };
+      expectDocumented(body, 'UserUsageHistoryResponseDto');
+      expectDocumented(body.budget, 'UsageHistoryBudgetDto');
+      for (const entry of body.byModel) {
+        expectDocumented(entry, 'UsageHistoryModelEntryDto');
+        for (const served of entry.servedBy ?? []) {
+          expectDocumented(served, 'UsageHistoryServedByEntryDto');
+        }
+      }
+      expect(schema('UsageHistoryBudgetBreakdown').enum).toContain(
+        body.budget.breakdown,
+      );
     });
 
     it('never logs the session token', async () => {

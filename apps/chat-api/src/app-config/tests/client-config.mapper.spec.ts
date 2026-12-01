@@ -80,7 +80,11 @@ describe('CLIENT_CONFIG_MAPPINGS', () => {
 
       expect(excluded).toContain('utility.modelId');
       expect(excluded).toEqual(
-        expect.arrayContaining(['analytics.url', 'analytics.timeoutMs']),
+        expect.arrayContaining([
+          'analytics.url',
+          'analytics.timeoutMs',
+          'analytics.budgetBreakdown',
+        ]),
       );
       for (const key of excluded) {
         expect(CLIENT_CONFIG_MAPPINGS.has(key), key).toBe(false);
