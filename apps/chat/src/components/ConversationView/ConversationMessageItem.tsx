@@ -421,8 +421,6 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
       failedAriaLabel: t(ConversationI18nKeys.StagesFailed),
       failedCountLabel: (count: number) =>
         t(ConversationI18nKeys.StagesFailedCount, { count }),
-      attemptLabel: (number: number) =>
-        t(ConversationI18nKeys.StagesAttempt, { number }),
       copyAriaLabel: t(ConversationI18nKeys.StagesCopyContent),
       codeBlockCopiedLabel: t(ButtonsI18nKeys.Copied),
       tableScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableTable),

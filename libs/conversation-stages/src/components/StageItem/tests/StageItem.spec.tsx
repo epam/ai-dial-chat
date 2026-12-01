@@ -419,35 +419,6 @@ describe('StageItem — icon priority and failed styling', () => {
   });
 });
 
-describe('StageItem — nameOverride (used for ×N attempts)', () => {
-  it('displays the override name while still reading duration from the real stage name', () => {
-    render(
-      <StageItem
-        stage={{ ...baseStage, name: 'Search weather forecast [0.46s]' }}
-        nameOverride="Attempt 1"
-        isLive={false}
-        typography={{}}
-      />,
-    );
-    expect(screen.getByText('Attempt 1')).toBeTruthy();
-    expect(screen.getByText('0.46s')).toBeTruthy();
-    expect(screen.queryByText('Search weather forecast')).toBeNull();
-  });
-
-  it('never treats an override name as an identifier, even if it looks bare', () => {
-    render(
-      <StageItem
-        stage={{ ...baseStage, name: 'x' }}
-        nameOverride="Attempt_1"
-        isLive={false}
-        typography={{}}
-      />,
-    );
-    const nameEl = screen.getByText('Attempt_1');
-    expect(nameEl.className).not.toContain('dial-code-text');
-  });
-});
-
 describe('StageItem — child stages', () => {
   const childList = (
     <ul role="list" aria-label="Child stages">

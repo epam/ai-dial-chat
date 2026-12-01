@@ -2650,7 +2650,7 @@ describe('ConversationMessageItem', () => {
       ]);
     });
 
-    it('passes translated stage labels for nested attempts, status and actions', () => {
+    it('passes translated stage labels for status and actions', () => {
       render(
         <ConversationMessageItem
           {...defaultProps}
@@ -2664,7 +2664,6 @@ describe('ConversationMessageItem', () => {
         runningAriaLabel: string;
         failedAriaLabel: string;
         failedCountLabel: (count: number) => string;
-        attemptLabel: (number: number) => string;
         copyAriaLabel: string;
         attachmentClickLabel: string;
       };
@@ -2675,7 +2674,6 @@ describe('ConversationMessageItem', () => {
         copyAriaLabel: 'conversation.stages.copyContent',
         attachmentClickLabel: 'conversation.stages.previewAttachment',
       });
-      expect(labels.attemptLabel(2)).toBe('conversation.stages.attempt');
       expect(labels.failedCountLabel(3)).toBe(
         'conversation.stages.failedCount',
       );

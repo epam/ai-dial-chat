@@ -53,8 +53,6 @@ export interface CollapsedGroupLabels {
   mathScrollRegionAriaLabel?: string;
   /** Visually-hidden label announced alongside a failed stage's icon. Defaults to `'Failed'`. */
   failedAriaLabel?: string;
-  /** Returns the label for a single attempt inside a collapsed `×N` group. Defaults to `(n) => \`Attempt ${n}\``. */
-  attemptLabel?: (attemptNumber: number) => string;
   /** Accessible label for a stage attachment tile's interactive click action. Defaults to `'Preview search result'`. */
   attachmentClickLabel?: string;
   /** Accessible label for a stage attachment tile's download button. Defaults to `'Download attachment'`. */

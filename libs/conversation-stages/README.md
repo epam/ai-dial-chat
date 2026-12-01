@@ -4,7 +4,7 @@ Panel component for displaying the processing stages of an agent or LLM response
 
 ## Overview
 
-`@epam/ai-dial-conversation-stages` visualises the intermediate reasoning and execution steps that an AI agent or model produces while streaming a response. When a model performs tool calls, retrieval operations, or multi-step reasoning, users benefit from seeing the progress rather than staring at a blank loading state. This library renders that progress as a live list of labelled stages, each showing a running spinner, a completed check, or a failure icon, with expandable markdown content, per-stage attachment tiles, per-stage copy buttons, and `×N` count badges for retried steps. Related stages can be wrapped in a `CollapsedGroup` whose single summary line tracks the run, keeping the panel compact during long agentic runs. Use this library in any conversation view that consumes streamed agent responses; it takes the `Stage[]` array from `@epam/ai-dial-chat-shared` directly and handles all display transitions internally.
+`@epam/ai-dial-conversation-stages` visualises the intermediate reasoning and execution steps that an AI agent or model produces while streaming a response. When a model performs tool calls, retrieval operations, or multi-step reasoning, users benefit from seeing the progress rather than staring at a blank loading state. This library renders that progress as a live list of labelled stages, each showing a running spinner, a completed check, or a failure icon, with expandable markdown content, per-stage attachment tiles, and per-stage copy buttons. Related stages can be wrapped in a `CollapsedGroup` whose single summary line tracks the run, keeping the panel compact during long agentic runs. Use this library in any conversation view that consumes streamed agent responses; it takes the `Stage[]` array from `@epam/ai-dial-chat-shared` directly and handles all display transitions internally.
 
 ## Installation
 
@@ -33,7 +33,7 @@ import '@epam/ai-dial-conversation-stages/styles.css';
 
 ### StagesPanel
 
-Stage details and repeated-attempt rows mount only while expanded, so closed
+Stage details and child lists mount only while expanded, so closed
 stages do not parse Markdown or mount copy controls. Closing removes their
 content; reopening renders the latest stage data.
 
@@ -52,7 +52,6 @@ import { StagesPanel } from '@epam/ai-dial-conversation-stages';
     mathScrollRegionAriaLabel: 'Scrollable formula',
     runningAriaLabel: 'Running',
     failedAriaLabel: 'Failed',
-    attemptLabel: (n) => `Attempt ${n}`,
     attachmentClickLabel: 'Preview search result',
     attachmentDownloadLabel: 'Download attachment',
   }}
@@ -97,15 +96,14 @@ import { StagesPanel } from '@epam/ai-dial-conversation-stages';
 
 - **Expansion.** A parent with children is expandable even without its own
   content or attachments. Its body shows its markdown, then its attachment
-  tiles, then its child list, and mounts only while expanded. Every stage and
-  retry disclosure starts collapsed; the choice is kept per stage `index`
-  (retry groups per first attempt) while the surrounding panel is mounted, so
-  streaming updates, new siblings and a second attempt forming a `×N` group do
-  not reset it, and reopening a parent restores its descendants' choices.
+  tiles, then its child list, and mounts only while expanded. Every stage
+  disclosure starts collapsed; the choice is kept per stage `index` while the
+  surrounding panel is mounted, so streaming updates and new siblings do not
+  reset it, and reopening a parent restores its descendants' choices.
   Collapsing a `CollapsedGroup` summary resets them.
-- **Retry grouping.** Consecutive equal cleaned names group into `×N` within
-  one sibling list only — equal names under different parents never share a
-  group, and each grouped attempt keeps its own descendants.
+- **No grouping by name.** Structure comes from `parent_stage_index` alone.
+  Siblings with the same name — parallel calls to one tool, say — render as
+  separate rows, each with its own name, status and descendants.
 - **Invalid references.** A reference that is missing, unknown, points at the
   stage itself or forward (not smaller than the child's `index`), or is not a
   nonnegative integer renders the stage at the top level; nothing is dropped.
@@ -170,8 +168,8 @@ inner `StagesPanel`, so the group and the panel it wraps are themed from one
 place.
 
 The summary line shows the step and failure counts only. No component in this
-library shows a total execution time: neither the summary nor a collapsed `×N`
-retry group adds up stage durations. Each stage row still shows its own
+library shows a total execution time: the summary does not add up stage
+durations. Each stage row still shows its own
 duration, parsed from its name (for example `[3.99s]` or
 `(7.18s, Start: 11:21:38, End: 11:21:45)`).
 
@@ -224,10 +222,6 @@ import { CONVERSATION_STAGES_CLASS } from '@epam/ai-dial-conversation-stages';
 
 CONVERSATION_STAGES_CLASS.groupToggle; // 'dial-conversation-stages-group-toggle'
 ```
-
-The retry-attempt row inside `StagesPanel` has its own collapse control and
-carries no public class: it is an internal row of the panel rather than the
-group a host collapses.
 
 The classes carry no declarations of their own: nothing in `styles.css`
 selects on them, so they change nothing until a host writes a rule. Renaming

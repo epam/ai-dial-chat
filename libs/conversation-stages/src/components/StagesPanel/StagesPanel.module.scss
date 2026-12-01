@@ -45,11 +45,6 @@
   color: var(--cs-tag-text, var(--text-tertiary, #848e9c));
 }
 
-.count {
-  color: var(--cs-count-text, var(--text-tertiary, #848e9c));
-  font-variant-numeric: tabular-nums;
-}
-
 .duration {
   color: var(--cs-duration-text, var(--text-tertiary, #848e9c));
   font-variant-numeric: tabular-nums;

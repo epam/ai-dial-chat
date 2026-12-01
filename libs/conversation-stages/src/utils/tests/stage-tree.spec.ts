@@ -1,11 +1,7 @@
 import type { Stage } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
 import type { StageNode } from '../../models/stage-tree';
-import {
-  buildStageTree,
-  getGroupExpansionKey,
-  getStageExpansionKey,
-} from '../stage-tree';
+import { buildStageTree, getStageExpansionKey } from '../stage-tree';
 
 const stage = (index: number, parent?: number, name = `S${index}`): Stage => ({
   index,
@@ -124,8 +120,7 @@ describe('buildStageTree', () => {
 });
 
 describe('stage expansion keys', () => {
-  it('keys stages and retry groups by index, never by name', () => {
+  it('keys stages by index, never by name', () => {
     expect(getStageExpansionKey(3)).toBe('stage:3');
-    expect(getGroupExpansionKey(3)).toBe('group:3');
   });
 });

@@ -27,7 +27,7 @@ export interface StageTypography {
   codeClassName?: string;
   /** CSS utility class applied to fenced code blocks. Defaults to `'dial-code-text'`. */
   codeBlockClassName?: string;
-  /** CSS utility class applied to count badges (e.g. `×N` collapsed group). Defaults to `'dial-tiny-text'`. */
+  /** CSS utility class applied to a stage's duration label. Defaults to `'dial-tiny-text'`. */
   countFontClassName?: string;
   /** CSS utility class applied to a stage's tag label. Defaults to `'dial-tiny-lead-text'`, which uppercases the label itself. */
   tagClassName?: string;
@@ -47,8 +47,6 @@ export interface StagesPanelColors {
   collapsedButtonBg?: string;
   /** Text color of stage tag labels. Defaults to `--text-tertiary`. */
   tagTextColor?: string;
-  /** Text color of the attempt count badge (e.g. `×N`). Defaults to `--text-tertiary`. */
-  countTextColor?: string;
   /** Text color of the total-duration label. Defaults to `--text-tertiary`. */
   durationTextColor?: string;
   /** Color of secondary (non-status) icons. Defaults to `--text-secondary` at 70% opacity. */
@@ -89,8 +87,6 @@ export interface StagesPanelLabels {
   runningAriaLabel?: string;
   /** Visually-hidden label announced alongside a failed stage's icon. Defaults to `'Failed'`. */
   failedAriaLabel?: string;
-  /** Label for a single attempt given its 1-based number. Defaults to `(n) => \`Attempt ${n}\``. */
-  attemptLabel?: (attemptNumber: number) => string;
   /** Accessible label for a stage attachment tile's interactive click action. Defaults to `'Preview search result'`. */
   attachmentClickLabel?: string;
   /** Accessible label for a stage attachment tile's download button. Defaults to `'Download attachment'`. */

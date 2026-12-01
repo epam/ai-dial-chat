@@ -49,7 +49,3 @@ export const buildStageTree = (stages: Stage[]): StageNode[] => {
 /** Disclosure key of a single stage — its stable index, never its streaming name. */
 export const getStageExpansionKey = (stageIndex: number): string =>
   `stage:${stageIndex}`;
-
-/** Disclosure key of a `×N` retry group — its first attempt's index. */
-export const getGroupExpansionKey = (firstAttemptIndex: number): string =>
-  `group:${firstAttemptIndex}`;
