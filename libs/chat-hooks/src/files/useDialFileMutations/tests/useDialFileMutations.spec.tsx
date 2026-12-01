@@ -4,109 +4,17 @@ import {
   HIDDEN_FILE,
 } from '@epam/ai-dial-chat-shared';
 import type { DialFile } from '@epam/ai-dial-react-file-manager';
-import {
-  DialFileManagerTabs,
-  DialFileNodeType,
-} from '@epam/ai-dial-react-file-manager';
+import { DialFileNodeType } from '@epam/ai-dial-react-file-manager';
 import { NotificationVariant } from '@epam/ai-dial-ui-kit';
-import { act, renderHook, waitFor } from '@testing-library/react';
-import { useState } from 'react';
+import { act, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { SharedRootMeta } from '../../dial-file-manager.model';
 import {
   FileManagerNotificationReason,
   FileNameValidationErrorReason,
 } from '../../dial-file-manager.types';
-import type { DialFilesApi } from '../../dial-files-api';
 import { DownloadDestinationType } from '../../download-destination';
-import type { DownloadDestinationHandlers } from '../../download-destination';
-import type { UseDialFileMutationsOptions } from '../useDialFileMutations';
-import { useDialFileMutations } from '../useDialFileMutations';
-
-const BUCKET = 'test-bucket';
-
-const makeFilesApi = (): DialFilesApi =>
-  ({
-    listFiles: vi.fn(),
-    listPublicFiles: vi.fn(),
-    listSharedFiles: vi.fn(),
-    listSharedByMe: vi.fn(),
-    getFileMetadata: vi.fn(),
-    uploadFile: vi.fn(),
-    uploadArchive: vi.fn(),
-    createFolder: vi.fn(),
-    deleteFiles: vi.fn(),
-    renameFiles: vi.fn().mockResolvedValue({ results: [] }),
-    copyFiles: vi.fn(),
-    moveFiles: vi.fn(),
-    downloadFile: vi.fn(),
-    downloadArchive: vi.fn(),
-    revokeAccess: vi.fn(),
-    discardShared: vi.fn(),
-  }) as unknown as DialFilesApi;
-
-const makeDownloadDestination = (): DownloadDestinationHandlers => ({
-  resolveDestination: vi
-    .fn()
-    .mockResolvedValue({ type: DownloadDestinationType.Blob }),
-  triggerDownload: vi
-    .fn()
-    .mockImplementation((_response: Response, fallbackName: string) =>
-      Promise.resolve(fallbackName),
-    ),
-});
-
-interface RenderMutationsOverrides extends Partial<
-  Omit<UseDialFileMutationsOptions, 'folderPath'>
-> {
-  folderPath?: string;
-}
-
-const renderMutations = (overrides: RenderMutationsOverrides = {}) => {
-  const invalidateFolders = vi.fn();
-  const bumpRetry = vi.fn();
-  const mergeCreatedFolder = vi.fn();
-  const onNotification = vi.fn();
-  const onOperationSuccess = vi.fn();
-  const sharedRootMetaRef = { current: new Map<string, SharedRootMeta>() };
-  const filesApi = overrides.filesApi ?? makeFilesApi();
-  const downloadDestination =
-    overrides.downloadDestination ?? makeDownloadDestination();
-
-  const { result } = renderHook(() => {
-    const [folderPath, setFolderPath] = useState(overrides.folderPath ?? '');
-    const mutations = useDialFileMutations({
-      filesApi,
-      bucket: BUCKET,
-      rootLabel: 'My files',
-      activeTab: DialFileManagerTabs.MyFiles,
-      currentFolder: undefined,
-      sharedRootMetaRef,
-      listingPermissionsCache: new Map(),
-      invalidateFolders,
-      bumpRetry,
-      mergeCreatedFolder,
-      onNotification,
-      onOperationSuccess,
-      downloadDestination,
-      ...overrides,
-      folderPath,
-      setFolderPath,
-    });
-    return { ...mutations, folderPath };
-  });
-
-  return {
-    result,
-    invalidateFolders,
-    bumpRetry,
-    mergeCreatedFolder,
-    onNotification,
-    onOperationSuccess,
-    filesApi,
-    downloadDestination,
-  };
-};
+import type { useDialFileMutations } from '../useDialFileMutations';
+import { BUCKET, renderMutations } from './dial-file-mutations-harness';
 
 describe('useDialFileMutations', () => {
   afterEach(() => {
