@@ -1,4 +1,4 @@
-/** Why `GET /api/v1/user/usage/history` returned `available: false`. */
+/** Why `GET /api/v1/user/usage/history` or `GET /api/v1/user/usage/totals` returned `available: false`. */
 export enum UsageHistoryUnavailableReason {
   /** `ANALYTICS_URL` is unset; no outbound call was made. */
   NotConfigured = 'not_configured',
@@ -9,6 +9,6 @@ export enum UsageHistoryUnavailableReason {
    * filter (400: older than ai-dial-analytics#86, or `user_hash` hidden by a column policy).
    */
   Forbidden = 'forbidden',
-  /** A budget was requested, but the caller's ADAS schema has no budget columns. */
+  /** A budget history or the spend totals were requested, but the caller's ADAS schema has no budget columns. */
   BudgetUnsupported = 'budget_unsupported',
 }

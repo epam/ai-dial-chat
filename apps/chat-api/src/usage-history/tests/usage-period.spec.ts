@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
-import { resolveUsageWindow } from '../usage-period';
+import { resolveUsageComparison, resolveUsageWindow } from '../usage-period';
 
 const resolve = (period: UsageHistoryPeriod, iso: string) => {
   const window = resolveUsageWindow(period, new Date(iso));
@@ -126,5 +126,119 @@ describe('resolveUsageWindow', () => {
 
     expect(window.from).toBe('2026-12-28T00:00:00.000Z');
     expect(window.dates).toHaveLength(5);
+  });
+});
+
+describe('resolveUsageComparison', () => {
+  const compare = (period: UsageHistoryPeriod, iso: string) => {
+    const { current, previous } = resolveUsageComparison(period, new Date(iso));
+    return {
+      current: [current.from.toISOString(), current.to.toISOString()],
+      previous: [previous.from.toISOString(), previous.to.toISOString()],
+    };
+  };
+
+  it('compares the month so far with the same elapsed time of the previous month', () => {
+    expect(
+      compare(UsageHistoryPeriod.Month, '2026-10-20T14:05:09.120Z'),
+    ).toEqual({
+      current: ['2026-10-01T00:00:00.000Z', '2026-10-20T14:05:09.120Z'],
+      previous: ['2026-09-01T00:00:00.000Z', '2026-09-20T14:05:09.120Z'],
+    });
+  });
+
+  it.each([
+    [
+      'a 28-day February',
+      '2027-03-31T10:00:00.000Z',
+      '2027-02-01',
+      '2027-03-01',
+    ],
+    [
+      'a 29-day February',
+      '2028-03-31T10:00:00.000Z',
+      '2028-02-01',
+      '2028-03-01',
+    ],
+    [
+      'a 30-day September',
+      '2026-10-31T12:00:00.000Z',
+      '2026-09-01',
+      '2026-10-01',
+    ],
+  ])(
+    'cuts the previous month at its end on the 31st after %s',
+    (_, now, from, to) => {
+      expect(compare(UsageHistoryPeriod.Month, now).previous).toEqual([
+        `${from}T00:00:00.000Z`,
+        `${to}T00:00:00.000Z`,
+      ]);
+    },
+  );
+
+  it('does not cut the previous month while it still has the elapsed time', () => {
+    expect(
+      compare(UsageHistoryPeriod.Month, '2028-03-29T10:00:00.000Z').previous,
+    ).toEqual(['2028-02-01T00:00:00.000Z', '2028-02-29T10:00:00.000Z']);
+    expect(
+      compare(UsageHistoryPeriod.Month, '2026-11-30T12:00:00.000Z').previous,
+    ).toEqual(['2026-10-01T00:00:00.000Z', '2026-10-30T12:00:00.000Z']);
+  });
+
+  it('compares January with December of the previous year', () => {
+    expect(
+      compare(UsageHistoryPeriod.Month, '2026-01-15T00:00:00.000Z').previous,
+    ).toEqual(['2025-12-01T00:00:00.000Z', '2025-12-15T00:00:00.000Z']);
+  });
+
+  it('compares a week across a month boundary with the previous ISO week to the same weekday and time', () => {
+    expect(
+      compare(UsageHistoryPeriod.Week, '2026-12-02T10:00:00.000Z'),
+    ).toEqual({
+      current: ['2026-11-30T00:00:00.000Z', '2026-12-02T10:00:00.000Z'],
+      previous: ['2026-11-23T00:00:00.000Z', '2026-11-25T10:00:00.000Z'],
+    });
+  });
+
+  it('compares today with yesterday to the same time', () => {
+    expect(
+      compare(UsageHistoryPeriod.Today, '2026-10-20T14:05:09.120Z'),
+    ).toEqual({
+      current: ['2026-10-20T00:00:00.000Z', '2026-10-20T14:05:09.120Z'],
+      previous: ['2026-10-19T00:00:00.000Z', '2026-10-19T14:05:09.120Z'],
+    });
+  });
+
+  it.each([
+    [
+      UsageHistoryPeriod.Month,
+      '2026-11-01T00:00:00.000Z',
+      '2026-10-01T00:00:00.000Z',
+    ],
+    [
+      UsageHistoryPeriod.Week,
+      '2026-11-30T00:00:00.000Z',
+      '2026-11-23T00:00:00.000Z',
+    ],
+    [
+      UsageHistoryPeriod.Today,
+      '2026-11-18T00:00:00.000Z',
+      '2026-11-17T00:00:00.000Z',
+    ],
+  ])(
+    'returns two empty windows exactly at the start of a %s',
+    (period, now, previousStart) => {
+      expect(compare(period, now)).toEqual({
+        current: [now, now],
+        previous: [previousStart, previousStart],
+      });
+    },
+  );
+
+  it('keeps the current window equal to resolveUsageWindow', () => {
+    const now = new Date('2026-10-20T14:05:09.120Z');
+    expect(
+      resolveUsageComparison(UsageHistoryPeriod.Week, now).current,
+    ).toEqual(resolveUsageWindow(UsageHistoryPeriod.Week, now));
   });
 });
