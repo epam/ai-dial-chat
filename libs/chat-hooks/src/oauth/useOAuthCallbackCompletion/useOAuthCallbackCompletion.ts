@@ -1,14 +1,23 @@
-import { decodeJsonFromBase64 } from '@epam/ai-dial-chat-shared';
 import { useEffect, useRef, useState } from 'react';
+import {
+  BATCH_WINDOW_IDLE_TIMEOUT_MS,
+  type BatchWindowIdentity,
+  readBatchWindowIdentity,
+  startBatchWindowWaiting,
+} from '../batch-channel';
 import { getToolsetOAuthChannelName } from '../handshake';
 import type {
+  ToolsetOAuthBatchWindowState,
   ToolsetOAuthChannelMessage,
   ToolsetOAuthResultAcknowledgement,
   ToolsetRedirectState,
 } from '../models';
+import { getToolsetOAuthBatchWindowUrl } from '../popup';
+import { readToolsetRedirectState } from '../redirect-state';
 import {
   TOOLSET_REDIRECT_STATE_KEY,
   ToolsetCredentialsLevel,
+  ToolsetOAuthBatchWindowPhase,
   ToolsetOAuthCallbackQuery,
   ToolsetOAuthChannelControlType,
   ToolsetOAuthFailureReason,
@@ -59,6 +68,10 @@ export interface UseOAuthCallbackCompletionResult {
   isInProgress: boolean;
   /** Reason the flow failed, or `null` while in progress or on success. */
   failureReason: ToolsetOAuthFailureReason | null;
+  /** What this window shows as part of a bulk sign-in run, or `null` outside one. */
+  batchWindow: ToolsetOAuthBatchWindowState | null;
+  /** Whether this window belongs to a bulk sign-in run; known from the first render, before `batchWindow`. */
+  isBatchWindow: boolean;
 }
 
 const isResultAcknowledgement = (
@@ -68,26 +81,6 @@ const isResultAcknowledgement = (
   value != null &&
   'type' in value &&
   value.type === ToolsetOAuthChannelControlType.ResultAcknowledged;
-
-const readRedirectState = (): ToolsetRedirectState | null => {
-  const raw = sessionStorage.getItem(TOOLSET_REDIRECT_STATE_KEY);
-  if (!raw) return null;
-  /*
-   * The wrap shipped mid-stream, so both formats can be in storage: a flow
-   * started before the deploy stored raw JSON, one after stores the wrap.
-   * Attempt each parser in turn rather than sniffing either format — a
-   * value that fits neither (malformed) resolves null.
-   */
-  try {
-    return decodeJsonFromBase64<ToolsetRedirectState>(raw);
-  } catch {
-    try {
-      return JSON.parse(raw) as ToolsetRedirectState;
-    } catch {
-      return null;
-    }
-  }
-};
 
 const replacePopupUrl = (url: URL): void => {
   try {
@@ -103,14 +96,17 @@ const replacePopupUrl = (url: URL): void => {
 
 /**
  * Writes the result into this same-origin popup's URL and repeats it over the
- * flow channel until the opener confirms consumption. The callback closes
- * itself after that acknowledgement, so a COOP-severed `WindowProxy` does not
- * leave a successfully completed popup open.
+ * flow channel until the opener confirms consumption. After that
+ * acknowledgement a single-login callback closes itself, so a COOP-severed
+ * `WindowProxy` does not leave a successfully completed popup open; a bulk
+ * sign-in window hands over to `onAcknowledged` instead. Returns a function
+ * that stops repeating the result.
  */
 const reportResult = (
   flowId: string | undefined,
   message: ToolsetOAuthChannelMessage,
-) => {
+  onAcknowledged: () => void = () => window.close(),
+): (() => void) => {
   const resultUrl = new URL(window.location.pathname, window.location.origin);
   resultUrl.searchParams.set(ToolsetOAuthCallbackQuery.Result, message.type);
   if (message.type === ToolsetOAuthResultType.Failure) {
@@ -121,9 +117,10 @@ const reportResult = (
   }
   replacePopupUrl(resultUrl);
 
+  const noop = () => undefined;
   if (!flowId) {
     window.close();
-    return;
+    return noop;
   }
 
   try {
@@ -132,17 +129,30 @@ const reportResult = (
     const retryId = setInterval(() => {
       channel.postMessage(message);
     }, OAUTH_RESULT_RETRY_INTERVAL_MS);
+    const stop = () => {
+      clearInterval(retryId);
+      channel.close();
+    };
 
     channel.onmessage = (event: MessageEvent<unknown>) => {
       if (!isResultAcknowledgement(event.data)) return;
-      clearInterval(retryId);
-      channel.close();
-      window.close();
+      stop();
+      onAcknowledged();
     };
+    return stop;
   } catch {
     // The result remains available in the popup URL.
+    return noop;
   }
 };
+
+const isBatchCorrelation = (
+  value: ToolsetRedirectState['batch'],
+): value is NonNullable<ToolsetRedirectState['batch']> =>
+  value != null &&
+  typeof value.runId === 'string' &&
+  typeof value.windowId === 'string' &&
+  typeof value.stepId === 'number';
 
 /**
  * Completes an OAuth authorization-code flow from inside the callback popup:
@@ -150,10 +160,12 @@ const reportResult = (
  * `sessionStorage`, scrubs the authorization code from the visible URL before
  * any request, validates the returned `state`, performs the exchange through
  * the injected callback, then reports the outcome into the popup URL and over
- * the flow channel until acknowledged, closing the popup afterwards. Runs its
- * effect once per mount even under StrictMode double-invocation. Renders
- * nothing and produces no user-visible text — the host page presents and
- * announces the returned state in its own language.
+ * the flow channel until acknowledged, closing the popup afterwards. A window
+ * of a bulk sign-in run instead waits for the run's next command after the
+ * acknowledgement, and a window opened for a run without a code waits from the
+ * start. Runs its effect once per mount even under StrictMode
+ * double-invocation. Renders nothing and produces no user-visible text — the
+ * host page presents and announces the returned state in its own language.
  */
 export const useOAuthCallbackCompletion = ({
   searchParams,
@@ -163,6 +175,14 @@ export const useOAuthCallbackCompletion = ({
   const [isInProgress, setIsInProgress] = useState(true);
   const [failureReason, setFailureReason] =
     useState<ToolsetOAuthFailureReason | null>(null);
+  const [batchWindow, setBatchWindow] =
+    useState<ToolsetOAuthBatchWindowState | null>(null);
+  /* Read before the effect clears the stored state, so the host can mount its status region first. */
+  const [isBatchWindow] = useState(
+    () =>
+      readBatchWindowIdentity(searchParams) != null ||
+      isBatchCorrelation(readToolsetRedirectState()?.batch),
+  );
 
   /* Guard against StrictMode double-invocation of the effect. */
   const hasRun = useRef(false);
@@ -175,24 +195,88 @@ export const useOAuthCallbackCompletion = ({
     if (hasRun.current) return;
     hasRun.current = true;
 
+    /*
+     * The window lives as long as the page, so the waiting loop is never torn
+     * down on unmount — StrictMode's simulated unmount would otherwise end it.
+     * Unloading the page closes its channel.
+     */
+    const enterBatchWaiting = (
+      identity: BatchWindowIdentity,
+      lastStepId: number,
+    ) => {
+      replacePopupUrl(
+        new URL(
+          getToolsetOAuthBatchWindowUrl(
+            window.location.pathname,
+            identity.runId,
+            identity.windowId,
+          ),
+        ),
+      );
+      setIsInProgress(false);
+      setBatchWindow({ phase: ToolsetOAuthBatchWindowPhase.Waiting });
+      startBatchWindowWaiting({
+        ...identity,
+        lastStepId,
+        onProgress: (progress) =>
+          setBatchWindow({
+            phase: ToolsetOAuthBatchWindowPhase.Waiting,
+            progress,
+          }),
+        onIdle: () =>
+          setBatchWindow((previous) => ({
+            phase: ToolsetOAuthBatchWindowPhase.Idle,
+            progress: previous?.progress,
+          })),
+      });
+    };
+
     const complete = async () => {
       const code = searchParams.get('code');
       const state = searchParams.get('state');
-      const redirectState = readRedirectState();
+      const redirectState = readToolsetRedirectState();
       sessionStorage.removeItem(TOOLSET_REDIRECT_STATE_KEY);
       const flowId = redirectState?.state ?? state ?? undefined;
+      const batch = isBatchCorrelation(redirectState?.batch)
+        ? redirectState.batch
+        : undefined;
+
+      const waitingIdentity = readBatchWindowIdentity(searchParams);
+      if (waitingIdentity != null && !code) {
+        enterBatchWaiting(waitingIdentity, 0);
+        return;
+      }
 
       const settle = (
         flowId: string | undefined,
         message: ToolsetOAuthChannelMessage,
       ) => {
-        reportResult(flowId, message);
-        setIsInProgress(false);
         setFailureReason(
           message.type === ToolsetOAuthResultType.Failure
             ? message.reason
             : null,
         );
+        if (batch == null || flowId == null) {
+          reportResult(flowId, message);
+          setIsInProgress(false);
+          return;
+        }
+
+        /*
+         * A run's window shows the run, not this step's outcome, and hands
+         * over to the next command once the run has consumed the result.
+         */
+        setIsInProgress(false);
+        setBatchWindow({ phase: ToolsetOAuthBatchWindowPhase.Waiting });
+        const timer: { idle?: ReturnType<typeof setTimeout> } = {};
+        const stopReporting = reportResult(flowId, message, () => {
+          clearTimeout(timer.idle);
+          enterBatchWaiting(batch, batch.stepId);
+        });
+        timer.idle = setTimeout(() => {
+          stopReporting();
+          setBatchWindow({ phase: ToolsetOAuthBatchWindowPhase.Idle });
+        }, BATCH_WINDOW_IDLE_TIMEOUT_MS);
       };
 
       /*
@@ -259,5 +343,5 @@ export const useOAuthCallbackCompletion = ({
     void complete();
   }, [searchParams]);
 
-  return { isInProgress, failureReason };
+  return { isInProgress, failureReason, batchWindow, isBatchWindow };
 };

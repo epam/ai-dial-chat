@@ -1,14 +1,18 @@
 import { decodeJsonFromBase64 } from '@epam/ai-dial-chat-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  buildToolsetOAuthBatchStep,
+  getToolsetOAuthBatchWindowUrl,
   initiateOAuthLogin,
   navigateToolsetOAuthPopup,
+  openToolsetOAuthBatchWindow,
   openToolsetOAuthPopup,
 } from '../popup';
 import {
   OAuthResourceKind,
   TOOLSET_REDIRECT_STATE_KEY,
   ToolsetCredentialsLevel,
+  ToolsetOAuthCallbackQuery,
   ToolsetOAuthInitiationResultType,
 } from '../types';
 
@@ -248,6 +252,107 @@ describe('popup', () => {
       });
       expect(popup.close).toHaveBeenCalledOnce();
       expect(popup.sessionStorage.setItem).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getToolsetOAuthBatchWindowUrl', () => {
+    it('points at the same-origin callback route with the run and window ids', () => {
+      const url = new URL(
+        getToolsetOAuthBatchWindowUrl(CALLBACK_PATH, 'run-1', 'window-1'),
+      );
+
+      expect(url.origin).toBe(window.location.origin);
+      expect(url.pathname).toBe(CALLBACK_PATH);
+      expect(url.searchParams.get(ToolsetOAuthCallbackQuery.BatchRun)).toBe(
+        'run-1',
+      );
+      expect(url.searchParams.get(ToolsetOAuthCallbackQuery.BatchWindow)).toBe(
+        'window-1',
+      );
+    });
+  });
+
+  describe('openToolsetOAuthBatchWindow', () => {
+    it('opens a blank window synchronously, drops its opener and points it at the waiting page', () => {
+      const popup = createFakePopup();
+      const open = vi.spyOn(window, 'open').mockReturnValue(asWindow(popup));
+
+      const result = openToolsetOAuthBatchWindow(
+        CALLBACK_PATH,
+        'run-1',
+        'window-1',
+      );
+
+      expect(result).toBe(asWindow(popup));
+      expect(open).toHaveBeenCalledWith('', '_blank');
+      expect(popup.opener).toBeNull();
+      expect(popup.location.href).toBe(
+        getToolsetOAuthBatchWindowUrl(CALLBACK_PATH, 'run-1', 'window-1'),
+      );
+      expect(popup.sessionStorage.setItem).not.toHaveBeenCalled();
+    });
+
+    it('returns null when the browser blocks the window', () => {
+      vi.spyOn(window, 'open').mockReturnValue(null);
+
+      expect(
+        openToolsetOAuthBatchWindow(CALLBACK_PATH, 'run-1', 'window-1'),
+      ).toBeNull();
+    });
+  });
+
+  describe('buildToolsetOAuthBatchStep', () => {
+    const batch = { runId: 'run-1', windowId: 'window-1', stepId: 2 };
+
+    it('builds a fresh state, the authorize URL and a redirect state that carries the run correlation', () => {
+      const step = buildToolsetOAuthBatchStep({
+        auth: validOAuthConfig,
+        toolsetId: TOOLSET_ID,
+        callbackPath: CALLBACK_PATH,
+        credentialsLevel: ToolsetCredentialsLevel.Global,
+        offlineUsageConsent: true,
+        batch,
+      });
+
+      expect(step).not.toBeNull();
+      const authorizeUrl = new URL(step?.url ?? '');
+      expect(authorizeUrl.origin).toBe('https://auth.example.com');
+      expect(authorizeUrl.searchParams.get('state')).toBe(step?.flowId);
+      expect(step?.redirectState).toEqual({
+        toolsetId: TOOLSET_ID,
+        credentialsLevel: ToolsetCredentialsLevel.Global,
+        redirectUri: `${window.location.origin}${CALLBACK_PATH}`,
+        state: step?.flowId,
+        resourceKind: OAuthResourceKind.Toolset,
+        offlineUsageConsent: true,
+        batch,
+      });
+    });
+
+    it('generates a different state for every step', () => {
+      const params = {
+        auth: validOAuthConfig,
+        toolsetId: TOOLSET_ID,
+        callbackPath: CALLBACK_PATH,
+        credentialsLevel: ToolsetCredentialsLevel.User,
+        batch,
+      };
+
+      expect(buildToolsetOAuthBatchStep(params)?.flowId).not.toBe(
+        buildToolsetOAuthBatchStep(params)?.flowId,
+      );
+    });
+
+    it('returns null when the auth config cannot build a URL', () => {
+      expect(
+        buildToolsetOAuthBatchStep({
+          auth: { authorizationEndpoint: 'https://auth.example.com/authorize' },
+          toolsetId: TOOLSET_ID,
+          callbackPath: CALLBACK_PATH,
+          credentialsLevel: ToolsetCredentialsLevel.User,
+          batch,
+        }),
+      ).toBeNull();
     });
   });
 });

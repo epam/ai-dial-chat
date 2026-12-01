@@ -1,38 +1,22 @@
-import { encodeJsonToBase64, generateUUID } from '@epam/ai-dial-chat-shared';
+import { generateUUID } from '@epam/ai-dial-chat-shared';
 import {
   buildToolsetAuthorizeUrl,
   getToolsetRedirectUri,
 } from './authorize-url';
 import type {
+  ToolsetOAuthBatchCorrelation,
+  ToolsetOAuthBatchStep,
   ToolsetOAuthInitiationResult,
   ToolsetOAuthSettings,
   ToolsetRedirectState,
 } from './models';
+import { writeToolsetRedirectState } from './redirect-state';
 import {
   OAuthResourceKind,
-  TOOLSET_REDIRECT_STATE_KEY,
   ToolsetCredentialsLevel,
+  ToolsetOAuthCallbackQuery,
   ToolsetOAuthInitiationResultType,
 } from './types';
-
-/**
- * Writes the redirect state into the given context's own `sessionStorage`
- * under the shared key, base64-wrapped through `encodeJsonToBase64` — the
- * single owner of the stored format, so every writer and reader can never
- * drift apart. The state carries only flow-correlation ids and paths, never
- * tokens or codes; the wrap's Unicode safety keeps any user-named resource
- * id storable (`btoa` alone throws on characters above `U+00FF`, which would
- * strand the already-open popup).
- */
-const writeRedirectState = (
-  storage: Pick<Storage, 'setItem'>,
-  redirectState: ToolsetRedirectState,
-): void => {
-  storage.setItem(
-    TOOLSET_REDIRECT_STATE_KEY,
-    encodeJsonToBase64(redirectState),
-  );
-};
 
 /**
  * Writes the redirect state into the given popup's own `sessionStorage`
@@ -61,7 +45,7 @@ const writeRedirectStateAndNavigate = (
     resourceKind,
     offlineUsageConsent,
   };
-  writeRedirectState(popup.sessionStorage, redirectState);
+  writeToolsetRedirectState(popup.sessionStorage, redirectState);
 
   /*
    * The provider URL is external input. Sever the relationship while the
@@ -158,4 +142,91 @@ export const initiateOAuthLogin = (
     OAuthResourceKind.Toolset,
     offlineUsageConsent,
   );
+};
+
+/** Returns the same-origin callback URL a bulk sign-in window waits on for its run's commands. */
+export const getToolsetOAuthBatchWindowUrl = (
+  callbackPath: string,
+  runId: string,
+  windowId: string,
+): string => {
+  const url = new URL(callbackPath, window.location.origin);
+  url.searchParams.set(ToolsetOAuthCallbackQuery.BatchRun, runId);
+  url.searchParams.set(ToolsetOAuthCallbackQuery.BatchWindow, windowId);
+  return url.toString();
+};
+
+/**
+ * Opens a bulk sign-in window synchronously — call it before any `await` in
+ * the click handler — and points it at the waiting callback page. Returns
+ * `null` when the browser blocks it. The window never keeps an opener: it
+ * receives its commands over the run's channel, and a provider it later
+ * navigates to must not reach the initiating tab.
+ */
+export const openToolsetOAuthBatchWindow = (
+  callbackPath: string,
+  runId: string,
+  windowId: string,
+): Window | null => {
+  const popup = openToolsetOAuthPopup();
+  if (!popup) return null;
+  popup.opener = null;
+  popup.location.href = getToolsetOAuthBatchWindowUrl(
+    callbackPath,
+    runId,
+    windowId,
+  );
+  return popup;
+};
+
+/** Parameters for {@link buildToolsetOAuthBatchStep}. */
+export interface BuildToolsetOAuthBatchStepParams {
+  /** OAuth client settings of the target. */
+  auth: ToolsetOAuthSettings;
+  /** Resource id stored in the redirect state. */
+  toolsetId: string;
+  /** The host's OAuth callback route. */
+  callbackPath: string;
+  /** Credentials level the step signs in at. */
+  credentialsLevel: ToolsetCredentialsLevel;
+  /** Resource kind stored in the redirect state. Defaults to `Toolset`. */
+  resourceKind?: OAuthResourceKind;
+  /** Offline-use consent stored in the redirect state. */
+  offlineUsageConsent?: boolean;
+  /** Run, window and step the flow belongs to. */
+  batch: ToolsetOAuthBatchCorrelation;
+}
+
+/**
+ * Builds one bulk sign-in step in the initiating tab: a fresh OAuth `state`,
+ * the provider authorize URL and the redirect state the window stores before
+ * navigating. Returns `null` when the OAuth configuration cannot produce an
+ * authorize URL.
+ */
+export const buildToolsetOAuthBatchStep = ({
+  auth,
+  toolsetId,
+  callbackPath,
+  credentialsLevel,
+  resourceKind = OAuthResourceKind.Toolset,
+  offlineUsageConsent,
+  batch,
+}: BuildToolsetOAuthBatchStepParams): ToolsetOAuthBatchStep | null => {
+  const redirectUri = getToolsetRedirectUri(callbackPath);
+  const state = generateUUID();
+  const url = buildToolsetAuthorizeUrl(auth, redirectUri, state);
+  if (!url) return null;
+  return {
+    flowId: state,
+    url,
+    redirectState: {
+      toolsetId,
+      credentialsLevel,
+      redirectUri,
+      state,
+      resourceKind,
+      offlineUsageConsent,
+      batch,
+    },
+  };
 };

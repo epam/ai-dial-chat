@@ -110,6 +110,27 @@ export class FeatureFlagsEnv {
     return !['false', '0', 'no'].includes(String(raw).toLowerCase());
   })
   @IsBoolean()
+  TOOLSET_LOGIN_ALL_ENABLED?: boolean = false;
+
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (value == null || value === '') return [];
+    return String(value)
+      .split(',')
+      .map((s: string) => s.trim())
+      .filter((s: string) => s.length > 0);
+  })
+  @IsString({ each: true })
+  TOOLSET_LOGIN_ALL_ENABLED_ROLES?: string[] = [];
+
+  @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = (obj as Record<string, unknown>)[key];
+    if (raw == null) return undefined;
+    if (typeof raw === 'boolean') return raw;
+    return !['false', '0', 'no'].includes(String(raw).toLowerCase());
+  })
+  @IsBoolean()
   SCHEDULED_TASKS_ENABLED?: boolean = false;
 
   @IsOptional()

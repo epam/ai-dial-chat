@@ -299,4 +299,260 @@ describe('SigninInterruptDialog', () => {
       /row/,
     );
   });
+
+  describe('Log in all', () => {
+    const twoRows = [
+      makeRow({ id: 'jira-1', displayName: 'Jira' }),
+      makeRow({ id: 'docs-1', displayName: 'Docs' }),
+    ];
+    const onLogInAll = vi.fn();
+    const onContinueRun = vi.fn();
+    const onStopRun = vi.fn();
+    const onRetryReport = vi.fn();
+    const run = { isPaused: false, name: 'Jira', position: 1, total: 2 };
+
+    const renderBulk = (props: Partial<SigninInterruptDialogProps> = {}) =>
+      renderDialog({
+        rows: twoRows,
+        onLogInAll,
+        onContinueRun,
+        onStopRun,
+        onRetryReport,
+        ...props,
+      });
+
+    /* Focus is a document-level fact; no Testing Library query reports it. */
+    const focusedElement = (): Element | null =>
+      // eslint-disable-next-line testing-library/no-node-access
+      document.activeElement;
+
+    const bulkProps = (
+      props: Partial<SigninInterruptDialogProps> = {},
+    ): SigninInterruptDialogProps => ({
+      rows: twoRows,
+      offlineUsageConsent: true,
+      onOfflineUsageConsentChange,
+      onApiKeyChange,
+      onLogin,
+      onDecline,
+      onDeclineAll,
+      onLogInAll,
+      onContinueRun,
+      onStopRun,
+      onRetryReport,
+      ...props,
+    });
+
+    /** Opens the dialog, lets the popup take its initial focus, then applies the update, as on an already open dialog. */
+    const renderThenUpdate = async (
+      initial: Partial<SigninInterruptDialogProps>,
+      next: Partial<SigninInterruptDialogProps>,
+    ) => {
+      const view = render(<SigninInterruptDialog {...bulkProps(initial)} />);
+      await waitFor(() =>
+        expect(focusedElement()?.getAttribute('role')).toBe('dialog'),
+      );
+      view.rerender(<SigninInterruptDialog {...bulkProps(next)} />);
+      return view;
+    };
+
+    it('offers Log in all instead of Log in to … when it can start', async () => {
+      const user = userEvent.setup();
+      renderBulk({ canLogInAll: true });
+
+      expect(
+        screen.queryByRole('button', { name: 'Log in to Jira' }),
+      ).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Log in all' }));
+
+      expect(onLogInAll).toHaveBeenCalledOnce();
+    });
+
+    it('keeps Log in to … while Log in all cannot start, and when the host offers no Log in all', () => {
+      const { unmount } = renderBulk({ canLogInAll: false });
+      expect(screen.queryByRole('button', { name: 'Log in all' })).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Log in to Jira' }),
+      ).toBeTruthy();
+      unmount();
+
+      renderDialog({ rows: twoRows, canLogInAll: true });
+      expect(screen.queryByRole('button', { name: 'Log in all' })).toBeNull();
+      expect(
+        screen.getByRole('button', { name: 'Log in to Jira' }),
+      ).toBeTruthy();
+    });
+
+    it('never offers Log in all for a single row', () => {
+      renderDialog({ onLogInAll, canLogInAll: true });
+
+      expect(screen.queryByRole('button', { name: 'Log in all' })).toBeNull();
+    });
+
+    it('shows the run progress with Stop, announces it, and moves focus to Stop when a run starts', async () => {
+      const user = userEvent.setup();
+      await renderThenUpdate(
+        { canLogInAll: true },
+        {
+          run,
+          rows: twoRows.map((row) => ({ ...row, isLoginDisabled: true })),
+          statusMessage: 'Login succeeded for Jira.',
+        },
+      );
+
+      const stop = screen.getByRole('button', { name: 'Stop' });
+      await waitFor(() => expect(focusedElement()).toBe(stop));
+      expect(
+        screen
+          .getAllByRole('status')
+          .some(
+            (region) => region.textContent === 'Signing in to Jira (1 of 2)',
+          ),
+      ).toBe(true);
+      expect(screen.queryByRole('button', { name: 'Log in all' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Log in to Jira' }),
+      ).toBeNull();
+      expect(
+        screen
+          .getAllByRole('button', { name: 'Log in' })
+          .every((button) => button.hasAttribute('disabled')),
+      ).toBe(true);
+      expect(
+        screen
+          .getAllByRole('button', { name: 'Cancel' })
+          .every((button) => !button.hasAttribute('disabled')),
+      ).toBe(true);
+
+      await user.click(stop);
+      expect(onStopRun).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the live region mounted when a run starts', () => {
+      const { rerender } = render(
+        <SigninInterruptDialog {...bulkProps({ statusMessage: '' })} />,
+      );
+      const region = screen
+        .getAllByRole('status')
+        .find((element) => element.textContent === '');
+
+      rerender(<SigninInterruptDialog {...bulkProps({ run })} />);
+
+      expect(region?.isConnected).toBe(true);
+      expect(region?.textContent).toBe('Signing in to Jira (1 of 2)');
+    });
+
+    it('moves focus to Continue when the run pauses, and continues by keyboard', async () => {
+      const user = userEvent.setup();
+      await renderThenUpdate({ run }, { run: { ...run, isPaused: true } });
+
+      const continueButton = screen.getByRole('button', {
+        name: 'Continue with Jira',
+      });
+      await waitFor(() => expect(focusedElement()).toBe(continueButton));
+      await user.keyboard('{Enter}');
+
+      expect(onContinueRun).toHaveBeenCalledOnce();
+    });
+
+    it('returns focus to an actionable row control after the run ends', async () => {
+      const view = await renderThenUpdate({}, { run });
+      await waitFor(() =>
+        expect(focusedElement()).toBe(
+          screen.getByRole('button', { name: 'Stop' }),
+        ),
+      );
+
+      view.rerender(
+        <SigninInterruptDialog {...bulkProps({ rows: [twoRows[1]] })} />,
+      );
+
+      await waitFor(() =>
+        expect(focusedElement()).toBe(
+          screen.getByRole('button', { name: 'Cancel' }),
+        ),
+      );
+    });
+
+    it('locks the offline-use consent during a run', () => {
+      renderBulk({ run, isOfflineUsageConsentShown: true });
+
+      expect(
+        screen
+          .getByRole('checkbox', { name: 'Allow offline use' })
+          .hasAttribute('disabled'),
+      ).toBe(true);
+    });
+
+    it('focuses the requested API key field', async () => {
+      const rows = [
+        makeRow({ id: 'jira-1', displayName: 'Jira' }),
+        makeRow({
+          id: 'key-1',
+          displayName: 'Keys',
+          requiresApiKey: true,
+          canSubmitLogin: false,
+        }),
+      ];
+      await renderThenUpdate(
+        { rows },
+        {
+          rows: rows.map((row) =>
+            row.id === 'key-1'
+              ? { ...row, errorMessage: 'Enter the API key' }
+              : row,
+          ),
+          apiKeyFocusRequest: { rowId: 'key-1', requestId: 1 },
+        },
+      );
+
+      await waitFor(() =>
+        expect(focusedElement()).toBe(screen.getByLabelText('API key')),
+      );
+    });
+
+    it('offers a report retry on a row whose login succeeded', async () => {
+      const user = userEvent.setup();
+      renderBulk({
+        rows: [
+          makeRow({
+            id: 'jira-1',
+            displayName: 'Jira',
+            isReportRetry: true,
+            errorMessage: 'Not confirmed',
+          }),
+          twoRows[1],
+        ],
+      });
+
+      await user.click(
+        screen.getByRole('button', { name: 'Retry confirmation' }),
+      );
+
+      expect(onRetryReport).toHaveBeenCalledWith('jira-1');
+      expect(onLogin).not.toHaveBeenCalled();
+    });
+
+    it('uses host labels for the run controls', () => {
+      renderBulk({
+        run: { ...run, isPaused: true },
+        labels: {
+          queueProgress: (name, position, total) =>
+            `${name}: ${position}/${total}`,
+          continueWith: (name) => `Weiter mit ${name}`,
+          stopQueue: 'Anhalten',
+        },
+      });
+
+      expect(
+        screen.getByRole('button', { name: 'Weiter mit Jira' }),
+      ).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Anhalten' })).toBeTruthy();
+      expect(
+        screen
+          .getAllByRole('status')
+          .some((region) => region.textContent === 'Jira: 1/2'),
+      ).toBe(true);
+    });
+  });
 });

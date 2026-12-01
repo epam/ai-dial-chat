@@ -6,7 +6,12 @@ import type {
 import { useCallback } from 'react';
 import { emitToolsetLoginSuccess } from '../../shared/toolset-login-events';
 import { toToolsetOAuthSettings } from '../authorize-url';
-import { waitForToolsetOAuthResult } from '../handshake';
+import {
+  type CreateToolsetOAuthBatchSessionOptions,
+  createToolsetOAuthBatchSession,
+  type ToolsetOAuthBatchSession,
+  waitForToolsetOAuthResult,
+} from '../handshake';
 import type { ToolsetOAuthSettings } from '../models';
 import {
   initiateOAuthLogin,
@@ -19,6 +24,7 @@ import {
   ToolsetAuthStatus,
   ToolsetAuthTypes,
   ToolsetCredentialsLevel,
+  ToolsetOAuthBatchStepOutcomeType,
   ToolsetOAuthInitiationResultType,
   ToolsetOAuthResultType,
 } from '../types';
@@ -29,6 +35,8 @@ export enum ToolsetLoginOutcomeType {
   Failure = 'failure',
   PopupBlocked = 'popup-blocked',
   Cancelled = 'cancelled',
+  /** A bulk sign-in window was lost before the step's result, and the toolset is not signed in. */
+  WindowLost = 'window-lost',
 }
 
 /** Discriminated outcome of one login attempt. */
@@ -70,6 +78,11 @@ export interface ToolsetLoginParams {
    * `consent-required` in the background. Absent means not granted.
    */
   offlineUsageConsent?: boolean;
+  /**
+   * Bulk sign-in run to run an OAuth login in, instead of opening a popup of
+   * its own. Ignored for API key logins.
+   */
+  batchSession?: ToolsetOAuthBatchSession;
 }
 
 /** Parameters for {@link useToolsetLogin}. */
@@ -104,6 +117,10 @@ export interface UseToolsetLoginParams {
 export interface UseToolsetLoginResult {
   /** Runs one API-key or OAuth login attempt and resolves its outcome. */
   login: (params: ToolsetLoginParams) => Promise<ToolsetLoginOutcome>;
+  /** Creates a bulk sign-in run on this host's callback route, for `ToolsetLoginParams.batchSession`. */
+  createBatchSession: (
+    options?: Omit<CreateToolsetOAuthBatchSessionOptions, 'callbackPath'>,
+  ) => ToolsetOAuthBatchSession;
 }
 
 /**
@@ -264,6 +281,87 @@ export const useToolsetLogin = ({
     [callbackPath, getToolset, logoutLevel, shouldFetchOAuthSettings],
   );
 
+  /* The backend is the final authority on whether a level is signed in. */
+  const isSignedIn = useCallback(
+    async (
+      toolsetId: string,
+      credentialsLevel: ToolsetCredentialsLevel,
+    ): Promise<boolean> => {
+      try {
+        const refreshed = await getToolset(toolsetId);
+        return (
+          selectToolsetAuthStatus(refreshed.authSettings, credentialsLevel) ===
+          ToolsetAuthStatus.SignedIn
+        );
+      } catch {
+        return false;
+      }
+    },
+    [getToolset],
+  );
+
+  const loginWithOAuthBatch = useCallback(
+    async (
+      params: ToolsetLoginParams,
+      batchSession: ToolsetOAuthBatchSession,
+    ): Promise<ToolsetLoginOutcome> => {
+      const {
+        toolsetId,
+        credentialsLevel,
+        oauthSettings,
+        forceStale,
+        offlineUsageConsent,
+      } = params;
+
+      if (forceStale) {
+        await logoutLevel(toolsetId, credentialsLevel, ToolsetAuthTypes.OAuth);
+      }
+      let settings: ToolsetOAuthSettings = oauthSettings ?? {};
+      if (shouldFetchOAuthSettings) {
+        try {
+          const { authSettings: fresh } = await getToolset(toolsetId);
+          if (fresh?.authenticationType !== ToolsetAuthTypes.OAuth) {
+            return { type: ToolsetLoginOutcomeType.Failure };
+          }
+          settings = toToolsetOAuthSettings(fresh);
+        } catch {
+          return { type: ToolsetLoginOutcomeType.Failure };
+        }
+      }
+
+      const outcome = await batchSession.runStep({
+        auth: settings,
+        toolsetId,
+        credentialsLevel,
+        resourceKind: OAuthResourceKind.Toolset,
+        offlineUsageConsent,
+      });
+      switch (outcome.type) {
+        case ToolsetOAuthBatchStepOutcomeType.Success:
+          emitToolsetLoginSuccess<ToolsetCredentialsLevel>({
+            toolsetId,
+            credentialsLevel,
+          });
+          return { type: ToolsetLoginOutcomeType.Success };
+        case ToolsetOAuthBatchStepOutcomeType.Stopped:
+          return { type: ToolsetLoginOutcomeType.Cancelled };
+        case ToolsetOAuthBatchStepOutcomeType.WindowLost:
+          /* After the run's logout, a signed-in level can only be this step's login. */
+          if (await isSignedIn(toolsetId, credentialsLevel)) {
+            emitToolsetLoginSuccess<ToolsetCredentialsLevel>({
+              toolsetId,
+              credentialsLevel,
+            });
+            return { type: ToolsetLoginOutcomeType.Success };
+          }
+          return { type: ToolsetLoginOutcomeType.WindowLost };
+        default:
+          return { type: ToolsetLoginOutcomeType.Failure };
+      }
+    },
+    [getToolset, isSignedIn, logoutLevel, shouldFetchOAuthSettings],
+  );
+
   const loginWithApiKey = useCallback(
     async (params: ToolsetLoginParams): Promise<ToolsetLoginOutcome> => {
       const {
@@ -303,12 +401,24 @@ export const useToolsetLogin = ({
   );
 
   const login = useCallback(
-    (params: ToolsetLoginParams): Promise<ToolsetLoginOutcome> =>
-      params.authenticationType === ToolsetAuthTypes.OAuth
-        ? loginWithOAuth(params)
-        : loginWithApiKey(params),
-    [loginWithOAuth, loginWithApiKey],
+    (params: ToolsetLoginParams): Promise<ToolsetLoginOutcome> => {
+      if (params.authenticationType !== ToolsetAuthTypes.OAuth) {
+        return loginWithApiKey(params);
+      }
+      return params.batchSession
+        ? loginWithOAuthBatch(params, params.batchSession)
+        : loginWithOAuth(params);
+    },
+    [loginWithOAuth, loginWithOAuthBatch, loginWithApiKey],
   );
 
-  return { login };
+  const createBatchSession = useCallback(
+    (
+      options: Omit<CreateToolsetOAuthBatchSessionOptions, 'callbackPath'> = {},
+    ): ToolsetOAuthBatchSession =>
+      createToolsetOAuthBatchSession({ ...options, callbackPath }),
+    [callbackPath],
+  );
+
+  return { login, createBatchSession };
 };

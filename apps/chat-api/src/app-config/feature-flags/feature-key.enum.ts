@@ -2,6 +2,7 @@ export enum FeatureKey {
   AsrEnabled = 'features.asrEnabled',
   LlmConversationNaming = 'features.llmConversationNaming',
   LiveChatInteraction = 'features.liveChatInteraction',
+  ToolsetLoginAll = 'features.toolsetLoginAll',
   ScheduledTasksEnabled = 'features.scheduledTasksEnabled',
   ProjectsEnabled = 'features.projectsEnabled',
   Footer = 'features.footer',

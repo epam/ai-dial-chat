@@ -9,6 +9,8 @@ import {
   getToolsetRedirectUri as resolveOAuthRedirectUri,
   ToolsetAuthStatus,
   ToolsetAuthTypes,
+  type ToolsetOAuthBatchWindowState,
+  ToolsetOAuthBatchWindowPhase,
   ToolsetOAuthFailureReason,
   WithLogin,
 } from '@epam/ai-dial-chat-hooks';
@@ -226,3 +228,15 @@ const TOOLSET_OAUTH_FAILURE_MESSAGE_KEYS: Record<
 export const getToolsetOAuthFailureMessageKey = (
   reason: ToolsetOAuthFailureReason,
 ): ToolsetSigninI18nKeys => TOOLSET_OAUTH_FAILURE_MESSAGE_KEYS[reason];
+
+/** Translation key for what a bulk sign-in window shows while it waits or after it went idle. */
+export const getToolsetOAuthBatchWindowMessageKey = (
+  batchWindow: ToolsetOAuthBatchWindowState,
+): ToolsetSigninI18nKeys => {
+  if (batchWindow.phase === ToolsetOAuthBatchWindowPhase.Idle) {
+    return ToolsetSigninI18nKeys.CallbackQueueIdle;
+  }
+  return batchWindow.progress
+    ? ToolsetSigninI18nKeys.CallbackQueueProgress
+    : ToolsetSigninI18nKeys.CallbackQueueWaiting;
+};
