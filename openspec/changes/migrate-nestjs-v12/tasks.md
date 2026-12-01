@@ -1,64 +1,53 @@
 Slicing strategy: risk-first. The highest-risk unknown is whether `@nx/webpack`'s CommonJS
-bundling still builds and boots against v12's ESM-shipped core packages (design.md Risk 1), so
+bundling still builds and boots against v12's ESM-shipped packages (design.md Risks 1 and 2), so
 that is proven immediately after the version bump, before any behavioral verification work.
 Everything after is a vertical slice per migration-guide risk area called out in design.md's D2.
 
-**On hold** — see design.md's "Status: On Hold" section. An apply attempt on 2026-09-21 got as
-far as 1.1 and confirmed 1.2's approach doesn't work, but blocked on 1.4: `@nx/nest`'s current
-`latest` (and every prerelease) caps `@nestjs/core`/`@nestjs/common` at `<12.0.0`, and the user
-chose to hold rather than take the available `overrides` workaround. All package.json edits from
-that attempt were reverted; checkboxes below reset to reflect that.
-
-Re-checked 2026-10-22: the fix is approved upstream but targets Nx 24.1, so section 0 below is a
-prerequisite landed as its own change (design.md D4).
+**Ready to apply (re-checked 2026-12-01).** The `@nx/nest` peer cap that put this change on
+hold on 2026-09-21 is gone (design.md "Status"). Sections 0 and 8 are done; start at section 1.
 
 ## 0. Prerequisites (outside this change)
 
-- [ ] 0.1 Nx 23.2.1 → 24.x upgrade merged on `development` as a separate change/PR (design.md
-  D4 Step A). Not blocked by the Nest fix.
-- [ ] 0.2 An Nx 24.1 release is published with `@nx/nest` peers `@nestjs/core`/`@nestjs/common`
-  `<13.0.0` (`npm view @nx/nest@<24.1.x> peerDependencies`), and its `migrations.json` still
-  contains `upgrade-to-nest-12`. Track
-  [nrwl/nx#36937](https://redirect.github.com/nrwl/nx/pull/36937).
+- [x] 0.1 Nx on 24.x on `development`. It has been on 24.1.0 since #10082.
+- [x] 0.2 An Nx 24.1 release whose `@nx/nest` peers `@nestjs/core`/`@nestjs/common` at
+  `<13.0.0`: `@nx/nest@24.1.0`, from
+  [nrwl/nx#36937](https://redirect.github.com/nrwl/nx/pull/36937) (merged 2026-11-04). Its
+  optional `upgrade-to-nest-12` migration is not used (design.md D4).
 
 ## 1. Bump `@nestjs/*` versions
+
+Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest:upgrade-to-nest-12`
+(design.md D4); every version below is hand-edited.
 
 - [ ] 1.1 Run `npm exec nx run-many -t build --projects=chat-api,mcp-app-sandbox` once
   beforehand to capture a pre-migration baseline build (sanity check that both apps build clean
   before touching dependencies).
-- [ ] 1.2 ~~Run `npx nest upgrade --dry-run`~~ — confirmed non-viable: `nest upgrade` resolves
-  the `@nestjs/schematics:upgrade` schematic via Node module resolution from the project root,
-  which finds this repo's already-installed `@nestjs/schematics@^11.0.0` (no `upgrade`
-  schematic — it's new in v12) instead of the v12 copy the CLI fetches for itself. Reproduced
-  the failure against this repo's root and reproduced success with the identical command in an
-  isolated scratch directory with no pre-existing `@nestjs/schematics` install, confirming the
-  cause (see design.md D1, updated). Use 1.3 (nx migration) plus 1.4 (hand-edits) instead.
-- [ ] 1.3 Bump all `@nx/*` and `nx` to the 24.1 release, then run
-  `npx nx migrate @nx/nest@<24.1.x> --from=@nx/nest@24.0.0 --include=all` and
-  `npx nx migrate --run-migration=@nx/nest:upgrade-to-nest-12` (design.md D4 Step B). Review the
-  diff: expect only the root `@nestjs/common`/`core`/`platform-express`/`schematics`/`testing`
-  at `^12.0.1`, no TypeScript change (already `~6.0.2`), and no Jest rewiring (Vitest). Read the
-  migration's AI-prompt notes, and treat anything beyond that as a finding to investigate.
-- [ ] 1.4 Hand-edit `apps/chat-api/package.json` and `apps/mcp-app-sandbox/package.json` (and
-  any root entry the migration skipped) so that: `@nestjs/common`/`@nestjs/core`/
-  `@nestjs/platform-express`/`@nestjs/testing` are at `^12.0.1`, matching root;
-  `apps/chat-api/package.json`'s `@nestjs/swagger`, `@nestjs/cache-manager`,
-  `@nestjs/serve-static`, `@nestjs/config` are at `^12.0.0`; `apps/mcp-app-sandbox/package.json`'s
-  `@nestjs/config` is at `^12.0.0`; `@nestjs/throttler` to `^6.7.0` (root and
-  `apps/chat-api/package.json` — this is the actual v12-compatible line per the issue's table;
-  `^6.5.0`'s own peer range only reaches `@nestjs/core@^11`, confirmed by the ERESOLVE below).
-- [ ] 1.5 ~~Resolve the `@nx/nest` peer conflict with an `overrides` entry~~ — superseded by
-  0.2/1.3. `@nx/nest@23.2.1` and `24.0.0` declare `@nestjs/core`/`@nestjs/common:
-  ">=10.0.0 <12.0.0"` as a `peerOptional` dependency, which still hard-fails npm's resolver
-  against a v12 bump. `@nx/nest` uses those packages only in its generator/scaffolding code, not
-  in the `@nx/webpack`/`@nx/node`/`@nx/js` executors this repo runs. So a scoped npm `overrides`
-  entry stays the fallback if Nx 24.1 slips, and still needs explicit sign-off before it is used.
+- [ ] 1.2 Re-resolve the current release of every package in design.md D5's table
+  (`npm view <package>@latest version`) and update the table if any moved since 2026-12-01.
+- [ ] 1.3 Hand-edit the manifests to D5's floors, with the identical range for a package in every
+  manifest that declares it:
+  - root `package.json`: `@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express`,
+    `@nestjs/swagger`, `@nestjs/cache-manager` (`dependencies`); `@nestjs/testing`,
+    `@nestjs/schematics` (`devDependencies`);
+  - `apps/chat-api/package.json`: the same `dependencies` plus `@nestjs/config`;
+    `@nestjs/testing` (`devDependencies`);
+  - `apps/mcp-app-sandbox/package.json`: `@nestjs/common`, `@nestjs/core`,
+    `@nestjs/platform-express`, `@nestjs/config` (`dependencies`).
+
+  Leave `cache-manager` (`^7.2.9`) unchanged.
+- [ ] 1.4 Refresh the lockfile (design.md D5): drop the top-level `node_modules/@nestjs/*`
+  entries from `package-lock.json`, for example with
+  `jq '.packages |= with_entries(select(.key | test("^node_modules/@nestjs/") | not))'`, then run
+  `npm install`. Without this step npm keeps `@nestjs/config@4.0.4` and fails with `ERESOLVE`.
 
 ### Verification
 
-- Run `npm install` and confirm it completes without an unresolved peer-dependency error.
-- `npm run docs:install-matrix` if any `dependencies`/`peerDependencies` range changed, then
-  review the regenerated `docs/host-install-matrix.md` diff before committing.
+- `npm install` completes without an unresolved peer-dependency error. `EBADENGINE` warnings for
+  `@nestjs/schematics` / `@angular-devkit/*` on a local Node below 24.15 are expected
+  (design.md Risks).
+- `npm ls @nestjs/core @nestjs/common @nestjs/config` shows a single 12.x copy each, apart from
+  the v11 copies nested under `@openapitools/openapi-generator-cli`.
+- The resolved versions match D5's table.
 
 ## 2. Build and boot smoke both apps (risk-first check)
 
@@ -67,8 +56,17 @@ prerequisite landed as its own change (design.md D4).
   to `NESTJS_RESOLVE_ALIASES` in `apps/chat-api/webpack.shared.js` following the existing
   pattern (do not change `apps/chat-api`'s module system or `tsconfig` module target to resolve
   this).
-- [ ] 2.2 Boot `apps/chat-api` locally (`npm run start:api`) and confirm the process starts
-  without a runtime `require`/`import` resolution error, then stop it.
+- [ ] 2.2 Boot `apps/chat-api` (`npm run start:api`) and `apps/mcp-app-sandbox`
+  (`npm run start:mcp-app-sandbox`) locally. Confirm each process starts without a runtime
+  `require`/`import` resolution error, then stop it.
+- [ ] 2.3 Confirm the bundle still holds a single `class-transformer` copy after the
+  `@nestjs/mapped-types` 2 → 12 move (design.md D2), using #9752's checks:
+  - the built `chat-api` bundle contains no `class-transformer/esm5` reference;
+  - the bundle boots with a valid `CATALOG_CREATION_ROLES` JSON value
+    (`'{"schemas":{"<id>":["<role>"]}}'`) and logs "Nest application successfully started"
+    instead of `CATALOG_CREATION_ROLES must be a JSON object`.
+
+  If either check fails, extend the `class-transformer` alias as design.md Risks describes.
 
 ### Verification
 
@@ -79,17 +77,17 @@ prerequisite landed as its own change (design.md D4).
 ## 3. Verify `ConsoleLogger` / OTel log-bridge behavior unchanged
 
 - [ ] 3.1 Re-read `apps/chat-api/src/telemetry/nestjs-otel-logger.ts` against v12's
-  `ConsoleLogger` structured-params change; confirm no call site passes a trailing plain object
-  after the message (per design.md D2, none currently does).
-- [ ] 3.2 If `apps/chat-api/src/telemetry/nestjs-otel-logger.spec.ts` does not already assert the
+  `ConsoleLogger` `structuredParams: true` default; confirm no call site passes a trailing plain
+  object after the message (per design.md D2, none did on 2026-10-22).
+- [ ] 3.2 If `apps/chat-api/src/telemetry/tests/nestjs-otel-logger.spec.ts` does not already assert the
   emitted `severityNumber`/`severityText`/`attributes`/`body` shape for a representative
   `log`/`warn`/`error` call, add that assertion; otherwise confirm it still passes unmodified.
 
 ### Verification
 
-- `npm run test:file -- apps/chat-api/src/telemetry/nestjs-otel-logger.spec.ts`
-- `npm run test:file -- apps/chat-api/src/telemetry/http-lifecycle-listener.spec.ts` (if present;
-  covers the same bootstrap logger wiring)
+- `npm run test:file -- apps/chat-api/src/telemetry/tests/nestjs-otel-logger.spec.ts`
+- `npm run test:file -- apps/chat-api/src/telemetry/tests/http-lifecycle-listener.spec.ts`
+  (covers the same bootstrap logger wiring)
 
 ## 4. Verify `@nestjs/config` v12 validation behavior unchanged
 
@@ -103,15 +101,15 @@ prerequisite landed as its own change (design.md D4).
 
 ### Verification
 
-- `npm run test:file -- apps/chat-api/src/config/environment.config.spec.ts`
-- `npm run test:file -- apps/chat-api/src/app/app.module.spec.ts` (if present)
+- `npm run test:file -- apps/chat-api/src/config/validation.spec.ts`
+- `npm run test:file -- apps/chat-api/src/config/tests/environment-composition.spec.ts`
 
 ## 5. Verify `@nestjs/cache-manager` v12 wiring and TTL/eviction behavior unchanged
 
 - [ ] 5.1 Re-read `CacheModule.registerAsync` in `apps/chat-api/src/app/app.module.ts` and the
   factory in `apps/chat-api/src/app/cache.config.ts` against v12's `CacheManagerOptions` type;
-  confirm `cache-manager@^7.2.8` and the resolved `keyv` version already clear v12's `>=6`/`>=5`
-  floors (per design.md Context) and no store-level code change is required.
+  confirm `cache-manager@^7.2.9` and `keyv@5.6.0` already clear v12's `>=6`/`>=5` floors (per
+  design.md Context) and no store-level code change is required.
 - [ ] 5.2 Confirm the existing "Bounded shared application cache" and "In-memory caching for
   theme configuration" test coverage (LRU eviction at capacity, default/override TTL, zero-TTL,
   background sweep, shutdown cleanup) still passes unmodified against the bumped
@@ -119,21 +117,23 @@ prerequisite landed as its own change (design.md D4).
 
 ### Verification
 
-- `npm run test:file -- apps/chat-api/src/app/cache.config.spec.ts`
-- `npm run test:file -- apps/chat-api/src/themes/theme.service.spec.ts`
-- `npm run test:file -- apps/chat-api/src/scheduled-tasks/scheduled-tasks.service.spec.ts`
+- `npm run test:file -- apps/chat-api/src/app/tests/cache.config.spec.ts`
+- `npm run test:file -- apps/chat-api/src/themes/tests/theme.service.spec.ts`
+- `npm run test:file -- apps/chat-api/src/scheduled-tasks/tests/scheduled-tasks.service.spec.ts`
 
-## 6. Audit lifecycle-hook ordering and `@Optional()` usage
+## 6. Audit lifecycle-hook ordering, `@Optional()`, and custom pipes
 
-- [ ] 6.1 List every `onModuleInit`/`onApplicationBootstrap` implementer under
-  `apps/chat-api/src/**` and `apps/mcp-app-sandbox/src/**` and confirm none assumes a specific
-  cross-provider execution order that v12's per-component-hierarchy-level hook invocation could
-  reorder (per design.md D2).
-- [ ] 6.2 Grep both apps for `@Optional()` usage on a subclassed provider constructor; confirm
-  the issue's "no current usages" finding still holds (guard check only — no code change
-  expected).
+- [ ] 6.1 Re-list the lifecycle-hook implementers under `apps/chat-api/src/**` and
+  `apps/mcp-app-sandbox/src/**` (design.md D2 has the 2026-12-01 list). For each `onModuleInit`
+  and `onModuleDestroy` implementer, confirm it does not rely on another module's hook in the
+  same phase having run first, since v12 runs each phase in module-hierarchy order. Pay most
+  attention to `ProviderRegistryService.onModuleInit` (OIDC discovery) against the env/config
+  providers, and to `ConversationGenerationService.onModuleDestroy` (save flush) against
+  `TelemetryShutdownService.onApplicationShutdown`.
+- [ ] 6.2 Confirm `@Optional()` is still used only in `ConversationGenerationService`'s
+  constructor and that no class extends it (guard check — no code change expected).
 - [ ] 6.3 Grep both apps for custom `PipeTransform` implementations using `ArgumentMetadata`
-  (v12 makes it generic); none existed on 2026-10-22, so this is a guard check only.
+  (v12 makes it generic); none existed on 2026-12-01, so this is a guard check only.
 
 ### Verification
 
@@ -159,8 +159,8 @@ prerequisite landed as its own change (design.md D4).
 
 - [x] 8.1 Confirm the Node 24 minor resolved by `actions/setup-node` in
   `.github/workflows/pr.yml` / `release.yml` satisfies `@nestjs/schematics`' v12 floor
-  (`^22.22.3 || ^24.15.0 || >=26`). Confirmed 2026-10-22: `node-version: 24` resolves to the
-  newest 24.x, `v24.22.1`. No workflow change needed.
+  (`^22.22.3 || ^24.15.0 || >=26`). Confirmed: `node-version: 24` resolves to the newest 24.x,
+  `v24.22.1` on 2026-10-22 and `v24.23.0` on 2026-12-01. No workflow change needed.
 
 ### Verification
 
@@ -168,7 +168,9 @@ prerequisite landed as its own change (design.md D4).
 
 ## 9. Update documentation
 
-- [ ] 9.1 Update `docs/architecture.md`'s Monorepo & Tooling version table to NestJS 12.
+- [ ] 9.1 Update every NestJS 11 mention in `docs/architecture.md` to NestJS 12: the
+  Monorepo & Tooling tech-stack table, the system diagram's `apps/chat-api` box, the backend
+  section intro, and the Decision Log's backend-framework row.
 - [ ] 9.2 Update the root `README.md` tech-stack list's NestJS version reference.
 - [ ] 9.3 Update `apps/chat-api/README.md` if any env variable or npm script surface changed as
   part of this migration (expected: none).
@@ -181,6 +183,9 @@ prerequisite landed as its own change (design.md D4).
 
 - [ ] 10.1 Run the complete non-mutating verification suite once, after all prior slices pass
   individually.
+- [ ] 10.2 Manually smoke-test the booted `chat-api`: auth/session (login, refresh, logout), SSE
+  streaming of a conversation reply, file upload/download endpoints, and static serving of the
+  built `chat` app through `createFrontendMiddleware` (`apps/chat-api/src/app/static-assets.ts`).
 
 ### Verification
 

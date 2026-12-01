@@ -17,6 +17,6 @@ application.
 #### Scenario: Companion packages resolve to a compatible major
 
 - **WHEN** `apps/chat-api/package.json` is inspected
-- **THEN** `@nestjs/config`, `@nestjs/swagger`, `@nestjs/cache-manager`, and
-  `@nestjs/serve-static` each resolve to a version documented as compatible with the installed
-  `@nestjs/core` major in that package's own release notes
+- **THEN** `@nestjs/config`, `@nestjs/swagger`, and `@nestjs/cache-manager` each resolve to a
+  version documented as compatible with the installed `@nestjs/core` major in that package's own
+  release notes
