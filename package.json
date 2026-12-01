@@ -154,7 +154,7 @@
     "express": "^5.2.1",
     "fflate": "^0.8.3",
     "helmet": "^8.1.0",
-    "i18next": "^26.2.0",
+    "i18next": "^26.3.4",
     "i18next-browser-languagedetector": "^8.2.1",
     "katex": "^0.19.0",
     "lru-cache": "^10.4.3",
@@ -170,7 +170,7 @@
     "react-json-view-lite": "^2.5.0",
     "react-markdown": "^10.1.0",
     "react-qr-code": "^2.2.0",
-    "react-router": "^8.3.0",
+    "react-router": "^8.5.1",
     "react-syntax-highlighter": "^16.1.1",
     "reflect-metadata": "^0.2.2",
     "rehype-katex": "^7.0.1",
@@ -193,13 +193,15 @@
     "js-yaml": "^4.1.1 || ^5.4.1",
     "katex": "^0.19.0",
     "brace-expansion@^5.0.0": "^5.0.12",
-    "glob@^10.0.0": "^14.0.3",
-    "glob@^13.0.0": "^14.0.3",
+    "glob@^10.0.0": "^14.0.6",
+    "glob@^13.0.0": "^14.0.6",
+    "minimatch@^9.0.0": "^11.0.4",
+    "minimatch@^10.0.0": "^11.0.4",
     "postcss-selector-parser": "^7.1.6",
     "smol-toml": "^1.9.0",
     "shell-quote": "1.11.0",
     "axios": "1.20.0",
-    "basic-ftp": "6.2.1",
+    "basic-ftp": "6.2.6",
     "dompurify": "3.4.17",
     "follow-redirects": "1.16.2",
     "multer": "2.5.0",
@@ -207,7 +209,7 @@
       "zod": "^4.6.6"
     },
     "archiver-utils": {
-      "glob": "^14.0.2"
+      "glob": "^14.0.6"
     },
     "readdir-glob": {
       "minimatch": "^11.0.1"
