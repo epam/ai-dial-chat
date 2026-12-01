@@ -15,6 +15,7 @@ interface SseDelta {
   responseId?: string;
   custom_content?: {
     form_schema?: Record<string, unknown>;
+    configuration_schema?: Record<string, unknown>;
     attachments?: Attachment[];
     stages?: Stage[];
     annotations?: Annotation[];
@@ -84,6 +85,7 @@ export const applyChunkToMessage = (
 
   const content = delta.content ?? '';
   const formSchema = delta.custom_content?.form_schema;
+  const configurationSchema = delta.custom_content?.configuration_schema;
   const attachments = delta.custom_content?.attachments;
   const stages = delta.custom_content?.stages;
   const annotations = delta.custom_content?.annotations;
@@ -93,6 +95,7 @@ export const applyChunkToMessage = (
   const hasContentUpdate =
     !!content ||
     !!formSchema ||
+    !!configurationSchema ||
     !!attachments?.length ||
     !!stages?.length ||
     !!annotations?.length ||
@@ -118,6 +121,7 @@ export const applyChunkToMessage = (
   ];
   const hasCustomUpdate =
     !!formSchema ||
+    !!configurationSchema ||
     !!attachments?.length ||
     !!stages?.length ||
     !!incomingAnnotations.length ||
@@ -131,6 +135,9 @@ export const applyChunkToMessage = (
       custom_content: {
         ...existing,
         ...(formSchema && { form_schema: formSchema }),
+        ...(configurationSchema && {
+          configuration_schema: configurationSchema,
+        }),
         ...(attachments?.length && {
           attachments: allAttachments as never,
         }),

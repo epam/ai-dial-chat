@@ -1101,6 +1101,151 @@ describe('Conversation', () => {
     });
   });
 
+  describe('ConversationPage — tool toggle driven by an assistant configuration_schema', () => {
+    type Messages = Conversation['messages'];
+
+    const toolSchema = (value: boolean) => ({
+      type: 'object',
+      properties: { deep_research: { type: 'boolean', default: value } },
+    });
+
+    const userTurn = (configValue?: Record<string, unknown>) => ({
+      role: 'user',
+      content: 'question',
+      timestamp: 't',
+      ...(configValue && {
+        custom_content: { configuration_value: configValue },
+      }),
+    });
+
+    const assistantTurn = (content: string, schemaValue?: boolean) => ({
+      role: 'assistant',
+      content,
+      timestamp: 't',
+      ...(schemaValue !== undefined && {
+        custom_content: { configuration_schema: toolSchema(schemaValue) },
+      }),
+    });
+
+    const loadWith = (messages: unknown[]) =>
+      mockGetConversation.mockResolvedValueOnce(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { ...makeConversation(), messages: messages as Messages } as any,
+      );
+
+    /* Replaces the last message, as a streamed chunk does. */
+    const streamLastMessage = (message: unknown) =>
+      act(() => {
+        streamMocks.setConversation?.((prev) =>
+          prev
+            ? {
+                ...prev,
+                messages: [...prev.messages.slice(0, -1), message] as Messages,
+              }
+            : prev,
+        );
+      });
+
+    const chip = () => screen.getByRole('button', { name: 'Deep research' });
+
+    beforeEach(() => {
+      vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+        createDeploymentsContextValue({
+          selectedItemId: 'gpt-4o',
+          selectedDeploymentConfiguration: toolSchema(false),
+        }),
+      );
+    });
+
+    it('shows the toggle off on load when the answer after the last question turned it off', async () => {
+      loadWith([
+        userTurn({ deep_research: true }),
+        assistantTurn('report', false),
+      ]);
+
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+
+      await waitFor(() => expect(mockGetConversation).toHaveBeenCalled());
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('false'),
+      );
+    });
+
+    it("keeps the question's toggle on load when no answer sets it", async () => {
+      loadWith([userTurn({ deep_research: true }), assistantTurn('report')]);
+
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('true'),
+      );
+    });
+
+    it('follows the values an answer streams and sends the last one with the next message', async () => {
+      loadWith([userTurn({ deep_research: false }), assistantTurn('')]);
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('false'),
+      );
+
+      streamLastMessage(assistantTurn('working', true));
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('true'),
+      );
+
+      streamLastMessage(assistantTurn('report', false));
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('false'),
+      );
+      expect(getHandlerParams().toolConfigurationValue).toEqual({
+        deep_research: false,
+      });
+    });
+
+    it("keeps the user's re-armed toggle when the same value streams again", async () => {
+      loadWith([
+        userTurn({ deep_research: true }),
+        assistantTurn('report', false),
+      ]);
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('false'),
+      );
+
+      await userEvent.click(chip());
+      expect(chip().getAttribute('aria-pressed')).toBe('true');
+
+      streamLastMessage(assistantTurn('report.', false));
+      expect(chip().getAttribute('aria-pressed')).toBe('true');
+      expect(getHandlerParams().toolConfigurationValue).toEqual({
+        deep_research: true,
+      });
+    });
+
+    it("applies the answer's value once the deployment tools arrive after the load", async () => {
+      vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+        createDeploymentsContextValue({ selectedItemId: 'gpt-4o' }),
+      );
+      loadWith([userTurn(), assistantTurn('working', true)]);
+      const { rerender } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await waitFor(() => expect(mockGetConversation).toHaveBeenCalled());
+
+      vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+        createDeploymentsContextValue({
+          selectedItemId: 'gpt-4o',
+          selectedDeploymentConfiguration: toolSchema(false),
+        }),
+      );
+      rerender(<ConversationPage />);
+
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('true'),
+      );
+    });
+  });
+
   describe('ConversationPage — tool toggle restore from the last user message', () => {
     type Messages = Conversation['messages'];
 
@@ -1118,13 +1263,16 @@ describe('Conversation', () => {
       }),
     });
 
-    const assistantTurn = (content: string, withFormSchema = false) => ({
+    const assistantTurn = (
+      content: string,
+      withConfigurationSchema = false,
+    ) => ({
       role: 'assistant',
       content,
       timestamp: 't',
-      ...(withFormSchema && {
+      ...(withConfigurationSchema && {
         custom_content: {
-          form_schema: {
+          configuration_schema: {
             type: 'object',
             properties: {
               deep_research: { type: 'boolean', default: false },
@@ -1164,7 +1312,19 @@ describe('Conversation', () => {
     it('ignores an assistant form_schema when restoring the toggle on load', async () => {
       loadWith([
         userTurn({ deep_research: true }),
-        assistantTurn('report', true),
+        {
+          role: 'assistant',
+          content: 'report',
+          timestamp: 't',
+          custom_content: {
+            form_schema: {
+              type: 'object',
+              properties: {
+                deep_research: { type: 'boolean', default: false },
+              },
+            },
+          },
+        },
       ]);
 
       render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
@@ -1186,6 +1346,7 @@ describe('Conversation', () => {
         expect(chip().getAttribute('aria-pressed')).toBe('false'),
       );
     });
+
   });
 
   describe('ConversationPage — Custom Viewer', () => {

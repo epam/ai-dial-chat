@@ -5,9 +5,10 @@ import {
 import {
   findDeploymentByIdOrReference,
   getApiErrorDetails,
+  getConfigurationSchemaToolSyncKey,
   getConversationPath,
   getLastDeploymentId,
-  getLastUserMessageToolConfiguration,
+  getLatestToolConfiguration,
   isAwaitingGenerationResume,
   isConversationNotFoundError,
   shouldWatchForDisplayNameUpdate,
@@ -140,6 +141,8 @@ export const ConversationPage: FC<Props> = ({
   const displayNameWatchKeyRef = useRef<string | null>(null);
   const notificationShownForRef = useRef<string | null>(null);
   const restoredToolConfigIdRef = useRef<string | null>(null);
+  /* Key of the last assistant `configuration_schema` tool values applied to the toggles. */
+  const appliedConfigurationSchemaKeyRef = useRef<string | null>(null);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { language } = useLanguage();
@@ -156,6 +159,18 @@ export const ConversationPage: FC<Props> = ({
   useEffect(() => {
     viewerLookupRef.current = { deployments, schemas };
   }, [deployments, schemas]);
+  /*
+   * `configuration_schema` of the last assistant message: its boolean
+   * properties that the deployment schema does not declare are surfaced as
+   * extra tools-menu toggles while that message is the latest one.
+   */
+  const messageConfigurationSchema = useMemo(() => {
+    const messages = conversation?.messages;
+    const last = messages?.[messages.length - 1];
+    return last?.role === MessageRole.Assistant
+      ? last.custom_content?.configuration_schema
+      : undefined;
+  }, [conversation?.messages]);
   const {
     toolsMenuItems,
     onToolToggle,
@@ -164,6 +179,7 @@ export const ConversationPage: FC<Props> = ({
   } = useToolsMenu({
     selectedItemId: currentSelectedItemId,
     selectedDeploymentConfiguration,
+    messageConfigurationSchema,
     toolIcon: (
       <IconTelescope
         size={DIAL_ICON_SIZE.SM}
@@ -172,6 +188,20 @@ export const ConversationPage: FC<Props> = ({
       />
     ),
   });
+  /*
+   * `toolsMenuItems` is a new array on every render (the inline `toolIcon`
+   * is part of its memo), so the ids are memoised by value instead.
+   */
+  const toolIdsSignature = JSON.stringify(toolsMenuItems.map(({ id }) => id));
+  const toolIds = useMemo(
+    (): string[] => JSON.parse(toolIdsSignature),
+    [toolIdsSignature],
+  );
+  /* Read by `loadConversation` without making it depend on the tool list. */
+  const toolIdsRef = useRef(toolIds);
+  useEffect(() => {
+    toolIdsRef.current = toolIds;
+  }, [toolIds]);
   const {
     handleClose: handleCloseSourcesSidebar,
     setMessages,
@@ -322,6 +352,27 @@ export const ConversationPage: FC<Props> = ({
     setMessages,
     setConversationModelId,
   ]);
+
+  /*
+   * A DIAL app can switch a tool toggle per assistant message through its
+   * `configuration_schema` (e.g. `deep_research` on while a run streams, off
+   * with the final report). Each distinct value is applied once, so a toggle
+   * the user flips afterwards survives re-renders until the app sends a new
+   * value. Waits for the load-time restore of this id: until then
+   * `conversation` may still hold the previous conversation's messages.
+   */
+  useEffect(() => {
+    if (!conversationId || !conversation) return;
+    if (restoredToolConfigIdRef.current !== conversationId) return;
+    const sync = getConfigurationSchemaToolSyncKey(
+      conversationId,
+      conversation.messages,
+      toolIds,
+    );
+    if (!sync || sync.key === appliedConfigurationSchemaKeyRef.current) return;
+    appliedConfigurationSchemaKeyRef.current = sync.key;
+    restoreToolConfiguration(sync.values);
+  }, [conversation, conversationId, restoreToolConfiguration, toolIds]);
 
   /*
    * Cleanup must run only on unmount. Both callbacks are stable, so keeping
@@ -606,9 +657,21 @@ export const ConversationPage: FC<Props> = ({
 
         if (restoredToolConfigIdRef.current !== id) {
           restoredToolConfigIdRef.current = id;
+          /*
+           * Bind the restore to the deployment this conversation ran on:
+           * restoreSelectedItemId(modelToSelect) above may batch a deployment
+           * change into the same update, and the restore must survive it.
+           */
           restoreToolConfiguration(
-            getLastUserMessageToolConfiguration(result.messages),
+            getLatestToolConfiguration(result.messages),
+            modelToSelect,
           );
+          appliedConfigurationSchemaKeyRef.current =
+            getConfigurationSchemaToolSyncKey(
+              id,
+              result.messages,
+              toolIdsRef.current,
+            )?.key ?? null;
         }
 
         const lastMsg = result.messages[result.messages.length - 1];

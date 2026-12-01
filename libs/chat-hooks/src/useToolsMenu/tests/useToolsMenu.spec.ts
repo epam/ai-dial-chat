@@ -238,8 +238,12 @@ describe('useToolsMenu', () => {
       { initialProps: makeParams({}) },
     );
 
+    /* Restore bound to deploy-1 (the current deployment). */
     act(() => {
-      result.current.restoreToolConfiguration({ deep_research: true });
+      result.current.restoreToolConfiguration(
+        { deep_research: true },
+        'deploy-1',
+      );
     });
     expect(result.current.toolsMenuItems[0].isSelected).toBe(true);
 
@@ -256,6 +260,82 @@ describe('useToolsMenu', () => {
     expect(result.current.toolsMenuItems[0].isSelected).toBe(false);
     expect(result.current.toolConfigurationValue).toEqual({
       deep_research: false,
+    });
+  });
+
+  it('does not apply a restore bound to another deployment when the schema arrives', () => {
+    const { result, rerender } = renderHook(
+      (props: UseToolsMenuParams) => useToolsMenu(props),
+      {
+        initialProps: makeParams({
+          selectedItemId: 'deploy-A',
+          selectedDeploymentConfiguration: null,
+        }),
+      },
+    );
+
+    /* Conversation ran on deploy-B; user selected deploy-A, then reloaded. */
+    act(() => {
+      result.current.restoreToolConfiguration(
+        { deep_research: true },
+        'deploy-B',
+      );
+    });
+
+    /* Schema of the actually selected deployment A arrives (default false). */
+    rerender(
+      makeParams({
+        selectedItemId: 'deploy-A',
+        selectedDeploymentConfiguration: {
+          properties: { deep_research: { type: 'boolean', default: false } },
+        },
+      }),
+    );
+
+    expect(result.current.toolsMenuItems[0].isSelected).toBe(false);
+    expect(result.current.toolConfigurationValue).toEqual({
+      deep_research: false,
+    });
+  });
+
+  it('keeps a restore bound to the new deployment when selectedItemId and restore land in the same update', () => {
+    const { result, rerender } = renderHook(
+      (props: UseToolsMenuParams) => useToolsMenu(props),
+      {
+        initialProps: makeParams({
+          selectedItemId: 'deploy-1',
+          selectedDeploymentConfiguration: null,
+        }),
+      },
+    );
+
+    /* Conversation load: deployment switch + restore in one batched update. */
+    rerender(
+      makeParams({
+        selectedItemId: 'deploy-2',
+        selectedDeploymentConfiguration: null,
+      }),
+    );
+    act(() => {
+      result.current.restoreToolConfiguration(
+        { deep_research: true },
+        'deploy-2',
+      );
+    });
+
+    /* The new deployment's schema arrives afterwards. */
+    rerender(
+      makeParams({
+        selectedItemId: 'deploy-2',
+        selectedDeploymentConfiguration: {
+          properties: { deep_research: { type: 'boolean', default: false } },
+        },
+      }),
+    );
+
+    expect(result.current.toolsMenuItems[0].isSelected).toBe(true);
+    expect(result.current.toolConfigurationValue).toEqual({
+      deep_research: true,
     });
   });
 
@@ -363,5 +443,99 @@ describe('useToolsMenu', () => {
       result.current.restoreToolConfiguration(undefined);
     });
     expect(result.current.toolsMenuItems[0].isSelected).toBe(false);
+  });
+
+  it('appends boolean properties of messageConfigurationSchema that the deployment schema does not declare', () => {
+    const { result } = renderHook(() =>
+      useToolsMenu(
+        makeParams({
+          messageConfigurationSchema: {
+            properties: {
+              deep_research: { type: 'boolean', default: true },
+              web_search: {
+                type: 'boolean',
+                default: true,
+                title: 'Web Search',
+              },
+              mode: { type: 'string', default: 'fast' },
+            },
+          },
+        }),
+      ),
+    );
+
+    expect(result.current.toolsMenuItems.map((item) => item.id)).toEqual([
+      'deep_research',
+      'web_search',
+    ]);
+    /* The deployment schema declares deep_research, so its default wins; the
+     * message-only web_search is seeded from the message schema default. */
+    expect(result.current.toolsMenuItems[0].label).toBe('Deep research');
+    expect(result.current.toolsMenuItems[1].label).toBe('Web Search');
+    expect(result.current.toolConfigurationValue).toEqual({
+      deep_research: false,
+      web_search: true,
+    });
+  });
+
+  it('keeps existing selections when a message tool appears and disappears', () => {
+    const withMessageSchema = makeParams({
+      messageConfigurationSchema: {
+        properties: { extra_tool: { type: 'boolean', default: false } },
+      },
+    });
+    const { result, rerender } = renderHook(
+      (props: UseToolsMenuParams) => useToolsMenu(props),
+      { initialProps: makeParams({}) },
+    );
+
+    act(() => {
+      result.current.onToolToggle('deep_research');
+    });
+    expect(result.current.toolConfigurationValue).toEqual({
+      deep_research: true,
+    });
+
+    /* The message schema adds extra_tool mid-conversation. */
+    rerender(withMessageSchema);
+    expect(result.current.toolsMenuItems.map((item) => item.id)).toEqual([
+      'deep_research',
+      'extra_tool',
+    ]);
+    expect(result.current.toolConfigurationValue).toEqual({
+      deep_research: true,
+      extra_tool: false,
+    });
+
+    /* The message schema goes away (user sent a new message): the extra
+     * toggle disappears, the user's deep_research toggle survives. */
+    rerender(makeParams({}));
+    expect(result.current.toolsMenuItems.map((item) => item.id)).toEqual([
+      'deep_research',
+    ]);
+    expect(result.current.toolConfigurationValue).toEqual({
+      deep_research: true,
+    });
+  });
+
+  it('lets onToolToggle flip a message-only tool', () => {
+    const { result } = renderHook(() =>
+      useToolsMenu(
+        makeParams({
+          messageConfigurationSchema: {
+            properties: { extra_tool: { type: 'boolean', default: false } },
+          },
+        }),
+      ),
+    );
+
+    act(() => {
+      result.current.onToolToggle('extra_tool');
+    });
+
+    expect(result.current.toolConfigurationValue).toEqual({
+      deep_research: false,
+      extra_tool: true,
+    });
   });
 });

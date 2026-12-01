@@ -139,6 +139,13 @@ export interface MessageCustomContent {
    */
   form_schema?: DeploymentConfigurationSchema;
   /**
+   * JSON Schema an assistant message carries to drive tools-menu toggles
+   * (replaces the former `form_schema`-driven toggles). Boolean properties
+   * resolve to toggle values; populated from the streaming delta's
+   * `custom_content.configuration_schema`.
+   */
+  configuration_schema?: DeploymentConfigurationSchema;
+  /**
    * Configuration value submitted with the next user turn when a button is selected.
    * Keys match the `propertyKey` from the `form_schema` (e.g. `{ button: 3 }`).
    */
@@ -309,6 +316,8 @@ export interface StreamChunkDelta {
     stages?: Stage[];
     /** JSON Schema for a button/form widget; arrives once the model decides to embed a form. */
     form_schema?: DeploymentConfigurationSchema;
+    /** JSON Schema an assistant message carries to drive tools-menu toggles; overwrites any previous value. */
+    configuration_schema?: DeploymentConfigurationSchema;
     /** AI-generated files produced by the model; typically present in the final chunk. */
     attachments?: MessageAttachment[];
     /** Partial annotation updates; merge by `index` into the accumulating annotation list. */

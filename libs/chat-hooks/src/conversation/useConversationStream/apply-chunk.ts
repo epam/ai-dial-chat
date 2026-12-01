@@ -162,6 +162,7 @@ export const applyChunkToMessages = (
   const delta = chunk.choices[0]?.delta;
   const content = delta?.content ?? '';
   const formSchema = delta?.custom_content?.form_schema;
+  const configurationSchema = delta?.custom_content?.configuration_schema;
   const attachments = delta?.custom_content?.attachments;
   const stages = delta?.custom_content?.stages;
   const annotations = delta?.custom_content?.annotations;
@@ -170,6 +171,7 @@ export const applyChunkToMessages = (
   const hasContentUpdate =
     !!content ||
     !!formSchema ||
+    !!configurationSchema ||
     !!attachments?.length ||
     !!stages?.length ||
     !!annotations?.length ||
@@ -197,6 +199,7 @@ export const applyChunkToMessages = (
 
     const hasCustomContentUpdate =
       formSchema ||
+      configurationSchema ||
       attachments?.length ||
       stages?.length ||
       incomingAnnotations.length ||
@@ -210,6 +213,9 @@ export const applyChunkToMessages = (
         custom_content: {
           ...message.custom_content,
           ...(formSchema && { form_schema: formSchema }),
+          ...(configurationSchema && {
+            configuration_schema: configurationSchema,
+          }),
           ...(attachments?.length && {
             attachments: allAttachments,
           }),

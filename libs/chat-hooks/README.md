@@ -1774,7 +1774,7 @@ const ShareLinkPanel = ({
 
 ### useToolsMenu
 
-Derives the tools submenu from the active deployment's configuration schema: every boolean-typed property becomes a toggle, labelled by its schema `title` (falling back to a humanized property key). Manages toggle state, resets on deployment change, and exposes a stable `toolConfigurationValue` record for inclusion in completion requests. Headless: the host supplies the tool icon via `toolIcon`.
+Derives the tools submenu from the active deployment's configuration schema: every boolean-typed property becomes a toggle, labelled by its schema `title` (falling back to a humanized property key). Boolean properties of the last assistant message's `configuration_schema` (via `messageConfigurationSchema`) that the deployment schema does not declare are appended as extra toggles, so a DIAL app can introduce a tool mid-conversation. Manages toggle state, resets on deployment change, and exposes a stable `toolConfigurationValue` record for inclusion in completion requests. Headless: the host supplies the tool icon via `toolIcon`.
 
 ```tsx
 import {
@@ -1811,13 +1811,14 @@ const ToolsMenu = ({ params }: { params: UseToolsMenuParams }) => {
 
 **Parameters**: `useToolsMenu(params: UseToolsMenuParams)`
 
-| Name                              | Type                                    | Description                                                                    |
-| --------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------ |
-| `selectedItemId`                  | `string \| null`                        | Selected deployment id; changing it resets toggle state to the schema default. |
-| `selectedDeploymentConfiguration` | `DeploymentConfigurationSchema \| null` | JSON-schema for the selected deployment; `null` yields an empty menu.          |
-| `toolIcon`                        | `ReactNode`                             | Icon element rendered on every tool item. Defaults to `null`.                  |
+| Name                              | Type                                         | Description                                                                                                                                             |
+| --------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `selectedItemId`                  | `string \| null`                             | Selected deployment id; changing it resets toggle state to the schema default.                                                                          |
+| `selectedDeploymentConfiguration` | `DeploymentConfigurationSchema \| null`      | JSON-schema for the selected deployment; `null` yields an empty menu.                                                                                   |
+| `messageConfigurationSchema`      | `DeploymentConfigurationSchema \| undefined` | Optional `configuration_schema` of the last assistant message; its boolean properties missing from the deployment schema are appended as extra toggles. |
+| `toolIcon`                        | `ReactNode`                                  | Icon element rendered on every tool item. Defaults to `null`.                                                                                           |
 
-**Returns** (`UseToolsMenuResult`): `{ toolsMenuItems: ToolMenuItem[], onToolToggle, toolConfigurationValue: Record<string, boolean>, restoreToolConfiguration }` — `restoreToolConfiguration` re-applies a persisted tool-config record (e.g. from the last user message) on conversation load.
+**Returns** (`UseToolsMenuResult`): `{ toolsMenuItems: ToolMenuItem[], onToolToggle, toolConfigurationValue: Record<string, boolean>, restoreToolConfiguration }` — `restoreToolConfiguration(record, forDeployment?)` re-applies a persisted tool-config record (e.g. from the last user message) on conversation load. `forDeployment` (defaults to the current `selectedItemId`) binds the restore to a deployment: a deployment change drops pending restores that target a different deployment, but keeps one recorded for the newly selected deployment — the conversation load calls `restoreSelectedItemId` and `restoreToolConfiguration` in the same batched update.
 
 ### useShareRecipientsCount
 
@@ -4440,6 +4441,34 @@ Pure predicates/lookups over a conversation's `Message[]`: whether a message is 
 import { getLastDeploymentId } from '@epam/ai-dial-chat-hooks';
 
 getLastDeploymentId(conversation.messages); // string | null
+```
+
+### getToolConfigurationFromConfigurationSchema / getLatestToolConfiguration / getConfigurationSchemaToolSyncKey
+
+Let a DIAL app drive a tools-menu toggle from an assistant message's `custom_content.configuration_schema`. A property counts when it carries a boolean `default`, or, with no `default`, a `oneOf` with exactly one entry whose `const` is a boolean. `getToolConfigurationFromConfigurationSchema` returns those values keyed by property name. `getLatestToolConfiguration` returns the last user message's `configuration_value` overlaid by the `configuration_schema` values of the assistant messages after it, for restoring a (re-)loaded conversation. `getConfigurationSchemaToolSyncKey` returns the last assistant message's values restricted to the given tool ids plus a key that changes only when those values do, so a host applies each app value once and keeps a later user toggle.
+
+```ts
+import {
+  getConfigurationSchemaToolSyncKey,
+  getLatestToolConfiguration,
+  getToolConfigurationFromConfigurationSchema,
+} from '@epam/ai-dial-chat-hooks';
+
+getToolConfigurationFromConfigurationSchema({
+  properties: { deep_research: { type: 'boolean', default: false } },
+}); // { deep_research: false }
+
+restoreToolConfiguration(getLatestToolConfiguration(conversation.messages));
+
+const sync = getConfigurationSchemaToolSyncKey(
+  conversationId,
+  conversation.messages,
+  ['deep_research'],
+);
+if (sync && sync.key !== appliedKeyRef.current) {
+  appliedKeyRef.current = sync.key;
+  restoreToolConfiguration(sync.values);
+}
 ```
 
 ### isChatMessageInputDisabledByFormSchema / isChatMessageInputDisabledByLastMessage
