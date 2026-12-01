@@ -1,6 +1,7 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
   BadGatewayException,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
@@ -8,6 +9,10 @@ import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeService } from '../theme.service';
+import {
+  EXPECTED_LEGACY_CATALOG,
+  readLegacyThemeConfig,
+} from './theme-catalog.fixtures';
 
 describe('ThemeService', () => {
   let service: ThemeService;
@@ -224,6 +229,130 @@ describe('ThemeService', () => {
       await expect(promise).rejects.toThrow('Theme service request timed out');
 
       vi.useRealTimers();
+    });
+  });
+
+  describe('getThemeCatalog', () => {
+    const respondWith = (document: unknown) =>
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: vi.fn().mockResolvedValue(document),
+      } as unknown as Response);
+
+    /* A real key/value store, so the shared `themes:config` entry is observable. */
+    const useMapBackedCache = () => {
+      const store = new Map<string, unknown>();
+      mockCacheManager.get.mockImplementation(async (key: string) =>
+        store.get(key),
+      );
+      mockCacheManager.set.mockImplementation(
+        async (key: string, value: unknown) => {
+          store.set(key, value);
+        },
+      );
+    };
+
+    it('returns the normalized camelCase catalog', async () => {
+      global.fetch = respondWith(readLegacyThemeConfig());
+
+      await expect(service.getThemeCatalog()).resolves.toEqual(
+        EXPECTED_LEGACY_CATALOG,
+      );
+    });
+
+    it.each([
+      [404, NotFoundException, 'Theme configuration not found'],
+      [500, BadGatewayException, 'Failed to fetch theme configuration'],
+    ])(
+      'propagates the legacy error mapping for an upstream %i',
+      async (status, exception, message) => {
+        global.fetch = vi.fn().mockResolvedValue({
+          ok: false,
+          status,
+          statusText: 'Error',
+        } as unknown as Response);
+
+        const promise = service.getThemeCatalog();
+        await expect(promise).rejects.toThrow(exception);
+        await expect(promise).rejects.toThrow(message);
+      },
+    );
+
+    it('throws ServiceUnavailableException when the themes host is unreachable', async () => {
+      global.fetch = vi.fn().mockRejectedValue(new Error('Network error'));
+
+      await expect(service.getThemeCatalog()).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+    });
+
+    it('throws ServiceUnavailableException on timeout', async () => {
+      vi.useFakeTimers();
+      global.fetch = mockFetchThatRejectsOnAbort() as unknown as typeof fetch;
+
+      const promise = service.getThemeCatalog();
+      const expectation = expect(promise).rejects.toThrow(
+        'Theme service request timed out',
+      );
+      await vi.advanceTimersByTimeAsync(5000);
+      await expectation;
+
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ['themes is not an array', { themes: {}, images: {} }],
+      ['the root is an array', []],
+    ])('throws BadGatewayException when %s', async (_case, document) => {
+      global.fetch = respondWith(document);
+
+      const promise = service.getThemeCatalog();
+      await expect(promise).rejects.toThrow(BadGatewayException);
+      await expect(promise).rejects.toThrow(
+        'Theme configuration has an invalid structure',
+      );
+    });
+
+    it('shares one upstream fetch with getThemes through the themes:config cache entry', async () => {
+      useMapBackedCache();
+      global.fetch = respondWith(readLegacyThemeConfig());
+
+      const legacy = await service.getThemes();
+      const catalog = await service.getThemeCatalog();
+
+      expect(global.fetch).toHaveBeenCalledOnce();
+      expect(mockCacheManager.set).toHaveBeenCalledWith(
+        'themes:config',
+        legacy,
+      );
+      expect(catalog).toEqual(EXPECTED_LEGACY_CATALOG);
+    });
+
+    it('leaves the cached legacy document unchanged', async () => {
+      useMapBackedCache();
+      global.fetch = respondWith(readLegacyThemeConfig());
+
+      await service.getThemeCatalog();
+
+      await expect(service.getThemes()).resolves.toEqual(
+        readLegacyThemeConfig(),
+      );
+    });
+
+    it('logs dropped entries once per cached document', async () => {
+      useMapBackedCache();
+      const warn = vi.spyOn(Logger.prototype, 'warn');
+      global.fetch = respondWith({
+        themes: [{ id: 'light', displayName: 'Light' }, { displayName: 'x' }],
+      });
+
+      await service.getThemeCatalog();
+      await service.getThemeCatalog();
+
+      expect(warn).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledWith(
+        'Dropped invalid theme configuration entries: themes[1]: missing id',
+      );
     });
   });
 });

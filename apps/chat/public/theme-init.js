@@ -1,7 +1,7 @@
 /*
  * Paints the last theme the app applied before the bundle loads, so a reload
  * shows the user's palette straight away instead of the built-in light one
- * until `/api/themes` answers.
+ * until `/api/v1/themes` answers.
  *
  * This is a classic script kept in `public/`, not part of the bundle, because
  * it has to run before the module bundle is parsed. A production build inlines

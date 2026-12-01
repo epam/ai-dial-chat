@@ -274,7 +274,7 @@ C2 SHALL NOT contain upstream paths or URLs. The C1 asset `file`/`path` fields S
 
 Example error: `GET /api/v1/celebrations/packs/../1.0.0` returns `400` with `{ "statusCode": 400, "message": ["packId must be a lowercase kebab-case identifier"], "error": "Bad Request" }`.
 
-The theme catalog endpoint `GET /api/v1/themes` (`ThemeCatalogDto`, `getThemeCatalog`) is deferred to S5 (#9224), which migrates `ThemeContext`. Its legacy normalization (C1 → C2) stays part of this contract for S5, SHALL be explicit, and SHALL be covered by contract tests:
+The theme catalog endpoint `GET /api/v1/themes` (`ThemeCatalogDto`, `getThemeCatalog`) is delivered by S5 (#9224) part 1 in the `apps/chat-api/src/themes` domain, which also migrates `ThemeContext`. Its endpoint shape, errors, cache and malformed-entry handling are owned by `themes-catalog-api`. Its legacy normalization (C1 → C2) stays part of this contract, SHALL be explicit, and SHALL be covered by contract tests:
 
 | C1 field | C2 field | Rule |
 | --- | --- | --- |
@@ -285,7 +285,7 @@ The theme catalog endpoint `GET /api/v1/themes` (`ThemeCatalogDto`, `getThemeCat
 | `themes[].topicColors`, `authColors`, `images.admin-*` | dropped from C2 | Not read by Chat; they stay available through legacy `/api/themes` |
 | `images.model-garden-logo-light` / `model-garden-logo-dark` / `model-garden-favicon` | dropped from C2 | Model Garden keys served from the same themes host; not read by Chat; they stay available through legacy `/api/themes` |
 | any other `images` key | dropped from C2 | `images` is an allowlist. A key Chat starts reading needs a row in this table and a regenerated DTO first |
-| new C1 camelCase fields | same name | Pass through after validation |
+| new C1 camelCase fields | same name | Pass through only once `ThemeCatalogDto` declares and the BFF validates them (S5 part 2); until then dropped from C2 |
 | `assets[*].path`, manifest `assets[*].file` | dropped | The server resolves them; they are never exposed |
 
 Cache (S2):
@@ -308,6 +308,10 @@ Cache (S2):
 #### Scenario: Another application's images (S5)
 - **WHEN** C1 `images` contains `model-garden-logo-dark`
 - **THEN** `ThemeCatalogDto.images` has no Model Garden field, and legacy `GET /api/themes` still returns the key unchanged
+
+#### Scenario: New C1 metadata before its DTO exists (S5 part 1)
+- **WHEN** C1 contains `defaultThemeId` and a theme with `colorScheme`, and `ThemeCatalogDto` does not yet declare them
+- **THEN** `GET /api/v1/themes` omits both, and the remaining catalog is served unchanged
 
 ### Requirement: Library descriptors and asset-loader callbacks
 

@@ -7068,6 +7068,37 @@
         "security": []
       }
     },
+    "/api/v1/themes": {
+      "get": {
+        "description": "Returns the configured themes and shared images in canonical camelCase, normalized from the themes host's config.json. Malformed themes and values are dropped; keys Chat does not read (Model Garden and admin images, topicColors, authColors) are omitted. Use this instead of the legacy getThemes passthrough. Results are cached for 5 minutes.",
+        "operationId": "getThemeCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The canonical theme catalog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThemeCatalogDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Theme configuration not found on the external service"
+          },
+          "502": {
+            "description": "External theme service returned an error response, or its configuration has an invalid structure"
+          },
+          "503": {
+            "description": "Theme service is unavailable or request timed out"
+          }
+        },
+        "summary": "Get the canonical theme catalog",
+        "tags": ["themes"],
+        "security": []
+      }
+    },
     "/api/v1/celebrations": {
       "get": {
         "description": "Returns the validated celebration index: every published pack version and the default pack per event. Cached for 60 seconds, with an ETag; manifest paths and hashes are never exposed.",
@@ -19928,6 +19959,94 @@
           },
           "images": {
             "$ref": "#/components/schemas/ThemeImagesDto"
+          }
+        },
+        "required": ["themes", "images"]
+      },
+      "ThemeCatalogThemeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique theme ID. Duplicates are dropped; the first wins.",
+            "example": "dark"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Human-readable theme name shown in the theme picker.",
+            "example": "Dark"
+          },
+          "colors": {
+            "type": "object",
+            "description": "CSS custom-property values keyed by token name (without the `--` prefix). Token names are not camel-cased.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "example": {
+              "bg-layer-0": "#090D13",
+              "text-primary": "#F3F4F6"
+            }
+          },
+          "appLogo": {
+            "type": "string",
+            "description": "Theme logo file name, usable with GET /api/themes/icon. From the legacy `app-logo` key.",
+            "example": "logo-dark.svg"
+          }
+        },
+        "required": ["id", "displayName", "colors"]
+      },
+      "ThemeCatalogImagesDto": {
+        "type": "object",
+        "properties": {
+          "chatLogoLight": {
+            "type": "string",
+            "description": "Logo file name for light themes. From `chat-logo-light`.",
+            "example": "chat-logo-light.svg"
+          },
+          "chatLogoDark": {
+            "type": "string",
+            "description": "Logo file name for the dark theme. From `chat-logo-dark`.",
+            "example": "chat-logo-dark.svg"
+          },
+          "chatFavicon": {
+            "type": "string",
+            "description": "Favicon file name. From `chat-favicon`.",
+            "example": "chat-favicon.png"
+          },
+          "defaultAddon": {
+            "type": "string",
+            "description": "Fallback add-on icon file name. From `default-addon`.",
+            "example": "default-addon.svg"
+          },
+          "defaultModel": {
+            "type": "string",
+            "description": "Fallback model icon file name. From `default-model`.",
+            "example": "default-model.svg"
+          },
+          "favicon": {
+            "type": "string",
+            "description": "Legacy favicon file name. From `favicon`.",
+            "example": "favicon.png"
+          }
+        }
+      },
+      "ThemeCatalogDto": {
+        "type": "object",
+        "properties": {
+          "themes": {
+            "description": "Every valid configured theme, in configuration order.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ThemeCatalogThemeDto"
+            }
+          },
+          "images": {
+            "description": "Global images shared by every theme.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThemeCatalogImagesDto"
+              }
+            ]
           }
         },
         "required": ["themes", "images"]
