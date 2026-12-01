@@ -10,7 +10,7 @@ import {
   PrimaryButton,
 } from '@epam/ai-dial-ui-kit';
 import { IconChevronDown, IconPlus } from '@tabler/icons-react';
-import { FC, MouseEvent, useState } from 'react';
+import { FC, MouseEvent, ReactNode, useState } from 'react';
 import {
   CREATE_MENU_LIST_CLASS_NAME,
   CREATE_MENU_VISIBLE_ROWS,
@@ -48,6 +48,8 @@ export interface CreateButtonProps {
   colors?: CreateMenuColors;
   /** Typography class of a section header in the mobile menu sheet. Defaults to `'dial-caption-text'`. */
   sectionHeaderClassName?: string;
+  /** Icon before the label of the header button. A plain button defaults to a `+` icon, a dropdown button to none; `null` removes the plain button's icon. The floating button always shows its own `+`. */
+  icon?: ReactNode;
   /** Renders a round icon-only `+` button, named by `label`, whose menu follows the phone-menu breakpoint; the caller positions it. Defaults to `false`. */
   isFloating?: boolean;
 }
@@ -66,10 +68,23 @@ export const CreateButton: FC<CreateButtonProps> = ({
   variant = ButtonVariant.Primary,
   colors,
   sectionHeaderClassName,
+  icon,
   isFloating = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const isPhone = useIsPhone();
+
+  const plusIcon = (
+    <IconPlus
+      size={DIAL_ICON_SIZE.SM}
+      stroke={DIAL_KIT_ICON_STROKE}
+      aria-hidden
+    />
+  );
+  /* The plain button has always shown a `+`; dropdown variants show an icon
+   * only when the host passes one. */
+  const plainIcon = icon === undefined ? plusIcon : icon;
+  const dropdownIcon = icon;
 
   const chevron = (
     <IconChevronDown
@@ -105,7 +120,9 @@ export const CreateButton: FC<CreateButtonProps> = ({
     return (
       <>
         <Button
-          {...(isFloating ? floatingShapeProps : { label, iconAfter: chevron })}
+          {...(isFloating
+            ? floatingShapeProps
+            : { label, iconBefore: dropdownIcon, iconAfter: chevron })}
           variant={variant}
           appearance={ButtonAppearance.Solid}
           aria-haspopup="dialog"
@@ -146,7 +163,7 @@ export const CreateButton: FC<CreateButtonProps> = ({
       <ButtonDropdown
         {...(isFloating
           ? { ...floatingShapeProps, iconAfter: null }
-          : { label })}
+          : { label, iconBefore: dropdownIcon })}
         variant={variant}
         appearance={ButtonAppearance.Solid}
         items={options ?? []}
@@ -169,17 +186,14 @@ export const CreateButton: FC<CreateButtonProps> = ({
   }
 
   if (!options?.length) {
-    const plusIcon = (
-      <IconPlus size={DIAL_ICON_SIZE.SM} stroke={DIAL_KIT_ICON_STROKE} />
-    );
     return variant === ButtonVariant.Primary ? (
-      <PrimaryButton label={label} iconBefore={plusIcon} onClick={onClick} />
+      <PrimaryButton label={label} iconBefore={plainIcon} onClick={onClick} />
     ) : (
       <Button
         label={label}
         variant={variant}
         appearance={ButtonAppearance.Solid}
-        iconBefore={plusIcon}
+        iconBefore={plainIcon}
         onClick={onClick}
       />
     );
@@ -189,6 +203,7 @@ export const CreateButton: FC<CreateButtonProps> = ({
     <ButtonDropdown
       appearance={ButtonAppearance.Solid}
       label={label}
+      iconBefore={dropdownIcon}
       variant={variant}
       items={options}
       open={isOpen}
