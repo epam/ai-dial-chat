@@ -116,7 +116,7 @@ Code moves **verbatim**: the same bodies, dependency arrays and comments. Review
   | `dial-file-mutations.types.ts` | 102 | < 220 | none |
   | `file-name-validation.ts` | 97 | < 220 | `getRenameNameError`, 49 |
 
-  - Spec files: harness 101; folder-creation 316 (12 `it`), rename 177 (13), move 393 (10), copy 422 (10), downloads 299 (10), delete 173 (7 occurrences, 9 executed); `file-name-validation.spec.ts` 153 (15 new), `transfer-outcome.spec.ts` 251 (14 new), composer `useDialFileMutations.spec.tsx` 80 (2 new). None is over 450.
+  - Spec files: harness 101; folder-creation 316 (12 `it`), rename 177 (13), move 393 (10), copy 422 (10), downloads 299 (10), delete 173 (7 occurrences, 9 executed); `file-name-validation.spec.ts` 153 (15 new), `transfer-outcome.spec.ts` 251 (14 new), composer `useDialFileMutations.spec.tsx` 82 (2 new). None is over 450.
   - Moved occurrences: 62, executing as 64. `src/files/useDialFileMutations/tests` runs 95 tests: 64 moved, 29 pure-module and 2 composer cases.
   - `makeFilesApi` and `renderMutations` are each defined once, in the harness.
   - Dependency arrays, read back from the new modules: every C1–C13 array and the E1 `[]` matches the 1.1 list exactly.
@@ -126,11 +126,11 @@ Code moves **verbatim**: the same bodies, dependency arrays and comments. Review
 
 ## 7. Docs, specs and close-out
 
-- [ ] 7.1 `npm run validate:docs`. It must pass with no README change, because no export changed.
-- [ ] 7.2 `npm run validate:specs` and `openspec validate split-use-dial-file-mutations --strict`.
-- [ ] 7.3 Re-run `openspec validate <name> --type spec` for the main specs whose members the new ownership table resolves: `dial-file-manager-hook-decomposition`, `chat-hooks-file-manager-mutations`, `chat-hooks-file-manager-composition`, `file-manager-copy-move`, `file-manager-rename-ui`, `file-manager-duplicate`, `file-manager-delete-ui`, `file-manager-download`, `file-manager-download-queue`, `file-manager-folder-creation`, `file-manager-operation-ux` and `entity-operation-notifications`. All passed on base.
-- [ ] 7.4 PR description: state that the `apps/chat` host specs (`apps/chat/src/components/DialFileManagerShell/tests/DialFileManagerShell.spec.tsx`, `apps/chat/src/pages/DialFileManagerPage/tests/DialFileManagerPage.spec.tsx`) and `verify:full` are verified by CI only, because the worktree's `@epam/ai-dial-chat-hooks` resolves to the main checkout.
-- [ ] 7.5 Run `npm run verify:full` once in CI, or in a non-junctioned checkout of the branch.
+- [x] 7.1 `npm run validate:docs`. It must pass with no README change, because no export changed.
+- [x] 7.2 `npm run validate:specs` and `openspec validate split-use-dial-file-mutations --strict`.
+- [x] 7.3 Re-run `openspec validate <name> --type spec` for the main specs whose members the new ownership table resolves: `dial-file-manager-hook-decomposition`, `chat-hooks-file-manager-mutations`, `chat-hooks-file-manager-composition`, `file-manager-copy-move`, `file-manager-rename-ui`, `file-manager-duplicate`, `file-manager-delete-ui`, `file-manager-download`, `file-manager-download-queue`, `file-manager-folder-creation`, `file-manager-operation-ux` and `entity-operation-notifications`. All passed on base. Recorded on 2026-12-01: `validate:docs` passed with no README change, `validate:specs` reported 0 errors (warnings only, none in this change), `openspec validate split-use-dial-file-mutations --strict` passed, and all twelve main specs validated.
+- [ ] 7.4 PR description: state that the `apps/chat` host specs (`apps/chat/src/components/DialFileManagerShell/tests/DialFileManagerShell.spec.tsx`, `apps/chat/src/pages/DialFileManagerPage/tests/DialFileManagerPage.spec.tsx`) and `verify:full` are verified by CI only, because the worktree's `@epam/ai-dial-chat-hooks` resolves to the main checkout. Not done here: the branch is not pushed and no PR exists yet. A draft body with this statement is prepared for whoever opens the PR.
+- [ ] 7.5 Run `npm run verify:full` once in CI, or in a non-junctioned checkout of the branch. Left to CI.
 
 ## 8. Follow-ups (out of scope; file separately, no edits here)
 
