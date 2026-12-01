@@ -72,8 +72,8 @@ Code moves **verbatim**: the same bodies, dependency arrays and comments. Review
 
 ## 4. Delete
 
-- [ ] 4.1 Create `libs/chat-hooks/src/files/useDialFileMutations/useDialFileDelete.ts`. It owns `isDeleting` and `onDeleteFiles`, verbatim, with deps `[activeTab, bucket, rootLabel, folderPath, onNotification, filesApi, sharedRootMetaRef, invalidateFolders, bumpRetry, setFolderPath]` and the order invalidate → folder-path correction → `bumpRetry` → clear flag. Add JSDoc. Call it from the composer and delete the moved code.
-- [ ] 4.2 Move the `onDeleteFiles` describe, including `current-folder navigation` and its `it.each`, verbatim into `tests/useDialFileMutations.delete.spec.tsx`.
+- [x] 4.1 Create `libs/chat-hooks/src/files/useDialFileMutations/useDialFileDelete.ts`. It owns `isDeleting` and `onDeleteFiles`, verbatim, with deps `[activeTab, bucket, rootLabel, folderPath, onNotification, filesApi, sharedRootMetaRef, invalidateFolders, bumpRetry, setFolderPath]` and the order invalidate → folder-path correction → `bumpRetry` → clear flag. Add JSDoc. Call it from the composer and delete the moved code.
+- [x] 4.2 Move the `onDeleteFiles` describe, including `current-folder navigation` and its `it.each`, verbatim into `tests/useDialFileMutations.delete.spec.tsx`.
 - Verification: from `LIB`, `npx vitest run src/files/useDialFileMutations/tests GUARD_SPECS` (the delete file has 7 occurrences and 9 executed), then `TSC` and `LINT`. Commit as `chore(chat-hooks): extract file delete into useDialFileDelete`.
 
 ## 5. Folder creation
