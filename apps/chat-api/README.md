@@ -1547,12 +1547,34 @@ The route answers `200` whenever the request is valid (`400` for a missing or un
 `costObject` and `policy`, an empty or over-long one, or a repeated parameter; `401` without a session). When ADAS
 cannot answer, the body is `{ "available": false, "reason": "<reason>" }`:
 
-| `reason`             | When                                                                                                                                                                                                                                                                                        |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `not_configured`     | `ANALYTICS_URL` is unset. No outbound call is made.                                                                                                                                                                                                                                         |
-| `forbidden`          | ADAS answered `401`/`403`/`404` to a usage query (the token is refused, or the caller cannot read `dial_usage_log`), or `400` to the first usage queries: an ADAS older than 0.24 without query caller values, or a column policy that hides `user_hash` from the caller. Logged at `warn`. |
-| `unavailable`        | Timeout, network error, ADAS `5xx`, or any other unexpected ADAS response. Logged at `error`. Also a budget in a root breakdown whose caller's ADAS schema of `dial_usage_log` has no `root_deployment`: no usage query is run, and the cause is logged at `warn`.                          |
-| `budget_unsupported` | A budget was requested, but the caller's ADAS schema of `dial_usage_log` has no budget columns. No usage query is run. Logged at `warn`.                                                                                                                                                    |
+| `reason`             | When                                                                                                                                                                                                                                                                                                                                                                        |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_configured`     | `ANALYTICS_URL` is unset. No outbound call is made.                                                                                                                                                                                                                                                                                                                         |
+| `forbidden`          | ADAS answered `401`/`403`/`404` to a usage query or to the schema read (the token is refused, or the caller cannot read `dial_usage_log`: ADAS answers the schema read `404` without a `get` grant), or `400` to the first usage queries: an ADAS older than 0.24 without query caller values, or a column policy that hides `user_hash` from the caller. Logged at `warn`. |
+| `unavailable`        | Timeout, network error, ADAS `5xx`, or any other unexpected ADAS response. Logged at `error`. Also a budget in a root breakdown whose caller's ADAS schema of `dial_usage_log` has no `root_deployment`: no usage query is run, and the cause is logged at `warn`.                                                                                                          |
+| `budget_unsupported` | A budget was requested, but the caller's ADAS schema of `dial_usage_log` has no budget columns. No usage query is run. Logged at `warn`.                                                                                                                                                                                                                                    |
+
+**Spend totals.** `GET /api/v1/user/usage/totals?period=today|week|month` is a light companion route for a page
+that needs two numbers: what the caller's budgets paid in the current UTC day, ISO week or month (`current`, from its
+start to the request time), and what they paid over the same elapsed time of the previous one (`previous`). On
+20 October 14:05 that is 1 October to 20 October 14:05 against 1 September to 20 September 14:05. The previous window
+is cut at its own end, so on 31 March it is all of February. Exactly at a period's start both windows are empty and
+both totals are zero. `period` is the only parameter (`400` for any other, `costObject` and `policy` included).
+
+It counts every model call a budget paid for, across all of the caller's budgets: rows with
+`budget_outcome = 'paid'`, whatever their cost object and policy, summed over their own `deployment_price`, and
+`requests` is the number of those calls. Application and router rows carry no outcome and Core charges each call to
+one budget, so nothing is counted twice. These are budget totals, not all spend: calls charged to no budget are not
+counted, so `current.spend` can differ from the history's `totals.spend`, which sums root spans' `total_price`. Rows
+written before DIAL Core logged the charged budget carry no outcome and are not counted either, so on a deployment
+that enabled budget logging recently `previous` reads low. In `shadow` mode the paid budget is the one Core would have
+charged. Money is exact in transit and rounded once to 6 decimals per window.
+
+One call costs one schema read and then two single-row aggregate queries sent together (`POST /v1/queries/execute`,
+each with the own-rows filter), three ADAS requests in two steps, against up to five for one whole-history request and
+seven for a `root_nested` budget history. The response is `Cache-Control: private, no-store`. Its unavailable reasons
+are those of the table above: `not_configured`, `budget_unsupported` when the caller's schema has no budget columns,
+`forbidden` and `unavailable`. If either window fails, the whole answer is unavailable; it is never partial.
 
 **Security model.** The BFF forwards the caller's own session access token as `Authorization: Bearer` and holds no
 ADAS credential, service account or hashing salt. Two mechanisms confine the rows to the caller: the ADAS row policies

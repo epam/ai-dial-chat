@@ -1,0 +1,367 @@
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EnvironmentVariables } from '../../config/environment.config';
+import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import {
+  type FakeAnalyticsServer,
+  type FakeResponse,
+  type RecordedRequest,
+  startFakeAnalytics,
+} from '../../dial/tests/fake-analytics.server';
+import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageTotalsService } from '../usage-totals.service';
+
+const TOKEN = 'session-token-for-totals';
+const NOW = new Date('2026-10-20T14:05:09.120Z');
+const SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
+const QUERY_PATH = '/v1/queries/execute';
+
+const OWN_ROWS =
+  '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]}';
+const PAID =
+  '{"op":"eq","args":[{"type":"field","name":"budget_outcome"},{"type":"value","value_type":"string","value":"paid"}]}';
+
+type Window = 'current' | 'previous';
+
+const SCHEMA_WITH_BUDGETS: FakeResponse = {
+  status: 200,
+  body: {
+    fields: [
+      { name: 'deployment' },
+      { name: 'budget_cost_object' },
+      { name: 'budget_policy' },
+      { name: 'budget_outcome' },
+    ],
+  },
+};
+
+const totalsRow = (spend: unknown, requests: unknown): FakeResponse => ({
+  status: 200,
+  body: { rows: [{ usage_spend: spend, usage_requests: requests }] },
+});
+
+const EXAMPLE: Record<Window, FakeResponse> = {
+  current: totalsRow('318.000000000000', 412),
+  previous: totalsRow('265.000000000000', 377),
+};
+
+/*
+ * Tells the two documents apart: only the current window ends at the request
+ * instant (the faked clock); the previous one ends at or before its start.
+ */
+const windowOf = (body: unknown): Window =>
+  JSON.stringify(body).includes(`"value":"${Date.now()}"`)
+    ? 'current'
+    : 'previous';
+
+interface AdasScript {
+  schema?: FakeResponse;
+  queries?: Partial<Record<Window, FakeResponse>>;
+}
+
+const adas =
+  ({ schema = SCHEMA_WITH_BUDGETS, queries = {} }: AdasScript = {}) =>
+  (request: RecordedRequest): FakeResponse => {
+    if (request.path === SCHEMA_PATH) return schema;
+    if (request.path === QUERY_PATH) {
+      const window = windowOf(request.body);
+      return queries[window] ?? EXAMPLE[window];
+    }
+    return { status: 404 };
+  };
+
+const executed = (server: FakeAnalyticsServer): RecordedRequest[] =>
+  server.requests.filter((request) => request.path === QUERY_PATH);
+
+describe('UsageTotalsService', () => {
+  let analytics: FakeAnalyticsServer;
+  let service: UsageTotalsService;
+  let logs: Record<
+    'log' | 'debug' | 'warn' | 'error',
+    ReturnType<typeof vi.spyOn>
+  >;
+
+  const totals = (period = UsageHistoryPeriod.Month) =>
+    service.getUsageTotals(TOKEN, period);
+
+  const logged = (): string =>
+    JSON.stringify(Object.values(logs).flatMap((spy) => spy.mock.calls));
+
+  /*
+   * ConfigService reads process.env before its constructor config, so the
+   * analytics URL is stubbed in the environment.
+   */
+  const buildService = (): UsageTotalsService =>
+    new UsageTotalsService(
+      new DialAnalyticsClientService(
+        new ConfigService<EnvironmentVariables>({ ANALYTICS_TIMEOUT_MS: 1000 }),
+      ),
+    );
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    analytics = await startFakeAnalytics(adas());
+    vi.stubEnv('ANALYTICS_URL', analytics.url);
+    vi.stubEnv('ANALYTICS_TIMEOUT_MS', undefined);
+    service = buildService();
+    logs = {
+      log: vi
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined),
+      debug: vi
+        .spyOn(Logger.prototype, 'debug')
+        .mockImplementation(() => undefined),
+      warn: vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined),
+      error: vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined),
+    };
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    await analytics.close();
+  });
+
+  describe('available totals', () => {
+    it('returns the spec example for a month', async () => {
+      await expect(totals()).resolves.toEqual({
+        available: true,
+        period: 'month',
+        currency: 'USD',
+        current: {
+          from: '2026-10-01T00:00:00.000Z',
+          to: '2026-10-20T14:05:09.120Z',
+          spend: 318,
+          requests: 412,
+        },
+        previous: {
+          from: '2026-09-01T00:00:00.000Z',
+          to: '2026-09-20T14:05:09.120Z',
+          spend: 265,
+          requests: 377,
+        },
+      });
+    });
+
+    it('reads the schema, then sends both window queries before either is answered', async () => {
+      let queriesSeenAtFirstAnswer = 0;
+      let release: () => void = () => undefined;
+      const bothArrived = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      analytics.setHandler(async (request) => {
+        if (request.path === SCHEMA_PATH) return SCHEMA_WITH_BUDGETS;
+        if (executed(analytics).length >= 2) release();
+        /* Hold every answer until both queries arrived, or a short fallback. */
+        await Promise.race([
+          bothArrived,
+          new Promise((resolve) => setTimeout(resolve, 300)),
+        ]);
+        queriesSeenAtFirstAnswer ||= executed(analytics).length;
+        return EXAMPLE[windowOf(request.body)];
+      });
+
+      await expect(totals()).resolves.toMatchObject({ available: true });
+
+      expect(analytics.requests.map((request) => request.path)).toEqual([
+        SCHEMA_PATH,
+        QUERY_PATH,
+        QUERY_PATH,
+      ]);
+      expect(queriesSeenAtFirstAnswer).toBe(2);
+    });
+
+    it('sends the session token on every call and the own-rows and paid predicates in both queries', async () => {
+      await totals();
+
+      for (const request of analytics.requests) {
+        expect(request.headers.authorization).toBe(`Bearer ${TOKEN}`);
+      }
+      const filters = executed(analytics).map((request) =>
+        JSON.stringify((request.body as { filter: unknown }).filter),
+      );
+      expect(filters).toHaveLength(2);
+      for (const filter of filters) {
+        expect(filter).toContain(OWN_ROWS);
+        expect(filter).toContain(PAID);
+        expect(filter).not.toContain('budget_cost_object');
+        expect(filter).not.toContain('parent_deployment');
+      }
+      expect(new Set(executed(analytics).map((r) => windowOf(r.body)))).toEqual(
+        new Set(['current', 'previous']),
+      );
+    });
+
+    it('answers zero for both windows exactly at the start of a period', async () => {
+      vi.setSystemTime(new Date('2026-11-01T00:00:00.000Z'));
+      analytics.setHandler((request) =>
+        request.path === SCHEMA_PATH ? SCHEMA_WITH_BUDGETS : totalsRow(null, 0),
+      );
+
+      await expect(totals()).resolves.toMatchObject({
+        current: {
+          from: '2026-11-01T00:00:00.000Z',
+          to: '2026-11-01T00:00:00.000Z',
+          spend: 0,
+          requests: 0,
+        },
+        previous: {
+          from: '2026-10-01T00:00:00.000Z',
+          to: '2026-10-01T00:00:00.000Z',
+          spend: 0,
+          requests: 0,
+        },
+      });
+    });
+
+    it('queries ADAS again for every request', async () => {
+      await totals(UsageHistoryPeriod.Today);
+      await totals(UsageHistoryPeriod.Today);
+
+      expect(analytics.requests).toHaveLength(6);
+    });
+
+    it('never logs the token or row values', async () => {
+      await totals();
+      analytics.setHandler(adas({ queries: { previous: { status: 503 } } }));
+      await totals();
+
+      expect(logged()).not.toContain(TOKEN);
+      expect(logged()).not.toContain('318');
+    });
+  });
+
+  describe('unavailable states', () => {
+    it('answers not_configured without any outbound request when ANALYTICS_URL is unset', async () => {
+      vi.stubEnv('ANALYTICS_URL', '');
+      service = buildService();
+
+      await expect(totals()).resolves.toEqual({
+        available: false,
+        reason: 'not_configured',
+      });
+      expect(analytics.requests).toHaveLength(0);
+    });
+
+    it('answers budget_unsupported at warn and runs no query without the budget columns', async () => {
+      analytics.setHandler(
+        adas({
+          schema: { status: 200, body: { fields: [{ name: 'deployment' }] } },
+        }),
+      );
+
+      await expect(totals()).resolves.toEqual({
+        available: false,
+        reason: 'budget_unsupported',
+      });
+      expect(executed(analytics)).toHaveLength(0);
+      expect(logs.warn).toHaveBeenCalledOnce();
+      expect(JSON.stringify(logs.warn.mock.calls)).toContain(
+        'ai-dial-core#2308',
+      );
+    });
+
+    it.each<[string, FakeResponse, string]>([
+      ['403', { status: 403 }, 'forbidden'],
+      ['401', { status: 401 }, 'forbidden'],
+      ['404', { status: 404 }, 'forbidden'],
+      ['502', { status: 502 }, 'unavailable'],
+    ])(
+      'answers a schema read refused with %s as %s and runs no query',
+      async (_, schema, reason) => {
+        analytics.setHandler(adas({ schema }));
+
+        await expect(totals()).resolves.toEqual({ available: false, reason });
+        expect(executed(analytics)).toHaveLength(0);
+      },
+    );
+
+    it('answers a caller without a read grant (schema 404) with forbidden and the grant hint at warn', async () => {
+      analytics.setHandler(adas({ schema: { status: 404 } }));
+
+      await expect(totals()).resolves.toEqual({
+        available: false,
+        reason: 'forbidden',
+      });
+      expect(executed(analytics)).toHaveLength(0);
+      /* The transport also logs the raw ADAS status at warn. */
+      const hinted = logs.warn.mock.calls.filter(([line]: unknown[]) =>
+        String(line).includes('read grant on dial_usage_log'),
+      );
+      expect(hinted).toHaveLength(1);
+      expect(logs.error).not.toHaveBeenCalled();
+      expect(logged()).not.toContain(TOKEN);
+    });
+
+    it.each<[string, Window, FakeResponse, string]>([
+      ['401', 'current', { status: 401 }, 'forbidden'],
+      ['403', 'previous', { status: 403 }, 'forbidden'],
+      ['404', 'current', { status: 404 }, 'forbidden'],
+      ['400', 'previous', { status: 400 }, 'forbidden'],
+      ['503', 'previous', { status: 503 }, 'unavailable'],
+      ['a timeout', 'current', { hang: true }, 'unavailable'],
+      ['a malformed cell', 'previous', totalsRow(0.1, 1), 'unavailable'],
+      [
+        'two rows',
+        'current',
+        {
+          status: 200,
+          body: {
+            rows: [
+              { usage_spend: '1', usage_requests: 1 },
+              { usage_spend: '2', usage_requests: 2 },
+            ],
+          },
+        },
+        'unavailable',
+      ],
+    ])(
+      'answers %s to the %s window with %s and no partial data',
+      async (_, window, response, reason) => {
+        analytics.setHandler(adas({ queries: { [window]: response } }));
+
+        await expect(totals()).resolves.toEqual({ available: false, reason });
+      },
+    );
+
+    it('refuses an ADAS that rejects the own-rows filter, with the hint and no retry', async () => {
+      analytics.setHandler(
+        adas({
+          queries: { current: { status: 400 }, previous: { status: 400 } },
+        }),
+      );
+
+      await expect(totals()).resolves.toEqual({
+        available: false,
+        reason: 'forbidden',
+      });
+      /* The other query may still be in flight; neither window is ever sent twice. */
+      const windows = executed(analytics).map((request) =>
+        windowOf(request.body),
+      );
+      expect(new Set(windows).size).toBe(windows.length);
+      const warned = JSON.stringify(logs.warn.mock.calls);
+      expect(warned).toContain('ai-dial-analytics#86');
+      expect(warned).toContain('column policy hides `user_hash`');
+      expect(logs.error).not.toHaveBeenCalled();
+    });
+
+    it('logs one error line with the period and the ADAS status when a window fails', async () => {
+      analytics.setHandler(adas({ queries: { previous: { status: 502 } } }));
+
+      await totals(UsageHistoryPeriod.Week);
+
+      expect(logs.error).toHaveBeenCalledOnce();
+      const line = JSON.stringify(logs.error.mock.calls);
+      expect(line).toContain('Usage totals (week)');
+      expect(line).toContain('502');
+    });
+  });
+});

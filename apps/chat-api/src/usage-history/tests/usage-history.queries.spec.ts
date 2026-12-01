@@ -7,13 +7,14 @@ import {
   buildDailyTotalsQuery,
   buildDailyUnattributedQuery,
   buildModelRankingQuery,
+  buildPaidSpendTotalsQuery,
   buildServedByQuery,
   OWN_ROWS_PREDICATE,
   type UsageBudget,
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
-import { resolveUsageWindow } from '../usage-period';
+import { resolveUsageComparison, resolveUsageWindow } from '../usage-period';
 
 const NOW = new Date('2026-11-18T14:05:09.120Z');
 const MONTH = resolveUsageWindow(UsageHistoryPeriod.Month, NOW);
@@ -579,4 +580,111 @@ describe('usage history queries', () => {
       );
     },
   );
+});
+
+describe('buildPaidSpendTotalsQuery', () => {
+  const OCTOBER_20 = new Date('2026-10-20T14:05:09.120Z');
+  const { current, previous } = resolveUsageComparison(
+    UsageHistoryPeriod.Month,
+    OCTOBER_20,
+  );
+
+  const totalsDocument = (from: string, to: string) => ({
+    entity: 'dial_usage_log',
+    mode: 'aggregate',
+    filter: {
+      op: 'and',
+      args: [
+        {
+          op: 'ge',
+          args: [
+            field('request_time'),
+            {
+              type: 'value',
+              value_type: 'timestamp',
+              value: String(Date.parse(from)),
+            },
+          ],
+        },
+        {
+          op: 'lt',
+          args: [
+            field('request_time'),
+            {
+              type: 'value',
+              value_type: 'timestamp',
+              value: String(Date.parse(to)),
+            },
+          ],
+        },
+        {
+          op: 'eq',
+          args: [
+            field('user_hash'),
+            { type: 'param', name: 'caller.user_hash' },
+          ],
+        },
+        {
+          op: 'eq',
+          args: [
+            field('budget_outcome'),
+            { type: 'value', value_type: 'string', value: 'paid' },
+          ],
+        },
+      ],
+    },
+    select: [
+      {
+        expr: {
+          type: 'fn',
+          name: 'to_string',
+          args: [
+            { type: 'fn', name: 'sum', args: [field('deployment_price')] },
+          ],
+        },
+        as: 'usage_spend',
+      },
+      REQUESTS,
+    ],
+    group_by: [],
+    sort: [],
+    page: { type: 'offset', offset: 0, limit: 1 },
+  });
+
+  it('sums the deployment price of every budget-paid row of the current window', () => {
+    expect(buildPaidSpendTotalsQuery(current)).toEqual(
+      totalsDocument('2026-10-01T00:00:00.000Z', '2026-10-20T14:05:09.120Z'),
+    );
+  });
+
+  it('sends the same document for the previous window with only its bounds changed', () => {
+    expect(buildPaidSpendTotalsQuery(previous)).toEqual(
+      totalsDocument('2026-09-01T00:00:00.000Z', '2026-09-20T14:05:09.120Z'),
+    );
+  });
+
+  it('sends the literals of the documented example window', () => {
+    const text = JSON.stringify(buildPaidSpendTotalsQuery(current));
+    expect(text).toContain('"value":"1790812800000"');
+    expect(text).toContain('"value":"1792505109120"');
+  });
+
+  it('names no cost object, policy or root span, and keeps the own-rows predicate', () => {
+    const query = buildPaidSpendTotalsQuery(current);
+    const text = JSON.stringify(query);
+    expect(query.filter.args).toContainEqual(OWN_ROWS_PREDICATE);
+    expect(text).not.toContain('budget_cost_object');
+    expect(text).not.toContain('budget_policy');
+    expect(text).not.toContain('parent_deployment');
+    expect(text).not.toContain('total_price');
+    expect(text).not.toContain('root_deployment');
+  });
+
+  it('differs between the two windows only in the timestamp literals', () => {
+    const strip = (value: unknown): string =>
+      JSON.stringify(value).replace(/"value":"\d+"/g, '"value":"<ts>"');
+    expect(strip(buildPaidSpendTotalsQuery(previous))).toBe(
+      strip(buildPaidSpendTotalsQuery(current)),
+    );
+  });
 });
