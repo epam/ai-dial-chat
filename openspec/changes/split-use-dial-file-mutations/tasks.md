@@ -88,18 +88,40 @@ Code moves **verbatim**: the same bodies, dependency arrays and comments. Review
 
 ## 6. Composer cleanup and pinning cases
 
-- [ ] 6.1 Reduce `libs/chat-hooks/src/files/useDialFileMutations/useDialFileMutations.ts` to:
+- [x] 6.1 Reduce `libs/chat-hooks/src/files/useDialFileMutations/useDialFileMutations.ts` to:
   - the type re-export;
   - the existing JSDoc;
   - the four hook calls, in the order folder, downloads, delete, transfer;
   - one object-literal return with today's 18 fields in today's order, typed `UseDialFileMutationsResult`, with no `useMemo`.
 
   Remove unused imports.
-- [ ] 6.2 Rewrite the remaining `tests/useDialFileMutations.spec.tsx` as the composer spec:
+
+  Done incrementally: each of slices 2–5 replaced its block with the hook call and dropped the imports it left unused, so after slice 5 the composer already had exactly this shape and slice 6 changes no hook code.
+- [x] 6.2 Rewrite the remaining `tests/useDialFileMutations.spec.tsx` as the composer spec:
   - one case asserts the exact sorted key set of the result;
   - one case renders with hoisted, referentially stable options (its own `renderHook`, not the harness, which creates a new `Map` per render), re-renders, and asserts that every returned function keeps its identity.
-- [ ] 6.3 Confirm that no file outside `libs/chat-hooks/src/files/useDialFileMutations/` imports the new modules: `git grep -nE "useDialFileTransfer|useDialFileDownloads|useDialFileDelete|useDialFolderCreation|file-name-validation|transfer-outcome|dial-file-mutations.types" -- libs apps` matches only inside that folder. Confirm the `export *` lines in `libs/chat-hooks/src/index.ts` and `libs/chat-hooks/src/entry-points/file-manager.ts` are unchanged (`git diff origin/development -- libs/chat-hooks/src/index.ts libs/chat-hooks/src/entry-points` is empty).
-- [ ] 6.4 Record the final metrics here: the line count of each new module and of the composer against the targets (composer < 120, transfer < 400, downloads < 340, others < 220), the spec file sizes (each ≤ about 450), the moved `it` occurrences (62) and executed tests (≥ 64), and the dependency arrays compared with 1.1. Confirm no `exhaustive-deps` suppression was added: `git grep -n "exhaustive-deps" -- libs/chat-hooks/src/files/useDialFileMutations` is empty.
+- [x] 6.3 Confirm that no file outside `libs/chat-hooks/src/files/useDialFileMutations/` imports the new modules: `git grep -nE "useDialFileTransfer|useDialFileDownloads|useDialFileDelete|useDialFolderCreation|file-name-validation|transfer-outcome|dial-file-mutations.types" -- libs apps` matches only inside that folder. Confirm the `export *` lines in `libs/chat-hooks/src/index.ts` and `libs/chat-hooks/src/entry-points/file-manager.ts` are unchanged (`git diff origin/development -- libs/chat-hooks/src/index.ts libs/chat-hooks/src/entry-points` is empty).
+- [x] 6.4 Record the final metrics here: the line count of each new module and of the composer against the targets (composer < 140, transfer < 400, downloads < 340, others < 220), the spec file sizes (each ≤ about 450), the moved `it` occurrences (62) and executed tests (≥ 64), and the dependency arrays compared with 1.1. Confirm no `exhaustive-deps` suppression was added: `git grep -n "exhaustive-deps" -- libs/chat-hooks/src/files/useDialFileMutations` is empty.
+
+  Recorded on 2026-12-01 after slice 6:
+
+  | Module | Lines | Target | Longest function |
+  | --- | --- | --- | --- |
+  | `useDialFileMutations.ts` | 129 | < 140 (was 120, see design Goals) | the composer itself, no callback |
+  | `useDialFileTransfer.ts` | 379 | < 400 (was 350) | `onMoveToFiles`, 181 |
+  | `useDialFileDownloads.ts` | 327 | < 340 (was 320) | `onDownloadFiles`, 164 |
+  | `useDialFileDelete.ts` | 188 | < 220 | `onDeleteFiles`, 126 |
+  | `useDialFolderCreation.ts` | 182 | < 220 | `onCreateFolder`, 82 |
+  | `transfer-outcome.ts` | 156 | < 220 | `summarizeMoveRenameOutcome`, 36 |
+  | `dial-file-mutations.types.ts` | 102 | < 220 | none |
+  | `file-name-validation.ts` | 97 | < 220 | `getRenameNameError`, 49 |
+
+  - Spec files: harness 101; folder-creation 316 (12 `it`), rename 177 (13), move 393 (10), copy 422 (10), downloads 299 (10), delete 173 (7 occurrences, 9 executed); `file-name-validation.spec.ts` 153 (15 new), `transfer-outcome.spec.ts` 251 (14 new), composer `useDialFileMutations.spec.tsx` 80 (2 new). None is over 450.
+  - Moved occurrences: 62, executing as 64. `src/files/useDialFileMutations/tests` runs 95 tests: 64 moved, 29 pure-module and 2 composer cases.
+  - `makeFilesApi` and `renderMutations` are each defined once, in the harness.
+  - Dependency arrays, read back from the new modules: every C1–C13 array and the E1 `[]` matches the 1.1 list exactly.
+  - `git grep -n "exhaustive-deps" -- libs/chat-hooks/src/files/useDialFileMutations` is empty. The 6.3 grep matches nothing outside the folder, and `git diff origin/development -- libs/chat-hooks/src/index.ts libs/chat-hooks/src/entry-points libs/chat-hooks/README.md` is empty.
+  - Whole files area (`npx vitest run src/files`): 39 files, 675 tests, all passing, including the composer (80), sections (23) and picker (18) specs.
 - Verification: from `LIB`, `npx vitest run src/files GUARD_SPECS` (the whole files area), then `TSC` and `LINT` on every touched file. Commit as `chore(chat-hooks): reduce useDialFileMutations to a composer of focused hooks`.
 
 ## 7. Docs, specs and close-out

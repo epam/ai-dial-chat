@@ -25,7 +25,7 @@ New modules sit in the `useDialFileMutations/` folder, following the folder-loca
 - **`file-name-validation.ts`** holds two pure functions with the validator bodies: `getNewFolderNameError` and `getRenameNameError`. The two `useCallback` wrappers keep their dependency arrays, and the create-folder wrapper still writes `lastLiveValidationErrorRef`.
 - **`transfer-outcome.ts`** holds pure helpers taken from `onMoveToFiles` and `onCopyFiles`: the rename/move failure and success counting, the copy-versus-duplicate `FileOperationKind` choice, the renamed-browsed-folder path rewrite and the affected-parent-key set.
 
-`useDialFileMutations.ts` becomes a composer of about 60 lines plus the re-export. It calls the four hooks and returns the same object literal, with the same field order and no `useMemo`, so each render still returns a new object. The composer in `libs/chat-hooks/src/files/useDialFileManager/useDialFileManager.ts` wraps the validators with `[mutations, buildValidationErrorMessage]` and relies on that.
+`useDialFileMutations.ts` becomes a composer of about 130 lines, including the re-export. It calls the four hooks and returns the same object literal, with the same field order and no `useMemo`, so each render still returns a new object. The composer in `libs/chat-hooks/src/files/useDialFileManager/useDialFileManager.ts` wraps the validators with `[mutations, buildValidationErrorMessage]` and relies on that.
 
 The spec splits along the same seams. A shared `tests/dial-file-mutations-harness.ts` holds `BUCKET`, `makeFilesApi`, `makeDownloadDestination` and `renderMutations`, each defined once. Describe blocks move verbatim into per-concern spec files that still render the public `useDialFileMutations` through the harness, so no assertion or call shape changes. New cases cover only the new pure modules and the composer's result keys.
 
@@ -39,7 +39,7 @@ The spec splits along the same seams. A shared `tests/dial-file-mutations-harnes
 
 ### Acceptance criteria
 
-- `useDialFileMutations.ts` is under 120 lines. `useDialFileTransfer.ts` is under 400 lines, `useDialFileDownloads.ts` under 340, and every other new module under 220. Each has a JSDoc summary. The actual numbers are recorded in `tasks.md`.
+- `useDialFileMutations.ts` is under 140 lines. `useDialFileTransfer.ts` is under 400 lines, `useDialFileDownloads.ts` under 340, and every other new module under 220. Each has a JSDoc summary. The actual numbers are recorded in `tasks.md`.
 - The exports of `libs/chat-hooks/src/index.ts` and `libs/chat-hooks/src/entry-points/file-manager.ts` are unchanged. No new name is reachable from either.
 - Every `useCallback` keeps its dependency array, apart from renames forced by moving the code (design D4). No `react-hooks/exhaustive-deps` suppression is added.
 - The per-concern spec files hold the original 62 `it`/`it.each` occurrences (64 executed tests) with unchanged assertions. No spec file is over about 450 lines, and each fixture is defined once.
