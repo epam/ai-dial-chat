@@ -11535,6 +11535,19 @@ export interface UploadArchiveResponseDto {
    */
   results: Array<UploadArchiveEntryResultDto>;
 }
+
+/**
+ * How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server with `budget`; optional so that a client also reads a server without it.
+ * @export
+ */
+export const UsageHistoryBudgetBreakdown = {
+  Model: 'model',
+  Root: 'root',
+  RootNested: 'root_nested',
+} as const;
+export type UsageHistoryBudgetBreakdown =
+  (typeof UsageHistoryBudgetBreakdown)[keyof typeof UsageHistoryBudgetBreakdown];
+
 /**
  *
  * @export
@@ -11553,7 +11566,14 @@ export interface UsageHistoryBudgetDto {
    * @memberof UsageHistoryBudgetDto
    */
   policy: string;
+  /**
+   * How the budget's paid model calls are grouped, from the server setting ANALYTICS_BUDGET_BREAKDOWN. `model`: `byModel` names the model that served each call. `root`: `byModel` names the deployment or route the user called (`root_deployment`), and `unattributed` holds the calls whose rows have no root. `root_nested`: as `root`, and every named root lists the models that served it in `servedBy`. Always sent by this server with `budget`; optional so that a client also reads a server without it.
+   * @type {UsageHistoryBudgetBreakdown}
+   * @memberof UsageHistoryBudgetDto
+   */
+  breakdown?: UsageHistoryBudgetBreakdown;
 }
+
 /**
  *
  * @export
@@ -11604,7 +11624,7 @@ export interface UsageHistoryDailyEntryDto {
    */
   requests: number;
   /**
-   * That date's spend per deployment, keyed by the deployment names of the top-level `byModel` (including `other`). Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.
+   * That date's spend per entry, keyed by the `deployment` names of the top-level `byModel` (including `other` and `unattributed`). Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.
    * @type {{ [key: string]: number; }}
    * @memberof UsageHistoryDailyEntryDto
    */
@@ -11617,7 +11637,7 @@ export interface UsageHistoryDailyEntryDto {
  */
 export interface UsageHistoryModelEntryDto {
   /**
-   * Root deployment the user called (with `budget`: the model the budget paid for), or `other` for the remainder beyond the top 10 by spend.
+   * Without `budget`: the root deployment the user called. With `budget` and `breakdown` `model`: the model the budget paid for. With `breakdown` `root` or `root_nested`: the deployment or route the user called (DIAL Core's `root_deployment`). Reserved names: `other` holds the remainder beyond the top 10 by spend; `unattributed` (budget with a root breakdown only, always last) holds the paid calls whose rows carry no root, for example rows written before DIAL Core recorded it. In a root breakdown a real root named `other` or `unattributed` is never listed by name: it is counted in `other`, so both names always mean the remainder and the calls without a root.
    * @type {string}
    * @memberof UsageHistoryModelEntryDto
    */
@@ -11629,11 +11649,17 @@ export interface UsageHistoryModelEntryDto {
    */
   spend: number;
   /**
-   * Number for this deployment. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.
+   * Number for this entry. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.
    * @type {number}
    * @memberof UsageHistoryModelEntryDto
    */
   requests: number;
+  /**
+   * Present only with `budget` and `breakdown` `root_nested`, on every named root (never on `other` or `unattributed`). The models that served the paid calls of this root in the window, by spend descending, then requests descending, then name. Their exact spend and requests sum to this entry's, except for paid calls ingested between the two DIAL Analytics reads, which can make them sum slightly above it. Each spend is rounded on its own, so the rounded values may differ from this entry's by up to 0.0000005 each. When the served-by read returns its limit of 1000 (root, model) pairs, the lowest-spend pairs may be cut, and a final `other` entry holds what the listed models leave of this entry.
+   * @type {Array<UsageHistoryServedByEntryDto>}
+   * @memberof UsageHistoryModelEntryDto
+   */
+  servedBy?: Array<UsageHistoryServedByEntryDto>;
 }
 
 /**
@@ -11648,6 +11674,31 @@ export const UsageHistoryPeriod = {
 export type UsageHistoryPeriod =
   (typeof UsageHistoryPeriod)[keyof typeof UsageHistoryPeriod];
 
+/**
+ *
+ * @export
+ * @interface UsageHistoryServedByEntryDto
+ */
+export interface UsageHistoryServedByEntryDto {
+  /**
+   * Model that served the root's paid calls, or `other` for the difference when the served-by read of the window returned its limit of 1000 (root, model) pairs.
+   * @type {string}
+   * @memberof UsageHistoryServedByEntryDto
+   */
+  deployment: string;
+  /**
+   * Spend in USD, rounded to 6 decimal places (half away from zero). Without `budget`, summed from the root span's chain-inclusive price: a call to an application includes the models it called. With `budget`, summed from the own price of the model calls that budget paid for.
+   * @type {number}
+   * @memberof UsageHistoryServedByEntryDto
+   */
+  spend: number;
+  /**
+   * Number of model calls the budget paid for, of this model under the root.
+   * @type {number}
+   * @memberof UsageHistoryServedByEntryDto
+   */
+  requests: number;
+}
 /**
  *
  * @export
@@ -11669,7 +11720,7 @@ export interface UsageHistoryTotalsDto {
 }
 
 /**
- * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
+ * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.25). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
  * @export
  */
 export const UsageHistoryUnavailableReason = {
@@ -11861,13 +11912,13 @@ export interface UserUsageHistoryResponseDto {
    */
   available: boolean;
   /**
-   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error or server error. `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
+   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.25). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
    * @type {UsageHistoryUnavailableReason}
    * @memberof UserUsageHistoryResponseDto
    */
   reason?: UsageHistoryUnavailableReason;
   /**
-   * Present only when `available` is `true` and the request named a budget: every figure is then that budget's, from the model calls it paid for. Rows written before DIAL Core logged the charged budget carry none and are not counted.
+   * Present only when `available` is `true` and the request named a budget: every figure is then that budget's, from the model calls it paid for, grouped as `breakdown` says. Rows written before DIAL Core logged the charged budget carry none and are not counted.
    * @type {UsageHistoryBudgetDto}
    * @memberof UserUsageHistoryResponseDto
    */
@@ -11897,7 +11948,7 @@ export interface UserUsageHistoryResponseDto {
    */
   daily?: Array<UsageHistoryDailyEntryDto>;
   /**
-   * Present only when `available` is `true`. Root deployments by spend descending, at most 10, followed by one `other` entry with the remainder when more than 10 have usage. When the request named a budget, the entries are the models whose calls that budget paid for, including models called by an application or other deployment, not root deployments.
+   * Present only when `available` is `true`. Root deployments by spend descending, at most 10, followed by one `other` entry with the remainder when more than 10 have usage. When the request named a budget, the entries are the models whose calls that budget paid for, including models called by an application or other deployment (`breakdown` `model`), or the deployments or routes the user called (`root`, `root_nested`), then `other`, then `unattributed` for paid calls without a root.
    * @type {Array<UsageHistoryModelEntryDto>}
    * @memberof UserUsageHistoryResponseDto
    */

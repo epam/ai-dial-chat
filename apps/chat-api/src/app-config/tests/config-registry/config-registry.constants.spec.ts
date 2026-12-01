@@ -377,12 +377,12 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('declares exactly the 53 known keys: 15 managed, 29 local-only and 9 eligible', () => {
-    expect(CONFIG_DEFINITIONS).toHaveLength(53);
+  it('declares exactly the 54 known keys: 15 managed, 30 local-only and 9 eligible', () => {
+    expect(CONFIG_DEFINITIONS).toHaveLength(54);
     expect(managed).toHaveLength(15);
     expect(
       CONFIG_DEFINITIONS.filter((d) => localOnlyReasonOf(d) !== undefined),
-    ).toHaveLength(29);
+    ).toHaveLength(30);
     expect(
       CONFIG_DEFINITIONS.filter((d) => d.management === undefined),
     ).toHaveLength(9);
@@ -454,6 +454,7 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     ['utility.modelId', LocalOnlyReason.Capability],
     ['analytics.url', LocalOnlyReason.DeploymentTopology],
     ['analytics.timeoutMs', LocalOnlyReason.Capability],
+    ['analytics.budgetBreakdown', LocalOnlyReason.Capability],
     ['features.llmConversationNaming', LocalOnlyReason.Capability],
     ['features.responsesApiEnabled', LocalOnlyReason.Capability],
     ['features.responsesBackgroundEnabled', LocalOnlyReason.Capability],

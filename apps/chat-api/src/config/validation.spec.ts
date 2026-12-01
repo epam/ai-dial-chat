@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { UsageHistoryBudgetBreakdown } from '../usage-history/types/usage-history-budget-breakdown';
 import { EXPLICIT_ENVIRONMENT_PROPERTY } from './explicit-environment';
 import { validate } from './validation';
 
@@ -226,4 +227,39 @@ describe('validate - DIAL Analytics', () => {
       validate({ ...validBaseConfig, ANALYTICS_URL: 'not a url' }),
     ).toThrow(/ANALYTICS_URL/);
   });
+
+  it('defaults ANALYTICS_BUDGET_BREAKDOWN to model when unset', () => {
+    expect(validate(validBaseConfig).ANALYTICS_BUDGET_BREAKDOWN).toBe(
+      UsageHistoryBudgetBreakdown.Model,
+    );
+  });
+
+  /* Read as unset: the service and the registry default then give `model`. */
+  it('accepts an empty ANALYTICS_BUDGET_BREAKDOWN as unset', () => {
+    expect(
+      validate({ ...validBaseConfig, ANALYTICS_BUDGET_BREAKDOWN: '' })
+        .ANALYTICS_BUDGET_BREAKDOWN,
+    ).toBeUndefined();
+  });
+
+  it.each(['model', 'root', 'root_nested'])(
+    'accepts ANALYTICS_BUDGET_BREAKDOWN=%s',
+    (value) => {
+      expect(
+        validate({ ...validBaseConfig, ANALYTICS_BUDGET_BREAKDOWN: value })
+          .ANALYTICS_BUDGET_BREAKDOWN,
+      ).toBe(value);
+    },
+  );
+
+  it.each(['roots', 'ROOT', 'deployment'])(
+    'fails startup for ANALYTICS_BUDGET_BREAKDOWN=%s, naming the valid values',
+    (value) => {
+      expect(() =>
+        validate({ ...validBaseConfig, ANALYTICS_BUDGET_BREAKDOWN: value }),
+      ).toThrow(
+        /ANALYTICS_BUDGET_BREAKDOWN must be model, root or root_nested/,
+      );
+    },
+  );
 });

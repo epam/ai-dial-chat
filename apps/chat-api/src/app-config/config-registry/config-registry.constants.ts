@@ -3,6 +3,7 @@ import {
   DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
   DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
 } from '../../projects/constants/project-context.constants';
+import { UsageHistoryBudgetBreakdown } from '../../usage-history/types/usage-history-budget-breakdown';
 import type { ConfigDefinition } from '../app-config.types';
 import { AnnouncementSeverity } from '../dto/announcement-severity.enum';
 import {
@@ -509,6 +510,19 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       'Timeout in milliseconds of each DIAL Analytics call made for one usage-history request. No retries. Never exposed to the frontend client-config endpoint (visibility: server).',
     owner: 'chat-team',
     envVar: 'ANALYTICS_TIMEOUT_MS',
+    management: localOnlyKey(LocalOnlyReason.Capability),
+  },
+  {
+    key: 'analytics.budgetBreakdown',
+    type: 'config',
+    valueType: 'string',
+    visibility: 'server',
+    defaultValue: UsageHistoryBudgetBreakdown.Model,
+    critical: false,
+    description:
+      "How GET /api/v1/user/usage/history groups a budget's spend: model (by the model that served each call), root (by the root_deployment the user called; needs DIAL Analytics 0.25 and DIAL Core with ai-dial-core#2419) or root_nested (root with the models that served each root). The user's whole history ignores it. Never exposed to the frontend client-config endpoint (visibility: server).",
+    owner: 'chat-team',
+    envVar: 'ANALYTICS_BUDGET_BREAKDOWN',
     management: localOnlyKey(LocalOnlyReason.Capability),
   },
   {

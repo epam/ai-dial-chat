@@ -433,7 +433,7 @@ Each 1.1.0 key at its largest value SHALL validate and fit in 57,344 canonical b
 
 ### Requirement: Schema 1.2.0 managed set
 
-Schema version 1.2.0 SHALL manage the ten 1.1.0 config keys unchanged plus `welcomeScreen.description`, `fileManager.availableTabs`, `usageLimits.warningThresholdPercent` and `usageLimits.spendingLimitsMode`, and exactly one feature, `features.usageLimitsControl`. Every 1.0.0 and 1.1.0 payload SHALL remain valid under 1.2.0. The registry SHALL then declare 53 keys: 15 managed, 29 local-only and 9 eligible but unmanaged.
+Schema version 1.2.0 SHALL manage the ten 1.1.0 config keys unchanged plus `welcomeScreen.description`, `fileManager.availableTabs`, `usageLimits.warningThresholdPercent` and `usageLimits.spendingLimitsMode`, and exactly one feature, `features.usageLimitsControl`. Every 1.0.0 and 1.1.0 payload SHALL remain valid under 1.2.0. The registry SHALL then declare 54 keys: 15 managed, 30 local-only and 9 eligible but unmanaged. The local-only key `analytics.budgetBreakdown` (`ANALYTICS_BUDGET_BREAKDOWN`) is not part of the managed set.
 
 #### Scenario: Exported key set
 
@@ -453,7 +453,7 @@ Schema version 1.2.0 SHALL manage the ten 1.1.0 config keys unchanged plus `welc
 #### Scenario: Registry counts
 
 - **WHEN** the registry is inspected
-- **THEN** it declares 53 keys: 15 managed, 29 local-only and 9 eligible but unmanaged
+- **THEN** it declares 54 keys: 15 managed, 30 local-only and 9 eligible but unmanaged
 
 ### Requirement: Welcome text bounds
 
