@@ -79,24 +79,24 @@ Delete the throwaway config afterwards.
 
 ## 3. Unused enum members and translation key — `chore(chat)`
 
-- [ ] 3.1 Remove `TypeLabel` from `apps/chat/src/constants/i18n-keys/scheduled-tasks.ts`,
+- [x] 3.1 Remove `TypeLabel` from `apps/chat/src/constants/i18n-keys/scheduled-tasks.ts`,
       and remove the `"typeLabel": "Scheduled task"` entry directly under
       `scheduledTasks` in `apps/chat/src/i18n/locales/en.json`. `en.json` is
       the only locale file (`ls apps/chat/src/i18n/locales/`). If another locale
       has appeared, remove the key there too. Keep the JSON valid and formatted
       (`npx prettier --check apps/chat/src/i18n/locales/en.json`).
-- [ ] 3.2 Remove `ConversationPanelWidth` from `apps/chat/src/types/storage-key.ts`.
+- [x] 3.2 Remove `ConversationPanelWidth` from `apps/chat/src/types/storage-key.ts`.
       Add no `localStorage` cleanup (design.md Decision 3).
-- [ ] 3.3 Remove `Step` from `ToolsetEditorQuery` in `apps/chat/src/constants/toolsets.ts`.
-- [ ] 3.4 Do **not** touch `UsageI18nKeys` or `ButtonsI18nKeys` (design.md
+- [x] 3.3 Remove `Step` from `ToolsetEditorQuery` in `apps/chat/src/constants/toolsets.ts`.
+- [x] 3.4 Do **not** touch `UsageI18nKeys` or `ButtonsI18nKeys` (design.md
       item 8 and "Open questions").
-- [ ] 3.5 Sync the `scheduled-task-detail-page` delta into
+- [x] 3.5 Sync the `scheduled-task-detail-page` delta into
       `openspec/specs/scheduled-task-detail-page/spec.md`: replace the "Detail
       page strings flow through react-i18next" block with the MODIFIED block
       from the change. This must be in the same commit as 3.1, or
       `npm run validate:specs` fails on the cited key (design.md "Risks").
       **Verify:** `openspec validate scheduled-task-detail-page --type spec`.
-- [ ] 3.6 Verification:
+- [x] 3.6 Verification:
       - `git grep -nE "ScheduledTasksI18nKeys\.TypeLabel|scheduledTasks\.typeLabel|StorageKey\.ConversationPanelWidth|ToolsetEditorQuery\.Step" -- apps libs openspec/specs docs`
         lists only `ScheduledTaskDeleteModal.spec.tsx` (its negative
         assertion, which stays) and the historical sentence in the synced spec.
@@ -106,7 +106,7 @@ Delete the throwaway config afterwards.
       - `npx eslint apps/chat/src/constants/i18n-keys/scheduled-tasks.ts apps/chat/src/types/storage-key.ts apps/chat/src/constants/toolsets.ts`.
       - Typecheck (T) for `apps/chat`.
       - `npm run validate:specs` passes.
-- [ ] 3.7 Commit: `chore(chat): remove unused enum members and the scheduledTasks.typeLabel key`,
+- [x] 3.7 Commit: `chore(chat): remove unused enum members and the scheduledTasks.typeLabel key`,
       with the four source paths and `openspec/specs/scheduled-task-detail-page/spec.md`.
 
 ## 4. publish-panel internal helper — `chore(publish-panel)`
@@ -162,3 +162,7 @@ Delete the throwaway config afterwards.
       `ApiEndpoints.MODELS`, the Knip `--production` lib-wide gap, file-local
       exports such as `toRootToken`, and `@nx/devkit`.
       **Verify:** the items exist in the plan. No code changes.
+
+## Typecheck recipe correction (applied during slices 2–3)
+
+The scratchpad config above does not check anything: from outside the repo `tsc` cannot resolve the `types` entries (TS2688), and the inherited `declarationMap`/`emitDeclarationOnly` options without `declaration` are config errors (TS5069), so no file error is reported. The working config is the git-ignored `apps/chat/out-tsc/tsconfig.typecheck.json` (and `libs/publish-panel/out-tsc/...`): `extends: ../tsconfig.spec.json`, `include: ../src/**/*.ts(x)`, `references: []`, `noEmit`, `composite: false`, `declaration: false`, `declarationMap: false`, `emitDeclarationOnly: false`. A deliberate `TS2322` in a probe file is reported. After slices 2 and 3, `apps/chat` has no error; the only output is `TS6196` in the main checkout's generated client, which the junction resolves.
