@@ -3,8 +3,32 @@ bundling still builds and boots against v12's ESM-shipped packages (design.md Ri
 that is proven immediately after the version bump, before any behavioral verification work.
 Everything after is a vertical slice per migration-guide risk area called out in design.md's D2.
 
-**Ready to apply (re-checked 2026-12-01).** The `@nx/nest` peer cap that put this change on
-hold on 2026-09-21 is gone (design.md "Status"). Sections 0 and 8 are done; start at section 1.
+**Paused mid-apply (2026-12-01).** Sections 0–2 and 4–8 are done. Open: sections 3, 9 and 10,
+plus four v12 behavior changes found while applying. Each needs a decision before it goes into
+design.md and a task:
+
+1. `ConsoleLogger` `structuredParams` (task 3.1): more than 30 call sites pass a non-string
+   argument after the message; some are plain objects (e.g. DIAL SDK error bodies in
+   `conversation-listing.service.ts` and `prompts-personal.service.ts`). v12 merges a plain
+   object into the same console line, where v11 printed it as a separate entry. OTel output is
+   unaffected. Proposed: `super({ logLevels, structuredParams: false })` in `NestOtelLogger`,
+   plus a format test.
+2. Unmatched routes: with a global prefix, v12's not-found handler is a `router.all('*path')`
+   route, so a 404 under `/api` is recorded as `http.route="*path"`, `transport_kind="ordinary"`
+   instead of `unmatched`. Proposed: map the bare `*path` to `unmatched` in
+   `resolveRouteTemplate`.
+3. Lifecycle listener order: v12 skips the `await` before a handler with no guards and nothing
+   to pipe, so the handler runs inside Express's own `'request'` listener, before the
+   lifecycle listener attaches. Start time is taken late and a synchronous response `error` is
+   missed. Proposed: `server.prependListener('request', …)` in `attachHttpLifecycleListener`.
+4. `user-usage-history-response.schema.spec.ts` expects a bare `$ref` for `period`; swagger 12
+   emits `allOf: [{ $ref }]` (task 7.1). Proposed: update the expectation.
+
+Known red until then: 3 tests (`http-lifecycle.integration.spec.ts` ×2,
+`user-usage-history-response.schema.spec.ts` ×1). Running `nx test chat-api` locally with
+`MANAGED_CONFIG_*` set in `apps/chat-api/.env.local` adds about 200 failures unrelated to this
+change: `nx test` loads that file, and fixtures that build `new ConfigService({})` read it
+from `process.env`. Use `NX_LOAD_DOT_ENV_FILES=false`.
 
 ## 0. Prerequisites (outside this change)
 
@@ -19,12 +43,12 @@ hold on 2026-09-21 is gone (design.md "Status"). Sections 0 and 8 are done; star
 Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest:upgrade-to-nest-12`
 (design.md D4); every version below is hand-edited.
 
-- [ ] 1.1 Run `npm exec nx run-many -t build --projects=chat-api,mcp-app-sandbox` once
+- [x] 1.1 Run `npm exec nx run-many -t build --projects=chat-api,mcp-app-sandbox` once
   beforehand to capture a pre-migration baseline build (sanity check that both apps build clean
   before touching dependencies).
-- [ ] 1.2 Re-resolve the current release of every package in design.md D5's table
+- [x] 1.2 Re-resolve the current release of every package in design.md D5's table
   (`npm view <package>@latest version`) and update the table if any moved since 2026-12-01.
-- [ ] 1.3 Hand-edit the manifests to D5's floors, with the identical range for a package in every
+- [x] 1.3 Hand-edit the manifests to D5's floors, with the identical range for a package in every
   manifest that declares it:
   - root `package.json`: `@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express`,
     `@nestjs/swagger`, `@nestjs/cache-manager` (`dependencies`); `@nestjs/testing`,
@@ -35,7 +59,7 @@ Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest
     `@nestjs/platform-express`, `@nestjs/config` (`dependencies`).
 
   Leave `cache-manager` (`^7.2.9`) unchanged.
-- [ ] 1.4 Refresh the lockfile (design.md D5): drop the top-level `node_modules/@nestjs/*`
+- [x] 1.4 Refresh the lockfile (design.md D5): drop the top-level `node_modules/@nestjs/*`
   entries from `package-lock.json`, for example with
   `jq '.packages |= with_entries(select(.key | test("^node_modules/@nestjs/") | not))'`, then run
   `npm install`. Without this step npm keeps `@nestjs/config@4.0.4` and fails with `ERESOLVE`.
@@ -51,15 +75,15 @@ Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest
 
 ## 2. Build and boot smoke both apps (risk-first check)
 
-- [ ] 2.1 Run `npm exec nx build chat-api` and `npm exec nx build mcp-app-sandbox`; if either
+- [x] 2.1 Run `npm exec nx build chat-api` and `npm exec nx build mcp-app-sandbox`; if either
   fails on an ESM/CommonJS resolution error for a `@nestjs/*` submodule, add the failing module
   to `NESTJS_RESOLVE_ALIASES` in `apps/chat-api/webpack.shared.js` following the existing
   pattern (do not change `apps/chat-api`'s module system or `tsconfig` module target to resolve
   this).
-- [ ] 2.2 Boot `apps/chat-api` (`npm run start:api`) and `apps/mcp-app-sandbox`
+- [x] 2.2 Boot `apps/chat-api` (`npm run start:api`) and `apps/mcp-app-sandbox`
   (`npm run start:mcp-app-sandbox`) locally. Confirm each process starts without a runtime
   `require`/`import` resolution error, then stop it.
-- [ ] 2.3 Confirm the bundle still holds a single `class-transformer` copy after the
+- [x] 2.3 Confirm the bundle still holds a single `class-transformer` copy after the
   `@nestjs/mapped-types` 2 → 12 move (design.md D2), using #9752's checks:
   - the built `chat-api` bundle contains no `class-transformer/esm5` reference;
   - the bundle boots with a valid `CATALOG_CREATION_ROLES` JSON value
@@ -67,6 +91,15 @@ Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest
     instead of `CATALOG_CREATION_ROLES must be a JSON object`.
 
   If either check fails, extend the `class-transformer` alias as design.md Risks describes.
+
+  Result (2026-12-01): both checks pass. The first one is weak on its own: the bundle keeps no
+  module paths and loads `class-transformer`, `class-validator` and every `@nestjs/*` package
+  as external `require`s, so which copy is used is decided by Node's resolution at runtime. The
+  boot check is the one that counts. It passed through `npm run start:api` and through
+  `node dist/main.js` with
+  `{"types":{"skill":["authors"]},"schemas":{"demo-schema":["team-A"]}}`. A negative control
+  (`{"types":{"bogus":["x"]}}`) failed with `Environment validation failed`, which shows the
+  value reaches validation, so the passing boot means the inherited `@Transform` ran.
 
 ### Verification
 
@@ -91,26 +124,35 @@ Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest
 
 ## 4. Verify `@nestjs/config` v12 validation behavior unchanged
 
-- [ ] 4.1 Re-read `apps/chat-api/src/config/environment.config.ts` and its `ConfigModule.forRoot`
+- [x] 4.1 Re-read `apps/chat-api/src/config/environment.config.ts` and its `ConfigModule.forRoot`
   wiring in `apps/chat-api/src/app/app.module.ts` against v12's Standard Schema option shape;
   confirm the plain `class-validator`-based `validate` function (not the Joi-specific
-  `validationSchema` option) is unaffected, per design.md D2.
-- [ ] 4.2 If no existing spec test covers the "missing required environment variable fails
-  startup" scenario for `DIAL_CORE_URL`/`DIAL_API_KEY`/`THEMES_CONFIG_URL`, add one; otherwise
-  confirm it still passes unmodified against the bumped `@nestjs/config`.
+  `validationSchema` option) is unaffected, per design.md D2. Both apps pass only `isGlobal`,
+  `envFilePath` and `validate`; no `validationSchema`/`validationOptions` is used. In
+  `@nestjs/config` 12.1.1, `validate` keeps its signature and is now awaited.
+- [x] 4.2 If no existing spec test covers the "missing required environment variable fails
+  startup" scenario for the required `DIAL_CORE_URL`/`AUTH_SESSION_SECRET`/
+  `AUTH_CALLBACK_BASE_URL` (`chat-api-backend` "Environment variable validation at startup";
+  `DIAL_API_KEY` and `THEMES_CONFIG_URL` are optional), add one; otherwise confirm it still
+  passes unmodified against the bumped `@nestjs/config`. None existed: the tests called
+  `validate()` directly, which never exercises `@nestjs/config`. Added
+  "validate through ConfigModule.forRoot" to `apps/chat-api/src/config/tests/validation.spec.ts`.
+  It compiles a `ConfigModule.forRoot({ envFilePath, validate })` testing module with every
+  required variable, then once without each one, and expects `Environment validation failed`.
 
 ### Verification
 
+- `npm run test:file -- apps/chat-api/src/config/tests/validation.spec.ts`
 - `npm run test:file -- apps/chat-api/src/config/validation.spec.ts`
 - `npm run test:file -- apps/chat-api/src/config/tests/environment-composition.spec.ts`
 
 ## 5. Verify `@nestjs/cache-manager` v12 wiring and TTL/eviction behavior unchanged
 
-- [ ] 5.1 Re-read `CacheModule.registerAsync` in `apps/chat-api/src/app/app.module.ts` and the
+- [x] 5.1 Re-read `CacheModule.registerAsync` in `apps/chat-api/src/app/app.module.ts` and the
   factory in `apps/chat-api/src/app/cache.config.ts` against v12's `CacheManagerOptions` type;
   confirm `cache-manager@^7.2.9` and `keyv@5.6.0` already clear v12's `>=6`/`>=5` floors (per
   design.md Context) and no store-level code change is required.
-- [ ] 5.2 Confirm the existing "Bounded shared application cache" and "In-memory caching for
+- [x] 5.2 Confirm the existing "Bounded shared application cache" and "In-memory caching for
   theme configuration" test coverage (LRU eviction at capacity, default/override TTL, zero-TTL,
   background sweep, shutdown cleanup) still passes unmodified against the bumped
   `@nestjs/cache-manager`.
@@ -123,16 +165,29 @@ Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest
 
 ## 6. Audit lifecycle-hook ordering, `@Optional()`, and custom pipes
 
-- [ ] 6.1 Re-list the lifecycle-hook implementers under `apps/chat-api/src/**` and
+- [x] 6.1 Re-list the lifecycle-hook implementers under `apps/chat-api/src/**` and
   `apps/mcp-app-sandbox/src/**` (design.md D2 has the 2026-12-01 list). For each `onModuleInit`
   and `onModuleDestroy` implementer, confirm it does not rely on another module's hook in the
   same phase having run first, since v12 runs each phase in module-hierarchy order. Pay most
   attention to `ProviderRegistryService.onModuleInit` (OIDC discovery) against the env/config
   providers, and to `ConversationGenerationService.onModuleDestroy` (save flush) against
   `TelemetryShutdownService.onApplicationShutdown`.
-- [ ] 6.2 Confirm `@Optional()` is still used only in `ConversationGenerationService`'s
+
+  Result (2026-12-01): no hook depends on another one in the same phase.
+  - What v12 changes: module order is unchanged (`getModulesToTriggerHooksOn` sorted by
+    distance, reversed for destroy). Inside a module, v11 started every provider's hook at once
+    (`Promise.all`). v12 groups the providers by `hierarchyLevel` and runs the levels one after
+    another, so a provider's dependencies finish their hook first.
+  - `EnvConfigProvider`, `KeysService` and `ProviderRegistryService` read only `ConfigService`.
+  - `ShadowComparison` subscribes in `onModuleInit`. `ManagedRuntimeService` emits snapshots
+    only from the schedulers that `onApplicationBootstrap` starts, so the subscription always
+    comes first.
+  - `ConversationGenerationService`'s flush does not use the cache. `@nestjs/cache-manager` 12
+    disconnects its stores in `onApplicationShutdown`, after the `onModuleDestroy` drain, as
+    does `TelemetryShutdownService`.
+- [x] 6.2 Confirm `@Optional()` is still used only in `ConversationGenerationService`'s
   constructor and that no class extends it (guard check — no code change expected).
-- [ ] 6.3 Grep both apps for custom `PipeTransform` implementations using `ArgumentMetadata`
+- [x] 6.3 Grep both apps for custom `PipeTransform` implementations using `ArgumentMetadata`
   (v12 makes it generic); none existed on 2026-12-01, so this is a guard check only.
 
 ### Verification
@@ -142,11 +197,21 @@ Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest
 
 ## 7. Regenerate OpenAPI spec and `chat-api-client`
 
-- [ ] 7.1 Run `npm run openapi` and review the diff in `libs/chat-api-client/openapi.json` for
+- [x] 7.1 Run `npm run openapi` and review the diff in `libs/chat-api-client/openapi.json` for
   any `operationId` or DTO schema change introduced by the `@nestjs/swagger` v12 bump.
-- [ ] 7.2 Run `npm run openapi:check`; resolve any reported drift explicitly rather than
+  Result (2026-12-01): no `operationId` or DTO schema changed. Two parameter schemas changed
+  form:
+  - the `interface_type` array query parameter of `GET /api/v1/deployments` now carries its
+    `example` (`["chat", "mcp"]`);
+  - the `period` query parameter of `GET /api/v1/user/usage/history` now wraps its enum
+    reference as
+    `allOf: [{ $ref: UsageHistoryPeriod }]` with a sibling `example: "month"`. OpenAPI 3.0
+    ignores siblings of a bare `$ref`, which is why swagger 12 wraps it.
+
+  The generated client sources are byte-identical.
+- [x] 7.2 Run `npm run openapi:check`; resolve any reported drift explicitly rather than
   regenerating over it without review.
-- [ ] 7.3 Build and lint `libs/chat-api-client` against the regenerated spec.
+- [x] 7.3 Build and lint `libs/chat-api-client` against the regenerated spec.
 
 ### Verification
 

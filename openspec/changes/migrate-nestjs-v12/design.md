@@ -100,8 +100,9 @@ need to run (D4).
   `class-validator`-decorated `EnvironmentVariables` class to `ConfigModule.forRoot({ validate })`
   using a plain validator function, not the Joi-specific `validationSchema` option — the part
   v12 actually reshapes. The plain-function `validate` signature is unaffected, so no code change
-  is expected here; the existing "Environment variable validation at startup" scenarios (missing
-  `DIAL_CORE_URL`/`DIAL_API_KEY`/`THEMES_CONFIG_URL` fails fast) are the regression test.
+  is expected here; the existing "Environment variable validation at startup" scenarios (a missing
+  `DIAL_CORE_URL`/`AUTH_SESSION_SECRET`/`AUTH_CALLBACK_BASE_URL` fails fast) are the regression
+  test.
 - *`@nestjs/cache-manager`*: `CacheModule.registerAsync` in `apps/chat-api/src/app/app.module.ts`
   and the `cache.config.ts` factory are re-verified against v12's docs for a signature change;
   `cache-manager@^7.2.9` and `keyv@5.6.0` already clear v12's floors, so no store-level change is
