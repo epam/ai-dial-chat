@@ -129,7 +129,7 @@ The panel's tree lists folders only. The application SHALL keep the browsed list
 
 ### Requirement: Add-folder inside the panel
 
-The panel offers folder creation through `controller.onCreateFolder`, the callback already passed to the outer `DialFileManager`; no separate override is introduced. Name checks are the package panel's own. The button label is `addFolderLabel`.
+The panel SHALL offer folder creation through `controller.onCreateFolder`, the callback already passed to the outer `DialFileManager`; no separate override is introduced. Name checks are the package panel's own. The button label is `addFolderLabel`.
 
 #### Scenario: Add folder creates inside the chosen parent
 

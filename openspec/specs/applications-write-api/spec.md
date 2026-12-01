@@ -553,10 +553,7 @@ Example: `POST …/applications%2Fb1%2Fagent__1.0.0/versions` `{"version":"1.1.0
 
 ### Requirement: Application writes reject a duplicate name and version
 
-`POST /api/v1/applications`, `PATCH /api/v1/applications/:applicationName`,
-`POST /api/v1/applications/:applicationName/versions` (fork) and
-`POST /api/v1/applications/:applicationName/move` SHALL apply the duplicate rule of the
-`resource-name-uniqueness` capability before writing:
+`POST /api/v1/applications`, `PATCH /api/v1/applications/:applicationName`, `POST /api/v1/applications/:applicationName/versions` (fork) and `POST /api/v1/applications/:applicationName/move` SHALL apply the duplicate rule of the `resource-name-uniqueness` capability before writing:
 
 - **Create** compares the new application with the Agents tab of the caller's own bucket
   in the target folder (`folderPath`, default the bucket root) when it is create-only.
