@@ -1,4 +1,8 @@
-import { ToolsetAuthTypes, WithLogin } from '@epam/ai-dial-chat-hooks';
+import {
+  ToolsetAuthTypes,
+  ToolsetCredentialsLevel,
+  WithLogin,
+} from '@epam/ai-dial-chat-hooks';
 import { useCodeCopy } from '@epam/ai-dial-chat-shared';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,8 +16,15 @@ import type {
 } from '../../../models/toolset-form';
 import { SettingsForm } from '../SettingsForm';
 
+const { authSectionSpy } = vi.hoisted(() => ({
+  authSectionSpy: vi.fn(),
+}));
+
 vi.mock('../../AuthSection/AuthSection', () => ({
-  AuthSection: () => null,
+  AuthSection: (props: unknown) => {
+    authSectionSpy(props);
+    return null;
+  },
 }));
 
 vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => ({
@@ -195,6 +206,19 @@ const renderSettings = (props: Partial<SettingsFormProps> = {}) =>
 describe('SettingsForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('SettingsForm — credentials level', () => {
+    it('passes resolveCredentialsLevel through to the auth section', () => {
+      const resolveCredentialsLevel = vi
+        .fn<(toolsetId: string) => ToolsetCredentialsLevel>()
+        .mockReturnValue(ToolsetCredentialsLevel.Global);
+      renderSettings({ resolveCredentialsLevel });
+
+      expect(authSectionSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ resolveCredentialsLevel }),
+      );
+    });
   });
 
   describe('SettingsForm — endpoint field', () => {

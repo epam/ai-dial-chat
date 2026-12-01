@@ -70,6 +70,7 @@ export const AuthSection: FC<AuthSectionProps> = ({
   endpoint,
   authActions,
   onOAuthLogin,
+  resolveCredentialsLevel,
   onNotifySuccess,
   onNotifyError,
   onAuthChange,
@@ -186,7 +187,9 @@ export const AuthSection: FC<AuthSectionProps> = ({
     try {
       const body: ToolsetLoginRequest = {
         url: savedToolsetId,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel:
+          resolveCredentialsLevel?.(savedToolsetId) ??
+          ToolsetCredentialsLevel.User,
         authenticationType: auth.authenticationType,
         apiKey: auth.apiKey?.trim(),
       };
@@ -210,7 +213,8 @@ export const AuthSection: FC<AuthSectionProps> = ({
     try {
       const body: ToolsetLogoutRequest = {
         url: toolsetId,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel:
+          resolveCredentialsLevel?.(toolsetId) ?? ToolsetCredentialsLevel.User,
         authenticationType: auth.authenticationType,
       };
       await authActions.logout(toolsetId, body);

@@ -1,3 +1,4 @@
+import type { ToolsetCredentialsLevel } from '@epam/ai-dial-chat-hooks';
 import type { AuthSectionLabels } from './auth-section-props';
 import type {
   ToolsetAuthActions,
@@ -92,6 +93,12 @@ export interface SettingsFormProps {
   authActions: ToolsetAuthActions;
   /** Runs the host's OAuth login flow and reports how it settled. */
   onOAuthLogin: ToolsetOAuthLoginHandler;
+  /**
+   * Maps a persisted toolset id to the credentials level of its login and
+   * logout. Called with the persisted id the action acts on. Defaults to
+   * `ToolsetCredentialsLevel.User`.
+   */
+  resolveCredentialsLevel?: (toolsetId: string) => ToolsetCredentialsLevel;
   /** Shows a success notification with the given message. */
   onNotifySuccess: (message: string) => void;
   /** Shows an error notification with the given message and optional trace id. */

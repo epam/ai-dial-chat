@@ -82,6 +82,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
   listToolNames,
   authActions,
   onOAuthLogin,
+  resolveCredentialsLevel,
   onNotifySuccess,
   onNotifyError,
   avatarPicker,
@@ -550,6 +551,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
           listToolNames={listToolNames}
           authActions={authActions}
           onOAuthLogin={onOAuthLogin}
+          resolveCredentialsLevel={resolveCredentialsLevel}
           onNotifySuccess={onNotifySuccess}
           onNotifyError={onNotifyError}
           onChange={handleChange}

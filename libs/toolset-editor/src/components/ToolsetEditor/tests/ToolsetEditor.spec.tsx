@@ -3,7 +3,11 @@ import type {
   MetadataFormAvatarPicker,
   MetadataFormProps,
 } from '@epam/ai-dial-builder-form';
-import { ToolsetAuthTypes, WithLogin } from '@epam/ai-dial-chat-hooks';
+import {
+  ToolsetAuthTypes,
+  ToolsetCredentialsLevel,
+  WithLogin,
+} from '@epam/ai-dial-chat-hooks';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -118,12 +122,17 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
   };
 });
 
+const { settingsFormSpy } = vi.hoisted(() => ({
+  settingsFormSpy: vi.fn(),
+}));
+
 vi.mock('../../SettingsForm/SettingsForm', () => ({
   SettingsForm: ({
     errors,
     onChange,
     onAuthChange,
     onEnsureSaved,
+    resolveCredentialsLevel,
   }: {
     form?: ToolsetFormData;
     errors?: {
@@ -138,7 +147,9 @@ vi.mock('../../SettingsForm/SettingsForm', () => ({
     onChange: (patch: Partial<ToolsetFormData>) => void;
     onAuthChange: (patch: Partial<ToolsetAuthFormData>) => void;
     onEnsureSaved: () => Promise<string | false>;
+    resolveCredentialsLevel?: (toolsetId: string) => ToolsetCredentialsLevel;
   }) => {
+    settingsFormSpy({ resolveCredentialsLevel });
     const [ensureSavedResult, setEnsureSavedResult] = useState<string | null>(
       null,
     );
@@ -1019,6 +1030,19 @@ describe('ToolsetEditor — dirty state', () => {
 
     await waitFor(() => expect(onPersist).toHaveBeenCalledOnce());
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+  });
+});
+
+describe('ToolsetEditor — credentials level', () => {
+  it('passes resolveCredentialsLevel through to the settings form', () => {
+    const resolveCredentialsLevel = vi
+      .fn<(toolsetId: string) => ToolsetCredentialsLevel>()
+      .mockReturnValue(ToolsetCredentialsLevel.Global);
+    renderEditor({ resolveCredentialsLevel });
+
+    expect(settingsFormSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ resolveCredentialsLevel }),
+    );
   });
 });
 
