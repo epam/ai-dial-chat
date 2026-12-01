@@ -1,4 +1,5 @@
 import type { SelectOption } from '@epam/ai-dial-ui-kit';
+import type { ReactNode } from 'react';
 import type { ProjectSource } from '../types/project-source';
 import type { ProjectsSortKey } from '../types/projects-sort-key';
 import type { ProjectItem } from './project-item';
@@ -108,6 +109,8 @@ export interface ProjectsProps {
   incompleteSources?: ProjectSource[];
   /** Called when the user activates the retry action. */
   onRetry: () => void;
+  /** Icon before the label of the header and empty-state New project buttons. Defaults to a `+` icon; `null` renders none. The floating mobile button always shows its own `+`. */
+  createIcon?: ReactNode;
   /** Called from the New project buttons; the buttons are not rendered when omitted. */
   onCreateProject?: () => void;
   /** Called from a card's pin toggle with the project id and its new pinned state; without it, a pinned card shows a static marker instead. */
