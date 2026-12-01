@@ -29,6 +29,7 @@ import {
   ResourceDependencyType,
   type ResourceDependencyDto,
 } from './dto/resource-dependency.dto';
+import type { ApplicationPublicationScope } from './publish-request';
 import { getPublishedDependencyTargetUrl } from './publish-target.util';
 
 /** One `ADD` resource of the publication, for a dependency that still has to be published. */
@@ -152,35 +153,18 @@ export class ApplicationPublishPreparationService {
   ) {}
 
   /**
-   * @param userSub - caller's session subject
-   * @param accessToken - caller's bearer token
-   * @param bucket - caller's own bucket
-   * @param entityId - the application's resource path
-   * @param folderPath - plain publish target folder
-   * @param targetResourceName - last segment of the application's published `targetUrl`
+   * @param scope - the caller and the application being published; `targetResourceName` is the last segment of its published `targetUrl`
    * @returns `undefined` when the application has nothing to publish with it or is not the caller's own, so the caller sends the unchanged request
    * @throws {ApplicationBeingPublishedException} When the same application is already being published
    * @throws {Error} When anything else in the preparation fails; the caller publishes the application without its dependencies
    */
   async prepare(
-    userSub: string,
-    accessToken: string,
-    bucket: string,
-    entityId: string,
-    folderPath: string,
-    targetResourceName: string,
+    scope: ApplicationPublicationScope,
   ): Promise<PreparedApplicationPublication | undefined> {
-    const plan = await this.plan(
-      userSub,
-      accessToken,
-      bucket,
-      entityId,
-      folderPath,
-      targetResourceName,
-    );
+    const plan = await this.plan(scope);
     if (plan == null || plan.dependencies.length === 0) return undefined;
 
-    const copy = await this.stage(userSub, accessToken, bucket, entityId, plan);
+    const copy = await this.stage(scope, plan);
     return {
       copy,
       dependencyResources: plan.toCopy.map(({ sourceUrl, targetUrl }) => ({
@@ -196,25 +180,23 @@ export class ApplicationPublishPreparationService {
   /**
    * Resolves the application's first-level private dependencies, computes where
    * each one goes and which of those targets already exist. Writes nothing.
-   * @param userSub - caller's session subject
-   * @param accessToken - caller's bearer token
-   * @param bucket - caller's own bucket
-   * @param entityId - the application's resource path
-   * @param folderPath - plain target folder
-   * @param targetResourceName - last segment of the application's own target
+   * @param scope - the caller and the application; `targetResourceName` is the last segment of the application's own target
    * @param isStrict - when `true` a failure to read the dependencies is thrown instead of read as "none", for a caller that must not go on without them
    * @returns the plan, or `undefined` when the application is not the caller's own
    * @throws {Error} When a target's existence cannot be told, or, with `isStrict`, when the dependencies cannot be read
    */
   async plan(
-    userSub: string,
-    accessToken: string,
-    bucket: string,
-    entityId: string,
-    folderPath: string,
-    targetResourceName: string,
+    scope: ApplicationPublicationScope,
     isStrict = false,
   ): Promise<ApplicationDependencyPlan | undefined> {
+    const {
+      userSub,
+      accessToken,
+      bucket,
+      entityId,
+      folderPath,
+      targetResourceName,
+    } = scope;
     const resource = parseDialApplicationResource(
       encodeDialResourcePath(entityId),
     );
@@ -302,23 +284,18 @@ export class ApplicationPublishPreparationService {
    * Makes the temporary copy of the application with its references pointed at
    * the plan's targets and, optionally, its icon rewritten or removed. The
    * author's own application is never written.
-   * @param userSub - caller's session subject
-   * @param accessToken - caller's bearer token
-   * @param bucket - caller's own bucket
-   * @param entityId - the application's resource path
+   * @param scope - the caller and the application; `folderPath` and `targetResourceName` are not read here
    * @param plan - what {@link plan} returned
    * @param iconUrl - the icon the copy carries: a url sets it, `null` removes it, `undefined` leaves it as it is
    * @throws {ApplicationBeingPublishedException} When another call holds the temporary copy
    * @throws Core's mapped error (an `HttpException`) when it refuses the copy or the write
    */
   async stage(
-    userSub: string,
-    accessToken: string,
-    bucket: string,
-    entityId: string,
+    scope: ApplicationPublicationScope,
     plan: ApplicationDependencyPlan,
     iconUrl?: string | null,
   ): Promise<ApplicationPublishCopy> {
+    const { userSub, accessToken, bucket, entityId } = scope;
     const headers = getBearerAuthHeaders(accessToken);
     const original = await this.applicationsService.resolveOwnApplication(
       headers,
