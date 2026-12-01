@@ -169,6 +169,7 @@ describe('CreateButton', () => {
     render(<CreateButton label="Create" onClick={vi.fn()} />);
 
     const button = screen.getByRole('button', { name: 'Create' });
+    // eslint-disable-next-line testing-library/no-node-access -- the label icon is a decorative aria-hidden svg with no role or text to query
     expect(button.querySelector('svg.tabler-icon-plus')).toBeTruthy();
   });
 
@@ -176,6 +177,7 @@ describe('CreateButton', () => {
     render(<CreateButton label="Create" options={SECTIONED_OPTIONS} />);
 
     const button = screen.getByRole('button', { name: 'Create' });
+    // eslint-disable-next-line testing-library/no-node-access -- the label icon is a decorative aria-hidden svg with no role or text to query
     expect(button.querySelector('svg.tabler-icon-plus')).toBeNull();
   });
 
@@ -196,6 +198,7 @@ describe('CreateButton', () => {
     render(<CreateButton label="Create" onClick={vi.fn()} icon={null} />);
 
     const button = screen.getByRole('button', { name: 'Create' });
+    // eslint-disable-next-line testing-library/no-node-access -- the label icon is a decorative aria-hidden svg with no role or text to query
     expect(button.querySelector('svg')).toBeNull();
   });
 
