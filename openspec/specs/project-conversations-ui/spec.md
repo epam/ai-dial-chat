@@ -359,7 +359,7 @@ The project chat surfaces (`ProjectConversationsSection`, `ProjectConversationLi
 
 ### Requirement: Project file attachments in a project conversation open, download, preview and play
 
-A message in a project conversation MAY carry an attachment whose `url` is a DIAL Core project file id, `projects/{bucket}/{projectPath}/files/{filePath}`, percent-encoded segment by segment. An agent answering a call with `x-project-id` returns its outputs this way. The BFF stores and streams that id unchanged (see the `project-conversations-api` capability).
+Project file attachments in a project conversation SHALL open, download, preview and play as the rules below describe. A message in a project conversation MAY carry an attachment whose `url` is a DIAL Core project file id, `projects/{bucket}/{projectPath}/files/{filePath}`, percent-encoded segment by segment. An agent answering a call with `x-project-id` returns its outputs this way. The BFF stores and streams that id unchanged (see the `project-conversations-api` capability).
 
 Every attachment surface of the conversation SHALL resolve such an id through `resolveProjectFileDownloadUrl` (`apps/chat/src/utils/dial-file.ts`; mapping rules in the `project-view-ui` capability), so one attachment requests one URL everywhere:
 
