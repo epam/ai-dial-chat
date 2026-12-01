@@ -13,7 +13,7 @@ import type { SigninInterruptDialogProps } from '../../models/signin-interrupt-d
 import styles from './SigninInterruptDialog.module.scss';
 import { SigninInterruptRow } from './SigninInterruptRow/SigninInterruptRow';
 
-/** Non-dismissible dialog listing pending sign-in requests as compact rows with per-row Log in / Decline actions. */
+/** Non-dismissible dialog listing pending sign-in requests as compact rows with per-row Cancel / Log in actions. */
 export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   rows,
   statusMessage = '',
@@ -37,7 +37,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   const logInTo =
     labels?.logInTo ?? ((name: string): string => `Log in to ${name}`);
   const rowLabels = {
-    decline: labels?.decline ?? 'Decline',
+    cancel: labels?.cancel ?? 'Cancel',
     logIn: labels?.logIn ?? 'Log in',
     retry: labels?.retry ?? 'Retry',
     apiKeyLabel: labels?.apiKeyLabel ?? 'API key',
@@ -50,9 +50,9 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   };
 
   /*
-   * Cancel is always offered as the explicit way out of the non-dismissible
-   * dialog. With several rows the footer also offers `Decline all` and
-   * `Log in to …`; a single row carries its own Log in.
+   * Every row carries its own Cancel and Log in, the explicit ways out of the
+   * non-dismissible dialog, so a single row needs no footer. With several rows
+   * the footer adds `Decline all` and `Log in to …`.
    */
   const hasFooter = rows.length > 1;
   const nextRow = hasFooter
@@ -61,10 +61,6 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
           !row.requiresNoCredentials && !row.isProcessing && row.canSubmitLogin,
       )
     : undefined;
-  const cancelButton = {
-    label: labels?.cancel ?? 'Cancel',
-    onClick: onDeclineAll,
-  };
 
   return (
     <Popup
@@ -93,14 +89,13 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
       mainButtons={
         nextRow
           ? [
-              cancelButton,
               {
                 label: logInTo(nextRow.displayName),
                 variant: ButtonVariant.Primary,
                 onClick: () => onLogin(nextRow.id),
               },
             ]
-          : [cancelButton]
+          : undefined
       }
     >
       {/* The popup is portalled, so the color vars are set inside it. */}

@@ -99,7 +99,6 @@ const SigninInterruptDialog: FC = () => {
       declineAll: t(ToolsetSigninI18nKeys.DeclineAll),
       cancel: t(ButtonsI18nKeys.Cancel),
       logInTo: (name: string) => t(ToolsetSigninI18nKeys.LogInTo, { name }),
-      decline: t(ToolsetSigninI18nKeys.RowDecline),
       logIn: t(ButtonsI18nKeys.LogIn),
       retry: t(ButtonsI18nKeys.Retry),
       apiKeyLabel: t(ToolsetSigninI18nKeys.ApiKeyLabel),

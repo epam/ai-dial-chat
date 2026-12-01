@@ -30,12 +30,10 @@ export interface SigninInterruptDialogLabels {
   description?: string;
   /** Footer action declining every row, shown while more than one row is listed. Defaults to `'Decline all'`. */
   declineAll?: string;
-  /** Footer action that declines every row and closes the dialog, always shown. Defaults to `'Cancel'`. */
-  cancel?: string;
   /** Footer action logging in to the next actionable row, given its name. Defaults to `` (name) => `Log in to ${name}` ``. */
   logInTo?: (name: string) => string;
-  /** Accessible name of the per-row icon-only decline action. Defaults to `'Decline'`. */
-  decline?: string;
+  /** Per-row action declining that row. Defaults to `'Cancel'`. */
+  cancel?: string;
   /** Per-row login action and its spinner's accessible name. Defaults to `'Log in'`. */
   logIn?: string;
   /** Per-row login action while the row shows an error. Defaults to `'Retry'`. */
@@ -84,9 +82,9 @@ export interface SigninInterruptDialogProps {
   onApiKeyChange: (rowId: string, value: string) => void;
   /** Called with a row id on its `Log in` / Retry action, or with the first idle, submittable row needing credentials on the footer's `Log in to …`; must open any OAuth popup synchronously. */
   onLogin: (rowId: string) => void;
-  /** Called with a row id on `Decline`. */
+  /** Called with a row id on its `Cancel`. */
   onDecline: (rowId: string) => void;
-  /** Called on the footer's `Cancel` or, while more than one row is listed, `Decline all`. */
+  /** Called on the footer's `Decline all`, shown while more than one row is listed. */
   onDeclineAll: () => void;
   /** Copy overrides. */
   labels?: SigninInterruptDialogLabels;
