@@ -105,7 +105,7 @@ export const ItemHeader: FC<ItemHeaderProps> = ({
 
   return (
     <div
-      className={mergeClasses('flex items-center gap-2', className)}
+      className={mergeClasses('flex min-w-0 items-center gap-2', className)}
       style={cssVars}
     >
       <h3

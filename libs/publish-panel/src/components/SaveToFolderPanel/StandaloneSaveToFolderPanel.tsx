@@ -112,17 +112,19 @@ export const StandaloneSaveToFolderPanel: FC<
 
   const summary: ReactNode =
     resource.type != null ? (
-      <EntityHeader
-        item={{
-          type: resource.type,
-          name: resource.title,
-          version: resource.version ?? '',
-          iconUrl: resource.iconUrl,
-        }}
-        iconSize={40}
-        hasFeaturedTag={false}
-        showVersion
-      />
+      <div className="w-full min-w-0">
+        <EntityHeader
+          item={{
+            type: resource.type,
+            name: resource.title,
+            version: resource.version ?? '',
+            iconUrl: resource.iconUrl,
+          }}
+          iconSize={40}
+          hasFeaturedTag={false}
+          showVersion
+        />
+      </div>
     ) : undefined;
 
   const versionItems = version
