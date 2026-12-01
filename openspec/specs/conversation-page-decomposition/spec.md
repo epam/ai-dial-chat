@@ -14,7 +14,7 @@ Which hook in `apps/chat/src/hooks/conversation/` owns each effect group of `Con
 | --- | --- |
 | `useSourcesSidebarConversationSync` | publishing the open conversation's messages and model id to `SourcesSidebarContext`, and the unmount-only cleanup that closes the sidebar and clears both |
 | `useFormSchemaToolSync` | `toolIdsRef` and its sync effect, `restoredToolConfigIdRef`, `appliedFormSchemaKeyRef`, the effect that applies a new assistant `form_schema` tool value once, and the load-time restore step it returns to the loader |
-| `useMarkOpenChatViewed` | `isOpenChatUnread`, `isOpenChatLoaded`, the recovery-failed guard and the effect that calls `listSync.markViewed` |
+| `useMarkOpenChatViewed` | `isOpenChatUnread`, the recovery-failed guard and the effect that calls `listSync.markViewed` |
 | `useConversationDisplayNameWatch` | the display-name watch key and cleanup refs, the unmount cleanup and the effect that starts `watchTitle` for a conversation awaiting its LLM name |
 | `useConversationLoader` | `loadConversation`, `loadConversationRef` and its sync effect, `viewerLookupRef` and its sync effect, `autoStartedPathsRef`, the not-found notification guard, the load-on-`conversationId` effect and the effect that clears the prefetched router state |
 | `useOverlayConversationLoadedNotice` | the once-per-conversation `notifyConversationLoaded` call to the overlay |
@@ -23,6 +23,7 @@ Which hook in `apps/chat/src/hooks/conversation/` owns each effect group of `Con
 `ConversationPage` SHALL keep these:
 
 - the `conversation`, `isFetching` and `loadedConversationId` state;
+- `isOpenConversationLoaded`, derived from that state (see "One loaded check gates the route-owned effects");
 - the render-phase reset of `createdHereId` and `duplicateError` on a route change;
 - `currentConversationIdRef` and its sync effect;
 - `handleConversationChange`, `addStatusMessage`, `startStream`, the duplicate, rating, deletion and custom-viewer handlers;
@@ -38,7 +39,7 @@ The split SHALL NOT change any of these:
 
 - props, the DOM, i18n keys, notifications or navigation;
 - request counts or abort behavior;
-- effect timing;
+- effect timing, except where "One loaded check gates the route-owned effects" changes it;
 - memo behavior.
 
 It introduces no endpoint, cache, feature gate, telemetry, user-visible string or direction-dependent UI. RTL impact: none. Accessibility impact: none.
@@ -47,6 +48,24 @@ It introduces no endpoint, cache, feature gate, telemetry, user-visible string o
 
 - **WHEN** `apps/chat/src/pages/Conversation/Conversation.tsx` is read
 - **THEN** it contains exactly one `useEffect`, the `currentConversationIdRef` sync, and imports nothing from `apps/chat/src/server-api/chat-stream.api.ts`
+
+### Requirement: One loaded check gates the route-owned effects
+
+`ConversationPage` SHALL derive `isOpenConversationLoaded` once, as `!isFetching && !!conversation && loadedConversationId === conversationId`, and pass it to `useMarkOpenChatViewed`, `useConversationDisplayNameWatch` and `useOverlayConversationLoadedNotice`. `isFetching` alone does not identify the route's conversation: the first commit after a route switch still shows the previous conversation with `isFetching` false. These hooks SHALL NOT take `isFetching` or `loadedConversationId` and SHALL NOT re-derive the check.
+
+- `useMarkOpenChatViewed` marks the chat viewed only while `isOpenConversationLoaded` is true.
+- `useConversationDisplayNameWatch` stops the running watch while `isOpenConversationLoaded` is false, and starts `watchTitle` only with the id and name of the conversation loaded for the route.
+- `useOverlayConversationLoadedNotice` calls `notifyConversationLoaded` for an id only once `isOpenConversationLoaded` is true for it, so `SELECTED_CONVERSATION_LOADED` fires when that conversation finishes loading, as `chat-overlay-app-mode` requires.
+
+#### Scenario: A route switch does not report the next conversation loaded early
+
+- **WHEN** the overlay page switches from a loaded conversation A to a conversation B that is not cached, and B's request is still pending
+- **THEN** `notifyConversationLoaded` is not called for B until B's load settles, and is called once after it does
+
+#### Scenario: A route switch never watches the next id with the previous name
+
+- **WHEN** the page switches from conversation A, which awaits its LLM name, to conversation B, and B's request is still pending
+- **THEN** A's watch is stopped, `watchTitle` is not called for B with A's name, and once B loads `watchTitle` is called with B's id and name
 
 ### Requirement: Effect order and dependency semantics survive the split
 

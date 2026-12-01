@@ -1,5 +1,4 @@
 import type { ConversationListSync } from '@epam/ai-dial-chat-hooks';
-import type { Conversation } from '@epam/ai-dial-chat-shared';
 import { useEffect, useMemo } from 'react';
 import type { useConversations } from '../../context/ConversationsContext';
 import { conversationIdsMatch } from '../../utils/conversation-id-match';
@@ -10,10 +9,8 @@ interface Params {
   conversations: ReturnType<typeof useConversations>['conversations'];
   /** The data source's `listSync.shouldMarkOpenChatViewed`: marks the chat viewed even without an unread row. */
   shouldMarkOpenChatViewed: ConversationListSync['shouldMarkOpenChatViewed'];
-  isFetching: boolean;
-  conversation: Conversation | null;
-  /** The route id the shown conversation was applied for. */
-  loadedConversationId: string | undefined;
+  /** The page's `isOpenConversationLoaded`: the shown conversation has finished loading for this route. */
+  isOpenConversationLoaded: boolean;
   isStreaming: boolean;
   hasConversationReloadError: boolean;
   markConversationViewed: ConversationListSync['markViewed'];
@@ -28,9 +25,7 @@ export const useMarkOpenChatViewed = ({
   conversationId,
   conversations,
   shouldMarkOpenChatViewed,
-  isFetching,
-  conversation,
-  loadedConversationId,
+  isOpenConversationLoaded: isOpenChatLoaded,
   isStreaming,
   hasConversationReloadError,
   markConversationViewed,
@@ -53,8 +48,6 @@ export const useMarkOpenChatViewed = ({
       : undefined;
     return !!openRow && !openRow.isScheduledTask && !!openRow.isUnread;
   }, [conversations, conversationId, shouldMarkOpenChatViewed]);
-  const isOpenChatLoaded =
-    !isFetching && !!conversation && loadedConversationId === conversationId;
   /*
    * A recovery that failed (attach, watch and the final reload) also ends with
    * `isStreaming` false, but only the placeholder is shown: the answer was not

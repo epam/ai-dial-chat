@@ -14,6 +14,8 @@ import {
 interface Params {
   conversationId: string | undefined;
   conversation: Conversation | null;
+  /** The page's `isOpenConversationLoaded`: the shown conversation has finished loading for this route. */
+  isOpenConversationLoaded: boolean;
   /** The data source's `watchTitle`. */
   watchForDisplayNameUpdate: ConversationDataSource['watchTitle'];
   setConversation: Dispatch<SetStateAction<Conversation | null>>;
@@ -24,11 +26,14 @@ interface Params {
  * Watches for the LLM-generated name of a conversation that is still waiting
  * for one and applies it to `ConversationPage`'s state and ref. One watch runs
  * per conversation id and message count, and the last one is stopped on
- * unmount.
+ * unmount. It waits for `isOpenConversationLoaded`, so a route switch stops the
+ * previous conversation's watch and never starts one for the new id with the
+ * previous conversation's name.
  */
 export const useConversationDisplayNameWatch = ({
   conversationId,
   conversation,
+  isOpenConversationLoaded,
   watchForDisplayNameUpdate,
   setConversation,
   conversationRef,
@@ -49,6 +54,7 @@ export const useConversationDisplayNameWatch = ({
     if (
       !conversationId ||
       !conversation ||
+      !isOpenConversationLoaded ||
       !shouldWatchForDisplayNameUpdate(conversation)
     ) {
       displayNameWatchKeyRef.current = null;
@@ -84,6 +90,7 @@ export const useConversationDisplayNameWatch = ({
   }, [
     conversation,
     conversationId,
+    isOpenConversationLoaded,
     conversationName,
     messageCount,
     watchForDisplayNameUpdate,

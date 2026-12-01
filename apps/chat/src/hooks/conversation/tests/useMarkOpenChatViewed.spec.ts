@@ -1,10 +1,8 @@
-import type { Conversation } from '@epam/ai-dial-chat-shared';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMarkOpenChatViewed } from '../useMarkOpenChatViewed';
 
 const ID = 'conversations/b/a';
-const CONVERSATION = { id: ID } as Conversation;
 
 type Rows = Parameters<typeof useMarkOpenChatViewed>[0]['conversations'];
 
@@ -15,8 +13,7 @@ interface HookProps {
   conversationId?: string;
   conversations?: Rows;
   shouldMarkOpenChatViewed?: boolean;
-  isFetching?: boolean;
-  loadedConversationId?: string;
+  isOpenConversationLoaded?: boolean;
   isStreaming?: boolean;
   hasConversationReloadError?: boolean;
 }
@@ -30,10 +27,7 @@ const renderMark = (initialProps: HookProps = {}) =>
         conversationId: props.conversationId ?? ID,
         conversations: props.conversations ?? unreadRow(),
         shouldMarkOpenChatViewed: props.shouldMarkOpenChatViewed,
-        isFetching: props.isFetching ?? false,
-        conversation: CONVERSATION,
-        loadedConversationId:
-          'loadedConversationId' in props ? props.loadedConversationId : ID,
+        isOpenConversationLoaded: props.isOpenConversationLoaded ?? true,
         isStreaming: props.isStreaming ?? false,
         hasConversationReloadError: props.hasConversationReloadError ?? false,
         markConversationViewed,
@@ -74,21 +68,13 @@ describe('useMarkOpenChatViewed', () => {
     expect(markConversationViewed).not.toHaveBeenCalled();
   });
 
-  it('waits until the shown conversation was loaded for this id', () => {
-    const { rerender } = renderMark({
-      loadedConversationId: 'conversations/b/x',
-    });
+  it('waits until the shown conversation has loaded for the route', () => {
+    const { rerender } = renderMark({ isOpenConversationLoaded: false });
     expect(markConversationViewed).not.toHaveBeenCalled();
 
-    rerender({ loadedConversationId: ID });
+    rerender({ isOpenConversationLoaded: true });
 
     expect(markConversationViewed).toHaveBeenCalledWith(ID);
-  });
-
-  it('does not mark while the conversation is fetching', () => {
-    renderMark({ isFetching: true });
-
-    expect(markConversationViewed).not.toHaveBeenCalled();
   });
 
   it('marks the chat even without an unread row when the data source asks for it', () => {

@@ -21,6 +21,7 @@ const makeAwaitingName = (messageCount = 2): Conversation =>
 interface HookProps {
   conversation: Conversation | null;
   conversationId?: string;
+  isOpenConversationLoaded?: boolean;
 }
 
 const stopWatch = vi.fn();
@@ -38,6 +39,7 @@ const renderWatch = (initialProps: HookProps) =>
       useConversationDisplayNameWatch({
         conversationId: 'conversationId' in props ? props.conversationId : ID,
         conversation: props.conversation,
+        isOpenConversationLoaded: props.isOpenConversationLoaded ?? true,
         watchForDisplayNameUpdate,
         setConversation,
         conversationRef,
@@ -107,6 +109,46 @@ describe('useConversationDisplayNameWatch', () => {
 
     expect(stopWatch).toHaveBeenCalledOnce();
     expect(watchForDisplayNameUpdate).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits until the conversation has finished loading for the route', () => {
+    const conversation = makeAwaitingName();
+    const { rerender } = renderWatch({
+      conversation,
+      isOpenConversationLoaded: false,
+    });
+    expect(watchForDisplayNameUpdate).not.toHaveBeenCalled();
+
+    rerender({ conversation, isOpenConversationLoaded: true });
+
+    expect(watchForDisplayNameUpdate).toHaveBeenCalledOnce();
+  });
+
+  it('never watches the next id with the previous conversation on a route switch', () => {
+    const OTHER_ID = 'conversations/b/other';
+    const previous = makeAwaitingName();
+    const { rerender } = renderWatch({ conversation: previous });
+
+    /* The first commit after the route switch still shows the previous conversation. */
+    rerender({
+      conversation: previous,
+      conversationId: OTHER_ID,
+      isOpenConversationLoaded: false,
+    });
+    expect(stopWatch).toHaveBeenCalledOnce();
+    expect(watchForDisplayNameUpdate).toHaveBeenCalledOnce();
+
+    rerender({
+      conversation: { ...makeAwaitingName(), id: OTHER_ID, name: 'Other' },
+      conversationId: OTHER_ID,
+    });
+
+    expect(watchForDisplayNameUpdate).toHaveBeenCalledTimes(2);
+    expect(watchForDisplayNameUpdate).toHaveBeenLastCalledWith(
+      OTHER_ID,
+      'Other',
+      expect.any(Function),
+    );
   });
 
   it('stops the running watch on unmount', () => {

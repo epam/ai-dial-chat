@@ -389,13 +389,20 @@ export const ConversationPage: FC<Props> = ({
     [bumpConversationActivity, markConversationUnread, startConversationStream],
   );
 
+  /*
+   * The shown conversation has finished loading for this route. `isFetching`
+   * alone is not enough: the first commit after a route switch still shows the
+   * previous conversation with `isFetching` false, so the hooks that act on
+   * "this route's conversation is loaded" share this one check.
+   */
+  const isOpenConversationLoaded =
+    !isFetching && !!conversation && loadedConversationId === conversationId;
+
   useMarkOpenChatViewed({
     conversationId,
     conversations,
     shouldMarkOpenChatViewed: listSync.shouldMarkOpenChatViewed,
-    isFetching,
-    conversation,
-    loadedConversationId,
+    isOpenConversationLoaded,
     isStreaming,
     hasConversationReloadError,
     markConversationViewed,
@@ -404,6 +411,7 @@ export const ConversationPage: FC<Props> = ({
   useConversationDisplayNameWatch({
     conversationId,
     conversation,
+    isOpenConversationLoaded,
     watchForDisplayNameUpdate,
     setConversation,
     conversationRef,
@@ -481,8 +489,7 @@ export const ConversationPage: FC<Props> = ({
 
   useOverlayConversationLoadedNotice({
     overlay,
-    isFetching,
-    conversation,
+    isOpenConversationLoaded,
     conversationId,
   });
 

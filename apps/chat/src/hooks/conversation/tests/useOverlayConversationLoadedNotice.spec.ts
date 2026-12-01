@@ -1,14 +1,12 @@
-import type { Conversation } from '@epam/ai-dial-chat-shared';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { useOptionalOverlay } from '../../../context/overlay/OverlayContext';
 import { useOverlayConversationLoadedNotice } from '../useOverlayConversationLoadedNotice';
 
-const CONVERSATION = { id: 'conversations/b/a' } as Conversation;
+const ID = 'conversations/b/a';
 
 interface HookProps {
-  isFetching?: boolean;
-  conversation?: Conversation | null;
+  isOpenConversationLoaded?: boolean;
   conversationId?: string;
   hasOverlay?: boolean;
 }
@@ -23,13 +21,8 @@ const renderNotice = (initialProps: HookProps = {}) =>
     (props: HookProps) =>
       useOverlayConversationLoadedNotice({
         overlay: props.hasOverlay === false ? undefined : overlay,
-        isFetching: props.isFetching ?? false,
-        conversation:
-          'conversation' in props ? (props.conversation ?? null) : CONVERSATION,
-        conversationId:
-          'conversationId' in props
-            ? props.conversationId
-            : 'conversations/b/a',
+        isOpenConversationLoaded: props.isOpenConversationLoaded ?? true,
+        conversationId: 'conversationId' in props ? props.conversationId : ID,
       }),
     { initialProps },
   );
@@ -47,31 +40,33 @@ describe('useOverlayConversationLoadedNotice', () => {
 
   it('notifies once per conversation id and not again on a re-render', () => {
     const { rerender } = renderNotice();
-    rerender({ conversation: { ...CONVERSATION } });
+    rerender({});
 
     expect(notifyConversationLoaded).toHaveBeenCalledOnce();
   });
 
-  it('waits until the conversation has finished loading', () => {
-    const { rerender } = renderNotice({ isFetching: true });
+  it('waits until the conversation has finished loading for the route', () => {
+    const { rerender } = renderNotice({ isOpenConversationLoaded: false });
     expect(notifyConversationLoaded).not.toHaveBeenCalled();
 
-    rerender({ isFetching: false });
+    rerender({ isOpenConversationLoaded: true });
 
     expect(notifyConversationLoaded).toHaveBeenCalledOnce();
   });
 
-  it('waits until there is a conversation', () => {
-    renderNotice({ conversation: null });
-
-    expect(notifyConversationLoaded).not.toHaveBeenCalled();
-  });
-
-  it('notifies again when another conversation loads', () => {
+  it('notifies for the next conversation only once it has loaded', () => {
     const { rerender } = renderNotice();
+
+    /* The first commit after the route switch still shows the previous conversation. */
     rerender({
       conversationId: 'conversations/b/other',
-      conversation: { id: 'conversations/b/other' } as Conversation,
+      isOpenConversationLoaded: false,
+    });
+    expect(notifyConversationLoaded).toHaveBeenCalledOnce();
+
+    rerender({
+      conversationId: 'conversations/b/other',
+      isOpenConversationLoaded: true,
     });
 
     expect(notifyConversationLoaded).toHaveBeenCalledTimes(2);
