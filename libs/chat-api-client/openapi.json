@@ -1887,6 +1887,43 @@
         "tags": ["user"]
       }
     },
+    "/api/v1/user/usage/totals": {
+      "get": {
+        "description": "Returns the signed-in user's spend and request count from DIAL Analytics (ADAS) across all of their budgets, for the current UTC day, ISO week (Monday start) or month from its start to the request time (`current`), and for the previous day, week or month over the same elapsed time, cut at its own end (`previous`): on 20 October, 1–20 October and 1–20 September; on 31 March, all of February. Only model calls a budget paid for count (`budget_outcome` `paid`, as DIAL Core logs the charged budget, ai-dial-core#2308), each at its own price, so calls charged to no budget and rows written before Core logged the budget are not counted. Without budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller's session access token to ADAS, and both queries keep only the caller's own rows (`user_hash = caller.user_hash`). When ADAS cannot answer, or either window fails, the response is still `200`, with `available: false` and a `reason`. Not cached.",
+        "operationId": "getUserUsageTotals",
+        "parameters": [
+          {
+            "name": "period",
+            "required": true,
+            "in": "query",
+            "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time, compared with the previous day, week or month over the same elapsed time.",
+            "schema": {
+              "$ref": "#/components/schemas/UsageHistoryPeriod"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Spend totals of both windows (`available: true`), or why they are not available (`available: false` with `reason`)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserUsageTotalsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing, repeated or unknown `period`, or another query parameter"
+          },
+          "401": {
+            "description": "Not authenticated — valid session cookie required"
+          }
+        },
+        "summary": "Get the caller's budget-paid spend for the current UTC period and the same time of the previous one",
+        "tags": ["user"]
+      }
+    },
     "/api/v1/models": {
       "get": {
         "description": "Returns the list of DIAL Core deployments visible to the authenticated session user. Proxies GET /openai/models using the caller's session access token. Models whose description_keywords contain a HIDDEN_ENTITY_TAGS tag are omitted, as in the Chat Catalog. Hiding is not access control. Results are cached server-side for 30 seconds per user.",
@@ -16027,6 +16064,81 @@
             "items": {
               "$ref": "#/components/schemas/UsageHistoryClientEntryDto"
             }
+          }
+        },
+        "required": ["available"]
+      },
+      "UsageTotalsWindowDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Inclusive window start, ISO-8601 UTC with milliseconds.",
+            "example": "2026-10-01T00:00:00.000Z"
+          },
+          "to": {
+            "type": "string",
+            "description": "Exclusive window end, ISO-8601 UTC with milliseconds. `current`: the request time. `previous`: its start plus the time elapsed in `current`, or the start of `current` when the previous period is shorter.",
+            "example": "2026-10-20T14:05:09.120Z"
+          },
+          "spend": {
+            "type": "number",
+            "description": "Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), so calls charged to no budget are not included, and rows written before DIAL Core logged the charged budget carry no outcome and are not counted.",
+            "example": 318
+          },
+          "requests": {
+            "type": "number",
+            "description": "Number of model calls budgets paid for in the window. Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), so calls charged to no budget are not included, and rows written before DIAL Core logged the charged budget carry no outcome and are not counted.",
+            "example": 412
+          }
+        },
+        "required": ["from", "to", "spend", "requests"]
+      },
+      "UserUsageTotalsResponseDto": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `current` and `previous` are present. `false`: only `reason` is present.",
+            "example": true
+          },
+          "reason": {
+            "description": "Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response, for either window. `budget_unsupported`: the caller's DIAL Analytics schema of the usage log has no budget columns.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryUnavailableReason"
+              }
+            ]
+          },
+          "period": {
+            "description": "Present only when `available` is `true`. The requested period.",
+            "example": "month",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryPeriod"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "description": "Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.",
+            "example": "USD"
+          },
+          "current": {
+            "description": "Present only when `available` is `true`. The current UTC day, ISO week (Monday start) or month, from its start to the request time.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageTotalsWindowDto"
+              }
+            ]
+          },
+          "previous": {
+            "description": "Present only when `available` is `true`, always together with `current`. The previous day, ISO week or month over the same elapsed time, cut at its own end.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageTotalsWindowDto"
+              }
+            ]
           }
         },
         "required": ["available"]

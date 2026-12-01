@@ -27,7 +27,7 @@ import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable
  * The DIAL Analytics (ADAS) calls and failure mapping that the usage history
  * and the usage totals routes share: the caller's schema of the usage log,
  * one fixed query, and how each failure becomes an unavailable reason and one
- * log line. See openspec/changes/add-usage-spend-totals/design.md (D4).
+ * log line. See openspec/changes/archive/2026-12-01-add-usage-spend-totals/design.md (D4).
  */
 
 export type QueryEntitySchemaDto =
@@ -152,8 +152,9 @@ const reportUnavailable = (
 };
 
 /**
- * A failed schema read: `forbidden` when ADAS refused the token (401/403),
- * otherwise `unavailable`; logs one line.
+ * A failed schema read: `forbidden` when ADAS refused the token (401/403) or
+ * the table (404: ADAS answers the schema read so when the caller lacks the
+ * `get` grant on dial_usage_log), otherwise `unavailable`; logs one line.
  * @param subject the log prefix, such as `Usage history (month)`.
  */
 export const reportSchemaFailure = (
@@ -161,7 +162,7 @@ export const reportSchemaFailure = (
   subject: string,
   error: unknown,
 ): UsageHistoryUnavailableReason =>
-  isRefusal(error)
+  isRefusal(error) || error instanceof NotFoundException
     ? reportForbidden(logger, subject, error)
     : reportUnavailable(logger, subject, error);
 

@@ -58,7 +58,7 @@ const subjectOf = (period: UsageHistoryPeriod): string =>
  * ADAS is reached through the shared DIAL Analytics SDK client
  * (openspec/changes/archive/2026-11-26-integrate-dial-analytics-sdk/design.md D6), with the
  * calls and failure mapping it shares with the usage totals route
- * (openspec/changes/add-usage-spend-totals/design.md D4).
+ * (openspec/changes/archive/2026-12-01-add-usage-spend-totals/design.md D4).
  * A budget's breakdown mode (`ANALYTICS_BUDGET_BREAKDOWN`) and its root-column
  * check follow openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D7).
  */

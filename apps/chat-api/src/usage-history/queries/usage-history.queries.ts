@@ -3,10 +3,11 @@ import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-break
 import type { UsageInterval } from '../usage-period';
 
 /*
- * The only DIAL Analytics (ADAS) structured queries the usage history route
- * sends (POST /v1/queries/execute). Each document is fixed: only the window's
- * epoch-millisecond timestamp literals and, for the per-day model and
- * served-by queries, the deployment or root names ADAS itself returned vary,
+ * The only DIAL Analytics (ADAS) structured queries the usage history and
+ * usage totals routes send (POST /v1/queries/execute). Each document is
+ * fixed: only the window's epoch-millisecond timestamp literals and, for the
+ * per-day model and served-by queries, the deployment or root names ADAS
+ * itself returned vary,
  * and for a budget scope its cost object and policy (validated request input,
  * sent only as string literals). The budget's breakdown mode only chooses
  * among the documents: `model` groups by `deployment`, a root breakdown by
@@ -24,6 +25,8 @@ import type { UsageInterval } from '../usage-period';
  * openspec/changes/archive/2026-11-20-filter-usage-history-own-rows/design.md (D1),
  * openspec/changes/archive/2026-11-26-integrate-dial-analytics-sdk/design.md (D7)
  * and openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D3, D4).
+ * The totals route sends one global aggregate per window over every row a
+ * budget paid for (openspec/changes/archive/2026-12-01-add-usage-spend-totals/design.md, D3).
  */
 
 /** The ADAS entity every usage query reads. */
@@ -36,6 +39,8 @@ export const DAILY_TOP_MODELS_LIMIT = DAILY_TOTALS_LIMIT * TOP_MODEL_COUNT;
 export const CLIENT_SPLIT_LIMIT = 100;
 export const DAILY_UNATTRIBUTED_LIMIT = DAILY_TOTALS_LIMIT;
 export const SERVED_BY_LIMIT = MODEL_RANKING_LIMIT;
+/** A global aggregate answers exactly one row. */
+export const PAID_TOTALS_LIMIT = 1;
 
 /** Field name of the client type contributed by the `usage_client_identity` enrichment. */
 export const CLIENT_TYPE_FIELD = 'usage_client_identity.client_type';
@@ -491,3 +496,29 @@ export const buildServedByQuery = (
     page: page(SERVED_BY_LIMIT),
   };
 };
+
+/*
+ * The totals scope: every model row a budget paid for, whatever its cost
+ * object and policy. Core charges each call to one budget, and application
+ * and router rows carry no outcome, so every paid call counts once.
+ */
+const PAID_SCOPE: readonly UsageComparison[] = [
+  equals(BUDGET_OUTCOME_FIELD, PAID_OUTCOME),
+];
+
+/**
+ * T1: spend and requests of every call any budget paid for in the window, as
+ * one global aggregate row (no `group_by`: ADAS then answers one row even
+ * when no row matches).
+ */
+export const buildPaidSpendTotalsQuery = (
+  window: UsageInterval,
+): UsageQuery => ({
+  entity: USAGE_LOG_ENTITY,
+  mode: 'aggregate',
+  filter: windowFilter(window, PAID_SCOPE),
+  select: [spendSelect(field('deployment_price')), REQUESTS_SELECT],
+  group_by: [],
+  sort: [],
+  page: page(PAID_TOTALS_LIMIT),
+});

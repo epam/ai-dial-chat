@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsageHistoryUnavailableReason } from '../types/usage-history-unavailable-reason';
 import {
   discoverUsageSchema,
+  FORBIDDEN_HINT,
   OWN_ROWS_HINT,
   reportQueryFailure,
   reportSchemaFailure,
@@ -42,17 +43,18 @@ describe('usage analytics', () => {
     it.each([
       ['a refused token', new UnauthorizedException()],
       ['a refused read', new ForbiddenException()],
-    ])('answers forbidden at warn for %s', (_, failure) => {
+      ['a table the caller has no grant on (404)', new NotFoundException()],
+    ])('answers forbidden at warn with the grant hint for %s', (_, failure) => {
       expect(reportSchemaFailure(logger, SUBJECT, failure)).toBe(
         UsageHistoryUnavailableReason.Forbidden,
       );
       expect(warn).toHaveBeenCalledOnce();
       expect(error).not.toHaveBeenCalled();
       expect(logged()).toContain(SUBJECT);
+      expect(logged()).toContain(FORBIDDEN_HINT);
     });
 
     it.each([
-      ['a missing entity', new NotFoundException()],
       ['a rejected read', new BadRequestException()],
       ['a gateway error', new BadGatewayException()],
     ])('answers unavailable at error for %s', (_, failure) => {
