@@ -48,7 +48,7 @@ export interface CreateButtonProps {
   colors?: CreateMenuColors;
   /** Typography class of a section header in the mobile menu sheet. Defaults to `'dial-caption-text'`. */
   sectionHeaderClassName?: string;
-  /** Icon before the label of the header button, plain or dropdown. Defaults to a `+` icon; `null` renders none. The floating button always shows its own `+`. */
+  /** Icon before the label of the header button. A plain button defaults to a `+` icon, a dropdown button to none; `null` removes the plain button's icon. The floating button always shows its own `+`. */
   icon?: ReactNode;
   /** Renders a round icon-only `+` button, named by `label`, whose menu follows the phone-menu breakpoint; the caller positions it. Defaults to `false`. */
   isFloating?: boolean;
@@ -81,7 +81,10 @@ export const CreateButton: FC<CreateButtonProps> = ({
       aria-hidden
     />
   );
-  const labelIcon = icon === undefined ? plusIcon : icon;
+  /* The plain button has always shown a `+`; dropdown variants show an icon
+   * only when the host passes one. */
+  const plainIcon = icon === undefined ? plusIcon : icon;
+  const dropdownIcon = icon;
 
   const chevron = (
     <IconChevronDown
@@ -117,7 +120,9 @@ export const CreateButton: FC<CreateButtonProps> = ({
     return (
       <>
         <Button
-          {...(isFloating ? floatingShapeProps : { label, iconBefore: labelIcon, iconAfter: chevron })}
+          {...(isFloating
+            ? floatingShapeProps
+            : { label, iconBefore: dropdownIcon, iconAfter: chevron })}
           variant={variant}
           appearance={ButtonAppearance.Solid}
           aria-haspopup="dialog"
@@ -158,7 +163,7 @@ export const CreateButton: FC<CreateButtonProps> = ({
       <ButtonDropdown
         {...(isFloating
           ? { ...floatingShapeProps, iconAfter: null }
-          : { label, iconBefore: labelIcon })}
+          : { label, iconBefore: dropdownIcon })}
         variant={variant}
         appearance={ButtonAppearance.Solid}
         items={options ?? []}
@@ -182,13 +187,13 @@ export const CreateButton: FC<CreateButtonProps> = ({
 
   if (!options?.length) {
     return variant === ButtonVariant.Primary ? (
-      <PrimaryButton label={label} iconBefore={labelIcon} onClick={onClick} />
+      <PrimaryButton label={label} iconBefore={plainIcon} onClick={onClick} />
     ) : (
       <Button
         label={label}
         variant={variant}
         appearance={ButtonAppearance.Solid}
-        iconBefore={labelIcon}
+        iconBefore={plainIcon}
         onClick={onClick}
       />
     );
@@ -198,7 +203,7 @@ export const CreateButton: FC<CreateButtonProps> = ({
     <ButtonDropdown
       appearance={ButtonAppearance.Solid}
       label={label}
-      iconBefore={labelIcon}
+      iconBefore={dropdownIcon}
       variant={variant}
       items={options}
       open={isOpen}

@@ -172,14 +172,14 @@ describe('CreateButton', () => {
     expect(button.querySelector('svg.tabler-icon-plus')).toBeTruthy();
   });
 
-  it('shows a plus icon before the label of a dropdown button', () => {
+  it('renders no label icon on a dropdown button by default', () => {
     render(<CreateButton label="Create" options={SECTIONED_OPTIONS} />);
 
     const button = screen.getByRole('button', { name: 'Create' });
-    expect(button.querySelector('svg.tabler-icon-plus')).toBeTruthy();
+    expect(button.querySelector('svg.tabler-icon-plus')).toBeNull();
   });
 
-  it('shows the icon passed in place of the plus on a dropdown button', () => {
+  it('shows the icon passed before the label of a dropdown button', () => {
     render(
       <CreateButton
         label="Create"
@@ -190,10 +190,9 @@ describe('CreateButton', () => {
 
     const button = screen.getByRole('button', { name: /Create/ });
     expect(button.textContent).toContain('custom icon');
-    expect(button.querySelector('svg.tabler-icon-plus')).toBeNull();
   });
 
-  it('renders no label icon when icon is null', () => {
+  it('renders no label icon on a plain button when icon is null', () => {
     render(<CreateButton label="Create" onClick={vi.fn()} icon={null} />);
 
     const button = screen.getByRole('button', { name: 'Create' });

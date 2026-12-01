@@ -318,14 +318,14 @@ describe('Projects', () => {
     expect(onCreateProject).toHaveBeenCalledOnce();
   });
 
-  it('shows a plus icon in the New project button by default', () => {
+  it('renders no icon in the New project button by default', () => {
     render(<Harness onCreateProject={vi.fn()} />);
 
     const button = screen.getByRole('button', { name: 'New project' });
-    expect(button.querySelector('svg.tabler-icon-plus')).toBeTruthy();
+    expect(button.querySelector('svg')).toBeNull();
   });
 
-  it('shows the createIcon passed in place of the plus icon', () => {
+  it('shows the createIcon passed before the New project label', () => {
     render(
       <Harness
         onCreateProject={vi.fn()}
@@ -335,14 +335,6 @@ describe('Projects', () => {
 
     const button = screen.getByRole('button', { name: /New project/ });
     expect(within(button).getByText('custom icon')).toBeTruthy();
-    expect(button.querySelector('svg.tabler-icon-plus')).toBeNull();
-  });
-
-  it('renders no icon in the New project button when createIcon is null', () => {
-    render(<Harness onCreateProject={vi.fn()} createIcon={null} />);
-
-    const button = screen.getByRole('button', { name: 'New project' });
-    expect(button.querySelector('svg')).toBeNull();
   });
 
   it('adds a second New project button to the empty state', async () => {

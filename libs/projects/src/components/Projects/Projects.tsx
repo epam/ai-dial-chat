@@ -108,17 +108,7 @@ export const Projects: FC<ProjectsProps> = ({
     onCreateProject ? (
       <Button
         label={labels.createProjectLabel}
-        iconBefore={
-          createIcon === undefined ? (
-            <IconPlus
-              size={DIAL_ICON_SIZE.SM}
-              stroke={DIAL_KIT_ICON_STROKE}
-              aria-hidden
-            />
-          ) : (
-            createIcon
-          )
-        }
+        iconBefore={createIcon}
         variant={variant}
         onClick={onCreateProject}
         className={mergeClasses('shrink-0', className)}

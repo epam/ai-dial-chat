@@ -109,7 +109,7 @@ export interface ProjectsProps {
   incompleteSources?: ProjectSource[];
   /** Called when the user activates the retry action. */
   onRetry: () => void;
-  /** Icon before the label of the header and empty-state New project buttons. Defaults to a `+` icon; `null` renders none. The floating mobile button always shows its own `+`. */
+  /** Icon before the label of the header and empty-state New project buttons. Renders none by default. The floating mobile button always shows its own `+`. */
   createIcon?: ReactNode;
   /** Called from the New project buttons; the buttons are not rendered when omitted. */
   onCreateProject?: () => void;

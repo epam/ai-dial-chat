@@ -593,7 +593,7 @@ export interface CatalogProps {
    * menu instead of calling `onCreateClick` directly.
    */
   createOptions?: DropdownItem[];
-  /** Icon before the Create button label, plain or dropdown. Defaults to a `+` icon; `null` renders none. The floating mobile button always shows its own `+`. */
+  /** Icon before the Create button label. A plain button defaults to a `+` icon, a dropdown button to none; `null` removes the plain button's icon. The floating mobile button always shows its own `+`. */
   createIcon?: ReactNode;
   /** Called when the Create button is clicked (used when `createOptions` is absent). */
   onCreateClick?: () => void;
