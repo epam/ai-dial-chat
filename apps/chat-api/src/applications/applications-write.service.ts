@@ -5,9 +5,16 @@ import {
   handleDialFetchError,
   mapDialHttpStatus,
 } from '../common/dial/dial-error.mapper';
+import type { ResourceIdResponseDto } from '../common/dto/resource-folder.dto';
 import type { LocalizedText } from '../common/types/localized-text';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
-import { buildFolderResourcePath } from '../common/utils/dial-resource-transfer';
+import type { DialApplicationResource } from '../common/utils/dial-application-resource';
+import {
+  DialResourceType,
+  buildFolderResourcePath,
+  getResourceLeaf,
+  transferDialResource,
+} from '../common/utils/dial-resource-transfer';
 import {
   MAX_CREATE_PATH_ATTEMPTS,
   buildNextFreeLeaf,
@@ -40,7 +47,14 @@ import {
 } from './utils/application-body-mapping';
 import { throwApplicationSaveError } from './utils/application-save-error';
 
-/* Application create, update and delete, each run as named stages. */
+/*
+ * Writes to applications in the caller's own bucket: create and update run
+ * as named stages over the pure body builders in
+ * `utils/application-body-mapping.ts`; delete and move are single DIAL Core
+ * calls. Each write clears the caches its change makes stale. The shared
+ * read/write primitives live in `ApplicationResourceService`, and the version
+ * fork/commit flow in `ApplicationVersionService`.
+ */
 @Injectable()
 export class ApplicationsWriteService {
   private readonly logger = new Logger(ApplicationsWriteService.name);
@@ -395,5 +409,55 @@ export class ApplicationsWriteService {
         `Deleted application ${applicationName} but failed to invalidate list caches (sub: ${userSub}): ${err instanceof Error ? err.message : String(err)}`,
       );
     }
+  }
+
+  async moveApplication(
+    userSub: string,
+    accessToken: string,
+    applicationName: string,
+    folderPath: string,
+  ): Promise<ResourceIdResponseDto> {
+    const authHeaders = getBearerAuthHeaders(accessToken);
+    const context = `move application "${applicationName}"`;
+    let destination: DialApplicationResource;
+    try {
+      const source = await this.resources.resolveOwnApplication(
+        authHeaders,
+        applicationName,
+      );
+      destination = {
+        bucket: source.bucket,
+        path: buildFolderResourcePath(folderPath, getResourceLeaf(source.path)),
+      };
+      if (destination.path !== source.path) {
+        await this.resources.assertNoDuplicateIdentity(
+          userSub,
+          accessToken,
+          source.bucket,
+          { folder: folderPath },
+          `applications/${source.bucket}/${source.path}`,
+        );
+        await transferDialResource({
+          client: this.dialClient.client,
+          operation: 'moveResource',
+          type: DialResourceType.Applications,
+          headers: authHeaders,
+          source,
+          destination,
+          context,
+          logger: this.logger,
+        });
+      }
+    } catch (err) {
+      return handleDialFetchError(err, context, this.logger, 0);
+    }
+
+    const id = `applications/${destination.bucket}/${destination.path}`;
+    await this.resources.invalidateAfterWrite(
+      userSub,
+      [applicationName, id],
+      context,
+    );
+    return { id };
   }
 }
