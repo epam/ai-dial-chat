@@ -193,8 +193,8 @@
     "js-yaml": "^4.1.1 || ^5.4.1",
     "katex": "^0.19.0",
     "brace-expansion@^5.0.0": "^5.0.12",
-    "glob@^10.0.0": "^14.0.3",
-    "glob@^13.0.0": "^14.0.3",
+    "glob@^10.0.0": "^14.0.6",
+    "glob@^13.0.0": "^14.0.6",
     "postcss-selector-parser": "^7.1.6",
     "smol-toml": "^1.9.0",
     "shell-quote": "1.11.0",
@@ -207,7 +207,7 @@
       "zod": "^4.6.6"
     },
     "archiver-utils": {
-      "glob": "^14.0.2"
+      "glob": "^14.0.6"
     },
     "readdir-glob": {
       "minimatch": "^11.0.1"
