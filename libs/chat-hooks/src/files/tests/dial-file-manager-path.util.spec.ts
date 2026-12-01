@@ -12,6 +12,7 @@ import {
   findDialFileByPath,
   findFolderByVirtualPath,
   formatOperationFolderName,
+  getSharedRootPathInBucket,
   getVirtualPathName,
   hasDialFileWritePermission,
   hasForbiddenNameSymbols,
@@ -298,6 +299,34 @@ describe('resolveOwnerCoords', () => {
     ],
   ])('%s', (_name, { path, expected }) => {
     expect(resolveOwnerCoords(path, sharedRootMeta, 'my-bucket')).toEqual(
+      expected,
+    );
+  });
+
+  it('decodes a percent-encoded shared root path', () => {
+    const encodedMeta = new Map<string, SharedRootMeta>([
+      [
+        'Q1 plan',
+        {
+          bucket: 'owner-bucket',
+          dialCorePath: 'files/owner-bucket/Q1%20plan/',
+        },
+      ],
+    ]);
+    expect(resolveOwnerCoords('Q1 plan/sub', encodedMeta, 'my-bucket')).toEqual(
+      { bucket: 'owner-bucket', path: 'Q1 plan/sub' },
+    );
+  });
+});
+
+describe('getSharedRootPathInBucket', () => {
+  it.each([
+    ['files/owner/reports/', 'reports/'],
+    ['files/owner/New%20folder/', 'New folder/'],
+    ['files/owner/a%2520b/', 'a%20b/'],
+    ['files/owner/x/report%20(1).pdf', 'x/report (1).pdf'],
+  ])('maps %s to %s', (dialCorePath, expected) => {
+    expect(getSharedRootPathInBucket({ bucket: 'owner', dialCorePath })).toBe(
       expected,
     );
   });
