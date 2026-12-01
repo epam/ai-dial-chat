@@ -322,6 +322,7 @@ describe('Projects', () => {
     render(<Harness onCreateProject={vi.fn()} />);
 
     const button = screen.getByRole('button', { name: 'New project' });
+    // eslint-disable-next-line testing-library/no-node-access -- the button icon is a decorative aria-hidden svg with no role or text to query
     expect(button.querySelector('svg')).toBeNull();
   });
 
