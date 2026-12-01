@@ -78,12 +78,12 @@ Code moves **verbatim**: the same bodies, dependency arrays and comments. Review
 
 ## 5. Folder creation
 
-- [ ] 5.1 Add `getNewFolderNameError(name, siblings, forbiddenSymbolsRegExp)` to `libs/chat-hooks/src/files/useDialFileMutations/file-name-validation.ts`, holding `onCreateFolderValidate`'s if-chain verbatim without the ref write, and extend `tests/file-name-validation.spec.ts` with the new-folder branches in their order. Then create `libs/chat-hooks/src/files/useDialFileMutations/useDialFolderCreation.ts`. It owns `isCreatingFolder`, `lastLiveValidationErrorRef` (with the #7968 comment), `onCreateFolderValidate` and `onCreateFolder`:
+- [x] 5.1 Add `getNewFolderNameError(name, siblings, forbiddenSymbolsRegExp)` to `libs/chat-hooks/src/files/useDialFileMutations/file-name-validation.ts`, holding `onCreateFolderValidate`'s if-chain verbatim without the ref write, and extend `tests/file-name-validation.spec.ts` with the new-folder branches in their order. Then create `libs/chat-hooks/src/files/useDialFileMutations/useDialFolderCreation.ts`. It owns `isCreatingFolder`, `lastLiveValidationErrorRef` (with the #7968 comment), `onCreateFolderValidate` and `onCreateFolder`:
   - `onCreateFolderValidate` calls `getNewFolderNameError(name, parentFolder.items ?? [], forbiddenSymbolsRegExp)`, writes the ref and keeps deps `[forbiddenSymbolsRegExp]`;
   - `onCreateFolder` keeps its body and dependency array verbatim, still capturing the prior live error *before* re-validating.
 
   Add JSDoc. Call it from the composer and delete the moved code.
-- [ ] 5.2 Move the `onCreateFolderValidate` and `onCreateFolder` describes verbatim into `tests/useDialFileMutations.folder-creation.spec.tsx`.
+- [x] 5.2 Move the `onCreateFolderValidate` and `onCreateFolder` describes verbatim into `tests/useDialFileMutations.folder-creation.spec.tsx`. These two describes were all that remained, so the file was renamed with `git mv` (an empty `useDialFileMutations.spec.tsx` would fail vitest with no test); 6.2 recreates the composer spec.
 - Verification: from `LIB`, `npx vitest run src/files/useDialFileMutations/tests GUARD_SPECS`. The folder-creation file has 12 cases, including "does not call createFolder when the last live-validated name was invalid…". Then `TSC` and `LINT`. Commit as `chore(chat-hooks): extract folder creation into useDialFolderCreation`.
 
 ## 6. Composer cleanup and pinning cases

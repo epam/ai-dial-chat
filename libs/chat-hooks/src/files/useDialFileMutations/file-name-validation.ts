@@ -11,6 +11,40 @@ import type { FileNameValidationError } from '../dial-file-manager.types';
 import { FileNameValidationErrorReason } from '../dial-file-manager.types';
 import { splitFileNameExtension } from '../file-name';
 
+/** Returns the first rule a new folder name breaks among `siblings`, or `null` when it is valid. */
+export const getNewFolderNameError = (
+  name: string,
+  siblings: DialFile[],
+  forbiddenSymbolsRegExp: RegExp | undefined,
+): FileNameValidationError | null => {
+  let error: FileNameValidationError | null = null;
+  if (!name || name.trim() === '') {
+    error = { reason: FileNameValidationErrorReason.Empty };
+  } else if (hasForbiddenNameSymbols(name, forbiddenSymbolsRegExp)) {
+    error = {
+      reason: FileNameValidationErrorReason.ForbiddenSymbols,
+      symbols: NOT_ALLOWED_SYMBOLS,
+    };
+  } else if (name === RESERVED_MARKER_NAME) {
+    error = { reason: FileNameValidationErrorReason.ReservedName };
+  } else if (name.length > 255) {
+    error = {
+      reason: FileNameValidationErrorReason.TooLong,
+      maxLength: 255,
+    };
+  } else {
+    const lowerName = name.toLowerCase();
+    const matched = siblings.find((s) => s.name.toLowerCase() === lowerName);
+    if (matched) {
+      error = {
+        reason: FileNameValidationErrorReason.DuplicateName,
+        existingName: matched.name,
+      };
+    }
+  }
+  return error;
+};
+
 /** Returns the first rule a new name for `item` breaks among `siblings`, or `null` when it is valid. */
 export const getRenameNameError = (
   value: string,

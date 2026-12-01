@@ -3,7 +3,10 @@ import { DialFileNodeType } from '@epam/ai-dial-react-file-manager';
 import { describe, expect, it } from 'vitest';
 import { RESERVED_MARKER_NAME } from '../../dial-file-manager.model';
 import { FileNameValidationErrorReason } from '../../dial-file-manager.types';
-import { getRenameNameError } from '../file-name-validation';
+import {
+  getNewFolderNameError,
+  getRenameNameError,
+} from '../file-name-validation';
 
 const makeFile = (overrides: Partial<DialFile> = {}): DialFile => ({
   id: 'docs/report.pdf',
@@ -15,6 +18,60 @@ const makeFile = (overrides: Partial<DialFile> = {}): DialFile => ({
 });
 
 describe('file-name-validation', () => {
+  describe('getNewFolderNameError', () => {
+    it('returns null for a valid name', () => {
+      expect(getNewFolderNameError('reports', [], undefined)).toBeNull();
+    });
+
+    it('reports an empty error for a whitespace-only name before any other rule', () => {
+      expect(getNewFolderNameError('  ', [], /s/)).toEqual({
+        reason: FileNameValidationErrorReason.Empty,
+      });
+    });
+
+    it('reports forbidden symbols before the reserved marker name', () => {
+      expect(getNewFolderNameError(RESERVED_MARKER_NAME, [], /_/)).toEqual(
+        expect.objectContaining({
+          reason: FileNameValidationErrorReason.ForbiddenSymbols,
+        }),
+      );
+    });
+
+    it('reports the reserved marker name', () => {
+      expect(
+        getNewFolderNameError(RESERVED_MARKER_NAME, [], undefined),
+      ).toEqual({ reason: FileNameValidationErrorReason.ReservedName });
+    });
+
+    it('reports a name longer than 255 characters before a duplicate', () => {
+      const longName = 'b'.repeat(256);
+
+      expect(
+        getNewFolderNameError(
+          longName,
+          [makeFile({ name: longName })],
+          undefined,
+        ),
+      ).toEqual({
+        reason: FileNameValidationErrorReason.TooLong,
+        maxLength: 255,
+      });
+    });
+
+    it('reports a case-insensitive sibling duplicate with its existing name', () => {
+      expect(
+        getNewFolderNameError(
+          'reports',
+          [makeFile({ name: 'Reports' })],
+          undefined,
+        ),
+      ).toEqual({
+        reason: FileNameValidationErrorReason.DuplicateName,
+        existingName: 'Reports',
+      });
+    });
+  });
+
   describe('getRenameNameError', () => {
     const item = makeFile();
 
