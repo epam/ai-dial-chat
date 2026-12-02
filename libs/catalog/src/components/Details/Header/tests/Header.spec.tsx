@@ -236,6 +236,15 @@ vi.mock('../ShareButton/ShareButton', () => ({
     <button>{label ?? 'Share'}</button>
   ),
 }));
+vi.mock('../HeaderCopyLinkButton', () => ({
+  HeaderCopyLinkButton: ({
+    link,
+    copyLabel,
+  }: {
+    link: string;
+    copyLabel: string;
+  }) => <button aria-label={copyLabel} title={link} />,
+}));
 vi.mock('../CredentialsApiKeyOverlay/CredentialsApiKeyOverlay', () => ({
   CredentialsApiKeyOverlay: ({
     level,
@@ -2349,5 +2358,70 @@ describe('Header — the last action standing', () => {
     expect(
       screen.getByRole('button', { name: 'Remove from My List' }),
     ).toBeTruthy();
+  });
+});
+
+describe('Header — direct link', () => {
+  it('hides Copy link when getDirectLink is not provided', () => {
+    render(<Header item={makeItem(CatalogEntityType.Agent)} />);
+
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+  });
+
+  it('hides Copy link when getDirectLink returns undefined', () => {
+    render(
+      <Header
+        item={makeItem(CatalogEntityType.Agent)}
+        getDirectLink={() => undefined}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+  });
+
+  it('shows Copy link with the resolved link and the host label', () => {
+    const getDirectLink = vi.fn(() => 'https://host/agents/a');
+    const item = makeItem(CatalogEntityType.Agent);
+    render(
+      <Header
+        item={item}
+        getDirectLink={getDirectLink}
+        texts={{ copyLinkLabel: 'Copy agent link' }}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: 'Copy agent link' });
+    expect(button.getAttribute('title')).toBe('https://host/agents/a');
+    expect(getDirectLink).toHaveBeenCalledWith(item);
+  });
+
+  it('renders Copy link right after Use in chat', () => {
+    render(
+      <Header
+        item={makeItem(CatalogEntityType.Agent)}
+        onUseInChat={vi.fn()}
+        onShare={vi.fn()}
+        getDirectLink={() => 'https://host/agents/a'}
+      />,
+    );
+
+    const names = screen
+      .getAllByRole('button')
+      .map((button) => button.textContent || button.getAttribute('aria-label'));
+    const useInChatIndex = names.indexOf('Use in chat');
+    expect(useInChatIndex).toBeGreaterThanOrEqual(0);
+    expect(names[useInChatIndex + 1]).toBe('Copy link');
+  });
+
+  it('keeps Copy link in a read-only header', () => {
+    render(
+      <Header
+        item={makeItem(CatalogEntityType.Agent)}
+        getDirectLink={() => 'https://host/agents/a'}
+        isReadonly
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
   });
 });

@@ -260,6 +260,13 @@ export interface CatalogProps {
   onUseInChat?: (item: CatalogItem) => void;
   /** Controls whether the primary action button is shown for an item. */
   isPrimaryActionVisible?: (item: CatalogItem) => boolean;
+  /**
+   * Resolves the item's stable direct link (for example, a URL that opens a new
+   * chat with the agent selected). When it returns a link, the details header shows an
+   * icon-only "Copy link" action that copies it to the clipboard; omitted or
+   * returning `undefined`, the action is hidden.
+   */
+  getDirectLink?: (item: CatalogItem) => string | undefined;
   /** Called when the "Share" button is clicked in the details panel. */
   onShare?: (item: CatalogItem) => void;
   /** Controls whether the "Publish" action is shown for an item. */
