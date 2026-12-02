@@ -1,12 +1,4 @@
 import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
-import {
-  createEmbeddedApplicationSaveAdapter,
-  createHostApplicationSaveAdapter,
-  createOrgUnitWriter,
-  isOwnDialFileId,
-  parseResourceFolderPath,
-  type ResourceSaveAdapter,
-} from '@epam/ai-dial-chat-hooks';
 import { CatalogEntityType, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ConfirmationPopup,
@@ -36,7 +28,6 @@ import {
   ResourceSavePanelI18nKeys,
 } from '../../constants/translation-keys';
 import { useAppConfig } from '../../context/AppConfigContext';
-import { useUser } from '../../context/auth/UserContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useApplicationAvatarPicker } from '../../hooks/application-editor/useApplicationAvatarPicker';
@@ -45,6 +36,7 @@ import { useApplicationMetadataForm } from '../../hooks/application-editor/useAp
 import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
 import { useApplicationPersist } from '../../hooks/application-editor/useApplicationPersist';
 import { useApplicationPreview } from '../../hooks/application-editor/useApplicationPreview';
+import { useApplicationSavePanel } from '../../hooks/application-editor/useApplicationSavePanel';
 import { useApplicationSetupState } from '../../hooks/application-editor/useApplicationSetupState';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
@@ -58,9 +50,7 @@ import type {
   ApplicationSetupValues,
 } from '../../models/application-editor';
 import type { CatalogCreationCheck } from '../../models/catalog-creation';
-import { applicationsApi } from '../../server-api/api-client';
 import { listApplicationFolders } from '../../server-api/applications';
-import { publishApiClient } from '../../server-api/publish.api';
 import { ApplicationCreateStrategy } from '../../types/application-editor';
 import { ROUTES } from '../../types/routes';
 import {
@@ -228,108 +218,36 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     t,
   });
 
-  /*
-   * Save of a kind that opts in goes through the Save panel, which picks the
-   * folder and may also move, fork or publish the application. A new
-   * all-at-once application always qualifies. A metadata-first create only
-   * starts the application in the Personal root so its embedded editor can
-   * open, so it skips the panel; its later Saves use it. An existing
-   * application qualifies only when it is the user's own, because moving and
-   * forking act on the caller's bucket, so a shared application keeps saving
-   * in place.
-   */
-  const isSavePanelFlow =
-    definition.savePanel != null &&
-    (isEditMode
-      ? wasCreatedThisSession || deployment?.isMy === true
-      : !isMetadataFirst);
-  const [isSavePanelOpen, setIsSavePanelOpen] = useState(false);
-  const savePanelDependencyValues = useMemo(
-    () => definition.savePanel?.getDependencyValues?.(setup, context),
-    [context, definition.savePanel, setup],
-  );
-  const savedVersion = metadata.values.version;
-  /*
-   * Built when the panel opens, never during render: its save reads the Setup
-   * handle ref. The panel is modal, so the Metadata it captures cannot change
-   * while it is open.
-   */
-  const [saveAdapter, setSaveAdapter] = useState<ResourceSaveAdapter>();
-  const openSavePanel = useCallback(() => {
-    const values = metadata.values;
-    const { update } = definition;
-    if (!isEditMode) {
-      setSaveAdapter({
-        publishEntityType: 'application',
-        isVersioned: false,
-        createIn: async (folderPath) => {
-          const created = await definition.create(values, setup, context, {
-            folderPath,
-          });
-          if (!created?.id) throw new Error('Created application has no id');
-          return { id: created.id };
-        },
-        ...createOrgUnitWriter(publishApiClient, 'application'),
-      });
-      setIsSavePanelOpen(true);
-      return;
-    }
-    setSaveAdapter(
-      update
-        ? createHostApplicationSaveAdapter({
-            applicationsApi,
-            applicationId: appId,
-            publishClient: publishApiClient,
-            update: () => update(appId, values, setup),
-            createVersion: (version, folderPath) =>
-              definition.create({ ...values, version }, setup, context, {
-                folderPath,
-              }),
-          })
-        : createEmbeddedApplicationSaveAdapter({
-            applicationsApi,
-            applicationId: appId,
-            publishClient: publishApiClient,
-            // The embedded editor is the single writer; it shows its own save error inline.
-            runEmbeddedSave: async () => {
-              await setupRef.current?.save(values);
-            },
-            getCommitFailedMessage: (version) =>
-              t(ResourceSavePanelI18nKeys.CommitFailed, {
-                version,
-                currentVersion: values.version,
-              }),
-          }),
-    );
-    setIsSavePanelOpen(true);
-  }, [appId, context, definition, isEditMode, metadata.values, setup, t]);
-  const handleSavePanelClose = useCallback(() => setIsSavePanelOpen(false), []);
-  const currentFolderPath = useMemo(
-    () => parseResourceFolderPath(appId),
-    [appId],
-  );
-  const { user } = useUser();
-  const userBucket = user?.bucket;
-  const hasUploadedIcon = useMemo(
-    () =>
-      userBucket != null &&
-      isOwnDialFileId(metadata.values.iconUrl ?? '', userBucket),
-    [metadata.values.iconUrl, userBucket],
-  );
-  const savePanelIconUrl = useMemo(
-    () => avatarPicker?.resolveIconUrl?.(metadata.values.iconUrl),
-    [avatarPicker, metadata.values.iconUrl],
-  );
-
-  /* Every outcome reaching here saved the application; the panel notifies once this returns. */
-  const handleSavePanelSaved = useCallback(() => {
-    /* Best-effort and not awaited: a full uncached listing can take seconds,
-     * and the catalog picks the saved application up when it lands. */
-    void refetchDeployments().catch(() => undefined);
-    setIsSavePanelOpen(false);
-    allowNextNavigation();
-    navigate(returnUrl);
-  }, [allowNextNavigation, navigate, refetchDeployments, returnUrl]);
+  const {
+    isSavePanelFlow,
+    openSavePanel,
+    isSavePanelOpen,
+    saveAdapter,
+    handleSavePanelClose,
+    handleSavePanelSaved,
+    savePanelDependencyValues,
+    savedVersion,
+    currentFolderPath,
+    hasUploadedIcon,
+    savePanelIconUrl,
+  } = useApplicationSavePanel({
+    definition,
+    appId,
+    isEditMode,
+    isMetadataFirst,
+    wasCreatedThisSession,
+    deployment,
+    context,
+    metadata,
+    setup,
+    setupRef,
+    avatarPicker,
+    allowNextNavigation,
+    navigate,
+    returnUrl,
+    refetchDeployments,
+    t,
+  });
 
   const proceedWithSave = useCallback(() => {
     if (isSavePanelFlow) {
