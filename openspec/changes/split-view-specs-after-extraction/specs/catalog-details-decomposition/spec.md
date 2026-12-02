@@ -19,7 +19,7 @@ The cases of `Header` SHALL live in `libs/catalog/src/components/Details/Header/
 
 | File | Cases |
 | --- | --- |
-| `Header.primary-actions.spec.tsx` | type label, Use in chat, Share button, Download as primary action, limit status, renderDetailsIdentity |
+| `Header.primary-actions.spec.tsx` | type label, Use in chat, Share button, Download as primary action, limit status, renderDetailsIdentity, direct link (Copy link) |
 | `Header.publish.spec.tsx` | Publish/Unpublish visibility, Manage slot while the unpublish lookup is outstanding |
 | `Header.manage-menu.spec.tsx` | Edit, Download in the menu, Delete, Remove from My List, Manage trigger |
 | `Header.revoke-access.spec.tsx` | Revoke access visibility, recipient count |
@@ -30,12 +30,12 @@ When a describe of the former single file (`DetailsPanel` or `Header`) is cut ac
 
 Both components SHALL keep their mock factories in a `*-mocks.tsx` module and their fixtures and render helpers in a `*-fixtures` module next to the specs. Each spec keeps its own `vi.mock` calls. `libs/catalog/tsconfig.lib.json` SHALL exclude `src/**/tests/**`, so these test-only modules never enter the lib build or its declarations.
 
-Splitting SHALL NOT drop, rename or weaken a case. The `DetailsPanel.*` files together execute 182 tests and the `Header.*` files 145.
+Splitting SHALL NOT drop, rename or weaken a case. The `DetailsPanel.*` files together execute 182 tests and the `Header.*` files 150.
 
 #### Scenario: Case count and names survive the split
 
 - **WHEN** the `DetailsPanel.*.spec.tsx` and `Header.*.spec.tsx` files run with the JSON reporter
-- **THEN** they execute 182 and 145 tests, all passing, and each set of sorted full test names equals the one recorded from its former single file
+- **THEN** they execute 182 and 150 tests, all passing, and each set of sorted full test names equals the one recorded from its former single file
 
 #### Scenario: Test helpers stay out of the published lib
 
@@ -53,4 +53,4 @@ Per-item resets SHALL keep their relative order. In `useDetailsPublish`, the pub
 #### Scenario: Characterization cases still pass
 
 - **WHEN** the specs under `libs/catalog/src/components/Details` run
-- **THEN** all of them pass, and the `DetailsPanel.*` and `Header.*` files hold, by full name, every case the former single `DetailsPanel.spec.tsx` (182) and `Header.spec.tsx` (145) executed
+- **THEN** all of them pass, and the `DetailsPanel.*` and `Header.*` files hold, by full name, every case the former single `DetailsPanel.spec.tsx` (182) and `Header.spec.tsx` (150) executed
