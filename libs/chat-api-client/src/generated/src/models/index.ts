@@ -4203,6 +4203,19 @@ export interface CustomVisualizerDto {
 /**
  *
  * @export
+ * @interface DefaultBudgetResponseDto
+ */
+export interface DefaultBudgetResponseDto {
+  /**
+   * The caller's default budget as DIAL Core reports it; absent when the default was cleared or none is set.
+   * @type {string}
+   * @memberof DefaultBudgetResponseDto
+   */
+  budget?: string;
+}
+/**
+ *
+ * @export
  * @interface DeleteAllConversationsBodyDto
  */
 export interface DeleteAllConversationsBodyDto {
@@ -11161,6 +11174,19 @@ export interface UpdateApplicationBodyDto {
 /**
  *
  * @export
+ * @interface UpdateDefaultBudgetRequestDto
+ */
+export interface UpdateDefaultBudgetRequestDto {
+  /**
+   * The `<costObject>/<id>` of a budget the caller holds, to set it as the default; `null` clears the default. The property must be present: DIAL Core rejects a body without it.
+   * @type {string}
+   * @memberof UpdateDefaultBudgetRequestDto
+   */
+  budget: string | null;
+}
+/**
+ *
+ * @export
  * @interface UpdateInstalledDto
  */
 export interface UpdateInstalledDto {
@@ -11800,6 +11826,185 @@ export interface UsageTotalsWindowDto {
    * @memberof UsageTotalsWindowDto
    */
   requests: number;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetCapDto
+ */
+export interface UserBudgetCapDto {
+  /**
+   * The cap id.
+   * @type {string}
+   * @memberof UserBudgetCapDto
+   */
+  cap: string;
+  /**
+   * Human-readable cap name; absent when none is set.
+   * @type {string}
+   * @memberof UserBudgetCapDto
+   */
+  displayName?: string;
+  /**
+   * True when the cap hangs on the budget of this entry rather than on the cost object.
+   * @type {boolean}
+   * @memberof UserBudgetCapDto
+   */
+  attached: boolean;
+  /**
+   * Deployments or groups the cap applies to.
+   * @type {Array<string>}
+   * @memberof UserBudgetCapDto
+   */
+  packages?: Array<string>;
+  /**
+   * Dimensions the cap is split by.
+   * @type {Array<string>}
+   * @memberof UserBudgetCapDto
+   */
+  per?: Array<string>;
+  /**
+   * Spend windows. Mutually exclusive with `slices`.
+   * @type {UserBudgetWindowsDto}
+   * @memberof UserBudgetCapDto
+   */
+  windows?: UserBudgetWindowsDto;
+  /**
+   * Per-slice spend windows. Mutually exclusive with `windows`.
+   * @type {Array<UserBudgetSliceDto>}
+   * @memberof UserBudgetCapDto
+   */
+  slices?: Array<UserBudgetSliceDto>;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetDto
+ */
+export interface UserBudgetDto {
+  /**
+   * The exact `X-DIAL-BUDGET` value for this budget, `<costObject>/<id>`.
+   * @type {string}
+   * @memberof UserBudgetDto
+   */
+  budget: string;
+  /**
+   * The cost object the budget belongs to.
+   * @type {string}
+   * @memberof UserBudgetDto
+   */
+  costObject: string;
+  /**
+   * Human-readable budget name; absent when none is set.
+   * @type {string}
+   * @memberof UserBudgetDto
+   */
+  displayName?: string;
+  /**
+   * True when this budget is the caller's default budget.
+   * @type {boolean}
+   * @memberof UserBudgetDto
+   */
+  _default: boolean;
+  /**
+   * Deployments or groups the budget applies to.
+   * @type {Array<string>}
+   * @memberof UserBudgetDto
+   */
+  packages?: Array<string>;
+  /**
+   * Dimensions the budget is split by.
+   * @type {Array<string>}
+   * @memberof UserBudgetDto
+   */
+  per?: Array<string>;
+  /**
+   * Spend windows. Mutually exclusive with `slices`.
+   * @type {UserBudgetWindowsDto}
+   * @memberof UserBudgetDto
+   */
+  windows?: UserBudgetWindowsDto;
+  /**
+   * Per-slice spend windows. Mutually exclusive with `windows`.
+   * @type {Array<UserBudgetSliceDto>}
+   * @memberof UserBudgetDto
+   */
+  slices?: Array<UserBudgetSliceDto>;
+  /**
+   * Caps that further limit this budget.
+   * @type {Array<UserBudgetCapDto>}
+   * @memberof UserBudgetDto
+   */
+  caps?: Array<UserBudgetCapDto>;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetSliceDto
+ */
+export interface UserBudgetSliceDto {
+  /**
+   * The value of the dimension the budget is split by.
+   * @type {string}
+   * @memberof UserBudgetSliceDto
+   */
+  slice: string;
+  /**
+   *
+   * @type {UserBudgetWindowsDto}
+   * @memberof UserBudgetSliceDto
+   */
+  windows: UserBudgetWindowsDto;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetWindowsDto
+ */
+export interface UserBudgetWindowsDto {
+  /**
+   * Spend in the current day of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's "unlimited" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.
+   * @type {LimitStatsDto}
+   * @memberof UserBudgetWindowsDto
+   */
+  day: LimitStatsDto;
+  /**
+   * Spend in the current month of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's "unlimited" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.
+   * @type {LimitStatsDto}
+   * @memberof UserBudgetWindowsDto
+   */
+  month: LimitStatsDto;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetsResponseDto
+ */
+export interface UserBudgetsResponseDto {
+  /**
+   * When true and a call names no budget and no default applies, DIAL Core picks the payer itself, walking the budgets by priority; when false it refuses such a call.
+   * @type {boolean}
+   * @memberof UserBudgetsResponseDto
+   */
+  autoBudgetSelection: boolean;
+  /**
+   * When true, DIAL Core refuses a call to a model that does not carry the `X-DIAL-BUDGET` header, with `400`. A default budget does not satisfy it.
+   * @type {boolean}
+   * @memberof UserBudgetsResponseDto
+   */
+  budgetMandatory: boolean;
+  /**
+   * The `budget` of the caller's default; absent when none of the returned budgets is the default.
+   * @type {string}
+   * @memberof UserBudgetsResponseDto
+   */
+  defaultBudget?: string;
+  /**
+   * Every budget instance the caller holds, in the order DIAL Core returns them (cost object, then priority, then id). Empty when spending limits are off.
+   * @type {Array<UserBudgetDto>}
+   * @memberof UserBudgetsResponseDto
+   */
+  budgets: Array<UserBudgetDto>;
 }
 /**
  *

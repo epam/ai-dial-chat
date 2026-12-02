@@ -31,9 +31,9 @@ Read `apps/chat-api/AGENTS.md` before group 2, and the user-limits files named i
 
 ## 4. Contract regeneration
 
-- [ ] 4.1 Run `npm run openapi` to regenerate the OpenAPI document and `libs/chat-api-client`; do not edit generated files by hand.
+- [x] 4.1 Run `npm run openapi` to regenerate the OpenAPI document and `libs/chat-api-client`; do not edit generated files by hand.
   - Verification: `npm run openapi:check` reports no drift; the generated `UserApi` in `libs/chat-api-client/src/generated/` has `getUserBudgets` and `putUserDefaultBudget` with `UserBudgetsResponseDto`, `UpdateDefaultBudgetRequestDto` (its `budget` typed `string | null`) and `DefaultBudgetResponseDto`, and `apps/chat/src/server-api/api-client.ts` needs no change.
-- [ ] 4.2 Build and lint the generated client.
+- [x] 4.2 Build and lint the generated client.
   - Verification: `npm exec nx build chat-api-client` and `npm exec nx lint chat-api-client` succeed; `git diff --stat origin/development -- libs apps/chat` lists only the regenerated client files.
 
 ## 5. Docs and specs

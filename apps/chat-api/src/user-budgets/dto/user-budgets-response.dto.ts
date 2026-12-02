@@ -148,7 +148,7 @@ export class UserBudgetsResponseDto {
   @ApiPropertyOptional({
     example: 'ORG/team-a',
     description:
-      "The `budget` of the caller's default; absent when none is held in any returned budget.",
+      "The `budget` of the caller's default; absent when none of the returned budgets is the default.",
   })
   defaultBudget?: string;
 

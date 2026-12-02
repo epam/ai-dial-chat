@@ -14,7 +14,10 @@
 
 import * as runtime from '../runtime';
 import type {
+  DefaultBudgetResponseDto,
+  UpdateDefaultBudgetRequestDto,
   UsageHistoryPeriod,
+  UserBudgetsResponseDto,
   UserLimitStatsResponseDto,
   UserUsageHistoryResponseDto,
   UserUsageTotalsResponseDto,
@@ -38,10 +41,60 @@ export interface GetUserUsageTotalsRequest {
   period: UsageHistoryPeriod;
 }
 
+export interface PutUserDefaultBudgetRequest {
+  updateDefaultBudgetRequestDto: UpdateDefaultBudgetRequestDto;
+}
+
 /**
  *
  */
 export class UserApi extends runtime.BaseAPI {
+  /**
+   * Returns every budget instance the caller can indicate to DIAL Core with the `X-DIAL-BUDGET` header, with its caps and current spend, the caller\'s default budget, and DIAL Core\'s budget-selection flags. Values are forwarded from DIAL Core as received: nothing is filtered, re-ordered or reformatted, and `resetsAt` is passed through unchanged. A window `total` at or above 2^53 is the unlimited sentinel. Answers an empty `budgets` list when DIAL Core has spending limits off. Proxies GET /v1/user/budgets using the caller\'s session access token. Not cached — every request hits DIAL Core for real-time spend.
+   * List the spending budgets the signed-in user holds
+   */
+  async getUserBudgetsRaw(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<UserBudgetsResponseDto>> {
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/user/budgets`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<UserBudgetsResponseDto>(response);
+  }
+
+  /**
+   * Returns every budget instance the caller can indicate to DIAL Core with the `X-DIAL-BUDGET` header, with its caps and current spend, the caller\'s default budget, and DIAL Core\'s budget-selection flags. Values are forwarded from DIAL Core as received: nothing is filtered, re-ordered or reformatted, and `resetsAt` is passed through unchanged. A window `total` at or above 2^53 is the unlimited sentinel. Answers an empty `budgets` list when DIAL Core has spending limits off. Proxies GET /v1/user/budgets using the caller\'s session access token. Not cached — every request hits DIAL Core for real-time spend.
+   * List the spending budgets the signed-in user holds
+   */
+  async getUserBudgets(
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<UserBudgetsResponseDto> {
+    const response = await this.getUserBudgetsRaw(initOverrides);
+    return await response.value();
+  }
+
   /**
    * Returns rate-limit and calendar-period usage statistics for every deployment of the requested kinds visible to the caller, plus the caller\'s global cost-budget figures. `deploymentTypes` selects models and/or applications; when omitted, the server-configured default kinds are reported. A deployment\'s cost includes the cost of deployments it called, so per-deployment cost figures overlap and are not additive. The day, week, and month stats cover the current UTC day, week, and month; each may carry a `resetsAt` instant, which the response forwards verbatim from DIAL Core. Proxies GET /v1/user/limits using the caller\'s session access token. Not cached — every request hits DIAL Core for real-time usage data.
    * Get aggregate usage limits for every visible deployment
@@ -278,6 +331,67 @@ export class UserApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<UserUsageTotalsResponseDto> {
     const response = await this.getUserUsageTotalsRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call\'s cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller\'s session access token. Returns `{}` when the default is cleared.
+   * Set or clear the signed-in user\'s default budget
+   */
+  async putUserDefaultBudgetRaw(
+    requestParameters: PutUserDefaultBudgetRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<DefaultBudgetResponseDto>> {
+    if (requestParameters['updateDefaultBudgetRequestDto'] == null) {
+      throw new runtime.RequiredError(
+        'updateDefaultBudgetRequestDto',
+        'Required parameter "updateDefaultBudgetRequestDto" was null or undefined when calling putUserDefaultBudget().',
+      );
+    }
+
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters['Content-Type'] = 'application/json';
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/user/budgets/default`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'PUT',
+        headers: headerParameters,
+        query: queryParameters,
+        body: requestParameters['updateDefaultBudgetRequestDto'],
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<DefaultBudgetResponseDto>(response);
+  }
+
+  /**
+   * Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call\'s cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller\'s session access token. Returns `{}` when the default is cleared.
+   * Set or clear the signed-in user\'s default budget
+   */
+  async putUserDefaultBudget(
+    requestParameters: PutUserDefaultBudgetRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<DefaultBudgetResponseDto> {
+    const response = await this.putUserDefaultBudgetRaw(
       requestParameters,
       initOverrides,
     );
