@@ -2358,13 +2358,13 @@ describe('Header — the last action standing', () => {
 });
 
 describe('Header — direct link', () => {
-  it('hides Copy link when getDirectLink is not provided', () => {
+  it('hides the direct-link Share when getDirectLink is not provided', () => {
     render(<Header item={makeItem(CatalogEntityType.Agent)} />);
 
-    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+    expect(screen.queryByTitle(/^https:/)).toBeNull();
   });
 
-  it('hides Copy link when getDirectLink returns undefined', () => {
+  it('hides the direct-link Share when getDirectLink returns undefined', () => {
     render(
       <Header
         item={makeItem(CatalogEntityType.Agent)}
@@ -2372,10 +2372,10 @@ describe('Header — direct link', () => {
       />,
     );
 
-    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+    expect(screen.queryByTitle(/^https:/)).toBeNull();
   });
 
-  it('shows Copy link with the resolved link and the host label', () => {
+  it('shows the direct-link Share with the resolved link and the host label', () => {
     const getDirectLink = vi.fn(() => 'https://host/agents/a');
     const item = makeItem(CatalogEntityType.Agent);
     render(
@@ -2391,7 +2391,7 @@ describe('Header — direct link', () => {
     expect(getDirectLink).toHaveBeenCalledWith(item);
   });
 
-  it('renders Copy link right after Use in chat', () => {
+  it('renders the direct-link Share right after Use in chat', () => {
     render(
       <Header
         item={makeItem(CatalogEntityType.Agent)}
@@ -2404,12 +2404,15 @@ describe('Header — direct link', () => {
     const names = screen
       .getAllByRole('button')
       .map((button) => button.textContent);
+    const titles = screen
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('title'));
     const useInChatIndex = names.indexOf('Use in chat');
     expect(useInChatIndex).toBeGreaterThanOrEqual(0);
-    expect(names[useInChatIndex + 1]).toBe('Copy link');
+    expect(titles[useInChatIndex + 1]).toBe('https://host/agents/a');
   });
 
-  it('keeps Copy link in a read-only header', () => {
+  it('keeps the direct-link Share in a read-only header', () => {
     render(
       <Header
         item={makeItem(CatalogEntityType.Agent)}
@@ -2418,6 +2421,6 @@ describe('Header — direct link', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
+    expect(screen.getByTitle('https://host/agents/a')).toBeTruthy();
   });
 });

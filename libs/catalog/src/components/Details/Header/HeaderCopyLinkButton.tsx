@@ -4,9 +4,9 @@ import {
   DIAL_KIT_ICON_STROKE,
   LiveRegion,
   LiveRegionElement,
-  NeutralButton,
+  OutlinedButton,
 } from '@epam/ai-dial-ui-kit';
-import { IconCheck, IconLink } from '@tabler/icons-react';
+import { IconCheck, IconShare } from '@tabler/icons-react';
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
 
 const COPIED_RESET_MS = 2000;
@@ -57,12 +57,12 @@ export const HeaderCopyLinkButton: FC<HeaderCopyLinkButtonProps> = ({
     void run();
   }, [link, copiedLabel, copyFailedLabel]);
 
-  const Icon = isCopied ? IconCheck : IconLink;
+  const Icon = isCopied ? IconCheck : IconShare;
 
   return (
     <>
       {/* The label stays stable; the transient result goes to the live region. */}
-      <NeutralButton
+      <OutlinedButton
         label={label}
         iconBefore={
           <Icon

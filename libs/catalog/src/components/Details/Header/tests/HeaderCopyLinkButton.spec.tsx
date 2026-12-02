@@ -15,7 +15,7 @@ const renderButton = () =>
   render(
     <HeaderCopyLinkButton
       link={LINK}
-      label="Copy link"
+      label="Share"
       copiedLabel="Link copied"
       copyFailedLabel="Could not copy the link"
     />,
@@ -32,7 +32,7 @@ describe('HeaderCopyLinkButton', () => {
     const region = screen.getByRole('status');
     expect(region.textContent).toBe('');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Share' }));
 
     expect(copyToClipboard).toHaveBeenCalledWith(LINK);
     await waitFor(() => expect(region.textContent).toBe('Link copied'));
@@ -43,13 +43,13 @@ describe('HeaderCopyLinkButton', () => {
     vi.mocked(copyToClipboard).mockResolvedValue(false);
     renderButton();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Share' }));
 
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
         'Could not copy the link',
       ),
     );
-    expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
   });
 });

@@ -42,7 +42,7 @@ export interface CatalogMarkdownLabels {
 export interface ItemDetailsTexts {
   /** "Share" action button label. Default: `'Share'`. */
   shareLabel?: string;
-  /** Label of the "Copy link" header button. Default: `'Copy link'`. */
+  /** Label of the header button that copies the direct link. Default: `'Share'`. */
   copyLinkLabel?: string;
   /** Status announced after the direct link has been copied. Default: `'Link copied'`. */
   linkCopiedLabel?: string;

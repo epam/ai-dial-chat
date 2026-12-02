@@ -359,7 +359,7 @@ export const Header: FC<HeaderProps> = ({
           {directLink != null && (
             <HeaderCopyLinkButton
               link={directLink}
-              label={texts?.copyLinkLabel ?? 'Copy link'}
+              label={texts?.copyLinkLabel ?? 'Share'}
               copiedLabel={texts?.linkCopiedLabel ?? 'Link copied'}
               copyFailedLabel={
                 texts?.copyLinkFailedLabel ?? 'Could not copy the link'
