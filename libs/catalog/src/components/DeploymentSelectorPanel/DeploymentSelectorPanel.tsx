@@ -518,11 +518,8 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
             </ul>
           )}
           {loading.showPlaceholder && (
-            <DeploymentListSkeleton
-              className={loading.placeholderClassName}
-              /* The persistent panel live region owns the announcement. */
-              loadingLabel=""
-            />
+            /* No label: the persistent panel live region owns the announcement. */
+            <DeploymentListSkeleton className={loading.placeholderClassName} />
           )}
           {loading.showContent && (
             <div className={loading.contentClassName}>

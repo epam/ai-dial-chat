@@ -11,7 +11,7 @@ import {
   SkeletonTone,
   SkeletonVariant,
 } from '@epam/ai-dial-ui-kit';
-import { FC } from 'react';
+import { FC, Ref } from 'react';
 import { CARD_HEIGHT, SKELETON_ROW_COUNT } from '../../constants/virtual-grid';
 import { useScrollVirtualizer } from '../../utils/use-scroll-virtualizer';
 
@@ -35,22 +35,60 @@ export interface CardGridSkeletonProps {
 /** Card-shaped placeholders for the Browse grid while the catalog loads. */
 export const CardGridSkeleton: FC<CardGridSkeletonProps> = ({
   columnCount,
+  ...props
+}) =>
+  /* A caller that already knows its columns skips the measurement and its scroll and resize listeners. */
+  columnCount != null ? (
+    <CardGridSkeletonCards {...props} columnCount={columnCount} />
+  ) : (
+    <MeasuredCardGridSkeleton {...props} />
+  );
+
+type MeasuredCardGridSkeletonProps = Omit<CardGridSkeletonProps, 'columnCount'>;
+
+const MeasuredCardGridSkeleton: FC<MeasuredCardGridSkeletonProps> = ({
   isFullWidth = false,
+  cardHeight = CARD_HEIGHT,
+  ...props
+}) => {
+  const { containerRef, columnCount } = useScrollVirtualizer(0, {
+    isFullWidth,
+    cardHeight,
+  });
+
+  return (
+    <CardGridSkeletonCards
+      {...props}
+      containerRef={containerRef}
+      columnCount={columnCount}
+      cardHeight={cardHeight}
+    />
+  );
+};
+
+interface CardGridSkeletonCardsProps extends Omit<
+  CardGridSkeletonProps,
+  'columnCount' | 'isFullWidth'
+> {
+  columnCount: number;
+  containerRef?: Ref<HTMLDivElement>;
+}
+
+const CardGridSkeletonCards: FC<CardGridSkeletonCardsProps> = ({
+  columnCount,
+  containerRef,
   cardHeight = CARD_HEIGHT,
   loadingLabel,
   className,
 }) => {
-  const { containerRef, columnCount: measuredColumnCount } =
-    useScrollVirtualizer(0, { isFullWidth, cardHeight });
-  const resolvedColumnCount = columnCount ?? measuredColumnCount;
-  const count = resolvedColumnCount * SKELETON_ROW_COUNT;
+  const count = columnCount * SKELETON_ROW_COUNT;
 
   return (
     <div
       ref={containerRef}
       className={mergeClasses('grid gap-5', className)}
       style={{
-        gridTemplateColumns: `repeat(${resolvedColumnCount}, minmax(0, 1fr))`,
+        gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
       }}
     >
       {Array.from({ length: count }, (_, index) => (

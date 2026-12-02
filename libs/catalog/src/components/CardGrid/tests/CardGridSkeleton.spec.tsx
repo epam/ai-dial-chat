@@ -86,10 +86,11 @@ describe('CardGridSkeleton', () => {
     expect(grid.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
   });
 
-  it('honors a column count supplied by the loaded grid', () => {
+  it('honors a column count supplied by the loaded grid without measuring the container', () => {
     const { container } = render(<CardGridSkeleton columnCount={2} />);
     const grid = getSkeletonGrid(container);
 
+    expect(observers.size).toBe(0);
     resize(1300);
     expect(grid.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
   });

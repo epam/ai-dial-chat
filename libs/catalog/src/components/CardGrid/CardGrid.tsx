@@ -87,9 +87,12 @@ export const CardGrid: FC<CardGridProps> = memo(
 
     return (
       <>
-        <LiveRegion visuallyHidden>
-          {loading.showSkeleton ? (titles?.loadingLabel ?? 'Loading…') : ''}
-        </LiveRegion>
+        {/* Only a caller that drives `isLoading` gets a region; a host that owns the loading state announces it itself. */}
+        {isLoading != null && (
+          <LiveRegion visuallyHidden>
+            {loading.showSkeleton ? (titles?.loadingLabel ?? 'Loading…') : ''}
+          </LiveRegion>
+        )}
         <div
           ref={containerRef}
           className={mergeClasses(

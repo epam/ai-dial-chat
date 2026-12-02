@@ -9,7 +9,14 @@ import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -512,6 +519,17 @@ const openPublish = async () =>
 
 const credentialsToggle = () =>
   screen.queryByRole('button', { name: /^Toggle credentials:/ });
+
+/*
+ * Switches the details tab under Vitest fake timers. `userEvent` cannot be used
+ * here: Testing Library's async wrapper ends every action on a `setTimeout(0)`
+ * that it flushes only for Jest fake timers, so under `vi.useFakeTimers()` the
+ * click never resolves. `fireEvent` is synchronous and leaves the skeleton
+ * clock exactly where the test put it.
+ */
+const clickTabUnderFakeTimers = (name: string) => {
+  fireEvent.click(within(screen.getByRole('tablist')).getByText(name));
+};
 
 describe('DetailsPanel — republishing an existing version', () => {
   it('tells the publish panel and footer that an existing version cannot be replaced', async () => {
@@ -1659,6 +1677,11 @@ describe('DetailsPanel — favourite visibility', () => {
 });
 
 describe('DetailsPanel', () => {
+  /* Restored here rather than in a `finally`: a test that times out never reaches its own cleanup. */
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('renders the details content by default', () => {
     renderPanel();
     expect(screen.getByRole('tablist')).toBeTruthy();
@@ -2054,25 +2077,18 @@ describe('DetailsPanel', () => {
     });
   });
 
-  it('announces a fetched body only after its loading delay', async () => {
+  it('announces a fetched body only after its loading delay', () => {
     vi.useFakeTimers();
-    try {
-      renderPanel({
-        item: makeItem({ details: { overview: { sections: [] } } }),
-        isDetailsLoading: true,
-      });
-      const regions = screen.getAllByRole('status');
-      expect(screen.queryByText('Loading details')).toBeNull();
-      const user = userEvent.setup({ delay: null });
-      await user.click(
-        within(screen.getByRole('tablist')).getByText('Overview'),
-      );
-      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    renderPanel({
+      item: makeItem({ details: { overview: { sections: [] } } }),
+      isDetailsLoading: true,
+    });
+    const regions = screen.getAllByRole('status');
+    expect(screen.queryByText('Loading details')).toBeNull();
+    clickTabUnderFakeTimers('Overview');
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
 
-      expect(regions).toContain(screen.getByText('Loading details'));
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(regions).toContain(screen.getByText('Loading details'));
   });
 
   it('does not show a loading placeholder when isDetailsLoading is false', () => {
@@ -2087,24 +2103,17 @@ describe('DetailsPanel', () => {
     expect(screen.queryByText('Loading details')).toBeNull();
   });
 
-  it('uses a custom detailsLoadingAriaLabel after the body skeleton delay', async () => {
+  it('uses a custom detailsLoadingAriaLabel after the body skeleton delay', () => {
     vi.useFakeTimers();
-    try {
-      renderPanel({
-        item: makeItem({ details: { overview: { sections: [] } } }),
-        isDetailsLoading: true,
-        texts: { detailsLoadingAriaLabel: 'Fetching details' },
-      });
-      const user = userEvent.setup({ delay: null });
-      await user.click(
-        within(screen.getByRole('tablist')).getByText('Overview'),
-      );
-      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    renderPanel({
+      item: makeItem({ details: { overview: { sections: [] } } }),
+      isDetailsLoading: true,
+      texts: { detailsLoadingAriaLabel: 'Fetching details' },
+    });
+    clickTabUnderFakeTimers('Overview');
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
 
-      expect(screen.getByText('Fetching details')).toBeTruthy();
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(screen.getByText('Fetching details')).toBeTruthy();
   });
 
   it('renders the description on the About tab, not in the summary section', () => {
@@ -3374,15 +3383,10 @@ describe('DetailsPanel — details loading skeleton', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  const openTab = async (name: string) => {
-    const user = userEvent.setup({ delay: null });
-    await user.click(within(screen.getByRole('tablist')).getByText(name));
-  };
-
-  it('hides fetched values during the delay and announces only when the skeleton is visible', async () => {
+  it('hides fetched values during the delay and announces only when the skeleton is visible', () => {
     renderPanel({ item: modelWithOverview, isDetailsLoading: true });
     const regions = screen.getAllByRole('status');
-    await openTab('Overview');
+    clickTabUnderFakeTimers('Overview');
 
     expect(screen.queryByText('Work')).toBeNull();
     expect(screen.queryByText('Loading details')).toBeNull();
@@ -3391,7 +3395,7 @@ describe('DetailsPanel — details loading skeleton', () => {
     expect(screen.queryByText('Work')).toBeNull();
   });
 
-  it('does not show an empty state during loading or the minimum skeleton duration', async () => {
+  it('does not show an empty state during loading or the minimum skeleton duration', () => {
     const emptyModel = makeItem({
       description: 'A capable model',
       details: { overview: { sections: [] } },
@@ -3400,7 +3404,7 @@ describe('DetailsPanel — details loading skeleton', () => {
       item: emptyModel,
       isDetailsLoading: true,
     });
-    await openTab('Overview');
+    clickTabUnderFakeTimers('Overview');
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
     rerender(<DetailsPanel item={emptyModel} isOpen onClose={vi.fn()} />);
 
@@ -3418,12 +3422,12 @@ describe('DetailsPanel — details loading skeleton', () => {
     expect(screen.queryByText('Loading details')).toBeNull();
   });
 
-  it('reveals a fast details response without announcing a skeleton', async () => {
+  it('reveals a fast details response without announcing a skeleton', () => {
     const { rerender } = renderPanel({
       item: modelWithOverview,
       isDetailsLoading: true,
     });
-    await openTab('Overview');
+    clickTabUnderFakeTimers('Overview');
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
     rerender(
       <DetailsPanel item={modelWithOverview} isOpen onClose={vi.fn()} />,
@@ -3433,12 +3437,12 @@ describe('DetailsPanel — details loading skeleton', () => {
     expect(screen.queryByText('Loading details')).toBeNull();
   });
 
-  it('holds a shown skeleton for its minimum duration before revealing fetched values', async () => {
+  it('holds a shown skeleton for its minimum duration before revealing fetched values', () => {
     const { rerender } = renderPanel({
       item: modelWithOverview,
       isDetailsLoading: true,
     });
-    await openTab('Overview');
+    clickTabUnderFakeTimers('Overview');
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
     rerender(
       <DetailsPanel item={modelWithOverview} isOpen onClose={vi.fn()} />,
@@ -3535,7 +3539,7 @@ describe('DetailsPanel — Content tab loading skeleton', () => {
     expect(screen.queryByText('Loading details')).toBeNull();
   });
 
-  it('shows cached Content immediately when switching away from a loading Overview', async () => {
+  it('shows cached Content immediately when switching away from a loading Overview', () => {
     renderPanel({
       item: makeItem({
         type: CatalogEntityType.Skill,
@@ -3546,11 +3550,10 @@ describe('DetailsPanel — Content tab loading skeleton', () => {
       }),
       isDetailsLoading: true,
     });
-    const user = userEvent.setup({ delay: null });
-    await user.click(within(screen.getByRole('tablist')).getByText('Overview'));
+    clickTabUnderFakeTimers('Overview');
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
     expect(screen.getByText('Loading details')).toBeTruthy();
-    await user.click(within(screen.getByRole('tablist')).getByText('Details'));
+    clickTabUnderFakeTimers('Details');
 
     expect(screen.getByText('Cached instructions')).toBeTruthy();
     expect(screen.queryByText('Loading details')).toBeNull();

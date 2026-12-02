@@ -698,17 +698,21 @@ const searchInputRef = useRef<HTMLInputElement>(null);
 
 #### Loading
 
-While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then reveals the results; fast responses never flash a skeleton. `isFavoritesLoading` independently applies the same timing to the Favorites strip, keeping its heading visible. Empty states are deferred until the placeholder is gone.
+While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then reveals the results; fast responses never flash a skeleton. On the first load, before any item has arrived, the toolbar and tabs show no counts and an invisible tab row holds the tab-row height. `isFavoritesLoading` independently applies the same timing to the Favorites strip; its heading is hidden together with the placeholders during the delay. Empty states are deferred until the placeholder is gone.
 
 An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading…'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the four-column full-width layout.
 
 The Favorites handoff does not replay the section's zero-height entrance or
-fade its heading. `Catalog` disables that mount animation while keeping the
-strip's existing card, pagination and exit animations.
+fade its heading. `Catalog` disables that mount animation only when the strip
+takes over from the skeleton, keeping the strip's existing card, pagination and
+exit animations; a strip that appears when the user stars a first favorite
+still animates in.
 
 Fetched details-tab bodies use the same kit timing. About stays readable,
 and Content that was already available before the details refresh is not
-masked. A visible body skeleton completes its minimum duration before new
+masked. `Catalog` sets `isDetailsLoading` only for a fetch with nothing fetched
+yet, so the re-fetches after a login or logout keep the shown tabs readable.
+A visible body skeleton completes its minimum duration before new
 content or empty states appear. Loading is announced only while that body
 skeleton is visible; switching to another item resets its timing.
 
@@ -720,7 +724,11 @@ measurements until they become visible; unchanged visible rows are reused.
 With `isLoading`, `CardGrid` keeps the container mounted and measured, applies
 the kit's skeleton timing, and announces `titles.loadingLabel` (default
 `'Loading…'`) through an always-mounted live region. Loaded cards and empty
-states stay hidden until the minimum placeholder duration ends.
+states stay hidden until the minimum placeholder duration ends. The region is
+mounted only while `isLoading` is passed (`false` included), so pass
+`isLoading={false}` from the first render when the grid should announce later
+loads, and leave it unset when your host announces loading itself, as `Catalog`
+does.
 
 ```tsx
 import { CardGrid } from '@epam/ai-dial-catalog';

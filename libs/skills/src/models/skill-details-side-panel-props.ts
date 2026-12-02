@@ -22,8 +22,8 @@ export interface SkillDetailsSidePanelProps {
   /** Initial starred state for the skill. Default: `false`. */
   isStarred?: boolean;
   /**
-   * When `true`, a fetch for the structured Overview tab is pending; the
-   * panel shows a small loading indicator next to the tab row.
+   * When `true`, the first details fetch is pending and the fetched tabs show a
+   * skeleton in their body. Leave it `false` while re-fetching details already shown.
    */
   isDetailsLoading?: boolean;
   /**

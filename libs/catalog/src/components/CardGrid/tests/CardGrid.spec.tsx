@@ -123,7 +123,7 @@ describe('CardGrid', () => {
     });
 
     it('keeps the loading region mounted before announcing and hides stale cards', () => {
-      const { rerender } = render(<CardGrid items={items} />);
+      const { rerender } = render(<CardGrid items={items} isLoading={false} />);
       const region = screen.getByRole('status');
       rerender(<CardGrid items={items} isLoading />);
 
@@ -131,6 +131,12 @@ describe('CardGrid', () => {
       expect(screen.queryByText('builtin-alpha')).toBeNull();
       act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
       expect(screen.getByText('Loading…')).toBe(region);
+    });
+
+    it('mounts no loading region when the host leaves isLoading unset', () => {
+      render(<CardGrid items={items} />);
+
+      expect(screen.queryByRole('status')).toBeNull();
     });
 
     it('reveals a fast response without announcing loading', () => {

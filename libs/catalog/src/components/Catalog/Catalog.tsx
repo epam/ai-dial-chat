@@ -81,6 +81,12 @@ import { CreateButton, type CreateButtonProps } from './CreateButton';
 const POST_AUTH_REFRESH_ATTEMPTS = 3;
 const POST_AUTH_REFRESH_DELAY_MS = 300;
 
+/* Id of the lone tab in the invisible row that holds the tab-row height on the first load. */
+const TAB_ROW_PLACEHOLDER_ID = 'placeholder';
+/* A non-breaking space gives that tab a full line box, so the row matches a real tab row's height. */
+const TAB_ROW_PLACEHOLDER_LABEL = String.fromCharCode(0xa0);
+const ignoreTabChange = () => undefined;
+
 enum ListMountState {
   Unmounted = 'unmounted',
   Prepared = 'prepared',
@@ -337,8 +343,26 @@ export const Catalog: FC<CatalogProps> = ({
     }
   }, [favorites.length, isFavoritesRendered]);
 
+  /*
+   * The strip skips its entrance only when it takes over from the favorites
+   * placeholder, which already holds its height. A first favorite starred
+   * later still animates in, matching the exit collapse.
+   */
+  const [isFavoritesSkeletonHandoff, setIsFavoritesSkeletonHandoff] =
+    useState(false);
+  const [wasFavoritesPlaceholder, setWasFavoritesPlaceholder] = useState(
+    favoritesLoading.showPlaceholder,
+  );
+  if (wasFavoritesPlaceholder !== favoritesLoading.showPlaceholder) {
+    setWasFavoritesPlaceholder(favoritesLoading.showPlaceholder);
+    setIsFavoritesSkeletonHandoff(
+      wasFavoritesPlaceholder && favorites.length > 0,
+    );
+  }
+
   const handleFavoritesExitComplete = useCallback(() => {
     setIsFavoritesRendered(false);
+    setIsFavoritesSkeletonHandoff(false);
   }, []);
 
   const isFavoritesLeaving = isFavoritesRendered && favorites.length === 0;
@@ -729,8 +753,12 @@ export const Catalog: FC<CatalogProps> = ({
       ? { ...createButtonProps, ...tabCreateButton }
       : undefined;
 
+  /* Nothing is known yet: counts would read `0` and the tab row would be inserted on reveal. */
+  const isInitialBrowseLoad =
+    browseLoading.showPlaceholder && filteredItems.length === 0;
+
   const toolbarProps: ToolbarProps = {
-    totalCount: folderFiltered.length,
+    totalCount: isInitialBrowseLoad ? undefined : folderFiltered.length,
     viewMode,
     onViewModeChange: handleViewModeChange,
     onViewModeIntent: handleViewModeIntent,
@@ -852,7 +880,7 @@ export const Catalog: FC<CatalogProps> = ({
                 onToggleFavorite={onToggleFavorite}
                 isFavoriteVisible={isFavoriteVisible}
                 onItemClick={onCardClick ?? handleOpenDetails}
-                isEnterAnimationEnabled={false}
+                isEnterAnimationEnabled={!isFavoritesSkeletonHandoff}
                 isLeaving={isFavoritesLeaving}
                 onExitComplete={handleFavoritesExitComplete}
                 selectedItemId={selectedItemId}
@@ -899,14 +927,36 @@ export const Catalog: FC<CatalogProps> = ({
                 id: tab.id,
                 label:
                   typeof tab.label === 'string' ? tab.label : String(tab.label),
-                count: folderFiltered.filter((item) =>
-                  getCatalogItemTabs(item).includes(
-                    tab.id as CatalogEntityType,
-                  ),
-                ).length,
+                count: isInitialBrowseLoad
+                  ? undefined
+                  : folderFiltered.filter((item) =>
+                      getCatalogItemTabs(item).includes(
+                        tab.id as CatalogEntityType,
+                      ),
+                    ).length,
               }))}
               activeTabId={activeTab}
               onTabChange={handleActiveTabChange}
+            />
+          </div>
+        )}
+        {/* The tabs are built from the items, so on the first load an invisible
+            row holds their height and the skeleton does not shift down on reveal. */}
+        {tabs.length <= 1 && isInitialBrowseLoad && (
+          <div
+            aria-hidden
+            inert
+            className="invisible mx-4 shrink-0 desktop:mx-8"
+          >
+            <Tabs
+              tabs={[
+                {
+                  id: TAB_ROW_PLACEHOLDER_ID,
+                  label: TAB_ROW_PLACEHOLDER_LABEL,
+                },
+              ]}
+              activeTabId={TAB_ROW_PLACEHOLDER_ID}
+              onTabChange={ignoreTabChange}
             />
           </div>
         )}
@@ -1023,7 +1073,7 @@ export const Catalog: FC<CatalogProps> = ({
           item={detailsPanelItem}
           isOpen={isDetailsOpen}
           isStarred={isSelectedItemStarred}
-          isDetailsLoading={isDetailsLoading}
+          isDetailsLoading={isDetailsLoading && fetchedDetails == null}
           isReadonly={isReadonly}
           onClose={handleCloseDetails}
           onToggleFavorite={onToggleFavorite}

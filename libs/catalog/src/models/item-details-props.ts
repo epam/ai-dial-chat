@@ -538,8 +538,9 @@ export interface DetailsPanelProps {
   /** Initial starred state for the item. Default: `false`. */
   isStarred?: boolean;
   /**
-   * When `true`, a fetch for structured detail tabs (Overview/Pricing/API/Tools)
-   * is pending; the panel shows a small loading indicator next to the tab row.
+   * When `true`, the first fetch of the fetched tabs (Overview/Pricing/Limits/API/Tools,
+   * and Content without cached instructions) is pending, and their body shows a skeleton.
+   * Leave it `false` while re-fetching details the panel already shows, so they stay readable.
    */
   isDetailsLoading?: boolean;
   /** Called when the panel should close (close button or backdrop click). */

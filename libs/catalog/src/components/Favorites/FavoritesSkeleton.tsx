@@ -23,7 +23,7 @@ export interface FavoritesSkeletonProps {
   title?: string;
   /** Text announced while the placeholders are shown; omitted when the host announces loading. */
   loadingLabel?: string;
-  /** Timing class applied to the placeholder cards, leaving the heading visible. */
+  /** Timing class applied to the whole section, heading included, so nothing is drawn during the skeleton delay. */
   className?: string;
   /** Typography class for the heading. Default: `'dial-body-semi-text'`. */
   titleClassName?: string;
@@ -41,7 +41,12 @@ export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
   const count = isRow ? ROW_SKELETON_COUNT : favColumns;
 
   return (
-    <section className="flex shrink-0 flex-col gap-4 pt-2 pb-2">
+    <section
+      className={mergeClasses(
+        'flex shrink-0 flex-col gap-4 pt-2 pb-2',
+        className,
+      )}
+    >
       <ItemHeader
         title={title}
         titleClassName={mergeClasses(titleClassName, styles.titleText)}
@@ -52,7 +57,6 @@ export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
           isRow
             ? 'auto-cols-[328px] grid-flow-col gap-2 overflow-hidden'
             : 'gap-5',
-          className,
         )}
         style={{
           gridTemplateColumns: isRow

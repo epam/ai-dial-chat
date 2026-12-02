@@ -12,7 +12,7 @@ const SKELETON_ROW_COUNT = 4;
 
 /** Props for DeploymentListSkeleton. */
 export interface DeploymentListSkeletonProps {
-  /** Text announced while the rows are shown. Default: 'Loading…'. */
+  /** Text announced while the rows are shown; pass it only once the skeleton is visible, and omit it when the host announces loading. */
   loadingLabel?: string;
   /** Additional classes merged over the wrapper's defaults. */
   className?: string;
@@ -20,7 +20,7 @@ export interface DeploymentListSkeletonProps {
 
 /** Placeholder icon, name and version rows for the model/agent picker list while its data or code loads. */
 export const DeploymentListSkeleton: FC<DeploymentListSkeletonProps> = ({
-  loadingLabel = 'Loading…',
+  loadingLabel,
   className,
 }) => (
   <SkeletonShimmer

@@ -46,7 +46,7 @@ export interface CardGridProps {
   activeTab?: CatalogEntityType;
   /** Called when a card body is clicked. */
   onItemClick?: (item: CatalogItem) => void;
-  /** When true, renders skeleton placeholder cards instead of actual content. */
+  /** When true, renders skeleton placeholder cards instead of actual content. Pass it (`false` included) for the grid to announce loading; leave it unset when the host owns the loading state. */
   isLoading?: boolean;
   /** ID of an item to visually mark as selected (border, tint, and checkmark). */
   selectedItemId?: string;
