@@ -18,14 +18,14 @@ The endpoint:
 - SHALL return `200 OK` with a `UserBudgetsResponseDto` body on success
 - MUST NOT cache the response server-side, and MUST set `Cache-Control: private, no-store` on the HTTP response (spend is real-time and per user)
 - MUST forward DIAL Core's values as received: it MUST NOT filter, re-order, merge, de-duplicate, derive or default any field, and MUST NOT parse or reformat `resetsAt` (the string is passed through unchanged). Numbers pass through JSON parsing, so a window `total` of DIAL Core's `Long.MAX_VALUE` arrives as `9223372036854776000`; consumers SHALL treat a `total` at or above `2^53` as unlimited and SHALL NOT compare for equality with `9223372036854775807`
-- MUST NOT consult `SPENDING_LIMITS_MODE`; DIAL Core with spending limits off already answers an empty `budgets` list and `defaultBudget` absent
+- MUST NOT consult `SPENDING_LIMITS_MODE`; DIAL Core with spending limits off already answers an empty `budgets` list and no default
 - SHALL map upstream errors through the shared DIAL Core mapper: `401`, `502` and `503` as for the other `user` routes, with upstream message text withheld for `401`
 - Controller handler name / OpenAPI operationId: **`getUserBudgets`** → generated client method `getUserBudgets()` on the same generated API class as `getUserLimits`; frontend callers use the normal (non-`Raw`) method
 
 The response carries these fields, all forwarded from DIAL Core:
 
 - `autoBudgetSelection`, `budgetMandatory`: booleans mirroring DIAL Core's spending-limits settings
-- `defaultBudget`: the `budget` of the caller's default, absent when none is held in any returned budget
+- `defaultBudget`: the `budget` of the caller's default; DIAL Core sends an explicit `null` when none is held in any returned budget, and the BFF forwards the `null` (consumers test `== null`, not `=== undefined`)
 - `budgets[]`: one entry per budget instance the caller holds, ordered by DIAL Core (cost object, then priority, then id). Each entry has `budget` (the exact `X-DIAL-BUDGET` value, `<costObject>/<id>`), `costObject`, `displayName`, `default`, `packages`, `per`, and either `windows` or `slices` (never both), plus `caps[]`
 - `caps[]` entries have `cap`, `displayName`, `attached` (the cap hangs on the budget of the entry rather than on the cost object), `packages`, `per`, and `windows` or `slices`
 - `windows` is `{ day, month }`; a `slices[]` entry is `{ slice, windows }`; each window is `{ total, used, resetsAt? }` typed as `LimitStatsDto`. A `total` at or above `2^53` (`9007199254740992`) is the unlimited sentinel (DIAL Core's `Long.MAX_VALUE`) and SHALL be documented as such in the DTO descriptions
@@ -94,7 +94,7 @@ The response carries these fields, all forwarded from DIAL Core:
 #### Scenario: Spending limits are off in DIAL Core
 
 - **WHEN** DIAL Core answers `{ "autoBudgetSelection": false, "budgetMandatory": false, "budgets": [] }`
-- **THEN** the BFF returns `200` with exactly that body, whatever `SPENDING_LIMITS_MODE` is set to
+- **THEN** the BFF returns `200` with that body unchanged, whatever `SPENDING_LIMITS_MODE` is set to
 
 #### Scenario: Values are not rewritten
 
@@ -115,14 +115,14 @@ The endpoint:
 - MUST require a valid BFF session cookie and, as a state-changing request, the same CSRF protection as the other `PUT` routes
 - MUST accept the JSON body `{ "budget": "<costObject>/<id>" }` to set the default, or `{ "budget": null }` to clear it, validated before any upstream call: `budget` SHALL be present, SHALL be `null` or a string of 1 to 256 characters without control or surrogate characters (the repository's shared display-name rule), and unknown body properties SHALL be rejected; a violation SHALL return `400`
 - MUST proxy to `PUT <DIAL_CORE_URL>/v1/user/budgets/default` through the SDK method `putUserDefaultBudget({ headers, body })` with the session access token, forwarding the budget string without rewriting it
-- SHALL return `200 OK` with a `DefaultBudgetResponseDto` body `{ "budget": "<id>" }`, or `{}` when the default is cleared or none is set
+- SHALL return `200 OK` with a `DefaultBudgetResponseDto` body `{ "budget": "<id>" }`, or `{ "budget": null }` when the default is cleared or none is set (DIAL Core answers an explicit `null`, forwarded as received)
 - MUST pass DIAL Core's `400` ("You hold no budget <id>") through with its message, since the text is about the caller's own request; MUST withhold upstream text for `401` and `403`
 - MUST NOT cache and MUST set `Cache-Control: private, no-store`
 - Controller handler name / OpenAPI operationId: **`putUserDefaultBudget`** → generated client method `putUserDefaultBudget({ updateDefaultBudgetRequestDto })`; request DTO `UpdateDefaultBudgetRequestDto`, response DTO `DefaultBudgetResponseDto`; frontend callers use the normal (non-`Raw`) method
 
 There SHALL be no BFF route for `GET /v1/user/budgets/default`: its only field is already `defaultBudget` in the discovery response.
 
-**Example request** `PUT /api/v1/user/budgets/default` with body `{ "budget": "ORG/research" }` → `200 { "budget": "ORG/research" }`. With body `{ "budget": null }` → `200 {}`.
+**Example request** `PUT /api/v1/user/budgets/default` with body `{ "budget": "ORG/research" }` → `200 { "budget": "ORG/research" }`. With body `{ "budget": null }` → `200 { "budget": null }`.
 
 #### Scenario: Set the default
 
@@ -132,7 +132,7 @@ There SHALL be no BFF route for `GET /v1/user/budgets/default`: its only field i
 #### Scenario: Clear the default
 
 - **WHEN** a signed-in user sends `{ "budget": null }`
-- **THEN** the BFF calls DIAL Core with a null budget and returns `200` with `{}`
+- **THEN** the BFF calls DIAL Core with a null budget and returns `200` with DIAL Core's body `{ "budget": null }`
 
 #### Scenario: Budget the user does not hold
 
@@ -156,7 +156,7 @@ There SHALL be no BFF route for `GET /v1/user/budgets/default`: its only field i
 
 ### Requirement: Budgets API contract artifacts
 
-The OpenAPI document and the generated `@epam/ai-dial-chat-api-client` SHALL be regenerated in the same change as the endpoints, so `getUserBudgets` and `putUserDefaultBudget` exist as typed methods and the document passes `npm run openapi:check`. Every success response SHALL declare a response DTO, every status the endpoints return SHALL be declared with `@ApiResponse`, and every DTO field SHALL carry `@ApiProperty` or `@ApiPropertyOptional` metadata. `UpdateDefaultBudgetRequestDto.budget` SHALL be declared nullable, so the generated client types it `string | null` and accepts `null` to clear. Frontend wrappers, hooks and mappers over these methods are left to the change that adds the budget UI, and hand-authored libraries SHALL NOT call these routes or import the generated client for them.
+The OpenAPI document and the generated `@epam/ai-dial-chat-api-client` SHALL be regenerated in the same change as the endpoints, so `getUserBudgets` and `putUserDefaultBudget` exist as typed methods and the document passes `npm run openapi:check`. Every success response SHALL declare a response DTO, every status the endpoints return SHALL be declared with `@ApiResponse`, and every DTO field SHALL carry `@ApiProperty` or `@ApiPropertyOptional` metadata. `UpdateDefaultBudgetRequestDto.budget`, `DefaultBudgetResponseDto.budget` and `UserBudgetsResponseDto.defaultBudget` SHALL be declared nullable, so the generated client types them `string | null` and accepts `null` to clear. Frontend wrappers, hooks and mappers over these methods are left to the change that adds the budget UI, and hand-authored libraries SHALL NOT call these routes or import the generated client for them.
 
 The routes SHALL NOT be gated behind `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`, SHALL add no cache and no new telemetry beyond the global request metrics, and SHALL introduce no user-visible string, so there is no i18n key and no RTL impact.
 

@@ -163,11 +163,11 @@ describe('UserBudgetsController (integration)', () => {
     });
 
     it('clears the default with null', async () => {
-      service.putDefaultBudget.mockResolvedValue({});
+      service.putDefaultBudget.mockResolvedValue({ budget: null });
 
       const res = await put({ budget: null }).expect(200);
 
-      expect(res.body).toEqual({});
+      expect(res.body).toEqual({ budget: null });
       expect(service.putDefaultBudget).toHaveBeenCalledWith(TEST_USER.at, null);
     });
 

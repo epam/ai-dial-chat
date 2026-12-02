@@ -16422,8 +16422,9 @@
           },
           "defaultBudget": {
             "type": "string",
+            "nullable": true,
             "example": "ORG/team-a",
-            "description": "The `budget` of the caller's default; absent when none of the returned budgets is the default."
+            "description": "The `budget` of the caller's default; DIAL Core sends `null` when none of the returned budgets is the default."
           },
           "budgets": {
             "description": "Every budget instance the caller holds, in the order DIAL Core returns them (cost object, then priority, then id). Empty when spending limits are off.",
@@ -16452,8 +16453,9 @@
         "properties": {
           "budget": {
             "type": "string",
+            "nullable": true,
             "example": "ORG/research",
-            "description": "The caller's default budget as DIAL Core reports it; absent when the default was cleared or none is set."
+            "description": "The caller's default budget as DIAL Core reports it; DIAL Core sends `null` when the default was cleared or none is set."
           }
         }
       },

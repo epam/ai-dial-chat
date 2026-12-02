@@ -4207,11 +4207,11 @@ export interface CustomVisualizerDto {
  */
 export interface DefaultBudgetResponseDto {
   /**
-   * The caller's default budget as DIAL Core reports it; absent when the default was cleared or none is set.
+   * The caller's default budget as DIAL Core reports it; DIAL Core sends `null` when the default was cleared or none is set.
    * @type {string}
    * @memberof DefaultBudgetResponseDto
    */
-  budget?: string;
+  budget?: string | null;
 }
 /**
  *
@@ -11994,11 +11994,11 @@ export interface UserBudgetsResponseDto {
    */
   budgetMandatory: boolean;
   /**
-   * The `budget` of the caller's default; absent when none of the returned budgets is the default.
+   * The `budget` of the caller's default; DIAL Core sends `null` when none of the returned budgets is the default.
    * @type {string}
    * @memberof UserBudgetsResponseDto
    */
-  defaultBudget?: string;
+  defaultBudget?: string | null;
   /**
    * Every budget instance the caller holds, in the order DIAL Core returns them (cost object, then priority, then id). Empty when spending limits are off.
    * @type {Array<UserBudgetDto>}

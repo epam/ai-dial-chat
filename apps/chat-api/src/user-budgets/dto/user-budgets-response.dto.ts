@@ -146,11 +146,13 @@ export class UserBudgetsResponseDto {
   budgetMandatory!: boolean;
 
   @ApiPropertyOptional({
+    type: String,
+    nullable: true,
     example: 'ORG/team-a',
     description:
-      "The `budget` of the caller's default; absent when none of the returned budgets is the default.",
+      "The `budget` of the caller's default; DIAL Core sends `null` when none of the returned budgets is the default.",
   })
-  defaultBudget?: string;
+  defaultBudget?: string | null;
 
   @ApiProperty({
     type: () => [UserBudgetDto],

@@ -69,6 +69,15 @@ describe('UserBudgetsService', () => {
       expect(result.budgets[0]).not.toHaveProperty('displayName');
     });
 
+    it('keeps a null defaultBudget as Core sends it', async () => {
+      const body = { ...CORE_BODY, defaultBudget: null };
+      sdkClient.getUserBudgets.mockResolvedValue(okResponse(body));
+
+      const result = await service.getUserBudgets(TOKEN);
+
+      expect(result.defaultBudget).toBeNull();
+    });
+
     it('sends the session token as the bearer', async () => {
       sdkClient.getUserBudgets.mockResolvedValue(okResponse(CORE_BODY));
 
@@ -125,12 +134,14 @@ describe('UserBudgetsService', () => {
       });
     });
 
-    it('sends an explicit null upstream, not {}, and returns {}', async () => {
-      sdkClient.putUserDefaultBudget.mockResolvedValue(okResponse({}));
+    it('sends an explicit null upstream, not {}, and returns Core null body', async () => {
+      sdkClient.putUserDefaultBudget.mockResolvedValue(
+        okResponse({ budget: null }),
+      );
 
       const result = await service.putDefaultBudget(TOKEN, null);
 
-      expect(result).toEqual({});
+      expect(result).toEqual({ budget: null });
       const [{ body }] = sdkClient.putUserDefaultBudget.mock.calls[0];
       expect(body).toStrictEqual({ budget: null });
       expect(JSON.stringify(body)).toBe('{"budget":null}');
