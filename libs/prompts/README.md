@@ -30,7 +30,7 @@ import '@epam/ai-dial-prompts/styles.css';
 ## Peer Dependencies
 
 - `react` `^19.2.8`
-- `@epam/ai-dial-ui-kit` `^0.17.2`
+- `@epam/ai-dial-ui-kit` `^0.17.3`
 - `@epam/ai-dial-chat-shared` `*`
 
 ## Components
