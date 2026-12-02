@@ -60,10 +60,6 @@ export const buildRootedFolderTree = (
     };
   });
 
-/** Returns the combined-tree path keys of every root node. */
-export const getRootTokenKeys = (roots: FolderDestinationRoot[]): string[] =>
-  roots.map((root) => toRootToken(root.key));
-
 /** Returns the union of every root's `keys(root)`, translated to combined-tree path keys. */
 export const joinRootedKeys = (
   roots: FolderDestinationRoot[],

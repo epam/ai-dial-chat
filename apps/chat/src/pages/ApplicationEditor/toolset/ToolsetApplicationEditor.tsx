@@ -12,8 +12,8 @@ import {
   createToolsetSaveAdapter,
   getApiErrorDetails,
   parseResourceFolderPath,
+  resolveToolsetCredentialsLevel,
   ToolsetAuthTypes,
-  ToolsetCredentialsLevel,
   WithLogin,
   type ResourceSaveAdapter,
   type ResourceSaveResult,
@@ -50,7 +50,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import RouteFallback from '../../../components/RouteFallback/RouteFallback';
-import { ToolsetEditorQuery } from '../../../constants/toolsets';
 import {
   ApiI18nKeys,
   AuthI18nKeys,
@@ -83,6 +82,7 @@ import {
   updateToolset,
 } from '../../../server-api/toolsets';
 import { CatalogCreationDecision } from '../../../types/catalog-creation';
+import { EditorQuery } from '../../../types/editor-query';
 import {
   EntityOperation,
   NotifiableEntity,
@@ -93,6 +93,7 @@ import {
   getLocaleDisplayName,
 } from '../../../utils/locale';
 import {
+  buildPostSaveLoginBody,
   extractToolsetApiErrorMessage,
   fetchToolsetAuthSettings,
   formToToolsetBody,
@@ -139,7 +140,7 @@ const ToolsetApplicationEditor: FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const routeToolsetId = searchParams.get(ToolsetEditorQuery.Id) ?? '';
+  const routeToolsetId = searchParams.get(EditorQuery.Id) ?? '';
   const isEditMode = Boolean(routeToolsetId);
   /* The page boundary gates opening the create form; this re-check blocks a
    * create whose permission was lost while the form was open. */
@@ -166,7 +167,7 @@ const ToolsetApplicationEditor: FC = () => {
         setIsLoading(true);
         try {
           const dto = await getToolset(routeToolsetId);
-          const loadedForm = toolsetDtoToForm(dto);
+          const loadedForm = toolsetDtoToForm(dto, routeToolsetId);
           if (!cancelled) {
             setInitialForm(loadedForm);
             setIsOwnToolset(dto.isMy === true);
@@ -341,15 +342,7 @@ const ToolsetApplicationEditor: FC = () => {
         auth.authenticationType === ToolsetAuthTypes.ApiKey &&
         auth.withLogin === WithLogin.WithLogin
       ) {
-        const body: ToolsetLoginBodyDto = {
-          url: toolsetId,
-          credentialsLevel:
-            ToolsetCredentialsLevel.User as ToolsetLoginBodyDto['credentialsLevel'],
-          authenticationType:
-            ToolsetAuthTypes.ApiKey as ToolsetLoginBodyDto['authenticationType'],
-          apiKey: auth.apiKey?.trim(),
-        };
-        await loginToolset(toolsetId, body);
+        await loginToolset(toolsetId, buildPostSaveLoginBody(toolsetId, auth));
       }
     },
     [],
@@ -580,6 +573,7 @@ const ToolsetApplicationEditor: FC = () => {
         toolsetId={routeToolsetId}
         onPersist={handlePersist}
         onPostSaveLogin={handlePostSaveLogin}
+        resolveCredentialsLevel={resolveToolsetCredentialsLevel}
         onToolsetsChanged={refetchToolsets}
         onSaveSuccess={handleSaveSuccess}
         onSaveComplete={handleSaveComplete}

@@ -16,6 +16,12 @@
   "include": ["src/**/*.ts", "src/**/*.tsx"],
   "references": [
     {
+      "path": "../chat-api-client/tsconfig.lib.json"
+    },
+    {
+      "path": "../usage-dashboard/tsconfig.lib.json"
+    },
+    {
       "path": "../source-panel/tsconfig.lib.json"
     },
     {
@@ -25,13 +31,10 @@
       "path": "../share/tsconfig.lib.json"
     },
     {
-      "path": "../usage-dashboard/tsconfig.lib.json"
+      "path": "../settings-panel/tsconfig.lib.json"
     },
     {
       "path": "../scheduled-tasks/tsconfig.lib.json"
-    },
-    {
-      "path": "../projects/tsconfig.lib.json"
     },
     {
       "path": "../quotations/tsconfig.lib.json"
@@ -40,13 +43,19 @@
       "path": "../publish-panel/tsconfig.lib.json"
     },
     {
+      "path": "../projects/tsconfig.lib.json"
+    },
+    {
+      "path": "../mcp-apps/tsconfig.lib.json"
+    },
+    {
+      "path": "../conversation-input/tsconfig.lib.json"
+    },
+    {
       "path": "../chat-shared/tsconfig.lib.json"
     },
     {
       "path": "../chat-overlay/tsconfig.lib.json"
-    },
-    {
-      "path": "../chat-api-client/tsconfig.lib.json"
     },
     {
       "path": "../catalog/tsconfig.lib.json"
@@ -56,12 +65,6 @@
     },
     {
       "path": "../attachment-canvas/tsconfig.lib.json"
-    },
-    {
-      "path": "../mcp-apps/tsconfig.lib.json"
-    },
-    {
-      "path": "../conversation-input/tsconfig.lib.json"
     }
   ],
   "exclude": [

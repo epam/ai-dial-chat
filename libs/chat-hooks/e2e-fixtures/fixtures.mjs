@@ -325,6 +325,7 @@ export const ALL_OPTIONAL_PEERS = [
   '@epam/ai-dial-quotations',
   '@epam/ai-dial-react-file-manager',
   '@epam/ai-dial-scheduled-tasks',
+  '@epam/ai-dial-settings-panel',
   '@epam/ai-dial-share',
   '@epam/ai-dial-skill-editor',
   '@epam/ai-dial-source-panel',

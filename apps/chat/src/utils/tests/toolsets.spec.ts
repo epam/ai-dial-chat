@@ -1,7 +1,9 @@
 import type { DialToolsetDto } from '@epam/ai-dial-chat-api-client';
 import { ResponseError } from '@epam/ai-dial-chat-api-client';
 import {
+  ToolsetAuthStatus,
   ToolsetAuthTypes,
+  ToolsetCredentialsLevel,
   ToolsetOAuthBatchWindowPhase,
   ToolsetOAuthFailureReason,
   WithLogin,
@@ -12,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToolsetSigninI18nKeys } from '../../constants/translation-keys';
 import * as toolsetsApi from '../../server-api/toolsets';
 import {
+  buildPostSaveLoginBody,
   extractToolsetApiErrorMessage,
   fetchToolsetAuthSettings,
   formToToolsetBody,
@@ -274,17 +277,20 @@ describe('formToToolsetBody', () => {
 
 describe('toolsetDtoToForm', () => {
   it('carries the saved client secret hint into the auth form state', () => {
-    const form = toolsetDtoToForm({
-      id: 'toolsets/b/hinted__1.0.0',
-      toolset: 'toolsets/b/hinted__1.0.0',
-      endpoint: 'https://my-toolset.example.com/mcp',
-      authSettings: {
-        authenticationType: 'OAUTH',
-        dynamicallyRegistered: false,
-        clientId: 'client',
-        clientSecretHint: 'd4c6',
+    const form = toolsetDtoToForm(
+      {
+        id: 'toolsets/b/hinted__1.0.0',
+        toolset: 'toolsets/b/hinted__1.0.0',
+        endpoint: 'https://my-toolset.example.com/mcp',
+        authSettings: {
+          authenticationType: 'OAUTH',
+          dynamicallyRegistered: false,
+          clientId: 'client',
+          clientSecretHint: 'd4c6',
+        },
       },
-    });
+      'toolsets/b/hinted__1.0.0',
+    );
 
     expect(form.auth.clientSecretHint).toBe('d4c6');
     expect(form.auth.clientSecret).toBeUndefined();
@@ -312,10 +318,10 @@ describe('toolsetDtoToForm', () => {
         codeChallenge: 'challenge-value',
         codeChallengeMethod: 'S256',
         resource: 'https://mcp.example.com/mcp',
-        userLevelAuthStatus: 'SIGNED_IN',
+        globalAuthStatus: ToolsetAuthStatus.SignedIn,
       },
     };
-    const form = toolsetDtoToForm(dto);
+    const form = toolsetDtoToForm(dto, dto.toolset);
     expect(form).toMatchObject({
       name: 'My toolset',
       version: '1.2.3',
@@ -348,7 +354,7 @@ describe('toolsetDtoToForm', () => {
       authSettings: { authenticationType: 'NONE' },
     };
 
-    const form = toolsetDtoToForm(dto);
+    const form = toolsetDtoToForm(dto, dto.toolset);
 
     expect(form.name).toBe('My toolset');
     expect(form.description).toBe('A description');
@@ -371,7 +377,7 @@ describe('toolsetDtoToForm', () => {
       authSettings: { authenticationType: 'NONE' },
     };
 
-    const form = toolsetDtoToForm(dto);
+    const form = toolsetDtoToForm(dto, dto.toolset);
 
     expect(form.otherLocales).toEqual([]);
   });
@@ -391,7 +397,7 @@ describe('toolsetDtoToForm', () => {
       },
     };
 
-    const form = toolsetDtoToForm(dto);
+    const form = toolsetDtoToForm(dto, dto.toolset);
 
     expect(form.auth.withLogin).toBe(WithLogin.WithLogin);
     expect(form.auth.clientId).toBe('dynamically-registered-client');
@@ -411,7 +417,7 @@ describe('toolsetDtoToForm', () => {
       },
     };
 
-    const form = toolsetDtoToForm(dto);
+    const form = toolsetDtoToForm(dto, dto.toolset);
 
     expect(form.endpoint).toBe('https://my-toolset.example.com/mcp');
     expect(form.auth.authorizationEndpoint).toBe(
@@ -432,7 +438,7 @@ describe('toolsetDtoToForm', () => {
       },
     };
 
-    const form = toolsetDtoToForm(dto);
+    const form = toolsetDtoToForm(dto, dto.toolset);
 
     expect(form.auth.authenticationType).toBe(ToolsetAuthTypes.ApiKey);
     expect(form.auth.withLogin).toBe(WithLogin.WithLogin);
@@ -440,22 +446,55 @@ describe('toolsetDtoToForm', () => {
     expect(form.auth.apiKey).toBeUndefined();
   });
 
-  it('does not mark the form as logged in when only the global auth status is signed in', () => {
-    const dto: DialToolsetDto = {
-      id: 'toolsets/b/My%20toolset__0.0.1',
-      toolset: 'toolsets/b/My%20toolset__0.0.1',
+  describe('isLoggedIn', () => {
+    const PRIVATE_ID = 'toolsets/b/My%20toolset__0.0.1';
+    const PUBLIC_ID = 'toolsets/public/My%20toolset__0.0.1';
+    const toolsetWith = (
+      id: string,
+      authSettings: Partial<NonNullable<DialToolsetDto['authSettings']>>,
+    ): DialToolsetDto => ({
+      id,
+      toolset: id,
       displayName: 'My toolset',
       endpoint: 'https://my-toolset.example.com/mcp',
       authSettings: {
         authenticationType: 'OAUTH',
         clientId: 'client',
-        globalAuthStatus: 'SIGNED_IN',
+        ...authSettings,
       },
-    };
+    });
 
-    const form = toolsetDtoToForm(dto);
+    it('marks a private toolset signed in at the global level as logged in', () => {
+      const dto = toolsetWith(PRIVATE_ID, {
+        globalAuthStatus: ToolsetAuthStatus.SignedIn,
+      });
 
-    expect(form.auth.isLoggedIn).toBe(false);
+      expect(toolsetDtoToForm(dto, PRIVATE_ID).auth.isLoggedIn).toBe(true);
+    });
+
+    it('does not mark a private toolset signed in only at the user level as logged in', () => {
+      const dto = toolsetWith(PRIVATE_ID, {
+        userLevelAuthStatus: ToolsetAuthStatus.SignedIn,
+      });
+
+      expect(toolsetDtoToForm(dto, PRIVATE_ID).auth.isLoggedIn).toBe(false);
+    });
+
+    it('does not mark a public toolset signed in only at the global level as logged in', () => {
+      const dto = toolsetWith(PUBLIC_ID, {
+        globalAuthStatus: ToolsetAuthStatus.SignedIn,
+      });
+
+      expect(toolsetDtoToForm(dto, PUBLIC_ID).auth.isLoggedIn).toBe(false);
+    });
+
+    it('marks a public toolset signed in at the user level as logged in', () => {
+      const dto = toolsetWith(PUBLIC_ID, {
+        userLevelAuthStatus: ToolsetAuthStatus.SignedIn,
+      });
+
+      expect(toolsetDtoToForm(dto, PUBLIC_ID).auth.isLoggedIn).toBe(true);
+    });
   });
 
   it('defaults to NONE auth and HTTP transport when fields are absent', () => {
@@ -463,7 +502,7 @@ describe('toolsetDtoToForm', () => {
       id: 'toolsets/b/x__0.0.1',
       toolset: 'toolsets/b/x__0.0.1',
     };
-    const form = toolsetDtoToForm(dto);
+    const form = toolsetDtoToForm(dto, dto.toolset);
     expect(form.protocol).toBe(ToolsetTransportType.Http);
     expect(form.auth.authenticationType).toBe(ToolsetAuthTypes.None);
     expect(form.auth.isLoggedIn).toBe(false);
@@ -495,11 +534,26 @@ describe('fetchToolsetAuthSettings', () => {
     expect(toolsetsApi.getToolset).toHaveBeenCalledWith(
       'toolsets/b/newly-created',
     );
-    expect(auth).toEqual(toolsetDtoToForm(dto).auth);
+    expect(auth).toEqual(toolsetDtoToForm(dto, dto.toolset).auth);
     expect(auth.clientId).toBe('dcr-client-id');
     expect(auth.authorizationEndpoint).toBe(
       'https://auth.example.com/authorize',
     );
+  });
+
+  it('reads the login status at the level the toolset id resolves to', async () => {
+    vi.mocked(toolsetsApi.getToolset).mockResolvedValue({
+      id: 'toolsets/b/newly-created',
+      toolset: 'toolsets/b/newly-created',
+      authSettings: {
+        authenticationType: 'OAUTH',
+        globalAuthStatus: ToolsetAuthStatus.SignedIn,
+      },
+    });
+
+    const auth = await fetchToolsetAuthSettings('toolsets/b/newly-created');
+
+    expect(auth.isLoggedIn).toBe(true);
   });
 
   it('propagates a fetch failure to the caller', async () => {
@@ -508,6 +562,44 @@ describe('fetchToolsetAuthSettings', () => {
     await expect(
       fetchToolsetAuthSettings('toolsets/b/newly-created'),
     ).rejects.toThrow('fail');
+  });
+});
+
+describe('buildPostSaveLoginBody', () => {
+  const apiKeyAuth = (): ToolsetFormData['auth'] => ({
+    authenticationType: ToolsetAuthTypes.ApiKey,
+    withLogin: WithLogin.WithLogin,
+    isLoggedIn: false,
+    keyHeader: 'X-API-Key',
+    apiKey: '  secret  ',
+  });
+
+  it('logs in at the global level for a private toolset and trims the key', () => {
+    expect(
+      buildPostSaveLoginBody('toolsets/b/my__1.0.0', apiKeyAuth()),
+    ).toEqual({
+      url: 'toolsets/b/my__1.0.0',
+      credentialsLevel: ToolsetCredentialsLevel.Global,
+      authenticationType: ToolsetAuthTypes.ApiKey,
+      apiKey: 'secret',
+    });
+  });
+
+  it('logs in at the user level for a toolset in the public bucket', () => {
+    expect(
+      buildPostSaveLoginBody('toolsets/public/my__1.0.0', apiKeyAuth()),
+    ).toMatchObject({ credentialsLevel: ToolsetCredentialsLevel.User });
+  });
+
+  it.each([
+    ['an id with a space', 'toolsets/b/My toolset__1.0.0'],
+    ['the same id with %20', 'toolsets/b/My%20toolset__1.0.0'],
+    ['an id outside the toolsets prefix', 'applications/b/my__1.0.0'],
+  ])('logs in at the global level for %s', (_name, toolsetId) => {
+    expect(buildPostSaveLoginBody(toolsetId, apiKeyAuth())).toMatchObject({
+      url: toolsetId,
+      credentialsLevel: ToolsetCredentialsLevel.Global,
+    });
   });
 });
 

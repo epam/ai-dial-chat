@@ -1,5 +1,6 @@
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { SendOnEnter } from '@epam/ai-dial-conversation-input';
+import { SETTINGS_SELECT_LIST_CLASS_NAME } from '@epam/ai-dial-settings-panel';
 import { NoDataContent, Select, Spinner, Switch } from '@epam/ai-dial-ui-kit';
 import { memo, useId, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,14 +19,6 @@ import { useThemeOptions } from '../../../hooks/theme/useThemeOptions';
 import { useUiFeature } from '../../../hooks/useUiFeature';
 import { UserConfigStatus } from '../../../types/user-config-status';
 import DefaultAgentSelect from '../DefaultAgentSelect/DefaultAgentSelect';
-
-/*
- * Kit 0.16.1 draws the option list with `shadow-md` only, which fades into the
- * light settings panel, so the next field's border reads as sticking out from
- * under the open list. A hairline border keeps the list's edge visible until
- * the kit's overlay surface carries one itself; drop this then.
- */
-const SELECT_LIST_CLASS_NAME = 'border border-tertiary';
 
 interface Props {
   theme: string;
@@ -167,7 +160,7 @@ const PreferencesFields: FC<Props> = ({
       {!isResolvingRows && isThemeRowShown && (
         <Select
           labelProps={{ label: t(SettingsI18nKeys.Theme) }}
-          listClassName={SELECT_LIST_CLASS_NAME}
+          listClassName={SETTINGS_SELECT_LIST_CLASS_NAME}
           options={themeOptions}
           value={theme}
           onChange={(next) => onThemeChange(next as string)}
@@ -176,7 +169,7 @@ const PreferencesFields: FC<Props> = ({
       {!isResolvingRows && isLanguageRowShown && (
         <Select
           labelProps={{ label: t(SettingsI18nKeys.Language) }}
-          listClassName={SELECT_LIST_CLASS_NAME}
+          listClassName={SETTINGS_SELECT_LIST_CLASS_NAME}
           options={languageOptions}
           value={selectedLanguage}
           onChange={(next) => onLanguageChange(next as string)}
@@ -185,7 +178,7 @@ const PreferencesFields: FC<Props> = ({
       {!isResolvingRows && isKeyboardRowShown && (
         <Select
           labelProps={{ label: t(SettingsI18nKeys.KeyboardShortcuts) }}
-          listClassName={SELECT_LIST_CLASS_NAME}
+          listClassName={SETTINGS_SELECT_LIST_CLASS_NAME}
           options={keyboardOptions}
           value={keyboard}
           onChange={(next) => onKeyboardChange(next as SendOnEnter)}

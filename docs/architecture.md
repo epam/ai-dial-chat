@@ -296,6 +296,12 @@ confirmation popup, rendering the service table itself through `ExtensionsSectio
 `@epam/ai-dial-settings-panel`), whose entry is withheld unless `scheduledTasksEnabled` is on, since
 the BFF domain behind it 403s otherwise.
 
+The Settings dialog (`components/SettingsModal/`) renders the same tabs through `SettingsDialog`
+and the Preferences column through `SettingsFieldGroup`, both from `@epam/ai-dial-settings-panel`;
+the Preferences draft and its Save/Cancel policy stay in the app. `ExtensionsTab` resolves its row
+with `resolveExtensionServiceRow` (`@epam/ai-dial-chat-hooks/offline-credentials`) and renders the
+action through `ExtensionServiceAction`, and shows the table's row skeleton while the gate checks.
+
 Each tab is a location. `ROUTES.SettingsTab` (`/settings/:tab`) is a single dynamic pattern rather
 than one route per tab, so adding a tab stays a config change; `app/settings-routes.tsx` registers
 it alongside the bare `ROUTES.Settings`, applying the `OverlayFeature.HideSettingsPage` gate to
@@ -1170,7 +1176,7 @@ Import direction is enforced by lint. Every Nx project carries exactly one `type
 - **Root-relative guards set `basePath`.** `nx lint` runs `eslint .` from each project folder, where a root block's `libs/*` or `apps/*` glob would match nothing. The blocks written that way (the raw `role="status"`/`"alert"` guard, the consumer-fixture guard and the two hooks/UI guards) set `basePath` to the workspace root. `tools/module-boundaries.spec.mjs` lints from a project folder to prove it.
 - **`chat-hooks` holds non-rendering code only** — hooks, functions, types and enums, never a component. `tools/module-boundaries.spec.mjs` fails if `libs/chat-hooks/src` gains a `.tsx` outside its tests.
 - **Guarded edges.** Two edges are allowed on purpose, each limited by a `no-restricted-imports` block:
-  - `type:hooks` → `type:ui`: `chat-hooks` adapts DIAL Core data into feature libs' props, so it may import their types, enums and pure functions (today from `catalog`, `skill-editor`, `scheduled-tasks`, `conversation-input`, `attachment-input`, `mcp-apps`, `publish-panel`, `usage-dashboard`, `projects`), never a `use*` hook. The list of `type:ui` packages is read from the Nx tags. The data-shape packages `chat-hooks` may depend on (`chat-shared`, `share`, `quotations`, `source-panel`, `attachment-canvas`) are outside this limit, so it may call `useAttachmentCanvas` and `useHtmlTagAnnotationGroups`.
+  - `type:hooks` → `type:ui`: `chat-hooks` adapts DIAL Core data into feature libs' props, so it may import their types, enums and pure functions (today from `catalog`, `skill-editor`, `scheduled-tasks`, `settings-panel`, `conversation-input`, `attachment-input`, `mcp-apps`, `publish-panel`, `usage-dashboard`, `projects`), never a `use*` hook. The list of `type:ui` packages is read from the Nx tags. The data-shape packages `chat-hooks` may depend on (`chat-shared`, `share`, `quotations`, `source-panel`, `attachment-canvas`) are outside this limit, so it may call `useAttachmentCanvas` and `useHtmlTagAnnotationGroups`.
   - `type:ui` → `type:hooks`: only `libs/toolset-editor` imports `chat-hooks` (`getApiErrorDetails` and the toolset-auth enums); any other feature lib importing it fails lint.
 - Feature libs also import each other (for example `catalog` → `publish-panel`, `skills` → `catalog`); that is allowed.
 
