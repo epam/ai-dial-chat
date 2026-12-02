@@ -53,9 +53,9 @@ import '@epam/ai-dial-skills/styles.css';
 ## Peer Dependencies
 
 - `react` `^19.2.8`
-- `@epam/ai-dial-ui-kit` `^0.17.0`
+- `@epam/ai-dial-ui-kit` `^0.17.2`
 - `@epam/ai-dial-chat-shared` `*`
-- `@epam/ai-dial-react-file-manager` `^0.5.3` — `SkillDetailsSidePanel`
+- `@epam/ai-dial-react-file-manager` `^0.5.4` — `SkillDetailsSidePanel`
   renders its `DialFoldersTree`
 
 ## Components
