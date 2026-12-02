@@ -12,10 +12,16 @@ export interface PublishPanelColors {
   summaryTitleText?: string;
   /** Section heading text color. Defaults to `--text-primary`. */
   headingText?: string;
-  /** Destination folder path text color. Defaults to `--text-secondary`. */
+  /** Destination placeholder text color, shown while no folder is selected. Defaults to `--text-secondary`. */
   destinationText?: string;
   /** Text color of the direct-write note. Defaults to `--text-secondary`. */
   directNoteText?: string;
+  /** Destination field background. Defaults to `--bg-layer-sunken`. */
+  destinationBackground?: string;
+  /** Destination field background on hover. Defaults to `--bg-control-accent-alpha`. */
+  destinationHoverBackground?: string;
+  /** Destination field background when the user cannot publish to the folder. Defaults to `--bg-error`. */
+  destinationInvalidBackground?: string;
 }
 
 /** Style overrides for the publish panel body and its nested components. */

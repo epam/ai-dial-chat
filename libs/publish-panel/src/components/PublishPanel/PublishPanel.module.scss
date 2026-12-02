@@ -13,3 +13,38 @@
 .directNote {
   color: var(--pp-direct-note-text, var(--text-secondary, #57647a));
 }
+
+.destinationField {
+  background: var(--pp-destination-bg, var(--bg-layer-sunken, #eaedf0));
+  color: var(--text-primary, #161b2d);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background: var(
+      --pp-destination-bg-hover,
+      var(--bg-control-accent-alpha, #5c8dea2e)
+    );
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--stroke-focus, #5c8dea);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+.destinationFieldInvalid {
+  background: var(--pp-destination-bg-invalid, var(--bg-error, #f3d6d8));
+}
+
+.destinationPlaceholderIcon {
+  color: var(--text-accent, #2764d9);
+}
+
+.destinationChevron {
+  color: var(--text-secondary, #57647a);
+}
