@@ -1976,9 +1976,9 @@ every item** whenever `onDownload` is supplied. Scope placement with
 
 `getDirectLink` resolves an item's stable direct link — for example a URL that
 opens a new chat with that agent selected. When it returns a string, the
-details header shows an icon-only "Copy link" button right after "Use in chat"
-that copies the link to the clipboard, swaps to a check mark and announces "Link
-copied" (or the failure) through an always-mounted `aria-live` region. The
+details header shows a "Copy link" button (label from
+`detailsTexts.copyLinkLabel`) right after "Use in chat" that copies the link to
+the clipboard, swaps its icon to a check mark and announces "Link copied" (or the failure) through an always-mounted `aria-live` region. The
 action does not mutate the item, so it stays in a read-only header too.
 
 Omitted, or returning `undefined` for an item, the button is not rendered. The

@@ -42,9 +42,9 @@ export interface CatalogMarkdownLabels {
 export interface ItemDetailsTexts {
   /** "Share" action button label. Default: `'Share'`. */
   shareLabel?: string;
-  /** Tooltip and accessible name of the icon-only "Copy link" header action. Default: `'Copy link'`. */
+  /** Label of the "Copy link" header button. Default: `'Copy link'`. */
   copyLinkLabel?: string;
-  /** Tooltip shown and status announced after the direct link has been copied. Default: `'Link copied'`. */
+  /** Status announced after the direct link has been copied. Default: `'Link copied'`. */
   linkCopiedLabel?: string;
   /** Status announced when copying the direct link fails. Default: `'Could not copy the link'`. */
   copyLinkFailedLabel?: string;
@@ -581,8 +581,8 @@ export interface DetailsPanelProps {
   isPrimaryActionVisible?: (item: CatalogItem) => boolean;
   /**
    * Resolves the item's stable direct link (for example, a URL that opens a new
-   * chat with the agent selected). When it returns a link, the header shows an
-   * icon-only "Copy link" action that copies it to the clipboard; omitted or
+   * chat with the agent selected). When it returns a link, the header shows a
+   * "Copy link" button that copies it to the clipboard; omitted or
    * returning `undefined`, the action is hidden.
    */
   getDirectLink?: (item: CatalogItem) => string | undefined;

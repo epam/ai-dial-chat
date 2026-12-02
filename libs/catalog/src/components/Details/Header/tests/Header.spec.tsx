@@ -237,13 +237,9 @@ vi.mock('../ShareButton/ShareButton', () => ({
   ),
 }));
 vi.mock('../HeaderCopyLinkButton', () => ({
-  HeaderCopyLinkButton: ({
-    link,
-    copyLabel,
-  }: {
-    link: string;
-    copyLabel: string;
-  }) => <button aria-label={copyLabel} title={link} />,
+  HeaderCopyLinkButton: ({ link, label }: { link: string; label: string }) => (
+    <button title={link}>{label}</button>
+  ),
 }));
 vi.mock('../CredentialsApiKeyOverlay/CredentialsApiKeyOverlay', () => ({
   CredentialsApiKeyOverlay: ({
@@ -2407,7 +2403,7 @@ describe('Header — direct link', () => {
 
     const names = screen
       .getAllByRole('button')
-      .map((button) => button.textContent || button.getAttribute('aria-label'));
+      .map((button) => button.textContent);
     const useInChatIndex = names.indexOf('Use in chat');
     expect(useInChatIndex).toBeGreaterThanOrEqual(0);
     expect(names[useInChatIndex + 1]).toBe('Copy link');

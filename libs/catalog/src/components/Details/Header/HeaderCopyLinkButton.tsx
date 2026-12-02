@@ -1,11 +1,12 @@
-import { copyToClipboard, CopyIconButton } from '@epam/ai-dial-chat-shared';
+import { copyToClipboard } from '@epam/ai-dial-chat-shared';
 import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   LiveRegion,
   LiveRegionElement,
+  NeutralButton,
 } from '@epam/ai-dial-ui-kit';
-import { IconLink } from '@tabler/icons-react';
+import { IconCheck, IconLink } from '@tabler/icons-react';
 import { FC, useCallback, useEffect, useRef, useState } from 'react';
 
 const COPIED_RESET_MS = 2000;
@@ -14,18 +15,18 @@ const COPIED_RESET_MS = 2000;
 export interface HeaderCopyLinkButtonProps {
   /** The direct link copied to the clipboard. */
   link: string;
-  /** Tooltip and accessible name of the button. */
-  copyLabel: string;
-  /** Tooltip shown and status announced after the link has been copied. */
+  /** Visible label and accessible name of the button. */
+  label: string;
+  /** Status announced after the link has been copied. */
   copiedLabel: string;
   /** Status announced when the clipboard write fails. */
   copyFailedLabel: string;
 }
 
-/** Icon-only details-header action that copies an item's direct link to the clipboard. */
+/** Details-header action that copies an item's direct link to the clipboard. */
 export const HeaderCopyLinkButton: FC<HeaderCopyLinkButtonProps> = ({
   link,
-  copyLabel,
+  label,
   copiedLabel,
   copyFailedLabel,
 }) => {
@@ -56,22 +57,21 @@ export const HeaderCopyLinkButton: FC<HeaderCopyLinkButtonProps> = ({
     void run();
   }, [link, copiedLabel, copyFailedLabel]);
 
+  const Icon = isCopied ? IconCheck : IconLink;
+
   return (
     <>
-      <CopyIconButton
-        onClick={handleCopy}
-        isCopied={isCopied}
-        copyLabel={copyLabel}
-        copiedLabel={copiedLabel}
-        ariaLabel={copyLabel}
-        iconSize={DIAL_ICON_SIZE.MD}
-        iconCopy={
-          <IconLink
+      {/* The label stays stable; the transient result goes to the live region. */}
+      <NeutralButton
+        label={label}
+        iconBefore={
+          <Icon
             size={DIAL_ICON_SIZE.MD}
             stroke={DIAL_KIT_ICON_STROKE}
             aria-hidden
           />
         }
+        onClick={handleCopy}
       />
       {/* Always mounted so the polite region exists before the first copy. */}
       <LiveRegion visuallyHidden as={LiveRegionElement.Span}>

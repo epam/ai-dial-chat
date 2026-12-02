@@ -15,7 +15,7 @@ const renderButton = () =>
   render(
     <HeaderCopyLinkButton
       link={LINK}
-      copyLabel="Copy link"
+      label="Copy link"
       copiedLabel="Link copied"
       copyFailedLabel="Could not copy the link"
     />,
