@@ -31,6 +31,7 @@ jobs:
       trivy-severity-for-sarif: "CRITICAL,HIGH,MEDIUM,LOW"
       draft-stable-releases: true
       dockerhub-enabled: true
+      publish-enabled: true # ai-dial-ci 5.x+ defaults this to false
     secrets: inherit
 
   # node_release.yml calculates the version inside its own jobs and does not expose it,
