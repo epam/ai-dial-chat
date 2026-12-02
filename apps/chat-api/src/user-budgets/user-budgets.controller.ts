@@ -1,8 +1,10 @@
-import { Controller, Get, Header, Req } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Header, Put, Req } from '@nestjs/common';
+import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { DefaultBudgetResponseDto } from './dto/default-budget-response.dto';
+import { UpdateDefaultBudgetRequestDto } from './dto/update-default-budget-request.dto';
 import { UserBudgetsResponseDto } from './dto/user-budgets-response.dto';
 import { UserBudgetsService } from './user-budgets.service';
 
@@ -35,5 +37,43 @@ export class UserBudgetsController {
   getUserBudgets(@Req() req: Request): Promise<UserBudgetsResponseDto> {
     const { at } = req.user as SessionUser;
     return this.userBudgetsService.getUserBudgets(at);
+  }
+
+  @Put('budgets/default')
+  @Header('Cache-Control', 'private, no-store')
+  @ApiOperation({
+    operationId: 'putUserDefaultBudget',
+    summary: "Set or clear the signed-in user's default budget",
+    description:
+      'Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. ' +
+      "DIAL Core charges the default when a call names no budget and the default lies in the call's " +
+      'cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its ' +
+      "message is passed through. Proxies PUT /v1/user/budgets/default using the caller's session " +
+      'access token. Returns `{}` when the default is cleared.',
+  })
+  @ApiBody({ type: UpdateDefaultBudgetRequestDto })
+  @ApiDialCoreErrors()
+  @ApiResponse({
+    status: 200,
+    description: 'The default budget as DIAL Core reports it',
+    type: DefaultBudgetResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description:
+      'The body failed validation, or DIAL Core refused the id (for example "You hold no budget <id>")',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'DIAL Core accepts only a signed-in user token for this operation',
+  })
+  @ApiResponse({ status: 500, description: 'Internal server error' })
+  putUserDefaultBudget(
+    @Req() req: Request,
+    @Body() dto: UpdateDefaultBudgetRequestDto,
+  ): Promise<DefaultBudgetResponseDto> {
+    const { at } = req.user as SessionUser;
+    return this.userBudgetsService.putDefaultBudget(at, dto.budget);
   }
 }

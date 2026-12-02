@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   INestApplication,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -63,10 +64,13 @@ const TWO_BUDGETS = JSON.parse(`{
 
 describe('UserBudgetsController (integration)', () => {
   let app: INestApplication;
-  let service: { getUserBudgets: ReturnType<typeof vi.fn> };
+  let service: {
+    getUserBudgets: ReturnType<typeof vi.fn>;
+    putDefaultBudget: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
-    service = { getUserBudgets: vi.fn() };
+    service = { getUserBudgets: vi.fn(), putDefaultBudget: vi.fn() };
     app = await buildApp(service);
   });
 
@@ -136,6 +140,59 @@ describe('UserBudgetsController (integration)', () => {
       await request(app.getHttpServer())
         .get('/api/v1/user/budgets')
         .expect(503);
+    });
+  });
+
+  describe('PUT /api/v1/user/budgets/default', () => {
+    const put = (body: unknown) =>
+      request(app.getHttpServer())
+        .put('/api/v1/user/budgets/default')
+        .send(body as object);
+
+    it('sets the default', async () => {
+      service.putDefaultBudget.mockResolvedValue({ budget: 'ORG/research' });
+
+      const res = await put({ budget: 'ORG/research' }).expect(200);
+
+      expect(res.body).toEqual({ budget: 'ORG/research' });
+      expect(res.headers['cache-control']).toBe('private, no-store');
+      expect(service.putDefaultBudget).toHaveBeenCalledWith(
+        TEST_USER.at,
+        'ORG/research',
+      );
+    });
+
+    it('clears the default with null', async () => {
+      service.putDefaultBudget.mockResolvedValue({});
+
+      const res = await put({ budget: null }).expect(200);
+
+      expect(res.body).toEqual({});
+      expect(service.putDefaultBudget).toHaveBeenCalledWith(TEST_USER.at, null);
+    });
+
+    it.each([
+      ['a missing budget', {}],
+      ['an empty budget', { budget: '' }],
+      ['an extra property', { budget: 'ORG/a', other: 1 }],
+    ])('returns 400 for %s without calling the service', async (_n, body) => {
+      await put(body).expect(400);
+      expect(service.putDefaultBudget).not.toHaveBeenCalled();
+    });
+
+    it('passes the Core 400 message through', async () => {
+      service.putDefaultBudget.mockRejectedValue(
+        new BadRequestException('You hold no budget ORG/other'),
+      );
+
+      const res = await put({ budget: 'ORG/other' }).expect(400);
+
+      expect(res.body.message).toBe('You hold no budget ORG/other');
+    });
+
+    it('returns 401 when the service rejects the session', async () => {
+      service.putDefaultBudget.mockRejectedValue(new UnauthorizedException());
+      await put({ budget: 'ORG/a' }).expect(401);
     });
   });
 });

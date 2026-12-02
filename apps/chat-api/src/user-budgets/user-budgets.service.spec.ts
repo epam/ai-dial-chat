@@ -1,5 +1,7 @@
 import {
   BadGatewayException,
+  BadRequestException,
+  ForbiddenException,
   Logger,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -38,13 +40,16 @@ const CORE_BODY = JSON.parse(`{
 }`);
 
 describe('UserBudgetsService', () => {
-  let sdkClient: { getUserBudgets: ReturnType<typeof vi.fn> };
+  let sdkClient: {
+    getUserBudgets: ReturnType<typeof vi.fn>;
+    putUserDefaultBudget: ReturnType<typeof vi.fn>;
+  };
   let service: UserBudgetsService;
 
   beforeEach(() => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
-    sdkClient = { getUserBudgets: vi.fn() };
+    sdkClient = { getUserBudgets: vi.fn(), putUserDefaultBudget: vi.fn() };
     service = new UserBudgetsService({
       client: sdkClient,
     } as unknown as DialClientService);
@@ -100,6 +105,89 @@ describe('UserBudgetsService', () => {
     it('maps a network error to ServiceUnavailableException', async () => {
       sdkClient.getUserBudgets.mockRejectedValue(new TypeError('fetch failed'));
       await expect(service.getUserBudgets(TOKEN)).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+    });
+  });
+
+  describe('putDefaultBudget', () => {
+    it('sets the default and returns the Core body', async () => {
+      sdkClient.putUserDefaultBudget.mockResolvedValue(
+        okResponse({ budget: 'ORG/research' }),
+      );
+
+      const result = await service.putDefaultBudget(TOKEN, 'ORG/research');
+
+      expect(result).toEqual({ budget: 'ORG/research' });
+      expect(sdkClient.putUserDefaultBudget).toHaveBeenCalledWith({
+        headers: expect.objectContaining({ Authorization: `Bearer ${TOKEN}` }),
+        body: { budget: 'ORG/research' },
+      });
+    });
+
+    it('sends an explicit null upstream, not {}, and returns {}', async () => {
+      sdkClient.putUserDefaultBudget.mockResolvedValue(okResponse({}));
+
+      const result = await service.putDefaultBudget(TOKEN, null);
+
+      expect(result).toEqual({});
+      const [{ body }] = sdkClient.putUserDefaultBudget.mock.calls[0];
+      expect(body).toStrictEqual({ budget: null });
+      expect(JSON.stringify(body)).toBe('{"budget":null}');
+    });
+
+    it('surfaces the Core 400 message', async () => {
+      sdkClient.putUserDefaultBudget.mockResolvedValue(
+        errResponse(400, {
+          error: { message: 'You hold no budget ORG/other' },
+        }),
+      );
+
+      const error = await service
+        .putDefaultBudget(TOKEN, 'ORG/other')
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect((error as BadRequestException).message).toBe(
+        'You hold no budget ORG/other',
+      );
+    });
+
+    it('maps a Core 403 without the upstream text', async () => {
+      sdkClient.putUserDefaultBudget.mockResolvedValue(
+        errResponse(403, { error: { message: 'internal key detail' } }),
+      );
+
+      const error = await service
+        .putDefaultBudget(TOKEN, 'ORG/a')
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect(
+        JSON.stringify((error as ForbiddenException).getResponse()),
+      ).not.toContain('internal key detail');
+    });
+
+    it('maps a Core 401 without the upstream text', async () => {
+      sdkClient.putUserDefaultBudget.mockResolvedValue(
+        errResponse(401, { error: { message: 'token detail' } }),
+      );
+
+      const error = await service
+        .putDefaultBudget(TOKEN, 'ORG/a')
+        .catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(UnauthorizedException);
+      expect(
+        JSON.stringify((error as UnauthorizedException).getResponse()),
+      ).not.toContain('token detail');
+    });
+
+    it('maps a network error to ServiceUnavailableException', async () => {
+      sdkClient.putUserDefaultBudget.mockRejectedValue(
+        new TypeError('fetch failed'),
+      );
+      await expect(service.putDefaultBudget(TOKEN, null)).rejects.toThrow(
         ServiceUnavailableException,
       );
     });
