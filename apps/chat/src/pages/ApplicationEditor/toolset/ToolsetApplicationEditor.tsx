@@ -50,7 +50,6 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import RouteFallback from '../../../components/RouteFallback/RouteFallback';
-import { ToolsetEditorQuery } from '../../../constants/toolsets';
 import {
   ApiI18nKeys,
   AuthI18nKeys,
@@ -83,6 +82,7 @@ import {
   updateToolset,
 } from '../../../server-api/toolsets';
 import { CatalogCreationDecision } from '../../../types/catalog-creation';
+import { EditorQuery } from '../../../types/editor-query';
 import {
   EntityOperation,
   NotifiableEntity,
@@ -139,7 +139,7 @@ const ToolsetApplicationEditor: FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  const routeToolsetId = searchParams.get(ToolsetEditorQuery.Id) ?? '';
+  const routeToolsetId = searchParams.get(EditorQuery.Id) ?? '';
   const isEditMode = Boolean(routeToolsetId);
   /* The page boundary gates opening the create form; this re-check blocks a
    * create whose permission was lost while the form was open. */
