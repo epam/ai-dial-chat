@@ -2060,8 +2060,9 @@
     "resetsAtLabel": "Resets {{dateTime}}",
     "resetsAtAriaLabel": "Usage resets {{dateTime}}",
     "fullLoadError": "We couldn't load your usage data. Please try again later.",
-    "loading": "Loading usage data…",
     "loaded": "Usage data loaded.",
+    "loadingCostLimits": "Loading cost limits",
+    "loadingModelLimits": "Loading model limits",
     "modelLimitsHeading": "Model tokens limits",
     "modelLimitsEmptyState": "No models to show yet.",
     "spentLabel": "{{amount}} spent",
@@ -2085,7 +2086,8 @@
       "shadowNotice": "These budgets are being tested and don't limit your requests yet. The limits above still apply.",
       "enforceEmpty": "No budget is assigned to you, so requests to models are rejected. Contact your administrator to get a budget.",
       "allModels": "All models",
-      "coveredModels": "Models: {{models}}"
+      "coveredModels": "Models: {{models}}",
+      "loading": "Loading spending budgets"
     }
   },
   "halloween": {

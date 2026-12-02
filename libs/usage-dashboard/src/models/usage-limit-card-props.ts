@@ -61,6 +61,8 @@ export interface UsageLimitCardGroupLabels {
   remainingCaptionLabel: (params: { remaining: string }) => string;
   /** Builds the trailing used-percent label, e.g. `({ percent }) => \`${percent}%\`` . */
   usedPercentLabel: (params: { percent: number }) => string;
+  /** Text announced while `UsageLimitCardGroup` draws its loading skeleton. Defaults to `'Loading cost limits'`. */
+  loadingLabel?: string;
 }
 
 /** Color overrides for `UsageLimitCardGroup`/`UsageLimitCard`, applied as CSS custom properties. */
@@ -139,6 +141,8 @@ export interface UsageLimitCardGroupProps {
   labels: UsageLimitCardGroupLabels;
   /** Style overrides applied as CSS custom properties and typography class overrides. */
   styles?: UsageLimitCardGroupStyles;
+  /** Whether the host is still loading the cards; draws three placeholder cards in their place. Defaults to `false`. */
+  isLoading?: boolean;
 }
 
 /** Props for `UsageLimitCard`. */
