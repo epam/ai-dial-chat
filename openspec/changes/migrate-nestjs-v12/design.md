@@ -90,12 +90,14 @@ need to run (D4).
 - *ConsoleLogger*: v12 defaults `structuredParams` to `true`, so a plain object passed *after*
   the message is merged into one structured entry. `NestOtelLogger`
   (`apps/chat-api/src/telemetry/nestjs-otel-logger.ts`) always calls
-  `super.log/warn/debug/verbose/fatal/error()` before emitting its own OTel record. On 2026-10-22
-  every call site passed a single string `message` plus an optional string `contextArg`, never a
-  trailing plain object. If that still holds at apply time, the output is unaffected without a
-  `structuredParams: false` override. The task adds a test asserting NestOtelLogger's
-  OTel-emitted `attributes`/`severityNumber`/`body` are unchanged for a representative log call,
-  and a manual before/after boot-log console diff as a belt-and-suspenders check.
+  `super.log/warn/debug/verbose/fatal/error()` before emitting its own OTel record. The
+  2026-10-22 audit found no trailing plain object, but on 2026-12-01 more than 30 call sites
+  pass a non-string argument after the message, and some are plain objects (DIAL SDK error
+  bodies in `conversation-listing.service.ts` and `prompts-personal.service.ts`). Decided
+  (2026-12-02): `NestOtelLogger` passes `structuredParams: false`, which keeps the v11 console
+  format (the object printed as its own entry). The OTel record is built from the message alone,
+  so it is the same either way. `nestjs-otel-logger.spec.ts` asserts the console format and
+  already asserted the OTel record's `severityNumber`/`severityText`/`attributes`/`body`.
 - *`@nestjs/config`*: `apps/chat-api/src/config/environment.config.ts` passes a
   `class-validator`-decorated `EnvironmentVariables` class to `ConfigModule.forRoot({ validate })`
   using a plain validator function, not the Joi-specific `validationSchema` option — the part
@@ -191,6 +193,31 @@ would add nothing here:
   `@openapitools/openapi-generator-cli` (`@nestjs/common`/`core` `11.2.3`, plus `@nestjs/axios`
   `4.0.1`, which the drop moves from the top level to under it).
 
+**D6 — Keep the v11 telemetry and schema contracts across three v12 behavior changes found
+while applying.** Each was caught by an existing test, and each fix keeps the behavior that test
+describes instead of changing the expectation, except the last, which is a pure schema-form
+change.
+
+- *Unmatched routes*: with a global prefix, v12's Express adapter mounts the not-found handler
+  on a prefix router as `router.all('*path', …)`, so an unmatched `/api/...` request reaches
+  telemetry with `req.route.path === '*path'` and was recorded as
+  `http.route="*path"`, `dial.chat.http.transport_kind="ordinary"`. `resolveRouteTemplate`
+  (`apps/chat-api/src/telemetry/http-metrics.ts`) maps that bare template to the bounded
+  `unmatched` literal. A real route is registered with its full path (the deployment proxy's
+  is `/api/v1/deployments/:id/*path`), so it never equals the bare value.
+- *Lifecycle listener order*: v12 skips the `await` before a handler with no guards and nothing
+  to pipe, so the handler runs synchronously inside the Express app's own `'request'` listener.
+  `attachHttpLifecycleListener` used `server.on('request', …)` after `NestFactory.create`, so it
+  ran after the handler: the start time was taken late and a response `error` emitted during the
+  handler was missed. It now uses `server.prependListener('request', …)`, which restores the
+  "observes the request before Express" ordering its design (D1 of the archived
+  `complete-bff-http-observability` change) already assumed.
+- *Swagger `allOf` wrapping*: `@nestjs/swagger` 12 wraps a `$ref` that has a sibling `example`
+  in `allOf: [{ $ref }]`, because OpenAPI 3.0 ignores siblings of a bare `$ref`. This changes
+  the `period` parameter of `GET /api/v1/user/usage/history` and `GET /api/v1/user/usage/totals`.
+  `user-usage-history-response.schema.spec.ts` now expects the wrapped form, as the same file
+  already does for the `reason` and `budget` properties. The generated client is unchanged.
+
 ## Risks / Trade-offs
 
 - [Risk] `@nx/webpack`'s CommonJS bundling of ESM-shipped v12 packages fails to build or fails at
@@ -256,7 +283,7 @@ choreography beyond normal deploy rollback is needed.
   with [nrwl/nx#36937](https://redirect.github.com/nrwl/nx/pull/36937) (merged 2026-11-04), and
   the migration is not used (D4).
 
-## Status: Unblocked (2026-12-01)
+## Status: Applied (2026-12-02)
 
 - **2026-09-21** — the first apply attempt was reverted. `npm install` failed with `ERESOLVE`
   because `@nx/nest@23.2.1` capped its `@nestjs/core`/`@nestjs/common` peers at `<12.0.0`. The
@@ -275,3 +302,7 @@ choreography beyond normal deploy rollback is needed.
   `@nestjs/common` at `>=10.0.0 <13.0.0` and depends on `@nestjs/schematics` `>=11.0.0 <13.0.0`.
   The lockfile-only resolution in D5 is clean. The `overrides` fallback is no longer needed.
   Start at `tasks.md` section 1.
+- **2026-12-02** — rebased on `development` (which had moved the v11 floors to `^11.2.8` and the
+  DIAL SDK to `0.4.0-dev.6`), re-resolved D5's table (unchanged) and refreshed the lockfile the
+  same way. Decided the four open behavior changes (D2 *ConsoleLogger*, D6) and finished
+  sections 3, 9 and 10 of `tasks.md`.

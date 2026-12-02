@@ -32,7 +32,7 @@ Core principle: the chat application is assembled from a set of **independently 
 | **Nx 24**          | Monorepo orchestration, task pipeline, caching, affected graph                                        |
 | **npm workspaces** | Package management                                                                                    |
 | **React 19**       | UI framework for all libraries and the frontend app                                                   |
-| **NestJS 11**      | Backend API server (`apps/chat-api`)                                                                  |
+| **NestJS 12**      | Backend API server (`apps/chat-api`)                                                                  |
 | **TypeScript 6.0** | Strict mode, `noUnusedLocals`, `noUnusedParameters`                                                   |
 | **Vite 8**         | Frontend bundler                                                                                      |
 | **Vitest 4**       | Test runner (frontend + backend unit tests)                                                           |
@@ -131,7 +131,7 @@ format`, `npm run lint --fix` and `npm run test` only — none of those
 └──────────────────────────────────────────────────────────────────┘
                               │ REST / SSE
 ┌──────────────────────────────────────────────────────────────────┐
-│               apps/chat-api  (NestJS 11)                         │
+│               apps/chat-api  (NestJS 12)                         │
 │   OIDC auth · session/CSRF · DIAL Core proxy · SSE · config      │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -522,7 +522,7 @@ Every `chat-api` SSE response (`conversations/completions`, `conversations/watch
 
 ## apps/chat-api — Backend
 
-NestJS 11 server. Entry: `apps/chat-api/src/main.ts`.
+NestJS 12 server. Entry: `apps/chat-api/src/main.ts`.
 
 Configured at startup:
 
@@ -1201,7 +1201,7 @@ Import direction is enforced by lint. Every Nx project carries exactly one `type
 | 2   | Monorepo tooling: **Nx 24**                                                                                                          | ✅ Accepted                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 3   | Package manager: **npm workspaces**                                                                                                  | ✅ Accepted                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 4   | UI framework: **React 19** (SPA)                                                                                                     | ✅ Accepted                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| 5   | Backend framework: **NestJS 11** (`apps/chat-api`)                                                                                   | ✅ Accepted                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 5   | Backend framework: **NestJS 12** (`apps/chat-api`)                                                                                   | ✅ Accepted                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 6   | Libs styling: **Tailwind CSS + SCSS Modules** (three-tier CSS var fallback)                                                          | ✅ Accepted                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 7   | Apps styling: **Tailwind CSS** first, SCSS module only where no utility fits                                                         | ✅ Accepted                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | 8   | Theming: DIAL Theme JSON → CSS variables on `document.documentElement`                                                               | ✅ Accepted                                                                                                                                                                                                                                                                                                                                                                                                                    |

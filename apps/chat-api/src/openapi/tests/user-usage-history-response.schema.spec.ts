@@ -60,8 +60,9 @@ describe('UserUsageHistoryResponseDto OpenAPI schema', () => {
       'policy',
     ]);
     expect(parameters[0]).toMatchObject({ in: 'query', required: true });
+    /* `@nestjs/swagger` 12 wraps a `$ref` that has a sibling `example` in `allOf`. */
     expect(parameters[0].schema).toMatchObject({
-      $ref: '#/components/schemas/UsageHistoryPeriod',
+      allOf: [{ $ref: '#/components/schemas/UsageHistoryPeriod' }],
     });
     expect(schemas['UsageHistoryPeriod']).toMatchObject({
       type: 'string',

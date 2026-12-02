@@ -3,32 +3,15 @@ bundling still builds and boots against v12's ESM-shipped packages (design.md Ri
 that is proven immediately after the version bump, before any behavioral verification work.
 Everything after is a vertical slice per migration-guide risk area called out in design.md's D2.
 
-**Paused mid-apply (2026-12-01).** Sections 0–2 and 4–8 are done. Open: sections 3, 9 and 10,
-plus four v12 behavior changes found while applying. Each needs a decision before it goes into
-design.md and a task:
+**Applied (2026-12-02).** Rebased on `development` and finished sections 3, 9 and 10. The four
+v12 behavior changes found while applying are decided in design.md (D2 *ConsoleLogger* and D6):
+`structuredParams: false` in `NestOtelLogger`, the bare `*path` not-found template mapped to
+`unmatched`, the lifecycle listener prepended, and the swagger `allOf` form expected in the
+usage-history schema spec.
 
-1. `ConsoleLogger` `structuredParams` (task 3.1): more than 30 call sites pass a non-string
-   argument after the message; some are plain objects (e.g. DIAL SDK error bodies in
-   `conversation-listing.service.ts` and `prompts-personal.service.ts`). v12 merges a plain
-   object into the same console line, where v11 printed it as a separate entry. OTel output is
-   unaffected. Proposed: `super({ logLevels, structuredParams: false })` in `NestOtelLogger`,
-   plus a format test.
-2. Unmatched routes: with a global prefix, v12's not-found handler is a `router.all('*path')`
-   route, so a 404 under `/api` is recorded as `http.route="*path"`, `transport_kind="ordinary"`
-   instead of `unmatched`. Proposed: map the bare `*path` to `unmatched` in
-   `resolveRouteTemplate`.
-3. Lifecycle listener order: v12 skips the `await` before a handler with no guards and nothing
-   to pipe, so the handler runs inside Express's own `'request'` listener, before the
-   lifecycle listener attaches. Start time is taken late and a synchronous response `error` is
-   missed. Proposed: `server.prependListener('request', …)` in `attachHttpLifecycleListener`.
-4. `user-usage-history-response.schema.spec.ts` expects a bare `$ref` for `period`; swagger 12
-   emits `allOf: [{ $ref }]` (task 7.1). Proposed: update the expectation.
-
-Known red until then: 3 tests (`http-lifecycle.integration.spec.ts` ×2,
-`user-usage-history-response.schema.spec.ts` ×1). Running `nx test chat-api` locally with
-`MANAGED_CONFIG_*` set in `apps/chat-api/.env.local` adds about 200 failures unrelated to this
-change: `nx test` loads that file, and fixtures that build `new ConfigService({})` read it
-from `process.env`. Use `NX_LOAD_DOT_ENV_FILES=false`.
+Running `nx test chat-api` locally with `MANAGED_CONFIG_*` set in `apps/chat-api/.env.local`
+adds about 200 failures unrelated to this change: `nx test` loads that file, and fixtures that
+build `new ConfigService({})` read it from `process.env`. Use `NX_LOAD_DOT_ENV_FILES=false`.
 
 ## 0. Prerequisites (outside this change)
 
@@ -109,12 +92,22 @@ Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest
 
 ## 3. Verify `ConsoleLogger` / OTel log-bridge behavior unchanged
 
-- [ ] 3.1 Re-read `apps/chat-api/src/telemetry/nestjs-otel-logger.ts` against v12's
+- [x] 3.1 Re-read `apps/chat-api/src/telemetry/nestjs-otel-logger.ts` against v12's
   `ConsoleLogger` `structuredParams: true` default; confirm no call site passes a trailing plain
-  object after the message (per design.md D2, none did on 2026-10-22).
-- [ ] 3.2 If `apps/chat-api/src/telemetry/tests/nestjs-otel-logger.spec.ts` does not already assert the
+  object after the message (per design.md D2, none did on 2026-10-22). Result (2026-12-02): more
+  than 30 call sites now do, some with plain objects. `NestOtelLogger` passes
+  `structuredParams: false` (design.md D2), and
+  "prints a plain object after the message as a separate console entry" covers it.
+- [x] 3.2 If `apps/chat-api/src/telemetry/tests/nestjs-otel-logger.spec.ts` does not already assert the
   emitted `severityNumber`/`severityText`/`attributes`/`body` shape for a representative
   `log`/`warn`/`error` call, add that assertion; otherwise confirm it still passes unmodified.
+  The severity and `logger.name` tests already assert that shape and pass unmodified.
+- [x] 3.3 Keep the HTTP lifecycle metrics contract across v12's routing changes (design.md D6):
+  map the bare `*path` not-found template to `unmatched` in `resolveRouteTemplate`, and attach
+  the lifecycle listener with `server.prependListener`. `http-lifecycle.integration.spec.ts`
+  passes again; `http-metrics.spec.ts` covers the bare and the full wildcard template, and
+  `http-lifecycle-listener.spec.ts` registers its handler before the listener, as `main.ts`
+  does.
 
 ### Verification
 
@@ -206,7 +199,10 @@ Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest
   - the `period` query parameter of `GET /api/v1/user/usage/history` now wraps its enum
     reference as
     `allOf: [{ $ref: UsageHistoryPeriod }]` with a sibling `example: "month"`. OpenAPI 3.0
-    ignores siblings of a bare `$ref`, which is why swagger 12 wraps it.
+    ignores siblings of a bare `$ref`, which is why swagger 12 wraps it. The same applies to
+    `GET /api/v1/user/usage/totals`, added on `development` since; its schema spec already
+    accepted both forms. `user-usage-history-response.schema.spec.ts` now expects the wrapped
+    form (design.md D6).
 
   The generated client sources are byte-identical.
 - [x] 7.2 Run `npm run openapi:check`; resolve any reported drift explicitly rather than
@@ -233,12 +229,12 @@ Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest
 
 ## 9. Update documentation
 
-- [ ] 9.1 Update every NestJS 11 mention in `docs/architecture.md` to NestJS 12: the
+- [x] 9.1 Update every NestJS 11 mention in `docs/architecture.md` to NestJS 12: the
   Monorepo & Tooling tech-stack table, the system diagram's `apps/chat-api` box, the backend
   section intro, and the Decision Log's backend-framework row.
-- [ ] 9.2 Update the root `README.md` tech-stack list's NestJS version reference.
-- [ ] 9.3 Update `apps/chat-api/README.md` if any env variable or npm script surface changed as
-  part of this migration (expected: none).
+- [x] 9.2 Update the root `README.md` tech-stack list's NestJS version reference.
+- [x] 9.3 Update `apps/chat-api/README.md` if any env variable or npm script surface changed as
+  part of this migration (expected: none). None changed.
 
 ### Verification
 
@@ -246,11 +242,19 @@ Do not use `nest upgrade` (design.md D1) or `nx migrate --run-migration=@nx/nest
 
 ## 10. Full verification pass
 
-- [ ] 10.1 Run the complete non-mutating verification suite once, after all prior slices pass
-  individually.
+- [x] 10.1 Run the complete non-mutating verification suite once, after all prior slices pass
+  individually. Result (2026-12-02): `typecheck:full`, `nx run-many -t lint --all` and
+  `test:full` pass, as do `openapi:check`, `validate:docs`, `validate:specs` and the builds of
+  `chat-api`, `mcp-app-sandbox` and `chat-api-client`. Locally `format:check` flags only files
+  excluded through `.git/info/exclude`.
 - [ ] 10.2 Manually smoke-test the booted `chat-api`: auth/session (login, refresh, logout), SSE
   streaming of a conversation reply, file upload/download endpoints, and static serving of the
   built `chat` app through `createFrontendMiddleware` (`apps/chat-api/src/app/static-assets.ts`).
+  Partial (2026-12-02), on the built bundle with OTel Prometheus metrics on: the app boots,
+  `/health` and `/api/health` return 200, `/` serves the built `chat` `index.html`, an
+  unauthenticated `GET /api/v1/user/usage/totals` returns 401, and an unmatched
+  `/api/v1/...` request returns 404 and is recorded as `http.route="unmatched"`. Login,
+  refresh, logout, SSE streaming and file endpoints still need a browser session against DIAL.
 
 ### Verification
 
