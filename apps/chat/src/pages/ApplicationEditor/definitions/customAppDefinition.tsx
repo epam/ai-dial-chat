@@ -16,7 +16,6 @@ import {
   DEFAULT_CUSTOM_APP_SETTINGS_FORM,
   MIME_TYPE_REGEX,
 } from '../../../constants/custom-apps';
-import { ToolsetEditorQuery } from '../../../constants/toolsets';
 import {
   ButtonsI18nKeys,
   CatalogI18nKeys,
@@ -38,6 +37,7 @@ import {
   ApplicationCreateStrategy,
   ApplicationEditorKind,
 } from '../../../types/application-editor';
+import { EditorQuery } from '../../../types/editor-query';
 import { NotifiableEntity } from '../../../types/entity-notification';
 import {
   defineApplicationEditor,
@@ -164,7 +164,7 @@ export const customAppDefinition = defineApplicationEditor<CustomAppFormData>({
   creationType: CatalogCreationType.CustomApp,
   notifiableEntity: NotifiableEntity.CustomApp,
   createStrategy: ApplicationCreateStrategy.AllAtOnce,
-  idQueryParam: ToolsetEditorQuery.Id,
+  idQueryParam: EditorQuery.Id,
   messageKeys: {
     createTitle: CustomAppI18nKeys.CreateTitle,
     editTitle: CustomAppI18nKeys.EditTitle,
