@@ -14,6 +14,27 @@ own. Look the components up through the `@epam/ai-dial-ui-kit` MCP tools, and
 read delay, minimum duration, tones and bar widths from the kit constants —
 never copy those numbers here or into a call site.
 
+To add, fix or audit a skeleton, follow the `loading-skeleton` skill: it finds
+candidate surfaces, decides whether a surface needs an OpenSpec change, and
+covers the lib/app wiring and the tests.
+
+## New features ship their skeleton
+
+A feature that adds or changes UI rendering server-loaded data (a panel,
+sidebar, page, list, card grid, popup, dropdown) includes its loading skeleton
+in the same change — never as a follow-up. In an OpenSpec change that means a
+dedicated `Loading skeleton: <surface>` task inside the surface's own slice
+(`openspec/config.yaml` rules); while implementing, invoke the
+`loading-skeleton` skill for that task.
+
+## Kit version
+
+The kit guide (`getEntityDetails("skeleton")`) marks some recipes and exports
+with the kit release that introduced them. Check `@epam/ai-dial-ui-kit` in the
+root `package.json` before using one, and confirm the name with
+`getEntityDetails` — the guide also describes releases newer than the
+installed one.
+
 ## What the skeleton replaces
 
 - Only data loaded from the server is replaced. The page title, navigation,
@@ -50,8 +71,14 @@ never copy those numbers here or into a call site.
 
 ## Tests
 
-- Import `SKELETON_DELAY_MS` and `SKELETON_MIN_DURATION_MS` from the kit rather
-  than hardcoding the values.
+- Drive skeleton timing through the shared helpers in
+  `tools/testing/skeleton.mjs` (`expectDrawnSkeletonLifecycle`,
+  `expectFastLoadWithoutSkeleton`, `getSkeletonRevealClassName`, …). They read
+  `SKELETON_DELAY_MS` and `SKELETON_MIN_DURATION_MS` from the real kit and
+  assert the announcement, `aria-busy` and minimum-duration contract in one
+  call.
+- Without a helper, import `SKELETON_DELAY_MS` and `SKELETON_MIN_DURATION_MS`
+  from the kit rather than hardcoding the values.
 - Assert on roles and accessible names, not on the kit's DOM structure or its
   utility classes.
 

@@ -241,6 +241,45 @@ const isSpecFile = (path) =>
 
 const isCommentLine = (text) => /^\s*(\/\/|\/\*|\*|\{\/\*)/.test(text);
 
+/* An empty state, a length check that decides it, and the loading gate that
+   must sit beside them (`.claude/rules/loading-skeleton.md`). */
+const EMPTY_STATE_RE =
+  /<(?:NoDataContent|PanelEmptyState)\b|\b(?:empty|noResults|noData)\w*Label\b/;
+const LENGTH_ZERO_RE =
+  /\.length\s*===\s*0|!\s*[\w.?]+(?:\?\.|\.)length\b|\.length\s*<\s*1/;
+const LOADING_GATE_RE =
+  /\bis\w*(?:Loading|Fetching|Pending)\w*\b|\bshowContent\b/;
+/* `if (isLoading) { return … }` earlier in the same render gates what follows. */
+const LOADING_EARLY_RETURN_RE =
+  /if\s*\([^)]*\b(?:is\w*(?:Loading|Fetching|Pending)\w*|showSkeleton|showPlaceholder)\b[^)]*\)\s*\{?\s*return\b/;
+
+/* Returns a reader for whole files at the revision the diff's `+` lines come
+   from, so a check can read the unchanged lines around an added one at the
+   same line numbers: the working tree for the default diff, `HEAD` for
+   `--base` and `--all`, and nothing for `--pr` (its head is not checked out). */
+const createFileReader = ({ base, pr, all }) => {
+  const cache = new Map();
+  const read = (path) => {
+    if (pr) return null;
+    if (base || all) {
+      try {
+        return execFileSync('git', ['show', `HEAD:${path}`], {
+          encoding: 'utf8',
+          maxBuffer: 64 * 1024 * 1024,
+          stdio: ['ignore', 'pipe', 'ignore'],
+        });
+      } catch {
+        return null;
+      }
+    }
+    return existsSync(path) ? readFileSync(path, 'utf8') : null;
+  };
+  return (path) => {
+    if (!cache.has(path)) cache.set(path, read(path)?.split('\n') ?? null);
+    return cache.get(path);
+  };
+};
+
 /** Yields `{ path, line, text }` for every added line of a reviewed file. */
 const addedLines = function* (diff) {
   let path = null;
@@ -279,7 +318,7 @@ const jsxTagText = (lines, index) => {
   return text;
 };
 
-const scan = (diff, typography) => {
+const scan = (diff, typography, readFileLines) => {
   const hits = new Map();
   const add = (id, hint, entry) => {
     if (!hits.has(id)) hits.set(id, { hint, entries: [] });
@@ -287,6 +326,7 @@ const scan = (diff, typography) => {
   };
 
   const lines = [...addedLines(diff)];
+  let lastGateHit = null;
   for (const [index, { path, line, text }] of lines.entries()) {
     if (isCommentLine(text)) continue;
     const isSpec = isSpecFile(path);
@@ -336,6 +376,30 @@ const scan = (diff, typography) => {
 
     if (isSpec) continue;
 
+    /* Unchanged lines count too: the gate may sit outside the hunk. The file
+       is read only for a line that names an empty state. */
+    if (lastGateHit !== `${path}:${line - 1}` && EMPTY_STATE_RE.test(text)) {
+      const fileLines = readFileLines(path);
+      const fileWindow = (from, to) =>
+        fileLines
+          ? fileLines.slice(Math.max(0, line - 1 + from), line + to).join('\n')
+          : nearby(from, to + 1);
+      const wholeFile = fileLines ? fileLines.join('\n') : nearby(-40, 40);
+      if (
+        LENGTH_ZERO_RE.test(fileWindow(-6, 6)) &&
+        !LOADING_GATE_RE.test(fileWindow(-6, 6)) &&
+        !LOADING_EARLY_RETURN_RE.test(fileWindow(-40, 0)) &&
+        LOADING_GATE_RE.test(wholeFile)
+      ) {
+        /* A multi-line tag matches on consecutive lines; report it once. */
+        lastGateHit = `${path}:${line}`;
+        add(
+          'missing-loading-gate',
+          'empty state decided by a length check with no loading gate beside it — it shows "no results" before the data; gate it on the loading flag, or on showContent under useSkeletonTiming',
+          entry,
+        );
+      }
+    }
     const typographySignals = TYPOGRAPHY_EXEMPT_PATHS.some((re) =>
       re.test(path),
     )
@@ -403,7 +467,7 @@ const scan = (diff, typography) => {
 const main = () => {
   const args = parseArgs(process.argv.slice(2));
   const typography = readKitTypography();
-  const hits = scan(readDiff(args), typography);
+  const hits = scan(readDiff(args), typography, createFileReader(args));
 
   if (typography == null) {
     console.log(`! ${KIT_CSS} not found — typography check skipped\n`);

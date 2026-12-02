@@ -70,6 +70,11 @@ context: |
     APIs. New REST business endpoints must be exposed through the generated client; use raw
     `base.ts` helpers only for documented generator gaps, streaming, or infrastructure endpoints.
   - i18n: apps/chat/src/i18n/ — i18next config + locale JSON files
+  - Loading states: every UI surface that renders server-loaded data (panel, sidebar, list,
+    page, popup, dropdown, card grid) shows a kit loading skeleton while it loads — not a
+    spinner, a blank frame or an early empty state. When implementing a task that adds or
+    changes such a surface, invoke the `loading-skeleton` skill before writing the code; its
+    tests use the helpers in tools/testing/skeleton.mjs
 
   ### Backend (apps/chat-api)
   - Entry: apps/chat-api/src/main.ts — registers Helmet, ValidationPipe, CORS, URI versioning,
@@ -131,6 +136,11 @@ rules:
     - Ask clarifying questions before finalising — especially around state ownership and
       whether the feature needs a new context or can use an existing one
     - 'Include impact on i18n: does this introduce new user-visible strings?'
+    - >-
+      If the change adds or changes UI that renders server-loaded data, name each loading
+      surface (what loads, from which source) and make its loading skeleton part of the
+      Solution and the Acceptance criteria — the skeleton ships in this change, never as a
+      follow-up (`loading-skeleton` skill)
 
   design:
     # Code-syntax conventions (Tailwind, mergeClasses, icons, props/component syntax,
@@ -168,6 +178,14 @@ rules:
       messages, role="alert" for errors
     - Design explicit loading, empty, and error states for any new UI surface — not just the
       happy path
+    - >-
+      The loading state of server-loaded data is a kit skeleton designed with the
+      `loading-skeleton` skill. For each surface state: the independently loaded sources (one
+      timing each — `useSkeletonTiming`, unless a kit component such as `Grid` owns its
+      timing), what stays real (title, tabs, search, footer, Cancel/Close)
+      and what becomes skeleton, which controls are disabled while loading, the skeleton
+      composition reused or added, the Suspense fallback of a lazy popup/dropdown/panel, and
+      who owns the loading flag (the app passes `isLoading`; a lib never fetches)
     - State authorization for each new endpoint — who may call it and which roles are required
 
   specs:
@@ -196,6 +214,11 @@ rules:
       (see docs/ENABLED_FEATURES_ROLES.md), and which feature key/roles apply
     - Flag any memoisation requirements (useMemo, useCallback, React.memo)
     - Define accessibility requirements — keyboard navigation, ARIA roles/labels
+    - >-
+      For each surface that renders server-loaded data, add a loading scenario: a skeleton
+      stands in for the loaded data only, loading is announced with a named label (give its
+      i18n key), and the empty/error state appears only after loading ends. Reference
+      `openspec/specs/loading-skeletons/spec.md` for timing and anatomy instead of restating it
     - State observability/telemetry requirements where the feature needs metrics or analytics
       (which events/metrics, where they are emitted)
     - Include cache TTL and invalidation strategy for new cached data — state the cache key
@@ -241,6 +264,16 @@ rules:
     - Tests must use role, label, and text queries instead of implementation-specific selectors
     - Do not add manual testing tasks
     - Add i18n keys to en.json as a dedicated task when new strings are introduced
+    - >-
+      For every surface that renders server-loaded data, add a dedicated task titled
+      "Loading skeleton: <surface>" inside the same vertical slice as the surface (not a final
+      polish slice). Its text starts with "Follow the `loading-skeleton` skill" and names: the
+      loading flag and its label — in a lib, `isLoading` plus `loadingLabel` on its `*Labels`
+      (English default) threaded to the component that draws the skeleton and filled by the
+      app with `t()`; in an app component, `t()` with an i18n enum key directly — the skeleton
+      composition (reused or new `*Skeleton`), the loading → error → empty → content order,
+      and a Verification spec that uses `expectDrawnSkeletonLifecycle` and
+      `expectFastLoadWithoutSkeleton` from tools/testing/skeleton.mjs
     - Add a dedicated RTL task for new UI — logical Tailwind classes (ms/me, ps/pe, start/end),
       directional-icon mirroring, and an RTL check (see .claude/rules/rtl.md)
     - Add a feature-flag wiring task when the spec gates the feature behind
