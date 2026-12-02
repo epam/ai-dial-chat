@@ -222,16 +222,16 @@
       "glob": "^14.0.6"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.4"
+      "minimatch": "^11.0.7"
     },
     "test-exclude": {
-      "minimatch": "^11.0.4"
+      "minimatch": "^11.0.7"
     },
     "@swc/cli": {
-      "minimatch": "^11.0.4"
+      "minimatch": "^11.0.7"
     },
     "readdir-glob": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.7"
     },
     "jsdom": {
       "parse5": "^8.1.1"
