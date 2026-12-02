@@ -100,6 +100,10 @@ export interface ConversationListLabels {
   actionsLabel?: string;
   /** Accessible (visually hidden) label announced for the unread indicator dot. Defaults to `"Unread"`. */
   unreadIndicatorLabel?: string;
+  /** Text of the button that closes a group cut by `groupLimits`. Defaults to `'Show more'`. */
+  showMoreLabel?: string;
+  /** Text of the same button while the group shows every chat. Defaults to `'Show less'`. */
+  showLessLabel?: string;
   /** Visible text of the See all row under a pinned project. Defaults to `'See all'`. */
   seeAllLabel?: string;
   /** Builds the accessible name of a pinned project's See all row from the project name. Defaults to `` (name) => `See all chats in ${name}` ``. */
@@ -108,6 +112,16 @@ export interface ConversationListLabels {
   expandProjectLabel?: string;
   /** Accessible name of the chevron of an expanded pinned project. Defaults to `'Collapse project'`. */
   collapseProjectLabel?: string;
+}
+
+/** Limits how many chats of one group the list shows. */
+export interface ConversationGroupLimit {
+  /** Most chats the group shows while `isLimited`. A fraction rounds down; a value that rounds to less than 1, or `NaN`, leaves the group unlimited. */
+  limit: number;
+  /** Whether the limit applies now. When `false` the group shows every chat and keeps its footer, so the host can offer to limit it again. */
+  isLimited: boolean;
+  /** Called when the user activates the Show more / Show less button of the group; the host flips `isLimited` and keeps the choice. */
+  onToggle: () => void;
 }
 
 /** Props accepted by `ConversationList`. */
@@ -149,6 +163,16 @@ export interface ConversationListProps {
   onVisibleConversationIdsChange?: (ids: string[]) => void;
   /** Project trees rendered at the top of the Pinned section, with their callbacks. */
   pinnedProjects?: PinnedProjects;
+  /**
+   * Caps how many chats a group shows, per group. A group over its cap shows
+   * its first chats, plus the open one when it is further down, and closes with
+   * a Show more / Show less button the list renders itself (its text comes from
+   * `labels.showMoreLabel` and `labels.showLessLabel`, its action from the
+   * limit's `onToggle`); a search ignores the caps, so it still reaches every
+   * chat. `FilterTab.All` is a tab, not a group, and has no effect. Pass a
+   * referentially stable object: the list is memoized.
+   */
+  groupLimits?: Partial<Record<FilterTab, ConversationGroupLimit>>;
   /** Style overrides for colors, typography and the row icon badge. */
   styles?: ConversationListStyles;
   /** `id` of the list root, for a header's `aria-controls` to reference. */

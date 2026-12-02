@@ -55,13 +55,30 @@ interface ProjectSeeAllRow extends NestedRowPosition {
   projectId: string;
 }
 
+/** The Show more / Show less row closing a group whose chats are limited. */
+interface GroupFooterRow {
+  /** Row discriminant. */
+  kind: VirtualRowKind.GroupFooter;
+  /** The group the row closes. */
+  groupKey: FilterTab;
+  /** Chats the group holds after the tab, kind and source filters, hidden ones included. */
+  totalCount: number;
+  /** Chats the limit hides now; `0` while the group is not limited. */
+  hiddenCount: number;
+  /** Whether the limit applies now. */
+  isLimited: boolean;
+  /** Called when the row's button is activated. */
+  onToggle: () => void;
+}
+
 /** Union of all possible virtual row shapes. */
 export type VirtualRow =
   | GroupHeaderRow
   | ConversationItemRow
   | ProjectRow
   | ProjectConversationRow
-  | ProjectSeeAllRow;
+  | ProjectSeeAllRow
+  | GroupFooterRow;
 
 /** Typography/class overrides applied to virtual row elements. */
 interface RowStyles {
@@ -119,6 +136,10 @@ export interface RowRendererData {
     project: PinnedProjectGroup,
     trigger: HTMLButtonElement,
   ) => void;
+  /** Text of the group footer button while the group is cut. */
+  showMoreLabel?: string;
+  /** Text of the group footer button while the group shows every chat. */
+  showLessLabel?: string;
   /** Visible text of a See all row. */
   seeAllLabel?: string;
   /** Builds the accessible name of a See all row from the project name. */

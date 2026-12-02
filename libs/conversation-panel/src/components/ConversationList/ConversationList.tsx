@@ -11,10 +11,12 @@ import {
 } from '@epam/ai-dial-ui-kit';
 import {
   type FC,
+  type MouseEvent,
   memo,
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -34,10 +36,12 @@ import {
   matchesTab,
 } from '../../utils/conversation-filter';
 import {
+  applyGroupLimit,
   buildProjectRows,
   getConversationIdsInRange,
   getOverscanCount,
   getRowHeight,
+  isPastGroupLimit,
   isProjectExpanded,
   isSameIdSequence,
 } from '../../utils/conversation-row';
@@ -45,6 +49,10 @@ import {
   computeAllowedDropGroups,
   findGroupKeyForItem,
 } from '../../utils/drag';
+import {
+  focusGroupFooter,
+  getGroupFooterKey,
+} from '../../utils/group-footer-focus';
 import { ConversationListSkeleton } from '../ConversationListSkeleton/ConversationListSkeleton';
 import panelStyles from '../ConversationPanel/ConversationPanel.module.scss';
 import { RowRenderer } from '../RowRenderer/RowRenderer';
@@ -78,6 +86,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
     onMoveConversation,
     onVisibleConversationIdsChange,
     pinnedProjects,
+    groupLimits,
     styles,
     id,
     className,
@@ -95,6 +104,8 @@ export const ConversationList: FC<ConversationListProps> = memo(
       groupLabels,
       actionsLabel,
       unreadIndicatorLabel,
+      showMoreLabel,
+      showLessLabel,
       seeAllLabel,
       seeAllAriaLabel,
       expandProjectLabel,
@@ -132,7 +143,10 @@ export const ConversationList: FC<ConversationListProps> = memo(
     );
     const [overscanCount, setOverscanCount] = useState(5);
     const listId = useId();
+    const rootRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<ListImperativeAPI>(null);
+    /* The group whose footer control the keyboard just activated; one shot, see `handleClickCapture`. */
+    const footerFocusGroupRef = useRef<string | null>(null);
     const lastScrolledIdRef = useRef<string | null>(null);
 
     const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -415,6 +429,17 @@ export const ConversationList: FC<ConversationListProps> = memo(
       [groupLabels, pinnedItems, myChatsItems, sharedItems, organizationItems],
     );
 
+    /* The open chat changes the rows only when it sits past a limit, so moving
+       between visible chats leaves them untouched. */
+    const pastLimitConversationId = useMemo(() => {
+      if (!activeConversationId || !groupLimits) return undefined;
+      return groups.some(({ key, items: groupItems }) =>
+        isPastGroupLimit(groupItems, groupLimits[key], activeConversationId),
+      )
+        ? activeConversationId
+        : undefined;
+    }, [activeConversationId, groupLimits, groups]);
+
     const virtualRows = useMemo(() => {
       const rows: VirtualRow[] = [];
       for (const group of groups) {
@@ -436,13 +461,69 @@ export const ConversationList: FC<ConversationListProps> = memo(
               ),
             );
           }
-          for (const item of group.items) {
+          const { items: shownItems, footer } = applyGroupLimit(
+            group.items,
+            groupLimits?.[group.key],
+            searchQuery,
+            pastLimitConversationId,
+          );
+          for (const item of shownItems) {
             rows.push({ kind: VirtualRowKind.Item, item, groupKey: group.key });
+          }
+          const onToggle = groupLimits?.[group.key]?.onToggle;
+          if (footer && onToggle) {
+            rows.push({
+              kind: VirtualRowKind.GroupFooter,
+              groupKey: group.key,
+              ...footer,
+              onToggle,
+            });
           }
         }
       }
       return rows;
-    }, [groups, visibleProjects, expandedGroups, searchQuery]);
+    }, [
+      groups,
+      visibleProjects,
+      expandedGroups,
+      searchQuery,
+      groupLimits,
+      pastLimitConversationId,
+    ]);
+
+    /*
+     * Activating a footer control rebuilds the rows, and the footer's row moves
+     * (Show more pushes it below the revealed chats, Show less pulls it up), so
+     * the focused control unmounts and focus falls to the page. A click with no
+     * `detail` is a keyboard or assistive-technology activation; only that one
+     * follows the footer, so a pointer user's scroll position is left alone. The
+     * flag lasts until the host's state change has rendered, then clears itself.
+     */
+    const handleClickCapture = useCallback(
+      (event: MouseEvent<HTMLDivElement>) => {
+        if (event.detail !== 0) return;
+        const groupKey = getGroupFooterKey(event.target);
+        if (groupKey == null) return;
+        footerFocusGroupRef.current = groupKey;
+        setTimeout(() => {
+          footerFocusGroupRef.current = null;
+        }, 0);
+      },
+      [],
+    );
+
+    useLayoutEffect(() => {
+      const groupKey = footerFocusGroupRef.current;
+      if (groupKey == null) return;
+      footerFocusGroupRef.current = null;
+      const index = virtualRows.findIndex(
+        (row) =>
+          row.kind === VirtualRowKind.GroupFooter && row.groupKey === groupKey,
+      );
+      if (index < 0) return;
+      listRef.current?.scrollToRow({ index, align: 'smart' });
+      focusGroupFooter(rootRef.current, groupKey);
+    }, [virtualRows]);
 
     useEffect(() => {
       if (!activeConversationId) return;
@@ -499,6 +580,8 @@ export const ConversationList: FC<ConversationListProps> = memo(
         onToggleProject,
         getProjectActions,
         onProjectActionMenuOpen,
+        showMoreLabel,
+        showLessLabel,
         seeAllLabel,
         seeAllAriaLabel,
         expandProjectLabel,
@@ -539,6 +622,8 @@ export const ConversationList: FC<ConversationListProps> = memo(
         onToggleProject,
         getProjectActions,
         onProjectActionMenuOpen,
+        showMoreLabel,
+        showLessLabel,
         seeAllLabel,
         seeAllAriaLabel,
         expandProjectLabel,
@@ -689,8 +774,10 @@ export const ConversationList: FC<ConversationListProps> = memo(
 
     return (
       <div
+        ref={rootRef}
         id={id}
         style={cssVars}
+        onClickCapture={handleClickCapture}
         className={mergeClasses(
           'flex-1 overflow-hidden px-3',
           panelStyles.list,

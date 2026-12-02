@@ -1,0 +1,25 @@
+/*
+ * The panel's own surface. A host whose panel background is not `--bg-layer-base`
+ * sets `--cp-fade-bg` to it, so the fade blends in.
+ */
+.fade {
+  --fade-bg: var(--cp-fade-bg, var(--bg-layer-base, #ffffff));
+
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    color-mix(in srgb, var(--fade-bg) 55%, transparent) 45%,
+    var(--fade-bg) 80%
+  );
+}
+
+/*
+ * The section headers' tone. The kit link button turns to hover and press
+ * colours that exist for the light theme only, so the label would vanish on a
+ * dark panel; the tone is held in every state.
+ */
+.toggle,
+.toggle:hover,
+.toggle:active {
+  color: var(--cp-text-secondary, var(--text-secondary, #57647a)) !important;
+}
