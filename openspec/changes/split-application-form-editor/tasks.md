@@ -53,9 +53,10 @@ Read `apps/chat/AGENTS.md`, `.claude/rules/apps.md`, `.claude/rules/all-ts.md` a
 
 ## 4. Preview (G11, E2)
 
-- [ ] 4.1 Create `apps/chat/src/hooks/application-editor/useApplicationPreview.ts`. It owns `isPreviewing`, `previewResetKey`, `handlePreviewReset`, `handleExitPreview`, `previewButtonsRef`, `registerPreviewButton`, `wasPreviewingRef` with the focus-return effect, and `handlePreviewStart`, verbatim. Params: `setupRef`, `metadata` (`values`), `setIsSaving`. Call it at `handlePreviewReset`'s position (after `useBuilderLeaveGuard`, design D2). `isSaving` stays in the component.
-- [ ] 4.2 Add `apps/chat/src/hooks/application-editor/tests/useApplicationPreview.spec.ts`: start with no `startPreview` is a no-op; a resolved start sets `isSaving` true then false and enters preview; a rejected start leaves preview off and clears `isSaving`; exit focuses the registered button that has client rects, else the first; an unregistered (cleaned-up) button is not focused; the reset key increments; the handlers are stable.
+- [x] 4.1 Create `apps/chat/src/hooks/application-editor/useApplicationPreview.ts`. It owns `isPreviewing`, `previewResetKey`, `handlePreviewReset`, `handleExitPreview`, `previewButtonsRef`, `registerPreviewButton`, `wasPreviewingRef` with the focus-return effect, and `handlePreviewStart`, verbatim. Params: `setupRef`, `metadata` (`values`), `setIsSaving`. Call it at `handlePreviewReset`'s position (after `useBuilderLeaveGuard`, design D2). `isSaving` stays in the component.
+- [x] 4.2 Add `apps/chat/src/hooks/application-editor/tests/useApplicationPreview.spec.ts`: start with no `startPreview` is a no-op; a resolved start sets `isSaving` true then false and enters preview; a rejected start leaves preview off and clears `isSaving`; exit focuses the registered button that has client rects, else the first; an unregistered (cleaned-up) button is not focused; the reset key increments; the handlers are stable.
 - Verification: `VITEST src/hooks/application-editor/tests/useApplicationPreview.spec.ts GUARD_SPECS` — the quick app preview and focus-return cases pass unedited; `TSC`; `LINT`. Commit `chore(chat): extract useApplicationPreview from ApplicationFormEditor`.
+- Result: hook spec 8; `GUARD_SPECS` 109, unedited; `TSC` and `LINT` clean. `setIsSaving` and `setupRef` (stable params) joined `handlePreviewStart`'s dependency array (design D4). Component 777 lines, hook 119.
 
 ## 5. Metadata form (G1)
 

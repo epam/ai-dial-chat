@@ -53,6 +53,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { useApplicationAvatarPicker } from '../../hooks/application-editor/useApplicationAvatarPicker';
 import { useApplicationDescriptionRefinement } from '../../hooks/application-editor/useApplicationDescriptionRefinement';
 import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
+import { useApplicationPreview } from '../../hooks/application-editor/useApplicationPreview';
 import { useEditedApplication } from '../../hooks/application-editor/useEditedApplication';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
@@ -175,12 +176,6 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   const [isSetupReady, setIsSetupReady] = useState(true);
   const [isEmbeddedEditorLoaded, setIsEmbeddedEditorLoaded] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [isPreviewing, setIsPreviewing] = useState(false);
-  /*
-   * Bumped whenever a save reports a real configuration change, remounting
-   * the preview so the next preview starts a fresh session.
-   */
-  const [previewResetKey, setPreviewResetKey] = useState(0);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const setupRef = useRef<ApplicationSetupHandle>(null);
 
@@ -584,57 +579,14 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
 
   const handleConfirmClose = useCallback(() => setIsConfirmOpen(false), []);
 
-  const handlePreviewReset = useCallback(
-    () => setPreviewResetKey((prev) => prev + 1),
-    [],
-  );
-
-  const handleExitPreview = useCallback(() => setIsPreviewing(false), []);
-
-  /*
-   * The layout renders its actions twice (header and mobile bar) and hides one
-   * with CSS, so every rendered Preview button is tracked and the visible one
-   * gets focus back when the preview closes.
-   */
-  const previewButtonsRef = useRef(new Set<HTMLButtonElement>());
-  const registerPreviewButton = useCallback(
-    (node: HTMLButtonElement | null) => {
-      if (!node) return;
-      const buttons = previewButtonsRef.current;
-      buttons.add(node);
-      return () => {
-        buttons.delete(node);
-      };
-    },
-    [],
-  );
-
-  const wasPreviewingRef = useRef(isPreviewing);
-  useEffect(() => {
-    const wasPreviewing = wasPreviewingRef.current;
-    wasPreviewingRef.current = isPreviewing;
-    if (!wasPreviewing || isPreviewing) return;
-    const buttons = [...previewButtonsRef.current];
-    const target =
-      buttons.find((button) => button.getClientRects().length > 0) ??
-      buttons[0];
-    target?.focus();
-  }, [isPreviewing]);
-
-  const handlePreviewStart = useCallback(async () => {
-    const startPreview = setupRef.current?.startPreview;
-    if (!startPreview) return;
-
-    setIsSaving(true);
-    try {
-      await startPreview(metadata.values);
-      setIsPreviewing(true);
-    } catch {
-      // The Setup component shows its own save error inline.
-    } finally {
-      setIsSaving(false);
-    }
-  }, [metadata.values]);
+  const {
+    isPreviewing,
+    previewResetKey,
+    handlePreviewReset,
+    handleExitPreview,
+    registerPreviewButton,
+    handlePreviewStart,
+  } = useApplicationPreview({ setupRef, metadata, setIsSaving });
 
   const { Setup, Preview, confirmation } = definition;
   const previewKey = definition.messageKeys.preview;
