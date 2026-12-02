@@ -1,13 +1,8 @@
-import {
-  type DeploymentCreationFormValues,
-  EntityEditor,
-  MetadataForm,
-} from '@epam/ai-dial-builder-form';
+import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
 import {
   createEmbeddedApplicationSaveAdapter,
   createHostApplicationSaveAdapter,
   createOrgUnitWriter,
-  getApiErrorDetails,
   isOwnDialFileId,
   parseResourceFolderPath,
   type ResourceSaveAdapter,
@@ -36,9 +31,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
-  AppsEditorI18nKeys,
   ButtonsI18nKeys,
-  CatalogI18nKeys,
   EditorI18nKeys,
   ResourceSavePanelI18nKeys,
 } from '../../constants/translation-keys';
@@ -50,6 +43,7 @@ import { useApplicationAvatarPicker } from '../../hooks/application-editor/useAp
 import { useApplicationDescriptionRefinement } from '../../hooks/application-editor/useApplicationDescriptionRefinement';
 import { useApplicationMetadataForm } from '../../hooks/application-editor/useApplicationMetadataForm';
 import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
+import { useApplicationPersist } from '../../hooks/application-editor/useApplicationPersist';
 import { useApplicationPreview } from '../../hooks/application-editor/useApplicationPreview';
 import { useApplicationSetupState } from '../../hooks/application-editor/useApplicationSetupState';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
@@ -68,14 +62,11 @@ import { applicationsApi } from '../../server-api/api-client';
 import { listApplicationFolders } from '../../server-api/applications';
 import { publishApiClient } from '../../server-api/publish.api';
 import { ApplicationCreateStrategy } from '../../types/application-editor';
-import { CatalogCreationDecision } from '../../types/catalog-creation';
-import { EntityOperation } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
 import {
   buildAdditionalLocaleOptions,
   getLocaleDisplayName,
 } from '../../utils/locale';
-import { getResourceNameConflictKey } from '../../utils/resource-name-conflict';
 
 /* Loaded on the first Save of an edit session, so opening the editor fetches no folder listing. */
 const ResourceSavePanelContainer = lazy(
@@ -211,141 +202,31 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     navigate(returnUrl);
   }, [navigate, returnUrl]);
 
-  const { reset: resetMetadata } = metadata;
-  const switchToCreatedApp = useCallback(
-    (newAppId: string, createdMetadata: DeploymentCreationFormValues) => {
-      markCreatedThisSession();
-      /* What was just created is the new baseline: the session goes on in
-       * edit mode, so leaving without further edits must not ask. */
-      resetMetadata(createdMetadata);
-      rebaselineSetup();
-      allowNextNavigation();
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.set(definition.idQueryParam, newAppId);
-          return next;
-        },
-        { replace: true },
-      );
-      // Best-effort: brings the new deployment into the list for the preview and the catalog.
-      void refetchDeployments().catch(() => undefined);
-    },
-    [
-      allowNextNavigation,
-      definition.idQueryParam,
-      markCreatedThisSession,
-      rebaselineSetup,
-      refetchDeployments,
-      resetMetadata,
-      setSearchParams,
-    ],
-  );
-
-  /* The form may have opened under a permission the current config no
-   * longer grants; nothing is created then. */
-  const isCreationBlocked = useCallback(() => {
-    if (isEditMode || creationDecision === CatalogCreationDecision.Allowed) {
-      return false;
-    }
-    showErrorNotification({
-      message: t(
-        creationDecision === CatalogCreationDecision.Denied
-          ? CatalogI18nKeys.CreationDenied
-          : CatalogI18nKeys.CreationUnavailable,
-      ),
-    });
-    return true;
-  }, [creationDecision, isEditMode, showErrorNotification, t]);
-
-  const persist = useCallback(async () => {
-    if (isCreationBlocked()) return;
-    setIsSaving(true);
-    try {
-      if (!isEditMode) {
-        const result = await definition.create(metadata.values, setup, context);
-        if (isMetadataFirst) {
-          const newAppId = result?.id;
-          if (!newAppId) throw new Error('Created application has no id');
-          notifyOperationSuccess(notifiableEntity, EntityOperation.Created, {
-            name: metadata.values.name,
-            type: notificationType,
-          });
-          switchToCreatedApp(newAppId, metadata.values);
-          return;
-        }
-      } else if (definition.update) {
-        await definition.update(appId, metadata.values, setup);
-      } else {
-        try {
-          await setupRef.current?.save(metadata.values);
-        } catch {
-          // The Setup component shows its own save error inline.
-          return;
-        }
-      }
-      // Not awaited: the catalog picks the saved application up when the listing lands.
-      void refetchDeployments().catch(() => undefined);
-      allowNextNavigation();
-      navigate(returnUrl);
-      notifyOperationSuccess(
-        notifiableEntity,
-        isEditMode ? EntityOperation.Edited : EntityOperation.Created,
-        { name: metadata.values.name, type: notificationType },
-      );
-    } catch (error) {
-      const { message, status, traceId } = await getApiErrorDetails(error);
-      const duplicateKey = await getResourceNameConflictKey(error);
-      if (duplicateKey != null || (!isEditMode && status === 409)) {
-        /* Inline on Name, plus a notification: an all-at-once create may be
-         * submitted from the Setup step, where the Name field is not visible.
-         * A duplicate-identity code also applies to a rename in edit mode. */
-        const messageKey = duplicateKey ?? AppsEditorI18nKeys.ErrorNameConflict;
-        setConflictedIdentity({
-          name: metadata.values.name.trim(),
-          version: metadata.values.version.trim(),
-          messageKey,
-        });
-        showErrorNotification({
-          message: t(messageKey),
-          requestId: traceId,
-        });
-        return;
-      }
-      showErrorNotification({
-        message:
-          message ??
-          t(
-            isEditMode
-              ? definition.messageKeys.saveFailed
-              : definition.messageKeys.createFailed,
-          ),
-        requestId: traceId,
-      });
-    } finally {
-      setIsSaving(false);
-    }
-  }, [
-    allowNextNavigation,
-    appId,
-    context,
+  const { persist, isCreationBlocked } = useApplicationPersist({
     definition,
-    isCreationBlocked,
+    appId,
     isEditMode,
     isMetadataFirst,
-    metadata.values,
-    navigate,
+    context,
+    creationDecision,
+    metadata,
+    setup,
+    setupRef,
     notifiableEntity,
     notificationType,
-    notifyOperationSuccess,
-    refetchDeployments,
-    returnUrl,
+    setIsSaving,
+    markCreatedThisSession,
+    rebaselineSetup,
     setConflictedIdentity,
-    setup,
+    allowNextNavigation,
+    navigate,
+    returnUrl,
+    setSearchParams,
+    refetchDeployments,
     showErrorNotification,
-    switchToCreatedApp,
+    notifyOperationSuccess,
     t,
-  ]);
+  });
 
   /*
    * Save of a kind that opts in goes through the Save panel, which picks the
