@@ -10,9 +10,11 @@ import {
   buildDailyUnattributedQuery,
   buildModelRankingQuery,
   buildServedByQuery,
+  buildTokenTotalsQuery,
   isRootBreakdown,
   isRootNestedBreakdown,
   ROOT_DEPLOYMENT_FIELD,
+  TOKEN_FIELDS,
   type UsageBudget,
   type UsageBudgetRequest,
   type UsageQuery,
@@ -33,9 +35,12 @@ import {
 } from './usage-analytics';
 import {
   buildAvailableHistory,
+  mapTokenTotals,
   needsUnattributedQuery,
   rankDeployments,
   selectTopDeployments,
+  UsageHistoryMappingError,
+  type UsageTokens,
 } from './usage-history.mapper';
 import { resolveUsageWindow, type UsageWindow } from './usage-period';
 
@@ -61,6 +66,8 @@ const subjectOf = (period: UsageHistoryPeriod): string =>
  * (openspec/changes/archive/2026-12-01-add-usage-spend-totals/design.md D4).
  * A budget's breakdown mode (`ANALYTICS_BUDGET_BREAKDOWN`) and its root-column
  * check follow openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D7).
+ * The optional token totals follow
+ * openspec/changes/add-usage-history-freshness-and-tokens/design.md (D4).
  */
 @Injectable()
 export class UsageHistoryService {
@@ -112,6 +119,7 @@ export class UsageHistoryService {
         exposed: false,
         budgetColumns: false,
         rootColumn: false,
+        missingTokenColumns: [...TOKEN_FIELDS],
         error,
       }),
     );
@@ -148,11 +156,18 @@ export class UsageHistoryService {
 
     /*
      * Step 2: daily totals and the model ranking start at once; the optional
-     * client split follows discovery on its own. Without a budget a slow
-     * schema endpoint therefore never delays the required queries; in budget
-     * scope Step 1 has already awaited it.
+     * client split and token totals follow discovery on their own. Without a
+     * budget a slow schema endpoint therefore never delays the required
+     * queries; in budget scope Step 1 has already awaited it.
      */
     const clientSplit = this.queryClientSplit(
+      accessToken,
+      period,
+      window,
+      discovery,
+      budget,
+    );
+    const tokens = this.queryTokenTotals(
       accessToken,
       period,
       window,
@@ -208,6 +223,7 @@ export class UsageHistoryService {
         dailyUnattributed,
         servedBy,
         clientSplit: await clientSplit,
+        tokens: await tokens,
       });
     } catch (error) {
       return unavailable(
@@ -260,6 +276,49 @@ export class UsageHistoryService {
       this.logger.warn(
         `Usage history (${period}): client breakdown omitted, its query failed with ${describeError(queryError)}`,
       );
+      return undefined;
+    }
+  }
+
+  /*
+   * The optional token totals: never rejects, resolving to undefined (and
+   * logging one warn) when discovery failed, a token column is hidden from
+   * the caller, the query failed or its row is malformed. The row is mapped
+   * here, not in buildAvailableHistory, so that no token outcome can make the
+   * history unavailable.
+   */
+  private async queryTokenTotals(
+    accessToken: string,
+    period: UsageHistoryPeriod,
+    window: UsageWindow,
+    discovery: Promise<SchemaDiscovery>,
+    budget: UsageBudget | undefined,
+  ): Promise<UsageTokens | undefined> {
+    const { missingTokenColumns, error } = await discovery;
+    if (error !== undefined) {
+      this.logger.warn(
+        `Usage history (${period}): tokens omitted, schema discovery failed with ${describeError(error)}`,
+      );
+      return undefined;
+    }
+    if (missingTokenColumns.length > 0) {
+      this.logger.warn(
+        `Usage history (${period}): tokens omitted, the caller's DIAL Analytics schema of ` +
+          `dial_usage_log does not list ${missingTokenColumns.join(', ')}; add them to the ` +
+          'columns allowlist of its `*` grant to read the token totals',
+      );
+      return undefined;
+    }
+    try {
+      return mapTokenTotals(
+        await this.runQuery(accessToken, buildTokenTotalsQuery(window, budget)),
+      );
+    } catch (queryError) {
+      const cause =
+        queryError instanceof UsageHistoryMappingError
+          ? 'its response was malformed'
+          : `its query failed with ${describeError(queryError)}`;
+      this.logger.warn(`Usage history (${period}): tokens omitted, ${cause}`);
       return undefined;
     }
   }

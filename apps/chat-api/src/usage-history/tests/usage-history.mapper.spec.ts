@@ -5,6 +5,7 @@ import { UsageHistoryPeriod } from '../types/usage-history-period';
 import {
   buildAvailableHistory,
   mapClientSplit,
+  mapTokenTotals,
   needsUnattributedQuery,
   parseSpend,
   rankDeployments,
@@ -116,6 +117,7 @@ const build = ({
   dailyUnattributed,
   servedBy,
   clients,
+  tokens,
 }: {
   window?: UsageWindow;
   budget?: UsageBudget;
@@ -125,6 +127,7 @@ const build = ({
   dailyUnattributed?: Rows;
   servedBy?: Rows;
   clients?: Rows;
+  tokens?: Parameters<typeof buildAvailableHistory>[0]['tokens'];
 }) =>
   buildAvailableHistory({
     period: UsageHistoryPeriod.Week,
@@ -138,6 +141,7 @@ const build = ({
       dailyUnattributed === undefined ? undefined : { rows: dailyUnattributed },
     servedBy: servedBy === undefined ? undefined : { rows: servedBy },
     clientSplit: clients === undefined ? undefined : { rows: clients },
+    tokens,
   });
 
 describe('usage history mapper', () => {
@@ -403,6 +407,77 @@ describe('usage history mapper', () => {
       expect(history.byModel).toEqual([
         { deployment: 'unattributed', spend: 2, requests: 2 },
       ]);
+    });
+  });
+
+  describe('token totals', () => {
+    const tokenRow = (prompt: unknown, cached: unknown, creation: unknown) => ({
+      usage_prompt_tokens: prompt,
+      usage_cached_tokens: cached,
+      usage_cache_creation_tokens: creation,
+    });
+
+    it('reads the three sums of the single row', () => {
+      expect(mapTokenTotals({ rows: [tokenRow(1200, 800, 100)] })).toEqual({
+        prompt: 1200,
+        cached: 800,
+        cacheCreation: 100,
+      });
+    });
+
+    it('reads null cache counters as zero', () => {
+      expect(mapTokenTotals({ rows: [tokenRow(800, null, null)] })).toEqual({
+        prompt: 800,
+        cached: 0,
+        cacheCreation: 0,
+      });
+    });
+
+    it('reads a row of null sums, a window without rows, as zeros', () => {
+      expect(mapTokenTotals({ rows: [tokenRow(null, null, null)] })).toEqual({
+        prompt: 0,
+        cached: 0,
+        cacheCreation: 0,
+      });
+    });
+
+    it('accepts sums sent as digit strings', () => {
+      expect(mapTokenTotals({ rows: [tokenRow('1200', '0', '7')] })).toEqual({
+        prompt: 1200,
+        cached: 0,
+        cacheCreation: 7,
+      });
+    });
+
+    it.each([
+      ['a negative sum', [tokenRow(-5, 0, 0)]],
+      ['a fraction', [tokenRow(12.5, 0, 0)]],
+      ['text', [tokenRow('abc', 0, 0)]],
+      ['an unsafe integer', [tokenRow(2 ** 53, 0, 0)]],
+      ['a boolean', [tokenRow(1, true, 0)]],
+      ['no row', []],
+      ['two rows', [tokenRow(1, 0, 0), tokenRow(2, 0, 0)]],
+    ])('rejects %s', (_label, rows) => {
+      expect(() => mapTokenTotals({ rows })).toThrow(UsageHistoryMappingError);
+    });
+
+    it('places tokens right after totals when they were read', () => {
+      const history = build({
+        daily: [dailyRow('2026-11-16', '1', 1)],
+        tokens: { prompt: 1200, cached: 800, cacheCreation: 100 },
+      });
+
+      expect(history.tokens).toEqual({
+        prompt: 1200,
+        cached: 800,
+        cacheCreation: 100,
+      });
+      const keys = Object.keys(history);
+      expect(keys.indexOf('tokens')).toBe(keys.indexOf('totals') + 1);
+    });
+
+    it('has no tokens key when they were not read', () => {
+      expect('tokens' in build({})).toBe(false);
     });
   });
 

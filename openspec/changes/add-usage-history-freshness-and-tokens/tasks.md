@@ -81,7 +81,7 @@ Constraints for every task:
 
 ## 2. `tokens` from an optional single-row aggregate (design.md D2–D7)
 
-- [ ] 2.1 In `apps/chat-api/src/usage-history/queries/usage-history.queries.ts`:
+- [x] 2.1 In `apps/chat-api/src/usage-history/queries/usage-history.queries.ts`:
   - Add `EVENT_KIND_FIELD`, `LLM_CALL_EVENT_KIND`, `TOKEN_FIELDS`, the three token aliases and
     `TOKEN_TOTALS_LIMIT = 1`.
   - Add the private `tokenScope(budget)` and `buildTokenTotalsQuery(window, budget?)` (Q7), and list Q7 in the
@@ -98,12 +98,12 @@ Constraints for every task:
 
   **Verify:** `npm run test:file -- apps/chat-api/src/usage-history/tests/usage-history.queries.spec.ts` passes, and
   the golden diff adds only the two `tokenTotals` keys beyond group 1's lines.
-- [ ] 2.2 In `apps/chat-api/src/usage-history/usage-analytics.ts`, add `missingTokenColumns: string[]` to
+- [x] 2.2 In `apps/chat-api/src/usage-history/usage-analytics.ts`, add `missingTokenColumns: string[]` to
   `SchemaDiscovery` and fill it in `discoverUsageSchema`. In `tests/usage-analytics.spec.ts`, cover all four columns
   listed, one hidden, and no `fields` list.
 
   **Verify:** `npm run test:file -- apps/chat-api/src/usage-history/tests/usage-analytics.spec.ts` passes.
-- [ ] 2.3 In `apps/chat-api/src/usage-history/usage-history.mapper.ts`:
+- [x] 2.3 In `apps/chat-api/src/usage-history/usage-history.mapper.ts`:
   - Add `UsageTokens`, `parseTokenCount` (null becomes 0, a digit string or a safe non-negative integer is accepted)
     and `mapTokenTotals(body)` (exactly one row).
   - Add `tokens?: UsageTokens` to `UsageHistorySources`, placed after `totals` in the body.
@@ -117,7 +117,7 @@ Constraints for every task:
   - `buildAvailableHistory` with and without `tokens`.
 
   **Verify:** `npm run test:file -- apps/chat-api/src/usage-history/tests/usage-history.mapper.spec.ts` passes.
-- [ ] 2.4 In `apps/chat-api/src/usage-history/usage-history.service.ts`:
+- [x] 2.4 In `apps/chat-api/src/usage-history/usage-history.service.ts`:
   - Add `queryTokenTotals` (design.md D4). It never rejects, maps inside its `try`, and logs one `warn` for a failed
     discovery, missing columns (named), a failed query or a malformed row.
   - Start it beside `clientSplit` and pass its result to `buildAvailableHistory`.
@@ -136,7 +136,7 @@ Constraints for every task:
   - update the existing "at most seven" test to eight.
 
   **Verify:** `npm run test:file -- apps/chat-api/src/usage-history/tests/usage-history.service.spec.ts` passes.
-- [ ] 2.5 In `apps/chat-api/src/usage-history/dto/user-usage-history-response.dto.ts`:
+- [x] 2.5 In `apps/chat-api/src/usage-history/dto/user-usage-history-response.dto.ts`:
   - Add `UsageHistoryTokensDto` with `prompt`, `cached` and `cacheCreation`, each an integer with minimum 0. The
     descriptions give the scope and depth, the OpenAI rule that `prompt` includes both, cached ÷ prompt as the hit
     rate and a lower bound, NULL counters, `cacheCreation` before Core 0.47, and the application self-report caveat.
@@ -153,7 +153,7 @@ Constraints for every task:
   **Verify:**
   `npm run test:file -- apps/chat-api/src/openapi/tests/user-usage-history-response.schema.spec.ts apps/chat-api/src/usage-history/tests/user-usage-history.controller.integration.spec.ts`
   passes, and `openapi:check` is clean.
-- [ ] 2.6 Update `apps/chat-api/README.md` "Usage history (DIAL Analytics)":
+- [x] 2.6 Update `apps/chat-api/README.md` "Usage history (DIAL Analytics)":
   - `tokens`: scope, depth, OpenAI rule, NULL counters, the Core 0.47 note, and how it differs from the root-span
     figures.
   - The call counts. The spend-totals paragraph reads "up to six for one whole-history request and eight for a
@@ -170,7 +170,7 @@ Constraints for every task:
 
 ## 3. Integration checks
 
-- [ ] 3.1 Run `npm exec -- nx run-many -t lint,test,typecheck -p chat-api` with `NX_LOAD_DOT_ENV_FILES=false`. Then
+- [x] 3.1 Run `npm exec -- nx run-many -t lint,test,typecheck -p chat-api` with `NX_LOAD_DOT_ENV_FILES=false`. Then
   run `npm run openapi:check`, `npm run validate:specs`, `npm run validate:docs` and `openspec validate
   add-usage-history-freshness-and-tokens --strict`. Then run one `npm run verify:full`.
 

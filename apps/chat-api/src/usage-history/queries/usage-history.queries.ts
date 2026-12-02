@@ -27,8 +27,9 @@ import type { UsageInterval } from '../usage-period';
  * and openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D3, D4).
  * The totals route sends one global aggregate per window over every row a
  * budget paid for (openspec/changes/archive/2026-12-01-add-usage-spend-totals/design.md, D3).
- * The daily totals also carry each day's latest `request_time`
- * (openspec/changes/add-usage-history-freshness-and-tokens/design.md, D1).
+ * The daily totals also carry each day's latest `request_time`, and Q7 sums
+ * the prompt tokens of the caller's chat-completion rows at any depth
+ * (openspec/changes/add-usage-history-freshness-and-tokens/design.md, D1, D2).
  */
 
 /** The ADAS entity every usage query reads. */
@@ -43,6 +44,8 @@ export const DAILY_UNATTRIBUTED_LIMIT = DAILY_TOTALS_LIMIT;
 export const SERVED_BY_LIMIT = MODEL_RANKING_LIMIT;
 /** A global aggregate answers exactly one row. */
 export const PAID_TOTALS_LIMIT = 1;
+/** Q7 is a global aggregate too. */
+export const TOKEN_TOTALS_LIMIT = 1;
 
 /** Field name of the client type contributed by the `usage_client_identity` enrichment. */
 export const CLIENT_TYPE_FIELD = 'usage_client_identity.client_type';
@@ -77,6 +80,29 @@ export const BUDGET_FIELDS = [
 ] as const;
 /** The outcome of a call a budget paid for; the other outcomes charge nothing. */
 export const PAID_OUTCOME = 'paid';
+
+/*
+ * The usage-log columns Q7 reads. DIAL Core accounts prompt tokens the OpenAI
+ * way: `prompt_tokens` includes the cache reads (`cached_prompt_tokens`) and
+ * writes (`cache_creation_tokens`), both NULL when the provider reported no
+ * cache details. ADAS derives `event_kind` from the request URI, so
+ * `llm_call` marks every chat-completion row, of a model or an application.
+ */
+export const PROMPT_TOKENS_FIELD = 'prompt_tokens';
+export const CACHED_PROMPT_TOKENS_FIELD = 'cached_prompt_tokens';
+export const CACHE_CREATION_TOKENS_FIELD = 'cache_creation_tokens';
+export const EVENT_KIND_FIELD = 'event_kind';
+export const LLM_CALL_EVENT_KIND = 'llm_call';
+export const TOKEN_FIELDS = [
+  PROMPT_TOKENS_FIELD,
+  CACHED_PROMPT_TOKENS_FIELD,
+  CACHE_CREATION_TOKENS_FIELD,
+  EVENT_KIND_FIELD,
+] as const;
+
+export const PROMPT_TOKENS_ALIAS = 'usage_prompt_tokens';
+export const CACHED_TOKENS_ALIAS = 'usage_cached_tokens';
+export const CACHE_CREATION_TOKENS_ALIAS = 'usage_cache_creation_tokens';
 
 /** A budget as the request names it: one policy of one cost object. */
 export interface UsageBudgetRequest {
@@ -539,4 +565,45 @@ export const buildPaidSpendTotalsQuery = (
   group_by: [],
   sort: [],
   page: page(PAID_TOTALS_LIMIT),
+});
+
+/*
+ * Q7's scope: the budget's paid rows, or without a budget every row of the
+ * caller at any depth. Unlike the other figures it has no root-span
+ * predicate, because an application's root row carries only the tokens the
+ * application reports itself, not those of the models it called.
+ */
+const tokenScope = (budget?: UsageBudget): UsageComparison[] =>
+  budget ? scopePredicates(budget) : [];
+
+/**
+ * Q7: the window's sums of prompt, cached and cache-creation tokens over the
+ * caller's chat-completion rows (`event_kind = 'llm_call'`), as one global
+ * aggregate row. The breakdown mode does not change it: it groups nothing.
+ */
+export const buildTokenTotalsQuery = (
+  window: UsageInterval,
+  budget?: UsageBudget,
+): UsageQuery => ({
+  entity: USAGE_LOG_ENTITY,
+  mode: 'aggregate',
+  filter: windowFilter(
+    window,
+    tokenScope(budget),
+    equals(EVENT_KIND_FIELD, LLM_CALL_EVENT_KIND),
+  ),
+  select: [
+    { expr: fn('sum', field(PROMPT_TOKENS_FIELD)), as: PROMPT_TOKENS_ALIAS },
+    {
+      expr: fn('sum', field(CACHED_PROMPT_TOKENS_FIELD)),
+      as: CACHED_TOKENS_ALIAS,
+    },
+    {
+      expr: fn('sum', field(CACHE_CREATION_TOKENS_FIELD)),
+      as: CACHE_CREATION_TOKENS_ALIAS,
+    },
+  ],
+  group_by: [],
+  sort: [],
+  page: page(TOKEN_TOTALS_LIMIT),
 });

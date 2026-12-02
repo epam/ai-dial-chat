@@ -11714,6 +11714,31 @@ export interface UsageHistoryServedByEntryDto {
 /**
  *
  * @export
+ * @interface UsageHistoryTokensDto
+ */
+export interface UsageHistoryTokensDto {
+  /**
+   * Prompt (input) tokens. Summed over the caller's chat-completion rows of the window (DIAL Analytics `event_kind` `llm_call`) at every depth of the call chain: unlike `totals`, it includes the model calls an application made, plus the usage the application reports itself on its own row (DIAL Core adds no model tokens to it). With `budget`, only that budget's paid chat-completion calls. DIAL Core accounts them the OpenAI way: this number includes `cached` and `cacheCreation`, so `cached / prompt` is the cache hit rate. Rows whose provider reported no cache counters add only to this number, so that rate is a lower bound.
+   * @type {number}
+   * @memberof UsageHistoryTokensDto
+   */
+  prompt: number;
+  /**
+   * Prompt tokens the provider served from its cache (cache reads), a part of `prompt`. A row whose provider reported no cache counters adds 0.
+   * @type {number}
+   * @memberof UsageHistoryTokensDto
+   */
+  cached: number;
+  /**
+   * Prompt tokens the provider wrote to its cache (cache writes), a part of `prompt`. A row whose provider reported no cache counters adds 0, and rows written by DIAL Core older than 0.47 never report it.
+   * @type {number}
+   * @memberof UsageHistoryTokensDto
+   */
+  cacheCreation: number;
+}
+/**
+ *
+ * @export
  * @interface UsageHistoryTotalsDto
  */
 export interface UsageHistoryTotalsDto {
@@ -11949,7 +11974,7 @@ export interface UserProfileDto {
  */
 export interface UserUsageHistoryResponseDto {
   /**
-   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row). `false`: only `reason` is present.
+   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row, `tokens` when the token totals were read). `false`: only `reason` is present.
    * @type {boolean}
    * @memberof UserUsageHistoryResponseDto
    */
@@ -11990,6 +12015,12 @@ export interface UserUsageHistoryResponseDto {
    * @memberof UserUsageHistoryResponseDto
    */
   totals?: UsageHistoryTotalsDto;
+  /**
+   * Present only when `available` is `true` and the token totals were read: the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens` and `event_kind`, and their query succeeded. Otherwise absent, not zero-filled; the other fields do not depend on it. Rows written by DIAL Core older than 0.47, and applications that copy their models' usage into their own report, are counted twice.
+   * @type {UsageHistoryTokensDto}
+   * @memberof UserUsageHistoryResponseDto
+   */
+  tokens?: UsageHistoryTokensDto;
   /**
    * Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled.
    * @type {Array<UsageHistoryDailyEntryDto>}

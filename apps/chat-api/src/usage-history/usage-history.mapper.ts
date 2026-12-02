@@ -7,6 +7,8 @@ import type {
   UserUsageHistoryResponseDto,
 } from './dto/user-usage-history-response.dto';
 import {
+  CACHE_CREATION_TOKENS_ALIAS,
+  CACHED_TOKENS_ALIAS,
   CLIENT_ALIAS,
   DAY_ALIAS,
   DEPLOYMENT_FIELD,
@@ -14,10 +16,12 @@ import {
   isRootBreakdown,
   LATEST_REQUEST_ALIAS,
   MODEL_RANKING_LIMIT,
+  PROMPT_TOKENS_ALIAS,
   REQUESTS_ALIAS,
   ROOT_DEPLOYMENT_FIELD,
   SERVED_BY_LIMIT,
   SPEND_ALIAS,
+  TOKEN_TOTALS_LIMIT,
   TOP_MODEL_COUNT,
   type UsageBudget,
 } from './queries/usage-history.queries';
@@ -188,6 +192,21 @@ const parseName = (cell: unknown, what: string): string => {
   return cell;
 };
 
+/*
+ * A token sum: null (a sum over no counter, which the provider did not
+ * report) is zero; otherwise a non-negative safe integer, sent as a JSON
+ * number or as digits.
+ */
+const parseTokenCount = (cell: unknown): number => {
+  if (cell == null) return 0;
+  const value =
+    typeof cell === 'string' && COUNT_PATTERN.test(cell) ? Number(cell) : cell;
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new UsageHistoryMappingError('A token cell is not a count');
+  }
+  return value;
+};
+
 /** One row's spend and request cells; throws UsageHistoryMappingError on a malformed cell. */
 export const parseUsage = (row: Row): Usage => ({
   spend: parseSpend(row[SPEND_ALIAS]),
@@ -321,6 +340,32 @@ export const needsUnattributedQuery = (
 ): boolean =>
   isRootBreakdown(budget) && (ranking.hasUnrooted || ranking.isFullPage);
 
+/** Q7's sums: `prompt` includes `cached` and `cacheCreation` (OpenAI accounting). */
+export interface UsageTokens {
+  prompt: number;
+  cached: number;
+  cacheCreation: number;
+}
+
+/**
+ * Q7 → the window's token sums. The global aggregate answers exactly one row;
+ * anything else, or a cell that is not a count, throws UsageHistoryMappingError.
+ */
+export const mapTokenTotals = (body: StructuredQueryResultDto): UsageTokens => {
+  const rows = readRows(body);
+  if (rows.length !== TOKEN_TOTALS_LIMIT) {
+    throw new UsageHistoryMappingError(
+      'The token totals response is not one row',
+    );
+  }
+  const [row] = rows;
+  return {
+    prompt: parseTokenCount(row[PROMPT_TOKENS_ALIAS]),
+    cached: parseTokenCount(row[CACHED_TOKENS_ALIAS]),
+    cacheCreation: parseTokenCount(row[CACHE_CREATION_TOKENS_ALIAS]),
+  };
+};
+
 export interface UsageHistorySources {
   period: UsageHistoryPeriod;
   window: UsageWindow;
@@ -338,6 +383,8 @@ export interface UsageHistorySources {
   servedBy?: StructuredQueryResultDto;
   /** Q4 response; absent when the enrichment is unavailable. */
   clientSplit?: StructuredQueryResultDto;
+  /** Q7's sums, already mapped; absent when they were not read. */
+  tokens?: UsageTokens;
 }
 
 const mapDailyTotals = (
@@ -612,6 +659,7 @@ export const buildAvailableHistory = (
         }),
     currency: USAGE_CURRENCY,
     totals: { spend: toRoundedSpend(totals.spend), requests: totals.requests },
+    ...(sources.tokens === undefined ? {} : { tokens: { ...sources.tokens } }),
     daily,
     byModel,
     ...(sources.clientSplit === undefined
