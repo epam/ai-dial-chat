@@ -2,8 +2,6 @@ import {
   type DeploymentCreationFormValues,
   EntityEditor,
   MetadataForm,
-  useMetadataForm,
-  withStoredVersionRule,
 } from '@epam/ai-dial-builder-form';
 import {
   createEmbeddedApplicationSaveAdapter,
@@ -52,9 +50,9 @@ import { useDeployments } from '../../context/DeploymentsContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useApplicationAvatarPicker } from '../../hooks/application-editor/useApplicationAvatarPicker';
 import { useApplicationDescriptionRefinement } from '../../hooks/application-editor/useApplicationDescriptionRefinement';
+import { useApplicationMetadataForm } from '../../hooks/application-editor/useApplicationMetadataForm';
 import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
 import { useApplicationPreview } from '../../hooks/application-editor/useApplicationPreview';
-import { useEditedApplication } from '../../hooks/application-editor/useEditedApplication';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
@@ -74,10 +72,7 @@ import { ApplicationCreateStrategy } from '../../types/application-editor';
 import { CatalogCreationDecision } from '../../types/catalog-creation';
 import { EntityOperation } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
-import {
-  areSetupValuesEqual,
-  deploymentToMetadata,
-} from '../../utils/application-editor';
+import { areSetupValuesEqual } from '../../utils/application-editor';
 import {
   buildAdditionalLocaleOptions,
   getLocaleDisplayName,
@@ -127,33 +122,17 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     [context, definition],
   );
 
-  /*
-   * True once a metadata-first create has switched this session into edit
-   * mode in place. `switchToCreatedApp`'s deployments-list refetch is
-   * fire-and-forget and does not gate the form as busy, so the user can keep
-   * typing while it is in flight; freezing the reseed key at `undefined` from
-   * that point on (below) means the resolved deployment, whenever it arrives,
-   * never overwrites those in-progress edits. A fresh mount (e.g. a reload)
-   * always starts `false`, so edit mode entered that way still reseeds once
-   * from the resolved deployment as usual.
-   */
-  const [wasCreatedThisSession, setWasCreatedThisSession] = useState(false);
-  const { deployment, isResolving } = useEditedApplication(appId);
-  const metadataInitialValues = useMemo(
-    () =>
-      deployment
-        ? deploymentToMetadata(deployment, definition.defaultMetadata)
-        : definition.defaultMetadata,
-    [deployment, definition.defaultMetadata],
-  );
-  const metadataValidationOptions = useMemo(
-    () => withStoredVersionRule(definition.metadataValidation, isEditMode),
-    [definition.metadataValidation, isEditMode],
-  );
-  const metadata = useMetadataForm({
-    initialValues: metadataInitialValues,
-    validationOptions: metadataValidationOptions,
-    reseedKey: wasCreatedThisSession ? undefined : deployment?.id,
+  const {
+    metadata,
+    deployment,
+    isResolving,
+    wasCreatedThisSession,
+    markCreatedThisSession,
+  } = useApplicationMetadataForm({
+    appId,
+    isEditMode,
+    defaultMetadata: definition.defaultMetadata,
+    metadataValidation: definition.metadataValidation,
   });
 
   const [setup, setSetup] = useState<ApplicationSetupValues>(
@@ -311,7 +290,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   const { reset: resetMetadata } = metadata;
   const switchToCreatedApp = useCallback(
     (newAppId: string, createdMetadata: DeploymentCreationFormValues) => {
-      setWasCreatedThisSession(true);
+      markCreatedThisSession();
       /* What was just created is the new baseline: the session goes on in
        * edit mode, so leaving without further edits must not ask. */
       resetMetadata(createdMetadata);
@@ -331,6 +310,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     [
       allowNextNavigation,
       definition.idQueryParam,
+      markCreatedThisSession,
       refetchDeployments,
       resetMetadata,
       setSearchParams,
