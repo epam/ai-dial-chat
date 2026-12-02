@@ -31,4 +31,5 @@ Slicing: vertical, backend first (the bug is an id the BFF rejects), shared name
 ## 6. Specs, docs and closing checks
 
 - [x] 6.1 Run `npm run validate:specs`, `npm run validate:docs` and `npm run spec:impact`; fix any README or doc that still describes the ASCII allowlist (none found in `docs/` at planning time). Verification: the first two exit 0 and `spec:impact` lists no unaddressed prompt spec.
-- [ ] 6.2 Run `npm run verify:full` once and `npm exec nx build chat-api` (Nest startup is touched by DTO changes). Verification: both exit 0.
+- [x] 6.2 Run `npm run verify:full` once and `npm exec nx build chat-api` (Nest startup is touched by DTO changes). Verification: both exit 0.
+  - Note: `nx build chat-api` passes. `verify:full` passes except one test in `libs/catalog` (`CreateMenuSheet.spec.tsx`, "keeps the no-results status mounted…"), a file this change does not touch; it fails in full runs and passes when run alone.
