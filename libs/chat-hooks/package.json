@@ -136,6 +136,12 @@
       "import": "./dist/usage.js",
       "default": "./dist/usage.js"
     },
+    "./preferences": {
+      "@epam/source": "./src/entry-points/preferences.ts",
+      "types": "./dist/preferences.d.ts",
+      "import": "./dist/preferences.js",
+      "default": "./dist/preferences.js"
+    },
     "./usage-limits": {
       "@epam/source": "./src/entry-points/usage-limits.ts",
       "types": "./dist/usage-limits.d.ts",
@@ -177,6 +183,7 @@
     "@epam/ai-dial-quotations": "*",
     "@epam/ai-dial-react-file-manager": "^0.5.4",
     "@epam/ai-dial-scheduled-tasks": "*",
+    "@epam/ai-dial-settings-panel": "*",
     "@epam/ai-dial-share": "*",
     "@epam/ai-dial-skill-editor": "*",
     "@epam/ai-dial-source-panel": "*",
@@ -220,6 +227,9 @@
       "optional": true
     },
     "@epam/ai-dial-scheduled-tasks": {
+      "optional": true
+    },
+    "@epam/ai-dial-settings-panel": {
       "optional": true
     },
     "@epam/ai-dial-share": {

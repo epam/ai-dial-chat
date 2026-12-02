@@ -9,3 +9,4 @@ export * from '../offline-credentials/useOfflineCredentialsLogin/useOfflineCrede
 export * from '../offline-credentials/useOfflineCredentialsAuth/useOfflineCredentialsAuth';
 export * from '../offline-credentials/map-offline-credentials-response';
 export * from '../offline-credentials/scheduled-tasks-login-banner';
+export * from '../offline-credentials/extension-service-row';

@@ -1,4 +1,5 @@
 import { buildCssVars, mergeClasses } from '@epam/ai-dial-chat-shared';
+import { useSkeletonTiming } from '@epam/ai-dial-ui-kit';
 import { type FC } from 'react';
 import type { ExtensionsSectionProps } from '../../models/extensions-props';
 import {
@@ -6,14 +7,26 @@ import {
   ExtensionServiceRow,
 } from './ExtensionServiceRow';
 import styles from './ExtensionsSection.module.scss';
+import { ExtensionsSkeletonRows } from './ExtensionsSkeletonRows';
+
+const DEFAULT_LOADING_LABEL = 'Loading extensions';
 
 /** Extensions settings table: a Name / Description / sr-only Actions header row plus one row per service. */
 export const ExtensionsSection: FC<ExtensionsSectionProps> = ({
   rows,
   labels,
   styles: stylesProp,
+  isLoading = false,
+  skeletonRowCount = 1,
 }) => {
   const { colors } = stylesProp ?? {};
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading);
   const typography = {
     columnHeaderClassName: 'dial-caption-lead-semi-text',
     ...stylesProp?.typography,
@@ -73,9 +86,26 @@ export const ExtensionsSection: FC<ExtensionsSectionProps> = ({
         </span>
       </div>
       <div role="rowgroup">
-        {rows.map((row) => (
-          <ExtensionServiceRow key={row.id} row={row} typography={typography} />
-        ))}
+        {showPlaceholder && (
+          <ExtensionsSkeletonRows
+            rowCount={skeletonRowCount}
+            label={
+              showSkeleton
+                ? (labels.loadingLabel ?? DEFAULT_LOADING_LABEL)
+                : undefined
+            }
+            className={placeholderClassName}
+          />
+        )}
+        {showContent &&
+          rows.map((row) => (
+            <ExtensionServiceRow
+              key={row.id}
+              row={row}
+              typography={typography}
+              className={contentClassName}
+            />
+          ))}
       </div>
     </div>
   );
