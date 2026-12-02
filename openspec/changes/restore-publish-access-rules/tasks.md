@@ -74,9 +74,9 @@ Reference for every restored file: `git show 96430808b^:<path>`. Port against to
 
 ## 6. Docs and specs
 
-- [ ] 6.1 READMEs: `libs/publish-panel/README.md` (rules components/types/props, `onFetchExistingRules`, the fifth `onPublish` argument, `accessRules`, `hasAccessRules`, rules `*Colors` fields and `dial-*` classes), `libs/catalog/README.md` (`ruleSourceOptions`, `onFetchExistingRules` as the switch; `hidePublishAccessRules` not restored), `libs/chat-hooks/README.md` (`areAccessRulesEnabled`, `getPublishRules`), `apps/chat-api/README.md` and `apps/chat-api/.env.template` (`PUBLICATION_FILTER_SOURCES`).
-- [ ] 6.2 `docs/architecture.md`: the `/api/v1/publish/rules` endpoint, the Save-panel and publish-panel paragraphs (rules only while `features.orgUnitsEnabled` is off), and the `@ForbidFeature` gate. `docs/legacy-chat-migration-guide.md`: the `PUBLICATION_FILTERS` → `PUBLICATION_FILTER_SOURCES` row. Run `npm run docs:install-matrix` only if a lib manifest changed.
-- [ ] 6.3 `npm run validate:docs`, `npm run validate:specs`, `npm run spec:impact`. At archive time the restored `publish-access-rules-editor` and `publish-rules-lookup-api` capabilities become main specs again.
+- [x] 6.1 READMEs: `libs/publish-panel/README.md` (rules components/types/props, `onFetchExistingRules`, the fifth `onPublish` argument, `accessRules`, `hasAccessRules`, rules `*Colors` fields and `dial-*` classes), `libs/catalog/README.md` (`ruleSourceOptions`, `onFetchExistingRules` as the switch; `hidePublishAccessRules` not restored), `libs/chat-hooks/README.md` (`areAccessRulesEnabled`, `getPublishRules`), `apps/chat-api/README.md` and `apps/chat-api/.env.template` (`PUBLICATION_FILTER_SOURCES`).
+- [x] 6.2 `docs/architecture.md`: the `/api/v1/publish/rules` endpoint, the Save-panel and publish-panel paragraphs (rules only while `features.orgUnitsEnabled` is off), and the `@ForbidFeature` gate. `docs/legacy-chat-migration-guide.md`: the `PUBLICATION_FILTERS` → `PUBLICATION_FILTER_SOURCES` row. Run `npm run docs:install-matrix` only if a lib manifest changed.
+- [x] 6.3 `npm run validate:docs`, `npm run validate:specs`, `npm run spec:impact`. At archive time the restored `publish-access-rules-editor` and `publish-rules-lookup-api` capabilities become main specs again.
 
 ## 7. Close
 
