@@ -1972,6 +1972,38 @@ every item** whenever `onDownload` is supplied. Scope placement with
 />
 ```
 
+### Direct link
+
+`getDirectLink` resolves an item's stable direct link — for example a URL that
+opens a new chat with that agent selected. When it returns a string, the
+details header shows a "Copy link" button (label from
+`detailsTexts.copyLinkLabel`) right after "Use in chat" that copies the link to
+the clipboard, swaps its icon to a check mark and announces "Link copied" (or the failure) through an always-mounted `aria-live` region. The
+action does not mutate the item, so it stays in a read-only header too.
+
+Omitted, or returning `undefined` for an item, the button is not rendered. The
+lib never builds the URL: the host owns its shape, its stability across
+versions, and the sign-in redirect and access checks when it is opened.
+
+```tsx
+<Catalog
+  items={items}
+  favorites={favorites}
+  // The host returns `undefined` for anything that has no stable link
+  // (an unpublished or personal item, a non-agent type).
+  getDirectLink={(item) =>
+    item.type === CatalogEntityType.Agent
+      ? publishedAgentLinks.get(item.id)
+      : undefined
+  }
+  detailsTexts={{
+    copyLinkLabel: 'Copy link',
+    linkCopiedLabel: 'Link copied',
+    copyLinkFailedLabel: 'Could not copy the link',
+  }}
+/>
+```
+
 ### Declaring unsupported per-item capabilities
 
 `isUnshareVisible`, `isRevokeShareVisible`, and `isUnpublishVisible` let a host
