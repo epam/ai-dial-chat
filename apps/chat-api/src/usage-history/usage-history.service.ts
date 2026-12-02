@@ -1,21 +1,7 @@
-import type { AnalyticsComponents } from '@epam/ai-dial-typescript-sdk';
-import {
-  BadRequestException,
-  ForbiddenException,
-  HttpException,
-  Injectable,
-  Logger,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import { EnvironmentVariables } from '../config/environment.config';
 import { DialAnalyticsClientService } from '../dial/dial-analytics-client.service';
-import {
-  handleDialAnalyticsFailure,
-  readDialAnalyticsData,
-} from '../dial/dial-analytics-result';
 import type { UserUsageHistoryResponseDto } from './dto/user-usage-history-response.dto';
 import {
   buildClientSplitQuery,
@@ -24,13 +10,9 @@ import {
   buildDailyUnattributedQuery,
   buildModelRankingQuery,
   buildServedByQuery,
-  BUDGET_FIELDS,
-  CLIENT_TYPE_FIELD,
   isRootBreakdown,
   isRootNestedBreakdown,
   ROOT_DEPLOYMENT_FIELD,
-  toStructuredQuery,
-  USAGE_LOG_ENTITY,
   type UsageBudget,
   type UsageBudgetRequest,
   type UsageQuery,
@@ -39,6 +21,17 @@ import { UsageHistoryBudgetBreakdown } from './types/usage-history-budget-breakd
 import type { UsageHistoryPeriod } from './types/usage-history-period';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
 import {
+  describeError,
+  discoverUsageSchema,
+  readUsageSchema,
+  reportQueryFailure,
+  reportSchemaFailure,
+  runUsageQuery,
+  type QueryEntitySchemaDto,
+  type SchemaDiscovery,
+  type StructuredQueryResultDto,
+} from './usage-analytics';
+import {
   buildAvailableHistory,
   needsUnattributedQuery,
   rankDeployments,
@@ -46,70 +39,13 @@ import {
 } from './usage-history.mapper';
 import { resolveUsageWindow, type UsageWindow } from './usage-period';
 
-type QueryEntitySchemaDto =
-  AnalyticsComponents['schemas']['QueryEntitySchemaDto'];
-
-type StructuredQueryResultDto =
-  AnalyticsComponents['schemas']['StructuredQueryResultDto'];
-
-const FORBIDDEN_HINT =
-  'check the ADAS identity providers (issuer, jwk-set-uri, audiences) for the BFF sign-in ' +
-  'providers and the `*` read grant on dial_usage_log';
-
-const OWN_ROWS_HINT =
-  'every usage query filters on `user_hash = caller.user_hash`, so ADAS rejects it when it is ' +
-  'older than 0.24 (no query caller values, ai-dial-analytics#86) or when a column policy hides ' +
-  '`user_hash` from the caller; no query is sent without the filter';
-
 const unavailable = (
   reason: UsageHistoryUnavailableReason,
 ): UserUsageHistoryResponseDto => ({ available: false, reason });
 
-/* An identifier for logs: never the token, a body or a row value. */
-const describeError = (error: unknown): string => {
-  if (error instanceof HttpException) {
-    return `${error.constructor.name} (${error.getStatus()})`;
-  }
-  return error instanceof Error ? error.name : 'unknown error';
-};
-
-/*
- * Outcome of schema discovery: whether the client-identity field, the budget
- * columns and the root column are visible; `error` is set when the schema
- * read failed.
- */
-interface SchemaDiscovery {
-  exposed: boolean;
-  budgetColumns: boolean;
-  rootColumn: boolean;
-  error?: unknown;
-}
-
-const isRefusal = (error: unknown): boolean =>
-  error instanceof UnauthorizedException || error instanceof ForbiddenException;
-
-/*
- * The field names the caller's schema of the usage log lists. The SDK types
- * the body but does not validate it, so the list and each name are checked.
- */
-const schemaFieldNames = (schema: QueryEntitySchemaDto): Set<string> => {
-  const names = new Set<string>();
-  if (!Array.isArray(schema.fields)) return names;
-  for (const entry of schema.fields) {
-    const name: unknown = entry?.name;
-    if (typeof name === 'string') names.add(name);
-  }
-  return names;
-};
-
-const discover = (schema: QueryEntitySchemaDto): SchemaDiscovery => {
-  const names = schemaFieldNames(schema);
-  return {
-    exposed: names.has(CLIENT_TYPE_FIELD),
-    budgetColumns: BUDGET_FIELDS.every((name) => names.has(name)),
-    rootColumn: names.has(ROOT_DEPLOYMENT_FIELD),
-  };
-};
+/* The log prefix of one history request. */
+const subjectOf = (period: UsageHistoryPeriod): string =>
+  `Usage history (${period})`;
 
 /**
  * Builds the signed-in user's usage history from DIAL Analytics (ADAS) with
@@ -120,7 +56,9 @@ const discover = (schema: QueryEntitySchemaDto): SchemaDiscovery => {
  * openspec/changes/archive/2026-11-20-add-user-usage-history-api/design.md (D4, D6) and
  * openspec/changes/archive/2026-11-20-filter-usage-history-own-rows/design.md (D2, D3).
  * ADAS is reached through the shared DIAL Analytics SDK client
- * (openspec/changes/archive/2026-11-26-integrate-dial-analytics-sdk/design.md D6).
+ * (openspec/changes/archive/2026-11-26-integrate-dial-analytics-sdk/design.md D6), with the
+ * calls and failure mapping it shares with the usage totals route
+ * (openspec/changes/archive/2026-12-01-add-usage-spend-totals/design.md D4).
  * A budget's breakdown mode (`ANALYTICS_BUDGET_BREAKDOWN`) and its root-column
  * check follow openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D7).
  */
@@ -169,7 +107,7 @@ export class UsageHistoryService {
      * is captured here so it is never unhandled.
      */
     const discovery = this.readSchema(accessToken).then(
-      discover,
+      discoverUsageSchema,
       (error: unknown): SchemaDiscovery => ({
         exposed: false,
         budgetColumns: false,
@@ -187,8 +125,9 @@ export class UsageHistoryService {
     if (budget) {
       const { budgetColumns, rootColumn, error } = await discovery;
       if (error !== undefined) {
-        if (isRefusal(error)) return this.forbidden(period, error);
-        return this.unavailableAfter(period, error);
+        return unavailable(
+          reportSchemaFailure(this.logger, subjectOf(period), error),
+        );
       }
       if (!budgetColumns) {
         this.logger.warn(
@@ -271,54 +210,26 @@ export class UsageHistoryService {
         clientSplit: await clientSplit,
       });
     } catch (error) {
-      if (isRefusal(error) || error instanceof NotFoundException) {
-        return this.forbidden(period, error);
-      }
-      /*
-       * The query documents are fixed, so a 400 to the first queries means
-       * ADAS cannot run the own-rows filter (see OWN_ROWS_HINT). It is never
-       * retried without it: there is no unconfined query to fall back to.
-       * After ADAS has accepted the filter, a 400 is a BFF defect.
-       */
-      if (error instanceof BadRequestException && !hasAcceptedOwnRows) {
-        this.logger.warn(
-          `Usage history (${period}) refused: DIAL Analytics answered ${describeError(error)} ` +
-            `to a usage query; ${OWN_ROWS_HINT}`,
-        );
-        return unavailable(UsageHistoryUnavailableReason.Forbidden);
-      }
-      return this.unavailableAfter(period, error);
-    }
-  }
-
-  /* The caller's schema of the usage log; throws the shared mapping of any failure. */
-  private async readSchema(accessToken: string): Promise<QueryEntitySchemaDto> {
-    try {
-      return readDialAnalyticsData(
-        await this.analytics.client.getEntitySchema(USAGE_LOG_ENTITY, {
-          headers: getBearerAuthHeaders(accessToken),
-        }),
+      return unavailable(
+        reportQueryFailure(
+          this.logger,
+          subjectOf(period),
+          error,
+          hasAcceptedOwnRows,
+        ),
       );
-    } catch (error) {
-      return handleDialAnalyticsFailure(error);
     }
   }
 
-  /* One fixed usage query as the caller; throws the shared mapping of any failure. */
-  private async runQuery(
+  private readSchema(accessToken: string): Promise<QueryEntitySchemaDto> {
+    return readUsageSchema(this.analytics, accessToken);
+  }
+
+  private runQuery(
     accessToken: string,
     query: UsageQuery,
   ): Promise<StructuredQueryResultDto> {
-    try {
-      return readDialAnalyticsData(
-        await this.analytics.client.executeQuery({
-          body: toStructuredQuery(query),
-          headers: getBearerAuthHeaders(accessToken),
-        }),
-      );
-    } catch (error) {
-      return handleDialAnalyticsFailure(error);
-    }
+    return runUsageQuery(this.analytics, accessToken, query);
   }
 
   /*
@@ -351,26 +262,5 @@ export class UsageHistoryService {
       );
       return undefined;
     }
-  }
-
-  private forbidden(
-    period: UsageHistoryPeriod,
-    error: unknown,
-  ): UserUsageHistoryResponseDto {
-    this.logger.warn(
-      `Usage history (${period}) refused: DIAL Analytics answered ${describeError(error)} ` +
-        `to the caller's session token, a configuration problem; ${FORBIDDEN_HINT}`,
-    );
-    return unavailable(UsageHistoryUnavailableReason.Forbidden);
-  }
-
-  private unavailableAfter(
-    period: UsageHistoryPeriod,
-    error: unknown,
-  ): UserUsageHistoryResponseDto {
-    this.logger.error(
-      `Usage history (${period}) unavailable: DIAL Analytics failed with ${describeError(error)}`,
-    );
-    return unavailable(UsageHistoryUnavailableReason.Unavailable);
   }
 }

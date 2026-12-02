@@ -189,8 +189,7 @@ show no coverage line.
 
 ### Requirement: Usage page in off mode
 
-When the effective mode is `off`, `UsageTab` (`apps/chat/src/pages/SettingsPage/UsageTab/UsageTab.tsx`)
-SHALL render exactly as before this change, and SHALL render no budget.
+When the effective mode is `off`, `UsageTab` (`apps/chat/src/pages/SettingsPage/UsageTab/UsageTab.tsx`) SHALL render exactly as before this change, and SHALL render no budget.
 
 #### Scenario: Off renders today's page
 
@@ -244,12 +243,7 @@ the existing error notification applies and no section is rendered.
 
 ### Requirement: Legacy account cost is withheld in enforce
 
-When the effective mode is `enforce`, the composer usage banner, the usage dial popover, the
-Overall Cost header indicators and the Overall Cost status folded into each model row SHALL NOT
-read the top-level `dayCostStats`/`weekCostStats`/`monthCostStats`.
-One pure `libs/chat-hooks` helper removes them when the data is mapped, not fetched, so a mode
-change needs no re-fetch. Token and per-deployment stats are kept; `off` and `shadow` map the data
-unchanged.
+When the effective mode is `enforce`, the composer usage banner, the usage dial popover, the Overall Cost header indicators and the Overall Cost status folded into each model row SHALL NOT read the top-level `dayCostStats`/`weekCostStats`/`monthCostStats`. One pure `libs/chat-hooks` helper removes them when the data is mapped, not fetched, so a mode change needs no re-fetch. Token and per-deployment stats are kept; `off` and `shadow` map the data unchanged.
 
 #### Scenario: Banner ignores the role cost limit in enforce
 

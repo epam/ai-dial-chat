@@ -67,6 +67,11 @@ Analytics time SHALL be the union of request-local wire intervals observed throu
 - **WHEN** `GET /api/v1/user/usage/history` completes after waiting on DIAL Analytics and making no Core call
 - **THEN** `analytics` is greater than zero, `core` is zero and `chat` equals total minus `analytics`
 
+#### Scenario: Usage totals request
+
+- **WHEN** `GET /api/v1/user/usage/totals` completes after its schema read and its two parallel window queries to DIAL Analytics, making no Core call
+- **THEN** `analytics` covers the schema read and the union of the two queries, counting their overlap once, `core` is zero and `chat` equals total minus `analytics`
+
 #### Scenario: Failed call with a cancelled error body
 
 - **WHEN** DIAL Analytics answers a non-2xx status and the transport cancels the error body unread

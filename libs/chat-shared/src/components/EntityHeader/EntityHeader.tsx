@@ -59,7 +59,7 @@ export const EntityHeader: FC<EntityHeaderProps> = ({
   statusBadge,
 }) => {
   return (
-    <div className="flex items-start gap-2">
+    <div className="flex min-w-0 items-start gap-2">
       <DeploymentIcon
         src={item.iconUrl}
         size={iconSize}

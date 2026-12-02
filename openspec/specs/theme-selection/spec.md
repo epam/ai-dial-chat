@@ -129,11 +129,7 @@ The provider SHALL NOT fall back to `config.themes[0].id`; the only fallback is 
 
 ### Requirement: Applying a theme clears the previously applied custom properties
 
-`applyThemeColors` (`libs/chat-hooks/src/shared/theme-colors.ts`, exported from `@epam/ai-dial-chat-hooks`
-and its `./utils` subpath; `ThemeProvider` passes it the resolved theme's `colors`) SHALL remove every CSS custom
-property it previously set on the target element before writing the next theme's properties, using
-`element.style.removeProperty`. The set of previously written property names SHALL be tracked per
-target element.
+`applyThemeColors` (`libs/chat-hooks/src/shared/theme-colors.ts`, exported from `@epam/ai-dial-chat-hooks` and its `./utils` subpath; `ThemeProvider` passes it the resolved theme's `colors`) SHALL remove every CSS custom property it previously set on the target element before writing the next theme's properties, using `element.style.removeProperty`. The set of previously written property names SHALL be tracked per target element.
 
 Calling `applyThemeColors` with no colors SHALL clear the previously applied properties and write
 nothing, returning the element to the stylesheet's own values.

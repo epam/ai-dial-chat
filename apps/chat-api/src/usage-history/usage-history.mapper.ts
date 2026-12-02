@@ -55,7 +55,8 @@ const COUNT_PATTERN = /^\d+$/;
  */
 const DAY_PATTERN = /^(\d{4}-\d{2}-\d{2})(?: 00:00:00(?:\.0{1,9})?)?$/;
 
-interface Usage {
+/** Exact spend in picodollars and a request count. */
+export interface Usage {
   spend: bigint;
   requests: number;
 }
@@ -64,7 +65,7 @@ interface Usage {
 type StructuredQueryResultDto =
   AnalyticsComponents['schemas']['StructuredQueryResultDto'];
 
-type Row = Record<string, unknown>;
+export type Row = Record<string, unknown>;
 
 const ZERO: Usage = { spend: 0n, requests: 0 };
 
@@ -139,7 +140,8 @@ const parseName = (cell: unknown, what: string): string => {
   return cell;
 };
 
-const parseUsage = (row: Row): Usage => ({
+/** One row's spend and request cells; throws UsageHistoryMappingError on a malformed cell. */
+export const parseUsage = (row: Row): Usage => ({
   spend: parseSpend(row[SPEND_ALIAS]),
   requests: parseRequests(row[REQUESTS_ALIAS]),
 });

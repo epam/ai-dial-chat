@@ -15,7 +15,7 @@ const [isDownloading, setIsDownloading] = useState(false);
 
 Exposed in `UseDialFileManagerResult`:
 - `onDownloadFiles(dialFiles: DialFile[])` — dispatched by `DialFileManager` when user clicks Download
-- `isDownloading` — also folded into the hook's `isAnyOperationInProgress` so conflicting actions are disabled while a download is preparing
+- `isDownloading` — not part of the hook's `isAnyOperationInProgress`: a download runs in the background, so it does not disable other file-manager actions
 
 The hook never touches browser download APIs directly. The host injects `downloadDestination: DownloadDestinationHandlers` (`libs/chat-hooks/src/files/download-destination.ts`) with `resolveDestination(filename, mimeType)` and `triggerDownload(response, fallbackName, destination)`; `apps/chat` wires them in `useDialFileManagerHostOptions` to `prepareDownloadDestination` (`libs/chat-hooks/src/files/prepare-download-destination.ts`) and `triggerBrowserDownload` (`libs/chat-hooks/src/files/browser-download.ts`). The HTTP calls go through the injected `filesApi: DialFilesApi` (`downloadFile`, `downloadArchive`), built by `createFilesApiClient` (`libs/chat-hooks/src/files/create-files-api.ts`).
 
@@ -286,7 +286,7 @@ Each archive item is built as `{ bucket: f.bucket ?? bucket, path: resolveDialFi
 
 ## Accessibility
 
-- `isDownloading` contributes to `isAnyOperationInProgress`, which disables conflicting file-manager actions while a download is in progress.
+- `isDownloading` does not contribute to `isAnyOperationInProgress`: a download runs in the background, and its progress is reported by the download queue.
 - Error feedback: toast with `role="alert"`.
 - No new modal — download is a fire-and-forget browser download.
 

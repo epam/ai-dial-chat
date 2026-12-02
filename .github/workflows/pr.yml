@@ -128,7 +128,7 @@ jobs:
     # `!= 'false'` rather than `== 'true'`: if `changes` itself fails, its
     # output is empty and the checks still run instead of silently skipping.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-    uses: epam/ai-dial-ci/.github/workflows/node_pr.yml@4.13.2
+    uses: epam/ai-dial-ci/.github/workflows/node_pr.yml@6.0.0
     with:
       node-version: 24
       maximize-build-space: false
@@ -146,7 +146,7 @@ jobs:
       trivy-severity-for-sarif: 'CRITICAL,HIGH,MEDIUM,LOW'
     secrets: inherit
 
-  # Repository-owned: run_tests delegates to epam/ai-dial-ci/.github/workflows/node_pr.yml@4.12.0,
+  # Repository-owned: run_tests delegates to epam/ai-dial-ci/.github/workflows/node_pr.yml,
   # whose remaining code_checks job is `npm run test` (Vitest, which strips types
   # without checking them) — it neither lints nor typechecks. Scope: every project
   # with a `lint`/`typecheck` target. Typecheck runs even when lint fails, so a
@@ -180,44 +180,32 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm exec nx run-many -- -t typecheck --all
 
-  # Validates apps/mcp-app-sandbox/Dockerfile builds, mirroring node_pr.yml's own
-  # docker_build job (build-only, no push) since that reusable workflow only builds
-  # one Dockerfile per call. Kept as its own job so it runs in parallel with run_tests.
-  docker_build_mcp_app_sandbox:
-    name: Build mcp-app-sandbox image (validation only)
+  # Validates that the extra images (apps/mcp-app-sandbox and the BFF-only
+  # apps/chat-api/Dockerfile) build, mirroring the `docker` job of node_pr.yml (build and
+  # Trivy scan, no push) since that reusable workflow only builds one Dockerfile per call.
+  # Kept as its own job so it runs in parallel with run_tests. `fail-fast: false` keeps one
+  # broken image from hiding the result of the other. `meta-images` also names the Trivy
+  # SARIF category (`trivy-<image>-<platform>`), so every image needs a different first entry.
+  docker_build_images:
+    name: Build ${{ matrix.image.name }} image (validation only)
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          lfs: true
-      # HACK: jobs.<job_id>.if does not support hashFiles function, so we check it on the step
-      - if: ${{ hashFiles('apps/mcp-app-sandbox/Dockerfile') != '' }}
-        uses: epam/ai-dial-ci/actions/build_docker@4.13.2
-        with:
-          image-names: ghcr.io/${{ github.repository }}-mcp-app-sandbox
-          image-tags: test
-          dockerfile-path: apps/mcp-app-sandbox/Dockerfile
-
-  # Validates apps/chat-api/Dockerfile (the BFF-only image) builds, build-only, for the
-  # same reason as docker_build_mcp_app_sandbox above.
-  docker_build_bff:
-    name: Build BFF image (validation only)
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          lfs: true
-      # HACK: jobs.<job_id>.if does not support hashFiles function, so we check it on the step
-      - if: ${{ hashFiles('apps/chat-api/Dockerfile') != '' }}
-        uses: epam/ai-dial-ci/actions/build_docker@4.13.2
-        with:
-          image-names: ghcr.io/${{ github.repository }}-bff
-          image-tags: test
-          dockerfile-path: apps/chat-api/Dockerfile
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - name: mcp-app-sandbox
+            dockerfile: apps/mcp-app-sandbox/Dockerfile
+          - name: bff
+            dockerfile: apps/chat-api/Dockerfile
+    permissions:
+      contents: read
+      security-events: write # upload Trivy SARIF
+    uses: epam/ai-dial-ci/.github/workflows/docker.yml@6.0.0
+    with:
+      meta-images: ghcr.io/${{ github.repository }}-${{ matrix.image.name }}
+      dockerfile-path: ${{ matrix.image.dockerfile }}
+      runs-on: '["ubuntu-24.04"]'
 
   packed_libs:
     # Packed-package checks for the publishable libraries, kept in one job so

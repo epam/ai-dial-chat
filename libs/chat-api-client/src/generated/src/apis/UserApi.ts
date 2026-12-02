@@ -17,6 +17,7 @@ import type {
   UsageHistoryPeriod,
   UserLimitStatsResponseDto,
   UserUsageHistoryResponseDto,
+  UserUsageTotalsResponseDto,
 } from '../models/index';
 
 export interface GetUserLimitsRequest {
@@ -31,6 +32,10 @@ export interface GetUserUsageHistoryRequest {
   period: UsageHistoryPeriod;
   costObject?: string;
   policy?: string;
+}
+
+export interface GetUserUsageTotalsRequest {
+  period: UsageHistoryPeriod;
 }
 
 /**
@@ -211,6 +216,68 @@ export class UserApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<UserUsageHistoryResponseDto> {
     const response = await this.getUserUsageHistoryRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Returns the signed-in user\'s spend and request count from DIAL Analytics (ADAS) across all of their budgets, for the current UTC day, ISO week (Monday start) or month from its start to the request time (`current`), and for the previous day, week or month over the same elapsed time, cut at its own end (`previous`): on 20 October, 1–20 October and 1–20 September; on 31 March, all of February. Only model calls a budget paid for count (`budget_outcome` `paid`, as DIAL Core logs the charged budget, ai-dial-core#2308), each at its own price, so calls charged to no budget and rows written before Core logged the budget are not counted. Without budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller\'s session access token to ADAS, and both queries keep only the caller\'s own rows (`user_hash = caller.user_hash`). When ADAS cannot answer, or either window fails, the response is still `200`, with `available: false` and a `reason`. Not cached.
+   * Get the caller\'s budget-paid spend for the current UTC period and the same time of the previous one
+   */
+  async getUserUsageTotalsRaw(
+    requestParameters: GetUserUsageTotalsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<UserUsageTotalsResponseDto>> {
+    if (requestParameters['period'] == null) {
+      throw new runtime.RequiredError(
+        'period',
+        'Required parameter "period" was null or undefined when calling getUserUsageTotals().',
+      );
+    }
+
+    const queryParameters: runtime.HTTPQuery = {};
+
+    if (requestParameters['period'] != null) {
+      queryParameters['period'] = requestParameters['period'];
+    }
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/user/usage/totals`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<UserUsageTotalsResponseDto>(response);
+  }
+
+  /**
+   * Returns the signed-in user\'s spend and request count from DIAL Analytics (ADAS) across all of their budgets, for the current UTC day, ISO week (Monday start) or month from its start to the request time (`current`), and for the previous day, week or month over the same elapsed time, cut at its own end (`previous`): on 20 October, 1–20 October and 1–20 September; on 31 March, all of February. Only model calls a budget paid for count (`budget_outcome` `paid`, as DIAL Core logs the charged budget, ai-dial-core#2308), each at its own price, so calls charged to no budget and rows written before Core logged the budget are not counted. Without budget columns in DIAL Analytics the answer is `budget_unsupported`. The BFF forwards the caller\'s session access token to ADAS, and both queries keep only the caller\'s own rows (`user_hash = caller.user_hash`). When ADAS cannot answer, or either window fails, the response is still `200`, with `available: false` and a `reason`. Not cached.
+   * Get the caller\'s budget-paid spend for the current UTC period and the same time of the previous one
+   */
+  async getUserUsageTotals(
+    requestParameters: GetUserUsageTotalsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<UserUsageTotalsResponseDto> {
+    const response = await this.getUserUsageTotalsRaw(
       requestParameters,
       initOverrides,
     );

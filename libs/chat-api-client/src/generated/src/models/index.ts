@@ -11773,6 +11773,37 @@ export interface UsageHistoryWindowDto {
 /**
  *
  * @export
+ * @interface UsageTotalsWindowDto
+ */
+export interface UsageTotalsWindowDto {
+  /**
+   * Inclusive window start, ISO-8601 UTC with milliseconds.
+   * @type {string}
+   * @memberof UsageTotalsWindowDto
+   */
+  from: string;
+  /**
+   * Exclusive window end, ISO-8601 UTC with milliseconds. `current`: the request time. `previous`: its start plus the time elapsed in `current`, or the start of `current` when the previous period is shorter.
+   * @type {string}
+   * @memberof UsageTotalsWindowDto
+   */
+  to: string;
+  /**
+   * Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), so calls charged to no budget are not included, and rows written before DIAL Core logged the charged budget carry no outcome and are not counted.
+   * @type {number}
+   * @memberof UsageTotalsWindowDto
+   */
+  spend: number;
+  /**
+   * Number of model calls budgets paid for in the window. Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), so calls charged to no budget are not included, and rows written before DIAL Core logged the charged budget carry no outcome and are not counted.
+   * @type {number}
+   * @memberof UsageTotalsWindowDto
+   */
+  requests: number;
+}
+/**
+ *
+ * @export
  * @interface UserConfigDto
  */
 export interface UserConfigDto {
@@ -11971,6 +12002,50 @@ export interface UserUsageHistoryResponseDto {
    * @memberof UserUsageHistoryResponseDto
    */
   byClient?: Array<UsageHistoryClientEntryDto>;
+}
+
+/**
+ *
+ * @export
+ * @interface UserUsageTotalsResponseDto
+ */
+export interface UserUsageTotalsResponseDto {
+  /**
+   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `current` and `previous` are present. `false`: only `reason` is present.
+   * @type {boolean}
+   * @memberof UserUsageTotalsResponseDto
+   */
+  available: boolean;
+  /**
+   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response, for either window. `budget_unsupported`: the caller's DIAL Analytics schema of the usage log has no budget columns.
+   * @type {UsageHistoryUnavailableReason}
+   * @memberof UserUsageTotalsResponseDto
+   */
+  reason?: UsageHistoryUnavailableReason;
+  /**
+   * Present only when `available` is `true`. The requested period.
+   * @type {UsageHistoryPeriod}
+   * @memberof UserUsageTotalsResponseDto
+   */
+  period?: UsageHistoryPeriod;
+  /**
+   * Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.
+   * @type {string}
+   * @memberof UserUsageTotalsResponseDto
+   */
+  currency?: string;
+  /**
+   * Present only when `available` is `true`. The current UTC day, ISO week (Monday start) or month, from its start to the request time.
+   * @type {UsageTotalsWindowDto}
+   * @memberof UserUsageTotalsResponseDto
+   */
+  current?: UsageTotalsWindowDto;
+  /**
+   * Present only when `available` is `true`, always together with `current`. The previous day, ISO week or month over the same elapsed time, cut at its own end.
+   * @type {UsageTotalsWindowDto}
+   * @memberof UserUsageTotalsResponseDto
+   */
+  previous?: UsageTotalsWindowDto;
 }
 
 /**
