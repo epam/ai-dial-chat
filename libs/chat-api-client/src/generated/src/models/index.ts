@@ -8555,6 +8555,12 @@ export interface PublishCatalogEntityDto {
    */
   author?: string;
   /**
+   * Access-restriction rules combined with AND, forwarded to DIAL Core unchanged. When omitted, the request to DIAL Core carries no rules and the target folder keeps its stored rules; `[]` clears them. Refused with 403 while the `features.orgUnitsEnabled` flag is on for the caller.
+   * @type {Array<PublishRuleDto>}
+   * @memberof PublishCatalogEntityDto
+   */
+  rules?: Array<PublishRuleDto>;
+  /**
    * Publish the entity together with the publisher's own credentials for it. DIAL Core honours it by copying the credential onto the published copy, so members of the organization use the entity without authorising individually. Omitted or `false` sends exactly the request every caller sent before this field existed. The flag grants no additional authorization: Core still derives the actor from the bearer token, enforces target-folder write access, and holds the publication `PENDING` until an administrator approves it. No credential value ever crosses the wire — only this boolean.
    * @type {boolean}
    * @memberof PublishCatalogEntityDto
@@ -8623,6 +8629,12 @@ export interface PublishConversationDto {
    * @memberof PublishConversationDto
    */
   author?: string;
+  /**
+   * Access-restriction rules combined with AND, forwarded to DIAL Core unchanged. When omitted, the request to DIAL Core carries no rules and the target folder keeps its stored rules; `[]` clears them. Refused with 403 while the `features.orgUnitsEnabled` flag is on for the caller.
+   * @type {Array<PublishRuleDto>}
+   * @memberof PublishConversationDto
+   */
+  rules?: Array<PublishRuleDto>;
 }
 /**
  *
@@ -8777,6 +8789,56 @@ export const PublishResultDtoEntityTypeEnum = {
 export type PublishResultDtoEntityTypeEnum =
   (typeof PublishResultDtoEntityTypeEnum)[keyof typeof PublishResultDtoEntityTypeEnum];
 
+/**
+ *
+ * @export
+ * @interface PublishRuleDto
+ */
+export interface PublishRuleDto {
+  /**
+   * Claim/category name this rule matches against.
+   * @type {string}
+   * @memberof PublishRuleDto
+   */
+  source: string;
+  /**
+   *
+   * @type {string}
+   * @memberof PublishRuleDto
+   */
+  function: PublishRuleDtoFunctionEnum;
+  /**
+   * Values combined with OR; exactly one pattern when function is REGEX.
+   * @type {Array<string>}
+   * @memberof PublishRuleDto
+   */
+  targets: Array<string>;
+}
+
+/**
+ * @export
+ */
+export const PublishRuleDtoFunctionEnum = {
+  Equal: 'EQUAL',
+  Contain: 'CONTAIN',
+  Regex: 'REGEX',
+} as const;
+export type PublishRuleDtoFunctionEnum =
+  (typeof PublishRuleDtoFunctionEnum)[keyof typeof PublishRuleDtoFunctionEnum];
+
+/**
+ *
+ * @export
+ * @interface PublishRulesResultDto
+ */
+export interface PublishRulesResultDto {
+  /**
+   * The requested folder's own access-restriction rules, or an empty array when the folder has none configured.
+   * @type {Array<PublishRuleDto>}
+   * @memberof PublishRulesResultDto
+   */
+  rules: Array<PublishRuleDto>;
+}
 /**
  *
  * @export

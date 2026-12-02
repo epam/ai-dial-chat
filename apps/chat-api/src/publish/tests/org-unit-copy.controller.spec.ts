@@ -12,6 +12,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { OrgUnitCopyService } from '../org-unit-copy.service';
+import { PublishRulesGate } from '../publish-rules.gate';
 import { PublishController } from '../publish.controller';
 import { PublishService } from '../publish.service';
 import { VersionStatusesService } from '../version-statuses.service';
@@ -30,6 +31,10 @@ const buildApp = async (
       { provide: OrgUnitCopyService, useValue: service },
       { provide: PublishService, useValue: {} },
       { provide: VersionStatusesService, useValue: {} },
+      {
+        provide: PublishRulesGate,
+        useValue: { assertRulesAllowed: async () => undefined },
+      },
     ],
   })
     .overrideGuard(FeatureGuard)

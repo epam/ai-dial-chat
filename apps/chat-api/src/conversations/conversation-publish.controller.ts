@@ -15,6 +15,7 @@ import {
   getUserDisplayName,
   resolveDisplayAuthor,
 } from '../common/utils/user-display-name';
+import { PublishRulesGate } from '../publish/publish-rules.gate';
 import { ConversationPublishService } from './conversation-publish.service';
 import { ConversationAttachmentMissingErrorDto } from './dto/conversation-attachment-missing-error.dto';
 import { ConversationModelHiddenErrorDto } from './dto/conversation-model-hidden-error.dto';
@@ -38,6 +39,7 @@ import { UnpublishConversationDto } from './dto/unpublish-conversation.dto';
 export class ConversationPublishController {
   constructor(
     private readonly conversationPublishService: ConversationPublishService,
+    private readonly publishRulesGate: PublishRulesGate,
   ) {}
 
   @Post('publish')
@@ -71,7 +73,7 @@ export class ConversationPublishController {
   @ApiResponse({
     status: 403,
     description:
-      "Caller lacks write access to the target folder, or (`code: conversationModelHidden`) the conversation's model is hidden through HIDDEN_ENTITY_TAGS",
+      "Caller lacks write access to the target folder, sent `rules` while the `features.orgUnitsEnabled` flag is on, or (`code: conversationModelHidden`) the conversation's model is hidden through HIDDEN_ENTITY_TAGS",
     type: ConversationModelHiddenErrorDto,
   })
   @ApiResponse({ status: 404, description: 'Conversation not found' })
@@ -99,18 +101,21 @@ export class ConversationPublishController {
     status: 503,
     description: 'DIAL Core is unavailable or timed out',
   })
-  publish(
+  async publish(
     @Req() req: Request,
     @Query() { path }: ConversationPathDto,
-    @Body() { folderPath, author }: PublishConversationDto,
+    @Body() { folderPath, author, rules }: PublishConversationDto,
   ): Promise<PublishConversationResultDto> {
-    const { at, bucket, claims } = req.user as SessionUser;
+    const user = req.user as SessionUser;
+    await this.publishRulesGate.assertRulesAllowed(user, rules);
+    const { at, bucket, claims } = user;
     return this.conversationPublishService.publish(
       at,
       bucket,
       path,
       folderPath,
       resolveDisplayAuthor(author, claims),
+      rules,
     );
   }
 

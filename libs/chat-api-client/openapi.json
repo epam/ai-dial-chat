@@ -4830,7 +4830,7 @@
             "description": "Not authenticated — valid session cookie required"
           },
           "403": {
-            "description": "Caller lacks write access to the target folder, or (`code: conversationModelHidden`) the conversation's model is hidden through HIDDEN_ENTITY_TAGS",
+            "description": "Caller lacks write access to the target folder, sent `rules` while the `features.orgUnitsEnabled` flag is on, or (`code: conversationModelHidden`) the conversation's model is hidden through HIDDEN_ENTITY_TAGS",
             "content": {
               "application/json": {
                 "schema": {
@@ -8980,13 +8980,13 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid entityType, entityId, folderPath, version or author, or an undeclared field"
+            "description": "Validation error — invalid entityType, entityId, folderPath, version, author or rules, or an undeclared field"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"
           },
           "403": {
-            "description": "Caller lacks write access to the target folder"
+            "description": "Caller lacks write access to the target folder, or sent `rules` while the `features.orgUnitsEnabled` flag is on"
           },
           "404": {
             "description": "DIAL Core resource not found"
@@ -9651,6 +9651,68 @@
           }
         },
         "summary": "List the private dependencies of unsaved application values",
+        "tags": ["publish"]
+      }
+    },
+    "/api/v1/publish/rules": {
+      "get": {
+        "description": "Returns the exact requested folder's own access-restriction rules by proxying DIAL Core's `getPublicationRules` — ancestor-folder rules in the underlying response are discarded, never returned. Answers 403 while the `features.orgUnitsEnabled` flag is on: org units replace access rules.",
+        "operationId": "getPublishRules",
+        "parameters": [
+          {
+            "name": "folderPath",
+            "required": true,
+            "in": "query",
+            "description": "Destination folder under the Organization/public bucket to look up existing access rules for.",
+            "schema": {
+              "example": "Organization/Data Science/Shared chats",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The folder's own rules, or an empty array when it has none",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishRulesResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error — invalid folderPath"
+          },
+          "401": {
+            "description": "Not authenticated — valid session cookie required"
+          },
+          "403": {
+            "description": "The `features.orgUnitsEnabled` flag is on for the caller, so publication access rules are not available"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core returned an error response"
+          },
+          "503": {
+            "description": "The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502)"
+          }
+        },
+        "summary": "Get a destination folder's already-configured access rules",
         "tags": ["publish"]
       }
     },
@@ -18957,6 +19019,30 @@
         },
         "required": ["path"]
       },
+      "PublishRuleDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Claim/category name this rule matches against.",
+            "example": "roles"
+          },
+          "function": {
+            "type": "string",
+            "enum": ["EQUAL", "CONTAIN", "REGEX"],
+            "example": "CONTAIN"
+          },
+          "targets": {
+            "description": "Values combined with OR; exactly one pattern when function is REGEX.",
+            "example": ["engineering", "support"],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["source", "function", "targets"]
+      },
       "PublishConversationDto": {
         "type": "object",
         "properties": {
@@ -18970,6 +19056,13 @@
             "description": "Display author recorded on the publication as `displayAuthor`. Omitted, blank, or whitespace-only falls back to the session's own display name, which is what every caller got before this field existed.",
             "example": "DIAL Team",
             "maxLength": 200
+          },
+          "rules": {
+            "description": "Access-restriction rules combined with AND, forwarded to DIAL Core unchanged. When omitted, the request to DIAL Core carries no rules and the target folder keeps its stored rules; `[]` clears them. Refused with 403 while the `features.orgUnitsEnabled` flag is on for the caller.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishRuleDto"
+            }
           }
         },
         "required": ["folderPath"]
@@ -21230,6 +21323,13 @@
             "example": "DIAL Team",
             "maxLength": 200
           },
+          "rules": {
+            "description": "Access-restriction rules combined with AND, forwarded to DIAL Core unchanged. When omitted, the request to DIAL Core carries no rules and the target folder keeps its stored rules; `[]` clears them. Refused with 403 while the `features.orgUnitsEnabled` flag is on for the caller.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishRuleDto"
+            }
+          },
           "publishCredentials": {
             "type": "boolean",
             "description": "Publish the entity together with the publisher's own credentials for it. DIAL Core honours it by copying the credential onto the published copy, so members of the organization use the entity without authorising individually. Omitted or `false` sends exactly the request every caller sent before this field existed. The flag grants no additional authorization: Core still derives the actor from the bearer token, enforces target-folder write access, and holds the publication `PENDING` until an administrator approves it. No credential value ever crosses the wire — only this boolean.",
@@ -21561,6 +21661,19 @@
           }
         },
         "required": ["schemaId", "properties"]
+      },
+      "PublishRulesResultDto": {
+        "type": "object",
+        "properties": {
+          "rules": {
+            "description": "The requested folder's own access-restriction rules, or an empty array when the folder has none configured.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublishRuleDto"
+            }
+          }
+        },
+        "required": ["rules"]
       },
       "ScheduleCronDto": {
         "type": "object",
