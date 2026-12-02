@@ -190,8 +190,8 @@ export class UserUsageHistoryResponseDto {
   @ApiProperty({
     description:
       'Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and ' +
-      '`byModel` are present (and `byClient` when the client-identity enrichment is available). ' +
-      '`false`: only `reason` is present.',
+      '`byModel` are present (and `byClient` when the client-identity enrichment is available, ' +
+      '`latestRequestAt` when the window has a counted row). `false`: only `reason` is present.',
     example: true,
   })
   available!: boolean;
@@ -226,6 +226,19 @@ export class UserUsageHistoryResponseDto {
       'Present only when `available` is `true`. The half-open window `[from, to)`.',
   })
   period?: UsageHistoryWindowDto;
+
+  @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'Present only when `available` is `true` and the window has a counted row: the `request_time` ' +
+      'of the latest row that `totals` counts, in the same scope (without `budget` the latest root ' +
+      'span, with `budget` the latest model call that budget paid for), ISO-8601 UTC with ' +
+      'milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL ' +
+      'Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so ' +
+      'calls newer than this may exist and appear on a later request. Absent when no row is counted.',
+    example: '2026-11-18T13:52:17.204Z',
+  })
+  latestRequestAt?: string;
 
   @ApiPropertyOptional({
     description:

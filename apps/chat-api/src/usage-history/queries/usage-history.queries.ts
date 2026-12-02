@@ -27,6 +27,8 @@ import type { UsageInterval } from '../usage-period';
  * and openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D3, D4).
  * The totals route sends one global aggregate per window over every row a
  * budget paid for (openspec/changes/archive/2026-12-01-add-usage-spend-totals/design.md, D3).
+ * The daily totals also carry each day's latest `request_time`
+ * (openspec/changes/add-usage-history-freshness-and-tokens/design.md, D1).
  */
 
 /** The ADAS entity every usage query reads. */
@@ -50,6 +52,8 @@ export const SPEND_ALIAS = 'usage_spend';
 export const REQUESTS_ALIAS = 'usage_requests';
 export const CLIENT_ALIAS = 'usage_client';
 export const SPEND_RANK_ALIAS = 'usage_spend_rank';
+/** The latest `request_time` of a day bucket of the daily totals. */
+export const LATEST_REQUEST_ALIAS = 'usage_latest_request';
 export const DEPLOYMENT_FIELD = 'deployment';
 /**
  * The deployment or route the client called in the request that started the
@@ -315,13 +319,22 @@ const spendRankSelect = (budget?: UsageBudget): UsageColumn => ({
 
 const REQUESTS_SELECT: UsageColumn = { expr: fn('count'), as: REQUESTS_ALIAS };
 
+/*
+ * The text of the latest request of a day, as ClickHouse `toString` renders
+ * it, so the cell never depends on how JSON serializes a timestamp.
+ */
+const LATEST_REQUEST_SELECT: UsageColumn = {
+  expr: fn('to_string', fn('max', field('request_time'))),
+  as: LATEST_REQUEST_ALIAS,
+};
+
 const page = (limit: number): UsageOffsetPage => ({
   type: 'offset',
   offset: 0,
   limit,
 });
 
-/** Q1: spend and requests per UTC day of the window. */
+/** Q1: spend, requests and the latest request per UTC day of the window. */
 export const buildDailyTotalsQuery = (
   window: UsageInterval,
   budget?: UsageBudget,
@@ -329,7 +342,12 @@ export const buildDailyTotalsQuery = (
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
   filter: windowFilter(window, scopePredicates(budget)),
-  select: [DAY_SELECT, spendSelect(priceField(budget)), REQUESTS_SELECT],
+  select: [
+    DAY_SELECT,
+    spendSelect(priceField(budget)),
+    REQUESTS_SELECT,
+    LATEST_REQUEST_SELECT,
+  ],
   group_by: [DAY_ALIAS],
   sort: [{ field: DAY_ALIAS, dir: 'asc' }],
   page: page(DAILY_TOTALS_LIMIT),

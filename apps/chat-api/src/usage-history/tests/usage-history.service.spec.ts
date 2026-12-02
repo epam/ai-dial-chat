@@ -103,11 +103,13 @@ const EXAMPLE_QUERIES: Record<QueryKind, FakeResponse> = {
       usage_day: '2026-11-02 00:00:00.000',
       usage_spend: '1.000000000000',
       usage_requests: 30,
+      usage_latest_request: '2026-11-02 21:14:03.118',
     },
     {
       usage_day: '2026-11-03 00:00:00.000',
       usage_spend: '0.2345675',
       usage_requests: 12,
+      usage_latest_request: '2026-11-03 09:52:17.204',
     },
   ),
   ranking: rows(
@@ -172,11 +174,13 @@ const ROOT_QUERIES: Partial<Record<QueryKind, FakeResponse>> = {
       usage_day: '2026-11-02 00:00:00.000',
       usage_spend: '1.0',
       usage_requests: 30,
+      usage_latest_request: '2026-11-02 17:30:00.000',
     },
     {
       usage_day: '2026-11-03 00:00:00.000',
       usage_spend: '0.234568',
       usage_requests: 12,
+      usage_latest_request: '2026-11-03 09:41:05.000',
     },
   ),
   ranking: rows(
@@ -257,6 +261,7 @@ const ROOT_NESTED_EXAMPLE = {
     from: '2026-11-01T00:00:00.000Z',
     to: '2026-11-03T10:00:00.000Z',
   },
+  latestRequestAt: '2026-11-03T09:41:05.000Z',
   budget: {
     costObject: 'engineering',
     policy: 'policies/company/pro',
@@ -425,6 +430,7 @@ describe('UsageHistoryService', () => {
           from: '2026-11-01T00:00:00.000Z',
           to: '2026-11-03T10:00:00.000Z',
         },
+        latestRequestAt: '2026-11-03T09:52:17.204Z',
         currency: 'USD',
         totals: { spend: 1.234568, requests: 42 },
         daily: [
@@ -588,6 +594,17 @@ describe('UsageHistoryService', () => {
         rows({ usage_day: 'yesterday', usage_spend: '1', usage_requests: 1 }),
         'unavailable',
       ],
+      [
+        'the latest request of a day is malformed',
+        'daily',
+        rows({
+          usage_day: '2026-11-03 00:00:00.000',
+          usage_spend: '1',
+          usage_requests: 1,
+          usage_latest_request: '2026-11-02 23:59:59.999',
+        }),
+        'unavailable',
+      ],
     ])(
       'answers %s with %s and no partial data',
       async (_label, kind, response, reason) => {
@@ -597,6 +614,28 @@ describe('UsageHistoryService', () => {
         expect(logged()).not.toContain(TOKEN);
       },
     );
+
+    it('logs a malformed latest request at error, without the cell value', async () => {
+      analytics.setHandler(
+        adas({
+          queries: {
+            daily: rows({
+              usage_day: '2026-11-03 00:00:00.000',
+              usage_spend: '1',
+              usage_requests: 1,
+              usage_latest_request: 'not-a-time',
+            }),
+          },
+        }),
+      );
+
+      await expect(history()).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+      expect(logs[3]).toHaveBeenCalledOnce();
+      expect(logged()).not.toContain('not-a-time');
+    });
 
     it('makes one request per query, without retries', async () => {
       analytics.setHandler(adas({ queries: { daily: { status: 503 } } }));
@@ -856,6 +895,7 @@ describe('UsageHistoryService', () => {
           from: '2026-11-01T00:00:00.000Z',
           to: '2026-11-03T10:00:00.000Z',
         },
+        latestRequestAt: '2026-11-03T09:41:05.000Z',
         budget: { ...BUDGET, breakdown: 'root' },
         currency: 'USD',
         totals: { spend: 1.234568, requests: 42 },

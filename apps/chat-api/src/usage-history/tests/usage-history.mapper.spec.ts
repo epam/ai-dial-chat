@@ -20,10 +20,17 @@ const WEEK = resolveUsageWindow(
 
 const day = (date: string) => `${date} 00:00:00.000`;
 
-const dailyRow = (date: string, spend: string | null, requests: number) => ({
+/* A daily totals row; its latest request defaults to noon of its day. */
+const dailyRow = (
+  date: string,
+  spend: string | null,
+  requests: number,
+  latest = `${date} 12:00:00.000`,
+) => ({
   usage_day: day(date),
   usage_spend: spend,
   usage_requests: requests,
+  usage_latest_request: latest,
 });
 
 const modelRow = (
@@ -229,6 +236,7 @@ describe('usage history mapper', () => {
             usage_day: '2026-11-16 12:00:00.000',
             usage_spend: '1',
             usage_requests: 1,
+            usage_latest_request: '2026-11-16 12:00:00.000',
           },
         ],
       ],
@@ -239,6 +247,7 @@ describe('usage history mapper', () => {
             usage_day: day('2026-11-16'),
             usage_spend: '1',
             usage_requests: -1,
+            usage_latest_request: '2026-11-16 12:00:00.000',
           },
         ],
       ],
@@ -249,6 +258,7 @@ describe('usage history mapper', () => {
             usage_day: day('2026-11-16'),
             usage_spend: 'n/a',
             usage_requests: 1,
+            usage_latest_request: '2026-11-16 12:00:00.000',
           },
         ],
       ],
@@ -274,7 +284,14 @@ describe('usage history mapper', () => {
       'reads the day bucket rendered as %j',
       (bucket) => {
         const history = build({
-          daily: [{ usage_day: bucket, usage_spend: '1', usage_requests: 1 }],
+          daily: [
+            {
+              usage_day: bucket,
+              usage_spend: '1',
+              usage_requests: 1,
+              usage_latest_request: '2026-11-16 08:00:00.000',
+            },
+          ],
         });
 
         expect(history.daily?.[0]).toMatchObject({
@@ -291,6 +308,101 @@ describe('usage history mapper', () => {
       });
 
       expect(history.totals?.requests).toBe(7);
+    });
+  });
+
+  describe('latest counted request', () => {
+    it('takes the latest request across the days of the window', () => {
+      const history = build({
+        daily: [
+          dailyRow('2026-11-16', '1', 1, '2026-11-16 18:20:01.500'),
+          dailyRow('2026-11-18', '1', 1, '2026-11-18 09:52:17.204'),
+          dailyRow('2026-11-17', '1', 1, '2026-11-17 23:59:59.999'),
+        ],
+      });
+
+      expect(history.latestRequestAt).toBe('2026-11-18T09:52:17.204Z');
+    });
+
+    it('has no latestRequestAt key for an empty window', () => {
+      expect('latestRequestAt' in build({})).toBe(false);
+    });
+
+    it('places latestRequestAt right after the period', () => {
+      const history = build({ daily: [dailyRow('2026-11-16', '1', 1)] });
+
+      expect(Object.keys(history).slice(0, 3)).toEqual([
+        'available',
+        'period',
+        'latestRequestAt',
+      ]);
+    });
+
+    it.each([
+      ['2026-11-18 09:52:17', '2026-11-18T09:52:17.000Z'],
+      ['2026-11-18 09:52:17.2', '2026-11-18T09:52:17.200Z'],
+      ['2026-11-18 09:52:17.204', '2026-11-18T09:52:17.204Z'],
+      ['2026-11-18 09:52:17.204999', '2026-11-18T09:52:17.204Z'],
+      ['2026-11-18 09:52:17.204999999', '2026-11-18T09:52:17.204Z'],
+    ])('reads the latest request rendered as %j', (cell, expected) => {
+      const history = build({
+        daily: [dailyRow('2026-11-18', '1', 1, cell)],
+      });
+
+      expect(history.latestRequestAt).toBe(expected);
+    });
+
+    it.each([
+      ['null', null],
+      ['a number', 1795010709120],
+      ['an ISO string', '2026-11-18T09:52:17.204Z'],
+      ['text', 'yesterday'],
+      ['an impossible time', '2026-11-18 25:00:00.000'],
+      ['an impossible minute', '2026-11-18 09:61:00.000'],
+      ['another date than its day', '2026-11-17 09:52:17.204'],
+      ['ten fraction digits', '2026-11-18 09:52:17.2049999999'],
+    ])('rejects a latest-request cell that is %s', (_label, cell) => {
+      expect(() =>
+        build({
+          daily: [
+            {
+              usage_day: day('2026-11-18'),
+              usage_spend: '1',
+              usage_requests: 1,
+              usage_latest_request: cell,
+            },
+          ],
+        }),
+      ).toThrow(UsageHistoryMappingError);
+    });
+
+    it('rejects a daily totals row without the latest-request cell', () => {
+      expect(() =>
+        build({
+          daily: [
+            {
+              usage_day: day('2026-11-18'),
+              usage_spend: '1',
+              usage_requests: 1,
+            },
+          ],
+        }),
+      ).toThrow(UsageHistoryMappingError);
+    });
+
+    it('maps the per-day rows without a root, which have no latest-request cell', () => {
+      const history = build({
+        budget: ROOT_BUDGET,
+        daily: [dailyRow('2026-11-16', '2', 2, '2026-11-16 07:00:00.000')],
+        dailyUnattributed: [
+          { usage_day: day('2026-11-16'), usage_spend: '2', usage_requests: 2 },
+        ],
+      });
+
+      expect(history.latestRequestAt).toBe('2026-11-16T07:00:00.000Z');
+      expect(history.byModel).toEqual([
+        { deployment: 'unattributed', spend: 2, requests: 2 },
+      ]);
     });
   });
 

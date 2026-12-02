@@ -88,6 +88,15 @@ const REQUESTS = {
   as: 'usage_requests',
 };
 
+const LATEST_REQUEST = {
+  expr: {
+    type: 'fn',
+    name: 'to_string',
+    args: [{ type: 'fn', name: 'max', args: [field('request_time')] }],
+  },
+  as: 'usage_latest_request',
+};
+
 const BUDGET: UsageBudget = {
   costObject: 'engineering',
   policy: 'policies/company/pro',
@@ -180,7 +189,7 @@ describe('usage history queries', () => {
       entity: 'dial_usage_log',
       mode: 'aggregate',
       filter: { op: 'and', args: WINDOW_AND_ROOT },
-      select: [DAY, SPEND, REQUESTS],
+      select: [DAY, SPEND, REQUESTS, LATEST_REQUEST],
       group_by: ['usage_day'],
       sort: [{ field: 'usage_day', dir: 'asc' }],
       page: { type: 'offset', offset: 0, limit: 31 },
@@ -348,6 +357,7 @@ describe('usage history queries', () => {
           as: 'usage_spend',
         },
         REQUESTS,
+        LATEST_REQUEST,
       ],
       group_by: ['usage_day'],
       sort: [{ field: 'usage_day', dir: 'asc' }],
@@ -363,6 +373,21 @@ describe('usage history queries', () => {
       'keeps every document of %s byte-identical to before the root breakdown',
       (_label, key, budget) => {
         expect(goldenDocuments(budget)).toEqual(GOLDEN[key]);
+      },
+    );
+
+    it.each([
+      ['a budget in root mode', ROOT_BUDGET],
+      ['a budget in root_nested mode', ROOT_NESTED_BUDGET],
+    ])(
+      'selects the latest request in the daily totals of %s, as in model mode',
+      (_label, budget) => {
+        expect(buildDailyTotalsQuery(MONTH, budget)).toEqual(
+          buildDailyTotalsQuery(MONTH, BUDGET),
+        );
+        expect(buildDailyTotalsQuery(MONTH, budget).select.at(-1)).toEqual(
+          LATEST_REQUEST,
+        );
       },
     );
 
@@ -453,6 +478,7 @@ describe('usage history queries', () => {
       });
       expect(JSON.stringify(query.filter)).not.toContain('"type":"fn"');
       expect(JSON.stringify(query)).not.toContain('coalesce');
+      expect(JSON.stringify(query)).not.toContain('usage_latest_request');
     });
 
     it.each([

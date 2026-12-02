@@ -103,10 +103,17 @@ describe('UserUsageHistoryResponseDto OpenAPI schema', () => {
       'byModel',
       'currency',
       'daily',
+      'latestRequestAt',
       'period',
       'reason',
       'totals',
     ]);
+  });
+
+  it('documents the latest counted request as an optional date-time string', () => {
+    expect(
+      schemas['UserUsageHistoryResponseDto'].properties?.['latestRequestAt'],
+    ).toMatchObject({ type: 'string', format: 'date-time' });
   });
 
   it('types the unavailable reason as the named UsageHistoryUnavailableReason enum', () => {

@@ -182,7 +182,9 @@ describe('UserUsageHistoryController (integration)', () => {
           rows: [
             {
               usage_day: `${today} 00:00:00.000`,
-              ...(groupBy.length === 2 ? { deployment: 'gpt-4o' } : {}),
+              ...(groupBy.length === 2
+                ? { deployment: 'gpt-4o' }
+                : { usage_latest_request: `${today} 00:00:00.000` }),
               ...usage,
             },
           ],
@@ -215,6 +217,7 @@ describe('UserUsageHistoryController (integration)', () => {
       expect(response.body).toMatchObject({
         available: true,
         period: { name: 'today' },
+        latestRequestAt: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
         currency: 'USD',
         totals: { spend: 0.25, requests: 2 },
         byModel: [{ deployment: 'gpt-4o', spend: 0.25, requests: 2 }],
@@ -363,7 +366,15 @@ describe('UserUsageHistoryController (integration)', () => {
           case 'usage_day':
             return JSON.stringify(filter).includes('root_deployment')
               ? ok({ rows: [{ ...day, ...usage('0.05', 1) }] })
-              : ok({ rows: [{ ...day, ...usage('1.15', 38) }] });
+              : ok({
+                  rows: [
+                    {
+                      ...day,
+                      ...usage('1.15', 38),
+                      usage_latest_request: `${today} 00:00:00.000`,
+                    },
+                  ],
+                });
           case 'root_deployment':
             return ok({
               rows: [
@@ -411,6 +422,7 @@ describe('UserUsageHistoryController (integration)', () => {
           policy: 'policies/company/pro',
           breakdown: 'root_nested',
         },
+        latestRequestAt: `${today}T00:00:00.000Z`,
         totals: { spend: 1.15, requests: 38 },
         daily: [
           {

@@ -1502,6 +1502,13 @@ its chain-inclusive `total_price`. `daily` is zero-filled. `byModel` lists the t
 Money is in USD, rounded to 6 decimals. The response is `Cache-Control: private, no-store` and is never cached by the
 BFF.
 
+**How far the figures reach.** `latestRequestAt` is the `request_time` of the latest row the response counts, in the
+response's scope (the latest root span, or with a budget the latest model call it paid for), as ISO-8601 UTC with
+milliseconds. It is absent when nothing is counted, and it costs no extra ADAS call: the daily totals query selects
+each day's `max(request_time)`. It is the time of the latest counted request, not an ingest watermark. ADAS stores a
+call about 1–11 minutes after it is made by default, and up to a day later when its poller misses a blob, so newer
+calls may exist that a later request will count. ADAS exposes no ingest watermark to regular users.
+
 **Per budget (package).** With `costObject` and `policy` (both, taken from a `budgets` entry of
 `GET /api/v1/user/limits`), every figure is narrowed to the model calls that budget paid for, and the response echoes
 `budget: { costObject, policy }`. DIAL Core writes the charged budget on model rows only (ai-dial-core#2308, ADAS
