@@ -1,6 +1,7 @@
 import { ConversationKind, FilterTab } from '@epam/ai-dial-chat-shared';
 import {
   act,
+  createEvent,
   fireEvent,
   render,
   renderHook,
@@ -10,6 +11,7 @@ import {
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONVERSATION_PANEL_CLASS } from '../../../constants/public-class-names';
+import type { ConversationGroupLimit } from '../../../models/conversation-list';
 import { ConversationItem } from '../../../models/panel-props';
 import type {
   PinnedProjectGroup,
@@ -72,6 +74,27 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
   mergeClasses: (...args: (string | undefined | false | null)[]) =>
     args.filter(Boolean).join(' '),
   DIAL_ICON_SIZE: { SM: 16, LG: 24 },
+  /* The kit link button; its icon is left out so the accessible name is the label alone. */
+  LinkButton: ({
+    onClick,
+    label,
+    'aria-expanded': ariaExpanded,
+    'aria-controls': ariaControls,
+  }: {
+    onClick: () => void;
+    label: string;
+    'aria-expanded'?: boolean;
+    'aria-controls'?: string;
+  }) => (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={ariaExpanded}
+      aria-controls={ariaControls}
+    >
+      {label}
+    </button>
+  ),
   GhostButton: ({
     onClick,
     label,
@@ -347,6 +370,7 @@ vi.mock('@tabler/icons-react', () => ({
     {
       IconPlus: () => <span>plus-icon</span>,
       IconChevronDown: () => <span>chevron-down</span>,
+      IconChevronUp: () => <span>chevron-up</span>,
       IconChevronRight: () => <span>chevron-right</span>,
       IconCaretDownFilled: () => <span>caret-down-filled</span>,
       IconCaretRightFilled: () => <span>caret-right-filled</span>,
@@ -1711,5 +1735,470 @@ describe('ConversationList — pinned projects', () => {
     ).toHaveLength(0);
     expect(screen.queryByText('See all')).toBeNull();
     expect(screen.getAllByRole('listitem')).toHaveLength(10);
+  });
+});
+
+describe('ConversationList — group limits', () => {
+  const myChats: ConversationItem[] = Array.from({ length: 5 }, (_, index) => ({
+    id: `m${index + 1}`,
+    title: `Mine ${index + 1}`,
+    source: FilterTab.MyChats,
+  }));
+  const shared: ConversationItem[] = Array.from({ length: 5 }, (_, index) => ({
+    id: `s${index + 1}`,
+    title: `Shared ${index + 1}`,
+    source: FilterTab.Shared,
+  }));
+  const onToggle = vi.fn();
+  const limited: ConversationGroupLimit = {
+    limit: 3,
+    isLimited: true,
+    onToggle,
+  };
+
+  afterEach(() => {
+    renderedRange.current = null;
+  });
+
+  const renderList = (
+    props: Partial<React.ComponentProps<typeof ConversationList>> = {},
+  ) =>
+    render(
+      <ConversationList
+        {...BASE_PROPS}
+        conversations={[...myChats, ...shared]}
+        groupLimits={{ [FilterTab.MyChats]: limited }}
+        {...props}
+      />,
+    );
+
+  const chatTitles = (prefix: string): string[] =>
+    screen
+      .queryAllByRole('button')
+      .map((button) => button.textContent ?? '')
+      .filter((text) => text.startsWith(prefix));
+
+  it('shows only the first chats of a limited group and leaves the other groups whole', () => {
+    renderList();
+
+    expect(chatTitles('Mine')).toEqual(['Mine 1', 'Mine 2', 'Mine 3']);
+    expect(chatTitles('Shared')).toHaveLength(5);
+  });
+
+  it('renders the Show more button right after the last visible chat of the group', () => {
+    renderList();
+
+    const rows = screen.getAllByRole('listitem');
+    const footerIndex = rows.findIndex(
+      (row) => within(row).queryByText('Show more') != null,
+    );
+    const lastChatIndex = rows.findIndex(
+      (row) => within(row).queryByText('Mine 3') != null,
+    );
+    expect(footerIndex).toBe(lastChatIndex + 1);
+    expect(within(rows[footerIndex + 1]).getByText('Shared')).toBeTruthy();
+  });
+
+  it("calls the limit's onToggle when the button is activated", () => {
+    onToggle.mockClear();
+    renderList();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('points the button at the list through aria-controls', () => {
+    renderList();
+
+    expect(
+      screen
+        .getByRole('button', { name: 'Show more' })
+        .getAttribute('aria-controls'),
+    ).toBeTruthy();
+  });
+
+  it('takes the button text from the labels', () => {
+    renderList({
+      labels: {
+        ...BASE_PROPS.labels,
+        showMoreLabel: 'More chats',
+        showLessLabel: 'Fewer chats',
+      },
+    });
+
+    expect(screen.getByRole('button', { name: 'More chats' })).toBeTruthy();
+  });
+
+  it('shows every chat, and still the footer, once the host lifts the limit', () => {
+    renderList({
+      groupLimits: {
+        [FilterTab.MyChats]: { limit: 3, isLimited: false, onToggle },
+      },
+    });
+
+    expect(chatTitles('Mine')).toHaveLength(5);
+    expect(
+      screen
+        .getByRole('button', { name: 'Show less' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
+  });
+
+  it('renders no footer for a group within its limit', () => {
+    renderList({ conversations: [...myChats.slice(0, 3), ...shared] });
+
+    expect(chatTitles('Mine')).toHaveLength(3);
+    expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
+  });
+
+  it('renders no footer without a group limit', () => {
+    renderList({ groupLimits: undefined });
+
+    expect(chatTitles('Mine')).toHaveLength(5);
+    expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
+  });
+
+  it('searches the hidden chats too and shows no footer while a search is typed', () => {
+    renderList({ searchQuery: 'Mine 5' });
+
+    expect(screen.getByRole('button', { name: 'Mine 5' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
+  });
+
+  it('returns to the limit when the search is cleared', () => {
+    const { rerender } = renderList({ searchQuery: 'Mine' });
+    expect(chatTitles('Mine')).toHaveLength(5);
+
+    rerender(
+      <ConversationList
+        {...BASE_PROPS}
+        conversations={[...myChats, ...shared]}
+        groupLimits={{ [FilterTab.MyChats]: limited }}
+        searchQuery=""
+      />,
+    );
+
+    expect(chatTitles('Mine')).toEqual(['Mine 1', 'Mine 2', 'Mine 3']);
+  });
+
+  it('keeps the open chat visible when it is past the limit', () => {
+    renderList({ activeConversationId: 'm5' });
+
+    expect(chatTitles('Mine')).toEqual([
+      'Mine 1',
+      'Mine 2',
+      'Mine 3',
+      'Mine 5',
+    ]);
+    expect(
+      screen
+        .getByRole('button', { name: 'Mine 5' })
+        .getAttribute('aria-current'),
+    ).toBe('page');
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
+  });
+
+  it('hides the footer along with the group when its header collapses it', () => {
+    renderList();
+
+    fireEvent.click(screen.getByText('My chats'));
+
+    expect(chatTitles('Mine')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
+  });
+
+  it('does not report the footer as a visible conversation', () => {
+    renderedRange.current = { startIndex: 0, stopIndex: 4 };
+    const onVisibleConversationIdsChange = vi.fn();
+    renderList({ onVisibleConversationIdsChange });
+
+    expect(onVisibleConversationIdsChange).toHaveBeenLastCalledWith([
+      'm1',
+      'm2',
+      'm3',
+    ]);
+  });
+
+  it('leaves the other rows untouched when the open chat moves between visible chats', () => {
+    const props = {
+      ...BASE_PROPS,
+      conversations: [...myChats, ...shared],
+      groupLimits: { [FilterTab.MyChats]: limited },
+    };
+    const { rerender } = render(
+      <ConversationList {...props} activeConversationId="m1" />,
+    );
+    rowRenderLog.length = 0;
+
+    rerender(<ConversationList {...props} activeConversationId="m2" />);
+
+    expect([...rowRenderLog].sort()).toEqual(['Mine 1', 'Mine 2']);
+  });
+
+  describe('keyboard focus on the footer control', () => {
+    // eslint-disable-next-line testing-library/no-node-access -- focus placement has no role-based query
+    const focusedElement = () => document.activeElement;
+
+    /** A host that toggles the limit from its footer, as the real one does. */
+    const ToggleHost = () => {
+      const [isLimited, setIsLimited] = React.useState(true);
+      const groupLimits = React.useMemo(
+        () => ({
+          [FilterTab.MyChats]: {
+            limit: 3,
+            isLimited,
+            onToggle: () => setIsLimited((value) => !value),
+          },
+        }),
+        [isLimited],
+      );
+      return (
+        <ConversationList
+          {...BASE_PROPS}
+          conversations={[...myChats, ...shared]}
+          groupLimits={groupLimits}
+        />
+      );
+    };
+
+    it('keeps focus on the footer control after a keyboard Show more, though its row moves', () => {
+      render(<ToggleHost />);
+      const showMore = screen.getByRole('button', { name: 'Show more' });
+      showMore.focus();
+
+      /* A keyboard or assistive-technology activation reports a click with no detail. */
+      fireEvent.click(showMore, { detail: 0 });
+
+      expect(chatTitles('Mine')).toHaveLength(5);
+      expect(focusedElement()).toBe(
+        screen.getByRole('button', { name: 'Show less' }),
+      );
+    });
+
+    it('keeps focus on the footer control after a keyboard Show less', () => {
+      render(<ToggleHost />);
+      fireEvent.click(screen.getByRole('button', { name: 'Show more' }), {
+        detail: 0,
+      });
+      const showLess = screen.getByRole('button', { name: 'Show less' });
+      showLess.focus();
+
+      fireEvent.click(showLess, { detail: 0 });
+
+      expect(chatTitles('Mine')).toHaveLength(3);
+      expect(focusedElement()).toBe(
+        screen.getByRole('button', { name: 'Show more' }),
+      );
+    });
+
+    /** A host whose state change renders a macrotask late, as an async persistence write does. */
+    const DeferredHost = () => {
+      const [isLimited, setIsLimited] = React.useState(true);
+      const groupLimits = React.useMemo(
+        () => ({
+          [FilterTab.MyChats]: {
+            limit: 3,
+            isLimited,
+            onToggle: () => {
+              setTimeout(() => setIsLimited((value) => !value), 30);
+            },
+          },
+        }),
+        [isLimited],
+      );
+      return (
+        <ConversationList
+          {...BASE_PROPS}
+          conversations={[...myChats, ...shared]}
+          groupLimits={groupLimits}
+        />
+      );
+    };
+
+    it('keeps focus on the footer control when the host flips the limit later', async () => {
+      render(<DeferredHost />);
+      const showMore = screen.getByRole('button', { name: 'Show more' });
+      showMore.focus();
+
+      fireEvent.click(showMore, { detail: 0 });
+      const showLess = await screen.findByRole('button', { name: 'Show less' });
+
+      expect(focusedElement()).toBe(showLess);
+    });
+
+    it('drops the pending focus once the user touches the list with a pointer', async () => {
+      render(<DeferredHost />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show more' }), {
+        detail: 0,
+      });
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'Mine 1' }));
+      await screen.findByRole('button', { name: 'Show less' });
+
+      expect(focusedElement()).toBe(document.body);
+    });
+
+    it('does not move focus after a pointer click', () => {
+      render(<ToggleHost />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show more' }), {
+        detail: 1,
+      });
+
+      expect(focusedElement()).toBe(document.body);
+    });
+  });
+
+  describe('fade over the last chat', () => {
+    /* The fade is decorative (aria-hidden), so it has no role-based query. */
+    const fade = (container: HTMLElement) =>
+      // eslint-disable-next-line testing-library/no-node-access
+      container.querySelector('.bottom-full');
+
+    it('fades the last chat above the button while the group is cut', () => {
+      const { container } = renderList();
+
+      expect(fade(container)).not.toBeNull();
+    });
+
+    it('does not fade the open chat when it closes the shown chats', () => {
+      const { container } = renderList({ activeConversationId: 'm5' });
+
+      expect(chatTitles('Mine')).toEqual([
+        'Mine 1',
+        'Mine 2',
+        'Mine 3',
+        'Mine 5',
+      ]);
+      expect(fade(container)).toBeNull();
+    });
+
+    it('fades again once the open chat is not the last one shown', () => {
+      const { container } = renderList({ activeConversationId: 'm2' });
+
+      expect(fade(container)).not.toBeNull();
+    });
+  });
+
+  describe('a chat dropped past the limit', () => {
+    const pinned: ConversationItem[] = Array.from(
+      { length: 5 },
+      (_, index) => ({
+        id: `p${index + 1}`,
+        title: `Pin ${index + 1}`,
+        isPinned: true,
+        source: FilterTab.MyChats,
+      }),
+    );
+    const mine: ConversationItem = {
+      id: 'x1',
+      title: 'Loose chat',
+      source: FilterTab.MyChats,
+    };
+
+    /** A host that pins the dropped chat after `afterId`, as the real one does. */
+    const DropHost = () => {
+      const [conversations, setConversations] = React.useState([
+        ...pinned,
+        mine,
+      ]);
+      const groupLimits = React.useMemo(
+        () => ({
+          [FilterTab.Pinned]: { limit: 3, isLimited: true, onToggle: vi.fn() },
+        }),
+        [],
+      );
+      return (
+        <ConversationList
+          {...BASE_PROPS}
+          conversations={conversations}
+          groupLimits={groupLimits}
+          onMoveConversation={({ draggedId, afterId }) =>
+            setConversations((prev) => {
+              const dragged = prev.find(({ id }) => id === draggedId);
+              if (!dragged) return prev;
+              const rest = prev.filter(({ id }) => id !== draggedId);
+              const at = rest.findIndex(({ id }) => id === afterId) + 1;
+              return [
+                ...rest.slice(0, at),
+                { ...dragged, isPinned: true },
+                ...rest.slice(at),
+              ];
+            })
+          }
+        />
+      );
+    };
+
+    it('stays visible after it lands at the limit instead of vanishing', () => {
+      render(<DropHost />);
+
+      fireEvent.dragStart(getRow('Loose chat'));
+      /* jsdom's drop event carries no `clientY` and rows have no layout, so a positive one stands for the bottom half: the chat lands after "Pin 3". */
+      const drop = createEvent.drop(getRow('Pin 3'));
+      Object.defineProperty(drop, 'clientY', { value: 10 });
+      fireEvent(getRow('Pin 3'), drop);
+
+      expect(
+        screen.getAllByRole('button').map((button) => button.textContent),
+      ).toEqual([
+        'caret-down-filledPinned',
+        'Pin 1',
+        'Pin 2',
+        'Pin 3',
+        'Loose chat',
+        'Show more',
+      ]);
+    });
+  });
+
+  it('limits the pinned chats without cutting the pinned project trees', () => {
+    const pinnedChats: ConversationItem[] = Array.from(
+      { length: 4 },
+      (_, index) => ({
+        id: `p${index + 1}`,
+        title: `Pinned ${index + 1}`,
+        isPinned: true,
+        source: FilterTab.MyChats,
+      }),
+    );
+    renderList({
+      conversations: pinnedChats,
+      groupLimits: {
+        [FilterTab.Pinned]: { limit: 2, isLimited: true, onToggle },
+      },
+      pinnedProjects: {
+        projects: [
+          {
+            id: 'proj',
+            name: 'Support',
+            hasMore: false,
+            conversations: [
+              { id: 'n1', title: 'Nested 1' },
+              { id: 'n2', title: 'Nested 2' },
+              { id: 'n3', title: 'Nested 3' },
+            ],
+          },
+        ],
+        onSelectProject: vi.fn(),
+        onSelectConversation: vi.fn(),
+        onSeeAll: vi.fn(),
+      },
+    });
+
+    expect(chatTitles('Pinned')).toEqual(['Pinned 1', 'Pinned 2']);
+    expect(chatTitles('Nested')).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
+  });
+
+  it('limits the groups the host names and no others', () => {
+    renderList({ groupLimits: { [FilterTab.Shared]: limited } });
+
+    expect(chatTitles('Mine')).toHaveLength(5);
+    expect(chatTitles('Shared')).toEqual(['Shared 1', 'Shared 2', 'Shared 3']);
+    expect(screen.getAllByRole('button', { name: 'Show more' })).toHaveLength(
+      1,
+    );
   });
 });

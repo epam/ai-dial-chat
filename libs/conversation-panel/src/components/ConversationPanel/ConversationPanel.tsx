@@ -50,6 +50,7 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
     isFilterTabsHidden = false,
     hiddenSources,
     pinnedProjects,
+    groupLimits,
   }) => {
     const {
       colors,
@@ -78,6 +79,8 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
       groupLabels,
       actionsLabel,
       unreadIndicatorLabel,
+      showMoreLabel,
+      showLessLabel,
       seeAllLabel,
       seeAllAriaLabel,
       expandProjectLabel,
@@ -120,6 +123,8 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
         groupLabels,
         actionsLabel,
         unreadIndicatorLabel,
+        showMoreLabel,
+        showLessLabel,
         seeAllLabel,
         seeAllAriaLabel,
         expandProjectLabel,
@@ -137,6 +142,8 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
         groupLabels,
         actionsLabel,
         unreadIndicatorLabel,
+        showMoreLabel,
+        showLessLabel,
         seeAllLabel,
         seeAllAriaLabel,
         expandProjectLabel,
@@ -146,7 +153,10 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
 
     const listStyles = useMemo<ConversationListStyles>(
       () => ({
-        colors,
+        colors: {
+          ...colors,
+          fadeBackground: colors?.fadeBackground ?? colors?.background,
+        },
         typography: {
           fontFamily: typography?.fontFamily,
           groupHeaderClassName: typography?.groupHeaderClassName,
@@ -247,6 +257,7 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
           onMoveConversation={onMoveConversation}
           onVisibleConversationIdsChange={onVisibleConversationIdsChange}
           pinnedProjects={pinnedProjects}
+          groupLimits={groupLimits}
           styles={listStyles}
         />
       </SidebarPanel>

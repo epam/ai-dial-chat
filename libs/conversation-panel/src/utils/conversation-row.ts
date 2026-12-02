@@ -8,6 +8,8 @@ import {
   INDICATOR_ITEM_ROW_HEIGHT,
   ITEM_ROW_HEIGHT,
 } from '../constants/virtual-list';
+import type { ConversationGroupLimit } from '../models/conversation-list';
+import type { ConversationItem } from '../models/panel-props';
 import type {
   NestedRowPosition,
   NestedRowProps,
@@ -56,7 +58,7 @@ export const getNestedRowProps = (
   ),
 });
 
-/** Returns the pixel height for a virtual list row (item, first group header, or subsequent group header) in the active row variant; pinned project rows take the `Indicator` item height, except chats nested under a project in the `Avatar` variant. */
+/** Returns the pixel height for a virtual list row (item, group footer, first group header, or subsequent group header) in the active row variant; a group footer takes the item height; pinned project rows take the `Indicator` item height, except chats nested under a project in the `Avatar` variant. */
 export const getRowHeight = (
   index: number,
   rowProps: RowRendererData,
@@ -67,6 +69,11 @@ export const getRowHeight = (
     rowProps.projectConversationVariant === ConversationRowVariant.Avatar
   ) {
     return ITEM_ROW_HEIGHT;
+  }
+  if (row.kind === VirtualRowKind.GroupFooter) {
+    return rowProps.rowVariant === ConversationRowVariant.Indicator
+      ? INDICATOR_ITEM_ROW_HEIGHT
+      : ITEM_ROW_HEIGHT;
   }
   if (
     row.kind === VirtualRowKind.Project ||
@@ -159,4 +166,76 @@ export const buildProjectRows = (
     });
   }
   return rows;
+};
+
+/** What a group's footer row reports about the group it closes. */
+export interface GroupFooterState {
+  /** Whether the limit applies now. */
+  isLimited: boolean;
+  /** Whether the last chat above the footer fades out: the group is cut and that chat is not one the list keeps in view. */
+  isFaded: boolean;
+}
+
+/** The part of a group limit that decides the cut. */
+type GroupLimitCut = Pick<ConversationGroupLimit, 'limit' | 'isLimited'>;
+
+/** Returns the whole-number cap of a group limit, or `null` when the limit cannot show a chat and so leaves the group unlimited. */
+const getEffectiveLimit = (
+  groupLimit: GroupLimitCut | undefined,
+): number | null => {
+  const limit = groupLimit ? Math.floor(groupLimit.limit) : Number.NaN;
+  return limit >= 1 ? limit : null;
+};
+
+/**
+ * Returns the chats of a group to show and, when the group holds more than its
+ * limit, the state of its footer row. A limited group keeps its first chats
+ * and every chat in `keptConversationIds` (the open chat, a chat just dropped
+ * in) wherever it sits; a lifted limit keeps every chat and the footer, so the
+ * host can offer to limit it again. A search ignores the limit. The `items`
+ * array itself comes back when nothing is cut.
+ */
+export const applyGroupLimit = (
+  items: ConversationItem[],
+  groupLimit: GroupLimitCut | undefined,
+  searchQuery: string,
+  keptConversationIds: readonly string[] = [],
+): {
+  items: ConversationItem[];
+  footer: GroupFooterState | null;
+} => {
+  const limit = getEffectiveLimit(groupLimit);
+  if (limit == null || searchQuery !== '' || items.length <= limit) {
+    return { items, footer: null };
+  }
+  const isLimited = groupLimit?.isLimited ?? false;
+  const shown = isLimited
+    ? items.filter(
+        (item, index) => index < limit || keptConversationIds.includes(item.id),
+      )
+    : items;
+  /* Every chat past the limit is kept: nothing is hidden, so there is nothing to show more of. */
+  if (isLimited && shown.length === items.length) {
+    return { items, footer: null };
+  }
+  /* A kept chat is one the user is working with, so its title is never washed out. */
+  const lastShown = shown[shown.length - 1];
+  return {
+    items: shown,
+    footer: {
+      isLimited,
+      isFaded: isLimited && !keptConversationIds.includes(lastShown.id),
+    },
+  };
+};
+
+/** Returns whether the chat sits past the limit of a limited group, so the limit hides it unless it is kept as the open chat. */
+export const isPastGroupLimit = (
+  items: ConversationItem[],
+  groupLimit: GroupLimitCut | undefined,
+  conversationId: string,
+): boolean => {
+  const limit = getEffectiveLimit(groupLimit);
+  if (limit == null || !groupLimit?.isLimited) return false;
+  return items.findIndex((item) => item.id === conversationId) >= limit;
 };

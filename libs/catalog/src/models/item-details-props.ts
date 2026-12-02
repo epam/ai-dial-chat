@@ -42,6 +42,12 @@ export interface CatalogMarkdownLabels {
 export interface ItemDetailsTexts {
   /** "Share" action button label. Default: `'Share'`. */
   shareLabel?: string;
+  /** Label of the "Copy link" header button. Default: `'Copy link'`. */
+  copyLinkLabel?: string;
+  /** Status announced after the direct link has been copied. Default: `'Link copied'`. */
+  linkCopiedLabel?: string;
+  /** Status announced when copying the direct link fails. Default: `'Could not copy the link'`. */
+  copyLinkFailedLabel?: string;
   /** "Connect" tab label (resource ID, endpoint, and code snippets). Default: `'Connect'`. */
   tabConnectLabel?: string;
   /** Accessible label for the icon-only "Manage" button (opens the Edit/Publish/Delete menu). Default: `'Manage'`. */
@@ -573,6 +579,13 @@ export interface DetailsPanelProps {
   onUseInChat?: (item: CatalogItem) => void;
   /** Controls whether the primary action button is shown for the item. */
   isPrimaryActionVisible?: (item: CatalogItem) => boolean;
+  /**
+   * Resolves the item's stable direct link (for example, a URL that opens a new
+   * chat with the agent selected). When it returns a link, the header shows a
+   * "Copy link" button that copies it to the clipboard; omitted or
+   * returning `undefined`, the action is hidden.
+   */
+  getDirectLink?: (item: CatalogItem) => string | undefined;
   /** Called when the "Share" button is clicked. */
   onShare?: (item: CatalogItem) => void;
   /** Controls whether the "Publish" action is shown for the item. */
