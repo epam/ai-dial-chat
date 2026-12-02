@@ -1,6 +1,7 @@
 import { ConversationKind, FilterTab } from '@epam/ai-dial-chat-shared';
 import {
   act,
+  createEvent,
   fireEvent,
   render,
   renderHook,
@@ -1991,6 +1992,53 @@ describe('ConversationList — group limits', () => {
       );
     });
 
+    /** A host whose state change renders a macrotask late, as an async persistence write does. */
+    const DeferredHost = () => {
+      const [isLimited, setIsLimited] = React.useState(true);
+      const groupLimits = React.useMemo(
+        () => ({
+          [FilterTab.MyChats]: {
+            limit: 3,
+            isLimited,
+            onToggle: () => {
+              setTimeout(() => setIsLimited((value) => !value), 30);
+            },
+          },
+        }),
+        [isLimited],
+      );
+      return (
+        <ConversationList
+          {...BASE_PROPS}
+          conversations={[...myChats, ...shared]}
+          groupLimits={groupLimits}
+        />
+      );
+    };
+
+    it('keeps focus on the footer control when the host flips the limit later', async () => {
+      render(<DeferredHost />);
+      const showMore = screen.getByRole('button', { name: 'Show more' });
+      showMore.focus();
+
+      fireEvent.click(showMore, { detail: 0 });
+      const showLess = await screen.findByRole('button', { name: 'Show less' });
+
+      expect(focusedElement()).toBe(showLess);
+    });
+
+    it('drops the pending focus once the user touches the list with a pointer', async () => {
+      render(<DeferredHost />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show more' }), {
+        detail: 0,
+      });
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'Mine 1' }));
+      await screen.findByRole('button', { name: 'Show less' });
+
+      expect(focusedElement()).toBe(document.body);
+    });
+
     it('does not move focus after a pointer click', () => {
       render(<ToggleHost />);
 
@@ -1999,6 +2047,109 @@ describe('ConversationList — group limits', () => {
       });
 
       expect(focusedElement()).toBe(document.body);
+    });
+  });
+
+  describe('fade over the last chat', () => {
+    /* The fade is decorative (aria-hidden), so it has no role-based query. */
+    const fade = (container: HTMLElement) =>
+      // eslint-disable-next-line testing-library/no-node-access
+      container.querySelector('.bottom-full');
+
+    it('fades the last chat above the button while the group is cut', () => {
+      const { container } = renderList();
+
+      expect(fade(container)).not.toBeNull();
+    });
+
+    it('does not fade the open chat when it closes the shown chats', () => {
+      const { container } = renderList({ activeConversationId: 'm5' });
+
+      expect(chatTitles('Mine')).toEqual([
+        'Mine 1',
+        'Mine 2',
+        'Mine 3',
+        'Mine 5',
+      ]);
+      expect(fade(container)).toBeNull();
+    });
+
+    it('fades again once the open chat is not the last one shown', () => {
+      const { container } = renderList({ activeConversationId: 'm2' });
+
+      expect(fade(container)).not.toBeNull();
+    });
+  });
+
+  describe('a chat dropped past the limit', () => {
+    const pinned: ConversationItem[] = Array.from(
+      { length: 5 },
+      (_, index) => ({
+        id: `p${index + 1}`,
+        title: `Pin ${index + 1}`,
+        isPinned: true,
+        source: FilterTab.MyChats,
+      }),
+    );
+    const mine: ConversationItem = {
+      id: 'x1',
+      title: 'Loose chat',
+      source: FilterTab.MyChats,
+    };
+
+    /** A host that pins the dropped chat after `afterId`, as the real one does. */
+    const DropHost = () => {
+      const [conversations, setConversations] = React.useState([
+        ...pinned,
+        mine,
+      ]);
+      const groupLimits = React.useMemo(
+        () => ({
+          [FilterTab.Pinned]: { limit: 3, isLimited: true, onToggle: vi.fn() },
+        }),
+        [],
+      );
+      return (
+        <ConversationList
+          {...BASE_PROPS}
+          conversations={conversations}
+          groupLimits={groupLimits}
+          onMoveConversation={({ draggedId, afterId }) =>
+            setConversations((prev) => {
+              const dragged = prev.find(({ id }) => id === draggedId);
+              if (!dragged) return prev;
+              const rest = prev.filter(({ id }) => id !== draggedId);
+              const at = rest.findIndex(({ id }) => id === afterId) + 1;
+              return [
+                ...rest.slice(0, at),
+                { ...dragged, isPinned: true },
+                ...rest.slice(at),
+              ];
+            })
+          }
+        />
+      );
+    };
+
+    it('stays visible after it lands at the limit instead of vanishing', () => {
+      render(<DropHost />);
+
+      fireEvent.dragStart(getRow('Loose chat'));
+      /* jsdom's drop event carries no `clientY` and rows have no layout, so a positive one stands for the bottom half: the chat lands after "Pin 3". */
+      const drop = createEvent.drop(getRow('Pin 3'));
+      Object.defineProperty(drop, 'clientY', { value: 10 });
+      fireEvent(getRow('Pin 3'), drop);
+
+      expect(
+        screen.getAllByRole('button').map((button) => button.textContent),
+      ).toEqual([
+        'caret-down-filledPinned',
+        'Pin 1',
+        'Pin 2',
+        'Pin 3',
+        'Loose chat',
+        'Show more',
+      ]);
     });
   });
 

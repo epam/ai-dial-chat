@@ -61,12 +61,10 @@ interface GroupFooterRow {
   kind: VirtualRowKind.GroupFooter;
   /** The group the row closes. */
   groupKey: FilterTab;
-  /** Chats the group holds after the tab, kind and source filters, hidden ones included. */
-  totalCount: number;
-  /** Chats the limit hides now; `0` while the group is not limited. */
-  hiddenCount: number;
   /** Whether the limit applies now. */
   isLimited: boolean;
+  /** Whether the last chat above the row fades out. */
+  isFaded: boolean;
   /** Called when the row's button is activated. */
   onToggle: () => void;
 }

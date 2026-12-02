@@ -465,6 +465,8 @@ const groupLimits = useMemo<Partial<Record<FilterTab, ConversationGroupLimit>>>(
   `MyChats`, `Shared` or `Organization`; `FilterTab.All` is a tab, not a
   group). While `isLimited` the group shows its first `limit` chats and the
   opened chat even when it sits further down, in its place in the order. A
+  chat just dropped into the group is kept the same way, until the user
+  activates a group button. A
   fraction rounds down, and a `limit` that rounds to less than 1, or `NaN`,
   leaves the group unlimited. A group within its limit renders no button. A
   limit covers a group's chats only: pinned project trees are not cut.
@@ -482,9 +484,12 @@ const groupLimits = useMemo<Partial<Record<FilterTab, ConversationGroupLimit>>>(
   `aria-expanded` and an `aria-controls` that points at the list.
 - **Fade.** While the group is cut, the last chat above the button fades into
   the panel background, hinting that more follows. To show three chats in full
-  and a faded fourth, set `limit` to 4. The fade blends into `--cp-fade-bg`,
-  which falls back to `--bg-layer-base`; set it when the panel's background is
-  another colour. The label takes `--cp-text-secondary`, as the group headings
+  and a faded fourth, set `limit` to 4. The fade blends into `--cp-fade-bg`
+  (`colors.fadeBackground`), which falls back to `--bg-layer-raised`.
+  `ConversationPanel` fills it from `colors.background`; set
+  `fadeBackground` on a bare `ConversationList` to the surface behind it. The
+  open chat and a just-dropped chat are never faded, so their titles stay
+  readable; the fade over any other last chat is a decorative hint. The label takes `--cp-text-secondary`, as the group headings
   do, in every state.
 - **Layout.** The button sits in a list item as tall as a chat row — 32px of
   content under a 4px gap (2px in the `Indicator` variant).
@@ -493,7 +498,9 @@ const groupLimits = useMemo<Partial<Record<FilterTab, ConversationGroupLimit>>>(
   remounted. When the toggle is activated from the keyboard or by assistive
   technology (a click with no `detail`), the list scrolls to the group's button
   and focuses it again, so focus stays put and the new `aria-expanded` is
-  announced. A pointer click leaves the scroll position and focus alone.
+  announced. The list waits for the host to flip `isLimited`, however late
+  (a transition, an async write), and drops the request on the next pointer
+  interaction. A pointer click leaves the scroll position and focus alone.
 - **Stability.** The panel and the list are memoized: pass a referentially
   stable `groupLimits`. The button row is not a conversation: it never appears
   in `onVisibleConversationIdsChange`, and it is not a drag-and-drop target.

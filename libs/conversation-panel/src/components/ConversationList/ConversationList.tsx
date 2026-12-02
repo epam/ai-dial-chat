@@ -145,8 +145,15 @@ export const ConversationList: FC<ConversationListProps> = memo(
     const listId = useId();
     const rootRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<ListImperativeAPI>(null);
-    /* The group whose footer control the keyboard just activated; one shot, see `handleClickCapture`. */
-    const footerFocusGroupRef = useRef<string | null>(null);
+    /* The footer control the keyboard just activated and the `isLimited` it showed; one shot, see `handleClickCapture`. */
+    const footerFocusRef = useRef<{
+      groupKey: string;
+      wasLimited: boolean;
+    } | null>(null);
+    /* The chat the user just dropped into a group; the limit keeps it in view, see `handleDrop`. */
+    const [movedConversationId, setMovedConversationId] = useState<
+      string | undefined
+    >();
     const lastScrolledIdRef = useRef<string | null>(null);
 
     const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -223,6 +230,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
           currentDraggingId !== targetId &&
           currentAllowed?.has(targetGroupKey)
         ) {
+          setMovedConversationId(currentDraggingId);
           onMoveConversation?.({
             draggedId: currentDraggingId,
             targetGroupKey,
@@ -252,6 +260,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
       '--cp-unread-dot': colors?.unreadDot,
       '--cp-indicator-dot': colors?.indicatorDot,
       '--cp-project-guide-line': colors?.projectGuideLine,
+      '--cp-fade-bg': colors?.fadeBackground,
       '--cp-list-font-family': typography?.fontFamily,
     });
 
@@ -429,16 +438,27 @@ export const ConversationList: FC<ConversationListProps> = memo(
       [groupLabels, pinnedItems, myChatsItems, sharedItems, organizationItems],
     );
 
-    /* The open chat changes the rows only when it sits past a limit, so moving
+    /* A chat changes the rows only when it sits past a limit, so moving
        between visible chats leaves them untouched. */
-    const pastLimitConversationId = useMemo(() => {
-      if (!activeConversationId || !groupLimits) return undefined;
-      return groups.some(({ key, items: groupItems }) =>
-        isPastGroupLimit(groupItems, groupLimits[key], activeConversationId),
-      )
-        ? activeConversationId
-        : undefined;
-    }, [activeConversationId, groupLimits, groups]);
+    const getPastLimitId = useCallback(
+      (id: string | undefined) => {
+        if (!id || !groupLimits) return undefined;
+        return groups.some(({ key, items: groupItems }) =>
+          isPastGroupLimit(groupItems, groupLimits[key], id),
+        )
+          ? id
+          : undefined;
+      },
+      [groupLimits, groups],
+    );
+    const pastLimitConversationId = useMemo(
+      () => getPastLimitId(activeConversationId),
+      [getPastLimitId, activeConversationId],
+    );
+    const pastLimitMovedId = useMemo(
+      () => getPastLimitId(movedConversationId),
+      [getPastLimitId, movedConversationId],
+    );
 
     const virtualRows = useMemo(() => {
       const rows: VirtualRow[] = [];
@@ -465,18 +485,24 @@ export const ConversationList: FC<ConversationListProps> = memo(
             group.items,
             groupLimits?.[group.key],
             searchQuery,
-            pastLimitConversationId,
+            [pastLimitConversationId, pastLimitMovedId].filter(
+              (id): id is string => id != null,
+            ),
           );
           for (const item of shownItems) {
             rows.push({ kind: VirtualRowKind.Item, item, groupKey: group.key });
           }
-          const onToggle = groupLimits?.[group.key]?.onToggle;
-          if (footer && onToggle) {
+          const hostToggle = groupLimits?.[group.key]?.onToggle;
+          if (footer && hostToggle) {
             rows.push({
               kind: VirtualRowKind.GroupFooter,
               groupKey: group.key,
               ...footer,
-              onToggle,
+              onToggle: () => {
+                /* Showing less is the user's own choice, so a dropped chat no longer holds its place. */
+                setMovedConversationId(undefined);
+                hostToggle();
+              },
             });
           }
         }
@@ -489,6 +515,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
       searchQuery,
       groupLimits,
       pastLimitConversationId,
+      pastLimitMovedId,
     ]);
 
     /*
@@ -497,32 +524,52 @@ export const ConversationList: FC<ConversationListProps> = memo(
      * the focused control unmounts and focus falls to the page. A click with no
      * `detail` is a keyboard or assistive-technology activation; only that one
      * follows the footer, so a pointer user's scroll position is left alone. The
-     * flag lasts until the host's state change has rendered, then clears itself.
+     * request waits for the footer row to report the flipped `isLimited`, however
+     * late the host's state change renders (a transition, an async write), and is
+     * dropped by the next pointer interaction.
      */
     const handleClickCapture = useCallback(
       (event: MouseEvent<HTMLDivElement>) => {
         if (event.detail !== 0) return;
         const groupKey = getGroupFooterKey(event.target);
         if (groupKey == null) return;
-        footerFocusGroupRef.current = groupKey;
-        setTimeout(() => {
-          footerFocusGroupRef.current = null;
-        }, 0);
+        const footer = virtualRows.find(
+          (row) =>
+            row.kind === VirtualRowKind.GroupFooter &&
+            row.groupKey === groupKey,
+        );
+        footerFocusRef.current =
+          footer?.kind === VirtualRowKind.GroupFooter
+            ? { groupKey, wasLimited: footer.isLimited }
+            : null;
       },
-      [],
+      [virtualRows],
     );
 
+    const handlePointerDownCapture = useCallback(() => {
+      footerFocusRef.current = null;
+    }, []);
+
     useLayoutEffect(() => {
-      const groupKey = footerFocusGroupRef.current;
-      if (groupKey == null) return;
-      footerFocusGroupRef.current = null;
+      const pending = footerFocusRef.current;
+      if (pending == null) return;
       const index = virtualRows.findIndex(
         (row) =>
-          row.kind === VirtualRowKind.GroupFooter && row.groupKey === groupKey,
+          row.kind === VirtualRowKind.GroupFooter &&
+          row.groupKey === pending.groupKey,
       );
+      const footer = index < 0 ? undefined : virtualRows[index];
+      if (
+        footer?.kind === VirtualRowKind.GroupFooter &&
+        footer.isLimited === pending.wasLimited
+      ) {
+        /* The host has not flipped `isLimited` yet; wait for the render that does. */
+        return;
+      }
+      footerFocusRef.current = null;
       if (index < 0) return;
       listRef.current?.scrollToRow({ index, align: 'smart' });
-      focusGroupFooter(rootRef.current, groupKey);
+      focusGroupFooter(rootRef.current, pending.groupKey);
     }, [virtualRows]);
 
     useEffect(() => {
@@ -778,6 +825,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
         id={id}
         style={cssVars}
         onClickCapture={handleClickCapture}
+        onPointerDownCapture={handlePointerDownCapture}
         className={mergeClasses(
           'flex-1 overflow-hidden px-3',
           panelStyles.list,

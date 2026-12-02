@@ -1326,7 +1326,7 @@ The library SHALL own the cut and the button, and the host SHALL own the state, 
 
 ### Requirement: A limited group shows its first chats and the open chat
 
-While a group's `isLimited` is `true`, the list SHALL show the first `limit` chats of the group, in order, and the open chat (`activeConversationId`) wherever it sits in the group, in its place in the order. A fractional `limit` SHALL round down. A `limit` that rounds to less than 1, or `NaN`, SHALL leave the group unlimited. A group that holds no more chats than its limit SHALL render no button. A limit SHALL cover a group's chats only: pinned project trees are not cut.
+While a group's `isLimited` is `true`, the list SHALL show the first `limit` chats of the group, in order, and the open chat (`activeConversationId`) wherever it sits in the group, in its place in the order. A chat the user just dropped into the group SHALL be kept the same way, so a drop that lands past the limit does not make the chat vanish; it keeps its place until the user activates a group button. A fractional `limit` SHALL round down. A `limit` that rounds to less than 1, or `NaN`, SHALL leave the group unlimited. A group that holds no more chats than its limit SHALL render no button. A limit SHALL cover a group's chats only: pinned project trees are not cut.
 
 While `isLimited` is `false`, the group SHALL show every chat and keep its button, so the user can limit it again.
 
@@ -1339,6 +1339,11 @@ While `isLimited` is `false`, the group SHALL show every chat and keep its butto
 
 - **WHEN** the same group is limited and the open chat is the fifth
 - **THEN** the first three chats and the fifth render, in order
+
+#### Scenario: A dropped chat stays visible past the limit
+
+- **WHEN** the user drops a chat after the last visible chat of a limited group and the host reorders the group so the chat sits past the limit
+- **THEN** the chat renders in its place after the visible chats, until the user activates the group's button
 
 #### Scenario: The open chat is the only chat past the limit
 
@@ -1380,7 +1385,7 @@ The list SHALL render a button as the last row of a group over its limit, whethe
 
 The button SHALL render in a list item with the same height and gap as a chat row of the same row variant: 36px for `ConversationRowVariant.Avatar` and 34px for `ConversationRowVariant.Indicator`. Its label SHALL take the secondary text colour of the group headings in every state, including hover and press.
 
-While the group is cut, the last chat above the button SHALL fade into the panel background (`--cp-fade-bg`, falling back to `--bg-layer-base`), hinting that more follows. The fade SHALL NOT take clicks.
+While the group is cut, the last chat above the button SHALL fade into the panel background, hinting that more follows. The fade colour SHALL be `--cp-fade-bg`, set from `ConversationListColors.fadeBackground` (`ConversationPanel` fills it from `colors.background`) and falling back to `--bg-layer-raised`, the surface `SidebarPanel` paints. The fade SHALL NOT take clicks. The fade SHALL NOT cover the open chat or a just-dropped chat: when the last chat above the button is one the list keeps in view, there is no fade, so its title keeps full contrast. The fade over any other last chat is a decorative hint and a recorded exception to the AAA text-contrast target for that one row.
 
 #### Scenario: The button closes a cut group
 
@@ -1413,7 +1418,7 @@ The button row SHALL NOT appear in `onVisibleConversationIdsChange` and SHALL NO
 
 ### Requirement: Toggling the group button from the keyboard keeps focus
 
-Toggling the limit rebuilds the rows and moves the button's row, so the focused button is remounted. When the button is activated with no pointer (a click whose `detail` is `0`, as from the keyboard or assistive technology), the list SHALL scroll to that group's button and focus it, so focus stays put and the new `aria-expanded` is announced. A pointer click SHALL leave the scroll position and the focus alone.
+Toggling the limit rebuilds the rows and moves the button's row, so the focused button is remounted. When the button is activated with no pointer (a click whose `detail` is `0`, as from the keyboard or assistive technology), the list SHALL scroll to that group's button and focus it, so focus stays put and the new `aria-expanded` is announced. A pointer click SHALL leave the scroll position and the focus alone. The list SHALL wait for the group's button row to report the flipped `isLimited` before it moves focus, however late the host's state change renders (a transition, an async write), and SHALL drop the pending focus on the next pointer interaction with the list.
 
 #### Scenario: Enter on the button keeps focus on it
 

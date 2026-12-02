@@ -1,9 +1,10 @@
 /*
- * The panel's own surface. A host whose panel background is not `--bg-layer-base`
- * sets `--cp-fade-bg` to it, so the fade blends in.
+ * The panel's own surface, which `SidebarPanel` paints `--bg-layer-raised`.
+ * `ConversationPanel` sets `--cp-fade-bg` to `colors.background` when the host
+ * recolors the panel, and a host of the bare list sets `colors.fadeBackground`.
  */
 .fade {
-  --fade-bg: var(--cp-fade-bg, var(--bg-layer-base, #ffffff));
+  --fade-bg: var(--cp-fade-bg, var(--bg-layer-raised, #fcfcfc));
 
   background: linear-gradient(
     to bottom,

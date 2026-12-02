@@ -153,7 +153,10 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
 
     const listStyles = useMemo<ConversationListStyles>(
       () => ({
-        colors,
+        colors: {
+          ...colors,
+          fadeBackground: colors?.fadeBackground ?? colors?.background,
+        },
         typography: {
           fontFamily: typography?.fontFamily,
           groupHeaderClassName: typography?.groupHeaderClassName,

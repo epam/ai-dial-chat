@@ -29,6 +29,8 @@ export interface ConversationListColors {
   indicatorDot?: string;
   /** Color of the vertical guide line beside the rows nested under a pinned project. Defaults to `--stroke-tertiary`. */
   projectGuideLine?: string;
+  /** Color the last chat above a group's Show more button fades into; set it to the surface behind the list. `ConversationPanel` fills it from `background`. Defaults to `--bg-layer-raised`. */
+  fadeBackground?: string;
 }
 
 /** Typography overrides for the conversation list. */

@@ -1,5 +1,5 @@
 import { FilterTab } from '@epam/ai-dial-chat-shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   FIRST_GROUP_HEADER_ROW_HEIGHT,
   GROUP_HEADER_ROW_HEIGHT,
@@ -138,9 +138,9 @@ describe('getRowHeight', () => {
       {
         kind: VirtualRowKind.GroupFooter,
         groupKey: FilterTab.MyChats,
-        totalCount: 5,
-        hiddenCount: 4,
         isLimited: true,
+        isFaded: true,
+        onToggle: vi.fn(),
       },
     ];
 
@@ -305,11 +305,7 @@ describe('applyGroupLimit', () => {
     const result = applyGroupLimit(makeItems(5), limited, '');
 
     expect(ids(result.items)).toEqual(['c1', 'c2', 'c3']);
-    expect(result.footer).toEqual({
-      totalCount: 5,
-      hiddenCount: 2,
-      isLimited: true,
-    });
+    expect(result.footer).toEqual({ isLimited: true, isFaded: true });
   });
 
   it('keeps every chat but still offers the footer once the host lifts the limit', () => {
@@ -320,11 +316,7 @@ describe('applyGroupLimit', () => {
     );
 
     expect(ids(result.items)).toEqual(['c1', 'c2', 'c3', 'c4', 'c5']);
-    expect(result.footer).toEqual({
-      totalCount: 5,
-      hiddenCount: 0,
-      isLimited: false,
-    });
+    expect(result.footer).toEqual({ isLimited: false, isFaded: false });
   });
 
   it.each([3, 2, 0])(
@@ -351,27 +343,46 @@ describe('applyGroupLimit', () => {
   });
 
   it('keeps the open chat visible, in its place, when it is past the limit', () => {
-    const result = applyGroupLimit(makeItems(8), limited, '', 'c6');
+    const result = applyGroupLimit(makeItems(8), limited, '', ['c6']);
 
     expect(ids(result.items)).toEqual(['c1', 'c2', 'c3', 'c6']);
-    expect(result.footer).toEqual({
-      totalCount: 8,
-      hiddenCount: 4,
-      isLimited: true,
-    });
+    expect(result.footer).toEqual({ isLimited: true, isFaded: false });
+  });
+
+  it('does not fade the open chat that closes the shown chats', () => {
+    const result = applyGroupLimit(makeItems(8), limited, '', ['c6']);
+
+    expect(result.footer?.isFaded).toBe(false);
+  });
+
+  it('keeps a just-dropped chat visible past the limit like the open one', () => {
+    const result = applyGroupLimit(makeItems(8), limited, '', ['c4']);
+
+    expect(ids(result.items)).toEqual(['c1', 'c2', 'c3', 'c4']);
+    expect(result.footer).toEqual({ isLimited: true, isFaded: false });
+  });
+
+  it('keeps several chats past the limit, and fades only when the last shown chat is not kept', () => {
+    const result = applyGroupLimit(makeItems(8), limited, '', ['c4', 'c6']);
+
+    expect(ids(result.items)).toEqual(['c1', 'c2', 'c3', 'c4', 'c6']);
+    expect(result.footer?.isFaded).toBe(false);
+    expect(
+      applyGroupLimit(makeItems(8), limited, '', ['c2']).footer?.isFaded,
+    ).toBe(true);
   });
 
   it('does not count an open chat that is already within the limit twice', () => {
-    const result = applyGroupLimit(makeItems(5), limited, '', 'c2');
+    const result = applyGroupLimit(makeItems(5), limited, '', ['c2']);
 
     expect(ids(result.items)).toEqual(['c1', 'c2', 'c3']);
-    expect(result.footer?.hiddenCount).toBe(2);
+    expect(result.footer).toEqual({ isLimited: true, isFaded: true });
   });
 
   it('adds no footer when the open chat is the only one past the limit, so nothing is hidden', () => {
     const items = makeItems(4);
 
-    const result = applyGroupLimit(items, limited, '', 'c4');
+    const result = applyGroupLimit(items, limited, '', ['c4']);
 
     expect(result.items).toBe(items);
     expect(result.footer).toBeNull();
@@ -382,14 +393,10 @@ describe('applyGroupLimit', () => {
       makeItems(4),
       { limit: 3, isLimited: false },
       '',
-      'c4',
+      ['c4'],
     );
 
-    expect(result.footer).toEqual({
-      totalCount: 4,
-      hiddenCount: 0,
-      isLimited: false,
-    });
+    expect(result.footer).toEqual({ isLimited: false, isFaded: false });
   });
 
   it.each([0, -1, Number.NaN])(

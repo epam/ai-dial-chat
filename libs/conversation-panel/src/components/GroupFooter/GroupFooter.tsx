@@ -8,6 +8,8 @@ import styles from './GroupFooter.module.scss';
 export interface GroupFooterProps {
   /** Whether the group is cut to its limit now, so the button offers the rest. */
   isLimited: boolean;
+  /** Whether the last chat above the button fades into the panel background; `false` when that chat is one the list keeps in view. */
+  isFaded: boolean;
   /** Called when the button is activated; the host flips `isLimited`. */
   onToggle: () => void;
   /** Text of the button while the group is cut. */
@@ -20,10 +22,12 @@ export interface GroupFooterProps {
 
 /**
  * The Show more / Show less button that closes a group over its limit. While the group is cut,
- * the last chat above the button fades into the panel background, hinting that more follows.
+ * the last chat above the button fades into the panel background, hinting that more follows,
+ * unless `isFaded` is `false` (the open or just-dropped chat, whose title must stay readable).
  */
 const GroupFooterComponent: FC<GroupFooterProps> = ({
   isLimited,
+  isFaded,
   onToggle,
   showMoreLabel,
   showLessLabel,
@@ -33,7 +37,7 @@ const GroupFooterComponent: FC<GroupFooterProps> = ({
 
   return (
     <div className="relative h-8">
-      {isLimited && (
+      {isLimited && isFaded && (
         <div
           aria-hidden
           className={mergeClasses(

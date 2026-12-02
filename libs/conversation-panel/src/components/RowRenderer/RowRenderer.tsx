@@ -100,6 +100,7 @@ export const RowRenderer = ({
       >
         <GroupFooter
           isLimited={row.isLimited}
+          isFaded={row.isFaded}
           onToggle={row.onToggle}
           showMoreLabel={showMoreLabel}
           showLessLabel={showLessLabel}
