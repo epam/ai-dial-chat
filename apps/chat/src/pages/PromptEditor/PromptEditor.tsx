@@ -14,6 +14,7 @@ import {
   type PromptFieldErrors,
   validatePromptContent,
   validatePromptDescription,
+  isUnchangedPromptName,
   validatePromptName,
   type ResourceSaveAdapter,
   type ResourceSaveResult,
@@ -204,8 +205,12 @@ const PromptEditorPage: FC = () => {
    */
   const handleFieldChange = useCallback(
     (field: keyof PromptEditorValues, value: string) => {
+      const isStoredName =
+        field === 'name' && isUnchangedPromptName(value, loadedValues?.name);
       setErrors((previous) => {
-        const error = PROMPT_FIELD_VALIDATORS[field](value) ?? undefined;
+        const error = isStoredName
+          ? undefined
+          : (PROMPT_FIELD_VALIDATORS[field](value) ?? undefined);
         const nextError =
           error === PromptFieldError.Required &&
           previous[field] !== PromptFieldError.Required
@@ -215,7 +220,7 @@ const PromptEditorPage: FC = () => {
         return { ...previous, [field]: nextError };
       });
     },
-    [],
+    [loadedValues],
   );
 
   const handleCancel = useCallback(() => {
@@ -235,7 +240,8 @@ const PromptEditorPage: FC = () => {
       if (isSaving) return;
 
       const nextErrors: PromptFieldErrors = {};
-      const nameError = validatePromptName(name);
+      const isNameUnchanged = isUnchangedPromptName(name, loadedValues?.name);
+      const nameError = isNameUnchanged ? null : validatePromptName(name);
       if (nameError) nextErrors.name = nameError;
       const descriptionError = validatePromptDescription(description);
       if (descriptionError) nextErrors.description = descriptionError;
@@ -261,6 +267,8 @@ const PromptEditorPage: FC = () => {
       setErrors({});
 
       const trimmedName = name.trim();
+      /* An unchanged stored name is left out of the update, so the BFF keeps it as is. */
+      const nameToSend = isNameUnchanged ? undefined : trimmedName;
 
       /* A new prompt, or the user's own, saves through the panel; a shared one saves in place. */
       if (!isEditMode) {
@@ -285,7 +293,7 @@ const PromptEditorPage: FC = () => {
             promptsApi,
             publishClient: publishApiClient,
             promptId,
-            body: { name: trimmedName, description, content },
+            body: { name: nameToSend, description, content },
           }),
           name: trimmedName,
         });
@@ -297,7 +305,7 @@ const PromptEditorPage: FC = () => {
 
       try {
         await updatePrompt(promptId as string, {
-          name: trimmedName,
+          name: nameToSend,
           description,
           content,
         });
@@ -332,6 +340,7 @@ const PromptEditorPage: FC = () => {
       isSaving,
       isEditMode,
       loadedPrompt,
+      loadedValues,
       promptId,
       refetchPrompts,
       notifyOperationSuccess,

@@ -68,6 +68,8 @@ Alternatives: (A) Unicode allowlist — rejected, still strands existing prompts
 
 `tests/prompt.spec.ts` pins the forbidden characters to `PROHIBITED_CONVERSATION_NAME_CHARS_RE` and runs the same case table as `validateProjectName`'s spec (imported if lint allows a test-only dependency on `@epam/ai-dial-projects`, otherwise the table is copied). Copy count is three (BFF, `libs/projects`, `libs/chat-hooks`); consolidation is a follow-up.
 
+Editing: `isUnchangedPromptName(name, storedName)` (same module, pure) compares trimmed values. `PromptEditor` skips `validatePromptName` for an unchanged name, in both the submit check and the live `handleFieldChange` check, and passes `name: undefined` to `updatePrompt` and to `createPromptSaveAdapter`'s body. `UpdatePromptDto.name` is optional and the BFF treats an omitted name as no rename (`dto.name ?? currentName`), so nothing changes server-side. The helper lives in `libs/chat-hooks` because it is host-agnostic logic over the stored value; the app only passes `loadedValues.name`.
+
 Messages: `promptEditor.error.nameInvalid` takes the text of `projects.create.errors.nameInvalid` verbatim; `promptEditor.error.nameTooLong` becomes `The name is too long`, as `projects.create.errors.nameTooLong` reads. No new keys. The app keeps mapping `PromptFieldError` to these keys.
 
 ### D4. Specs

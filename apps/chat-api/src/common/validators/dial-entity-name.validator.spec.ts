@@ -4,13 +4,20 @@ import { describe, expect, it } from 'vitest';
 import {
   DIAL_ENTITY_NAME_FORBIDDEN_CHARS_RE,
   IsDialEntityName,
+  IsDialResourceName,
   isSafeDialRelativePath,
   IsSafeDialRelativePath,
   isValidDialEntityName,
+  isValidDialResourceName,
 } from './dial-entity-name.validator';
 
 class NameHolder {
   @IsDialEntityName()
+  name!: string;
+}
+
+class ResourceNameHolder {
+  @IsDialResourceName()
   name!: string;
 }
 
@@ -130,5 +137,67 @@ describe('IsDialEntityName', () => {
     expect(Object.values(error.constraints ?? {})[0]).toContain(
       'must not be a reserved name',
     );
+  });
+});
+
+describe('isValidDialResourceName', () => {
+  it.each([
+    'Handbook',
+    'мой промт',
+    'what? #1 (draft)',
+    // names Core reserves for complex resources only
+    'v',
+    'files',
+    '.dial-resource',
+    '.dial-folder',
+    'ж'.repeat(127),
+  ])('accepts %s', (value) => {
+    expect(isValidDialResourceName(value)).toBe(true);
+  });
+
+  it.each([
+    ['empty', ''],
+    ['leading whitespace', ' name'],
+    ['trailing whitespace', 'name '],
+    ['a slash', 'a/b'],
+    ['a backslash', 'a\\b'],
+    ['a colon', 'a:b'],
+    ['a percent sign', '50%'],
+    ['an ampersand', 'a&b'],
+    ['a tab', 'a\tb'],
+    ['a control character', 'a\nb'],
+    ['a bidi override', 'a\u202Eb'],
+    ['a dot', '.'],
+    ['a double dot', '..'],
+    ['256 UTF-8 bytes', 'ж'.repeat(128)],
+    ['a non-string', 42],
+  ])('rejects %s', (_label, value) => {
+    expect(isValidDialResourceName(value)).toBe(false);
+  });
+
+  it('is the entity-name rule minus the complex-resource reserved names', () => {
+    for (const value of ['v', 'files', '.dial-resource', '.dial-folder']) {
+      expect(isValidDialResourceName(value)).toBe(true);
+      expect(isValidDialEntityName(value)).toBe(false);
+    }
+    for (const value of ['Handbook', 'мой промт', '.', '..', 'a/b']) {
+      expect(isValidDialResourceName(value)).toBe(isValidDialEntityName(value));
+    }
+  });
+});
+
+describe('IsDialResourceName', () => {
+  const errorsFor = (name: unknown) =>
+    validateSync(plainToInstance(ResourceNameHolder, { name }));
+
+  it('accepts a non-Latin and a complex-reserved name', () => {
+    expect(errorsFor('мой промт')).toHaveLength(0);
+    expect(errorsFor('files')).toHaveLength(0);
+  });
+
+  it('rejects a forbidden name with a message that names no reserved set', () => {
+    const [error] = errorsFor('a/b');
+    expect(error.constraints?.isDialResourceName).toContain('name must be');
+    expect(error.constraints?.isDialResourceName).not.toContain('reserved');
   });
 });

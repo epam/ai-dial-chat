@@ -112,7 +112,7 @@ Error codes remain `400`, `401`, `404`, `502`, and `500` as defined by the base 
 
 ### Requirement: PUT /api/v1/prompts?id= updates a prompt
 
-`PUT /api/v1/prompts` SHALL accept a single required `id` query parameter (the full resource path, validated as on `GET /api/v1/prompts/item`) and `UpdatePromptDto`. A supplied `name` SHALL follow the same resource-name rule as on create. The BFF updates exactly the resource named by `id`; DIAL Core grants or rejects the write based on the caller's actual permissions on that resource — the caller's own prompt and a writable shared prompt in another bucket are handled by the identical code path, with no branch on whose bucket `id` names. Rename keeps the existing write-new/delete-old behavior and conflict/error semantics, and the response's `id` reflects the new path within the same bucket segment.
+`PUT /api/v1/prompts` SHALL accept a single required `id` query parameter (the full resource path, validated as on `GET /api/v1/prompts/item`) and `UpdatePromptDto`. A supplied `name` SHALL follow the same resource-name rule as on create. When `name` is omitted, or equals the last segment of the id, the prompt is not renamed and keeps its path; an omitted `name` also keeps the display name stored in the prompt (which may differ from the last path segment for a prompt written by an older client or imported) instead of replacing it with the path segment. The BFF updates exactly the resource named by `id`; DIAL Core grants or rejects the write based on the caller's actual permissions on that resource — the caller's own prompt and a writable shared prompt in another bucket are handled by the identical code path, with no branch on whose bucket `id` names. Rename keeps the existing write-new/delete-old behavior and conflict/error semantics, and the response's `id` reflects the new path within the same bucket segment.
 
 #### Scenario: Updating a personal prompt
 
@@ -133,6 +133,11 @@ Error codes remain `400`, `401`, `404`, `502`, and `500` as defined by the base 
 
 - **WHEN** a rename targets an existing prompt path within the same bucket
 - **THEN** the response status is 409
+
+#### Scenario: Updating only the content keeps the stored display name
+
+- **WHEN** a prompt stored at path `qa-v1` with display name `Q&A, v1` is updated with `{ "content": "Updated" }`
+- **THEN** the prompt is written to the same path with `name: "Q&A, v1"`, nothing is deleted, and the response carries `name: "Q&A, v1"`
 
 #### Scenario: Renaming a prompt with a non-Latin id
 
