@@ -3,8 +3,10 @@ import type { RowComponentProps } from 'react-window';
 import type { RowRendererData } from '../../models/virtual-row';
 import { ConversationRowVariant } from '../../types/conversation-row-variant';
 import { VirtualRowKind } from '../../types/virtual-row';
+import { GROUP_FOOTER_ATTRIBUTE } from '../../utils/group-footer-focus';
 import { ConversationGroupHeader } from '../ConversationGroupHeader/ConversationGroupHeader';
 import { ConversationRow } from '../ConversationRow/ConversationRow';
+import { GroupFooter } from '../GroupFooter/GroupFooter';
 import { ProjectRow } from '../ProjectRow/ProjectRow';
 import { ProjectSeeAllRow } from '../ProjectRow/ProjectSeeAllRow';
 
@@ -17,7 +19,7 @@ const getHeaderPaddingClassName = (
   return index === 0 ? 'pt-0' : 'pt-8';
 };
 
-/** Renders a single virtual row — a collapsible group header, a conversation item, or a pinned project's row. */
+/** Renders a single virtual row — a collapsible group header, a conversation item, a pinned project's row, or the host's group footer. */
 export const RowRenderer = ({
   index,
   style,
@@ -38,6 +40,8 @@ export const RowRenderer = ({
   onSeeAll,
   getProjectActions,
   onProjectActionMenuOpen,
+  showMoreLabel = 'Show more',
+  showLessLabel = 'Show less',
   seeAllLabel,
   seeAllAriaLabel,
   onToggleProject,
@@ -80,6 +84,27 @@ export const RowRenderer = ({
           onDragOver={isPinnedHeader ? onDragOver : undefined}
           onDragLeave={isPinnedHeader ? onDragLeave : undefined}
           onDrop={isPinnedHeader ? onDrop : undefined}
+        />
+      </div>
+    );
+  }
+
+  if (row.kind === VirtualRowKind.GroupFooter) {
+    /* The button sits in a list item of the same height and gap as a chat row. */
+    return (
+      <div
+        role="listitem"
+        style={style}
+        className={isIndicator ? 'pt-0.5' : 'pt-1'}
+        {...{ [GROUP_FOOTER_ATTRIBUTE]: row.groupKey }}
+      >
+        <GroupFooter
+          isLimited={row.isLimited}
+          isFaded={row.isFaded}
+          onToggle={row.onToggle}
+          showMoreLabel={showMoreLabel}
+          showLessLabel={showLessLabel}
+          listId={listId}
         />
       </div>
     );
