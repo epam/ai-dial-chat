@@ -67,7 +67,7 @@ const subjectOf = (period: UsageHistoryPeriod): string =>
  * A budget's breakdown mode (`ANALYTICS_BUDGET_BREAKDOWN`) and its root-column
  * check follow openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D7).
  * The optional token totals follow
- * openspec/changes/add-usage-history-freshness-and-tokens/design.md (D4).
+ * openspec/changes/archive/2026-12-02-add-usage-history-freshness-and-tokens/design.md (D4).
  */
 @Injectable()
 export class UsageHistoryService {

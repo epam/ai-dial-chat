@@ -4,9 +4,9 @@
 
 When ADAS answers, the body SHALL have `available: true`, `period` `{ name, from, to }` (ISO-8601 UTC with
 milliseconds), `currency: "USD"`, `totals` `{ spend, requests }`, `daily` and `byModel`. `byClient` is optional, and
-so is `budget`, present only in budget scope. `latestRequestAt` is optional (Latest counted request), and so is
-`tokens` `{ prompt, cached, cacheCreation }` (Prompt token totals). Every `spend` SHALL be a JSON number rounded to 6
-decimal places, half away from zero. Every `requests` and every `tokens` figure SHALL be a non-negative integer.
+so is `budget`, present only in budget scope, and so are `latestRequestAt` and `tokens`. Every `spend` SHALL be a
+JSON number rounded to 6 decimal places, half away from zero. Every `requests` and `tokens` figure SHALL be a
+non-negative integer.
 
 #### Scenario: Example available response
 
@@ -250,8 +250,8 @@ values SHALL be a named enum schema. The route SHALL appear in `libs/chat-api-cl
 ### Requirement: Feature exposure and observability
 
 The route SHALL NOT be gated by `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`. Only `ANALYTICS_URL` enables it. The
-BFF SHALL log each unavailable outcome once per request: `warn` for `forbidden`, for a degraded `byClient`, for
-omitted `tokens` and for a root breakdown without the `root_deployment` column, `error` for every other
+BFF SHALL log each unavailable outcome once per request: `warn` for `forbidden`, for a degraded `byClient` or
+`tokens` and for a root breakdown without the `root_deployment` column, `error` for every other
 `unavailable`. Logs SHALL carry the period
 and ADAS status, never the token or response rows. No new metric is added. The existing HTTP metrics interceptor
 covers the route.

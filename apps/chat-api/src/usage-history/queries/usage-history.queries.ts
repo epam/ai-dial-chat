@@ -29,7 +29,7 @@ import type { UsageInterval } from '../usage-period';
  * budget paid for (openspec/changes/archive/2026-12-01-add-usage-spend-totals/design.md, D3).
  * The daily totals also carry each day's latest `request_time`, and Q7 sums
  * the prompt tokens of the caller's chat-completion rows at any depth
- * (openspec/changes/add-usage-history-freshness-and-tokens/design.md, D1, D2).
+ * (openspec/changes/archive/2026-12-02-add-usage-history-freshness-and-tokens/design.md, D1, D2).
  */
 
 /** The ADAS entity every usage query reads. */
