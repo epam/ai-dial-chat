@@ -24,7 +24,7 @@ The applications domain (`apps/chat-api/src/applications/`) SHALL be split into 
 
 `ApplicationsController` (`apps/chat-api/src/applications/applications.controller.ts`) SHALL keep calling the same `ApplicationsService` methods with the same arguments. The handler names, decorators, `operationId`s and DTOs SHALL NOT change, so `libs/chat-api-client/openapi.json` stays byte-identical.
 
-The facade, `ApplicationResourceService` and `ApplicationVersionService` SHALL each be under 400 lines. `ApplicationsWriteService` SHALL be under 500 lines; its four write methods are kept together rather than trimmed to a line count (design D10).
+The facade, `ApplicationResourceService`, `ApplicationVersionService` and `ApplicationsWriteService` SHALL each be under 400 lines (design D10).
 
 #### Scenario: Facade delegates a write call
 
@@ -54,7 +54,7 @@ Other domains that need an application resource operation SHALL inject `Applicat
 - `ApplicationPublishPreparationService` (`apps/chat-api/src/publish/application-publish-preparation.service.ts`) uses `resolveOwnApplication`;
 - `ApplicationPublishCopyService` (`apps/chat-api/src/publish/application-publish-copy.service.ts`) uses `readApplication`, `writeApplication` and `invalidateAfterWrite`.
 
-`ApplicationsModule` (`apps/chat-api/src/applications/applications.module.ts`) SHALL export both `ApplicationsService` and `ApplicationResourceService`. The facade SHALL NOT expose `resolveOwnApplication`, `readApplication`, `writeApplication` or `invalidateAfterWrite`. `PublishModule` SHALL keep importing `ApplicationsModule` unchanged.
+`ApplicationsModule` (`apps/chat-api/src/applications/applications.module.ts`) SHALL export only `ApplicationResourceService`; the `ApplicationsService` facade is a provider for `ApplicationsController` alone, so no other module can inject it. The facade SHALL NOT expose `resolveOwnApplication`, `readApplication`, `writeApplication` or `invalidateAfterWrite`. `PublishModule` SHALL keep importing `ApplicationsModule` unchanged.
 
 The `DialApplication` type SHALL live in a new `apps/chat-api/src/applications/types/dial-application.ts`. The publish services SHALL import it from there.
 

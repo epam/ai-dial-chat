@@ -17,8 +17,8 @@ import {
 describe('ApplicationVersionService', () => {
   describe('fork duplicate identity', () => {
     it('rejects a fork to a version that already exists in the folder', async () => {
-      const { service, deploymentsService } = makeService();
-      withBucket(service);
+      const { dialClient, service, deploymentsService } = makeService();
+      withBucket(dialClient);
       vi.mocked(deploymentsService.listDeployments).mockResolvedValue({
         deployments: [
           entry('applications/b1/agent__1.0.0'),
@@ -40,12 +40,12 @@ describe('ApplicationVersionService', () => {
       expect((error as ConflictException).getResponse()).toMatchObject({
         code: 'name-taken-agent',
       });
-      expect(client(service).copyResource).not.toHaveBeenCalled();
+      expect(client(dialClient).copyResource).not.toHaveBeenCalled();
     });
 
     it('rejects a fork onto the source identity because the source stays in place', async () => {
-      const { service, deploymentsService } = makeService();
-      withBucket(service);
+      const { dialClient, service, deploymentsService } = makeService();
+      withBucket(dialClient);
       vi.mocked(deploymentsService.listDeployments).mockResolvedValue({
         deployments: [entry('applications/b1/agent__1.0.0')],
       } as never);
@@ -61,19 +61,21 @@ describe('ApplicationVersionService', () => {
     });
 
     it('forks to a free version', async () => {
-      const { service, deploymentsService } = makeService();
-      withBucket(service);
+      const { dialClient, service, deploymentsService } = makeService();
+      withBucket(dialClient);
       vi.mocked(deploymentsService.listDeployments).mockResolvedValue({
         deployments: [entry('applications/b1/agent__1.0.0')],
       } as never);
-      client(service).copyResource.mockResolvedValue({
+      client(dialClient).copyResource.mockResolvedValue({
         response: { status: 200 },
       } as never);
-      client(service).getCustomApplication.mockResolvedValue({
+      client(dialClient).getCustomApplication.mockResolvedValue({
         data: { displayName: 'agent', displayVersion: '1.0.0' },
         response: { status: 200, headers: new Headers({ etag: 'e1' }) },
       } as never);
-      client(service).saveCustomApplication.mockResolvedValue(okResponse({}));
+      client(dialClient).saveCustomApplication.mockResolvedValue(
+        okResponse({}),
+      );
 
       await expect(
         service.forkApplicationVersion(
@@ -88,15 +90,17 @@ describe('ApplicationVersionService', () => {
 
   describe('forkApplicationVersion', () => {
     it('forks into the new version path and stamps the version', async () => {
-      const { service } = makeService();
-      withBucket(service);
-      client(service).copyResource.mockResolvedValue({
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
+      client(dialClient).copyResource.mockResolvedValue({
         response: { status: 200 },
       } as never);
-      client(service).getCustomApplication.mockResolvedValue(
+      client(dialClient).getCustomApplication.mockResolvedValue(
         appResponse({ display_version: '1.0.0', description: 'pre' }, 'e1'),
       );
-      client(service).saveCustomApplication.mockResolvedValue(okResponse({}));
+      client(dialClient).saveCustomApplication.mockResolvedValue(
+        okResponse({}),
+      );
 
       const result = await service.forkApplicationVersion(
         'user1',
@@ -106,7 +110,7 @@ describe('ApplicationVersionService', () => {
       );
 
       expect(result).toEqual({ id: 'applications/b1/Design/agent__1.1.0' });
-      expect(client(service).copyResource).toHaveBeenCalledWith(
+      expect(client(dialClient).copyResource).toHaveBeenCalledWith(
         expect.objectContaining({
           body: {
             sourceUrl: 'applications/b1/agent__1.0.0',
@@ -115,7 +119,7 @@ describe('ApplicationVersionService', () => {
           },
         }),
       );
-      expect(client(service).saveCustomApplication).toHaveBeenCalledWith(
+      expect(client(dialClient).saveCustomApplication).toHaveBeenCalledWith(
         'b1',
         'Design/agent__1.1.0',
         {
@@ -126,15 +130,17 @@ describe('ApplicationVersionService', () => {
     });
 
     it('encodes a plus sign of the version in the forked path', async () => {
-      const { service } = makeService();
-      withBucket(service);
-      client(service).copyResource.mockResolvedValue({
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
+      client(dialClient).copyResource.mockResolvedValue({
         response: { status: 200 },
       } as never);
-      client(service).getCustomApplication.mockResolvedValue(
+      client(dialClient).getCustomApplication.mockResolvedValue(
         appResponse({ displayVersion: '1.0.0' }, 'e1'),
       );
-      client(service).saveCustomApplication.mockResolvedValue(okResponse({}));
+      client(dialClient).saveCustomApplication.mockResolvedValue(
+        okResponse({}),
+      );
 
       const result = await service.forkApplicationVersion(
         'user1',
@@ -144,7 +150,7 @@ describe('ApplicationVersionService', () => {
       );
 
       expect(result).toEqual({ id: 'applications/b1/agent__1.0%2Bbuild5' });
-      expect(client(service).saveCustomApplication).toHaveBeenCalledWith(
+      expect(client(dialClient).saveCustomApplication).toHaveBeenCalledWith(
         'b1',
         'agent__1.0%2Bbuild5',
         expect.objectContaining({
@@ -154,15 +160,18 @@ describe('ApplicationVersionService', () => {
     });
 
     it('clears the list caches after a fork so the new version shows in the next listing', async () => {
-      const { service, cacheManager, deploymentsService } = makeService();
-      withBucket(service);
-      client(service).copyResource.mockResolvedValue({
+      const { dialClient, service, cacheManager, deploymentsService } =
+        makeService();
+      withBucket(dialClient);
+      client(dialClient).copyResource.mockResolvedValue({
         response: { status: 200 },
       } as never);
-      client(service).getCustomApplication.mockResolvedValue(
+      client(dialClient).getCustomApplication.mockResolvedValue(
         appResponse({ displayVersion: '1.0.0' }, 'e1'),
       );
-      client(service).saveCustomApplication.mockResolvedValue(okResponse({}));
+      client(dialClient).saveCustomApplication.mockResolvedValue(
+        okResponse({}),
+      );
 
       await service.forkApplicationVersion(
         'user1',
@@ -178,15 +187,17 @@ describe('ApplicationVersionService', () => {
     });
 
     it('keeps a separator inside the name when forking', async () => {
-      const { service } = makeService();
-      withBucket(service);
-      client(service).copyResource.mockResolvedValue({
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
+      client(dialClient).copyResource.mockResolvedValue({
         response: { status: 200 },
       } as never);
-      client(service).getCustomApplication.mockResolvedValue(
+      client(dialClient).getCustomApplication.mockResolvedValue(
         appResponse({ display_version: '1.0.0' }, 'e1'),
       );
-      client(service).saveCustomApplication.mockResolvedValue(okResponse({}));
+      client(dialClient).saveCustomApplication.mockResolvedValue(
+        okResponse({}),
+      );
 
       const result = await service.forkApplicationVersion(
         'user1',
@@ -199,16 +210,18 @@ describe('ApplicationVersionService', () => {
     });
 
     it('deletes the copy when stamping the version fails', async () => {
-      const { service } = makeService();
-      withBucket(service);
-      client(service).copyResource.mockResolvedValue({
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
+      client(dialClient).copyResource.mockResolvedValue({
         response: { status: 200 },
       } as never);
-      client(service).getCustomApplication.mockResolvedValue(
+      client(dialClient).getCustomApplication.mockResolvedValue(
         appResponse({ display_version: '1.0.0' }, 'e1'),
       );
-      client(service).saveCustomApplication.mockResolvedValue(errResponse(500));
-      client(service).deleteCustomApplication.mockResolvedValue(
+      client(dialClient).saveCustomApplication.mockResolvedValue(
+        errResponse(500),
+      );
+      client(dialClient).deleteCustomApplication.mockResolvedValue(
         okResponse(undefined),
       );
 
@@ -220,7 +233,7 @@ describe('ApplicationVersionService', () => {
           { version: '1.1.0', folderPath: '' },
         ),
       ).rejects.toBeInstanceOf(BadGatewayException);
-      expect(client(service).deleteCustomApplication).toHaveBeenCalledWith(
+      expect(client(dialClient).deleteCustomApplication).toHaveBeenCalledWith(
         'b1',
         'agent__1.1.0',
         expect.anything(),
@@ -228,10 +241,10 @@ describe('ApplicationVersionService', () => {
     });
 
     it('reports an existing version as a conflict', async () => {
-      const { service } = makeService();
-      withBucket(service);
-      client(service).copyResource.mockResolvedValue(errResponse(400));
-      client(service).getApplicationMetadata.mockResolvedValue({
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
+      client(dialClient).copyResource.mockResolvedValue(errResponse(400));
+      client(dialClient).getApplicationMetadata.mockResolvedValue({
         data: {},
         response: { status: 200 },
       } as never);
@@ -249,12 +262,15 @@ describe('ApplicationVersionService', () => {
 
   describe('commitApplicationVersion', () => {
     it('clears the list caches after a commit so the new version shows in the next listing', async () => {
-      const { service, cacheManager, deploymentsService } = makeService();
-      withBucket(service);
-      client(service).getCustomApplication.mockResolvedValue(
+      const { dialClient, service, cacheManager, deploymentsService } =
+        makeService();
+      withBucket(dialClient);
+      client(dialClient).getCustomApplication.mockResolvedValue(
         appResponse({ displayVersion: '1.0.0' }, 'e1'),
       );
-      client(service).saveCustomApplication.mockResolvedValue(okResponse({}));
+      client(dialClient).saveCustomApplication.mockResolvedValue(
+        okResponse({}),
+      );
 
       await service.commitApplicationVersion(
         'user1',
@@ -270,9 +286,9 @@ describe('ApplicationVersionService', () => {
     });
 
     it('commits by moving the edits to the snapshot first and then restoring the source', async () => {
-      const { service } = makeService();
-      withBucket(service);
-      client(service).getCustomApplication.mockImplementation(((
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
+      client(dialClient).getCustomApplication.mockImplementation(((
         _bucket: string,
         path: string,
       ) =>
@@ -287,7 +303,9 @@ describe('ApplicationVersionService', () => {
                 'snap',
               ),
         )) as never);
-      client(service).saveCustomApplication.mockResolvedValue(okResponse({}));
+      client(dialClient).saveCustomApplication.mockResolvedValue(
+        okResponse({}),
+      );
 
       const result = await service.commitApplicationVersion(
         'user1',
@@ -297,7 +315,7 @@ describe('ApplicationVersionService', () => {
       );
 
       expect(result).toEqual({ id: 'applications/b1/agent__1.1.0' });
-      expect(client(service).saveCustomApplication).toHaveBeenNthCalledWith(
+      expect(client(dialClient).saveCustomApplication).toHaveBeenNthCalledWith(
         2,
         'b1',
         'agent__1.0.0',
@@ -306,7 +324,7 @@ describe('ApplicationVersionService', () => {
           body: { displayVersion: '1.0.0', description: 'pre' },
         },
       );
-      expect(client(service).saveCustomApplication).toHaveBeenNthCalledWith(
+      expect(client(dialClient).saveCustomApplication).toHaveBeenNthCalledWith(
         1,
         'b1',
         'agent__1.1.0',
@@ -318,9 +336,9 @@ describe('ApplicationVersionService', () => {
     });
 
     it('rolls the snapshot back and keeps the edits in the source when restoring the source fails', async () => {
-      const { service } = makeService();
-      withBucket(service);
-      client(service).getCustomApplication.mockImplementation(((
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
+      client(dialClient).getCustomApplication.mockImplementation(((
         _bucket: string,
         path: string,
       ) =>
@@ -335,7 +353,7 @@ describe('ApplicationVersionService', () => {
                 'snap',
               ),
         )) as never);
-      client(service).saveCustomApplication.mockImplementation(((
+      client(dialClient).saveCustomApplication.mockImplementation(((
         _bucket: string,
         path: string,
       ) =>
@@ -351,8 +369,8 @@ describe('ApplicationVersionService', () => {
           { snapshotId: 'applications/b1/agent__1.1.0' },
         ),
       ).rejects.toBeInstanceOf(BadGatewayException);
-      expect(client(service).saveCustomApplication).toHaveBeenCalledTimes(3);
-      expect(client(service).saveCustomApplication).toHaveBeenNthCalledWith(
+      expect(client(dialClient).saveCustomApplication).toHaveBeenCalledTimes(3);
+      expect(client(dialClient).saveCustomApplication).toHaveBeenNthCalledWith(
         3,
         'b1',
         'agent__1.1.0',
@@ -364,12 +382,14 @@ describe('ApplicationVersionService', () => {
     });
 
     it('leaves both resources untouched when writing the snapshot fails', async () => {
-      const { service } = makeService();
-      withBucket(service);
-      client(service).getCustomApplication.mockResolvedValue(
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
+      client(dialClient).getCustomApplication.mockResolvedValue(
         appResponse({ display_version: '1.0.0' }, 'e'),
       );
-      client(service).saveCustomApplication.mockResolvedValue(errResponse(500));
+      client(dialClient).saveCustomApplication.mockResolvedValue(
+        errResponse(500),
+      );
 
       await expect(
         service.commitApplicationVersion(
@@ -379,8 +399,8 @@ describe('ApplicationVersionService', () => {
           { snapshotId: 'applications/b1/agent__1.1.0' },
         ),
       ).rejects.toBeInstanceOf(BadGatewayException);
-      expect(client(service).saveCustomApplication).toHaveBeenCalledOnce();
-      expect(client(service).saveCustomApplication).toHaveBeenCalledWith(
+      expect(client(dialClient).saveCustomApplication).toHaveBeenCalledOnce();
+      expect(client(dialClient).saveCustomApplication).toHaveBeenCalledWith(
         'b1',
         'agent__1.1.0',
         expect.anything(),
@@ -388,12 +408,14 @@ describe('ApplicationVersionService', () => {
     });
 
     it('answers 409 when a resource changed before the commit wrote it', async () => {
-      const { service } = makeService();
-      withBucket(service);
-      client(service).getCustomApplication.mockResolvedValue(
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
+      client(dialClient).getCustomApplication.mockResolvedValue(
         appResponse({ display_version: '1.0.0' }, 'e'),
       );
-      client(service).saveCustomApplication.mockResolvedValue(errResponse(412));
+      client(dialClient).saveCustomApplication.mockResolvedValue(
+        errResponse(412),
+      );
 
       await expect(
         service.commitApplicationVersion(
@@ -406,8 +428,8 @@ describe('ApplicationVersionService', () => {
     });
 
     it('rejects a snapshot from another bucket', async () => {
-      const { service } = makeService();
-      withBucket(service);
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
 
       await expect(
         service.commitApplicationVersion(
@@ -417,7 +439,7 @@ describe('ApplicationVersionService', () => {
           { snapshotId: 'applications/other/agent__1.1.0' },
         ),
       ).rejects.toBeInstanceOf(ForbiddenException);
-      expect(client(service).saveCustomApplication).not.toHaveBeenCalled();
+      expect(client(dialClient).saveCustomApplication).not.toHaveBeenCalled();
     });
   });
 });

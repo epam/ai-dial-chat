@@ -78,7 +78,7 @@ const makeService = (
     }),
     delete: vi.fn().mockResolvedValue(undefined),
   };
-  const applicationsService = {
+  const applicationResources = {
     resolveOwnApplication: vi
       .fn()
       .mockResolvedValue({ bucket: BUCKET, path: 'Design/Helper__1.0.0' }),
@@ -90,10 +90,10 @@ const makeService = (
     { client } as unknown as DialClientService,
     dependenciesService as unknown as PublishDependenciesService,
     copyService as unknown as ApplicationPublishCopyService,
-    applicationsService as unknown as ApplicationResourceService,
+    applicationResources as unknown as ApplicationResourceService,
     schemasService as unknown as ApplicationSchemasService,
   );
-  return { service, copyService, dependenciesService, applicationsService };
+  return { service, copyService, dependenciesService, applicationResources };
 };
 
 const SCOPE: ApplicationPublicationScope = {
@@ -191,7 +191,7 @@ describe('ApplicationPublishPreparationService', () => {
         } as unknown as DialClientService,
         failingResolver(),
         made.copyService as unknown as ApplicationPublishCopyService,
-        made.applicationsService as unknown as ApplicationResourceService,
+        made.applicationResources as unknown as ApplicationResourceService,
         {} as unknown as ApplicationSchemasService,
       );
       return { ...made, service };
@@ -425,13 +425,13 @@ describe('ApplicationPublishPreparationService', () => {
     });
 
     it('returns undefined without staging when there is no dependency', async () => {
-      const { service, copyService, applicationsService } = makeService([
+      const { service, copyService, applicationResources } = makeService([
         FOREIGN,
       ]);
 
       expect(await service.prepare(SCOPE)).toBeUndefined();
       expect(copyService.create).not.toHaveBeenCalled();
-      expect(applicationsService.resolveOwnApplication).not.toHaveBeenCalled();
+      expect(applicationResources.resolveOwnApplication).not.toHaveBeenCalled();
     });
 
     it('cleanup deletes the staged copy', async () => {

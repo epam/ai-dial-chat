@@ -146,7 +146,7 @@ export class ApplicationPublishPreparationService {
     private readonly dialClient: DialClientService,
     private readonly dependenciesService: PublishDependenciesService,
     private readonly copyService: ApplicationPublishCopyService,
-    private readonly applicationsService: ApplicationResourceService,
+    private readonly applicationResources: ApplicationResourceService,
     private readonly schemasService: ApplicationSchemasService,
   ) {}
 
@@ -295,7 +295,7 @@ export class ApplicationPublishPreparationService {
   ): Promise<ApplicationPublishCopy> {
     const { userSub, accessToken, bucket, entityId } = scope;
     const headers = getBearerAuthHeaders(accessToken);
-    const original = await this.applicationsService.resolveOwnApplication(
+    const original = await this.applicationResources.resolveOwnApplication(
       headers,
       entityId,
       bucket,

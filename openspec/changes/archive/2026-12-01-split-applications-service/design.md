@@ -140,9 +140,6 @@ export class ApplicationVersionService {
 export class ApplicationsWriteService {
   constructor(
     dialClient: DialClientService,
-    @Inject(CACHE_MANAGER) cacheManager: Cache,
-    deploymentsService: DeploymentsService,
-    deploymentsDetailsService: DeploymentsDetailsService,
     resources: ApplicationResourceService,
   ) {}
   createApplication(...); updateApplication(...); deleteApplication(...); moveApplication(...);
@@ -275,6 +272,8 @@ The write service estimate is closest to the 400 target. Slice 5 checks it. If i
 
 Outcome (slice 5): with `moveApplication` the write service is 463 lines. The lever was first applied (move in the facade, plus a one-line class comment, giving 399), then reverted: it put write logic in the facade, contradicting D2 and D3, and the 399 margin would break on the next edit. `moveApplication` stays in `ApplicationsWriteService` as D2 says, the class comment is kept, and the write-service target is relaxed to under 500 lines. The 400 target still holds for the facade (128), the resource service and the version service. The move tests are in `tests/applications-write.service.spec.ts` and drive the facade.
 
+Review follow-up: the write service still held a second copy of the read primitive and three hand-rolled cache invalidations beside `invalidateAfterWrite`. The update path now reads through `ApplicationResourceService.readApplication`, and create, update and delete invalidate through `invalidateAfterWrite` (create and delete with no details ids, update with the application name; an optional success message keeps the former debug lines). `CACHE_MANAGER`, `DeploymentsService` and `DeploymentsDetailsService` are no longer injected into the write service. A delete whose invalidation fails is now logged through `handleDialFetchError` with `swallow`, like every other write, instead of `logger.warn`. The file is 371 lines, so the write-service target is back to under 400.
+
 ## Risks / Trade-offs
 
 - **[Risk] A wrong constructor order in the fixture compiles under `as never`.** → `createApplicationsService` takes typed parameters and casts once, and the slice-2 wiring test resolves real providers.
@@ -294,4 +293,4 @@ There is no deploy step or data migration. Each slice is one commit on `chore/sp
 
 - Is the logger context change (D8) acceptable? The plan assumes yes, by the scheduled-tasks precedent.
 - Should slice 6 wait for B18 to merge, or rebase on `refactor/split-publish-service`? The plan assumes it waits.
-- Should the moved tests later drive `ApplicationsWriteService` and `ApplicationVersionService` directly instead of through the facade? This is not needed for this change, and is recorded as a follow-up.
+- Should the moved tests later drive `ApplicationsWriteService` and `ApplicationVersionService` directly instead of through the facade? This is not needed for this change, and is recorded as a follow-up. To keep that move cheap, `makeService()` and `makeIntegrationDeps()` return the shared `dialClient` mock, and `client()`/`withBucket()` take it instead of reading the facade's private `dialClient` field.

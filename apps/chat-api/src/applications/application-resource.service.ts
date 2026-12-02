@@ -176,12 +176,15 @@ export class ApplicationResourceService {
    * The DIAL Core write already succeeded — a cache-layer hiccup must not turn
    * it into an error response, so it is logged and swallowed. The details
    * cache is keyed by application id, so every id the write touched is
-   * cleared to keep a re-opened editor from loading stale configuration.
+   * cleared to keep a re-opened editor from loading stale configuration. A
+   * create passes no ids: nothing has cached details of an application that
+   * did not exist.
    */
   async invalidateAfterWrite(
     userSub: string,
     applicationIds: string[],
     context: string,
+    successMessage?: string,
   ): Promise<void> {
     try {
       await this.cacheManager.del(getApplicationsListCacheKey(userSub));
@@ -192,6 +195,7 @@ export class ApplicationResourceService {
           id,
         );
       }
+      if (successMessage != null) this.logger.debug(successMessage);
     } catch (err) {
       handleDialFetchError(
         err,

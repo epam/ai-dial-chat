@@ -36,22 +36,20 @@ describe('ApplicationsService', () => {
 
   describe('listApplications', () => {
     it('returns list from upstream on cache miss', async () => {
-      const { service } = makeService();
-      vi.spyOn(
-        (service['dialClient'] as DialClientService).client,
-        'getApplications',
-      ).mockResolvedValue(okResponse({ data: [mockApp] }));
+      const { dialClient, service } = makeService();
+      vi.spyOn(dialClient.client, 'getApplications').mockResolvedValue(
+        okResponse({ data: [mockApp] }),
+      );
 
       const result = await service.listApplications('user1', 'token-abc');
       expect(result).toEqual(mockList);
     });
 
     it('returns empty list when upstream data is missing', async () => {
-      const { service } = makeService();
-      vi.spyOn(
-        (service['dialClient'] as DialClientService).client,
-        'getApplications',
-      ).mockResolvedValue(okResponse({}));
+      const { dialClient, service } = makeService();
+      vi.spyOn(dialClient.client, 'getApplications').mockResolvedValue(
+        okResponse({}),
+      );
 
       const result = await service.listApplications('user1', 'token-abc');
       expect(result).toEqual({ data: [] });
@@ -72,10 +70,7 @@ describe('ApplicationsService', () => {
         makeIdentity(deploymentsService),
       );
       const spy = vi
-        .spyOn(
-          (service['dialClient'] as DialClientService).client,
-          'getApplications',
-        )
+        .spyOn(dialClient.client, 'getApplications')
         .mockResolvedValue(okResponse({ data: [mockApp] }));
 
       const result = await service.listApplications('user1', 'token-abc');
@@ -101,10 +96,9 @@ describe('ApplicationsService', () => {
         deploymentsDetailsService,
         makeIdentity(deploymentsService),
       );
-      vi.spyOn(
-        (service['dialClient'] as DialClientService).client,
-        'getApplications',
-      ).mockResolvedValue(okResponse({ data: [mockApp] }));
+      vi.spyOn(dialClient.client, 'getApplications').mockResolvedValue(
+        okResponse({ data: [mockApp] }),
+      );
 
       await service.listApplications('user1', 'token1');
       await service.listApplications('user2', 'token2');
@@ -114,12 +108,9 @@ describe('ApplicationsService', () => {
     });
 
     it('forwards Authorization header to upstream', async () => {
-      const { service } = makeService();
+      const { dialClient, service } = makeService();
       const spy = vi
-        .spyOn(
-          (service['dialClient'] as DialClientService).client,
-          'getApplications',
-        )
+        .spyOn(dialClient.client, 'getApplications')
         .mockResolvedValue(okResponse({ data: [mockApp] }));
 
       await service.listApplications('user1', 'my-token');
@@ -133,55 +124,50 @@ describe('ApplicationsService', () => {
     });
 
     it('throws UnauthorizedException on upstream 401', async () => {
-      const { service } = makeService();
-      vi.spyOn(
-        (service['dialClient'] as DialClientService).client,
-        'getApplications',
-      ).mockResolvedValue(errResponse(401));
+      const { dialClient, service } = makeService();
+      vi.spyOn(dialClient.client, 'getApplications').mockResolvedValue(
+        errResponse(401),
+      );
       await expect(service.listApplications('u', 't')).rejects.toThrow(
         UnauthorizedException,
       );
     });
 
     it('throws ForbiddenException on upstream 403', async () => {
-      const { service } = makeService();
-      vi.spyOn(
-        (service['dialClient'] as DialClientService).client,
-        'getApplications',
-      ).mockResolvedValue(errResponse(403));
+      const { dialClient, service } = makeService();
+      vi.spyOn(dialClient.client, 'getApplications').mockResolvedValue(
+        errResponse(403),
+      );
       await expect(service.listApplications('u', 't')).rejects.toThrow(
         ForbiddenException,
       );
     });
 
     it('throws HttpException(429) on upstream 429', async () => {
-      const { service } = makeService();
-      vi.spyOn(
-        (service['dialClient'] as DialClientService).client,
-        'getApplications',
-      ).mockResolvedValue(errResponse(429));
+      const { dialClient, service } = makeService();
+      vi.spyOn(dialClient.client, 'getApplications').mockResolvedValue(
+        errResponse(429),
+      );
       await expect(service.listApplications('u', 't')).rejects.toThrow(
         HttpException,
       );
     });
 
     it('throws BadGatewayException on upstream 5xx', async () => {
-      const { service } = makeService();
-      vi.spyOn(
-        (service['dialClient'] as DialClientService).client,
-        'getApplications',
-      ).mockResolvedValue(errResponse(500));
+      const { dialClient, service } = makeService();
+      vi.spyOn(dialClient.client, 'getApplications').mockResolvedValue(
+        errResponse(500),
+      );
       await expect(service.listApplications('u', 't')).rejects.toThrow(
         BadGatewayException,
       );
     });
 
     it('throws ServiceUnavailableException on network error', async () => {
-      const { service } = makeService();
-      vi.spyOn(
-        (service['dialClient'] as DialClientService).client,
-        'getApplications',
-      ).mockRejectedValue(new TypeError('fetch failed'));
+      const { dialClient, service } = makeService();
+      vi.spyOn(dialClient.client, 'getApplications').mockRejectedValue(
+        new TypeError('fetch failed'),
+      );
       await expect(service.listApplications('u', 't')).rejects.toThrow(
         ServiceUnavailableException,
       );
@@ -190,9 +176,9 @@ describe('ApplicationsService', () => {
 
   describe('listApplicationFolders', () => {
     it('lists the folders of the caller bucket', async () => {
-      const { service } = makeService();
-      withBucket(service);
-      client(service).getApplicationMetadata.mockResolvedValue({
+      const { dialClient, service } = makeService();
+      withBucket(dialClient);
+      client(dialClient).getApplicationMetadata.mockResolvedValue({
         data: {
           items: [
             { name: 'Design', nodeType: 'FOLDER' },
@@ -207,7 +193,7 @@ describe('ApplicationsService', () => {
       ).resolves.toEqual({
         folders: [{ name: 'Design', path: 'Design' }],
       });
-      expect(client(service).getApplicationMetadata).toHaveBeenCalledWith(
+      expect(client(dialClient).getApplicationMetadata).toHaveBeenCalledWith(
         'b1',
         '',
         expect.anything(),

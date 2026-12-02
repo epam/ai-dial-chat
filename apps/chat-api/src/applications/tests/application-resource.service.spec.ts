@@ -1,6 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
-import type { DialClientService } from '../../dial/dial-client.service';
 import {
   okResponse,
   makeService,
@@ -12,9 +11,8 @@ describe('ApplicationResourceService', () => {
     const headers = { Authorization: 'Bearer token' };
 
     it('asks DIAL Core for the bucket when none is given', async () => {
-      const { resources } = makeService();
-      const getUserBucket = (resources['dialClient'] as DialClientService)
-        .client.getUserBucket;
+      const { dialClient, resources } = makeService();
+      const getUserBucket = dialClient.client.getUserBucket;
 
       const resource = await resources.resolveOwnApplication(headers, 'agent');
 
@@ -23,9 +21,8 @@ describe('ApplicationResourceService', () => {
     });
 
     it('uses the given bucket and does not ask DIAL Core', async () => {
-      const { resources } = makeService();
-      const getUserBucket = (resources['dialClient'] as DialClientService)
-        .client.getUserBucket;
+      const { dialClient, resources } = makeService();
+      const getUserBucket = dialClient.client.getUserBucket;
 
       const resource = await resources.resolveOwnApplication(
         headers,

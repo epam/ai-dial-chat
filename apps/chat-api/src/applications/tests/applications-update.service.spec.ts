@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DialClientService } from '../../dial/dial-client.service';
-import type { ApplicationsService } from '../applications.service';
 import type { UpdateApplicationBodyDto } from '../dto/update-application.dto';
 import { ApplicationErrorCode } from '../types/application-error-code.enum';
 import {
@@ -38,21 +37,15 @@ describe('ApplicationsWriteService', () => {
     };
 
     const mockUpdateApplicationSdk = (
-      service: ApplicationsService,
+      dialClient: DialClientService,
       getResponse = okResponse(existingApp),
       saveResponse = okResponse({}),
     ) => {
       const getCustomApplicationSpy = vi
-        .spyOn(
-          (service['dialClient'] as DialClientService).client,
-          'getCustomApplication',
-        )
+        .spyOn(dialClient.client, 'getCustomApplication')
         .mockResolvedValue(getResponse);
       const saveCustomApplicationSpy = vi
-        .spyOn(
-          (service['dialClient'] as DialClientService).client,
-          'saveCustomApplication',
-        )
+        .spyOn(dialClient.client, 'saveCustomApplication')
         .mockResolvedValue(saveResponse);
 
       return { getCustomApplicationSpy, saveCustomApplicationSpy };
@@ -73,8 +66,9 @@ describe('ApplicationsWriteService', () => {
         });
 
       it('does not read deployments when name and version stay the same', async () => {
-        const { service, deploymentsService } = makeService();
-        const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+        const { dialClient, service, deploymentsService } = makeService();
+        const { saveCustomApplicationSpy } =
+          mockUpdateApplicationSdk(dialClient);
 
         await service.updateApplication('user1', 'token', id, {
           name: 'My App',
@@ -86,9 +80,9 @@ describe('ApplicationsWriteService', () => {
       });
 
       it('reads the snake_case name and version DIAL Core answers with and writes only the camelCase keys', async () => {
-        const { service, deploymentsService } = makeService();
+        const { dialClient, service, deploymentsService } = makeService();
         const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(
-          service,
+          dialClient,
           okResponse({
             display_name: 'My App',
             display_version: '0.0.1',
@@ -113,8 +107,9 @@ describe('ApplicationsWriteService', () => {
       });
 
       it('rejects a rename into the identity of another own agent and writes nothing', async () => {
-        const { service, deploymentsService } = makeService();
-        const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+        const { dialClient, service, deploymentsService } = makeService();
+        const { saveCustomApplicationSpy } =
+          mockUpdateApplicationSdk(dialClient);
         vi.mocked(deploymentsService.listDeployments).mockResolvedValue({
           deployments: [
             selfEntry(),
@@ -137,8 +132,8 @@ describe('ApplicationsWriteService', () => {
       });
 
       it('rejects a version change into an existing version of the same name', async () => {
-        const { service, deploymentsService } = makeService();
-        mockUpdateApplicationSdk(service);
+        const { dialClient, service, deploymentsService } = makeService();
+        mockUpdateApplicationSdk(dialClient);
         vi.mocked(deploymentsService.listDeployments).mockResolvedValue({
           deployments: [
             selfEntry(),
@@ -160,8 +155,9 @@ describe('ApplicationsWriteService', () => {
       });
 
       it('checks a dual-interface application against the toolsets as well', async () => {
-        const { service, deploymentsService, toolsetsListing } = makeService();
-        mockUpdateApplicationSdk(service);
+        const { dialClient, service, deploymentsService, toolsetsListing } =
+          makeService();
+        mockUpdateApplicationSdk(dialClient);
         vi.mocked(deploymentsService.listDeployments).mockResolvedValue({
           deployments: [selfEntry(['chat', 'mcp'])],
         } as never);
@@ -186,8 +182,9 @@ describe('ApplicationsWriteService', () => {
       });
 
       it('does not read toolsets for a chat-only application', async () => {
-        const { service, deploymentsService, toolsetsListing } = makeService();
-        mockUpdateApplicationSdk(service);
+        const { dialClient, service, deploymentsService, toolsetsListing } =
+          makeService();
+        mockUpdateApplicationSdk(dialClient);
         vi.mocked(deploymentsService.listDeployments).mockResolvedValue({
           deployments: [selfEntry(['chat'])],
         } as never);
@@ -200,8 +197,9 @@ describe('ApplicationsWriteService', () => {
       });
 
       it('compares an application missing from the list with the agents tab only', async () => {
-        const { service, deploymentsService, toolsetsListing } = makeService();
-        mockUpdateApplicationSdk(service);
+        const { dialClient, service, deploymentsService, toolsetsListing } =
+          makeService();
+        mockUpdateApplicationSdk(dialClient);
         vi.mocked(deploymentsService.listDeployments).mockResolvedValue({
           deployments: [
             entry({
@@ -219,8 +217,9 @@ describe('ApplicationsWriteService', () => {
       });
 
       it('does not check an application the caller does not own', async () => {
-        const { service, deploymentsService } = makeService();
-        const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+        const { dialClient, service, deploymentsService } = makeService();
+        const { saveCustomApplicationSpy } =
+          mockUpdateApplicationSdk(dialClient);
         vi.mocked(deploymentsService.listDeployments).mockResolvedValue({
           deployments: [
             { ...selfEntry(), isMy: false },
@@ -242,13 +241,14 @@ describe('ApplicationsWriteService', () => {
 
     it('merges General-step fields, persists at the same path, and invalidates caches', async () => {
       const {
+        dialClient,
         service,
         cacheManager,
         deploymentsService,
         deploymentsDetailsService,
       } = makeService();
       const { getCustomApplicationSpy, saveCustomApplicationSpy } =
-        mockUpdateApplicationSdk(service);
+        mockUpdateApplicationSdk(dialClient);
 
       const result = await service.updateApplication('user1', 'token', id, {
         name: 'Updated App',
@@ -290,8 +290,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('preserves application_properties, application_type_schema_id, and displayVersion when omitted from the body', async () => {
-      const { service } = makeService();
-      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+      const { dialClient, service } = makeService();
+      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(dialClient);
 
       await service.updateApplication('user1', 'token', id, updateBody);
 
@@ -304,10 +304,10 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('keeps a stored version longer than 64 characters when the update omits version', async () => {
-      const { service, deploymentsService } = makeService();
+      const { dialClient, service, deploymentsService } = makeService();
       const longVersion = 'v'.repeat(70);
       const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(
-        service,
+        dialClient,
         okResponse({ ...existingApp, displayVersion: longVersion }),
       );
 
@@ -322,9 +322,9 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('removes the stored icon when iconUrl is an empty string', async () => {
-      const { service } = makeService();
+      const { dialClient, service } = makeService();
       const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(
-        service,
+        dialClient,
         okResponse({ ...existingApp, iconUrl: 'files/test-bucket/icon.png' }),
       );
 
@@ -342,9 +342,9 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('removes the stored icon when DIAL Core answers it as icon_url and iconUrl is an empty string', async () => {
-      const { service } = makeService();
+      const { dialClient, service } = makeService();
       const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(
-        service,
+        dialClient,
         okResponse({ ...existingApp, icon_url: 'files/test-bucket/icon.png' }),
       );
 
@@ -359,9 +359,9 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('replaces stored description_keywords with the camelCase topics only', async () => {
-      const { service } = makeService();
+      const { dialClient, service } = makeService();
       const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(
-        service,
+        dialClient,
         okResponse({ ...existingApp, description_keywords: ['old'] }),
       );
 
@@ -376,9 +376,9 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('keeps the stored icon when iconUrl is omitted', async () => {
-      const { service } = makeService();
+      const { dialClient, service } = makeService();
       const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(
-        service,
+        dialClient,
         okResponse({ ...existingApp, iconUrl: 'files/test-bucket/icon.png' }),
       );
 
@@ -389,8 +389,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('preserves application_properties when applicationProperties is explicitly null', async () => {
-      const { service } = makeService();
-      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+      const { dialClient, service } = makeService();
+      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(dialClient);
 
       await service.updateApplication('user1', 'token', id, {
         ...updateBody,
@@ -404,8 +404,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('fully replaces application_properties when applicationProperties is supplied', async () => {
-      const { service } = makeService();
-      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+      const { dialClient, service } = makeService();
+      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(dialClient);
       const newProperties = {
         orchestrator: { system_prompt: { type: 'custom', content: 'v2' } },
         contexts: [],
@@ -427,8 +427,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('preserves empty arrays inside applicationProperties as a deliberate clear', async () => {
-      const { service } = makeService();
-      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+      const { dialClient, service } = makeService();
+      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(dialClient);
 
       await service.updateApplication('user1', 'token', id, {
         ...updateBody,
@@ -442,8 +442,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it("does NOT hoist endpoint/features/inputAttachmentTypes/maxInputAttachments out of applicationProperties (regression: this used to strip a Quick App's own features key)", async () => {
-      const { service } = makeService();
-      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+      const { dialClient, service } = makeService();
+      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(dialClient);
 
       await service.updateApplication('user1', 'token', id, {
         ...updateBody,
@@ -474,8 +474,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('a top-level field and the same-named key inside applicationProperties are independent (no hoist/precedence to reconcile)', async () => {
-      const { service } = makeService();
-      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+      const { dialClient, service } = makeService();
+      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(dialClient);
 
       await service.updateApplication('user1', 'token', id, {
         ...updateBody,
@@ -491,8 +491,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('does not merge topics when omitted', async () => {
-      const { service } = makeService();
-      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+      const { dialClient, service } = makeService();
+      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(dialClient);
 
       await service.updateApplication('user1', 'token', id, updateBody);
 
@@ -501,8 +501,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('replaces a previously plain-string displayName with a locale map when locales is provided', async () => {
-      const { service } = makeService();
-      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+      const { dialClient, service } = makeService();
+      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(dialClient);
 
       await service.updateApplication('user1', 'token', id, {
         ...updateBody,
@@ -517,9 +517,9 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('drops a previously configured locale map when an update omits locales (full-replacement semantics)', async () => {
-      const { service } = makeService();
+      const { dialClient, service } = makeService();
       const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(
-        service,
+        dialClient,
         okResponse({
           ...existingApp,
           displayName: { en: 'My App', de: 'Meine App' },
@@ -535,8 +535,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('throws NotFoundException when the existing application fetch returns 404', async () => {
-      const { service } = makeService();
-      mockUpdateApplicationSdk(service, errResponse(404));
+      const { dialClient, service } = makeService();
+      mockUpdateApplicationSdk(dialClient, errResponse(404));
 
       await expect(
         service.updateApplication('u', 't', id, updateBody),
@@ -544,8 +544,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('throws ForbiddenException when saveCustomApplication returns 403', async () => {
-      const { service } = makeService();
-      mockUpdateApplicationSdk(service, undefined, errResponse(403));
+      const { dialClient, service } = makeService();
+      mockUpdateApplicationSdk(dialClient, undefined, errResponse(403));
 
       await expect(
         service.updateApplication('u', 't', id, updateBody),
@@ -553,9 +553,9 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('throws a coded ForbiddenException without the resource path when Core reports a missing dependency', async () => {
-      const { service } = makeService();
+      const { dialClient, service } = makeService();
       mockUpdateApplicationSdk(
-        service,
+        dialClient,
         undefined,
         errResponse(403, `${DEPENDENT_RESOURCE_BODY} files/b/folder/doc.pdf`),
       );
@@ -574,9 +574,9 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('keeps the generic 403 when the Core body is another text', async () => {
-      const { service } = makeService();
+      const { dialClient, service } = makeService();
       mockUpdateApplicationSdk(
-        service,
+        dialClient,
         undefined,
         errResponse(403, "You don't have an access to: files/b/x.pdf"),
       );
@@ -592,8 +592,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('throws BadGatewayException when DIAL Core returns a 5xx while saving', async () => {
-      const { service } = makeService();
-      mockUpdateApplicationSdk(service, undefined, errResponse(500));
+      const { dialClient, service } = makeService();
+      mockUpdateApplicationSdk(dialClient, undefined, errResponse(500));
 
       await expect(
         service.updateApplication('u', 't', id, updateBody),
@@ -601,11 +601,10 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('throws ServiceUnavailableException on network error', async () => {
-      const { service } = makeService();
-      vi.spyOn(
-        (service['dialClient'] as DialClientService).client,
-        'getCustomApplication',
-      ).mockRejectedValue(new TypeError('fetch failed'));
+      const { dialClient, service } = makeService();
+      vi.spyOn(dialClient.client, 'getCustomApplication').mockRejectedValue(
+        new TypeError('fetch failed'),
+      );
 
       await expect(
         service.updateApplication('u', 't', id, updateBody),
@@ -614,12 +613,13 @@ describe('ApplicationsWriteService', () => {
 
     it('does not invalidate cache when the update fails', async () => {
       const {
+        dialClient,
         service,
         cacheManager,
         deploymentsService,
         deploymentsDetailsService,
       } = makeService();
-      mockUpdateApplicationSdk(service, undefined, errResponse(409));
+      mockUpdateApplicationSdk(dialClient, undefined, errResponse(409));
 
       await expect(
         service.updateApplication('user1', 't', id, updateBody),
@@ -632,9 +632,9 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('forces features.skills_supported to true when updating an existing Quick App, even when features is omitted', async () => {
-      const { service } = makeService();
+      const { dialClient, service } = makeService();
       const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(
-        service,
+        dialClient,
         okResponse({
           ...existingApp,
           application_type_schema_id:
@@ -649,8 +649,8 @@ describe('ApplicationsWriteService', () => {
     });
 
     it('does not add skills_supported when updating a non-Quick-App', async () => {
-      const { service } = makeService();
-      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(service);
+      const { dialClient, service } = makeService();
+      const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(dialClient);
 
       await service.updateApplication('user1', 'token', id, updateBody);
 

@@ -191,7 +191,7 @@ export class OrgUnitCopyService {
 
   constructor(
     private readonly dialClient: DialClientService,
-    private readonly applicationsService: ApplicationResourceService,
+    private readonly applicationResources: ApplicationResourceService,
     private readonly toolsetsListingService: ToolsetsListingService,
     private readonly preparation: ApplicationPublishPreparationService,
     private readonly orgUnitsService: OrgUnitsService,
@@ -200,13 +200,13 @@ export class OrgUnitCopyService {
       [CatalogEntityType.Application]: {
         resourceType: DialResourceType.Applications,
         resolveOwn: (authHeaders, entityId, userBucket) =>
-          this.applicationsService.resolveOwnApplication(
+          this.applicationResources.resolveOwnApplication(
             authHeaders,
             entityId,
             userBucket,
           ),
         invalidate: (userSub, entityId, copyId, context) =>
-          this.applicationsService.invalidateAfterWrite(
+          this.applicationResources.invalidateAfterWrite(
             userSub,
             [entityId, copyId],
             context,

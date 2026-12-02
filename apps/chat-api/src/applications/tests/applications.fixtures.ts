@@ -96,13 +96,7 @@ export const createApplicationsService = (
     identity,
   );
   const versions = new ApplicationVersionService(dialClient, resources);
-  const writes = new ApplicationsWriteService(
-    dialClient,
-    cache,
-    deploymentsService,
-    deploymentsDetailsService,
-    resources,
-  );
+  const writes = new ApplicationsWriteService(dialClient, resources);
   const service = new ApplicationsService(
     dialClient,
     cache,
@@ -131,6 +125,7 @@ export const makeService = () => {
   return {
     service,
     resources,
+    dialClient,
     cacheManager,
     deploymentsService,
     deploymentsDetailsService,
@@ -183,6 +178,7 @@ export const makeIntegrationDeps = () => {
 
   return {
     sdkClient,
+    dialClient,
     applicationsService,
     resources,
     deploymentsDetailsService,
@@ -190,11 +186,16 @@ export const makeIntegrationDeps = () => {
   };
 };
 
-export const client = (service: ApplicationsService) =>
-  vi.mocked((service['dialClient'] as DialClientService).client);
+/*
+ * The DIAL SDK mock every applications service shares. Specs take it from
+ * `makeService()` rather than from a service's private field, so they keep
+ * working whichever service injects `DialClientService`.
+ */
+export const client = (dialClient: DialClientService) =>
+  vi.mocked(dialClient.client);
 
-export const withBucket = (service: ApplicationsService, bucket = 'b1') =>
-  client(service).getUserBucket.mockResolvedValue(okResponse({ bucket }));
+export const withBucket = (dialClient: DialClientService, bucket = 'b1') =>
+  client(dialClient).getUserBucket.mockResolvedValue(okResponse({ bucket }));
 
 export const appResponse = (body: Record<string, unknown>, etag: string) =>
   ({

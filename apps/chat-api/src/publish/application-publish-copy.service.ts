@@ -58,7 +58,7 @@ export class ApplicationPublishCopyService {
 
   constructor(
     private readonly dialClient: DialClientService,
-    private readonly applicationsService: ApplicationResourceService,
+    private readonly applicationResources: ApplicationResourceService,
   ) {}
 
   /**
@@ -86,12 +86,12 @@ export class ApplicationPublishCopyService {
 
     await this.copyOriginal(userSub, accessToken, original, copy, context);
     try {
-      const { body, etag } = await this.applicationsService.readApplication(
+      const { body, etag } = await this.applicationResources.readApplication(
         headers,
         copy.resource,
         context,
       );
-      await this.applicationsService.writeApplication(
+      await this.applicationResources.writeApplication(
         headers,
         copy.resource,
         await rewrite(body),
@@ -102,7 +102,7 @@ export class ApplicationPublishCopyService {
       await this.delete(userSub, accessToken, copy);
       throw err;
     }
-    await this.applicationsService.invalidateAfterWrite(
+    await this.applicationResources.invalidateAfterWrite(
       userSub,
       [copy.id],
       context,
@@ -133,7 +133,7 @@ export class ApplicationPublishCopyService {
       if (error != null && response.status !== 404) {
         throw new Error(`status ${response.status}`);
       }
-      await this.applicationsService.invalidateAfterWrite(
+      await this.applicationResources.invalidateAfterWrite(
         userSub,
         [copy.id],
         'delete the publish copy',
