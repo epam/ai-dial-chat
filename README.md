@@ -1,6 +1,6 @@
 # AI DIAL Chat
 
-A modern full-stack chat application built with Nx monorepo, featuring a React frontend and NestJS backend with DIAL Core integration.
+A modern full-stack chat application built with Nx monorepo, featuring a React frontend and NestJS backend with DIAL Core.
 
 ## This is the new DIAL Chat
 
