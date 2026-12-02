@@ -760,6 +760,7 @@
     "nameColumnLabel": "Name",
     "descriptionColumnLabel": "Description",
     "actionsColumnLabel": "Actions",
+    "loading": "Loading extensions",
     "service": {
       "defaultName": "Dial native",
       "description": "Provides access to built-in apps within the platform.",
