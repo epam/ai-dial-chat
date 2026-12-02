@@ -2089,6 +2089,12 @@ export interface ClientConfigDto {
    */
   customVariables: { [key: string]: unknown };
   /**
+   * Allowed claim/category names selectable as a publication access rule's source. Sourced from PUBLICATION_FILTER_SOURCES; falls back to the legacy default when unset or empty.
+   * @type {Array<string>}
+   * @memberof ClientConfigDto
+   */
+  publicationFilterSources: Array<string>;
+  /**
    * Additional content locales (canonical BCP-47 tags) a toolset's or application's Name/Description can be translated into. Sourced from ADDITIONAL_CONTENT_LOCALES, or the deprecated AVAILABLE_LOCALES when that is absent; empty when neither is set. May include the primary locale, which the client drops.
    * @type {Array<string>}
    * @memberof ClientConfigDto
