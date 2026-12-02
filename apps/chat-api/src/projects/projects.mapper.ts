@@ -41,7 +41,7 @@ const buildProject = (
   };
 };
 
-const splitPath = (value: string | undefined): string[] =>
+const splitPath = (value: string | null | undefined): string[] =>
   (value ?? '').split('/').filter((segment) => segment.length > 0);
 
 /**

@@ -6,9 +6,9 @@ Read `apps/chat-api/AGENTS.md` before group 2, and the user-limits files named i
 
 ## 1. SDK bump
 
-- [ ] 1.1 In `apps/chat-api/package.json` set `@epam/ai-dial-typescript-sdk` to the newest `development` build that contains `getUserBudgets` (`0.4.0-dev.9` or later, pinned by number, not by tag) and update the lockfile with the repo's package manager. Run `npm view @epam/ai-dial-typescript-sdk dist-tags.development` first to pick the version.
+- [x] 1.1 In `apps/chat-api/package.json` set `@epam/ai-dial-typescript-sdk` to the newest `development` build that contains `getUserBudgets` (`0.4.0-dev.9` or later, pinned by number, not by tag) and update the lockfile with the repo's package manager. Run `npm view @epam/ai-dial-typescript-sdk dist-tags.development` first to pick the version.
   - Verification: `grep -c getUserBudgets node_modules/@epam/ai-dial-typescript-sdk/dist/index.js` is at least 1; `npm exec nx build chat-api` succeeds.
-- [ ] 1.2 Fix any compile or test break the new SDK types cause (for example `string | null` on `name`/`parentPath`) inside the call sites that break, and nothing else.
+- [x] 1.2 Fix any compile or test break the new SDK types cause (for example `string | null` on `name`/`parentPath`) inside the call sites that break, and nothing else.
   - Verification: `npm exec nx test chat-api` and `npm exec nx lint chat-api` pass; `npm run test:file -- apps/chat-api/src/deployments/tests/user-limits.controller.integration.spec.ts` passes. Record every call site changed in the PR description.
 
 ## 2. `GET /api/v1/user/budgets` slice
