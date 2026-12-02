@@ -3,12 +3,16 @@ import {
   EntityHeader,
   mergeClasses,
 } from '@epam/ai-dial-chat-shared';
-import { FolderDestinationPanel } from '@epam/ai-dial-react-file-manager';
+import {
+  FolderDestinationPanel,
+  type FolderDestination as PanelDestination,
+} from '@epam/ai-dial-react-file-manager';
 import { Input, RadioGroup } from '@epam/ai-dial-ui-kit';
-import { FC, ReactNode, useCallback, useId, useState } from 'react';
+import { FC, ReactNode, Suspense, useCallback, useId, useState } from 'react';
 import { DEFAULT_DEPENDENCIES_TITLE } from '../../constants/publish-dependencies';
 import type { StandaloneSaveToFolderPanelProps } from '../../models/save-to-folder-panel';
 import { SaveVersionMode } from '../../types/save-to-folder';
+import { LazyPublishAccessRules } from '../PublishAccessRules/lazy-publish-access-rules';
 import { PublishDependenciesList } from '../PublishDependenciesList/PublishDependenciesList';
 import { VersionHistorySection } from '../VersionHistorySection/VersionHistorySection';
 import styles from './StandaloneSaveToFolderPanel.module.scss';
@@ -34,6 +38,7 @@ export const StandaloneSaveToFolderPanel: FC<
   onCreateFolder,
   onCreateFolderError,
   version,
+  accessRules,
   dependencies,
   dependenciesLabels,
   dependenciesStyles,
@@ -202,6 +207,43 @@ export const StandaloneSaveToFolderPanel: FC<
     </div>
   );
 
+  /* Rules are scoped to the folder picked in the tree, so they sit right below it, as in the Publish panel. */
+  const renderAccessRules = useCallback(
+    (pendingDestination: PanelDestination | undefined): ReactNode => {
+      if (accessRules == null || pendingDestination == null) return null;
+      const pendingRoot = roots.find(
+        (candidate) => candidate.key === pendingDestination.rootKey,
+      );
+      if (
+        !pendingRoot?.hasAccessRules ||
+        accessRules.isHiddenFor?.(pendingDestination)
+      ) {
+        return null;
+      }
+      const pendingFolderName =
+        pendingDestination.path[pendingDestination.path.length - 1] ??
+        pendingRoot.label;
+      return (
+        <div className="mt-1">
+          <Suspense fallback={null}>
+            <LazyPublishAccessRules
+              rules={accessRules.rules}
+              onRulesChange={accessRules.onRulesChange}
+              sourceOptions={accessRules.sourceOptions}
+              folderName={pendingFolderName}
+              disabled={isSubmitting}
+              isLoading={accessRules.isLoading}
+              hasLoadError={accessRules.hasLoadError}
+              labels={accessRules.labels}
+              styles={accessRules.styles}
+            />
+          </Suspense>
+        </div>
+      );
+    },
+    [accessRules, isSubmitting, roots],
+  );
+
   return (
     <FolderDestinationPanel
       isOpen={isOpen}
@@ -232,6 +274,7 @@ export const StandaloneSaveToFolderPanel: FC<
       getDisabledReason={getDisabledReason}
       canCreateFolderIn={canCreateFolderIn}
       mainSections={mainSections}
+      renderFolderViewFooter={accessRules ? renderAccessRules : undefined}
       isSubmitting={isSubmitting}
       submitError={submitError ?? createFolderError}
       foldersError={foldersError}

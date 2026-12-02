@@ -31,6 +31,9 @@ interface PanelStubProps {
   onCreateFolderError?: (error: unknown) => void;
   onDestinationChange: (destination: unknown) => void;
   panelLabels?: Record<string, string | undefined>;
+  renderFolderViewFooter?: (
+    destination: { rootKey: string; path: string[] } | undefined,
+  ) => ReactNode;
 }
 
 const panelProps = vi.fn();
@@ -57,12 +60,25 @@ vi.mock('@epam/ai-dial-react-file-manager', () => ({
   },
 }));
 
+vi.mock('../../PublishAccessRules/PublishAccessRules', () => ({
+  PublishAccessRules: (props: { folderName?: string }) => (
+    <section aria-label="Access rules">{props.folderName}</section>
+  ),
+}));
+
+const accessRules = {
+  rules: [],
+  onRulesChange: vi.fn(),
+  sourceOptions: ['roles'],
+};
+
 const roots: FolderDestinationRoot[] = [
   { key: 'personal', label: 'Personal', items: [] },
   {
     key: 'organization',
     label: 'Organization',
     items: [],
+    hasAccessRules: true,
   },
 ];
 
@@ -91,6 +107,68 @@ const lastPanelProps = (): PanelStubProps => {
 describe('StandaloneSaveToFolderPanel', () => {
   beforeEach(() => {
     panelProps.mockClear();
+  });
+
+  describe('access rules', () => {
+    const renderFooter = (destination?: {
+      rootKey: string;
+      path: string[];
+    }) => {
+      const { renderFolderViewFooter: buildFooter } = lastPanelProps();
+      if (!buildFooter) throw new Error('No folder view footer');
+      return render(<>{buildFooter(destination)}</>);
+    };
+
+    it('shows access rules under the tree for a folder of a root that takes them', async () => {
+      renderPanel({ accessRules });
+
+      renderFooter({ rootKey: 'organization', path: ['EPAM'] });
+
+      expect(
+        (await screen.findByRole('region', { name: 'Access rules' }))
+          .textContent,
+      ).toBe('EPAM');
+    });
+
+    it('names the root when its top level is the pending destination', async () => {
+      renderPanel({ accessRules });
+
+      renderFooter({ rootKey: 'organization', path: [] });
+
+      expect(
+        (await screen.findByRole('region', { name: 'Access rules' }))
+          .textContent,
+      ).toBe('Organization');
+    });
+
+    it('shows no rules for a root that takes none', () => {
+      renderPanel({ accessRules });
+
+      renderFooter({ rootKey: 'personal', path: ['Drafts'] });
+
+      expect(screen.queryByRole('region', { name: 'Access rules' })).toBeNull();
+    });
+
+    it('hides the access rules for a destination the host marks as taking none', () => {
+      const isHiddenFor = vi.fn(
+        (destination: { path: string[] }) => destination.path[0] === 'EPAM',
+      );
+      renderPanel({ accessRules: { ...accessRules, isHiddenFor } });
+
+      renderFooter({ rootKey: 'organization', path: ['EPAM'] });
+
+      expect(screen.queryByRole('region', { name: 'Access rules' })).toBeNull();
+      expect(isHiddenFor).toHaveBeenCalledWith({
+        rootKey: 'organization',
+        path: ['EPAM'],
+      });
+    });
+
+    it('gives the panel no folder view footer without access rules', () => {
+      renderPanel();
+
+      expect(lastPanelProps().renderFolderViewFooter).toBeUndefined();
+    });
   });
 
   it('names the dialog by its title and shows the resource title when there is no entity type', () => {
