@@ -425,6 +425,86 @@ re-renders on every host render.
 />
 ```
 
+### Group limits
+
+`groupLimits` (on `ConversationList` and `ConversationPanel`) caps how many
+chats a group shows, per group. A group over its cap closes with a Show more /
+Show less button that the list renders itself. The list owns the cut and the
+button; the host owns the state, the button text and the choice's persistence.
+
+```tsx
+import { FilterTab } from '@epam/ai-dial-chat-shared';
+import type { ConversationGroupLimit } from '@epam/ai-dial-conversation-panel';
+
+const [isLimited, setIsLimited] = useState(true);
+
+const groupLimits = useMemo<Partial<Record<FilterTab, ConversationGroupLimit>>>(
+  () => ({
+    [FilterTab.MyChats]: {
+      limit: 3,
+      isLimited,
+      onToggle: () => setIsLimited((value) => !value),
+    },
+  }),
+  [isLimited],
+);
+
+<ConversationPanel
+  conversations={conversations}
+  groupLimits={groupLimits}
+  labels={{
+    ...panelLabels,
+    showMoreLabel: 'Show more',
+    showLessLabel: 'Show less',
+  }}
+  {...panelProps}
+/>;
+```
+
+- **The limit.** `{ limit, isLimited, onToggle }` per group key (`Pinned`,
+  `MyChats`, `Shared` or `Organization`; `FilterTab.All` is a tab, not a
+  group). While `isLimited` the group shows its first `limit` chats and the
+  opened chat even when it sits further down, in its place in the order. A
+  chat just dropped into the group is kept the same way, until the user
+  activates a group button. A
+  fraction rounds down, and a `limit` that rounds to less than 1, or `NaN`,
+  leaves the group unlimited. A group within its limit renders no button. A
+  limit covers a group's chats only: pinned project trees are not cut.
+- **Search.** A typed search ignores every limit and renders no button, so it
+  finds hidden chats too; clearing it brings the limit back. The panel's own
+  search field drives this, so the host does not need to know the query.
+- **The button.** It renders for a group over its limit, whether `isLimited` is
+  `true` or the host lifted it (`false`, so the user can Show less), and only
+  while the group is expanded. While `isLimited` it also needs something to
+  reveal: when the open chat is the only one past the limit nothing is hidden,
+  so there is no button until it changes. Activating it calls the limit's
+  `onToggle`; the host flips `isLimited` and decides whether to persist it. Its
+  text is `labels.showMoreLabel` (default `'Show more'`) while the group is cut
+  and `labels.showLessLabel` (default `'Show less'`) while it is whole. It has
+  `aria-expanded` and an `aria-controls` that points at the list.
+- **Fade.** While the group is cut, the last chat above the button fades into
+  the panel background, hinting that more follows. To show three chats in full
+  and a faded fourth, set `limit` to 4. The fade blends into `--cp-fade-bg`
+  (`colors.fadeBackground`), which falls back to `--bg-layer-raised`.
+  `ConversationPanel` fills it from `colors.background`; set
+  `fadeBackground` on a bare `ConversationList` to the surface behind it. The
+  open chat and a just-dropped chat are never faded, so their titles stay
+  readable; the fade over any other last chat is a decorative hint. The label takes `--cp-text-secondary`, as the group headings
+  do, in every state.
+- **Layout.** The button sits in a list item as tall as a chat row — 32px of
+  content under a 4px gap (2px in the `Indicator` variant).
+- **Focus.** Toggling the limit moves the button's row (Show more pushes it
+  below the revealed chats, Show less pulls it up), so the focused button is
+  remounted. When the toggle is activated from the keyboard or by assistive
+  technology (a click with no `detail`), the list scrolls to the group's button
+  and focuses it again, so focus stays put and the new `aria-expanded` is
+  announced. The list waits for the host to flip `isLimited`, however late
+  (a transition, an async write), and drops the request on the next pointer
+  interaction. A pointer click leaves the scroll position and focus alone.
+- **Stability.** The panel and the list are memoized: pass a referentially
+  stable `groupLimits`. The button row is not a conversation: it never appears
+  in `onVisibleConversationIdsChange`, and it is not a drag-and-drop target.
+
 ### Corner radii
 
 The panel's controls take their corner radius from CSS custom properties, so a
@@ -602,6 +682,7 @@ import type {
   FilterLabels,
   PinnedProjectGroup,
   PinnedProjects,
+  ConversationGroupLimit,
 } from '@epam/ai-dial-conversation-panel';
 ```
 
@@ -609,6 +690,8 @@ import type {
 `hasMore`, `isExpanded?`) and `PinnedProjects` (`projects`, `onSelectProject`,
 `onSelectConversation`, `onSeeAll`, `onToggleProject?`, `getActions?`, `onActionMenuOpen?`,
 `activeProjectId?`, `conversationRowVariant?`) are described under [Pinned projects](#pinned-projects).
+`ConversationGroupLimit` (`limit`, `isLimited`, `onToggle`) is described under
+[Group limits](#group-limits).
 
 ### ConversationItem
 

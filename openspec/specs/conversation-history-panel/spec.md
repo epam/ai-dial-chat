@@ -1293,3 +1293,139 @@ The change adds no feature gate, no telemetry and no cache. Memoisation: a host 
 
 - **WHEN** `pinnedProjects.onToggleProject` is omitted
 - **THEN** no chevron renders and every project shows its chats
+
+### Requirement: A host can limit how many chats a group shows
+
+`ConversationList` and `ConversationPanel` SHALL accept an optional prop `groupLimits?: Partial<Record<FilterTab, ConversationGroupLimit>>`, keyed by group (`Pinned`, `MyChats`, `Shared`, `Organization`; `FilterTab.All` is a tab, not a group). `@epam/ai-dial-conversation-panel` SHALL export the type:
+
+```ts
+/** Limits how many chats of one group the list shows. */
+interface ConversationGroupLimit {
+  /** Most chats the group shows while `isLimited`. */
+  limit: number;
+  /** Whether the limit applies now. When `false` the group shows every chat and keeps its button. */
+  isLimited: boolean;
+  /** Called when the user activates the group's Show more / Show less button; the host flips `isLimited`. */
+  onToggle: () => void;
+}
+```
+
+The list labels SHALL gain `showMoreLabel` (default `'Show more'`) and `showLessLabel` (default `'Show less'`), the text of the group's button.
+
+The library SHALL own the cut and the button, and the host SHALL own the state, the button text and the choice's persistence. The library SHALL NOT read or write storage. When `groupLimits` is absent the list SHALL render exactly as it did without it. `ConversationPanel` and `ConversationList` are memoized, so a host SHALL pass a referentially stable `groupLimits`.
+
+#### Scenario: The type is importable
+
+- **WHEN** a host imports `ConversationGroupLimit` from `@epam/ai-dial-conversation-panel`
+- **THEN** TypeScript resolves it
+
+#### Scenario: Absent limits change nothing
+
+- **WHEN** `groupLimits` is not passed
+- **THEN** every group renders every chat and no Show more / Show less button renders
+
+### Requirement: A limited group shows its first chats and the open chat
+
+While a group's `isLimited` is `true`, the list SHALL show the first `limit` chats of the group, in order, and the open chat (`activeConversationId`) wherever it sits in the group, in its place in the order. A chat the user just dropped into the group SHALL be kept the same way, so a drop that lands past the limit does not make the chat vanish; it keeps its place until the user activates a group button. A fractional `limit` SHALL round down. A `limit` that rounds to less than 1, or `NaN`, SHALL leave the group unlimited. A group that holds no more chats than its limit SHALL render no button. A limit SHALL cover a group's chats only: pinned project trees are not cut.
+
+While `isLimited` is `false`, the group SHALL show every chat and keep its button, so the user can limit it again.
+
+#### Scenario: A limited group shows only its first chats
+
+- **WHEN** "My chats" holds six chats, its limit is 3 and `isLimited` is `true`
+- **THEN** the first three chats render, followed by a Show more button, and the other three do not render
+
+#### Scenario: The open chat stays visible past the limit
+
+- **WHEN** the same group is limited and the open chat is the fifth
+- **THEN** the first three chats and the fifth render, in order
+
+#### Scenario: A dropped chat stays visible past the limit
+
+- **WHEN** the user drops a chat after the last visible chat of a limited group and the host reorders the group so the chat sits past the limit
+- **THEN** the chat renders in its place after the visible chats, until the user activates the group's button
+
+#### Scenario: The open chat is the only chat past the limit
+
+- **WHEN** a limited group holds four chats, its limit is 3 and the open chat is the fourth
+- **THEN** all four chats render and no button renders, because nothing is hidden
+
+#### Scenario: Lifting the limit shows every chat
+
+- **WHEN** the host sets `isLimited` to `false` for the six-chat group
+- **THEN** all six chats render, followed by a Show less button
+
+#### Scenario: An invalid limit leaves the group unlimited
+
+- **WHEN** `limit` is `0.5`, `-1` or `NaN`
+- **THEN** every chat of the group renders and no button renders
+
+#### Scenario: Pinned project trees are not cut
+
+- **WHEN** the Pinned group is limited and holds project trees
+- **THEN** every project tree renders in full and the limit applies to the group's own chats only
+
+### Requirement: A search ignores the group limits
+
+While the search query is not empty, the list SHALL ignore every limit, render every chat that matches and render no button, so a hidden chat can still be found. Clearing the query SHALL bring the limits back. The panel's own search field SHALL drive this, so the host does not need to know the query.
+
+#### Scenario: A search finds a hidden chat
+
+- **WHEN** a limited group hides a chat titled "Billing" and the user types "Billing"
+- **THEN** the chat renders and the group renders no button
+
+#### Scenario: Clearing the search restores the limit
+
+- **WHEN** the user clears the search field
+- **THEN** the group shows its first `limit` chats and its button again
+
+### Requirement: A group over its limit closes with a Show more / Show less button
+
+The list SHALL render a button as the last row of a group over its limit, whether `isLimited` is `true` or the host lifted it, and only while the group is expanded. While `isLimited` is `true` the group SHALL also hide at least one chat; when no chat is hidden there SHALL be no button. The button text SHALL be `labels.showMoreLabel` while the group is cut and `labels.showLessLabel` while it shows every chat. Activating the button SHALL call the group's `onToggle`. The button SHALL carry `aria-expanded` (`true` while the group shows every chat) and an `aria-controls` that points at the list.
+
+The button SHALL render in a list item with the same height and gap as a chat row of the same row variant: 36px for `ConversationRowVariant.Avatar` and 34px for `ConversationRowVariant.Indicator`. Its label SHALL take the secondary text colour of the group headings in every state, including hover and press.
+
+While the group is cut, the last chat above the button SHALL fade into the panel background, hinting that more follows. The fade colour SHALL be `--cp-fade-bg`, set from `ConversationListColors.fadeBackground` (`ConversationPanel` fills it from `colors.background`) and falling back to `--bg-layer-raised`, the surface `SidebarPanel` paints. The fade SHALL NOT take clicks. The fade SHALL NOT cover the open chat or a just-dropped chat: when the last chat above the button is one the list keeps in view, there is no fade, so its title keeps full contrast. The fade over any other last chat is a decorative hint and a recorded exception to the AAA text-contrast target for that one row.
+
+#### Scenario: The button closes a cut group
+
+- **WHEN** a six-chat group is limited to 3
+- **THEN** a "Show more" button renders right after the third chat, with `aria-expanded="false"`
+
+#### Scenario: The label comes from the labels
+
+- **WHEN** `labels.showMoreLabel` is `'More chats'`
+- **THEN** the button reads "More chats" while the group is cut
+
+#### Scenario: Activating the button asks the host to toggle
+
+- **WHEN** the user activates the button
+- **THEN** the group's `onToggle` is called once
+
+#### Scenario: A collapsed group renders no button
+
+- **WHEN** the user collapses a limited group
+- **THEN** neither its chats nor its button render
+
+### Requirement: The button row is not a conversation
+
+The button row SHALL NOT appear in `onVisibleConversationIdsChange` and SHALL NOT be a drag-and-drop target.
+
+#### Scenario: The button row is not reported as visible
+
+- **WHEN** the button row scrolls into view
+- **THEN** `onVisibleConversationIdsChange` reports no id for it
+
+### Requirement: Toggling the group button from the keyboard keeps focus
+
+Toggling the limit rebuilds the rows and moves the button's row, so the focused button is remounted. When the button is activated with no pointer (a click whose `detail` is `0`, as from the keyboard or assistive technology), the list SHALL scroll to that group's button and focus it, so focus stays put and the new `aria-expanded` is announced. A pointer click SHALL leave the scroll position and the focus alone. The list SHALL wait for the group's button row to report the flipped `isLimited` before it moves focus, however late the host's state change renders (a transition, an async write), and SHALL drop the pending focus on the next pointer interaction with the list.
+
+#### Scenario: Enter on the button keeps focus on it
+
+- **WHEN** the user presses Enter on the focused button and the host toggles the limit
+- **THEN** focus is on the button of the same group after the rows rebuild
+
+#### Scenario: A pointer click does not move focus
+
+- **WHEN** the user clicks the button with the mouse and the host toggles the limit
+- **THEN** the list does not scroll to the button and does not move focus
