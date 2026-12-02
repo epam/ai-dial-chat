@@ -18,8 +18,9 @@ export enum UsageI18nKeys {
   ResetsAtLabel = 'usage.resetsAtLabel',
   ResetsAtAriaLabel = 'usage.resetsAtAriaLabel',
   FullLoadError = 'usage.fullLoadError',
-  Loading = 'usage.loading',
   Loaded = 'usage.loaded',
+  LoadingCostLimits = 'usage.loadingCostLimits',
+  LoadingModelLimits = 'usage.loadingModelLimits',
   ModelLimitsHeading = 'usage.modelLimitsHeading',
   ModelLimitsEmptyState = 'usage.modelLimitsEmptyState',
   SpentLabel = 'usage.spentLabel',
@@ -43,4 +44,5 @@ export enum UsageI18nKeys {
   BudgetsEnforceEmpty = 'usage.budgets.enforceEmpty',
   BudgetsAllModels = 'usage.budgets.allModels',
   BudgetsCoveredModels = 'usage.budgets.coveredModels',
+  BudgetsLoading = 'usage.budgets.loading',
 }

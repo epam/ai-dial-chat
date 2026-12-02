@@ -3,14 +3,30 @@ import {
   Notification,
   NotificationType,
   NotificationVariant,
+  SKELETON_BAR_CLASS_NAME,
+  SKELETON_BAR_HEIGHT,
+  SKELETON_BAR_WIDTHS,
+  Skeleton,
+  SkeletonShimmer,
+  SkeletonTone,
+  SkeletonVariant,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { FC, useId } from 'react';
+import {
+  DEFAULT_BUDGETS_LOADING_LABEL,
+  SKELETON_CARD_COUNT,
+} from '../../constants/loading-labels';
 import { USAGE_DASHBOARD_CLASS } from '../../constants/public-class-names';
 import {
   SpendingBudgetData,
   SpendingBudgetsSectionProps,
 } from '../../models/spending-budgets-props';
 import { UsageLimitCardGroup } from '../UsageLimitCardGroup/UsageLimitCardGroup';
+import {
+  UsageLimitCardSkeleton,
+  UsageSkeletonLine,
+} from '../UsageLimitCardSkeleton/UsageLimitCardSkeleton';
 import styles from './SpendingBudgetsSection.module.scss';
 
 interface BudgetGroupProps {
@@ -69,8 +85,16 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
   labels,
   cardLabels,
   styles: stylesProp,
+  isLoading = false,
 }) => {
   const headingId = useId();
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading);
   const { colors, typography, cards: cardStyles } = stylesProp ?? {};
   const {
     headingClassName = 'dial-h3-text',
@@ -79,7 +103,7 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
     coverageClassName = 'dial-small-text',
   } = typography ?? {};
 
-  if (budgets.length === 0 && labels.emptyStateLabel == null) {
+  if (showContent && budgets.length === 0 && labels.emptyStateLabel == null) {
     return null;
   }
 
@@ -126,27 +150,72 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
           role="note"
         />
       )}
-      {budgets.length === 0 ? (
-        <p
+      {showPlaceholder && (
+        /* One placeholder budget, laid out like `BudgetGroup`. The equal
+           negative margin and padding leave room for the cards' shadow inside
+           the clipping shimmer without changing the layout. */
+        <SkeletonShimmer
+          label={
+            showSkeleton
+              ? (labels.loadingLabel ?? DEFAULT_BUDGETS_LOADING_LABEL)
+              : undefined
+          }
           className={mergeClasses(
-            'm-0',
-            descriptionClassName,
-            styles.description,
+            '-m-3 flex flex-col gap-3 p-3',
+            placeholderClassName,
           )}
         >
-          {labels.emptyStateLabel}
-        </p>
-      ) : (
-        budgets.map((budget) => (
-          <BudgetGroup
-            key={budget.id}
-            budget={budget}
-            titleClassName={titleClassName}
-            coverageClassName={coverageClassName}
-            cardLabels={cardLabels}
-            cardStyles={cardStyles}
+          <div className="flex flex-col gap-0.5">
+            <UsageSkeletonLine className={titleClassName}>
+              <Skeleton
+                variant={SkeletonVariant.Text}
+                width={SKELETON_BAR_WIDTHS[0]}
+                height={SKELETON_BAR_HEIGHT}
+                tone={SkeletonTone.Sunken}
+                className={SKELETON_BAR_CLASS_NAME}
+              />
+            </UsageSkeletonLine>
+            <UsageSkeletonLine className={coverageClassName}>
+              <Skeleton
+                variant={SkeletonVariant.Text}
+                width={SKELETON_BAR_WIDTHS[1]}
+                height={SKELETON_BAR_HEIGHT}
+                tone={SkeletonTone.Base}
+                className={SKELETON_BAR_CLASS_NAME}
+              />
+            </UsageSkeletonLine>
+          </div>
+          <UsageLimitCardSkeleton
+            count={SKELETON_CARD_COUNT}
+            styles={cardStyles}
           />
-        ))
+        </SkeletonShimmer>
+      )}
+      {showContent && (
+        <div className={mergeClasses('flex flex-col gap-4', contentClassName)}>
+          {budgets.length === 0 ? (
+            <p
+              className={mergeClasses(
+                'm-0',
+                descriptionClassName,
+                styles.description,
+              )}
+            >
+              {labels.emptyStateLabel}
+            </p>
+          ) : (
+            budgets.map((budget) => (
+              <BudgetGroup
+                key={budget.id}
+                budget={budget}
+                titleClassName={titleClassName}
+                coverageClassName={coverageClassName}
+                cardLabels={cardLabels}
+                cardStyles={cardStyles}
+              />
+            ))
+          )}
+        </div>
       )}
     </section>
   );

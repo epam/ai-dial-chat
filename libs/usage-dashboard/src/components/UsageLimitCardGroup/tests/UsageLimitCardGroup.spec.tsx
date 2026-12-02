@@ -1,5 +1,13 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+  getSkeletonRevealClassName,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import { USAGE_DASHBOARD_CLASS } from '../../../constants/public-class-names';
 import {
   UsageLimitCardData,
@@ -141,5 +149,108 @@ describe('UsageLimitCardGroup — public class names', () => {
         USAGE_DASHBOARD_CLASS.cardGroup,
       ),
     ).toBeTruthy();
+  });
+});
+
+describe('UsageLimitCardGroup — loading skeleton', () => {
+  const LOADING_LABEL = 'Loading usage cards';
+  const loadingLabels = { ...labels, loadingLabel: LOADING_LABEL };
+  const queryFirstCard = () => screen.queryByText('Today');
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('holds the loaded cards behind the skeleton until it has met its minimum time', () => {
+    vi.useFakeTimers();
+    let rerenderGroup: (ui: React.ReactElement) => void = () => undefined;
+
+    expectDrawnSkeletonLifecycle({
+      renderLoading: () => {
+        rerenderGroup = render(
+          <UsageLimitCardGroup cards={[]} labels={loadingLabels} isLoading />,
+        ).rerender;
+      },
+      settle: () =>
+        rerenderGroup(
+          <UsageLimitCardGroup
+            cards={[daily, weekly, monthly]}
+            labels={loadingLabels}
+          />,
+        ),
+      loadingLabel: LOADING_LABEL,
+      querySettled: queryFirstCard,
+    });
+  });
+
+  it('renders nothing once a load with no cards has met its minimum time', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <UsageLimitCardGroup cards={[]} labels={loadingLabels} isLoading />,
+    );
+    advancePastSkeletonDelay();
+    rerender(<UsageLimitCardGroup cards={[]} labels={loadingLabels} />);
+
+    expect(screen.getByText(LOADING_LABEL)).toBeTruthy();
+
+    advancePastSkeletonMinDuration();
+
+    expect(screen.queryByText(LOADING_LABEL)).toBeNull();
+    expect(screen.queryAllByRole('group')).toHaveLength(0);
+  });
+
+  it('announces nothing for a load that ends within the show delay', () => {
+    vi.useFakeTimers();
+    let rerenderGroup: (ui: React.ReactElement) => void = () => undefined;
+
+    expectFastLoadWithoutSkeleton({
+      renderLoading: () => {
+        rerenderGroup = render(
+          <UsageLimitCardGroup cards={[]} labels={loadingLabels} isLoading />,
+        ).rerender;
+      },
+      settle: () =>
+        rerenderGroup(
+          <UsageLimitCardGroup cards={[daily]} labels={loadingLabels} />,
+        ),
+      loadingLabel: LOADING_LABEL,
+      querySettled: queryFirstCard,
+    });
+  });
+
+  it('announces the English default label when the host passes none', () => {
+    vi.useFakeTimers();
+    let rerenderGroup: (ui: React.ReactElement) => void = () => undefined;
+
+    expectDrawnSkeletonLifecycle({
+      renderLoading: () => {
+        rerenderGroup = render(
+          <UsageLimitCardGroup cards={[]} labels={labels} isLoading />,
+        ).rerender;
+      },
+      settle: () =>
+        rerenderGroup(<UsageLimitCardGroup cards={[daily]} labels={labels} />),
+      loadingLabel: 'Loading cost limits',
+      querySettled: queryFirstCard,
+    });
+  });
+
+  it('fades the card grid in once after the skeleton', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <UsageLimitCardGroup cards={[]} labels={loadingLabels} isLoading />,
+    );
+    advancePastSkeletonDelay();
+    rerender(<UsageLimitCardGroup cards={[daily]} labels={loadingLabels} />);
+    advancePastSkeletonMinDuration();
+
+    const revealClassName = getSkeletonRevealClassName();
+    expect(revealClassName).toBeTruthy();
+    expect(
+      closestWithClass(
+        screen.getByText('Today'),
+        USAGE_DASHBOARD_CLASS.cardGroup,
+      )?.className,
+    ).toContain(revealClassName);
   });
 });
