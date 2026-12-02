@@ -1,0 +1,4 @@
+.rail {
+  /* Sets the background variable SettingsPanel reads for its root. */
+  --sp-bg: var(--sd-rail-bg, var(--bg-layer-base, #f5f7fa));
+}

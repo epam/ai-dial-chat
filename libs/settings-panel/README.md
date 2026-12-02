@@ -2,7 +2,7 @@
 
 ## Overview
 
-Provides two presentational, host-agnostic surfaces for a chat application's Settings area:
+Provides presentational, host-agnostic surfaces for a chat application's Settings area:
 
 - `SettingsPanel`, a vertical navigation panel: an optional 64px section header followed by
   icon + label rows, with the active row highlighted. The panel uses the raised background token;
@@ -18,7 +18,11 @@ Provides two presentational, host-agnostic surfaces for a chat application's Set
   service. Each row renders an initials avatar with an optional corner warning badge, the service
   name, the service description, and a host-supplied trailing action or limited-access badge. All user-visible
   strings, the warning flag, and the action arrive via props — the host owns `t()`, service state, and the
-  login/logout wiring.
+  login/logout wiring. While the host loads, the table shows a row skeleton.
+- `ExtensionServiceAction`, the row's Log in / Log out button.
+- `SettingsDialog`, the Settings dialog layout (a `SettingsPanel` rail beside the active section in
+  a kit `Popup`), and `SettingsFieldGroup`, a titled 400px column of fields. The host supplies the
+  buttons, the active section, its content and any draft/Save policy.
 
 ## Installation
 
@@ -102,12 +106,105 @@ and the desktop column grid) and one row per `rows` entry. The header row is hid
 `desktop:` breakpoint, where the rows stack. `action` is the trailing cell's content and is owned
 entirely by the host — an empty `null` renders an empty cell with no layout shift.
 
+While the host is still resolving the services, pass `isLoading`. The table and its header row
+stay; the row group shows `skeletonRowCount` placeholder rows (default `1`: avatar circle, name
+bar, two description bars, empty action cell) under one kit `SkeletonShimmer` timed by
+`useSkeletonTiming`, so a fast load draws nothing. Once the skeleton is drawn its status region
+announces `labels.loadingLabel` (default `'Loading extensions'`). `rows` render again when loading
+ends. Do not render a separate spinner for the same load.
+
+```tsx
+<ExtensionsSection
+  rows={rows}
+  isLoading={isChecking}
+  labels={{ ...labels, loadingLabel: 'Loading extensions' }}
+/>
+```
+
 Pass `styles={{ colors, typography }}` to override the container background, column-header,
 name, description, and warning-badge colors (as CSS custom properties) and the column-header,
 name, description, and limited-access tooltip (`tooltipTitleClassName`,
 `tooltipDescriptionClassName`) and avatar-initials (`avatarInitialsClassName`) typography classes. `descriptionColor` and `descriptionClassName`
 apply to both the service description and the visible limited-access explanation. Without
 a color override, the explanation uses `--text-primary` with a `#161b2d` fallback.
+
+### ExtensionServiceAction
+
+```tsx
+import {
+  ExtensionServiceAction,
+  ExtensionServiceActionKind,
+} from '@epam/ai-dial-settings-panel';
+
+<ExtensionServiceAction
+  kind={ExtensionServiceActionKind.LogIn}
+  labels={{ logIn: 'Log in', loggingIn: 'Logging in…', logOut: 'Log out' }}
+  isLoggingIn={isLoggingIn}
+  onLogIn={logIn}
+  onLogOut={openLogoutDialog}
+/>;
+```
+
+The trailing Log in / Log out button of a service row; pass it as `ExtensionServiceItem.action`.
+`LogOut` renders the kit `Button` as danger outlined with `IconLogout`; `LogIn` renders it neutral
+with `IconLogin`, disabled and labelled `labels.loggingIn` while `isLoggingIn`; `None` renders
+nothing. Each label falls back to its English default (`'Log in'`, `'Logging in…'`, `'Log out'`).
+The component holds no login state and only calls the host's callbacks. `chat-hooks`'
+`resolveExtensionServiceRow` returns the `kind` from the offline-credentials gate.
+
+### SettingsDialog and SettingsFieldGroup
+
+```tsx
+import { ButtonVariant, Select } from '@epam/ai-dial-ui-kit';
+import {
+  SETTINGS_SELECT_LIST_CLASS_NAME,
+  SettingsDialog,
+  SettingsFieldGroup,
+} from '@epam/ai-dial-settings-panel';
+
+<SettingsDialog
+  title="Settings"
+  items={items}
+  activeId={activeId}
+  onSelect={setActiveId}
+  mainButtons={[
+    { label: 'Close', variant: ButtonVariant.Primary, onClick: onClose },
+  ]}
+  isDismissBlocked={isLoggingOut}
+  onClose={onClose}
+>
+  {activeId === 'preferences' ? (
+    <SettingsFieldGroup title="General">
+      <Select
+        labelProps={{ label: 'Theme' }}
+        options={themeOptions}
+        value={theme}
+        onChange={(next) => setTheme(next as string)}
+        listClassName={SETTINGS_SELECT_LIST_CLASS_NAME}
+      />
+    </SettingsFieldGroup>
+  ) : (
+    <ExtensionsTab />
+  )}
+</SettingsDialog>;
+```
+
+`SettingsDialog` opens a kit `Popup` (`PopupSize.Lg`, 1200 × 840px capped to the viewport) named
+by `title`. The `SettingsPanel` rail sits at 240px beside the section on desktop and above it on a
+phone, where it is hidden when `items` has fewer than two entries. While `isDismissBlocked` is
+true the header close control is hidden, and Escape and outside clicks do not call `onClose`.
+`labels.closeAriaLabel` names the close control (the kit default is `'Close dialog'`);
+`colors.railBackground` overrides the rail background (fallback `--bg-layer-base`) and
+`className` the dialog size.
+
+`SettingsFieldGroup` renders an `<h3>` (`titleClassName`, default `'dial-small-semi-text'`;
+`colors.titleColor`, fallback `--text-primary`) over a 400px, `max-w-full` column with a 20px gap.
+Pass `SETTINGS_SELECT_LIST_CLASS_NAME` as kit `Select`'s `listClassName` there, so the open list
+keeps a visible edge until the kit's overlay draws its own border.
+
+## Enums
+
+- `ExtensionServiceActionKind` — `None` (`'none'`), `LogIn` (`'log-in'`), `LogOut` (`'log-out'`)
 
 ## Types
 
@@ -117,9 +214,20 @@ a color override, the explanation uses `--text-primary` with a `#161b2d` fallbac
 - `SettingsPanelColors` — `{ background? }`
 - `SettingsPanelTypography` — `{ sectionLabelClassName? }`
 - `ExtensionServiceItem` — `{ id, displayName, avatarColor?, description, isWarningVisible, limitedAccessLabel?, limitedAccessTooltipTitle?, limitedAccessTooltipDescription?, action }` — `avatarColor` is an `AVATAR_PALETTE` entry (`@epam/ai-dial-ui-kit`) pinned by the host; omitted keeps the name-derived colour — while `limitedAccessLabel` is set the row renders the red limited-access `Badge` with a two-line hover tooltip (bold `limitedAccessTooltipTitle`, normal `limitedAccessTooltipDescription`) instead of the `action`; `limitedAccessTooltipDescription` also remains visible below the badge at every breakpoint, wrapping within the action cell so keyboard and touch users can read it without hovering. The `Badge` references this visible explanation through `aria-describedby` for screen readers
-- `ExtensionsLabels` — `{ tableAriaLabel, nameColumnLabel, descriptionColumnLabel, actionsColumnLabel }`
-- `ExtensionsSectionProps` — `{ rows, labels, styles? }`
+- `ExtensionsLabels` — `{ tableAriaLabel, nameColumnLabel, descriptionColumnLabel, actionsColumnLabel, loadingLabel? }`
+- `ExtensionsSectionProps` — `{ rows, labels, styles?, isLoading?, skeletonRowCount? }`
 - `ExtensionsStyles` — `{ colors?, typography? }`
+- `ExtensionServiceActionProps` — `{ kind, labels?, isLoggingIn?, isDisabled?, onLogIn?, onLogOut?, className? }`
+- `ExtensionServiceActionLabels` — `{ logIn?, loggingIn?, logOut? }`
+- `SettingsDialogProps` — `{ title, items, activeId, onSelect, mainButtons?, onClose, isDismissBlocked?, labels?, colors?, className?, children }`
+- `SettingsDialogLabels` — `{ closeAriaLabel? }`
+- `SettingsDialogColors` — `{ railBackground? }`
+- `SettingsFieldGroupProps` — `{ title, children, titleClassName?, colors? }`
+- `SettingsFieldGroupColors` — `{ titleColor? }`
+
+## Constants
+
+- `SETTINGS_SELECT_LIST_CLASS_NAME` — `'border border-tertiary'`, the `listClassName` for kit `Select` inside `SettingsFieldGroup`
 - `ExtensionsColors` — `{ containerBackground?, columnHeaderColor?, rowDividerColor?, nameColor?, descriptionColor?, warningBadgeColor? }`
 - `ExtensionsTypography` — `{ columnHeaderClassName?, nameClassName?, descriptionClassName?, tooltipTitleClassName?, tooltipDescriptionClassName?, avatarInitialsClassName? }`
 

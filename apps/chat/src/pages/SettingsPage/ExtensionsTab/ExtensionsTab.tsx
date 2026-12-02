@@ -1,8 +1,10 @@
 import {
   OfflineCredentialsGateStatus,
   OfflineCredentialsLogoutOutcomeType,
+  resolveExtensionServiceRow,
 } from '@epam/ai-dial-chat-hooks';
 import {
+  ExtensionServiceAction,
   ExtensionsSection,
   type ExtensionServiceItem,
 } from '@epam/ai-dial-settings-panel';
@@ -15,22 +17,13 @@ import {
   ConfirmationPopup,
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
-  Spinner,
   LiveRegion,
   LiveRegionElement,
 } from '@epam/ai-dial-ui-kit';
-import { IconLogin, IconLogout } from '@tabler/icons-react';
-import {
-  memo,
-  useCallback,
-  useEffect,
-  useState,
-  type FC,
-  type ReactNode,
-} from 'react';
+import { IconLogout } from '@tabler/icons-react';
+import { memo, useCallback, useEffect, useState, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  BasicI18nKeys,
   ButtonsI18nKeys,
   ExtensionsI18nKeys,
   ScheduledTasksI18nKeys,
@@ -42,7 +35,6 @@ import {
   getOfflineCredentialsLogoutAnnouncementKey,
   OFFLINE_CREDENTIALS_LOGIN_ANNOUNCEMENT_KEYS,
 } from '../../../utils/offline-credentials-announcements';
-import { isSchedulerConsentMissing } from '../../../utils/scheduler-consent';
 
 const ExtensionsTab: FC = () => {
   const { t } = useTranslation();
@@ -106,75 +98,18 @@ const ExtensionsTab: FC = () => {
   }, [isLoggingOut, logOut, t]);
 
   /*
-   * Aria-table semantics: an empty action cell is legitimate (the state is
-   * not yet resolved), so the cell always renders and only its content
-   * switches — no layout shift between states.
+   * Row visibility, the warning glyph, limited access and the action kind
+   * come from the shared resolver; consent is evaluated before the login
+   * state there. The action cell always renders and only its content
+   * switches, so nothing shifts between states.
    */
-  const resolveAction = (): ReactNode => {
-    if (
-      status === OfflineCredentialsGateStatus.Checking ||
-      status === OfflineCredentialsGateStatus.Unavailable ||
-      status === OfflineCredentialsGateStatus.Error
-    ) {
-      return null;
-    }
-    if (connected) {
-      return (
-        /* Danger outlined per the design reference: a destructive action
-           (revoke the stored grant) that should not read as the tab's primary
-           control. */
-        <Button
-          label={t(ButtonsI18nKeys.LogOut)}
-          variant={ButtonVariant.Danger}
-          appearance={ButtonAppearance.Outlined}
-          iconBefore={
-            <IconLogout
-              size={DIAL_ICON_SIZE.SM}
-              aria-hidden
-              stroke={DIAL_KIT_ICON_STROKE}
-            />
-          }
-          onClick={handleLogoutClick}
-        />
-      );
-    }
-    if (connect != null) {
-      return (
-        <Button
-          variant={ButtonVariant.Neutral}
-          label={
-            isLoggingIn
-              ? t(ScheduledTasksI18nKeys.OfflineCredentialsBannerLoggingInLabel)
-              : t(ButtonsI18nKeys.LogIn)
-          }
-          iconBefore={
-            <IconLogin
-              size={DIAL_ICON_SIZE.SM}
-              aria-hidden
-              stroke={DIAL_KIT_ICON_STROKE}
-            />
-          }
-          disabled={isLoggingIn}
-          onClick={logIn}
-        />
-      );
-    }
-    return null;
-  };
-
-  /*
-   * Consent is evaluated before the login state: with the scheduler
-   * service consent missing, neither logging in nor logging out can restore
-   * it, so the red limited-access badge replaces the action regardless of
-   * the connection state, and the avatar's warning glyph renders without a
-   * tooltip (its state is carried by the badge's own text). `unknown` (a
-   * failed consent read) fails open — the login-state branch decides.
-   */
-  const isLimitedAccess = isSchedulerConsentMissing(schedulerServiceConsent);
-
-  const isServiceRowVisible =
-    status === OfflineCredentialsGateStatus.Hidden ||
-    status === OfflineCredentialsGateStatus.Available;
+  const { isRowVisible, isLimitedAccess, isWarningVisible, action } =
+    resolveExtensionServiceRow({
+      status,
+      connected,
+      canConnect: connect != null,
+      schedulerServiceConsent,
+    });
 
   /* The row is the fixed Dial native service — its name is the localized
    * default, never derived from the OAuth client id Core happens to report
@@ -184,7 +119,7 @@ const ExtensionsTab: FC = () => {
   /* The presentational table shell (header row, column grid, dividers) is
    * `ExtensionsSection` from `@epam/ai-dial-settings-panel`; this tab owns
    * only the state that decides which row and which action render. */
-  const serviceRows: ExtensionServiceItem[] = isServiceRowVisible
+  const serviceRows: ExtensionServiceItem[] = isRowVisible
     ? [
         {
           id: 'dial-native',
@@ -193,9 +128,7 @@ const ExtensionsTab: FC = () => {
            * keeps one colour regardless of the localized display name. */
           avatarColor: AVATAR_PALETTE[AvatarColor.Violet1],
           description: t(ExtensionsI18nKeys.ServiceDescription),
-          isWarningVisible:
-            isLimitedAccess ||
-            status === OfflineCredentialsGateStatus.Available,
+          isWarningVisible,
           limitedAccessLabel: isLimitedAccess
             ? t(ExtensionsI18nKeys.ServiceLimitedAccessLabel)
             : undefined,
@@ -206,8 +139,22 @@ const ExtensionsTab: FC = () => {
             ? t(ExtensionsI18nKeys.ServiceLimitedAccessTooltipDescription)
             : undefined,
           /* While the consent is missing the row renders the red
-           * limited-access badge instead of any Log in/Log out action. */
-          action: isLimitedAccess ? null : resolveAction(),
+           * limited-access badge and the resolver reports no action. */
+          action: (
+            <ExtensionServiceAction
+              kind={action}
+              labels={{
+                logIn: t(ButtonsI18nKeys.LogIn),
+                loggingIn: t(
+                  ScheduledTasksI18nKeys.OfflineCredentialsBannerLoggingInLabel,
+                ),
+                logOut: t(ButtonsI18nKeys.LogOut),
+              }}
+              isLoggingIn={isLoggingIn}
+              onLogIn={logIn}
+              onLogOut={handleLogoutClick}
+            />
+          ),
         },
       ]
     : [];
@@ -223,21 +170,19 @@ const ExtensionsTab: FC = () => {
         </p>
       </div>
       <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-8 py-4">
-        {status === OfflineCredentialsGateStatus.Checking ? (
-          <Spinner fullWidth={false} ariaLabel={t(BasicI18nKeys.Loading)} />
-        ) : (
-          <ExtensionsSection
-            rows={serviceRows}
-            labels={{
-              tableAriaLabel: t(SettingsI18nKeys.Extensions),
-              nameColumnLabel: t(ExtensionsI18nKeys.NameColumnLabel),
-              descriptionColumnLabel: t(
-                ExtensionsI18nKeys.DescriptionColumnLabel,
-              ),
-              actionsColumnLabel: t(ExtensionsI18nKeys.ActionsColumnLabel),
-            }}
-          />
-        )}
+        <ExtensionsSection
+          rows={serviceRows}
+          isLoading={status === OfflineCredentialsGateStatus.Checking}
+          labels={{
+            tableAriaLabel: t(SettingsI18nKeys.Extensions),
+            nameColumnLabel: t(ExtensionsI18nKeys.NameColumnLabel),
+            descriptionColumnLabel: t(
+              ExtensionsI18nKeys.DescriptionColumnLabel,
+            ),
+            actionsColumnLabel: t(ExtensionsI18nKeys.ActionsColumnLabel),
+            loadingLabel: t(ExtensionsI18nKeys.Loading),
+          }}
+        />
       </div>
 
       {/*

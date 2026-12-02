@@ -19,6 +19,7 @@ export type {
   EditMessageInputProps,
 } from './models/ConversationInput';
 export { ActionRowLayout, SendOnEnter } from './models/Input';
+export { getSendModifierLabel, parseSendOnEnter } from './utils/send-on-enter';
 export {
   useComposerSeed,
   useComposerSeedSource,

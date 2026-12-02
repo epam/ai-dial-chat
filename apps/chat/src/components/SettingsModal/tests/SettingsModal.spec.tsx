@@ -23,28 +23,59 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+/* The dialog shell and field group have their own specs in the lib; these
+ * stand-ins keep the roles the modal's behaviour is asserted through. */
 vi.mock('@epam/ai-dial-settings-panel', () => ({
-  SettingsPanel: ({
+  SettingsDialog: ({
+    title,
     items,
     activeId,
     onSelect,
+    mainButtons,
+    onClose,
+    children,
   }: {
+    title: string;
     items: { id: string; label: string }[];
     activeId: string;
     onSelect: (id: string) => void;
+    mainButtons: { label: string; onClick: () => void }[];
+    onClose: () => void;
+    children: ReactNode;
   }) => (
-    <div role="tablist">
-      {items.map((item) => (
-        <button
-          key={item.id}
-          role="tab"
-          aria-selected={item.id === activeId}
-          onClick={() => onSelect(item.id)}
-        >
-          {item.label}
+    <div role="dialog" aria-label={title}>
+      <button aria-label="close dialog" onClick={onClose} />
+      <div role="tablist">
+        {items.map((item) => (
+          <button
+            key={item.id}
+            role="tab"
+            aria-selected={item.id === activeId}
+            onClick={() => onSelect(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {children}
+      {mainButtons.map((button) => (
+        <button key={button.label} onClick={button.onClick}>
+          {button.label}
         </button>
       ))}
     </div>
+  ),
+  SettingsFieldGroup: ({
+    title,
+    children,
+  }: {
+    title: string;
+    children: ReactNode;
+  }) => (
+    <>
+      <h3>{title}</h3>
+      {children}
+    </>
   ),
 }));
 
@@ -68,30 +99,8 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
   mergeClasses: (...classes: (string | undefined | false)[]) =>
     classes.filter(Boolean).join(' '),
   ButtonVariant: { Primary: 'primary' },
-  PopupSize: { Lg: 'lg' },
   /* Read at import time by conversation-input's UsageLimitBannerView. */
   NotificationVariant: { Warning: 'warning', Error: 'error' },
-  Popup: ({
-    header,
-    children,
-    mainButtons,
-    onClose,
-  }: {
-    header: string;
-    children: ReactNode;
-    mainButtons: { label: string; onClick: () => void }[];
-    onClose: () => void;
-  }) => (
-    <div role="dialog" aria-label={header}>
-      <button aria-label="close dialog" onClick={onClose} />
-      {children}
-      {mainButtons.map((button) => (
-        <button key={button.label} onClick={button.onClick}>
-          {button.label}
-        </button>
-      ))}
-    </div>
-  ),
 }));
 
 vi.mock(
