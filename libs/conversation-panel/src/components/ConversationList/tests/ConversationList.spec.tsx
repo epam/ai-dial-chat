@@ -1,15 +1,20 @@
 import { ConversationKind, FilterTab } from '@epam/ai-dial-chat-shared';
 import {
-  act,
   createEvent,
   fireEvent,
   render,
-  renderHook,
   screen,
   within,
 } from '@testing-library/react';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+  getSkeletonRevealClassName,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import { CONVERSATION_PANEL_CLASS } from '../../../constants/public-class-names';
 import type { ConversationGroupLimit } from '../../../models/conversation-list';
 import { ConversationItem } from '../../../models/panel-props';
@@ -851,99 +856,71 @@ describe('ConversationList', () => {
   });
 
   describe('loading skeleton timing', () => {
-    /* The kit shimmer marks the loading region `aria-busy`; it has no role or text of its own. */
-    const getBusyRegion = () =>
-      // eslint-disable-next-line testing-library/no-node-access
-      document.querySelector('[aria-busy="true"]');
+    const LOADING_LABEL = 'Loading conversations';
+    const EMPTY_LABEL = 'No conversations yet';
 
-    /* While loading, the shimmer adds a status region of its own beside the
-       list's, so every region is read; the list's region is the one that stays. */
-    const getStatusRegions = () => screen.getAllByRole('status');
-    const getAnnouncements = () =>
-      getStatusRegions().map((region) => region.textContent);
+    /* The empty text is drawn and also announced by the list's status region. */
+    const queryEmptyState = () => screen.queryAllByText(EMPTY_LABEL)[0] ?? null;
+    const queryFirstRow = () =>
+      screen.queryByRole('button', { name: 'First chat' });
 
     afterEach(() => {
       vi.useRealTimers();
     });
 
-    it('hides the rows and draws the skeleton once the show delay has passed', () => {
+    it('holds the empty state behind the skeleton until it has met its minimum time', () => {
       vi.useFakeTimers();
-      render(
-        <ConversationList {...BASE_PROPS} conversations={items} isLoading />,
-      );
 
-      expect(screen.queryByRole('button', { name: 'First chat' })).toBeNull();
-      expect(getBusyRegion()).toBeTruthy();
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () =>
+          render(
+            <ConversationList {...BASE_PROPS} conversations={[]} isLoading />,
+          ),
+        settle: ({ rerender }) =>
+          rerender(<ConversationList {...BASE_PROPS} conversations={[]} />),
+        loadingLabel: LOADING_LABEL,
+        querySettled: queryEmptyState,
       });
-
-      expect(getAnnouncements()).toContain('Loading conversations');
-      expect(getBusyRegion()).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toBe(EMPTY_LABEL);
     });
 
-    it('announces nothing while the show delay runs, and nothing for a load that ends within it', () => {
+    it('hides the loaded rows behind the skeleton until it has met its minimum time', () => {
       vi.useFakeTimers();
-      const { rerender } = render(
-        <ConversationList {...BASE_PROPS} conversations={items} isLoading />,
-      );
-      const regions = getStatusRegions();
-      expect(getAnnouncements()).not.toContain('Loading conversations');
 
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS / 4);
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () =>
+          render(
+            <ConversationList
+              {...BASE_PROPS}
+              conversations={items}
+              isLoading
+            />,
+          ),
+        settle: ({ rerender }) =>
+          rerender(<ConversationList {...BASE_PROPS} conversations={items} />),
+        loadingLabel: LOADING_LABEL,
+        querySettled: queryFirstRow,
       });
-      rerender(<ConversationList {...BASE_PROPS} conversations={items} />);
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS + SKELETON_MIN_DURATION_MS);
-      });
-
-      const region = screen.getByRole('status');
-      expect(regions).toContain(region);
-      expect(region.textContent).toBe('');
-      expect(getBusyRegion()).toBeNull();
-      expect(screen.getByRole('button', { name: 'First chat' })).toBeTruthy();
     });
 
-    it('keeps the empty state back, and keeps announcing the loading text, until the skeleton has met its minimum time', () => {
+    it('announces nothing for a load that ends within the show delay', () => {
       vi.useFakeTimers();
-      const { rerender } = render(
-        <ConversationList {...BASE_PROPS} conversations={[]} isLoading />,
-      );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () =>
+          render(
+            <ConversationList
+              {...BASE_PROPS}
+              conversations={items}
+              isLoading
+            />,
+          ),
+        settle: ({ rerender }) =>
+          rerender(<ConversationList {...BASE_PROPS} conversations={items} />),
+        loadingLabel: LOADING_LABEL,
+        querySettled: queryFirstRow,
       });
-      const regions = getStatusRegions();
-      expect(getAnnouncements()).toContain('Loading conversations');
-
-      rerender(<ConversationList {...BASE_PROPS} conversations={[]} />);
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1);
-      });
-
-      expect(screen.queryByText('No conversations yet')).toBeNull();
-      expect(getAnnouncements()).toContain('Loading conversations');
-      expect(getBusyRegion()).toBeTruthy();
-
-      act(() => {
-        vi.advanceTimersByTime(1);
-      });
-
-      expect(
-        screen.getAllByText('No conversations yet').length,
-      ).toBeGreaterThan(0);
-      expect(getAnnouncements()).toContain('No conversations yet');
-      expect(getAnnouncements()).not.toContain('Loading conversations');
-
-      /* The skeleton crossfades out over the empty state, then leaves. */
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
-      });
-
-      const region = screen.getByRole('status');
-      expect(regions).toContain(region);
-      expect(region.textContent).toBe('No conversations yet');
-      expect(getBusyRegion()).toBeNull();
+      expect(screen.getByRole('status').textContent).toBe('');
     });
 
     it('crossfades: the rows arrive under the leaving skeleton, which goes after the reveal', () => {
@@ -974,31 +951,16 @@ describe('ConversationList', () => {
       const { rerender } = render(
         <ConversationList {...BASE_PROPS} conversations={[]} isLoading />,
       );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
+      advancePastSkeletonDelay();
       rerender(<ConversationList {...BASE_PROPS} conversations={[]} />);
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
-      });
-      const emptyMessage = screen.getAllByText('No conversations yet').at(-1);
+      advancePastSkeletonMinDuration();
+      const emptyMessage = screen.getAllByText(EMPTY_LABEL).at(-1);
 
-      /* The reveal class is whatever the kit's hook hands out once a load ends, so the test names no kit class. */
-      const view = renderHook(({ isLoading }) => useSkeletonTiming(isLoading), {
-        initialProps: { isLoading: true },
-      });
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
-      view.rerender({ isLoading: false });
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
-      });
-      const { contentClassName } = view.result.current;
-      expect(contentClassName).toBeTruthy();
+      const revealClassName = getSkeletonRevealClassName();
+      expect(revealClassName).toBeTruthy();
 
       // eslint-disable-next-line testing-library/no-node-access
-      const wrapper = emptyMessage?.closest(`[class*="${contentClassName}"]`);
+      const wrapper = emptyMessage?.closest(`[class*="${revealClassName}"]`);
       expect(wrapper).toBeTruthy();
     });
   });

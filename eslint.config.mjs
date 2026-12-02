@@ -82,7 +82,12 @@ export default [
         'error',
         {
           enforceBuildableLibDependency: true,
-          allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
+          /* `tools/testing/*.mjs` holds unpublished, test-only helpers that
+             specs across apps and libs share (`skeleton.mjs`). */
+          allow: [
+            '^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$',
+            '^.*/tools/testing/[^/]+\\.mjs$',
+          ],
           depConstraints: [
             {
               sourceTag: 'type:app',
@@ -286,6 +291,42 @@ export default [
             "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'] Literal[value=/^(status|alert)$/]",
           message:
             'Use the kit LiveRegion (always mounted, condition on its children) instead of a raw role="status"/"alert" element. See .claude/rules/a11y.md.',
+        },
+      ],
+    },
+  },
+  {
+    /*
+     * `tools/testing/*.mjs` imports Vitest and Testing Library, and the
+     * module-boundaries allow-list admits it, so keep it out of the source
+     * that ships. A rule of its own: the project blocks below replace the
+     * `no-restricted-imports` options, which would drop a pattern added there.
+     */
+    basePath: workspaceRoot,
+    files: ['apps/*/src/**/*.{ts,tsx}', 'libs/*/src/**/*.{ts,tsx}'],
+    ignores: [
+      '**/*.spec.ts',
+      '**/*.spec.tsx',
+      '**/tests/**',
+      '**/stories/**',
+      '**/*.stories.tsx',
+      '**/test-setup.ts',
+    ],
+    rules: {
+      'import/no-restricted-paths': [
+        'error',
+        {
+          zones: [
+            {
+              target: [
+                fileURLToPath(new URL('./apps', import.meta.url)),
+                fileURLToPath(new URL('./libs', import.meta.url)),
+              ],
+              from: fileURLToPath(new URL('./tools/testing', import.meta.url)),
+              message:
+                'tools/testing holds test-only helpers; import them from specs only.',
+            },
+          ],
         },
       ],
     },

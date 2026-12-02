@@ -18,6 +18,29 @@ accessibility and timing all live there. The surface requirements are in
 `openspec/specs/loading-skeletons/spec.md`. This rule adds only what the kit
 guide cannot know.
 
+To add, fix or audit a skeleton, follow the `loading-skeleton` skill: it finds
+candidate surfaces, decides whether a surface needs an OpenSpec change, and
+covers the lib/app wiring and the tests.
+
+## New features ship their skeleton
+
+A feature that adds or changes UI rendering server-loaded data (a panel,
+sidebar, page, list, card grid, popup, dropdown) includes its loading skeleton
+in the same change — never as a follow-up. In an OpenSpec change that means a
+dedicated `Loading skeleton: <surface>` task inside the surface's own slice
+(`openspec/config.yaml` rules); while implementing, invoke the
+`loading-skeleton` skill for that task.
+
+## Kit version
+
+The kit guide (`getEntityDetails("skeleton")`) marks some recipes and exports
+with the kit release that introduced them. Check `@epam/ai-dial-ui-kit` in the
+root `package.json` before using one, and confirm the name with
+`getEntityDetails` — the guide also describes releases newer than the
+installed one.
+
+## Chat-specific rules
+
 - **Numbers come from the kit.** Read delay, minimum duration, reveal length,
   tones and bar widths from the `SKELETON_*` constants; never copy them into a
   call site or a test. Cycle `SKELETON_BAR_WIDTHS` with `index % length`, or
@@ -39,9 +62,12 @@ guide cannot know.
   as `useModelSelector` (`libs/conversation-input`) does.
 - **Crossfade.** `useSkeletonTiming(…, { crossfade: true })` lays the leaving
   skeleton over the content, so the element that holds both must be `relative`.
-- **Tests** use fake timers with the kit's `SKELETON_DELAY_MS` and
-  `SKELETON_MIN_DURATION_MS`, and assert the busy region, the announcement by
-  role and name, and that the loaded content is absent, not the kit's DOM or
-  utility classes.
+- **Tests** drive skeleton timing through the shared helpers in
+  `tools/testing/skeleton.mjs` (`expectDrawnSkeletonLifecycle`,
+  `expectFastLoadWithoutSkeleton`, `getSkeletonRevealClassName`, …), which read
+  the kit's constants and assert the announcement, `aria-busy` and the
+  minimum-duration contract in one call. Without a helper, use fake timers with
+  the kit's `SKELETON_DELAY_MS` and `SKELETON_MIN_DURATION_MS`. Assert roles and
+  accessible names, not the kit's DOM or utility classes.
 - **Tracking.** A skeleton added to a surface on the spec's pending list
   updates that surface's spec and ticks it in issue #9927.
