@@ -1,7 +1,6 @@
 import {
   type DeploymentCreationFormValues,
   EntityEditor,
-  MetadataField,
   MetadataForm,
   useMetadataForm,
   withStoredVersionRule,
@@ -58,6 +57,7 @@ import { useUser } from '../../context/auth/UserContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useApplicationAvatarPicker } from '../../hooks/application-editor/useApplicationAvatarPicker';
+import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
 import { useEditedApplication } from '../../hooks/application-editor/useEditedApplication';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
@@ -84,7 +84,6 @@ import {
   areSetupValuesEqual,
   deploymentToMetadata,
 } from '../../utils/application-editor';
-import { translateDeploymentCreationErrors } from '../../utils/entity-field-validation';
 import {
   buildAdditionalLocaleOptions,
   getLocaleDisplayName,
@@ -282,40 +281,12 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
       )
     : undefined;
 
-  /*
-   * The name/version pair a create was rejected for with 409. The conflict
-   * error stays on the Name field until the user changes either value.
-   */
-  const [conflictedIdentity, setConflictedIdentity] = useState<{
-    name: string;
-    version: string;
-    messageKey: AppsEditorI18nKeys;
-  } | null>(null);
-  const isNameConflicted =
-    conflictedIdentity != null &&
-    conflictedIdentity.name === metadata.values.name.trim() &&
-    conflictedIdentity.version === metadata.values.version.trim();
-
-  const metadataErrors = useMemo(() => {
-    const errors = translateDeploymentCreationErrors(
-      metadata.visibleErrorCodes,
-      t,
-    );
-    if (isNameConflicted && !errors.name) {
-      errors.name = t(conflictedIdentity.messageKey);
-    }
-    return errors;
-  }, [conflictedIdentity, isNameConflicted, metadata.visibleErrorCodes, t]);
-
-  const { markTouched } = metadata;
-  const handleNameBlur = useCallback(
-    () => markTouched(MetadataField.Name),
-    [markTouched],
-  );
-  const handleVersionBlur = useCallback(
-    () => markTouched(MetadataField.Version),
-    [markTouched],
-  );
+  const {
+    metadataErrors,
+    setConflictedIdentity,
+    handleNameBlur,
+    handleVersionBlur,
+  } = useApplicationNameConflict({ metadata, t });
 
   const handleSetupChange = useCallback(
     (patch: Partial<ApplicationSetupValues>) => {
@@ -495,6 +466,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     notifyOperationSuccess,
     refetchDeployments,
     returnUrl,
+    setConflictedIdentity,
     setup,
     showErrorNotification,
     switchToCreatedApp,

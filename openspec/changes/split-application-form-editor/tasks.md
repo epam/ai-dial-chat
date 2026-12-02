@@ -39,9 +39,10 @@ Read `apps/chat/AGENTS.md`, `.claude/rules/apps.md`, `.claude/rules/all-ts.md` a
 
 ## 2. Name conflict (G6)
 
-- [ ] 2.1 Create `apps/chat/src/hooks/application-editor/useApplicationNameConflict.ts`. It owns `conflictedIdentity`, `isNameConflicted`, `metadataErrors`, `handleNameBlur` and `handleVersionBlur`, verbatim. Params: `metadata` (`values`, `visibleErrorCodes`, `markTouched`), `t`. Returns `{ metadataErrors, setConflictedIdentity, handleNameBlur, handleVersionBlur }`. Call it at `conflictedIdentity`'s position; `persist` uses the returned setter.
-- [ ] 2.2 Add `apps/chat/src/hooks/application-editor/tests/useApplicationNameConflict.spec.ts`: no conflict shows only translated validation errors; a recorded conflict shows its message on Name; it disappears when the trimmed name or version changes and returns when they match again; an existing Name validation error wins over the conflict; the blur handlers mark Name and Version touched.
+- [x] 2.1 Create `apps/chat/src/hooks/application-editor/useApplicationNameConflict.ts`. It owns `conflictedIdentity`, `isNameConflicted`, `metadataErrors`, `handleNameBlur` and `handleVersionBlur`, verbatim. Params: `metadata` (`values`, `visibleErrorCodes`, `markTouched`), `t`. Returns `{ metadataErrors, setConflictedIdentity, handleNameBlur, handleVersionBlur }`. Call it at `conflictedIdentity`'s position; `persist` uses the returned setter.
+- [x] 2.2 Add `apps/chat/src/hooks/application-editor/tests/useApplicationNameConflict.spec.ts`: no conflict shows only translated validation errors; a recorded conflict shows its message on Name; it disappears when the trimmed name or version changes and returns when they match again; an existing Name validation error wins over the conflict; the blur handlers mark Name and Version touched.
 - Verification: `VITEST src/hooks/application-editor/tests/useApplicationNameConflict.spec.ts GUARD_SPECS` (counts as in 1.4), `TSC`, `LINT` on the touched files. Commit `chore(chat): extract useApplicationNameConflict from ApplicationFormEditor`.
+- Result: hook spec 5; `GUARD_SPECS` 12 + 17 + 26 + 32 + 22 = 109, unedited; `TSC` and `LINT` clean. `setConflictedIdentity` (a stable setter) joined `persist`'s dependency array (design D4). Component 851 lines, hook 95.
 
 ## 3. Description refinement (G5)
 
