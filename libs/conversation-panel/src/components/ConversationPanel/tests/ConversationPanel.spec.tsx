@@ -46,6 +46,27 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
   mergeClasses: (...args: (string | undefined | false | null)[]) =>
     args.filter(Boolean).join(' '),
   DIAL_ICON_SIZE: { SM: 16, LG: 24 },
+  /* The kit link button; its icon is left out so the accessible name is the label alone. */
+  LinkButton: ({
+    onClick,
+    label,
+    'aria-expanded': ariaExpanded,
+    'aria-controls': ariaControls,
+  }: {
+    onClick: () => void;
+    label: string;
+    'aria-expanded'?: boolean;
+    'aria-controls'?: string;
+  }) => (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={ariaExpanded}
+      aria-controls={ariaControls}
+    >
+      {label}
+    </button>
+  ),
   GhostIconButton: ({
     onClick,
     'aria-label': ariaLabel,
@@ -303,6 +324,7 @@ vi.mock('@tabler/icons-react', () => ({
     {
       IconPlus: () => <span>plus-icon</span>,
       IconChevronDown: () => <span>chevron-down</span>,
+      IconChevronUp: () => <span>chevron-up</span>,
       IconChevronRight: () => <span>chevron-right</span>,
       IconCaretDownFilled: () => <span>caret-down-filled</span>,
       IconCaretRightFilled: () => <span>caret-right-filled</span>,
@@ -936,5 +958,35 @@ describe('ConversationPanel — pinned projects', () => {
 
     expect(rowRenderLog).toEqual([]);
     expect(getActions).not.toHaveBeenCalled();
+  });
+});
+
+describe('ConversationPanel — group limits', () => {
+  const renderPanel = () =>
+    render(
+      <ConversationPanel
+        {...BASE_PROPS}
+        conversations={items}
+        groupLimits={{
+          [FilterTab.MyChats]: { limit: 1, isLimited: true, onToggle: vi.fn() },
+        }}
+      />,
+    );
+
+  it('limits the My chats group and renders the Show more button under it', () => {
+    renderPanel();
+
+    expect(screen.getByRole('button', { name: 'First chat' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Second chat' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
+  });
+
+  it('lets the panel search reach the hidden chats and drops the footer meanwhile', async () => {
+    renderPanel();
+
+    await userEvent.type(screen.getByRole('searchbox'), 'Second');
+
+    expect(screen.getByRole('button', { name: 'Second chat' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Show/ })).toBeNull();
   });
 });

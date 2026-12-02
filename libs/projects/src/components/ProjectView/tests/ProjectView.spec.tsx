@@ -127,6 +127,44 @@ describe('ProjectView', () => {
     expect(within(details).getByText('one', { selector: 'li' })).toBeTruthy();
   });
 
+  it('collapses instructions taller than five lines behind a Show more toggle', async () => {
+    /* jsdom lays nothing out, so the measured instructions container (the
+     * one wrapping the markdown root) reports a tall height. */
+    const scrollHeight = vi
+      .spyOn(HTMLElement.prototype, 'scrollHeight', 'get')
+      .mockImplementation(function getScrollHeight(this: HTMLElement) {
+        // eslint-disable-next-line testing-library/no-node-access -- jsdom scrollHeight stub must locate the measured wrapper; see above
+        return this.querySelector(':scope > div > h2') ? 1000 : 0;
+      });
+    const user = userEvent.setup();
+    renderView({
+      labels: { ...labels, showMoreLabel: 'More', showLessLabel: 'Less' },
+    });
+
+    const toggle = await screen.findByRole('button', { name: 'More' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    /* The clipped wrapper has no role; it is reached through `aria-controls`
+     * to check its module class — a CSS-level check. */
+    // eslint-disable-next-line testing-library/no-node-access -- see above
+    const controlled = document.getElementById(
+      toggle.getAttribute('aria-controls') ?? '',
+    );
+    expect(controlled?.className).toMatch(/collapsedInstructions/);
+
+    await user.click(toggle);
+
+    const collapse = screen.getByRole('button', { name: 'Less' });
+    expect(collapse.getAttribute('aria-expanded')).toBe('true');
+    expect(controlled?.className).not.toMatch(/collapsedInstructions/);
+    scrollHeight.mockRestore();
+  });
+
+  it('shows no toggle for instructions that fit in five lines', () => {
+    renderView();
+
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+
   it('omits the empty description and instructions sections', () => {
     renderView({ project: { ...project, description: '', instructions: '' } });
 

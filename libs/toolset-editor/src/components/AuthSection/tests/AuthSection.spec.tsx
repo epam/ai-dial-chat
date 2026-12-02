@@ -1,4 +1,8 @@
-import { ToolsetAuthTypes, WithLogin } from '@epam/ai-dial-chat-hooks';
+import {
+  ToolsetAuthTypes,
+  ToolsetCredentialsLevel,
+  WithLogin,
+} from '@epam/ai-dial-chat-hooks';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -925,6 +929,35 @@ describe('AuthSection', () => {
     });
   });
 
+  describe('API key field', () => {
+    const apiKeyLabelText = (): string =>
+      (screen.getByLabelText(/^API key/) as HTMLInputElement).labels?.[0]
+        ?.textContent ?? '';
+
+    it('marks the API key field as required by default', () => {
+      renderSection({ auth: apiKeyAuth() });
+      expect(apiKeyLabelText()).toContain('(required)');
+    });
+
+    it('does not mark the API key field as required when the key is optional', () => {
+      renderSection({ auth: apiKeyAuth(), isApiKeyOptional: true });
+      expect(apiKeyLabelText()).not.toContain('(required)');
+    });
+
+    it('keeps Log in disabled without a key for an existing logged-out toolset even when the key is optional', async () => {
+      renderSection({
+        auth: { ...apiKeyAuth(), apiKey: '' },
+        isApiKeyOptional: true,
+      });
+      const btn = screen.getByRole('button', {
+        name: 'Log in',
+      }) as HTMLButtonElement;
+      expect(btn.disabled).toBe(true);
+      await user.click(btn);
+      expect(authActions.login).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Logout', () => {
     it('calls logout, shows a success notification, and closes the confirm dialog', async () => {
       authActions.logout.mockResolvedValue(undefined);
@@ -974,6 +1007,103 @@ describe('AuthSection', () => {
 
       expect(authActions.logout).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
+  describe('credentials level', () => {
+    it('puts the host level in the login body and resolves it for the persisted id', async () => {
+      authActions.login.mockResolvedValue(undefined);
+      const resolveCredentialsLevel = vi
+        .fn<(toolsetId: string) => ToolsetCredentialsLevel>()
+        .mockReturnValue(ToolsetCredentialsLevel.Global);
+      renderSection({ auth: apiKeyAuth(), resolveCredentialsLevel });
+      await user.click(screen.getByRole('button', { name: 'Log in' }));
+      await waitFor(() =>
+        expect(authActions.login).toHaveBeenCalledWith(
+          TOOLSET_ID,
+          expect.objectContaining({
+            credentialsLevel: ToolsetCredentialsLevel.Global,
+          }),
+        ),
+      );
+      expect(resolveCredentialsLevel).toHaveBeenCalledWith(TOOLSET_ID);
+    });
+
+    it('resolves the level for the id onEnsureSaved returned when the login creates the toolset', async () => {
+      authActions.login.mockResolvedValue(undefined);
+      const resolveCredentialsLevel = vi
+        .fn<(toolsetId: string) => ToolsetCredentialsLevel>()
+        .mockReturnValue(ToolsetCredentialsLevel.Global);
+      renderSection({
+        auth: apiKeyAuth(),
+        toolsetId: '',
+        isEditMode: false,
+        onEnsureSaved: vi.fn().mockResolvedValue(NEW_TOOLSET_ID),
+        resolveCredentialsLevel,
+      });
+      await user.click(screen.getByRole('button', { name: 'Log in' }));
+      await waitFor(() =>
+        expect(authActions.login).toHaveBeenCalledWith(
+          NEW_TOOLSET_ID,
+          expect.objectContaining({
+            credentialsLevel: ToolsetCredentialsLevel.Global,
+          }),
+        ),
+      );
+      expect(resolveCredentialsLevel).toHaveBeenCalledWith(NEW_TOOLSET_ID);
+      expect(resolveCredentialsLevel).not.toHaveBeenCalledWith('');
+    });
+
+    it('puts the host level in the logout body', async () => {
+      authActions.logout.mockResolvedValue(undefined);
+      const resolveCredentialsLevel = vi
+        .fn<(toolsetId: string) => ToolsetCredentialsLevel>()
+        .mockReturnValue(ToolsetCredentialsLevel.Global);
+      renderSection({
+        auth: { ...apiKeyAuth(), isLoggedIn: true },
+        resolveCredentialsLevel,
+      });
+      await user.click(screen.getByRole('button', { name: 'Log out' }));
+      const dialog = screen.getByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Log out' }));
+      await waitFor(() =>
+        expect(authActions.logout).toHaveBeenCalledWith(
+          TOOLSET_ID,
+          expect.objectContaining({
+            credentialsLevel: ToolsetCredentialsLevel.Global,
+          }),
+        ),
+      );
+      expect(resolveCredentialsLevel).toHaveBeenCalledWith(TOOLSET_ID);
+    });
+
+    it('uses the USER level in both bodies when the host passes no callback', async () => {
+      authActions.login.mockResolvedValue(undefined);
+      authActions.logout.mockResolvedValue(undefined);
+      const { unmount } = renderSection({ auth: apiKeyAuth() });
+      await user.click(screen.getByRole('button', { name: 'Log in' }));
+      await waitFor(() =>
+        expect(authActions.login).toHaveBeenCalledWith(
+          TOOLSET_ID,
+          expect.objectContaining({
+            credentialsLevel: ToolsetCredentialsLevel.User,
+          }),
+        ),
+      );
+      unmount();
+
+      renderSection({ auth: { ...apiKeyAuth(), isLoggedIn: true } });
+      await user.click(screen.getByRole('button', { name: 'Log out' }));
+      const dialog = screen.getByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Log out' }));
+      await waitFor(() =>
+        expect(authActions.logout).toHaveBeenCalledWith(
+          TOOLSET_ID,
+          expect.objectContaining({
+            credentialsLevel: ToolsetCredentialsLevel.User,
+          }),
+        ),
+      );
     });
   });
 

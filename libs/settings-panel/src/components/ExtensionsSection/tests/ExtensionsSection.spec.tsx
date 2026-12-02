@@ -1,5 +1,9 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ExtensionServiceItem,
   ExtensionsLabels,
@@ -154,5 +158,79 @@ describe('ExtensionsSection', () => {
     expect(rows).toHaveLength(3); // header + two service rows
     expect(screen.getByText('First service')).toBeTruthy();
     expect(screen.getByText('Second service')).toBeTruthy();
+  });
+
+  describe('while loading', () => {
+    /* aria-busy has no semantic query; the shimmer is the only busy element. */
+    const getBusyRegions = () =>
+      // eslint-disable-next-line testing-library/no-node-access
+      document.querySelectorAll('[aria-busy="true"]');
+    const getAnnouncements = () =>
+      screen.getAllByRole('status').map((region) => region.textContent);
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('keeps the header and shows one busy region with the label once the delay has passed', () => {
+      render(
+        <ExtensionsSection
+          rows={[makeRow()]}
+          labels={{ ...labels, loadingLabel: 'Loading services' }}
+          isLoading
+        />,
+      );
+      const initialRegion = screen.getByRole('status');
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      expect(screen.getByRole('columnheader', { name: 'Name' })).toBeTruthy();
+      expect(
+        screen.getByRole('columnheader', { name: 'Description' }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('columnheader', { name: 'Actions' }),
+      ).toBeTruthy();
+      expect(getBusyRegions()).toHaveLength(1);
+      expect(screen.getByRole('status')).toBe(initialRegion);
+      expect(initialRegion.textContent).toBe('Loading services');
+      expect(screen.queryByText('DIAL Scheduler')).toBeNull();
+      expect(screen.queryByRole('img', { name: /loading/i })).toBeNull();
+    });
+
+    it('announces the English default label when none is given', () => {
+      render(<ExtensionsSection rows={[]} labels={labels} isLoading />);
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      expect(getAnnouncements()).toContain('Loading extensions');
+    });
+
+    it('draws and announces nothing for a load that ends within the delay', () => {
+      const { rerender } = render(
+        <ExtensionsSection rows={[makeRow()]} labels={labels} isLoading />,
+      );
+      expect(getAnnouncements()).not.toContain('Loading extensions');
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS / 4);
+      });
+      rerender(<ExtensionsSection rows={[makeRow()]} labels={labels} />);
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS + SKELETON_MIN_DURATION_MS);
+      });
+
+      expect(getBusyRegions()).toHaveLength(0);
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.getByText('DIAL Scheduler')).toBeTruthy();
+    });
   });
 });

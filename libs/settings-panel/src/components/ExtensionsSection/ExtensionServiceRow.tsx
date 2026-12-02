@@ -23,7 +23,8 @@ import styles from './ExtensionsSection.module.scss';
 export const EXTENSIONS_GRID_COLUMNS =
   'desktop:grid-cols-[minmax(12rem,1.25fr)_minmax(0,1fr)_minmax(8rem,10rem)]';
 
-const AVATAR_SIZE = 40;
+/* Service avatar diameter, shared with the loading skeleton's circle so the row height does not jump when the services arrive. */
+export const EXTENSIONS_AVATAR_SIZE = 40;
 
 /** Props for `ExtensionServiceRow`. */
 export interface ExtensionServiceRowProps {
@@ -31,12 +32,15 @@ export interface ExtensionServiceRowProps {
   row: ExtensionServiceItem;
   /** Typography class overrides. */
   typography: ExtensionsTypography;
+  /** Extra class on the row, e.g. the skeleton reveal class from `useSkeletonTiming`. */
+  className?: string;
 }
 
 /** One service row of the Extensions table: an avatar with an optional corner warning badge, the service name, the description, and the host-supplied trailing action or limited-access badge. */
 export const ExtensionServiceRow: FC<ExtensionServiceRowProps> = ({
   row,
   typography,
+  className,
 }) => {
   const {
     nameClassName = 'dial-small-semi-text',
@@ -68,13 +72,14 @@ export const ExtensionServiceRow: FC<ExtensionServiceRowProps> = ({
         'grid grid-cols-1 gap-2 px-4 py-3 desktop:min-h-16 desktop:items-center desktop:gap-4 desktop:px-6',
         EXTENSIONS_GRID_COLUMNS,
         styles.row,
+        className,
       )}
     >
       <div role="cell" className="flex min-w-0 items-center gap-3">
         <div className="relative shrink-0">
           <InitialsAvatar
             name={displayName}
-            size={AVATAR_SIZE}
+            size={EXTENSIONS_AVATAR_SIZE}
             color={avatarColor}
             textClassName={avatarInitialsClassName}
           />

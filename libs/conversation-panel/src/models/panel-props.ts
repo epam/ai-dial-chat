@@ -3,6 +3,7 @@ import { FilterTab } from '@epam/ai-dial-chat-shared';
 import type { DropdownItem } from '@epam/ai-dial-ui-kit';
 import type { ReactNode } from 'react';
 import type {
+  ConversationGroupLimit,
   ConversationListColors,
   ConversationListLabels,
   ConversationListTypography,
@@ -217,6 +218,8 @@ export interface ConversationPanelProps {
   hiddenSources?: FilterTab[];
   /** Project trees rendered at the top of the Pinned section, with their callbacks. Pass a referentially stable object: the panel is memoized. */
   pinnedProjects?: PinnedProjects;
+  /** Caps how many chats a group shows, per group; a search ignores the caps, and the list renders the Show more / Show less button. See `ConversationListProps.groupLimits`. Pass a referentially stable object: the panel is memoized. */
+  groupLimits?: Partial<Record<FilterTab, ConversationGroupLimit>>;
 }
 
 /** Describes a completed drag-and-drop move in the conversation panel. */
