@@ -103,10 +103,10 @@ telemetry. Relative imports are extensionless; Vite projects keep `moduleResolut
       first test (raw-string format round-trip, `storage`-event relay) at the path below.
       Verification: `npm run test:file -- apps/chat/src/hooks/keyboard-shortcut/tests/useKeyboardShortcutPreference.spec.ts`
 - [x] 4.5 Update `libs/chat-hooks/README.md` and `libs/conversation-input/README.md`.
-- [ ] 4.6 Slice check: `npm run verify:changed`, `npm run validate:docs`, `npm run build:quiet`, and
+- [x] 4.6 Slice check: `npm run verify:changed`, `npm run validate:docs`, `npm run build:quiet`, and
       `node scripts/measure-initial-bundle.mjs` (the composer imports the new entry point).
 
 ## 5. Close the change in ai-dial-chat
 
-- [ ] 5.1 `npm run validate:specs` and `npm run spec:impact`; fix spec references.
+- [x] 5.1 `npm run validate:specs` and `npm run spec:impact`; fix spec references.
 - [ ] 5.2 One `npm run verify:full`.

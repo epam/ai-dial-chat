@@ -41,30 +41,36 @@ describe('useSendOnEnterPreference', () => {
 
   it('writes once and updates every consumer of the same store', () => {
     const { store } = createStore(SendOnEnter.Enter);
-    const first = renderHook(() => useSendOnEnterPreference(store));
-    const second = renderHook(() => useSendOnEnterPreference(store));
+    const { result: first } = renderHook(() => useSendOnEnterPreference(store));
+    const { result: second } = renderHook(() =>
+      useSendOnEnterPreference(store),
+    );
 
     act(() => {
-      first.result.current.setPreference(SendOnEnter.MetaEnter);
+      first.current.setPreference(SendOnEnter.MetaEnter);
     });
 
     expect(store.write).toHaveBeenCalledOnce();
     expect(store.write).toHaveBeenCalledWith(SendOnEnter.MetaEnter);
-    expect(first.result.current.preference).toBe(SendOnEnter.MetaEnter);
-    expect(second.result.current.preference).toBe(SendOnEnter.MetaEnter);
+    expect(first.current.preference).toBe(SendOnEnter.MetaEnter);
+    expect(second.current.preference).toBe(SendOnEnter.MetaEnter);
   });
 
   it('never updates a consumer of another store', () => {
     const one = createStore(SendOnEnter.Enter);
     const other = createStore(SendOnEnter.Enter);
-    const first = renderHook(() => useSendOnEnterPreference(one.store));
-    const second = renderHook(() => useSendOnEnterPreference(other.store));
+    const { result: first } = renderHook(() =>
+      useSendOnEnterPreference(one.store),
+    );
+    const { result: second } = renderHook(() =>
+      useSendOnEnterPreference(other.store),
+    );
 
     act(() => {
-      first.result.current.setPreference(SendOnEnter.MetaEnter);
+      first.current.setPreference(SendOnEnter.MetaEnter);
     });
 
-    expect(second.result.current.preference).toBe(SendOnEnter.Enter);
+    expect(second.current.preference).toBe(SendOnEnter.Enter);
     expect(other.store.write).not.toHaveBeenCalled();
   });
 
