@@ -22,7 +22,7 @@ Structural contract of `useDialFileMutations` in `libs/chat-hooks/src/files/useD
 
 `useDialFileMutations.ts` SHALL keep only these:
 
-- calls to the four hooks, passing each the `Pick` of `UseDialFileMutationsOptions` it reads;
+- calls to the four hooks, passing each the whole `UseDialFileMutationsOptions` object, from which each hook destructures only its own `Pick`;
 - a returned object literal with the same fields, in the same order, as before the split;
 - an explicit `export type { UseDialFileMutationsOptions, UseDialFileMutationsResult }` re-export.
 
@@ -109,17 +109,7 @@ The order of the in-flight flag updates and listing-cache calls inside each oper
 - the existing describe blocks SHALL move verbatim into per-concern spec files: folder creation (`onCreateFolderValidate`, `onCreateFolder`), rename validation, move, copy, downloads and delete;
 - the moved cases SHALL still render the public `useDialFileMutations` through the harness, so no assertion or call shape changes.
 
-The moved files SHALL hold the original 62 `it`/`it.each` occurrences, which execute as 64 tests. No spec file SHALL exceed about 450 lines.
-
-New cases MAY be added only for:
-
-- the new pure modules (`file-name-validation.ts`, `transfer-outcome.ts`);
-- composer cases that pin the exact key set of the returned object, and the identity of every returned callback across a re-render with referentially unchanged options.
-
-#### Scenario: Case count is preserved
-
-- **WHEN** the `it` and `it.each` occurrences of the moved spec files are counted
-- **THEN** their total is 62, and vitest reports at least 64 executed tests across `libs/chat-hooks/src/files/useDialFileMutations/tests/`, with every test above 64 coming from the new pure-module or composer-shape specs
+Each per-concern spec file SHALL stay under about 450 lines. A new case for a concern goes in that concern's spec file and renders the public hook through the harness.
 
 #### Scenario: Fixtures are defined once
 

@@ -77,7 +77,6 @@ describe('transfer-outcome', () => {
       ).toEqual({
         renameFailedCount: 1,
         moveSuccessCount: 0,
-        moveFailedCount: 0,
         totalCount: 2,
         totalFailed: 1,
         useMoveCopy: false,
@@ -96,7 +95,6 @@ describe('transfer-outcome', () => {
       ).toEqual({
         renameFailedCount: 0,
         moveSuccessCount: 1,
-        moveFailedCount: 1,
         totalCount: 2,
         totalFailed: 1,
         useMoveCopy: true,
@@ -114,7 +112,6 @@ describe('transfer-outcome', () => {
       ).toEqual({
         renameFailedCount: 1,
         moveSuccessCount: 0,
-        moveFailedCount: 1,
         totalCount: 2,
         totalFailed: 2,
         useMoveCopy: true,
@@ -132,7 +129,6 @@ describe('transfer-outcome', () => {
       ).toEqual({
         renameFailedCount: 1,
         moveSuccessCount: 0,
-        moveFailedCount: 2,
         totalCount: 3,
         totalFailed: 3,
         useMoveCopy: true,
@@ -150,7 +146,6 @@ describe('transfer-outcome', () => {
       ).toEqual({
         renameFailedCount: 0,
         moveSuccessCount: 0,
-        moveFailedCount: 0,
         totalCount: 1,
         totalFailed: 0,
         useMoveCopy: false,
@@ -216,6 +211,25 @@ describe('transfer-outcome', () => {
         ),
       ).toBe('docs/new/deep/');
     });
+
+    it.each(["a$'b", 'a$$b', 'a$`b'])(
+      'keeps the new name %s literally when rewriting a nested browsed folder',
+      (newName) => {
+        expect(
+          getRenamedBrowsedFolderPath(
+            [
+              renameDto(
+                'docs/old',
+                `docs/${newName}`,
+                RenameItemDtoNodeTypeEnum.Folder,
+              ),
+            ],
+            [result('docs/old', true)],
+            'docs/old/sub/',
+          ),
+        ).toBe(`docs/${newName}/sub/`);
+      },
+    );
 
     it('returns undefined when the folder rename failed', () => {
       expect(

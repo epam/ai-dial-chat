@@ -23,7 +23,6 @@ import {
   FileManagerNotificationReason,
   FileOperationKind,
 } from '../dial-file-manager.types';
-import type { DialFilesApi } from '../dial-files-api';
 import type {
   UseDialFileMutationsOptions,
   UseDialFileMutationsResult,
@@ -34,6 +33,8 @@ import {
   getRenamedBrowsedFolderPath,
   resolveCopyOperationKind,
   summarizeMoveRenameOutcome,
+  type MoveOutcome,
+  type RenameOutcome,
 } from './transfer-outcome';
 
 type UseDialFileTransferParams = Pick<
@@ -211,10 +212,7 @@ export const useDialFileTransfer = ({
         if (renameDtos.length > 0) setIsRenaming(true);
         if (moveDtos.length > 0) setIsMoving(true);
 
-        const runRename = async (): Promise<{
-          results: Awaited<ReturnType<DialFilesApi['renameFiles']>>['results'];
-          threw: boolean;
-        }> => {
+        const runRename = async (): Promise<RenameOutcome> => {
           if (renameDtos.length === 0) return { results: [], threw: false };
           try {
             const { results } = await filesApi.renameFiles(renameDtos);
@@ -224,11 +222,7 @@ export const useDialFileTransfer = ({
           }
         };
 
-        const runMove = async (): Promise<{
-          results: Awaited<ReturnType<DialFilesApi['moveFiles']>>['results'];
-          threw: boolean;
-          aborted: boolean;
-        }> => {
+        const runMove = async (): Promise<MoveOutcome> => {
           if (moveDtos.length === 0) {
             return { results: [], threw: false, aborted: false };
           }

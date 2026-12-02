@@ -20,40 +20,12 @@ export type {
  * created folder appears immediately even when created from a
  * destination-folder popup browsing a different folder than the outer grid.
  */
-export const useDialFileMutations = ({
-  filesApi,
-  bucket,
-  rootLabel,
-  activeTab,
-  folderPath,
-  currentFolder,
-  sharedRootMetaRef,
-  listingPermissionsCache,
-  invalidateFolders,
-  bumpRetry,
-  mergeCreatedFolder,
-  setFolderPath,
-  onNotification,
-  onOperationSuccess,
-  downloadDestination,
-  forbiddenSymbolsRegExp,
-}: UseDialFileMutationsOptions): UseDialFileMutationsResult => {
+export const useDialFileMutations = (
+  options: UseDialFileMutationsOptions,
+): UseDialFileMutationsResult => {
+  /* Each sub-hook destructures only its own `Pick` of the options. */
   const { isCreatingFolder, onCreateFolder, onCreateFolderValidate } =
-    useDialFolderCreation({
-      filesApi,
-      bucket,
-      rootLabel,
-      activeTab,
-      folderPath,
-      currentFolder,
-      sharedRootMetaRef,
-      listingPermissionsCache,
-      bumpRetry,
-      mergeCreatedFolder,
-      onNotification,
-      onOperationSuccess,
-      forbiddenSymbolsRegExp,
-    });
+    useDialFolderCreation(options);
 
   const {
     isDownloading,
@@ -62,27 +34,9 @@ export const useDialFileMutations = ({
     cancelDownloadFile,
     cancelAllDownloads,
     clearDownloadBatch,
-  } = useDialFileDownloads({
-    filesApi,
-    bucket,
-    rootLabel,
-    onNotification,
-    onOperationSuccess,
-    downloadDestination,
-  });
+  } = useDialFileDownloads(options);
 
-  const { isDeleting, onDeleteFiles } = useDialFileDelete({
-    filesApi,
-    bucket,
-    rootLabel,
-    activeTab,
-    folderPath,
-    sharedRootMetaRef,
-    invalidateFolders,
-    bumpRetry,
-    setFolderPath,
-    onNotification,
-  });
+  const { isDeleting, onDeleteFiles } = useDialFileDelete(options);
 
   const {
     isRenaming,
@@ -92,19 +46,7 @@ export const useDialFileMutations = ({
     onMoveToFiles,
     onCopyFiles,
     cancelCopyMove,
-  } = useDialFileTransfer({
-    filesApi,
-    bucket,
-    rootLabel,
-    folderPath,
-    currentFolder,
-    invalidateFolders,
-    bumpRetry,
-    setFolderPath,
-    onNotification,
-    onOperationSuccess,
-    forbiddenSymbolsRegExp,
-  });
+  } = useDialFileTransfer(options);
 
   return {
     isCreatingFolder,

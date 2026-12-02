@@ -14,14 +14,16 @@ import { RenameItemDtoNodeTypeEnum } from '@epam/ai-dial-chat-api-client';
 import { getParentFolderPath } from '@epam/ai-dial-chat-shared';
 import { FileOperationKind } from '../dial-file-manager.types';
 
-interface RenameOutcome {
+/** Result of the rename request of a move batch. */
+export interface RenameOutcome {
   /** Per-item results; empty when nothing was renamed or the request threw. */
   results: RenameItemResultDto[];
   /** Whether the rename request threw. */
   threw: boolean;
 }
 
-interface MoveOutcome {
+/** Result of the move request of a move batch. */
+export interface MoveOutcome {
   /** Per-item results; empty when nothing was moved or the request threw. */
   results: MoveItemResultDto[];
   /** Whether the move request threw. */
@@ -43,8 +45,6 @@ interface MoveRenameOutcomeSummary {
   renameFailedCount: number;
   /** Moves that succeeded. */
   moveSuccessCount: number;
-  /** Moves that failed; `0` when the move was aborted. */
-  moveFailedCount: number;
   /** Renames plus moves, leaving out an aborted move. */
   totalCount: number;
   /** Failed renames plus failed moves. */
@@ -84,7 +84,6 @@ export const summarizeMoveRenameOutcome = (
   return {
     renameFailedCount,
     moveSuccessCount,
-    moveFailedCount,
     totalCount,
     totalFailed,
     useMoveCopy,
@@ -134,11 +133,12 @@ export const getRenamedBrowsedFolderPath = (
     const srcPrefix = renamedFolderDto.sourcePath.endsWith('/')
       ? renamedFolderDto.sourcePath
       : `${renamedFolderDto.sourcePath}/`;
-    if (folderPath === srcPrefix || folderPath.startsWith(srcPrefix)) {
+    if (folderPath.startsWith(srcPrefix)) {
       const destPrefix = renamedFolderDto.destinationPath.endsWith('/')
         ? renamedFolderDto.destinationPath
         : `${renamedFolderDto.destinationPath}/`;
-      return folderPath.replace(srcPrefix, destPrefix);
+      /* Concatenate, never `replace`: the new name may contain `$'` or `$$`. */
+      return destPrefix + folderPath.slice(srcPrefix.length);
     }
   }
   return undefined;
