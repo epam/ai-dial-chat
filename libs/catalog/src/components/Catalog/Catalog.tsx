@@ -120,6 +120,8 @@ export const Catalog: FC<CatalogProps> = ({
   onCreatePublishFolder,
   publishLabels,
   hidePublishAuthor = false,
+  ruleSourceOptions,
+  onFetchExistingRules,
   onCheckTargetExists,
   isTargetTakenError,
   canPublishDirectlyTo,
@@ -1028,6 +1030,8 @@ export const Catalog: FC<CatalogProps> = ({
           onCreatePublishFolder={onCreatePublishFolder}
           publishLabels={publishLabels}
           hidePublishAuthor={hidePublishAuthor}
+          ruleSourceOptions={ruleSourceOptions}
+          onFetchExistingRules={onFetchExistingRules}
           onCheckTargetExists={onCheckTargetExists}
           isTargetTakenError={isTargetTakenError}
           canPublishDirectlyTo={canPublishDirectlyTo}

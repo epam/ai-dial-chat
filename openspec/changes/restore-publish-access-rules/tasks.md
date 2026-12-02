@@ -38,15 +38,15 @@ Reference for every restored file: `git show 96430808b^:<path>`. Port against to
 
 ## 3. `@epam/ai-dial-catalog` and `@epam/ai-dial-chat-hooks`
 
-- [ ] 3.1 `libs/catalog`: restore `ruleSourceOptions` and `onFetchExistingRules` in `src/models/catalog-props.ts` and `src/models/item-details-props.ts`, threaded through `src/components/Catalog/Catalog.tsx`, `src/components/Details/DetailsPanel.tsx`, `src/components/Details/hooks/useDetailsPublish.ts`, `src/components/Details/DetailsPublishContent.tsx` and `src/utils/details-panel.ts`. The section and the lookup are active only when `onFetchExistingRules` is supplied. Append `rules` to `onPublish`. Do not restore `hidePublishAccessRules`.
+- [x] 3.1 `libs/catalog`: restore `ruleSourceOptions` and `onFetchExistingRules` in `src/models/catalog-props.ts` and `src/models/item-details-props.ts`, threaded through `src/components/Catalog/Catalog.tsx`, `src/components/Details/DetailsPanel.tsx`, `src/components/Details/hooks/useDetailsPublish.ts`, `src/components/Details/DetailsPublishContent.tsx` and `src/utils/details-panel.ts`. The section and the lookup are active only when `onFetchExistingRules` is supplied. Append `rules` to `onPublish`. Do not restore `hidePublishAccessRules`.
   - Verification: `npm run test:file -- libs/catalog/src/components/Details/tests/DetailsPanel.spec.tsx` (restored rules cases, plus: no `onFetchExistingRules` → no section and `onPublish` gets `undefined`; prompt and skill show the section)
-- [ ] 3.2 `libs/chat-hooks/src/catalog/create-publish-api.ts`: restore `getPublishRules(folderPath)` over the injected generated client, returning `PublicationRule[]`. `src/catalog/resource-save.ts`: accept optional `rules` and send them only when defined.
+- [x] 3.2 `libs/chat-hooks/src/catalog/create-publish-api.ts`: restore `getPublishRules(folderPath)` over the injected generated client, returning `PublicationRule[]`. `src/catalog/resource-save.ts`: accept optional `rules` and send them only when defined.
   - Verification: `npm run test:file -- libs/chat-hooks/src/catalog/tests/resource-save.spec.ts`
-- [ ] 3.3 `libs/chat-hooks/src/catalog/useResourceSavePanel/useResourceSavePanel.ts`: add the `areAccessRulesEnabled?: boolean` option (default `false`). When `true`, restore the pending-Organization-folder rules load, `hasAccessRules` on the Organization root, `accessRules` panel props, the Save gate while the committed Organization folder's rules load or failed, and sending them. When `false`, behave exactly as today. Restore the rules route in `libs/chat-hooks/e2e-fixtures/application-mode.mjs`.
+- [x] 3.3 `libs/chat-hooks/src/catalog/useResourceSavePanel/useResourceSavePanel.ts`: add the `areAccessRulesEnabled?: boolean` option (default `false`). When `true`, restore the pending-Organization-folder rules load, `hasAccessRules` on the Organization root, `accessRules` panel props, the Save gate while the committed Organization folder's rules load or failed, and sending them. When `false`, behave exactly as today. Restore the rules route in `libs/chat-hooks/e2e-fixtures/application-mode.mjs`.
   - Verification: `npm run test:file -- libs/chat-hooks/src/catalog/useResourceSavePanel/tests/useResourceSavePanel.spec.ts` (both modes; flag-off cases restored; flag-on cases prove no lookup and no `rules`)
-- [ ] 3.4 Architecture guard: `catalog` reads no flag or config, and `chat-hooks` receives only a boolean and an already-configured client (no client construction, env, flags, i18n or contexts). `chat-hooks` still imports no feature-lib hook or component.
+- [x] 3.4 Architecture guard: `catalog` reads no flag or config, and `chat-hooks` receives only a boolean and an already-configured client (no client construction, env, flags, i18n or contexts). `chat-hooks` still imports no feature-lib hook or component.
   - Verification: `npm exec nx lint catalog`, `npm exec nx lint chat-hooks`, `npm run test:file -- tools/module-boundaries.spec.mjs`
-- [ ] 3.5 Slice check: `npm run verify:changed`
+- [x] 3.5 Slice check: `npm run verify:changed`
 
 ## 4. Publication filter-source config
 

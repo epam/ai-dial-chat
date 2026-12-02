@@ -35,6 +35,7 @@ export type UseDetailsPublishParams = Pick<
   | 'onPublishSuccess'
   | 'onPublishError'
   | 'onCreatePublishFolder'
+  | 'onFetchExistingRules'
   | 'onCheckTargetExists'
   | 'isTargetTakenError'
   | 'canPublishDirectlyTo'
@@ -58,6 +59,7 @@ export const useDetailsPublish = ({
   onPublishSuccess,
   onPublishError,
   onCreatePublishFolder,
+  onFetchExistingRules,
   onCheckTargetExists,
   isTargetTakenError,
   canPublishDirectlyTo,
@@ -222,6 +224,7 @@ export const useDetailsPublish = ({
     hasWriteAccess: hasPublishWriteAccess,
     defaultAuthor: publishDefaultAuthor,
     onCreateFolder: onCreatePublishFolder,
+    onFetchExistingRules,
     onPublish: onPublish ?? NO_OP_PUBLISH,
     canPublishDirectlyTo: onPublishDirectly
       ? handleCanPublishDirectlyTo
