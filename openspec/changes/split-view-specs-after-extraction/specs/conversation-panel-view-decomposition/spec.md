@@ -16,7 +16,7 @@ The view's cases SHALL live in per-concern spec files in `apps/chat/src/componen
 
 Each file SHALL wrap its blocks in `describe('ConversationPanelView', …)` and run the same per-test setup as the others. Full test names therefore match those of the former single `ConversationPanelView.spec.tsx`.
 
-The `vi.mock` factories, hoisted mock state and shared constants SHALL live in `conversation-panel-view-mocks.tsx`. The context values, default props, query helpers and the per-test setup SHALL live in `conversation-panel-view-fixtures.tsx`. Each spec file keeps its own `vi.mock` calls, which delegate to those factories.
+The `vi.mock` factories and hoisted mock state SHALL live in `conversation-panel-view-mocks.tsx`. The label constants, mock spies, context values, default props, query helpers and the per-test setup SHALL live in `conversation-panel-view-fixtures.tsx`. Each spec file keeps its own `vi.mock` calls, which delegate to those factories.
 
 Splitting SHALL NOT drop, rename or weaken a case. The seven files together execute 135 tests, the same number the former single file executed.
 
