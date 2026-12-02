@@ -9,14 +9,17 @@ import {
   mergeClasses,
   PanelEmptyState,
   RequestStatus,
+  useCollapsedText,
 } from '@epam/ai-dial-chat-shared';
 import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   type DropdownItem,
+  ElementSize,
   EllipsisTooltip,
   GhostButton,
   GhostIconButton,
+  LinkButton,
   NeutralButton,
   Search,
   Spinner,
@@ -25,6 +28,8 @@ import {
 } from '@epam/ai-dial-ui-kit';
 import {
   IconArrowNarrowLeft,
+  IconChevronDown,
+  IconChevronUp,
   IconDotsVertical,
   IconDownload,
   IconPencilMinus,
@@ -57,6 +62,8 @@ const toDisplayAttachment = (
 
 const DEFAULT_DOWNLOAD_FILE_LABEL = (name: string): string =>
   `Download ${name}`;
+/* Long instructions collapse to this many lines so the Context section stays in view. */
+const INSTRUCTIONS_COLLAPSED_LINE_COUNT = 5;
 const DEFAULT_ACCESS_DENIED_LABEL = 'You no longer have access to this project';
 const DEFAULT_ACCESS_DENIED_DESCRIPTION =
   'The owner may have stopped sharing it or deleted it.';
@@ -111,7 +118,25 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
   const helperClassName = typography?.helperClassName ?? 'dial-tiny-text';
   const instructionsHeadingClassName =
     typography?.instructionsHeadingClassName ?? 'dial-small-semi-text';
+  const {
+    textRef: instructionsRef,
+    isTextCollapsed: isInstructionsClipped,
+    isOverflowing: isInstructionsOverflowing,
+    collapsedMaxHeight: instructionsCollapsedHeight,
+    isCollapsed: isInstructionsCollapsed,
+    toggleCollapsed: toggleInstructions,
+  } = useCollapsedText<HTMLDivElement>({
+    text: project?.instructions ?? '',
+    collapsedLineCount: INSTRUCTIONS_COLLAPSED_LINE_COUNT,
+  });
+  const instructionsId = useId();
+  const showMoreLabel = labels.showMoreLabel ?? 'Show more';
+  const showLessLabel = labels.showLessLabel ?? 'Show less';
+  const InstructionsToggleIcon = isInstructionsCollapsed
+    ? IconChevronDown
+    : IconChevronUp;
   const cssVars = buildCssVars({
+    '--pv-instructions-collapsed-height': `${instructionsCollapsedHeight}px`,
     '--pv-bg': colors?.background,
     '--pv-border': colors?.border,
     '--pv-heading-text': colors?.headingText,
@@ -573,17 +598,45 @@ const ProjectViewComponent: FC<ProjectViewProps> = ({
                 {labels.instructionsLabel}
               </h3>
               <div
+                id={instructionsId}
                 className={mergeClasses(
-                  'min-w-0 wrap-break-word',
-                  bodyClassName,
-                  styles.body,
+                  'min-w-0',
+                  isInstructionsClipped && styles.collapsedInstructions,
                 )}
               >
-                <MarkdownRenderer
-                  content={project.instructions}
-                  classNames={markdownClassNames}
-                />
+                <div
+                  ref={instructionsRef}
+                  className={mergeClasses(
+                    'min-w-0 wrap-break-word',
+                    bodyClassName,
+                    styles.body,
+                  )}
+                >
+                  <MarkdownRenderer
+                    content={project.instructions}
+                    classNames={markdownClassNames}
+                  />
+                </div>
               </div>
+              {isInstructionsOverflowing && (
+                <LinkButton
+                  className="mt-2 self-start"
+                  size={ElementSize.Small}
+                  label={
+                    isInstructionsCollapsed ? showMoreLabel : showLessLabel
+                  }
+                  iconBefore={
+                    <InstructionsToggleIcon
+                      size={DIAL_ICON_SIZE.SM}
+                      aria-hidden
+                      stroke={DIAL_KIT_ICON_STROKE}
+                    />
+                  }
+                  aria-expanded={!isInstructionsCollapsed}
+                  aria-controls={instructionsId}
+                  onClick={toggleInstructions}
+                />
+              )}
             </section>
           )}
           <section className="flex min-w-0 flex-col gap-2">

@@ -228,12 +228,12 @@ type-check against a lib signature.
 - **THEN** it type-checks, because the enum is the single shared declaration rather than a
   structurally identical copy
 
-#### Scenario: App constants keep only their routing members
+#### Scenario: The app keeps no copy of the moved declarations
 
-- **WHEN** `apps/chat/src/constants/toolsets.ts` is inspected
-- **THEN** it retains exactly its routing-owned member — `ToolsetEditorQuery` — and re-exports none of the declarations owned elsewhere;
-  `ToolsetTransportType` and the default-toolset constants live in
-  `@epam/ai-dial-toolset-editor`
+- **WHEN** an application module needs `ToolsetTransportType` or the default-toolset constants
+- **THEN** it imports them from `@epam/ai-dial-toolset-editor`, and the toolset editor route
+  reads its id through the shared `EditorQuery.Id` (`apps/chat/src/types/editor-query.ts`)
+  rather than an app-local toolset enum
 
 #### Scenario: Call sites import the moved declarations from the package
 

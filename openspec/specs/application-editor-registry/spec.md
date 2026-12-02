@@ -67,7 +67,7 @@ A definition SHALL NOT call `fetch`, read environment variables or navigate. Nav
 
 For every kind that does not use `renderPage`, `ApplicationFormEditor` SHALL own the following:
 
-- **Mode.** Create mode is the default. Edit mode applies when the definition's `idQueryParam` is present (`ToolsetEditorQuery.Id` for custom apps, `AppsEditorQuery.AppId` for quick and schema apps).
+- **Mode.** Create mode is the default. Edit mode applies when the definition's `idQueryParam` is present (`EditorQuery.Id` for custom apps, `AppsEditorQuery.AppId` for quick and schema apps).
 - **Return URL.** `returnUrl` is always `ROUTES.Catalog`; a `returnUrl` query param is not read.
 - **Edited deployment.** Resolved through `useEditedApplication`, which re-resolves the match in `useDeployments().items` on every list update until one is found and keeps the first match per id; it reports `isResolving` only while the list is still loading, so once the list finishes loading without a match the form keeps its defaults. The metadata is reseeded once per deployment id. A kind that loads its setup separately (`loadSetup`) SHALL raise an error notification (`messageKeys.loadFailed`) and navigate to `returnUrl` with `replace: true` when that load fails.
 - **Loading and saving overlay.** While the edited deployment or the setup is loading, or while saving, the editor body is marked `inert` behind an absolutely positioned backdrop overlay with a `Spinner` and the `messageKeys.loadingOverlay` / `messageKeys.savingOverlay` label; an always-mounted `role="status"` `aria-live="polite"` region announces the same label.
@@ -130,7 +130,7 @@ The primary button SHALL be labelled `buttons.create` in create mode and `button
 `APPLICATION_EDITOR_DEFINITIONS` SHALL contain exactly these entries:
 
 - **`CustomApp`**:
-  - `AllAtOnce` strategy, `idQueryParam: ToolsetEditorQuery.Id`, with `loadSetup` and `update`.
+  - `AllAtOnce` strategy, `idQueryParam: EditorQuery.Id`, with `loadSetup` and `update`.
   - Setup: `CustomAppSetup`, which holds the four fields of `custom-app-editor` "CustomAppSettingsForm fields".
   - Validation: `validateVersionPattern: true`, i.e. the shared resource version rule (`resource-version-pattern`); the editor switches it to `STORED_VERSION_PATTERN` in edit mode.
   - Confirmation: `customApp.saveConfirm.*`, shown only when `needsConfirmation` finds the features data invalid.

@@ -1,5 +1,6 @@
 import {
   getScheduledTasksLoginRetryState,
+  isSchedulerConsentMissing,
   resolveScheduledTasksLoginBannerState,
 } from '@epam/ai-dial-chat-hooks';
 import {
@@ -37,7 +38,6 @@ import { ROUTES } from '../../types/routes';
 import { UserConfigStatus } from '../../types/user-config-status';
 import { mapScheduledTaskDtosToItems } from '../../utils/map-scheduled-task-dto';
 import { OFFLINE_CREDENTIALS_LOGIN_ANNOUNCEMENT_KEYS } from '../../utils/offline-credentials-announcements';
-import { isSchedulerConsentMissing } from '../../utils/scheduler-consent';
 import NotFoundPage from '../NotFound/NotFound';
 
 interface NavigationState {

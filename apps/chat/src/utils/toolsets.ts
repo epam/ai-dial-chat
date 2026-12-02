@@ -1,14 +1,18 @@
 import type {
   DialToolsetDto,
   ToolsetBodyDto,
+  ToolsetLoginBodyDto,
 } from '@epam/ai-dial-chat-api-client';
 import { ResponseError } from '@epam/ai-dial-chat-api-client';
 import {
   composeLocalePayload,
   decomposeLocalizedFields,
   getToolsetRedirectUri as resolveOAuthRedirectUri,
+  resolveToolsetCredentialsLevel,
+  selectToolsetAuthStatus,
   ToolsetAuthStatus,
   ToolsetAuthTypes,
+  type ToolsetCredentialsLevel,
   type ToolsetOAuthBatchWindowState,
   ToolsetOAuthBatchWindowPhase,
   ToolsetOAuthFailureReason,
@@ -35,22 +39,28 @@ export const getToolsetRedirectUri = (): string =>
 const isSignedIn = (status?: string): boolean =>
   status === ToolsetAuthStatus.SignedIn;
 
-/** Maps a loaded toolset DTO's `authSettings` (snake_case) into auth form state. */
+/**
+ * Maps a loaded toolset DTO's `authSettings` (snake_case) into auth form state.
+ * @param authSettings - the toolset's stored auth settings
+ * @param credentialsLevel - the level the editor logs in and out at for this toolset
+ */
 const authSettingsDtoToForm = (
   authSettings: DialToolsetDto['authSettings'],
+  credentialsLevel: ToolsetCredentialsLevel,
 ): ToolsetAuthFormData => {
   const authenticationType =
     (authSettings?.authenticationType as ToolsetAuthTypes) ??
     ToolsetAuthTypes.None;
   /*
-   * The editor's Log In button always authenticates at the `User` level
-   * (see the toolset-editor lib's auth block), so `isLoggedIn` must
-   * reflect only `userLevelAuthStatus`. Folding in `globalAuthStatus` would
-   * make the button disappear and skip auth validation/auto-login for a
-   * user who never logged in themselves, just because an admin configured
-   * global auth.
+   * `isLoggedIn` reads the level the editor logs in at: `User` for a public
+   * toolset, `Global` for a private one (`resolveToolsetCredentialsLevel`).
+   * Reading either level would make a public toolset look logged in, and hide
+   * the Log In button, for a user who never logged in themselves just because
+   * an admin configured global auth.
    */
-  const isLoggedIn = isSignedIn(authSettings?.userLevelAuthStatus);
+  const isLoggedIn = isSignedIn(
+    selectToolsetAuthStatus(authSettings, credentialsLevel),
+  );
 
   let withLogin = WithLogin.WithLogin;
   if (authenticationType === ToolsetAuthTypes.None) {
@@ -85,8 +95,15 @@ const authSettingsDtoToForm = (
   };
 };
 
-/** Maps a loaded toolset DTO (snake_case) into editor form state. */
-export const toolsetDtoToForm = (dto: DialToolsetDto): ToolsetFormData => ({
+/**
+ * Maps a loaded toolset DTO (snake_case) into editor form state.
+ * @param dto - the loaded toolset
+ * @param toolsetId - the toolset's id, which decides the credentials level its login status is read at
+ */
+export const toolsetDtoToForm = (
+  dto: DialToolsetDto,
+  toolsetId: string,
+): ToolsetFormData => ({
   name: resolveLocalizedText(dto.displayName, PRIMARY_LOCALE),
   version: dto.displayVersion ?? DEFAULT_TOOLSET_VERSION,
   iconUrl: dto.iconUrl ?? '',
@@ -102,7 +119,10 @@ export const toolsetDtoToForm = (dto: DialToolsetDto): ToolsetFormData => ({
     (dto.transport as ToolsetTransportType) ?? ToolsetTransportType.Http,
   allowedTools: dto.allowedTools ?? [],
   reference: dto.reference,
-  auth: authSettingsDtoToForm(dto.authSettings),
+  auth: authSettingsDtoToForm(
+    dto.authSettings,
+    resolveToolsetCredentialsLevel(toolsetId),
+  ),
 });
 
 /**
@@ -117,8 +137,29 @@ export const fetchToolsetAuthSettings = async (
   toolsetId: string,
 ): Promise<ToolsetAuthFormData> => {
   const dto = await getToolset(toolsetId);
-  return authSettingsDtoToForm(dto.authSettings);
+  return authSettingsDtoToForm(
+    dto.authSettings,
+    resolveToolsetCredentialsLevel(toolsetId),
+  );
 };
+
+/**
+ * Builds the API-key login request sent after a save, at the level the toolset's id resolves to.
+ * @param toolsetId - the saved toolset's id
+ * @param auth - the form's auth state, carrying the typed key
+ */
+export const buildPostSaveLoginBody = (
+  toolsetId: string,
+  auth: ToolsetAuthFormData,
+): ToolsetLoginBodyDto => ({
+  url: toolsetId,
+  credentialsLevel: resolveToolsetCredentialsLevel(
+    toolsetId,
+  ) as ToolsetLoginBodyDto['credentialsLevel'],
+  authenticationType:
+    ToolsetAuthTypes.ApiKey as ToolsetLoginBodyDto['authenticationType'],
+  apiKey: auth.apiKey?.trim(),
+});
 
 /**
  * Maps editor form state into the create/update request body. `isUpdate`

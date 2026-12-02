@@ -5,11 +5,11 @@ import {
   OfflineCredentialsLoginOutcomeType,
   OfflineCredentialsLogoutOutcomeType,
 } from '@epam/ai-dial-chat-hooks';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  BasicI18nKeys,
   ButtonsI18nKeys,
   ExtensionsI18nKeys,
   ScheduledTasksI18nKeys,
@@ -148,15 +148,32 @@ describe('ExtensionsTab', () => {
     expect(screen.queryByRole('cell')).toBeNull();
   });
 
-  it('shows the loading spinner and no table while the check is in flight', () => {
-    renderTab(
-      makeGateResult({ status: OfflineCredentialsGateStatus.Checking }),
-    );
+  it('keeps the table and shows the row skeleton, not a spinner, while the check is in flight', () => {
+    vi.useFakeTimers();
+    try {
+      renderTab(
+        makeGateResult({ status: OfflineCredentialsGateStatus.Checking }),
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
 
-    expect(screen.queryByRole('table')).toBeNull();
-    expect(
-      screen.getByRole('img', { name: BasicI18nKeys.Loading }),
-    ).toBeTruthy();
+      expect(
+        screen.getByRole('table', { name: SettingsI18nKeys.Extensions }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('columnheader', {
+          name: ExtensionsI18nKeys.NameColumnLabel,
+        }),
+      ).toBeTruthy();
+      expect(
+        screen.getAllByRole('status').map((region) => region.textContent),
+      ).toContain(ExtensionsI18nKeys.Loading);
+      expect(screen.queryByRole('cell')).toBeNull();
+      expect(screen.queryByRole('img')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders the localized service display name regardless of the Core-reported client id', () => {

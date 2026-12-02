@@ -166,6 +166,20 @@ test("chat-hooks may import a feature lib's types, enums and pure functions", as
   assert.deepEqual(errors, []);
 });
 
+test('chat-hooks may import the settings-panel row action enum', async () => {
+  const errors = await boundaryErrors(
+    'libs/chat-hooks',
+    '@epam/ai-dial-settings-panel',
+    RESTRICTED_RULE,
+    ['ExtensionServiceActionKind'],
+  );
+  assert.deepEqual(errors, []);
+  assert.deepEqual(
+    await boundaryErrors('libs/chat-hooks', '@epam/ai-dial-settings-panel'),
+    [],
+  );
+});
+
 test('a feature lib other than toolset-editor cannot import chat-hooks', async () => {
   const errors = await boundaryErrors(
     'libs/catalog',

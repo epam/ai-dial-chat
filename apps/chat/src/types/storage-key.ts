@@ -1,5 +1,4 @@
 export enum StorageKey {
-  ConversationPanelWidth = 'conversationPanelWidth',
   ConversationSourcesWidth = 'conversationSourcesWidth',
   Theme = 'theme',
   /** Every configured theme's colours by id, read by `public/theme-init.js`. */
