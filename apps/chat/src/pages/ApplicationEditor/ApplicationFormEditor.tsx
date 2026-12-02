@@ -5,7 +5,6 @@ import {
   useMetadataForm,
   withStoredVersionRule,
 } from '@epam/ai-dial-builder-form';
-import { TextRefinementPurpose } from '@epam/ai-dial-chat-api-client';
 import {
   createEmbeddedApplicationSaveAdapter,
   createHostApplicationSaveAdapter,
@@ -15,12 +14,7 @@ import {
   parseResourceFolderPath,
   type ResourceSaveAdapter,
 } from '@epam/ai-dial-chat-hooks';
-import {
-  CatalogEntityType,
-  mergeClasses,
-  TextRefinementField,
-  useTextRefinement,
-} from '@epam/ai-dial-chat-shared';
+import { CatalogEntityType, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ConfirmationPopup,
   DIAL_ICON_SIZE,
@@ -31,7 +25,7 @@ import {
   LiveRegionElement,
 } from '@epam/ai-dial-ui-kit';
 import { IconEye } from '@tabler/icons-react';
-import type { FC, ReactNode } from 'react';
+import type { FC } from 'react';
 import {
   lazy,
   memo,
@@ -57,14 +51,13 @@ import { useUser } from '../../context/auth/UserContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useApplicationAvatarPicker } from '../../hooks/application-editor/useApplicationAvatarPicker';
+import { useApplicationDescriptionRefinement } from '../../hooks/application-editor/useApplicationDescriptionRefinement';
 import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
 import { useEditedApplication } from '../../hooks/application-editor/useEditedApplication';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
-import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
-import { useTextRefinementLabels } from '../../hooks/useTextRefinementLabels';
 import type {
   ApplicationEditorContext,
   ApplicationEditorFormDefinition,
@@ -254,32 +247,13 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     [additionalContentLocales],
   );
 
-  const onRefineDescription = useTextRefinementCallback(
-    TextRefinementPurpose.ApplicationDescription,
-  );
-  const refinementLabels = useTextRefinementLabels();
-  const { setValues: setMetadataValues } = metadata;
-  const descriptionRefinement = useTextRefinement({
-    value: metadata.values.description,
-    onChange: (description) => setMetadataValues({ description }),
-    onRefine: onRefineDescription,
-    disabled: isSaving,
-    resetKey: appId,
-  });
-  const renderRefinableDescription = onRefineDescription
-    ? (textarea: ReactNode, fieldId: string) => (
-        <TextRefinementField
-          isEnabled
-          fieldId={fieldId}
-          label={metadataFormLabels.description.label}
-          labels={refinementLabels}
-          refinement={descriptionRefinement}
-          disabled={descriptionRefinement.isPending || isSaving}
-        >
-          {textarea}
-        </TextRefinementField>
-      )
-    : undefined;
+  const { descriptionRefinement, renderRefinableDescription } =
+    useApplicationDescriptionRefinement({
+      metadata,
+      isSaving,
+      appId,
+      descriptionLabel: metadataFormLabels.description.label,
+    });
 
   const {
     metadataErrors,

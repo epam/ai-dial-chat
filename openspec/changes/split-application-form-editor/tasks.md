@@ -46,9 +46,10 @@ Read `apps/chat/AGENTS.md`, `.claude/rules/apps.md`, `.claude/rules/all-ts.md` a
 
 ## 3. Description refinement (G5)
 
-- [ ] 3.1 Create `apps/chat/src/hooks/application-editor/useApplicationDescriptionRefinement.tsx` with `onRefineDescription`, `refinementLabels`, `descriptionRefinement` and `renderRefinableDescription`, verbatim. Params: `metadata` (`values.description`, `setValues`), `isSaving`, `appId`, `descriptionLabel` (`metadataFormLabels.description.label`). Returns `{ descriptionRefinement, renderRefinableDescription }`. Call it at `useTextRefinementCallback`'s position.
-- [ ] 3.2 Add `apps/chat/src/hooks/application-editor/tests/useApplicationDescriptionRefinement.spec.tsx`: no render function when refinement is unavailable; a render function wrapping the textarea when available; the refinement is disabled while saving; its value follows `metadata.values.description`.
+- [x] 3.1 Create `apps/chat/src/hooks/application-editor/useApplicationDescriptionRefinement.tsx` with `onRefineDescription`, `refinementLabels`, `descriptionRefinement` and `renderRefinableDescription`, verbatim. Params: `metadata` (`values.description`, `setValues`), `isSaving`, `appId`, `descriptionLabel` (`metadataFormLabels.description.label`). Returns `{ descriptionRefinement, renderRefinableDescription }`. Call it at `useTextRefinementCallback`'s position.
+- [x] 3.2 Add `apps/chat/src/hooks/application-editor/tests/useApplicationDescriptionRefinement.spec.tsx`: no render function when refinement is unavailable; a render function wrapping the textarea when available; the refinement is disabled while saving; its value follows `metadata.values.description`.
 - Verification: `VITEST src/hooks/application-editor/tests/useApplicationDescriptionRefinement.spec.tsx GUARD_SPECS`, `TSC`, `LINT`. Commit `chore(chat): extract useApplicationDescriptionRefinement from ApplicationFormEditor`.
+- Result: hook spec 4; `GUARD_SPECS` 109, unedited; `TSC` and `LINT` clean. The only moved-line change is `label={descriptionLabel}` for `metadataFormLabels.description.label` (the param this task names). Component 825 lines, hook 73.
 
 ## 4. Preview (G11, E2)
 
