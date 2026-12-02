@@ -45,5 +45,6 @@ Read `apps/chat-api/AGENTS.md` before group 2, and the user-limits files named i
 
 ## 6. Closing verification
 
-- [ ] 6.1 Run `npm run verify:changed` once after group 3 and `npm run verify:full` exactly once at the end; run `npm run build:quiet` because the SDK bump can affect bundling.
+- [x] 6.1 Run `npm run verify:changed` once after group 3 and `npm run verify:full` exactly once at the end; run `npm run build:quiet` because the SDK bump can affect bundling.
   - Verification: both commands exit 0; the PR description lists the commands and results, the SDK version chosen, and any call site touched in 1.2.
+  - Note: `typecheck:full`, `lint:check`, `format:check` and `build:quiet` pass. `verify:full` and `verify:changed` fail only on one test in `libs/catalog` (`CreateMenuSheet.spec.tsx`, "keeps the no-results status mounted…"), a file this change does not touch and `libs/catalog` imports neither the SDK nor the generated client; the same test was already reported failing on another branch.
