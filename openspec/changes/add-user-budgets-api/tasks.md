@@ -38,9 +38,9 @@ Read `apps/chat-api/AGENTS.md` before group 2, and the user-limits files named i
 
 ## 5. Docs and specs
 
-- [ ] 5.1 Add the `user-budgets/` domain to the backend folder tree and the two routes to the route table in `docs/architecture.md`, and add a short endpoint note (routes, no-store, no `SPENDING_LIMITS_MODE` gate) to `apps/chat-api/README.md`.
+- [x] 5.1 Add the `user-budgets/` domain to the backend folder tree and the two routes to the route table in `docs/architecture.md`, and add a short endpoint note (routes, no-store, no `SPENDING_LIMITS_MODE` gate) to `apps/chat-api/README.md`.
   - Verification: `npm run validate:docs` passes.
-- [ ] 5.2 Run `openspec validate add-user-budgets-api --strict` and fix any finding; confirm the spec cites only existing repo paths and carries no line numbers.
+- [x] 5.2 Run `openspec validate add-user-budgets-api --strict` and fix any finding; confirm the spec cites only existing repo paths and carries no line numbers.
   - Verification: `openspec validate add-user-budgets-api --strict` and `npm run validate:specs` pass.
 
 ## 6. Closing verification

@@ -85,6 +85,8 @@ Alternative: ship thin wrappers now with a comment that the UI follows (rejected
 - [A `PUT` of a default while spending limits are `off` in Core is a Core behavior the BFF neither checks nor documents] → Pass-through; whatever Core answers is mapped. If it needs a client-visible rule, the UI change records it.
 - [`/user/budgets` is not paginated and its size grows with held budgets and per-object slices] → Core already bounds it by the caller's held budgets; if large payloads appear, that is a Core issue to raise, not something to paper over in the BFF.
 - [No telemetry specific to these routes] → The global metrics interceptor already records request counts and latency per route; nothing more is promised.
+- [The generated client types the `default` property of a budget as `_default` (the generator prefixes the reserved word), but `JSONApiResponse` returns the JSON unchanged, so the runtime key is `default`] → A consumer reading `_default` gets `undefined`. The UI change must read the runtime key, as existing code reads `configuration`, which the client types as `_configuration`, for example in a small mapper in `libs/chat-hooks`. The BFF keeps forwarding Core's key as is.
+- [Core refuses a call to a model that carries no `X-DIAL-BUDGET` header with 400 when `budgetMandatory` is true, and a default budget does not satisfy it (`BudgetHeaders.verifyRootCall` in DIAL Core); with `budgetMandatory` false and `autoBudgetSelection` false, a default budget is enough] → This is why the UI change has to decide how a chosen budget reaches the model request; the BFF builds that request in `apps/chat-api/src/conversations/generation/responses.adapter.ts`.
 
 ## Migration Plan
 
