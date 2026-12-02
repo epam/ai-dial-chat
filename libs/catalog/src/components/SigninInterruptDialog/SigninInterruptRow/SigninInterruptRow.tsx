@@ -134,6 +134,8 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
         <Input
           id={`signin-interrupt-api-key-${id}`}
           type="password"
+          // Keeps the browser from autofilling a saved login into the dialog (Issue #10106).
+          autoComplete="new-password"
           value={row.apiKey}
           placeholder={labels.apiKeyPlaceholder}
           labelProps={{ label: labels.apiKeyLabel }}
