@@ -96,6 +96,7 @@ export const Catalog: FC<CatalogProps> = ({
   columnVisibility,
   onUseInChat,
   isPrimaryActionVisible,
+  getDirectLink,
   onShare,
   isPublishVisible,
   isPublishPrimary,
@@ -1003,6 +1004,7 @@ export const Catalog: FC<CatalogProps> = ({
           isFavoriteVisible={isFavoriteVisible}
           onUseInChat={onUseInChat}
           isPrimaryActionVisible={isPrimaryActionVisible}
+          getDirectLink={getDirectLink}
           onShare={onShare}
           isPublishVisible={isPublishVisible}
           isPublishPrimary={isPublishPrimary}
