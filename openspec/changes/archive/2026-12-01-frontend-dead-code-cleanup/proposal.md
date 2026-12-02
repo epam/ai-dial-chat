@@ -51,6 +51,9 @@ other spec and doc stays true. Do not run `knip --fix`, as `knip.ts` warns.
   `apps/chat/src/i18n/locales/en.json`: remove `scheduledTasks.typeLabel`.
 - `apps/chat/src/types/storage-key.ts`: remove `ConversationPanelWidth`.
 - `apps/chat/src/constants/toolsets.ts`: remove `ToolsetEditorQuery.Step`.
+  Without it the remaining `Id` duplicated `EditorQuery.Id`, so review
+  follow-up replaced its four call sites with `EditorQuery.Id` and deleted the
+  file (`design.md` §7).
 - No test case is deleted: no test covers any removed export. The one test that
   names `scheduledTasks.typeLabel` (`ScheduledTaskDeleteModal.spec.tsx`) checks
   that the key is not rendered. It stays valid and keeps guarding that.

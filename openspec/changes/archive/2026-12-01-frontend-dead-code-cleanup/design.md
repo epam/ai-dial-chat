@@ -166,9 +166,16 @@ export never shows up there on its own.
 
 - `git grep "ToolsetEditorQuery.Step"` finds only archived changes. The archived
   `2026-09-03-editor-builder-lib` task 7.2 says the member was removed, but it
-  was not. `ToolsetEditorQuery.Id` stays (used by `CatalogView.tsx`, the editor
-  definitions and `ToolsetApplicationEditor.tsx`).
+  was not.
 - Knip and Knip prod list it.
+- Review follow-up: without `Step`, `ToolsetEditorQuery.Id = 'id'` only
+  duplicated the shared `EditorQuery.Id` (`apps/chat/src/types/editor-query.ts`),
+  and `CatalogView.tsx` mixed both for the same `id` parameter. The four call
+  sites (`CatalogView.tsx`, `customAppDefinition.tsx`, `toolsetDefinition.tsx`,
+  `ToolsetApplicationEditor.tsx`) now use `EditorQuery.Id`, and the former
+  `apps/chat/src/constants/toolsets.ts` is deleted. The URL parameter name does
+  not change. The `application-editor-registry`, `custom-app-editor` and
+  `chat-hooks-oauth-popup-flow` specs cite `EditorQuery.Id` instead.
 
 ### 8. `UsageI18nKeys` members: used, keep them
 

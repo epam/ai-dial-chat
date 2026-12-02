@@ -36,7 +36,6 @@ import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { CONFIRMATION_BOLD_COMPONENTS } from '../../constants/confirmation-copy';
 import { PAGE_HEADER_ROW_CLASS } from '../../constants/layout';
-import { ToolsetEditorQuery } from '../../constants/toolsets';
 import {
   ApiI18nKeys,
   AuthI18nKeys,
@@ -614,10 +613,10 @@ const CatalogView: FC<Props> = ({
         buildUrl(ROUTES.SkillEditor, { [EditorQuery.Id]: id }),
       buildSkillCreateUrl: () => ROUTES.SkillEditor,
       buildToolsetEditUrl: (id) =>
-        buildUrl(ROUTES.ToolsetEditor, { [ToolsetEditorQuery.Id]: id }),
+        buildUrl(ROUTES.ToolsetEditor, { [EditorQuery.Id]: id }),
       buildToolsetCreateUrl: () => ROUTES.ToolsetEditor,
       buildCustomAppEditUrl: (id) =>
-        buildUrl(ROUTES.CustomAppEditor, { [ToolsetEditorQuery.Id]: id }),
+        buildUrl(ROUTES.CustomAppEditor, { [EditorQuery.Id]: id }),
       buildCustomAppCreateUrl: () => ROUTES.CustomAppEditor,
       buildQuickAppEditUrl: (schemaId, appId) =>
         buildUrl(ROUTES.AppsEditor, {

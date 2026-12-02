@@ -14,7 +14,7 @@ Every user-visible string on the Scheduled Task Detail page (section titles, bac
 - **WHEN** the change is applied
 - **THEN** `en.json` contains `scheduledTasks.detail.deleteConfirmTitle`, `scheduledTasks.detail.deleteConfirmDescription`, `scheduledTasks.detail.deleteConsequenceConversationsAccessible`, `scheduledTasks.detail.deleteSuccess`, `scheduledTasks.detail.deleteNotFoundError`, `scheduledTasks.detail.deleteRetryableError`, `scheduledTasks.detail.deleteGenericError`, and `scheduledTasks.detail.deletedStateLabel`
 - **AND** the Delete action, confirm button, and Cancel reuse `buttons.delete` / `buttons.cancel`, while the "Cannot be undone" bullet and the in-flight "Deleting…" status reuse `basic.consequenceCannotBeUndone` / `basic.deletingStatus`, with no `scheduledTasks.detail.*` duplicate of any of them
-- **AND** the delete confirmation identifies the task by its name only: the app passes no `typeLabel` to `ScheduledTaskDeleteConfirmation`, and the unused `scheduledTasks.typeLabel` key and its `ScheduledTasksI18nKeys.TypeLabel` member are removed from `en.json` and the enum
+- **AND** the delete confirmation identifies the task by its name only; the app passes no `typeLabel` to `ScheduledTaskDeleteConfirmation`
 
 #### Scenario: Lib receives strings, not translation keys
 
