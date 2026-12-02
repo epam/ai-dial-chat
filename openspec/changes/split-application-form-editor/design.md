@@ -48,7 +48,7 @@ Pinned by nothing (each is real logic that moves):
 3. `loadSetup` runs once per `appId` and does not re-run when the deployments list updates.
 4. The busy `LiveRegion` announces `loadingOverlay` while the setup loads and `savingOverlay` while saving, from the same node, and the editor wrapper is `inert` meanwhile.
 5. A failed edit-mode `update` without an API message falls back to `messageKeys.saveFailed` with the trace id.
-6. A metadata-first create whose result has no `id` raises `createFailed` and stays in create mode.
+6. A metadata-first create whose result has no `id` raises an error notification with the thrown error's own message (`Created application has no id`, untranslated: `getApiErrorDetails` falls back to `Error.message`, so the `createFailed` fallback is never reached) and stays in create mode.
 7. Leaving right after a metadata-first create does not prompt (`switchToCreatedApp` re-baselines metadata and Setup), and the next Save of that session opens the Save panel (`wasCreatedThisSession`).
 8. In the Save-panel flow, a creation permission lost while the form is open shows the denied notification and opens no panel.
 9. Cancelling the confirmation popup closes it and sends nothing.
@@ -170,7 +170,7 @@ Checked against `.claude/rules/apps.md` "Reuse before you declare" and the `extr
 3. `loadSetup` is called once for the edited id and not again after the deployments list updates and the component re-renders.
 4. While `loadSetup` is pending the `status` region holds the `loadingOverlay` label and the editor wrapper is `inert`; after it resolves the same region node is empty; while `update` is pending it holds `savingOverlay`.
 5. A rejected edit-mode `update` with no API message raises `saveFailed` with the trace id as `requestId` and stays on the page.
-6. A metadata-first create resolving without an `id` raises `createFailed` and stays in create mode.
+6. A metadata-first create resolving without an `id` raises an error notification with the thrown error's own message (`Created application has no id`, untranslated: `getApiErrorDetails` falls back to `Error.message`, so the `createFailed` fallback is never reached) and stays in create mode.
 7. After a metadata-first create switched to edit mode, Cancel navigates to the Catalog without the unsaved-changes dialog, and Save opens the Save panel.
 8. With a `savePanel` definition in create mode and creation denied after mount, Create raises `CatalogI18nKeys.CreationDenied` and the Save panel is not rendered.
 9. With `needsConfirmation` returning `true`, cancelling the popup closes it and calls neither `create` nor the Save panel.
@@ -227,8 +227,11 @@ Pure refactor, no data, API or host change. Each slice is one commit on `chore/s
 
 ## Open Questions
 
-- **Save-panel create and lost permission (possible bug, not changed).** `isCreationBlocked` runs when the Save panel opens, but the panel's `createIn` (built in `openSavePanel`) does not re-check, so a permission revoked while the panel is open still creates. `catalog-creation-role-restrictions` asks for the decision "before dispatching create operations". Keep as is in this refactor and file a follow-up, or treat it as a bug to fix separately?
-- **Preview start shows the saving overlay.** `handlePreviewStart` sets `isSaving`, so the overlay announces `savingOverlay` and the primary button shows its submitting state during a preview save. `app-preview-chat` requires this, so it is kept; noted only because it reads like a quirk.
-- **JSX sections.** D6 keeps the JSX in the component (composer ≈ 450 lines). Does the user want the busy overlay and the Save-panel block extracted anyway, accepting thin relay components (would bring it to roughly 380)?
-- **The E1 suppression** — replace with a ref-based read in a follow-up (D5)?
+All resolved by the user before implementation:
+
+- **Save-panel create and lost permission — resolved: keep, fix separately.** `isCreationBlocked` runs when the Save panel opens, but the panel's `createIn` (built in `openSavePanel`) does not re-check, so a permission revoked while the panel is open still creates, although `catalog-creation-role-restrictions` asks for the decision "before dispatching create operations". This refactor keeps the behaviour; it becomes a separate `fix` change (tasks 11.2).
+- **Preview start shows the saving overlay — resolved: keep.** `handlePreviewStart` sets `isSaving`, so the overlay announces `savingOverlay` and the primary button shows its submitting state during a preview save. `app-preview-chat` requires this, so it is kept.
+- **JSX sections — resolved: none.** D6 stands; no presentational section is extracted.
+- **The E1 suppression — resolved: moves unchanged.** It moves into `useApplicationSetupState` as is (D5); replacing it with a ref-based read is a later follow-up (tasks 11.1).
+- **Metadata-first create without an id shows an untranslated message (found while writing case 6, not changed).** `persist` throws `new Error('Created application has no id')`, and `getApiErrorDetails` returns that `Error.message`, so the notification shows the English developer string instead of `messageKeys.createFailed`. Characterization case 6 pins today's behaviour; a fix belongs in its own change (tasks 11.4).
 - **Earlier partial extraction.** `useEditedApplication`, `useApplicationAvatarPicker` and `useMetadataLabels` were already pulled out of this editor; this change builds on them and does not revisit them.

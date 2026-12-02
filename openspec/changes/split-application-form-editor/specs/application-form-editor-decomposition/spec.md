@@ -75,7 +75,7 @@ Before any code moves, a new characterization spec `apps/chat/src/pages/Applicat
 - `loadSetup` runs once per edited id;
 - the busy `status` region announces the loading and saving labels from one node while the editor is `inert`;
 - a failed edit-mode update falls back to the `saveFailed` message with the trace id;
-- a metadata-first create without an id raises `createFailed` and stays in create mode;
+- a metadata-first create without an id raises the thrown error's own message, not the `createFailed` fallback, and stays in create mode;
 - after a metadata-first create, leaving does not prompt and the next Save opens the Save panel;
 - in the Save-panel flow, creation lost after mount raises the denied notification and opens no panel;
 - cancelling the confirmation popup sends nothing;
