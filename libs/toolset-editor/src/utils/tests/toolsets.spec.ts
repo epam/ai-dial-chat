@@ -1,7 +1,10 @@
 import { ToolsetAuthTypes, WithLogin } from '@epam/ai-dial-chat-hooks';
 import { describe, expect, it } from 'vitest';
 import { ToolsetTransportType } from '../../constants/toolsets';
-import type { ToolsetFormData } from '../../models/toolset-form';
+import type {
+  ToolsetAuthFormData,
+  ToolsetFormData,
+} from '../../models/toolset-form';
 import {
   getDefaultToolsetForm,
   isToolsetAuthValid,
@@ -434,5 +437,97 @@ describe('isToolsetFormValid', () => {
 
     form.auth.tokenEndpoint = 'https://auth.example.com/token';
     expect(isToolsetFormValid(form)).toBe(true);
+  });
+});
+
+describe('isToolsetFormValid — saved auth baseline', () => {
+  const apiKeyLoginAuth = (
+    overrides?: Partial<ToolsetAuthFormData>,
+  ): ToolsetAuthFormData => ({
+    authenticationType: ToolsetAuthTypes.ApiKey,
+    withLogin: WithLogin.WithLogin,
+    isLoggedIn: false,
+    keyHeader: 'X-API-Key',
+    apiKey: '',
+    ...overrides,
+  });
+  const formWith = (auth: ToolsetAuthFormData): ToolsetFormData => ({
+    ...baseForm(),
+    auth,
+  });
+
+  it('accepts a missing key in edit mode when the saved auth is API key with login', () => {
+    expect(
+      isToolsetFormValid(formWith(apiKeyLoginAuth()), true, apiKeyLoginAuth()),
+    ).toBe(true);
+  });
+
+  it('rejects the same form without a saved auth, as before', () => {
+    expect(isToolsetFormValid(formWith(apiKeyLoginAuth()), true)).toBe(false);
+  });
+
+  it.each([
+    [
+      'OAuth',
+      {
+        authenticationType: ToolsetAuthTypes.OAuth,
+        withLogin: WithLogin.WithLogin,
+        isLoggedIn: false,
+      },
+    ],
+    [
+      'no authentication',
+      {
+        authenticationType: ToolsetAuthTypes.None,
+        withLogin: WithLogin.WithoutLogin,
+        isLoggedIn: false,
+      },
+    ],
+    [
+      'API key without login',
+      apiKeyLoginAuth({ withLogin: WithLogin.WithoutLogin }),
+    ],
+  ])(
+    'rejects a missing key when the saved auth was %s',
+    (_name, savedAuth: ToolsetAuthFormData) => {
+      expect(
+        isToolsetFormValid(formWith(apiKeyLoginAuth()), true, savedAuth),
+      ).toBe(false);
+    },
+  );
+
+  it('rejects a missing key in create mode even with a saved auth', () => {
+    expect(
+      isToolsetFormValid(formWith(apiKeyLoginAuth()), false, apiKeyLoginAuth()),
+    ).toBe(false);
+  });
+
+  it('rejects an empty key header in the relaxed case', () => {
+    expect(
+      isToolsetFormValid(
+        formWith(apiKeyLoginAuth({ keyHeader: ' ' })),
+        true,
+        apiKeyLoginAuth(),
+      ),
+    ).toBe(false);
+  });
+
+  it('keeps OAuth and no-authentication forms unchanged', () => {
+    const oauth: ToolsetAuthFormData = {
+      authenticationType: ToolsetAuthTypes.OAuth,
+      withLogin: WithLogin.WithLogin,
+      isLoggedIn: false,
+    };
+    const none: ToolsetAuthFormData = {
+      authenticationType: ToolsetAuthTypes.None,
+      withLogin: WithLogin.WithoutLogin,
+      isLoggedIn: false,
+    };
+    expect(isToolsetFormValid(formWith(oauth), true, oauth)).toBe(true);
+    expect(isToolsetFormValid(formWith(none), true, none)).toBe(true);
+  });
+
+  it('keeps isToolsetAuthValid false without a key', () => {
+    expect(isToolsetAuthValid(apiKeyLoginAuth(), true)).toBe(false);
   });
 });

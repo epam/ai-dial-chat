@@ -142,16 +142,64 @@ export const isToolsetAuthValid = (
   return true;
 };
 
+/**
+ * Returns whether the auth is API key with login enabled.
+ * @param auth - auth state to inspect
+ */
+export const isApiKeyWithLogin = (auth: ToolsetAuthFormData): boolean =>
+  auth.authenticationType === ToolsetAuthTypes.ApiKey &&
+  auth.withLogin === WithLogin.WithLogin;
+
+/**
+ * Returns whether a save may go without an API key: an existing toolset last
+ * saved as API key with login that is still API key with login. Log In and the
+ * tool list keep requiring a key, so this is not part of `isToolsetAuthValid`.
+ * @param auth - auth state of the form being saved
+ * @param isEditMode - whether an existing toolset is being edited
+ * @param savedAuth - auth the toolset was last saved with
+ */
+export const isApiKeyOptionalOnSave = (
+  auth: ToolsetAuthFormData,
+  isEditMode: boolean,
+  savedAuth?: ToolsetAuthFormData,
+): boolean =>
+  isEditMode &&
+  savedAuth != null &&
+  isApiKeyWithLogin(savedAuth) &&
+  isApiKeyWithLogin(auth);
+
+/**
+ * Same as `isToolsetAuthValid`, except that a save that does not need the API
+ * key (see `isApiKeyOptionalOnSave`) is valid without one.
+ * @param auth - auth state of the form being saved
+ * @param isEditMode - whether an existing toolset is being edited
+ * @param savedAuth - auth the toolset was last saved with
+ */
+const isToolsetAuthSaveValid = (
+  auth: ToolsetAuthFormData,
+  isEditMode: boolean,
+  savedAuth?: ToolsetAuthFormData,
+): boolean =>
+  isToolsetAuthValid(auth, isEditMode) ||
+  (isApiKeyOptionalOnSave(auth, isEditMode, savedAuth) &&
+    Boolean(auth.keyHeader?.trim()));
+
 /** Returns the metadata validation options of the editor for the given mode. */
 export const getToolsetMetadataValidationOptions = (
   isEditMode: boolean,
 ): DeploymentCreationFormValidationOptions =>
   withStoredVersionRule({ validateVersionPattern: true }, isEditMode);
 
-/** Returns whether the editor form can be saved without surfacing validation errors. */
+/**
+ * Returns whether the editor form can be saved without surfacing validation errors.
+ * @param form - editor form state
+ * @param isEditMode - whether an existing toolset is being edited
+ * @param savedAuth - auth the toolset was last saved with; when given, an API key is not required to save an unchanged API-key-with-login toolset
+ */
 export const isToolsetFormValid = (
   form: ToolsetFormData,
   isEditMode = false,
+  savedAuth?: ToolsetAuthFormData,
 ): boolean =>
   Object.keys(
     validateDeploymentCreationFields(
@@ -160,7 +208,7 @@ export const isToolsetFormValid = (
     ),
   ).length === 0 &&
   isValidEndpointUrl(form.endpoint) &&
-  isToolsetAuthValid(form.auth, isEditMode);
+  isToolsetAuthSaveValid(form.auth, isEditMode, savedAuth);
 
 const METADATA_KEYS = new Set<string>([
   'name',

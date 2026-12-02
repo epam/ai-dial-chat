@@ -70,6 +70,8 @@ export const AuthSection: FC<AuthSectionProps> = ({
   endpoint,
   authActions,
   onOAuthLogin,
+  resolveCredentialsLevel,
+  isApiKeyOptional = false,
   onNotifySuccess,
   onNotifyError,
   onAuthChange,
@@ -186,7 +188,9 @@ export const AuthSection: FC<AuthSectionProps> = ({
     try {
       const body: ToolsetLoginRequest = {
         url: savedToolsetId,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel:
+          resolveCredentialsLevel?.(savedToolsetId) ??
+          ToolsetCredentialsLevel.User,
         authenticationType: auth.authenticationType,
         apiKey: auth.apiKey?.trim(),
       };
@@ -210,7 +214,8 @@ export const AuthSection: FC<AuthSectionProps> = ({
     try {
       const body: ToolsetLogoutRequest = {
         url: toolsetId,
-        credentialsLevel: ToolsetCredentialsLevel.User,
+        credentialsLevel:
+          resolveCredentialsLevel?.(toolsetId) ?? ToolsetCredentialsLevel.User,
         authenticationType: auth.authenticationType,
       };
       await authActions.logout(toolsetId, body);
@@ -465,7 +470,7 @@ export const AuthSection: FC<AuthSectionProps> = ({
             onChange={(value) => onAuthChange({ apiKey: value ?? '' })}
             labelProps={{
               label: labels?.apiKeyLabel ?? 'API key',
-              required: true,
+              required: !isApiKeyOptional,
             }}
             placeholder={labels?.apiKeyPlaceholder ?? 'Enter API key'}
             showPasswordLabel={labels?.showApiKeyLabel ?? 'Show API key'}
