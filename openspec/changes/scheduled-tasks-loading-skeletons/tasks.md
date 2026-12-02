@@ -1,0 +1,96 @@
+Slicing strategy: **vertical**. Each slice changes one lib surface and the `apps/chat` caller that
+feeds it, and is verified on its own.
+
+Architecture guard for every lib task: `libs/scheduled-tasks` gains no `/api` path, no generated
+client or `server-api` import, no app context, no i18n, no route, no storage key and no feature
+flag; loading state and strings arrive as props. Relative imports are extensionless.
+
+## 1. Run history skeleton timing
+
+- [x] 1.1 Add `loadingLabel?` to `ScheduledTaskRunHistoryListLabels`
+      (`libs/scheduled-tasks/src/models/scheduled-task-run-history-list-props.ts`), with the
+      English default `'Loading run history'` in `libs/scheduled-tasks/src/constants/loading-labels.ts`.
+- [x] 1.2 In `libs/scheduled-tasks/src/components/ScheduledTaskRunHistoryList/ScheduledTaskRunHistoryList.tsx`,
+      time the first-page skeleton (`isLoading` with no items) with `useSkeletonTiming`, render the
+      rows under one `SkeletonShimmer` labelled only while `showSkeleton`, mirror a run row's start
+      (status icon circle, then timestamp bar), use kit tones and sizes,
+      and hold the error/empty states (and the polite error announcement) until it is gone.
+- [x] 1.3 Thread the label: `historyLoadingLabel` in
+      `libs/scheduled-tasks/src/models/scheduled-task-history-section-props.ts` and
+      `ScheduledTaskHistorySection.tsx`; `loadingLabel` in
+      `ScheduledTaskConversationHistorySection.tsx`.
+- [x] 1.4 Tests in `ScheduledTaskRunHistoryList/tests/ScheduledTaskRunHistoryList.spec.tsx`:
+      announcement after `SKELETON_DELAY_MS`, default label, empty state waits for
+      `SKELETON_MIN_DURATION_MS`, no skeleton over loaded rows.
+- [x] 1.5 App: `scheduledTasks.detail.historyLoadingLabel` in `apps/chat/src/i18n/locales/en.json`
+      and `ScheduledTasksI18nKeys.DetailHistoryLoadingLabel`; pass it from
+      `apps/chat/src/components/ConversationSourcesPanel/TaskHistorySection/TaskHistorySection.tsx`.
+
+## 2. Detail view task skeleton
+
+- [x] 2.1 Add `ScheduledTaskTitleSkeleton`, `ScheduledTaskFieldsSkeleton` and
+      `ScheduledTaskFieldValueSkeleton` in
+      `libs/scheduled-tasks/src/components/ScheduledTaskDetailSkeleton/` (kit primitives only,
+      not exported from `src/index.ts`).
+- [x] 2.2 In `ScheduledTaskDetailView.tsx`, replace the `Spinner` with `useSkeletonTiming(isLoading)`:
+      title placeholders in both title copies, Details/Configuration placeholder slots, tabs and
+      History kept, error gated on `showContent`, always-mounted `LiveRegion` announcing
+      `labels.loadingAriaLabel` while `showSkeleton`.
+- [x] 2.3 Header actions while loading: Delete/Edit/Start now disabled, Active switch rendered
+      disabled and off while `isActive` is unknown.
+- [x] 2.4 Reveal fade on the Details/Configuration content only — never the mobile tab panel —
+      cleared after the first tab switch until the next load (`isRevealFadeDone`).
+- [x] 2.5 Pass `labels.historyLoadingLabel` to the History section; update
+      `libs/scheduled-tasks/src/models/scheduled-task-detail-view-props.ts` JSDoc.
+- [x] 2.6 Tests in `ScheduledTaskDetailView/tests/ScheduledTaskDetailView.spec.tsx`: placeholders
+      replace title and fields with section titles kept; announcement only after the delay through a
+      region mounted before; disabled header actions; content and error wait for the minimum
+      duration; mobile tabs usable; History not faded when the task arrives on the History tab;
+      only task sections fade; history skeleton replaces list and empty state.
+- [x] 2.7 App: in `apps/chat/src/pages/ScheduledTaskDetailPage/ScheduledTaskDetailPage.tsx`, pass
+      the header callbacks while loading (`hasHeaderActions`) and the history label; update
+      `ScheduledTaskDetailPage.spec.tsx` (callbacks while loading, consent rule, none on error,
+      Start now clicks wait for the loaded task).
+
+## 3. Model and skill field placeholders
+
+- [x] 3.1 `isModelLoading` + `loadingLabel` on `ScheduledTaskDetailsSection`, `isSkillsLoading` +
+      `loadingLabel` on `ScheduledTaskConfigurationSection`, each with its own timing and
+      `ScheduledTaskFieldValueSkeleton`; field label stays real.
+- [x] 3.2 `isModelLoading`, `isSkillsLoading`, `labels.modelLoadingLabel` and
+      `labels.skillsLoadingLabel` on `ScheduledTaskDetailView`, forwarded to the sections; English
+      defaults `'Loading model or agent'` / `'Loading skills'` in `constants/loading-labels.ts`.
+- [x] 3.3 Tests: model placeholder announces its own label and gives way to the value; skill label
+      stays while loading; model and skills announce distinct labels together.
+- [x] 3.4 App: `useScheduledTaskSkillPreview` returns `isLoading`; the page passes
+      `isModelLoading` (catalog loading for a task with a model) and `isSkillsLoading`, plus
+      `scheduledTasks.detail.modelLoadingLabel` / `skillsLoadingLabel` (`en.json`, enum members);
+      page spec asserts `isModelLoading`.
+
+## 4. List page first-load skeleton
+
+- [x] 4.1 In `libs/scheduled-tasks/src/components/ScheduledTasks/ScheduledTasks.tsx`, render
+      `skeletonCount` `ScheduledTaskCardSkeleton` cards through `ScheduledTaskCardGrid` under one
+      `SkeletonShimmer` on `useSkeletonTiming(isLoading)`; status region announces
+      `loadingAriaLabel` (default from `constants/loading-labels.ts`) only while the skeleton is
+      drawn; error/empty/no-results wait; memoised `skeletonStyles`.
+- [x] 4.2 Update `libs/scheduled-tasks/src/models/scheduled-tasks-props.ts` JSDoc.
+- [x] 4.3 Tests in `ScheduledTasks/tests/ScheduledTasks.spec.tsx`: placeholder cards and no spinner;
+      announcement after the delay through a pre-mounted region; empty state waits; first load with
+      load-more shows only the first-load cards.
+
+## 5. Docs and verification
+
+- [x] 5.1 Update `libs/scheduled-tasks/README.md` (`ScheduledTasks`, `ScheduledTaskDetailView`,
+      `ScheduledTaskConversationHistorySection` loading behaviour and labels).
+- [x] 5.2 Delta specs for `scheduled-task-detail-page` and `scheduled-tasks-page-ui` in this change;
+      main specs stay unchanged until archive.
+- [x] 5.3 Verification: `npm run verify:changed`, `npm run validate:docs`, `npm run validate:specs`.
+      Typecheck, lint and tests pass for `@epam/ai-dial-scheduled-tasks` and `@epam/chat`; the
+      affected-lint failure in `libs/conversation-panel` (`ConversationList.spec.tsx` importing
+      `tools/testing/skeleton.mjs` by relative path) comes from separate, uncommitted work.
+
+## 6. Follow-ups (out of scope)
+
+- [ ] 6.1 Check in a browser at both breakpoints that the desktop title placeholder is vertically
+      aligned and no slot changes height when content arrives.

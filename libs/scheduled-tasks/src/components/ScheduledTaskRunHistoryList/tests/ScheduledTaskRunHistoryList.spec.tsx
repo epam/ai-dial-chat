@@ -1,13 +1,47 @@
-import { DIAL_ICON_SIZE, DIAL_KIT_ICON_STROKE } from '@epam/ai-dial-ui-kit';
-import { render, screen, within } from '@testing-library/react';
+import {
+  DIAL_ICON_SIZE,
+  DIAL_KIT_ICON_STROKE,
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduledTaskRunHistoryListLabels } from '../../../models/scheduled-task-run-history-list-props';
 import type { ScheduledTaskRunItem } from '../../../models/scheduled-task-run-item';
 import { ScheduledTaskRunStatus } from '../../../types/scheduled-task-run-status';
 import { ScheduledTaskRunHistoryList } from '../ScheduledTaskRunHistoryList';
 
-vi.mock('@epam/ai-dial-ui-kit', () => ({
+vi.mock('@epam/ai-dial-ui-kit', async () => ({
+  /* The real skeleton primitives and timing, so the delay, minimum display
+   * time and shimmer status region are the kit's own. */
+  ...(await vi
+    .importActual<typeof import('@epam/ai-dial-ui-kit')>('@epam/ai-dial-ui-kit')
+    .then(
+      ({
+        SKELETON_BAR_CLASS_NAME,
+        SKELETON_DELAY_MS,
+        SKELETON_MIN_DURATION_MS,
+        SKELETON_BAR_HEIGHT,
+        SKELETON_BAR_WIDTHS,
+        SKELETON_SHORT_BAR_WIDTH,
+        SkeletonShimmer,
+        SkeletonTone,
+        SkeletonVariant,
+        useSkeletonTiming,
+      }) => ({
+        SKELETON_BAR_CLASS_NAME,
+        SKELETON_DELAY_MS,
+        SKELETON_MIN_DURATION_MS,
+        SKELETON_BAR_HEIGHT,
+        SKELETON_BAR_WIDTHS,
+        SKELETON_SHORT_BAR_WIDTH,
+        SkeletonShimmer,
+        SkeletonTone,
+        SkeletonVariant,
+        useSkeletonTiming,
+      }),
+    )),
   LiveRegionPoliteness: { Polite: 'polite', Assertive: 'assertive' },
   LiveRegionElement: { Div: 'div', Span: 'span', P: 'p' },
   LiveRegion: ({
@@ -54,7 +88,6 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
   Skeleton: (props: Record<string, unknown>) => (
     <div data-skeleton {...props} />
   ),
-  SkeletonVariant: { Default: 'default', Rectangular: 'rectangular' },
   GhostButton: ({
     label,
     onClick,
@@ -157,6 +190,81 @@ describe('ScheduledTaskRunHistoryList', () => {
       // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- skeleton rows are plain divs with no accessible role/text; only their data-skeleton CSS hook distinguishes them
       container.querySelectorAll('[data-skeleton]').length,
     ).toBeGreaterThan(0);
+  });
+
+  describe('ScheduledTaskRunHistoryList — first-page skeleton timing', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('announces loadingLabel only once the skeleton is drawn', () => {
+      vi.useFakeTimers();
+      render(
+        <ScheduledTaskRunHistoryList
+          items={[]}
+          isLoading
+          labels={{ ...labels, loadingLabel: 'Loading runs' }}
+        />,
+      );
+      expect(screen.queryByText('Loading runs')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      expect(screen.getByText('Loading runs').getAttribute('role')).toBe(
+        'status',
+      );
+    });
+
+    it('defaults the announcement to Loading run history', () => {
+      vi.useFakeTimers();
+      render(
+        <ScheduledTaskRunHistoryList items={[]} isLoading labels={labels} />,
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      expect(screen.getByText('Loading run history')).toBeTruthy();
+    });
+
+    it('waits for a drawn skeleton before showing the empty state', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(
+        <ScheduledTaskRunHistoryList items={[]} isLoading labels={labels} />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      rerender(<ScheduledTaskRunHistoryList items={[]} labels={labels} />);
+      expect(screen.queryByText('No runs yet')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+      });
+
+      expect(screen.getByText('No runs yet')).toBeTruthy();
+    });
+
+    it('shows no first-page skeleton while a refresh runs over loaded rows', () => {
+      vi.useFakeTimers();
+      render(
+        <ScheduledTaskRunHistoryList
+          items={[buildRun()]}
+          isLoading
+          labels={labels}
+        />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      expect(screen.getByRole('list', { name: 'History' })).toBeTruthy();
+      expect(screen.queryByText('Loading run history')).toBeNull();
+    });
   });
 
   it('shows the empty label when there are no runs and loading has finished', () => {

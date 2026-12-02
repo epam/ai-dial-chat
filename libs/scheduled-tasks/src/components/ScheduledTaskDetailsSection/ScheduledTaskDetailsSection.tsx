@@ -1,6 +1,9 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
+import { useSkeletonTiming } from '@epam/ai-dial-ui-kit';
 import { type FC } from 'react';
+import { DEFAULT_MODEL_LOADING_LABEL } from '../../constants/loading-labels';
 import type { ScheduledTaskDetailsSectionProps } from '../../models/scheduled-task-details-section-props';
+import { ScheduledTaskFieldValueSkeleton } from '../ScheduledTaskDetailSkeleton/ScheduledTaskFieldValueSkeleton';
 import styles from './ScheduledTaskDetailsSection.module.scss';
 
 /*
@@ -16,12 +19,20 @@ export const ScheduledTaskDetailsSection: FC<
   description,
   modelLabel,
   renderModelName,
+  isModelLoading = false,
+  loadingLabel = DEFAULT_MODEL_LOADING_LABEL,
   repeatsLabel,
   activeWindowLabel,
   completedLabel,
   fieldLabelClassName = 'dial-tiny-text',
   fieldValueClassName = 'dial-small-text',
 }) => {
+  const {
+    showPlaceholder: showModelPlaceholder,
+    showSkeleton: showModelSkeleton,
+    placeholderClassName: modelPlaceholderClassName,
+    contentClassName: modelContentClassName,
+  } = useSkeletonTiming(isModelLoading);
   /* Trimmed so pre-wrap keeps only the author's inner line breaks: blank
    * lines around the raw textarea value would otherwise render as empty rows
    * under the label, and a whitespace-only value would render an empty field. */
@@ -74,16 +85,30 @@ export const ScheduledTaskDetailsSection: FC<
         </div>
       )}
 
-      {modelLabel && (
+      {(showModelPlaceholder || modelLabel) && (
         <div className="flex min-w-0 flex-col gap-1">
           <span
             className={mergeClasses(fieldLabelClassName, styles.subtitleText)}
           >
             {labels.modelLabel}
           </span>
-          <p className={fieldValueClassName}>
-            {renderModelName ? renderModelName(modelLabel) : modelLabel}
-          </p>
+          {showModelPlaceholder ? (
+            <ScheduledTaskFieldValueSkeleton
+              label={showModelSkeleton ? loadingLabel : undefined}
+              className={modelPlaceholderClassName}
+            />
+          ) : (
+            <p
+              className={mergeClasses(
+                fieldValueClassName,
+                modelContentClassName,
+              )}
+            >
+              {renderModelName && modelLabel
+                ? renderModelName(modelLabel)
+                : modelLabel}
+            </p>
+          )}
         </div>
       )}
 

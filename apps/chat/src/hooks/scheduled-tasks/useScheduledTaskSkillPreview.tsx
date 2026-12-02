@@ -7,7 +7,8 @@ import { useScheduledTaskSkillDetails } from './useUnavailableScheduledTaskSkill
 export const useScheduledTaskSkillPreview = (skillUrls?: string[]) => {
   const { t } = useTranslation();
   const skills = useScheduledTaskSkillDetails(skillUrls);
-  const skillDisplayNames = skills.some((skill) => skill.isLoading)
+  const isLoading = skills.some((skill) => skill.isLoading);
+  const skillDisplayNames = isLoading
     ? []
     : skills.map((skill) => {
         if (!skill.isUnavailable) return skill.name;
@@ -32,5 +33,5 @@ export const useScheduledTaskSkillPreview = (skillUrls?: string[]) => {
     ) : (
       name
     );
-  return { skillDisplayNames, renderSkillName };
+  return { skillDisplayNames, renderSkillName, isLoading };
 };

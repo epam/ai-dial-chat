@@ -60,6 +60,7 @@ const TaskHistorySection: FC<Props> = ({
       showMoreLabel: t(ButtonsI18nKeys.ShowMore),
       emptyLabel: t(ScheduledTasksI18nKeys.DetailHistoryEmptyLabel),
       emptyDescription: t(ScheduledTasksI18nKeys.DetailHistoryEmptyDescription),
+      loadingLabel: t(ScheduledTasksI18nKeys.DetailHistoryLoadingLabel),
       errorLabel: t(ScheduledTasksI18nKeys.DetailHistoryErrorLabel),
       retryLabel: t(ButtonsI18nKeys.Retry),
       unavailableLabel: t(

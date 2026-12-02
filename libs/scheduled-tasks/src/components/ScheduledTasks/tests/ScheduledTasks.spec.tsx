@@ -1,7 +1,11 @@
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SCHEDULED_TASKS_CLASS } from '../../../constants/public-class-names';
 import type { ScheduledTaskItem } from '../../../models/scheduled-task-item';
 import { ScheduledTasksProps } from '../../../models/scheduled-tasks-props';
@@ -209,13 +213,69 @@ describe('ScheduledTasks', () => {
     ).toBeTruthy();
   });
 
-  it('shows a spinner and no other content when isLoading', () => {
-    renderScheduledTasks({ isLoading: true, items: [buildItem()] });
+  describe('ScheduledTasks — first-load skeleton', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    expect(
-      screen.getByRole('progressbar', { name: 'Loading scheduled tasks' }),
-    ).toBeTruthy();
-    expect(screen.queryByText('Competitor Updates')).toBeNull();
+    const countPlaceholderCards = () =>
+      screen
+        .queryAllByRole('article', { hidden: true })
+        .filter((card) => card.getAttribute('aria-hidden') === 'true').length;
+
+    it('shows skeletonCount placeholder cards and no other content while isLoading', () => {
+      renderScheduledTasks({ isLoading: true, items: [buildItem()] });
+
+      expect(countPlaceholderCards()).toBe(6);
+      expect(screen.queryByText('Competitor Updates')).toBeNull();
+      expect(screen.queryByRole('progressbar')).toBeNull();
+      expect(screen.getByRole('search')).toBeTruthy();
+    });
+
+    it('announces the loading label only once the skeleton is drawn', () => {
+      vi.useFakeTimers();
+      renderScheduledTasks({ isLoading: true, items: [] });
+
+      const regionsBeforeDelay = screen.getAllByRole('status');
+      expect(screen.queryByText('Loading scheduled tasks')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      expect(regionsBeforeDelay).toContain(
+        screen.getByText('Loading scheduled tasks'),
+      );
+    });
+
+    it('waits for a drawn skeleton before showing the empty state', () => {
+      vi.useFakeTimers();
+      const { rerender } = renderScheduledTasks({ isLoading: true, items: [] });
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      rerender(
+        <ScheduledTasks
+          labels={baseLabels}
+          searchQuery=""
+          onSearchQueryChange={vi.fn()}
+          sortKey={ScheduledTasksSortKey.FirstToRun}
+          onSortChange={vi.fn()}
+          items={[]}
+        />,
+      );
+      expect(screen.queryByText(baseLabels.emptyStateLabel)).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+      });
+
+      expect(
+        screen.getAllByText(baseLabels.emptyStateLabel).length,
+      ).toBeGreaterThan(0);
+      expect(countPlaceholderCards()).toBe(0);
+    });
   });
 
   it('shows an error message and calls onRetry when the retry action is activated', async () => {
@@ -447,15 +507,14 @@ describe('ScheduledTasks', () => {
     );
   });
 
-  it('renders no skeleton cards during the initial loading state', () => {
+  it('renders only the first-load placeholder cards when isLoading and isLoadingMore are both true', () => {
     renderScheduledTasks({
       items: [],
       isLoading: true,
       isLoadingMore: true,
     });
 
-    expect(countSkeletonCards()).toBe(0);
-    expect(screen.getByRole('progressbar')).toBeTruthy();
+    expect(countSkeletonCards()).toBe(6);
   });
 
   describe('scroll sentinel', () => {
