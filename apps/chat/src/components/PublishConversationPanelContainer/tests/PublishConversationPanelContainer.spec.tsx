@@ -1,10 +1,16 @@
 import { OrgUnitFolderGuardPurpose } from '@epam/ai-dial-chat-hooks';
 import { OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
+import {
+  PublicationRuleFunction,
+  type PublicationRule,
+} from '@epam/ai-dial-publish-panel';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { usePublishAccessRulesEnabled } from '../../../context/AppConfigContext';
 import { useNotification } from '../../../context/NotificationContext';
+import { useAppConfig as useAppConfigMock } from '../../../context/tests/app-config-context-mock';
 import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
 import { useOrgUnitFolderGuards } from '../../../hooks/publish/useOrgUnitFolderGuards';
 import { usePublishFolders } from '../../../hooks/publish/usePublishFolders';
@@ -12,9 +18,16 @@ import {
   getConversationPublishDependencies,
   publishConversation,
 } from '../../../server-api/conversation-publish.api';
+import { getPublishRules } from '../../../server-api/publish-rules.api';
 import PublishConversationPanelContainer from '../PublishConversationPanelContainer';
 
 const reasonProp = vi.fn();
+
+const mockRule: PublicationRule = {
+  source: 'role',
+  function: PublicationRuleFunction.Contain,
+  targets: ['engineering'],
+};
 
 vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
   const actual =
@@ -37,7 +50,15 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
       onSubmit,
       dependencies,
       panelLabels,
+      rules,
+      onRulesChange,
+      ruleSourceOptions,
+      hasRulesLoadError,
     }: {
+      rules?: PublicationRule[];
+      onRulesChange?: (rules: PublicationRule[]) => void;
+      ruleSourceOptions?: string[];
+      hasRulesLoadError?: boolean;
       dependencies?: { name: string }[];
       panelLabels?: {
         dependenciesLabels?: { title?: string; appearance?: string };
@@ -74,6 +95,16 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
         <span>writeAccess:{String(hasWriteAccess)}</span>
         <span>submitting:{String(isSubmitting)}</span>
         <span>author:{author}</span>
+        <span>ruleSourceOptions:{(ruleSourceOptions ?? []).join(',')}</span>
+        <span>rulesLoadError:{String(hasRulesLoadError)}</span>
+        {onRulesChange != null && (
+          <>
+            <span>rules:{(rules ?? []).map((r) => r.source).join(',')}</span>
+            <button onClick={() => onRulesChange([...(rules ?? []), mockRule])}>
+              Add mock rule
+            </button>
+          </>
+        )}
         {hasSubmitError && <span role="alert">submit failed</span>}
         <button onClick={() => onSelectedFolderPathChange(['Shared'])}>
           Select Shared
@@ -104,6 +135,7 @@ vi.mock('../../../hooks/user-profile/useUserProfile', () => ({
   useUserProfile: () => ({ displayName: 'Daniil Pavlov' }),
 }));
 vi.mock('../../../server-api/conversation-publish.api');
+vi.mock('../../../server-api/publish-rules.api');
 vi.mock('../../../context/NotificationContext');
 
 const mockShowPublishError = vi.fn();
@@ -161,6 +193,126 @@ describe('PublishConversationPanelContainer', () => {
     vi.mocked(useNotification).mockReturnValue(
       createNotificationContextValue(mockShowNotification),
     );
+    useAppConfigMock.mockReturnValue({
+      config: { publicationFilterSources: ['title', 'role', 'dial_roles'] },
+    });
+    vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(false);
+    vi.mocked(getPublishRules).mockResolvedValue([]);
+  });
+
+  describe('access rules', () => {
+    it('offers no rules, reads none and sends none while rules are disabled', async () => {
+      vi.mocked(publishConversation).mockResolvedValue({
+        path: 'conversations/bucket-123/my-conversation-abc',
+        folderPath: 'Shared',
+        publishedAt: new Date().toISOString(),
+        publishedBy: 'Test User',
+      });
+      await renderContainer();
+
+      expect(
+        screen.queryByRole('button', { name: 'Add mock rule' }),
+      ).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Select Shared' }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+      await waitFor(() => {
+        expect(publishConversation).toHaveBeenCalledWith(
+          'my-conversation-abc',
+          'Shared',
+          'Daniil Pavlov',
+          undefined,
+        );
+      });
+      expect(getPublishRules).not.toHaveBeenCalled();
+    });
+
+    it('forwards rules added in the panel to publishConversation', async () => {
+      vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(true);
+      vi.mocked(publishConversation).mockResolvedValue({
+        path: 'conversations/bucket-123/my-conversation-abc',
+        folderPath: 'Shared',
+        publishedAt: new Date().toISOString(),
+        publishedBy: 'Test User',
+      });
+      await renderContainer();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Select Shared' }),
+      );
+      await waitFor(() => expect(getPublishRules).toHaveBeenCalled());
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add mock rule' }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+      await waitFor(() => {
+        expect(publishConversation).toHaveBeenCalledWith(
+          'my-conversation-abc',
+          'Shared',
+          'Daniil Pavlov',
+          [mockRule],
+        );
+      });
+    });
+
+    it('sources ruleSourceOptions from useAppConfig, not a hardcoded list', async () => {
+      vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(true);
+      useAppConfigMock.mockReturnValue({
+        config: { publicationFilterSources: ['roles', 'department'] },
+      });
+      await renderContainer();
+
+      expect(
+        screen.getByText('ruleSourceOptions:roles,department'),
+      ).toBeTruthy();
+    });
+
+    it('selecting a folder reads its rules and pre-fills the editor', async () => {
+      vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(true);
+      vi.mocked(getPublishRules).mockResolvedValue([mockRule]);
+      await renderContainer();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Select Shared' }),
+      );
+
+      expect(getPublishRules).toHaveBeenCalledWith('Shared');
+      await waitFor(() => {
+        expect(screen.getByText('rules:role')).toBeTruthy();
+      });
+    });
+
+    it('a rules-lookup failure does not block publishing and sends no rules', async () => {
+      vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(true);
+      vi.mocked(getPublishRules).mockRejectedValue(new Error('network'));
+      vi.mocked(publishConversation).mockResolvedValue({
+        path: 'conversations/bucket-123/my-conversation-abc',
+        folderPath: 'Shared',
+        publishedAt: new Date().toISOString(),
+        publishedBy: 'Test User',
+      });
+      await renderContainer();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Select Shared' }),
+      );
+      await waitFor(() => {
+        expect(screen.getByText('rulesLoadError:true')).toBeTruthy();
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+      await waitFor(() => {
+        expect(publishConversation).toHaveBeenCalledWith(
+          'my-conversation-abc',
+          'Shared',
+          'Daniil Pavlov',
+          undefined,
+        );
+      });
+    });
   });
 
   it('renders the conversation title as the resource summary', async () => {
@@ -281,6 +433,7 @@ describe('PublishConversationPanelContainer', () => {
         'my-conversation-abc',
         'Shared',
         'Daniil Pavlov',
+        undefined,
       );
     });
     await waitFor(() => {
@@ -353,6 +506,7 @@ describe('PublishConversationPanelContainer', () => {
         'my-conversation-abc',
         'Shared',
         'DIAL Team',
+        undefined,
       );
     });
   });
@@ -377,6 +531,7 @@ describe('PublishConversationPanelContainer', () => {
         'my-conversation-abc',
         'Shared',
         '',
+        undefined,
       );
     });
   });

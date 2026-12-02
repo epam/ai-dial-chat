@@ -2,6 +2,7 @@ import type { CatalogItem } from '@epam/ai-dial-catalog';
 import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
 import { PublishTargetTakenError } from '@epam/ai-dial-chat-hooks';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
+import { PublicationRuleFunction } from '@epam/ai-dial-publish-panel';
 import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -10,6 +11,7 @@ import {
   ResourceSavePanelI18nKeys,
 } from '../../../constants/translation-keys';
 import { useNotification } from '../../../context/NotificationContext';
+import { getPublishRules } from '../../../server-api/publish-rules.api';
 import {
   CatalogPublishEntityType,
   copyCatalogEntityToOrgUnit,
@@ -41,6 +43,10 @@ vi.mock('../../../server-api/publish.api', async (importOriginal) => ({
   getCatalogPublishHistory: vi.fn().mockResolvedValue([]),
   getCatalogPublishDependencies: vi.fn(),
   getCatalogUnpublishAccess: vi.fn(),
+}));
+
+vi.mock('../../../server-api/publish-rules.api', () => ({
+  getPublishRules: vi.fn().mockResolvedValue([]),
 }));
 
 vi.mock('../../../context/NotificationContext', () => ({
@@ -328,6 +334,57 @@ describe('useCatalogPublishing', () => {
       );
       const [[, , body]] = vi.mocked(publishCatalogEntity).mock.calls;
       expect(body).not.toHaveProperty('rules');
+    });
+
+    it('forwards rules added in the panel to publishCatalogEntity', async () => {
+      vi.mocked(publishCatalogEntity).mockResolvedValue({
+        entityId: 'tool-abc123',
+        entityType: 'toolset',
+        folderPath: 'Organization/Data Science',
+        version: '1.2.0',
+        publishedAt: '2026-07-13T10:00:00.000Z',
+        publishedBy: 'user@example.com',
+      });
+      const { result } = renderPublishing();
+
+      await result.current.handlePublish(
+        makeCatalogItem(),
+        ['Organization', 'Data Science'],
+        '',
+        false,
+        [
+          {
+            source: 'role',
+            function: PublicationRuleFunction.Contain,
+            targets: ['engineering'],
+          },
+        ],
+      );
+
+      expect(publishCatalogEntity).toHaveBeenCalledWith(
+        'toolset',
+        'tool-abc123',
+        {
+          folderPath: 'Organization/Data Science',
+          version: '1.2.0',
+          rules: [
+            { source: 'role', function: 'CONTAIN', targets: ['engineering'] },
+          ],
+        },
+      );
+    });
+
+    it("reads a folder's existing rules with the joined folder path", async () => {
+      const { result } = renderPublishing();
+
+      await result.current.handleFetchExistingRules([
+        'Organization',
+        'Data Science',
+      ]);
+
+      expect(vi.mocked(getPublishRules)).toHaveBeenCalledWith(
+        'Organization/Data Science',
+      );
     });
 
     it('sends publishCredentials: true when the publisher opted in', async () => {

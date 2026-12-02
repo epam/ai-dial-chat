@@ -25,7 +25,10 @@ import { useState, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CatalogI18nKeys } from '../../../constants/translation-keys';
 import { DEFAULT_ENABLED_UI_FEATURES } from '../../../constants/ui-features';
-import { useAppConfig } from '../../../context/AppConfigContext';
+import {
+  useAppConfig,
+  usePublishAccessRulesEnabled,
+} from '../../../context/AppConfigContext';
 import { useUser } from '../../../context/auth/UserContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useFavoriteApplications } from '../../../context/FavoriteApplicationsContext';
@@ -68,6 +71,8 @@ const capturedPublishProps: {
     isUnpublishVisible?: (item: CatalogItem) => boolean;
     publishVersionHistory?: unknown;
     onPublishOpenChange?: (isOpen: boolean, item: CatalogItem) => void;
+    ruleSourceOptions?: string[];
+    onFetchExistingRules?: (folderPath: string[]) => Promise<unknown[]>;
     publishExpandedPaths?: Set<string>;
     onPublishExpandedPathsChange?: (paths: Set<string>) => void;
     publishLoadingPaths?: Set<string>;
@@ -157,6 +162,8 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
     isUnpublishVisible,
     publishVersionHistory,
     onPublishOpenChange,
+    ruleSourceOptions,
+    onFetchExistingRules,
     publishLabels,
     detailsTexts,
     detailsLimitsFooterNote,
@@ -228,6 +235,8 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
     isUnpublishVisible?: (item: CatalogItem) => boolean;
     publishVersionHistory?: unknown;
     onPublishOpenChange?: (isOpen: boolean, item: CatalogItem) => void;
+    ruleSourceOptions?: string[];
+    onFetchExistingRules?: (folderPath: string[]) => Promise<unknown[]>;
     detailsTexts?: { apiKeyHeaderHint?: (header: string) => string };
     detailsLimitsFooterNote?: ReactNode;
     publishLabels?: {
@@ -261,6 +270,8 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
       isUnpublishVisible,
       publishVersionHistory,
       onPublishOpenChange,
+      ruleSourceOptions,
+      onFetchExistingRules,
       publishExpandedPaths,
       onPublishExpandedPathsChange,
       publishLoadingPaths,
@@ -563,6 +574,10 @@ vi.mock('../../../context/auth/UserContext', () => ({
   useUser: vi.fn(),
 }));
 
+vi.mock('../../../server-api/publish-rules.api', () => ({
+  getPublishRules: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock(
   '../../../context/AppConfigContext',
   async () => import('../../../context/tests/app-config-context-mock'),
@@ -792,6 +807,7 @@ describe('CatalogView', () => {
         asrModelId: null,
         transcribeSizeLimitBytes: 5 * 1024 * 1024,
         additionalContentLocales: [],
+        publicationFilterSources: ['title', 'role', 'dial_roles'],
         defaultDeploymentId: null,
         dialCoreExternalUrl: 'https://dial.example.com',
         mcpAppSandboxUrl: null,
@@ -1066,6 +1082,30 @@ describe('CatalogView', () => {
       expect(
         screen.getByLabelText('Publish credentials hint').textContent,
       ).toBe(CatalogI18nKeys.PublishCredentialsHint);
+    });
+
+    it('offers access rules from the client config while they are enabled', () => {
+      vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(true);
+      render(<CatalogView />);
+
+      expect(capturedPublishProps.current?.ruleSourceOptions).toEqual([
+        'title',
+        'role',
+        'dial_roles',
+      ]);
+      expect(capturedPublishProps.current?.onFetchExistingRules).toEqual(
+        expect.any(Function),
+      );
+    });
+
+    it('offers no access rules while they are disabled', () => {
+      vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(false);
+      render(<CatalogView />);
+
+      expect(capturedPublishProps.current?.ruleSourceOptions).toBeUndefined();
+      expect(
+        capturedPublishProps.current?.onFetchExistingRules,
+      ).toBeUndefined();
     });
   });
 

@@ -62,6 +62,7 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => ({
 vi.mock('../../../context/AppConfigContext', () => ({
   useAppConfig: () => ({ config: {} }),
   useFeatureFlag: vi.fn(),
+  usePublishAccessRulesEnabled: vi.fn(() => false),
 }));
 vi.mock('../../../server-api/org-units.api', () => ({
   listOrgUnits: vi.fn(),

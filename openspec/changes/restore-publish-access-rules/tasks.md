@@ -59,18 +59,18 @@ Reference for every restored file: `git show 96430808b^:<path>`. Port against to
 
 ## 5. `apps/chat` wiring
 
-- [ ] 5.1 Restore `apps/chat/src/server-api/publish-rules.api.ts` (`getPublishRules = createPublishApiClient(publishApi).getPublishRules`) and `server-api/tests/publish-rules.api.spec.ts`. `server-api/conversation-publish.api.ts`: add `rules?` as the fifth parameter, mapped through `toPublishRuleDto` and omitted when `undefined`.
+- [x] 5.1 Restore `apps/chat/src/server-api/publish-rules.api.ts` (`getPublishRules = createPublishApiClient(publishApi).getPublishRules`) and `server-api/tests/publish-rules.api.spec.ts`. `server-api/conversation-publish.api.ts`: add `rules?` as the parameter after `author`, mapped through `toPublishRuleDto` and omitted when `undefined`.
   - Verification: `npm run test:file -- apps/chat/src/server-api/tests/publish-rules.api.spec.ts`, `npm run test:file -- apps/chat/src/server-api/tests/conversation-publish.api.spec.ts`
-- [ ] 5.2 Restore the i18n strings: `apps/chat/src/constants/i18n-keys/publish-access-rules.ts` (`PublishAccessRulesI18nKeys`), its re-export in `apps/chat/src/constants/translation-keys.ts`, the `publishAccessRules` block in `apps/chat/src/i18n/locales/en.json` (text from `96430808b^`), and `getAccessRulesLabels(t)` in `apps/chat/src/utils/publish.ts`.
+- [x] 5.2 Restore the i18n strings: `apps/chat/src/constants/i18n-keys/publish-access-rules.ts` (`PublishAccessRulesI18nKeys`), its re-export in `apps/chat/src/constants/translation-keys.ts`, the `publishAccessRules` block in `apps/chat/src/i18n/locales/en.json` (text from `96430808b^`), and `getAccessRulesLabels(t)` in `apps/chat/src/utils/publish.ts`.
   - Verification: `npm run test:file -- apps/chat/src/utils/tests/publish.spec.ts` (every label field filled from a key)
-- [ ] 5.3 `CatalogView.tsx` + `hooks/useCatalogPublishing/useCatalogPublishing.ts`: while `usePublishAccessRulesEnabled()`, pass `ruleSourceOptions`, `onFetchExistingRules` (`handleFetchExistingRules`) and memoised `accessRulesLabels` to `Catalog`; otherwise pass `undefined`. `handlePublish` maps defined `rules` into `PublishCatalogEntityDto.rules`.
+- [x] 5.3 `CatalogView.tsx` + `hooks/useCatalogPublishing/useCatalogPublishing.ts`: while `usePublishAccessRulesEnabled()`, pass `ruleSourceOptions`, `onFetchExistingRules` (`handleFetchExistingRules`) and memoised `accessRulesLabels` to `Catalog`; otherwise pass `undefined`. `handlePublish` maps defined `rules` into `PublishCatalogEntityDto.rules`.
   - Verification: `npm run test:file -- apps/chat/src/hooks/useCatalogPublishing/tests/useCatalogPublishing.spec.ts`, `npm run test:file -- apps/chat/src/components/CatalogView/tests/CatalogView.publish.spec.tsx` (flag off → section + rules in request; flag on → no section, no lookup, no `rules`), `npm run test:file -- apps/chat/src/components/CatalogView/tests/CatalogView.spec.tsx`
-- [ ] 5.4 `PublishConversationPanelContainer.tsx` and `PublishProjectPanelContainer.tsx`: wire rules behind `usePublishAccessRulesEnabled()` per `conversation-publish-flow` / `project-view-ui`.
+- [x] 5.4 `PublishConversationPanelContainer.tsx` and `PublishProjectPanelContainer.tsx`: wire rules behind `usePublishAccessRulesEnabled()` per `conversation-publish-flow` / `project-view-ui`.
   - Verification: `npm run test:file -- apps/chat/src/components/PublishConversationPanelContainer/tests/PublishConversationPanelContainer.spec.tsx`, `npm run test:file -- apps/chat/src/components/PublishProjectPanelContainer/tests/PublishProjectPanelContainer.spec.tsx` (both modes each)
-- [ ] 5.5 `ResourceSavePanelContainer.tsx`: pass `areAccessRulesEnabled={usePublishAccessRulesEnabled()}` and the translated rules labels and sources to `useResourceSavePanel`.
+- [x] 5.5 `ResourceSavePanelContainer.tsx`: pass `areAccessRulesEnabled={usePublishAccessRulesEnabled()}` and the translated rules labels and sources to `useResourceSavePanel`.
   - Verification: `npm run test:file -- apps/chat/src/components/ResourceSavePanelContainer/tests/ResourceSavePanelContainer.spec.tsx`, `npm run test:file -- apps/chat/src/components/ResourceSavePanelContainer/tests/ResourceSavePanelContainer.orgUnits.spec.tsx` (flag on → no rules anywhere, direct write unchanged), `npm run test:file -- apps/chat/src/components/ResourceSavePanelContainer/tests/ResourceSavePanelContainer.dependencies.spec.tsx`, `npm run test:file -- apps/chat/src/components/ResourceSavePanelContainer/tests/ResourceSavePanelContainer.rtl.spec.tsx`
-- [ ] 5.6 Bundle check: `npm run build:quiet`, then `node scripts/measure-initial-bundle.mjs` against a `development` build. The entry must not contain `PublishAccessRules`/`PublishAccessRuleEditor` (lazy chunk).
-- [ ] 5.7 Slice check: `npm run verify:changed`
+- [x] 5.6 Bundle check: `npm run build:quiet`, then `node scripts/measure-initial-bundle.mjs` against a `development` build. The entry must not contain `PublishAccessRules`/`PublishAccessRuleEditor` (lazy chunk).
+- [x] 5.7 Slice check: `npm run verify:changed`
 
 ## 6. Docs and specs
 

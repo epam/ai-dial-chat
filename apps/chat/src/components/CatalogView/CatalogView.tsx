@@ -49,7 +49,11 @@ import {
   ToolsetEditorI18nKeys,
   ResourceSavePanelI18nKeys,
 } from '../../constants/translation-keys';
-import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
+import {
+  useAppConfig,
+  useFeatureFlag,
+  usePublishAccessRulesEnabled,
+} from '../../context/AppConfigContext';
 import { useUser } from '../../context/auth/UserContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useFavoriteApplications } from '../../context/FavoriteApplicationsContext';
@@ -100,6 +104,7 @@ import {
 import { resolveCatalogItemEntity } from '../../utils/entity-notification';
 import { buildDeploymentFolderLabels } from '../../utils/map-deployment-to-catalog-item';
 import {
+  getAccessRulesLabels,
   getPublishAuthorLabels,
   getPublishApprovalLabels,
   getApplicationPublishDependenciesLabels,
@@ -500,6 +505,7 @@ const CatalogView: FC<Props> = ({
     getPublishHistory,
     getPublishDependencies,
     handlePublish,
+    handleFetchExistingRules,
     handlePublishDirectly,
     handleUnpublish,
     handlePublishSuccess,
@@ -521,6 +527,12 @@ const CatalogView: FC<Props> = ({
 
   const orgUnits = useOrgUnitsContext();
   const isOrgUnitsEnabled = useFeatureFlag('orgUnitsEnabled');
+  /* Access rules and org units are mutually exclusive; rules are offered only while org units are off. */
+  const arePublishAccessRulesEnabled = usePublishAccessRulesEnabled();
+  const publishAccessRulesLabels = useMemo(
+    () => (arePublishAccessRulesEnabled ? getAccessRulesLabels(t) : undefined),
+    [arePublishAccessRulesEnabled, t],
+  );
 
   /* The mode is decided on the client from the user's unit rights, as the Save panel does; DIAL Core stays the authority. */
   const getPublishDirectAvailabilityFor = useCallback(
@@ -818,6 +830,14 @@ const CatalogView: FC<Props> = ({
         hasPublishWriteAccess={hasPublishWriteAccess}
         publishDefaultAuthor={displayName}
         onPublish={handlePublish}
+        ruleSourceOptions={
+          arePublishAccessRulesEnabled
+            ? config.publicationFilterSources
+            : undefined
+        }
+        onFetchExistingRules={
+          arePublishAccessRulesEnabled ? handleFetchExistingRules : undefined
+        }
         onPublishDirectly={handlePublishDirectly}
         canPublishDirectlyTo={canPublishDirectlyTo}
         getPublishDirectUnavailableNote={getPublishDirectUnavailableNote}
@@ -852,6 +872,7 @@ const CatalogView: FC<Props> = ({
           ),
           ...getPublishAuthorLabels(t),
           ...getPublishPanelCommonLabels(t),
+          accessRulesLabels: publishAccessRulesLabels,
         }}
         shareOverlay={(item, onClose) => (
           <SharePopoverContainer
