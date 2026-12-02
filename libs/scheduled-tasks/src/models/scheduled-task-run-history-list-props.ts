@@ -8,6 +8,8 @@ export interface ScheduledTaskRunHistoryListLabels {
   historyTitle: string;
   /** Message shown when `items` is empty and `isLoading` is `false`. */
   emptyLabel: string;
+  /** Announced while the first-page skeleton is shown. Defaults to `'Loading run history'`. */
+  loadingLabel?: string;
   /** Secondary line under `emptyLabel`. Omitted when not set. */
   emptyDescription?: string;
   /** Message shown alongside the retry action when `error` is set. */
@@ -83,7 +85,7 @@ export interface ScheduledTaskRunHistoryListStyles {
 export interface ScheduledTaskRunHistoryListProps {
   /** Runs to render, in the order they should display (server order, newest first). */
   items: ScheduledTaskRunItem[];
-  /** When `true` and `items` is empty, shows `skeletonCount` placeholder rows instead of `labels.emptyLabel`. Defaults to `false`. */
+  /** When `true` and `items` is empty, shows `skeletonCount` placeholder rows under one shimmer instead of `labels.emptyLabel`, timed by the kit's `useSkeletonTiming` (shown only after its delay, then kept for its minimum display time). Defaults to `false`. */
   isLoading?: boolean;
   /** When `true`, `skeletonCount` placeholder rows render below the loaded rows. Defaults to `false`. */
   isLoadingMore?: boolean;

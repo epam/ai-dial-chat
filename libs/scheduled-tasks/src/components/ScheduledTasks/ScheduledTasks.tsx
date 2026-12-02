@@ -12,9 +12,10 @@ import {
   GhostButton,
   PrimaryButton,
   Search,
-  Spinner,
+  SkeletonShimmer,
   LiveRegion,
   LiveRegionElement,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconPlus } from '@tabler/icons-react';
 import {
@@ -26,6 +27,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { DEFAULT_LIST_LOADING_LABEL } from '../../constants/loading-labels';
 import { SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH } from '../../models/scheduled-task-card-grid-props';
 import { ScheduledTasksProps } from '../../models/scheduled-tasks-props';
 import { ScheduledTasksSortKey } from '../../types/scheduled-tasks-sort-key';
@@ -33,17 +35,25 @@ import { ScheduledTaskCardGrid } from '../ScheduledTaskCardGrid/ScheduledTaskCar
 import styles from './ScheduledTasks.module.scss';
 
 const getStatusMessage = (
-  isLoading: boolean,
+  isSkeletonShown: boolean,
+  isPlaceholderMounted: boolean,
   isLoadingMore: boolean,
   hasError: boolean,
   itemCount: number,
   hasSearchQuery: boolean,
   labels: Pick<
     ScheduledTasksProps['labels'],
-    'errorLabel' | 'emptyStateLabel' | 'noResultsLabel' | 'loadingMoreLabel'
+    | 'errorLabel'
+    | 'emptyStateLabel'
+    | 'noResultsLabel'
+    | 'loadingMoreLabel'
+    | 'loadingAriaLabel'
   >,
 ): string | undefined => {
-  if (isLoading) return undefined;
+  /* Silent during the skeleton delay, so a fast load announces only its result. */
+  if (isSkeletonShown)
+    return labels.loadingAriaLabel ?? DEFAULT_LIST_LOADING_LABEL;
+  if (isPlaceholderMounted) return undefined;
   if (isLoadingMore) return labels.loadingMoreLabel;
   if (hasError) return labels.errorLabel;
   if (itemCount > 0) return `${itemCount}`;
@@ -70,7 +80,7 @@ const findScrollParent = (el: Element | null): Element | null => {
 /**
  * Scheduled Tasks page shell: header with title/subtitle/create action, a
  * search + sort toolbar, an optional `banner` slot, and a content region
- * that shows a loading spinner, an error with retry, the empty state, a
+ * that shows placeholder cards, an error with retry, the empty state, a
  * no-results state, or a flat card grid, depending on
  * `isLoading`/`error`/`items`.
  */
@@ -152,8 +162,22 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     [colors?.sortButtonText],
   );
 
+  /* The first page replaces the content region; a load-more appends cards to the grid. */
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading);
+  const skeletonStyles = useMemo(
+    () => ({ colors: { skeletonColor: colors?.skeletonColor } }),
+    [colors?.skeletonColor],
+  );
+
   const statusMessage = getStatusMessage(
-    isLoading,
+    showSkeleton,
+    showPlaceholder,
     isLoadingMore,
     Boolean(error),
     items.length,
@@ -195,11 +219,19 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
   }, [hasMore, isLoadingMore, isLoading, loadMoreError, onLoadMore]);
 
   const renderContent = () => {
-    if (isLoading) {
+    if (showPlaceholder) {
+      /* The page-level status region announces the load, so the shimmer takes no label. */
       return (
-        <Spinner
-          ariaLabel={labels.loadingAriaLabel ?? 'Loading scheduled tasks'}
-        />
+        <SkeletonShimmer
+          className={mergeClasses('w-full', placeholderClassName)}
+        >
+          <ScheduledTaskCardGrid
+            items={[]}
+            trailingSkeletonCount={skeletonCount}
+            skeletonStyles={skeletonStyles}
+            layout={gridLayout}
+          />
+        </SkeletonShimmer>
       );
     }
 
@@ -239,9 +271,7 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
           onCardClick={onCardClick}
           labels={labels.cardLabels}
           trailingSkeletonCount={isLoadingMore ? skeletonCount : 0}
-          skeletonStyles={{
-            colors: { skeletonColor: colors?.skeletonColor },
-          }}
+          skeletonStyles={skeletonStyles}
           cardStyles={cardStyles}
           layout={gridLayout}
         />
@@ -265,7 +295,7 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     );
   };
 
-  const isCentered = isLoading || Boolean(error) || items.length === 0;
+  const isCentered = !showPlaceholder && (Boolean(error) || items.length === 0);
 
   return (
     <div
@@ -374,6 +404,7 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
         className={mergeClasses(
           'mx-auto flex size-full w-full min-w-0 flex-col',
           isCentered && 'items-center justify-center',
+          showContent && contentClassName,
         )}
       >
         {renderContent()}

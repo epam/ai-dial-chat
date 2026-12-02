@@ -5,12 +5,18 @@ import {
   GhostButton,
   LinkButton,
   NoDataContent,
+  SKELETON_BAR_CLASS_NAME,
+  SKELETON_BAR_HEIGHT,
+  SKELETON_BAR_WIDTHS,
   Skeleton,
+  SkeletonShimmer,
+  SkeletonTone,
   SkeletonVariant,
   Spinner,
   LiveRegion,
   LiveRegionElement,
   LiveRegionPoliteness,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import {
   IconAlertTriangle,
@@ -25,6 +31,7 @@ import {
   useId,
   useState,
 } from 'react';
+import { DEFAULT_HISTORY_LOADING_LABEL } from '../../constants/loading-labels';
 import type { ScheduledTaskRunHistoryListProps } from '../../models/scheduled-task-run-history-list-props';
 import type { ScheduledTaskRunItem } from '../../models/scheduled-task-run-item';
 import { ScheduledTaskRunStatus } from '../../types/scheduled-task-run-status';
@@ -103,6 +110,14 @@ export const ScheduledTaskRunHistoryList: FC<
   const unreadIndicatorLabel = labels.unreadIndicatorLabel ?? 'Unread';
   const openConversationLabel =
     labels.openConversationLabel ?? 'Open conversation';
+  const loadingLabel = labels.loadingLabel ?? DEFAULT_HISTORY_LOADING_LABEL;
+  /* Only the first page replaces the list; a load-more appends rows below it. */
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    contentClassName,
+  } = useSkeletonTiming(isLoading && items.length === 0);
 
   const rowIdPrefix = useId();
   const [expandedRunIds, setExpandedRunIds] = useState<ReadonlySet<string>>(
@@ -339,24 +354,37 @@ export const ScheduledTaskRunHistoryList: FC<
     );
   };
 
-  const renderSkeletons = (count: number) =>
+  /* Mirrors a run row's start: the status icon, then the timestamp. The end slot holds no loaded data. */
+  const renderSkeletonRowContent = (index: number) => (
+    <span className="flex min-w-0 flex-1 items-center gap-1">
+      <Skeleton
+        variant={SkeletonVariant.Circular}
+        width={DIAL_ICON_SIZE.SM}
+        height={DIAL_ICON_SIZE.SM}
+        tone={SkeletonTone.Sunken}
+        className="shrink-0"
+      />
+      <Skeleton
+        variant={SkeletonVariant.Text}
+        width={SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length]}
+        height={SKELETON_BAR_HEIGHT}
+        tone={SkeletonTone.Sunken}
+        className={mergeClasses(SKELETON_BAR_CLASS_NAME, 'min-w-0')}
+      />
+    </span>
+  );
+  const skeletonRowClassName =
+    '-mx-(--strhl-row-bleed,0px) flex min-h-(--strhl-row-min-height,32px) items-center justify-between gap-2 px-3';
+
+  /* Load-more rows sit inside the run list, below the loaded rows. */
+  const renderLoadMoreSkeletons = (count: number) =>
     Array.from({ length: count }, (_, index) => (
       <li
         key={`history-skeleton-${index}`}
         aria-hidden="true"
-        className="-mx-(--strhl-row-bleed,0px) flex min-h-(--strhl-row-min-height,32px) items-center justify-between gap-2 px-3"
+        className={skeletonRowClassName}
       >
-        <Skeleton
-          variant={SkeletonVariant.Rectangular}
-          width="160px"
-          height="16px"
-        />
-        <Skeleton
-          variant={SkeletonVariant.Rectangular}
-          width="16px"
-          height="16px"
-          className="shrink-0 rounded-full"
-        />
+        {renderSkeletonRowContent(index)}
       </li>
     ));
 
@@ -367,19 +395,29 @@ export const ScheduledTaskRunHistoryList: FC<
   const isInitialError = !isLoading && error != null && items.length === 0;
 
   let content: ReactNode;
-  if (isLoading && items.length === 0) {
+  if (showPlaceholder) {
     content = (
-      <ul
+      <SkeletonShimmer
         style={listStyle}
-        aria-label={labels.historyTitle}
-        className="flex flex-col gap-0.5"
+        label={showSkeleton ? loadingLabel : undefined}
+        className={mergeClasses('flex flex-col gap-0.5', placeholderClassName)}
       >
-        {renderSkeletons(skeletonCount)}
-      </ul>
+        {Array.from({ length: skeletonCount }, (_, index) => (
+          <div key={index} className={skeletonRowClassName}>
+            {renderSkeletonRowContent(index)}
+          </div>
+        ))}
+      </SkeletonShimmer>
     );
   } else if (isInitialError) {
     content = (
-      <div style={cssVars} className="flex flex-col items-start gap-3">
+      <div
+        style={cssVars}
+        className={mergeClasses(
+          'flex flex-col items-start gap-3',
+          contentClassName,
+        )}
+      >
         <p
           aria-hidden
           className={mergeClasses(subtitleClassName, styles.subtitleText)}
@@ -391,7 +429,10 @@ export const ScheduledTaskRunHistoryList: FC<
     );
   } else if (items.length === 0) {
     content = (
-      <div style={cssVars} className="w-full py-4">
+      <div
+        style={cssVars}
+        className={mergeClasses('w-full py-4', contentClassName)}
+      >
         <NoDataContent
           title={labels.emptyLabel}
           description={labels.emptyDescription}
@@ -404,10 +445,10 @@ export const ScheduledTaskRunHistoryList: FC<
       <ul
         style={listStyle}
         aria-label={labels.historyTitle}
-        className="flex flex-col gap-0.5"
+        className={mergeClasses('flex flex-col gap-0.5', contentClassName)}
       >
         {items.map(renderRow)}
-        {isLoadingMore && renderSkeletons(skeletonCount)}
+        {isLoadingMore && renderLoadMoreSkeletons(skeletonCount)}
         {error ? (
           <li className="flex flex-col items-start gap-3 px-5 py-2">
             <p className={mergeClasses(subtitleClassName, styles.subtitleText)}>
@@ -427,7 +468,7 @@ export const ScheduledTaskRunHistoryList: FC<
       {content}
       {/* Both regions stay mounted across every state, so a failure is announced when its row or message appears. */}
       <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-        {isInitialError ? labels.errorLabel : ''}
+        {isInitialError && !showPlaceholder ? labels.errorLabel : ''}
       </LiveRegion>
       <LiveRegion
         politeness={LiveRegionPoliteness.Assertive}

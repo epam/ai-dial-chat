@@ -212,6 +212,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
     onRetry,
     description,
     modelLabel,
+    isModelLoading,
     skillDisplayNames,
     repeatsLabel,
     activeWindowLabel,
@@ -265,6 +266,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
     onRetry?: () => void;
     description?: string;
     modelLabel?: string;
+    isModelLoading?: boolean;
     skillDisplayNames?: string[];
     repeatsLabel?: string;
     activeWindowLabel?: string;
@@ -288,6 +290,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
       {isDeleted && <span>{labels.deletedStateLabel}</span>}
       <span>description:{description}</span>
       <span>modelLabel:{modelLabel}</span>
+      <span>isModelLoading:{String(isModelLoading)}</span>
       <span>skill:{skillDisplayNames}</span>
       <span>repeatsLabel:{repeatsLabel}</span>
       <span>activeWindowLabel:{activeWindowLabel}</span>
@@ -468,6 +471,14 @@ const BackTargetStub = () => <div>scheduled tasks list</div>;
 const EditTargetStub = () => <div>scheduled task edit page</div>;
 const ConversationTargetStub = () => <div>conversation view</div>;
 
+/* Start now renders disabled while the task loads, so a click must wait for the loaded task. */
+const findLoadedStartNowButton = async () => {
+  await screen.findByText('isLoading:false');
+  return screen.getByRole('button', {
+    name: 'scheduledTasks.detail.startNow',
+  });
+};
+
 const renderDetailPage = (scheduleId = 'sched_123') =>
   render(
     <MemoryRouter initialEntries={[`/scheduled-tasks/${scheduleId}`]}>
@@ -601,11 +612,7 @@ describe('ScheduledTaskDetailPage', () => {
     });
     renderDetailPage();
 
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'scheduledTasks.detail.startNow',
-      }),
-    );
+    await userEvent.click(await findLoadedStartNowButton());
 
     expect(startScheduledTaskMock).toHaveBeenCalledWith('sched_123');
     expect(await screen.findByText('runs:1')).toBeTruthy();
@@ -648,11 +655,7 @@ describe('ScheduledTaskDetailPage', () => {
         });
       });
       renderDetailPage();
-      await userEvent.click(
-        await screen.findByRole('button', {
-          name: 'scheduledTasks.detail.startNow',
-        }),
-      );
+      await userEvent.click(await findLoadedStartNowButton());
       expect(refreshConversationsMock).toHaveBeenCalledTimes(
         hasAcceptedChat ? 1 : 0,
       );
@@ -694,11 +697,7 @@ describe('ScheduledTaskDetailPage', () => {
       }),
     );
     const { unmount } = renderDetailPage();
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'scheduledTasks.detail.startNow',
-      }),
-    );
+    await userEvent.click(await findLoadedStartNowButton());
     await waitFor(() => expect(getApiErrorDetailsMock).toHaveBeenCalled());
     unmount();
     await act(async () => {
@@ -720,9 +719,7 @@ describe('ScheduledTaskDetailPage', () => {
       startTime: '2026-09-30T09:00:00Z',
     });
     renderDetailPage();
-    const button = await screen.findByRole('button', {
-      name: 'scheduledTasks.detail.startNow',
-    });
+    const button = await findLoadedStartNowButton();
     // eslint-disable-next-line testing-library/no-unnecessary-act -- Both activations must occur before React commits the disabled button.
     act(() => {
       fireEvent.click(button);
@@ -759,11 +756,7 @@ describe('ScheduledTaskDetailPage', () => {
       return { ...run, status: 'Success' };
     });
     renderDetailPage();
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'scheduledTasks.detail.startNow',
-      }),
-    );
+    await userEvent.click(await findLoadedStartNowButton());
     await screen.findByText(
       'scheduledTasks.detail.runFinished',
       {},
@@ -956,11 +949,7 @@ describe('ScheduledTaskDetailPage', () => {
       });
       renderDetailPage();
 
-      expect(
-        await screen.findByRole('button', {
-          name: 'scheduledTasks.detail.startNow',
-        }),
-      ).toBeTruthy();
+      expect(await findLoadedStartNowButton()).toBeTruthy();
     });
   });
 
@@ -1000,11 +989,7 @@ describe('ScheduledTaskDetailPage', () => {
       startTime: '2026-09-30T09:00:00Z',
     });
     renderDetailPage();
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'scheduledTasks.detail.startNow',
-      }),
-    );
+    await userEvent.click(await findLoadedStartNowButton());
     expect(
       await screen.findByRole(
         'button',
@@ -1037,11 +1022,7 @@ describe('ScheduledTaskDetailPage', () => {
       startTime: '2026-09-30T09:00:00Z',
     });
     renderDetailPage();
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'scheduledTasks.detail.startNow',
-      }),
-    );
+    await userEvent.click(await findLoadedStartNowButton());
     expect(await screen.findByText('runs:1')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toContain(
       'scheduledTasks.detail.historyError',
@@ -1177,9 +1158,7 @@ describe('ScheduledTaskDetailPage', () => {
     });
     renderDetailPage();
 
-    const startButton = await screen.findByRole('button', {
-      name: 'scheduledTasks.detail.startNow',
-    });
+    const startButton = await findLoadedStartNowButton();
     await userEvent.click(startButton);
 
     await waitFor(() =>
@@ -1225,11 +1204,7 @@ describe('ScheduledTaskDetailPage', () => {
     getApiErrorDetailsMock.mockResolvedValue(details);
     renderDetailPage();
 
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'scheduledTasks.detail.startNow',
-      }),
-    );
+    await userEvent.click(await findLoadedStartNowButton());
 
     await waitFor(() =>
       expect(showNotificationMock).toHaveBeenCalledWith(
@@ -1477,16 +1452,51 @@ describe('ScheduledTaskDetailPage', () => {
     expect(screen.getByText('scheduled tasks list')).toBeTruthy();
   });
 
-  it('does not pass onEdit while the task is loading', () => {
+  it('passes onEdit, Delete and Start now while the task is loading, for the view to render disabled', () => {
     useFeatureFlagMock.mockReturnValue(true);
     getScheduledTaskMock.mockReturnValue(new Promise(() => undefined)); // never resolves
     renderDetailPage();
 
+    expect(screen.getByText('isLoading:true')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'buttons.edit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'buttons.delete' })).toBeTruthy();
     expect(
-      screen.queryByRole('button', {
-        name: 'buttons.edit',
-      }),
-    ).not.toBeTruthy();
+      screen
+        .getByRole('button', { name: 'scheduledTasks.detail.startNow' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+  });
+
+  it('does not pass onEdit or Start now while loading without the scheduler consent', () => {
+    useFeatureFlagMock.mockReturnValue(true);
+    useOfflineCredentialsGateMock.mockReturnValue({
+      status: 'hidden',
+      connect: undefined,
+      schedulerServiceConsent: 'signed_out',
+      refetch: vi.fn(),
+    });
+    getScheduledTaskMock.mockReturnValue(new Promise(() => undefined));
+    renderDetailPage();
+
+    expect(screen.queryByRole('button', { name: 'buttons.edit' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'scheduledTasks.detail.startNow' }),
+    ).toBeNull();
+    expect(screen.getByRole('button', { name: 'buttons.delete' })).toBeTruthy();
+  });
+
+  it('passes isModelLoading while the deployments list resolves the task model', async () => {
+    useFeatureFlagMock.mockReturnValue(true);
+    useDeploymentsMock.mockReturnValue({ items: [], isLoading: true });
+    getScheduledTaskMock.mockResolvedValue({
+      id: 'sched_123',
+      displayName: 'Daily summary',
+      model: 'gpt-4o',
+      trigger: {},
+    });
+    renderDetailPage();
+
+    expect(await screen.findByText('isModelLoading:true')).toBeTruthy();
   });
 
   it('does not pass onEdit when the task fetch fails', async () => {
@@ -1961,11 +1971,14 @@ describe('ScheduledTaskDetailPage', () => {
       expect(deleteScheduledTaskMock).not.toHaveBeenCalled();
     });
 
-    it('does not render Delete while the task is loading or on error', async () => {
+    it('does not render Delete when the task fails to load', async () => {
       useFeatureFlagMock.mockReturnValue(true);
-      getScheduledTaskMock.mockReturnValue(new Promise(() => undefined));
+      getScheduledTaskMock.mockRejectedValue(new Error('network down'));
       renderDetailPage();
 
+      expect(
+        await screen.findByRole('button', { name: 'buttons.retry' }),
+      ).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: 'buttons.delete' }),
       ).not.toBeTruthy();
