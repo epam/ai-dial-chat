@@ -29,8 +29,6 @@ import {
   memo,
   Suspense,
   useCallback,
-  useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -53,6 +51,7 @@ import { useApplicationDescriptionRefinement } from '../../hooks/application-edi
 import { useApplicationMetadataForm } from '../../hooks/application-editor/useApplicationMetadataForm';
 import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
 import { useApplicationPreview } from '../../hooks/application-editor/useApplicationPreview';
+import { useApplicationSetupState } from '../../hooks/application-editor/useApplicationSetupState';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
@@ -72,7 +71,6 @@ import { ApplicationCreateStrategy } from '../../types/application-editor';
 import { CatalogCreationDecision } from '../../types/catalog-creation';
 import { EntityOperation } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
-import { areSetupValuesEqual } from '../../utils/application-editor';
 import {
   buildAdditionalLocaleOptions,
   getLocaleDisplayName,
@@ -135,67 +133,36 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     metadataValidation: definition.metadataValidation,
   });
 
-  const [setup, setSetup] = useState<ApplicationSetupValues>(
-    definition.defaultSetup,
-  );
-  /*
-   * The Setup values the editor was opened with — defaults, the loaded setup,
-   * or what the Setup applied while initialising itself — against which
-   * unsaved changes are measured.
-   */
-  const [setupBaseline, setSetupBaseline] = useState<ApplicationSetupValues>(
-    definition.defaultSetup,
-  );
-  // Latest setup values, so a blur in the same event cycle as a change validates the new value.
-  const latestSetupRef = useRef(setup);
-  const [setupErrors, setSetupErrors] = useState<SetupErrors>({});
-  const [isLoadingSetup, setIsLoadingSetup] = useState(
-    isEditMode && Boolean(definition.loadSetup),
-  );
-  const [isSetupReady, setIsSetupReady] = useState(true);
-  const [isEmbeddedEditorLoaded, setIsEmbeddedEditorLoaded] = useState(false);
+  const {
+    setup,
+    setupErrors,
+    setSetupErrors,
+    isLoadingSetup,
+    isSetupReady,
+    setIsSetupReady,
+    isEmbeddedEditorLoaded,
+    setIsEmbeddedEditorLoaded,
+    setIsSetupEditorDirty,
+    isSetupDirty,
+    isSetupEditorDirty,
+    rebaselineSetup,
+    handleSetupChange,
+    handleSetupInitialize,
+    handleSetupFieldBlur,
+  } = useApplicationSetupState({
+    definition,
+    appId,
+    isEditMode,
+    deployment,
+    navigate,
+    returnUrl,
+    showErrorNotification,
+    t,
+  });
+
   const [isSaving, setIsSaving] = useState(false);
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const setupRef = useRef<ApplicationSetupHandle>(null);
-
-  // Read once by the load below, which must not re-run when the deployment list updates.
-  const deploymentRef = useRef(deployment);
-  useLayoutEffect(() => {
-    deploymentRef.current = deployment;
-  });
-
-  useEffect(() => {
-    const { loadSetup } = definition;
-    if (!appId || !loadSetup) return;
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const loaded = await loadSetup(appId, deploymentRef.current);
-        if (!cancelled) {
-          latestSetupRef.current = loaded;
-          setSetup(loaded);
-          setSetupBaseline(loaded);
-        }
-      } catch {
-        if (!cancelled) {
-          showErrorNotification({
-            message: t(definition.messageKeys.loadFailed),
-          });
-          navigate(returnUrl, { replace: true });
-        }
-      } finally {
-        if (!cancelled) setIsLoadingSetup(false);
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-    // one-shot load per edited id — re-fetching on other changes would overwrite in-progress edits
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appId, definition]);
 
   const { avatarPicker, avatarPickerLabels } = useApplicationAvatarPicker();
   /* View preference only: it is not persisted, so every editor open starts at the default. */
@@ -236,52 +203,9 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     handleVersionBlur,
   } = useApplicationNameConflict({ metadata, t });
 
-  const handleSetupChange = useCallback(
-    (patch: Partial<ApplicationSetupValues>) => {
-      const nextSetup = { ...latestSetupRef.current, ...patch };
-      latestSetupRef.current = nextSetup;
-      setSetup(nextSetup);
-      setSetupErrors((prev) => {
-        const next = { ...prev };
-        for (const key of Object.keys(patch)) delete next[key];
-        return next;
-      });
-    },
-    [],
-  );
-
-  const handleSetupInitialize = useCallback(
-    (patch: Partial<ApplicationSetupValues>) => {
-      handleSetupChange(patch);
-      setSetupBaseline((prev) => ({ ...prev, ...patch }));
-    },
-    [handleSetupChange],
-  );
-
-  /* Unsaved edits a Setup tracks outside `setup`: the Quick App iframe's. */
-  const [isSetupEditorDirty, setIsSetupEditorDirty] = useState(false);
-  const isSetupDirty = useMemo(
-    () => !areSetupValuesEqual(setup, setupBaseline),
-    [setup, setupBaseline],
-  );
   const { allowNextNavigation } = useBuilderLeaveGuard({
     isDirty: metadata.isDirty || isSetupDirty || isSetupEditorDirty,
   });
-
-  const handleSetupFieldBlur = useCallback(
-    (field: string) => {
-      const fieldError = (
-        definition.validateSetup(latestSetupRef.current, t) as SetupErrors
-      )[field];
-      setSetupErrors((prev) => {
-        const next = { ...prev };
-        if (fieldError) next[field] = fieldError;
-        else delete next[field];
-        return next;
-      });
-    },
-    [definition, t],
-  );
 
   const handleCancel = useCallback(() => {
     navigate(returnUrl);
@@ -294,7 +218,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
       /* What was just created is the new baseline: the session goes on in
        * edit mode, so leaving without further edits must not ask. */
       resetMetadata(createdMetadata);
-      setSetupBaseline(latestSetupRef.current);
+      rebaselineSetup();
       allowNextNavigation();
       setSearchParams(
         (prev) => {
@@ -311,6 +235,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
       allowNextNavigation,
       definition.idQueryParam,
       markCreatedThisSession,
+      rebaselineSetup,
       refetchDeployments,
       resetMetadata,
       setSearchParams,
@@ -550,7 +475,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
       return;
     }
     proceedWithSave();
-  }, [attemptSubmit, definition, proceedWithSave, setup, t]);
+  }, [attemptSubmit, definition, proceedWithSave, setSetupErrors, setup, t]);
 
   const handleConfirm = useCallback(() => {
     setIsConfirmOpen(false);
