@@ -175,7 +175,12 @@ export const CredentialsApiKeyOverlay: FC<CredentialsApiKeyOverlayProps> = ({
                   .join(' ') || undefined
               }
               type="password"
-              autoComplete="current-password"
+              /*
+               * An API key is not a login password: `current-password` made the
+               * browser autofill a saved "username" into the nearest text field
+               * before it — the catalog search (Issue #10106).
+               */
+              autoComplete="new-password"
               value={apiKey}
               onChange={handleApiKeyChange}
               labelProps={{ label: texts?.apiKeyFieldLabel ?? 'API key' }}
