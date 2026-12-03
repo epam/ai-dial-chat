@@ -69,6 +69,9 @@ vi.mock('../context/UiFeaturesContext', () => ({
 vi.mock('../context/UnsavedChangesContext', () => ({
   UnsavedChangesProvider: passThrough,
 }));
+vi.mock('../context/UserBudgetsContext', () => ({
+  UserBudgetsProvider: passThrough,
+}));
 vi.mock('../context/UserConfigContext', () => ({
   UserConfigProvider: passThrough,
 }));

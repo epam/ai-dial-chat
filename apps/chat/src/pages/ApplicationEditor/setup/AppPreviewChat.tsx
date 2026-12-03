@@ -64,6 +64,7 @@ import { useClientChannel } from '../../../context/ClientChannelContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useGeneration } from '../../../context/GenerationContext';
 import { useNotification } from '../../../context/NotificationContext';
+import { useNotifyBudgetsAfterGeneration } from '../../../hooks/budgets/useNotifyBudgetsAfterGeneration';
 import { useAudioTranscription } from '../../../hooks/conversation/useAudioTranscription';
 import {
   conversationsApi as configuredConversationsApi,
@@ -292,6 +293,8 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
     generationInterruptedMessage: t(ChatI18nKeys.GenerationInterrupted),
     onStreamError: logConversationStreamError,
   });
+
+  useNotifyBudgetsAfterGeneration(isStreaming);
 
   /*
    * Skills in the preview's pre-conversation composer: the same host wiring

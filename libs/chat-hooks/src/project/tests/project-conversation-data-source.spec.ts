@@ -29,12 +29,19 @@ const viewedWriter = createSerializedKeyedWriter(writeViewed);
 const getConversationRoute = vi.fn((id: string) => `/chat/${id}`);
 const getExitRoute = vi.fn(() => '/view/q4');
 
+const getBudget = vi.fn(() => 'PRJ/team-a');
+
 const create = (canEdit = true, notFoundMessageKey?: string) =>
   createProjectConversationDataSource({
     projectId: PROJECT_ID,
     canEdit,
     client,
-    stream: { getCsrfToken, setCsrfToken, completionsBasePath: BASE_PATH },
+    stream: {
+      getCsrfToken,
+      setCsrfToken,
+      getBudget,
+      completionsBasePath: BASE_PATH,
+    },
     routes: { getConversationRoute, getExitRoute },
     viewedWriter,
     notFoundMessageKey,
@@ -57,6 +64,7 @@ describe('createProjectConversationDataSource', () => {
         completionsBasePath: BASE_PATH,
         getCsrfToken,
         setCsrfToken,
+        getBudget,
         getTimezone: expect.any(Function),
       }),
     );

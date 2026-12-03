@@ -3089,6 +3089,30 @@ const budgets = mapBudgetsToDashboard(usage, t, formatResetTime, (id) =>
 
 **Returns**: `SpendingBudgetData[]` — see `@epam/ai-dial-usage-dashboard`'s README for the shape.
 
+### useUserBudgets
+
+Loads the caller's DIAL Core budgets (packages) on mount and on every `reload()`, and saves the pick as the user's default budget. The host passes the calls, so the hook constructs no client: `getUserBudgets()` returns `UserBudgetsResponseDto` and `putUserDefaultBudget(budget)` resolves with `{ budget }`. Available from the root and `./usage-limits`.
+
+- `budgets` is DIAL Core's list in Core's order, empty until the first load succeeds.
+- `selectedBudget` is the response's `defaultBudget`, `null` when it is `null` or absent.
+- `budgetMandatory` and `autoBudgetSelection` are forwarded as received (`false` until the first load succeeds).
+- A failed read keeps the last value, and a newer read supersedes an older one.
+- `saveDefaultBudget(budget)` stores the pick (`null` clears it), shows the stored value and reloads. A failed save rejects and changes nothing.
+
+```tsx
+import { useUserBudgets } from '@epam/ai-dial-chat-hooks/usage-limits';
+// host-owned configured calls: GET /user/budgets and PUT /user/budgets/default
+import {
+  getUserBudgets,
+  putUserDefaultBudget,
+} from './server-api/user-budgets.api';
+
+const { budgets, selectedBudget, saveDefaultBudget, reload } = useUserBudgets({
+  getUserBudgets,
+  putUserDefaultBudget,
+});
+```
+
 ### Spending limits mode
 
 DIAL Core does not report its `spendingLimits.mode` to the caller, so the host declares it (`SpendingLimitsMode`: `Off`, `Shadow`, `Enforce`) and these helpers decide what that means for one response. Available from the root and `./usage-limits` (they need only the generated client's types).
@@ -3643,6 +3667,20 @@ const config = new Configuration({
 });
 ```
 
+### createBudgetHeaderMiddleware
+
+Generated-client `Middleware` factory that attaches `X-DIAL-BUDGET` to every request while the host holds a picked DIAL Core budget (package). `getBudget` is read on every request; `null` adds no header. The chat-api BFF validates the header and forwards it only on the routes that reach a deployment.
+
+```ts
+import { createBudgetHeaderMiddleware } from '@epam/ai-dial-chat-hooks';
+
+const config = new Configuration({
+  basePath: '',
+  credentials: 'include',
+  middleware: [createBudgetHeaderMiddleware({ getBudget: getSelectedBudget })],
+});
+```
+
 ### createFilesApiClient
 
 Builds the DIAL files API wrapper functions (`listFiles`, `uploadFile`, `downloadFile`, `copyFiles`, …) over an already-configured generated `FilesApi` instance and an injected progress-reporting upload function.
@@ -3709,6 +3747,8 @@ const { streamCompletion, stopCompletion } = createChatStreamApi({
   getLanguage: () => i18n.language,
 });
 ```
+
+`getBudget?: () => string | null` is read when each request starts; a non-null value is sent as the `X-DIAL-BUDGET` request header on `POST .../completions` (the chat-api BFF validates it and forwards it to DIAL Core), and `null` or an absent resolver omits the header. `stopCompletion` never sends it. For project conversations, `createProjectConversationDataSource` accepts `getBudget` in its `stream` option.
 
 `getLanguage`, like `getTimezone`, is resolved per request; a non-empty value is sent as the `X-Lang` request header on `POST .../completions` (validated by the chat-api BFF and forwarded to DIAL Core for language-sensitive tools), and an absent value omits the header.
 

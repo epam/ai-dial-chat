@@ -79,13 +79,13 @@ imports stay extensionless.
 
 ## 2. Client state and transport
 
-- [ ] 2.1 Add the two server-api files:
+- [x] 2.1 Add the two server-api files:
   - `apps/chat/src/server-api/user-budgets.api.ts`: thin `getUserBudgets` and `putUserDefaultBudget` wrappers over
     `userApi`;
   - `apps/chat/src/server-api/budget-header.ts`: `getSelectedBudget` and `setSelectedBudget`.
 
   **Verification:** `npm run test:file -- apps/chat/src/server-api/tests/user-budgets.api.spec.ts` (new).
-- [ ] 2.2 Add `createBudgetHeaderMiddleware({ getBudget })` in `libs/chat-hooks/src/api-transport/`, beside
+- [x] 2.2 Add `createBudgetHeaderMiddleware({ getBudget })` in `libs/chat-hooks/src/api-transport/`, beside
   `create-csrf-middleware.ts`.
   - Export it from `libs/chat-hooks/src/index.ts` and `libs/chat-hooks/src/entry-points/utils.ts`, as the CSRF
     factory is.
@@ -95,7 +95,7 @@ imports stay extensionless.
   **Verification:** `npm run test:file -- libs/chat-hooks/src/api-transport/tests/create-budget-header-middleware.spec.ts`
   (new) asserts the header is present for a pick and absent for `null`.
   `apps/chat/src/server-api/tests/base.spec.ts` covers the helper.
-- [ ] 2.3 Add an optional `getBudget` to `CreateChatStreamApiDeps`
+- [x] 2.3 Add an optional `getBudget` to `CreateChatStreamApiDeps`
   (`libs/chat-hooks/src/conversation/create-chat-stream-api.ts`), read when the request starts.
   - Add it to the `stream` option type of `libs/chat-hooks/src/project/project-conversation-data-source.ts`.
   - Pass it from `apps/chat/src/server-api/chat-stream.api.ts` and
@@ -103,7 +103,7 @@ imports stay extensionless.
 
   **Verification:** `npm run test:file -- libs/chat-hooks/src/conversation/tests/create-chat-stream-api.spec.ts`
   and the project data source spec in `libs/chat-hooks/src/project/`.
-- [ ] 2.4 Add the `useUserBudgets` hook in `libs/chat-hooks/src/budgets/`.
+- [x] 2.4 Add the `useUserBudgets` hook in `libs/chat-hooks/src/budgets/`.
   - It loads with a cancelled flag, reloads on a token, keeps the last value on failure, and saves the pick.
   - `selectedBudget` follows `defaultBudget` with `== null` semantics.
   - Export it from the `./usage-limits` entry point and document it in `libs/chat-hooks/README.md`.
@@ -111,7 +111,7 @@ imports stay extensionless.
   **Verification:** `npm run test:file -- libs/chat-hooks/src/budgets/tests/useUserBudgets.spec.ts` covers the
   startup load, a null default, a failed first load, a failed reload keeping the value, and save success and
   failure.
-- [ ] 2.5 Add `apps/chat/src/context/UserBudgetsContext.tsx`, following `OrgUnitsContext.tsx`.
+- [x] 2.5 Add `apps/chat/src/context/UserBudgetsContext.tsx`, following `OrgUnitsContext.tsx`.
   - A memoised value, a guard hook, and syncing `setSelectedBudget`.
   - Mount it in the authenticated provider stack.
   - Expose `notifyGenerationCompleted()`, which coalesces overlapping reloads.
@@ -123,7 +123,7 @@ imports stay extensionless.
   **Verification:** `npm run test:file -- apps/chat/src/context/tests/UserBudgetsContext.spec.tsx` (new): two
   overlapping notifications cause one reload. `npm run test:file -- apps/chat/src/hooks/budgets/tests/useNotifyBudgetsAfterGeneration.spec.ts`
   (new) covers the on-to-off transition only. `npm run validate:docs` passes.
-- [ ] 2.6 Architecture guard: check that `libs/chat-hooks/src/budgets/` and the new transport factory construct
+- [x] 2.6 Architecture guard: check that `libs/chat-hooks/src/budgets/` and the new transport factory construct
   no client, import no app module, and read no storage or env. They import only the generated budget types allowed
   by the `user-budgets-api` delta. Then run `npm run verify:changed`.
 

@@ -11,6 +11,7 @@ import {
   onUnauthorized,
   setCsrfToken,
 } from '../base';
+import { setSelectedBudget } from '../budget-header';
 
 /*
  * `createCsrfMiddleware`/`createUnauthorizedMiddleware`'s own behavior
@@ -108,6 +109,7 @@ describe('createApiConfiguration', () => {
 
   afterEach(() => {
     setCsrfToken(null);
+    setSelectedBudget(null);
     vi.restoreAllMocks();
   });
 
@@ -127,6 +129,25 @@ describe('createApiConfiguration', () => {
 
     expect(getLastRequestHeaders(fetchSpy).get('X-CSRF-Token')).toBe(
       'test-token',
+    );
+  });
+
+  it('wires the budget header middleware to the picked package', async () => {
+    setSelectedBudget('PRJ/team-a');
+    const fetchSpy = setupFetch(200);
+    const api = new ConversationsApi(createApiConfiguration());
+
+    await ignoreRejection(
+      api.createConversation({
+        createConversationDto: {
+          firstMessage: 'hi',
+          deploymentId: 'test-deployment',
+        },
+      }),
+    );
+
+    expect(getLastRequestHeaders(fetchSpy).get('X-DIAL-BUDGET')).toBe(
+      'PRJ/team-a',
     );
   });
 

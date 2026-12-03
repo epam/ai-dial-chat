@@ -31,6 +31,10 @@ const routeState = vi.hoisted(() => ({
   state: null as unknown,
 }));
 
+vi.mock('../../../hooks/budgets/useNotifyBudgetsAfterGeneration', () => ({
+  useNotifyBudgetsAfterGeneration: vi.fn(),
+}));
+
 vi.mock('react-router', () => ({
   useNavigate: () => vi.fn(),
   useParams: () => ({ '*': routeState.conversationId }),

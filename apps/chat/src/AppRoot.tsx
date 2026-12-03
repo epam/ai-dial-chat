@@ -24,6 +24,7 @@ import { SourcesSidebarProvider } from './context/SourcesSidebarContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { UiFeaturesProvider } from './context/UiFeaturesContext';
 import { UnsavedChangesProvider } from './context/UnsavedChangesContext';
+import { UserBudgetsProvider } from './context/UserBudgetsContext';
 import { UserConfigProvider } from './context/UserConfigContext';
 import { VisualizerMessageProvider } from './context/VisualizerMessageContext';
 
@@ -73,7 +74,9 @@ const AppRoot: FC = () => (
                                                     <VisualizerMessageProvider>
                                                       <UnsavedChangesProvider>
                                                         <OrgUnitsProvider>
-                                                          <App />
+                                                          <UserBudgetsProvider>
+                                                            <App />
+                                                          </UserBudgetsProvider>
                                                         </OrgUnitsProvider>
                                                       </UnsavedChangesProvider>
                                                     </VisualizerMessageProvider>
