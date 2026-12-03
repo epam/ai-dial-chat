@@ -205,6 +205,21 @@ describe('UserUsageTotalsController (integration)', () => {
     for (const recorded of analytics.requests) {
       expect(recorded.headers.authorization).toBe('Bearer test-access-token');
     }
+    const queries = analytics.requests.filter(
+      (recorded) => recorded.path === '/v1/queries/execute',
+    );
+    expect(queries).toHaveLength(2);
+    for (const recorded of queries) {
+      expect(
+        (recorded.body as { filter: { args: unknown[] } }).filter.args,
+      ).toContainEqual({
+        op: 'ne',
+        args: [
+          { type: 'field', name: 'deployment_price' },
+          { type: 'value', value_type: 'null', value: null },
+        ],
+      });
+    }
   });
 
   it('answers not_configured with no-store and no outbound call when ANALYTICS_URL is unset', async () => {

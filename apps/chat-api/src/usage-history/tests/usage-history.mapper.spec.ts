@@ -1082,6 +1082,47 @@ describe('usage history mapper', () => {
     });
   });
 
+  describe('priced rows', () => {
+    /*
+     * ADAS counts only rows with a price, so a day or a group whose calls all
+     * failed is absent from its answer rather than a row with a null spend.
+     */
+    it('maps a day and a deployment whose calls all failed to a zero day and no entry', () => {
+      const history = build({
+        daily: [dailyRow('2026-11-17', '0.5', 2, '2026-11-17 09:30:00.000')],
+        models: [modelRow('gpt-4o', '0.5', 2)],
+        dailyModels: [dailyModelRow('2026-11-17', 'gpt-4o', '0.5', 2)],
+      });
+
+      expect(history.totals).toEqual({ spend: 0.5, requests: 2 });
+      expect(history.daily?.[2]).toEqual({
+        date: '2026-11-18',
+        spend: 0,
+        requests: 0,
+        byModel: {},
+      });
+      expect(history.byModel).toEqual([
+        { deployment: 'gpt-4o', spend: 0.5, requests: 2 },
+      ]);
+      expect(history.latestRequestAt).toBe('2026-11-17T09:30:00.000Z');
+    });
+
+    it('maps the priced paid rows of a budget as before', () => {
+      const history = build({
+        budget: BUDGET,
+        daily: [dailyRow('2026-11-17', '0.25', 1)],
+        models: [modelRow('gpt-4o', '0.25', 1)],
+        dailyModels: [dailyModelRow('2026-11-17', 'gpt-4o', '0.25', 1)],
+      });
+
+      expect(history.totals).toEqual({ spend: 0.25, requests: 1 });
+      expect(history.byModel).toEqual([
+        { deployment: 'gpt-4o', spend: 0.25, requests: 1 },
+      ]);
+      expect(history.daily?.[1].byModel).toEqual({ 'gpt-4o': 0.25 });
+    });
+  });
+
   describe('budget echo', () => {
     it('echoes the budget with its breakdown mode', () => {
       expect(build({ budget: BUDGET }).budget).toEqual({
