@@ -1,4 +1,7 @@
-import type { PublishDependency } from '@epam/ai-dial-publish-panel';
+import type {
+  PublicationRule,
+  PublishDependency,
+} from '@epam/ai-dial-publish-panel';
 import type { CatalogItem } from '../../../models/catalog-item';
 import type { ToolsLabels } from '../../../models/item-details-data';
 import { CredentialsLevel } from '../../../types/toolset-auth';
@@ -338,7 +341,17 @@ export const mockPublishPanel = async (
       isDirectWrite,
       directUnavailableNote,
       labels,
+      rules,
+      onRulesChange,
+      ruleSourceOptions,
+      isRulesLoading,
+      hasRulesLoadError,
     }: {
+      rules?: PublicationRule[];
+      onRulesChange?: (rules: PublicationRule[]) => void;
+      ruleSourceOptions?: string[];
+      isRulesLoading?: boolean;
+      hasRulesLoadError?: boolean;
       labels?: { directWriteNote?: string };
       isDirectWrite?: boolean;
       directUnavailableNote?: string;
@@ -376,6 +389,28 @@ export const mockPublishPanel = async (
             canCreateFolderIn?.({ rootKey: '', path: ['Shared'] }) ?? 'any',
           )}
         </span>
+        <span>ruleSourceOptions:{(ruleSourceOptions ?? []).join(',')}</span>
+        {onRulesChange != null && (
+          <span>rules:{(rules ?? []).map((r) => r.source).join(',')}</span>
+        )}
+        <span>rulesLoading:{String(isRulesLoading)}</span>
+        <span>rulesLoadError:{String(hasRulesLoadError)}</span>
+        {onRulesChange != null && (
+          <button
+            onClick={() =>
+              onRulesChange([
+                ...(rules ?? []),
+                {
+                  source: 'role',
+                  function: actual.PublicationRuleFunction.Contain,
+                  targets: ['engineering'],
+                },
+              ])
+            }
+          >
+            Add mock rule
+          </button>
+        )}
         <span>panelAllowReplace:{String(allowReplace)}</span>
         <span>targetTaken:{String(isTargetTaken)}</span>
         <span>targetChecking:{String(isTargetChecking)}</span>
@@ -430,15 +465,18 @@ export const mockPublishPanel = async (
       onCancel,
       onSubmit,
       allowReplace,
+      isSubmitDisabled,
       onSelectFolder,
     }: {
       onCancel: () => void;
       onSubmit: () => void;
       allowReplace?: boolean;
+      isSubmitDisabled?: boolean;
       onSelectFolder?: () => void;
     }) => (
       <div>
         <span>footerAllowReplace:{String(allowReplace)}</span>
+        <span>submitDisabled:{String(isSubmitDisabled)}</span>
         <button onClick={onCancel}>Cancel</button>
         <button onClick={onSelectFolder}>Confirm folder</button>
         <button onClick={onSubmit}>Submit</button>

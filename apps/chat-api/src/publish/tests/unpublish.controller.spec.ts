@@ -13,6 +13,7 @@ import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { UnpublishResultDto } from '../dto/unpublish-result.dto';
 import { OrgUnitCopyService } from '../org-unit-copy.service';
+import { PublishRulesGate } from '../publish-rules.gate';
 import { PublishController } from '../publish.controller';
 import { PublishService } from '../publish.service';
 import { VersionStatusesService } from '../version-statuses.service';
@@ -40,6 +41,10 @@ const buildApp = async (service: unknown): Promise<INestApplication> => {
       { provide: OrgUnitCopyService, useValue: {} },
       { provide: PublishService, useValue: service },
       { provide: VersionStatusesService, useValue: {} },
+      {
+        provide: PublishRulesGate,
+        useValue: { assertRulesAllowed: async () => undefined },
+      },
     ],
   })
     .overrideGuard(FeatureGuard)

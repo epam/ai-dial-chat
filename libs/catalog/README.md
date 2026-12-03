@@ -1537,10 +1537,17 @@ where the host would not list a newly created child. Both are forwarded to
 `PublishPanel` as `getDisabledReason` and `canCreateFolderIn`. Without them,
 every folder is usable and accepts new folders.
 
-The catalog no longer offers publication access rules: `onPublish` has no
-`rules` argument, and the former `hidePublishAccessRules`,
-`ruleSourceOptions` and `onFetchExistingRules` props are gone, so a host
-that passed them (for example to hide the section) drops them.
+Publication access rules are on only when the host passes
+`onFetchExistingRules(folderPath)`, which resolves a folder's existing rules
+(`PublicationRule[]` from `@epam/ai-dial-publish-panel`). The publish panel then
+shows the "Allow access if all match" section, pre-filled from the selected
+folder, with the sources in `ruleSourceOptions`, and `onPublish` receives the
+rules as an appended fifth argument. Without `onFetchExistingRules` there is no
+section and no lookup, and the fifth argument is `undefined`; a callback that
+declares only four parameters keeps working. The library never decides whether
+rules apply — `apps/chat` passes both props only while its org-units feature is
+off. `hidePublishAccessRules` from earlier releases is not available: leaving
+out `onFetchExistingRules` hides the section.
 
 The fourth argument is the credentials opt-in. The panel renders that checkbox
 only for a `Toolset` whose `credentials.authenticationType` is set and is not
@@ -1565,13 +1572,16 @@ drives the Unpublish action.
   item={toolset}
   isOpen
   onClose={handleClose}
-  onPublish={async (item, folderPath, author, publishCredentials) => {
+  onPublish={async (item, folderPath, author, publishCredentials, rules) => {
     await publishEntity(item, {
       folderPath,
       author,
       publishCredentials,
+      rules,
     });
   }}
+  onFetchExistingRules={(folderPath) => fetchFolderRules(folderPath)}
+  ruleSourceOptions={['title', 'role', 'dial_roles']}
   publishLabels={{
     credentialsLabel: t('catalog.publish.credentialsLabel'),
     credentialsHint: t('catalog.publish.credentialsHint'),
@@ -1651,7 +1661,7 @@ and `getPublishDirectUnavailableNote(item, folderPath, dependencies)` (on
 into a folder instead of filing a publication request. When the predicate holds
 for the selected folder, submit calls `onPublishDirectly` instead of `onPublish`
 (with the same `onPublishSuccess`, whose third argument says the write was
-direct, `onPublishError` and `isTargetTakenError` handling) and the publish panel hides the author and credentials
+direct, `onPublishError` and `isTargetTakenError` handling) and the publish panel hides the access rules, author and credentials
 controls. The predicate is asked only once the dependency list has settled (with
 no `getPublishDependencies` there is nothing to wait for): the panel shows the
 request layout while the list loads and switches at most once, to direct, after

@@ -1,4 +1,8 @@
-import { act, screen } from '@testing-library/react';
+import {
+  PublicationRule,
+  PublicationRuleFunction,
+} from '@epam/ai-dial-publish-panel';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -139,7 +143,13 @@ describe('DetailsPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
     await selectSharedFolder();
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(onPublish).toHaveBeenCalledWith(item, ['Shared'], '', false);
+    expect(onPublish).toHaveBeenCalledWith(
+      item,
+      ['Shared'],
+      '',
+      false,
+      undefined,
+    );
     expect(onPublishSuccess).toHaveBeenCalledWith(item, ['Shared'], false);
   });
 
@@ -162,6 +172,129 @@ describe('DetailsPanel', () => {
     expect(screen.queryByRole('button', { name: 'Set author' })).toBeNull();
   });
 
+  describe('access rules', () => {
+    const existingRule: PublicationRule = {
+      source: 'title',
+      function: PublicationRuleFunction.Equal,
+      targets: ['Internal Tools'],
+    };
+
+    it('shows no rules section and sends no rules without onFetchExistingRules', async () => {
+      const onPublish = vi.fn().mockResolvedValue(undefined);
+      renderPanel({ onPublish });
+      await openPublish();
+      await selectSharedFolder();
+
+      expect(screen.queryByText(/^rules:/)).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Add mock rule' }),
+      ).toBeNull();
+      await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+      expect(onPublish).toHaveBeenCalledWith(
+        item,
+        ['Shared'],
+        '',
+        false,
+        undefined,
+      );
+    });
+
+    it('calls onFetchExistingRules on folder selection and pre-fills the editor', async () => {
+      const onFetchExistingRules = vi.fn().mockResolvedValue([existingRule]);
+      renderPanel({ onFetchExistingRules });
+      await openPublish();
+      await selectSharedFolder();
+
+      expect(onFetchExistingRules).toHaveBeenCalledWith(['Shared']);
+      await waitFor(() => {
+        expect(screen.getByText('rules:title')).toBeTruthy();
+      });
+    });
+
+    it('forwards rules added in the publish panel to onPublish', async () => {
+      const onPublish = vi.fn().mockResolvedValue(undefined);
+      renderPanel({
+        onPublish,
+        onFetchExistingRules: vi.fn().mockResolvedValue([]),
+      });
+      await openPublish();
+      await selectSharedFolder();
+      await waitFor(() => {
+        expect(screen.getByText('rulesLoading:false')).toBeTruthy();
+      });
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Add mock rule' }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+      expect(onPublish).toHaveBeenCalledWith(item, ['Shared'], '', false, [
+        {
+          source: 'role',
+          function: PublicationRuleFunction.Contain,
+          targets: ['engineering'],
+        },
+      ]);
+    });
+
+    it('forwards ruleSourceOptions down to the publish panel', async () => {
+      renderPanel({
+        ruleSourceOptions: ['roles', 'department'],
+        onFetchExistingRules: vi.fn().mockResolvedValue([]),
+      });
+      await openPublish();
+
+      expect(
+        screen.getByText('ruleSourceOptions:roles,department'),
+      ).toBeTruthy();
+    });
+
+    it('keeps Submit disabled until the selected folder rules arrive', async () => {
+      let resolveRules: (rules: PublicationRule[]) => void = () => undefined;
+      renderPanel({
+        onFetchExistingRules: vi.fn().mockImplementation(
+          () =>
+            new Promise<PublicationRule[]>((resolve) => {
+              resolveRules = resolve;
+            }),
+        ),
+      });
+      await openPublish();
+      await selectSharedFolder();
+
+      expect(screen.getByText('rulesLoading:true')).toBeTruthy();
+      expect(screen.getByText('submitDisabled:true')).toBeTruthy();
+
+      await act(async () => {
+        resolveRules([existingRule]);
+      });
+
+      expect(screen.getByText('submitDisabled:false')).toBeTruthy();
+    });
+
+    it('a rules-lookup failure does not block folder selection or submission', async () => {
+      const onPublish = vi.fn().mockResolvedValue(undefined);
+      renderPanel({
+        onPublish,
+        onFetchExistingRules: vi.fn().mockRejectedValue(new Error('network')),
+      });
+      await openPublish();
+      await selectSharedFolder();
+
+      await waitFor(() => {
+        expect(screen.getByText('rulesLoadError:true')).toBeTruthy();
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+      expect(onPublish).toHaveBeenCalledWith(
+        item,
+        ['Shared'],
+        '',
+        false,
+        undefined,
+      );
+    });
+  });
+
   it('publishes with an empty author when the author section is hidden', async () => {
     const onPublish = vi.fn().mockResolvedValue(undefined);
     renderPanel({
@@ -172,7 +305,13 @@ describe('DetailsPanel', () => {
     await selectSharedFolder();
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
-    expect(onPublish).toHaveBeenCalledWith(item, ['Shared'], '', false);
+    expect(onPublish).toHaveBeenCalledWith(
+      item,
+      ['Shared'],
+      '',
+      false,
+      undefined,
+    );
   });
 
   it('forwards an edited author to onPublish', async () => {
@@ -188,6 +327,7 @@ describe('DetailsPanel', () => {
       ['Shared'],
       'DIAL Team',
       false,
+      undefined,
     );
   });
 
@@ -203,6 +343,7 @@ describe('DetailsPanel', () => {
       ['Shared'],
       'Daniil Pavlov',
       false,
+      undefined,
     );
   });
 

@@ -339,7 +339,8 @@ export class PublishService {
           /* No `publishCredentials`: the flag is a per-resource choice made for the application only (design D9). */
           ...(prepared?.dependencyResources ?? []),
         ],
-        /* No `rules`: an absent key leaves the target folder's stored DIAL Core rules untouched, while `[]` could replace them. */
+        /* An absent `rules` key leaves the target folder's stored DIAL Core rules untouched, while `[]` replaces them. */
+        ...(request.rules === undefined ? {} : { rules: request.rules }),
         displayAuthor: request.author,
       };
       return await this.createPublicationOrThrow(accessToken, requestBody, {

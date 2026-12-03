@@ -472,7 +472,13 @@ describe('DetailsPanel — publish credentials opt-in', () => {
     await userEvent.click(credentialsToggle() as HTMLElement);
     await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
 
-    expect(onPublish).toHaveBeenCalledWith(eligibleItem, ['Shared'], '', true);
+    expect(onPublish).toHaveBeenCalledWith(
+      eligibleItem,
+      ['Shared'],
+      '',
+      true,
+      undefined,
+    );
   });
 
   /* [#5074](https://github.com/epam/ai-dial-chat/issues/5074): the option survived a publish and the next open started ticked. */

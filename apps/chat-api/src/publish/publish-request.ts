@@ -1,5 +1,6 @@
 import type { SessionUser } from '../auth/session/session.types';
 import type { CatalogEntityType } from './dto/catalog-entity-params.dto';
+import type { PublishRuleDto } from './dto/publish-rule.dto';
 
 /** One publish of a catalog entity into an Organization folder, as `PublishService.publish` receives it. */
 export interface PublishRequest {
@@ -26,6 +27,8 @@ export interface PublishRequest {
    * it changes no authorization here or in Core.
    */
   publishCredentials?: boolean;
+  /** Access rules for the target folder; omitted means "leave the folder's stored rules untouched". */
+  rules?: PublishRuleDto[];
 }
 
 /** One request to remove a published catalog entity from a folder, as `PublishService.unpublish` receives it. */

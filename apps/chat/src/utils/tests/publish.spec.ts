@@ -7,9 +7,11 @@ import type { TFunction } from 'i18next';
 import { describe, expect, it } from 'vitest';
 import {
   BasicI18nKeys,
+  PublishAccessRulesI18nKeys,
   PublishI18nKeys,
 } from '../../constants/translation-keys';
 import {
+  getAccessRulesLabels,
   getApplicationPublishDependenciesLabels,
   getPublishApprovalLabels,
   getPublishDependenciesEntityKey,
@@ -180,5 +182,36 @@ describe('getPublishDependenciesEntityKey', () => {
     [CatalogEntityType.Model, PublishI18nKeys.DependenciesEntityItem],
   ])('names a %s item with its own noun', (type, key) => {
     expect(getPublishDependenciesEntityKey(type)).toBe(key);
+  });
+});
+
+describe('getAccessRulesLabels', () => {
+  it('fills every rules label and editor label from a translation key', () => {
+    const { editorLabels, ...labels } = getAccessRulesLabels(t);
+    const keys = new Set<string>(Object.values(PublishAccessRulesI18nKeys));
+
+    for (const value of Object.values(labels)) {
+      expect(keys.has(value as string)).toBe(true);
+    }
+    expect(editorLabels?.sourceLabel).toBe(
+      PublishAccessRulesI18nKeys.SourceLabel,
+    );
+    expect(editorLabels?.invalidRegexError).toBe(
+      PublishAccessRulesI18nKeys.InvalidRegexError,
+    );
+  });
+
+  it('translates every key it uses', () => {
+    const used = new Set<string>();
+    const recordingT = ((key: string) => {
+      used.add(key);
+      return key;
+    }) as unknown as TFunction;
+
+    getAccessRulesLabels(recordingT);
+
+    for (const key of Object.values(PublishAccessRulesI18nKeys)) {
+      expect(used.has(key)).toBe(true);
+    }
   });
 });

@@ -5,6 +5,7 @@ import type {
   PublishCatalogEntityDto,
   PublishHistoryEntryDto,
   PublishResultDto,
+  PublishRuleDto,
   PublishTargetCheckDto,
   ResourceIdResponseDto,
   ResourceDependenciesResultDto,
@@ -13,7 +14,22 @@ import type {
   UnpublishResultDto,
   VersionStatusEntryDto,
 } from '@epam/ai-dial-chat-api-client';
+import type {
+  PublicationRule,
+  PublicationRuleFunction,
+} from '@epam/ai-dial-publish-panel';
 import type { CatalogPublishEntityType } from './publish';
+
+/**
+ * Converts a `PublicationRule` (publish-panel lib model) to the generated
+ * client's `PublishRuleDto` shape. The two differ only in how the comparison
+ * function is typed, so the value passes through unchanged.
+ */
+export const toPublishRuleDto = (rule: PublicationRule): PublishRuleDto => ({
+  source: rule.source,
+  targets: rule.targets,
+  function: rule.function as unknown as PublishRuleDto['function'],
+});
 
 /** The DIAL publish API surface produced by {@link createPublishApiClient}. */
 export interface PublishApiClient {
@@ -43,6 +59,8 @@ export interface PublishApiClient {
     entityId: string,
     body: UnpublishCatalogEntityDto,
   ) => Promise<UnpublishResultDto>;
+  /** Reads a destination folder's already-configured access rules. The BFF answers 403 while org units are enabled. */
+  getPublishRules: (folderPath: string) => Promise<PublicationRule[]>;
   /** Reads the folders one catalog entity is already published to. */
   getCatalogPublishHistory: (
     entityType: CatalogPublishEntityType,
@@ -98,6 +116,13 @@ export interface PublishApiClient {
 export const createPublishApiClient = (
   publishApi: PublishApi,
 ): PublishApiClient => ({
+  getPublishRules: async (folderPath) => {
+    const response = await publishApi.getPublishRules({ folderPath });
+    return response.rules.map(({ function: ruleFunction, ...rule }) => ({
+      ...rule,
+      function: ruleFunction as unknown as PublicationRuleFunction,
+    }));
+  },
   publishCatalogEntity: (entityType, entityId, body) =>
     publishApi.publishCatalogEntity({
       entityType,

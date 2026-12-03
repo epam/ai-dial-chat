@@ -24,6 +24,10 @@ export interface DetailsPublishContentProps extends Pick<
   | 'publishVersionHistory'
   | 'hidePublishAuthor'
 > {
+  /** Rule source options, with the panel default already applied. */
+  ruleSourceOptions: string[];
+  /** Whether the host supplied `onFetchExistingRules`, which turns the access-rules section on. */
+  hasPublishAccessRules: boolean;
   /** Publish form state, from `useDetailsPublish`. */
   publishFlow: DetailsPublishState['publishFlow'];
   /** Private dependencies to list, from `useDetailsPublish`; `undefined` when the host supplies no lookup. */
@@ -54,6 +58,8 @@ export const DetailsPublishContent: FC<DetailsPublishContentProps> = ({
   resolvePublishApprovalLabels,
   publishVersionHistory,
   hidePublishAuthor,
+  ruleSourceOptions,
+  hasPublishAccessRules,
 }) => (
   <div className="p-4 desktop:p-[22px]">
     <PublishPanel
@@ -93,6 +99,11 @@ export const DetailsPublishContent: FC<DetailsPublishContentProps> = ({
           : undefined
       }
       isDirectWrite={publishFlow.isDirectWrite}
+      rules={hasPublishAccessRules ? publishFlow.rules : undefined}
+      onRulesChange={hasPublishAccessRules ? publishFlow.setRules : undefined}
+      ruleSourceOptions={ruleSourceOptions}
+      isRulesLoading={publishFlow.isRulesLoading}
+      hasRulesLoadError={publishFlow.hasRulesLoadError}
       directUnavailableNote={publishDirectUnavailableNote}
       labels={{
         ...publishLabels,

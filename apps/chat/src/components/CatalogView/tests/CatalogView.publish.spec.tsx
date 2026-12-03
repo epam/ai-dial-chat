@@ -331,6 +331,7 @@ const setupDefaults = () => {
       asrModelId: null,
       transcribeSizeLimitBytes: 5 * 1024 * 1024,
       additionalContentLocales: [],
+      publicationFilterSources: ['title', 'role', 'dial_roles'],
       defaultDeploymentId: null,
       dialCoreExternalUrl: 'https://dial.example.com',
       mcpAppSandboxUrl: null,

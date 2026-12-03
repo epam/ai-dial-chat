@@ -193,4 +193,44 @@ describe('derivePublishState', () => {
       ).toBe(true);
     });
   });
+
+  describe('rules loading', () => {
+    it('disables submit and keeps the callout while the folder rules load', () => {
+      expect(
+        derivePublishState({ ...baseInput, isRulesLoading: true }),
+      ).toEqual({
+        calloutKind: PublishCalloutKind.Info,
+        isSubmitDisabled: true,
+        isSubmitLoading: false,
+      });
+    });
+
+    it('keeps the submit-error callout while disabling the retry until the rules load', () => {
+      expect(
+        derivePublishState({
+          ...baseInput,
+          hasSubmitError: true,
+          isRulesLoading: true,
+        }),
+      ).toEqual({
+        calloutKind: PublishCalloutKind.SubmitError,
+        isSubmitDisabled: true,
+        isSubmitLoading: false,
+      });
+    });
+
+    it('leaves the submitting state as it is', () => {
+      expect(
+        derivePublishState({
+          ...baseInput,
+          isSubmitting: true,
+          isRulesLoading: true,
+        }),
+      ).toEqual({
+        calloutKind: PublishCalloutKind.None,
+        isSubmitDisabled: true,
+        isSubmitLoading: true,
+      });
+    });
+  });
 });

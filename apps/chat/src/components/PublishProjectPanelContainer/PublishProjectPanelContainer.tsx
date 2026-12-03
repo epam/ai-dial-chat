@@ -1,4 +1,5 @@
 import {
+  toPublishRuleDto,
   mapPublishHistoryEntryDto,
   mapResourceDependencyDto,
   usePublishDependencies,
@@ -28,12 +29,17 @@ import {
   PublishI18nKeys,
   ResourceSavePanelI18nKeys,
 } from '../../constants/translation-keys';
+import {
+  useAppConfig,
+  usePublishAccessRulesEnabled,
+} from '../../context/AppConfigContext';
 import { useOrgUnitFolderGuards } from '../../hooks/publish/useOrgUnitFolderGuards';
 import { usePublishDependencyIconResolver } from '../../hooks/publish/usePublishDependencyIconResolver';
 import { usePublishErrorNotification } from '../../hooks/publish/usePublishErrorNotification';
 import { usePublishFolders } from '../../hooks/publish/usePublishFolders';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useUserProfile } from '../../hooks/user-profile/useUserProfile';
+import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
   CatalogPublishEntityType,
   getCatalogPublishDependencies,
@@ -46,6 +52,7 @@ import {
   NotifiableEntity,
 } from '../../types/entity-notification';
 import {
+  getAccessRulesLabels,
   getPublishAuthorLabels,
   getPublishApprovalLabels,
   getPublishDependenciesLabels,
@@ -89,6 +96,15 @@ const PublishProjectPanelContainer: FC<Props> = ({
   returnFocusRef,
 }) => {
   const { t } = useTranslation();
+  const {
+    config: { publicationFilterSources },
+  } = useAppConfig();
+  /* Access rules and org units are mutually exclusive; rules are offered only while org units are off. */
+  const arePublishAccessRulesEnabled = usePublishAccessRulesEnabled();
+  const accessRulesLabels = useMemo(
+    () => (arePublishAccessRulesEnabled ? getAccessRulesLabels(t) : undefined),
+    [arePublishAccessRulesEnabled, t],
+  );
   const { notifyOperationSuccess } = useOperationNotification();
   const showPublishError = usePublishErrorNotification();
   /* The publish panel pre-fills its author field with this; the lib cannot read the session itself. */
@@ -189,13 +205,24 @@ const PublishProjectPanelContainer: FC<Props> = ({
     hasWriteAccess: hasPublishWriteAccess,
     onCreateFolder: onCreatePublishFolder,
     defaultAuthor: displayName,
-    onPublish: targetGuard.wrapPublish(async (_item, folderPath, author) => {
-      const trimmedAuthor = author?.trim();
-      await publishCatalogEntity(CatalogPublishEntityType.Project, projectId, {
-        folderPath: folderPath.join('/'),
-        ...(trimmedAuthor ? { author: trimmedAuthor } : {}),
-      });
-    }),
+    onPublish: targetGuard.wrapPublish(
+      async (_item, folderPath, author, _publishCredentials, rules) => {
+        const trimmedAuthor = author?.trim();
+        await publishCatalogEntity(
+          CatalogPublishEntityType.Project,
+          projectId,
+          {
+            folderPath: folderPath.join('/'),
+            ...(trimmedAuthor ? { author: trimmedAuthor } : {}),
+            /* Omitted when undefined, so the folder keeps the rules DIAL Core already stores. */
+            ...(rules ? { rules: rules.map(toPublishRuleDto) } : {}),
+          },
+        );
+      },
+    ),
+    onFetchExistingRules: arePublishAccessRulesEnabled
+      ? (folderPath) => getPublishRules(folderPath.join('/'))
+      : undefined,
     onPublishSuccess: (_item, folderPath) => {
       rememberPublishFolder(folderPath);
       notifyOperationSuccess(
@@ -252,6 +279,13 @@ const PublishProjectPanelContainer: FC<Props> = ({
       allowReplace={false}
       author={publishFlow.author}
       onAuthorChange={publishFlow.setAuthor}
+      rules={publishFlow.rules}
+      onRulesChange={
+        arePublishAccessRulesEnabled ? publishFlow.setRules : undefined
+      }
+      ruleSourceOptions={publicationFilterSources}
+      isRulesLoading={publishFlow.isRulesLoading}
+      hasRulesLoadError={publishFlow.hasRulesLoadError}
       onClose={onClose}
       returnFocusRef={returnFocusRef}
       onSubmit={handleSubmit}
@@ -286,6 +320,7 @@ const PublishProjectPanelContainer: FC<Props> = ({
           PublishI18nKeys.DependenciesEntityProject,
         ),
         ...getPublishAuthorLabels(t),
+        accessRulesLabels,
         ...getPublishPanelCommonLabels(t),
       }}
       labels={{
