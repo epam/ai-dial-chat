@@ -8,6 +8,7 @@ import type { AdminRoleService } from '../../auth/admin-role.service';
 import type { SessionUser } from '../../auth/session/session.types';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
+import { PublicationReaderService } from '../publication-reader.service';
 import type { UnpublishRequest } from '../publish-request';
 import { PublishService } from '../publish.service';
 
@@ -67,6 +68,7 @@ const makeService = () => {
     adminRoleService as unknown as AdminRoleService,
     {} as never,
     filesListingService as never,
+    new PublicationReaderService(dialClient, cacheManager as never),
   );
   return {
     service,

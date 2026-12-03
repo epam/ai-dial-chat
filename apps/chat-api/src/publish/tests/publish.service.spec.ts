@@ -14,6 +14,7 @@ import { ApplicationDependencyResolver } from '../dependencies/application-depen
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublishRuleFunction } from '../dto/publish-rule.dto';
+import { PublicationReaderService } from '../publication-reader.service';
 import type { PublishRequest } from '../publish-request';
 import { PublishService } from '../publish.service';
 
@@ -80,6 +81,7 @@ const makeService = () => {
     { isAdmin: vi.fn().mockReturnValue(false) } as unknown as AdminRoleService,
     preparation as never,
     {} as never,
+    new PublicationReaderService(dialClient, cacheManager as never),
   );
   return { service, dialClient, cacheManager, preparation };
 };
@@ -1818,6 +1820,7 @@ describe('PublishService, publishing an application with its dependencies', () =
       { isAdmin: vi.fn() } as unknown as AdminRoleService,
       preparation,
       {} as never,
+      new PublicationReaderService(dialClient, cacheManager as never),
     );
     const publish = (version?: string, publishCredentials?: boolean) =>
       service.publish(

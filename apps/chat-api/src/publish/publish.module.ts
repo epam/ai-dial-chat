@@ -12,6 +12,7 @@ import { ApplicationPublishPreparationService } from './application-publish-prep
 import { ApplicationDependencyResolver } from './dependencies/application-dependency.resolver';
 import { PublishDependenciesService } from './dependencies/publish-dependencies.service';
 import { OrgUnitCopyService } from './org-unit-copy.service';
+import { PublicationReaderService } from './publication-reader.service';
 import { PublishDependenciesController } from './publish-dependencies.controller';
 import { PublishRulesController } from './publish-rules.controller';
 import { PublishRulesGate } from './publish-rules.gate';
@@ -38,6 +39,7 @@ import { VersionStatusesService } from './version-statuses.service';
   ],
   providers: [
     PublishService,
+    PublicationReaderService,
     ApplicationPublishCopyService,
     ApplicationPublishPreparationService,
     OrgUnitCopyService,

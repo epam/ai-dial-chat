@@ -18,8 +18,8 @@ No slice edits an assertion. If one would need to, stop: the refactor has change
 
 ## 0. Baseline (no commit)
 
-- [ ] 0.1 Confirm the branch is `chore/extract-publication-reader` and `git status` is clean. Run `openspec list` and check that no other active change has open tasks in `apps/chat-api/src/publish/`. While planning, `restore-publish-access-rules` had only review tasks open.
-- [ ] 0.2 Create the git-ignored `apps/chat-api/out-tsc/tsconfig.typecheck.json` (`out-tsc` is in `.gitignore`). It was already created and proven while planning, so recreate it only if it is missing:
+- [x] 0.1 Confirm the branch is `chore/extract-publication-reader` and `git status` is clean. Run `openspec list` and check that no other active change has open tasks in `apps/chat-api/src/publish/`. While planning, `restore-publish-access-rules` had only review tasks open.
+- [x] 0.2 Create the git-ignored `apps/chat-api/out-tsc/tsconfig.typecheck.json` (`out-tsc` is in `.gitignore`). It was already created and proven while planning, so recreate it only if it is missing:
   ```json
   {
     "extends": "../tsconfig.spec.json",
@@ -33,14 +33,14 @@ No slice edits an assertion. If one would need to, stop: the refactor has change
   }
   ```
   Prove it: create `src/publish/tests/zz-probe.spec.ts` containing `const probe: number = 'x'; export { probe };`. `TYPECHECK` must report it as `TS2322` next to the five base lines. Delete the probe afterwards.
-- [ ] 0.3 Write `SCRATCH/b22-compare-names.cjs` (design D6). Without `--map` it compares full names. With `--map` it rewrites the before names `^PublishService(?= > |\.getPublishHistory )` to `PublicationReaderService`. It takes an optional `--only-moved` / `--only-kept` filter, matching `^PublishService > (getPublishHistory|getBucketPublications) > ` and `^PublishService\.getPublishHistory `. It prints `<before> <after> SAME|DIFF` and the first differing names.
-- [ ] 0.4 `TEST src/publish --reporter=json --outputFile=SCRATCH/b22-before.json`. It must show 26 files and 630 tests, all passing (design "Specs"). Record `wc -l` of `src/publish/publish.service.ts` (1121), `src/publish/publish-target.util.ts` (416), `src/publish/tests/publish.service.spec.ts` (2274) and `src/publish/tests/unpublish.service.spec.ts` (933). Also record the `it` occurrences (`grep -cE "^\s*it(\.each)?[(\x60]"`), which should be 81 and 32.
+- [x] 0.3 Write `SCRATCH/b22-compare-names.cjs` (design D6). Without `--map` it compares full names. With `--map` it rewrites the before names `^PublishService(?= > |\.getPublishHistory )` to `PublicationReaderService`. It takes an optional `--only-moved` / `--only-kept` filter, matching `^PublishService > (getPublishHistory|getBucketPublications) > ` and `^PublishService\.getPublishHistory `. It prints `<before> <after> SAME|DIFF` and the first differing names.
+- [x] 0.4 `TEST src/publish --reporter=json --outputFile=SCRATCH/b22-before.json`. It must show 26 files and 630 tests, all passing (design "Specs"). Record `wc -l` of `src/publish/publish.service.ts` (1121), `src/publish/publish-target.util.ts` (416), `src/publish/tests/publish.service.spec.ts` (2274) and `src/publish/tests/unpublish.service.spec.ts` (933). Also record the `it` occurrences (`grep -cE "^\s*it(\.each)?[(\x60]"`), which should be 81 and 32.
 
 ## 1. Slice 1: `PublicationReaderService` with the read code (production, fixture edits only)
 
-- [ ] 1.1 Move `splitEntityNameAndVersion` unchanged into `apps/chat-api/src/publish/publish-target.util.ts` as an exported `const` arrow function, placed next to `getVersionedTargetResourceName`. Fix its JSDoc pointer (design D3). Import it in `publish.service.ts`.
-- [ ] 1.2 Create `apps/chat-api/src/publish/publication-reader.service.ts` (design D1). Move these verbatim, with their JSDoc and comments: `getPublishHistory`, `getBucketPublications`, `listSourcePublications`, `listResolvedPublications` (now public), `listPublications`, `findPublishedTargetUrl` (now public) and `fetchPublication`. Also move the module-level `getPublishedVersion`, `BUCKET_PUBLICATIONS_TTL_MS` and the exported `historyCacheKey` and `bucketPublicationsCacheKey`, with their comments. Add a class JSDoc, `new Logger(PublicationReaderService.name)`, and a constructor of `DialClientService` and `@Inject(CACHE_MANAGER) cacheManager: Cache`. Use extensionless relative imports. Check that the file does not import `./publish.service`.
-- [ ] 1.3 In `apps/chat-api/src/publish/publish.service.ts`:
+- [x] 1.1 Move `splitEntityNameAndVersion` unchanged into `apps/chat-api/src/publish/publish-target.util.ts` as an exported `const` arrow function, placed next to `getVersionedTargetResourceName`. Fix its JSDoc pointer (design D3). Import it in `publish.service.ts`.
+- [x] 1.2 Create `apps/chat-api/src/publish/publication-reader.service.ts` (design D1). Move these verbatim, with their JSDoc and comments: `getPublishHistory`, `getBucketPublications`, `listSourcePublications`, `listResolvedPublications` (now public), `listPublications`, `findPublishedTargetUrl` (now public) and `fetchPublication`. Also move the module-level `getPublishedVersion`, `BUCKET_PUBLICATIONS_TTL_MS` and the exported `historyCacheKey` and `bucketPublicationsCacheKey`, with their comments. Add a class JSDoc, `new Logger(PublicationReaderService.name)`, and a constructor of `DialClientService` and `@Inject(CACHE_MANAGER) cacheManager: Cache`. Use extensionless relative imports. Check that the file does not import `./publish.service`.
+- [x] 1.3 In `apps/chat-api/src/publish/publish.service.ts`:
   - delete the moved code;
   - import the two key builders and the reader class;
   - append `private readonly publicationReader: PublicationReaderService` as the last constructor parameter;
@@ -50,20 +50,20 @@ No slice edits an assertion. If one would need to, stop: the refactor has change
   - update the class JSDoc.
 
   Do not edit any other method body.
-- [ ] 1.4 Register `PublicationReaderService` in `providers` of `apps/chat-api/src/publish/publish.module.ts`.
-- [ ] 1.5 Fixture edits only. Append `new PublicationReaderService(dialClient, cacheManager as never)`, built from the mocks already in scope, to every `new PublishService(…)`:
+- [x] 1.4 Register `PublicationReaderService` in `providers` of `apps/chat-api/src/publish/publish.module.ts`.
+- [x] 1.5 Fixture edits only. Append `new PublicationReaderService(dialClient, cacheManager as never)`, built from the mocks already in scope, to every `new PublishService(…)`:
   - `apps/chat-api/src/publish/tests/publish.service.spec.ts`: `makeService`, and the construction in `PublishService, publishing an application with its dependencies`;
   - `apps/chat-api/src/publish/tests/unpublish.service.spec.ts`: `makeService`;
   - `apps/chat-api/src/publish/tests/unpublish-access.service.spec.ts`: `makeService`;
   - `apps/chat-api/src/publish/tests/publish.controller.spec.ts`: the integration `beforeEach`. Lift the inline cache-manager object into a `const` shared by both services.
-- [ ] 1.6 Verification:
+- [x] 1.6 Verification:
   - `TEST src/publish --reporter=json --outputFile=SCRATCH/b22-s1.json`, then `NAMES SCRATCH/b22-before.json SCRATCH/b22-s1.json`. It must print `630 630 SAME`, with all tests passing.
   - `TYPECHECK` prints only the five base lines.
   - `LINT` on the four production files and the four specs is clean.
   - `git diff -U0` of the four specs shows only constructor and import lines.
-  - `wc -l` of `publish.service.ts`, `publication-reader.service.ts` and `publish-target.util.ts` is within the targets of design D8 (830 / 330 / 440). Otherwise record the measured numbers in the commit body.
+  - `wc -l` of `publish.service.ts`, `publication-reader.service.ts` and `publish-target.util.ts` is within the targets of design D8 (830 / 330 / 440). Otherwise record the measured numbers in the commit body. Measured: 832 / 321 / 439; `publish.service.ts` is 2 over only because of the temporary 5-line `getBucketPublications` binding that slice 3 removes.
   - `git diff --color-moved=zebra` of `publish.service.ts` against `publication-reader.service.ts` shows the method bodies as moved, not rewritten.
-- [ ] 1.7 Commit: `chore(chat-api): extract the publication reader from PublishService`. List the measured line counts in the body.
+- [x] 1.7 Commit: `chore(chat-api): extract the publication reader from PublishService`. List the measured line counts in the body.
 
 ## 2. Slice 2: move the read-side tests verbatim (tests only)
 

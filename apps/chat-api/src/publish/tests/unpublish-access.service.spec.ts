@@ -4,6 +4,7 @@ import type { AdminRoleService } from '../../auth/admin-role.service';
 import type { SessionUser } from '../../auth/session/session.types';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
+import { PublicationReaderService } from '../publication-reader.service';
 import { PublishService } from '../publish.service';
 
 const COPY_ID = 'applications/public/Org/my-app__1.0.0';
@@ -67,6 +68,7 @@ const makeService = ({ isAdmin = false } = {}) => {
     adminRoleService as unknown as AdminRoleService,
     {} as never,
     {} as never,
+    new PublicationReaderService(dialClient, cacheManager as never),
   );
   return { service, dialClient, cacheManager };
 };

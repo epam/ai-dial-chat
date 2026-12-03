@@ -306,6 +306,29 @@ export const getVersionedTargetResourceName = (
   return `${resourceName.slice(0, separatorIndex)}${RESOURCE_VERSION_SEPARATOR}${encodeURIComponent(version)}`;
 };
 
+/**
+ * Catalog entity names are always `{name}__{version}` (see
+ * `applications.service.ts`/`toolsets.service.ts`), so the entity's display
+ * name and version are recovered from `entityId`'s own last path segment
+ * rather than from `Publication.name` — the latter is a free-text request
+ * title, not a version field (see `PublishService`'s class comment).
+ */
+export const splitEntityNameAndVersion = (
+  entityId: string,
+): { name: string; version: string } => {
+  const resourceName = getResourceName(entityId);
+  const separatorIndex = resourceName.lastIndexOf(RESOURCE_VERSION_SEPARATOR);
+  if (separatorIndex === -1) {
+    return { name: safeDecodeURIComponent(resourceName), version: '' };
+  }
+  return {
+    name: safeDecodeURIComponent(resourceName.slice(0, separatorIndex)),
+    version: resourceName.slice(
+      separatorIndex + RESOURCE_VERSION_SEPARATOR.length,
+    ),
+  };
+};
+
 /** Folder, next to an application, that holds its temporary publication copy. */
 export const PUBLISH_STAGING_SEGMENT = '.publish-staging';
 
