@@ -21,7 +21,7 @@ The service SHALL be `@Injectable()`. Its constructor SHALL take only `DialClien
 #### Scenario: Publish history reads through the reader
 
 - **WHEN** `getPublishHistory('token-abc', 'bucket-123', CatalogEntityType.Toolset, 'toolsets/bucket-123/tool-abc123__1.2.0')` is called on the reader with an empty cache
-- **THEN** it calls `getPublications` once with `{ url: 'publications/bucket-123/' }`, re-reads each candidate with `getPublication`, and caches the mapped entries under `publish-history:toolset:toolsets/bucket-123/tool-abc123__1.2.0` for 60 seconds, exactly as `PublishService.getPublishHistory` did
+- **THEN** it calls `getPublications` once with `{ url: 'publications/bucket-123/' }`, re-reads each candidate with `getPublication`, and caches the mapped entries under `publish-history:bucket-123:toolset:toolsets/bucket-123/tool-abc123__1.2.0` for 60 seconds, exactly as `PublishService.getPublishHistory` did
 
 ### Requirement: Read callers inject the narrowest service
 
@@ -48,12 +48,12 @@ The service SHALL be `@Injectable()`. Its constructor SHALL take only `DialClien
 
 ### Requirement: Read caches stay shared with the write side
 
-The reader SHALL fill the cache keys `publish-history:{entityType}:{entityId}` (TTL 60 s) and `publish:bucket-publications:{bucket}` (TTL 60 s), and `publication-reader.service.ts` SHALL export their key builders. `PublishService.invalidatePublishCaches` SHALL use those exported builders to delete the same keys in the same order as before, on every successful publish and unpublish. The `unpublish-access:{bucket}:{entityType}:{entityId}` key and its 60 s TTL SHALL stay in `PublishService`. No cache key, TTL or invalidation event SHALL be added, removed or renamed.
+The reader SHALL fill the cache keys `publish-history:{bucket}:{entityType}:{entityId}` (TTL 60 s) and `publish:bucket-publications:{bucket}` (TTL 60 s), and `publication-reader.service.ts` SHALL export their key builders. `PublishService.invalidatePublishCaches` SHALL use those exported builders to delete the same keys in the same order as before, on every successful publish and unpublish. The `unpublish-access:{bucket}:{entityType}:{entityId}` key and its 60 s TTL SHALL stay in `PublishService`. No cache key, TTL or invalidation event SHALL be added, removed or renamed.
 
 #### Scenario: Publish clears what the reader cached
 
 - **WHEN** a toolset is published successfully by a caller whose bucket is `bucket-123`
-- **THEN** `PublishService` deletes `publish-history:toolset:{entityId}` and then `publish:bucket-publications:bucket-123`, and the next `PublicationReaderService.getPublishHistory` for that entity reads DIAL Core again
+- **THEN** `PublishService` deletes `publish-history:bucket-123:toolset:{entityId}` and then `publish:bucket-publications:bucket-123`, and the next `PublicationReaderService.getPublishHistory` for that entity reads DIAL Core again
 
 ### Requirement: Publish module wiring is proven by a testing module
 

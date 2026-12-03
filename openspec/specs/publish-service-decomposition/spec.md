@@ -102,7 +102,7 @@ The decomposition SHALL NOT change any observable contract of the publish, unpub
 
 - the request bodies, headers and call order sent to DIAL Core;
 - the response bodies and status codes, including the `PublishConflictDto` codes `target-exists` and `publish-in-progress`;
-- the cache keys (`publish-history:{entityType}:{entityId}`, `publish:bucket-publications:{bucket}` and `unpublish-access:{bucket}:{entityType}:{entityId}`) and their TTLs;
+- the cache keys (`publish-history:{bucket}:{entityType}:{entityId}`, `publish:bucket-publications:{bucket}` and `unpublish-access:{bucket}:{entityType}:{entityId}`) and their TTLs;
 - the log levels and log text.
 
 No cache is added or removed.

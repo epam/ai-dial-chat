@@ -531,6 +531,50 @@ describe('PublicationReaderService', () => {
         ),
       ).rejects.toBeInstanceOf(BadGatewayException);
     });
+
+    /*
+     * The history is built from the caller's own publications, so a cached
+     * answer must never reach a caller in another bucket: it would expose the
+     * first caller's folders, authors and credentials, or hide the owner's
+     * history behind someone else's empty list.
+     */
+    it("keys the cached history by the caller's bucket, so another bucket reads its own", async () => {
+      const { service, dialClient, cacheManager } = makeService();
+      const store = new Map<string, unknown>();
+      cacheManager.get.mockImplementation(async (key: string) =>
+        store.get(key),
+      );
+      cacheManager.set.mockImplementation(async (key: string, value) => {
+        store.set(key, value);
+      });
+      vi.spyOn(dialClient.client, 'getPublications').mockResolvedValue(
+        okResponse([]),
+      );
+      const entityId = 'toolsets/bucket-a/tool-abc123__1.2.0';
+
+      await service.getPublishHistory(
+        'token-a',
+        'bucket-a',
+        CatalogEntityType.Toolset,
+        entityId,
+      );
+      await service.getPublishHistory(
+        'token-b',
+        'bucket-b',
+        CatalogEntityType.Toolset,
+        entityId,
+      );
+
+      expect(dialClient.client.getPublications).toHaveBeenCalledTimes(2);
+      expect(dialClient.client.getPublications).toHaveBeenLastCalledWith({
+        headers: { Authorization: 'Bearer token-b' },
+        body: { url: 'publications/bucket-b/' },
+      });
+      expect([...store.keys()]).toEqual([
+        `publish-history:bucket-a:toolset:${entityId}`,
+        `publish-history:bucket-b:toolset:${entityId}`,
+      ]);
+    });
   });
 
   describe('getBucketPublications', () => {

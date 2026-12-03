@@ -64,7 +64,7 @@ A successful request SHALL return 201 with the existing `PublishResultDto` shape
 }
 ```
 
-The endpoint SHALL return 400 for invalid path/body input, 401 for an unauthenticated caller, 403 when Core denies target-folder write access, 429 when DIAL Core rejects the request due to its rate limit, 502 for an upstream non-OK response, and 503 when Core is unavailable. Structured Core errors SHALL continue through `mapDialHttpStatus` with the upstream message. A successful publish SHALL invalidate `publish-history:{entityType}:{entityId}`.
+The endpoint SHALL return 400 for invalid path/body input, 401 for an unauthenticated caller, 403 when Core denies target-folder write access, 429 when DIAL Core rejects the request due to its rate limit, 502 for an upstream non-OK response, and 503 when Core is unavailable. Structured Core errors SHALL continue through `mapDialHttpStatus` with the upstream message. A successful publish SHALL invalidate `publish-history:{bucket}:{entityType}:{entityId}`.
 
 OpenAPI operation `publishCatalogEntity` SHALL expose `PublishCatalogEntityDto.version?: string` and `PublishCatalogEntityDto.author?: string` alongside the unchanged `PublishResultDto`; frontend callers SHALL use the normal generated method through `apps/chat/src/server-api/publish.api.ts`. Because `author` is optional, the regenerated client SHALL stay source-compatible with request literals that omit it.
 
@@ -184,7 +184,7 @@ Response (200):
 
 Generated-client impact: OpenAPI `operationId: getCatalogPublishHistory`; response DTO `PublishHistoryEntryDto[]`. Frontend caller: `apps/chat/src/server-api/publish.api.ts`, normal generated method.
 
-Caching: this endpoint MAY cache the mapped Core response with key `publish-history:{entityType}:{entityId}`, TTL 60 seconds, invalidated immediately on a successful publish **or unpublish** for the same `entityType`/`entityId` (cache entry deleted synchronously after the endpoint commits). This caches a read of Core's own source of truth — it is a performance optimization, not a persistence layer, and losing the cache (e.g. on restart) SHALL NOT lose any data since Core remains authoritative.
+Caching: this endpoint MAY cache the mapped Core response with key `publish-history:{bucket}:{entityType}:{entityId}`, TTL 60 seconds, invalidated immediately on a successful publish **or unpublish** for the same `entityType`/`entityId` from the same bucket (cache entry deleted synchronously after the endpoint commits). `{bucket}` is the caller's session bucket: the history is built from the caller's own publications, so one caller's cached history SHALL NOT be served to a caller in another bucket. This caches a read of Core's own source of truth — it is a performance optimization, not a persistence layer, and losing the cache (e.g. on restart) SHALL NOT lose any data since Core remains authoritative.
 
 This supersedes the requirement's earlier `{ url: entityId }` call shape, which was recorded here as an unresolved open issue (task 6.8 of the `add-catalog-publish` change): Core's OpenAPI spec defines `getPublications`'s `url` as the list **scope**, not a resource filter, and passing the resource's own url there was rejected with a 400. `PublishService.getPublishHistory` now passes the list scope and filters locally, and `getPublicationsListScope`'s own doc comment records the confirmation against Core's spec. That open issue is closed, and the history scenarios below are no longer to be read as unverified.
 
@@ -220,6 +220,11 @@ The endpoint is load-bearing beyond the publish panel: the Unpublish action's vi
 - **GIVEN** an approved `DELETE` for a folder, followed by a newer `ADD` for that same folder
 - **WHEN** history is requested
 - **THEN** the folder appears once, sourced from the newer `ADD`
+
+#### Scenario: A cached history is never served to a caller in another bucket
+- **GIVEN** a caller in bucket A has just read the history of an entity, so it is cached under `publish-history:A:{entityType}:{entityId}`
+- **WHEN** a caller in bucket B requests the history of the same entity within the TTL
+- **THEN** the BFF reads bucket B's own publications from Core and caches them under `publish-history:B:{entityType}:{entityId}`, and bucket A's entries (folders, authors, credentials) are not returned
 
 #### Scenario: An approved removal submitted from the public copy cancels the ADD
 - **GIVEN** an `APPROVED` `ADD` with `sourceUrl: prompts/{bucket}/{name}` and `targetUrl: prompts/public/{folder}/{name}`, and a newer `APPROVED` `DELETE` with `sourceUrl` and `targetUrl` both `prompts/public/{folder}/{name}` in the same target folder
@@ -452,7 +457,7 @@ Response (200):
 - **Version.** An omitted version and every project publish-history entry use an empty string.
 - **Core support.** DIAL Core's publication service accepts the `PROJECT` resource type.
 
-Validation, status codes, the history cache key `publish-history:{entityType}:{entityId}` (60 s TTL, invalidated on publish and unpublish) and authorization are unchanged.
+Validation, status codes, the history cache key `publish-history:{bucket}:{entityType}:{entityId}` (60 s TTL, invalidated on publish and unpublish) and authorization are unchanged.
 
 **Generated-client impact:** `PublishCatalogEntityEntityTypeEnum.Project = 'project'` after `npm run openapi`. `CatalogPublishEntityType` in `libs/chat-hooks/src/catalog/publish.ts` gains `'project'`.
 
