@@ -160,7 +160,7 @@ The confirmation popup is reachable and fully operable via keyboard (Tab to the 
 
 ### Requirement: Tests — `ConversationPanelView` unshare flow
 
-`apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.spec.tsx` SHALL include a `describe('ConversationPanelView — unshare (Remove from My List)', ...)` block covering:
+`apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.sharing.spec.tsx` SHALL include a `describe('ConversationPanelView — unshare (Remove from My List)', ...)` block covering:
 - Shared-with-me row menu includes Remove from My List; owned row does not gain it (its existing owner-delete action is unaffected); published-with-me-only row does not include it.
 - Clicking Remove from My List opens the confirmation popup without calling the discard API.
 - Confirm calls `discardSharedCatalogItem` exactly once; the popup's controls are disabled while the call is pending; a second rapid confirm click does not double-call it.
@@ -171,5 +171,6 @@ The confirmation popup is reachable and fully operable via keyboard (Tab to the 
 
 #### Scenario: Test suite covers the full success and failure matrix
 
-- **WHEN** the test suite in `ConversationPanelView.spec.tsx` is run
-- **THEN** all scenarios listed above pass, matching the structure already used by the existing `— delete-all header action` and `— share`/`— publish` describe blocks in the same file
+- **WHEN** the test suite in `ConversationPanelView.sharing.spec.tsx` is run
+- **THEN** all scenarios listed above pass, matching the structure of the `— delete-all header action`, `— share` and `— publish` describe blocks in the sibling `ConversationPanelView.*.spec.tsx` files
+
