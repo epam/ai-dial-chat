@@ -63,11 +63,11 @@ import {
   useState,
 } from 'react';
 import { SKILL_EDITOR_CLASS } from '../../constants/public-class-names';
-import { useDraftFolder } from '../../hooks/useDraftFolder';
 import { useSkillEditorRefinement } from '../../hooks/useSkillEditorRefinement';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
 import { useSkillEditorValues } from '../../hooks/useSkillEditorValues';
 import { useSkillFileTreeState } from '../../hooks/useSkillFileTreeState';
+import { useSkillFolderCreation } from '../../hooks/useSkillFolderCreation';
 import { useSkillMetadataFields } from '../../hooks/useSkillMetadataFields';
 import { useSkillUploadDialog } from '../../hooks/useSkillUploadDialog';
 import type {
@@ -253,29 +253,17 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     errorClassName: styles.refineError,
   };
 
-  const folderNameMessages = useMemo(
-    () => ({
-      required: t.folderNameRequiredError ?? 'Enter a folder name',
-      invalid:
-        t.folderNameInvalidError ??
-        "Folder name can't contain / or \\, or be . or ..",
-      duplicate:
-        t.folderNameDuplicateError ??
-        'An item with this name already exists here',
-    }),
-    [
-      t.folderNameRequiredError,
-      t.folderNameInvalidError,
-      t.folderNameDuplicateError,
-    ],
-  );
-  const draftFolder = useDraftFolder({
+  const {
+    draftFolder,
+    createFolderParentPath,
+    setCreateFolderParentPath,
+    handleCreateFolderClick,
+  } = useSkillFolderCreation({
     files,
     fileActions,
-    defaultName: t.newFolderDefaultName ?? 'New folder',
-    messages: folderNameMessages,
-    onRevealFolder: revealFolder,
-    onCreated: handleSelectedPathChange,
+    labels: t,
+    revealFolder,
+    handleSelectedPathChange,
   });
   const { draftNode, draftPath, draftPane } = draftFolder;
 
@@ -344,23 +332,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     [fileActions, selectedPath, handleSelectedPathChange],
   );
 
-  const { startDraft } = draftFolder;
   const { onCreateFolder, extractArchive, pickFromFileSystem } = fileActions;
-  /* Parent of the folder the mobile Create folder dialog is naming; `null` while it is closed. */
-  const [createFolderParentPath, setCreateFolderParentPath] = useState<
-    string | null
-  >(null);
-  /* Desktop names a new folder inline in the tree; the narrow layout asks in a dialog instead. */
-  const handleCreateFolderClick = useCallback(
-    (parentPath: string, pane: SkillFilesPane) => {
-      if (pane === SkillFilesPane.Mobile) {
-        setCreateFolderParentPath(parentPath);
-        return;
-      }
-      startDraft(parentPath, pane);
-    },
-    [startDraft],
-  );
 
   const buildAddMenuItems = useCallback(
     (targetFolderPath: string, pane: SkillFilesPane): DropdownItem[] => {
