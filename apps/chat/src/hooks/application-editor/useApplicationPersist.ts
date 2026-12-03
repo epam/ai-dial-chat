@@ -159,7 +159,13 @@ export const useApplicationPersist = ({
         const result = await definition.create(metadata.values, setup, context);
         if (isMetadataFirst) {
           const newAppId = result?.id;
-          if (!newAppId) throw new Error('Created application has no id');
+          if (!newAppId) {
+            /* Nothing to switch to: stay in create mode with the generic create failure. */
+            showErrorNotification({
+              message: t(definition.messageKeys.createFailed),
+            });
+            return;
+          }
           notifyOperationSuccess(notifiableEntity, EntityOperation.Created, {
             name: metadata.values.name,
             type: notificationType,

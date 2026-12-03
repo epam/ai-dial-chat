@@ -12,6 +12,7 @@ import {
   createOrgUnitWriter,
   isOwnDialFileId,
   parseResourceFolderPath,
+  ResourceSaveError,
   type ResourceSaveAdapter,
   withResourceCreateGuard,
 } from '@epam/ai-dial-chat-hooks';
@@ -155,8 +156,11 @@ export const useApplicationSavePanel = ({
               const created = await definition.create(values, setup, context, {
                 folderPath,
               });
-              if (!created?.id)
-                throw new Error('Created application has no id');
+              if (!created?.id) {
+                throw new ResourceSaveError(
+                  t(definition.messageKeys.createFailed),
+                );
+              }
               return { id: created.id };
             },
             ...createOrgUnitWriter(publishApiClient, 'application'),

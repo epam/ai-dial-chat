@@ -234,6 +234,20 @@ describe('useApplicationSavePanel', () => {
     });
   });
 
+  it('rejects with the translated create-failed text when the create returns no id', async () => {
+    mockCreate.mockResolvedValue({});
+    const { result } = renderSavePanel();
+    act(() => result.current.openSavePanel());
+
+    const adapter = result.current.saveAdapter;
+    if (!adapter || !isResourceCreateAdapter(adapter)) {
+      throw new Error('expected a create adapter');
+    }
+    const created = adapter.createIn([]);
+    await expect(created).rejects.toBeInstanceOf(ResourceSaveError);
+    await expect(created).rejects.toThrow(CustomAppI18nKeys.ErrorCreateFailed);
+  });
+
   it('creates nothing and rejects with the denied text when the permission is lost while the panel is open', async () => {
     const { result, rerender } = renderSavePanel();
     act(() => result.current.openSavePanel());

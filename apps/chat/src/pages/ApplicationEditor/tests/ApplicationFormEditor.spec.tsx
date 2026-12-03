@@ -448,10 +448,11 @@ describe('ApplicationFormEditor', () => {
 
     await user.click(getAction(ButtonsI18nKeys.Create));
 
-    /* The thrown error's own message wins over the `createFailed` fallback. */
     await waitFor(() =>
       expect(mockShowNotification).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'Created application has no id' }),
+        expect.objectContaining({
+          message: CustomAppI18nKeys.ErrorCreateFailed,
+        }),
       ),
     );
     expect(mockNotifyOperationSuccess).not.toHaveBeenCalled();

@@ -289,7 +289,7 @@ describe('useApplicationPersist', () => {
     expect(mockSetIsSaving).toHaveBeenLastCalledWith(false);
   });
 
-  it("raises the thrown error's message when a metadata-first create returns no id", async () => {
+  it('notifies the create-failed message and stays in create mode when a metadata-first create returns no id', async () => {
     mockCreate.mockResolvedValue({});
 
     await runPersist({
@@ -299,10 +299,12 @@ describe('useApplicationPersist', () => {
     });
 
     expect(mockShowErrorNotification).toHaveBeenCalledWith({
-      message: 'Created application has no id',
-      requestId: undefined,
+      message: CustomAppI18nKeys.ErrorCreateFailed,
     });
     expect(mockMarkCreatedThisSession).not.toHaveBeenCalled();
+    expect(mockNotifyOperationSuccess).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockSetIsSaving).toHaveBeenLastCalledWith(false);
   });
 
   it('records the trimmed identity and notifies when a create gets a 409', async () => {
