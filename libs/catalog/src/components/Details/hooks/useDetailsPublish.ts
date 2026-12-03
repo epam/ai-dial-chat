@@ -276,6 +276,7 @@ export const useDetailsPublish = ({
         hasSubmitError: publishFlow.hasSubmitError,
         isTargetTaken: publishFlow.isTargetTaken,
         isTargetChecking: publishFlow.isTargetChecking,
+        isRulesLoading: publishFlow.isRulesLoading,
         allowReplace: CATALOG_PUBLISH_ALLOWS_REPLACE,
       }),
     [
@@ -286,6 +287,7 @@ export const useDetailsPublish = ({
       publishFlow.hasSubmitError,
       publishFlow.isTargetTaken,
       publishFlow.isTargetChecking,
+      publishFlow.isRulesLoading,
     ],
   );
 

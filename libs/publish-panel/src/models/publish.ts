@@ -90,6 +90,12 @@ export interface PublishDerivationInput {
   /** Whether the host's check of the published path is still running. Default `false`. */
   isTargetChecking?: boolean;
   /**
+   * Whether the selected folder's access rules are still loading. Submit stays
+   * disabled meanwhile, so a publish cannot send another folder's rules, or
+   * `[]`, over the folder's own; the callout is unaffected. Default `false`.
+   */
+  isRulesLoading?: boolean;
+  /**
    * Whether resubmitting when `hasExistingPublicationInFolder` is true is
    * allowed (the host's backend overwrites the existing publication) or
    * blocked entirely (it cannot — neither catalog entities nor conversations

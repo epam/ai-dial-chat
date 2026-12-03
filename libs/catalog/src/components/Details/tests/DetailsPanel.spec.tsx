@@ -463,15 +463,18 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
       onCancel,
       onSubmit,
       allowReplace,
+      isSubmitDisabled,
       onSelectFolder,
     }: {
       onCancel: () => void;
       onSubmit: () => void;
       allowReplace?: boolean;
+      isSubmitDisabled?: boolean;
       onSelectFolder?: () => void;
     }) => (
       <div>
         <span>footerAllowReplace:{String(allowReplace)}</span>
+        <span>submitDisabled:{String(isSubmitDisabled)}</span>
         <button onClick={onCancel}>Cancel</button>
         <button onClick={onSelectFolder}>Confirm folder</button>
         <button onClick={onSubmit}>Submit</button>
@@ -2062,6 +2065,29 @@ describe('DetailsPanel', () => {
       expect(
         screen.getByText('ruleSourceOptions:roles,department'),
       ).toBeTruthy();
+    });
+
+    it('keeps Submit disabled until the selected folder rules arrive', async () => {
+      let resolveRules: (rules: PublicationRule[]) => void = () => undefined;
+      renderPanel({
+        onFetchExistingRules: vi.fn().mockImplementation(
+          () =>
+            new Promise<PublicationRule[]>((resolve) => {
+              resolveRules = resolve;
+            }),
+        ),
+      });
+      await openPublish();
+      await selectSharedFolder();
+
+      expect(screen.getByText('rulesLoading:true')).toBeTruthy();
+      expect(screen.getByText('submitDisabled:true')).toBeTruthy();
+
+      await act(async () => {
+        resolveRules([existingRule]);
+      });
+
+      expect(screen.getByText('submitDisabled:false')).toBeTruthy();
     });
 
     it('a rules-lookup failure does not block folder selection or submission', async () => {

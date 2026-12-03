@@ -35,6 +35,8 @@ Reference for every restored file: `git show 96430808b^:<path>`. Port against to
 - [x] 2.7 Architecture guard: `libs/publish-panel` has no `/api` path, generated-client or server-api import, i18n, feature-flag, config, context, routing or storage access. The switches are props only (design D4).
   - Verification: `npm exec nx lint publish-panel`
 - [x] 2.8 Slice check: `npm run verify:changed`
+- [x] 2.9 Review fix (PR #10153): a publish must not run ahead of the rules lookup. `use-publish-flow.ts` empties `rules` when a different folder is selected and passes `undefined` while `isRulesLoading`; `derivePublishState` takes `isRulesLoading` and keeps submit disabled without changing the callout; `PublishPanel`, `StandalonePublishPanel` and the catalog `useDetailsPublish` pass it (design D3).
+  - Verification: `libs/publish-panel/src/utils/use-publish-flow.spec.ts` ("submit before the lookup resolves"), `libs/publish-panel/src/utils/publish-state.spec.ts` ("rules loading"), `libs/catalog/src/components/Details/tests/DetailsPanel.spec.tsx` ("keeps Submit disabled until the selected folder rules arrive")
 
 ## 3. `@epam/ai-dial-catalog` and `@epam/ai-dial-chat-hooks`
 

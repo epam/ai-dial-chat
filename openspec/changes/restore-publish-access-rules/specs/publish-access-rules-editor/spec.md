@@ -206,9 +206,11 @@ The entire access-rules section (chips' remove controls, "Add rule", "Clear all"
 
 ### Requirement: Selecting a folder pre-fills the editor with that folder's existing rules
 
-Whenever `selectedFolderPath` changes to a defined folder, `usePublishFlow` SHALL call the host-supplied `onFetchExistingRules(folderPath: string[])` (if provided) and, on success, replace the current `rules` state entirely with the result — a full overwrite, not a merge or append. This includes discarding any rules the user had already added by hand for a previously selected folder. While the fetch is in flight, `isRulesLoading` SHALL be `true`; on failure, `hasRulesLoadError` SHALL be `true` and the current `rules` value SHALL be left unchanged (not cleared, not replaced with a partial/error result). When `selectedFolderPath` becomes `undefined` (the folder selection is cleared), `rules` SHALL reset to `[]` and `hasRulesLoadError` to `false`.
+Whenever `selectedFolderPath` changes to a defined folder, `usePublishFlow` SHALL call the host-supplied `onFetchExistingRules(folderPath: string[])` (if provided) and, on success, replace the current `rules` state entirely with the result — a full overwrite, not a merge or append. This includes discarding any rules the user had already added by hand for a previously selected folder. When the selection changes to a different folder, `rules` SHALL reset to `[]` before the lookup starts, so neither a publish during the lookup nor an edit after a failed lookup carries the previous folder's rules; a repeated lookup for the same folder keeps its rules. While the fetch is in flight, `isRulesLoading` SHALL be `true`; on failure, `hasRulesLoadError` SHALL be `true` and the current `rules` value SHALL be left unchanged (not cleared, not replaced with a partial/error result). When `selectedFolderPath` becomes `undefined` (the folder selection is cleared), `rules` SHALL reset to `[]` and `hasRulesLoadError` to `false`.
 
 A failed lookup SHALL never let a publish overwrite the folder's stored rules by accident. `usePublishFlow` SHALL track whether the user changed `rules` (through `setRules`) since the last folder selection; when the last lookup for the selected folder failed and the user made no change, `handleSubmit` SHALL pass `undefined` as `onPublish`'s `rules` argument, so the request carries no `rules` and DIAL Core keeps the folder's rules. Once the user edits rules after a failed lookup, the edited list is sent as the user's explicit choice.
+
+A publish SHALL never run ahead of the lookup either. While `isRulesLoading` is `true`, `derivePublishState` SHALL keep submit disabled without changing the callout (`PublishPanel`, `StandalonePublishPanel` and the catalog `DetailsPanel` pass `isRulesLoading` to it), and `handleSubmit` SHALL pass `undefined` as `rules` for a host that submits anyway.
 
 `PublishAccessRules` SHALL show a brief, non-blocking loading indicator (a `Spinner` plus `loadingLabel`) while `isRulesLoading` is `true`, and a non-blocking inline warning `Notification` (`loadErrorLabel`) when `hasRulesLoadError` is `true` — neither state disables the "Add rule" control or blocks folder reselection; the user may continue adding rules manually regardless of lookup success or failure.
 
@@ -246,6 +248,17 @@ A failed lookup SHALL never let a publish overwrite the folder's stored rules by
 - **GIVEN** the selected folder's rules lookup failed and the user then added one rule
 - **WHEN** the user clicks Publish
 - **THEN** `onPublish` receives an array with exactly that rule
+
+#### Scenario: Publish waits for the selected folder's lookup
+- **GIVEN** folder A's rules were loaded and the user then selected folder B, whose lookup has not resolved
+- **THEN** the rules editor is empty and Publish is disabled
+- **WHEN** a host calls `handleSubmit` anyway
+- **THEN** `onPublish` receives `undefined` as `rules`, never folder A's rules or `[]`
+
+#### Scenario: An edit after a failed lookup does not carry the previous folder's rules
+- **GIVEN** folder A's rules were loaded, the user selected folder B, and B's lookup failed
+- **WHEN** the user adds one rule and publishes
+- **THEN** `onPublish` receives an array with exactly that rule, without folder A's rules
 
 #### Scenario: Lookup in flight does not block manual rule entry
 - **WHEN** `isRulesLoading` is `true`

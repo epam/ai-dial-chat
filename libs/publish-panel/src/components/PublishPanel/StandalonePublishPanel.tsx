@@ -229,6 +229,7 @@ export const StandalonePublishPanel: FC<StandalonePublishPanelProps> = ({
         hasSubmitError,
         isTargetTaken,
         isTargetChecking,
+        isRulesLoading,
         allowReplace,
       }),
     [
@@ -239,6 +240,7 @@ export const StandalonePublishPanel: FC<StandalonePublishPanelProps> = ({
       hasSubmitError,
       isTargetTaken,
       isTargetChecking,
+      isRulesLoading,
       allowReplace,
     ],
   );

@@ -409,6 +409,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
         hasSubmitError,
         isTargetTaken,
         isTargetChecking,
+        isRulesLoading,
         allowReplace,
       }),
     [
@@ -419,6 +420,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
       hasSubmitError,
       isTargetTaken,
       isTargetChecking,
+      isRulesLoading,
       allowReplace,
     ],
   );

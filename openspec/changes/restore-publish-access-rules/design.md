@@ -44,6 +44,7 @@ The BFF forwards `rules` only when defined, unlike pre-#9975 `rules ?? []`. Cons
 - Flag on: the SPA never sends `rules`, so the Core request is today's request.
 - Flag off: the SPA sends the pre-filled, possibly edited list, which is the pre-#9975 behaviour, including `[]` for a folder without rules.
 - **New:** `usePublishFlow` sends `undefined` when the folder lookup failed and the user did not touch the rules. Pre-#9975, a failed lookup in the catalog/conversation panels let a publish send `[]` over the folder's real rules. The Save panel blocked that with a Save gate, and the panels did not. This closes that hole without blocking publishing. The Save panel keeps its pre-#9975 gate, because its rules come from a separate pending-destination load.
+- **New:** a publish cannot run ahead of the lookup. Selecting a different folder empties `rules` first, `derivePublishState` keeps Publish disabled while `isRulesLoading`, and `handleSubmit` sends `undefined` meanwhile. Otherwise a publish during the lookup sent the previous folder's rules, or `[]`, over the new folder's, and an edit after a failed lookup started from the previous folder's list. Only the lookup blocks publishing, and only for its duration; a failure still does not.
 
 ### D4 — Lib switches are props, never flags
 

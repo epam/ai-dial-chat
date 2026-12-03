@@ -83,7 +83,10 @@ The access-rules section ("Allow access if all match") renders only when the
 host passes `onRulesChange`; it is loaded lazily, so a host that offers no rules
 never downloads the editor. `rules`, `ruleSourceOptions`, `isRulesLoading` and
 `hasRulesLoadError` come from `usePublishFlow`; text overrides go in
-`labels.accessRulesLabels` and style overrides in `styles.accessRules`. The
+`labels.accessRulesLabels` and style overrides in `styles.accessRules`. While
+`isRulesLoading` is `true`, `derivePublishState` (and so the panel's Publish)
+stays disabled, so a publish cannot send another folder's rules, or `[]`, over
+the selected folder's own; the callout does not change. The
 library never decides whether rules apply: the chat app passes them only while
 its org-units feature is off. For a direct write the section is not rendered.
 
@@ -189,7 +192,7 @@ replaces the default title-only row and is ignored once `resource.type` is set.
 
 Standalone end-edge slide-in shell for the Publish flow: backdrop, header with Close, the `PublishPanel` body, and a pinned `PublishFooter`. It drives the drill-in itself through `usePublishFolderView`: Change opens the folder view titled `labels.changeFolderTitle` with a Back button, the footer turns into Cancel and Select, and only Select calls `onSelectedFolderPathChange`. The shell is the UI kit's `SideDrawer`, so focus is kept inside while it is open and Escape or a backdrop press closes it; `returnFocusRef` still decides where focus lands afterwards, and `colors` themes the backdrop, panel, divider, scrollbar and title.
 
-While open it behaves as a modal dialog: it takes focus on mount, cycles Tab and Shift+Tab within itself, closes on Escape, and returns focus to `returnFocusRef` on close. Tab is left alone while focus sits outside the panel, so the folder-row menus and the rule source picker it renders through portals stay keyboard-operable. It forwards `rules`, `onRulesChange`, `ruleSourceOptions`, `isRulesLoading` and `hasRulesLoadError` to `PublishPanel` unchanged. While closed it is `inert`, so nothing inside it is reachable.
+While open it behaves as a modal dialog: it takes focus on mount, cycles Tab and Shift+Tab within itself, closes on Escape, and returns focus to `returnFocusRef` on close. Tab is left alone while focus sits outside the panel, so the folder-row menus and the rule source picker it renders through portals stay keyboard-operable. It forwards `rules`, `onRulesChange`, `ruleSourceOptions`, `isRulesLoading` and `hasRulesLoadError` to `PublishPanel` unchanged, and keeps Publish disabled while `isRulesLoading` is `true`. While closed it is `inert`, so nothing inside it is reachable.
 
 ```tsx
 import { StandalonePublishPanel } from '@epam/ai-dial-publish-panel';
@@ -486,12 +489,14 @@ carried shared credentials still opens with the option cleared.
 
 Access rules are on only when the host passes `onFetchExistingRules`. The hook
 then owns `rules`, `setRules`, `isRulesLoading` and `hasRulesLoadError`:
-selecting a folder replaces `rules` with that folder's existing rules (a late
-answer for an earlier folder is ignored), clearing the selection or `reset()`
-empties them, and `handleSubmit` passes them to `onPublish` as its fifth
-argument. It passes `undefined` instead without `onFetchExistingRules`, and
-after a failed lookup the user did not edit, so the host sends no rules and the
-folder keeps the rules it has. A host callback declaring only the first three
+selecting a different folder empties `rules` at once and then replaces them
+with that folder's existing rules (a late answer for an earlier folder is
+ignored), clearing the selection or `reset()` empties them, and `handleSubmit`
+passes them to `onPublish` as its fifth argument. It passes `undefined` instead
+without `onFetchExistingRules`, while the selected folder's lookup is still
+running, and after a failed lookup the user did not edit, so the host sends no
+rules and the folder keeps the rules it has. After a failed lookup an edit
+starts from `[]`, never from the previous folder's rules. A host callback declaring only the first three
 or four parameters stays assignable.
 
 `onCheckTargetExists(item, folderPath)` is an optional callback resolving to

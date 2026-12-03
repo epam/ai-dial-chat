@@ -743,6 +743,135 @@ describe('usePublishFlow', () => {
       expect(result.current.rules).toEqual([manualRule]);
     });
 
+    describe('submit before the lookup resolves', () => {
+      const pendingLookup = () => {
+        let resolve: (rules: PublicationRule[]) => void = () => undefined;
+        const promise = new Promise<PublicationRule[]>((resolvePromise) => {
+          resolve = resolvePromise;
+        });
+        return {
+          promise,
+          resolve: (rules: PublicationRule[]) => resolve(rules),
+        };
+      };
+
+      it('sends no rules, not [], while the first folder lookup is pending', async () => {
+        const onPublish = vi.fn().mockResolvedValue(undefined);
+        const lookup = pendingLookup();
+        const { result } = renderWithRules(() => lookup.promise, onPublish);
+
+        act(() => {
+          result.current.setSelectedFolderPath(['Shared']);
+        });
+        expect(result.current.isRulesLoading).toBe(true);
+        await act(async () => {
+          await result.current.handleSubmit();
+        });
+
+        expect(onPublish).toHaveBeenCalledWith(
+          item,
+          ['Shared'],
+          '',
+          false,
+          undefined,
+        );
+      });
+
+      it('empties the previous folder rules and sends none while the next lookup is pending', async () => {
+        const onPublish = vi.fn().mockResolvedValue(undefined);
+        const lookup = pendingLookup();
+        const { result } = renderWithRules(
+          vi
+            .fn()
+            .mockResolvedValueOnce([rule])
+            .mockImplementationOnce(() => lookup.promise),
+          onPublish,
+        );
+
+        act(() => {
+          result.current.setSelectedFolderPath(['Shared']);
+        });
+        await waitFor(() => expect(result.current.rules).toEqual([rule]));
+        act(() => {
+          result.current.setSelectedFolderPath(['Shared', 'Data Science']);
+        });
+
+        expect(result.current.rules).toEqual([]);
+        expect(result.current.isRulesLoading).toBe(true);
+        await act(async () => {
+          await result.current.handleSubmit();
+        });
+        expect(onPublish).toHaveBeenCalledWith(
+          item,
+          ['Shared', 'Data Science'],
+          '',
+          false,
+          undefined,
+        );
+
+        await act(async () => {
+          lookup.resolve([manualRule]);
+        });
+        expect(result.current.rules).toEqual([manualRule]);
+      });
+
+      it('sends only the edited rules after the next folder lookup fails', async () => {
+        const onPublish = vi.fn().mockResolvedValue(undefined);
+        const { result } = renderWithRules(
+          vi
+            .fn()
+            .mockResolvedValueOnce([rule])
+            .mockRejectedValueOnce(new Error('boom')),
+          onPublish,
+        );
+
+        act(() => {
+          result.current.setSelectedFolderPath(['Shared']);
+        });
+        await waitFor(() => expect(result.current.rules).toEqual([rule]));
+        act(() => {
+          result.current.setSelectedFolderPath(['Shared', 'Data Science']);
+        });
+        await waitFor(() =>
+          expect(result.current.hasRulesLoadError).toBe(true),
+        );
+        act(() => {
+          result.current.setRules([...result.current.rules, manualRule]);
+        });
+        await act(async () => {
+          await result.current.handleSubmit();
+        });
+
+        expect(onPublish).toHaveBeenCalledWith(
+          item,
+          ['Shared', 'Data Science'],
+          '',
+          false,
+          [manualRule],
+        );
+      });
+    });
+
+    it('keeps the rules of the same folder when its repeated lookup fails', async () => {
+      const { result } = renderWithRules(
+        vi
+          .fn()
+          .mockResolvedValueOnce([rule])
+          .mockRejectedValueOnce(new Error('boom')),
+      );
+
+      act(() => {
+        result.current.setSelectedFolderPath(['Shared']);
+      });
+      await waitFor(() => expect(result.current.rules).toEqual([rule]));
+      act(() => {
+        result.current.setSelectedFolderPath(['Shared']);
+      });
+      await waitFor(() => expect(result.current.hasRulesLoadError).toBe(true));
+
+      expect(result.current.rules).toEqual([rule]);
+    });
+
     it('sets hasRulesLoadError and leaves rules unchanged when the fetch fails', async () => {
       const onFetchExistingRules = vi.fn().mockRejectedValue(new Error('boom'));
       const { result } = renderWithRules(onFetchExistingRules);

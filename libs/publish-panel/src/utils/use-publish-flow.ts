@@ -113,9 +113,9 @@ export interface UsePublishFlowOptions<TItem extends PublishFlowItem> {
    * parameters stays assignable.
    *
    * `rules` is `undefined` when the host manages no rules (no
-   * `onFetchExistingRules`), or when the selected folder's rules failed to load
-   * and the user did not change them since; the host then sends no rules, so
-   * the folder keeps the rules it has.
+   * `onFetchExistingRules`), while the selected folder's rules are still
+   * loading, or when they failed to load and the user did not change them
+   * since; the host then sends no rules, so the folder keeps the rules it has.
    */
   onPublish: (
     item: TItem,
@@ -140,7 +140,9 @@ export interface UsePublishFlowOptions<TItem extends PublishFlowItem> {
    * Resolves the access rules already configured for a destination folder.
    * Supplying it is what turns access rules on: it is called whenever
    * `selectedFolderPath` changes to a defined folder, and the result fully
-   * replaces the current `rules` state (never merged). Omit it and the hook
+   * replaces the current `rules` state (never merged). Selecting a different
+   * folder empties `rules` before the call, so the previous folder's rules
+   * never reach the new one. Omit it and the hook
    * manages no rules — `onPublish` then receives `undefined` as `rules`.
    */
   onFetchExistingRules?: (folderPath: string[]) => Promise<PublicationRule[]>;
@@ -218,7 +220,7 @@ export interface UsePublishFlowResult {
   rules: PublicationRule[];
   /** Replaces the current rules; used by manual add/remove/clear actions. */
   setRules: (rules: PublicationRule[]) => void;
-  /** Whether `onFetchExistingRules` is currently resolving for the selected folder. */
+  /** Whether `onFetchExistingRules` is currently resolving for the selected folder. Pass it to the panel, which keeps Publish disabled meanwhile; `handleSubmit` sends no rules while it is `true`. */
   isRulesLoading: boolean;
   /** Whether the most recent `onFetchExistingRules` call failed. `rules` is left unchanged when this is `true`. */
   hasRulesLoadError: boolean;
@@ -324,15 +326,25 @@ export const usePublishFlow = <
     if (isDirectWrite) setPublishCredentials(false);
   }, [isDirectWrite]);
 
+  /* The folder whose rules `rules` holds. A different folder starts from `[]`, so neither a publish during its lookup nor an edit after a failed one carries the previous folder's rules. */
+  const rulesFolderKeyRef = useRef<string | undefined>(undefined);
+
   /* Each folder selection replaces the rules with that folder's own; a late answer for an earlier folder is ignored. */
   useEffect(() => {
     setAreRulesEdited(false);
     const fetchExistingRules = fetchExistingRulesRef.current;
     if (selectedFolderPath == null || isDirectWrite || !fetchExistingRules) {
+      rulesFolderKeyRef.current = undefined;
       setRulesState([]);
       setHasRulesLoadError(false);
       setIsRulesLoading(false);
       return;
+    }
+
+    const folderKey = selectedFolderPath.join('/');
+    if (rulesFolderKeyRef.current !== folderKey) {
+      rulesFolderKeyRef.current = folderKey;
+      setRulesState([]);
     }
 
     let isCancelled = false;
@@ -453,9 +465,11 @@ export const usePublishFlow = <
       if (isDirectWrite && onPublishDirectly) {
         await onPublishDirectly(item, selectedFolderPath);
       } else {
-        /* No rules when the host manages none, or when a failed lookup was left untouched: the folder then keeps its own. */
+        /* No rules when the host manages none, while the folder's lookup is still running, or when a failed lookup was left untouched: the folder then keeps its own. */
         const submittedRules =
-          !isRulesManaged || (hasRulesLoadError && !areRulesEdited)
+          !isRulesManaged ||
+          isRulesLoading ||
+          (hasRulesLoadError && !areRulesEdited)
             ? undefined
             : rules;
         await onPublish(
@@ -484,6 +498,7 @@ export const usePublishFlow = <
     author,
     hasRulesLoadError,
     isDirectWrite,
+    isRulesLoading,
     isRulesManaged,
     isTargetTakenError,
     item,
