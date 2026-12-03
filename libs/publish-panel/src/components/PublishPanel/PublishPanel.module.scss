@@ -16,10 +16,12 @@
 
 .destinationField {
   background: var(--pp-destination-bg, var(--bg-layer-sunken, #eaedf0));
-  color: var(--text-primary, #161b2d);
+  color: var(--pp-destination-field-text, var(--text-primary, #161b2d));
   cursor: pointer;
 
-  &:hover:not(:disabled) {
+  /* Keyboard focus gets the same background as hover, plus the outline below. */
+  &:hover:not(:disabled),
+  &:focus-visible {
     background: var(
       --pp-destination-bg-hover,
       var(--bg-control-accent-alpha, #5c8dea2e)
@@ -27,7 +29,8 @@
   }
 
   &:focus-visible {
-    outline: 2px solid var(--stroke-focus, #5c8dea);
+    outline: 2px solid
+      var(--pp-destination-focus-outline, var(--stroke-focus, #5c8dea));
     outline-offset: 2px;
   }
 
@@ -42,9 +45,9 @@
 }
 
 .destinationPlaceholderIcon {
-  color: var(--text-accent, #2764d9);
+  color: var(--pp-destination-icon, var(--text-accent, #2764d9));
 }
 
 .destinationChevron {
-  color: var(--text-secondary, #57647a);
+  color: var(--pp-destination-chevron, var(--text-secondary, #57647a));
 }

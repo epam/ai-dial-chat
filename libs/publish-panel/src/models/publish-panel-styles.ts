@@ -18,10 +18,18 @@ export interface PublishPanelColors {
   directNoteText?: string;
   /** Destination field background. Defaults to `--bg-layer-sunken`. */
   destinationBackground?: string;
-  /** Destination field background on hover. Defaults to `--bg-control-accent-alpha`. */
+  /** Destination field background on hover and keyboard focus. Defaults to `--bg-control-accent-alpha`. */
   destinationHoverBackground?: string;
   /** Destination field background when the user cannot publish to the folder. Defaults to `--bg-error`. */
   destinationInvalidBackground?: string;
+  /** Destination field text color, used for the selected folder path. Defaults to `--text-primary`. */
+  destinationFieldText?: string;
+  /** Color of the folder icon beside the destination placeholder. Defaults to `--text-accent`. */
+  destinationIcon?: string;
+  /** Color of the trailing chevron in the destination field. Defaults to `--text-secondary`. */
+  destinationChevron?: string;
+  /** Focus outline color of the destination field. Defaults to `--stroke-focus`. */
+  destinationFocusOutline?: string;
 }
 
 /** Style overrides for the publish panel body and its nested components. */

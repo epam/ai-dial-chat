@@ -294,6 +294,10 @@ export const PublishPanel: FC<PublishPanelProps> = ({
       '--pp-destination-bg': colors?.destinationBackground,
       '--pp-destination-bg-hover': colors?.destinationHoverBackground,
       '--pp-destination-bg-invalid': colors?.destinationInvalidBackground,
+      '--pp-destination-field-text': colors?.destinationFieldText,
+      '--pp-destination-icon': colors?.destinationIcon,
+      '--pp-destination-chevron': colors?.destinationChevron,
+      '--pp-destination-focus-outline': colors?.destinationFocusOutline,
     }),
     ...stylesProp.cssVars,
   };

@@ -402,6 +402,31 @@ describe('PublishPanel', () => {
       ).toBe(true);
     });
 
+    it('takes the field text, icon, chevron and focus outline colors from styles.colors', () => {
+      const { container } = renderPanel({
+        styles: {
+          colors: {
+            destinationFieldText: 'navy',
+            destinationIcon: 'teal',
+            destinationChevron: 'olive',
+            destinationFocusOutline: 'maroon',
+          },
+        },
+      });
+
+      /* The panel body has no role; it is the rendered root that carries the themed variables. */
+      // eslint-disable-next-line testing-library/no-node-access -- see above
+      const { style } = container.firstElementChild as HTMLElement;
+      expect(style.getPropertyValue('--pp-destination-field-text')).toBe(
+        'navy',
+      );
+      expect(style.getPropertyValue('--pp-destination-icon')).toBe('teal');
+      expect(style.getPropertyValue('--pp-destination-chevron')).toBe('olive');
+      expect(style.getPropertyValue('--pp-destination-focus-outline')).toBe(
+        'maroon',
+      );
+    });
+
     it('renders no folder tree or search in the main view', () => {
       renderPanel();
 
