@@ -1,4 +1,4 @@
-import { plainToInstance } from 'class-transformer';
+import { type ClassConstructor, plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { describe, expect, it } from 'vitest';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
@@ -73,10 +73,7 @@ describe('an id carrying an encoded slash', () => {
 });
 
 describe('a name the create DTOs accept', () => {
-  const nameAccepted = (
-    Dto: typeof CreatePromptDto | typeof CreatePromptFolderDto,
-    name: string,
-  ) =>
+  const nameAccepted = (Dto: ClassConstructor<object>, name: string) =>
     validateSync(plainToInstance(Dto, { content: 'text', name })).length === 0;
   const idAccepted = (id: string) =>
     validateSync(plainToInstance(GetPromptQueryDto, { id })).length === 0;
