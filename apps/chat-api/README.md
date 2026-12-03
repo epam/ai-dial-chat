@@ -1496,18 +1496,25 @@ repository content as untrusted.
 
 `GET /api/v1/user/usage/history?period=today|week|month` returns the signed-in user's own spend and request history
 for the current UTC day, ISO week (Monday start) or month, from the window start to the request time. The data comes
-from DIAL Analytics (ADAS). Only root spans (`parent_deployment IS NULL`) are counted, so a call chain counts once with
-its chain-inclusive `total_price`. `daily` is zero-filled. `byModel` lists the top 10 root deployments by spend plus an
-`other` remainder. `byClient` is present only when the `usage_client_identity` enrichment is visible to the caller.
-Money is in USD, rounded to 6 decimals. The response is `Cache-Control: private, no-store` and is never cached by the
-BFF.
+from DIAL Analytics (ADAS). Only priced root spans (`parent_deployment IS NULL` and `total_price IS NOT NULL`) are
+counted, so a call chain counts once with its chain-inclusive `total_price`. `daily` is zero-filled. `byModel` lists
+the top 10 root deployments by spend plus an `other` remainder. `byClient` is present only when the
+`usage_client_identity` enrichment is visible to the caller. Money is in USD, rounded to 6 decimals. The response is
+`Cache-Control: private, no-store` and is never cached by the BFF.
+
+**Failed and refused calls.** DIAL Core writes analytics rows for calls that fail and for calls spending limits refuse
+(`analytics.collectFailedRequests`, epam/ai-dial-core#2320), and ADAS ingests them as they are. Those rows carry no
+price, and neither does a call to a model without `pricing`. Every query except the token totals counts only rows
+whose summed price column is not null, so such calls add nothing to `requests`, `daily`, `byModel`, `byClient` or
+`latestRequestAt`. A day with only failed calls reads `spend: 0, requests: 0`. On an installation without pricing the
+history therefore counts no requests.
 
 **How far the figures reach.** `latestRequestAt` is the `request_time` of the latest row the response counts, in the
-response's scope (the latest root span, or with a budget the latest model call it paid for), as ISO-8601 UTC with
-milliseconds. It is absent when nothing is counted, and it costs no extra ADAS call: the daily totals query selects
-each day's `max(request_time)`. It is the time of the latest counted request, not an ingest watermark. ADAS stores a
-call about 1–11 minutes after it is made by default, and up to a day later when its poller misses a blob, so newer
-calls may exist that a later request will count. ADAS exposes no ingest watermark to regular users.
+response's scope (the latest priced root span, or with a budget the latest priced model call it paid for), as ISO-8601
+UTC with milliseconds. It is absent when nothing is counted, and it costs no extra ADAS call: the daily totals query
+selects each day's `max(request_time)`. It is the time of the latest counted request, not an ingest watermark. ADAS
+stores a call about 1–11 minutes after it is made by default, and up to a day later when its poller misses a blob, so
+newer calls may exist that a later request will count. ADAS exposes no ingest watermark to regular users.
 
 **Prompt tokens.** `tokens` is `{ prompt, cached, cacheCreation }`: the window's sums of `prompt_tokens`,
 `cached_prompt_tokens` and `cache_creation_tokens`, as non-negative integers. DIAL Core accounts them the OpenAI way:
@@ -1536,8 +1543,9 @@ column is hidden from the caller, when the schema read or the query fails, or wh
 `GET /api/v1/user/limits`), every figure is narrowed to the model calls that budget paid for, and the response echoes
 `budget: { costObject, policy }`. DIAL Core writes the charged budget on model rows only (ai-dial-core#2308, ADAS
 columns `budget_cost_object`, `budget_policy`, `budget_outcome` from ai-dial-analytics V18), so this mode filters
-`budget_outcome = 'paid'` rows of that budget instead of root spans and sums their own `deployment_price`, which is
-what Core charged the budget. `requests` then counts those model calls, and `byModel` lists the models (including
+`budget_outcome = 'paid'` rows of that budget with a `deployment_price` instead of root spans and sums that price,
+which is what Core charged the budget. A call that failed after the budget check keeps the `paid` outcome but has no
+price, so it is not counted. `requests` then counts those model calls, and `byModel` lists the models (including
 models an application called), not root deployments. `byClient` classifies each paid model call from its own request
 headers, so a model call made by an application may count toward that application's client rather than the client
 the user called the application from. Rows written
@@ -1591,9 +1599,10 @@ start to the request time), and what they paid over the same elapsed time of the
 is cut at its own end, so on 31 March it is all of February. Exactly at a period's start both windows are empty and
 both totals are zero. `period` is the only parameter (`400` for any other, `costObject` and `policy` included).
 
-It counts every model call a budget paid for, across all of the caller's budgets: rows with
-`budget_outcome = 'paid'`, whatever their cost object and policy, summed over their own `deployment_price`, and
-`requests` is the number of those calls. Application and router rows carry no outcome and Core charges each call to
+It counts every priced model call a budget paid for, across all of the caller's budgets: rows with
+`budget_outcome = 'paid'` and a `deployment_price`, whatever their cost object and policy, summed over that price, and
+`requests` is the number of those calls. A paid call that failed after the budget check has no price and is not
+counted. Application and router rows carry no outcome and Core charges each call to
 one budget, so nothing is counted twice. These are budget totals, not all spend: calls charged to no budget are not
 counted, so `current.spend` can differ from the history's `totals.spend`, which sums root spans' `total_price`. Rows
 written before DIAL Core logged the charged budget carry no outcome and are not counted either, so on a deployment

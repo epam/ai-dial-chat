@@ -3,9 +3,9 @@ import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { UsageHistoryUnavailableReason } from '../types/usage-history-unavailable-reason';
 
 const COUNTED =
-  'Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), ' +
-  'so calls charged to no budget are not included, and rows written before DIAL Core logged the ' +
-  'charged budget carry no outcome and are not counted.';
+  'Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, ' +
+  'whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written ' +
+  'before DIAL Core logged the charged budget are not counted.';
 
 /** One window of `GET /user/usage/totals`. */
 export class UsageTotalsWindowDto {
