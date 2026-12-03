@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildAuthRedirectUri,
+  findPublicBaseUrl,
+  listPublicBaseUrls,
+  parseOrigin,
+  resolvePostLogoutRedirectUri,
+} from './public-base-url.util';
+
+const PRIMARY = 'https://chat.internal.example.com';
+const PROXY = 'https://chat-proxy.example.net';
+
+describe('parseOrigin', () => {
+  it.each([
+    ['https://chat.example.com/path?x=1', 'https://chat.example.com'],
+    ['http://localhost:5000', 'http://localhost:5000'],
+  ])('returns the origin of %s', (value, expected) => {
+    expect(parseOrigin(value)).toBe(expected);
+  });
+
+  it.each([undefined, '', '*', 'not a url'])(
+    'returns undefined for %j',
+    (value) => {
+      expect(parseOrigin(value)).toBeUndefined();
+    },
+  );
+});
+
+describe('listPublicBaseUrls', () => {
+  it('lists the primary base URL first', () => {
+    expect(listPublicBaseUrls(PRIMARY, [PROXY])).toEqual([PRIMARY, PROXY]);
+  });
+
+  it('lists only the primary base URL when there are no additional ones', () => {
+    expect(listPublicBaseUrls(PRIMARY, undefined)).toEqual([PRIMARY]);
+  });
+
+  it('drops an additional entry that repeats the primary base URL', () => {
+    expect(listPublicBaseUrls(PRIMARY, [PRIMARY, PROXY])).toEqual([
+      PRIMARY,
+      PROXY,
+    ]);
+  });
+});
+
+describe('findPublicBaseUrl', () => {
+  it('returns the base URL with the matching origin', () => {
+    expect(
+      findPublicBaseUrl(
+        [PRIMARY, `${PROXY}/chat`],
+        'https://chat-proxy.example.net',
+      ),
+    ).toBe(`${PROXY}/chat`);
+  });
+
+  it('returns undefined for an origin that is not a public base URL', () => {
+    expect(
+      findPublicBaseUrl([PRIMARY, PROXY], 'https://evil.example.com'),
+    ).toBeUndefined();
+  });
+
+  it('returns undefined when there is no origin', () => {
+    expect(findPublicBaseUrl([PRIMARY, PROXY], undefined)).toBeUndefined();
+  });
+});
+
+describe('buildAuthRedirectUri', () => {
+  it('appends the provider callback path to the base URL', () => {
+    expect(buildAuthRedirectUri(PROXY, 'azure-ad')).toBe(
+      `${PROXY}/api/v1/auth/callback/azure-ad`,
+    );
+  });
+});
+
+describe('resolvePostLogoutRedirectUri', () => {
+  it('keeps the configured URI when the browser is on the primary base URL', () => {
+    expect(resolvePostLogoutRedirectUri(PRIMARY, PRIMARY, PRIMARY)).toBe(
+      PRIMARY,
+    );
+  });
+
+  it('keeps the configured URI when the request origin is not a public base URL', () => {
+    expect(resolvePostLogoutRedirectUri(PRIMARY, PRIMARY, undefined)).toBe(
+      PRIMARY,
+    );
+  });
+
+  it('moves the default post-logout redirect onto the browser base URL', () => {
+    expect(resolvePostLogoutRedirectUri(PRIMARY, PRIMARY, PROXY)).toBe(PROXY);
+  });
+
+  it('keeps the path of a post-logout page under the primary base URL', () => {
+    expect(
+      resolvePostLogoutRedirectUri(`${PRIMARY}/signed-out?x=1`, PRIMARY, PROXY),
+    ).toBe(`${PROXY}/signed-out?x=1`);
+  });
+
+  it('keeps a post-logout redirect that points outside the primary base URL', () => {
+    const configured = 'https://accounts.example.com/signed-out';
+    expect(resolvePostLogoutRedirectUri(configured, PRIMARY, PROXY)).toBe(
+      configured,
+    );
+  });
+
+  it('does not treat a longer host that starts with the primary base URL as under it', () => {
+    const configured = `${PRIMARY}.evil.example.com/signed-out`;
+    expect(resolvePostLogoutRedirectUri(configured, PRIMARY, PROXY)).toBe(
+      configured,
+    );
+  });
+});

@@ -22697,7 +22697,7 @@
           },
           "redirectUri": {
             "type": "string",
-            "description": "OAuth redirect URI used for the code exchange. Must resolve to the configured AUTH_CALLBACK_BASE_URL origin and one of the app's own callback paths.",
+            "description": "OAuth redirect URI used for the code exchange. Must resolve to the configured AUTH_CALLBACK_BASE_URL or AUTH_ADDITIONAL_CALLBACK_BASE_URLS origin and one of the app's own callback paths.",
             "example": "https://chat.example.com/auth/toolset-signin"
           }
         },

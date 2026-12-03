@@ -37,6 +37,15 @@ describe('resolveCallbackUrl', () => {
     expect(resolveCallbackUrl(callbackUrl, OPTIONS)).toBe(expected);
   });
 
+  it('accepts an absolute callbackUrl from an additional callback base origin', () => {
+    expect(
+      resolveCallbackUrl('https://chat-proxy.example.net/conversation', {
+        ...OPTIONS,
+        additionalCallbackBaseUrls: ['https://chat-proxy.example.net'],
+      }),
+    ).toBe('https://chat-proxy.example.net/conversation');
+  });
+
   it.each([
     'https://evil.example.com',
     'javascript:alert(1)',

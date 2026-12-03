@@ -8,6 +8,10 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
+import {
+  listPublicBaseUrls,
+  parseOrigin,
+} from '../../auth/utils/public-base-url.util';
 import { EnvironmentVariables } from '../../config/environment.config';
 import { SchedulerServiceConsentStatus } from '../../external-services/types/scheduler-service-consent-status.enum';
 
@@ -46,21 +50,25 @@ export class IsAllowedRedirectUriConstraint implements ValidatorConstraintInterf
     if (!baseUrl) return false;
 
     let candidate: URL;
-    let allowedOrigin: URL;
     try {
       candidate = new URL(value);
-      allowedOrigin = new URL(baseUrl);
     } catch {
       return false;
     }
 
-    if (candidate.origin !== allowedOrigin.origin) return false;
+    const allowedOrigins = listPublicBaseUrls(
+      baseUrl,
+      this.configService.get('AUTH_ADDITIONAL_CALLBACK_BASE_URLS', {
+        infer: true,
+      }),
+    ).map(parseOrigin);
+    if (!allowedOrigins.includes(candidate.origin)) return false;
 
     return ALLOWED_REDIRECT_PATHS.includes(candidate.pathname);
   }
 
   defaultMessage(): string {
-    return 'redirectUri must be an app-owned callback URL on the configured AUTH_CALLBACK_BASE_URL origin';
+    return 'redirectUri must be an app-owned callback URL on the configured AUTH_CALLBACK_BASE_URL or AUTH_ADDITIONAL_CALLBACK_BASE_URLS origin';
   }
 }
 
@@ -118,8 +126,8 @@ export class OfflineCredentialsSigninBodyDto {
   @ApiProperty({
     description:
       'OAuth redirect URI used for the code exchange. Must resolve to the ' +
-      "configured AUTH_CALLBACK_BASE_URL origin and one of the app's own " +
-      'callback paths.',
+      'configured AUTH_CALLBACK_BASE_URL or AUTH_ADDITIONAL_CALLBACK_BASE_URLS ' +
+      "origin and one of the app's own callback paths.",
     example: 'https://chat.example.com/auth/toolset-signin',
   })
   @IsString()

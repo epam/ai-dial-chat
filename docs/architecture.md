@@ -801,7 +801,12 @@ token through `RefreshService` while authenticating the incoming request, so the
 browser never triggers a refresh explicitly. The redirect URI a deployment must
 register with each identity provider is
 `{AUTH_CALLBACK_BASE_URL}/api/v1/auth/callback/{providerId}` — the `/api/v1`
-prefix is fixed in `auth.controller.ts`, not derived from `API_PREFIX`.
+prefix is fixed in `auth.controller.ts`, not derived from `API_PREFIX`. A
+deployment reached on more than one public URL (an application proxy in front
+of the internal URL) lists the others in `AUTH_ADDITIONAL_CALLBACK_BASE_URLS`;
+login picks the redirect URI on the URL the validated `callbackUrl` comes
+from and records it in the transaction cookie, and logout moves the
+post-logout redirect the same way (`auth/utils/public-base-url.util.ts`).
 
 #### Conversations (`/api/v1/conversations`)
 
@@ -1035,7 +1040,7 @@ authoritative for direct API calls. Configuration:
 
 - Skips `GET`, `HEAD`, `OPTIONS` (safe methods)
 - Skips `@Public()` routes
-- Validates `Origin` / `Referer` header against configured `CORS_ORIGIN` (defaults to `AUTH_CALLBACK_BASE_URL` when `CORS_ORIGIN` is unset)
+- Validates `Origin` / `Referer` header against configured `CORS_ORIGIN` (defaults to `AUTH_CALLBACK_BASE_URL` when `CORS_ORIGIN` is unset) and the origins of `AUTH_ADDITIONAL_CALLBACK_BASE_URLS`
 - Validates `X-CSRF-Token` header matches `req.user.csrf`
 
 Frontend bootstraps the CSRF token from the `x-csrf-token` response header on `GET /api/v1/auth/me` and stores it in memory. The typed `post`/`put`/`del` helpers inject it automatically.

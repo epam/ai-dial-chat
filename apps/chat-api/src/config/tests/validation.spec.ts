@@ -306,6 +306,43 @@ describe('validate', () => {
     expect(config.CORS_ORIGIN).toBe(baseConfig['AUTH_CALLBACK_BASE_URL']);
   });
 
+  describe('AUTH_ADDITIONAL_CALLBACK_BASE_URLS', () => {
+    it.each([undefined, ''])('leaves it unset for %j', (value) => {
+      expect(
+        validate({ ...baseConfig, AUTH_ADDITIONAL_CALLBACK_BASE_URLS: value })
+          .AUTH_ADDITIONAL_CALLBACK_BASE_URLS,
+      ).toBeUndefined();
+    });
+
+    it('parses a comma-separated list and strips trailing slashes', () => {
+      expect(
+        validate({
+          ...baseConfig,
+          AUTH_ADDITIONAL_CALLBACK_BASE_URLS:
+            ' https://chat-proxy.example.net/ , https://chat.example.com/chat ',
+        }).AUTH_ADDITIONAL_CALLBACK_BASE_URLS,
+      ).toEqual([
+        'https://chat-proxy.example.net',
+        'https://chat.example.com/chat',
+      ]);
+    });
+
+    it.each([
+      'not a url',
+      'chat-proxy.example.net',
+      'ftp://chat-proxy.example.net',
+      'https://chat-proxy.example.net/?tenant=1',
+      'https://chat-proxy.example.net/#home',
+    ])('rejects the entry %j', (entry) => {
+      expect(() =>
+        validate({
+          ...baseConfig,
+          AUTH_ADDITIONAL_CALLBACK_BASE_URLS: `https://chat.example.com,${entry}`,
+        }),
+      ).toThrow('AUTH_ADDITIONAL_CALLBACK_BASE_URLS');
+    });
+  });
+
   describe('PORT', () => {
     it('defaults PORT to 5000 when unset', () => {
       expect(validate({ ...baseConfig }).PORT).toBe(5000);

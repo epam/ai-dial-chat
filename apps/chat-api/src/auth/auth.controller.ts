@@ -79,6 +79,13 @@ import {
 } from './session/session.types';
 import { resolveCallbackUrl } from './utils/callback-url.util';
 import { resolveClaimPath } from './utils/claims.util';
+import {
+  buildAuthRedirectUri,
+  findPublicBaseUrl,
+  listPublicBaseUrls,
+  parseOrigin,
+  resolvePostLogoutRedirectUri,
+} from './utils/public-base-url.util';
 
 /** Same-origin URL `GET /auth/me` advertises as `pictureUrl` for an inline picture. */
 const CURRENT_USER_PICTURE_PATH = '/api/v1/auth/me/picture';
@@ -111,13 +118,22 @@ export class AuthController {
     private readonly adminRoleService: AdminRoleService,
   ) {}
 
+  /** `AUTH_CALLBACK_BASE_URL` first, then `AUTH_ADDITIONAL_CALLBACK_BASE_URLS`. */
+  private getPublicBaseUrls(): string[] {
+    return listPublicBaseUrls(
+      this.config.get('AUTH_CALLBACK_BASE_URL', { infer: true }),
+      this.config.get('AUTH_ADDITIONAL_CALLBACK_BASE_URLS', { infer: true }),
+    );
+  }
+
   private isOriginAllowed(origin: string): boolean {
-    const callbackBase = this.config.get('AUTH_CALLBACK_BASE_URL', {
-      infer: true,
-    });
     const corsOrigin = this.config.get('CORS_ORIGIN', { infer: true });
 
-    const allowed = new Set<string>([new URL(callbackBase).origin]);
+    const allowed = new Set<string>();
+    for (const baseUrl of this.getPublicBaseUrls()) {
+      const baseOrigin = parseOrigin(baseUrl);
+      if (baseOrigin) allowed.add(baseOrigin);
+    }
     for (const candidate of (corsOrigin ?? '').split(',')) {
       const trimmed = candidate.trim();
       if (trimmed && trimmed !== '*') {
@@ -169,15 +185,25 @@ export class AuthController {
     const codeVerifier = generators.codeVerifier();
     const codeChallenge = generators.codeChallenge(codeVerifier);
 
-    const callbackBase = this.config.get('AUTH_CALLBACK_BASE_URL', {
-      infer: true,
-    });
+    const publicBaseUrls = this.getPublicBaseUrls();
+    const [callbackBase, ...additionalCallbackBases] = publicBaseUrls;
     const corsOrigin = this.config.get('CORS_ORIGIN', { infer: true });
-    const redirectUri = `${callbackBase}/api/v1/auth/callback/${params.providerId}`;
     const callbackUrl = resolveCallbackUrl(query.callbackUrl, {
       authCallbackBaseUrl: callbackBase,
+      additionalCallbackBaseUrls: additionalCallbackBases,
       corsOrigin,
     });
+    /*
+     * The IdP must return the browser to the host it started on: the `tx`
+     * and session cookies are host-only. The validated callbackUrl carries
+     * the SPA's own origin; any origin that is not a public base URL (a
+     * separately served frontend in CORS_ORIGIN) logs in through
+     * AUTH_CALLBACK_BASE_URL.
+     */
+    const redirectBase =
+      findPublicBaseUrl(publicBaseUrls, new URL(callbackUrl).origin) ??
+      callbackBase;
+    const redirectUri = buildAuthRedirectUri(redirectBase, params.providerId);
 
     const authorizationParams: AuthorizationParameters = {
       redirect_uri: redirectUri,
@@ -197,6 +223,7 @@ export class AuthController {
       codeVerifier,
       providerId: params.providerId,
       callbackUrl,
+      redirectUri,
     };
     const txToken = await this.session.encrypt({
       v: 2,
@@ -305,6 +332,7 @@ export class AuthController {
       codeVerifier: string;
       providerId: string;
       callbackUrl: string;
+      redirectUri?: string;
     };
     try {
       const txPayload = await this.session.decrypt(txToken);
@@ -343,13 +371,21 @@ export class AuthController {
       throw new BadRequestException('Issuer mismatch');
     }
 
-    const callbackBase = this.config.get('AUTH_CALLBACK_BASE_URL', {
-      infer: true,
-    });
+    const [callbackBase, ...additionalCallbackBases] = this.getPublicBaseUrls();
     const corsOrigin = this.config.get('CORS_ORIGIN', { infer: true });
-    const redirectUri = `${callbackBase}/api/v1/auth/callback/${params.providerId}`;
+    /*
+     * The tx cookie is encrypted by this server, so its redirect URI is
+     * trusted as is: re-checking it against the current configuration would
+     * only fail logins on a pod whose AUTH_ADDITIONAL_CALLBACK_BASE_URLS
+     * differs mid-rollout. A transaction that recorded none started on
+     * AUTH_CALLBACK_BASE_URL.
+     */
+    const redirectUri =
+      txData.redirectUri ??
+      buildAuthRedirectUri(callbackBase, params.providerId);
     const callbackUrl = resolveCallbackUrl(txData.callbackUrl, {
       authCallbackBaseUrl: callbackBase,
+      additionalCallbackBaseUrls: additionalCallbackBases,
       corsOrigin,
     });
 
@@ -619,8 +655,13 @@ export class AuthController {
 
           const endSession = client.issuer.metadata['end_session_endpoint'];
           if (endSession) {
+            const baseUrls = this.getPublicBaseUrls();
             endSessionUrl = client.endSessionUrl({
-              post_logout_redirect_uri: providerConfig.postLogoutRedirectUri,
+              post_logout_redirect_uri: resolvePostLogoutRedirectUri(
+                providerConfig.postLogoutRedirectUri,
+                baseUrls[0],
+                findPublicBaseUrl(baseUrls, candidate),
+              ),
               ...(payload.it ? { id_token_hint: payload.it } : {}),
             });
           }

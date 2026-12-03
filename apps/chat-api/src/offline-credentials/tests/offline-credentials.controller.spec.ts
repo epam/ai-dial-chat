@@ -21,6 +21,7 @@ import { OfflineCredentialsService } from '../offline-credentials.service';
 
 const TEST_USER = { at: 'test-access-token' };
 const AUTH_CALLBACK_BASE_URL = 'https://chat.example.com';
+const ADDITIONAL_CALLBACK_BASE_URL = 'https://chat-proxy.example.net';
 const ALLOWED_REDIRECT_URI = `${AUTH_CALLBACK_BASE_URL}/auth/toolset-signin`;
 
 async function buildApp(
@@ -55,7 +56,15 @@ async function buildApp(
       {
         provide: ConfigService,
         useValue: {
-          get: vi.fn().mockReturnValue(AUTH_CALLBACK_BASE_URL),
+          get: vi.fn(
+            (key: string) =>
+              ({
+                AUTH_CALLBACK_BASE_URL,
+                AUTH_ADDITIONAL_CALLBACK_BASE_URLS: [
+                  ADDITIONAL_CALLBACK_BASE_URL,
+                ],
+              })[key],
+          ),
         },
       },
     ],
@@ -218,6 +227,21 @@ describe('OfflineCredentialsController (integration)', () => {
       expect(service.signIn).toHaveBeenCalledWith('test-access-token', {
         code: 'auth-code',
         redirectUri: ALLOWED_REDIRECT_URI,
+      });
+    });
+
+    it('accepts a redirectUri on an additional callback base URL', async () => {
+      app = await buildApp(service);
+      const redirectUri = `${ADDITIONAL_CALLBACK_BASE_URL}/toolset-editor/callback`;
+
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/offline-credentials/signin')
+        .send({ code: 'auth-code', redirectUri });
+
+      expect(res.status).toBe(200);
+      expect(service.signIn).toHaveBeenCalledWith('test-access-token', {
+        code: 'auth-code',
+        redirectUri,
       });
     });
 
