@@ -1628,3 +1628,143 @@ describe('SkillEditor — Open DIAL file system', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe('SkillEditor — selection and expansion edges', () => {
+  it('keeps a controlled selection over a tree click and still reports the click', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSelectedPathChange = vi.fn();
+    renderEditor({
+      files: [
+        { path: 'notes.md', name: 'notes.md', kind: SkillFileNodeKind.File },
+      ],
+      selectedPath: 'SKILL.md',
+      onSelectedPathChange,
+    });
+
+    await user.click(screen.getAllByRole('button', { name: 'notes.md' })[0]);
+
+    expect(onSelectedPathChange).toHaveBeenCalledWith('notes.md');
+    expect(screen.getByRole('heading', { name: 'SKILL.md' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'notes.md' })).toBeNull();
+  });
+
+  it('keeps the selection when a sibling whose name prefixes it is deleted', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onSelectedPathChange = vi.fn();
+    const onRemoveNode = vi.fn();
+    renderEditor(
+      {
+        files: [
+          { path: 'doc', name: 'doc', kind: SkillFileNodeKind.File },
+          docsFolder,
+        ],
+        onSelectedPathChange,
+      },
+      buildFileActions({ onRemoveNode }),
+    );
+    await user.click(screen.getAllByRole('button', { name: 'docs' })[0]);
+    expect(screen.getByRole('heading', { name: 'docs' })).toBeTruthy();
+    onSelectedPathChange.mockClear();
+
+    await user.click(screen.getAllByRole('button', { name: 'Delete' })[0]);
+
+    expect(onRemoveNode).toHaveBeenCalledWith('doc');
+    expect(onSelectedPathChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'docs' })).toBeTruthy();
+  });
+
+  it('does not report an expansion for an upload into a folder that is already expanded', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onExpandedPathsChange = vi.fn();
+    const actions = fullFileActions();
+    renderEditor(
+      {
+        files: [docsFolder],
+        selectedPath: 'docs',
+        expandedPaths: ['docs'],
+        onExpandedPathsChange,
+      },
+      actions,
+    );
+
+    await openUploadDialog(user);
+    stageFile(new File(['x'], 'a.md'));
+    await screen.findByText('docs/a.md');
+    await confirmDialog(user);
+
+    await waitFor(() =>
+      expect(stagedPaths(actions.commitBatch)).toEqual(['docs/a.md']),
+    );
+    expect(onExpandedPathsChange).not.toHaveBeenCalled();
+  });
+
+  it('ignores a surface drop while the upload dialog is already open', async () => {
+    renderEditor();
+    const heading = screen.getByRole('heading', { name: 'SKILL.md' });
+
+    fireEvent.drop(heading, {
+      dataTransfer: { types: ['Files'], files: [new File(['a'], 'a.md')] },
+    });
+    expect(await screen.findByText('a.md')).toBeTruthy();
+
+    fireEvent.drop(screen.getByRole('heading', { name: 'SKILL.md' }), {
+      dataTransfer: { types: ['Files'], files: [new File(['b'], 'b.md')] },
+    });
+
+    expect(await screen.findByText('a.md')).toBeTruthy();
+    expect(screen.queryByText('b.md')).toBeNull();
+  });
+
+  it('keeps the Add-menu target when a file is dropped on the surface while the dialog is open', async () => {
+    const user = userEvent.setup({ delay: null });
+    renderEditor(
+      { files: [docsFolder], selectedPath: 'docs' },
+      fullFileActions(),
+    );
+
+    await openUploadDialog(user);
+    fireEvent.drop(screen.getByRole('heading', { name: 'docs' }), {
+      dataTransfer: { types: ['Files'], files: [new File(['b'], 'b.md')] },
+    });
+    stageFile(new File(['a'], 'a.md'));
+
+    expect(await screen.findByText('docs/a.md')).toBeTruthy();
+    expect(screen.queryByText('b.md')).toBeNull();
+  });
+
+  it('clears the replaced-file dirty state when the editor is reseeded', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onDirtyChange = vi.fn();
+    const files = [
+      { path: 'notes.md', name: 'notes.md', kind: SkillFileNodeKind.File },
+    ];
+    const actions = fullFileActions();
+    const editorProps = {
+      title: 'Test Skill',
+      onBack: vi.fn(),
+      onSubmit: vi.fn(),
+      onCancel: vi.fn(),
+      files,
+      fileActions: actions,
+      onDirtyChange,
+    };
+    const { rerender } = render(<SkillEditor {...editorProps} />);
+
+    await openUploadDialog(user);
+    stageFile(new File(['new'], 'notes.md'));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Confirm',
+      }),
+    );
+    await screen.findByText('Will replace the existing file');
+    await confirmDialog(user);
+    await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(true));
+
+    onDirtyChange.mockClear();
+    rerender(<SkillEditor {...editorProps} initialValues={{}} />);
+
+    expect(onDirtyChange).toHaveBeenCalledOnce();
+    expect(onDirtyChange).toHaveBeenCalledWith(false);
+  });
+});

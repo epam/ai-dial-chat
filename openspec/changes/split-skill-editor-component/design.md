@@ -67,7 +67,7 @@ Also unpinned but reachable only through hook specs: the `--se-menu-icon` var on
 
 - One hook per state concern, named after what it owns, with nameable `Use…Options`/`Use…Result` interfaces.
 - One sub-component, `SkillInstructionsField`, for the self-contained Instructions block.
-- Characterization tests for the eleven unpinned behaviours, in their own slice, before any code moves.
+- Characterization tests for the eleven unpinned behaviours (twelve cases, D9), in their own slice, before any code moves.
 - Explicit decisions for effect order, the one suppression, cross-hook seams, styles/CSS order, lib isolation and verification in the junctioned worktree.
 
 **Non-Goals:**
@@ -192,14 +192,15 @@ Alternative: leave the block inline. Rejected: it keeps ~60 JSX lines, the lazy 
 8. With `expandedPaths: ['docs']`, a committed upload into `docs` calls no `onExpandedPathsChange`.
 9. With the upload dialog opened by a surface drop of `a.md`, a second surface drop of `b.md` leaves only `a.md` staged.
 10. After a replacing upload reported `onDirtyChange(true)`, a rerender with new `initialValues` and the same `files` reports `false`.
+12. With `docs` selected and the upload dialog opened from the Add menu (target `docs`), a surface drop of `b.md` is ignored: staging `a.md` through the dialog afterwards shows the row `docs/a.md` and no `b.md`.
 
 `SkillEditorRefinement.spec.tsx`:
 
 11. An accepted Description refinement calls `onValuesChange` with `{ name, description: <refined>, instructions }`.
 
-Selectors follow `.claude/rules/spec.md`: roles, labels and text; `style`/`className` only for case 5 (CSS-level behaviour); no `data-testid`. A mutation check proves the cases bite: temporarily drop `setHasReplacedFileContent(false)` from E1, swap `sortedFilesKey` for an order-sensitive key, and remove the `isUploadDialogOpen` early return; cases 10, 3 and 9 must fail; revert.
+Selectors follow `.claude/rules/spec.md`: roles, labels and text; `style`/`className` only for case 5 (CSS-level behaviour); no `data-testid`. A mutation check proves the cases bite: temporarily drop `setHasReplacedFileContent(false)` from E1, swap `sortedFilesKey` for an order-sensitive key, and remove the `isUploadDialogOpen` early return; cases 10, 3 and 12 must fail; revert. Case 9 cannot fail under the early-return mutation: `SkillFileUploadDialog` stages `initialFiles` only on its closed → open transition, and a surface drop always requests the default mode and root target, so a second surface drop changes nothing visible. Case 12 is the case that detects the mutation (without the early return the second drop resets the target to the root and the row reads `a.md`); case 9 stays because it pins the spec scenario. Slice 1 result: cases 3, 10 and 12 failed under the mutations, every other case passed.
 
-**Frozen guard specs** (`GUARD_SPECS`): `SkillEditor.spec.tsx`, `SkillEditorFiles.spec.tsx`, `SkillEditorRefinement.spec.tsx`. Their counts after slice 1 (expected 38 + 63 + 9 = 110) must match after every later slice, with no edits. The host specs in `apps/chat/src/pages/SkillEditor/tests/` (71) run at close.
+**Frozen guard specs** (`GUARD_SPECS`): `SkillEditor.spec.tsx`, `SkillEditorFiles.spec.tsx`, `SkillEditorRefinement.spec.tsx`. Their counts after slice 1 (38 + 64 + 9 = 111, measured in slice 1) must match after every later slice, with no edits. The host specs in `apps/chat/src/pages/SkillEditor/tests/` (71) run at close.
 
 **Hook and sub-component specs.** Each new hook gets `libs/skill-editor/src/hooks/tests/<hook>.spec.ts(x)` with `renderHook` and injected options, covering edges awkward to reach through the component (listed per slice in tasks.md). `SkillInstructionsField` gets `libs/skill-editor/src/components/SkillInstructionsField/tests/SkillInstructionsField.spec.tsx`.
 
@@ -257,7 +258,12 @@ Pure refactor, no data, API or host change. Each slice is one commit on `chore/s
 ## Open Questions
 
 1. **Suspected bug, kept: the Instructions height cap attaches only on the first commit.** `useAvailableHeightCap` attaches its observers in a layout effect whose dependencies never change (`libs/chat-shared/src/hooks/useAvailableHeightCap.ts`). `SkillEditor` calls it once, but the capped `div` is absent on the first commit when the editor starts in `isLoading` (the host's edit mode) or with a supporting file selected. In that case the effect finds no element and never attaches. After switching to a file and back to `SKILL.md`, the `pointerdown` listener stays on the detached node. Not verified in a browser. This refactor keeps the behaviour by leaving the hook in `SkillEditor` (D6). Fix it in its own `fix` change (follow-up 13.1)?
+   - **Resolved:** keep the current behaviour (the hook stays in `SkillEditor`); fix it later in a separate `fix` change (follow-up 13.1).
 2. **Observation: the error association waits for a parent render.** `useControlErrorAssociation` runs after `SkillEditor` renders; when the lazy Markdown editor resolves after an error is already set, only the `Suspense` subtree re-renders, so `aria-describedby`/`aria-invalid` appear on the next parent render. Kept; follow-up 13.2 if it matters.
+   - **Resolved:** keep; fix it later in a separate change (follow-up 13.2).
 3. **Decision: hook file layout.** `.claude/rules/all-ts.md` shows hooks as `useX/useX.ts` folders, while this lib (and `apps/chat/src/hooks/application-editor/`) keeps flat `hooks/useX.ts` files. Default: flat, matching `useDraftFolder.ts` and `useSkillFileDropZone.ts`.
+   - **Resolved:** flat `libs/skill-editor/src/hooks/useX.ts(x)` files, matching this lib.
 4. **Decision: composer size and sub-components.** Default: extract only `SkillInstructionsField` (D6) and accept a composer of about 570 lines (target under 600). The alternatives are no sub-component (about 640 lines) or relay components for the Files pane, alert and load states (about 450 lines, rejected in D7).
+   - **Resolved:** extract only `SkillInstructionsField`; a composer of about 570 lines is accepted.
 5. **Decision: where `UploadRequest` lives.** Default: `libs/skill-editor/src/models/skill-upload-request.ts`, lib-internal and not exported from `src/index.ts`.
+   - **Resolved:** `libs/skill-editor/src/models/skill-upload-request.ts`.
