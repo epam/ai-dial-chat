@@ -1,3 +1,4 @@
+import { ConsoleLogger, Logger } from '@nestjs/common';
 import { context, trace } from '@opentelemetry/api';
 import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks';
@@ -55,6 +56,20 @@ describe('NestOtelLogger', () => {
     logExporter.reset();
     vi.restoreAllMocks();
   });
+
+  const captureConsole = () => {
+    const writes: string[] = [];
+    const capture = (chunk: unknown) => {
+      writes.push(String(chunk));
+
+      return true;
+    };
+
+    vi.spyOn(process.stdout, 'write').mockImplementation(capture);
+    vi.spyOn(process.stderr, 'write').mockImplementation(capture);
+
+    return writes;
+  };
 
   const silenceConsole = () => {
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
@@ -179,5 +194,139 @@ describe('NestOtelLogger', () => {
     expect(writes[0]).toContain('upstream request failed');
     expect(writes[0]).not.toContain('upstreamStatus');
     expect(writes[1]).toContain('upstreamStatus');
+  });
+
+  describe('when installed through Logger.overrideLogger', () => {
+    afterEach(() => {
+      Logger.overrideLogger(new ConsoleLogger());
+    });
+
+    const install = () =>
+      Logger.overrideLogger(
+        new NestOtelLogger(['log', 'error', 'warn', 'fatal']),
+      );
+
+    it('keeps the logger context when an error follows the message', () => {
+      const writes = captureConsole();
+
+      install();
+      new Logger('UserConfigService').warn(
+        'Failed to persist',
+        new Error('boom'),
+      );
+
+      expect(writes).toHaveLength(2);
+      expect(writes[0]).toContain('[UserConfigService]');
+      expect(writes[0]).toContain('Failed to persist');
+      expect(writes[1]).toContain('[UserConfigService]');
+      expect(writes[1]).toContain('Error: boom');
+
+      const [record] = logExporter.getFinishedLogRecords();
+      expect(record.body).toBe('Failed to persist');
+      expect(record.attributes['logger.name']).toBe('UserConfigService');
+      expect(record.attributes['exception.type']).toBe('Error');
+      expect(record.attributes['exception.message']).toBe('boom');
+      expect(record.attributes['exception.stacktrace']).toContain(
+        'Error: boom\n    at ',
+      );
+    });
+
+    it.each(['error', 'fatal'] as const)(
+      'fills the exception attributes from an Error passed to %s',
+      (method) => {
+        captureConsole();
+        install();
+        const error = new TypeError('bad input');
+
+        new Logger('ConversationService')[method]('Request failed', error);
+
+        const [record] = logExporter.getFinishedLogRecords();
+        expect(record.attributes['logger.name']).toBe('ConversationService');
+        expect(record.attributes['exception.type']).toBe('TypeError');
+        expect(record.attributes['exception.message']).toBe('bad input');
+        expect(record.attributes['exception.stacktrace']).toBe(error.stack);
+      },
+    );
+
+    it('takes the stack and the context from a scoped error(message, stack) call', () => {
+      captureConsole();
+      install();
+
+      new Logger('ThemeService').error(
+        'something failed',
+        'Error: boom\n    at somewhere.ts:1:1',
+      );
+
+      const [record] = logExporter.getFinishedLogRecords();
+      expect(record.attributes['logger.name']).toBe('ThemeService');
+      expect(record.attributes['exception.message']).toBe('something failed');
+      expect(record.attributes['exception.stacktrace']).toBe(
+        'Error: boom\n    at somewhere.ts:1:1',
+      );
+    });
+
+    it('adds no exception attributes to a scoped error(message) call', () => {
+      captureConsole();
+      install();
+
+      new Logger('ThemeService').error('something failed');
+
+      const [record] = logExporter.getFinishedLogRecords();
+      expect(record.attributes).toEqual({ 'logger.name': 'ThemeService' });
+    });
+
+    it.each(['error', 'fatal'] as const)(
+      'keeps an Error passed to an unscoped %s out of logger.name',
+      (method) => {
+        captureConsole();
+        install();
+        const error = new Error('boom');
+
+        Logger[method]('Request failed', error);
+
+        const [record] = logExporter.getFinishedLogRecords();
+        expect(record.attributes['logger.name']).toBeUndefined();
+        expect(record.attributes['exception.type']).toBe('Error');
+        expect(record.attributes['exception.message']).toBe('boom');
+        expect(record.attributes['exception.stacktrace']).toBe(error.stack);
+      },
+    );
+
+    it('treats a stack string passed to an unscoped fatal as a stack, like the console', () => {
+      const writes = captureConsole();
+      install();
+
+      Logger.fatal('Shutting down', 'Error: boom\n    at somewhere.ts:1:1');
+
+      expect(writes[0]).toContain('Shutting down');
+      expect(writes[0]).not.toContain('[Error: boom');
+      expect(writes.join('')).toContain('Error: boom\n    at somewhere.ts:1:1');
+
+      const [record] = logExporter.getFinishedLogRecords();
+      expect(record.attributes).toEqual({
+        'exception.type': 'Error',
+        'exception.message': 'Shutting down',
+        'exception.stacktrace': 'Error: boom\n    at somewhere.ts:1:1',
+      });
+    });
+
+    it('prints a static Logger.log(message) as one entry without undefined', () => {
+      const writes = captureConsole();
+
+      install();
+      Logger.log('Application is running on: http://localhost:3000');
+
+      expect(writes).toHaveLength(1);
+      expect(writes[0]).toContain(
+        'Application is running on: http://localhost:3000',
+      );
+      expect(writes[0]).not.toContain('undefined');
+
+      const [record] = logExporter.getFinishedLogRecords();
+      expect(record.body).toBe(
+        'Application is running on: http://localhost:3000',
+      );
+      expect(record.attributes).toEqual({});
+    });
   });
 });
