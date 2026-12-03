@@ -45,9 +45,6 @@ vi.mock(
 vi.mock('../TabsContent/About', async () =>
   (await import('./details-panel-mocks')).mockAboutTab(),
 );
-vi.mock('../TabsContent/Overview', async () =>
-  (await import('./details-panel-mocks')).mockOverview(),
-);
 vi.mock('../TabsContent/Pricing', async () =>
   (await import('./details-panel-mocks')).mockPricing(),
 );
@@ -148,8 +145,9 @@ describe('DetailsPanel — Content tab', () => {
     expect(
       within(screen.getByRole('tablist')).getAllByRole('button')[0].textContent,
     ).toBe('Details');
-    /* Overview shows only as a tab button, so Details is still the active tab. */
+    /* The real Overview's values stay hidden while Details is the active tab. */
     expect(screen.getAllByText('Overview')).toHaveLength(1);
+    expect(screen.queryByText('Work')).toBeNull();
   });
 
   it('renders the skill manifest in the Content tab by default', () => {
@@ -178,12 +176,10 @@ describe('DetailsPanel — Content tab', () => {
       }),
     });
 
-    /*
-     * The body renders, and "Overview" appears once — as its tab button only,
-     * not as the mocked Overview panel — so Details is the active tab.
-     */
+    /* The Content body renders and the real Overview's values stay hidden. */
     expect(screen.getByText('Summarize:')).toBeTruthy();
     expect(screen.getAllByText('Overview')).toHaveLength(1);
+    expect(screen.queryByText('Work')).toBeNull();
     expect(
       within(screen.getByRole('tablist')).getAllByRole('button')[0].textContent,
     ).toBe('Details');
@@ -214,8 +210,9 @@ describe('DetailsPanel — Content tab', () => {
     expect(
       within(screen.getByRole('tablist')).getAllByRole('button')[0].textContent,
     ).toBe('Details');
-    /* Overview shows only as a tab button, so Details is still the active tab. */
+    /* The real Overview's values stay hidden while Details is the active tab. */
     expect(screen.getAllByText('Overview')).toHaveLength(1);
+    expect(screen.queryByText('Work')).toBeNull();
   });
 
   it('prefers the fetched promptContent description over the item description', () => {
@@ -368,51 +365,6 @@ describe('DetailsPanel', () => {
     });
     await userEvent.click(screen.getByRole('button', { name: 'Connect' }));
     expect(screen.getByText('Api')).toBeTruthy();
-  });
-
-  it('shows a loading placeholder next to the tab row when isDetailsLoading is true', () => {
-    render(
-      <DetailsPanel
-        item={makeItem()}
-        isOpen
-        isDetailsLoading
-        onClose={vi.fn()}
-      />,
-    );
-    expect(
-      screen
-        .getAllByRole('status')
-        .some((status) => status.textContent === 'Loading details'),
-    ).toBe(true);
-  });
-
-  it('does not show a loading placeholder when isDetailsLoading is false', () => {
-    render(
-      <DetailsPanel
-        item={makeItem()}
-        isOpen
-        isDetailsLoading={false}
-        onClose={vi.fn()}
-      />,
-    );
-    expect(screen.queryByText('Loading details')).toBeNull();
-  });
-
-  it('uses a custom detailsLoadingAriaLabel', () => {
-    render(
-      <DetailsPanel
-        item={makeItem()}
-        isOpen
-        isDetailsLoading
-        onClose={vi.fn()}
-        texts={{ detailsLoadingAriaLabel: 'Fetching details' }}
-      />,
-    );
-    expect(
-      screen
-        .getAllByRole('status')
-        .some((status) => status.textContent === 'Fetching details'),
-    ).toBe(true);
   });
 
   it('renders the description on the About tab, not in the summary section', () => {

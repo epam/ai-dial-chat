@@ -1,5 +1,8 @@
 import type { EntityEditorProps } from '@epam/ai-dial-builder-form';
-import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
+import {
+  CatalogCreationType,
+  type UpdatePromptDto,
+} from '@epam/ai-dial-chat-api-client';
 import {
   isResourceCreateAdapter,
   type ResourceSaveAdapter,
@@ -181,7 +184,7 @@ vi.mock(
 );
 vi.mock('../../../server-api/api-client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../server-api/api-client')>()),
-  promptsApi: { createPrompt: vi.fn() },
+  promptsApi: { createPrompt: vi.fn(), updatePrompt: vi.fn() },
 }));
 
 const promptDto = {
@@ -350,6 +353,41 @@ describe('PromptEditor', () => {
     expect(screen.getByText('promptEditor.error.nameInvalid')).toBeTruthy();
   });
 
+  it('blocks submission for a name containing a percent sign', async () => {
+    render(<PromptEditor />);
+
+    await fillRequiredFields('50%', 'Summarize:');
+    await user.click(screen.getByRole('button', { name: 'buttons.create' }));
+
+    expect(promptsApi.createPrompt).not.toHaveBeenCalled();
+    expect(screen.getByText('promptEditor.error.nameInvalid')).toBeTruthy();
+  });
+
+  it('accepts a non-Latin name and opens the Save panel', async () => {
+    render(<PromptEditor />);
+
+    await fillRequiredFields('мой промт', 'Summarize:');
+    await user.click(screen.getByRole('button', { name: 'buttons.create' }));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Save panel' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('promptEditor.error.nameInvalid')).toBeNull();
+  });
+
+  it('flags a long non-Latin name as too long, not as invalid characters', async () => {
+    render(<PromptEditor />);
+
+    const nameField = screen.getByRole('textbox', {
+      name: /promptEditor.nameLabel/,
+    });
+    await user.click(nameField);
+    await user.paste('ж'.repeat(130));
+
+    expect(screen.getByText('promptEditor.error.nameTooLong')).toBeTruthy();
+    expect(screen.queryByText('promptEditor.error.nameInvalid')).toBeNull();
+  });
+
   it('blocks submission for content over the length limit', async () => {
     render(<PromptEditor />);
 
@@ -375,7 +413,7 @@ describe('PromptEditor', () => {
       name: /promptEditor.nameLabel/,
     });
     await user.click(nameField);
-    await user.paste('x'.repeat(257));
+    await user.paste('x'.repeat(256));
 
     expect(screen.getByText('promptEditor.error.nameTooLong')).toBeTruthy();
 
@@ -489,7 +527,6 @@ describe('PromptEditor', () => {
       expect(updatePrompt).toHaveBeenCalledWith(
         'prompts/my-bucket/Work/AI/summarize',
         {
-          name: 'summarize',
           description: 'Summarize a document',
           content: 'Summarize in three bullets:',
         },
@@ -564,7 +601,6 @@ describe('PromptEditor', () => {
       expect(updatePrompt).toHaveBeenCalledWith(
         'prompts/owner-bucket/Work/AI/summarize',
         {
-          name: 'summarize',
           description: 'Summarize a document',
           content: 'Summarize the following text:',
         },
@@ -577,6 +613,95 @@ describe('PromptEditor', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith('/catalog');
     expect(promptsApi.createPrompt).not.toHaveBeenCalled();
+  });
+
+  describe('editing a prompt stored under a name the rule for new names rejects', () => {
+    const legacyPrompt = {
+      ...promptDto,
+      id: 'prompts/owner-bucket/Work/AI/Q&A, v1',
+      name: 'Q&A, v1',
+      isMy: false,
+      canEdit: true,
+      sharedWithMe: true,
+    };
+
+    const editContent = async () => {
+      const contentField = await screen.findByPlaceholderText(
+        'promptEditor.contentPlaceholder',
+      );
+      await user.clear(contentField);
+      await user.click(contentField);
+      await user.paste('Summarize in three bullets:');
+    };
+
+    beforeEach(() => {
+      mockSearchParams = new URLSearchParams({ id: legacyPrompt.id });
+      vi.mocked(getPrompt).mockResolvedValue(legacyPrompt);
+    });
+
+    it('saves a content change without validating or sending the stored name', async () => {
+      render(<PromptEditor />);
+      expect(await screen.findByDisplayValue('Q&A, v1')).toBeTruthy();
+
+      await editContent();
+      await user.click(screen.getByRole('button', { name: 'buttons.save' }));
+
+      await waitFor(() => expect(updatePrompt).toHaveBeenCalled());
+      const [id, body] = vi.mocked(updatePrompt).mock.calls[0];
+      expect(id).toBe(legacyPrompt.id);
+      expect(body.name).toBeUndefined();
+      expect(body.content).toBe('Summarize in three bullets:');
+      expect(screen.queryByText('promptEditor.error.nameInvalid')).toBeNull();
+    });
+
+    it('still validates and sends a name the user changes', async () => {
+      render(<PromptEditor />);
+      const nameField = await screen.findByDisplayValue('Q&A, v1');
+
+      await user.type(nameField, '&');
+      expect(screen.getByText('promptEditor.error.nameInvalid')).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: 'buttons.save' }));
+      expect(updatePrompt).not.toHaveBeenCalled();
+
+      await user.clear(nameField);
+      await user.type(nameField, 'Q and A');
+      await user.click(screen.getByRole('button', { name: 'buttons.save' }));
+
+      await waitFor(() => expect(updatePrompt).toHaveBeenCalled());
+      expect(vi.mocked(updatePrompt).mock.calls[0][1].name).toBe('Q and A');
+    });
+
+    it('does not flag the stored name again once the user types back to it', async () => {
+      render(<PromptEditor />);
+      const nameField = await screen.findByDisplayValue('Q&A, v1');
+
+      await user.type(nameField, 'x');
+      expect(screen.getByText('promptEditor.error.nameInvalid')).toBeTruthy();
+      await user.type(nameField, '{Backspace}');
+
+      expect(screen.queryByText('promptEditor.error.nameInvalid')).toBeNull();
+    });
+
+    it('builds the Save panel adapter of an own prompt without the unchanged name', async () => {
+      vi.mocked(getPrompt).mockResolvedValue({ ...legacyPrompt, isMy: true });
+      render(<PromptEditor />);
+      expect(await screen.findByDisplayValue('Q&A, v1')).toBeTruthy();
+
+      await editContent();
+      await user.click(screen.getByRole('button', { name: 'buttons.save' }));
+      await screen.findByRole('dialog', { name: 'Save panel' });
+
+      const { adapter } = mockSavePanelProps.mock.lastCall?.[0] as {
+        adapter: { saveInPlace: () => Promise<unknown> };
+      };
+      await adapter.saveInPlace();
+
+      const [{ id, updatePromptDto }] = vi.mocked(promptsApi.updatePrompt).mock
+        .calls[0] as [{ id: string; updatePromptDto: UpdatePromptDto }];
+      expect(id).toBe(legacyPrompt.id);
+      expect(updatePromptDto.name).toBeUndefined();
+      expect(updatePromptDto.content).toBe('Summarize in three bullets:');
+    });
   });
 
   describe('creation permissions', () => {

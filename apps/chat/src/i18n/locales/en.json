@@ -636,7 +636,7 @@
     "authorPlaceholder": "Author name",
     "authorHint": "Shown as the publication's author. Defaults to you — replace it to credit a team instead.",
     "folderLabel": "Publish to folder",
-    "noFolderSelected": "No folder selected",
+    "noFolderSelected": "Choose a folder",
     "chooseFolder": "Choose",
     "noAccessError": "You don't have permission to publish to {folder}. Pick another, or ask an owner for access.",
     "addSiblingFolder": "Add sibling",
@@ -1777,8 +1777,8 @@
     "contentPlaceholder": "Write the prompt instructions you want to reuse",
     "error": {
       "required": "This field is required.",
-      "nameTooLong": "Use 256 characters or fewer.",
-      "nameInvalid": "Use only letters, digits, spaces, and _ . -",
+      "nameTooLong": "The name is too long",
+      "nameInvalid": "The name can’t contain : ; , = / \\ { } % & ? # \" or control characters",
       "descriptionTooLong": "Use 2000 characters or fewer.",
       "contentTooLong": "Use 50000 characters or fewer.",
       "nameConflict": "A prompt with this name already exists in this folder."

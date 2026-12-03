@@ -31,9 +31,6 @@ vi.mock(
 vi.mock('../TabsContent/About', async () =>
   (await import('./details-panel-mocks')).mockAboutTab(),
 );
-vi.mock('../TabsContent/Overview', async () =>
-  (await import('./details-panel-mocks')).mockOverview(),
-);
 vi.mock('../TabsContent/Pricing', async () =>
   (await import('./details-panel-mocks')).mockPricing(),
 );

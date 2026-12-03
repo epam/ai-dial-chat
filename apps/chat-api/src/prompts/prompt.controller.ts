@@ -29,10 +29,10 @@ import { PromptService } from './prompt.service';
 import { parsePromptId } from './utils/prompt-mapper.util';
 
 /*
- * `GetPromptQueryDto.id` already passed `PROMPT_ID_PATTERN` validation, so
- * `parsePromptId` only fails here in the case of a bug in either regex; this
- * throws rather than silently falling back to avoid ever routing a request
- * at the wrong bucket.
+ * `GetPromptQueryDto.id` already passed `PROMPT_ID_PREFIX_PATTERN` and
+ * `@IsDialResourceId()` validation, so `parsePromptId` only fails here in the
+ * case of a bug in either check; this throws rather than silently falling
+ * back to avoid ever routing a request at the wrong bucket.
  */
 const resolvePromptId = (id: string): { bucket: string; path: string } => {
   const resolved = parsePromptId(id);

@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, Logger } from '@nestjs/common';
-import { ApplicationsService } from '../applications/applications.service';
-import type { DialApplication } from '../applications/applications.service';
+import { ApplicationResourceService } from '../applications/application-resource.service';
+import type { DialApplication } from '../applications/types/dial-application';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import type { DialApplicationResource } from '../common/utils/dial-application-resource';
 import {
@@ -58,7 +58,7 @@ export class ApplicationPublishCopyService {
 
   constructor(
     private readonly dialClient: DialClientService,
-    private readonly applicationsService: ApplicationsService,
+    private readonly applicationResources: ApplicationResourceService,
   ) {}
 
   /**
@@ -86,12 +86,12 @@ export class ApplicationPublishCopyService {
 
     await this.copyOriginal(userSub, accessToken, original, copy, context);
     try {
-      const { body, etag } = await this.applicationsService.readApplication(
+      const { body, etag } = await this.applicationResources.readApplication(
         headers,
         copy.resource,
         context,
       );
-      await this.applicationsService.writeApplication(
+      await this.applicationResources.writeApplication(
         headers,
         copy.resource,
         await rewrite(body),
@@ -102,7 +102,7 @@ export class ApplicationPublishCopyService {
       await this.delete(userSub, accessToken, copy);
       throw err;
     }
-    await this.applicationsService.invalidateAfterWrite(
+    await this.applicationResources.invalidateAfterWrite(
       userSub,
       [copy.id],
       context,
@@ -133,7 +133,7 @@ export class ApplicationPublishCopyService {
       if (error != null && response.status !== 404) {
         throw new Error(`status ${response.status}`);
       }
-      await this.applicationsService.invalidateAfterWrite(
+      await this.applicationResources.invalidateAfterWrite(
         userSub,
         [copy.id],
         'delete the publish copy',

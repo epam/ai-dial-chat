@@ -19,6 +19,9 @@ never copy those numbers here or into a call site.
 - Only data loaded from the server is replaced. The page title, navigation,
   tabs, inputs and buttons stay rendered and usable while it loads.
 - Use one `SkeletonShimmer` per container, not one per row.
+- Build icon-and-text rows with the kit's `SkeletonListRows` (one shimmer over
+  repeated rows) or `SkeletonListRow` (one row inside a shimmer you own, such as
+  a card). Do not hand-compose the circle-and-bar row.
 - Never show a spinner and a skeleton together for the same load.
 - Never render an empty or no-results state while the skeleton is shown. Those
   states mean "loaded, and there is nothing", which is not yet known.

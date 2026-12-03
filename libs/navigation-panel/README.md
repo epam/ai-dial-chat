@@ -55,6 +55,8 @@ import { Link } from 'react-router';
 
 Without `renderLink` each item is wrapped in a plain `<a href={item.href}>`, so supply `href` when relying on the default.
 
+On viewports shorter than the destination list, the list scrolls (scrollbar hidden) while the logo and the footer stay pinned, so every destination stays reachable.
+
 ### NavigationSidebar
 
 The merged sidebar: the brand mark with a collapse toggle, the destinations, a

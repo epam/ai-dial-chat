@@ -818,6 +818,7 @@ maps each backend domain to its base path.
 | `model-catalog`       | `models/`              | Deployment-wide model catalog listed with `MODEL_CATALOG_API_KEY`         |
 | `deployments`         | `deployments/`         | Deployment metadata and usage limits                                      |
 | `user`                | `usage-history/`       | Own usage history from DIAL Analytics (`usage/history`)                   |
+| `user`                | `user-budgets/`        | Spending budgets the caller holds and the default budget (`budgets`)      |
 | `applications`        | `applications/`        | Application CRUD                                                          |
 | `application-schemas` | `application-schemas/` | Quick App / custom application schemas                                    |
 | `toolsets`            | `toolsets/`            | Toolsets and their credential state                                       |
@@ -1492,22 +1493,76 @@ upstream call waited, by source and queue outcome.
 repository. A client that renders it must sanitize the output and treat
 repository content as untrusted.
 
+### User budgets
+
+`GET /api/v1/user/budgets` lists the DIAL Core spending budgets the signed-in user holds, and
+`PUT /api/v1/user/budgets/default` sets or clears the user's default budget. Both proxy DIAL Core
+(`GET` and `PUT /v1/user/budgets[/default]`) through `@epam/ai-dial-typescript-sdk` with the session
+access token as the bearer; `DIAL_API_KEY` is not used.
+
+- The `GET` body is forwarded as received: the BFF does not filter, re-order or reformat it, and `resetsAt`
+  is passed through unchanged. A window `total` at or above 2^53 is DIAL Core's unlimited sentinel.
+  `budgets` is empty when DIAL Core has spending limits off. The route does not read `SPENDING_LIMITS_MODE`.
+- The `PUT` body is `{ "budget": "<costObject>/<id>" }` or `{ "budget": null }` to clear. It is validated
+  before the upstream call (1 to 256 characters, no control or surrogate characters, no extra properties,
+  property required). DIAL Core's `400` message, such as "You hold no budget ...", reaches the client;
+  the text of an upstream `401` or `403` is withheld.
+- Both responses carry `Cache-Control: private, no-store`, and nothing is cached on the server.
+
 ### Usage history (DIAL Analytics)
 
 `GET /api/v1/user/usage/history?period=today|week|month` returns the signed-in user's own spend and request history
 for the current UTC day, ISO week (Monday start) or month, from the window start to the request time. The data comes
-from DIAL Analytics (ADAS). Only root spans (`parent_deployment IS NULL`) are counted, so a call chain counts once with
-its chain-inclusive `total_price`. `daily` is zero-filled. `byModel` lists the top 10 root deployments by spend plus an
-`other` remainder. `byClient` is present only when the `usage_client_identity` enrichment is visible to the caller.
-Money is in USD, rounded to 6 decimals. The response is `Cache-Control: private, no-store` and is never cached by the
-BFF.
+from DIAL Analytics (ADAS). Only priced root spans (`parent_deployment IS NULL` and `total_price IS NOT NULL`) are
+counted, so a call chain counts once with its chain-inclusive `total_price`. `daily` is zero-filled. `byModel` lists
+the top 10 root deployments by spend plus an `other` remainder. `byClient` is present only when the
+`usage_client_identity` enrichment is visible to the caller. Money is in USD, rounded to 6 decimals. The response is
+`Cache-Control: private, no-store` and is never cached by the BFF.
+
+**Failed and refused calls.** DIAL Core writes analytics rows for calls that fail and for calls spending limits refuse
+(`analytics.collectFailedRequests`, epam/ai-dial-core#2320), and ADAS ingests them as they are. Those rows carry no
+price, and neither does a call to a model without `pricing`. Every query except the token totals counts only rows
+whose summed price column is not null, so such calls add nothing to `requests`, `daily`, `byModel`, `byClient` or
+`latestRequestAt`. A day with only failed calls reads `spend: 0, requests: 0`. On an installation without pricing the
+history therefore counts no requests.
+
+**How far the figures reach.** `latestRequestAt` is the `request_time` of the latest row the response counts, in the
+response's scope (the latest priced root span, or with a budget the latest priced model call it paid for), as ISO-8601
+UTC with milliseconds. It is absent when nothing is counted, and it costs no extra ADAS call: the daily totals query
+selects each day's `max(request_time)`. It is the time of the latest counted request, not an ingest watermark. ADAS
+stores a call about 1–11 minutes after it is made by default, and up to a day later when its poller misses a blob, so
+newer calls may exist that a later request will count. ADAS exposes no ingest watermark to regular users.
+
+**Prompt tokens.** `tokens` is `{ prompt, cached, cacheCreation }`: the window's sums of `prompt_tokens`,
+`cached_prompt_tokens` and `cache_creation_tokens`, as non-negative integers. DIAL Core accounts them the OpenAI way:
+`prompt` includes the cache reads (`cached`) and writes (`cacheCreation`), so `cached / prompt` is the cache hit rate.
+Unlike the other figures, the sums do not come from root spans: they cover the caller's chat-completion rows
+(`event_kind = 'llm_call'`) at any depth of the call chain, so the models an application called count, and embedding
+calls do not. With a budget they cover that budget's paid chat-completion calls. ADAS has no column that tells a model
+row from an application row, so an application's row adds the usage it reports itself. Since DIAL Core 0.47 that is
+zero unless the application copies its models' usage into its own report. Rows written by an older Core carried the
+whole chain's tokens and are counted twice. A row whose provider reported no cache counters adds its `prompt` and
+nothing else, so the hit rate is a lower bound. `cacheCreation` is `0` for rows written by DIAL Core older than 0.47.
+
+The sums come from one more single-row query, sent with the client split once the schema read shows the four columns
+it names. Like `byClient`, `tokens` never fails the history. It is absent, and one `warn` line says why, when a
+column is hidden from the caller, when the schema read or the query fails, or when its row is malformed.
+
+**ADAS work per request.** A history request makes no retries and at most six ADAS calls (seven with
+`ANALYTICS_BUDGET_BREAKDOWN=root`, eight with `root_nested`), in at most three sequential steps:
+
+- the schema read;
+- the daily totals, the ranking, the client split and the token totals;
+- the per-day split of the top 10, plus, in a root breakdown, the rows without a root and, in `root_nested`, the
+  models behind each root.
 
 **Per budget (package).** With `costObject` and `policy` (both, taken from a `budgets` entry of
 `GET /api/v1/user/limits`), every figure is narrowed to the model calls that budget paid for, and the response echoes
 `budget: { costObject, policy }`. DIAL Core writes the charged budget on model rows only (ai-dial-core#2308, ADAS
 columns `budget_cost_object`, `budget_policy`, `budget_outcome` from ai-dial-analytics V18), so this mode filters
-`budget_outcome = 'paid'` rows of that budget instead of root spans and sums their own `deployment_price`, which is
-what Core charged the budget. `requests` then counts those model calls, and `byModel` lists the models (including
+`budget_outcome = 'paid'` rows of that budget with a `deployment_price` instead of root spans and sums that price,
+which is what Core charged the budget. A call that failed after the budget check keeps the `paid` outcome but has no
+price, so it is not counted. `requests` then counts those model calls, and `byModel` lists the models (including
 models an application called), not root deployments. `byClient` classifies each paid model call from its own request
 headers, so a model call made by an application may count toward that application's client rather than the client
 the user called the application from. Rows written
@@ -1561,9 +1616,10 @@ start to the request time), and what they paid over the same elapsed time of the
 is cut at its own end, so on 31 March it is all of February. Exactly at a period's start both windows are empty and
 both totals are zero. `period` is the only parameter (`400` for any other, `costObject` and `policy` included).
 
-It counts every model call a budget paid for, across all of the caller's budgets: rows with
-`budget_outcome = 'paid'`, whatever their cost object and policy, summed over their own `deployment_price`, and
-`requests` is the number of those calls. Application and router rows carry no outcome and Core charges each call to
+It counts every priced model call a budget paid for, across all of the caller's budgets: rows with
+`budget_outcome = 'paid'` and a `deployment_price`, whatever their cost object and policy, summed over that price, and
+`requests` is the number of those calls. A paid call that failed after the budget check has no price and is not
+counted. Application and router rows carry no outcome and Core charges each call to
 one budget, so nothing is counted twice. These are budget totals, not all spend: calls charged to no budget are not
 counted, so `current.spend` can differ from the history's `totals.spend`, which sums root spans' `total_price`. Rows
 written before DIAL Core logged the charged budget carry no outcome and are not counted either, so on a deployment
@@ -1571,8 +1627,8 @@ that enabled budget logging recently `previous` reads low. In `shadow` mode the 
 charged. Money is exact in transit and rounded once to 6 decimals per window.
 
 One call costs one schema read and then two single-row aggregate queries sent together (`POST /v1/queries/execute`,
-each with the own-rows filter), three ADAS requests in two steps, against up to five for one whole-history request and
-seven for a `root_nested` budget history. The response is `Cache-Control: private, no-store`. Its unavailable reasons
+each with the own-rows filter), three ADAS requests in two steps, against up to six for one whole-history request and
+eight for a `root_nested` budget history. The response is `Cache-Control: private, no-store`. Its unavailable reasons
 are those of the table above: `not_configured`, `budget_unsupported` when the caller's schema has no budget columns,
 `forbidden` and `unavailable`. If either window fails, the whole answer is unavailable; it is never partial.
 
@@ -1616,6 +1672,9 @@ unread, so it is never logged or returned.
    applied together (and the `root_deployment` entry copied into a custom `SYNC_MAPPING_FILE`), and DIAL Core with
    epam/ai-dial-core#2419 (0.51 once its backport ships). A catalog that lists the column while ClickHouse lacks it
    fails the ranking query.
+9. For `tokens`: `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens` and `event_kind` visible to the
+   caller. They are in the default catalog. A `*` grant whose `columns` allowlist leaves any of them out gets no
+   `tokens`, and each history request logs one `warn` naming the missing columns, until they are added.
 
 ADAS with `SECURITY_MODE=none` fails every authorization check open and resolves no user hash, so every user gets
 `available: true` with zero usage, the same symptom as a `logging-*` mismatch. Use it only to exercise query mapping.

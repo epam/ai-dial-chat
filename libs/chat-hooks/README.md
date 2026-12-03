@@ -224,7 +224,7 @@ Full peer set (the root `.` entry needs all of them; a subpath needs only its ow
 - `@epam/ai-dial-projects` \*
 - `@epam/ai-dial-publish-panel` \*
 - `@epam/ai-dial-quotations` \*
-- `@epam/ai-dial-react-file-manager` ^0.5.5
+- `@epam/ai-dial-react-file-manager` ^0.5.6
 - `@epam/ai-dial-scheduled-tasks` \*
 - `@epam/ai-dial-settings-panel` \*
 - `@epam/ai-dial-share` \*
@@ -5045,7 +5045,7 @@ if (kind === CatalogEntityKind.SchemaApp) {
 
 ### validatePromptName / validatePromptDescription / validatePromptContent / getRemainingCharacters / buildPromptPath
 
-Client-side mirrors of the backend's prompt-editor validation rules (name pattern/length, description/content length limits), plus a character-remaining counter for length-limited fields and a folder-path/name joiner.
+Client-side mirrors of the backend's prompt-editor validation rules (name rule, description/content length limits), plus a character-remaining counter for length-limited fields and a folder-path/name joiner.
 
 ```ts
 import {
@@ -5058,6 +5058,10 @@ import {
 const error = validatePromptName('My Prompt'); // PromptFieldError | null
 const remaining = getRemainingCharacters('My Prompt', PROMPT_NAME_MAX_LENGTH);
 ```
+
+`validatePromptName` trims the name, then returns `Required` for an empty one, `TooLong` when it exceeds `PROMPT_NAME_MAX_BYTES` (255 UTF-8 bytes), and `InvalidName` for any of `: ; , = / \ { } % & " ? #`, a tab, a control or bidi-override character, or the names `.` and `..`. Letters of any script, digits, spaces and emoji are valid, as are `v` and `files`. The character list equals `PROHIBITED_CONVERSATION_NAME_CHARS_RE` from `@epam/ai-dial-chat-shared` plus `?` and `#`; it is spelled out locally because the `./utils` entry loads without `chat-shared`.
+
+`isUnchangedPromptName(name, storedName)` tells whether the name in an edit form is still the stored one (compared after trimming). A host skips `validatePromptName` for such a name and leaves it out of the update, so a prompt stored under a name the rule for new names rejects can still have its content changed; pass `undefined` as `storedName` when creating.
 
 `PROMPT_FIELD_VALIDATORS` maps each prompt form field (`name`, `description`, `content`) to its validator, and `PromptFieldErrors` holds one optional `PromptFieldError` per field — the shape a prompt form validates into on each change.
 

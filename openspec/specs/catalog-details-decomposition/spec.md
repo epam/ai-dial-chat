@@ -90,6 +90,7 @@ The cases of `DetailsPanel` SHALL live in per-concern spec files in `libs/catalo
 | `DetailsPanel.unpublish.spec.tsx` | Unpublish |
 | `DetailsPanel.content-files.spec.tsx` | Content file selector, file preview |
 | `DetailsPanel.tabs.spec.tsx` | Content tab, the tab cases of the `DetailsPanel` describe, markdown code-block and table labels, tab list, empty tabs |
+| `DetailsPanel.loading-skeleton.spec.tsx` | the loading-announcement cases of the `DetailsPanel` describe, details loading skeleton, Content tab loading skeleton |
 | `DetailsPanel.shell.spec.tsx` | header favorite star, favourite visibility, the default-content and back-button cases of the `DetailsPanel` describe, host slots |
 | `DetailsPanel.credentials.spec.tsx` | the credentials-banner cases of the `DetailsPanel` describe, Credentials management, Delete API key and Logout sub-views, host credential slot |
 | `DetailsPanel.confirmation.spec.tsx` | Download action, Confirmation sub-view |

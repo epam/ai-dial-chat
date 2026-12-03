@@ -27,6 +27,13 @@ import type { UsageInterval } from '../usage-period';
  * and openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md (D3, D4).
  * The totals route sends one global aggregate per window over every row a
  * budget paid for (openspec/changes/archive/2026-12-01-add-usage-spend-totals/design.md, D3).
+ * The daily totals also carry each day's latest `request_time`, and Q7 sums
+ * the prompt tokens of the caller's chat-completion rows at any depth
+ * (openspec/changes/archive/2026-12-02-add-usage-history-freshness-and-tokens/design.md, D1, D2).
+ * Every document but Q7 counts only rows with a price: the column it sums is
+ * compared `ne` with a null literal (`IS NOT NULL`), so a failed or refused
+ * call, which DIAL Core logs without a price (ai-dial-core#2320), counts in no
+ * figure (openspec/changes/archive/2026-12-03-count-priced-usage-requests/design.md, D1).
  */
 
 /** The ADAS entity every usage query reads. */
@@ -41,6 +48,8 @@ export const DAILY_UNATTRIBUTED_LIMIT = DAILY_TOTALS_LIMIT;
 export const SERVED_BY_LIMIT = MODEL_RANKING_LIMIT;
 /** A global aggregate answers exactly one row. */
 export const PAID_TOTALS_LIMIT = 1;
+/** Q7 is a global aggregate too. */
+export const TOKEN_TOTALS_LIMIT = 1;
 
 /** Field name of the client type contributed by the `usage_client_identity` enrichment. */
 export const CLIENT_TYPE_FIELD = 'usage_client_identity.client_type';
@@ -50,6 +59,8 @@ export const SPEND_ALIAS = 'usage_spend';
 export const REQUESTS_ALIAS = 'usage_requests';
 export const CLIENT_ALIAS = 'usage_client';
 export const SPEND_RANK_ALIAS = 'usage_spend_rank';
+/** The latest `request_time` of a day bucket of the daily totals. */
+export const LATEST_REQUEST_ALIAS = 'usage_latest_request';
 export const DEPLOYMENT_FIELD = 'deployment';
 /**
  * The deployment or route the client called in the request that started the
@@ -73,6 +84,29 @@ export const BUDGET_FIELDS = [
 ] as const;
 /** The outcome of a call a budget paid for; the other outcomes charge nothing. */
 export const PAID_OUTCOME = 'paid';
+
+/*
+ * The usage-log columns Q7 reads. DIAL Core accounts prompt tokens the OpenAI
+ * way: `prompt_tokens` includes the cache reads (`cached_prompt_tokens`) and
+ * writes (`cache_creation_tokens`), both NULL when the provider reported no
+ * cache details. ADAS derives `event_kind` from the request URI, so
+ * `llm_call` marks every chat-completion row, of a model or an application.
+ */
+export const PROMPT_TOKENS_FIELD = 'prompt_tokens';
+export const CACHED_PROMPT_TOKENS_FIELD = 'cached_prompt_tokens';
+export const CACHE_CREATION_TOKENS_FIELD = 'cache_creation_tokens';
+export const EVENT_KIND_FIELD = 'event_kind';
+export const LLM_CALL_EVENT_KIND = 'llm_call';
+export const TOKEN_FIELDS = [
+  PROMPT_TOKENS_FIELD,
+  CACHED_PROMPT_TOKENS_FIELD,
+  CACHE_CREATION_TOKENS_FIELD,
+  EVENT_KIND_FIELD,
+] as const;
+
+export const PROMPT_TOKENS_ALIAS = 'usage_prompt_tokens';
+export const CACHED_TOKENS_ALIAS = 'usage_cached_tokens';
+export const CACHE_CREATION_TOKENS_ALIAS = 'usage_cache_creation_tokens';
 
 /** A budget as the request names it: one policy of one cost object. */
 export interface UsageBudgetRequest {
@@ -161,7 +195,7 @@ export type UsageExpr =
 
 /** One comparison of a usage query filter. */
 export interface UsageComparison {
-  op: 'eq' | 'ge' | 'lt' | 'in';
+  op: 'eq' | 'ne' | 'ge' | 'lt' | 'in';
   args: UsageExpr[];
 }
 
@@ -233,6 +267,12 @@ const isNull = (name: string): UsageComparison => ({
   args: [field(name), nullValue()],
 });
 
+/* `ne` against a null literal renders `IS NOT NULL` in ADAS. */
+const isNotNull = (name: string): UsageComparison => ({
+  op: 'ne',
+  args: [field(name), nullValue()],
+});
+
 const ROOT_SPAN_PREDICATE: UsageComparison = isNull('parent_deployment');
 
 /**
@@ -253,7 +293,8 @@ const equals = (name: string, value: string): UsageComparison => ({
 
 /*
  * User scope counts each request once, on its root span. Budget scope counts
- * the model rows the budget paid for, wherever they sit in the chain.
+ * the model rows the budget paid for, wherever they sit in the chain. Both
+ * count only rows with a price (countedScope); Q7 reads this scope alone.
  */
 const scopePredicates = (budget?: UsageBudget): UsageComparison[] =>
   budget
@@ -287,8 +328,20 @@ const windowFilter = (
  * A root span's `total_price` includes the calls it made; a model row's
  * `deployment_price` is what its budget was charged.
  */
+const priceColumn = (budget?: UsageBudget): string =>
+  budget ? 'deployment_price' : 'total_price';
+
 const priceField = (budget?: UsageBudget): FieldExpr =>
-  field(budget ? 'deployment_price' : 'total_price');
+  field(priceColumn(budget));
+
+/*
+ * The rows Q1-Q6 count: the scope, then a price on the column they sum. A
+ * failed or refused call has none, nor has a call to a model without pricing.
+ */
+const countedScope = (budget?: UsageBudget): UsageComparison[] => [
+  ...scopePredicates(budget),
+  isNotNull(priceColumn(budget)),
+];
 
 const DAY_SELECT: UsageColumn = {
   expr: fn(
@@ -315,21 +368,35 @@ const spendRankSelect = (budget?: UsageBudget): UsageColumn => ({
 
 const REQUESTS_SELECT: UsageColumn = { expr: fn('count'), as: REQUESTS_ALIAS };
 
+/*
+ * The text of the latest request of a day, as ClickHouse `toString` renders
+ * it, so the cell never depends on how JSON serializes a timestamp.
+ */
+const LATEST_REQUEST_SELECT: UsageColumn = {
+  expr: fn('to_string', fn('max', field('request_time'))),
+  as: LATEST_REQUEST_ALIAS,
+};
+
 const page = (limit: number): UsageOffsetPage => ({
   type: 'offset',
   offset: 0,
   limit,
 });
 
-/** Q1: spend and requests per UTC day of the window. */
+/** Q1: spend, requests and the latest request per UTC day of the window. */
 export const buildDailyTotalsQuery = (
   window: UsageInterval,
   budget?: UsageBudget,
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, scopePredicates(budget)),
-  select: [DAY_SELECT, spendSelect(priceField(budget)), REQUESTS_SELECT],
+  filter: windowFilter(window, countedScope(budget)),
+  select: [
+    DAY_SELECT,
+    spendSelect(priceField(budget)),
+    REQUESTS_SELECT,
+    LATEST_REQUEST_SELECT,
+  ],
   group_by: [DAY_ALIAS],
   sort: [{ field: DAY_ALIAS, dir: 'asc' }],
   page: page(DAILY_TOTALS_LIMIT),
@@ -348,7 +415,7 @@ export const buildModelRankingQuery = (
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
-    filter: windowFilter(window, scopePredicates(budget)),
+    filter: windowFilter(window, countedScope(budget)),
     select: [
       { expr: field(group), as: group },
       spendSelect(priceField(budget)),
@@ -380,7 +447,7 @@ export const buildDailyTopModelsQuery = (
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
-    filter: windowFilter(window, scopePredicates(budget), {
+    filter: windowFilter(window, countedScope(budget), {
       op: 'in',
       args: [
         field(group),
@@ -420,7 +487,7 @@ export const buildDailyUnattributedQuery = (
     mode: 'aggregate',
     filter: windowFilter(
       window,
-      scopePredicates(budget),
+      countedScope(budget),
       isNull(ROOT_DEPLOYMENT_FIELD),
     ),
     select: [DAY_SELECT, spendSelect(priceField(budget)), REQUESTS_SELECT],
@@ -437,7 +504,7 @@ export const buildClientSplitQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, scopePredicates(budget)),
+  filter: windowFilter(window, countedScope(budget)),
   select: [
     { expr: field(CLIENT_TYPE_FIELD), as: CLIENT_ALIAS },
     spendSelect(priceField(budget)),
@@ -472,7 +539,7 @@ export const buildServedByQuery = (
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
-    filter: windowFilter(window, scopePredicates(budget), {
+    filter: windowFilter(window, countedScope(budget), {
       op: 'in',
       args: [
         field(ROOT_DEPLOYMENT_FIELD),
@@ -498,18 +565,22 @@ export const buildServedByQuery = (
 };
 
 /*
- * The totals scope: every model row a budget paid for, whatever its cost
- * object and policy. Core charges each call to one budget, and application
- * and router rows carry no outcome, so every paid call counts once.
+ * The totals scope: every priced model row a budget paid for, whatever its
+ * cost object and policy. Core charges each call to one budget, and
+ * application and router rows carry no outcome, so every paid call counts
+ * once. Core sets `paid` at the budget check, before the upstream call, so a
+ * call that fails after it keeps the outcome but has no price: the price test
+ * leaves it out.
  */
 const PAID_SCOPE: readonly UsageComparison[] = [
   equals(BUDGET_OUTCOME_FIELD, PAID_OUTCOME),
+  isNotNull('deployment_price'),
 ];
 
 /**
- * T1: spend and requests of every call any budget paid for in the window, as
- * one global aggregate row (no `group_by`: ADAS then answers one row even
- * when no row matches).
+ * T1: spend and requests of every priced call any budget paid for in the
+ * window, as one global aggregate row (no `group_by`: ADAS then answers one
+ * row even when no row matches).
  */
 export const buildPaidSpendTotalsQuery = (
   window: UsageInterval,
@@ -521,4 +592,45 @@ export const buildPaidSpendTotalsQuery = (
   group_by: [],
   sort: [],
   page: page(PAID_TOTALS_LIMIT),
+});
+
+/*
+ * Q7's scope: the budget's paid rows, or without a budget every row of the
+ * caller at any depth. Unlike the other figures it has no root-span
+ * predicate, because an application's root row carries only the tokens the
+ * application reports itself, not those of the models it called.
+ */
+const tokenScope = (budget?: UsageBudget): UsageComparison[] =>
+  budget ? scopePredicates(budget) : [];
+
+/**
+ * Q7: the window's sums of prompt, cached and cache-creation tokens over the
+ * caller's chat-completion rows (`event_kind = 'llm_call'`), as one global
+ * aggregate row. The breakdown mode does not change it: it groups nothing.
+ */
+export const buildTokenTotalsQuery = (
+  window: UsageInterval,
+  budget?: UsageBudget,
+): UsageQuery => ({
+  entity: USAGE_LOG_ENTITY,
+  mode: 'aggregate',
+  filter: windowFilter(
+    window,
+    tokenScope(budget),
+    equals(EVENT_KIND_FIELD, LLM_CALL_EVENT_KIND),
+  ),
+  select: [
+    { expr: fn('sum', field(PROMPT_TOKENS_FIELD)), as: PROMPT_TOKENS_ALIAS },
+    {
+      expr: fn('sum', field(CACHED_PROMPT_TOKENS_FIELD)),
+      as: CACHED_TOKENS_ALIAS,
+    },
+    {
+      expr: fn('sum', field(CACHE_CREATION_TOKENS_FIELD)),
+      as: CACHE_CREATION_TOKENS_ALIAS,
+    },
+  ],
+  group_by: [],
+  sort: [],
+  page: page(TOKEN_TOTALS_LIMIT),
 });

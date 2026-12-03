@@ -7,16 +7,21 @@ import type {
   UserUsageHistoryResponseDto,
 } from './dto/user-usage-history-response.dto';
 import {
+  CACHE_CREATION_TOKENS_ALIAS,
+  CACHED_TOKENS_ALIAS,
   CLIENT_ALIAS,
   DAY_ALIAS,
   DEPLOYMENT_FIELD,
   groupField,
   isRootBreakdown,
+  LATEST_REQUEST_ALIAS,
   MODEL_RANKING_LIMIT,
+  PROMPT_TOKENS_ALIAS,
   REQUESTS_ALIAS,
   ROOT_DEPLOYMENT_FIELD,
   SERVED_BY_LIMIT,
   SPEND_ALIAS,
+  TOKEN_TOTALS_LIMIT,
   TOP_MODEL_COUNT,
   type UsageBudget,
 } from './queries/usage-history.queries';
@@ -54,6 +59,13 @@ const COUNT_PATTERN = /^\d+$/;
  * (`2026-11-02 00:00:00.000`). All three are midnight of the same date.
  */
 const DAY_PATTERN = /^(\d{4}-\d{2}-\d{2})(?: 00:00:00(?:\.0{1,9})?)?$/;
+/*
+ * The latest request of a day, as ClickHouse `toString` renders the
+ * `max(request_time)` aggregate: `DateTime` (`2026-11-03 09:52:17`) or
+ * `DateTime64` with 1 to 9 fraction digits (`2026-11-03 09:52:17.204`).
+ */
+const LATEST_REQUEST_PATTERN =
+  /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?$/;
 
 /** Exact spend in picodollars and a request count. */
 export interface Usage {
@@ -133,11 +145,66 @@ const parseDay = (cell: unknown, dates: ReadonlySet<string>): string => {
   return match[1];
 };
 
+/*
+ * A day's latest request: on that day, and a real time of it. The fraction is
+ * truncated to milliseconds, so the instant never passes the request itself.
+ */
+const parseLatestRequest = (cell: unknown, day: string): Date => {
+  const match =
+    typeof cell === 'string' ? LATEST_REQUEST_PATTERN.exec(cell) : null;
+  if (!match) {
+    throw new UsageHistoryMappingError(
+      'A latest-request cell is not a timestamp',
+    );
+  }
+  const [, year, month, date, hours, minutes, seconds, fraction = ''] = match;
+  if (`${year}-${month}-${date}` !== day) {
+    throw new UsageHistoryMappingError(
+      'A latest-request cell is outside its day',
+    );
+  }
+  const instant = new Date(
+    Date.UTC(
+      Number(year),
+      Number(month) - 1,
+      Number(date),
+      Number(hours),
+      Number(minutes),
+      Number(seconds),
+      Number(fraction.padEnd(3, '0').slice(0, 3)),
+    ),
+  );
+  if (
+    instant.toISOString().slice(0, 19) !==
+    `${day}T${hours}:${minutes}:${seconds}`
+  ) {
+    throw new UsageHistoryMappingError(
+      'A latest-request cell is not a time of its day',
+    );
+  }
+  return instant;
+};
+
 const parseName = (cell: unknown, what: string): string => {
   if (typeof cell !== 'string' || cell.length === 0) {
     throw new UsageHistoryMappingError(`A ${what} cell is not a name`);
   }
   return cell;
+};
+
+/*
+ * A token sum: null (a sum over no counter, which the provider did not
+ * report) is zero; otherwise a non-negative safe integer, sent as a JSON
+ * number or as digits.
+ */
+const parseTokenCount = (cell: unknown): number => {
+  if (cell == null) return 0;
+  const value =
+    typeof cell === 'string' && COUNT_PATTERN.test(cell) ? Number(cell) : cell;
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new UsageHistoryMappingError('A token cell is not a count');
+  }
+  return value;
 };
 
 /** One row's spend and request cells; throws UsageHistoryMappingError on a malformed cell. */
@@ -273,6 +340,32 @@ export const needsUnattributedQuery = (
 ): boolean =>
   isRootBreakdown(budget) && (ranking.hasUnrooted || ranking.isFullPage);
 
+/** Q7's sums: `prompt` includes `cached` and `cacheCreation` (OpenAI accounting). */
+export interface UsageTokens {
+  prompt: number;
+  cached: number;
+  cacheCreation: number;
+}
+
+/**
+ * Q7 → the window's token sums. The global aggregate answers exactly one row;
+ * anything else, or a cell that is not a count, throws UsageHistoryMappingError.
+ */
+export const mapTokenTotals = (body: StructuredQueryResultDto): UsageTokens => {
+  const rows = readRows(body);
+  if (rows.length !== TOKEN_TOTALS_LIMIT) {
+    throw new UsageHistoryMappingError(
+      'The token totals response is not one row',
+    );
+  }
+  const [row] = rows;
+  return {
+    prompt: parseTokenCount(row[PROMPT_TOKENS_ALIAS]),
+    cached: parseTokenCount(row[CACHED_TOKENS_ALIAS]),
+    cacheCreation: parseTokenCount(row[CACHE_CREATION_TOKENS_ALIAS]),
+  };
+};
+
 export interface UsageHistorySources {
   period: UsageHistoryPeriod;
   window: UsageWindow;
@@ -290,6 +383,8 @@ export interface UsageHistorySources {
   servedBy?: StructuredQueryResultDto;
   /** Q4 response; absent when the enrichment is unavailable. */
   clientSplit?: StructuredQueryResultDto;
+  /** Q7's sums, already mapped; absent when they were not read. */
+  tokens?: UsageTokens;
 }
 
 const mapDailyTotals = (
@@ -302,6 +397,22 @@ const mapDailyTotals = (
     byDate.set(date, addUsage(byDate.get(date) ?? ZERO, parseUsage(row)));
   }
   return byDate;
+};
+
+/* Q1 rows → the latest counted request of the window, or undefined without rows. */
+const latestRequestOf = (
+  body: StructuredQueryResultDto,
+  dates: ReadonlySet<string>,
+): Date | undefined => {
+  let latest: Date | undefined;
+  for (const row of readRows(body)) {
+    const instant = parseLatestRequest(
+      row[LATEST_REQUEST_ALIAS],
+      parseDay(row[DAY_ALIAS], dates),
+    );
+    if (latest === undefined || instant > latest) latest = instant;
+  }
+  return latest;
 };
 
 const mapDailyTopModels = (
@@ -429,6 +540,7 @@ export const buildAvailableHistory = (
   const dates = new Set(sources.window.dates);
   const dailyTotals = mapDailyTotals(sources.dailyTotals, dates);
   const totals = [...dailyTotals.values()].reduce(addUsage, ZERO);
+  const latestRequest = latestRequestOf(sources.dailyTotals, dates);
 
   const { top, hasOther } = selectTopDeployments(
     sources.ranked,
@@ -533,6 +645,9 @@ export const buildAvailableHistory = (
       from: sources.window.from.toISOString(),
       to: sources.window.to.toISOString(),
     },
+    ...(latestRequest === undefined
+      ? {}
+      : { latestRequestAt: latestRequest.toISOString() }),
     ...(sources.budget === undefined
       ? {}
       : {
@@ -544,6 +659,7 @@ export const buildAvailableHistory = (
         }),
     currency: USAGE_CURRENCY,
     totals: { spend: toRoundedSpend(totals.spend), requests: totals.requests },
+    ...(sources.tokens === undefined ? {} : { tokens: { ...sources.tokens } }),
     daily,
     byModel,
     ...(sources.clientSplit === undefined

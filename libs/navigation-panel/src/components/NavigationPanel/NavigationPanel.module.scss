@@ -103,3 +103,12 @@
 .item.itemFilledOutline svg {
   fill: var(--np-item-active-icon, currentColor);
 }
+
+/* The destination list scrolls on short viewports; the footer stays pinned. */
+.items {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}

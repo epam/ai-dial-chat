@@ -3738,7 +3738,7 @@ export interface CreateProjectResponseDto {
  */
 export interface CreatePromptDto {
   /**
-   * Prompt name. Must not contain a forward slash.
+   * Prompt name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \ { } % & " ? # or control characters; not . or ..
    * @type {string}
    * @memberof CreatePromptDto
    */
@@ -3769,7 +3769,7 @@ export interface CreatePromptDto {
  */
 export interface CreatePromptFolderDto {
   /**
-   * Folder name. Must not contain a forward slash.
+   * Folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \ { } % & " ? # or control characters; not . or ..
    * @type {string}
    * @memberof CreatePromptFolderDto
    */
@@ -4199,6 +4199,19 @@ export interface CustomVisualizerDto {
    * @memberof CustomVisualizerDto
    */
   passExplicitToken?: boolean;
+}
+/**
+ *
+ * @export
+ * @interface DefaultBudgetResponseDto
+ */
+export interface DefaultBudgetResponseDto {
+  /**
+   * The caller's default budget as DIAL Core reports it; DIAL Core sends `null` when the default was cleared or none is set.
+   * @type {string}
+   * @memberof DefaultBudgetResponseDto
+   */
+  budget?: string | null;
 }
 /**
  *
@@ -9009,7 +9022,7 @@ export interface RenameItemResultDto {
  */
 export interface RenamePromptFolderDto {
   /**
-   * New folder name. Must not contain a forward slash.
+   * New folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \ { } % & " ? # or control characters; not . or ..
    * @type {string}
    * @memberof RenamePromptFolderDto
    */
@@ -11161,6 +11174,19 @@ export interface UpdateApplicationBodyDto {
 /**
  *
  * @export
+ * @interface UpdateDefaultBudgetRequestDto
+ */
+export interface UpdateDefaultBudgetRequestDto {
+  /**
+   * The `<costObject>/<id>` of a budget the caller holds, to set it as the default; `null` clears the default. The property must be present: DIAL Core rejects a body without it.
+   * @type {string}
+   * @memberof UpdateDefaultBudgetRequestDto
+   */
+  budget: string | null;
+}
+/**
+ *
+ * @export
  * @interface UpdateInstalledDto
  */
 export interface UpdateInstalledDto {
@@ -11284,7 +11310,7 @@ export interface UpdateProjectResponseDto {
  */
 export interface UpdatePromptDto {
   /**
-   * New display name. Must not contain a forward slash.
+   * New display name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \ { } % & " ? # or control characters; not . or ..
    * @type {string}
    * @memberof UpdatePromptDto
    */
@@ -11605,7 +11631,7 @@ export interface UsageHistoryClientEntryDto {
    */
   spend: number;
   /**
-   * Number from this client. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.
+   * Number from this client. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.
    * @type {number}
    * @memberof UsageHistoryClientEntryDto
    */
@@ -11630,7 +11656,7 @@ export interface UsageHistoryDailyEntryDto {
    */
   spend: number;
   /**
-   * Number on that date. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.
+   * Number on that date. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.
    * @type {number}
    * @memberof UsageHistoryDailyEntryDto
    */
@@ -11661,7 +11687,7 @@ export interface UsageHistoryModelEntryDto {
    */
   spend: number;
   /**
-   * Number for this entry. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.
+   * Number for this entry. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.
    * @type {number}
    * @memberof UsageHistoryModelEntryDto
    */
@@ -11714,6 +11740,31 @@ export interface UsageHistoryServedByEntryDto {
 /**
  *
  * @export
+ * @interface UsageHistoryTokensDto
+ */
+export interface UsageHistoryTokensDto {
+  /**
+   * Prompt (input) tokens. Summed over the caller's chat-completion rows of the window (DIAL Analytics `event_kind` `llm_call`) at every depth of the call chain: unlike `totals`, it includes the model calls an application made, plus the usage the application reports itself on its own row (DIAL Core adds no model tokens to it). With `budget`, only that budget's paid chat-completion calls. DIAL Core accounts them the OpenAI way: this number includes `cached` and `cacheCreation`, so `cached / prompt` is the cache hit rate. Rows whose provider reported no cache counters add only to this number, so that rate is a lower bound.
+   * @type {number}
+   * @memberof UsageHistoryTokensDto
+   */
+  prompt: number;
+  /**
+   * Prompt tokens the provider served from its cache (cache reads), a part of `prompt`. A row whose provider reported no cache counters adds 0.
+   * @type {number}
+   * @memberof UsageHistoryTokensDto
+   */
+  cached: number;
+  /**
+   * Prompt tokens the provider wrote to its cache (cache writes), a part of `prompt`. A row whose provider reported no cache counters adds 0, and rows written by DIAL Core older than 0.47 never report it.
+   * @type {number}
+   * @memberof UsageHistoryTokensDto
+   */
+  cacheCreation: number;
+}
+/**
+ *
+ * @export
  * @interface UsageHistoryTotalsDto
  */
 export interface UsageHistoryTotalsDto {
@@ -11724,7 +11775,7 @@ export interface UsageHistoryTotalsDto {
    */
   spend: number;
   /**
-   * Number in the window. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.
+   * Number in the window. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.
    * @type {number}
    * @memberof UsageHistoryTotalsDto
    */
@@ -11789,17 +11840,221 @@ export interface UsageTotalsWindowDto {
    */
   to: string;
   /**
-   * Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), so calls charged to no budget are not included, and rows written before DIAL Core logged the charged budget carry no outcome and are not counted.
+   * Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.
    * @type {number}
    * @memberof UsageTotalsWindowDto
    */
   spend: number;
   /**
-   * Number of model calls budgets paid for in the window. Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), so calls charged to no budget are not included, and rows written before DIAL Core logged the charged budget carry no outcome and are not counted.
+   * Number of model calls budgets paid for in the window. Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.
    * @type {number}
    * @memberof UsageTotalsWindowDto
    */
   requests: number;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetCapDto
+ */
+export interface UserBudgetCapDto {
+  /**
+   * The cap id.
+   * @type {string}
+   * @memberof UserBudgetCapDto
+   */
+  cap: string;
+  /**
+   * Human-readable cap name; absent when none is set.
+   * @type {string}
+   * @memberof UserBudgetCapDto
+   */
+  displayName?: string;
+  /**
+   * True when the cap hangs on the budget of this entry rather than on the cost object.
+   * @type {boolean}
+   * @memberof UserBudgetCapDto
+   */
+  attached: boolean;
+  /**
+   * Deployments or groups the cap applies to.
+   * @type {Array<string>}
+   * @memberof UserBudgetCapDto
+   */
+  packages?: Array<string>;
+  /**
+   * Dimensions the cap is split by.
+   * @type {Array<string>}
+   * @memberof UserBudgetCapDto
+   */
+  per?: Array<string>;
+  /**
+   * Spend windows. Mutually exclusive with `slices`.
+   * @type {UserBudgetWindowsDto}
+   * @memberof UserBudgetCapDto
+   */
+  windows?: UserBudgetWindowsDto;
+  /**
+   * Per-slice spend windows. Mutually exclusive with `windows`.
+   * @type {Array<UserBudgetSliceDto>}
+   * @memberof UserBudgetCapDto
+   */
+  slices?: Array<UserBudgetSliceDto>;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetDto
+ */
+export interface UserBudgetDto {
+  /**
+   * The exact `X-DIAL-BUDGET` value for this budget, `<costObject>/<id>`.
+   * @type {string}
+   * @memberof UserBudgetDto
+   */
+  budget: string;
+  /**
+   * The cost object the budget belongs to.
+   * @type {string}
+   * @memberof UserBudgetDto
+   */
+  costObject: string;
+  /**
+   * Human-readable budget name; absent when none is set.
+   * @type {string}
+   * @memberof UserBudgetDto
+   */
+  displayName?: string;
+  /**
+   * True when this budget is the caller's default budget.
+   * @type {boolean}
+   * @memberof UserBudgetDto
+   */
+  default: boolean;
+  /**
+   * Deployments or groups the budget applies to.
+   * @type {Array<string>}
+   * @memberof UserBudgetDto
+   */
+  packages?: Array<string>;
+  /**
+   * Dimensions the budget is split by.
+   * @type {Array<string>}
+   * @memberof UserBudgetDto
+   */
+  per?: Array<string>;
+  /**
+   * Spend windows. Mutually exclusive with `slices`.
+   * @type {UserBudgetWindowsDto}
+   * @memberof UserBudgetDto
+   */
+  windows?: UserBudgetWindowsDto;
+  /**
+   * Per-slice spend windows. Mutually exclusive with `windows`.
+   * @type {Array<UserBudgetSliceDto>}
+   * @memberof UserBudgetDto
+   */
+  slices?: Array<UserBudgetSliceDto>;
+  /**
+   * Caps that further limit this budget.
+   * @type {Array<UserBudgetCapDto>}
+   * @memberof UserBudgetDto
+   */
+  caps?: Array<UserBudgetCapDto>;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetSliceDto
+ */
+export interface UserBudgetSliceDto {
+  /**
+   * The value of the dimension the budget is split by.
+   * @type {string}
+   * @memberof UserBudgetSliceDto
+   */
+  slice: string;
+  /**
+   *
+   * @type {UserBudgetWindowsDto}
+   * @memberof UserBudgetSliceDto
+   */
+  windows: UserBudgetWindowsDto;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetWindowStatsDto
+ */
+export interface UserBudgetWindowStatsDto {
+  /**
+   *
+   * @type {number}
+   * @memberof UserBudgetWindowStatsDto
+   */
+  total: number;
+  /**
+   *
+   * @type {number}
+   * @memberof UserBudgetWindowStatsDto
+   */
+  used: number;
+  /**
+   * Optional ISO-8601 instant, forwarded as DIAL Core sends it, at which this window ends and a fresh one begins. The offset is that of the rate-limit schedule time zone configured in DIAL Core: `Z` when the schedule is UTC (the default), otherwise the zone offset, for example `2026-12-04T00:00:00+01:00`. The window boundary follows that zone and its reset time, so it is not necessarily UTC midnight. DIAL Core may omit the field. The BFF never parses, reformats, converts, drops or synthesizes it.
+   * @type {string}
+   * @memberof UserBudgetWindowStatsDto
+   */
+  resetsAt?: string;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetWindowsDto
+ */
+export interface UserBudgetWindowsDto {
+  /**
+   * Spend in the current day of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's "unlimited" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.
+   * @type {UserBudgetWindowStatsDto}
+   * @memberof UserBudgetWindowsDto
+   */
+  day: UserBudgetWindowStatsDto;
+  /**
+   * Spend in the current month of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's "unlimited" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.
+   * @type {UserBudgetWindowStatsDto}
+   * @memberof UserBudgetWindowsDto
+   */
+  month: UserBudgetWindowStatsDto;
+}
+/**
+ *
+ * @export
+ * @interface UserBudgetsResponseDto
+ */
+export interface UserBudgetsResponseDto {
+  /**
+   * When true and a call names no budget and no default applies, DIAL Core picks the payer itself, walking the budgets by priority; when false it refuses such a call.
+   * @type {boolean}
+   * @memberof UserBudgetsResponseDto
+   */
+  autoBudgetSelection: boolean;
+  /**
+   * When true, DIAL Core refuses a call to a model that does not carry the `X-DIAL-BUDGET` header, with `400`. A default budget does not satisfy it.
+   * @type {boolean}
+   * @memberof UserBudgetsResponseDto
+   */
+  budgetMandatory: boolean;
+  /**
+   * The `budget` of the caller's default; DIAL Core sends `null` when none of the returned budgets is the default.
+   * @type {string}
+   * @memberof UserBudgetsResponseDto
+   */
+  defaultBudget?: string | null;
+  /**
+   * Every budget instance the caller holds, in the order DIAL Core returns them (cost object, then priority, then id). Empty when spending limits are off.
+   * @type {Array<UserBudgetDto>}
+   * @memberof UserBudgetsResponseDto
+   */
+  budgets: Array<UserBudgetDto>;
 }
 /**
  *
@@ -11949,7 +12204,7 @@ export interface UserProfileDto {
  */
 export interface UserUsageHistoryResponseDto {
   /**
-   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` when the client-identity enrichment is available). `false`: only `reason` is present.
+   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row, `tokens` when the token totals were read). `false`: only `reason` is present.
    * @type {boolean}
    * @memberof UserUsageHistoryResponseDto
    */
@@ -11973,6 +12228,12 @@ export interface UserUsageHistoryResponseDto {
    */
   period?: UsageHistoryWindowDto;
   /**
+   * Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (without `budget` the latest priced root span, with `budget` the latest priced model call that budget paid for), ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted.
+   * @type {string}
+   * @memberof UserUsageHistoryResponseDto
+   */
+  latestRequestAt?: string;
+  /**
    * Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.
    * @type {string}
    * @memberof UserUsageHistoryResponseDto
@@ -11984,6 +12245,12 @@ export interface UserUsageHistoryResponseDto {
    * @memberof UserUsageHistoryResponseDto
    */
   totals?: UsageHistoryTotalsDto;
+  /**
+   * Present only when `available` is `true` and the token totals were read: the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens` and `event_kind`, and their query succeeded. Otherwise absent, not zero-filled; the other fields do not depend on it. Rows written by DIAL Core older than 0.47, and applications that copy their models' usage into their own report, are counted twice.
+   * @type {UsageHistoryTokensDto}
+   * @memberof UserUsageHistoryResponseDto
+   */
+  tokens?: UsageHistoryTokensDto;
   /**
    * Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled.
    * @type {Array<UsageHistoryDailyEntryDto>}

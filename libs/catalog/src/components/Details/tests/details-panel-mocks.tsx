@@ -61,6 +61,19 @@ export const mockUiKit = async (
     ariaLabel: string;
   }) => <button onClick={onClose}>{ariaLabel}</button>,
   Skeleton: () => <div>skeleton</div>,
+  SkeletonShimmer: ({
+    children,
+    className,
+  }: {
+    children?: React.ReactNode;
+    className?: string;
+  }) => <div className={className}>{children}</div>,
+  SkeletonTone: { Sunken: 'sunken', Base: 'base' },
+  SkeletonVariant: { Text: 'text' },
+  SKELETON_BAR_CLASS_NAME: 'bar',
+  SKELETON_BAR_HEIGHT: 20,
+  SKELETON_BAR_WIDTHS: ['70%', '45%', '60%', '85%', '50%'],
+  SKELETON_SHORT_BAR_WIDTH: 120,
   InlineSelectTrigger: ({
     label,
     onClick,
@@ -270,10 +283,6 @@ export const mockAboutTab = () => ({
       {footer}
     </div>
   ),
-});
-
-export const mockOverview = () => ({
-  Overview: () => <div>Overview</div>,
 });
 
 export const mockPricing = () => ({

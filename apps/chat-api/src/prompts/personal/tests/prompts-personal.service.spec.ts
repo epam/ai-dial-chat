@@ -619,7 +619,49 @@ describe('PromptsPersonalService', () => {
 
       expect(result).toMatchObject({
         id: 'prompts/test-bucket/my-prompt',
+        name: 'My Prompt',
         content: 'Updated',
+      });
+    });
+
+    it('keeps the stored display name, path and source when only the content changes', async () => {
+      const { service } = makeService();
+      const client = (service['dialClient'] as DialClientService).client;
+      vi.spyOn(client, 'getPrompt').mockResolvedValue(
+        okResponse({ ...storedPrompt, id: 'qa-v1', name: 'Q&A, v1' }),
+      );
+      const saveSpy = vi
+        .spyOn(client, 'savePrompt')
+        .mockResolvedValue(writeOk('qa-v1'));
+      const deleteSpy = vi
+        .spyOn(client, 'deletePrompt')
+        .mockResolvedValue(writeOk());
+
+      const result = await service.updatePrompt(
+        TOKEN,
+        BUCKET,
+        'qa-v1',
+        { content: 'Updated' },
+        BUCKET,
+      );
+
+      expect(saveSpy).toHaveBeenCalledOnce();
+      const [, savedPath, options] = saveSpy.mock.calls[0] as [
+        string,
+        string,
+        { headers: Record<string, string>; body: Record<string, unknown> },
+      ];
+      expect(savedPath).toBe('qa-v1');
+      expect(options.headers['If-None-Match']).toBeUndefined();
+      expect(options.body).toMatchObject({
+        id: 'qa-v1',
+        name: 'Q&A, v1',
+        content: 'Updated',
+      });
+      expect(deleteSpy).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        id: 'prompts/test-bucket/qa-v1',
+        name: 'Q&A, v1',
       });
     });
 
