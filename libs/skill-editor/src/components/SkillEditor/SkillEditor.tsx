@@ -4,11 +4,9 @@ import {
   MetadataField,
   MetadataForm,
   type DeploymentCreationFormValues,
-  type EntityEditorProps,
   type MetadataFormLabels,
 } from '@epam/ai-dial-builder-form';
 import {
-  buildCssVars,
   MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME,
   MARKDOWN_EDITOR_MAX_HEIGHT_CLASS_NAME,
   MARKDOWN_EDITOR_PREVIEW_LIST_CLASS_NAME,
@@ -74,6 +72,7 @@ import {
 } from 'react';
 import { SKILL_EDITOR_CLASS } from '../../constants/public-class-names';
 import { useDraftFolder } from '../../hooks/useDraftFolder';
+import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
 import { useSkillFileDropZone } from '../../hooks/useSkillFileDropZone';
 import type {
   SkillEditorProps,
@@ -371,33 +370,17 @@ export const SkillEditor: FC<SkillEditorProps> = ({
   } = useSkillFileDropZone(handleSurfaceFilesDropped);
 
   const t = labels ?? {};
-  const colors = stylesProp?.colors;
-  const typography = stylesProp?.typography ?? {};
-  const titleClassName = typography.titleClassName ?? 'dial-body-semi-text';
-  const helperTextClassName =
-    typography.helperTextClassName ?? 'dial-tiny-semi-text';
-  const removeIconClassName = typography.removeIconClassName;
-  /* The Add menu renders in a portal outside the editor root, so its icons carry their own var. */
-  const menuIconCssVars = useMemo(
-    () => buildCssVars({ '--se-menu-icon': colors?.menuIcon }),
-    [colors?.menuIcon],
-  );
-
-  const cssVars = buildCssVars({
-    '--se-title-color': colors?.title,
-    '--se-helper-text-color': colors?.helperText,
-    '--se-refine-action-text': colors?.refineActionText,
-    '--se-refine-error-text': colors?.refineErrorText,
-    '--se-files-card-bg': colors?.filesCardBackground,
-    '--se-files-card-border': colors?.filesCardBorder,
-    '--se-folder-row-border': colors?.folderRowBorder,
-    '--se-folder-row-hover-bg': colors?.folderRowHoverBackground,
-    '--se-drop-overlay-icon': colors?.dropOverlayIcon,
-  });
-  const dialogColors = {
-    footerBackground: colors?.dialogFooterBackground,
-    footerBorder: colors?.dialogFooterBorder,
-  };
+  const {
+    colors,
+    typography,
+    titleClassName,
+    helperTextClassName,
+    removeIconClassName,
+    menuIconCssVars,
+    cssVars,
+    dialogColors,
+    editorStyles,
+  } = useSkillEditorStyles({ styles: stylesProp });
 
   const refinementStyles = {
     feedbackClassName: mergeClasses(
@@ -407,19 +390,6 @@ export const SkillEditor: FC<SkillEditorProps> = ({
       SKILL_EDITOR_CLASS.refineFeedback,
     ),
     errorClassName: styles.refineError,
-  };
-  const editorStyles: EntityEditorProps['styles'] = {
-    layout: colors?.border
-      ? {
-          colors: {
-            headerBorderColor: colors.border,
-            sidebarBorderColor: colors.border,
-          },
-        }
-      : undefined,
-    section: colors?.title
-      ? { colors: { titleColor: colors.title } }
-      : undefined,
   };
 
   const folderNameMessages = useMemo(
