@@ -6,7 +6,7 @@ The mobile navigation bottom sheet: its shell primitive, the generic stack navig
 
 ## Overview
 
-On mobile viewports the header hamburger opens a multi-page bottom sheet anchored to the bottom of the screen. The sheet lists the navigation destinations and a Profile entry point that leads to user identity, host-supplied settings groups (today only the keyboard-shortcut preference), an optional Settings link, and logout. Theme selection is not offered in the sheet; it lives only in the Settings page's Preferences tab.
+On mobile viewports the header hamburger opens a multi-page bottom sheet anchored to the bottom of the screen. The sheet lists the navigation destinations and a Profile entry point that leads to user identity, host-supplied settings groups (today only the keyboard-shortcut preference), optional host-provided one-shot actions, an optional Settings link, and logout. Theme selection is not offered in the sheet; it lives only in the Settings page's Preferences tab.
 
 The sheet is a generic, prop-driven component in `libs/navigation-panel` (`@epam/ai-dial-navigation-panel`): `NavigationSheet`, `NavigableBottomSheet`, `NavigationMenuPage`, `ProfilePage`, `OptionListPage`, `SheetRow`, and `useSheetNavigation`. The lib does no i18n, routing, or feature gating. The app shell (formerly `apps/chat/src/components/Navigation/Navigation.tsx`) resolved labels with `t()`, built the items, profile, and settings groups, performed navigation, and owned the logout confirmation. `apps/chat` no longer mounts the sheet or the `NavigationPanel` rail: its navigation is the `SidebarNavigation` sidebar (a drawer on mobile), whose footer holds the lib's `UserMenu` (a 2.0 `Dropdown`). Both components stay exported for hosts.
 
@@ -123,7 +123,7 @@ Rendering rules:
 
 The navigation root page SHALL be `NavigationMenuPage` at `libs/navigation-panel/src/components/NavigationSheet/NavigationMenuPage.tsx`.
 
-It SHALL render one `SheetRow` per entry in `items` (the active item shows its `activeIcon` when provided and is marked current/highlighted), followed by a Profile row (`IconUser`, label `profileLabel`, no trailing chevron) only when `profile` is provided, then `footer`. Item tap: `close()` then `onSelectItem(item)`; the host performs the navigation. Profile tap: `push({ title: profileLabel, content: <ProfilePage … /> })`, forwarding `profile`, `groups`, `logOutLabel`, `onLogout`, `settingsLabel`, `onSettings`, and `textClassName`.
+It SHALL render one `SheetRow` per entry in `items` (the active item shows its `activeIcon` when provided and is marked current/highlighted), followed by a Profile row (`IconUser`, label `profileLabel`, no trailing chevron) only when `profile` is provided, then `footer`. Item tap: `close()` then `onSelectItem(item)`; the host performs the navigation. Profile tap: `push({ title: profileLabel, content: <ProfilePage … /> })`, forwarding `profile`, `groups`, `actions`, `logOutLabel`, `onLogout`, `settingsLabel`, `onSettings`, and `textClassName`.
 
 #### Scenario: Tapping a navigation item closes the sheet and navigates
 - **WHEN** the user taps a destination row
@@ -147,14 +147,27 @@ Body:
 1. Identity row: `UserAvatar` (image or `AvatarInitials` fallback) + 2.0 `EllipsisTooltip` display name.
 2. One row per settings group in `groups` that has at least one option: the group's `icon` + `label` + trailing `IconChevronRight` (`rtl:scale-x-[-1]`). Tap pushes `{ title: group.label, content: <OptionListPage options={group.options} /> }`.
 3. `<hr>` divider, rendered only when at least one group row is rendered.
-4. Settings row (`IconSettings` + `settingsLabel`), rendered only when both `onSettings` and `settingsLabel` are provided. Tap calls `close()` then `onSettings()`.
-5. Log out row: `IconLogout` + `logOutLabel`. Calls `close()` then `onLogout()`. `LogoutConfirmationModal` is rendered in `Navigation.tsx` via `useLogout()`, not here.
+4. One row per host-provided entry in `actions`, in the supplied order, with its label and optional leading icon. Tap calls `close()` then the action's `onSelect()` once.
+5. Settings row (`IconSettings` + `settingsLabel`), rendered only when both `onSettings` and `settingsLabel` are provided. Tap calls `close()` then `onSettings()`.
+6. Log out row: `IconLogout` + `logOutLabel`. Calls `close()` then `onLogout()`. `LogoutConfirmationModal` is rendered in `Navigation.tsx` via `useLogout()`, not here.
+
+`NavigationSheetProps`, `NavigationMenuPageProps` and `ProfilePageProps` SHALL accept `actions?: NavigationMenuAction[]`, using the same exported action contract as `UserMenu`. `NavigationSheet` SHALL forward it through `NavigationMenuPage` to `ProfilePage`. `close()` clears the page stack and calls the host's `onClose` before the action callback; the host controls `isOpen`. Actions SHALL use the existing `SheetRow` typography, colors and keyboard behavior. Omitted or empty `actions` adds no rows; actions are never rendered on the root page and are unreachable without a supplied `profile`. Labels, action behavior and feedback remain host-owned; no app translation keys, feature flags or persistence are introduced. Action rows inherit direction, with any directional icon mirroring supplied by the host.
 
 There is no Theme row.
 
 #### Scenario: Log out closes sheet then opens confirmation
 - **WHEN** the user taps Log out
 - **THEN** `close()` fires, then `onLogout()` fires, and `LogoutConfirmationModal` opens from `Navigation.tsx`
+
+#### Scenario: An action closes the sheet before running
+- **GIVEN** a host supplies a profile and one-shot actions
+- **WHEN** the user opens Profile and selects an action
+- **THEN** the page stack is cleared and `onClose` runs before the selected action's `onSelect` runs once
+
+#### Scenario: No actions preserves the existing profile page
+- **GIVEN** `actions` is omitted or empty
+- **WHEN** the user opens Profile
+- **THEN** no action rows are added and the settings and logout rows retain their existing order
 
 #### Scenario: Settings row navigates to the Settings page
 - **WHEN** `onSettings` is provided and the user taps the Settings row

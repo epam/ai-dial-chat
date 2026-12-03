@@ -28,3 +28,18 @@ export interface NavigationMenuGroup {
   /** Options belonging to the group; a group with no options is skipped. */
   options: NavigationMenuOption[];
 }
+
+/**
+ * A one-shot entry in the user menu or the profile sheet page, listed above
+ * the settings and log-out rows (for example "Reset tour progress").
+ */
+export interface NavigationMenuAction {
+  /** Stable identity used as the React key. */
+  id: string;
+  /** Translated row label. */
+  label: string;
+  /** Optional leading icon. */
+  icon?: ReactNode;
+  /** Runs the action; the menu or sheet closes first. */
+  onSelect: () => void;
+}
