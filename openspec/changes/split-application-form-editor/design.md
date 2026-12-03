@@ -17,6 +17,10 @@ Three hooks were already extracted from it earlier and live in `apps/chat/src/ho
 | `eslint-disable` | 1 (`react-hooks/exhaustive-deps` on the `loadSetup` effect) |
 | JSX return | ~145 lines (lines 732–876) |
 
+### Measured at close
+
+Component 457 lines (target under 480) with 2 `useState`, 1 `useRef`, 0 `useEffect`/`useLayoutEffect`, 0 `eslint-disable`. Hooks: `useApplicationMetadataForm` 89, `useApplicationSetupState` 212, `useApplicationDescriptionRefinement` 73, `useApplicationNameConflict` 95, `useApplicationPersist` 255 (over the 250 target from moved code plus its 23-member `Params`; recorded, not trimmed, see "Risks"), `useApplicationSavePanel` 238, `useApplicationSubmit` 98, `useApplicationPreview` 119.
+
 ### State inventory (declaration order)
 
 | Group | Members | Consumed by |
