@@ -23,7 +23,9 @@
     "src/**/*.spec.ts",
     "src/**/*.test.tsx",
     "src/**/*.spec.tsx",
-    "src/**/*.d.ts"
+    "src/**/*.d.ts",
+    "src/**/tests/**/*.ts",
+    "src/**/tests/**/*.tsx"
   ],
   "references": [{ "path": "./tsconfig.lib.json" }]
 }

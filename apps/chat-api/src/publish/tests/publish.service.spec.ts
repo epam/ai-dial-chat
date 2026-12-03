@@ -13,6 +13,7 @@ import { ApplicationPublishPreparationService } from '../application-publish-pre
 import { ApplicationDependencyResolver } from '../dependencies/application-dependency.resolver';
 import { PublishDependenciesService } from '../dependencies/publish-dependencies.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
+import { PublishRuleFunction } from '../dto/publish-rule.dto';
 import type { PublishRequest } from '../publish-request';
 import { PublishService } from '../publish.service';
 
@@ -276,6 +277,41 @@ describe('PublishService', () => {
       const [[{ body }]] = vi.mocked(dialClient.client.createPublication).mock
         .calls;
       expect(body).not.toHaveProperty('rules');
+    });
+
+    it('forwards defined rules to createPublication unchanged', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'createPublication').mockResolvedValue(
+        okResponse({}),
+      );
+      const rules = [
+        {
+          source: 'roles',
+          function: PublishRuleFunction.Contain,
+          targets: ['engineering'],
+        },
+      ];
+
+      await service.publish(buildPublishRequest({ version: '1.2.0', rules }));
+
+      const [[{ body }]] = vi.mocked(dialClient.client.createPublication).mock
+        .calls;
+      expect(body).toHaveProperty('rules', rules);
+    });
+
+    it('forwards an empty rules array, clearing the folder rules', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'createPublication').mockResolvedValue(
+        okResponse({}),
+      );
+
+      await service.publish(
+        buildPublishRequest({ version: '1.2.0', rules: [] }),
+      );
+
+      const [[{ body }]] = vi.mocked(dialClient.client.createPublication).mock
+        .calls;
+      expect(body).toHaveProperty('rules', []);
     });
 
     it('sets publishCredentials on the ADD resource when the flag is true', async () => {

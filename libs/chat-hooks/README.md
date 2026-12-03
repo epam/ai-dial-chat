@@ -224,7 +224,7 @@ Full peer set (the root `.` entry needs all of them; a subpath needs only its ow
 - `@epam/ai-dial-projects` \*
 - `@epam/ai-dial-publish-panel` \*
 - `@epam/ai-dial-quotations` \*
-- `@epam/ai-dial-react-file-manager` ^0.5.5
+- `@epam/ai-dial-react-file-manager` ^0.5.6
 - `@epam/ai-dial-scheduled-tasks` \*
 - `@epam/ai-dial-settings-panel` \*
 - `@epam/ai-dial-share` \*
@@ -5772,8 +5772,9 @@ hook reads no i18n, app context or storage.
 `runResourceSave(adapter, choice, publish)` is the orchestrator the hook runs.
 With an edit adapter (`ResourceEditSaveAdapter`) it saves in place or as a
 new version, then moves into another Personal folder, or publishes to an
-Organization folder. The publish request carries no access rules, so DIAL Core keeps any
-rules already stored on the folder. With a create adapter (`ResourceCreateSaveAdapter`, told
+Organization folder. The publish request carries `choice.rules` when the
+choice has them, and no rules key otherwise, so DIAL Core keeps any rules
+already stored on the folder. With a create adapter (`ResourceCreateSaveAdapter`, told
 apart by `isResourceCreateAdapter`) it calls `createIn` with the chosen
 Personal folder, or with the root before publishing; the result's `isCreated`
 is then `true`, and the panel offers no version choice. A failure after the save resolves with the
@@ -5792,7 +5793,9 @@ admin), the save continues with `publish` for the saved id instead, the result's
 `SavedButPublishFailed`, and any other direct-write failure stays
 `SavedButOrgUnitWriteFailed`. `useResourceSavePanel` sets `isDirectWrite`
 from its optional `canSaveDirectlyTo(folderPath)` parameter (for example from
-`buildFolderGuards`), only for the Organization root. Without the parameter every
+`buildFolderGuards`), only for the Organization root, and for such a
+destination it fetches no rules and hides the rules editor through
+`accessRules.isHiddenFor`. Without the parameter every
 Organization destination keeps the publish rows. The optional
 `getDisabledReason(folderPath, root)` parameter (for example the guards'
 `getDisabledReason`) is returned to the panel as
@@ -5841,8 +5844,25 @@ const { panelProps } = useResourceSavePanel({
     saveError: 'Saving failed',
     getVersionError: (error, version) => `${error}: ${version}`,
   },
+  areAccessRulesEnabled: !isOrgUnitsEnabled,
+  ruleSourceOptions: ['title', 'role', 'dial_roles'],
   onSaved: (result, choice) => notifySaved(result, choice),
 });
+```
+
+Publication access rules are off unless the host passes `areAccessRulesEnabled`
+(the chat app: while its org-units feature is off) together with
+`publishClient.getPublishRules` (`createPublishApiClient` provides it). Then the
+Organization root takes rules (`hasAccessRules`), `panelProps.accessRules`
+carries the editor state with `ruleSourceOptions` and `labels.accessRules`, the
+rules of the Organization folder the user browses are loaded and kept while it
+stays chosen, the committed folder's rules are read again when another folder
+was browsed meanwhile, Save waits while they load or after they failed, and the
+publication request sends them. `toPublishRuleDto` maps a `PublicationRule` to
+the request shape.
+
+```ts
+const publishClient = createPublishApiClient(publishApi);
 ```
 
 ### Resource save adapters

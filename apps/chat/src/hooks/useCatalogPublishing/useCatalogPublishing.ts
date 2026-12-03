@@ -12,18 +12,21 @@ import {
   mapResourceDependencyDto,
   resolveUnpublishableFolders,
   toPublishEntityType,
+  toPublishRuleDto,
   findSchemaDisplayName,
   usePublishTargetGuard,
   type PublishTargetEntity,
   type UnpublishableFoldersClient,
 } from '@epam/ai-dial-chat-hooks';
 import type {
+  PublicationRule,
   PublishDependency,
   PublishHistoryEntry,
 } from '@epam/ai-dial-publish-panel';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ResourceSavePanelI18nKeys } from '../../constants/translation-keys';
+import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
   copyCatalogEntityToOrgUnit,
   getCatalogPublishDependencies,
@@ -101,12 +104,18 @@ interface UseCatalogPublishingParams {
 interface UseCatalogPublishingResult {
   getPublishHistory: (item: CatalogItem) => Promise<PublishHistoryEntry[]>;
   getPublishDependencies: (item: CatalogItem) => Promise<PublishDependency[]>;
+  /** Files the publication request; `rules` are sent only when defined (the catalog passes them only while access rules are enabled). */
   handlePublish: (
     item: CatalogItem,
     folderPath: string[],
     author: string,
     publishCredentials: boolean,
+    rules?: PublicationRule[],
   ) => Promise<void>;
+  /** Reads a destination folder's existing access rules for the publish panel. */
+  handleFetchExistingRules: (
+    folderPath: string[],
+  ) => Promise<PublicationRule[]>;
   /** Writes the item straight into the folder through the copy operation, rejecting a taken path as a `PublishTargetTakenError`. */
   handlePublishDirectly: (
     item: CatalogItem,
@@ -278,6 +287,7 @@ export const useCatalogPublishing = ({
       folderPath: string[],
       author: string,
       publishCredentials: boolean,
+      rules?: PublicationRule[],
     ) => {
       const { entityType, body } = getPublishRequestBase(item, folderPath);
       const trimmedAuthor = author.trim();
@@ -289,8 +299,15 @@ export const useCatalogPublishing = ({
         /* Omitted rather than sent as `false`, so a publish without shared
            access sends exactly the request it sent before this field. */
         ...(publishCredentials ? { publishCredentials: true } : {}),
+        /* Omitted when undefined, so the folder keeps the rules DIAL Core already stores. */
+        ...(rules ? { rules: rules.map(toPublishRuleDto) } : {}),
       });
     },
+    [],
+  );
+
+  const handleFetchExistingRules = useCallback(
+    (folderPath: string[]) => getPublishRules(folderPath.join('/')),
     [],
   );
 
@@ -396,6 +413,7 @@ export const useCatalogPublishing = ({
     getPublishHistory,
     getPublishDependencies,
     handlePublish,
+    handleFetchExistingRules,
     handlePublishDirectly,
     handleUnpublish,
     handlePublishSuccess,

@@ -3,17 +3,22 @@ import type {
   ResourceDependenciesResultDto,
   UnpublishConversationResultDto,
 } from '@epam/ai-dial-chat-api-client';
+import { toPublishRuleDto } from '@epam/ai-dial-chat-hooks';
+import type { PublicationRule } from '@epam/ai-dial-publish-panel';
 import { conversationsApi } from './api-client';
 
 /**
  * Publishes a conversation into `folderPath`. `author` sets the publication's
  * displayed author; it is omitted from the request body when empty after
  * trimming, so the backend falls back to the session's own display name.
+ * `rules` are the folder's access rules; omit them to send none, so the folder
+ * keeps the rules it has.
  */
 export const publishConversation = (
   path: string,
   folderPath: string,
   author: string,
+  rules?: PublicationRule[],
 ): Promise<PublishConversationResultDto> => {
   const trimmedAuthor = author.trim();
   return conversationsApi.publishConversation({
@@ -21,6 +26,7 @@ export const publishConversation = (
     publishConversationDto: {
       folderPath,
       ...(trimmedAuthor ? { author: trimmedAuthor } : {}),
+      ...(rules ? { rules: rules.map(toPublishRuleDto) } : {}),
     },
   });
 };

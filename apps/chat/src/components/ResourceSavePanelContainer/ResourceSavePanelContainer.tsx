@@ -37,7 +37,11 @@ import {
   OrgUnitAccessI18nKeys,
   ResourceSavePanelI18nKeys,
 } from '../../constants/translation-keys';
-import { useFeatureFlag } from '../../context/AppConfigContext';
+import {
+  useAppConfig,
+  useFeatureFlag,
+  usePublishAccessRulesEnabled,
+} from '../../context/AppConfigContext';
 import { useOrgUnitsContext } from '../../context/OrgUnitsContext';
 import { useOrgUnitFolderGuards } from '../../hooks/publish/useOrgUnitFolderGuards';
 import { usePublishDependencyIconResolver } from '../../hooks/publish/usePublishDependencyIconResolver';
@@ -47,12 +51,14 @@ import {
   type SaveNotifiableEntity,
   useResourceSaveNotification,
 } from '../../hooks/resource-save/useResourceSaveNotification';
+import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
   publishApiClient,
   publishCatalogEntity,
 } from '../../server-api/publish.api';
 import { NotifiableEntity } from '../../types/entity-notification';
 import {
+  getAccessRulesLabels,
   getPublishFolderLabel,
   getApplicationPublishDependenciesLabels,
   getPublishPanelCommonLabels,
@@ -105,6 +111,7 @@ const publishClient = {
   checkPublishTarget: (
     ...args: Parameters<typeof publishApiClient.checkPublishTarget>
   ) => publishApiClient.checkPublishTarget(...args),
+  getPublishRules,
 };
 
 /** App adapter for the Save panel: translated copy, notifications and the app's API clients around `useResourceSavePanel`. */
@@ -172,6 +179,7 @@ const ResourceSavePanelContainer: FC<Props> = ({
       organizationRoot: t(BasicI18nKeys.Organization),
       foldersLoadError: t(ResourceSavePanelI18nKeys.FoldersLoadFailed),
       saveError: t(ResourceSavePanelI18nKeys.SaveFailed),
+      accessRules: getAccessRulesLabels(t),
       getVersionError: (error, version) => {
         if (error === ResourceSaveVersionError.Invalid) {
           return t(ResourceSavePanelI18nKeys.VersionInvalid);
@@ -184,6 +192,12 @@ const ResourceSavePanelContainer: FC<Props> = ({
     }),
     [t],
   );
+
+  const {
+    config: { publicationFilterSources },
+  } = useAppConfig();
+  /* Access rules and org units are mutually exclusive; rules are offered only while org units are off. */
+  const arePublishAccessRulesEnabled = usePublishAccessRulesEnabled();
 
   const resolveDependencyIcon = usePublishDependencyIconResolver();
   const loadDependencies = useMemo(
@@ -278,6 +292,8 @@ const ResourceSavePanelContainer: FC<Props> = ({
     iconNote: hasUploadedIcon
       ? t(ResourceSavePanelI18nKeys.IconNotCopiedNotice)
       : undefined,
+    areAccessRulesEnabled: arePublishAccessRulesEnabled,
+    ruleSourceOptions: publicationFilterSources,
     labels: flowLabels,
     onSaved: handleSaved,
   });

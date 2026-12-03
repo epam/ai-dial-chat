@@ -12,7 +12,7 @@ import {
   usePublishFlow,
 } from '@epam/ai-dial-publish-panel';
 import type { FC, RefObject } from 'react';
-import { memo, useCallback, useEffect } from 'react';
+import { memo, useCallback, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
@@ -21,6 +21,10 @@ import {
   PublishI18nKeys,
   ResourceSavePanelI18nKeys,
 } from '../../constants/translation-keys';
+import {
+  useAppConfig,
+  usePublishAccessRulesEnabled,
+} from '../../context/AppConfigContext';
 import { useOrgUnitFolderGuards } from '../../hooks/publish/useOrgUnitFolderGuards';
 import { usePublishDependencyIconResolver } from '../../hooks/publish/usePublishDependencyIconResolver';
 import { usePublishErrorNotification } from '../../hooks/publish/usePublishErrorNotification';
@@ -31,11 +35,13 @@ import {
   getConversationPublishDependencies,
   publishConversation,
 } from '../../server-api/conversation-publish.api';
+import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
   EntityOperation,
   NotifiableEntity,
 } from '../../types/entity-notification';
 import {
+  getAccessRulesLabels,
   getPublishAuthorLabels,
   getPublishApprovalLabels,
   getPublishDependenciesLabels,
@@ -84,6 +90,15 @@ const PublishConversationPanelContainer: FC<Props> = ({
   history = EMPTY_HISTORY,
 }) => {
   const { t } = useTranslation();
+  const {
+    config: { publicationFilterSources },
+  } = useAppConfig();
+  /* Access rules and org units are mutually exclusive; rules are offered only while org units are off. */
+  const arePublishAccessRulesEnabled = usePublishAccessRulesEnabled();
+  const accessRulesLabels = useMemo(
+    () => (arePublishAccessRulesEnabled ? getAccessRulesLabels(t) : undefined),
+    [arePublishAccessRulesEnabled, t],
+  );
   const { notifyOperationSuccess } = useOperationNotification();
   const showPublishError = usePublishErrorNotification();
   /* The publish panel pre-fills its author field with this; the lib cannot read the session itself. */
@@ -131,9 +146,23 @@ const PublishConversationPanelContainer: FC<Props> = ({
     hasWriteAccess: hasPublishWriteAccess,
     onCreateFolder: onCreatePublishFolder,
     defaultAuthor: displayName,
-    onPublish: async (_item, folderPath, author) => {
-      await publishConversation(conversationPath, folderPath.join('/'), author);
+    onPublish: async (
+      _item,
+      folderPath,
+      author,
+      _publishCredentials,
+      rules,
+    ) => {
+      await publishConversation(
+        conversationPath,
+        folderPath.join('/'),
+        author,
+        rules,
+      );
     },
+    onFetchExistingRules: arePublishAccessRulesEnabled
+      ? (folderPath) => getPublishRules(folderPath.join('/'))
+      : undefined,
     onPublishSuccess: (_item, folderPath) => {
       rememberPublishFolder(folderPath);
       notifyOperationSuccess(
@@ -186,6 +215,13 @@ const PublishConversationPanelContainer: FC<Props> = ({
       allowReplace={false}
       author={publishFlow.author}
       onAuthorChange={publishFlow.setAuthor}
+      rules={publishFlow.rules}
+      onRulesChange={
+        arePublishAccessRulesEnabled ? publishFlow.setRules : undefined
+      }
+      ruleSourceOptions={publicationFilterSources}
+      isRulesLoading={publishFlow.isRulesLoading}
+      hasRulesLoadError={publishFlow.hasRulesLoadError}
       onClose={onClose}
       returnFocusRef={returnFocusRef}
       onSubmit={handleSubmit}
@@ -220,6 +256,7 @@ const PublishConversationPanelContainer: FC<Props> = ({
           PublishI18nKeys.DependenciesEntityConversation,
         ),
         ...getPublishAuthorLabels(t),
+        accessRulesLabels,
         ...getPublishPanelCommonLabels(t),
       }}
       labels={{

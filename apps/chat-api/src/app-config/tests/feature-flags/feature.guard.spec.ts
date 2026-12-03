@@ -6,6 +6,7 @@ import { UserRolesService } from '../../../auth/user-roles.service';
 import type { FeatureFlagsService } from '../../feature-flags/feature-flags.service';
 import { FeatureKey } from '../../feature-flags/feature-key.enum';
 import { FeatureGuard } from '../../feature-flags/feature.guard';
+import { ForbidFeature } from '../../feature-flags/forbid-feature.decorator';
 import { RequireFeature } from '../../feature-flags/require-feature.decorator';
 
 /* Every test session comes from `keycloak`, whose provider keeps the default
@@ -238,5 +239,59 @@ describe('FeatureGuard', () => {
     await expect(guard.canActivate(makeContext())).rejects.toThrow(
       ForbiddenException,
     );
+  });
+
+  describe('with ForbidFeature', () => {
+    @ForbidFeature(FeatureKey.OrgUnitsEnabled)
+    class ForbiddenController {
+      read() {
+        return [];
+      }
+
+      @RequireFeature(FeatureKey.AsrEnabled)
+      transcribe() {
+        return '';
+      }
+    }
+
+    it('refuses while the forbidden feature is enabled', async () => {
+      const { guard, featureFlagsService } = makeGuard(true);
+      const ctx = makeContext(undefined, {
+        handler: ForbiddenController.prototype.read,
+        controller: ForbiddenController,
+      });
+
+      await expect(guard.canActivate(ctx)).rejects.toThrow(ForbiddenException);
+      expect(featureFlagsService.isEnabled).toHaveBeenCalledWith(
+        FeatureKey.OrgUnitsEnabled,
+        { appId: 'ai-dial-chat', userId: undefined, roles: undefined },
+      );
+    });
+
+    it('allows while the forbidden feature is disabled', async () => {
+      const { guard } = makeGuard(false);
+      const ctx = makeContext(undefined, {
+        handler: ForbiddenController.prototype.read,
+        controller: ForbiddenController,
+      });
+
+      await expect(guard.canActivate(ctx)).resolves.toBe(true);
+    });
+
+    it('still requires a RequireFeature key when the forbidden one is disabled', async () => {
+      const { guard, featureFlagsService } = makeGuard(false);
+      const ctx = makeContext(undefined, {
+        handler: ForbiddenController.prototype.transcribe,
+        controller: ForbiddenController,
+      });
+
+      await expect(guard.canActivate(ctx)).rejects.toThrow(
+        'Feature "features.asrEnabled" is not enabled',
+      );
+      expect(featureFlagsService.isEnabled).toHaveBeenCalledWith(
+        FeatureKey.OrgUnitsEnabled,
+        expect.anything(),
+      );
+    });
   });
 });

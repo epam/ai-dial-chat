@@ -7,8 +7,15 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
+import { FeatureKey } from '../../app-config/feature-flags/feature-key.enum';
+import { UserRolesService } from '../../auth/user-roles.service';
+import { PublishRulesGate } from '../../publish/publish-rules.gate';
 import { ConversationPublishController } from '../conversation-publish.controller';
 import { ConversationPublishService } from '../conversation-publish.service';
+
+/** Whether `features.orgUnitsEnabled` resolves on for the caller. */
+const isOrgUnitsEnabled = vi.fn(async () => false);
 
 const TEST_USER = {
   sid: 'session-123',
@@ -42,7 +49,15 @@ describe('ConversationPublishController (integration)', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ConversationPublishController],
-      providers: [{ provide: ConversationPublishService, useValue: service }],
+      providers: [
+        { provide: ConversationPublishService, useValue: service },
+        PublishRulesGate,
+        {
+          provide: FeatureFlagsService,
+          useValue: { isEnabled: isOrgUnitsEnabled },
+        },
+        { provide: UserRolesService, useValue: { getRoles: () => [] } },
+      ],
     }).compile();
 
     app = module.createNestApplication();
@@ -88,14 +103,56 @@ describe('ConversationPublishController (integration)', () => {
       'Planning/My conversation',
       'Organization/Data Science',
       'Test User',
+      undefined,
     );
   });
 
-  it('rejects a request that still sends access rules with 400', async () => {
+  it('forwards rules to the service while org units are disabled', async () => {
+    isOrgUnitsEnabled.mockResolvedValue(false);
+    const rules = [
+      { source: 'role', function: 'CONTAIN', targets: ['engineering'] },
+    ];
+
+    await request(app.getHttpServer())
+      .post('/api/v1/conversations/publish')
+      .query({ path: 'Planning/My conversation' })
+      .send({ folderPath: 'Organization/Data Science', rules })
+      .expect(201);
+
+    expect(service.publish).toHaveBeenCalledWith(
+      TEST_USER.at,
+      TEST_USER.bucket,
+      'Planning/My conversation',
+      'Organization/Data Science',
+      'Test User',
+      rules,
+    );
+  });
+
+  it('answers 403 for rules while org units are enabled', async () => {
+    isOrgUnitsEnabled.mockResolvedValue(true);
+
     await request(app.getHttpServer())
       .post('/api/v1/conversations/publish')
       .query({ path: 'Planning/My conversation' })
       .send({ folderPath: 'Organization/Data Science', rules: [] })
+      .expect(403);
+
+    expect(isOrgUnitsEnabled).toHaveBeenCalledWith(
+      FeatureKey.OrgUnitsEnabled,
+      expect.objectContaining({ userId: TEST_USER.sub }),
+    );
+    expect(service.publish).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid rule with 400', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/conversations/publish')
+      .query({ path: 'Planning/My conversation' })
+      .send({
+        folderPath: 'Organization/Data Science',
+        rules: [{ source: '', function: 'CONTAIN', targets: ['x'] }],
+      })
       .expect(400);
 
     expect(service.publish).not.toHaveBeenCalled();
@@ -114,6 +171,7 @@ describe('ConversationPublishController (integration)', () => {
       'Planning/My conversation',
       'Organization/Data Science',
       'DIAL Team',
+      undefined,
     );
   });
 
@@ -130,6 +188,7 @@ describe('ConversationPublishController (integration)', () => {
       'Planning/My conversation',
       'Organization/Data Science',
       'DIAL Team',
+      undefined,
     );
   });
 
@@ -146,6 +205,7 @@ describe('ConversationPublishController (integration)', () => {
       'Planning/My conversation',
       'Organization/Data Science',
       'Test User',
+      undefined,
     );
   });
 

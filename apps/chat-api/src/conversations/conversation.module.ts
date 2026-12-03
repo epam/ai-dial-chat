@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AppConfigModule } from '../app-config/app-config.module';
 import { DeploymentsModule } from '../deployments/deployments.module';
 import { FilesListingModule } from '../files/listing/files-listing.module';
+import { PublishRulesGate } from '../publish/publish-rules.gate';
 import { ScheduledTaskUnreadModule } from '../scheduled-task-unread/scheduled-task-unread.module';
 import { UserConfigModule } from '../user-config/user-config.module';
 import { ConversationGenerationController } from './conversation-generation.controller';
@@ -67,6 +68,7 @@ import { ConversationStreamingService } from './streaming/conversation-streaming
     },
     ConversationGenerationService,
     ConversationPublishService,
+    PublishRulesGate,
     ConversationPublishAttachmentsService,
     ConversationPublishDependenciesService,
     PublishedFolderAttachmentsService,

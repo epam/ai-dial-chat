@@ -96,7 +96,7 @@
         ],
         "options": {
           "cwd": "{workspaceRoot}",
-          "command": "cross-env HTTP_PROXY= HTTPS_PROXY= http_proxy= https_proxy= npm exec openapi-generator-cli -- generate -i libs/chat-api-client/openapi.json -g typescript-fetch --reserved-words-mappings function=function -o libs/chat-api-client/src/generated --additional-properties=supportsES6=true,withoutRuntimeChecks=true,npmName=@epam/chat-api-client,npmVersion=0.0.1 && node tools/openapi/postprocess-client.mjs && npm exec prettier -- --write \"libs/chat-api-client/src/generated/src/**/*.ts\" libs/chat-api-client/src/generated/README.md && node tools/openapi/check-client.mjs"
+          "command": "cross-env HTTP_PROXY= HTTPS_PROXY= http_proxy= https_proxy= npm exec openapi-generator-cli -- generate -i libs/chat-api-client/openapi.json -g typescript-fetch --reserved-words-mappings function=function,default=default -o libs/chat-api-client/src/generated --additional-properties=supportsES6=true,withoutRuntimeChecks=true,npmName=@epam/chat-api-client,npmVersion=0.0.1 && node tools/openapi/postprocess-client.mjs && npm exec prettier -- --write \"libs/chat-api-client/src/generated/src/**/*.ts\" libs/chat-api-client/src/generated/README.md && node tools/openapi/check-client.mjs"
         }
       },
       "openapi": {
@@ -132,7 +132,7 @@
   },
   "dependencies": {
     "@cacheable/memory": "^2.2.0",
-    "@epam/ai-dial-typescript-sdk": "0.4.0-dev.6",
+    "@epam/ai-dial-typescript-sdk": "0.4.0-dev.9",
     "@nestjs/cache-manager": "^12.0.5",
     "@nestjs/common": "^12.6.3",
     "@nestjs/config": "^12.1.1",

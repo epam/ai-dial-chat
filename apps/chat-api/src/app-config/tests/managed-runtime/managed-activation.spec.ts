@@ -596,6 +596,7 @@ describe('managed configuration activation', () => {
       new FeatureGuard(
         {
           getAllAndOverride: () => FeatureKey.UsageLimitsControl,
+          getAllAndMerge: () => [],
         } as unknown as Reflector,
         flags,
         {

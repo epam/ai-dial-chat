@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { PublishFolderNode, PublishHistoryEntry } from '../models/publish';
+import {
+  PublicationRule,
+  PublishFolderNode,
+  PublishHistoryEntry,
+} from '../models/publish';
 
 /** An item publishable through {@link usePublishFlow} — versioned or not (e.g. a conversation). */
 export interface PublishFlowItem {
@@ -103,15 +107,22 @@ export interface UsePublishFlowOptions<TItem extends PublishFlowItem> {
    */
   defaultAuthor?: string;
   /**
-   * Called with the destination folder path, trimmed display author, and the
-   * credentials opt-in when the user confirms publish/update. A host callback
-   * that declares only the first three parameters stays assignable.
+   * Called with the destination folder path, trimmed display author, the
+   * credentials opt-in and the access rules when the user confirms
+   * publish/update. A host callback that declares only the first three or four
+   * parameters stays assignable.
+   *
+   * `rules` is `undefined` when the host manages no rules (no
+   * `onFetchExistingRules`), while the selected folder's rules are still
+   * loading, or when they failed to load and the user did not change them
+   * since; the host then sends no rules, so the folder keeps the rules it has.
    */
   onPublish: (
     item: TItem,
     folderPath: string[],
     author: string,
     publishCredentials: boolean,
+    rules?: PublicationRule[],
   ) => Promise<void>;
   /** Called after a successful publish, with whether it was a direct write; the host surfaces its own success notification. */
   onPublishSuccess?: (
@@ -125,6 +136,16 @@ export interface UsePublishFlowOptions<TItem extends PublishFlowItem> {
    * notification; the hook only sets `hasSubmitError` for the inline callout.
    */
   onPublishError?: (item: TItem, folderPath: string[], error: unknown) => void;
+  /**
+   * Resolves the access rules already configured for a destination folder.
+   * Supplying it is what turns access rules on: it is called whenever
+   * `selectedFolderPath` changes to a defined folder, and the result fully
+   * replaces the current `rules` state (never merged). Selecting a different
+   * folder empties `rules` before the call, so the previous folder's rules
+   * never reach the new one. Omit it and the hook
+   * manages no rules — `onPublish` then receives `undefined` as `rules`.
+   */
+  onFetchExistingRules?: (folderPath: string[]) => Promise<PublicationRule[]>;
   /**
    * Resolves whether another resource already holds the published path of
    * `item` in a destination folder, so the panel can say so before submit.
@@ -193,8 +214,16 @@ export interface UsePublishFlowResult {
    * decide whether to close the flow.
    */
   handleSubmit: () => Promise<boolean>;
-  /** Resets folder selection, any locally-created folders, the author, the credentials opt-in, and the submit error back to their initial state. */
+  /** Resets folder selection, any locally-created folders, rules, the author, the credentials opt-in, and the submit error back to their initial state. */
   reset: () => void;
+  /** Current access rules for the selected folder — fetched, manually edited, or both. Always `[]` without `onFetchExistingRules`. */
+  rules: PublicationRule[];
+  /** Replaces the current rules; used by manual add/remove/clear actions. */
+  setRules: (rules: PublicationRule[]) => void;
+  /** Whether `onFetchExistingRules` is currently resolving for the selected folder. Pass it to the panel, which keeps Publish disabled meanwhile; `handleSubmit` sends no rules while it is `true`. */
+  isRulesLoading: boolean;
+  /** Whether the most recent `onFetchExistingRules` call failed. `rules` is left unchanged when this is `true`. */
+  hasRulesLoadError: boolean;
   /**
    * Current display author for the publication — the host-supplied
    * `defaultAuthor` until the user edits it.
@@ -237,6 +266,7 @@ export const usePublishFlow = <
   onPublish,
   onPublishSuccess,
   onPublishError,
+  onFetchExistingRules,
   onCheckTargetExists,
   isTargetTakenError,
   canPublishDirectlyTo,
@@ -251,6 +281,20 @@ export const usePublishFlow = <
   const [hasSubmitError, setHasSubmitError] = useState(false);
   const [author, setAuthorState] = useState(defaultAuthor);
   const [publishCredentials, setPublishCredentials] = useState(false);
+  const [rules, setRulesState] = useState<PublicationRule[]>([]);
+  const [isRulesLoading, setIsRulesLoading] = useState(false);
+  const [hasRulesLoadError, setHasRulesLoadError] = useState(false);
+  /* Whether the user changed the rules since the last folder selection; a failed lookup without a change sends no rules. */
+  const [areRulesEdited, setAreRulesEdited] = useState(false);
+  const isRulesManaged = onFetchExistingRules != null;
+  /* The latest lookup, read by the folder effect so a new callback identity does not refetch. */
+  const fetchExistingRulesRef = useRef(onFetchExistingRules);
+  fetchExistingRulesRef.current = onFetchExistingRules;
+
+  const setRules = useCallback((next: PublicationRule[]) => {
+    setAreRulesEdited(true);
+    setRulesState(next);
+  }, []);
   /*
    * Seeding `author` once would strand the field empty whenever the host's
    * display name resolves after the first render; syncing it on every
@@ -281,6 +325,47 @@ export const usePublishFlow = <
   useEffect(() => {
     if (isDirectWrite) setPublishCredentials(false);
   }, [isDirectWrite]);
+
+  /* The folder whose rules `rules` holds. A different folder starts from `[]`, so neither a publish during its lookup nor an edit after a failed one carries the previous folder's rules. */
+  const rulesFolderKeyRef = useRef<string | undefined>(undefined);
+
+  /* Each folder selection replaces the rules with that folder's own; a late answer for an earlier folder is ignored. */
+  useEffect(() => {
+    setAreRulesEdited(false);
+    const fetchExistingRules = fetchExistingRulesRef.current;
+    if (selectedFolderPath == null || isDirectWrite || !fetchExistingRules) {
+      rulesFolderKeyRef.current = undefined;
+      setRulesState([]);
+      setHasRulesLoadError(false);
+      setIsRulesLoading(false);
+      return;
+    }
+
+    const folderKey = selectedFolderPath.join('/');
+    if (rulesFolderKeyRef.current !== folderKey) {
+      rulesFolderKeyRef.current = folderKey;
+      setRulesState([]);
+    }
+
+    let isCancelled = false;
+    setIsRulesLoading(true);
+    setHasRulesLoadError(false);
+    const loadRules = async () => {
+      try {
+        const fetchedRules = await fetchExistingRules(selectedFolderPath);
+        if (!isCancelled) setRulesState(fetchedRules);
+      } catch {
+        if (!isCancelled) setHasRulesLoadError(true);
+      } finally {
+        if (!isCancelled) setIsRulesLoading(false);
+      }
+    };
+    void loadRules();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [selectedFolderPath, isDirectWrite, isRulesManaged]);
 
   const hasExistingPublicationInFolder = useMemo(() => {
     /* A direct write leaves no history, so an earlier request's marker does not apply. */
@@ -380,11 +465,19 @@ export const usePublishFlow = <
       if (isDirectWrite && onPublishDirectly) {
         await onPublishDirectly(item, selectedFolderPath);
       } else {
+        /* No rules when the host manages none, while the folder's lookup is still running, or when a failed lookup was left untouched: the folder then keeps its own. */
+        const submittedRules =
+          !isRulesManaged ||
+          isRulesLoading ||
+          (hasRulesLoadError && !areRulesEdited)
+            ? undefined
+            : rules;
         await onPublish(
           item,
           selectedFolderPath,
           author.trim(),
           publishCredentials,
+          submittedRules,
         );
       }
       onPublishSuccess?.(item, selectedFolderPath, isDirectWrite);
@@ -401,8 +494,12 @@ export const usePublishFlow = <
       setIsSubmitting(false);
     }
   }, [
+    areRulesEdited,
     author,
+    hasRulesLoadError,
     isDirectWrite,
+    isRulesLoading,
+    isRulesManaged,
     isTargetTakenError,
     item,
     onPublish,
@@ -410,6 +507,7 @@ export const usePublishFlow = <
     onPublishError,
     onPublishSuccess,
     publishCredentials,
+    rules,
     selectedFolderPath,
     targetKey,
   ]);
@@ -418,6 +516,9 @@ export const usePublishFlow = <
     setFolderItems(initialFolderItems);
     setSelectedFolderPath(undefined);
     setHasSubmitError(false);
+    setRulesState([]);
+    setHasRulesLoadError(false);
+    setAreRulesEdited(false);
     setAuthorState(defaultAuthor);
     setIsAuthorEdited(false);
     setPublishCredentials(false);
@@ -440,6 +541,10 @@ export const usePublishFlow = <
     hasSubmitError,
     handleSubmit,
     reset,
+    rules,
+    setRules,
+    isRulesLoading,
+    hasRulesLoadError,
     author,
     setAuthor,
     publishCredentials,

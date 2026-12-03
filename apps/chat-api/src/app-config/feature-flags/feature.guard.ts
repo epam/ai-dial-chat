@@ -8,10 +8,10 @@ import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import type { SessionUser } from '../../auth/session/session.types';
 import { UserRolesService } from '../../auth/user-roles.service';
-import { CHAT_APP_ID } from '../../config/env/app-ids';
-import type { AppConfigEvalContext } from '../app-config.types';
+import { buildFeatureEvalContext } from './feature-eval-context';
 import { FeatureFlagsService } from './feature-flags.service';
 import { FeatureKey } from './feature-key.enum';
+import { FORBIDDEN_FEATURE_KEYS_METADATA } from './forbid-feature.decorator';
 import { FEATURE_KEY_METADATA } from './require-feature.decorator';
 
 @Injectable()
@@ -23,25 +23,39 @@ export class FeatureGuard implements CanActivate {
   ) {}
 
   async canActivate(executionContext: ExecutionContext): Promise<boolean> {
+    const targets = [
+      executionContext.getHandler(),
+      executionContext.getClass(),
+    ];
     /* A handler-level @RequireFeature overrides one set on the controller class. */
     const featureKey = this.reflector.getAllAndOverride<
       FeatureKey | FeatureKey[] | undefined
-    >(FEATURE_KEY_METADATA, [
-      executionContext.getHandler(),
-      executionContext.getClass(),
-    ]);
+    >(FEATURE_KEY_METADATA, targets);
+    /* @ForbidFeature keys of the handler and the class all apply. */
+    const forbiddenKeys = this.reflector.getAllAndMerge<FeatureKey[]>(
+      FORBIDDEN_FEATURE_KEYS_METADATA,
+      targets.filter((target) => target != null),
+    );
 
-    if (!featureKey) {
+    if (!featureKey && !forbiddenKeys?.length) {
       return true;
     }
 
     const request = executionContext.switchToHttp().getRequest<Request>();
-    const sessionUser = request.user as SessionUser | undefined;
-    const context: AppConfigEvalContext = {
-      appId: CHAT_APP_ID,
-      userId: sessionUser?.sub,
-      roles: sessionUser ? this.userRoles.getRoles(sessionUser) : undefined,
-    };
+    const context = buildFeatureEvalContext(
+      request.user as SessionUser | undefined,
+      this.userRoles,
+    );
+
+    for (const key of forbiddenKeys ?? []) {
+      if (await this.featureFlagsService.isEnabled(key, context)) {
+        throw new ForbiddenException(`Feature "${key}" is enabled`);
+      }
+    }
+
+    if (!featureKey) {
+      return true;
+    }
     const featureKeys = Array.isArray(featureKey) ? featureKey : [featureKey];
     for (const key of featureKeys) {
       if (await this.featureFlagsService.isEnabled(key, context)) {

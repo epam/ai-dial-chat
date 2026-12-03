@@ -37,6 +37,7 @@ import { ThemesModule } from '../themes/themes.module';
 import { ToolsetsModule } from '../toolsets/toolsets.module';
 import { TranscriptionModule } from '../transcription/transcription.module';
 import { UsageHistoryModule } from '../usage-history/usage-history.module';
+import { UserBudgetsModule } from '../user-budgets/user-budgets.module';
 import { UserConfigModule } from '../user-config/user-config.module';
 import { AppController } from './app.controller';
 import { createAppCacheOptions } from './cache.config';
@@ -61,6 +62,7 @@ import { createAppCacheOptions } from './cache.config';
     ApplicationsModule,
     DeploymentsModule,
     UsageHistoryModule,
+    UserBudgetsModule,
     ModelsModule,
     ToolsetsModule,
     ChatModule,

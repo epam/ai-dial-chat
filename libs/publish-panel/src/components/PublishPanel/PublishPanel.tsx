@@ -12,19 +12,26 @@ import {
   Checkbox,
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
-  ElementSize,
   FolderName,
-  GhostButton,
   Input,
   Notification,
   NotificationType,
   NotificationVariant,
 } from '@epam/ai-dial-ui-kit';
-import { IconFolder } from '@tabler/icons-react';
-import { FC, ReactNode, useEffect, useId, useMemo, useRef } from 'react';
+import { IconChevronRight, IconFolder } from '@tabler/icons-react';
+import {
+  FC,
+  ReactNode,
+  Suspense,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+} from 'react';
 import { PUBLISH_PANEL_CLASS } from '../../constants/public-class-names';
 import type { FolderDestination } from '../../models/folder-destination';
 import {
+  PublicationRule,
   PublishCalloutKind,
   PublishFolderNode,
   PublishResourceSummary,
@@ -35,9 +42,15 @@ import type { PublishPanelStyles } from '../../models/publish-panel-styles';
 import type { VersionHistorySectionProps } from '../../models/version-history';
 import { PublishPanelView } from '../../types/publish-panel';
 import { derivePublishState } from '../../utils/publish-state';
+import { LazyPublishAccessRules } from '../PublishAccessRules/lazy-publish-access-rules';
+import type { PublishAccessRulesLabels } from '../PublishAccessRules/PublishAccessRules';
 import { PublishDependenciesList } from '../PublishDependenciesList/PublishDependenciesList';
 import { VersionHistorySection } from '../VersionHistorySection/VersionHistorySection';
 import styles from './PublishPanel.module.scss';
+
+/** Stable defaults, so an omitted prop does not hand the rules section a new array every render. */
+const EMPTY_RULES: PublicationRule[] = [];
+const EMPTY_RULE_SOURCE_OPTIONS: string[] = [];
 
 /* The Publish flow has one root; the key is empty so a host's `getDisabledReason` sees the same `rootKey` as before. */
 const SINGLE_ROOT_KEY = '';
@@ -58,11 +71,11 @@ export interface PublishPanelLabels {
   folderLabel?: string;
   /** Accessible name of the destination row. Default: `'Destination folder'`. */
   destinationAriaLabel?: string;
-  /** Destination row text while no folder is selected. Default: `'No folder selected'`. */
+  /** Destination row text while no folder is selected. Default: `'Choose a folder'`. */
   noFolderSelectedLabel?: string;
-  /** Label of the action that opens the folder view once a folder is selected. Default: `'Change'`. */
+  /** Accessible description of the destination field once a folder is selected. Default: `'Change'`. */
   changeFolderLabel?: string;
-  /** Label of the action that opens the folder view while no folder is selected. Default: `'Choose'`. */
+  /** Accessible description of the destination field while no folder is selected. Default: `'Choose'`. */
   chooseFolderLabel?: string;
   /** Placeholder for the folder search input. Default: `'Search folders'`. */
   searchPlaceholder?: string;
@@ -114,6 +127,8 @@ export interface PublishPanelLabels {
   rootFolderLabel?: string;
   /** Text overrides for the private-dependencies section. */
   dependenciesLabels?: PublishDependenciesLabels;
+  /** Text overrides for the access-rules section. */
+  accessRulesLabels?: PublishAccessRulesLabels;
 }
 
 /** Props for {@link PublishPanel}. */
@@ -219,12 +234,27 @@ export interface PublishPanelProps {
   onPublishCredentialsChange?: (value: boolean) => void;
   /**
    * Whether the selected folder is written directly instead of filed as a
-   * request. For `true` the author field and the credentials opt-in are
-   * not rendered, the admin-approval callout is
+   * request. For `true` the author field, the credentials opt-in and the
+   * access-rules section are not rendered, the admin-approval callout is
    * dropped and `labels.directWriteNote` takes the credentials opt-in's place.
    * The host passes the publish flow's `isDirectWrite`. Default: `false`.
    */
   isDirectWrite?: boolean;
+  /** Current access rules, combined with AND. Default: `[]`. */
+  rules?: PublicationRule[];
+  /**
+   * Called with the full next rules array on add, remove, or clear. Supplying
+   * it is what renders the access-rules section at all — a host that does not
+   * offer rules omits it and gets a panel without the section, and the editor
+   * is never even loaded.
+   */
+  onRulesChange?: (rules: PublicationRule[]) => void;
+  /** Options offered in the access-rules editor's source picker. Default: `[]`. */
+  ruleSourceOptions?: string[];
+  /** Whether existing rules are currently being fetched for the selected folder. Default: `false`. */
+  isRulesLoading?: boolean;
+  /** Whether the most recent existing-rules fetch failed. Default: `false`. */
+  hasRulesLoadError?: boolean;
   /** A finished sentence for when the host knows why a direct write is unavailable (a request is filed instead). It continues the text of the admin-approval callout while that callout shows. When another callout replaces it and submit is still possible (a retry, or a replace that is allowed) it is an information callout of its own; when submit is blocked it is hidden. Never rendered for a direct write. Default: none. */
   directUnavailableNote?: string;
   /** Text overrides for all user-visible strings. */
@@ -243,7 +273,7 @@ export interface PublishPanelProps {
   styles?: PublishPanelStyles;
 }
 
-/** Scrollable body of the Publish flow: entity summary, destination row with callout, author and credentials, or the destination folder tree. */
+/** Scrollable body of the Publish flow: entity summary, destination row with callout, author, credentials and access rules, or the destination folder tree. */
 export const PublishPanel: FC<PublishPanelProps> = ({
   view = PublishPanelView.Main,
   onChangeFolderClick,
@@ -273,6 +303,11 @@ export const PublishPanel: FC<PublishPanelProps> = ({
   publishCredentials = false,
   onPublishCredentialsChange,
   isDirectWrite = false,
+  rules = EMPTY_RULES,
+  onRulesChange,
+  ruleSourceOptions = EMPTY_RULE_SOURCE_OPTIONS,
+  isRulesLoading = false,
+  hasRulesLoadError = false,
   directUnavailableNote,
   labels = {},
   summaryTitleClassName = 'dial-body-semi-text',
@@ -286,6 +321,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
     colors,
     folderTree: folderTreeStyles,
     dependencies: dependenciesStyles,
+    accessRules: accessRulesStyles,
   } = stylesProp;
   const cssVars = {
     ...buildCssVars({
@@ -293,6 +329,13 @@ export const PublishPanel: FC<PublishPanelProps> = ({
       '--pp-heading-text': colors?.headingText,
       '--pp-destination-text': colors?.destinationText,
       '--pp-direct-note-text': colors?.directNoteText,
+      '--pp-destination-bg': colors?.destinationBackground,
+      '--pp-destination-bg-hover': colors?.destinationHoverBackground,
+      '--pp-destination-bg-invalid': colors?.destinationInvalidBackground,
+      '--pp-destination-field-text': colors?.destinationFieldText,
+      '--pp-destination-icon': colors?.destinationIcon,
+      '--pp-destination-chevron': colors?.destinationChevron,
+      '--pp-destination-focus-outline': colors?.destinationFocusOutline,
     }),
     ...stylesProp.cssVars,
   };
@@ -307,7 +350,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
   const {
     folderLabel = 'Publish to folder',
     destinationAriaLabel = 'Destination folder',
-    noFolderSelectedLabel = 'No folder selected',
+    noFolderSelectedLabel = 'Choose a folder',
     changeFolderLabel = 'Change',
     chooseFolderLabel = 'Choose',
     replaceWarning = 'Version {version} is already published in {folder}. Publishing will replace it.',
@@ -327,6 +370,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
     createFolderSameAsParentNameError,
     rootFolderLabel = 'Organization',
     dependenciesLabels,
+    accessRulesLabels,
     searchPlaceholder,
     clearSearchAriaLabel,
     authorLabel = 'Author',
@@ -339,6 +383,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
 
   /* The kit associates the field with its visible label through this id, so the label is real rather than an aria-label. */
   const authorFieldId = useId();
+  const folderActionHintId = useId();
 
   const changeFolderButtonRef = useRef<HTMLButtonElement>(null);
   const folderViewRef = useRef<HTMLDivElement>(null);
@@ -370,6 +415,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
         hasSubmitError,
         isTargetTaken,
         isTargetChecking,
+        isRulesLoading,
         allowReplace,
       }),
     [
@@ -380,9 +426,12 @@ export const PublishPanel: FC<PublishPanelProps> = ({
       hasSubmitError,
       isTargetTaken,
       isTargetChecking,
+      isRulesLoading,
       allowReplace,
     ],
   );
+
+  const isNoAccess = derived.calloutKind === PublishCalloutKind.NoAccess;
 
   const folderName = isFolderSelected
     ? (selectedFolderPath[selectedFolderPath.length - 1] ?? rootFolderLabel)
@@ -529,40 +578,56 @@ export const PublishPanel: FC<PublishPanelProps> = ({
         >
           {folderLabel}
         </h2>
-        {/* Drill-in row, as in the save panel: the whole path is one truncating name and the button opens the folder view. */}
-        <div className="flex min-w-0 items-center gap-2">
-          <div
-            role="group"
-            aria-label={destinationAriaLabel}
-            className="min-w-0 flex-1"
-          >
-            {isFolderSelected ? (
-              <FolderName
-                name={[rootFolderLabel, ...selectedFolderPath].join(' / ')}
-                nameClassName={destinationClass}
-              />
-            ) : (
-              <span
-                className={mergeClasses('block truncate', destinationClass)}
-              >
-                {noFolderSelectedLabel}
-              </span>
-            )}
-          </div>
-          <GhostButton
+        {/* The whole row is one filled button, so the destination reads as a form field and is hard to miss. */}
+        <div role="group" aria-label={destinationAriaLabel}>
+          <button
             ref={changeFolderButtonRef}
-            size={ElementSize.Small}
-            label={isFolderSelected ? changeFolderLabel : chooseFolderLabel}
-            iconBefore={
-              <IconFolder
-                size={DIAL_ICON_SIZE.SM}
-                stroke={DIAL_KIT_ICON_STROKE}
-                aria-hidden
-              />
-            }
+            type="button"
+            className={mergeClasses(
+              'flex w-full min-w-0 items-center gap-2 rounded-lg px-3 py-2.5 text-start',
+              styles.destinationField,
+              isNoAccess && styles.destinationFieldInvalid,
+            )}
+            aria-describedby={folderActionHintId}
             disabled={isSubmitting}
             onClick={onChangeFolderClick}
-          />
+          >
+            <span className="min-w-0 flex-1">
+              {isFolderSelected ? (
+                <FolderName
+                  name={[rootFolderLabel, ...selectedFolderPath].join(' / ')}
+                  nameClassName={destinationClassName}
+                />
+              ) : (
+                <span className="flex min-w-0 items-center gap-2">
+                  <IconFolder
+                    className={mergeClasses(
+                      'shrink-0',
+                      styles.destinationPlaceholderIcon,
+                    )}
+                    size={DIAL_ICON_SIZE.SM}
+                    stroke={DIAL_KIT_ICON_STROKE}
+                    aria-hidden
+                  />
+                  <span className={mergeClasses('truncate', destinationClass)}>
+                    {noFolderSelectedLabel}
+                  </span>
+                </span>
+              )}
+            </span>
+            <IconChevronRight
+              className={mergeClasses(
+                'shrink-0 rtl:scale-x-[-1]',
+                styles.destinationChevron,
+              )}
+              size={DIAL_ICON_SIZE.SM}
+              stroke={DIAL_KIT_ICON_STROKE}
+              aria-hidden
+            />
+          </button>
+          <span id={folderActionHintId} hidden>
+            {isFolderSelected ? changeFolderLabel : chooseFolderLabel}
+          </span>
         </div>
         {derived.calloutKind === PublishCalloutKind.Info && !isDirectWrite && (
           <div className="my-4">
@@ -655,6 +720,27 @@ export const PublishPanel: FC<PublishPanelProps> = ({
               onChange={onPublishCredentialsChange}
               disabled={isSubmitting}
             />
+          </div>
+        )}
+
+        {/* Nested inside the destination-folder block, and tighter than the
+            inter-section gap, so the rules read as scoped to the selection
+            above rather than as an independent control. */}
+        {onRulesChange != null && !isDirectWrite && (
+          <div className="mt-4">
+            <Suspense fallback={null}>
+              <LazyPublishAccessRules
+                rules={rules}
+                onRulesChange={onRulesChange}
+                sourceOptions={ruleSourceOptions}
+                folderName={isFolderSelected ? folderName : undefined}
+                disabled={isSubmitting}
+                isLoading={isRulesLoading}
+                hasLoadError={hasRulesLoadError}
+                labels={accessRulesLabels}
+                styles={accessRulesStyles}
+              />
+            </Suspense>
           </div>
         )}
       </section>
