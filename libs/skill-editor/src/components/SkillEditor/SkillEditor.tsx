@@ -67,14 +67,12 @@ import { useDraftFolder } from '../../hooks/useDraftFolder';
 import { useSkillEditorRefinement } from '../../hooks/useSkillEditorRefinement';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
 import { useSkillEditorValues } from '../../hooks/useSkillEditorValues';
-import { useSkillFileDropZone } from '../../hooks/useSkillFileDropZone';
 import { useSkillFileTreeState } from '../../hooks/useSkillFileTreeState';
 import { useSkillMetadataFields } from '../../hooks/useSkillMetadataFields';
+import { useSkillUploadDialog } from '../../hooks/useSkillUploadDialog';
 import type {
   SkillEditorProps,
-  SkillFileSourceEntry,
   SkillFileTreeNode,
-  SkillFileUploadCandidate,
 } from '../../models/skill-editor-props';
 import { SkillAddSource } from '../../types/skill-add-source';
 import { SKILL_MANIFEST_PATH } from '../../types/skill-editor-defaults';
@@ -93,19 +91,6 @@ import { SkillFilesSummary } from '../SkillFilesSummary/SkillFilesSummary';
 import { SkillFileUploadDialog } from '../SkillFileUploadDialog/SkillFileUploadDialog';
 import { SkillFolderPreview } from '../SkillFolderPreview/SkillFolderPreview';
 import styles from './SkillEditor.module.scss';
-
-/** What the upload dialog was last opened for. */
-interface UploadRequest {
-  mode: SkillFileUploadMode;
-  targetFolderPath: string;
-  initialFiles?: File[];
-  initialEntries?: SkillFileSourceEntry[];
-}
-
-const DEFAULT_UPLOAD_REQUEST: UploadRequest = {
-  mode: SkillFileUploadMode.Files,
-  targetFolderPath: '',
-};
 
 type MarkdownEditorComponent = ComponentType<{
   value: string;
@@ -226,14 +211,17 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     onExpandedPathsChange,
   });
 
-  const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
-  const [uploadRequest, setUploadRequest] = useState<UploadRequest>(
-    DEFAULT_UPLOAD_REQUEST,
-  );
-  const openUploadDialog = useCallback((request: UploadRequest) => {
-    setUploadRequest(request);
-    setIsUploadDialogOpen(true);
-  }, []);
+  const {
+    isUploadDialogOpen,
+    setIsUploadDialogOpen,
+    uploadRequest,
+    openUploadDialog,
+    isSurfaceDragActive,
+    surfaceDropZoneHandlers,
+    uploadDialogFileActions,
+    existingFilePaths,
+    handlePickFromFileSystem,
+  } = useSkillUploadDialog({ files, fileActions, revealFolder });
   /*
    * Collapsed on first paint. The accordion only mounts under the mobile
    * breakpoint — desktop renders the always-visible Files sidebar instead — so
@@ -241,27 +229,6 @@ export const SkillEditor: FC<SkillEditorProps> = ({
    * push the Instructions editor below the fold on the narrowest layout.
    */
   const [isFilesExpanded, setIsFilesExpanded] = useState(false);
-
-  /*
-   * Files dropped anywhere on the editor surface (not just inside the
-   * already-open dialog's own drop zone) open the upload dialog and stage
-   * them immediately — dragging in from the OS shouldn't first require
-   * clicking "Upload from device".
-   */
-  const handleSurfaceFilesDropped = useCallback(
-    (droppedFileList: File[]) => {
-      if (isUploadDialogOpen) return;
-      openUploadDialog({
-        ...DEFAULT_UPLOAD_REQUEST,
-        initialFiles: droppedFileList,
-      });
-    },
-    [isUploadDialogOpen, openUploadDialog],
-  );
-  const {
-    isDragActive: isSurfaceDragActive,
-    dropZoneHandlers: surfaceDropZoneHandlers,
-  } = useSkillFileDropZone(handleSurfaceFilesDropped);
 
   const t = labels ?? {};
   const {
@@ -301,21 +268,6 @@ export const SkillEditor: FC<SkillEditorProps> = ({
       t.folderNameInvalidError,
       t.folderNameDuplicateError,
     ],
-  );
-  const uploadTargetFolderPath = uploadRequest.targetFolderPath;
-  /* Reveal the target folder once its upload lands, so the new files are visible without expanding it by hand. */
-  const uploadDialogFileActions = useMemo(
-    () => ({
-      ...fileActions,
-      commitBatch: async (candidates: SkillFileUploadCandidate[]) => {
-        const result = await fileActions.commitBatch(candidates);
-        if (!result.error && uploadTargetFolderPath !== '') {
-          revealFolder(uploadTargetFolderPath);
-        }
-        return result;
-      },
-    }),
-    [fileActions, uploadTargetFolderPath, revealFolder],
   );
   const draftFolder = useDraftFolder({
     files,
@@ -408,27 +360,6 @@ export const SkillEditor: FC<SkillEditorProps> = ({
       startDraft(parentPath, pane);
     },
     [startDraft],
-  );
-  const existingFilePaths = useMemo(
-    () =>
-      files
-        .filter((node) => node.kind === SkillFileNodeKind.File)
-        .map((node) => node.path),
-    [files],
-  );
-
-  const handlePickFromFileSystem = useCallback(
-    async (targetFolderPath: string) => {
-      if (!pickFromFileSystem) return;
-      const entries = await pickFromFileSystem();
-      if (!entries?.length) return;
-      openUploadDialog({
-        mode: SkillFileUploadMode.Files,
-        targetFolderPath,
-        initialEntries: entries,
-      });
-    },
-    [pickFromFileSystem, openUploadDialog],
   );
 
   const buildAddMenuItems = useCallback(
