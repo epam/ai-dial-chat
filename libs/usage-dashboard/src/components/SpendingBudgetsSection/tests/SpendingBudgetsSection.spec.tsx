@@ -219,7 +219,7 @@ describe('SpendingBudgetsSection — loading skeleton', () => {
     vi.useRealTimers();
   });
 
-  it('keeps the heading, description and notice usable while the budgets load', () => {
+  it('keeps the heading, description and notice usable while the budgets load when an empty-state label makes the section certain', () => {
     renderSection({ budgets: [], labels: loadingLabels, isLoading: true });
 
     expect(
@@ -298,11 +298,55 @@ describe('SpendingBudgetsSection — loading skeleton', () => {
       />,
     );
 
-    expect(screen.getByRole('region', { name: 'Budgets' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(LOADING_LABEL);
 
     advancePastSkeletonMinDuration();
 
-    expect(screen.queryByRole('region', { name: 'Budgets' })).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('draws only the skeleton, without the heading, description or notice, while the existence of the section is unknown', () => {
+    vi.useFakeTimers();
+    const { emptyStateLabel: _omitted, ...labelsWithoutEmpty } = loadingLabels;
+
+    renderSection({
+      budgets: [],
+      labels: labelsWithoutEmpty,
+      isLoading: true,
+    });
+    advancePastSkeletonDelay();
+
+    expect(screen.getByRole('status').textContent).toBe(LOADING_LABEL);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByText('How budgets are charged')).toBeNull();
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('reveals the heading, description and notice with the budgets when the section exists after loading', () => {
+    vi.useFakeTimers();
+    const { emptyStateLabel: _omitted, ...labelsWithoutEmpty } = loadingLabels;
+    const { rerender } = renderSection({
+      budgets: [],
+      labels: labelsWithoutEmpty,
+      isLoading: true,
+    });
+    advancePastSkeletonDelay();
+    rerender(
+      <SpendingBudgetsSection
+        budgets={budgets}
+        labels={labelsWithoutEmpty}
+        cardLabels={cardLabels}
+      />,
+    );
+    advancePastSkeletonMinDuration();
+
+    expect(screen.getByRole('region', { name: 'Budgets' })).toBeTruthy();
+    expect(screen.getByText('How budgets are charged')).toBeTruthy();
+    expect(screen.getByRole('note')).toBeTruthy();
+    expect(queryFirstBudget()).toBeTruthy();
   });
 
   it('announces nothing for a load that ends within the show delay', () => {

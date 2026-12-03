@@ -11,9 +11,13 @@ While the initial usage fetch is in flight the effective mode is not yet known, 
 lay out its cost sections by the operator-configured `spendingLimitsMode`: when it is `shadow` or
 `enforce`, `SpendingBudgetsSection` is rendered with `isLoading` (also while `useDeployments()` is
 loading, because the coverage line names models) and the label `t(UsageI18nKeys.BudgetsLoading)`
-("Loading spending budgets"). Its heading, description and the mode's notice stay real, and the
-budget list is a skeleton. When the response then resolves the effective mode to `off` (DIAL Core
-reports no budgets), the section is removed and the aggregate cards render, as in `off` mode.
+("Loading spending budgets"). In `enforce`, which always renders the section, its heading and
+description stay real and the budget list is a skeleton. In `shadow`, where the section is removed
+when no budget is charged, only the skeleton is drawn: the heading, description and the not-enforced
+notice appear with the budgets once loaded and never when there are none. When the response resolves
+the effective mode to `off` (DIAL Core reports no budgets), the section is removed and the aggregate
+cards render, as in `off` mode. The model table moving up when a loading section is removed
+(`shadow` without a charged budget, or a fallback to `off`) is accepted.
 
 #### Scenario: Enforce without a charged budget
 
@@ -30,6 +34,18 @@ reports no budgets), the section is removed and the aggregate cards render, as i
 - **WHEN** the configured mode is `enforce` and the initial usage fetch is in flight
 - **THEN** the budgets section renders its heading with a budget-list skeleton, and no aggregate cost
   card skeleton is drawn
+
+#### Scenario: Shadow page loading
+
+- **WHEN** the configured mode is `shadow` and the initial usage fetch is in flight
+- **THEN** a budgets skeleton and the aggregate card skeleton are drawn, and neither the budgets
+  heading, its description nor the not-enforced notice is rendered
+
+#### Scenario: Shadow page loads into no charged budget
+
+- **WHEN** the configured mode is `shadow`, the initial usage fetch resolves and no budget matches `costObject`
+- **THEN** no budgets heading or notice is rendered at any point, and the section is removed once the
+  skeleton has met its minimum display time
 
 #### Scenario: Off page loading
 
