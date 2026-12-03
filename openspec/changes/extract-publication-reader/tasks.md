@@ -67,10 +67,10 @@ No slice edits an assertion. If one would need to, stop: the refactor has change
 
 ## 2. Slice 2: move the read-side tests verbatim (tests only)
 
-- [ ] 2.1 Create `apps/chat-api/src/publish/tests/publication-reader.service.spec.ts`. Copy the header helpers of `publish.service.spec.ts` that the moved blocks use (`TEST_BUCKET`, `okResponse`, `errResponse`, `makeCacheManager`). Its `makeService` builds `{ dialClient: { client: { getPublication: vi.fn(), getPublications: vi.fn() } }, cacheManager, service: new PublicationReaderService(…) }`. Wrap the moved code in `describe('PublicationReaderService', () => { beforeEach(() => { vi.restoreAllMocks(); }); … })`. Move `describe('getPublishHistory')` and `describe('getBucketPublications')` verbatim, comments included, and delete them from `publish.service.spec.ts`.
-- [ ] 2.2 Create `apps/chat-api/src/publish/tests/publication-reader-history.service.spec.ts`. Copy the helpers of `unpublish.service.spec.ts` that the moved blocks use (`TEST_BUCKET`, `TOOLSET_ID`, `okResponse`, `makeCacheManager`, plus any other the blocks reference). Its `makeService` keeps the source's `dialClient` mock shape (`createPublication`, `getPublications`) and builds the reader. Move the four blocks `PublishService.getPublishHistory with pending removals`, `… with approved removals`, `… list scope` and `… response shape` verbatim, with their leading comments. Rename only the class token in each top-level title to `PublicationReaderService.getPublishHistory …`. Delete the blocks from `unpublish.service.spec.ts`.
-- [ ] 2.3 Remove the imports and helpers that the two shrunken specs no longer use (`noUnusedLocals`). Do not touch any other line.
-- [ ] 2.4 Verification:
+- [x] 2.1 Create `apps/chat-api/src/publish/tests/publication-reader.service.spec.ts`. Copy the header helpers of `publish.service.spec.ts` that the moved blocks use (`TEST_BUCKET`, `okResponse`, `errResponse`, `makeCacheManager`). Its `makeService` builds `{ dialClient: { client: { getPublication: vi.fn(), getPublications: vi.fn() } }, cacheManager, service: new PublicationReaderService(…) }`. Wrap the moved code in `describe('PublicationReaderService', () => { beforeEach(() => { vi.restoreAllMocks(); }); … })`. Move `describe('getPublishHistory')` and `describe('getBucketPublications')` verbatim, comments included, and delete them from `publish.service.spec.ts`.
+- [x] 2.2 Create `apps/chat-api/src/publish/tests/publication-reader-history.service.spec.ts`. Copy the helpers of `unpublish.service.spec.ts` that the moved blocks use (`TEST_BUCKET`, `TOOLSET_ID`, `okResponse`, `makeCacheManager`, plus any other the blocks reference). Its `makeService` keeps the source's `dialClient` mock shape (`createPublication`, `getPublications`) and builds the reader. Move the four blocks `PublishService.getPublishHistory with pending removals`, `… with approved removals`, `… list scope` and `… response shape` verbatim, with their leading comments. Rename only the class token in each top-level title to `PublicationReaderService.getPublishHistory …`. Delete the blocks from `unpublish.service.spec.ts`.
+- [x] 2.3 Remove the imports and helpers that the two shrunken specs no longer use (`noUnusedLocals`). Do not touch any other line.
+- [x] 2.4 Verification:
   - `TEST src/publish --reporter=json --outputFile=SCRATCH/b22-s2.json`. It must show 630 tests, all passing.
   - `NAMES SCRATCH/b22-before.json SCRATCH/b22-s2.json --map --only-moved` prints `30 30 SAME`, and `--only-kept` prints `600 600 SAME`.
   - `it` occurrences: 19 and 9 in the new files, 62 in `publish.service.spec.ts` (from 81) and 23 in `unpublish.service.spec.ts` (from 32).
@@ -78,7 +78,7 @@ No slice edits an assertion. If one would need to, stop: the refactor has change
   - `git diff --color-moved=zebra --stat` shows only moved lines apart from the headers, the factories and the renamed titles.
   - `TYPECHECK` and `LINT` on the four spec files.
   - `git diff --stat` lists no production file.
-- [ ] 2.5 Commit: `test(chat-api): move the publication reader cases into their own specs`. Put the `NAMES` output and the per-file line counts in the body.
+- [x] 2.5 Commit: `test(chat-api): move the publication reader cases into their own specs`. Put the `NAMES` output and the per-file line counts in the body.
 
 ## 3. Slice 3: `VersionStatusesService` injects the reader; wiring test
 
