@@ -12,15 +12,13 @@ import {
   Checkbox,
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
-  ElementSize,
   FolderName,
-  GhostButton,
   Input,
   Notification,
   NotificationType,
   NotificationVariant,
 } from '@epam/ai-dial-ui-kit';
-import { IconFolder } from '@tabler/icons-react';
+import { IconChevronRight, IconFolder } from '@tabler/icons-react';
 import { FC, ReactNode, useEffect, useId, useMemo, useRef } from 'react';
 import { PUBLISH_PANEL_CLASS } from '../../constants/public-class-names';
 import type { FolderDestination } from '../../models/folder-destination';
@@ -58,11 +56,11 @@ export interface PublishPanelLabels {
   folderLabel?: string;
   /** Accessible name of the destination row. Default: `'Destination folder'`. */
   destinationAriaLabel?: string;
-  /** Destination row text while no folder is selected. Default: `'No folder selected'`. */
+  /** Destination row text while no folder is selected. Default: `'Choose a folder'`. */
   noFolderSelectedLabel?: string;
-  /** Label of the action that opens the folder view once a folder is selected. Default: `'Change'`. */
+  /** Accessible description of the destination field once a folder is selected. Default: `'Change'`. */
   changeFolderLabel?: string;
-  /** Label of the action that opens the folder view while no folder is selected. Default: `'Choose'`. */
+  /** Accessible description of the destination field while no folder is selected. Default: `'Choose'`. */
   chooseFolderLabel?: string;
   /** Placeholder for the folder search input. Default: `'Search folders'`. */
   searchPlaceholder?: string;
@@ -293,6 +291,13 @@ export const PublishPanel: FC<PublishPanelProps> = ({
       '--pp-heading-text': colors?.headingText,
       '--pp-destination-text': colors?.destinationText,
       '--pp-direct-note-text': colors?.directNoteText,
+      '--pp-destination-bg': colors?.destinationBackground,
+      '--pp-destination-bg-hover': colors?.destinationHoverBackground,
+      '--pp-destination-bg-invalid': colors?.destinationInvalidBackground,
+      '--pp-destination-field-text': colors?.destinationFieldText,
+      '--pp-destination-icon': colors?.destinationIcon,
+      '--pp-destination-chevron': colors?.destinationChevron,
+      '--pp-destination-focus-outline': colors?.destinationFocusOutline,
     }),
     ...stylesProp.cssVars,
   };
@@ -307,7 +312,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
   const {
     folderLabel = 'Publish to folder',
     destinationAriaLabel = 'Destination folder',
-    noFolderSelectedLabel = 'No folder selected',
+    noFolderSelectedLabel = 'Choose a folder',
     changeFolderLabel = 'Change',
     chooseFolderLabel = 'Choose',
     replaceWarning = 'Version {version} is already published in {folder}. Publishing will replace it.',
@@ -339,6 +344,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
 
   /* The kit associates the field with its visible label through this id, so the label is real rather than an aria-label. */
   const authorFieldId = useId();
+  const folderActionHintId = useId();
 
   const changeFolderButtonRef = useRef<HTMLButtonElement>(null);
   const folderViewRef = useRef<HTMLDivElement>(null);
@@ -383,6 +389,8 @@ export const PublishPanel: FC<PublishPanelProps> = ({
       allowReplace,
     ],
   );
+
+  const isNoAccess = derived.calloutKind === PublishCalloutKind.NoAccess;
 
   const folderName = isFolderSelected
     ? (selectedFolderPath[selectedFolderPath.length - 1] ?? rootFolderLabel)
@@ -529,40 +537,56 @@ export const PublishPanel: FC<PublishPanelProps> = ({
         >
           {folderLabel}
         </h2>
-        {/* Drill-in row, as in the save panel: the whole path is one truncating name and the button opens the folder view. */}
-        <div className="flex min-w-0 items-center gap-2">
-          <div
-            role="group"
-            aria-label={destinationAriaLabel}
-            className="min-w-0 flex-1"
-          >
-            {isFolderSelected ? (
-              <FolderName
-                name={[rootFolderLabel, ...selectedFolderPath].join(' / ')}
-                nameClassName={destinationClass}
-              />
-            ) : (
-              <span
-                className={mergeClasses('block truncate', destinationClass)}
-              >
-                {noFolderSelectedLabel}
-              </span>
-            )}
-          </div>
-          <GhostButton
+        {/* The whole row is one filled button, so the destination reads as a form field and is hard to miss. */}
+        <div role="group" aria-label={destinationAriaLabel}>
+          <button
             ref={changeFolderButtonRef}
-            size={ElementSize.Small}
-            label={isFolderSelected ? changeFolderLabel : chooseFolderLabel}
-            iconBefore={
-              <IconFolder
-                size={DIAL_ICON_SIZE.SM}
-                stroke={DIAL_KIT_ICON_STROKE}
-                aria-hidden
-              />
-            }
+            type="button"
+            className={mergeClasses(
+              'flex w-full min-w-0 items-center gap-2 rounded-lg px-3 py-2.5 text-start',
+              styles.destinationField,
+              isNoAccess && styles.destinationFieldInvalid,
+            )}
+            aria-describedby={folderActionHintId}
             disabled={isSubmitting}
             onClick={onChangeFolderClick}
-          />
+          >
+            <span className="min-w-0 flex-1">
+              {isFolderSelected ? (
+                <FolderName
+                  name={[rootFolderLabel, ...selectedFolderPath].join(' / ')}
+                  nameClassName={destinationClassName}
+                />
+              ) : (
+                <span className="flex min-w-0 items-center gap-2">
+                  <IconFolder
+                    className={mergeClasses(
+                      'shrink-0',
+                      styles.destinationPlaceholderIcon,
+                    )}
+                    size={DIAL_ICON_SIZE.SM}
+                    stroke={DIAL_KIT_ICON_STROKE}
+                    aria-hidden
+                  />
+                  <span className={mergeClasses('truncate', destinationClass)}>
+                    {noFolderSelectedLabel}
+                  </span>
+                </span>
+              )}
+            </span>
+            <IconChevronRight
+              className={mergeClasses(
+                'shrink-0 rtl:scale-x-[-1]',
+                styles.destinationChevron,
+              )}
+              size={DIAL_ICON_SIZE.SM}
+              stroke={DIAL_KIT_ICON_STROKE}
+              aria-hidden
+            />
+          </button>
+          <span id={folderActionHintId} hidden>
+            {isFolderSelected ? changeFolderLabel : chooseFolderLabel}
+          </span>
         </div>
         {derived.calloutKind === PublishCalloutKind.Info && !isDirectWrite && (
           <div className="my-4">
