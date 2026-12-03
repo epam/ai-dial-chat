@@ -19284,9 +19284,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Prompt name. Must not contain a forward slash.",
-            "example": "My Prompt",
-            "maxLength": 256
+            "description": "Prompt name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or ..",
+            "example": "My Prompt"
           },
           "description": {
             "type": "string",
@@ -19311,8 +19310,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "New display name. Must not contain a forward slash.",
-            "maxLength": 256
+            "description": "New display name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or .."
           },
           "description": {
             "type": "string",
@@ -19349,9 +19347,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Folder name. Must not contain a forward slash.",
-            "example": "AI",
-            "maxLength": 256
+            "description": "Folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or ..",
+            "example": "AI"
           },
           "parentId": {
             "type": "string",
@@ -19366,9 +19363,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "New folder name. Must not contain a forward slash.",
-            "example": "Machine Learning",
-            "maxLength": 256
+            "description": "New folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or ..",
+            "example": "Machine Learning"
           }
         },
         "required": ["name"]

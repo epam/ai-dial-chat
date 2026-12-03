@@ -173,6 +173,29 @@ describe('PromptController (integration)', () => {
       expect(service.getPrompt).not.toHaveBeenCalled();
     });
 
+    it('reads a prompt whose name is not Latin by its own id', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/prompts/item')
+        .query({ id: 'prompts/test-bucket/мой промт' })
+        .expect(200);
+
+      expect(service.getPrompt).toHaveBeenCalledWith(
+        TEST_USER.at,
+        'test-bucket',
+        'мой промт',
+        TEST_USER.bucket,
+      );
+    });
+
+    it('returns 400 for a traversal id without calling the service', async () => {
+      await request(app.getHttpServer())
+        .get('/api/v1/prompts/item')
+        .query({ id: 'prompts/test-bucket/..%2Fother' })
+        .expect(400);
+
+      expect(service.getPrompt).not.toHaveBeenCalled();
+    });
+
     it('returns 404 when getPrompt throws NotFoundException', async () => {
       service.getPrompt.mockRejectedValue(new NotFoundException());
       await request(app.getHttpServer())
@@ -338,6 +361,28 @@ describe('PromptController (integration)', () => {
         'test-bucket',
         'my-prompt',
       );
+    });
+
+    it('deletes a prompt whose name is not Latin and returns 204', async () => {
+      await request(app.getHttpServer())
+        .delete('/api/v1/prompts')
+        .query({ id: 'prompts/test-bucket/мой промт' })
+        .expect(204);
+
+      expect(service.deletePrompt).toHaveBeenCalledWith(
+        TEST_USER.at,
+        'test-bucket',
+        'мой промт',
+      );
+    });
+
+    it('returns 400 for a traversal id without calling the service', async () => {
+      await request(app.getHttpServer())
+        .delete('/api/v1/prompts')
+        .query({ id: 'prompts/test-bucket/../other' })
+        .expect(400);
+
+      expect(service.deletePrompt).not.toHaveBeenCalled();
     });
 
     it('returns 404 when the service throws NotFoundException', async () => {
@@ -516,6 +561,28 @@ describe('PromptController (integration)', () => {
         TEST_USER.bucket,
         'AI',
       );
+    });
+
+    it('deletes a folder whose path is not Latin and returns 204', async () => {
+      await request(app.getHttpServer())
+        .delete('/api/v1/prompts/folders')
+        .query({ path: 'Работа/мой промт' })
+        .expect(204);
+
+      expect(service.deleteFolder).toHaveBeenCalledWith(
+        TEST_USER.at,
+        TEST_USER.bucket,
+        'Работа/мой промт',
+      );
+    });
+
+    it('returns 400 for a traversal folder path without calling the service', async () => {
+      await request(app.getHttpServer())
+        .delete('/api/v1/prompts/folders')
+        .query({ path: 'AI/../other' })
+        .expect(400);
+
+      expect(service.deleteFolder).not.toHaveBeenCalled();
     });
 
     it('returns 404 when the service throws NotFoundException', async () => {

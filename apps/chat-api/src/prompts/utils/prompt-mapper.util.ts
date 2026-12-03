@@ -94,8 +94,9 @@ export const buildPromptId = (bucket: string, path: string): string =>
  * Splits a full prompt id (`prompts/{bucket}/{path}`) back into its bucket
  * and bucket-relative path, for the sub-services that still need them
  * separately. Returns `null` for anything that isn't a well-formed prompt
- * id — callers rely on DTO validation (`PROMPT_ID_PATTERN`) to have already
- * rejected malformed input before this runs.
+ * id — callers rely on DTO validation (`PROMPT_ID_PREFIX_PATTERN` and
+ * `@IsDialResourceId()`) to have already rejected malformed input before this
+ * runs.
  */
 export const parsePromptId = (
   id: string,
