@@ -66,6 +66,7 @@ import { SKILL_EDITOR_CLASS } from '../../constants/public-class-names';
 import { useSkillEditorRefinement } from '../../hooks/useSkillEditorRefinement';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
 import { useSkillEditorValues } from '../../hooks/useSkillEditorValues';
+import { useSkillFileTreeItems } from '../../hooks/useSkillFileTreeItems';
 import { useSkillFileTreeState } from '../../hooks/useSkillFileTreeState';
 import { useSkillFolderCreation } from '../../hooks/useSkillFolderCreation';
 import { useSkillMetadataFields } from '../../hooks/useSkillMetadataFields';
@@ -79,11 +80,7 @@ import { SKILL_MANIFEST_PATH } from '../../types/skill-editor-defaults';
 import { SkillFileNodeKind } from '../../types/skill-file-node-kind';
 import { SkillFileUploadMode } from '../../types/skill-file-upload-mode';
 import { SkillFilesPane } from '../../types/skill-files-pane';
-import {
-  buildDialFileTree,
-  listFolderEntries,
-  resolveAddTarget,
-} from '../../utils/file-tree';
+import { resolveAddTarget } from '../../utils/file-tree';
 import { renderIcon } from '../../utils/icon';
 import { SkillCreateFolderDialog } from '../SkillCreateFolderDialog/SkillCreateFolderDialog';
 import { SkillFileDropOverlay } from '../SkillFileDropOverlay/SkillFileDropOverlay';
@@ -267,70 +264,22 @@ export const SkillEditor: FC<SkillEditorProps> = ({
   });
   const { draftNode, draftPath, draftPane } = draftFolder;
 
-  /*
-   * The Files pane renders once per breakpoint, so the draft (and its inline
-   * rename field) lives only in the rendering the user started it from —
-   * two live rename fields would both save on the same outside click.
-   */
-  const treeItems: DialFile[] = useMemo(
-    () =>
-      buildDialFileTree([
-        {
-          path: SKILL_MANIFEST_PATH,
-          name: SKILL_MANIFEST_PATH,
-          kind: SkillFileNodeKind.File,
-        },
-        ...files,
-      ]),
-    [files],
-  );
-  const treeItemsWithDraft: DialFile[] = useMemo(
-    () =>
-      draftNode
-        ? buildDialFileTree([
-            {
-              path: SKILL_MANIFEST_PATH,
-              name: SKILL_MANIFEST_PATH,
-              kind: SkillFileNodeKind.File,
-            },
-            ...files,
-            draftNode,
-          ])
-        : treeItems,
-    [files, draftNode, treeItems],
-  );
-
-  const selectedNode = useMemo(
-    () => files.find((node) => node.path === selectedPath),
-    [files, selectedPath],
-  );
-
-  const selectedFolderEntries = useMemo(
-    () => listFolderEntries(files, selectedPath),
-    [files, selectedPath],
-  );
-  /* A folder is real when it has a node or any path below it; a stale path (its folder was removed) is neither. */
-  const isFolderSelected =
-    selectedNode?.kind === SkillFileNodeKind.Folder ||
-    selectedFolderEntries.length > 0;
-
-  const handleTreeItemClick = useCallback(
-    (item: DialFile) => {
-      if (item.path === draftPath) return;
-      handleSelectedPathChange(item.path);
-    },
-    [handleSelectedPathChange, draftPath],
-  );
-
-  const handleRemoveNode = useCallback(
-    (path: string) => {
-      fileActions.onRemoveNode(path);
-      if (selectedPath === path || selectedPath.startsWith(`${path}/`)) {
-        handleSelectedPathChange(SKILL_MANIFEST_PATH);
-      }
-    },
-    [fileActions, selectedPath, handleSelectedPathChange],
-  );
+  const {
+    treeItems,
+    treeItemsWithDraft,
+    selectedNode,
+    selectedFolderEntries,
+    isFolderSelected,
+    handleTreeItemClick,
+    handleRemoveNode,
+  } = useSkillFileTreeItems({
+    files,
+    selectedPath,
+    draftNode,
+    draftPath,
+    fileActions,
+    handleSelectedPathChange,
+  });
 
   const { onCreateFolder, extractArchive, pickFromFileSystem } = fileActions;
 
