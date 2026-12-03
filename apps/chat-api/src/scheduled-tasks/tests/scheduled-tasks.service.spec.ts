@@ -653,6 +653,108 @@ describe('ScheduledTasksService', () => {
     expect(sentBody.properties).not.toHaveProperty('url');
   });
 
+  describe('budget snapshot in extra_headers', () => {
+    const taskBody = {
+      displayName: 'Daily summary',
+      trigger: { date: '2026-07-24T09:00:00.000Z' },
+      model: 'gpt-4.1-mini-2025-04-14',
+      prompt: 'Summarize my inbox',
+    };
+    const makeService = () => {
+      fetchMock.mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              id: 'sched_123',
+              display_name: 'Daily summary',
+              trigger: taskBody.trigger,
+              properties: {
+                payload: {
+                  model: taskBody.model,
+                  messages: [{ role: 'user', content: taskBody.prompt }],
+                },
+              },
+            }),
+        }),
+      );
+      return createScheduledTasksService(
+        makeDialClient(fetchMock),
+        makeConfigService('scheduler-app') as never,
+        makeCacheManager() as never,
+        { resolveDeploymentItem: vi.fn() } as never,
+        makeSchedulerConsent() as never,
+      );
+    };
+    const sentCall = (method: string) => {
+      const call = fetchMock.mock.calls.find(
+        ([, init]) => (init as RequestInit).method === method,
+      ) as [string, RequestInit];
+      return {
+        body: JSON.parse(call[1].body as string),
+        headers: call[1].headers as Record<string, string>,
+      };
+    };
+
+    it('stores the pick on create and keeps the Scheduler call itself free of the header', async () => {
+      const service = makeService();
+
+      await service.createScheduledTask(
+        'user-1',
+        'token',
+        taskBody,
+        '',
+        'PRJ/team-a',
+      );
+
+      const { body, headers } = sentCall('POST');
+      expect(body.properties.extra_headers).toEqual({
+        'X-DIAL-BUDGET': 'PRJ/team-a',
+      });
+      expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
+    });
+
+    it('stores an empty object on create without a pick', async () => {
+      const service = makeService();
+
+      await service.createScheduledTask('user-1', 'token', taskBody);
+
+      expect(sentCall('POST').body.properties.extra_headers).toEqual({});
+    });
+
+    it('refreshes the snapshot on update', async () => {
+      const service = makeService();
+
+      await service.updateScheduledTask(
+        'user-1',
+        'token',
+        'sched_123',
+        taskBody,
+        '',
+        'PRJ/team-b',
+      );
+
+      const { body, headers } = sentCall('PUT');
+      expect(body.properties.extra_headers).toEqual({
+        'X-DIAL-BUDGET': 'PRJ/team-b',
+      });
+      expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
+    });
+
+    it('clears the snapshot on update without a pick', async () => {
+      const service = makeService();
+
+      await service.updateScheduledTask(
+        'user-1',
+        'token',
+        'sched_123',
+        taskBody,
+      );
+
+      expect(sentCall('PUT').body.properties.extra_headers).toEqual({});
+    });
+  });
+
   it('throws ServiceUnavailableException on create when SCHEDULER_SERVICE_ID is unset', async () => {
     const service = createScheduledTasksService(
       makeDialClient(fetchMock),

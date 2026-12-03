@@ -7,7 +7,7 @@ imports stay extensionless.
 
 ## 1. BFF: validate and forward `X-DIAL-BUDGET`
 
-- [ ] 1.1 Add the header helpers.
+- [x] 1.1 Add the header helpers.
   - `BUDGET_HEADER` and `assertValidOptionalBudget` in a new `apps/chat-api/src/common/utils/budget-header.ts`,
     modelled on `apps/chat-api/src/conversations/utils/lang-header.ts`: allowlist pattern, 256-character cap,
     `BadRequestException` for an invalid or repeated value.
@@ -16,7 +16,7 @@ imports stay extensionless.
   **Verification:** `npm run test:file -- apps/chat-api/src/common/utils/budget-header.spec.ts` (new) and
   `npm run test:file -- apps/chat-api/src/common/utils/header-value.spec.ts`. Cover valid values, `key:` ids,
   one element, three elements, `%`, space, over 256 characters, and an array value.
-- [ ] 1.2 Forward the value on completions.
+- [x] 1.2 Forward the value on completions.
   - Read it with `@Headers(BUDGET_HEADER)` in `conversations/conversation-generation.controller.ts` and
     `projects/conversations/project-conversations.controller.ts`.
   - Carry it through `StreamCompletionRequest`, `ChatCompletionsRequestContext` and `BackgroundStartParams`.
@@ -28,7 +28,7 @@ imports stay extensionless.
   `apps/chat-api/src/conversations/generation/background-generation.service.spec.ts` and
   `apps/chat-api/src/conversations/streaming/tests/conversation-streaming.service.spec.ts`. Each asserts the
   header is present with a pick and absent without one, and absent on attach and stop.
-- [ ] 1.3 Forward the value on the helper paths.
+- [x] 1.3 Forward the value on the helper paths.
   - `chat/chat.controller.ts` → `chat/chat.service.ts`;
   - `transcription/transcription.controller.ts` → its service;
   - `text-refinement/text-refinement.controller.ts` → its service;
@@ -40,13 +40,13 @@ imports stay extensionless.
   `apps/chat-api/src/text-refinement/tests/` and
   `apps/chat-api/src/conversations/naming/tests/conversation-naming.service.spec.ts`. The naming spec also
   asserts that the background rename carries no header.
-- [ ] 1.4 Forward the value on the MCP proxy calls of three handlers in `toolsets/mcp-app.controller.ts`:
+- [x] 1.4 Forward the value on the MCP proxy calls of three handlers in `toolsets/mcp-app.controller.ts`:
   `:toolsetName/mcp-app-tool-call`, `mcp-apps/tools` and `mcp-apps/tool-names`. They reach `postMcpProxy` in
   `toolsets/mcp-app.service.ts`. The MCP App resource read stays without it.
 
   **Verification:** `npm run test:file -- apps/chat-api/src/toolsets/tests/mcp-app.service.spec.ts` covers
   `initialize`, `tools/list` and `tools/call` with the header, and the resource read without it.
-- [ ] 1.5 Scheduled tasks.
+- [x] 1.5 Scheduled tasks.
   - Type `extra_headers` as `Record<string, string>` in `scheduled-tasks/scheduled-tasks.mapper.ts`.
   - Pass the value from the create and update handlers of `scheduled-tasks.controller.ts` through
     `scheduled-tasks.service.ts` into `toUpstreamSchedulePayload`.
@@ -55,7 +55,7 @@ imports stay extensionless.
   **Verification:** `apps/chat-api/src/scheduled-tasks/tests/scheduled-tasks.mapper.spec.ts` and
   `…/scheduled-tasks.service.spec.ts` assert `{}` without a pick, the snapshot with one, a refreshed snapshot on
   update, and 400 on a malformed header before any upstream call.
-- [ ] 1.6 Add supertest coverage. Assert that a malformed header gives 400 with no upstream call, and that a valid
+- [x] 1.6 Add supertest coverage. Assert that a malformed header gives 400 with no upstream call, and that a valid
   one reaches the mocked DIAL Core call:
   - in the existing `apps/chat-api/src/conversations/tests/completions.integration.spec.ts`,
     `…/project-completions.integration.spec.ts` and `apps/chat-api/src/chat/tests/chat.controller.integration.spec.ts`;
@@ -64,17 +64,17 @@ imports stay extensionless.
     domain's `tests/` folder.
 
   **Verification:** each listed integration spec passes.
-- [ ] 1.7 Declare `@ApiHeader({ name: 'X-DIAL-BUDGET', required: false })` on every listed handler. Then run
+- [x] 1.7 Declare `@ApiHeader({ name: 'X-DIAL-BUDGET', required: false })` on every listed handler. Then run
   `npm run openapi` and `npm run openapi:check`, build and lint `chat-api-client`, and commit the regenerated
   client.
 
   **Verification:** `openapi:check` reports no drift. `npm exec nx build chat-api-client` and
   `npm exec nx lint chat-api-client` pass.
-- [ ] 1.8 Document the inbound header, its validation and the forwarding routes in the "User budgets" section of
+- [x] 1.8 Document the inbound header, its validation and the forwarding routes in the "User budgets" section of
   `apps/chat-api/README.md`.
 
   **Verification:** `npm run validate:docs` passes.
-- [ ] 1.9 Run the slice checks: `npm exec nx test chat-api`, `npm exec nx lint chat-api` and
+- [x] 1.9 Run the slice checks: `npm exec nx test chat-api`, `npm exec nx lint chat-api` and
   `npm run verify:changed`.
 
 ## 2. Client state and transport

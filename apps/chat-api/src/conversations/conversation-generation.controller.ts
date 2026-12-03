@@ -10,6 +10,7 @@ import {
 import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import { ApiBudgetHeader, BUDGET_HEADER } from '../common/utils/budget-header';
 import { AttachGenerationDto } from './dto/attach-generation.dto';
 import { ConversationModelHiddenErrorDto } from './dto/conversation-model-hidden-error.dto';
 import { SendCompletionDto } from './dto/send-completion.dto';
@@ -61,6 +62,7 @@ export class ConversationGenerationController {
       example: 'en',
     },
   })
+  @ApiBudgetHeader()
   @ApiDialCoreErrors()
   @ApiResponse({ status: 200, description: 'SSE stream of completion chunks' })
   @ApiResponse({
@@ -88,6 +90,7 @@ export class ConversationGenerationController {
     @Body() dto: SendCompletionDto,
     @Headers(TIMEZONE_HEADER) timezoneHeader: string | string[] | undefined,
     @Headers(LANG_HEADER) langHeader: string | string[] | undefined,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<void> {
     return this.completionsResponder.streamCompletion(
       req,
@@ -95,6 +98,7 @@ export class ConversationGenerationController {
       dto,
       timezoneHeader,
       langHeader,
+      budgetHeader,
       dto.path,
       { isUnreadTracked: true },
     );

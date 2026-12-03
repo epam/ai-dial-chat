@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   Param,
   Post,
   Query,
@@ -15,6 +16,11 @@ import {
   ApiDialCoreErrors,
   DIAL_CORE_RATE_LIMITED_RESPONSE,
 } from '../common/dial/api-dial-core-errors.decorator';
+import {
+  ApiBudgetHeader,
+  assertValidOptionalBudget,
+  BUDGET_HEADER,
+} from '../common/utils/budget-header';
 import { GetToolsetDto } from './dto/get-toolset.dto';
 import {
   GetMcpAppResourceDto,
@@ -101,9 +107,14 @@ export class McpAppController {
       'given deployment (toolset or application) and returns only the ' +
       'tools that declare an MCP Apps UI resource (`_meta.ui.resourceUri`).',
   })
+  @ApiBudgetHeader()
   @ApiDialCoreErrors()
   @ApiResponse({ status: 200, type: ListMcpAppToolsResponseDto })
-  @ApiResponse({ status: 400, description: 'Invalid deploymentId or kind' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid deploymentId or kind, or invalid X-DIAL-BUDGET header',
+  })
   @ApiResponse({
     status: 401,
     description: 'Not authenticated — valid session cookie required',
@@ -118,10 +129,17 @@ export class McpAppController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @Query() query: ListMcpAppToolsQueryDto,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<ListMcpAppToolsResponseDto> {
     const { at } = req.user as SessionUser;
+    const budget = assertValidOptionalBudget(budgetHeader);
     const tools = await withRetryAfter(res, () =>
-      this.mcpAppService.listAppTools(query.deploymentId, query.kind, at),
+      this.mcpAppService.listAppTools(
+        query.deploymentId,
+        query.kind,
+        at,
+        budget,
+      ),
     );
     return { tools };
   }
@@ -140,9 +158,14 @@ export class McpAppController {
       "name, unfiltered — used to populate the toolset editor's " +
       '"Allowed tools" picker.',
   })
+  @ApiBudgetHeader()
   @ApiDialCoreErrors()
   @ApiResponse({ status: 200, type: ListMcpToolNamesResponseDto })
-  @ApiResponse({ status: 400, description: 'Invalid deploymentId or kind' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Invalid deploymentId or kind, or invalid X-DIAL-BUDGET header',
+  })
   @ApiResponse({
     status: 401,
     description: 'Not authenticated — valid session cookie required',
@@ -157,10 +180,17 @@ export class McpAppController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
     @Query() query: ListMcpAppToolsQueryDto,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<ListMcpToolNamesResponseDto> {
     const { at } = req.user as SessionUser;
+    const budget = assertValidOptionalBudget(budgetHeader);
     const toolNames = await withRetryAfter(res, () =>
-      this.mcpAppService.listToolNames(query.deploymentId, query.kind, at),
+      this.mcpAppService.listToolNames(
+        query.deploymentId,
+        query.kind,
+        at,
+        budget,
+      ),
     );
     return { toolNames };
   }
@@ -175,12 +205,16 @@ export class McpAppController {
       "Core's existing generic MCP proxy for this toolset. Not cached — " +
       'every call is a live, potentially side-effecting tool invocation.',
   })
+  @ApiBudgetHeader()
   @ApiDialCoreErrors()
   @ApiResponse({
     status: 200,
     type: McpAppToolCallResponseDto,
   })
-  @ApiResponse({ status: 400, description: 'Malformed body' })
+  @ApiResponse({
+    status: 400,
+    description: 'Malformed body or invalid X-DIAL-BUDGET header',
+  })
   @ApiResponse({
     status: 401,
     description: 'Not authenticated — valid session cookie required',
@@ -201,8 +235,10 @@ export class McpAppController {
     @Res({ passthrough: true }) res: Response,
     @Param() params: GetToolsetDto,
     @Body() body: McpAppToolCallRequestDto,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<McpAppToolCallResponseDto> {
     const { at } = req.user as SessionUser;
+    const budget = assertValidOptionalBudget(budgetHeader);
     const result = await withRetryAfter(res, () =>
       this.mcpAppService.callTool(
         params.toolsetName,
@@ -210,6 +246,7 @@ export class McpAppController {
         body.arguments,
         body.kind,
         at,
+        budget,
       ),
     );
     return { result };

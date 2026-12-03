@@ -223,6 +223,7 @@ export class ProjectConversationsService {
     name: string,
     accessToken: string,
     sessionBucket: string,
+    budget?: string,
   ): Promise<string> {
     await this.accessService.assertCanWrite(
       project,
@@ -233,6 +234,7 @@ export class ProjectConversationsService {
       buildProjectConversationLocator(project, name),
       accessToken,
       sessionBucket,
+      budget,
     );
   }
 

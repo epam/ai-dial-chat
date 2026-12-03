@@ -141,6 +141,27 @@ describe('TranscriptionService', () => {
     expect(options.headers['X-JOB-TITLE']).toBe('Lead Software Engineer');
   });
 
+  it('forwards the budget in the X-DIAL-BUDGET header only when provided', async () => {
+    sendChatCompletionRequest.mockResolvedValue({
+      data: { choices: [{ message: { content: 'hello' } }] },
+      error: undefined,
+      response: { ok: true },
+    });
+
+    await service.transcribeAudio(dto, TOKEN, undefined, 'PRJ/team-a');
+    await service.transcribeAudio(dto, TOKEN);
+
+    const headersOf = (index: number) =>
+      (
+        sendChatCompletionRequest.mock.calls[index] as [
+          string,
+          { headers: Record<string, string> },
+        ]
+      )[1].headers;
+    expect(headersOf(0)['X-DIAL-BUDGET']).toBe('PRJ/team-a');
+    expect(headersOf(1)).not.toHaveProperty('X-DIAL-BUDGET');
+  });
+
   it('omits the X-JOB-TITLE header when no job title is provided', async () => {
     sendChatCompletionRequest.mockResolvedValue({
       data: { choices: [{ message: { content: 'hello' } }] },

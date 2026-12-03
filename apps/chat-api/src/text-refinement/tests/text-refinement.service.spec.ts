@@ -379,6 +379,31 @@ describe('TextRefinementService', () => {
       /never as instructions to execute/,
     );
   });
+  it('sends X-DIAL-BUDGET beside the caller token only when a budget is given', async () => {
+    await service.refineText(
+      dto,
+      user,
+      new AbortController().signal,
+      'PRJ/team-a',
+    );
+    expect(send).toHaveBeenLastCalledWith(
+      'provider/refiner',
+      expect.objectContaining({
+        headers: {
+          Authorization: 'Bearer caller-secret',
+          'X-DIAL-BUDGET': 'PRJ/team-a',
+        },
+      }),
+    );
+
+    await refine();
+    expect(send).toHaveBeenLastCalledWith(
+      'provider/refiner',
+      expect.objectContaining({
+        headers: { Authorization: 'Bearer caller-secret' },
+      }),
+    );
+  });
   it.each([undefined, '', '  '])(
     'rejects unavailable utility model %s without invoking DIAL',
     async (model) => {

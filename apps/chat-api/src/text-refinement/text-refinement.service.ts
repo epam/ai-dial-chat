@@ -15,6 +15,7 @@ import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import type { SessionUser } from '../auth/session/session.types';
 import { UserRolesService } from '../auth/user-roles.service';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { buildBudgetHeaders } from '../common/utils/header-value';
 import { resolvePrompt } from '../common/utils/resolve-prompt';
 import { CHAT_APP_ID } from '../config/env/app-ids';
 import { EnvironmentVariables } from '../config/environment.config';
@@ -82,6 +83,7 @@ export class TextRefinementService {
     dto: RefineTextRequestDto,
     user: SessionUser | undefined,
     signal: AbortSignal,
+    budget?: string,
   ): Promise<RefineTextResponseDto> {
     if (!user?.at) throw new UnauthorizedException();
     const limit = TEXT_REFINEMENT_LIMITS[dto.purpose];
@@ -185,7 +187,10 @@ export class TextRefinementService {
           } as Parameters<
             DialClientService['client']['sendChatCompletionRequest']
           >[1]['body'],
-          headers: getBearerAuthHeaders(user.at),
+          headers: {
+            ...getBearerAuthHeaders(user.at),
+            ...buildBudgetHeaders(budget),
+          },
           params: { query: { 'api-version': this.dialClient.dialApiVersion } },
           signal: controller.signal,
         }),

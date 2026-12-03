@@ -3,6 +3,7 @@ import { extractDialErrorMessage } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
+  buildBudgetHeaders,
   buildConversationIdHeaders,
   buildJobTitleHeaders,
 } from '../../common/utils/header-value';
@@ -41,6 +42,8 @@ export type ChatCompletionsRequestContext = {
   timezone?: string;
   lang?: string;
   jobTitle?: string;
+  /** The `budget` of the package picked by the user, sent as `X-DIAL-BUDGET`. */
+  budget?: string;
 };
 
 /*
@@ -55,6 +58,7 @@ const buildRequestContextHeaders = (
     : {}),
   ...(context.timezone ? { 'X-Timezone': context.timezone } : {}),
   ...(context.lang ? { 'X-Lang': context.lang } : {}),
+  ...buildBudgetHeaders(context.budget),
 });
 
 /*

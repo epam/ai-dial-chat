@@ -125,6 +125,7 @@ export class ConversationService {
     conversationPath: string,
     token: string,
     bucket: string,
+    budget?: string,
   ): Promise<string> {
     const qualifiedPath = qualifySessionConversationPath(
       conversationPath,
@@ -134,6 +135,7 @@ export class ConversationService {
       qualifiedPath,
       token,
       bucket,
+      budget,
     );
   }
 

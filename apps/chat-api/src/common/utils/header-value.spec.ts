@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { BUDGET_HEADER } from './budget-header';
 import {
   CONVERSATION_ID_HEADER,
+  buildBudgetHeaders,
   buildConversationIdHeaders,
   buildProjectIdHeaders,
   encodeHeaderValue,
@@ -93,6 +95,20 @@ describe('buildConversationIdHeaders', () => {
     expect(buildConversationIdHeaders('bucket/gpt-4o__Привет__uuid')).toEqual({
       [CONVERSATION_ID_HEADER]:
         'bucket/gpt-4o__%D0%9F%D1%80%D0%B8%D0%B2%D0%B5%D1%82__uuid',
+    });
+  });
+});
+
+describe('buildBudgetHeaders', () => {
+  it('returns an empty object without a budget', () => {
+    expect(buildBudgetHeaders()).toEqual({});
+    expect(buildBudgetHeaders(undefined)).toEqual({});
+    expect(buildBudgetHeaders('')).toEqual({});
+  });
+
+  it('sends the value unchanged', () => {
+    expect(buildBudgetHeaders('IMF/key:imf-app')).toEqual({
+      [BUDGET_HEADER]: 'IMF/key:imf-app',
     });
   });
 });

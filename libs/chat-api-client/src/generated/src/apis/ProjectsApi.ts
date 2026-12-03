@@ -80,6 +80,7 @@ export interface DownloadProjectFileRequest {
 export interface GenerateProjectConversationTitleRequest {
   id: string;
   conversationName: string;
+  xDIALBUDGET?: string;
 }
 
 export interface GetProjectRequest {
@@ -129,6 +130,7 @@ export interface StopProjectCompletionRequest {
 export interface StreamProjectCompletionRequest {
   id: string;
   sendCompletionDto: SendCompletionDto;
+  xDIALBUDGET?: string;
 }
 
 export interface UpdateProjectRequest {
@@ -763,6 +765,12 @@ export class ProjectsApi extends runtime.BaseAPI {
     const queryParameters: runtime.HTTPQuery = {};
 
     const headerParameters: runtime.HTTPHeaders = {};
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
 
     if (this.configuration && this.configuration.accessToken) {
       const token = this.configuration.accessToken;
@@ -1520,6 +1528,12 @@ export class ProjectsApi extends runtime.BaseAPI {
     const headerParameters: runtime.HTTPHeaders = {};
 
     headerParameters['Content-Type'] = 'application/json';
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
 
     if (this.configuration && this.configuration.accessToken) {
       const token = this.configuration.accessToken;

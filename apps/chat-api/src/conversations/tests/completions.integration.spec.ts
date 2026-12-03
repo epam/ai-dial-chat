@@ -243,6 +243,47 @@ describe('POST /conversations/completions (integration)', () => {
     expect(mockService.streamCompletion).not.toHaveBeenCalled();
   });
 
+  it('passes a valid budget header to the completion service', async () => {
+    await request(app.getHttpServer())
+      .post('/conversations/completions')
+      .set('X-DIAL-BUDGET', 'IMF/key:imf-app')
+      .send(VALID_COMPLETION_BODY)
+      .expect(200);
+
+    expect(mockService.streamCompletion).toHaveBeenCalledOnce();
+    expect(mockService.streamCompletion.mock.calls[0][0].budget).toBe(
+      'IMF/key:imf-app',
+    );
+  });
+
+  it('passes no budget when the header is absent', async () => {
+    await request(app.getHttpServer())
+      .post('/conversations/completions')
+      .send(VALID_COMPLETION_BODY)
+      .expect(200);
+
+    expect(
+      mockService.streamCompletion.mock.calls[0][0].budget,
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ['one element', 'TKT-1'],
+    ['three elements', 'a/b/c'],
+    ['a percent sign', 'PRJ/team%20a'],
+    ['a space', 'PRJ/team a'],
+    ['oversized', `PRJ/${'a'.repeat(253)}`],
+    ['repeated', 'PRJ/a, PRJ/b'],
+  ])('returns 400 for a %s budget header', async (_case, budget) => {
+    await request(app.getHttpServer())
+      .post('/conversations/completions')
+      .set('X-DIAL-BUDGET', budget)
+      .send(VALID_COMPLETION_BODY)
+      .expect(400);
+
+    expect(mockService.streamCompletion).not.toHaveBeenCalled();
+  });
+
   it('returns 409 when ConversationService throws ConflictException (duplicate active generation)', async () => {
     mockService.streamCompletion.mockImplementation(() => {
       throw new ConflictException('Another generation is already active');
@@ -519,6 +560,7 @@ describe('POST /conversations/completions (integration)', () => {
       VALID_COMPLETION_BODY as unknown as SendCompletionDto,
       undefined,
       undefined,
+      undefined,
     );
 
     expect(reachedNaturalEnd).toBe(true);
@@ -593,6 +635,7 @@ describe('POST /conversations/completions — backpressure-driven detachment (di
       TEST_REQUEST,
       res,
       VALID_COMPLETION_BODY as unknown as SendCompletionDto,
+      undefined,
       undefined,
       undefined,
     );

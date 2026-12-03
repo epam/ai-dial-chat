@@ -2976,6 +2976,18 @@
               "type": "string",
               "enum": ["toolset", "application"]
             }
+          },
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
           }
         ],
         "responses": {
@@ -2990,7 +3002,7 @@
             }
           },
           "400": {
-            "description": "Invalid deploymentId or kind"
+            "description": "Invalid deploymentId or kind, or invalid X-DIAL-BUDGET header"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"
@@ -3057,6 +3069,18 @@
               "type": "string",
               "enum": ["toolset", "application"]
             }
+          },
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
           }
         ],
         "responses": {
@@ -3071,7 +3095,7 @@
             }
           },
           "400": {
-            "description": "Invalid deploymentId or kind"
+            "description": "Invalid deploymentId or kind, or invalid X-DIAL-BUDGET header"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"
@@ -3127,6 +3151,18 @@
               "example": "my-toolset",
               "type": "string"
             }
+          },
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
           }
         ],
         "requestBody": {
@@ -3151,7 +3187,7 @@
             }
           },
           "400": {
-            "description": "Malformed body"
+            "description": "Malformed body or invalid X-DIAL-BUDGET header"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"
@@ -3196,7 +3232,20 @@
     "/api/v1/chat/completions": {
       "post": {
         "operationId": "sendCompletion",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3219,7 +3268,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body"
+            "description": "Invalid request body or X-DIAL-BUDGET header"
           },
           "401": {
             "description": "Not authenticated, or DIAL Core rejected the session token"
@@ -4553,6 +4602,18 @@
         "operationId": "streamCompletion",
         "parameters": [
           {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
+          },
+          {
             "name": "X-Lang",
             "in": "header",
             "description": "Current UI language forwarded to DIAL Core for language-sensitive tools and agents.",
@@ -4812,6 +4873,18 @@
             "schema": {
               "example": "gpt-4o__My Conversation__UUID",
               "type": "string"
+            }
+          },
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
             }
           }
         ],
@@ -7075,7 +7148,20 @@
     "/api/v1/transcription": {
       "post": {
         "operationId": "transcribeAudio",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -7102,7 +7188,7 @@
             }
           },
           "400": {
-            "description": "Invalid request body"
+            "description": "Invalid request body or X-DIAL-BUDGET header"
           },
           "401": {
             "description": "Not authenticated, or DIAL Core rejected the session token"
@@ -9998,7 +10084,20 @@
       "post": {
         "description": "Creates a DIAL Scheduler schedule that runs a chat completion on the given model and prompt or skill, using the OAuth external-service id configured via SCHEDULER_SERVICE_ID. Invalidates the scheduled tasks list cache on success.",
         "operationId": "createScheduledTask",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -10021,7 +10120,7 @@
             }
           },
           "400": {
-            "description": "Validation error — missing or invalid fields",
+            "description": "Validation error — missing or invalid fields, or invalid X-DIAL-BUDGET header",
             "content": {
               "application/json": {
                 "schema": {
@@ -10229,6 +10328,18 @@
               "example": "sched_123",
               "type": "string"
             }
+          },
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
           }
         ],
         "requestBody": {
@@ -10253,7 +10364,7 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid scheduleId or body fields",
+            "description": "Validation error — invalid scheduleId, body fields or X-DIAL-BUDGET header",
             "content": {
               "application/json": {
                 "schema": {
@@ -12025,6 +12136,18 @@
               "example": "projects%2Fa1b2c3%2Fmarketing%2Fq4-launch",
               "type": "string"
             }
+          },
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
           }
         ],
         "requestBody": {
@@ -12510,6 +12633,18 @@
               "example": "gpt-4o__Weekly%20support%20health%20summary__7c1d",
               "type": "string"
             }
+          },
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
           }
         ],
         "responses": {
@@ -12772,7 +12907,20 @@
       "post": {
         "description": "Rewrite one field using a server-owned prompt and the caller credentials. Does not save or cache drafts. Scheduled-task purposes require scheduled-task access.",
         "operationId": "refineText",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -12795,7 +12943,7 @@
             }
           },
           "400": {
-            "description": "Invalid purpose, text, length or unknown body fields"
+            "description": "Invalid purpose, text, length, unknown body fields or X-DIAL-BUDGET header"
           },
           "401": {
             "description": "Not authenticated"

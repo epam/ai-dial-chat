@@ -109,6 +109,7 @@ export class ScheduledTasksService {
     accessToken: string,
     body: CreateScheduledTaskBodyDto,
     bucket = '',
+    budget?: string,
   ): Promise<ScheduledTaskDto> {
     await this.preconditions.assertSchedulerConsent(accessToken);
     await this.preconditions.validateConfiguration(body, accessToken, bucket);
@@ -116,6 +117,7 @@ export class ScheduledTasksService {
       body,
       this.dialClient.dialApiVersion,
       this.upstream.getSchedulerServiceId(),
+      budget,
     );
 
     const result = await this.upstream.request(
@@ -185,6 +187,7 @@ export class ScheduledTasksService {
     scheduleId: string,
     body: UpdateScheduledTaskBodyDto,
     bucket = '',
+    budget?: string,
   ): Promise<ScheduledTaskDto> {
     const serviceId = this.upstream.getSchedulerServiceId();
     await this.preconditions.assertSchedulerConsent(accessToken);
@@ -203,6 +206,7 @@ export class ScheduledTasksService {
       effectiveBody,
       this.dialClient.dialApiVersion,
       serviceId,
+      budget,
     );
 
     const result = await this.upstream.request(

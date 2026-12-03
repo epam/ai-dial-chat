@@ -128,6 +128,28 @@ describe('toUpstreamSchedulePayload', () => {
     expect(upstream.properties).not.toHaveProperty('url');
   });
 
+  it('stores the picked budget in extra_headers, and an empty object without one', () => {
+    const body: CreateScheduledTaskBodyDto = {
+      displayName: 'Daily summary',
+      trigger: { date: '2026-07-24T09:00:00.000Z' },
+      model: 'gpt-4.1-mini-2025-04-14',
+      prompt: 'Summarize my inbox',
+    };
+
+    expect(
+      toUpstreamSchedulePayload(
+        body,
+        DIAL_API_VERSION,
+        SCHEDULER_SERVICE_ID,
+        'PRJ/team-a',
+      ).properties.extra_headers,
+    ).toEqual({ 'X-DIAL-BUDGET': 'PRJ/team-a' });
+    expect(
+      toUpstreamSchedulePayload(body, DIAL_API_VERSION, SCHEDULER_SERVICE_ID)
+        .properties.extra_headers,
+    ).toEqual({});
+  });
+
   it('builds the fixed body for a cron trigger', () => {
     const body: CreateScheduledTaskBodyDto = {
       displayName: 'Hourly check',

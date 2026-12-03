@@ -35,6 +35,7 @@ import type {
 export interface CallToolsetMcpAppToolRequest {
   toolsetName: string;
   mcpAppToolCallRequestDto: McpAppToolCallRequestDto;
+  xDIALBUDGET?: string;
 }
 
 export interface CreateToolsetRequest {
@@ -57,11 +58,13 @@ export interface GetToolsetMcpAppResourceRequest {
 export interface ListMcpAppToolsRequest {
   deploymentId: string;
   kind: ListMcpAppToolsKindEnum;
+  xDIALBUDGET?: string;
 }
 
 export interface ListMcpToolNamesRequest {
   deploymentId: string;
   kind: ListMcpToolNamesKindEnum;
+  xDIALBUDGET?: string;
 }
 
 export interface ListToolsetFoldersRequest {
@@ -119,6 +122,12 @@ export class ToolsetsApi extends runtime.BaseAPI {
     const headerParameters: runtime.HTTPHeaders = {};
 
     headerParameters['Content-Type'] = 'application/json';
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
 
     if (this.configuration && this.configuration.accessToken) {
       const token = this.configuration.accessToken;
@@ -445,6 +454,12 @@ export class ToolsetsApi extends runtime.BaseAPI {
 
     const headerParameters: runtime.HTTPHeaders = {};
 
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
+
     if (this.configuration && this.configuration.accessToken) {
       const token = this.configuration.accessToken;
       const tokenString = await token('bearer', []);
@@ -517,6 +532,12 @@ export class ToolsetsApi extends runtime.BaseAPI {
     }
 
     const headerParameters: runtime.HTTPHeaders = {};
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
 
     if (this.configuration && this.configuration.accessToken) {
       const token = this.configuration.accessToken;

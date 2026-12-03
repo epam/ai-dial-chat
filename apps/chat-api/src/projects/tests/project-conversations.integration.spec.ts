@@ -210,6 +210,7 @@ describe('ProjectConversationsController (integration)', () => {
       'projects/z9y8x7/research/conversations/gpt-4o__Hi__1',
       USER.at,
       USER.bucket,
+      undefined,
     );
   });
 
@@ -255,6 +256,42 @@ describe('ProjectConversationsController (integration)', () => {
       .streamCompletion.mock.calls[0][0] as StreamCompletionRequest;
     expect(conversationPath).toBe('projects/z9y8x7/research/conversations/x');
     expect(token).toBe(USER.at);
+  });
+
+  it('forwards a valid X-DIAL-BUDGET to the project completion and rejects a malformed one', async () => {
+    const built = await buildApp();
+    app = built.app;
+    built.conversationService.streamCompletion.mockImplementation(
+      async function* (..._args: unknown[]) {
+        const { onReadyToStream: onReady } =
+          _args[0] as StreamCompletionRequest;
+        onReady();
+        yield 'data: {}\n\n';
+      },
+    );
+    const send = (budget: string) =>
+      request(built.app.getHttpServer())
+        .post(`/api/v1/projects/${OWN}/conversations/completions`)
+        .set('X-DIAL-BUDGET', budget)
+        .send({
+          path: 'a1b2c3/q4/conversations/x',
+          generationId: GENERATION_ID,
+          model: 'gpt-4o',
+          mode: 'append',
+          message: 'Hi',
+        });
+
+    await send('PRJ/team-a').expect(200);
+    expect(
+      (
+        built.conversationService.streamCompletion.mock
+          .calls[0][0] as StreamCompletionRequest
+      ).budget,
+    ).toBe('PRJ/team-a');
+
+    built.conversationService.streamCompletion.mockClear();
+    await send('a/b/c').expect(400);
+    expect(built.conversationService.streamCompletion).not.toHaveBeenCalled();
   });
 
   it('refuses a write to an organization project without asking DIAL Core', async () => {

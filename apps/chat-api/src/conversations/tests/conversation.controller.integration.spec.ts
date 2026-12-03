@@ -933,7 +933,30 @@ describe('ConversationController (integration)', () => {
         'gpt-4o__Old Title__uuid',
         TEST_USER.at,
         TEST_USER.bucket,
+        undefined,
       );
+    });
+
+    it('forwards a valid X-DIAL-BUDGET header and rejects a malformed one', async () => {
+      service.generateTitle.mockResolvedValue('Docker networking basics');
+
+      await request(app.getHttpServer())
+        .post('/conversations/generate-title?path=gpt-4o__Old+Title__uuid')
+        .set('X-DIAL-BUDGET', 'PRJ/team-a')
+        .expect(200);
+      expect(service.generateTitle).toHaveBeenCalledWith(
+        'gpt-4o__Old Title__uuid',
+        TEST_USER.at,
+        TEST_USER.bucket,
+        'PRJ/team-a',
+      );
+
+      service.generateTitle.mockClear();
+      await request(app.getHttpServer())
+        .post('/conversations/generate-title?path=gpt-4o__Old+Title__uuid')
+        .set('X-DIAL-BUDGET', 'a/b/c')
+        .expect(400);
+      expect(service.generateTitle).not.toHaveBeenCalled();
     });
 
     it('returns 400 when path query param is missing', async () => {
