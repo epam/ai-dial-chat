@@ -28,7 +28,7 @@ The response carries these fields, all forwarded from DIAL Core:
 - `defaultBudget`: the `budget` of the caller's default; DIAL Core sends an explicit `null` when none is held in any returned budget, and the BFF forwards the `null` (consumers test `== null`, not `=== undefined`)
 - `budgets[]`: one entry per budget instance the caller holds, ordered by DIAL Core (cost object, then priority, then id). Each entry has `budget` (the exact `X-DIAL-BUDGET` value, `<costObject>/<id>`), `costObject`, `displayName`, `default`, `packages`, `per`, and either `windows` or `slices` (never both), plus `caps[]`
 - `caps[]` entries have `cap`, `displayName`, `attached` (the cap hangs on the budget of the entry rather than on the cost object), `packages`, `per`, and `windows` or `slices`
-- `windows` is `{ day, month }`; a `slices[]` entry is `{ slice, windows }`; each window is `{ total, used, resetsAt? }` typed as `LimitStatsDto`. A `total` at or above `2^53` (`9007199254740992`) is the unlimited sentinel (DIAL Core's `Long.MAX_VALUE`) and SHALL be documented as such in the DTO descriptions
+- `windows` is `{ day, month }`; a `slices[]` entry is `{ slice, windows }`; each window is `{ total, used, resetsAt? }` typed as `UserBudgetWindowStatsDto`, whose `resetsAt` is an ISO-8601 instant with the offset of DIAL Core's rate-limit schedule time zone, forwarded unchanged. A `total` at or above `2^53` (`9007199254740992`) is the unlimited sentinel (DIAL Core's `Long.MAX_VALUE`) and SHALL be documented as such in the DTO descriptions
 
 **Example response (200)** for a user who holds two budgets in cost object `ORG`, one of them per model:
 
@@ -165,10 +165,15 @@ The routes SHALL NOT be gated behind `ENABLED_FEATURES` or `ENABLED_FEATURES_ROL
 - **WHEN** `npm run openapi` has run
 - **THEN** the generated client has `getUserBudgets()` returning `UserBudgetsResponseDto` and `putUserDefaultBudget(...)` returning `DefaultBudgetResponseDto`, and `npm run openapi:check` reports no drift
 
-#### Scenario: Window type is shared
+#### Scenario: Window type is its own
 
 - **WHEN** a consumer reads a budget window
-- **THEN** it is typed as the existing `LimitStatsDto` with `total`, `used` and optional `resetsAt`
+- **THEN** it is typed as `UserBudgetWindowStatsDto` with `total`, `used` and optional `resetsAt`, not as the shared `LimitStatsDto`, because DIAL Core anchors budget windows to its configured rate-limit schedule time zone and sends `resetsAt` with that zone's offset (`Z` for the default UTC schedule), so the UTC-boundary wording of `LimitStatsDto.resetsAt` does not hold for it
+
+#### Scenario: Reserved word `default` keeps its name in the generated client
+
+- **WHEN** the client is generated
+- **THEN** `UserBudgetDto` exposes `default`, matching the JSON key, and no `_default` property exists
 
 #### Scenario: Libraries stay isolated
 

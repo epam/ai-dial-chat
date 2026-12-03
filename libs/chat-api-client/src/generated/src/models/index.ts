@@ -11930,7 +11930,7 @@ export interface UserBudgetDto {
    * @type {boolean}
    * @memberof UserBudgetDto
    */
-  _default: boolean;
+  default: boolean;
   /**
    * Deployments or groups the budget applies to.
    * @type {Array<string>}
@@ -11984,21 +11984,46 @@ export interface UserBudgetSliceDto {
 /**
  *
  * @export
+ * @interface UserBudgetWindowStatsDto
+ */
+export interface UserBudgetWindowStatsDto {
+  /**
+   *
+   * @type {number}
+   * @memberof UserBudgetWindowStatsDto
+   */
+  total: number;
+  /**
+   *
+   * @type {number}
+   * @memberof UserBudgetWindowStatsDto
+   */
+  used: number;
+  /**
+   * Optional ISO-8601 instant, forwarded as DIAL Core sends it, at which this window ends and a fresh one begins. The offset is that of the rate-limit schedule time zone configured in DIAL Core: `Z` when the schedule is UTC (the default), otherwise the zone offset, for example `2026-12-04T00:00:00+01:00`. The window boundary follows that zone and its reset time, so it is not necessarily UTC midnight. DIAL Core may omit the field. The BFF never parses, reformats, converts, drops or synthesizes it.
+   * @type {string}
+   * @memberof UserBudgetWindowStatsDto
+   */
+  resetsAt?: string;
+}
+/**
+ *
+ * @export
  * @interface UserBudgetWindowsDto
  */
 export interface UserBudgetWindowsDto {
   /**
    * Spend in the current day of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's "unlimited" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.
-   * @type {LimitStatsDto}
+   * @type {UserBudgetWindowStatsDto}
    * @memberof UserBudgetWindowsDto
    */
-  day: LimitStatsDto;
+  day: UserBudgetWindowStatsDto;
   /**
    * Spend in the current month of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's "unlimited" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.
-   * @type {LimitStatsDto}
+   * @type {UserBudgetWindowStatsDto}
    * @memberof UserBudgetWindowsDto
    */
-  month: LimitStatsDto;
+  month: UserBudgetWindowStatsDto;
 }
 /**
  *

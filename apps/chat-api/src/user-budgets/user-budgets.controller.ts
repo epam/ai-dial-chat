@@ -49,7 +49,7 @@ export class UserBudgetsController {
       "DIAL Core charges the default when a call names no budget and the default lies in the call's " +
       'cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its ' +
       "message is passed through. Proxies PUT /v1/user/budgets/default using the caller's session " +
-      'access token. Returns `{}` when the default is cleared.',
+      'access token. Returns `{ "budget": null }` when the default is cleared.',
   })
   @ApiBody({ type: UpdateDefaultBudgetRequestDto })
   @ApiDialCoreErrors()

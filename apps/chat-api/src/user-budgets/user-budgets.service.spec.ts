@@ -78,6 +78,22 @@ describe('UserBudgetsService', () => {
       expect(result.defaultBudget).toBeNull();
     });
 
+    it('forwards a resetsAt carrying a non-UTC offset unchanged', async () => {
+      const body = JSON.parse(
+        JSON.stringify(CORE_BODY).replace(
+          '2026-12-03T00:00:00Z',
+          '2026-12-03T00:00:00+01:00',
+        ),
+      );
+      sdkClient.getUserBudgets.mockResolvedValue(okResponse(body));
+
+      const result = await service.getUserBudgets(TOKEN);
+
+      expect(result.budgets[0].windows?.day.resetsAt).toBe(
+        '2026-12-03T00:00:00+01:00',
+      );
+    });
+
     it('sends the session token as the bearer', async () => {
       sdkClient.getUserBudgets.mockResolvedValue(okResponse(CORE_BODY));
 

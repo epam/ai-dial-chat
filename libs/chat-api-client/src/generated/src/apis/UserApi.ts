@@ -338,7 +338,7 @@ export class UserApi extends runtime.BaseAPI {
   }
 
   /**
-   * Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call\'s cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller\'s session access token. Returns `{}` when the default is cleared.
+   * Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call\'s cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller\'s session access token. Returns `{ \"budget\": null }` when the default is cleared.
    * Set or clear the signed-in user\'s default budget
    */
   async putUserDefaultBudgetRaw(
@@ -384,7 +384,7 @@ export class UserApi extends runtime.BaseAPI {
   }
 
   /**
-   * Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call\'s cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller\'s session access token. Returns `{}` when the default is cleared.
+   * Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call\'s cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller\'s session access token. Returns `{ \"budget\": null }` when the default is cleared.
    * Set or clear the signed-in user\'s default budget
    */
   async putUserDefaultBudget(
