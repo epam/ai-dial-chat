@@ -4,9 +4,9 @@ context: |
   # AI DIAL Chat
 
   ## Tech Stack
-  - Monorepo: Nx 23
+  - Monorepo: Nx 24.1
   - Frontend: React 19, Vite 8 (apps/chat, port 4207)
-  - Backend: NestJS 11 (apps/chat-api, port 5000)
+  - Backend: NestJS 12 (apps/chat-api, port 5000)
   - Language: TypeScript 6.0 (strict mode, noUnusedLocals, noUnusedParameters)
   - Frontend module resolution: Vite-built apps and libs use `module: esnext` with
     `moduleResolution: bundler`; relative TypeScript source imports omit `.js`/`.ts` extensions

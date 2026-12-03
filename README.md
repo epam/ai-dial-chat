@@ -284,9 +284,9 @@ ai-dial-chat/
 
 **Backend**
 
-- NestJS 11.0
+- NestJS 12.6
 - TypeScript 6.0
-- Swagger/OpenAPI 11.4
+- Swagger/OpenAPI 12.1
 - Express 5.2
 - Webpack 5
 

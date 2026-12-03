@@ -93,6 +93,20 @@ describe('http-metrics', () => {
       );
     });
 
+    it("maps NestJS 12's prefix not-found route to the bounded literal", () => {
+      expect(
+        httpMetrics.resolveRouteTemplate({ route: { path: '*path' } }),
+      ).toBe(httpMetrics.UNMATCHED_ROUTE);
+    });
+
+    it('keeps a real route template that ends in a named wildcard', () => {
+      expect(
+        httpMetrics.resolveRouteTemplate({
+          route: { path: '/api/v1/deployments/:id/*path' },
+        }),
+      ).toBe('/api/v1/deployments/:id/*path');
+    });
+
     it('falls back to the bounded literal when route.path is not a string', () => {
       expect(
         httpMetrics.resolveRouteTemplate({ route: { path: undefined } }),
