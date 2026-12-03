@@ -16,6 +16,8 @@ interface Props {
   searchQuery?: string;
   onSearchQueryChange?: (query: string) => void;
   favorites: CatalogItem[];
+  /** Deployments or favorites are still loading. */
+  isLoading?: boolean;
   extraOptions?: DeploymentSelectorExtraOption[];
   pinnedItem?: CatalogItem;
   selectedId?: string | null;
@@ -32,6 +34,7 @@ const DeploymentSelectorOverlay: FC<Props> = ({
   searchQuery,
   onSearchQueryChange,
   favorites,
+  isLoading,
   extraOptions,
   pinnedItem,
   selectedId,
@@ -57,6 +60,7 @@ const DeploymentSelectorOverlay: FC<Props> = ({
     addToFavoritesLabel: t(FavoritesI18nKeys.AddToFavorites),
     listAriaLabel: t(DeploymentSelectorI18nKeys.AriaLabel),
     unavailableLabel: t(DeploymentSelectorI18nKeys.UnavailableLabel),
+    loadingLabel: t(BasicI18nKeys.Loading),
   };
 
   return (
@@ -64,6 +68,7 @@ const DeploymentSelectorOverlay: FC<Props> = ({
       searchQuery={searchQuery}
       onSearchQueryChange={onSearchQueryChange}
       favorites={favorites}
+      isLoading={isLoading}
       extraOptions={extraOptions}
       pinnedItem={pinnedItem}
       selectedId={selectedId}

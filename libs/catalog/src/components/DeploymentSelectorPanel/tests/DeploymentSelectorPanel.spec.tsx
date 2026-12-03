@@ -1,16 +1,33 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
-import { render, screen, waitFor } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ComponentProps } from 'react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { CatalogItem } from '../../../models/catalog-item';
 import { DeploymentSelectorLayout } from '../../../types/deployment-selector-layout';
+import { scrollChildIntoContainerView } from '../../../utils/scroll-window';
 import { DeploymentSelectorPanel } from '../DeploymentSelectorPanel';
 
 const breakpoint = vi.hoisted(() => ({ isPhone: false }));
 vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-chat-shared')>()),
   useIsPhone: () => breakpoint.isPhone,
+}));
+vi.mock('../../../utils/scroll-window', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utils/scroll-window')>()),
+  scrollChildIntoContainerView: vi.fn(),
 }));
 
 const makeItem = (id: string, type: CatalogEntityType): CatalogItem => ({
@@ -645,5 +662,146 @@ describe('DeploymentSelectorPanel', () => {
       expect(root.style.getPropertyValue('--ds-surface')).toBe('#111111');
       expect(root.style.getPropertyValue('--ds-star-filled')).toBe('#222222');
     });
+  });
+});
+
+describe('DeploymentSelectorPanel — loading', () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('holds the empty hint back and announces loading only after the delay', () => {
+    renderPanel([], { isLoading: true });
+    const region = screen.getAllByRole('status')[0];
+
+    expect(region.textContent).toBe('');
+    expect(
+      screen.queryByText('Star a model or agent to pin it here.'),
+    ).toBeNull();
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(screen.getByText('Loading…')).toBe(region);
+  });
+
+  it('keeps the search field and the catalog button usable during the delay', () => {
+    renderPanel([], { isLoading: true });
+
+    expect(screen.getByPlaceholderText('Search models, agents…')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Catalog' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
+  it('announces labels.loadingLabel through the persistent panel region', () => {
+    renderPanel([], {
+      isLoading: true,
+      labels: { loadingLabel: 'Chargement…' },
+    });
+    const region = screen.getAllByRole('status')[0];
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+
+    expect(screen.getByText('Chargement…')).toBe(region);
+  });
+
+  it('renders a fast response without announcing a skeleton', () => {
+    const model = makeItem('model-1', CatalogEntityType.Model);
+    const options = {
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <DeploymentSelectorPanel {...options} favorites={[]} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
+    rerender(<DeploymentSelectorPanel {...options} favorites={[model]} />);
+
+    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.getByRole('menuitemradio', { name: /model-1/ })).toBeTruthy();
+  });
+
+  it('holds loaded favorites back until the shown skeleton minimum duration ends', () => {
+    const model = makeItem('model-1', CatalogEntityType.Model);
+    const options = {
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <DeploymentSelectorPanel {...options} favorites={[]} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<DeploymentSelectorPanel {...options} favorites={[model]} />);
+
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
+    expect(screen.queryByRole('menuitemradio', { name: /model-1/ })).toBeNull();
+    expect(screen.getByText('Loading…')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByRole('menuitemradio', { name: /model-1/ })).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
+  it('does not show the empty hint during the minimum skeleton duration', () => {
+    const options = {
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <DeploymentSelectorPanel {...options} favorites={[]} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<DeploymentSelectorPanel {...options} favorites={[]} />);
+
+    expect(
+      screen.queryByText('Star a model or agent to pin it here.'),
+    ).toBeNull();
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+    expect(
+      screen.getByText('Star a model or agent to pin it here.'),
+    ).toBeTruthy();
+  });
+
+  it('renders the favorites directly when the panel is already loaded', () => {
+    renderPanel([makeItem('model-1', CatalogEntityType.Model)]);
+
+    expect(screen.getByText('model-1')).toBeTruthy();
+    expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
+  it('scrolls the selected row into view once the rows replace the skeleton', () => {
+    vi.mocked(scrollChildIntoContainerView).mockClear();
+    const favorites = [
+      makeItem('model-1', CatalogEntityType.Model),
+      makeItem('model-2', CatalogEntityType.Model),
+    ];
+    const options = {
+      favorites,
+      selectedId: 'model-2',
+      layout: DeploymentSelectorLayout.Flat,
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <DeploymentSelectorPanel {...options} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<DeploymentSelectorPanel {...options} />);
+
+    expect(scrollChildIntoContainerView).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+    const selectedRow = screen
+      .getByRole('menuitemradio', { name: /model-2/ })
+      // eslint-disable-next-line testing-library/no-node-access -- the scroll target is the row's `li`, which has role="none"
+      .closest('li');
+    expect(scrollChildIntoContainerView).toHaveBeenCalledOnce();
+    expect(scrollChildIntoContainerView).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      selectedRow,
+    );
   });
 });

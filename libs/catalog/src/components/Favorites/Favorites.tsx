@@ -71,6 +71,7 @@ export const Favorites: FC<FavoritesProps> = ({
   isFavoriteVisible,
   onItemClick,
   styles: favoritesStyles,
+  isEnterAnimationEnabled = true,
   isLeaving,
   onExitComplete,
   prevPageAriaLabel = 'Previous page',
@@ -81,6 +82,8 @@ export const Favorites: FC<FavoritesProps> = ({
   credentialsBadgeLoggedOutLabel,
   isPaginationHidden = false,
 }) => {
+  /* Entrance is a mount decision; later prop updates must not replay it. */
+  const [shouldAnimateEnter] = useState(isEnterAnimationEnabled);
   const titleClassName =
     favoritesStyles?.typography?.titleClassName ?? 'dial-body-semi-text';
 
@@ -368,6 +371,7 @@ export const Favorites: FC<FavoritesProps> = ({
    * and would cause the translateY(-8px) shift to clip at the wrapper's top edge.
    */
   useLayoutEffect(() => {
+    if (!shouldAnimateEnter) return;
     const el = sectionWrapperRef.current;
     if (!el) return;
     const naturalH = el.offsetHeight;
@@ -402,7 +406,7 @@ export const Favorites: FC<FavoritesProps> = ({
      * kept its mount-time height for good and left a gap below the strip.
      */
     return clearStyles;
-  }, []);
+  }, [shouldAnimateEnter]);
 
   /*
    * On exit: collapse to 0 in sync with sectionExit CSS animation so Browse slides up smoothly.
@@ -487,6 +491,7 @@ export const Favorites: FC<FavoritesProps> = ({
         className={mergeClasses(
           'flex shrink-0 flex-col gap-4 pt-2 pb-2',
           styles.section,
+          shouldAnimateEnter && styles.sectionEntering,
           isLeaving && styles.sectionLeaving,
         )}
         style={{ ...cssVars, minHeight: lockedSectionHeight }}

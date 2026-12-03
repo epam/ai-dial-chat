@@ -2,6 +2,7 @@ import {
   buildCssVars,
   CatalogEntityType,
   DeploymentIcon,
+  DeploymentListSkeleton,
   mergeClasses,
   SELECT_LIST_MAX_HEIGHT_CLASS_NAME,
   SELECT_LIST_MAX_HEIGHT_PX,
@@ -14,10 +15,12 @@ import {
   EllipsisTooltip,
   GhostButton,
   Highlight,
+  LiveRegion,
   MenuItem,
   MenuItemMark,
   Search,
   ToggleIconButton,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconStar, IconStarFilled } from '@tabler/icons-react';
 import {
@@ -62,6 +65,7 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
   searchQuery,
   onSearchQueryChange,
   favorites,
+  isLoading = false,
   extraOptions = NO_EXTRA_OPTIONS,
   pinnedItem,
   canFavoritePinnedItem = true,
@@ -91,8 +95,10 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     addToFavoritesLabel = 'Add to favorites',
     listAriaLabel = 'Select model',
     unavailableLabel = 'Unavailable',
+    loadingLabel = 'Loading…',
   } = labels;
   const isSectioned = layout === DeploymentSelectorLayout.Sectioned;
+  const loading = useSkeletonTiming(isLoading);
 
   const [localQuery, setLocalQuery] = useState('');
   const query = searchQuery ?? localQuery;
@@ -178,7 +184,12 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
         ),
       );
     }
-  }, [filteredItems, filteredExtraOptions, showSelected]);
+  }, [
+    filteredItems,
+    filteredExtraOptions,
+    showSelected,
+    loading.showPlaceholder,
+  ]);
 
   /*
    * Panel is remounted fresh each time the popover opens, so without this the
@@ -187,18 +198,22 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
    */
   const selectedRowRef = useRef<HTMLLIElement>(null);
   const listScrollRef = useRef<HTMLDivElement>(null);
+  const hasScrolledToSelectionRef = useRef(false);
 
   /* Scoped to the list: `scrollIntoView` would also scroll the mobile bottom
      sheet's backdrop while the sheet is still sliding up, so the sheet jumps
-     past its resting place and snaps back. */
+     past its resting place and snaps back. Runs once, when the rows first
+     render: a panel opened while loading has no selected row until then. */
   useEffect(() => {
+    if (hasScrolledToSelectionRef.current || !loading.showContent) return;
+    hasScrolledToSelectionRef.current = true;
     if (listScrollRef.current && selectedRowRef.current) {
       scrollChildIntoContainerView(
         listScrollRef.current,
         selectedRowRef.current,
       );
     }
-  }, []);
+  }, [loading.showContent]);
 
   const isPhone = useIsPhone();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -469,6 +484,9 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
         }),
       }}
     >
+      <LiveRegion visuallyHidden>
+        {loading.showSkeleton ? loadingLabel : ''}
+      </LiveRegion>
       <div
         role="search"
         className={mergeClasses(
@@ -503,7 +521,15 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
               {filteredExtraOptions.map(renderExtraRow)}
             </ul>
           )}
-          {isSectioned ? renderSectionedList() : renderFlatList()}
+          {loading.showPlaceholder && (
+            /* No label: the persistent panel live region owns the announcement. */
+            <DeploymentListSkeleton className={loading.placeholderClassName} />
+          )}
+          {loading.showContent && (
+            <div className={loading.contentClassName}>
+              {isSectioned ? renderSectionedList() : renderFlatList()}
+            </div>
+          )}
         </div>
       </div>
 

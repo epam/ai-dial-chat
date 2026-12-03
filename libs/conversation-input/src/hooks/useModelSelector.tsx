@@ -11,6 +11,10 @@ import {
   Highlight,
   MenuItemMark,
   Search,
+  Skeleton,
+  SkeletonListRows,
+  SkeletonTone,
+  SkeletonVariant,
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import {
@@ -20,12 +24,11 @@ import {
   useMemo,
   useState,
 } from 'react';
-import {
-  ModelSelectorSkeletonIcon,
-  ModelSelectorSkeletonRows,
-} from '../components/ModelSelectorSkeleton/ModelSelectorSkeleton';
 import { CONVERSATION_INPUT_CLASS } from '../constants/public-class-names';
-import { SKELETON_REVEAL_DURATION_MS } from '../constants/skeleton';
+import {
+  MODEL_SELECTOR_SKELETON_ROW_COUNT,
+  SKELETON_REVEAL_DURATION_MS,
+} from '../constants/skeleton';
 import type { ModelMenuStyles, ModelSelectorLabels } from '../models/Input';
 import {
   buildDeploymentIcon,
@@ -128,9 +131,13 @@ export const useModelSelector = ({
   const selectorIcon: ReactNode = useMemo(
     () =>
       showPlaceholder ? (
-        <ModelSelectorSkeletonIcon
-          size={DIAL_ICON_SIZE.LG}
+        <Skeleton
+          variant={SkeletonVariant.Circular}
+          width={DIAL_ICON_SIZE.LG}
+          height={DIAL_ICON_SIZE.LG}
+          tone={SkeletonTone.Sunken}
           className={placeholderClassName}
+          aria-hidden
         />
       ) : (
         buildDeploymentIcon(
@@ -164,7 +171,12 @@ export const useModelSelector = ({
           key: '__loading',
           type: DropdownItemType.PlainText,
           className: 'p-0!',
-          label: <ModelSelectorSkeletonRows className={placeholderClassName} />,
+          label: (
+            <SkeletonListRows
+              rowCount={MODEL_SELECTOR_SKELETON_ROW_COUNT}
+              className={mergeClasses('px-4 py-3', placeholderClassName)}
+            />
+          ),
         },
       ];
     }

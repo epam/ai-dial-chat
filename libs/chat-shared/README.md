@@ -681,6 +681,33 @@ import { ActionMenu } from '@epam/ai-dial-chat-shared';
 </ActionMenu>;
 ```
 
+### DeploymentListSkeleton
+
+Placeholder icon, name and version rows for a model or agent picker list, built
+from the kit's `SkeletonListRow` under one shimmer. Use it where a
+picker waits for its data or its code, so the popup keeps its height instead of
+opening empty. `loadingLabel` has no default: pass it only once the skeleton is
+visible (`showSkeleton` from `useSkeletonTiming`), and leave it unset when an
+always-mounted live region of your own announces loading. `className` merges
+over the wrapper's defaults.
+
+```tsx
+import { DeploymentListSkeleton } from '@epam/ai-dial-chat-shared';
+import { useSkeletonTiming } from '@epam/ai-dial-ui-kit';
+
+const { showPlaceholder, showSkeleton, placeholderClassName } =
+  useSkeletonTiming(isLoading);
+
+{
+  showPlaceholder && (
+    <DeploymentListSkeleton
+      loadingLabel={showSkeleton ? 'Loading…' : undefined}
+      className={placeholderClassName}
+    />
+  );
+}
+```
+
 ### PanelEmptyState
 
 Generic empty-state placeholder used inside panels, built on the kit's
