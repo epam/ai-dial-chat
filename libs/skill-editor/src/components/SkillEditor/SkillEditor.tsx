@@ -4,12 +4,8 @@ import {
   MetadataForm,
 } from '@epam/ai-dial-builder-form';
 import {
-  MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME,
-  MARKDOWN_EDITOR_MAX_HEIGHT_CLASS_NAME,
-  MARKDOWN_EDITOR_PREVIEW_LIST_CLASS_NAME,
   mergeClasses,
   useAvailableHeightCap,
-  TextRefinementField,
   useControlErrorAssociation,
 } from '@epam/ai-dial-chat-shared';
 import { DialFoldersTree } from '@epam/ai-dial-react-file-manager';
@@ -24,20 +20,19 @@ import {
   ErrorMessageNotification,
   ErrorText,
   GhostButton,
-  Label,
   PrimaryButton,
   Spinner,
 } from '@epam/ai-dial-ui-kit';
-import { LazyMarkdownEditor } from '@epam/ai-dial-ui-kit/editors';
 /*
- * Only needed once `LazyMarkdownEditor` actually renders (below). Importing
+ * Only needed once `LazyMarkdownEditor` actually renders (in
+ * `SkillInstructionsField`, which this module renders). Importing
  * it here, rather than eagerly from the host app's entry point, keeps this
  * vendor CSS out of the initial page load — it loads only when this module
  * does, i.e. when the (already route-lazy) skill editor page mounts.
  */
 import '@uiw/react-markdown-preview/markdown.css';
 import '@uiw/react-md-editor/markdown-editor.css';
-import { ComponentType, FC, Suspense, lazy, useId, useState } from 'react';
+import { FC, useId, useState } from 'react';
 import { SKILL_EDITOR_CLASS } from '../../constants/public-class-names';
 import { useSkillEditorRefinement } from '../../hooks/useSkillEditorRefinement';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
@@ -57,19 +52,8 @@ import { SkillFileDropOverlay } from '../SkillFileDropOverlay/SkillFileDropOverl
 import { SkillFilesSummary } from '../SkillFilesSummary/SkillFilesSummary';
 import { SkillFileUploadDialog } from '../SkillFileUploadDialog/SkillFileUploadDialog';
 import { SkillFolderPreview } from '../SkillFolderPreview/SkillFolderPreview';
+import { SkillInstructionsField } from '../SkillInstructionsField/SkillInstructionsField';
 import styles from './SkillEditor.module.scss';
-
-type MarkdownEditorComponent = ComponentType<{
-  value: string;
-  onChange: (value: string) => void;
-  height?: number;
-  className?: string;
-  placeholder?: string;
-  theme?: EditorThemes;
-  id?: string;
-  ariaLabel?: string;
-  showDragbar?: boolean;
-}>;
 
 const METADATA_FIELDS = [MetadataField.Name, MetadataField.Description];
 
@@ -84,11 +68,6 @@ const ASIDE_SECTION_CLASS_NAME = 'desktop:px-8 desktop:py-6';
 /* In the stacked mobile column the Files card sits 20px above the selected file's heading: no bottom padding on the Files section, `pt-5` here. */
 const SETUP_SECTION_CLASS_NAME =
   'gap-4 px-4 pt-5 pb-6 desktop:gap-5 desktop:px-8 desktop:py-6';
-
-const LazyMarkdown = lazy(async () => {
-  const { MarkdownEditor } = await LazyMarkdownEditor();
-  return { default: MarkdownEditor as MarkdownEditorComponent };
-});
 
 /** Host-agnostic form for authoring a DIAL Skill's manifest and supporting files. */
 export const SkillEditor: FC<SkillEditorProps> = ({
@@ -414,63 +393,24 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     ) : undefined;
 
   const instructionsEditor = (
-    <TextRefinementField
-      isEnabled={Boolean(onRefineInstructions)}
+    <SkillInstructionsField
       fieldId={instructionsId}
-      required
-      labelClassName={mergeClasses(styles.helperText, helperTextClassName)}
-      label={t.instructionsLabel ?? 'Instructions'}
-      labels={t}
+      errorId={instructionsErrorId}
+      capRef={instructionsCapRef}
+      value={values.instructions}
+      onChange={(value) => {
+        instructionsRefinement.reset();
+        updateValues({ instructions: value });
+      }}
       refinement={instructionsRefinement}
+      isRefinementEnabled={Boolean(onRefineInstructions)}
       disabled={isRefining || isSubmitting}
-      {...refinementStyles}
-    >
-      <div className="flex flex-1 flex-col gap-2">
-        {!onRefineInstructions && (
-          <Label
-            htmlFor={instructionsId}
-            className={mergeClasses(styles.helperText, helperTextClassName)}
-            label={t.instructionsLabel ?? 'Instructions'}
-            required
-          />
-        )}
-        <div
-          ref={instructionsCapRef}
-          className={mergeClasses(
-            MARKDOWN_EDITOR_MAX_HEIGHT_CLASS_NAME,
-            MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME,
-            MARKDOWN_EDITOR_PREVIEW_LIST_CLASS_NAME,
-          )}
-        >
-          <Suspense
-            fallback={
-              <Spinner
-                ariaLabel={t.instructionsLoadingAriaLabel ?? 'Loading'}
-              />
-            }
-          >
-            <LazyMarkdown
-              id={instructionsId}
-              ariaLabel={t.instructionsLabel ?? 'Instructions'}
-              value={values.instructions}
-              onChange={(value) => {
-                instructionsRefinement.reset();
-                updateValues({ instructions: value });
-              }}
-              theme={instructionsEditorTheme}
-              showDragbar={false}
-              placeholder={
-                t.instructionsPlaceholder ??
-                'Write the skill instructions in Markdown'
-              }
-            />
-          </Suspense>
-        </div>
-        {errors?.instructions != null && (
-          <ErrorText id={instructionsErrorId} text={errors.instructions} />
-        )}
-      </div>
-    </TextRefinementField>
+      labels={t}
+      error={errors?.instructions}
+      theme={instructionsEditorTheme}
+      labelClassName={mergeClasses(styles.helperText, helperTextClassName)}
+      refinementStyles={refinementStyles}
+    />
   );
 
   return (
