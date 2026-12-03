@@ -9,12 +9,13 @@ import {
 import {
   isResourceCreateAdapter,
   type ResourceSaveAdapter,
+  ResourceSaveError,
   ResourceSaveOutcome,
   type ResourceSaveResult,
   ToolsetAuthTypes,
   ToolsetCredentialsLevel,
 } from '@epam/ai-dial-chat-hooks';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Route, Routes } from 'react-router';
@@ -91,8 +92,13 @@ vi.mock(
             isPublished: false,
             isWrittenToOrgUnit: false,
           });
-        } catch {
-          setCreateError('Create failed');
+        } catch (error) {
+          /* The real panel shows a ResourceSaveError's own message inline. */
+          setCreateError(
+            error instanceof ResourceSaveError
+              ? error.message
+              : 'Create failed',
+          );
         }
       };
       return props.isOpen ? (
@@ -627,6 +633,28 @@ describe('ApplicationEditorPage — toolset', () => {
       expect(mockShowNotification).toHaveBeenCalledWith(
         expect.objectContaining({ message: CatalogI18nKeys.CreationDenied }),
       );
+    });
+
+    it('creates nothing from an open Save panel once the permission is lost and shows the denied text', async () => {
+      renderPage();
+      await user.click(
+        await screen.findByRole('button', { name: 'adapter-persist' }),
+      );
+      const panel = await screen.findByRole('dialog', {
+        name: `Save ${CatalogI18nKeys.CreateToolset}`,
+      });
+
+      act(() => denyToolsets());
+      await user.click(
+        within(panel).getByRole('button', { name: 'Finish save' }),
+      );
+
+      expect(
+        await within(panel).findByText(CatalogI18nKeys.CreationDenied),
+      ).toBeTruthy();
+      expect(toolsetsApiClient.createToolset).not.toHaveBeenCalled();
+      /* The persist stays pending, so the editor neither logs in nor exits. */
+      expect(screen.queryByText(/^persist-result-/)).toBeNull();
     });
 
     it('still edits and saves an existing toolset', async () => {
