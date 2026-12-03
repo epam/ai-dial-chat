@@ -7,7 +7,7 @@
 | Hook | Owns |
 | --- | --- |
 | `useApplicationMetadataForm` | `wasCreatedThisSession`, the edited deployment from `useEditedApplication`, the metadata initial values and validation options, and `useMetadataForm` with a reseed key frozen once a metadata-first create switched the session to edit mode; returns `markCreatedThisSession` |
-| `useApplicationSetupState` | the Setup values, their baseline and `latestSetupRef`, the Setup errors, `isLoadingSetup`, `isSetupReady`, `isEmbeddedEditorLoaded`, the Setup editor's own dirty flag, `isSetupDirty`, the `deploymentRef` layout effect, the one-shot `loadSetup` effect, the change, initialise and field-blur handlers, and `rebaselineSetup` |
+| `useApplicationSetupState` | the Setup values, their baseline and `latestSetupRef`, the Setup errors, `isLoadingSetup`, `isSetupReady`, `isEmbeddedEditorLoaded`, the Setup editor's own dirty flag, `isSetupDirty`, the `deploymentRef` layout effect, the one-shot `loadSetup` effect, the change, initialise and field-blur handlers, `validateSetupForSubmit` (the submit-time Setup validation, so the Setup errors have one writer), and `rebaselineSetup` |
 | `useApplicationDescriptionRefinement` | the description refinement callback and labels, `useTextRefinement`, and `renderRefinableDescription` |
 | `useApplicationNameConflict` | the conflicted name/version identity, the derived Metadata errors with the conflict message on Name, and the Name and Version blur handlers |
 | `useApplicationPersist` | `switchToCreatedApp`, `isCreationBlocked` and `persist` |
@@ -50,7 +50,7 @@ Each extracted hook SHALL be called at the position of its group's first hook ca
 - the Preview focus-return effect SHALL run after `useBuilderLeaveGuard`;
 - the `loadSetup` effect SHALL keep `[appId, definition]` as its only dependencies, with its `eslint-disable-next-line react-hooks/exhaustive-deps` and justification moved unchanged, so the setup is loaded once per edited id and a deployments-list update never re-fetches it. No other `exhaustive-deps` suppression SHALL be added.
 
-Every moved `useCallback` and `useMemo` SHALL keep its dependency array, except that a value it now receives as a param and that never changes identity (a `useState` setter, `setupRef`, `markCreatedThisSession`, `rebaselineSetup`) joins the array where the callback reads it. These memoisation constraints SHALL hold:
+Every moved `useCallback` and `useMemo` SHALL keep its dependency array, except that a value it now receives as a param and that never changes identity (a `useState` setter, `setupRef`, `markCreatedThisSession`, `rebaselineSetup`) joins the array where the callback reads it, and `handleSubmit` depends on `validateSetupForSubmit` instead of the Setup error setter and `t`. These memoisation constraints SHALL hold:
 
 - `handleSetupChange`, `handleSavePanelClose`, `handleConfirmClose`, `handlePreviewReset`, `handleExitPreview`, `registerPreviewButton`, `markCreatedThisSession` and `rebaselineSetup` SHALL be stable for the component's lifetime;
 - `onExit` passed to the definition's `Preview` SHALL stay a stable `useCallback`;

@@ -166,14 +166,51 @@ describe('useApplicationSetupState', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
+  it('shows every field error and reports an invalid setup on a submit validation', () => {
+    const { result } = renderSetupState(buildDefinition());
+    let isValid = true;
+
+    act(() => {
+      isValid = result.current.validateSetupForSubmit();
+    });
+
+    expect(isValid).toBe(false);
+    expect(result.current.setupErrors).toEqual({
+      endpoint: 'fake.endpointRequired',
+      model: 'fake.modelRequired',
+    });
+  });
+
+  it('clears every field error and reports a valid setup on a submit validation', () => {
+    const validateSetup = vi
+      .fn()
+      .mockReturnValueOnce({ endpoint: 'fake.endpointRequired' })
+      .mockReturnValue({});
+    const { result } = renderSetupState(
+      buildDefinition({ defaultSetup: LOADED_SETUP, validateSetup }),
+    );
+    act(() => {
+      result.current.validateSetupForSubmit();
+    });
+    expect(result.current.setupErrors).toEqual({
+      endpoint: 'fake.endpointRequired',
+    });
+    let isValid = false;
+
+    act(() => {
+      isValid = result.current.validateSetupForSubmit();
+    });
+
+    expect(isValid).toBe(true);
+    expect(result.current.setupErrors).toEqual({});
+    expect(validateSetup).toHaveBeenLastCalledWith(LOADED_SETUP, t);
+  });
+
   it('clears only the errors of the patched fields and marks the setup dirty', () => {
     const { result } = renderSetupState(buildDefinition());
-    act(() =>
-      result.current.setSetupErrors({
-        endpoint: 'fake.endpointRequired',
-        model: 'fake.modelRequired',
-      }),
-    );
+    act(() => {
+      result.current.validateSetupForSubmit();
+    });
 
     act(() => result.current.handleSetupChange({ endpoint: 'h' }));
 

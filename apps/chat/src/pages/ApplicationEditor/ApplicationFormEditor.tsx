@@ -115,7 +115,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   const {
     setup,
     setupErrors,
-    setSetupErrors,
+    validateSetupForSubmit,
     isLoadingSetup,
     isSetupReady,
     setIsSetupReady,
@@ -251,12 +251,11 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
       definition,
       metadata,
       setup,
-      setSetupErrors,
+      validateSetupForSubmit,
       isSavePanelFlow,
       isCreationBlocked,
       openSavePanel,
       persist,
-      t,
     });
 
   const {

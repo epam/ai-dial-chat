@@ -118,4 +118,5 @@ Depends on slices 6–8.
 
 ## 12. Review fixes (PR #10159)
 
+- [x] 12.2 `useApplicationSetupState` exposes `validateSetupForSubmit()`: it validates the rendered `setup`, as the submit did, sets or clears the Setup errors and returns whether the Setup is valid. `useApplicationSubmit` calls it instead of receiving `setSetupErrors` and `t`, and `setSetupErrors` leaves the hook's return, so the Setup errors have one writer (design D4).
 - [x] 12.3 `useApplicationNameConflict` types its state as `ConflictedIdentity | null`, so the stored state follows the exported interface.

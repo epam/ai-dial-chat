@@ -40,7 +40,8 @@ interface Params {
 export interface ApplicationSetupState {
   setup: ApplicationSetupValues;
   setupErrors: SetupErrors;
-  setSetupErrors: Dispatch<SetStateAction<SetupErrors>>;
+  /** Validates `setup` for a submit: shows every field error, or clears them all and returns `true`. */
+  validateSetupForSubmit: () => boolean;
   /** Whether the edited application's setup is still loading. */
   isLoadingSetup: boolean;
   /** Whether the Setup can be saved right now; the Setup's `onReadyChange` sets it. */
@@ -72,7 +73,8 @@ export interface ApplicationSetupState {
  * application. The load runs once per edited id and never again when the
  * deployments list updates, so it cannot overwrite in-progress edits. A
  * latest-values ref lets a blur in the same event cycle as a change validate
- * the new value.
+ * the new value. It is the only writer of the Setup errors: blur and submit
+ * validation both live here.
  */
 export const useApplicationSetupState = ({
   definition,
@@ -187,6 +189,17 @@ export const useApplicationSetupState = ({
     [definition, t],
   );
 
+  /* Validates the rendered `setup`, as the submit always did, not the latest-values ref. */
+  const validateSetupForSubmit = useCallback(() => {
+    const errors = definition.validateSetup(setup, t) as SetupErrors;
+    if (Object.values(errors).some(Boolean)) {
+      setSetupErrors(errors);
+      return false;
+    }
+    setSetupErrors({});
+    return true;
+  }, [definition, setup, t]);
+
   const rebaselineSetup = useCallback(
     () => setSetupBaseline(latestSetupRef.current),
     [],
@@ -195,7 +208,7 @@ export const useApplicationSetupState = ({
   return {
     setup,
     setupErrors,
-    setSetupErrors,
+    validateSetupForSubmit,
     isLoadingSetup,
     isSetupReady,
     setIsSetupReady,

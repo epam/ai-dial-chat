@@ -83,12 +83,12 @@ All in `apps/chat/src/hooks/application-editor/`, flat files like the existing t
 | Hook | Owns | Params (from the component) | Returns |
 | --- | --- | --- | --- |
 | `useApplicationMetadataForm.ts` | G1 | `appId`, `isEditMode`, `defaultMetadata`, `metadataValidation` | `{ metadata, deployment, isResolving, wasCreatedThisSession, markCreatedThisSession }` |
-| `useApplicationSetupState.ts` | G2, E0, E1 | `definition`, `appId`, `isEditMode`, `deployment`, `navigate`, `returnUrl`, `showErrorNotification`, `t` | `{ setup, setupErrors, setSetupErrors, isLoadingSetup, isSetupReady, setIsSetupReady, isEmbeddedEditorLoaded, setIsEmbeddedEditorLoaded, setIsSetupEditorDirty, isSetupDirty, isSetupEditorDirty, rebaselineSetup, handleSetupChange, handleSetupInitialize, handleSetupFieldBlur }` |
+| `useApplicationSetupState.ts` | G2, E0, E1, the submit-time Setup validation | `definition`, `appId`, `isEditMode`, `deployment`, `navigate`, `returnUrl`, `showErrorNotification`, `t` | `{ setup, setupErrors, validateSetupForSubmit, isLoadingSetup, isSetupReady, setIsSetupReady, isEmbeddedEditorLoaded, setIsEmbeddedEditorLoaded, setIsSetupEditorDirty, isSetupDirty, isSetupEditorDirty, rebaselineSetup, handleSetupChange, handleSetupInitialize, handleSetupFieldBlur }` |
 | `useApplicationDescriptionRefinement.tsx` | G5 | `metadata` (`values.description`, `setValues`), `isSaving`, `appId`, `descriptionLabel` | `{ descriptionRefinement, renderRefinableDescription }` |
 | `useApplicationNameConflict.ts` | G6 | `metadata` (`values`, `visibleErrorCodes`, `markTouched`), `t` | `{ metadataErrors, setConflictedIdentity, handleNameBlur, handleVersionBlur }` |
 | `useApplicationPersist.ts` | `switchToCreatedApp`, `isCreationBlocked`, `persist` | `definition`, `appId`, `isEditMode`, `isMetadataFirst`, `context`, `creationDecision`, `metadata`, `setup`, `setupRef`, `notifiableEntity`, `notificationType`, `setIsSaving`, `markCreatedThisSession`, `rebaselineSetup`, `setConflictedIdentity`, `allowNextNavigation`, `navigate`, `returnUrl`, `setSearchParams`, `refetchDeployments`, `showErrorNotification`, `notifyOperationSuccess`, `t` | `{ persist, isCreationBlocked }` |
 | `useApplicationSavePanel.ts` | G9 (reads `useUser`) | `definition`, `appId`, `isEditMode`, `isMetadataFirst`, `wasCreatedThisSession`, `deployment`, `context`, `metadata`, `setup`, `setupRef`, `avatarPicker`, `allowNextNavigation`, `navigate`, `returnUrl`, `refetchDeployments`, `t` | `{ isSavePanelFlow, openSavePanel, isSavePanelOpen, saveAdapter, handleSavePanelClose, handleSavePanelSaved, savePanelDependencyValues, savedVersion, currentFolderPath, hasUploadedIcon, savePanelIconUrl }` |
-| `useApplicationSubmit.ts` | G10 | `definition`, `metadata` (`attemptSubmit`), `setup`, `setSetupErrors`, `isSavePanelFlow`, `isCreationBlocked`, `openSavePanel`, `persist`, `t` | `{ handleSubmit, isConfirmOpen, handleConfirm, handleConfirmClose }` |
+| `useApplicationSubmit.ts` | G10 | `definition`, `metadata` (`attemptSubmit`), `setup`, `validateSetupForSubmit`, `isSavePanelFlow`, `isCreationBlocked`, `openSavePanel`, `persist` | `{ handleSubmit, isConfirmOpen, handleConfirm, handleConfirmClose }` |
 | `useApplicationPreview.ts` | G11, E2 | `setupRef`, `metadata` (`values`), `setIsSaving` | `{ isPreviewing, previewResetKey, handlePreviewReset, handleExitPreview, registerPreviewButton, handlePreviewStart }` |
 
 A hook reads a context itself only where the component reads it for nothing else: `useApplicationSavePanel` reads `useUser`; `useApplicationDescriptionRefinement` calls `useTextRefinementCallback`/`useTextRefinementLabels` (which read `useAppConfig`/`useTranslation` internally, as today). Everything the component also uses (`useTranslation`, `useNavigate`, `useSearchParams`, `useDeployments`, `useNotification`, `useOperationNotification`) is passed in, so each context is read once per render, as in `split-conversation-page` D1.
@@ -131,11 +131,12 @@ E0 and E1 stay after `useMetadataForm` and before `useApplicationAvatarPicker` a
 
 ### D4 — Cross-hook seams are stable callbacks
 
-Four writes cross a hook boundary. Each is exposed as a stable function, so dependency arrays only grow by values that never change identity:
+Four writes cross a hook boundary. Each is exposed as a function, so dependency arrays only grow by values that never change identity or that the caller already depended on:
 
 - `markCreatedThisSession` = `setWasCreatedThisSession(true)` wrapped in `useCallback([])` (S1 stays private to `useApplicationMetadataForm`).
 - `rebaselineSetup` = `setSetupBaseline(latestSetupRef.current)` wrapped in `useCallback([])` — the exact statement `switchToCreatedApp` runs today.
-- `setConflictedIdentity` and `setSetupErrors` are the raw `useState` setters.
+- `setConflictedIdentity` is the raw `useState` setter.
+- The Setup errors have one writer, `useApplicationSetupState`. It exposes `validateSetupForSubmit`, the submit validation `handleSubmit` ran inline: it validates the rendered `setup` (not `latestSetupRef`), sets or clears the errors and returns whether the Setup is valid. `useApplicationSubmit` calls it; the raw `setSetupErrors` is not returned. It changes identity with `definition`, `setup` and `t`, which `handleSubmit` already depended on, so `handleSubmit` re-creates exactly as before.
 
 The callbacks keep their dependency arrays verbatim. Values that arrive as params and were stable before (setters, refs, `markCreatedThisSession`, `rebaselineSetup`) join the arrays where a callback reads them, because `react-hooks/exhaustive-deps` cannot know a param is stable. They never change identity, so no callback re-creates more often.
 

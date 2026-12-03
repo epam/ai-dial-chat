@@ -1,6 +1,5 @@
 import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
 import { act, renderHook } from '@testing-library/react';
-import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CustomAppI18nKeys } from '../../../constants/translation-keys';
 import type { ApplicationEditorFormDefinition } from '../../../models/application-editor';
@@ -13,9 +12,8 @@ interface FakeSetup {
   endpoint: string;
 }
 
-const t = ((key: string) => key) as unknown as TFunction;
 const mockAttemptSubmit = vi.fn();
-const mockSetSetupErrors = vi.fn();
+const mockValidateSetupForSubmit = vi.fn();
 const mockIsCreationBlocked = vi.fn();
 const mockOpenSavePanel = vi.fn();
 const mockPersist = vi.fn();
@@ -59,26 +57,23 @@ const buildDefinition = (
 
 interface Options {
   definition?: ApplicationEditorFormDefinition<object>;
-  setup?: FakeSetup;
   isSavePanelFlow?: boolean;
 }
 
 const renderSubmit = ({
   definition = buildDefinition(),
-  setup = VALID_SETUP,
   isSavePanelFlow = false,
 }: Options = {}) =>
   renderHook(() =>
     useApplicationSubmit({
       definition,
       metadata: { attemptSubmit: mockAttemptSubmit },
-      setup,
-      setSetupErrors: mockSetSetupErrors,
+      setup: VALID_SETUP,
+      validateSetupForSubmit: mockValidateSetupForSubmit,
       isSavePanelFlow,
       isCreationBlocked: mockIsCreationBlocked,
       openSavePanel: mockOpenSavePanel,
       persist: mockPersist,
-      t,
     }),
   );
 
@@ -86,47 +81,52 @@ describe('useApplicationSubmit', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockAttemptSubmit.mockReturnValue(true);
+    mockValidateSetupForSubmit.mockReturnValue(true);
     mockIsCreationBlocked.mockReturnValue(false);
     mockPersist.mockResolvedValue(undefined);
   });
 
-  it('stops when the Metadata is invalid', () => {
+  it('stops before the Setup check when the Metadata is invalid', () => {
     mockAttemptSubmit.mockReturnValue(false);
     const { result } = renderSubmit();
 
     act(() => result.current.handleSubmit());
 
-    expect(mockSetSetupErrors).not.toHaveBeenCalled();
+    expect(mockValidateSetupForSubmit).not.toHaveBeenCalled();
     expect(mockPersist).not.toHaveBeenCalled();
   });
 
-  it('shows the Setup errors and stops when the Setup is invalid', () => {
-    const { result } = renderSubmit({ setup: { endpoint: '' } });
-
-    act(() => result.current.handleSubmit());
-
-    expect(mockSetSetupErrors).toHaveBeenCalledWith({
-      endpoint: 'fake.endpointRequired',
-    });
-    expect(mockPersist).not.toHaveBeenCalled();
-  });
-
-  it('clears the Setup errors and saves a valid submit', () => {
-    const { result } = renderSubmit();
-
-    act(() => result.current.handleSubmit());
-
-    expect(mockSetSetupErrors).toHaveBeenCalledWith({});
-    expect(mockPersist).toHaveBeenCalledOnce();
-    expect(mockOpenSavePanel).not.toHaveBeenCalled();
-  });
-
-  it('asks for confirmation first and saves once confirmed', () => {
+  it('stops when the Setup is invalid', () => {
+    mockValidateSetupForSubmit.mockReturnValue(false);
     const { result } = renderSubmit({
       definition: buildDefinition({ needsConfirmation: () => true }),
     });
 
     act(() => result.current.handleSubmit());
+
+    expect(mockValidateSetupForSubmit).toHaveBeenCalledOnce();
+    expect(result.current.isConfirmOpen).toBe(false);
+    expect(mockPersist).not.toHaveBeenCalled();
+  });
+
+  it('validates the Setup and saves a valid submit', () => {
+    const { result } = renderSubmit();
+
+    act(() => result.current.handleSubmit());
+
+    expect(mockValidateSetupForSubmit).toHaveBeenCalledOnce();
+    expect(mockPersist).toHaveBeenCalledOnce();
+    expect(mockOpenSavePanel).not.toHaveBeenCalled();
+  });
+
+  it('asks for confirmation first and saves once confirmed', () => {
+    const mockNeedsConfirmation = vi.fn(() => true);
+    const { result } = renderSubmit({
+      definition: buildDefinition({ needsConfirmation: mockNeedsConfirmation }),
+    });
+
+    act(() => result.current.handleSubmit());
+    expect(mockNeedsConfirmation).toHaveBeenCalledWith(VALID_SETUP);
     expect(result.current.isConfirmOpen).toBe(true);
     expect(mockPersist).not.toHaveBeenCalled();
 

@@ -1,23 +1,19 @@
 import type { UseMetadataFormResult } from '@epam/ai-dial-builder-form';
-import type { TFunction } from 'i18next';
-import {
-  type Dispatch,
-  type SetStateAction,
-  useCallback,
-  useState,
-} from 'react';
+import { useCallback, useState } from 'react';
 import type {
   ApplicationEditorFormDefinition,
   ApplicationSetupValues,
 } from '../../models/application-editor';
-import type { SetupErrors } from './useApplicationSetupState';
+import type { ApplicationSetupState } from './useApplicationSetupState';
 
 interface Params {
   definition: ApplicationEditorFormDefinition<ApplicationSetupValues>;
   /** The editor's Metadata form, validated first on submit. */
   metadata: Pick<UseMetadataFormResult, 'attemptSubmit'>;
+  /** The Setup values the kind's confirmation check reads. */
   setup: ApplicationSetupValues;
-  setSetupErrors: Dispatch<SetStateAction<SetupErrors>>;
+  /** Validates the Setup second; shows its errors and returns `false` when it is invalid. */
+  validateSetupForSubmit: ApplicationSetupState['validateSetupForSubmit'];
   /** Whether Save goes through the Save panel. */
   isSavePanelFlow: boolean;
   /** Notifies and returns `true` when a create is no longer allowed. */
@@ -26,7 +22,6 @@ interface Params {
   openSavePanel: () => void;
   /** Saves without the Save panel. */
   persist: () => Promise<void>;
-  t: TFunction;
 }
 
 /** The submit of an application editor and its confirmation popup. */
@@ -42,8 +37,9 @@ export interface ApplicationSubmit {
 }
 
 /**
- * Owns the submit of `ApplicationFormEditor`: the Metadata and Setup
- * validation that blocks it, the kind's optional confirmation popup, and the
+ * Owns the submit of `ApplicationFormEditor`: the order of the Metadata and
+ * Setup checks that block it (each form validates and shows its own errors),
+ * the kind's optional confirmation popup, and the
  * choice between the Save panel and a direct save, re-checking the creation
  * permission before the panel opens.
  */
@@ -51,12 +47,11 @@ export const useApplicationSubmit = ({
   definition,
   metadata,
   setup,
-  setSetupErrors,
+  validateSetupForSubmit,
   isSavePanelFlow,
   isCreationBlocked,
   openSavePanel,
   persist,
-  t,
 }: Params): ApplicationSubmit => {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
 
@@ -72,20 +67,20 @@ export const useApplicationSubmit = ({
   const { attemptSubmit } = metadata;
   const handleSubmit = useCallback(() => {
     if (!attemptSubmit()) return;
-
-    const errors = definition.validateSetup(setup, t) as SetupErrors;
-    if (Object.values(errors).some(Boolean)) {
-      setSetupErrors(errors);
-      return;
-    }
-    setSetupErrors({});
+    if (!validateSetupForSubmit()) return;
 
     if (definition.needsConfirmation?.(setup)) {
       setIsConfirmOpen(true);
       return;
     }
     proceedWithSave();
-  }, [attemptSubmit, definition, proceedWithSave, setSetupErrors, setup, t]);
+  }, [
+    attemptSubmit,
+    definition,
+    proceedWithSave,
+    setup,
+    validateSetupForSubmit,
+  ]);
 
   const handleConfirm = useCallback(() => {
     setIsConfirmOpen(false);
