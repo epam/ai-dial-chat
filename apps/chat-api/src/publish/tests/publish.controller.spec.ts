@@ -12,7 +12,10 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
+import { FeatureKey } from '../../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
+import { UserRolesService } from '../../auth/user-roles.service';
 import { ApplicationPublishCopyService } from '../application-publish-copy.service';
 import { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
 import { ApplicationDependencyResolver } from '../dependencies/application-dependency.resolver';
@@ -21,6 +24,7 @@ import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublishResultDto } from '../dto/publish-result.dto';
 import { VersionPublicationStatus } from '../dto/version-status-entry.dto';
 import { OrgUnitCopyService } from '../org-unit-copy.service';
+import { PublishRulesGate } from '../publish-rules.gate';
 import { PublishController } from '../publish.controller';
 import { PublishService } from '../publish.service';
 import { resolveVersionStatus } from '../version-status.util';
@@ -42,6 +46,9 @@ const publishResult: PublishResultDto = {
   publishedBy: 'user@example.com',
 };
 
+/** Whether `features.orgUnitsEnabled` resolves on for the caller; reset before each test. */
+const isOrgUnitsEnabled = vi.fn(async () => false);
+
 async function buildApp(
   service: unknown,
   versionStatusesService: unknown = {},
@@ -52,6 +59,12 @@ async function buildApp(
       { provide: OrgUnitCopyService, useValue: {} },
       { provide: PublishService, useValue: service },
       { provide: VersionStatusesService, useValue: versionStatusesService },
+      PublishRulesGate,
+      {
+        provide: FeatureFlagsService,
+        useValue: { isEnabled: isOrgUnitsEnabled },
+      },
+      { provide: UserRolesService, useValue: { getRoles: () => [] } },
     ],
   })
     .overrideGuard(FeatureGuard)
@@ -194,10 +207,55 @@ describe('PublishController (integration)', () => {
       });
     });
 
-    it('returns 400 for a request that still sends access rules', async () => {
+    it('forwards rules to the service while org units are disabled', async () => {
+      isOrgUnitsEnabled.mockResolvedValue(false);
+      const rules = [
+        { source: 'roles', function: 'CONTAIN', targets: ['engineering'] },
+      ];
+
+      await request(app.getHttpServer())
+        .post('/api/v1/catalog/toolset/tool-abc123/publish')
+        .send({ ...validBody, rules })
+        .expect(201);
+
+      expect(service.publish).toHaveBeenCalledWith(
+        expect.objectContaining({ rules }),
+      );
+    });
+
+    it('answers 403 for rules while org units are enabled', async () => {
+      isOrgUnitsEnabled.mockResolvedValue(true);
+
       await request(app.getHttpServer())
         .post('/api/v1/catalog/toolset/tool-abc123/publish')
         .send({ ...validBody, rules: [] })
+        .expect(403);
+
+      expect(isOrgUnitsEnabled).toHaveBeenCalledWith(
+        FeatureKey.OrgUnitsEnabled,
+        expect.objectContaining({ userId: TEST_USER.sub }),
+      );
+      expect(service.publish).not.toHaveBeenCalled();
+    });
+
+    it('does not consult the flag for a body without rules', async () => {
+      isOrgUnitsEnabled.mockResolvedValue(true);
+
+      await request(app.getHttpServer())
+        .post('/api/v1/catalog/toolset/tool-abc123/publish')
+        .send(validBody)
+        .expect(201);
+
+      expect(isOrgUnitsEnabled).not.toHaveBeenCalled();
+    });
+
+    it('returns 400 for an invalid rule', async () => {
+      await request(app.getHttpServer())
+        .post('/api/v1/catalog/toolset/tool-abc123/publish')
+        .send({
+          ...validBody,
+          rules: [{ source: 'roles', function: 'MATCHES', targets: ['x'] }],
+        })
         .expect(400);
 
       expect(service.publish).not.toHaveBeenCalled();

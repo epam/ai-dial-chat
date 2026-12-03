@@ -1,7 +1,11 @@
 import { OrgUnitCopyErrorCode } from '@epam/ai-dial-chat-api-client';
-import { SaveVersionMode } from '@epam/ai-dial-publish-panel';
+import {
+  PublicationRuleFunction,
+  SaveVersionMode,
+} from '@epam/ai-dial-publish-panel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  createPublishSavedResource,
   ResourceSaveOutcome,
   runResourceSave,
   SaveDestinationRoot,
@@ -151,8 +155,38 @@ describe('runResourceSave', () => {
       ID,
       ['EPAM', 'Delivery'],
       '1.0.0',
+      undefined,
     );
     expect(result.isPublished).toBe(true);
+  });
+
+  it('publishes the access rules of the choice', async () => {
+    const rules = [
+      {
+        source: 'roles',
+        function: PublicationRuleFunction.Equal,
+        targets: ['dev'],
+      },
+    ];
+    await runResourceSave(
+      makeAdapter(),
+      choice({
+        destination: {
+          rootKey: SaveDestinationRoot.Organization,
+          path: ['EPAM'],
+        },
+        rules,
+      }),
+      publish,
+    );
+
+    expect(publish).toHaveBeenCalledWith(
+      'application',
+      ID,
+      ['EPAM'],
+      '1.0.0',
+      rules,
+    );
   });
 
   it('forks in the current folder and publishes the new version', async () => {
@@ -176,6 +210,7 @@ describe('runResourceSave', () => {
       'applications/b1/Design/agent__1.1.0',
       ['EPAM'],
       '1.1.0',
+      undefined,
     );
   });
 
@@ -340,6 +375,7 @@ describe('runResourceSave', () => {
           ID,
           ['Acme', 'Teams'],
           '1.0.0',
+          undefined,
         );
         expect(result).toMatchObject({
           outcome: ResourceSaveOutcome.Saved,
@@ -369,6 +405,7 @@ describe('runResourceSave', () => {
           'applications/b1/Design/agent__1.1.0',
           ['Acme', 'Teams'],
           '1.1.0',
+          undefined,
         );
       });
 
@@ -531,6 +568,7 @@ describe('runResourceSave', () => {
         NEW_ID,
         ['EPAM'],
         '1.0.0',
+        undefined,
       );
     });
   });
@@ -546,5 +584,37 @@ describe('toSaveDestinationRoot', () => {
 
   it('returns undefined for a key that is not a root', () => {
     expect(toSaveDestinationRoot('shared')).toBeUndefined();
+  });
+});
+
+describe('createPublishSavedResource', () => {
+  it('sends the rules mapped to the request shape when given', async () => {
+    const publishCatalogEntity = vi.fn().mockResolvedValue({});
+    const publish = createPublishSavedResource({ publishCatalogEntity });
+
+    await publish('application', ID, ['EPAM', 'Delivery'], '1.0.0', [
+      {
+        source: 'roles',
+        function: PublicationRuleFunction.Contain,
+        targets: ['dev'],
+      },
+    ]);
+
+    expect(publishCatalogEntity).toHaveBeenCalledWith('application', ID, {
+      folderPath: 'EPAM/Delivery',
+      version: '1.0.0',
+      rules: [{ source: 'roles', function: 'CONTAIN', targets: ['dev'] }],
+    });
+  });
+
+  it('sends no rules key without rules', async () => {
+    const publishCatalogEntity = vi.fn().mockResolvedValue({});
+    const publish = createPublishSavedResource({ publishCatalogEntity });
+
+    await publish('application', ID, ['EPAM'], undefined);
+
+    expect(publishCatalogEntity).toHaveBeenCalledWith('application', ID, {
+      folderPath: 'EPAM',
+    });
   });
 });

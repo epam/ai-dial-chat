@@ -50,6 +50,7 @@ import { useUser } from './auth/UserContext';
 
 const DEFAULT_TRANSCRIBE_SIZE_LIMIT = 5 * 1024 * 1024;
 const DEFAULT_FILE_MANAGER_TABS = ['all', 'my_files', 'shared', 'organization'];
+const DEFAULT_PUBLICATION_FILTER_SOURCES = ['title', 'role', 'dial_roles'];
 const DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES = 536_870_912;
 const DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT = 75;
 /* Used until the config arrives or when it omits the policy: every scene stays bundled. */
@@ -96,6 +97,7 @@ export interface AppConfigState {
     footerHtmlMessage: string;
     customVisualizers: CustomVisualizer[];
     applicationVisualizers: ApplicationVisualizerRegistry;
+    publicationFilterSources: string[];
     /** Additional content locales (BCP-47) the editors offer for Name/Description translations; may include the primary locale. */
     additionalContentLocales: string[];
     maxAttachmentFileSizeBytes: number;
@@ -179,6 +181,7 @@ const INITIAL_STATE: ProviderState = {
     footerHtmlMessage: '',
     customVisualizers: [],
     applicationVisualizers: {},
+    publicationFilterSources: DEFAULT_PUBLICATION_FILTER_SOURCES,
     additionalContentLocales: [],
     maxAttachmentFileSizeBytes: DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES,
     usageLimitsWarningThresholdPercent:
@@ -253,6 +256,9 @@ const toProviderState = (
       footerHtmlMessage: response.config?.footerHtmlMessage ?? '',
       customVisualizers: response.config?.customVisualizers ?? [],
       applicationVisualizers: response.config?.applicationVisualizers ?? {},
+      publicationFilterSources:
+        response.config?.publicationFilterSources ??
+        DEFAULT_PUBLICATION_FILTER_SOURCES,
       additionalContentLocales: response.config?.additionalContentLocales ?? [],
       maxAttachmentFileSizeBytes:
         response.config?.maxAttachmentFileSizeBytes ??
@@ -470,4 +476,18 @@ export const useFeatureFlag = (key: string): boolean => {
   const { status, features } = useAppConfig();
   if (status !== UserConfigStatus.Ready) return false;
   return features[key] === true;
+};
+
+/**
+ * Whether publish surfaces offer publication access rules. Rules and DIAL Core
+ * org units are mutually exclusive, so they are offered only once the client
+ * config is `Ready` and `orgUnitsEnabled` is off for the user. The status is
+ * checked here because `useFeatureFlag` reports `false` while loading or after
+ * a failed load, which would show rules to an org-units user meanwhile.
+ */
+export const usePublishAccessRulesEnabled = (): boolean => {
+  const { status, features } = useAppConfig();
+  return (
+    status === UserConfigStatus.Ready && features['orgUnitsEnabled'] !== true
+  );
 };

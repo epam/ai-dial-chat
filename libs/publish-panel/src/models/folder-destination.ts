@@ -18,6 +18,8 @@ export interface FolderDestinationRoot {
   items: PublishFolderNode[];
   /** Whether folders can be created under this root. Defaults to `true`. */
   canCreateFolders?: boolean;
+  /** Whether a folder under this root takes access rules, edited below the tree once selected. Defaults to `false`. */
+  hasAccessRules?: boolean;
   /** Expanded folder path keys inside this root, when the host controls them. */
   expandedPaths?: Set<string>;
   /** Called with this root's expanded folder path keys whenever they change. */

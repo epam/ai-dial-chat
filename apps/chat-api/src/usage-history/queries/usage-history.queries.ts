@@ -30,6 +30,10 @@ import type { UsageInterval } from '../usage-period';
  * The daily totals also carry each day's latest `request_time`, and Q7 sums
  * the prompt tokens of the caller's chat-completion rows at any depth
  * (openspec/changes/archive/2026-12-02-add-usage-history-freshness-and-tokens/design.md, D1, D2).
+ * Every document but Q7 counts only rows with a price: the column it sums is
+ * compared `ne` with a null literal (`IS NOT NULL`), so a failed or refused
+ * call, which DIAL Core logs without a price (ai-dial-core#2320), counts in no
+ * figure (openspec/changes/archive/2026-12-03-count-priced-usage-requests/design.md, D1).
  */
 
 /** The ADAS entity every usage query reads. */
@@ -191,7 +195,7 @@ export type UsageExpr =
 
 /** One comparison of a usage query filter. */
 export interface UsageComparison {
-  op: 'eq' | 'ge' | 'lt' | 'in';
+  op: 'eq' | 'ne' | 'ge' | 'lt' | 'in';
   args: UsageExpr[];
 }
 
@@ -263,6 +267,12 @@ const isNull = (name: string): UsageComparison => ({
   args: [field(name), nullValue()],
 });
 
+/* `ne` against a null literal renders `IS NOT NULL` in ADAS. */
+const isNotNull = (name: string): UsageComparison => ({
+  op: 'ne',
+  args: [field(name), nullValue()],
+});
+
 const ROOT_SPAN_PREDICATE: UsageComparison = isNull('parent_deployment');
 
 /**
@@ -283,7 +293,8 @@ const equals = (name: string, value: string): UsageComparison => ({
 
 /*
  * User scope counts each request once, on its root span. Budget scope counts
- * the model rows the budget paid for, wherever they sit in the chain.
+ * the model rows the budget paid for, wherever they sit in the chain. Both
+ * count only rows with a price (countedScope); Q7 reads this scope alone.
  */
 const scopePredicates = (budget?: UsageBudget): UsageComparison[] =>
   budget
@@ -317,8 +328,20 @@ const windowFilter = (
  * A root span's `total_price` includes the calls it made; a model row's
  * `deployment_price` is what its budget was charged.
  */
+const priceColumn = (budget?: UsageBudget): string =>
+  budget ? 'deployment_price' : 'total_price';
+
 const priceField = (budget?: UsageBudget): FieldExpr =>
-  field(budget ? 'deployment_price' : 'total_price');
+  field(priceColumn(budget));
+
+/*
+ * The rows Q1-Q6 count: the scope, then a price on the column they sum. A
+ * failed or refused call has none, nor has a call to a model without pricing.
+ */
+const countedScope = (budget?: UsageBudget): UsageComparison[] => [
+  ...scopePredicates(budget),
+  isNotNull(priceColumn(budget)),
+];
 
 const DAY_SELECT: UsageColumn = {
   expr: fn(
@@ -367,7 +390,7 @@ export const buildDailyTotalsQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, scopePredicates(budget)),
+  filter: windowFilter(window, countedScope(budget)),
   select: [
     DAY_SELECT,
     spendSelect(priceField(budget)),
@@ -392,7 +415,7 @@ export const buildModelRankingQuery = (
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
-    filter: windowFilter(window, scopePredicates(budget)),
+    filter: windowFilter(window, countedScope(budget)),
     select: [
       { expr: field(group), as: group },
       spendSelect(priceField(budget)),
@@ -424,7 +447,7 @@ export const buildDailyTopModelsQuery = (
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
-    filter: windowFilter(window, scopePredicates(budget), {
+    filter: windowFilter(window, countedScope(budget), {
       op: 'in',
       args: [
         field(group),
@@ -464,7 +487,7 @@ export const buildDailyUnattributedQuery = (
     mode: 'aggregate',
     filter: windowFilter(
       window,
-      scopePredicates(budget),
+      countedScope(budget),
       isNull(ROOT_DEPLOYMENT_FIELD),
     ),
     select: [DAY_SELECT, spendSelect(priceField(budget)), REQUESTS_SELECT],
@@ -481,7 +504,7 @@ export const buildClientSplitQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, scopePredicates(budget)),
+  filter: windowFilter(window, countedScope(budget)),
   select: [
     { expr: field(CLIENT_TYPE_FIELD), as: CLIENT_ALIAS },
     spendSelect(priceField(budget)),
@@ -516,7 +539,7 @@ export const buildServedByQuery = (
   return {
     entity: USAGE_LOG_ENTITY,
     mode: 'aggregate',
-    filter: windowFilter(window, scopePredicates(budget), {
+    filter: windowFilter(window, countedScope(budget), {
       op: 'in',
       args: [
         field(ROOT_DEPLOYMENT_FIELD),
@@ -542,18 +565,22 @@ export const buildServedByQuery = (
 };
 
 /*
- * The totals scope: every model row a budget paid for, whatever its cost
- * object and policy. Core charges each call to one budget, and application
- * and router rows carry no outcome, so every paid call counts once.
+ * The totals scope: every priced model row a budget paid for, whatever its
+ * cost object and policy. Core charges each call to one budget, and
+ * application and router rows carry no outcome, so every paid call counts
+ * once. Core sets `paid` at the budget check, before the upstream call, so a
+ * call that fails after it keeps the outcome but has no price: the price test
+ * leaves it out.
  */
 const PAID_SCOPE: readonly UsageComparison[] = [
   equals(BUDGET_OUTCOME_FIELD, PAID_OUTCOME),
+  isNotNull('deployment_price'),
 ];
 
 /**
- * T1: spend and requests of every call any budget paid for in the window, as
- * one global aggregate row (no `group_by`: ADAS then answers one row even
- * when no row matches).
+ * T1: spend and requests of every priced call any budget paid for in the
+ * window, as one global aggregate row (no `group_by`: ADAS then answers one
+ * row even when no row matches).
  */
 export const buildPaidSpendTotalsQuery = (
   window: UsageInterval,

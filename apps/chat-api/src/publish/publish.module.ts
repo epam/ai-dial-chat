@@ -13,6 +13,9 @@ import { ApplicationDependencyResolver } from './dependencies/application-depend
 import { PublishDependenciesService } from './dependencies/publish-dependencies.service';
 import { OrgUnitCopyService } from './org-unit-copy.service';
 import { PublishDependenciesController } from './publish-dependencies.controller';
+import { PublishRulesController } from './publish-rules.controller';
+import { PublishRulesGate } from './publish-rules.gate';
+import { PublishRulesService } from './publish-rules.service';
 import { PublishController } from './publish.controller';
 import { PublishService } from './publish.service';
 import { VersionStatusesService } from './version-statuses.service';
@@ -28,13 +31,19 @@ import { VersionStatusesService } from './version-statuses.service';
     OrgUnitsModule,
     ToolsetsListingModule,
   ],
-  controllers: [PublishController, PublishDependenciesController],
+  controllers: [
+    PublishController,
+    PublishDependenciesController,
+    PublishRulesController,
+  ],
   providers: [
     PublishService,
     ApplicationPublishCopyService,
     ApplicationPublishPreparationService,
     OrgUnitCopyService,
     VersionStatusesService,
+    PublishRulesService,
+    PublishRulesGate,
     PublishDependenciesService,
     ApplicationDependencyResolver,
   ],

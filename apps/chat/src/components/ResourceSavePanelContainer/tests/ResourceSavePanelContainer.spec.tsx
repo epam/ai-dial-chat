@@ -17,9 +17,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AppsEditorI18nKeys,
   CatalogI18nKeys,
+  PublishAccessRulesI18nKeys,
   ResourceSavePanelI18nKeys,
 } from '../../../constants/translation-keys';
-import { useFeatureFlag } from '../../../context/AppConfigContext';
+import {
+  useFeatureFlag,
+  usePublishAccessRulesEnabled,
+} from '../../../context/AppConfigContext';
 import { useOrgUnitsContext } from '../../../context/OrgUnitsContext';
 import { usePublishFolders } from '../../../hooks/publish/usePublishFolders';
 import { useResourceVersionHistory } from '../../../hooks/publish/useResourceVersionHistory';
@@ -43,8 +47,14 @@ vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
 }));
 
 vi.mock('../../../context/AppConfigContext', () => ({
-  useAppConfig: () => ({ config: {} }),
+  useAppConfig: () => ({
+    config: { publicationFilterSources: ['title', 'role', 'dial_roles'] },
+  }),
   useFeatureFlag: vi.fn(),
+  usePublishAccessRulesEnabled: vi.fn(() => false),
+}));
+vi.mock('../../../server-api/publish-rules.api', () => ({
+  getPublishRules: vi.fn(),
 }));
 vi.mock('../../../context/OrgUnitsContext', () => ({
   useOrgUnitsContext: vi.fn(),
@@ -164,6 +174,32 @@ describe('ResourceSavePanelContainer', () => {
     expect(params.labels.foldersLoadError).toBe(
       ResourceSavePanelI18nKeys.FoldersLoadFailed,
     );
+  });
+
+  describe('access rules', () => {
+    it("turns the flow's rules on while access rules are enabled", () => {
+      vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(true);
+
+      renderContainer();
+
+      const params = lastFlowParams();
+      expect(params.areAccessRulesEnabled).toBe(true);
+      expect(params.ruleSourceOptions).toEqual(['title', 'role', 'dial_roles']);
+      expect(params.publishClient.getPublishRules).toEqual(
+        expect.any(Function),
+      );
+      expect(params.labels.accessRules?.heading).toBe(
+        PublishAccessRulesI18nKeys.Heading,
+      );
+    });
+
+    it("keeps the flow's rules off while access rules are disabled", () => {
+      vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(false);
+
+      renderContainer();
+
+      expect(lastFlowParams().areAccessRulesEnabled).toBe(false);
+    });
   });
 
   describe('org-unit direct save', () => {

@@ -1,6 +1,7 @@
 import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type {
   FolderDestination,
+  PublicationRule,
   PublishDependenciesLabels,
   PublishDependency,
   VersionHistorySectionProps,
@@ -651,14 +652,17 @@ export interface DetailsPanelProps {
   publishDefaultAuthor?: string;
   /**
    * Called with the destination folder path, trimmed display author, and the
-   * credentials opt-in when the user confirms publish/update. A callback
-   * declaring only the first three parameters stays assignable.
+   * credentials opt-in when the user confirms publish/update, and the access
+   * rules as an appended fifth argument: `undefined` unless the host supplies
+   * `onFetchExistingRules` (see there). A callback declaring only the first
+   * three or four parameters stays assignable.
    */
   onPublish?: (
     item: CatalogItem,
     folderPath: string[],
     author: string,
     publishCredentials: boolean,
+    rules?: PublicationRule[],
   ) => Promise<void>;
   /** Called after a successful publish, with whether it was a direct write (`onPublishDirectly`) rather than a filed request; use this to surface a success notification. */
   onPublishSuccess?: (
@@ -682,6 +686,16 @@ export interface DetailsPanelProps {
    * `publishDefaultAuthor` (or an empty string). Default: `false`.
    */
   hidePublishAuthor?: boolean;
+  /** Options offered in the access-rules editor's source picker. Defaults to `[]` when absent. */
+  ruleSourceOptions?: string[];
+  /**
+   * Resolves the access rules already configured for a destination folder.
+   * Supplying it is what turns access rules on: the publish panel then shows
+   * the "Allow access if all match" section, pre-filled from the selected
+   * folder, and `onPublish` receives the rules. Omit it and no section is
+   * shown, no lookup runs, and `onPublish` receives `undefined` as rules.
+   */
+  onFetchExistingRules?: (folderPath: string[]) => Promise<PublicationRule[]>;
   /**
    * Resolves whether another resource already holds the published path of
    * `item` in a destination folder, called when the selected folder changes
@@ -707,7 +721,7 @@ export interface DetailsPanelProps {
    * settles. A failed read leaves the list empty, so direct is offered and the
    * server's namespace check is the backstop. Together with `onPublishDirectly` it selects the
    * direct path; omit either and a request is always filed. For a direct
-   * folder the panel hides the author and credentials controls.
+   * folder the panel hides the access rules, author and credentials controls.
    */
   canPublishDirectlyTo?: (
     item: CatalogItem,

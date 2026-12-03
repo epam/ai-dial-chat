@@ -16,6 +16,22 @@ import {
 } from '../../managed-config/managed-config.types';
 
 describe('CONFIG_DEFINITIONS', () => {
+  it('contains the publish.publicationFilterSources entry with the expected shape', () => {
+    const entry = CONFIG_DEFINITIONS.find(
+      (definition) => definition.key === 'publish.publicationFilterSources',
+    );
+
+    expect(entry).toMatchObject({
+      key: 'publish.publicationFilterSources',
+      type: 'config',
+      valueType: 'json',
+      visibility: 'client',
+      defaultValue: ['title', 'role', 'dial_roles'],
+      critical: false,
+      envVar: 'PUBLICATION_FILTER_SOURCES',
+    });
+  });
+
   it('contains the customVisualizers entry with the expected shape', () => {
     const entry = CONFIG_DEFINITIONS.find(
       (definition) => definition.key === 'customVisualizers',
@@ -377,12 +393,12 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('declares exactly the 54 known keys: 15 managed, 30 local-only and 9 eligible', () => {
-    expect(CONFIG_DEFINITIONS).toHaveLength(54);
+  it('declares exactly the 55 known keys: 15 managed, 31 local-only and 9 eligible', () => {
+    expect(CONFIG_DEFINITIONS).toHaveLength(55);
     expect(managed).toHaveLength(15);
     expect(
       CONFIG_DEFINITIONS.filter((d) => localOnlyReasonOf(d) !== undefined),
-    ).toHaveLength(30);
+    ).toHaveLength(31);
     expect(
       CONFIG_DEFINITIONS.filter((d) => d.management === undefined),
     ).toHaveLength(9);
@@ -459,6 +475,7 @@ describe('CONFIG_DEFINITIONS managed classification', () => {
     ['features.responsesApiEnabled', LocalOnlyReason.Capability],
     ['features.responsesBackgroundEnabled', LocalOnlyReason.Capability],
     ['features.orgUnitsEnabled', LocalOnlyReason.Capability],
+    ['publish.publicationFilterSources', LocalOnlyReason.Capability],
     ['features.liveChatInteraction', LocalOnlyReason.Capability],
     ['features.toolsetLoginAll', LocalOnlyReason.Capability],
     ['features.scheduledTasksEnabled', LocalOnlyReason.Capability],

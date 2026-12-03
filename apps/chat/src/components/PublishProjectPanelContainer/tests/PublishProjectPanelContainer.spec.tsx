@@ -3,15 +3,22 @@ import {
   PublishTargetTakenError,
 } from '@epam/ai-dial-chat-hooks';
 import { OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
+import {
+  PublicationRuleFunction,
+  type PublicationRule,
+} from '@epam/ai-dial-publish-panel';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectsI18nKeys } from '../../../constants/translation-keys';
+import { usePublishAccessRulesEnabled } from '../../../context/AppConfigContext';
 import { useNotification } from '../../../context/NotificationContext';
+import { useAppConfig as useAppConfigMock } from '../../../context/tests/app-config-context-mock';
 import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
 import { useOrgUnitFolderGuards } from '../../../hooks/publish/useOrgUnitFolderGuards';
 import { usePublishFolders } from '../../../hooks/publish/usePublishFolders';
+import { getPublishRules } from '../../../server-api/publish-rules.api';
 import {
   getCatalogPublishDependencies,
   getCatalogPublishHistory,
@@ -21,6 +28,12 @@ import {
 import PublishProjectPanelContainer from '../PublishProjectPanelContainer';
 
 const reasonProp = vi.fn();
+
+const mockRule: PublicationRule = {
+  source: 'title',
+  function: PublicationRuleFunction.Equal,
+  targets: ['Delivery'],
+};
 
 vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
   const actual =
@@ -41,7 +54,11 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
       renderSummary,
       dependencies,
       panelLabels,
+      rules,
+      onRulesChange,
     }: {
+      rules?: PublicationRule[];
+      onRulesChange?: (rules: PublicationRule[]) => void;
       dependencies?: { name: string }[];
       panelLabels?: {
         dependenciesLabels?: { title?: string; appearance?: string };
@@ -79,11 +96,18 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => {
           Select Marketing
         </button>
         <button onClick={() => onAuthorChange('  ')}>Clear author</button>
+        {onRulesChange != null && (
+          <button onClick={() => onRulesChange([...(rules ?? []), mockRule])}>
+            Add mock rule
+          </button>
+        )}
         <button onClick={onSubmit}>Publish</button>
       </div>
     ),
   };
 });
+
+vi.mock('../../../server-api/publish-rules.api');
 
 vi.mock('../../../hooks/publish/useOrgUnitFolderGuards', () => ({
   useOrgUnitFolderGuards: vi.fn(),
@@ -161,6 +185,11 @@ describe('PublishProjectPanelContainer', () => {
       createNotificationContextValue(mockShowNotification),
     );
     vi.mocked(getCatalogPublishHistory).mockResolvedValue([]);
+    useAppConfigMock.mockReturnValue({
+      config: { publicationFilterSources: ['title', 'role', 'dial_roles'] },
+    });
+    vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(false);
+    vi.mocked(getPublishRules).mockResolvedValue([]);
   });
 
   it('builds the folder guards for the projects namespace and gives the destination guard to the folder tree as canPublishTo', () => {
@@ -273,6 +302,48 @@ describe('PublishProjectPanelContainer', () => {
 
     await waitFor(() => expect(getCatalogPublishHistory).toHaveBeenCalled());
     expect(screen.getByText('alreadyPublished:false')).toBeTruthy();
+  });
+
+  it('publishes the project with a rule while access rules are enabled', async () => {
+    vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(true);
+    vi.mocked(publishCatalogEntity).mockResolvedValue({} as never);
+    renderContainer();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Select Marketing' }),
+    );
+    await waitFor(() =>
+      expect(getPublishRules).toHaveBeenCalledWith('Marketing'),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Add mock rule' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+    await waitFor(() =>
+      expect(publishCatalogEntity).toHaveBeenCalledWith(
+        'project',
+        'projects/a1b2c3/q4-launch',
+        {
+          folderPath: 'Marketing',
+          author: 'Jane Doe',
+          rules: [
+            { source: 'title', function: 'EQUAL', targets: ['Delivery'] },
+          ],
+        },
+      ),
+    );
+  });
+
+  it('offers no rules and reads none while access rules are disabled', async () => {
+    renderContainer();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Select Marketing' }),
+    );
+
+    expect(screen.queryByRole('button', { name: 'Add mock rule' })).toBeNull();
+    expect(getPublishRules).not.toHaveBeenCalled();
   });
 
   it('publishes the whole project as a project entity and closes on success', async () => {

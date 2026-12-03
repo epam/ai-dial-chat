@@ -8,8 +8,14 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
+import { UserRolesService } from '../../auth/user-roles.service';
+import { PublishRulesGate } from '../../publish/publish-rules.gate';
 import { ConversationPublishController } from '../conversation-publish.controller';
 import { ConversationPublishService } from '../conversation-publish.service';
+
+/** Whether `features.orgUnitsEnabled` resolves on for the caller. */
+const isOrgUnitsEnabled = vi.fn(async () => false);
 
 const TEST_USER = {
   sid: 'session-123',
@@ -45,7 +51,15 @@ describe('ConversationPublishController — POST /api/v1/conversations/unpublish
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ConversationPublishController],
-      providers: [{ provide: ConversationPublishService, useValue: service }],
+      providers: [
+        { provide: ConversationPublishService, useValue: service },
+        PublishRulesGate,
+        {
+          provide: FeatureFlagsService,
+          useValue: { isEnabled: isOrgUnitsEnabled },
+        },
+        { provide: UserRolesService, useValue: { getRoles: () => [] } },
+      ],
     }).compile();
 
     app = module.createNestApplication();

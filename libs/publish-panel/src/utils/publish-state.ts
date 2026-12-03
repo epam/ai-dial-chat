@@ -4,8 +4,8 @@ import {
   PublishDerivedState,
 } from '../models/publish';
 
-/** Derives the callout kind and submit-button state for the publish panel from the current folder context. */
-export const derivePublishState = (
+/* Everything but the rules lookup, which only adds a submit block on top. */
+const deriveFolderState = (
   input: PublishDerivationInput,
 ): PublishDerivedState => {
   if (input.isSubmitting) {
@@ -69,4 +69,15 @@ export const derivePublishState = (
     isSubmitDisabled: false,
     isSubmitLoading: false,
   };
+};
+
+/** Derives the callout kind and submit-button state for the publish panel from the current folder context. */
+export const derivePublishState = (
+  input: PublishDerivationInput,
+): PublishDerivedState => {
+  const state = deriveFolderState(input);
+  /* Publishing before the folder's rules arrive would send the previous folder's rules, or `[]`, over its own. */
+  return input.isRulesLoading && !state.isSubmitDisabled
+    ? { ...state, isSubmitDisabled: true }
+    : state;
 };

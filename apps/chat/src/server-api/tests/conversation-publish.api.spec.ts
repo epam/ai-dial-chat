@@ -1,3 +1,4 @@
+import { PublicationRuleFunction } from '@epam/ai-dial-publish-panel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { conversationsApi } from '../api-client';
 import {
@@ -43,7 +44,39 @@ describe('conversation-publish API', () => {
     });
   });
 
-  it('never sends a rules key in the publish body', async () => {
+  it('forwards rules mapped to the request shape', async () => {
+    vi.mocked(conversationsApi.publishConversation).mockResolvedValue({
+      path: 'conversations/bucket-123/my-conversation',
+      folderPath: 'Organization',
+      publishedAt: '2026-07-15T10:00:00.000Z',
+      publishedBy: 'Test User',
+    });
+
+    await publishConversation(
+      'bucket-123/my-conversation',
+      'Organization',
+      '',
+      [
+        {
+          source: 'role',
+          function: PublicationRuleFunction.Contain,
+          targets: ['engineering'],
+        },
+      ],
+    );
+
+    expect(conversationsApi.publishConversation).toHaveBeenCalledWith({
+      path: 'bucket-123/my-conversation',
+      publishConversationDto: {
+        folderPath: 'Organization',
+        rules: [
+          { source: 'role', function: 'CONTAIN', targets: ['engineering'] },
+        ],
+      },
+    });
+  });
+
+  it('sends no rules key without rules', async () => {
     vi.mocked(conversationsApi.publishConversation).mockResolvedValue({
       path: 'conversations/bucket-123/my-conversation',
       folderPath: 'Organization',
