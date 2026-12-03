@@ -103,7 +103,14 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
     coverageClassName = 'dial-small-text',
   } = typography ?? {};
 
-  if (showContent && budgets.length === 0 && labels.emptyStateLabel == null) {
+  /* Without an empty-state label the section disappears for an empty list, so
+     whether it exists is unknown until the budgets load. The heading,
+     description and notice would announce budgets the user may not have, so
+     only the skeleton is drawn until then. */
+  const isSectionCertain = labels.emptyStateLabel != null;
+  const showIntro = isSectionCertain || showContent;
+
+  if (showContent && budgets.length === 0 && !isSectionCertain) {
     return null;
   }
 
@@ -116,39 +123,43 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
 
   return (
     <section
-      aria-labelledby={headingId}
+      aria-labelledby={showIntro ? headingId : undefined}
       className={mergeClasses(
         'flex flex-col gap-4',
         USAGE_DASHBOARD_CLASS.budgets,
       )}
       style={cssVars}
     >
-      <div className="flex flex-col gap-0.5">
-        <h2
-          id={headingId}
-          className={mergeClasses('m-0', headingClassName, styles.heading)}
-        >
-          {labels.headingLabel}
-        </h2>
-        {labels.descriptionLabel != null && (
-          <p
-            className={mergeClasses(
-              'm-0',
-              descriptionClassName,
-              styles.description,
+      {showIntro && (
+        <>
+          <div className="flex flex-col gap-0.5">
+            <h2
+              id={headingId}
+              className={mergeClasses('m-0', headingClassName, styles.heading)}
+            >
+              {labels.headingLabel}
+            </h2>
+            {labels.descriptionLabel != null && (
+              <p
+                className={mergeClasses(
+                  'm-0',
+                  descriptionClassName,
+                  styles.description,
+                )}
+              >
+                {labels.descriptionLabel}
+              </p>
             )}
-          >
-            {labels.descriptionLabel}
-          </p>
-        )}
-      </div>
-      {labels.noticeLabel != null && (
-        <Notification
-          variant={NotificationVariant.Info}
-          type={NotificationType.SectionMessage}
-          message={labels.noticeLabel}
-          role="note"
-        />
+          </div>
+          {labels.noticeLabel != null && (
+            <Notification
+              variant={NotificationVariant.Info}
+              type={NotificationType.SectionMessage}
+              message={labels.noticeLabel}
+              role="note"
+            />
+          )}
+        </>
       )}
       {showPlaceholder && (
         /* One placeholder budget, laid out like `BudgetGroup`. The equal

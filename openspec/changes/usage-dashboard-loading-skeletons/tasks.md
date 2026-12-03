@@ -54,13 +54,15 @@ Spec rules for every test task: kit mocks spread the real `Skeleton*`, `SKELETON
       `SpendingBudgetsSectionLabels` in `libs/usage-dashboard/src/models/spending-budgets-props.ts`.
 - [x] 3.2 In `libs/usage-dashboard/src/components/SpendingBudgetsSection/SpendingBudgetsSection.tsx`
       (design D7): run `useSkeletonTiming` before any early return; keep heading, description and
-      notice real; render the list slot as one `SkeletonShimmer` (budget title bar in the title
+      notice real while loading only when `emptyStateLabel` is set, otherwise draw only the
+      skeleton until `showContent` (review: shadow without a charged budget); render the list slot as one `SkeletonShimmer` (budget title bar in the title
       typography wrapper, `SkeletonTone.Base` coverage bar, three `UsageLimitCardSkeleton` boxes) on
       `showPlaceholder`; render the empty text or the groups inside one wrapper with
       `contentClassName` on `showContent`; return `null` for an empty list without
       `emptyStateLabel` only once `showContent`.
 - [x] 3.3 Tests in `libs/usage-dashboard/src/components/SpendingBudgetsSection/tests/SpendingBudgetsSection.spec.tsx`:
-      heading, description and notice visible while loading; drawn lifecycle settling to groups and
+      heading, description and notice visible while loading with an empty-state label and absent
+      without one; drawn lifecycle settling to groups and
       to the empty-state text; empty list without `emptyStateLabel` renders nothing only after the
       minimum time; fast load; default label; the cards' `loadingLabel` is not announced.
       Verification: `npm run test:file -- libs/usage-dashboard/src/components/SpendingBudgetsSection/tests/SpendingBudgetsSection.spec.tsx`
@@ -92,7 +94,8 @@ Spec rules for every test task: kit mocks spread the real `Skeleton*`, `SKELETON
 - [x] 4.6 Update `apps/chat/src/pages/SettingsPage/UsageTab/tests/UsageTab.spec.tsx`: replace the
       spinner/loading-text tests with: no `Spinner` while loading; cards, budgets and table receive
       `isLoading` per design D2 (usage loading vs deployments loading); enforce/shadow layout while
-      loading follows the configured mode, off mode draws no budgets section; page status region
+      loading follows the configured mode (shadow draws no budgets heading or notice, and none when it
+      loads into no charged budget), off mode draws no budgets section; page status region
       empty while loading, then `Loaded`; a refresh passes no `isLoading` (update the
       "does not re-show the full-tab spinner" test).
       Verification: `npm run test:file -- apps/chat/src/pages/SettingsPage/UsageTab/tests/UsageTab.spec.tsx`

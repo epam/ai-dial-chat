@@ -302,8 +302,10 @@ import {
 
 #### Loading
 
-Pass `isLoading` (default `false`) while the budgets are loading. The heading, description and
-notice stay rendered; the budget list is replaced, after the kit's show delay, by one placeholder
+Pass `isLoading` (default `false`) while the budgets are loading. With `labels.emptyStateLabel` set
+the section always renders, so its heading, description and notice stay rendered. Without it the
+section disappears for an empty list, which is not yet known, so only the skeleton is drawn and the
+heading, description and notice appear with the budgets. The budget list is replaced, after the kit's show delay, by one placeholder
 budget (title bar, coverage bar and three placeholder cards) announced as `labels.loadingLabel`
 (default `'Loading spending budgets'`). The empty-state text, the budgets, and the
 render-nothing outcome for an empty list without `emptyStateLabel` wait until the skeleton has met

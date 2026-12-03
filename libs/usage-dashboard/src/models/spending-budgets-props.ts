@@ -74,6 +74,6 @@ export interface SpendingBudgetsSectionProps {
   cardLabels: UsageLimitCardGroupLabels;
   /** Style overrides. */
   styles?: SpendingBudgetsSectionStyles;
-  /** Whether the host is still loading the budgets; keeps the heading, description and notice and draws one placeholder budget in place of the list. Defaults to `false`. */
+  /** Whether the host is still loading the budgets; draws one placeholder budget in place of the list, and keeps the heading, description and notice only when `labels.emptyStateLabel` is set. Defaults to `false`. */
   isLoading?: boolean;
 }

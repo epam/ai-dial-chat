@@ -18,9 +18,10 @@ No skeleton component is exported from `src/index.ts`.
   bar, a caption bar and a reset bar, each inside a wrapper carrying the matching typography class
   of the real card so a line has the real text's height. Once `showContent` is true the real grid
   renders with `contentClassName`; an empty `cards` array still renders nothing.
-- **`SpendingBudgetsSection`** SHALL keep the `section`, its heading, description and notice real
-  while loading, and render one `SkeletonShimmer` in place of the budget list: a budget title bar, a
-  coverage bar and three card boxes. The empty-state text, the budget groups, and the
+- **`SpendingBudgetsSection`** SHALL render one `SkeletonShimmer` in place of the budget list while
+  loading: a budget title bar, a coverage bar and three card boxes. It SHALL keep the `section`, its
+  heading, description and notice real while loading only when `labels.emptyStateLabel` is set; without
+  it the section may be removed for an empty list, so only the skeleton is drawn until `showContent`. The empty-state text, the budget groups, and the
   "renders nothing" outcome for an empty list without `emptyStateLabel` SHALL wait for
   `showContent`.
 - **`ModelLimitsSection`** SHALL pass `loading={isLoading}`,
@@ -50,11 +51,17 @@ Each skeleton announces its label through the kit's status region only once it i
 - **THEN** the empty-state text appears only after `SKELETON_MIN_DURATION_MS`, while the heading was
   visible throughout
 
-#### Scenario: Budgets chrome stays real while loading
+#### Scenario: Budgets chrome stays real while loading with an empty-state label
 
-- **WHEN** `SpendingBudgetsSection` is loading
+- **WHEN** `SpendingBudgetsSection` is loading and `labels.emptyStateLabel` is set
 - **THEN** its heading, description and notice are rendered and readable, and only the budget list
   is a skeleton
+
+#### Scenario: Budgets chrome waits for the data without an empty-state label
+
+- **WHEN** `SpendingBudgetsSection` is loading and `labels.emptyStateLabel` is not set
+- **THEN** only the skeleton is drawn, and the heading, description and notice appear with the
+  budgets once loaded, or never when the list is empty
 
 #### Scenario: The table uses the grid's own skeleton
 

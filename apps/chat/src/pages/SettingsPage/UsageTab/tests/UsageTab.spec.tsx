@@ -9,6 +9,10 @@ import type {
 import { act, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+} from '../../../../../../../tools/testing/skeleton.mjs';
 import { UsageI18nKeys } from '../../../../constants/translation-keys';
 import {
   useAppConfig,
@@ -798,6 +802,10 @@ describe('UsageTab', () => {
   });
 
   describe('spending budgets', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     const UNLIMITED = 2 ** 63;
     const charged = {
       costObject: 'ORG',
@@ -867,17 +875,58 @@ describe('UsageTab', () => {
       expect(lastModelLimitsProps().isLoading).toBe(true);
     });
 
-    it('lays out both the card and the budgets skeletons while usage loads in shadow mode', () => {
+    it('lays out only the budgets skeleton, without its heading or notice, and the card skeleton while usage loads in shadow mode', () => {
       configureMode(SpendingLimitsMode.Shadow);
       whileUsageLoads();
 
       render(<UsageTab />);
 
-      expect(budgetsRegion()).toBeTruthy();
-      expect(screen.getByRole('note').textContent).toContain(
-        UsageI18nKeys.BudgetsShadowNotice,
-      );
+      expect(budgetsRegion()).toBeNull();
+      expect(screen.queryByText(UsageI18nKeys.BudgetsHeading)).toBeNull();
+      expect(screen.queryByRole('note')).toBeNull();
       expect(lastCardGroupProps().isLoading).toBe(true);
+    });
+
+    it('never draws the budgets heading or notice when shadow mode loads into no charged budget', () => {
+      vi.useFakeTimers();
+      configureMode(SpendingLimitsMode.Shadow);
+      type UsageDataResult = ReturnType<typeof useUsageData>;
+
+      /* State-backed so the memoized tab re-renders when the result changes. */
+      let setUsageData: (next: UsageDataResult) => void = () => undefined;
+      mockUseUsageData.mockImplementation(() => {
+        const [result, setResult] = useState<UsageDataResult>({
+          usage: undefined,
+          isLoading: true,
+          usageError: undefined,
+        });
+        setUsageData = setResult;
+        return result;
+      });
+
+      render(<UsageTab />);
+      advancePastSkeletonDelay();
+
+      expect(budgetsRegion()).toBeNull();
+      expect(screen.queryByRole('note')).toBeNull();
+
+      act(() => {
+        setUsageData({
+          usage: {
+            deployments: {},
+            ...legacyStats,
+            costObject: 'ORG',
+            budgets: [otherProject],
+          },
+          isLoading: false,
+          usageError: undefined,
+        });
+      });
+      advancePastSkeletonMinDuration();
+
+      expect(budgetsRegion()).toBeNull();
+      expect(screen.queryByText(UsageI18nKeys.BudgetsHeading)).toBeNull();
+      expect(screen.queryByRole('note')).toBeNull();
     });
 
     it('lays out no budgets section while usage loads in off mode', () => {

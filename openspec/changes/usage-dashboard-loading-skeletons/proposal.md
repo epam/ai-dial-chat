@@ -16,9 +16,11 @@ server, has the size of the real content, waits `SKELETON_DELAY_MS` before it is
   loads ("Loading cost limits", "Loading spending budgets", "Loading model limits").
 - **Cost cards** draw a skeleton of three card boxes (title, amount, caption and reset bars) in the
   same responsive grid slot as the real cards, timed with `useSkeletonTiming`.
-- **Spending budgets** keep the heading, description and notice real and draw one placeholder budget
-  (title bar, coverage bar, three card boxes) in place of the list. The empty state waits for the
-  skeleton to finish.
+- **Spending budgets** draw one placeholder budget (title bar, coverage bar, three card boxes) in
+  place of the list. With an empty-state label (`enforce`) the heading and description stay real;
+  without one (`shadow`), where the section is removed when no budget is charged, only the skeleton
+  is drawn so no heading or notice appears and then vanishes. The empty state waits for the skeleton
+  to finish.
 - **Model limits table** uses the kit `Grid`'s built-in skeleton
   (`loadingAppearance={GridLoadingAppearance.Skeleton}`, `loading`, `loadingLabel`). The heading
   stays real; the row count is hidden while loading, because it is data.
