@@ -343,10 +343,10 @@ export class FilesListingService {
 
       const fileData = data as components['schemas']['FileMetadata'];
       return {
-        name: fileData.name,
+        name: fileData.name ?? undefined,
         nodeType: fileData.nodeType,
         bucket: fileData.bucket,
-        parentPath: fileData.parentPath,
+        parentPath: fileData.parentPath ?? undefined,
         url: fileData.url,
         resourceType: fileData.resourceType,
         etag: fileData.etag,

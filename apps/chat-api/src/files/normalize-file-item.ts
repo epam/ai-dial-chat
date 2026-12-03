@@ -7,10 +7,10 @@ interface SharedUserInfo {
 }
 
 export interface DialFileItem {
-  name?: string;
+  name?: string | null;
   url?: string;
   nodeType?: string;
-  parentPath?: string;
+  parentPath?: string | null;
   contentLength?: number;
   contentType?: string;
   updatedAt?: number;
@@ -19,7 +19,7 @@ export interface DialFileItem {
   author?: string;
   owner?: string;
   sharedBy?: string | SharedUserInfo[];
-  items?: DialFileItem[];
+  items?: DialFileItem[] | null;
 }
 
 const getSharedByAuthor = (
@@ -65,7 +65,7 @@ export const normalizeFileItem = (
     folderId,
     nodeType: rawNodeType,
     bucket,
-    parentPath: item.parentPath,
+    parentPath: item.parentPath ?? undefined,
     url: item.url,
     updatedAt: item.updatedAt,
     permissions: item.permissions,

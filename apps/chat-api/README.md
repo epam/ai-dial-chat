@@ -818,6 +818,7 @@ maps each backend domain to its base path.
 | `model-catalog`       | `models/`              | Deployment-wide model catalog listed with `MODEL_CATALOG_API_KEY`         |
 | `deployments`         | `deployments/`         | Deployment metadata and usage limits                                      |
 | `user`                | `usage-history/`       | Own usage history from DIAL Analytics (`usage/history`)                   |
+| `user`                | `user-budgets/`        | Spending budgets the caller holds and the default budget (`budgets`)      |
 | `applications`        | `applications/`        | Application CRUD                                                          |
 | `application-schemas` | `application-schemas/` | Quick App / custom application schemas                                    |
 | `toolsets`            | `toolsets/`            | Toolsets and their credential state                                       |
@@ -1491,6 +1492,22 @@ upstream call waited, by source and queue outcome.
 **Clients must sanitize.** The Markdown is returned exactly as stored in the
 repository. A client that renders it must sanitize the output and treat
 repository content as untrusted.
+
+### User budgets
+
+`GET /api/v1/user/budgets` lists the DIAL Core spending budgets the signed-in user holds, and
+`PUT /api/v1/user/budgets/default` sets or clears the user's default budget. Both proxy DIAL Core
+(`GET` and `PUT /v1/user/budgets[/default]`) through `@epam/ai-dial-typescript-sdk` with the session
+access token as the bearer; `DIAL_API_KEY` is not used.
+
+- The `GET` body is forwarded as received: the BFF does not filter, re-order or reformat it, and `resetsAt`
+  is passed through unchanged. A window `total` at or above 2^53 is DIAL Core's unlimited sentinel.
+  `budgets` is empty when DIAL Core has spending limits off. The route does not read `SPENDING_LIMITS_MODE`.
+- The `PUT` body is `{ "budget": "<costObject>/<id>" }` or `{ "budget": null }` to clear. It is validated
+  before the upstream call (1 to 256 characters, no control or surrogate characters, no extra properties,
+  property required). DIAL Core's `400` message, such as "You hold no budget ...", reaches the client;
+  the text of an upstream `401` or `403` is withheld.
+- Both responses carry `Cache-Control: private, no-store`, and nothing is cached on the server.
 
 ### Usage history (DIAL Analytics)
 
