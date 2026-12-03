@@ -55,11 +55,8 @@ export const useApplicationNameConflict = ({
    * The name/version pair a create was rejected for with 409. The conflict
    * error stays on the Name field until the user changes either value.
    */
-  const [conflictedIdentity, setConflictedIdentity] = useState<{
-    name: string;
-    version: string;
-    messageKey: AppsEditorI18nKeys;
-  } | null>(null);
+  const [conflictedIdentity, setConflictedIdentity] =
+    useState<ConflictedIdentity | null>(null);
   const isNameConflicted =
     conflictedIdentity != null &&
     conflictedIdentity.name === metadata.values.name.trim() &&

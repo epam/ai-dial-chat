@@ -115,3 +115,7 @@ Depends on slices 6–8.
 - [ ] 11.2 Save-panel lost-permission: the panel's `createIn` does not re-check the creation decision (design "Open Questions"). Decided: kept in this refactor; fix it in its own `fix` change.
 - [ ] 11.3 F17 (`server-api-container-hooks`): move `applicationsApi`, `publishApiClient` and `listApplicationFolders` behind the container-hook convention.
 - [ ] 11.4 A metadata-first create whose result has no `id` notifies the untranslated `Created application has no id` instead of `messageKeys.createFailed` (design "Open Questions"); fix it in its own change.
+
+## 12. Review fixes (PR #10159)
+
+- [x] 12.3 `useApplicationNameConflict` types its state as `ConflictedIdentity | null`, so the stored state follows the exported interface.
