@@ -131,10 +131,20 @@ export class CustomApiService {
         return mapDialHttpStatus(response.status, context, this.logger);
       }
 
-      const { value, bytes } = await readBoundedJson(response, {
-        maxBytes: operation.maxResponseBytes,
-      });
-      return { data: value, bytes };
+      try {
+        const { value, bytes } = await readBoundedJson(response, {
+          maxBytes: operation.maxResponseBytes,
+        });
+        return { data: value, bytes };
+      } catch (error) {
+        if (
+          error instanceof CustomApiTransportError &&
+          error.kind === 'empty-body'
+        ) {
+          return { data: null, bytes: 0 };
+        }
+        throw error;
+      }
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;
