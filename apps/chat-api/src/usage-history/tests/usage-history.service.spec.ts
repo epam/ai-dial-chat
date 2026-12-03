@@ -9,6 +9,7 @@ import {
   type RecordedRequest,
   startFakeAnalytics,
 } from '../../dial/tests/fake-analytics.server';
+import type { UserUsageHistoryResponseDto } from '../dto/user-usage-history-response.dto';
 import { UsageHistoryPeriod } from '../types/usage-history-period';
 import { UsageHistoryService } from '../usage-history.service';
 
@@ -16,7 +17,13 @@ const TOKEN = 'session-token-for-history';
 const NOW = new Date('2026-11-03T10:00:00.000Z');
 
 type QueryKind =
-  'daily' | 'ranking' | 'dailyModels' | 'unattributed' | 'servedBy' | 'clients';
+  | 'daily'
+  | 'ranking'
+  | 'dailyModels'
+  | 'unattributed'
+  | 'servedBy'
+  | 'clients'
+  | 'tokens';
 
 /*
  * Tells the fixed query documents apart by their grouping; the per-day query
@@ -40,6 +47,8 @@ const queryKind = (body: unknown): QueryKind => {
       return 'servedBy';
     case 'usage_client':
       return 'clients';
+    case '':
+      return 'tokens';
     default:
       throw new Error(`unexpected query ${groupBy}`);
   }
@@ -96,6 +105,28 @@ const SCHEMA_WITHOUT_CLIENT: FakeResponse = {
   body: { entity: 'dial_usage_log', fields: [{ name: 'deployment' }] },
 };
 
+const TOKEN_COLUMNS = [
+  'prompt_tokens',
+  'cached_prompt_tokens',
+  'cache_creation_tokens',
+  'event_kind',
+];
+
+/* A schema response that also lists the given token columns (all four by default). */
+const withTokenColumns = (
+  schema: FakeResponse,
+  columns: readonly string[] = TOKEN_COLUMNS,
+): FakeResponse => ({
+  status: 200,
+  body: {
+    entity: 'dial_usage_log',
+    fields: [
+      ...(schema.body as { fields: object[] }).fields,
+      ...columns.map((name) => ({ name })),
+    ],
+  },
+});
+
 /* The spec's example month: gpt-4o and my-app, used on the 2nd and the 3rd. */
 const EXAMPLE_QUERIES: Record<QueryKind, FakeResponse> = {
   daily: rows(
@@ -103,11 +134,13 @@ const EXAMPLE_QUERIES: Record<QueryKind, FakeResponse> = {
       usage_day: '2026-11-02 00:00:00.000',
       usage_spend: '1.000000000000',
       usage_requests: 30,
+      usage_latest_request: '2026-11-02 21:14:03.118',
     },
     {
       usage_day: '2026-11-03 00:00:00.000',
       usage_spend: '0.2345675',
       usage_requests: 12,
+      usage_latest_request: '2026-11-03 09:52:17.204',
     },
   ),
   ranking: rows(
@@ -146,6 +179,11 @@ const EXAMPLE_QUERIES: Record<QueryKind, FakeResponse> = {
   ),
   unattributed: rows(),
   servedBy: rows(),
+  tokens: rows({
+    usage_prompt_tokens: 182400,
+    usage_cached_tokens: 121600,
+    usage_cache_creation_tokens: 9800,
+  }),
   clients: rows(
     {
       usage_client: 'chat',
@@ -172,11 +210,13 @@ const ROOT_QUERIES: Partial<Record<QueryKind, FakeResponse>> = {
       usage_day: '2026-11-02 00:00:00.000',
       usage_spend: '1.0',
       usage_requests: 30,
+      usage_latest_request: '2026-11-02 17:30:00.000',
     },
     {
       usage_day: '2026-11-03 00:00:00.000',
       usage_spend: '0.234568',
       usage_requests: 12,
+      usage_latest_request: '2026-11-03 09:41:05.000',
     },
   ),
   ranking: rows(
@@ -257,6 +297,7 @@ const ROOT_NESTED_EXAMPLE = {
     from: '2026-11-01T00:00:00.000Z',
     to: '2026-11-03T10:00:00.000Z',
   },
+  latestRequestAt: '2026-11-03T09:41:05.000Z',
   budget: {
     costObject: 'engineering',
     policy: 'policies/company/pro',
@@ -425,6 +466,7 @@ describe('UsageHistoryService', () => {
           from: '2026-11-01T00:00:00.000Z',
           to: '2026-11-03T10:00:00.000Z',
         },
+        latestRequestAt: '2026-11-03T09:52:17.204Z',
         currency: 'USD',
         totals: { spend: 1.234568, requests: 42 },
         daily: [
@@ -588,6 +630,17 @@ describe('UsageHistoryService', () => {
         rows({ usage_day: 'yesterday', usage_spend: '1', usage_requests: 1 }),
         'unavailable',
       ],
+      [
+        'the latest request of a day is malformed',
+        'daily',
+        rows({
+          usage_day: '2026-11-03 00:00:00.000',
+          usage_spend: '1',
+          usage_requests: 1,
+          usage_latest_request: '2026-11-02 23:59:59.999',
+        }),
+        'unavailable',
+      ],
     ])(
       'answers %s with %s and no partial data',
       async (_label, kind, response, reason) => {
@@ -597,6 +650,28 @@ describe('UsageHistoryService', () => {
         expect(logged()).not.toContain(TOKEN);
       },
     );
+
+    it('logs a malformed latest request at error, without the cell value', async () => {
+      analytics.setHandler(
+        adas({
+          queries: {
+            daily: rows({
+              usage_day: '2026-11-03 00:00:00.000',
+              usage_spend: '1',
+              usage_requests: 1,
+              usage_latest_request: 'not-a-time',
+            }),
+          },
+        }),
+      );
+
+      await expect(history()).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+      expect(logs[3]).toHaveBeenCalledOnce();
+      expect(logged()).not.toContain('not-a-time');
+    });
 
     it('makes one request per query, without retries', async () => {
       analytics.setHandler(adas({ queries: { daily: { status: 503 } } }));
@@ -856,6 +931,7 @@ describe('UsageHistoryService', () => {
           from: '2026-11-01T00:00:00.000Z',
           to: '2026-11-03T10:00:00.000Z',
         },
+        latestRequestAt: '2026-11-03T09:41:05.000Z',
         budget: { ...BUDGET, breakdown: 'root' },
         currency: 'USD',
         totals: { spend: 1.234568, requests: 42 },
@@ -1058,27 +1134,21 @@ describe('UsageHistoryService', () => {
       }
     });
 
-    it('makes at most seven calls in three steps in root_nested mode', async () => {
+    it('makes at most eight calls in three steps in root_nested mode', async () => {
       useMode('root_nested');
       analytics.setHandler(
         adas({
-          schema: {
-            status: 200,
-            body: {
-              entity: 'dial_usage_log',
-              fields: [
-                ...(SCHEMA_WITH_ROOT.body as { fields: object[] }).fields,
-                { name: 'usage_client_identity.client_type' },
-              ],
-            },
-          },
+          schema: withTokenColumns(SCHEMA_WITH_ROOT, [
+            'usage_client_identity.client_type',
+            ...TOKEN_COLUMNS,
+          ]),
           queries: ROOT_QUERIES,
         }),
       );
 
       await budgetHistory();
 
-      expect(analytics.requests).toHaveLength(7);
+      expect(analytics.requests).toHaveLength(8);
       expect(analytics.requests[0].path).toBe(
         '/v1/queries/entities/schema/dial_usage_log',
       );
@@ -1091,6 +1161,33 @@ describe('UsageHistoryService', () => {
         expect(order.indexOf(kind)).toBeGreaterThan(lastOfStep2);
       }
       expect(order).toContain('clients');
+      expect(order).toContain('tokens');
+    });
+
+    it('makes at most seven calls in three steps in root mode', async () => {
+      useMode('root');
+      analytics.setHandler(
+        adas({
+          schema: withTokenColumns(SCHEMA_WITH_ROOT, [
+            'usage_client_identity.client_type',
+            ...TOKEN_COLUMNS,
+          ]),
+          queries: ROOT_QUERIES,
+        }),
+      );
+
+      await budgetHistory();
+
+      expect(analytics.requests).toHaveLength(7);
+      const order = executed(analytics);
+      const lastOfStep2 = Math.max(
+        order.indexOf('daily'),
+        order.indexOf('ranking'),
+      );
+      for (const kind of ['dailyModels', 'unattributed'] as const) {
+        expect(order.indexOf(kind)).toBeGreaterThan(lastOfStep2);
+      }
+      expect(order).toEqual(expect.arrayContaining(['clients', 'tokens']));
     });
 
     it.each([503, 400])(
@@ -1183,6 +1280,197 @@ describe('UsageHistoryService', () => {
         reason: 'unavailable',
       });
       expect(errorSpy()).toHaveBeenCalled();
+    });
+  });
+
+  describe('token totals', () => {
+    /* `logs` spies on log, debug, warn, error and verbose, in that order. */
+    const warnLines = (): string[] =>
+      logs[2].mock.calls.map((call: unknown[]) => String(call[0]));
+    const tokenWarnings = (): string[] =>
+      warnLines().filter((line) => line.includes('tokens omitted'));
+    const tokenBody = (): string =>
+      JSON.stringify(
+        analytics.requests.find(
+          (request) =>
+            request.path === '/v1/queries/execute' &&
+            queryKind(request.body) === 'tokens',
+        )?.body,
+      );
+    const withoutTokens = ({
+      tokens: _tokens,
+      ...rest
+    }: UserUsageHistoryResponseDto) => rest;
+
+    it('reads the token totals of the caller chat-completion rows at any depth', async () => {
+      analytics.setHandler(
+        adas({ schema: withTokenColumns(SCHEMA_WITH_CLIENT) }),
+      );
+
+      const body = await history();
+
+      expect(body.tokens).toEqual({
+        prompt: 182400,
+        cached: 121600,
+        cacheCreation: 9800,
+      });
+      expect(tokenBody()).toContain(OWN_ROWS);
+      expect(tokenBody()).toContain('"value":"llm_call"');
+      expect(tokenBody()).not.toContain('parent_deployment');
+      expect(tokenWarnings()).toEqual([]);
+    });
+
+    it('makes exactly six calls in three steps for a whole history', async () => {
+      analytics.setHandler(
+        adas({ schema: withTokenColumns(SCHEMA_WITH_CLIENT) }),
+      );
+
+      await history();
+
+      expect(analytics.requests).toHaveLength(6);
+      expect(analytics.requests[0].path).toBe(
+        '/v1/queries/entities/schema/dial_usage_log',
+      );
+      const order = executed(analytics);
+      expect(order.indexOf('dailyModels')).toBeGreaterThan(
+        Math.max(order.indexOf('daily'), order.indexOf('ranking')),
+      );
+      expect(order.sort()).toEqual(
+        ['clients', 'daily', 'dailyModels', 'ranking', 'tokens'].sort(),
+      );
+    });
+
+    it('narrows the token totals to the paid rows of a budget', async () => {
+      analytics.setHandler(
+        adas({ schema: withTokenColumns(SCHEMA_WITH_BUDGET) }),
+      );
+
+      const body = await service.getUsageHistory(
+        TOKEN,
+        UsageHistoryPeriod.Month,
+        { costObject: 'engineering', policy: 'policies/company/pro' },
+      );
+
+      expect(body.tokens).toEqual({
+        prompt: 182400,
+        cached: 121600,
+        cacheCreation: 9800,
+      });
+      expect(tokenBody()).toContain('"value":"engineering"');
+      expect(tokenBody()).toContain('"value":"paid"');
+      expect(tokenBody()).toContain('"value":"llm_call"');
+    });
+
+    it('sends no token query and omits tokens when a column is hidden, naming it once', async () => {
+      analytics.setHandler(
+        adas({
+          schema: withTokenColumns(SCHEMA_WITH_CLIENT, [
+            'prompt_tokens',
+            'cached_prompt_tokens',
+            'event_kind',
+          ]),
+        }),
+      );
+
+      const body = await history();
+
+      expect(body.available).toBe(true);
+      expect('tokens' in body).toBe(false);
+      expect(executed(analytics)).not.toContain('tokens');
+      expect(analytics.requests).toHaveLength(5);
+      expect(tokenWarnings()).toHaveLength(1);
+      expect(tokenWarnings()[0]).toContain('cache_creation_tokens');
+      expect(tokenWarnings()[0]).toContain('(month)');
+
+      analytics.setHandler(
+        adas({ schema: withTokenColumns(SCHEMA_WITH_CLIENT) }),
+      );
+      expect(body).toEqual(withoutTokens(await history()));
+    });
+
+    it.each<[string, FakeResponse]>([
+      ['answers 503', { status: 503 }],
+      ['answers 400', { status: 400 }],
+      ['answers 403', { status: 403 }],
+      ['times out', { hang: true }],
+      [
+        'answers a malformed row',
+        rows({
+          usage_prompt_tokens: -5,
+          usage_cached_tokens: 0,
+          usage_cache_creation_tokens: 0,
+        }),
+      ],
+      ['answers two rows', rows({}, {})],
+    ])(
+      'keeps the rest available and omits tokens when the token query %s',
+      async (_label, response) => {
+        analytics.setHandler(
+          adas({
+            schema: withTokenColumns(SCHEMA_WITH_CLIENT),
+            queries: { tokens: response },
+          }),
+        );
+
+        const body = await history();
+
+        expect(body.available).toBe(true);
+        expect('tokens' in body).toBe(false);
+        expect(body.totals).toEqual({ spend: 1.234568, requests: 42 });
+        expect(body.byClient).toHaveLength(2);
+        expect(tokenWarnings()).toHaveLength(1);
+        expect(logs[3]).not.toHaveBeenCalled();
+        expect(logged()).not.toContain(TOKEN);
+        expect(logged()).not.toContain('-5');
+      },
+    );
+
+    it('omits tokens and byClient when the schema read fails without a budget', async () => {
+      analytics.setHandler(adas({ schema: { status: 503 } }));
+
+      const body = await history();
+
+      expect(body.available).toBe(true);
+      expect('tokens' in body).toBe(false);
+      expect('byClient' in body).toBe(false);
+      expect(executed(analytics)).not.toContain('tokens');
+      expect(
+        tokenWarnings().filter((line) =>
+          line.includes('schema discovery failed'),
+        ),
+      ).toHaveLength(1);
+    });
+
+    /*
+     * The token totals of a failed history finish after it returns, so the
+     * test awaits them: they must have succeeded, and nothing is left in
+     * flight. Without the client enrichment no other optional query runs.
+     */
+    it('answers unavailable without tokens when a required query fails while the token query succeeds', async () => {
+      const tokenTotals = vi.spyOn(
+        UsageHistoryService.prototype as unknown as {
+          queryTokenTotals: () => Promise<unknown>;
+        },
+        'queryTokenTotals',
+      );
+      analytics.setHandler(
+        adas({
+          schema: withTokenColumns(SCHEMA_WITHOUT_CLIENT),
+          queries: { daily: { status: 503 } },
+        }),
+      );
+
+      await expect(history()).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+      await expect(tokenTotals.mock.results[0].value).resolves.toEqual({
+        prompt: 182400,
+        cached: 121600,
+        cacheCreation: 9800,
+      });
+      expect(executed(analytics)).toContain('tokens');
+      expect(tokenWarnings()).toHaveLength(0);
     });
   });
 });

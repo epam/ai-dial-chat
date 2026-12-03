@@ -103,10 +103,34 @@ describe('UserUsageHistoryResponseDto OpenAPI schema', () => {
       'byModel',
       'currency',
       'daily',
+      'latestRequestAt',
       'period',
       'reason',
+      'tokens',
       'totals',
     ]);
+  });
+
+  it('types the optional token totals as UsageHistoryTokensDto with three required integers', () => {
+    expect(
+      schemas['UserUsageHistoryResponseDto'].properties?.['tokens'],
+    ).toMatchObject({
+      allOf: [{ $ref: '#/components/schemas/UsageHistoryTokensDto' }],
+    });
+    const tokens = schemas['UsageHistoryTokensDto'];
+    expect(tokens.required).toEqual(['prompt', 'cached', 'cacheCreation']);
+    for (const name of ['prompt', 'cached', 'cacheCreation']) {
+      expect(tokens.properties?.[name]).toMatchObject({
+        type: 'integer',
+        minimum: 0,
+      });
+    }
+  });
+
+  it('documents the latest counted request as an optional date-time string', () => {
+    expect(
+      schemas['UserUsageHistoryResponseDto'].properties?.['latestRequestAt'],
+    ).toMatchObject({ type: 'string', format: 'date-time' });
   });
 
   it('types the unavailable reason as the named UsageHistoryUnavailableReason enum', () => {

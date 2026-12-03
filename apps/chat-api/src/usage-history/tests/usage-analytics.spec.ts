@@ -137,7 +137,42 @@ describe('usage analytics', () => {
             { name: 'budget_outcome' },
           ],
         } as never),
-      ).toEqual({ exposed: false, budgetColumns: true, rootColumn: false });
+      ).toEqual({
+        exposed: false,
+        budgetColumns: true,
+        rootColumn: false,
+        missingTokenColumns: [
+          'prompt_tokens',
+          'cached_prompt_tokens',
+          'cache_creation_tokens',
+          'event_kind',
+        ],
+      });
+    });
+
+    it('reports no missing token column when the schema lists all four', () => {
+      expect(
+        discoverUsageSchema({
+          fields: [
+            { name: 'prompt_tokens' },
+            { name: 'cached_prompt_tokens' },
+            { name: 'cache_creation_tokens' },
+            { name: 'event_kind' },
+          ],
+        } as never).missingTokenColumns,
+      ).toEqual([]);
+    });
+
+    it('names the token column a columns allowlist hides', () => {
+      expect(
+        discoverUsageSchema({
+          fields: [
+            { name: 'prompt_tokens' },
+            { name: 'cached_prompt_tokens' },
+            { name: 'event_kind' },
+          ],
+        } as never).missingTokenColumns,
+      ).toEqual(['cache_creation_tokens']);
     });
 
     it('reads a schema without a field list as listing nothing', () => {
@@ -145,6 +180,12 @@ describe('usage analytics', () => {
         exposed: false,
         budgetColumns: false,
         rootColumn: false,
+        missingTokenColumns: [
+          'prompt_tokens',
+          'cached_prompt_tokens',
+          'cache_creation_tokens',
+          'event_kind',
+        ],
       });
     });
   });
