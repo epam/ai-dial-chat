@@ -1,13 +1,14 @@
+import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   CaptionText,
-  DIAL_ICON_SIZE,
   ErrorText,
   LiveRegion,
   NeutralButton,
-  Spinner,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import type { FC, ReactNode } from 'react';
 import type { ApplicationCredentialsProps } from '../../models/application-credentials';
+import { DetailsTabSkeleton } from '../Details/DetailsTabSkeleton';
 import { ApplicationCredentialRow } from './ApplicationCredentialRow/ApplicationCredentialRow';
 
 /** Application credentials forms using the same row and status components as toolsets. */
@@ -24,27 +25,29 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
 }) => {
   const loadErrorText = texts?.loadError ?? 'Unable to load credentials';
   const emptyText = texts?.empty ?? 'No credentials required';
-  const isLoadingShown = isLoading && !services.length;
+  /* Existing service forms stay mounted during status refreshes, preserving drafts and controls. */
+  const loading = useSkeletonTiming(isLoading && !services.length);
+  const isLoadingShown = loading.showPlaceholder;
   const isErrorShown = !isLoadingShown && hasError;
   const isEmptyStateShown =
     !isLoadingShown && !hasError && !services.length && showEmptyState;
 
   let statusText = '';
-  if (isErrorShown) statusText = loadErrorText;
+  if (loading.showSkeleton) statusText = texts?.loading ?? 'Loading…';
+  else if (isErrorShown) statusText = loadErrorText;
   else if (isEmptyStateShown) statusText = emptyText;
 
   let content: ReactNode = null;
   if (isLoadingShown) {
-    content = (
-      <Spinner
-        className="justify-start px-6 py-3"
-        size={DIAL_ICON_SIZE.MD}
-        ariaLabel={texts?.loading ?? 'Loading…'}
-      />
-    );
+    content = <DetailsTabSkeleton className={loading.placeholderClassName} />;
   } else if (isErrorShown) {
     content = (
-      <div className="flex flex-col gap-2 px-6 py-3">
+      <div
+        className={mergeClasses(
+          'flex flex-col gap-2 px-6 py-3',
+          loading.contentClassName,
+        )}
+      >
         <ErrorText aria-hidden text={loadErrorText} />
         <NeutralButton
           className="min-h-11 self-start"
@@ -55,13 +58,20 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
     );
   } else if (isEmptyStateShown) {
     content = (
-      <CaptionText aria-hidden className="block px-6 py-3" text={emptyText} />
+      <CaptionText
+        aria-hidden
+        className={mergeClasses('block px-6 py-3', loading.contentClassName)}
+        text={emptyText}
+      />
     );
   } else if (services.length) {
     content = (
       <section
         aria-label={texts?.title ?? 'Credentials'}
-        className="flex min-w-0 flex-col gap-5 px-6 py-4"
+        className={mergeClasses(
+          'flex min-w-0 flex-col gap-5 px-6 py-4',
+          loading.contentClassName,
+        )}
       >
         <h2 className={typography?.titleClassName ?? 'dial-h3-text'}>
           {texts?.title ?? 'Credentials'}
@@ -84,7 +94,7 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
 
   return (
     <>
-      {/* Mounted across every state so the load failure and the empty state are announced when they replace the spinner. */}
+      {/* Mounted before the skeleton, so loading, failure and empty messages update the same region. */}
       <LiveRegion visuallyHidden>{statusText}</LiveRegion>
       {content}
     </>

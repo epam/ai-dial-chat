@@ -61,6 +61,33 @@ describe('Favorites — mount animation', () => {
     vi.restoreAllMocks();
   });
 
+  it('does not collapse the reserved height or fade the heading when entrance is disabled', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(150);
+    render(<Favorites items={makeItems(2)} isEnterAnimationEnabled={false} />);
+
+    // eslint-disable-next-line testing-library/no-node-access
+    const section = getCards()[0].closest('section');
+    // eslint-disable-next-line testing-library/no-node-access
+    const wrapper = section?.parentElement;
+    expect(wrapper?.style.height).toBe('');
+    expect(wrapper?.style.transition).toBe('');
+    expect(section?.className).not.toMatch(/sectionEntering/);
+  });
+
+  it('does not replay entrance when the mount option changes later', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(150);
+    const items = makeItems(2);
+    const { rerender } = render(
+      <Favorites items={items} isEnterAnimationEnabled={false} />,
+    );
+    rerender(<Favorites items={items} isEnterAnimationEnabled />);
+
+    // eslint-disable-next-line testing-library/no-node-access
+    const section = getCards()[0].closest('section');
+    expect(section?.parentElement?.style.height).toBe('');
+    expect(section?.className).not.toMatch(/sectionEntering/);
+  });
+
   it('releases the wrapper height under StrictMode', () => {
     vi.useFakeTimers();
     // A height transition reads 0 at its start, as a browser does.

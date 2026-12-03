@@ -146,6 +146,16 @@ describe('Filter', () => {
     ).toBe(true);
   });
 
+  it('keeps the menu programmatically focusable without adding a tab stop', async () => {
+    renderFilter();
+    await openFilter();
+
+    expect(screen.getByRole('menu', { name: 'Topics' })).toHaveProperty(
+      'tabIndex',
+      -1,
+    );
+  });
+
   it('moves between rows with the arrow keys', async () => {
     renderFilter();
     await openFilter();

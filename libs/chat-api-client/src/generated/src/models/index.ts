@@ -11631,7 +11631,7 @@ export interface UsageHistoryClientEntryDto {
    */
   spend: number;
   /**
-   * Number from this client. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.
+   * Number from this client. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.
    * @type {number}
    * @memberof UsageHistoryClientEntryDto
    */
@@ -11656,7 +11656,7 @@ export interface UsageHistoryDailyEntryDto {
    */
   spend: number;
   /**
-   * Number on that date. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.
+   * Number on that date. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.
    * @type {number}
    * @memberof UsageHistoryDailyEntryDto
    */
@@ -11687,7 +11687,7 @@ export interface UsageHistoryModelEntryDto {
    */
   spend: number;
   /**
-   * Number for this entry. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.
+   * Number for this entry. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.
    * @type {number}
    * @memberof UsageHistoryModelEntryDto
    */
@@ -11775,7 +11775,7 @@ export interface UsageHistoryTotalsDto {
    */
   spend: number;
   /**
-   * Number in the window. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.
+   * Number in the window. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.
    * @type {number}
    * @memberof UsageHistoryTotalsDto
    */
@@ -11840,13 +11840,13 @@ export interface UsageTotalsWindowDto {
    */
   to: string;
   /**
-   * Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), so calls charged to no budget are not included, and rows written before DIAL Core logged the charged budget carry no outcome and are not counted.
+   * Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.
    * @type {number}
    * @memberof UsageTotalsWindowDto
    */
   spend: number;
   /**
-   * Number of model calls budgets paid for in the window. Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), so calls charged to no budget are not included, and rows written before DIAL Core logged the charged budget carry no outcome and are not counted.
+   * Number of model calls budgets paid for in the window. Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.
    * @type {number}
    * @memberof UsageTotalsWindowDto
    */
@@ -12228,7 +12228,7 @@ export interface UserUsageHistoryResponseDto {
    */
   period?: UsageHistoryWindowDto;
   /**
-   * Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (without `budget` the latest root span, with `budget` the latest model call that budget paid for), ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted.
+   * Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (without `budget` the latest priced root span, with `budget` the latest priced model call that budget paid for), ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted.
    * @type {string}
    * @memberof UserUsageHistoryResponseDto
    */

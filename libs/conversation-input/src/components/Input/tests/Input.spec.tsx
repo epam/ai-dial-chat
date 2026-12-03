@@ -4,7 +4,10 @@ import {
   type Attachment,
   type UploadedAttachmentResult,
 } from '@epam/ai-dial-chat-shared';
-import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
 import {
   act,
   fireEvent,
@@ -12,6 +15,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { cloneElement, isValidElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Input } from '../Input';
@@ -61,9 +65,6 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
         ))}
       </div>
     ),
-    Skeleton: ({ variant }: { variant: string }) => (
-      <span data-variant={variant} />
-    ),
   };
 });
 
@@ -92,20 +93,6 @@ const getWrapper = (container: HTMLElement): HTMLElement =>
 const isModelSelectorMarkedDisabled = (): boolean =>
   screen.getByLabelText(/Select model/).getAttribute('aria-disabled') ===
   'true';
-
-/*
- * Skeleton is mocked to a bare <span data-variant> for this test file; it has
- * no role or text to query, so counting by the mock's own attribute is the
- * only way to verify how many of each variant rendered.
- */
-const getSkeletonsByVariant = (
-  container: HTMLElement,
-  variant: string,
-): HTMLElement[] =>
-  Array.from(
-    // eslint-disable-next-line testing-library/no-node-access
-    container.querySelectorAll<HTMLElement>(`[data-variant="${variant}"]`),
-  );
 
 describe('Input', () => {
   it('should disable send button when textarea is empty', () => {
@@ -498,24 +485,45 @@ describe('Input — model selector', () => {
     expect(onDeploymentChange).toHaveBeenCalledWith('my-app');
   });
 
-  it('shows seven skeleton rows in one menu item and a circular trigger skeleton while deployments load', () => {
-    render(
-      <Input
-        deployments={[]}
-        selectedDeploymentId={null}
-        onDeploymentChange={vi.fn()}
-        modelSelectorLabels={{ loading: 'Loading models…' }}
-      />,
-    );
-    /* The menu overlay is portaled out of the render container, so both it and
-       the trigger are only counted together from the document body. */
-    expect(getSkeletonsByVariant(document.body, 'circular')).toHaveLength(8);
-    const rows = getSkeletonsByVariant(document.body, 'text');
-    expect(rows).toHaveLength(7);
-    /* The mocked Dropdown draws each item as one button, so one shared button
-       proves the rows are a single block, not seven items. */
-    // eslint-disable-next-line testing-library/no-node-access
-    expect(new Set(rows.map((row) => row.closest('button'))).size).toBe(1);
+  it('keeps deployment choices hidden until loading and the minimum skeleton duration end', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const user = userEvent.setup({ delay: null });
+      const onDeploymentChange = vi.fn();
+      const { rerender } = render(
+        <Input
+          deployments={mockItems}
+          selectedDeploymentId={null}
+          onDeploymentChange={onDeploymentChange}
+          modelSelectorLabels={{ loading: 'Loading models…' }}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: 'My App' })).toBeNull();
+      expect(screen.queryByText('Loading models…')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      expect(screen.getByText('Loading models…')).toBeTruthy();
+
+      rerender(
+        <Input
+          deployments={mockItems}
+          selectedDeploymentId={null}
+          onDeploymentChange={onDeploymentChange}
+        />,
+      );
+      expect(screen.queryByRole('button', { name: 'My App' })).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+      });
+      expect(screen.queryByText('Loading models…')).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'My App' }));
+      expect(onDeploymentChange).toHaveBeenCalledExactlyOnceWith('my-app');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('announces the loading text through a region outside the menu once the skeleton is drawn', () => {

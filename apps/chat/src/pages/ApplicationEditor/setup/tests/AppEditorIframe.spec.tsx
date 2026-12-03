@@ -90,7 +90,8 @@ vi.mock(
   }),
 );
 
-vi.mock('@epam/ai-dial-ui-kit', () => ({
+vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@epam/ai-dial-ui-kit')>()),
   Popup: ({
     children,
     hideClose,
