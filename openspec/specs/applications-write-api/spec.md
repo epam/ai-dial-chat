@@ -421,7 +421,11 @@ side effects. The endpoint's request/response shape, `operationId`, and generate
 `npm run openapi` regeneration is required.
 
 **Module wiring**: `ApplicationsModule` SHALL import `DeploymentsModule` (mirroring
-`ToolsetsModule`) so `ApplicationsService` can constructor-inject `DeploymentsService`.
+`ToolsetsModule`) so the applications services that clear caches after a write can
+constructor-inject `DeploymentsService`. Today those are `ApplicationsWriteService`, which
+runs the delete, and `ApplicationResourceService` (see `applications-service-decomposition`).
+The `ApplicationsService` facade the controller calls delegates the delete and does not
+inject `DeploymentsService` itself.
 
 #### Scenario: Successful delete
 - **WHEN** an authenticated user sends `DELETE /api/v1/applications/my-app__1.0`
@@ -603,3 +607,4 @@ within an identity that fork already validated and SHALL NOT repeat the check.
 
 - **WHEN** the caller renames own application `A` and the fresh deployments list has no entry with its id
 - **THEN** the check compares `B` with the Agents tab only
+

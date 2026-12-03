@@ -37,7 +37,7 @@ import {
  * intentionally excluded so this endpoint can never mutate an application's
  * schema type. `applicationProperties` is optional: omitted (or `null`), the
  * stored Settings-step configuration is left untouched; supplied, it fully
- * replaces the stored value — see `ApplicationsService.updateApplication` for
+ * replaces the stored value — see `ApplicationsWriteService.updateApplication` for
  * the replacement/hoist rules. `version` is included here for custom
  * (plain-endpoint) apps where version is a General-step field.
  */
@@ -72,7 +72,7 @@ export class UpdateApplicationBodyDto {
   @IsOptional()
   /*
    * `''` is the explicit "remove the icon" signal (see
-   * `ApplicationsService.updateApplication`), so it skips the
+   * `ApplicationsWriteService.updateApplication`), so it skips the
    * resource-reference check; any other string must still be a valid
    * reference.
    */

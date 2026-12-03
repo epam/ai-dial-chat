@@ -8,7 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApplicationsService } from '../../applications/applications.service';
+import type { ApplicationResourceService } from '../../applications/application-resource.service';
 import type { DialClientService } from '../../dial/dial-client.service';
 import type { OrgUnitsService } from '../../org-units/org-units.service';
 import type { ToolsetsListingService } from '../../toolsets/listing/toolsets-listing.service';
@@ -57,7 +57,7 @@ const makeService = () => {
       getFileMetadata,
     },
   } as unknown as DialClientService;
-  const applicationsService = {
+  const applicationResources = {
     resolveOwnApplication: vi
       .fn()
       .mockResolvedValue({ bucket: 'b1', path: 'agent__1.0.0' }),
@@ -83,7 +83,7 @@ const makeService = () => {
   };
   const service = new OrgUnitCopyService(
     dialClient,
-    applicationsService as unknown as ApplicationsService,
+    applicationResources as unknown as ApplicationResourceService,
     toolsetsListingService as unknown as ToolsetsListingService,
     preparation as unknown as ApplicationPublishPreparationService,
     orgUnitsService as unknown as OrgUnitsService,
@@ -99,7 +99,7 @@ const makeService = () => {
     getFileMetadata,
     preparation,
     orgUnitsService,
-    applicationsService,
+    applicationResources,
     toolsetsListingService,
   };
 };
@@ -117,7 +117,7 @@ describe('OrgUnitCopyService', () => {
   });
 
   it('copies an own application into the public org-unit folder and clears its caches', async () => {
-    const { service, copyResource, applicationsService } = makeService();
+    const { service, copyResource, applicationResources } = makeService();
 
     const result = await copy(service, { folderPath: 'Acme/US Risk' });
 
@@ -132,12 +132,12 @@ describe('OrgUnitCopyService', () => {
         overwrite: false,
       },
     });
-    expect(applicationsService.resolveOwnApplication).toHaveBeenCalledWith(
+    expect(applicationResources.resolveOwnApplication).toHaveBeenCalledWith(
       { Authorization: 'Bearer token' },
       ENTITY_ID,
       'b1',
     );
-    expect(applicationsService.invalidateAfterWrite).toHaveBeenCalledWith(
+    expect(applicationResources.invalidateAfterWrite).toHaveBeenCalledWith(
       'user1',
       [ENTITY_ID, 'applications/public/Acme/US%20Risk/agent__1.0.0'],
       expect.any(String),
@@ -145,8 +145,8 @@ describe('OrgUnitCopyService', () => {
   });
 
   it('rejects an entity outside the caller bucket and never calls Core', async () => {
-    const { service, copyResource, applicationsService } = makeService();
-    applicationsService.resolveOwnApplication.mockRejectedValue(
+    const { service, copyResource, applicationResources } = makeService();
+    applicationResources.resolveOwnApplication.mockRejectedValue(
       new ForbiddenException(),
     );
 
@@ -159,19 +159,19 @@ describe('OrgUnitCopyService', () => {
     [404, NotFoundException],
     [500, BadGatewayException],
   ])('maps a Core %i to %p and clears nothing', async (status, type) => {
-    const { service, copyResource, applicationsService } = makeService();
+    const { service, copyResource, applicationResources } = makeService();
     copyResource.mockResolvedValue(err(status));
 
     await expect(copy(service)).rejects.toBeInstanceOf(type);
-    expect(applicationsService.invalidateAfterWrite).not.toHaveBeenCalled();
+    expect(applicationResources.invalidateAfterWrite).not.toHaveBeenCalled();
   });
 
   it("maps Core's own 409 to a conflict", async () => {
-    const { service, copyResource, applicationsService } = makeService();
+    const { service, copyResource, applicationResources } = makeService();
     copyResource.mockResolvedValue(err(409));
 
     await expect(copy(service)).rejects.toBeInstanceOf(ConflictException);
-    expect(applicationsService.invalidateAfterWrite).not.toHaveBeenCalled();
+    expect(applicationResources.invalidateAfterWrite).not.toHaveBeenCalled();
   });
 
   it('reports an existing target as 409', async () => {
@@ -221,8 +221,8 @@ describe('OrgUnitCopyService', () => {
     });
 
     it('keeps an application name that has no version suffix', async () => {
-      const { service, applicationsService } = makeService();
-      applicationsService.resolveOwnApplication.mockResolvedValue({
+      const { service, applicationResources } = makeService();
+      applicationResources.resolveOwnApplication.mockResolvedValue({
         bucket: 'b1',
         path: 'plain',
       });
@@ -884,7 +884,7 @@ describe('OrgUnitCopyService', () => {
       await run(made.service);
 
       expect(
-        made.applicationsService.invalidateAfterWrite,
+        made.applicationResources.invalidateAfterWrite,
       ).toHaveBeenCalledWith(
         'user1',
         [APPLICATION.dependency.id, APPLICATION.targetUrl],
@@ -895,7 +895,7 @@ describe('OrgUnitCopyService', () => {
         TOOLSET.dependency.id,
       );
       expect(
-        made.applicationsService.invalidateAfterWrite,
+        made.applicationResources.invalidateAfterWrite,
       ).toHaveBeenCalledTimes(2);
       expect(
         made.toolsetsListingService.invalidateCaches,
@@ -905,7 +905,7 @@ describe('OrgUnitCopyService', () => {
     it('does not fail the response when clearing a dependency cache fails', async () => {
       const made = makeService();
       made.preparation.plan.mockResolvedValue(planOf(APPLICATION, TOOLSET));
-      made.applicationsService.invalidateAfterWrite
+      made.applicationResources.invalidateAfterWrite
         .mockResolvedValueOnce(undefined)
         .mockRejectedValue(new Error('redis down'));
       made.toolsetsListingService.invalidateCaches.mockRejectedValue(
