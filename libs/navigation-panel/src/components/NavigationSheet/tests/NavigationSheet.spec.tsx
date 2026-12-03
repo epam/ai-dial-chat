@@ -168,6 +168,36 @@ describe('NavigationSheet', () => {
     expect(onSettings).toHaveBeenCalledOnce();
   });
 
+  it('closes the sheet and runs an action from the profile page', async () => {
+    const onClose = vi.fn();
+    const onSelect = vi.fn();
+    const user = userEvent.setup();
+    renderSheet({
+      onClose,
+      actions: [{ id: 'reset-tour', label: 'Reset tour progress', onSelect }],
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Profile' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Reset tour progress' }),
+    );
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(onClose.mock.invocationCallOrder[0]).toBeLessThan(
+      onSelect.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('omits action rows when no actions are supplied', async () => {
+    const user = userEvent.setup();
+    renderSheet();
+
+    await user.click(screen.getByRole('button', { name: 'Profile' }));
+    expect(
+      screen.queryByRole('button', { name: 'Reset tour progress' }),
+    ).toBeNull();
+  });
+
   it('drills into a settings group and applies the chosen option', async () => {
     const onSelect = vi.fn();
     const user = userEvent.setup();

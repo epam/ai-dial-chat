@@ -256,6 +256,41 @@ describe('UserMenu', () => {
     expect(onSettings).toHaveBeenCalledOnce();
   });
 
+  it('renders each action and runs its onSelect when clicked', () => {
+    const onSelect = vi.fn();
+    render(
+      <UserMenu
+        profile={profile}
+        labels={labels}
+        onLogout={vi.fn()}
+        actions={[{ id: 'reset-tour', label: 'Reset tour progress', onSelect }]}
+      />,
+    );
+    fireEvent.click(screen.getByText('Reset tour progress'));
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
+
+  it('lists actions above the settings and log-out entries', () => {
+    render(
+      <UserMenu
+        profile={profile}
+        labels={{ ...labels, settings: 'Settings' }}
+        onLogout={vi.fn()}
+        onSettings={vi.fn()}
+        actions={[
+          { id: 'reset-tour', label: 'Reset tour progress', onSelect: vi.fn() },
+        ]}
+      />,
+    );
+    const order = screen
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+    expect(order.indexOf('Reset tour progress')).toBeLessThan(
+      order.indexOf('Settings'),
+    );
+    expect(order.indexOf('Settings')).toBeLessThan(order.indexOf('Log out'));
+  });
+
   describe('identity row', () => {
     const languageGroup: NavigationMenuGroup = {
       id: 'language',

@@ -11,7 +11,10 @@ import {
 } from '@tabler/icons-react';
 import { memo, type FC } from 'react';
 import { useSheetNavigation } from '../../hooks/useSheetNavigation';
-import type { NavigationMenuGroup } from '../../models/navigation-menu';
+import type {
+  NavigationMenuAction,
+  NavigationMenuGroup,
+} from '../../models/navigation-menu';
 import type { NavigationUserProfile } from '../../models/user-profile';
 import { UserAvatar } from '../common/UserAvatar';
 import styles from './NavigationSheet.module.scss';
@@ -32,16 +35,15 @@ export interface ProfilePageProps {
   onSettings?: () => void;
   /** Settings groups listed above the log-out row; empty groups are skipped. */
   groups?: NavigationMenuGroup[];
+  /** One-shot rows listed above the settings and log-out rows; the sheet closes first. */
+  actions?: NavigationMenuAction[];
   /** CSS class controlling the row labels' type scale. Defaults to `'dial-small-text'`. */
   textClassName?: string;
   /** Typography class of the avatar's initials fallback. Defaults to `'dial-tiny-text'`. */
   avatarInitialsClassName?: string;
 }
 
-/**
- * Sheet page showing the signed-in user, their settings groups (each pushing an
- * `OptionListPage`), an optional settings row, and a log-out row.
- */
+/** Sheet page showing the signed-in user, settings groups, optional actions, Settings and Log out. */
 export const ProfilePage: FC<ProfilePageProps> = memo(
   ({
     profile,
@@ -50,6 +52,7 @@ export const ProfilePage: FC<ProfilePageProps> = memo(
     settingsLabel,
     onSettings,
     groups,
+    actions,
     textClassName = 'dial-small-text',
     avatarInitialsClassName,
   }) => {
@@ -62,6 +65,11 @@ export const ProfilePage: FC<ProfilePageProps> = memo(
     const handleLogout = () => {
       close();
       onLogout();
+    };
+
+    const handleAction = (action: NavigationMenuAction) => {
+      close();
+      action.onSelect();
     };
 
     const handleSettings = () => {
@@ -127,6 +135,15 @@ export const ProfilePage: FC<ProfilePageProps> = memo(
         )}
 
         <ul className="flex flex-col pb-4">
+          {(actions ?? []).map((action) => (
+            <SheetRow
+              key={action.id}
+              label={action.label}
+              icon={action.icon}
+              textClassName={textClassName}
+              onClick={() => handleAction(action)}
+            />
+          ))}
           {onSettings && settingsLabel && (
             <SheetRow
               label={settingsLabel}

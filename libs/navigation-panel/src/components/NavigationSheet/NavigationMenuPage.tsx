@@ -3,7 +3,10 @@ import { IconUser } from '@tabler/icons-react';
 import { memo, type FC, type ReactNode } from 'react';
 import { useSheetNavigation } from '../../hooks/useSheetNavigation';
 import type { NavigationPanelItem } from '../../models/navigation-item';
-import type { NavigationMenuGroup } from '../../models/navigation-menu';
+import type {
+  NavigationMenuAction,
+  NavigationMenuGroup,
+} from '../../models/navigation-menu';
 import type { NavigationUserProfile } from '../../models/user-profile';
 import { ProfilePage } from './ProfilePage';
 import { SheetRow } from './SheetRow';
@@ -28,6 +31,8 @@ export interface NavigationMenuPageProps {
   profile?: NavigationUserProfile;
   /** Settings groups listed on the profile page; empty groups are skipped. */
   groups?: NavigationMenuGroup[];
+  /** One-shot rows listed above the settings and log-out rows on the profile page. */
+  actions?: NavigationMenuAction[];
   /** Rendered below the row list — typically a footer message. */
   footer?: ReactNode;
   /** CSS class controlling the row labels' type scale. Defaults to `'dial-small-text'`. */
@@ -48,6 +53,7 @@ export const NavigationMenuPage: FC<NavigationMenuPageProps> = memo(
     onSettings,
     profile,
     groups,
+    actions,
     footer,
     textClassName,
     avatarInitialsClassName,
@@ -67,6 +73,7 @@ export const NavigationMenuPage: FC<NavigationMenuPageProps> = memo(
           <ProfilePage
             profile={profile}
             groups={groups}
+            actions={actions}
             logOutLabel={logOutLabel}
             onLogout={onLogout}
             settingsLabel={settingsLabel}
