@@ -3,9 +3,7 @@
 ## Purpose
 
 The applications listing endpoint, its DTO shape, generated client, and the frontend server-api wrapper.
-
 ## Requirements
-
 ### Requirement: Applications listing endpoint
 The system SHALL expose `GET /api/v1/applications` that returns the applications visible to the authenticated session user by proxying the DIAL Core Applications API through the `@epam/ai-dial-typescript-sdk` client.
 
@@ -96,11 +94,11 @@ There SHALL be no server-side normalisation or defaulting — in particular no f
 The backend SHALL implement the applications feature in `apps/chat-api/src/applications/` following the established domain pattern:
 
 - `applications.controller.ts` — thin controller. `@Get() listApplications(@Req() req)` is the listing route; the same controller also hosts the application create/update/delete/get routes owned by their own capabilities.
-- `applications.service.ts` — `ApplicationsService` injects `DialClientService` (`apps/chat-api/src/dial/dial-client.service.ts`) for the shared DIAL SDK client, the cache manager, `DeploymentsService`, and `DeploymentsDetailsService` (the last two serve the write routes' cache invalidation). Listing is a single SDK call wrapped in the shared `withCachedDialRequest` helper — no raw `fetch`, no `AbortController`, no pagination loop.
-- `applications.module.ts` — `ApplicationsModule`, importing `DeploymentsModule` and exporting `ApplicationsService`
+- `applications.service.ts` — `ApplicationsService`, the facade the controller injects. It injects `DialClientService` (`apps/chat-api/src/dial/dial-client.service.ts`) for the shared DIAL SDK client, the cache manager, and the applications services it delegates to (see `applications-service-decomposition`). Listing is a single SDK call wrapped in the shared `withCachedDialRequest` helper — no raw `fetch`, no `AbortController`, no pagination loop. The write and version routes' cache invalidation, which needs `DeploymentsService` and `DeploymentsDetailsService`, is owned by `ApplicationResourceService.invalidateAfterWrite`, which `ApplicationsWriteService` and `ApplicationVersionService` call, not by the facade.
+- `applications.module.ts` — `ApplicationsModule`, importing `DeploymentsModule` and `ResourceIdentityModule`, providing the facade and its three services, and exporting only `ApplicationResourceService`
 - `dto/application.dto.ts` — `ApplicationDto` and `ApplicationsResponseDto` with `@ApiProperty` decorators; sibling DTO files cover the write routes
 - `tests/applications.controller.spec.ts`
-- `tests/applications.service.spec.ts`
+- `tests/applications.service.spec.ts` — the listing tests, next to one spec per applications service
 
 `ApplicationsModule` SHALL be imported into `AppModule`.
 
@@ -111,8 +109,6 @@ The backend SHALL implement the applications feature in `apps/chat-api/src/appli
 #### Scenario: AppModule registers module
 - **WHEN** the NestJS application boots
 - **THEN** `ApplicationsModule` is present in `AppModule.imports` and the endpoint is reachable at `/api/v1/applications`
-
----
 
 ### Requirement: Swagger and generated client for applications
 The `listApplications` handler SHALL be annotated so the OpenAPI spec and the generated client are correct:
@@ -169,3 +165,4 @@ All DIAL Core calls SHALL be mocked/stubbed; no live network calls.
 #### Scenario: Service test for per-user cache isolation
 - **WHEN** two users call the service with different `userSub` values
 - **THEN** each read and write targets its own `applications:list:<userSub>` key
+

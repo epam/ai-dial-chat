@@ -13,7 +13,7 @@ The editor is a single page with the shared `EntityEditor` layout:
 - **Metadata section (left).** The shared `MetadataForm`: Avatar, Name*, Version, Description, Locales, Tags. The Name and Description placeholders come from `customApp.general.*`.
 - **Setup section (right).** `CustomAppSetup`, with the four fields specified in "CustomAppSettingsForm fields".
 
-The editor SHALL NOT render a step indicator, a Next button or a footer button bar on desktop. The editor supports both **create** and **edit** modes. Edit mode is entered when `ToolsetEditorQuery.Id` is present in the URL.
+The editor SHALL NOT render a step indicator, a Next button or a footer button bar on desktop. The editor supports both **create** and **edit** modes. Edit mode is entered when `EditorQuery.Id` is present in the URL.
 
 Create mode uses `ApplicationCreateStrategy.AllAtOnce`. Clicking Create or Save SHALL open the existing save `ConfirmationPopup` (`customApp.saveConfirm*`, title "Only valid data will be saved") before sending the request only when the definition's `needsConfirmation` holds — i.e. the Features data is not valid (`!isValidFeaturesData`); otherwise the request is sent directly. Blocking setup errors (Chat completion URL, MIME types) are reported before and instead of the confirmation.
 

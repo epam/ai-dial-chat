@@ -224,12 +224,13 @@ Full peer set (the root `.` entry needs all of them; a subpath needs only its ow
 - `@epam/ai-dial-projects` \*
 - `@epam/ai-dial-publish-panel` \*
 - `@epam/ai-dial-quotations` \*
-- `@epam/ai-dial-react-file-manager` ^0.5.4
+- `@epam/ai-dial-react-file-manager` ^0.5.5
 - `@epam/ai-dial-scheduled-tasks` \*
+- `@epam/ai-dial-settings-panel` \*
 - `@epam/ai-dial-share` \*
 - `@epam/ai-dial-skill-editor` \*
 - `@epam/ai-dial-source-panel` \*
-- `@epam/ai-dial-ui-kit` ^0.17.2
+- `@epam/ai-dial-ui-kit` ^0.17.3
 - `@epam/ai-dial-usage-dashboard` \*
 - `@modelcontextprotocol/sdk` ^1.32.2
 - `@epam/pdf-highlighter-kit` ^0.0.23
@@ -295,7 +296,7 @@ whether you need to `npm install` it.
 | `./skills-state`          | —                                                                                                                                                   | —                                                               |
 | `./skill-editor`          | `@epam/ai-dial-skill-editor`, `@epam/ai-dial-chat-shared`, `@epam/ai-dial-ui-kit`                                                                   | `@epam/ai-dial-react-file-manager`                              |
 | `./oauth`                 | `@epam/ai-dial-chat-shared`                                                                                                                         | —                                                               |
-| `./offline-credentials`   | —                                                                                                                                                   | —                                                               |
+| `./offline-credentials`   | `@epam/ai-dial-settings-panel`                                                                                                                      | —                                                               |
 | `./external-services`     | `@epam/ai-dial-chat-shared`                                                                                                                         | —                                                               |
 | `./scheduled-tasks`       | `@epam/ai-dial-scheduled-tasks`                                                                                                                     | —                                                               |
 | `./project`               | `@epam/ai-dial-projects`, `@epam/ai-dial-ui-kit`, `@epam/ai-dial-chat-shared`                                                                       | —                                                               |
@@ -303,6 +304,7 @@ whether you need to `npm install` it.
 | `./attachments`           | `@epam/ai-dial-quotations`, `@epam/ai-dial-attachment-input`, `@epam/ai-dial-attachment-canvas`, `@epam/ai-dial-chat-shared`                        | —                                                               |
 | `./utils`                 | —                                                                                                                                                   | `@epam/ai-dial-chat-shared`                                     |
 | `./usage`                 | `@epam/ai-dial-usage-dashboard`, `@epam/ai-dial-chat-shared`                                                                                        | —                                                               |
+| `./preferences`           | `@epam/ai-dial-conversation-input`                                                                                                                  | —                                                               |
 | `./usage-limits`          | `@epam/ai-dial-conversation-input`, `@epam/ai-dial-chat-shared`                                                                                     | —                                                               |
 | `./mcp-apps`              | `@epam/ai-dial-mcp-apps`, `@epam/ai-dial-attachment-canvas`, `@epam/ai-dial-chat-shared`, `@modelcontextprotocol/sdk`                               | —                                                               |
 
@@ -1035,7 +1037,7 @@ const offersRemove = getPinnedProjectMenuActions(project).includes(
 ```
 
 ```tsx
-// ./offline-credentials — no peer beyond react
+// ./offline-credentials — needs @epam/ai-dial-settings-panel (the row action enum)
 import { useOfflineCredentialsGate } from '@epam/ai-dial-chat-hooks/offline-credentials';
 
 const { status, connect, connected, schedulerServiceConsent, refetch } =
@@ -1671,6 +1673,28 @@ and the unmount flush must finish synchronously. To persist drafts somewhere
 asynchronous (a backend, IndexedDB), implement `ConversationDraftStore` over a
 synchronous in-memory cache that you hydrate up front and write through to the
 async target in the background.
+
+### useSendOnEnterPreference
+
+`useSendOnEnterPreference(store)` returns `{ preference, setPreference }` for the composer's send shortcut. The host owns the storage: `store` is a `SendOnEnterPreferenceStore` (`{ read, write, subscribe? }`), so the key and the stored format stay in the host. The hook normalises `read()` with `parseSendOnEnter`; `setPreference` calls `write` once and updates every mounted consumer of the same store in the tab; a `subscribe` notification (for example a relayed `storage` event) re-reads the store. Create the store once at module scope: same-tab sync is keyed by its identity. Available from the root and `./preferences`, which needs only `@epam/ai-dial-conversation-input`.
+
+```ts
+import {
+  useSendOnEnterPreference,
+  type SendOnEnterPreferenceStore,
+} from '@epam/ai-dial-chat-hooks/preferences';
+
+const store: SendOnEnterPreferenceStore = {
+  read: () => localStorage.getItem('sendOnEnter'),
+  write: (value) => localStorage.setItem('sendOnEnter', value),
+  subscribe: (notify) => {
+    window.addEventListener('storage', notify);
+    return () => window.removeEventListener('storage', notify);
+  },
+};
+
+const { preference, setPreference } = useSendOnEnterPreference(store);
+```
 
 ### useViewportWidth / usePanelMaxWidth
 
@@ -5021,7 +5045,7 @@ if (kind === CatalogEntityKind.SchemaApp) {
 
 ### validatePromptName / validatePromptDescription / validatePromptContent / getRemainingCharacters / buildPromptPath
 
-Client-side mirrors of the backend's prompt-editor validation rules (name pattern/length, description/content length limits), plus a character-remaining counter for length-limited fields and a folder-path/name joiner.
+Client-side mirrors of the backend's prompt-editor validation rules (name rule, description/content length limits), plus a character-remaining counter for length-limited fields and a folder-path/name joiner.
 
 ```ts
 import {
@@ -5034,6 +5058,10 @@ import {
 const error = validatePromptName('My Prompt'); // PromptFieldError | null
 const remaining = getRemainingCharacters('My Prompt', PROMPT_NAME_MAX_LENGTH);
 ```
+
+`validatePromptName` trims the name, then returns `Required` for an empty one, `TooLong` when it exceeds `PROMPT_NAME_MAX_BYTES` (255 UTF-8 bytes), and `InvalidName` for any of `: ; , = / \ { } % & " ? #`, a tab, a control or bidi-override character, or the names `.` and `..`. Letters of any script, digits, spaces and emoji are valid, as are `v` and `files`. The character list equals `PROHIBITED_CONVERSATION_NAME_CHARS_RE` from `@epam/ai-dial-chat-shared` plus `?` and `#`; it is spelled out locally because the `./utils` entry loads without `chat-shared`.
+
+`isUnchangedPromptName(name, storedName)` tells whether the name in an edit form is still the stored one (compared after trimming). A host skips `validatePromptName` for such a name and leaves it out of the update, so a prompt stored under a name the rule for new names rejects can still have its content changed; pass `undefined` as `storedName` when creating.
 
 `PROMPT_FIELD_VALIDATORS` maps each prompt form field (`name`, `description`, `content`) to its validator, and `PromptFieldErrors` holds one optional `PromptFieldError` per field — the shape a prompt form validates into on each change.
 
@@ -7143,6 +7171,33 @@ const bannerState = resolveScheduledTasksLoginBannerState({
   retryState: loginOutcome && getScheduledTasksLoginRetryState(loginOutcome),
   status,
 });
+```
+
+### resolveExtensionServiceRow / isSchedulerConsentMissing
+
+`resolveExtensionServiceRow({ status, connected, canConnect, schedulerServiceConsent? })` returns how a host's Extensions service row renders: `isRowVisible` (only for the gate's `Hidden` and `Available` states), `isLimitedAccess` (`isSchedulerConsentMissing`), `isWarningVisible` (limited access or `Available`) and `action`, an `ExtensionServiceActionKind` from `@epam/ai-dial-settings-panel`: `None` while the row is hidden or access is limited, otherwise `LogOut` when connected, else `LogIn` when `canConnect`. `isSchedulerConsentMissing(consent)` is true only for `SchedulerServiceConsentStatus.SignedOut`; an omitted or `Unknown` consent fails open. Available from the root and `./offline-credentials`.
+
+```tsx
+import {
+  resolveExtensionServiceRow,
+  useOfflineCredentialsGate,
+} from '@epam/ai-dial-chat-hooks/offline-credentials';
+import { ExtensionServiceAction } from '@epam/ai-dial-settings-panel';
+
+const { status, connect, connected, schedulerServiceConsent } =
+  useOfflineCredentialsGate({ offlineCredentialsClient });
+const row = resolveExtensionServiceRow({
+  status,
+  connected,
+  canConnect: connect != null,
+  schedulerServiceConsent,
+});
+
+<ExtensionServiceAction
+  kind={row.action}
+  onLogIn={logIn}
+  onLogOut={openLogoutDialog}
+/>;
 ```
 
 ### mapOfflineCredentialsResponse / normalizeOfflineCredentialsConnectSettings

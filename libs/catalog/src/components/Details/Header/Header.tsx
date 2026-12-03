@@ -20,6 +20,7 @@ import type { HeaderProps } from '../../../models/details-header';
 import { CatalogLimitStatus } from '../../../models/item-details-data';
 import { resolveHeaderActionVisibility } from '../../../utils/details-header-actions';
 import styles from './Header.module.scss';
+import { HeaderCopyLinkButton } from './HeaderCopyLinkButton';
 import { HeaderCredentialsButton } from './HeaderCredentialsButton';
 import { HeaderManageSlot } from './HeaderManageSlot';
 import { useManageActions } from './hooks/useManageActions';
@@ -35,6 +36,7 @@ export const Header: FC<HeaderProps> = ({
   renderDetailsIdentity,
   onUseInChat,
   isPrimaryActionVisible,
+  getDirectLink,
   onShare,
   shareOverlay,
   isShareVisible,
@@ -303,7 +305,11 @@ export const Header: FC<HeaderProps> = ({
    * the entity header and the sections below it on surfaces that hide every
    * action (e.g. a read-only details panel).
    */
+  // Non-mutating, so it stays in a read-only header too.
+  const directLink = getDirectLink?.(item);
+
   const hasActionRowContent =
+    directLink != null ||
     isCredentialsActionPrimary ||
     shouldShowPrimaryAction ||
     isDownloadActionPrimary ||
@@ -347,6 +353,17 @@ export const Header: FC<HeaderProps> = ({
               iconBefore={<IconPlayerPlayFilled size={DIAL_ICON_SIZE.MD} />}
               onClick={handleUseInChat}
               disabled={limitStatus === CatalogLimitStatus.LimitReached}
+            />
+          )}
+          {/* Sits beside "Use in chat": the link opens a chat with the same item. */}
+          {directLink != null && (
+            <HeaderCopyLinkButton
+              link={directLink}
+              label={texts?.copyLinkLabel ?? 'Copy link'}
+              copiedLabel={texts?.linkCopiedLabel ?? 'Link copied'}
+              copyFailedLabel={
+                texts?.copyLinkFailedLabel ?? 'Could not copy the link'
+              }
             />
           )}
           {isDownloadActionPrimary && (

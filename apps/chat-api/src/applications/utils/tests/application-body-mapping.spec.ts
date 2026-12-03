@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeStoredApplication } from '../application-body-mapping';
+import type { CreateApplicationBodyDto } from '../../dto/create-application.dto';
+import type { UpdateApplicationBodyDto } from '../../dto/update-application.dto';
+import type { DialApplication } from '../../types/dial-application';
+import {
+  buildCreatedApplicationBody,
+  mergeUpdatedApplicationBody,
+  normalizeStoredApplication,
+} from '../application-body-mapping';
 
 describe('normalizeStoredApplication', () => {
   it('renames each snake alias of a camelCase SDK field and drops the snake key', () => {
@@ -58,5 +65,141 @@ describe('normalizeStoredApplication', () => {
     normalizeStoredApplication(raw);
 
     expect(raw).toEqual({ display_version: '1.0.0' });
+  });
+});
+
+const QUICK_APP_SCHEMA =
+  'https://mydial.epam.com/custom_application_schemas/quickapps2';
+
+describe('buildCreatedApplicationBody', () => {
+  it('defaults system_prompt_supported to false and sets skills_supported for a Quick App without features', () => {
+    const body: CreateApplicationBodyDto = {
+      name: 'Agent',
+      type: QUICK_APP_SCHEMA,
+    };
+
+    expect(buildCreatedApplicationBody(body, '1.0.0').features).toEqual({
+      system_prompt_supported: false,
+      skills_supported: true,
+    });
+  });
+
+  it('stores explicit Quick App features without the system_prompt_supported default', () => {
+    const body: CreateApplicationBodyDto = {
+      name: 'Agent',
+      type: QUICK_APP_SCHEMA,
+      features: { timestamp: true },
+    };
+
+    expect(buildCreatedApplicationBody(body, '1.0.0').features).toEqual({
+      timestamp: true,
+      skills_supported: true,
+    });
+  });
+
+  it('hoists the top-level fields out of applicationProperties by default', () => {
+    const body: CreateApplicationBodyDto = {
+      name: 'Agent',
+      applicationProperties: { endpoint: 'https://app/chat', mode: 'fast' },
+    };
+
+    const dialBody = buildCreatedApplicationBody(body, '2.0.0');
+
+    expect(dialBody).toEqual({
+      displayName: 'Agent',
+      displayVersion: '2.0.0',
+      endpoint: 'https://app/chat',
+      application_properties: { mode: 'fast' },
+    });
+  });
+
+  it('keeps applicationProperties whole when preserveApplicationProperties is set', () => {
+    const applicationProperties = {
+      endpoint: 'https://app/chat',
+      features: { timestamp: false },
+    };
+    const body: CreateApplicationBodyDto = {
+      name: 'Agent',
+      applicationProperties,
+      preserveApplicationProperties: true,
+    };
+
+    const dialBody = buildCreatedApplicationBody(body, '1.0.0');
+
+    expect(dialBody.application_properties).toEqual(applicationProperties);
+    expect(dialBody).not.toHaveProperty('endpoint');
+    expect(dialBody).not.toHaveProperty('features');
+  });
+});
+
+describe('mergeUpdatedApplicationBody', () => {
+  const stored: DialApplication = {
+    displayName: 'Agent',
+    displayVersion: '1.0.0',
+    iconUrl: 'files/bucket/icon.png',
+    application_type_schema_id: 'https://mydial.epam.com/schema',
+    application_properties: { mode: 'fast' },
+  };
+
+  it('clears the stored icon when iconUrl is an empty string', () => {
+    const body: UpdateApplicationBodyDto = { name: 'Agent', iconUrl: '' };
+
+    expect(mergeUpdatedApplicationBody(stored, body)).not.toHaveProperty(
+      'iconUrl',
+    );
+  });
+
+  it('keeps the stored icon when iconUrl is null', () => {
+    const body = {
+      name: 'Agent',
+      iconUrl: null,
+    } as unknown as UpdateApplicationBodyDto;
+
+    expect(mergeUpdatedApplicationBody(stored, body).iconUrl).toBe(
+      'files/bucket/icon.png',
+    );
+  });
+
+  it('replaces application_properties verbatim, a nested features key included', () => {
+    const applicationProperties = {
+      endpoint: 'https://app/chat',
+      features: { timestamp: false },
+    };
+    const body: UpdateApplicationBodyDto = {
+      name: 'Agent',
+      applicationProperties,
+    };
+
+    const merged = mergeUpdatedApplicationBody(stored, body);
+
+    expect(merged.application_properties).toEqual(applicationProperties);
+    expect(merged).not.toHaveProperty('endpoint');
+    expect(merged).not.toHaveProperty('features');
+  });
+
+  it('re-asserts skills_supported for a Quick App', () => {
+    const body: UpdateApplicationBodyDto = { name: 'Agent' };
+
+    const merged = mergeUpdatedApplicationBody(
+      {
+        ...stored,
+        application_type_schema_id: QUICK_APP_SCHEMA,
+        features: { timestamp: true },
+      } as DialApplication,
+      body,
+    );
+
+    expect(merged.features).toEqual({
+      timestamp: true,
+      skills_supported: true,
+    });
+  });
+
+  it('does not mutate the stored body', () => {
+    const before = structuredClone(stored);
+
+    mergeUpdatedApplicationBody(stored, { name: 'Renamed', iconUrl: '' });
+
+    expect(stored).toEqual(before);
   });
 });

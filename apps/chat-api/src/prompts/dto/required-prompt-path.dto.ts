@@ -1,9 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, Matches, MaxLength, MinLength } from 'class-validator';
-import {
-  PROMPT_PATH_PATTERN,
-  PROMPT_PATH_VALIDATION_MESSAGE,
-} from '../constants/prompt-path.constants';
+import { IsString, MaxLength, MinLength } from 'class-validator';
+import { IsDialResourceId } from '../../common/validators/dial-resource-id.validator';
 
 export class RequiredPromptPathDto {
   @ApiProperty({
@@ -14,8 +11,6 @@ export class RequiredPromptPathDto {
   @IsString()
   @MinLength(1)
   @MaxLength(2048)
-  @Matches(PROMPT_PATH_PATTERN, {
-    message: PROMPT_PATH_VALIDATION_MESSAGE,
-  })
+  @IsDialResourceId()
   path!: string;
 }

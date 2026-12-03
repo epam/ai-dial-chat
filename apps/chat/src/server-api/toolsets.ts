@@ -1,5 +1,4 @@
 import type {
-  CreateToolsetBodyDto,
   DialToolsetDto,
   DialToolsetListResponseDto,
   MutatedToolsetDto,
@@ -16,11 +15,6 @@ export const listToolsets = (): Promise<DialToolsetListResponseDto> =>
 
 export const getToolset = (toolsetName: string): Promise<DialToolsetDto> =>
   toolsetsApi.getToolset({ toolsetName });
-
-export const createToolset = (
-  body: CreateToolsetBodyDto,
-): Promise<MutatedToolsetDto> =>
-  toolsetsApi.createToolset({ createToolsetBodyDto: body });
 
 /** Lists one level of the caller's toolset folders; an empty `path` is the root. */
 export const listToolsetFolders = (

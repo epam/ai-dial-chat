@@ -54,6 +54,10 @@ export interface ProjectViewLabels {
   descriptionLabel: string;
   /** Instructions section heading. */
   instructionsLabel: string;
+  /** Label of the control that expands collapsed instructions. Defaults to `'Show more'`. */
+  showMoreLabel?: string;
+  /** Label of the control that collapses expanded instructions. Defaults to `'Show less'`. */
+  showLessLabel?: string;
   /** Context section heading. */
   contextLabel: string;
   /** Placeholder of the context search input. */
@@ -93,7 +97,7 @@ export interface ProjectViewLabels {
  * custom properties with app theme fallbacks.
  */
 export interface ProjectViewColors {
-  /** Page background. Fallback: `--bg-layer-base`. */
+  /** Page background, and the colour collapsed instructions fade into. Fallback: `--bg-layer-base`. */
   background?: string;
   /** Header border and the Details panel's inline-start border. Fallback: `--stroke-tertiary`. */
   border?: string;

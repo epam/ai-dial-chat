@@ -8,4 +8,6 @@ export enum VirtualRowKind {
   ProjectConversation = 'project-conversation',
   /** The See all row that closes a pinned project's nested rows. */
   ProjectSeeAll = 'project-see-all',
+  /** The host-rendered row that closes a group whose chats are limited. */
+  GroupFooter = 'group-footer',
 }

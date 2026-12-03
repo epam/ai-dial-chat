@@ -7,6 +7,7 @@ import {
   getApiErrorStatus,
   getScheduledTaskActivationBlock,
   getScheduledTasksLoginRetryState,
+  isSchedulerConsentMissing,
   mergeScheduledTaskRuns,
   OfflineCredentialsGateStatus,
   OfflineCredentialsLoginOutcomeType,
@@ -81,7 +82,6 @@ import {
   resolveScheduledTaskErrorMessage,
 } from '../../utils/map-scheduled-task-dto';
 import { mapScheduledTaskRunDtosToItems } from '../../utils/map-scheduled-task-run-dto';
-import { isSchedulerConsentMissing } from '../../utils/scheduler-consent';
 import NotFoundPage from '../NotFound/NotFound';
 
 const resolveCredentialsBannerState = ({

@@ -182,6 +182,30 @@ describe('CustomApiService', () => {
     });
   });
 
+  it.each([200, 201])(
+    'returns data null for an upstream %i with an empty body',
+    async (status) => {
+      const fetchCore = vi
+        .fn()
+        .mockResolvedValue(bytesResponse('', { status }));
+      const service = await createService(fetchCore);
+
+      await expect(service.callOperation(OPERATION, 'token')).resolves.toEqual({
+        data: null,
+        bytes: 0,
+      });
+    },
+  );
+
+  it('still maps an upstream 200 with a non-JSON body to a sanitized 502', async () => {
+    const fetchCore = vi.fn().mockResolvedValue(bytesResponse('not json'));
+    const service = await createService(fetchCore);
+
+    await expect(
+      service.callOperation(OPERATION, 'token'),
+    ).rejects.toBeInstanceOf(BadGatewayException);
+  });
+
   it('maps an upstream 204 that carries bytes to a sanitized 502', async () => {
     const fetchCore = vi.fn().mockResolvedValue({
       type: 'default',

@@ -1,5 +1,5 @@
 import type { DropdownItem } from '@epam/ai-dial-ui-kit';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -65,6 +65,12 @@ describe('CreateMenuSheet', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Create' });
     const status = within(sheet).getByRole('status');
     expect(status.textContent).toBe('');
+    /* The sheet takes initial focus a frame after opening; typing before that loses the keystrokes. */
+    await waitFor(() =>
+      // Focus is a document-level fact; no Testing Library query reports it.
+      // eslint-disable-next-line testing-library/no-node-access
+      expect(document.activeElement).toBe(sheet),
+    );
 
     await user.type(within(sheet).getByLabelText('Find'), 'zzz');
 
