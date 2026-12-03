@@ -3,9 +3,7 @@
 ## Purpose
 
 Which hook or section owns each concern of `ConversationView` and `ConversationMessageItem`, and the ordering constraints the split preserves for draft restore, anchored handlers and the edit-mode branch.
-
 ## Requirements
-
 ### Requirement: Conversation view concerns live in focused hooks and sections
 
 `ConversationView` (`apps/chat/src/components/ConversationView/ConversationView.tsx`) and `ConversationMessageItem` (`apps/chat/src/components/ConversationView/ConversationMessageItem.tsx`) SHALL delegate these concerns:
@@ -45,8 +43,8 @@ The split SHALL NOT change any prop, DOM node, i18n key, notification, effect ti
 
 #### Scenario: Existing view and item specs pass unchanged
 
-- **WHEN** the five `ConversationView.*.spec.tsx` files, `ConversationMessageItem.spec.tsx`, and the `pages/Conversation` and `AppPreviewChat` specs run without edits against the split files
-- **THEN** every case passes, with the same number of `it` cases as before
+- **WHEN** the five `ConversationView.*.spec.tsx` files, the seven `ConversationMessageItem.*.spec.tsx` files (which hold the cases of the former single `ConversationMessageItem.spec.tsx`), and the `pages/Conversation` and `AppPreviewChat` specs run against the split files
+- **THEN** every case passes, with the same number of executed tests as before
 
 ### Requirement: Ordering constraints survive the split
 
@@ -65,3 +63,36 @@ The extraction SHALL preserve these orderings:
 
 - **WHEN** the `ConversationView.draft.spec.tsx` cases run (mount with overlay content, conversation switch, skill-message seed)
 - **THEN** they pass without edits
+
+### Requirement: Conversation message item specs are organized per concern
+
+The cases of `ConversationMessageItem` SHALL live in per-concern spec files in `apps/chat/src/components/ConversationView/tests/`:
+
+| File | Describe blocks it holds |
+| --- | --- |
+| `ConversationMessageItem.content.spec.tsx` | attachment tile labels, reference-only attachments, stopped generation, markdown file URLs, user message markdown |
+| `ConversationMessageItem.actions.spec.tsx` | form buttons, message action gates, send time in the action row, user message Copy action, Markdown table actions |
+| `ConversationMessageItem.citation-preview.spec.tsx` | inline citations: routing by citation type and the Office/OOXML selectors |
+| `ConversationMessageItem.citation-identity.spec.tsx` | inline citations: repeated-citation identity; conversation-level annotation pool; citation page label |
+| `ConversationMessageItem.stages.spec.tsx` | stage attachment click handling, stage normalization at the app boundary, stage citations |
+| `ConversationMessageItem.visualizers.spec.tsx` | application visualizers, application visualizer sizing and fallbacks |
+| `ConversationMessageItem.stream-error.spec.tsx` | stream error banner (issue #8979) |
+
+The `inline citations` describe is split across two files. Each half keeps the describe name `ConversationMessageItem — inline citations`.
+
+Each file SHALL wrap its blocks in `describe('ConversationMessageItem', …)` with the same `beforeEach`/`afterEach` as the former single `ConversationMessageItem.spec.tsx`, so full test names are unchanged.
+
+The `vi.mock` factories and the mock state they write SHALL live in `conversation-message-item-mocks.tsx`. The message fixtures and default props SHALL live in `conversation-message-item-fixtures.ts`.
+
+Splitting SHALL NOT drop, rename or weaken a case. The seven files together execute 102 tests.
+
+#### Scenario: Case count and names survive the split
+
+- **WHEN** the seven `ConversationMessageItem.*.spec.tsx` files run with the JSON reporter
+- **THEN** they execute 102 tests, all passing, and the sorted list of full test names equals the one recorded from the former single file
+
+#### Scenario: No file carries the whole preamble
+
+- **WHEN** the line counts of the files in `apps/chat/src/components/ConversationView/tests/` are measured
+- **THEN** no `ConversationMessageItem.*.spec.tsx` file exceeds about 700 lines, and none repeats a mock factory body that the shared mocks module exports
+

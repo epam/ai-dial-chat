@@ -3,9 +3,7 @@
 ## Purpose
 
 An owner takes back every recipient's access to a resource they own — a catalog entity (application, toolset, skill, or prompt) or a conversation — without deleting it. Covers the BFF revoke endpoint, the on-demand recipient-count lookup that gates the action, and the catalog details-panel surface that offers it.
-
 ## Requirements
-
 ### Requirement: BFF revoke-shared-access endpoint
 
 The system SHALL expose `POST /api/v1/share/revoke` on the existing `ShareController` (`apps/chat-api/src/share/share.controller.ts`), allowing an authenticated session user who owns a catalog resource (application, toolset, or skill), a prompt, or a conversation to revoke **all** outstanding shared access to it via DIAL Core `revokeSharedResources`.
@@ -341,7 +339,7 @@ The entry's icon SHALL carry `aria-hidden` (the entry's own label names it). The
 
 `apps/chat-api/src/share/management/tests/share-management.service.spec.ts`, `apps/chat-api/src/share/tests/share.controller.spec.ts`, and `apps/chat-api/src/share/tests/catalog-resource-path.validator.spec.ts` (the `itemId` rules of `IsCatalogResourcePath` and their wiring into `RevokeSharedAccessDto`; with `share.service.spec.ts` covering only facade delegation) SHALL together cover: a successful revoke (correct Core body, both caches invalidated, `{ success: true }`); no `getSharedResources` call being made; each mapped status (400→404, 401, 403, 404, 429, 5xx→502, network→503); a 403 for an `itemId` outside the caller's bucket with no DIAL Core call; DTO rejection of a malformed, empty, over-length, traversal-containing, and wrong-resource-type `itemId`; the unauthenticated case; and, newly, a successful revoke for a `skills/{bucket}/{path}` `itemId` alongside a malformed `skills/...` `itemId` rejection.
 
-`libs/catalog/src/components/Details/Header/tests/Header.spec.tsx` and `libs/catalog/src/components/Details/tests/DetailsPanel.spec.tsx` SHALL cover: entry visibility for owned vs shared-with-me vs callback-absent items; clicking opens the confirmation without invoking the callback; confirming calls `onRevokeShare` exactly once with the panel staying open on success; a rejection returns to the details content with the panel still open; and a second rapid confirm click not double-invoking the callback. These cases are entity-type-agnostic and SHALL be exercised with a `Skill` fixture alongside the existing `Application`/`Toolset` fixtures.
+`libs/catalog/src/components/Details/Header/tests/Header.revoke-access.spec.tsx` (entry visibility) and `libs/catalog/src/components/Details/tests/DetailsPanel.confirmation.spec.tsx` (the confirmation flow) SHALL cover: entry visibility for owned vs shared-with-me vs callback-absent items; clicking opens the confirmation without invoking the callback; confirming calls `onRevokeShare` exactly once with the panel staying open on success; a rejection returns to the details content with the panel still open; and a second rapid confirm click not double-invoking the callback. These cases are entity-type-agnostic and SHALL be exercised with a `Skill` fixture alongside the existing `Application`/`Toolset` fixtures.
 
 `apps/chat/src/hooks/useCatalogSharing/tests/useCatalogSharing.spec.ts` SHALL cover the success path (one API call, success notification, no refetch, selection untouched) and the failure path (error notification with trace id, rejection re-thrown), for `Skill` and `Prompt` items in addition to the default case, `handleFetchRecipientsCount` resolving and propagating a failure, and `isRevokeShareVisible` returning `true`; `apps/chat/src/components/CatalogView/tests/CatalogView.spec.tsx` covers the action being offered from the rendered catalog.
 
@@ -388,3 +386,4 @@ Creating a share link already validates any DIAL id (`CreateShareLinkDto`, `IsDi
 
 - **WHEN** the catalog opens the share popover for a Skill
 - **THEN** `canEditAccess` is `true`, and for a Model it is `false`, as before
+
