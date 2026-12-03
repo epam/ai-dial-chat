@@ -1,5 +1,5 @@
 import { DESKTOP_BREAKPOINT_PX } from '@epam/ai-dial-chat-shared';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import {
   CARD_HEIGHT,
   CARD_ROW_GAP,
@@ -95,7 +95,8 @@ export const useScrollVirtualizer = (
     };
   });
 
-  useEffect(() => {
+  /* Measure before paint so loading placeholders and resolved cards use the same columns on reveal. */
+  useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 

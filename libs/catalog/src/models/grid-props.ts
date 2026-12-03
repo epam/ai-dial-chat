@@ -8,6 +8,8 @@ import type { CatalogMarkdownLabels } from './item-details-props';
 export interface CardGridTitles {
   /** Empty-state heading text. Default: `'No results'`. */
   noResultsTitle?: string;
+  /** Text announced while the skeleton cards are shown. Default: 'Loading…'. */
+  loadingLabel?: string;
   /** Secondary line under the empty-state heading. Omitted when not set. */
   noResultsDescription?: string;
   /** Label for the "Featured" tag on cards. Default: `'Featured'`. */
@@ -44,14 +46,10 @@ export interface CardGridProps {
   activeTab?: CatalogEntityType;
   /** Called when a card body is clicked. */
   onItemClick?: (item: CatalogItem) => void;
-  /** When true, renders skeleton placeholder cards instead of actual content. */
+  /** When true, renders skeleton placeholder cards instead of actual content. Pass it (`false` included) for the grid to announce loading; leave it unset when the host owns the loading state. */
   isLoading?: boolean;
   /** ID of an item to visually mark as selected (border, tint, and checkmark). */
   selectedItemId?: string;
-  /** Skeleton bar/shape color while loading. Defaults to `--cg-skeleton-color`. */
-  skeletonColor?: string;
-  /** Background color of a skeleton placeholder card. Fallback: `--bg-layer-raised`. */
-  skeletonCardBackground?: string;
   /** Featured chip style override, merged over its default per-entity-type colors for every card, e.g. `{ backgroundColor, color, border }`. */
   featuredChipStyle?: CSSProperties;
   /** Renders every card read-only: no favorite star, no footer divider, and no "Featured" tag. Default: false. */

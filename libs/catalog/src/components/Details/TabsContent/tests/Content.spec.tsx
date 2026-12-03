@@ -1,7 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   CatalogContentFilePreview,
   CatalogContentTreeNode,
@@ -11,6 +15,7 @@ import {
   CatalogContentPreviewType,
 } from '../../../../types/catalog-content-type';
 import { ContentTab, type ContentTabProps } from '../Content';
+import styles from '../Content.module.scss';
 
 vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-ui-kit')>()),
@@ -79,6 +84,10 @@ const ControlledContentTab = (props: ContentTabProps) => {
 };
 
 describe('ContentTab', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('renders the body as markdown', () => {
     render(
       <ContentTab content={'## Instructions\n\n- first step\n- second step'} />,
@@ -86,6 +95,19 @@ describe('ContentTab', () => {
 
     expect(screen.getByRole('heading', { name: 'Instructions' })).toBeTruthy();
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
+  });
+
+  it('keeps markdown blocks within the direct-child spacing selector', () => {
+    render(
+      <ContentTab
+        content={'## Instructions\n\nFirst paragraph.\n\nSecond paragraph.'}
+      />,
+    );
+    const selector = `.${styles.body} > div > * + *`;
+
+    /* The margin belongs to this structural CSS selector, not to the markdown blocks themselves. */
+    expect(screen.getByText('First paragraph.').matches(selector)).toBe(true);
+    expect(screen.getByText('Second paragraph.').matches(selector)).toBe(true);
   });
 
   it('renders the description above the body when present', () => {
@@ -165,6 +187,10 @@ describe('ContentTab', () => {
 });
 
 describe('ContentTab — file selector', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const file = (id: string, name = id): CatalogContentTreeNode => ({
     type: CatalogContentNodeType.File,
     id,
@@ -418,7 +444,8 @@ describe('ContentTab — file selector', () => {
     expect(screen.queryByText('analyzer.md')).toBeNull();
   });
 
-  it('announces a loading file through a status region', () => {
+  it('announces a loading file through a status region once the skeleton is drawn', () => {
+    vi.useFakeTimers();
     render(
       <ContentTab
         content=""
@@ -428,15 +455,20 @@ describe('ContentTab — file selector', () => {
         fileLoadingLabel="Loading file"
       />,
     );
+    expect(screen.queryByText('Loading file')).toBeNull();
 
-    /* Queried by its text rather than by the bare status role: a rendered
-       preview can carry its own live region (MarkdownCodeBlock mounts one
-       for its copy control), so the role alone is not unique here. */
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    /* Queried by its text rather than by the bare status role: the shimmer
+       adds a status region of its own, so the role alone is not unique here. */
     const status = screen.getByText('Loading file');
     expect(status.getAttribute('role')).toBe('status');
   });
 
   it('keeps the loading status region mounted and fills it when a file starts loading', () => {
+    vi.useFakeTimers();
     const { rerender } = render(
       <ContentTab
         content=""
@@ -458,6 +490,10 @@ describe('ContentTab — file selector', () => {
         fileLoadingLabel="Loading file"
       />,
     );
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
 
     expect(screen.getAllByRole('status')[0]).toBe(status);
     expect(status.textContent).toBe('Loading file');
@@ -534,6 +570,10 @@ describe('ContentTab — file selector', () => {
 });
 
 describe('ContentTab — file preview', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('renders a host-owned preview surface ahead of the built-in preview types', () => {
     const preview: CatalogContentFilePreview = {
       type: CatalogContentPreviewType.Text,
@@ -549,6 +589,48 @@ describe('ContentTab — file preview', () => {
 
     expect(screen.getByText('Attachment canvas preview')).toBeTruthy();
     expect(screen.queryByText('built-in preview')).toBeNull();
+  });
+
+  it('keeps a full-height host viewer directly inside the sized preview slot', () => {
+    render(
+      <ContentTab
+        content="Base"
+        filePreviewContent={
+          <div
+            role="region"
+            aria-label="Host file preview"
+            className="h-full"
+          />
+        }
+      />,
+    );
+    const preview = screen.getByRole('region', { name: 'Host file preview' });
+
+    /* Percentage-height viewers need the sized flex item as their direct parent. */
+    expect(preview.parentElement?.className).toContain('min-h-full');
+  });
+
+  it('applies reveal animation to the sized slot without wrapping the host viewer', () => {
+    vi.useFakeTimers();
+    const previewContent = (
+      <div role="region" aria-label="Host file preview" className="h-full" />
+    );
+    const { rerender } = render(
+      <ContentTab
+        content="Base"
+        filePreviewContent={previewContent}
+        isFileLoading
+      />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<ContentTab content="Base" filePreviewContent={previewContent} />);
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+    const preview = screen.getByRole('region', { name: 'Host file preview' });
+    // eslint-disable-next-line testing-library/no-node-access
+    const slot = preview.parentElement;
+    expect(slot?.className).toContain('min-h-full');
+    expect(slot?.className).toContain('animate-skeleton-reveal');
   });
 
   it('renders a markdown preview through the safe markdown path', () => {
@@ -624,7 +706,8 @@ describe('ContentTab — file preview', () => {
     expect(screen.getByRole('heading', { name: 'Base heading' })).toBeTruthy();
   });
 
-  it('renders a blank body while loading, regardless of a stale preview', () => {
+  it('hides a stale preview while loading and announces the loading label', () => {
+    vi.useFakeTimers();
     const preview: CatalogContentFilePreview = {
       type: CatalogContentPreviewType.Markdown,
       text: '## Stale',
@@ -639,10 +722,53 @@ describe('ContentTab — file preview', () => {
     );
 
     expect(screen.queryByRole('heading', { name: 'Stale' })).toBeNull();
-    /* Queried by its text rather than by the bare status role: a rendered
-       preview can carry its own live region (MarkdownCodeBlock mounts one
-       for its copy control), so the role alone is not unique here. */
-    const status = screen.getByText('Loading file');
-    expect(status.getAttribute('role')).toBe('status');
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    expect(screen.queryByRole('heading', { name: 'Stale' })).toBeNull();
+    expect(screen.getByText('Loading file').getAttribute('role')).toBe(
+      'status',
+    );
+  });
+
+  it('reveals a fast response without showing or announcing a skeleton', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <ContentTab
+        content="## Body"
+        isFileLoading
+        fileLoadingLabel="Loading file"
+      />,
+    );
+
+    rerender(<ContentTab content="## Body" fileLoadingLabel="Loading file" />);
+
+    expect(screen.getByRole('heading', { name: 'Body' })).toBeTruthy();
+    expect(screen.queryByText('Loading file')).toBeNull();
+  });
+
+  it('keeps the skeleton for the minimum duration, then shows the loaded preview', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <ContentTab
+        content="## Body"
+        isFileLoading
+        fileLoadingLabel="Loading file"
+      />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    rerender(<ContentTab content="## Body" fileLoadingLabel="Loading file" />);
+    expect(screen.queryByRole('heading', { name: 'Body' })).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+    });
+
+    expect(screen.getByRole('heading', { name: 'Body' })).toBeTruthy();
   });
 });

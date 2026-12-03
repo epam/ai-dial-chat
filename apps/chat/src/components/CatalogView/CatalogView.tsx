@@ -744,7 +744,10 @@ const CatalogView: FC<Props> = ({
       </LiveRegion>
       <Catalog
         items={visibleCatalogItems}
-        isLoading={isLoading}
+        isLoading={isDeploymentsLoading || isSkillsLoading}
+        isFavoritesLoading={
+          isFavoritesLoading || (isDeploymentsLoading && favoriteIds.size > 0)
+        }
         favorites={favorites}
         createOptions={createOptions}
         createSearch={createSearch}
