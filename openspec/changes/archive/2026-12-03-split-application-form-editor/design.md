@@ -192,32 +192,16 @@ Selectors follow `.claude/rules/spec.md`: roles, labels and text; no `data-testi
 
 **Hook specs.** Each new hook gets `apps/chat/src/hooks/application-editor/tests/<hook>.spec.ts(x)` with `renderHook`, injected params and `vi.mock` of the router, `react-i18next` and the contexts the hook reads, covering the edge cases awkward to reach through the page (listed per slice in tasks.md).
 
-### D9 — Verification in the junctioned worktree
+### D9 — Verification
 
-The worktree's `node_modules` is a junction to the main checkout, so Nx and `npx vitest` are unreliable here (vitest loads twice through the lowercase path). The direct commands are:
+Every slice is verified with the repository commands, run from the repository root:
 
-- **Tests:** from `C:\tmp\f13\apps\chat`, `node C:/projects/ai-dial-chat/node_modules/vitest/vitest.mjs run <files>`.
-- **Typecheck:** a git-ignored `apps/chat/out-tsc/tsconfig.typecheck.json` (`out-tsc` is in `.gitignore`):
+- **Tests:** `npm run test:file -- <workspace-relative spec paths>` for the slice's hook spec and the guard specs; `npm exec nx test @epam/chat` for the whole app.
+- **Typecheck:** `npm exec nx typecheck @epam/chat`. A probe spec with a deliberate type error proves once that the check reports app spec errors (tasks 1.2).
+- **Lint:** `npm exec nx lint @epam/chat`.
+- **Close:** `npm run validate:specs`, `npm run validate:docs` and `npm run validate:lib-duplicates`, then `npm run verify:full` once (tasks 10.5, 10.6).
 
-  ```json
-  {
-    "extends": "../tsconfig.spec.json",
-    "compilerOptions": {
-      "noEmit": true,
-      "composite": false,
-      "declaration": false,
-      "declarationMap": false,
-      "emitDeclarationOnly": false
-    },
-    "include": ["../src/**/*.ts", "../src/**/*.tsx"],
-    "references": []
-  }
-  ```
-
-  Run from `C:\tmp\f13\apps\chat` as `npx tsc -p out-tsc/tsconfig.typecheck.json 2>&1 | grep "^src/" | grep -v TS6059`. Prove it once by adding `apps/chat/src/zz-probe.spec.tsx` with `const x: number = 'a';`, confirming a TS2322 on that file is printed, then deleting the probe. The gate passes when nothing in a touched file is printed.
-
-- **Lint:** from `C:\tmp\f13`, `npx eslint <touched files>`.
-- `npm run validate:specs`, `npm run validate:docs` and `npm run validate:lib-duplicates` run from `C:\tmp\f13` at close. `npm run verify:full` and the Nx targets run in CI or the main checkout before merge.
+The results recorded in tasks 1–10 come from direct `vitest`, `tsc` and `eslint` runs over the touched files, not from the Nx targets; those ran in the PR's CI (`Workspace lint and typecheck (all projects)`, `run_tests / test / code_checks`). `npm run verify:full` has not run yet, so tasks 10.6 is open.
 
 ## Risks / Trade-offs
 
