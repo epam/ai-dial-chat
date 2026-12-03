@@ -20,6 +20,7 @@ import type {
   UserBudgetsResponseDto,
   UserLimitStatsResponseDto,
   UserUsageHistoryResponseDto,
+  UserUsageSessionsResponseDto,
   UserUsageTotalsResponseDto,
 } from '../models/index';
 
@@ -32,6 +33,12 @@ export interface GetUserUsageRequest {
 }
 
 export interface GetUserUsageHistoryRequest {
+  period: UsageHistoryPeriod;
+  costObject?: string;
+  policy?: string;
+}
+
+export interface GetUserUsageSessionsRequest {
   period: UsageHistoryPeriod;
   costObject?: string;
   policy?: string;
@@ -269,6 +276,76 @@ export class UserApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<UserUsageHistoryResponseDto> {
     const response = await this.getUserUsageHistoryRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Returns the signed-in user\'s sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: a chat conversation or a coding-agent session, keyed by the client\'s own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for. The BFF forwards the caller\'s session access token to ADAS, and every query keeps only the caller\'s own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.
+   * Get the caller\'s own sessions for the current UTC day, week or month
+   */
+  async getUserUsageSessionsRaw(
+    requestParameters: GetUserUsageSessionsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<UserUsageSessionsResponseDto>> {
+    if (requestParameters['period'] == null) {
+      throw new runtime.RequiredError(
+        'period',
+        'Required parameter "period" was null or undefined when calling getUserUsageSessions().',
+      );
+    }
+
+    const queryParameters: runtime.HTTPQuery = {};
+
+    if (requestParameters['period'] != null) {
+      queryParameters['period'] = requestParameters['period'];
+    }
+
+    if (requestParameters['costObject'] != null) {
+      queryParameters['costObject'] = requestParameters['costObject'];
+    }
+
+    if (requestParameters['policy'] != null) {
+      queryParameters['policy'] = requestParameters['policy'];
+    }
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/user/usage/sessions`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<UserUsageSessionsResponseDto>(response);
+  }
+
+  /**
+   * Returns the signed-in user\'s sessions from DIAL Analytics (ADAS) for the current UTC day, ISO week (Monday start) or month, from its start to the request time: a chat conversation or a coding-agent session, keyed by the client\'s own session id from the `usage_client_identity` enrichment of the recommended ADAS catalog. Each session has its first and latest request, turns, model calls and spend; the window has totals over every session, the calls without a session id, and the distinct sessions per UTC date. A session counts the priced model calls at every depth of the call chain (`deployment_price`), so its figures differ from the usage history, which counts root spans. At most the 100 latest sessions are listed, and `truncated` says whether more exist. With `costObject` and `policy` (a `budgets` entry of `GET /user/limits`), every figure is narrowed to the model calls that budget paid for. The BFF forwards the caller\'s session access token to ADAS, and every query keeps only the caller\'s own rows (`user_hash = caller.user_hash`). Without the session columns in DIAL Analytics the answer is `sessions_unsupported`; when ADAS cannot answer, the response is still `200`, with `available: false` and a `reason`. Not cached.
+   * Get the caller\'s own sessions for the current UTC day, week or month
+   */
+  async getUserUsageSessions(
+    requestParameters: GetUserUsageSessionsRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<UserUsageSessionsResponseDto> {
+    const response = await this.getUserUsageSessionsRaw(
       requestParameters,
       initOverrides,
     );

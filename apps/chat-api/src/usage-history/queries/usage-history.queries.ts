@@ -34,6 +34,12 @@ import type { UsageInterval } from '../usage-period';
  * compared `ne` with a null literal (`IS NOT NULL`), so a failed or refused
  * call, which DIAL Core logs without a price (ai-dial-core#2320), counts in no
  * figure (openspec/changes/archive/2026-12-03-count-priced-usage-requests/design.md, D1).
+ * The sessions route sends S1-S3: the caller's sessions of the window (grouped
+ * by the `usage_client_identity` session id), the window totals with and
+ * without a session id, and the distinct sessions per day, all over the priced
+ * rows at any depth; then S4, the MCP rows of the listed sessions, the one
+ * document without a price conjunct, as MCP rows carry no price
+ * (openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md, D2).
  */
 
 /** The ADAS entity every usage query reads. */
@@ -152,6 +158,12 @@ interface FieldExpr {
 interface FnExpr {
   type: 'fn';
   name: string;
+  /*
+   * Argument-level deduplication (`count(DISTINCT x)`), which ADAS accepts on
+   * `count`, `sum` and `avg`. Written only when true, so a document without it
+   * is byte-identical to one built before the key existed.
+   */
+  distinct?: true;
   args: UsageExpr[];
 }
 
@@ -164,6 +176,12 @@ interface StringValue {
 interface TimestampValue {
   type: 'value';
   value_type: 'timestamp';
+  value: string;
+}
+
+interface IntegerValue {
+  type: 'value';
+  value_type: 'integer';
   value: string;
 }
 
@@ -189,6 +207,7 @@ export type UsageExpr =
   | FnExpr
   | StringValue
   | TimestampValue
+  | IntegerValue
   | NullValue
   | ParamExpr
   | ArrayExpr;
@@ -255,6 +274,12 @@ const timestampValue = (instant: Date): TimestampValue => ({
   value: String(instant.getTime()),
 });
 
+const integerValue = (value: number): IntegerValue => ({
+  type: 'value',
+  value_type: 'integer',
+  value: String(value),
+});
+
 const nullValue = (): NullValue => ({
   type: 'value',
   value_type: 'null',
@@ -296,7 +321,7 @@ const equals = (name: string, value: string): UsageComparison => ({
  * the model rows the budget paid for, wherever they sit in the chain. Both
  * count only rows with a price (countedScope); Q7 reads this scope alone.
  */
-const scopePredicates = (budget?: UsageBudget): UsageComparison[] =>
+const scopePredicates = (budget?: UsageBudgetRequest): UsageComparison[] =>
   budget
     ? [
         equals(BUDGET_COST_OBJECT_FIELD, budget.costObject),
@@ -634,3 +659,259 @@ export const buildTokenTotalsQuery = (
   sort: [],
   page: page(TOKEN_TOTALS_LIMIT),
 });
+
+/*
+ * The sessions route (S1-S3). The `usage_client_identity` enrichment of the
+ * recommended ADAS catalog gives each usage-log row the client's own session
+ * id (the chat conversation id, else the Claude Code, Codex or OpenCode
+ * session header) and the field it came from, read through dial_usage_log as
+ * CLIENT_TYPE_FIELD is. See openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md (D2).
+ */
+export const SESSION_ID_FIELD = 'usage_client_identity.client_session_id';
+export const SESSION_SOURCE_FIELD =
+  'usage_client_identity.client_session_source';
+export const TRACE_ID_FIELD = 'trace_id';
+/*
+ * The columns without which the route answers `sessions_unsupported`. S1-S3
+ * all name them, so a `columns` allowlist that hid one would make ADAS answer
+ * 400, which the own-rows rule would misread as `forbidden`.
+ */
+export const SESSION_FIELDS = [
+  SESSION_ID_FIELD,
+  SESSION_SOURCE_FIELD,
+  CLIENT_TYPE_FIELD,
+  TRACE_ID_FIELD,
+  'deployment_price',
+] as const;
+
+/*
+ * The columns the per-session prompt-token sums read; without any of them the
+ * page is sent without those sums (design D4).
+ */
+export const SESSION_TOKEN_FIELDS = [
+  PROMPT_TOKENS_FIELD,
+  CACHED_PROMPT_TOKENS_FIELD,
+  EVENT_KIND_FIELD,
+] as const;
+
+/** Sessions listed per response; one more is read to know whether more exist. */
+export const SESSION_PAGE_SIZE = 100;
+export const SESSION_PAGE_LIMIT = SESSION_PAGE_SIZE + 1;
+/** The totals group by whether a row has a session id: at most two rows. */
+export const SESSION_TOTALS_LIMIT = 2;
+export const SESSION_DAILY_LIMIT = DAILY_TOTALS_LIMIT;
+/** S4 counts the MCP tool calls of the listed sessions: one row per session. */
+export const SESSION_MCP_LIMIT = SESSION_PAGE_SIZE;
+export const MCP_EVENT_KIND = 'mcp';
+/**
+ * The JSON-RPC method ADAS reads from an MCP request body. Only `tools/call`
+ * is a tool call: `initialize`, `tools/list`, `ping` and the notifications
+ * are hops of their own with `event_kind = 'mcp'`.
+ */
+export const MCP_METHOD_FIELD = 'mcp_method';
+export const MCP_TOOL_CALL_METHOD = 'tools/call';
+/** The columns the MCP count filters on; without any of them S4 is not sent. */
+export const SESSION_MCP_FIELDS = [EVENT_KIND_FIELD, MCP_METHOD_FIELD] as const;
+
+export const SESSION_ID_ALIAS = 'usage_session_id';
+export const SESSION_SOURCE_ALIAS = 'usage_session_source';
+export const FIRST_REQUEST_ALIAS = 'usage_first_request';
+/** The raw latest `request_time` of a session, used only to sort. */
+export const LATEST_REQUEST_RANK_ALIAS = 'usage_latest_request_rank';
+export const TURNS_ALIAS = 'usage_turns';
+export const SESSIONS_ALIAS = 'usage_sessions';
+export const HAS_SESSION_ALIAS = 'usage_has_session';
+export const MCP_CALLS_ALIAS = 'usage_mcp_calls';
+
+const countDistinct = (name: string): FnExpr => ({
+  type: 'fn',
+  name: 'count',
+  distinct: true,
+  args: [field(name)],
+});
+
+/*
+ * A session is counted over its model rows at any depth, as the ADAS sessions
+ * rollup does, so neither scope has the root-span predicate, and both sum and
+ * test `deployment_price`. Core writes that price only for a call whose own
+ * cost is positive, so the conjunct keeps the model calls (chat completions,
+ * Messages, Responses, embeddings) and drops application, router, MCP and
+ * route rows and failed or refused calls, whatever `event_kind` says
+ * (ai-dial-analytics#12).
+ */
+const sessionScope = (budget?: UsageBudgetRequest): UsageComparison[] => [
+  ...(budget ? scopePredicates(budget) : []),
+  isNotNull('deployment_price'),
+];
+
+/*
+ * `ne ''`, not `IS NOT NULL`: a row the enrichment has not reached reads the
+ * column's type default ('') through ADAS's LEFT JOIN, so only `ne ''` leaves
+ * it out (and the real empty id with it).
+ */
+const HAS_SESSION_ID: UsageComparison = {
+  op: 'ne',
+  args: [field(SESSION_ID_FIELD), stringValue('')],
+};
+
+const SESSION_SPEND_SELECT = spendSelect(field('deployment_price'));
+
+const SESSION_ID_SELECT: UsageColumn = {
+  expr: field(SESSION_ID_FIELD),
+  as: SESSION_ID_ALIAS,
+};
+
+export const EMBEDDING_EVENT_KIND = 'embedding';
+
+/*
+ * A token sum over S1's rows other than embedding calls: their prompt tokens
+ * can be large and are never cached, so they would sink the cache hit rate.
+ * S1's rows are priced, so application rows, whose self-reported usage the
+ * history's Q7 counts on top of their models', are not added either. `if`
+ * widens the integer `0` against the nullable counter, and `sum` skips NULL
+ * (design D4).
+ */
+const nonEmbeddingTokenSum = (column: string, as: string): UsageColumn => ({
+  expr: fn(
+    'sum',
+    fn(
+      'if',
+      fn('equals', field(EVENT_KIND_FIELD), stringValue(EMBEDDING_EVENT_KIND)),
+      integerValue(0),
+      field(column),
+    ),
+  ),
+  as,
+});
+
+const SESSION_TOKEN_SELECT: UsageColumn[] = [
+  nonEmbeddingTokenSum(PROMPT_TOKENS_FIELD, PROMPT_TOKENS_ALIAS),
+  nonEmbeddingTokenSum(CACHED_PROMPT_TOKENS_FIELD, CACHED_TOKENS_ALIAS),
+];
+
+/** Which constant variant of S1 to send: with the token sums only when the schema lists their columns. */
+export interface SessionPageOptions {
+  tokens: boolean;
+}
+
+/**
+ * S1: the caller's sessions of the window, latest first. Source and client
+ * are the largest values over a session's rows, as the rollup takes them.
+ */
+export const buildSessionPageQuery = (
+  window: UsageInterval,
+  budget: UsageBudgetRequest | undefined,
+  { tokens }: SessionPageOptions,
+): UsageQuery => ({
+  entity: USAGE_LOG_ENTITY,
+  mode: 'aggregate',
+  filter: windowFilter(window, sessionScope(budget), HAS_SESSION_ID),
+  select: [
+    SESSION_ID_SELECT,
+    { expr: fn('max', field(SESSION_SOURCE_FIELD)), as: SESSION_SOURCE_ALIAS },
+    { expr: fn('max', field(CLIENT_TYPE_FIELD)), as: CLIENT_ALIAS },
+    {
+      expr: fn('to_string', fn('min', field('request_time'))),
+      as: FIRST_REQUEST_ALIAS,
+    },
+    LATEST_REQUEST_SELECT,
+    {
+      expr: fn('max', field('request_time')),
+      as: LATEST_REQUEST_RANK_ALIAS,
+    },
+    { expr: countDistinct(TRACE_ID_FIELD), as: TURNS_ALIAS },
+    REQUESTS_SELECT,
+    SESSION_SPEND_SELECT,
+    ...(tokens ? SESSION_TOKEN_SELECT : []),
+  ],
+  group_by: [SESSION_ID_ALIAS],
+  sort: [
+    { field: LATEST_REQUEST_RANK_ALIAS, dir: 'desc' },
+    { field: SESSION_ID_ALIAS, dir: 'asc' },
+  ],
+  page: page(SESSION_PAGE_LIMIT),
+});
+
+/**
+ * S2: the window's totals, grouped by whether a row has a session id: the
+ * `true` row gives the totals of every session, the `false` row the priced
+ * rows without one (including rows the enrichment has not reached yet).
+ */
+export const buildSessionTotalsQuery = (
+  window: UsageInterval,
+  budget?: UsageBudgetRequest,
+): UsageQuery => ({
+  entity: USAGE_LOG_ENTITY,
+  mode: 'aggregate',
+  filter: windowFilter(window, sessionScope(budget)),
+  select: [
+    {
+      expr: fn('not_empty', field(SESSION_ID_FIELD)),
+      as: HAS_SESSION_ALIAS,
+    },
+    { expr: countDistinct(SESSION_ID_FIELD), as: SESSIONS_ALIAS },
+    { expr: countDistinct(TRACE_ID_FIELD), as: TURNS_ALIAS },
+    REQUESTS_SELECT,
+    SESSION_SPEND_SELECT,
+  ],
+  group_by: [HAS_SESSION_ALIAS],
+  sort: [{ field: HAS_SESSION_ALIAS, dir: 'asc' }],
+  page: page(SESSION_TOTALS_LIMIT),
+});
+
+/** S3: the distinct sessions with a counted row on each UTC day of the window. */
+export const buildSessionDailyQuery = (
+  window: UsageInterval,
+  budget?: UsageBudgetRequest,
+): UsageQuery => ({
+  entity: USAGE_LOG_ENTITY,
+  mode: 'aggregate',
+  filter: windowFilter(window, sessionScope(budget), HAS_SESSION_ID),
+  select: [
+    DAY_SELECT,
+    { expr: countDistinct(SESSION_ID_FIELD), as: SESSIONS_ALIAS },
+  ],
+  group_by: [DAY_ALIAS],
+  sort: [{ field: DAY_ALIAS, dir: 'asc' }],
+  page: page(SESSION_DAILY_LIMIT),
+});
+
+/**
+ * S4: the caller's own MCP tool calls (`tools/call`) through DIAL per listed
+ * session. MCP rows carry the session id but no price and no budget, so S4
+ * has neither conjunct, and in budget scope a session counts tool calls no
+ * budget paid for. The ids are the ones S1 returned, sent only as string
+ * literals.
+ */
+export const buildSessionMcpCallsQuery = (
+  window: UsageInterval,
+  sessionIds: readonly string[],
+): UsageQuery => {
+  if (sessionIds.length === 0 || sessionIds.length > SESSION_MCP_LIMIT) {
+    throw new Error(
+      `The MCP call query takes 1 to ${SESSION_MCP_LIMIT} session ids, got ${sessionIds.length}`,
+    );
+  }
+  return {
+    entity: USAGE_LOG_ENTITY,
+    mode: 'aggregate',
+    filter: windowFilter(
+      window,
+      [
+        equals(EVENT_KIND_FIELD, MCP_EVENT_KIND),
+        equals(MCP_METHOD_FIELD, MCP_TOOL_CALL_METHOD),
+      ],
+      {
+        op: 'in',
+        args: [
+          field(SESSION_ID_FIELD),
+          { type: 'array', items: sessionIds.map(stringValue) },
+        ],
+      },
+    ),
+    select: [SESSION_ID_SELECT, { expr: fn('count'), as: MCP_CALLS_ALIAS }],
+    group_by: [SESSION_ID_ALIAS],
+    sort: [{ field: SESSION_ID_ALIAS, dir: 'asc' }],
+    page: page(SESSION_MCP_LIMIT),
+  };
+};
