@@ -100,7 +100,7 @@ method directly when you need the true unknown boundary.
 - `src/generated/README.md` is emitted by the OpenAPI generator; it is not maintained by hand.
 - **`resetsAt` on limit stats.** `LimitStatsDto` carries an optional `resetsAt` (the exclusive
   end of a stat's current calendar period). The `@epam/ai-dial-typescript-sdk` version pinned in
-  `apps/chat-api/package.json` (`0.3.1`) types it too, as `CostItemLimitStats.resetsAt` and
+  `apps/chat-api/package.json` (`0.4.0-dev.9`) types it too, as `CostItemLimitStats.resetsAt` and
   `ItemLimitStats.resetsAt`. The BFF still returns
   `result.data as unknown as UserLimitStatsResponseDto` from
   `apps/chat-api/src/deployments/details/deployments-details.service.ts`, so the payload reaches

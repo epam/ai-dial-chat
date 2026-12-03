@@ -6,7 +6,7 @@ import { SkillNodeType } from '../dto/skill-node-type';
 export type DialMetadataBase = components['schemas']['MetadataBase'];
 
 const joinMetadataPath = (
-  parentPath: string | undefined,
+  parentPath: string | null | undefined,
   name: string,
 ): string => {
   if (parentPath == null || parentPath === '') return name;
@@ -66,7 +66,7 @@ export const mapToSkillMetadataItem = (
     url,
     bucket: item.bucket,
     nodeType,
-    parentPath: item.parentPath,
+    parentPath: item.parentPath ?? undefined,
     permissions: item.permissions,
     etag: 'etag' in item ? item.etag : undefined,
     author: 'author' in item ? item.author : undefined,
