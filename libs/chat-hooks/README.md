@@ -3113,6 +3113,30 @@ const { budgets, selectedBudget, saveDefaultBudget, reload } = useUserBudgets({
 });
 ```
 
+### Package card and banner mapping
+
+Pure functions over the generated `UserBudgetDto`, available from the root and `./usage-limits`. They take host formatters and a clock, never read app state.
+
+- `getPackageTitle(budget)` returns the non-blank `displayName`, otherwise the `budget` id. One rule for the card title, its radio name and the user-menu caption.
+- `mapUserBudgetToPackageCard(budget, { formatResetDate, formatAmount? })` returns a `PackageCardData`: `title`, `subtitle` (the cost object), `state` (`PackageCardState.Limited`, `Unlimited` or `NoSpend`), the formatted `usedLabel` and `totalLabel`, `percent` (rounded, not clamped) and `fillPercent` (0–100), `status` (`PackageCardStatus`: running low from 75%, reached at 100%), `resetDateLabel`, the `monthWindow` the card is built from, and for a per-model package `isPerModel` and `slices`. A month `total` at or above 2^53 is unlimited and has no percent. A per-model package is built from the slice with the highest used share (a tie keeps the first, an unlimited slice never beats a finite one), and `slices: []` gives `NoSpend`. The reset date is parsed with the offset DIAL Core wrote, and `formatAmount` defaults to `formatCost`.
+- `projectMonthSpend(window, now)` returns the "On pace" figure, `used × window length / elapsed`, where the window ends at `resetsAt` and starts one calendar month earlier at the same local time and offset. It returns `undefined` for an unlimited window, an absent or unparseable `resetsAt`, or less than 24 hours elapsed.
+- `selectPackageBannerRows(budgets, selectedBudget, deploymentId)` returns the `{ period, stat }` day and month rows of the picked package: its `windows`, or the windows of the slice whose id equals `deploymentId`. It returns `[]` with no pick, a pick not in the list, or no matching slice.
+
+```ts
+import {
+  mapUserBudgetToPackageCard,
+  projectMonthSpend,
+} from '@epam/ai-dial-chat-hooks/usage-limits';
+
+const card = mapUserBudgetToPackageCard(budget, {
+  formatResetDate: (date) =>
+    date.toLocaleDateString(locale, { month: 'short', day: 'numeric' }),
+});
+const projected = card.monthWindow
+  ? projectMonthSpend(card.monthWindow, new Date())
+  : undefined;
+```
+
 ### Spending limits mode
 
 DIAL Core does not report its `spendingLimits.mode` to the caller, so the host declares it (`SpendingLimitsMode`: `Off`, `Shadow`, `Enforce`) and these helpers decide what that means for one response. Available from the root and `./usage-limits` (they need only the generated client's types).

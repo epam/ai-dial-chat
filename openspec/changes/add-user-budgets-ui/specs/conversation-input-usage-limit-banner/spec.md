@@ -47,7 +47,7 @@ Severity SHALL be:
 - **None** otherwise. The banner then renders nothing.
 
 The selection SHALL be the pure helper
-`selectUsageBannerSource(sources: UsageLimitsSources, thresholdPercent: number, packageRows?: UsageLimitRow[])` in
+`selectUsageBannerSource(sources: UsageLimitsSources, thresholdPercent: number, packageRows?: PackageBannerRow[])` in
 `libs/chat-hooks/src/usage/usage-banner-source.ts`. `packageRows` defaults to none, so existing
 callers behave as before. It SHALL NOT go through
 `mapDeploymentLimitsToInput`, which drops rows below its fixed 75% ratio.

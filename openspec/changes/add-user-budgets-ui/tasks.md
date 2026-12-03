@@ -129,7 +129,7 @@ imports stay extensionless.
 
 ## 3. Card and banner mapping (pure functions)
 
-- [ ] 3.1 Add `getPackageTitle` (non-blank `displayName`, else `budget`) and `mapUserBudgetToPackageCard` in
+- [x] 3.1 Add `getPackageTitle` (non-blank `displayName`, else `budget`) and `mapUserBudgetToPackageCard` in
   `libs/chat-hooks/src/budgets/`. The mapper covers:
   - the title, through `getPackageTitle`;
   - the month window, formatted amounts, the percent and the status thresholds;
@@ -140,12 +140,12 @@ imports stay extensionless.
   **Verification:** `npm run test:file -- libs/chat-hooks/src/budgets/tests/map-user-budget-to-package-card.spec.ts`,
   with the viewer time zone fixed to UTC. It covers the spec scenarios: Finite month window, Non-UTC reset offset,
   Missing display name, Unlimited month, Worst slice drives the card, No slices yet.
-- [ ] 3.2 Add `projectMonthSpend(window, now)`.
+- [x] 3.2 Add `projectMonthSpend(window, now)`.
 
   **Verification:** `npm run test:file -- libs/chat-hooks/src/budgets/tests/project-month-spend.spec.ts` covers
   mid-month ($420 over 25 of 30 days → $504), the first day, unlimited, a missing `resetsAt`, and a `+01:00`
   offset.
-- [ ] 3.3 Add `selectPackageBannerRows(budgets, selectedBudget, deploymentId)`, returning day and month rows or
+- [x] 3.3 Add `selectPackageBannerRows(budgets, selectedBudget, deploymentId)`, returning day and month rows or
   none. The effective-mode check lives in the hook (group 6).
 
   **Verification:** `npm run test:file -- libs/chat-hooks/src/budgets/tests/select-package-banner-rows.spec.ts`
