@@ -1,7 +1,6 @@
 export enum ScheduledTasksI18nKeys {
   UnavailableModelName = 'scheduledTasks.unavailableModelName',
   UnavailableModelTooltip = 'scheduledTasks.unavailableModelTooltip',
-  TypeLabel = 'scheduledTasks.typeLabel',
   PageTitle = 'scheduledTasks.page.title',
   PageSubtitle = 'scheduledTasks.page.subtitle',
   CreateButtonLabel = 'scheduledTasks.toolbar.createButtonLabel',

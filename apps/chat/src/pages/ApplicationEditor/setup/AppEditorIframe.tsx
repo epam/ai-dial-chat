@@ -369,7 +369,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
         }
 
         const auth = await getToolset(encodedToolsetId)
-          .then((dto) => toolsetDtoToForm(dto).auth)
+          .then((dto) => toolsetDtoToForm(dto, encodedToolsetId).auth)
           .catch(() => null);
 
         if (!auth) {

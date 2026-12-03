@@ -33,6 +33,8 @@ export const useProjectViewLabels = (): ProjectViewLabels => {
       detailsLabel: t(ProjectsI18nKeys.ViewDetails),
       descriptionLabel: t(ProjectsI18nKeys.ViewDescription),
       instructionsLabel: t(ProjectsI18nKeys.ViewInstructions),
+      showMoreLabel: t(ButtonsI18nKeys.ShowMore),
+      showLessLabel: t(ButtonsI18nKeys.ShowLess),
       contextLabel: t(ProjectsI18nKeys.ViewContext),
       contextSearchPlaceholder: t(
         ProjectsI18nKeys.ViewContextSearchPlaceholder,

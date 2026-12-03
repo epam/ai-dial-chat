@@ -1,11 +1,9 @@
 import { SendOnEnter } from '@epam/ai-dial-conversation-input';
-import { SettingsPanel } from '@epam/ai-dial-settings-panel';
 import {
-  ButtonVariant,
-  mergeClasses,
-  Popup,
-  PopupSize,
-} from '@epam/ai-dial-ui-kit';
+  SettingsDialog,
+  SettingsFieldGroup,
+} from '@epam/ai-dial-settings-panel';
+import { ButtonVariant } from '@epam/ai-dial-ui-kit';
 import { memo, useCallback, useState, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -107,58 +105,33 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
       ];
 
   return (
-    <Popup
-      open
-      header={t(BasicI18nKeys.Settings)}
-      size={PopupSize.Lg}
-      className="h-[840px]! max-h-full! w-[1200px]! max-w-full!"
-      bodyClassName="flex min-h-0 min-w-0 flex-1"
-      onClose={onClose}
+    <SettingsDialog
+      title={t(BasicI18nKeys.Settings)}
+      items={items}
+      activeId={activeId}
+      onSelect={setActiveId}
       mainButtons={mainButtons}
+      onClose={onClose}
     >
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 px-4 py-2 desktop:flex-row desktop:gap-6 desktop:px-6 desktop:py-0">
-        {/*
-          A phone keeps the width for the section when there is only one. On a
-          desktop the rail runs flush under the header divider, and the dialog
-          title already names it, so it renders no heading of its own.
-        */}
-        <SettingsPanel
-          className={mergeClasses(
-            'shrink-0 rounded-2xl bg-layer-base desktop:w-[240px] desktop:rounded-none desktop:pt-3',
-            items.length < 2 && 'hidden desktop:flex',
-          )}
-          ariaLabel={t(BasicI18nKeys.Settings)}
-          items={items}
-          activeId={activeId}
-          onSelect={setActiveId}
-        />
-        <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto pt-3 desktop:py-6">
-          {isPreferences ? (
-            <>
-              <h3 className="dial-small-semi-text m-0 text-primary">
-                {t(SettingsI18nKeys.General)}
-              </h3>
-              <div className="flex w-[400px] max-w-full min-w-0 flex-col gap-5">
-                <PreferencesFields
-                  theme={theme}
-                  onThemeChange={setThemeDraft}
-                  language={language}
-                  onLanguageChange={setLanguageDraft}
-                  keyboard={keyboard}
-                  onKeyboardChange={setKeyboardDraft}
-                  isCelebrationEnabled={isCelebrationEnabled}
-                  onCelebrationEnabledChange={setIsCelebrationEnabledDraft}
-                  defaultAgent={agent}
-                  onDefaultAgentChange={setAgentDraft}
-                />
-              </div>
-            </>
-          ) : (
-            ActiveTab && <ActiveTab />
-          )}
-        </div>
-      </div>
-    </Popup>
+      {isPreferences ? (
+        <SettingsFieldGroup title={t(SettingsI18nKeys.General)}>
+          <PreferencesFields
+            theme={theme}
+            onThemeChange={setThemeDraft}
+            language={language}
+            onLanguageChange={setLanguageDraft}
+            keyboard={keyboard}
+            onKeyboardChange={setKeyboardDraft}
+            isCelebrationEnabled={isCelebrationEnabled}
+            onCelebrationEnabledChange={setIsCelebrationEnabledDraft}
+            defaultAgent={agent}
+            onDefaultAgentChange={setAgentDraft}
+          />
+        </SettingsFieldGroup>
+      ) : (
+        ActiveTab && <ActiveTab />
+      )}
+    </SettingsDialog>
   );
 };
 

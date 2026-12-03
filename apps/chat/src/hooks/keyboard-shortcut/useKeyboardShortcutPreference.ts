@@ -1,46 +1,31 @@
-import { SendOnEnter } from '@epam/ai-dial-conversation-input';
-import { useCallback, useEffect, useState } from 'react';
+import {
+  useSendOnEnterPreference,
+  type SendOnEnterPreferenceStore,
+} from '@epam/ai-dial-chat-hooks';
+import { getSendModifierLabel } from '@epam/ai-dial-conversation-input';
 import { StorageKey } from '../../types/storage-key';
 import {
   getFromLocalStorage,
   setToLocalStorage,
 } from '../../utils/local-storage';
 
-export const isMac =
-  typeof navigator !== 'undefined' &&
-  /mac/i.test(navigator.platform || navigator.userAgent);
+/** Send-shortcut modifier glyph for this browser (`'⌘'` on macOS, `'Ctrl'` elsewhere). */
+export const metaKey = getSendModifierLabel();
 
-export const metaKey = isMac ? '⌘' : 'Ctrl';
-
-const PREFERENCE_CHANGE_EVENT = 'keyboard-shortcut-preference-change';
-
-const readStoredPreference = (): SendOnEnter => {
-  const stored = getFromLocalStorage(StorageKey.KeyboardShortcut);
-  return stored === SendOnEnter.MetaEnter
-    ? SendOnEnter.MetaEnter
-    : SendOnEnter.Enter;
-};
-
-export const useKeyboardShortcutPreference = () => {
-  const [preference, setPreferenceState] =
-    useState<SendOnEnter>(readStoredPreference);
-
-  useEffect(() => {
-    const handleChange = (e: Event) => {
-      setPreferenceState((e as CustomEvent<SendOnEnter>).detail);
+/* One store for the whole app: the lib keys its same-tab sync by store
+ * identity. The raw enum string is stored, as before the lib owned the hook. */
+const keyboardShortcutStore: SendOnEnterPreferenceStore = {
+  read: () => getFromLocalStorage(StorageKey.KeyboardShortcut),
+  write: (value) => setToLocalStorage(StorageKey.KeyboardShortcut, value),
+  subscribe: (notify) => {
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === StorageKey.KeyboardShortcut) notify();
     };
-    window.addEventListener(PREFERENCE_CHANGE_EVENT, handleChange);
-    return () =>
-      window.removeEventListener(PREFERENCE_CHANGE_EVENT, handleChange);
-  }, []);
-
-  const setPreference = useCallback((value: SendOnEnter) => {
-    setToLocalStorage(StorageKey.KeyboardShortcut, value);
-    setPreferenceState(value);
-    window.dispatchEvent(
-      new CustomEvent<SendOnEnter>(PREFERENCE_CHANGE_EVENT, { detail: value }),
-    );
-  }, []);
-
-  return { preference, setPreference };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  },
 };
+
+/** The stored send-shortcut preference and its setter, shared by every consumer in the app. */
+export const useKeyboardShortcutPreference = () =>
+  useSendOnEnterPreference(keyboardShortcutStore);

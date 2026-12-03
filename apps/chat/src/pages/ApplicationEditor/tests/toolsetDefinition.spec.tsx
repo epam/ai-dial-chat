@@ -832,7 +832,7 @@ describe('ApplicationEditorPage — toolset', () => {
         EDIT_TOOLSET_ID,
         expect.objectContaining({
           url: EDIT_TOOLSET_ID,
-          credentialsLevel: ToolsetCredentialsLevel.User,
+          credentialsLevel: ToolsetCredentialsLevel.Global,
           authenticationType: ToolsetAuthTypes.ApiKey,
           apiKey: 'secret',
         }),

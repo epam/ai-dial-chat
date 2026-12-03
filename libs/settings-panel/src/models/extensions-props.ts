@@ -33,6 +33,8 @@ export interface ExtensionsLabels {
   descriptionColumnLabel: string;
   /** Screen-reader-only column header text for the visually empty Actions column. */
   actionsColumnLabel: string;
+  /** Announcement made once the row skeleton is drawn while `isLoading` is true. Defaults to `'Loading extensions'`. */
+  loadingLabel?: string;
 }
 
 /** Color overrides for `ExtensionsSection`, applied as CSS custom properties. */
@@ -83,4 +85,8 @@ export interface ExtensionsSectionProps {
   labels: ExtensionsLabels;
   /** Style overrides applied as CSS custom properties and typography class overrides. */
   styles?: ExtensionsStyles;
+  /** Whether the services are still loading; the header row stays and the row group shows a skeleton instead of `rows`. Defaults to `false`. */
+  isLoading?: boolean;
+  /** Number of placeholder rows drawn while `isLoading` is true. Defaults to `1`. */
+  skeletonRowCount?: number;
 }
