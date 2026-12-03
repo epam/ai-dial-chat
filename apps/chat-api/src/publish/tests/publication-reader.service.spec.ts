@@ -1,7 +1,7 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { BadGatewayException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminRoleService } from '../../auth/admin-role.service';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -650,6 +650,10 @@ describe('PublicationReaderService', () => {
  * `@Inject(CACHE_MANAGER)` or an unregistered reader fails here.
  */
 describe('PublishModule reader wiring', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('serves publish history and version statuses from one reader', async () => {
     const APP_ID = 'applications/bucket-123/Review__1.0.0';
     const dialClient = {
@@ -674,6 +678,14 @@ describe('PublishModule reader wiring', () => {
         ),
       },
     };
+    const historyRead = vi.spyOn(
+      PublicationReaderService.prototype,
+      'getPublishHistory',
+    );
+    const bucketRead = vi.spyOn(
+      PublicationReaderService.prototype,
+      'getBucketPublications',
+    );
     const moduleRef = await Test.createTestingModule({
       providers: [
         PublishService,
@@ -721,5 +733,11 @@ describe('PublishModule reader wiring', () => {
       ['Organization'],
     ]);
     expect(dialClient.client.getPublications).toHaveBeenCalledTimes(2);
+    /* Both reads ran on the one reader instance the module resolves. */
+    const reader = moduleRef.get(PublicationReaderService);
+    expect(historyRead.mock.contexts).toHaveLength(1);
+    expect(historyRead.mock.contexts[0]).toBe(reader);
+    expect(bucketRead.mock.contexts).toHaveLength(1);
+    expect(bucketRead.mock.contexts[0]).toBe(reader);
   });
 });
