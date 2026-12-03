@@ -17,13 +17,15 @@
 
 `ApplicationFormEditor` SHALL keep:
 
-- the route and context reads, and the derived `appId`, `isEditMode`, `isMetadataFirst`, creation decision, `returnUrl`, editor context and notification target;
+- the route and context reads its own render, `handleCancel` and the editor context need, and the derived `appId`, `isEditMode`, `isMetadataFirst`, creation decision, editor context and notification target;
 - `isSaving` and the Setup handle ref `setupRef`, which several hooks share;
 - the Metadata column width state, avatar picker, labels and locale options;
 - `useBuilderLeaveGuard` with `isDirty` as the OR of the metadata, Setup and Setup-editor dirty flags, and `handleCancel`;
 - the render, including the lazy `ResourceSavePanelContainer` and its mount condition.
 
 It SHALL keep its `Props` (`definition`, `creationCheck`) and its default export `memo(ApplicationFormEditor)`.
+
+Each hook SHALL read the router, `t` and the app contexts it uses itself, and SHALL return to `ROUTES.Catalog` by importing it; its `Params` SHALL carry only editor state — values the component derives or owns, and the seams one hook hands another.
 
 A spec that names a member of `ApplicationFormEditor`, such as `switchToCreatedApp`, `persist`, `previewResetKey` or the setup load, refers to that member in the hook this table assigns it to. The behaviour it describes still belongs to `ApplicationFormEditor`.
 
@@ -50,7 +52,7 @@ Each extracted hook SHALL be called at the position of its group's first hook ca
 - the Preview focus-return effect SHALL run after `useBuilderLeaveGuard`;
 - the `loadSetup` effect SHALL keep `[appId, definition]` as its only dependencies, with its `eslint-disable-next-line react-hooks/exhaustive-deps` and justification moved unchanged, so the setup is loaded once per edited id and a deployments-list update never re-fetches it. No other `exhaustive-deps` suppression SHALL be added.
 
-Every moved `useCallback` and `useMemo` SHALL keep its dependency array, except that a value it now receives as a param and that never changes identity (a `useState` setter, `setupRef`, `markCreatedThisSession`, `rebaselineSetup`) joins the array where the callback reads it, and `handleSubmit` depends on `validateSetupForSubmit` instead of the Setup error setter and `t`. These memoisation constraints SHALL hold:
+Every moved `useCallback` and `useMemo` SHALL keep its dependency array, except that a value it now receives as a param and that never changes identity (a `useState` setter, `setupRef`, `markCreatedThisSession`, `rebaselineSetup`) joins the array where the callback reads it, the imported `ROUTES.Catalog` replaces `returnUrl` and leaves the arrays it was in, and `handleSubmit` depends on `validateSetupForSubmit` instead of the Setup error setter and `t`. These memoisation constraints SHALL hold:
 
 - `handleSetupChange`, `handleSavePanelClose`, `handleConfirmClose`, `handlePreviewReset`, `handleExitPreview`, `registerPreviewButton`, `markCreatedThisSession` and `rebaselineSetup` SHALL be stable for the component's lifetime;
 - `onExit` passed to the definition's `Preview` SHALL stay a stable `useCallback`;
@@ -95,4 +97,4 @@ The tests SHALL use role, label and text queries, no `data-testid`, and SHALL as
 #### Scenario: Each hook has its own spec
 
 - **WHEN** a slice adds a hook under `apps/chat/src/hooks/application-editor/`
-- **THEN** the same slice adds its spec under `apps/chat/src/hooks/application-editor/tests/`, rendered with `renderHook` and injected params
+- **THEN** the same slice adds its spec under `apps/chat/src/hooks/application-editor/tests/`, rendered with `renderHook`, injected params and mocks of the router, `react-i18next` and the contexts the hook reads

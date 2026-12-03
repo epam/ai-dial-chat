@@ -14,12 +14,12 @@ import {
   parseResourceFolderPath,
   type ResourceSaveAdapter,
 } from '@epam/ai-dial-chat-hooks';
-import type { TFunction } from 'i18next';
 import { type RefObject, useCallback, useMemo, useState } from 'react';
-import type { NavigateFunction } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { ResourceSavePanelI18nKeys } from '../../constants/translation-keys';
 import { useUser } from '../../context/auth/UserContext';
-import type { DeploymentsContextType } from '../../context/DeploymentsContext';
+import { useDeployments } from '../../context/DeploymentsContext';
 import type {
   ApplicationEditorContext,
   ApplicationEditorFormDefinition,
@@ -28,6 +28,7 @@ import type {
 } from '../../models/application-editor';
 import { applicationsApi } from '../../server-api/api-client';
 import { publishApiClient } from '../../server-api/publish.api';
+import { ROUTES } from '../../types/routes';
 import type { useBuilderLeaveGuard } from '../unsaved-changes/useBuilderLeaveGuard';
 
 interface Params {
@@ -52,11 +53,6 @@ interface Params {
   allowNextNavigation: ReturnType<
     typeof useBuilderLeaveGuard
   >['allowNextNavigation'];
-  navigate: NavigateFunction;
-  /** Where a finished save returns to. */
-  returnUrl: string;
-  refetchDeployments: DeploymentsContextType['refetchDeployments'];
-  t: TFunction;
 }
 
 /** The Save panel state of an application editor and the values it passes to the panel. */
@@ -105,11 +101,11 @@ export const useApplicationSavePanel = ({
   setupRef,
   avatarPicker,
   allowNextNavigation,
-  navigate,
-  returnUrl,
-  refetchDeployments,
-  t,
 }: Params): ApplicationSavePanel => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { refetchDeployments } = useDeployments();
+  const { user } = useUser();
   /*
    * Save of a kind that opts in goes through the Save panel, which picks the
    * folder and may also move, fork or publish the application. A new
@@ -199,7 +195,6 @@ export const useApplicationSavePanel = ({
     () => parseResourceFolderPath(appId),
     [appId],
   );
-  const { user } = useUser();
   const userBucket = user?.bucket;
   const hasUploadedIcon = useMemo(
     () =>
@@ -219,8 +214,8 @@ export const useApplicationSavePanel = ({
     void refetchDeployments().catch(() => undefined);
     setIsSavePanelOpen(false);
     allowNextNavigation();
-    navigate(returnUrl);
-  }, [allowNextNavigation, navigate, refetchDeployments, returnUrl]);
+    navigate(ROUTES.Catalog);
+  }, [allowNextNavigation, navigate, refetchDeployments]);
 
   return {
     isSavePanelFlow,

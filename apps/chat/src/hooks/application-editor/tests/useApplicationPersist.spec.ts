@@ -26,11 +26,47 @@ import { ROUTES } from '../../../types/routes';
 import { defineApplicationEditor } from '../../../utils/application-editor';
 import { useApplicationPersist } from '../useApplicationPersist';
 
+const {
+  t,
+  mockNavigate,
+  mockSetSearchParams,
+  mockRefetchDeployments,
+  mockShowErrorNotification,
+  mockNotifyOperationSuccess,
+} = vi.hoisted(() => ({
+  t: ((key: string) => key) as unknown as TFunction,
+  mockNavigate: vi.fn(),
+  mockSetSearchParams: vi.fn(),
+  mockRefetchDeployments: vi.fn(),
+  mockShowErrorNotification: vi.fn(),
+  mockNotifyOperationSuccess: vi.fn(),
+}));
+
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
+  useTranslation: () => ({ t }),
+}));
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
+  useNavigate: () => mockNavigate,
+  useSearchParams: () => [new URLSearchParams(), mockSetSearchParams],
+}));
+vi.mock('../../../context/DeploymentsContext', () => ({
+  useDeployments: () => ({ refetchDeployments: mockRefetchDeployments }),
+}));
+vi.mock('../../../context/NotificationContext', () => ({
+  useNotification: () => ({ showErrorNotification: mockShowErrorNotification }),
+}));
+vi.mock('../../useOperationNotification', () => ({
+  useOperationNotification: () => ({
+    notifyOperationSuccess: mockNotifyOperationSuccess,
+  }),
+}));
+
 interface FakeSetup {
   endpoint: string;
 }
 
-const t = ((key: string) => key) as unknown as TFunction;
 const mockCreate = vi.fn();
 const mockUpdate = vi.fn();
 const mockSetupSave = vi.fn();
@@ -40,11 +76,6 @@ const mockMarkCreatedThisSession = vi.fn();
 const mockRebaselineSetup = vi.fn();
 const mockSetConflictedIdentity = vi.fn();
 const mockAllowNextNavigation = vi.fn();
-const mockNavigate = vi.fn();
-const mockSetSearchParams = vi.fn();
-const mockRefetchDeployments = vi.fn();
-const mockShowErrorNotification = vi.fn();
-const mockNotifyOperationSuccess = vi.fn();
 
 const VALUES: DeploymentCreationFormValues = {
   name: ' My app ',
@@ -124,13 +155,6 @@ const renderPersist = ({
       rebaselineSetup: mockRebaselineSetup,
       setConflictedIdentity: mockSetConflictedIdentity,
       allowNextNavigation: mockAllowNextNavigation,
-      navigate: mockNavigate,
-      returnUrl: ROUTES.Catalog,
-      setSearchParams: mockSetSearchParams,
-      refetchDeployments: mockRefetchDeployments,
-      showErrorNotification: mockShowErrorNotification,
-      notifyOperationSuccess: mockNotifyOperationSuccess,
-      t,
     }),
   );
 };

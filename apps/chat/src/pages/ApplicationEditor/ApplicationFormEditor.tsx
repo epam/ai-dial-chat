@@ -29,7 +29,6 @@ import {
 } from '../../constants/translation-keys';
 import { useAppConfig } from '../../context/AppConfigContext';
 import { useDeployments } from '../../context/DeploymentsContext';
-import { useNotification } from '../../context/NotificationContext';
 import { useApplicationAvatarPicker } from '../../hooks/application-editor/useApplicationAvatarPicker';
 import { useApplicationDescriptionRefinement } from '../../hooks/application-editor/useApplicationDescriptionRefinement';
 import { useApplicationMetadataForm } from '../../hooks/application-editor/useApplicationMetadataForm';
@@ -42,7 +41,6 @@ import { useApplicationSubmit } from '../../hooks/application-editor/useApplicat
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
-import { useOperationNotification } from '../../hooks/useOperationNotification';
 import type {
   ApplicationEditorContext,
   ApplicationEditorFormDefinition,
@@ -76,17 +74,14 @@ const DEFAULT_METADATA_COLUMN_WIDTH = 400;
 const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { refetchDeployments, schemas } = useDeployments();
-  const { showErrorNotification } = useNotification();
-  const { notifyOperationSuccess } = useOperationNotification();
+  const [searchParams] = useSearchParams();
+  const { schemas } = useDeployments();
 
   const appId = searchParams.get(definition.idQueryParam) ?? '';
   const isEditMode = Boolean(appId);
   const isMetadataFirst =
     definition.createStrategy === ApplicationCreateStrategy.MetadataFirst;
   const creationDecision = useCatalogCreationDecision(creationCheck);
-  const returnUrl = ROUTES.Catalog;
   const context = useMemo<ApplicationEditorContext>(
     () => ({ searchParams, schemas, t }),
     [searchParams, schemas, t],
@@ -128,16 +123,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     handleSetupChange,
     handleSetupInitialize,
     handleSetupFieldBlur,
-  } = useApplicationSetupState({
-    definition,
-    appId,
-    isEditMode,
-    deployment,
-    navigate,
-    returnUrl,
-    showErrorNotification,
-    t,
-  });
+  } = useApplicationSetupState({ definition, appId, isEditMode, deployment });
 
   const [isSaving, setIsSaving] = useState(false);
   const setupRef = useRef<ApplicationSetupHandle>(null);
@@ -186,8 +172,8 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   });
 
   const handleCancel = useCallback(() => {
-    navigate(returnUrl);
-  }, [navigate, returnUrl]);
+    navigate(ROUTES.Catalog);
+  }, [navigate]);
 
   const { persist, isCreationBlocked } = useApplicationPersist({
     definition,
@@ -206,13 +192,6 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     rebaselineSetup,
     setConflictedIdentity,
     allowNextNavigation,
-    navigate,
-    returnUrl,
-    setSearchParams,
-    refetchDeployments,
-    showErrorNotification,
-    notifyOperationSuccess,
-    t,
   });
 
   const {
@@ -240,10 +219,6 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     setupRef,
     avatarPicker,
     allowNextNavigation,
-    navigate,
-    returnUrl,
-    refetchDeployments,
-    t,
   });
 
   const { handleSubmit, isConfirmOpen, handleConfirm, handleConfirmClose } =

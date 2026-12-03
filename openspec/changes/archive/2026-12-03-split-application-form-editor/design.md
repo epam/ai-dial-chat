@@ -21,6 +21,8 @@ Three hooks were already extracted from it earlier and live in `apps/chat/src/ho
 
 Component 457 lines (target under 480) with 2 `useState`, 1 `useRef`, 0 `useEffect`/`useLayoutEffect`, 0 `eslint-disable`. Hooks: `useApplicationMetadataForm` 89, `useApplicationSetupState` 212, `useApplicationDescriptionRefinement` 73, `useApplicationNameConflict` 95, `useApplicationPersist` 255 (over the 250 target from moved code plus its 23-member `Params`; recorded, not trimmed, see "Risks"), `useApplicationSavePanel` 238, `useApplicationSubmit` 98, `useApplicationPreview` 119.
 
+After the review fixes (tasks 12): component 431 lines; `useApplicationSetupState` 220, `useApplicationNameConflict` 92, `useApplicationPersist` 245 (16-member `Params`, under the target), `useApplicationSavePanel` 233, `useApplicationSubmit` 93.
+
 ### State inventory (declaration order)
 
 | Group | Members | Consumed by |
@@ -83,21 +85,21 @@ All in `apps/chat/src/hooks/application-editor/`, flat files like the existing t
 | Hook | Owns | Params (from the component) | Returns |
 | --- | --- | --- | --- |
 | `useApplicationMetadataForm.ts` | G1 | `appId`, `isEditMode`, `defaultMetadata`, `metadataValidation` | `{ metadata, deployment, isResolving, wasCreatedThisSession, markCreatedThisSession }` |
-| `useApplicationSetupState.ts` | G2, E0, E1, the submit-time Setup validation | `definition`, `appId`, `isEditMode`, `deployment`, `navigate`, `returnUrl`, `showErrorNotification`, `t` | `{ setup, setupErrors, validateSetupForSubmit, isLoadingSetup, isSetupReady, setIsSetupReady, isEmbeddedEditorLoaded, setIsEmbeddedEditorLoaded, setIsSetupEditorDirty, isSetupDirty, isSetupEditorDirty, rebaselineSetup, handleSetupChange, handleSetupInitialize, handleSetupFieldBlur }` |
+| `useApplicationSetupState.ts` | G2, E0, E1, the submit-time Setup validation | `definition`, `appId`, `isEditMode`, `deployment` | `{ setup, setupErrors, validateSetupForSubmit, isLoadingSetup, isSetupReady, setIsSetupReady, isEmbeddedEditorLoaded, setIsEmbeddedEditorLoaded, setIsSetupEditorDirty, isSetupDirty, isSetupEditorDirty, rebaselineSetup, handleSetupChange, handleSetupInitialize, handleSetupFieldBlur }` |
 | `useApplicationDescriptionRefinement.tsx` | G5 | `metadata` (`values.description`, `setValues`), `isSaving`, `appId`, `descriptionLabel` | `{ descriptionRefinement, renderRefinableDescription }` |
 | `useApplicationNameConflict.ts` | G6 | `metadata` (`values`, `visibleErrorCodes`, `markTouched`), `t` | `{ metadataErrors, setConflictedIdentity, handleNameBlur, handleVersionBlur }` |
-| `useApplicationPersist.ts` | `switchToCreatedApp`, `isCreationBlocked`, `persist` | `definition`, `appId`, `isEditMode`, `isMetadataFirst`, `context`, `creationDecision`, `metadata`, `setup`, `setupRef`, `notifiableEntity`, `notificationType`, `setIsSaving`, `markCreatedThisSession`, `rebaselineSetup`, `setConflictedIdentity`, `allowNextNavigation`, `navigate`, `returnUrl`, `setSearchParams`, `refetchDeployments`, `showErrorNotification`, `notifyOperationSuccess`, `t` | `{ persist, isCreationBlocked }` |
-| `useApplicationSavePanel.ts` | G9 (reads `useUser`) | `definition`, `appId`, `isEditMode`, `isMetadataFirst`, `wasCreatedThisSession`, `deployment`, `context`, `metadata`, `setup`, `setupRef`, `avatarPicker`, `allowNextNavigation`, `navigate`, `returnUrl`, `refetchDeployments`, `t` | `{ isSavePanelFlow, openSavePanel, isSavePanelOpen, saveAdapter, handleSavePanelClose, handleSavePanelSaved, savePanelDependencyValues, savedVersion, currentFolderPath, hasUploadedIcon, savePanelIconUrl }` |
+| `useApplicationPersist.ts` | `switchToCreatedApp`, `isCreationBlocked`, `persist` | `definition`, `appId`, `isEditMode`, `isMetadataFirst`, `context`, `creationDecision`, `metadata`, `setup`, `setupRef`, `notifiableEntity`, `notificationType`, `setIsSaving`, `markCreatedThisSession`, `rebaselineSetup`, `setConflictedIdentity`, `allowNextNavigation` | `{ persist, isCreationBlocked }` |
+| `useApplicationSavePanel.ts` | G9 | `definition`, `appId`, `isEditMode`, `isMetadataFirst`, `wasCreatedThisSession`, `deployment`, `context`, `metadata`, `setup`, `setupRef`, `avatarPicker`, `allowNextNavigation` | `{ isSavePanelFlow, openSavePanel, isSavePanelOpen, saveAdapter, handleSavePanelClose, handleSavePanelSaved, savePanelDependencyValues, savedVersion, currentFolderPath, hasUploadedIcon, savePanelIconUrl }` |
 | `useApplicationSubmit.ts` | G10 | `definition`, `metadata` (`attemptSubmit`), `setup`, `validateSetupForSubmit`, `isSavePanelFlow`, `isCreationBlocked`, `openSavePanel`, `persist` | `{ handleSubmit, isConfirmOpen, handleConfirm, handleConfirmClose }` |
 | `useApplicationPreview.ts` | G11, E2 | `setupRef`, `metadata` (`values`), `setIsSaving` | `{ isPreviewing, previewResetKey, handlePreviewReset, handleExitPreview, registerPreviewButton, handlePreviewStart }` |
 
-A hook reads a context itself only where the component reads it for nothing else: `useApplicationSavePanel` reads `useUser`; `useApplicationDescriptionRefinement` calls `useTextRefinementCallback`/`useTextRefinementLabels` (which read `useAppConfig`/`useTranslation` internally, as today). Everything the component also uses (`useTranslation`, `useNavigate`, `useSearchParams`, `useDeployments`, `useNotification`, `useOperationNotification`) is passed in, so each context is read once per render, as in `split-conversation-page` D1.
+Each hook reads the router, `t` and the app contexts it uses itself, and the save and load paths return to the imported `ROUTES.Catalog`: `useApplicationSetupState` calls `useTranslation`, `useNavigate` and `useNotification`; `useApplicationPersist` calls `useTranslation`, `useNavigate`, `useSearchParams`, `useDeployments`, `useNotification` and `useOperationNotification`; `useApplicationSavePanel` calls `useTranslation`, `useNavigate`, `useDeployments` and `useUser`; `useApplicationDescriptionRefinement` calls `useTextRefinementCallback`/`useTextRefinementLabels` (which read `useAppConfig`/`useTranslation` internally, as today). `Params` carry only editor state: values the component derives or owns, and the seams one hook hands another.
 
 `useApplicationDescriptionRefinement` is a `.tsx` file because `renderRefinableDescription` returns `TextRefinementField` JSX; `.tsx` hooks have precedent (`apps/chat/src/hooks/conversation/useComposerMenus.tsx`, `apps/chat/src/hooks/scheduled-tasks/useScheduledTaskSubmit.tsx`).
 
-**`ApplicationFormEditor` keeps:** the route and context reads; `appId`, `isEditMode`, `isMetadataFirst`, `creationDecision`, `returnUrl`, `context` and the notification target; `isSaving` and `setupRef` (D3); G4 (avatar picker, width state, labels, locale options — `app-editor-flow` says the editor owns the width, and keeping it avoids a hook for five lines); `useBuilderLeaveGuard` with the dirty OR; `handleCancel`; `extraActions`, `isBusy`, `overlayLabel`, `title`; the render.
+**`ApplicationFormEditor` keeps:** the route and context reads its own render, `handleCancel` and the editor context need (`useTranslation`, `useNavigate`, `useSearchParams`, `useDeployments`); `appId`, `isEditMode`, `isMetadataFirst`, `creationDecision`, `context` and the notification target; `isSaving` and `setupRef` (D3); G4 (avatar picker, width state, labels, locale options — `app-editor-flow` says the editor owns the width, and keeping it avoids a hook for five lines); `useBuilderLeaveGuard` with the dirty OR; `handleCancel`; `extraActions`, `isBusy`, `overlayLabel`, `title`; the render.
 
-Alternative: the hooks read every context themselves. Rejected: it duplicates context reads and hides which component value a hook depends on.
+Alternative: the component reads each context once per render and passes the values in, as in `split-conversation-page` D1 and as first implemented here. Rejected in review: a `useContext` read is a lookup, so reading once buys nothing, while threading the router, `t`, notification and deployment values grew `useApplicationPersist`'s `Params` to 23 members, and the rule was not applied consistently (`useApplicationSavePanel` already read `useUser`).
 
 ### D2 — Call order: each hook at its group's first position
 
@@ -106,8 +108,8 @@ Within one component, React runs effects of the same phase in hook-call order, a
 The final order:
 
 ```text
-useTranslation → useNavigate → useSearchParams → useDeployments → useNotification
-→ useOperationNotification → useCatalogCreationDecision → context/notification memos
+useTranslation → useNavigate → useSearchParams → useDeployments
+→ useCatalogCreationDecision → context/notification memos
 → useApplicationMetadataForm (S1, useEditedApplication, useMetadataForm)
 → useApplicationSetupState (S2–S7, S14, E0, E1, handlers, isSetupDirty)
 → isSaving, setupRef
@@ -124,6 +126,7 @@ E0 and E1 stay after `useMetadataForm` and before `useApplicationAvatarPicker` a
 - `isSaving`, `isPreviewing`, `previewResetKey`, `isConfirmOpen`, `isSetupEditorDirty`, `isSavePanelOpen` and `saveAdapter` change declaration position. React tracks state by call order, which is the same on every render; a `useState` has no effect to reorder.
 - `isSetupEditorDirty` and `isSetupDirty` move up into `useApplicationSetupState`, before `useApplicationAvatarPicker`. They are a `useState` and a `useMemo`, with no effect.
 - `useUser` moves from after `openSavePanel` into `useApplicationSavePanel`, still after the leave guard. It is a context read.
+- The router, `t` and context reads made inside `useApplicationSetupState`, `useApplicationPersist` and `useApplicationSavePanel` sit at the top of each hook. They are `useContext` lookups plus the libraries' own bookkeeping effects (`useNavigate`'s active-ref layout effect, `useTranslation`'s language subscription), which none of the editor's effects depend on.
 
 ### D3 — `isSaving` and `setupRef` stay in the component
 
@@ -138,11 +141,11 @@ Four writes cross a hook boundary. Each is exposed as a function, so dependency 
 - `setConflictedIdentity` is the raw `useState` setter.
 - The Setup errors have one writer, `useApplicationSetupState`. It exposes `validateSetupForSubmit`, the submit validation `handleSubmit` ran inline: it validates the rendered `setup` (not `latestSetupRef`), sets or clears the errors and returns whether the Setup is valid. `useApplicationSubmit` calls it; the raw `setSetupErrors` is not returned. It changes identity with `definition`, `setup` and `t`, which `handleSubmit` already depended on, so `handleSubmit` re-creates exactly as before.
 
-The callbacks keep their dependency arrays verbatim. Values that arrive as params and were stable before (setters, refs, `markCreatedThisSession`, `rebaselineSetup`) join the arrays where a callback reads them, because `react-hooks/exhaustive-deps` cannot know a param is stable. They never change identity, so no callback re-creates more often.
+The callbacks keep their dependency arrays verbatim. Values that arrive as params and were stable before (setters, refs, `markCreatedThisSession`, `rebaselineSetup`) join the arrays where a callback reads them, because `react-hooks/exhaustive-deps` cannot know a param is stable. They never change identity, so no callback re-creates more often. `returnUrl`, now the imported `ROUTES.Catalog`, leaves the arrays of `persist`, `handleSavePanelSaved` and `handleCancel`: a module constant is not a dependency.
 
 ### D5 — The `exhaustive-deps` suppression moves unchanged
 
-E1 (`[appId, definition]`, omitting `navigate`, `returnUrl`, `showErrorNotification`, `t`) moves into `useApplicationSetupState` with its suppression and its comment ("one-shot load per edited id — re-fetching on other changes would overwrite in-progress edits"). No new suppression is added anywhere.
+E1 (`[appId, definition]`, omitting `navigate`, `showErrorNotification` and `t`, which the hook reads itself; a failed load returns to the imported `ROUTES.Catalog`) moves into `useApplicationSetupState` with its suppression and its comment ("one-shot load per edited id — re-fetching on other changes would overwrite in-progress edits"). No new suppression is added anywhere.
 
 Rewriting it (reading the omitted values through a ref, as E0 already does for `deployment`) is equivalent but changes moved code; it is listed as a follow-up.
 
@@ -187,7 +190,7 @@ Selectors follow `.claude/rules/spec.md`: roles, labels and text; no `data-testi
 
 **Frozen guard specs** (`GUARD_SPECS`): the new characterization spec plus `ApplicationEditorPage.spec.tsx`, `customAppDefinition.spec.tsx`, `quickAppDefinition.spec.tsx`, `schemaAppDefinition.spec.tsx`. Their test counts are recorded after slice 1 and must match after every later slice, with no edits.
 
-**Hook specs.** Each new hook gets `apps/chat/src/hooks/application-editor/tests/<hook>.spec.ts(x)` with `renderHook` and injected params, covering the edge cases awkward to reach through the page (listed per slice in tasks.md).
+**Hook specs.** Each new hook gets `apps/chat/src/hooks/application-editor/tests/<hook>.spec.ts(x)` with `renderHook`, injected params and `vi.mock` of the router, `react-i18next` and the contexts the hook reads, covering the edge cases awkward to reach through the page (listed per slice in tasks.md).
 
 ### D9 — Verification in the junctioned worktree
 
@@ -220,8 +223,8 @@ The worktree's `node_modules` is a junction to the main checkout, so Nx and `npx
 
 - **[A moved effect changes commit order]** → D2 fixes every call site; each slice checks the call order against the D2 list; E1 and E2 are covered by characterization cases 3, 4 and the existing focus-return case.
 - **[A callback loses a dependency and goes stale]** → Dependency arrays move verbatim and lint runs on every touched file; the additions are only stable params (D4). Cases 1, 2, 5–8 and 11 exercise the moved callbacks with changed inputs.
-- **[Wide hook interfaces]** → `useApplicationPersist` takes ~23 params. Accepted: the width is today's real coupling, now named. Narrowing it needs a definition-contract change, out of scope.
-- **[A hook exceeds its size target]** → `useApplicationPersist` (~127 moved lines plus the params interface) and `useApplicationSetupState` (~120 plus params) are the closest to 250. If either exceeds it, the measured number is recorded; moved code is not rewritten to fit.
+- **[Wide hook interfaces]** → `useApplicationPersist` took 23 params at close. After the review fixes the hooks read the router, `t` and the contexts themselves (D1), so it takes 16, all editor state: the definition, both forms and the cross-hook seams. Narrowing it further needs a definition-contract change, out of scope.
+- **[A hook exceeds its size target]** → `useApplicationPersist` (~127 moved lines plus the params interface) and `useApplicationSetupState` (~120 plus params) are the closest to 250. If either exceeds it, the measured number is recorded; moved code is not rewritten to fit. `useApplicationPersist` measured 255 at close and 245 after the review fixes.
 - **[Characterization cases pin incidental details]** → assert notifications, API calls, navigation, the `status` region text and `inert`, never render counts.
 - **[The definition specs mock modules by path]** → the hooks import the same modules (`context/*`, `hooks/useOperationNotification`, `server-api/*`), so `vi.mock` keeps applying; the guard specs prove it.
 - **[Concurrent edits to `ApplicationFormEditor.tsx`]** → one commit per slice, rebased often; the latest change to the file was `3a248923b7` (Issue #10003).

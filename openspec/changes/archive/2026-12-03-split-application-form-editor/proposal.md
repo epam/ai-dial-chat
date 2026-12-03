@@ -21,7 +21,7 @@ Each state group moves into a focused hook in `apps/chat/src/hooks/application-e
 | `useApplicationSubmit` | `proceedWithSave`, `handleSubmit`, `isConfirmOpen` and its confirm and close handlers | 33 |
 | `useApplicationPreview` | `isPreviewing`, `previewResetKey`, their handlers, the Preview-button registry and the focus-return effect, `handlePreviewStart` | 51 |
 
-`ApplicationFormEditor` keeps the route and context reads, the derived mode values (`appId`, `isEditMode`, `isMetadataFirst`, `context`, the notification target), `isSaving` (shared by Save and the preview start), `setupRef`, the Metadata column width and labels, the leave guard, `handleCancel`, and the render. It drops from 879 to under 480 lines with no `useEffect`, no `useLayoutEffect` and 2 `useState`.
+`ApplicationFormEditor` keeps the route and context reads its own render needs (each hook reads the ones it uses itself), the derived mode values (`appId`, `isEditMode`, `isMetadataFirst`, `context`, the notification target), `isSaving` (shared by Save and the preview start), `setupRef`, the Metadata column width and labels, the leave guard, `handleCancel`, and the render. It drops from 879 to under 480 lines with no `useEffect`, no `useLayoutEffect` and 2 `useState`.
 
 No presentational sections are extracted. The JSX is prop wiring for `EntityEditor`, `MetadataForm`, the definition's `Setup` and `Preview`, the lazy Save panel and the confirmation popup (design D6).
 

@@ -39,17 +39,32 @@ vi.mock('../../../context/auth/UserContext', () => ({
   useUser: () => ({ user: { bucket: 'b' } }),
 }));
 
+const { t, mockNavigate, mockRefetchDeployments } = vi.hoisted(() => ({
+  t: ((key: string) => key) as unknown as TFunction,
+  mockNavigate: vi.fn(),
+  mockRefetchDeployments: vi.fn(),
+}));
+
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
+  useTranslation: () => ({ t }),
+}));
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
+  useNavigate: () => mockNavigate,
+}));
+vi.mock('../../../context/DeploymentsContext', () => ({
+  useDeployments: () => ({ refetchDeployments: mockRefetchDeployments }),
+}));
+
 interface FakeSetup {
   endpoint: string;
 }
 
-const t = ((key: string) => key) as unknown as TFunction;
 const mockCreate = vi.fn();
 const mockUpdate = vi.fn();
 const mockSetupSave = vi.fn();
 const mockAllowNextNavigation = vi.fn();
-const mockNavigate = vi.fn();
-const mockRefetchDeployments = vi.fn();
 const mockResolveIconUrl = vi.fn((url: string) => `resolved:${url}`);
 
 const HOST_ADAPTER = { kind: 'host' } as unknown as ResourceSaveAdapter;
@@ -141,10 +156,6 @@ const renderSavePanel = ({
       setupRef,
       avatarPicker: AVATAR_PICKER,
       allowNextNavigation: mockAllowNextNavigation,
-      navigate: mockNavigate,
-      returnUrl: ROUTES.Catalog,
-      refetchDeployments: mockRefetchDeployments,
-      t,
     }),
   );
 };

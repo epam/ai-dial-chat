@@ -118,5 +118,6 @@ Depends on slices 6–8.
 
 ## 12. Review fixes (PR #10159)
 
+- [x] 12.1 The hooks read the router, `t` and the app contexts they use themselves and return to the imported `ROUTES.Catalog` (design D1): `useApplicationSetupState` calls `useTranslation`, `useNavigate` and `useNotification`; `useApplicationPersist` calls `useTranslation`, `useNavigate`, `useSearchParams`, `useDeployments`, `useNotification` and `useOperationNotification`; `useApplicationSavePanel` calls `useTranslation`, `useNavigate` and `useDeployments` next to its `useUser`. Their `Params` shrink to editor state: 4, 16 and 12 members. The component keeps `useTranslation`, `useNavigate`, `useSearchParams` and `useDeployments` for its render, `handleCancel` and the editor context, and drops `useNotification`, `useOperationNotification` and `returnUrl`.
 - [x] 12.2 `useApplicationSetupState` exposes `validateSetupForSubmit()`: it validates the rendered `setup`, as the submit did, sets or clears the Setup errors and returns whether the Setup is valid. `useApplicationSubmit` calls it instead of receiving `setSetupErrors` and `t`, and `setSetupErrors` leaves the hook's return, so the Setup errors have one writer (design D4).
 - [x] 12.3 `useApplicationNameConflict` types its state as `ConflictedIdentity | null`, so the stored state follows the exported interface.

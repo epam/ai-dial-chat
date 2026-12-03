@@ -11,14 +11,29 @@ import { ROUTES } from '../../../types/routes';
 import { defineApplicationEditor } from '../../../utils/application-editor';
 import { useApplicationSetupState } from '../useApplicationSetupState';
 
+const { t, mockNavigate, mockShowErrorNotification } = vi.hoisted(() => ({
+  t: ((key: string) => key) as unknown as TFunction,
+  mockNavigate: vi.fn(),
+  mockShowErrorNotification: vi.fn(),
+}));
+
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
+  useTranslation: () => ({ t }),
+}));
+vi.mock('react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-router')>()),
+  useNavigate: () => mockNavigate,
+}));
+vi.mock('../../../context/NotificationContext', () => ({
+  useNotification: () => ({ showErrorNotification: mockShowErrorNotification }),
+}));
+
 interface FakeSetup {
   endpoint: string;
   model: string;
 }
 
-const t = ((key: string) => key) as unknown as TFunction;
-const mockNavigate = vi.fn();
-const mockShowErrorNotification = vi.fn();
 const mockLoadSetup = vi.fn();
 
 const DEFAULT_SETUP: FakeSetup = { endpoint: '', model: '' };
@@ -74,10 +89,6 @@ const renderSetupState = (
         appId,
         isEditMode: Boolean(appId),
         deployment,
-        navigate: mockNavigate,
-        returnUrl: ROUTES.Catalog,
-        showErrorNotification: mockShowErrorNotification,
-        t,
       }),
     { initialProps: {} as { deployment?: DeploymentItemDto } },
   );

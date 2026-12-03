@@ -1,5 +1,4 @@
 import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
-import type { TFunction } from 'i18next';
 import {
   type Dispatch,
   type SetStateAction,
@@ -10,13 +9,15 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { NavigateFunction } from 'react-router';
-import type { NotificationContextType } from '../../context/NotificationContext';
+import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { useNotification } from '../../context/NotificationContext';
 import type {
   ApplicationEditorFormDefinition,
   ApplicationSetupErrors,
   ApplicationSetupValues,
 } from '../../models/application-editor';
+import { ROUTES } from '../../types/routes';
 import { areSetupValuesEqual } from '../../utils/application-editor';
 
 /** Setup-field errors as the editor handles them once a kind's own type is erased. */
@@ -29,11 +30,6 @@ interface Params {
   isEditMode: boolean;
   /** The edited deployment, handed to `loadSetup` as it is when the load starts. */
   deployment: DeploymentItemDto | undefined;
-  navigate: NavigateFunction;
-  /** Where a failed load returns to. */
-  returnUrl: string;
-  showErrorNotification: NotificationContextType['showErrorNotification'];
-  t: TFunction;
 }
 
 /** The Setup values of an application editor, their errors and their unsaved-changes state. */
@@ -81,11 +77,10 @@ export const useApplicationSetupState = ({
   appId,
   isEditMode,
   deployment,
-  navigate,
-  returnUrl,
-  showErrorNotification,
-  t,
 }: Params): ApplicationSetupState => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { showErrorNotification } = useNotification();
   const [setup, setSetup] = useState<ApplicationSetupValues>(
     definition.defaultSetup,
   );
@@ -130,7 +125,7 @@ export const useApplicationSetupState = ({
           showErrorNotification({
             message: t(definition.messageKeys.loadFailed),
           });
-          navigate(returnUrl, { replace: true });
+          navigate(ROUTES.Catalog, { replace: true });
         }
       } finally {
         if (!cancelled) setIsLoadingSetup(false);

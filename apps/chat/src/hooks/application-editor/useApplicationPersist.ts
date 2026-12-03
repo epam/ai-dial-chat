@@ -3,20 +3,20 @@ import type {
   UseMetadataFormResult,
 } from '@epam/ai-dial-builder-form';
 import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks';
-import type { TFunction } from 'i18next';
 import {
   type Dispatch,
   type RefObject,
   type SetStateAction,
   useCallback,
 } from 'react';
-import type { NavigateFunction, SetURLSearchParams } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { useNavigate, useSearchParams } from 'react-router';
 import {
   AppsEditorI18nKeys,
   CatalogI18nKeys,
 } from '../../constants/translation-keys';
-import type { DeploymentsContextType } from '../../context/DeploymentsContext';
-import type { NotificationContextType } from '../../context/NotificationContext';
+import { useDeployments } from '../../context/DeploymentsContext';
+import { useNotification } from '../../context/NotificationContext';
 import type {
   ApplicationEditorContext,
   ApplicationEditorFormDefinition,
@@ -26,9 +26,10 @@ import type {
 } from '../../models/application-editor';
 import { CatalogCreationDecision } from '../../types/catalog-creation';
 import { EntityOperation } from '../../types/entity-notification';
+import { ROUTES } from '../../types/routes';
 import { getResourceNameConflictKey } from '../../utils/resource-name-conflict';
 import type { useBuilderLeaveGuard } from '../unsaved-changes/useBuilderLeaveGuard';
-import type { useOperationNotification } from '../useOperationNotification';
+import { useOperationNotification } from '../useOperationNotification';
 import type { ApplicationNameConflict } from './useApplicationNameConflict';
 
 interface Params {
@@ -60,16 +61,6 @@ interface Params {
   allowNextNavigation: ReturnType<
     typeof useBuilderLeaveGuard
   >['allowNextNavigation'];
-  navigate: NavigateFunction;
-  /** Where a finished save returns to. */
-  returnUrl: string;
-  setSearchParams: SetURLSearchParams;
-  refetchDeployments: DeploymentsContextType['refetchDeployments'];
-  showErrorNotification: NotificationContextType['showErrorNotification'];
-  notifyOperationSuccess: ReturnType<
-    typeof useOperationNotification
-  >['notifyOperationSuccess'];
-  t: TFunction;
 }
 
 /** How an application editor persists outside the Save panel. */
@@ -85,8 +76,9 @@ export interface ApplicationPersist {
  * panel: create, update, or a save through the Setup handle, with the
  * creation-permission re-check, the success and error notifications, the
  * name-conflict recording and the switch to edit mode in place after a
- * metadata-first create. Its many params are the editor's real coupling: the
- * save reads the definition, both forms, the routing and the notifications.
+ * metadata-first create. It reads the router, `t`, the deployments and the
+ * notifications itself; its params are the editor state the save depends on:
+ * the definition, both forms and the cross-hook seams.
  */
 export const useApplicationPersist = ({
   definition,
@@ -105,14 +97,13 @@ export const useApplicationPersist = ({
   rebaselineSetup,
   setConflictedIdentity,
   allowNextNavigation,
-  navigate,
-  returnUrl,
-  setSearchParams,
-  refetchDeployments,
-  showErrorNotification,
-  notifyOperationSuccess,
-  t,
 }: Params): ApplicationPersist => {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const [, setSearchParams] = useSearchParams();
+  const { refetchDeployments } = useDeployments();
+  const { showErrorNotification } = useNotification();
+  const { notifyOperationSuccess } = useOperationNotification();
   const { reset: resetMetadata } = metadata;
   const switchToCreatedApp = useCallback(
     (newAppId: string, createdMetadata: DeploymentCreationFormValues) => {
@@ -189,7 +180,7 @@ export const useApplicationPersist = ({
       // Not awaited: the catalog picks the saved application up when the listing lands.
       void refetchDeployments().catch(() => undefined);
       allowNextNavigation();
-      navigate(returnUrl);
+      navigate(ROUTES.Catalog);
       notifyOperationSuccess(
         notifiableEntity,
         isEditMode ? EntityOperation.Edited : EntityOperation.Created,
@@ -241,7 +232,6 @@ export const useApplicationPersist = ({
     notificationType,
     notifyOperationSuccess,
     refetchDeployments,
-    returnUrl,
     setConflictedIdentity,
     setIsSaving,
     setup,
