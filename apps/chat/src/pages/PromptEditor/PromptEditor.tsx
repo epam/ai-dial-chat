@@ -18,6 +18,7 @@ import {
   validatePromptName,
   type ResourceSaveAdapter,
   type ResourceSaveResult,
+  withResourceCreateGuard,
 } from '@epam/ai-dial-chat-hooks';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
@@ -49,6 +50,7 @@ import {
 import { useNotification } from '../../context/NotificationContext';
 import { usePrompts } from '../../context/PromptsContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
@@ -97,6 +99,8 @@ const PromptEditorPage: FC = () => {
   const creationDecision = useCatalogCreationDecision({
     type: CatalogCreationType.Prompt,
   });
+  const getCreationBlockedMessage =
+    useCatalogCreationBlockedMessage(creationDecision);
 
   const [loadedValues, setLoadedValues] = useState<PromptEditorValues>();
   const [errors, setErrors] = useState<PromptFieldErrors>({});
@@ -273,15 +277,19 @@ const PromptEditorPage: FC = () => {
       /* A new prompt, or the user's own, saves through the panel; a shared one saves in place. */
       if (!isEditMode) {
         setSaveRequest({
-          adapter: createPromptCreateAdapter({
-            promptsApi,
-            publishClient: publishApiClient,
-            body: {
-              name: trimmedName,
-              description: description || undefined,
-              content,
-            },
-          }),
+          /* Permission may be lost while the panel is open; its Save re-checks it. */
+          adapter: withResourceCreateGuard(
+            createPromptCreateAdapter({
+              promptsApi,
+              publishClient: publishApiClient,
+              body: {
+                name: trimmedName,
+                description: description || undefined,
+                content,
+              },
+            }),
+            getCreationBlockedMessage,
+          ),
           name: trimmedName,
         });
         setIsSavePanelOpen(true);
@@ -337,6 +345,7 @@ const PromptEditorPage: FC = () => {
     [
       allowNextNavigation,
       creationDecision,
+      getCreationBlockedMessage,
       isSaving,
       isEditMode,
       loadedPrompt,
