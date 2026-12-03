@@ -9,7 +9,9 @@ const SPEND_DESCRIPTION =
   'called. With `budget`, summed from the own price of the model calls that budget paid for.';
 
 const REQUESTS_SCOPE =
-  'Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.';
+  'Without `budget`, priced user requests (root spans with a price); with `budget`, priced model ' +
+  'calls the budget paid for. Failed and refused calls, and calls to a model without pricing, ' +
+  'carry no price and are not counted.';
 
 export class UsageHistoryBudgetDto {
   @ApiProperty({
@@ -273,8 +275,8 @@ export class UserUsageHistoryResponseDto {
     format: 'date-time',
     description:
       'Present only when `available` is `true` and the window has a counted row: the `request_time` ' +
-      'of the latest row that `totals` counts, in the same scope (without `budget` the latest root ' +
-      'span, with `budget` the latest model call that budget paid for), ISO-8601 UTC with ' +
+      'of the latest row that `totals` counts, in the same scope (without `budget` the latest priced ' +
+      'root span, with `budget` the latest priced model call that budget paid for), ISO-8601 UTC with ' +
       'milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL ' +
       'Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so ' +
       'calls newer than this may exist and appear on a later request. Absent when no row is counted.',

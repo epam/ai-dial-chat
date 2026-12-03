@@ -366,6 +366,58 @@ const executed = (server: FakeAnalyticsServer): QueryKind[] =>
 const OWN_ROWS =
   '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]}';
 
+/* The priced-row conjunct on the price column a query sums. */
+const pricedRow = (column: string): string =>
+  `{"op":"ne","args":[{"type":"field","name":"${column}"},{"type":"value","value_type":"null","value":null}]}`;
+
+/*
+ * Rows ADAS holds for a window in which every counted call failed: DIAL Core
+ * logs them without a price (ai-dial-core#2320), so each sum is null.
+ */
+const UNPRICED_ROWS: Partial<Record<QueryKind, FakeResponse>> = {
+  daily: rows({
+    usage_day: '2026-11-02 00:00:00.000',
+    usage_spend: null,
+    usage_requests: 2,
+    usage_latest_request: '2026-11-02 08:15:00.000',
+  }),
+  ranking: rows({
+    deployment: 'gpt-4o',
+    usage_spend: null,
+    usage_spend_rank: null,
+    usage_requests: 2,
+  }),
+  dailyModels: rows({
+    usage_day: '2026-11-02 00:00:00.000',
+    deployment: 'gpt-4o',
+    usage_spend: null,
+    usage_requests: 2,
+  }),
+  clients: rows({
+    usage_client: 'chat',
+    usage_spend: null,
+    usage_spend_rank: null,
+    usage_requests: 2,
+  }),
+};
+
+/*
+ * ADAS over those rows: a query whose filter carries the priced-row conjunct
+ * on `column` matches none of them; one without it gets them all.
+ */
+const unpricedAdas =
+  (schema: FakeResponse, column: string) =>
+  (request: RecordedRequest): FakeResponse => {
+    if (request.path === '/v1/queries/entities/schema/dial_usage_log')
+      return schema;
+    if (request.path === '/v1/queries/execute') {
+      const { filter } = request.body as { filter: unknown };
+      if (JSON.stringify(filter).includes(pricedRow(column))) return rows();
+      return UNPRICED_ROWS[queryKind(request.body)] ?? rows();
+    }
+    return { status: 404 };
+  };
+
 const executedFilters = (server: FakeAnalyticsServer): string[] =>
   server.requests
     .filter((request) => request.path === '/v1/queries/execute')
@@ -511,6 +563,7 @@ describe('UsageHistoryService', () => {
         expect(filter).toContain(
           '{"op":"eq","args":[{"type":"field","name":"parent_deployment"},{"type":"value","value_type":"null","value":null}]}',
         );
+        expect(filter).toContain(pricedRow('total_price'));
         expect(filter).toContain(
           `"value":"${Date.parse('2026-11-01T00:00:00.000Z')}"`,
         );
@@ -835,6 +888,7 @@ describe('UsageHistoryService', () => {
         expect(filter).toContain(
           '{"op":"eq","args":[{"type":"field","name":"budget_outcome"},{"type":"value","value_type":"string","value":"paid"}]}',
         );
+        expect(filter).toContain(pricedRow('deployment_price'));
         expect(filter).not.toContain('parent_deployment');
         expect(filter).toContain(OWN_ROWS);
       }
@@ -1283,6 +1337,78 @@ describe('UsageHistoryService', () => {
     });
   });
 
+  describe('priced rows', () => {
+    const ZERO_MONTH = {
+      available: true,
+      period: {
+        name: 'month',
+        from: '2026-11-01T00:00:00.000Z',
+        to: '2026-11-03T10:00:00.000Z',
+      },
+      currency: 'USD',
+      totals: { spend: 0, requests: 0 },
+      daily: [
+        { date: '2026-11-01', spend: 0, requests: 0, byModel: {} },
+        { date: '2026-11-02', spend: 0, requests: 0, byModel: {} },
+        { date: '2026-11-03', spend: 0, requests: 0, byModel: {} },
+      ],
+      byModel: [],
+      byClient: [],
+    };
+
+    it('counts no request, day, group or latest request for root spans that all failed', async () => {
+      analytics.setHandler(unpricedAdas(SCHEMA_WITH_CLIENT, 'total_price'));
+
+      const body = await history();
+
+      expect(body).toEqual(ZERO_MONTH);
+      expect('latestRequestAt' in body).toBe(false);
+      expect(executed(analytics).sort()).toEqual(
+        ['clients', 'daily', 'ranking'].sort(),
+      );
+      for (const filter of executedFilters(analytics)) {
+        expect(filter).toContain(pricedRow('total_price'));
+      }
+    });
+
+    it('counts no request for paid budget rows without a price', async () => {
+      analytics.setHandler(
+        unpricedAdas(SCHEMA_WITH_BUDGET, 'deployment_price'),
+      );
+
+      const body = await service.getUsageHistory(
+        TOKEN,
+        UsageHistoryPeriod.Month,
+        BUDGET,
+      );
+
+      expect(body).toEqual({
+        ...ZERO_MONTH,
+        budget: { ...BUDGET, breakdown: 'model' },
+      });
+      for (const filter of executedFilters(analytics)) {
+        expect(filter).toContain(pricedRow('deployment_price'));
+        expect(filter).toContain('"value":"paid"');
+      }
+    });
+
+    it('keeps the figures of priced paid budget rows', async () => {
+      analytics.setHandler(adas({ schema: SCHEMA_WITH_BUDGET }));
+
+      await expect(
+        service.getUsageHistory(TOKEN, UsageHistoryPeriod.Month, BUDGET),
+      ).resolves.toMatchObject({
+        available: true,
+        latestRequestAt: '2026-11-03T09:52:17.204Z',
+        totals: { spend: 1.234568, requests: 42 },
+        byModel: [
+          { deployment: 'gpt-4o', spend: 1.134568, requests: 39 },
+          { deployment: 'my-app', spend: 0.1, requests: 3 },
+        ],
+      });
+    });
+  });
+
   describe('token totals', () => {
     /* `logs` spies on log, debug, warn, error and verbose, in that order. */
     const warnLines = (): string[] =>
@@ -1317,6 +1443,7 @@ describe('UsageHistoryService', () => {
       expect(tokenBody()).toContain(OWN_ROWS);
       expect(tokenBody()).toContain('"value":"llm_call"');
       expect(tokenBody()).not.toContain('parent_deployment');
+      expect(tokenBody()).not.toContain('"op":"ne"');
       expect(tokenWarnings()).toEqual([]);
     });
 
