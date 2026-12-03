@@ -15,6 +15,7 @@ import {
 } from '@testing-library/react';
 import { StrictMode, type Ref } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadConversationMessageItem } from '../../../utils/conversation-message-loader';
 import ConversationView from '../ConversationView';
 
 const mocks = vi.hoisted(() => ({
@@ -143,9 +144,11 @@ const messages = [
   },
 ];
 const selectPassage = async () => {
-  fireEvent.pointerDown(screen.getByText('Selected passage'));
+  const passage = await screen.findByText('Selected passage');
+
+  fireEvent.pointerDown(passage);
   const range = document.createRange();
-  range.selectNodeContents(screen.getByText('Selected passage'));
+  range.selectNodeContents(passage);
   window.getSelection()?.removeAllRanges();
   window.getSelection()?.addRange(range);
   fireEvent(document, new Event('selectionchange'));
@@ -162,7 +165,9 @@ const defaults = {
 };
 
 describe('ConversationView', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
+    // Messages render through a lazy loader; preload so they paint on the first render.
+    await loadConversationMessageItem();
     mocks.items[0].inputAttachmentTypes = ['text/plain'];
     mocks.items[0].maxInputAttachments = 3;
     mocks.items[0].isHidden = false;

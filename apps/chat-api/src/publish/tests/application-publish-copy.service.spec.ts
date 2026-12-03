@@ -1,6 +1,6 @@
 import { ConflictException, ForbiddenException, Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ApplicationsService } from '../../applications/applications.service';
+import type { ApplicationResourceService } from '../../applications/application-resource.service';
 import type { DialClientService } from '../../dial/dial-client.service';
 import {
   ApplicationPublishCopyService,
@@ -40,7 +40,7 @@ const makeService = () => {
   };
   const service = new ApplicationPublishCopyService(
     { client } as unknown as DialClientService,
-    applications as unknown as ApplicationsService,
+    applications as unknown as ApplicationResourceService,
   );
   return { service, client, applications, calls };
 };

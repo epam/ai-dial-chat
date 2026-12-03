@@ -40,6 +40,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
   isFavoriteVisible,
   onUseInChat,
   isPrimaryActionVisible,
+  getDirectLink,
   onShare,
   isPublishVisible,
   isPublishPrimary,
@@ -439,6 +440,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
               renderDetailsIdentity={renderDetailsIdentity}
               onUseInChat={onUseInChat}
               isPrimaryActionVisible={isPrimaryActionVisible}
+              getDirectLink={getDirectLink}
               onShare={onShare}
               shareOverlay={shareOverlay}
               isShareVisible={isShareVisible}

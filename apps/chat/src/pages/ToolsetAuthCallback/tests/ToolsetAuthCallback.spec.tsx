@@ -199,6 +199,28 @@ describe('ToolsetAuthCallback', () => {
     ).not.toHaveBeenCalled();
   });
 
+  it('logs in at the global level a toolset login the editor popup started at that level', async () => {
+    setRedirectState({
+      toolsetId: 'toolsets/b/my__1.0.0',
+      credentialsLevel: ToolsetCredentialsLevel.Global,
+      redirectUri: 'http://localhost/auth/toolset-signin',
+    });
+    vi.mocked(toolsetsApi.loginToolset).mockResolvedValue({ success: true });
+
+    renderCallback('?code=auth-code-xyz');
+
+    await waitFor(() =>
+      expect(toolsetsApi.loginToolset).toHaveBeenCalledWith(
+        'toolsets/b/my__1.0.0',
+        expect.objectContaining({
+          credentialsLevel: ToolsetCredentialsLevel.Global,
+          authenticationType: ToolsetAuthTypes.OAuth,
+          code: 'auth-code-xyz',
+        }),
+      ),
+    );
+  });
+
   it('dispatches to signInExternalService with the appId/serviceId parsed from the scope id', async () => {
     setRedirectState({
       toolsetId:

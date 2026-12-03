@@ -22,7 +22,7 @@ permissions:
 
 jobs:
   release:
-    uses: epam/ai-dial-ci/.github/workflows/node_release.yml@6.0.0
+    uses: epam/ai-dial-ci/.github/workflows/node_release.yml@6.0.1
     with:
       promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
       node-version: 24
@@ -31,6 +31,7 @@ jobs:
       trivy-severity-for-sarif: "CRITICAL,HIGH,MEDIUM,LOW"
       draft-stable-releases: true
       dockerhub-enabled: true
+      publish-enabled: true
     secrets: inherit
 
   # node_release.yml calculates the version inside its own jobs and does not expose it,
@@ -47,7 +48,7 @@ jobs:
     steps:
       - name: Calculate version
         id: semantic_versioning
-        uses: epam/ai-dial-ci/actions/semantic_versioning@6.0.0
+        uses: epam/ai-dial-ci/actions/semantic_versioning@6.0.1
         with:
           promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
 
@@ -81,7 +82,7 @@ jobs:
     permissions:
       contents: read
       security-events: write # upload Trivy SARIF
-    uses: epam/ai-dial-ci/.github/workflows/docker.yml@6.0.0
+    uses: epam/ai-dial-ci/.github/workflows/docker.yml@6.0.1
     with:
       push: true
       meta-images: |

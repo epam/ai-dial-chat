@@ -48,16 +48,19 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     labelProps,
     disabled,
     id,
+    autoComplete,
     'aria-describedby': ariaDescribedBy,
   }: {
     onChange: (value?: string) => void;
     labelProps?: { label?: string };
     disabled?: boolean;
     id?: string;
+    autoComplete?: string;
     'aria-describedby'?: string;
   }) => (
     <input
       id={id}
+      autoComplete={autoComplete}
       aria-describedby={ariaDescribedBy}
       aria-label={labelProps?.label}
       disabled={disabled}
@@ -134,6 +137,20 @@ describe('CredentialsApiKeyOverlay', () => {
       />,
     );
     expect(screen.getByText('Personal API key')).toBeTruthy();
+  });
+
+  it('marks the API key field as a new password so the browser does not autofill a saved login', () => {
+    render(
+      <CredentialsApiKeyOverlay
+        item={item}
+        level={CredentialsLevel.User}
+        status={CredentialStatus.SignedOut}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('API key').getAttribute('autocomplete')).toBe(
+      'new-password',
+    );
   });
 
   it('keeps Add enabled at all times', () => {

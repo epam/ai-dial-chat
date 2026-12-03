@@ -24,6 +24,7 @@ export type {
   ConversationListSectionStyles,
 } from './models/conversation-list-section';
 export type {
+  ConversationGroupLimit,
   ConversationListColors,
   ConversationListLabels,
   ConversationListProps,

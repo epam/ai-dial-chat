@@ -87,6 +87,7 @@ export default defineConfig(({ command }) => ({
         attachments: 'src/entry-points/attachments.ts',
         utils: 'src/entry-points/utils.ts',
         usage: 'src/entry-points/usage.ts',
+        preferences: 'src/entry-points/preferences.ts',
         'usage-limits': 'src/entry-points/usage-limits.ts',
         'mcp-apps': 'src/entry-points/mcp-apps.ts',
       },
@@ -172,6 +173,10 @@ export default defineConfig(({ command }) => ({
       '@epam/ai-dial-scheduled-tasks': path.resolve(
         import.meta.dirname,
         '../scheduled-tasks/src/index.ts',
+      ),
+      '@epam/ai-dial-settings-panel': path.resolve(
+        import.meta.dirname,
+        '../settings-panel/src/index.ts',
       ),
       '@epam/ai-dial-share': path.resolve(
         import.meta.dirname,

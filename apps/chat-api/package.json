@@ -194,7 +194,7 @@
       "glob": "^14.0.2"
     },
     "readdir-glob": {
-      "minimatch": "^11.0.1"
+      "minimatch": "^11.0.8"
     }
   }
 }

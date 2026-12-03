@@ -9,10 +9,10 @@
 # ─────────────────────────────────────────────
 # Stage 0: install the package manager used during builds
 # ─────────────────────────────────────────────
-FROM node:24.22.2-alpine3.24 AS node-base
+FROM node:24.22.3-alpine3.24 AS node-base
 
 # Pin npm for builds; remove its bundled dependencies from the final image below.
-RUN apk upgrade --no-cache libcrypto3 libssl3 zlib \
+RUN apk upgrade --no-cache libcrypto3 libssl3 zlib busybox busybox-binsh ssl_client \
     && npm install --global npm@12.1.0
 
 # ─────────────────────────────────────────────

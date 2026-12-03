@@ -2,7 +2,9 @@
 
 ## Purpose
 TBD - created by archiving change add-toolset-editor-flow. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: Authentication type selection
 The Toolset Editor's Setup section (`AuthSection` in `@epam/ai-dial-toolset-editor`) SHALL
 present the authentication type as a UI-kit `SegmentedControl` with three segments — None
@@ -24,11 +26,28 @@ Selecting a type also resets `withLogin` to that type's default (`without-login`
 ### Requirement: API Key credential fields
 When API Key auth is selected, the system SHALL require a key header name in both the "with
 login" and "without login" modes, and SHALL additionally require an API key value when login
-is enabled; the API key input is rendered only in the "with login" mode.
+is enabled, with one exception: saving a toolset that was already saved with API Key and login
+SHALL NOT require the API key (a new toolset, or an existing toolset being switched to API Key
+with login, still does). Typing it then makes the save follow with a login; leaving it empty saves the
+configuration without a login, and the toolset stays logged out until the user logs in. The
+Log In action SHALL always require the key. The API key input is rendered only in the "with
+login" mode.
 
 #### Scenario: Missing key header
 - **WHEN** API Key auth is selected with login and the key header name is empty
 - **THEN** the system shows a required error for the key header and blocks the save
+
+#### Scenario: Saving an existing toolset without a key
+- **WHEN** a user edits an existing API Key toolset that has login enabled and is logged out, and saves without entering a key
+- **THEN** the configuration is saved without a login attempt and without an API-key error
+
+#### Scenario: Switching an existing toolset to API Key with login requires the key
+- **WHEN** a user switches an existing toolset that was saved without API Key login to API Key with login and leaves the API key empty
+- **THEN** the system shows a required error for the API key and blocks the save
+
+#### Scenario: A new toolset requires the key
+- **WHEN** a user creates an API Key toolset with login enabled and leaves the API key empty
+- **THEN** the system shows a required error for the API key and blocks the save
 
 ### Requirement: OAuth credential fields
 When OAuth auth is selected with config, the system SHALL allow entering client id, client
@@ -142,7 +161,8 @@ required and whether a login is triggered. API Key offers "With login" (`with-lo
 "Without login" (`without-login`); OAuth offers "Standard login" (`with-login`, DIAL Core
 dynamic client registration) and "Custom login" (`with-config`, "with login & config") and has
 no without-login option. Saving the editor triggers a post-save login only for API Key in
-`with-login` mode (`onPostSaveLogin`); an OAuth login is started only from the "Log in" button.
+`with-login` mode when an API key was entered (`onPostSaveLogin`); an OAuth login is started
+only from the "Log in" button.
 
 #### Scenario: Without login mode
 - **WHEN** a user selects "Without login" for API Key auth
@@ -212,8 +232,10 @@ already-configured toolset (Catalog), persist the redirect state (`toolsetId`,
 `offlineUsageConsent`) into the popup's own `sessionStorage` while it is still same-origin
 `about:blank`, and open the provider authorization URL in a new
 browser window/tab rather than navigating the current page away. `credentialsLevel` SHALL be an
-explicit, caller-supplied value — `USER` for the Toolset Editor; `USER` or `GLOBAL` for a
-Catalog-initiated login (`GLOBAL` only reachable by an admin managing a public toolset). The
+explicit, caller-supplied value — for the Toolset Editor, the level resolved from the toolset's
+id (`USER` for a `public`-bucket toolset, `GLOBAL` otherwise, the same rule as the Catalog's direct
+login and the sign-in dialog); `USER` or `GLOBAL` for a Catalog-initiated login, as
+`catalog-toolset-credentials` defines. The
 authorize URL SHALL include `code_challenge`/`code_challenge_method` query parameters when the
 toolset's stored OAuth configuration includes them. A shared callback route, loaded inside that
 new window, SHALL read the persisted state and complete login by submitting the authorization
@@ -254,10 +276,17 @@ extra fetch.
 
 #### Scenario: Initiate OAuth login from the editor
 
-- **WHEN** a user clicks "Log in" in the Toolset Editor's Setup section for an OAuth toolset
-  (saving the editor does not start an OAuth login)
-- **THEN** the system stores redirect state with `credentialsLevel: USER`, opens the provider
+- **WHEN** a user clicks "Log in" in the Toolset Editor's Setup section for an OAuth toolset in a
+  non-public bucket (saving the editor does not start an OAuth login)
+- **THEN** the system stores redirect state with `credentialsLevel: GLOBAL`, opens the provider
   authorization URL in a new window/tab, and the editor tab remains on its current page
+
+#### Scenario: Initiate OAuth login from the editor for a public toolset
+
+- **WHEN** a user clicks "Log in" in the Toolset Editor's Setup section for an OAuth toolset in the
+  `public` bucket
+- **THEN** the system stores redirect state with `credentialsLevel: USER`, and the result check
+  that follows a cancelled-looking popup reads the status of that same level
 
 #### Scenario: Initiate OAuth login from the Catalog at USER level
 

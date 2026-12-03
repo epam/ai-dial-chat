@@ -59,7 +59,7 @@ Locally: `OTEL_SDK_DISABLED=false OTEL_TRACES_EXPORTER=none OTEL_LOGS_EXPORTER=n
 
 Deploy this app on its own host/port, distinct from `apps/chat`'s.
 
-The image uses `node:24.22.2-alpine3.24`, matching the main chat image. npm is
+The image uses `node:24.22.3-alpine3.24`, matching the main chat image. npm is
 available during the build and dependency installation, then removed together
 with npx, its bundled dependencies, and its cache. The runtime starts with `node`
 and does not support npm commands.

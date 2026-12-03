@@ -129,6 +129,9 @@ export * from './offline-credentials/useOfflineCredentialsLogin/useOfflineCreden
 export * from './offline-credentials/useOfflineCredentialsAuth/useOfflineCredentialsAuth';
 export * from './offline-credentials/map-offline-credentials-response';
 export * from './offline-credentials/scheduled-tasks-login-banner';
+export * from './offline-credentials/extension-service-row';
+export * from './preferences/models';
+export * from './preferences/useSendOnEnterPreference/useSendOnEnterPreference';
 export * from './scheduled-task/check-scheduled-task-auth-session-error';
 export * from './skill/skill';
 export * from './skill/skill-file-batch-validation';

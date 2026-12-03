@@ -587,6 +587,18 @@ SendOnEnter.Enter; // Enter submits; Shift+Enter inserts a newline
 SendOnEnter.MetaEnter; // ⌘/Ctrl+Enter submits; bare Enter inserts a newline
 ```
 
+`parseSendOnEnter(value)` normalises a stored preference: it returns `SendOnEnter.MetaEnter` only for that exact value and `SendOnEnter.Enter` for anything else (`null`, a malformed or unknown value). `getSendModifierLabel(platform?)` returns the modifier glyph a host interpolates into its own translated option label: `'⌘'` when the platform matches `/mac/i`, `'Ctrl'` otherwise. Its default reads `navigator.platform || navigator.userAgent` and returns `'Ctrl'` without a `navigator`.
+
+```ts
+import {
+  getSendModifierLabel,
+  parseSendOnEnter,
+} from '@epam/ai-dial-conversation-input';
+
+const preference = parseSendOnEnter(localStorage.getItem('sendOnEnter'));
+const modifier = getSendModifierLabel(); // '⌘' or 'Ctrl'
+```
+
 ```tsx
 import { ActionRowLayout } from '@epam/ai-dial-conversation-input';
 
