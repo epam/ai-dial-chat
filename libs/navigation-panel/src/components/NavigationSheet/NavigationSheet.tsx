@@ -18,6 +18,7 @@ export const NavigationSheet: FC<NavigationSheetProps> = memo(
     labels,
     profile,
     groups,
+    actions,
     onLogout,
     onSettings,
     footer,
@@ -65,6 +66,7 @@ export const NavigationSheet: FC<NavigationSheetProps> = memo(
           onSettings={onSettings}
           profile={profile}
           groups={groups}
+          actions={actions}
           footer={footer}
           textClassName={typography?.fontClassName}
           avatarInitialsClassName={typography?.avatarInitialsClassName}
