@@ -169,11 +169,6 @@ export class PublishService {
     this.publicationReader,
   );
 
-  /* Temporary: removed in slice 3, once `VersionStatusesService` injects `PublicationReaderService`. */
-  getBucketPublications = this.publicationReader.getBucketPublications.bind(
-    this.publicationReader,
-  );
-
   /**
    * An application with private dependencies is published together with them in
    * the one request, through a temporary rewritten copy (see

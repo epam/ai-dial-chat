@@ -82,17 +82,17 @@ No slice edits an assertion. If one would need to, stop: the refactor has change
 
 ## 3. Slice 3: `VersionStatusesService` injects the reader; wiring test
 
-- [ ] 3.1 In `apps/chat-api/src/publish/version-statuses.service.ts`, replace the `PublishService` import and the constructor field with `private readonly publicationReader: PublicationReaderService`, and call `this.publicationReader.getBucketPublications(…)`. `apps/chat-api/src/publish/tests/version-statuses.service.spec.ts` stays unedited (design D4).
-- [ ] 3.2 Remove the temporary `getBucketPublications` binding from `apps/chat-api/src/publish/publish.service.ts`. `grep -rn "getBucketPublications" apps/chat-api/src` must show only the reader, `version-statuses.service.ts`, the reader spec and `version-statuses.service.spec.ts`.
-- [ ] 3.3 Add the wiring test (design D5) to `apps/chat-api/src/publish/tests/publication-reader.service.spec.ts`, as `describe('PublishModule reader wiring')` with one `it` that describes the behaviour: `serves publish history and version statuses from one reader`.
-- [ ] 3.4 Verification:
+- [x] 3.1 In `apps/chat-api/src/publish/version-statuses.service.ts`, replace the `PublishService` import and the constructor field with `private readonly publicationReader: PublicationReaderService`, and call `this.publicationReader.getBucketPublications(…)`. `apps/chat-api/src/publish/tests/version-statuses.service.spec.ts` stays unedited (design D4).
+- [x] 3.2 Remove the temporary `getBucketPublications` binding from `apps/chat-api/src/publish/publish.service.ts`. `grep -rn "getBucketPublications" apps/chat-api/src` must show only the reader, `version-statuses.service.ts`, the reader spec and `version-statuses.service.spec.ts`.
+- [x] 3.3 Add the wiring test (design D5) to `apps/chat-api/src/publish/tests/publication-reader.service.spec.ts`, as `describe('PublishModule reader wiring')` with one `it` that describes the behaviour: `serves publish history and version statuses from one reader`.
+- [x] 3.4 Verification:
   - `TEST src/publish`. It must show 631 tests, all passing.
   - `NAMES SCRATCH/b22-s2.json <after>` lists exactly one added name, the wiring test.
   - `TEST src/publish/tests/version-statuses.service.spec.ts src/publish/tests/publication-reader.service.spec.ts`.
   - `TYPECHECK` and `LINT` on the touched files.
   - `git diff origin/development --stat -- apps/chat-api/src/publish/publish.controller.ts apps/chat-api/src/publish/tests/version-statuses.service.spec.ts apps/chat-api/src/publish/tests/unpublish.controller.spec.ts apps/chat-api/src/publish/tests/org-unit-copy.controller.spec.ts` is empty.
   - `grep -rn "PublishService" apps/chat-api/src --include=*.ts` shows no injector other than `PublishController`.
-- [ ] 3.5 Commit: `chore(chat-api): inject the publication reader into VersionStatusesService`.
+- [x] 3.5 Commit: `chore(chat-api): inject the publication reader into VersionStatusesService`.
 
 ## 4. Close-out
 

@@ -1,8 +1,17 @@
+import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { BadGatewayException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { DialClientService } from '../../dial/dial-client.service';
+import { AdminRoleService } from '../../auth/admin-role.service';
+import { DeploymentsService } from '../../deployments/deployments.service';
+import { DialClientService } from '../../dial/dial-client.service';
+import { FilesListingService } from '../../files/listing/files-listing.service';
+import { ToolsetsListingService } from '../../toolsets/listing/toolsets-listing.service';
+import { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublicationReaderService } from '../publication-reader.service';
+import { PublishService } from '../publish.service';
+import { VersionStatusesService } from '../version-statuses.service';
 
 /* The caller's session bucket, passed through to every publish call. */
 const TEST_BUCKET = 'bucket-123';
@@ -632,5 +641,85 @@ describe('PublicationReaderService', () => {
         service.getBucketPublications('token-abc', TEST_BUCKET),
       ).rejects.toBeInstanceOf(BadGatewayException);
     });
+  });
+});
+
+/*
+ * No spec compiles `PublishModule`, and the fixtures above cast their mocks
+ * `as never`, so this resolves the real providers through Nest DI: a missing
+ * `@Inject(CACHE_MANAGER)` or an unregistered reader fails here.
+ */
+describe('PublishModule reader wiring', () => {
+  it('serves publish history and version statuses from one reader', async () => {
+    const APP_ID = 'applications/bucket-123/Review__1.0.0';
+    const dialClient = {
+      client: {
+        getPublications: vi.fn().mockResolvedValue(
+          okResponse([
+            {
+              url: 'publications/bucket-123/approved',
+              status: 'APPROVED',
+              targetFolder: 'public/Organization/',
+            },
+          ]),
+        ),
+        getPublication: vi.fn().mockResolvedValue(
+          okResponse({
+            url: 'publications/bucket-123/approved',
+            status: 'APPROVED',
+            targetFolder: 'public/Organization/',
+            createdAt: 1000,
+            resources: [{ action: 'ADD', sourceUrl: APP_ID }],
+          }),
+        ),
+      },
+    };
+    const moduleRef = await Test.createTestingModule({
+      providers: [
+        PublishService,
+        PublicationReaderService,
+        VersionStatusesService,
+        { provide: DialClientService, useValue: dialClient },
+        { provide: CACHE_MANAGER, useValue: makeCacheManager() },
+        { provide: AdminRoleService, useValue: { isAdmin: vi.fn() } },
+        { provide: ApplicationPublishPreparationService, useValue: {} },
+        { provide: FilesListingService, useValue: {} },
+        {
+          provide: DeploymentsService,
+          useValue: {
+            listDeployments: vi.fn().mockResolvedValue({
+              deployments: [
+                { id: APP_ID, type: 'application', displayVersion: '1.0.0' },
+              ],
+            }),
+          },
+        },
+        { provide: ToolsetsListingService, useValue: {} },
+      ],
+    }).compile();
+
+    const history = await moduleRef
+      .get(PublishService)
+      .getPublishHistory(
+        'token-abc',
+        TEST_BUCKET,
+        CatalogEntityType.Application,
+        APP_ID,
+      );
+    const statuses = await moduleRef
+      .get(VersionStatusesService)
+      .getVersionStatuses(
+        'user-1',
+        'token-abc',
+        TEST_BUCKET,
+        CatalogEntityType.Application,
+        APP_ID,
+      );
+
+    expect(history.map((entry) => entry.folderPath)).toEqual(['Organization']);
+    expect(statuses.map((entry) => entry.publishedFolders)).toEqual([
+      ['Organization'],
+    ]);
+    expect(dialClient.client.getPublications).toHaveBeenCalledTimes(2);
   });
 });
