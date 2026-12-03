@@ -64,7 +64,6 @@ import {
   Suspense,
   lazy,
   useCallback,
-  useEffect,
   useId,
   useMemo,
   useRef,
@@ -73,10 +72,10 @@ import {
 import { SKILL_EDITOR_CLASS } from '../../constants/public-class-names';
 import { useDraftFolder } from '../../hooks/useDraftFolder';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
+import { useSkillEditorValues } from '../../hooks/useSkillEditorValues';
 import { useSkillFileDropZone } from '../../hooks/useSkillFileDropZone';
 import type {
   SkillEditorProps,
-  SkillEditorValues,
   SkillFileSourceEntry,
   SkillFileTreeNode,
   SkillFileUploadCandidate,
@@ -179,11 +178,13 @@ export const SkillEditor: FC<SkillEditorProps> = ({
   dir,
   instructionsEditorTheme = EditorThemes.light,
 }) => {
-  const [values, setValues] = useState<SkillEditorValues>({
-    name: initialValues?.name ?? '',
-    description: initialValues?.description ?? '',
-    instructions: initialValues?.instructions ?? '',
-  });
+  const { values, updateValues, setHasReplacedFileContent } =
+    useSkillEditorValues({
+      initialValues,
+      files,
+      onValuesChange,
+      onDirtyChange,
+    });
   const instructionsId = useId();
   const instructionsErrorId = useId();
   useControlErrorAssociation(
@@ -196,13 +197,6 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     bottomGap: INSTRUCTIONS_EDITOR_BOTTOM_GAP,
     minHeight: INSTRUCTIONS_EDITOR_MIN_HEIGHT,
   });
-  const valuesRef = useRef(values);
-  const updateValues = (patch: Partial<SkillEditorValues>) => {
-    const next = { ...valuesRef.current, ...patch };
-    valuesRef.current = next;
-    setValues(next);
-    onValuesChange?.(next);
-  };
   const guardRefinement = (
     callback?: TextRefinementCallback,
   ): TextRefinementCallback | undefined =>
@@ -257,52 +251,6 @@ export const SkillEditor: FC<SkillEditorProps> = ({
       return;
     onSubmit(values);
   };
-  const seededInitialValuesRef = useRef(initialValues);
-  const isReseeding = seededInitialValuesRef.current !== initialValues;
-  const seededFilesRef = useRef<SkillFileTreeNode[]>(files);
-  /* A replaced file keeps its node, so `files` alone cannot show that its bytes changed since seeding. */
-  const [hasReplacedFileContent, setHasReplacedFileContent] = useState(false);
-  useEffect(() => {
-    seededInitialValuesRef.current = initialValues;
-    const seeded = {
-      name: initialValues?.name ?? '',
-      description: initialValues?.description ?? '',
-      instructions: initialValues?.instructions ?? '',
-    };
-    valuesRef.current = seeded;
-    setValues(seeded);
-    seededFilesRef.current = files;
-    setHasReplacedFileContent(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-seeding is keyed on `initialValues` identity only, per this component's documented contract
-  }, [initialValues]);
-
-  const sortedFilesKey = (nodes: SkillFileTreeNode[]): string =>
-    JSON.stringify([...nodes].sort((a, b) => a.path.localeCompare(b.path)));
-
-  const isDirtyRef = useRef(false);
-  useEffect(() => {
-    if (isReseeding) return;
-    const seededValues: SkillEditorValues = {
-      name: initialValues?.name ?? '',
-      description: initialValues?.description ?? '',
-      instructions: initialValues?.instructions ?? '',
-    };
-    const isDirty =
-      JSON.stringify(values) !== JSON.stringify(seededValues) ||
-      sortedFilesKey(files) !== sortedFilesKey(seededFilesRef.current) ||
-      hasReplacedFileContent;
-    if (isDirty !== isDirtyRef.current) {
-      isDirtyRef.current = isDirty;
-      onDirtyChange?.(isDirty);
-    }
-  }, [
-    values,
-    files,
-    initialValues,
-    isReseeding,
-    hasReplacedFileContent,
-    onDirtyChange,
-  ]);
 
   const [internalSelectedPath, setInternalSelectedPath] =
     useState(SKILL_MANIFEST_PATH);
