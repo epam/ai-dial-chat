@@ -24,7 +24,7 @@ import '@epam/ai-dial-quotations/styles.css';
 
 - `react` ^19.2.8
 - `@epam/ai-dial-chat-shared` \*
-- `@epam/ai-dial-ui-kit` \*
+- `@epam/ai-dial-ui-kit` ^0.17.3
 
 ## Components
 

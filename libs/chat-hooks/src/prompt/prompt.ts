@@ -4,19 +4,26 @@ export enum PromptFieldError {
   Required = 'required',
   /** The value exceeds the backend's length limit for the field. */
   TooLong = 'tooLong',
-  /** The name contains characters the backend's allowlist rejects. */
+  /** The name contains a character the backend's resource-name rule rejects, or is `.` or `..`. */
   InvalidName = 'invalidName',
   /** The backend reported an existing prompt or folder at the target path. */
   Conflict = 'conflict',
 }
 
-/**
- * Mirrors the backend's `PROMPT_NAME_PATTERN`
- * (`apps/chat-api/src/prompts/constants/prompt-path.constants.ts`): an
- * allowlist of letters, digits, spaces, `_`, `.` and `-`, excluding the
- * traversal names `.` and `..`.
+/*
+ * Mirrors the BFF's resource-name rule for a new name
+ * (`isValidDialResourceName` in
+ * `apps/chat-api/src/common/validators/dial-entity-name.validator.ts`) and has
+ * the shape of `validateProjectName`. The characters equal
+ * `PROHIBITED_CONVERSATION_NAME_CHARS_RE` from `@epam/ai-dial-chat-shared`
+ * plus `?` and `#` (a prompt id is raw, and every id rule rejects those two, so
+ * a prompt named with one could not be addressed) and the control and
+ * bidi-override characters the BFF also rejects; they are spelled out here because this module ships in the `./utils` entry, which
+ * must load without `chat-shared`. `tests/prompt.spec.ts` pins them together.
  */
-const PROMPT_NAME_PATTERN = /^(?!\.{1,2}$)[a-zA-Z0-9 _.-]+$/;
+const PROMPT_NAME_FORBIDDEN_CHARS_RE = /[\t":;/\\,={}%&?#]/;
+const PROMPT_NAME_CONTROL_OR_BIDI_RE =
+  /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
 
 /*
  * These equal `ENTITY_*_MAX_LENGTH` from `@epam/ai-dial-chat-shared` but are
@@ -25,8 +32,11 @@ const PROMPT_NAME_PATTERN = /^(?!\.{1,2}$)[a-zA-Z0-9 _.-]+$/;
  * enforce it). `tests/prompt.spec.ts` pins them to the shared constants.
  */
 
-/** Maximum name length accepted by `CreatePromptDto.name`. */
+/** Maximum name length in characters; the byte limit below is the one the backend enforces. */
 export const PROMPT_NAME_MAX_LENGTH = 256;
+
+/** Maximum UTF-8 bytes of a name accepted by `CreatePromptDto.name`. */
+export const PROMPT_NAME_MAX_BYTES = 255;
 
 /** Maximum description length accepted by `CreatePromptDto.description`. */
 export const PROMPT_DESCRIPTION_MAX_LENGTH = 2000;
@@ -37,14 +47,44 @@ export const PROMPT_CONTENT_MAX_LENGTH = 50000;
 /** How close to a length limit the remaining-characters counter starts announcing. */
 export const PROMPT_COUNTER_ANNOUNCE_THRESHOLD = 10;
 
-/** Validates a prompt or folder name against the backend's own rules. */
+const utf8ByteLength = (value: string): number =>
+  new TextEncoder().encode(value).length;
+
+/**
+ * Validates a prompt or folder name against the backend's resource-name rule,
+ * so the form rejects early. The name is trimmed first, because the editor
+ * trims it before sending. Returns `null` for a valid name.
+ * @param name - the name as typed
+ */
 export const validatePromptName = (name: string): PromptFieldError | null => {
   const trimmed = name.trim();
   if (trimmed.length === 0) return PromptFieldError.Required;
-  if (trimmed.length > PROMPT_NAME_MAX_LENGTH) return PromptFieldError.TooLong;
-  if (!PROMPT_NAME_PATTERN.test(trimmed)) return PromptFieldError.InvalidName;
+  if (utf8ByteLength(trimmed) > PROMPT_NAME_MAX_BYTES) {
+    return PromptFieldError.TooLong;
+  }
+  if (
+    PROMPT_NAME_FORBIDDEN_CHARS_RE.test(trimmed) ||
+    PROMPT_NAME_CONTROL_OR_BIDI_RE.test(trimmed)
+  ) {
+    return PromptFieldError.InvalidName;
+  }
+  if (trimmed === '.' || trimmed === '..') return PromptFieldError.InvalidName;
   return null;
 };
+
+/**
+ * Tells whether the name in the form is still the name the prompt is stored
+ * under. Such a name is neither validated nor sent on save: an older client
+ * may have written it under a looser rule than the one for new names, and an
+ * edit that leaves it alone must not be rejected because of it. Surrounding
+ * whitespace is ignored on both sides, as the editor trims before sending.
+ * @param name - the name as typed
+ * @param storedName - the name the prompt has today, or `undefined` when creating
+ */
+export const isUnchangedPromptName = (
+  name: string,
+  storedName: string | undefined,
+): boolean => storedName != null && name.trim() === storedName.trim();
 
 /** Validates a prompt description; an empty description is valid. */
 export const validatePromptDescription = (

@@ -2,16 +2,20 @@ import {
   ENTITY_DESCRIPTION_MAX_LENGTH,
   ENTITY_INSTRUCTIONS_MAX_LENGTH,
   ENTITY_NAME_MAX_LENGTH,
+  PROHIBITED_CONVERSATION_NAME_CHARS_RE,
 } from '@epam/ai-dial-chat-shared';
+import { validateProjectName } from '@epam/ai-dial-projects';
 import { describe, expect, it } from 'vitest';
 import {
   PROMPT_CONTENT_MAX_LENGTH,
   PROMPT_DESCRIPTION_MAX_LENGTH,
   PROMPT_FIELD_VALIDATORS,
+  PROMPT_NAME_MAX_BYTES,
   PROMPT_NAME_MAX_LENGTH,
   PromptFieldError,
   buildPromptPath,
   getRemainingCharacters,
+  isUnchangedPromptName,
   validatePromptContent,
   validatePromptDescription,
   validatePromptName,
@@ -26,8 +30,20 @@ describe('prompt length limits', () => {
 });
 
 describe('validatePromptName', () => {
-  it('accepts a name of letters, digits, spaces, and _ . -', () => {
-    expect(validatePromptName('My Prompt_v1.2-final')).toBeNull();
+  it.each([
+    'My Prompt_v1.2-final',
+    'мой промт',
+    'idea 🙂',
+    'v',
+    'files',
+    '.dial-resource',
+    'ж'.repeat(127),
+  ])('accepts %s', (name) => {
+    expect(validatePromptName(name)).toBeNull();
+  });
+
+  it('trims the name before checking it, as the editor does before sending', () => {
+    expect(validatePromptName('  мой промт  ')).toBeNull();
   });
 
   it('rejects an empty or whitespace-only name', () => {
@@ -35,26 +51,98 @@ describe('validatePromptName', () => {
     expect(validatePromptName('   ')).toBe(PromptFieldError.Required);
   });
 
-  it('rejects a name containing a slash', () => {
-    expect(validatePromptName('Work/summarize')).toBe(
-      PromptFieldError.InvalidName,
-    );
+  it.each([
+    ['a slash', 'Work/summarize'],
+    ['a backslash', 'a\\b'],
+    ['a percent sign', '50%'],
+    ['an ampersand', 'a&b'],
+    ['a colon', 'a:b'],
+    ['a semicolon', 'a;b'],
+    ['a comma', 'a,b'],
+    ['an equals sign', 'a=b'],
+    ['a brace', 'a{b}'],
+    ['a double quote', 'a"b'],
+    ['a question mark', 'Why?'],
+    ['a hash', 'C# tips'],
+    ['a tab', 'a\tb'],
+    ['a control character', 'a\nb'],
+    ['a NUL byte', 'a\u0000b'],
+    ['a bidi override', 'a\u202Eb'],
+    ['a single dot', '.'],
+    ['a double dot', '..'],
+  ])('rejects %s', (_label, name) => {
+    expect(validatePromptName(name)).toBe(PromptFieldError.InvalidName);
   });
 
-  it('rejects the traversal names . and ..', () => {
-    expect(validatePromptName('.')).toBe(PromptFieldError.InvalidName);
-    expect(validatePromptName('..')).toBe(PromptFieldError.InvalidName);
+  it('measures the length limit in UTF-8 bytes', () => {
+    expect(PROMPT_NAME_MAX_BYTES).toBe(255);
+    expect(validatePromptName('a'.repeat(255))).toBeNull();
+    expect(validatePromptName('a'.repeat(256))).toBe(PromptFieldError.TooLong);
+    expect(validatePromptName('ж'.repeat(127))).toBeNull();
+    expect(validatePromptName('ж'.repeat(128))).toBe(PromptFieldError.TooLong);
   });
 
-  it('rejects characters outside the backend allowlist', () => {
-    expect(validatePromptName('summarize!')).toBe(PromptFieldError.InvalidName);
+  it('reports a long non-Latin name as too long, not as invalid characters', () => {
+    expect(validatePromptName('ж'.repeat(130))).toBe(PromptFieldError.TooLong);
   });
 
-  it('rejects a name over the backend length limit', () => {
-    expect(validatePromptName('a'.repeat(PROMPT_NAME_MAX_LENGTH))).toBeNull();
-    expect(validatePromptName('a'.repeat(PROMPT_NAME_MAX_LENGTH + 1))).toBe(
-      PromptFieldError.TooLong,
-    );
+  it('forbids the printable ASCII characters conversation names forbid, plus ? and #', () => {
+    const forbidden = new RegExp(PROHIBITED_CONVERSATION_NAME_CHARS_RE.source);
+
+    for (let code = 0x20; code <= 0x7e; code += 1) {
+      const char = String.fromCharCode(code);
+      const isRejected =
+        validatePromptName(`a${char}b`) === PromptFieldError.InvalidName;
+
+      expect(isRejected, `character ${JSON.stringify(char)}`).toBe(
+        forbidden.test(char) || char === '?' || char === '#',
+      );
+    }
+  });
+
+  it('gives the same verdict as the project name check, apart from the names Core reserves for projects', () => {
+    const samples = [
+      'Handbook',
+      'мой промт',
+      'idea 🙂',
+      'a/b',
+      'a\\b',
+      '50%',
+      'a:b',
+      'a\u202Eb',
+      '.',
+      '..',
+      'ж'.repeat(127),
+      'ж'.repeat(128),
+      'a'.repeat(256),
+      '   ',
+    ];
+
+    for (const sample of samples) {
+      expect(validatePromptName(sample) === null, JSON.stringify(sample)).toBe(
+        validateProjectName(sample) === null,
+      );
+    }
+    expect(validateProjectName('files')).not.toBeNull();
+    expect(validatePromptName('files')).toBeNull();
+  });
+});
+
+describe('isUnchangedPromptName', () => {
+  it('is true for the stored name, even one the rule for new names rejects', () => {
+    expect(isUnchangedPromptName('Q&A, v1', 'Q&A, v1')).toBe(true);
+  });
+
+  it('ignores surrounding whitespace on both sides, as the editor trims before sending', () => {
+    expect(isUnchangedPromptName('  мой промт ', 'мой промт  ')).toBe(true);
+  });
+
+  it('is false for a changed name', () => {
+    expect(isUnchangedPromptName('Q&A, v2', 'Q&A, v1')).toBe(false);
+  });
+
+  it('is false when there is no stored name, as when creating a prompt', () => {
+    expect(isUnchangedPromptName('summarize', undefined)).toBe(false);
   });
 });
 

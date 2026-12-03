@@ -111,7 +111,6 @@ export const getDetailsPanelCssVars = (
     '--cat-details-border': detailsColors?.border,
     '--cat-details-divider': detailsColors?.divider,
     '--cat-details-scrollbar': detailsColors?.scrollbar,
-    '--cat-details-skeleton': detailsColors?.skeleton,
     '--cat-details-name-text': detailsColors?.nameText,
     '--cat-details-publish-title-text': detailsColors?.publishTitleText,
     // '--cat-credentials-status-text': detailsColors?.credentialsStatusText,

@@ -130,6 +130,25 @@ describe('NavigationPanel', () => {
     expect(screen.queryByRole('link', { name: 'Brand' })).toBeNull();
   });
 
+  it('scrolls the destination list while the footer stays outside it', () => {
+    render(
+      <NavigationPanel
+        items={items}
+        labels={labels}
+        footer={<div data-testid="footer" />}
+      />,
+    );
+    /* The list is a layout wrapper with no role or label to query by. */
+    const list = screen
+      .getByRole('button', { name: 'Home' })
+      // eslint-disable-next-line testing-library/no-node-access
+      .closest('.overflow-y-auto');
+
+    expect(list).not.toBeNull();
+    expect(list?.className).toContain('min-h-0');
+    expect(list?.contains(screen.getByTestId('footer'))).toBe(false);
+  });
+
   it('renders the footer slot', () => {
     render(
       <NavigationPanel

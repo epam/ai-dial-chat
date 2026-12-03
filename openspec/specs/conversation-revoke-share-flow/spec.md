@@ -3,9 +3,7 @@
 ## Purpose
 
 The conversation-panel surface of owner-side revoke: the row action menu entry, its confirmation popup, and the success/failure handling that keeps the conversation in the owner's own list.
-
 ## Requirements
-
 ### Requirement: Row action menu exposes Revoke access only for owned conversations
 
 `ConversationPanelView.getActions` (`apps/chat/src/components/ConversationPanel/ConversationPanelView.tsx`) SHALL append a "Revoke access" action to a row's action menu when, and only when, both hold:
@@ -204,7 +202,7 @@ The flow SHALL be fully keyboard-operable — Tab to the menu item, Enter/Space 
 
 ### Requirement: Tests — `ConversationPanelView` revoke flow
 
-`apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.spec.tsx` SHALL include a `describe('ConversationPanelView — revoke access', ...)` block covering:
+`apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.sharing.spec.tsx` SHALL include a `describe('ConversationPanelView — revoke access', ...)` block covering:
 
 - Owned row menu includes Revoke access; shared-with-me and published-with-me rows do not; existing actions on all three row kinds are unaffected.
 - Clicking Revoke access opens the confirmation popup without calling the revoke API.
@@ -219,4 +217,5 @@ Tests SHALL query by role, label, and text — no implementation-specific select
 #### Scenario: Test suite covers the full success and failure matrix
 
 - **WHEN** the `ConversationPanelView` suite is run
-- **THEN** every scenario listed above passes, matching the structure of the existing `— unshare (Remove from My List)` describe block in the same file
+- **THEN** every scenario listed above passes, matching the structure of the `— unshare (Remove from My List)` describe block in the same file
+

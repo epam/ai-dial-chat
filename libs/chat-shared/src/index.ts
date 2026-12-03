@@ -60,6 +60,7 @@ export * from './components/CopyButton/CopyButton';
 export * from './utils/initials';
 export * from './utils/avatar-color';
 export * from './components/ActionMenu/ActionMenu';
+export * from './components/DeploymentListSkeleton/DeploymentListSkeleton';
 export * from './components/PanelEmptyState/PanelEmptyState';
 export * from './components/NewVersionAlert/NewVersionAlert';
 export * from './components/NotificationStack/NotificationStack';

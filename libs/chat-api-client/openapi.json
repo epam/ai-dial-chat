@@ -1017,7 +1017,8 @@
               "items": {
                 "type": "string",
                 "enum": ["chat", "embedding", "mcp", "custom_ui", "all"]
-              }
+              },
+              "example": ["chat", "mcp"]
             }
           }
         ],
@@ -1839,7 +1840,12 @@
             "in": "query",
             "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time.",
             "schema": {
-              "$ref": "#/components/schemas/UsageHistoryPeriod"
+              "example": "month",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/UsageHistoryPeriod"
+                }
+              ]
             }
           },
           {
@@ -1898,7 +1904,12 @@
             "in": "query",
             "description": "Calendar period, in UTC: `today` is the current day, `week` the current ISO week (Monday start) and `month` the current month, each from its start to the request time, compared with the previous day, week or month over the same elapsed time.",
             "schema": {
-              "$ref": "#/components/schemas/UsageHistoryPeriod"
+              "example": "month",
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/UsageHistoryPeriod"
+                }
+              ]
             }
           }
         ],
@@ -1921,6 +1932,124 @@
           }
         },
         "summary": "Get the caller's budget-paid spend for the current UTC period and the same time of the previous one",
+        "tags": ["user"]
+      }
+    },
+    "/api/v1/user/budgets": {
+      "get": {
+        "description": "Returns every budget instance the caller can indicate to DIAL Core with the `X-DIAL-BUDGET` header, with its caps and current spend, the caller's default budget, and DIAL Core's budget-selection flags. Values are forwarded from DIAL Core as received: nothing is filtered, re-ordered or reformatted, and `resetsAt` is passed through unchanged. A window `total` at or above 2^53 is the unlimited sentinel. Answers an empty `budgets` list when DIAL Core has spending limits off. Proxies GET /v1/user/budgets using the caller's session access token. Not cached — every request hits DIAL Core for real-time spend.",
+        "operationId": "getUserBudgets",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved the budgets the user holds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserBudgetsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "DIAL Core rejected the request as invalid"
+          },
+          "401": {
+            "description": "Not authenticated, or DIAL Core rejected the session token"
+          },
+          "403": {
+            "description": "DIAL Core denied access to the resource"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "502": {
+            "description": "DIAL Core returned a server error or an unexpected response"
+          },
+          "503": {
+            "description": "DIAL Core is unreachable or timed out"
+          }
+        },
+        "summary": "List the spending budgets the signed-in user holds",
+        "tags": ["user"]
+      }
+    },
+    "/api/v1/user/budgets/default": {
+      "put": {
+        "description": "Sets the default budget to the given `<costObject>/<id>`, or clears it when `budget` is `null`. DIAL Core charges the default when a call names no budget and the default lies in the call's cost object. The id must be a budget the caller holds; DIAL Core answers 400 otherwise and its message is passed through. Proxies PUT /v1/user/budgets/default using the caller's session access token. Returns `{ \"budget\": null }` when the default is cleared.",
+        "operationId": "putUserDefaultBudget",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDefaultBudgetRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The default budget as DIAL Core reports it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DefaultBudgetResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body failed validation, or DIAL Core refused the id (for example \"You hold no budget <id>\")"
+          },
+          "401": {
+            "description": "Not authenticated, or DIAL Core rejected the session token"
+          },
+          "403": {
+            "description": "DIAL Core accepts only a signed-in user token for this operation"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "500": {
+            "description": "Internal server error"
+          },
+          "502": {
+            "description": "DIAL Core returned a server error or an unexpected response"
+          },
+          "503": {
+            "description": "DIAL Core is unreachable or timed out"
+          }
+        },
+        "summary": "Set or clear the signed-in user's default budget",
         "tags": ["user"]
       }
     },
@@ -15962,11 +16091,35 @@
           },
           "requests": {
             "type": "number",
-            "description": "Number in the window. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.",
+            "description": "Number in the window. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.",
             "example": 42
           }
         },
         "required": ["spend", "requests"]
+      },
+      "UsageHistoryTokensDto": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Prompt (input) tokens. Summed over the caller's chat-completion rows of the window (DIAL Analytics `event_kind` `llm_call`) at every depth of the call chain: unlike `totals`, it includes the model calls an application made, plus the usage the application reports itself on its own row (DIAL Core adds no model tokens to it). With `budget`, only that budget's paid chat-completion calls. DIAL Core accounts them the OpenAI way: this number includes `cached` and `cacheCreation`, so `cached / prompt` is the cache hit rate. Rows whose provider reported no cache counters add only to this number, so that rate is a lower bound.",
+            "example": 182400
+          },
+          "cached": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Prompt tokens the provider served from its cache (cache reads), a part of `prompt`. A row whose provider reported no cache counters adds 0.",
+            "example": 121600
+          },
+          "cacheCreation": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Prompt tokens the provider wrote to its cache (cache writes), a part of `prompt`. A row whose provider reported no cache counters adds 0, and rows written by DIAL Core older than 0.47 never report it.",
+            "example": 9800
+          }
+        },
+        "required": ["prompt", "cached", "cacheCreation"]
       },
       "UsageHistoryDailyEntryDto": {
         "type": "object",
@@ -15983,7 +16136,7 @@
           },
           "requests": {
             "type": "number",
-            "description": "Number on that date. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.",
+            "description": "Number on that date. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.",
             "example": 30
           },
           "byModel": {
@@ -16036,7 +16189,7 @@
           },
           "requests": {
             "type": "number",
-            "description": "Number for this entry. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.",
+            "description": "Number for this entry. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted. With a root breakdown, the paid model calls under this root, wherever they sit in its call chain.",
             "example": 39
           },
           "servedBy": {
@@ -16064,7 +16217,7 @@
           },
           "requests": {
             "type": "number",
-            "description": "Number from this client. Without `budget`, user requests (root spans); with `budget`, model calls the budget paid for.",
+            "description": "Number from this client. Without `budget`, priced user requests (root spans with a price); with `budget`, priced model calls the budget paid for. Failed and refused calls, and calls to a model without pricing, carry no price and are not counted.",
             "example": 35
           }
         },
@@ -16075,7 +16228,7 @@
         "properties": {
           "available": {
             "type": "boolean",
-            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` when the client-identity enrichment is available). `false`: only `reason` is present.",
+            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row, `tokens` when the token totals were read). `false`: only `reason` is present.",
             "example": true
           },
           "reason": {
@@ -16102,6 +16255,12 @@
               }
             ]
           },
+          "latestRequestAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Present only when `available` is `true` and the window has a counted row: the `request_time` of the latest row that `totals` counts, in the same scope (without `budget` the latest priced root span, with `budget` the latest priced model call that budget paid for), ISO-8601 UTC with milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so calls newer than this may exist and appear on a later request. Absent when no row is counted.",
+            "example": "2026-11-18T13:52:17.204Z"
+          },
           "currency": {
             "type": "string",
             "description": "Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.",
@@ -16112,6 +16271,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/UsageHistoryTotalsDto"
+              }
+            ]
+          },
+          "tokens": {
+            "description": "Present only when `available` is `true` and the token totals were read: the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens` and `event_kind`, and their query succeeded. Otherwise absent, not zero-filled; the other fields do not depend on it. Rows written by DIAL Core older than 0.47, and applications that copy their models' usage into their own report, are counted twice.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UsageHistoryTokensDto"
               }
             ]
           },
@@ -16154,12 +16321,12 @@
           },
           "spend": {
             "type": "number",
-            "description": "Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), so calls charged to no budget are not included, and rows written before DIAL Core logged the charged budget carry no outcome and are not counted.",
+            "description": "Spend in USD that budgets paid in the window, summed from each paid model call's own price and rounded once to 6 decimal places (half away from zero). Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.",
             "example": 318
           },
           "requests": {
             "type": "number",
-            "description": "Number of model calls budgets paid for in the window. Only model calls a budget paid for count (`budget_outcome` `paid`, whatever the cost object and policy), so calls charged to no budget are not included, and rows written before DIAL Core logged the charged budget carry no outcome and are not counted.",
+            "description": "Number of model calls budgets paid for in the window. Only priced model calls a budget paid for count (`budget_outcome` `paid` with a `deployment_price`, whatever the cost object and policy). Failed calls, calls charged to no budget, and rows written before DIAL Core logged the charged budget are not counted.",
             "example": 412
           }
         },
@@ -16213,6 +16380,223 @@
           }
         },
         "required": ["available"]
+      },
+      "UserBudgetWindowStatsDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "example": 100
+          },
+          "used": {
+            "type": "number",
+            "example": 10
+          },
+          "resetsAt": {
+            "type": "string",
+            "example": "2026-12-04T00:00:00Z",
+            "description": "Optional ISO-8601 instant, forwarded as DIAL Core sends it, at which this window ends and a fresh one begins. The offset is that of the rate-limit schedule time zone configured in DIAL Core: `Z` when the schedule is UTC (the default), otherwise the zone offset, for example `2026-12-04T00:00:00+01:00`. The window boundary follows that zone and its reset time, so it is not necessarily UTC midnight. DIAL Core may omit the field. The BFF never parses, reformats, converts, drops or synthesizes it."
+          }
+        },
+        "required": ["total", "used"]
+      },
+      "UserBudgetWindowsDto": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "description": "Spend in the current day of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's \"unlimited\" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserBudgetWindowStatsDto"
+              }
+            ]
+          },
+          "month": {
+            "description": "Spend in the current month of DIAL Core's rate-limit schedule time zone (not necessarily UTC). A `total` at or above 2^53 (9007199254740992) is DIAL Core's \"unlimited\" sentinel (`Long.MAX_VALUE`, which JSON parsing turns into 9223372036854776000); treat it as unlimited and never compare it for equality with 9223372036854775807.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserBudgetWindowStatsDto"
+              }
+            ]
+          }
+        },
+        "required": ["day", "month"]
+      },
+      "UserBudgetSliceDto": {
+        "type": "object",
+        "properties": {
+          "slice": {
+            "type": "string",
+            "example": "gpt-4o",
+            "description": "The value of the dimension the budget is split by."
+          },
+          "windows": {
+            "$ref": "#/components/schemas/UserBudgetWindowsDto"
+          }
+        },
+        "required": ["slice", "windows"]
+      },
+      "UserBudgetCapDto": {
+        "type": "object",
+        "properties": {
+          "cap": {
+            "type": "string",
+            "example": "weekend-guard",
+            "description": "The cap id."
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Weekend guard",
+            "description": "Human-readable cap name; absent when none is set."
+          },
+          "attached": {
+            "type": "boolean",
+            "description": "True when the cap hangs on the budget of this entry rather than on the cost object."
+          },
+          "packages": {
+            "description": "Deployments or groups the cap applies to.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "per": {
+            "description": "Dimensions the cap is split by.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "windows": {
+            "description": "Spend windows. Mutually exclusive with `slices`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserBudgetWindowsDto"
+              }
+            ]
+          },
+          "slices": {
+            "description": "Per-slice spend windows. Mutually exclusive with `windows`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserBudgetSliceDto"
+            }
+          }
+        },
+        "required": ["cap", "attached"]
+      },
+      "UserBudgetDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "example": "ORG/team-a",
+            "description": "The exact `X-DIAL-BUDGET` value for this budget, `<costObject>/<id>`."
+          },
+          "costObject": {
+            "type": "string",
+            "example": "ORG",
+            "description": "The cost object the budget belongs to."
+          },
+          "displayName": {
+            "type": "string",
+            "example": "Team A",
+            "description": "Human-readable budget name; absent when none is set."
+          },
+          "default": {
+            "type": "boolean",
+            "description": "True when this budget is the caller's default budget."
+          },
+          "packages": {
+            "example": ["*"],
+            "description": "Deployments or groups the budget applies to.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "per": {
+            "example": ["object"],
+            "description": "Dimensions the budget is split by.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "windows": {
+            "description": "Spend windows. Mutually exclusive with `slices`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UserBudgetWindowsDto"
+              }
+            ]
+          },
+          "slices": {
+            "description": "Per-slice spend windows. Mutually exclusive with `windows`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserBudgetSliceDto"
+            }
+          },
+          "caps": {
+            "description": "Caps that further limit this budget.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserBudgetCapDto"
+            }
+          }
+        },
+        "required": ["budget", "costObject", "default"]
+      },
+      "UserBudgetsResponseDto": {
+        "type": "object",
+        "properties": {
+          "autoBudgetSelection": {
+            "type": "boolean",
+            "description": "When true and a call names no budget and no default applies, DIAL Core picks the payer itself, walking the budgets by priority; when false it refuses such a call."
+          },
+          "budgetMandatory": {
+            "type": "boolean",
+            "description": "When true, DIAL Core refuses a call to a model that does not carry the `X-DIAL-BUDGET` header, with `400`. A default budget does not satisfy it."
+          },
+          "defaultBudget": {
+            "type": "string",
+            "nullable": true,
+            "example": "ORG/team-a",
+            "description": "The `budget` of the caller's default; DIAL Core sends `null` when none of the returned budgets is the default."
+          },
+          "budgets": {
+            "description": "Every budget instance the caller holds, in the order DIAL Core returns them (cost object, then priority, then id). Empty when spending limits are off.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserBudgetDto"
+            }
+          }
+        },
+        "required": ["autoBudgetSelection", "budgetMandatory", "budgets"]
+      },
+      "UpdateDefaultBudgetRequestDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "ORG/research",
+            "description": "The `<costObject>/<id>` of a budget the caller holds, to set it as the default; `null` clears the default. The property must be present: DIAL Core rejects a body without it."
+          }
+        },
+        "required": ["budget"]
+      },
+      "DefaultBudgetResponseDto": {
+        "type": "object",
+        "properties": {
+          "budget": {
+            "type": "string",
+            "nullable": true,
+            "example": "ORG/research",
+            "description": "The caller's default budget as DIAL Core reports it; DIAL Core sends `null` when the default was cleared or none is set."
+          }
+        }
       },
       "DialModelFeaturesDto": {
         "type": "object",
@@ -19337,9 +19721,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Prompt name. Must not contain a forward slash.",
-            "example": "My Prompt",
-            "maxLength": 256
+            "description": "Prompt name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or ..",
+            "example": "My Prompt"
           },
           "description": {
             "type": "string",
@@ -19364,8 +19747,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "New display name. Must not contain a forward slash.",
-            "maxLength": 256
+            "description": "New display name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or .."
           },
           "description": {
             "type": "string",
@@ -19402,9 +19784,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Folder name. Must not contain a forward slash.",
-            "example": "AI",
-            "maxLength": 256
+            "description": "Folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or ..",
+            "example": "AI"
           },
           "parentId": {
             "type": "string",
@@ -19419,9 +19800,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "New folder name. Must not contain a forward slash.",
-            "example": "Machine Learning",
-            "maxLength": 256
+            "description": "New folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or ..",
+            "example": "Machine Learning"
           }
         },
         "required": ["name"]

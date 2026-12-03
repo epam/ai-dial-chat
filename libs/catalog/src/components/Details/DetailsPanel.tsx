@@ -501,6 +501,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
             {!isReadonly && isOpen && renderCredentials?.(item)}
 
             <DetailsTabs
+              key={item.id}
               item={item}
               tabs={tabs}
               activeTab={activeTab}

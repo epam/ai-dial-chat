@@ -67,7 +67,13 @@ export const attachHttpLifecycleListener = (
   const { disabled, metricsExporters } = parseOtelConfig(env);
   if (disabled || metricsExporters.length === 0) return;
 
-  server.on(
+  /*
+   * `prependListener`, not `on`: the listener must run before the Express app's own `'request'`
+   * listener. Since NestJS 12 a handler with no guards and nothing to pipe runs synchronously
+   * inside that listener, so a listener attached after it would take the start time late and
+   * miss a response `error` emitted during the handler.
+   */
+  server.prependListener(
     'request',
     (req: http.IncomingMessage, res: http.ServerResponse) => {
       if (isExcludedFromTelemetry(req.url)) return;

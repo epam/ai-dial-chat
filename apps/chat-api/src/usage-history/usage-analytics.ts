@@ -17,6 +17,7 @@ import {
   BUDGET_FIELDS,
   CLIENT_TYPE_FIELD,
   ROOT_DEPLOYMENT_FIELD,
+  TOKEN_FIELDS,
   toStructuredQuery,
   USAGE_LOG_ENTITY,
   type UsageQuery,
@@ -58,13 +59,15 @@ export const isRefusal = (error: unknown): boolean =>
 
 /**
  * Outcome of schema discovery: whether the client-identity field, the budget
- * columns and the root column are visible; `error` is set when the schema
+ * columns and the root column are visible, and which of the columns the token
+ * totals read are not (empty when all are); `error` is set when the schema
  * read failed.
  */
 export interface SchemaDiscovery {
   exposed: boolean;
   budgetColumns: boolean;
   rootColumn: boolean;
+  missingTokenColumns: string[];
   error?: unknown;
 }
 
@@ -91,6 +94,7 @@ export const discoverUsageSchema = (
     exposed: names.has(CLIENT_TYPE_FIELD),
     budgetColumns: BUDGET_FIELDS.every((name) => names.has(name)),
     rootColumn: names.has(ROOT_DEPLOYMENT_FIELD),
+    missingTokenColumns: TOKEN_FIELDS.filter((name) => !names.has(name)),
   };
 };
 

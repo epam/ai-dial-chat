@@ -1,15 +1,11 @@
-import {
-  buildCssVars,
-  mergeClasses,
-  PanelEmptyState,
-} from '@epam/ai-dial-chat-shared';
-import { Skeleton, SkeletonAvatarShape } from '@epam/ai-dial-ui-kit';
+import { mergeClasses, PanelEmptyState } from '@epam/ai-dial-chat-shared';
+import { LiveRegion, useSkeletonTiming } from '@epam/ai-dial-ui-kit';
 import { type FC, memo, useMemo } from 'react';
-import { CARD_HEIGHT, SKELETON_ROW_COUNT } from '../../constants/virtual-grid';
+import { CARD_HEIGHT } from '../../constants/virtual-grid';
 import type { CardRowData } from '../../models/card-row-data';
 import type { CardGridProps } from '../../models/grid-props';
 import { useScrollVirtualizer } from '../../utils/use-scroll-virtualizer';
-import styles from './CardGrid.module.scss';
+import { CardGridSkeleton } from './CardGridSkeleton';
 import { CardRowRenderer } from './CardRowRenderer';
 
 /** Three-column virtualized grid of Card items with loading skeleton and empty state. */
@@ -23,8 +19,6 @@ export const CardGrid: FC<CardGridProps> = memo(
     titles,
     isLoading,
     selectedItemId,
-    skeletonColor = styles.skeletonColor,
-    skeletonCardBackground,
     isReadonly = false,
     isFullWidth = false,
     featuredChipStyle,
@@ -43,6 +37,7 @@ export const CardGrid: FC<CardGridProps> = memo(
       titles?.credentialsBadgeLoggedOutLabel ??
       'Authorize to use this toolset.';
     const noFolderLabel = titles?.noFolderLabel ?? 'No folder';
+    const loading = useSkeletonTiming(isLoading ?? false);
 
     const { containerRef, startRow, endRow, columnCount, totalHeight } =
       useScrollVirtualizer(items.length, { isFullWidth, cardHeight });
@@ -90,63 +85,57 @@ export const CardGrid: FC<CardGridProps> = memo(
       ],
     );
 
-    if (isLoading) {
-      return (
+    return (
+      <>
+        {/* Only a caller that drives `isLoading` gets a region; a host that owns the loading state announces it itself. */}
+        {isLoading != null && (
+          <LiveRegion visuallyHidden>
+            {loading.showSkeleton ? (titles?.loadingLabel ?? 'Loading…') : ''}
+          </LiveRegion>
+        )}
         <div
-          className="grid gap-5 p-5"
-          style={{
-            gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
-            ...buildCssVars({
-              '--cg-skeleton-card-bg': skeletonCardBackground,
-            }),
-          }}
+          ref={containerRef}
+          className={mergeClasses(
+            'relative',
+            loading.showContent && items.length === 0 && 'size-full',
+          )}
+          style={
+            loading.showContent && items.length > 0
+              ? { height: totalHeight }
+              : undefined
+          }
         >
-          {Array.from({ length: columnCount * SKELETON_ROW_COUNT }, (_, i) => (
-            <div
-              key={i}
-              className={mergeClasses(
-                'rounded-md border p-3',
-                styles.skeletonCard,
-              )}
-              style={{ height: cardHeight }}
-            >
-              <Skeleton
-                avatar={{ size: 48, shape: SkeletonAvatarShape.Square }}
-                showTitle={{ width: `${60 + ((i * 17) % 30)}%` }}
-                paragraph={{ rows: 3 }}
-                active
-                color={skeletonColor}
+          {loading.showPlaceholder && (
+            <CardGridSkeleton
+              columnCount={columnCount}
+              cardHeight={cardHeight}
+              className={loading.placeholderClassName}
+            />
+          )}
+          {loading.showContent && items.length === 0 && (
+            <div className="flex size-full flex-col items-center justify-center">
+              <PanelEmptyState
+                label={noResultsTitle}
+                description={titles?.noResultsDescription}
               />
             </div>
-          ))}
+          )}
+          {loading.showContent && items.length > 0 && (
+            <div className={loading.contentClassName}>
+              {Array.from({ length: endRow - startRow }, (_, i) => {
+                const rowIndex = startRow + i;
+                return (
+                  <CardRowRenderer
+                    key={rowIndex}
+                    rowIndex={rowIndex}
+                    {...rowData}
+                  />
+                );
+              })}
+            </div>
+          )}
         </div>
-      );
-    }
-
-    if (items.length === 0) {
-      return (
-        <div className="flex size-full flex-col items-center justify-center">
-          <PanelEmptyState
-            label={noResultsTitle}
-            description={titles?.noResultsDescription}
-          />
-        </div>
-      );
-    }
-
-    return (
-      <div
-        ref={containerRef}
-        className="relative"
-        style={{ height: totalHeight }}
-      >
-        {Array.from({ length: endRow - startRow }, (_, i) => {
-          const rowIndex = startRow + i;
-          return (
-            <CardRowRenderer key={rowIndex} rowIndex={rowIndex} {...rowData} />
-          );
-        })}
-      </div>
+      </>
     );
   },
 );

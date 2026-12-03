@@ -5,7 +5,6 @@
 The overflow menu in the conversation panel header and the "Delete all conversations" flow behind it.
 
 "Delete all conversations" has no single resource to name, so it deliberately stays on the kit's `ConfirmationPopup` described below. Deleting one conversation from the panel is a different flow: it uses the shared `ConfirmationDialog` (title "Delete chat", chat identity card, "Cannot be undone" bullet) specified in `shared-delete-confirmation`.
-
 ## Requirements
 
 ---
@@ -352,7 +351,7 @@ Tests for `deleteAllConversations` SHALL be added in a new or updated spec file 
 
 ### Requirement: Tests — `ConversationPanelView`
 
-Tests in `apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.spec.tsx` SHALL cover:
+Tests in `apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.header-menu.spec.tsx` (the delete-all cases) and `apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.edit-dialogs.spec.tsx` (the single-delete cases) SHALL cover:
 
 - Overflow trigger renders with the accessible label from `PanelActionsLabel`.
 - Opening the dropdown shows the items, with "Delete all conversations" last.
@@ -389,3 +388,4 @@ In the navigation-sidebar layout, `ConversationPanelView` SHALL pass the same `C
 
 - **WHEN** the sidebar layout is active and `isEnabled('hide-conversation-export')` is `true`
 - **THEN** the overflow menu offers Import and Delete all but no Export all
+

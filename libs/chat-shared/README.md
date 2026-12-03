@@ -45,7 +45,7 @@ Peers:
 - `react` ^19.2.8
 - `react-dom` ^19.2.8 (`NotificationStack` portals into `document.body`)
 - `@epam/ai-dial-ui-kit` ^0.17.3
-- `@epam/ai-dial-react-file-manager` ^0.5.5
+- `@epam/ai-dial-react-file-manager` ^0.5.6
 
 Installed for you as dependencies: `ag-grid-community`, `@tabler/icons-react`, `react-markdown`,
 `react-syntax-highlighter`, `remark-breaks`, `remark-gfm`, `remark-math`, `rehype-katex`,
@@ -679,6 +679,33 @@ import { ActionMenu } from '@epam/ai-dial-chat-shared';
 >
   <GhostIconButton aria-label="More actions" icon={<IconDotsVertical />} />
 </ActionMenu>;
+```
+
+### DeploymentListSkeleton
+
+Placeholder icon, name and version rows for a model or agent picker list, built
+from the kit's `SkeletonListRow` under one shimmer. Use it where a
+picker waits for its data or its code, so the popup keeps its height instead of
+opening empty. `loadingLabel` has no default: pass it only once the skeleton is
+visible (`showSkeleton` from `useSkeletonTiming`), and leave it unset when an
+always-mounted live region of your own announces loading. `className` merges
+over the wrapper's defaults.
+
+```tsx
+import { DeploymentListSkeleton } from '@epam/ai-dial-chat-shared';
+import { useSkeletonTiming } from '@epam/ai-dial-ui-kit';
+
+const { showPlaceholder, showSkeleton, placeholderClassName } =
+  useSkeletonTiming(isLoading);
+
+{
+  showPlaceholder && (
+    <DeploymentListSkeleton
+      loadingLabel={showSkeleton ? 'Loading…' : undefined}
+      className={placeholderClassName}
+    />
+  );
+}
 ```
 
 ### PanelEmptyState

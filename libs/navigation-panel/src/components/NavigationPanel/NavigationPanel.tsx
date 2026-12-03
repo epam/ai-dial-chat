@@ -103,7 +103,7 @@ export const NavigationPanel: FC<NavigationPanelProps> = memo(
             </linearGradient>
           </defs>
         </svg>
-        <div className="flex flex-col items-center">
+        <div className="flex min-h-0 flex-col items-center">
           {logo && (
             <a
               href={logo.href ?? '/'}
@@ -118,7 +118,12 @@ export const NavigationPanel: FC<NavigationPanelProps> = memo(
               />
             </a>
           )}
-          <div className="flex flex-col items-center gap-2 p-2">
+          <div
+            className={mergeClasses(
+              'flex min-h-0 flex-col items-center gap-2 overflow-y-auto p-2',
+              styles.items,
+            )}
+          >
             {items.map((item) => {
               /* An active item is always filled: with the dedicated
                  `activeIcon` glyph when the host supplies one, otherwise by

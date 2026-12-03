@@ -440,30 +440,73 @@ describe('PublishPanel', () => {
   });
 
   describe('destination row', () => {
-    it('shows the placeholder and a Choose action while no folder is selected', () => {
+    it('shows the placeholder in a field described as Choose while no folder is selected', () => {
       renderPanel();
 
       const row = screen.getByRole('group', { name: 'Destination folder' });
-      expect(row.textContent).toBe('No folder selected');
-      expect(screen.getByRole('button', { name: 'Choose' })).toBeTruthy();
+      expect(
+        within(row).getByRole('button', {
+          name: 'Choose a folder',
+          description: 'Choose',
+        }),
+      ).toBeTruthy();
     });
 
-    it('shows the full path under the root label once a folder is selected', () => {
+    it('shows the full path in a field described as Change once a folder is selected', () => {
       renderPanel({ selectedFolderPath: ['Shared', 'Data Science'] });
 
       expect(
-        screen.getByRole('group', { name: 'Destination folder' }).textContent,
-      ).toContain('Organization / Shared / Data Science');
-      expect(screen.getByRole('button', { name: 'Change' })).toBeTruthy();
+        screen.getByRole('button', {
+          name: /Organization \/ Shared \/ Data Science/,
+          description: 'Change',
+        }),
+      ).toBeTruthy();
     });
 
-    it('calls onChangeFolderClick when the action is pressed', async () => {
+    it('calls onChangeFolderClick when the field is pressed', async () => {
       const onChangeFolderClick = vi.fn();
       renderPanel({ onChangeFolderClick });
 
-      await userEvent.click(screen.getByRole('button', { name: 'Choose' }));
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Choose a folder' }),
+      );
 
       expect(onChangeFolderClick).toHaveBeenCalledOnce();
+    });
+
+    it('disables the field while publishing', () => {
+      renderPanel({ isSubmitting: true });
+
+      expect(
+        screen
+          .getByRole('button', { name: 'Choose a folder' })
+          .hasAttribute('disabled'),
+      ).toBe(true);
+    });
+
+    it('takes the field text, icon, chevron and focus outline colors from styles.colors', () => {
+      const { container } = renderPanel({
+        styles: {
+          colors: {
+            destinationFieldText: 'navy',
+            destinationIcon: 'teal',
+            destinationChevron: 'olive',
+            destinationFocusOutline: 'maroon',
+          },
+        },
+      });
+
+      /* The panel body has no role; it is the rendered root that carries the themed variables. */
+      // eslint-disable-next-line testing-library/no-node-access -- see above
+      const { style } = container.firstElementChild as HTMLElement;
+      expect(style.getPropertyValue('--pp-destination-field-text')).toBe(
+        'navy',
+      );
+      expect(style.getPropertyValue('--pp-destination-icon')).toBe('teal');
+      expect(style.getPropertyValue('--pp-destination-chevron')).toBe('olive');
+      expect(style.getPropertyValue('--pp-destination-focus-outline')).toBe(
+        'maroon',
+      );
     });
 
     it('renders no folder tree or search in the main view', () => {
@@ -514,7 +557,9 @@ describe('PublishPanel', () => {
 
       rerender(<PublishPanel {...props} view={PublishPanelView.Main} />);
       expect(
-        screen.getByRole('button', { name: 'Choose' }).matches(':focus'),
+        screen
+          .getByRole('button', { name: 'Choose a folder' })
+          .matches(':focus'),
       ).toBe(true);
     });
   });

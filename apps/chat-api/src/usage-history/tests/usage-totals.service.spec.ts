@@ -22,6 +22,10 @@ const OWN_ROWS =
 const PAID =
   '{"op":"eq","args":[{"type":"field","name":"budget_outcome"},{"type":"value","value_type":"string","value":"paid"}]}';
 
+/* The priced-row conjunct: a paid row counts only with a `deployment_price`. */
+const PRICED =
+  '{"op":"ne","args":[{"type":"field","name":"deployment_price"},{"type":"value","value_type":"null","value":null}]}';
+
 type Window = 'current' | 'previous';
 
 const SCHEMA_WITH_BUDGETS: FakeResponse = {
@@ -191,12 +195,45 @@ describe('UsageTotalsService', () => {
       for (const filter of filters) {
         expect(filter).toContain(OWN_ROWS);
         expect(filter).toContain(PAID);
+        expect(filter).toContain(PRICED);
+        expect(filter.indexOf(PRICED)).toBeGreaterThan(filter.indexOf(PAID));
         expect(filter).not.toContain('budget_cost_object');
         expect(filter).not.toContain('parent_deployment');
       }
       expect(new Set(executed(analytics).map((r) => windowOf(r.body)))).toEqual(
         new Set(['current', 'previous']),
       );
+    });
+
+    it('counts only the priced paid rows of both windows', async () => {
+      /*
+       * Each window holds one priced paid call and paid calls that failed
+       * after the budget check, which keep `paid` but have no price: ADAS
+       * leaves the failed ones out only under the priced-row conjunct.
+       */
+      const held: Record<Window, { priced: FakeResponse; all: FakeResponse }> =
+        {
+          current: {
+            priced: totalsRow('0.100000000000', 1),
+            all: totalsRow('0.100000000000', 2),
+          },
+          previous: {
+            priced: totalsRow('0.200000000000', 1),
+            all: totalsRow('0.200000000000', 4),
+          },
+        };
+      analytics.setHandler((request) => {
+        if (request.path === SCHEMA_PATH) return SCHEMA_WITH_BUDGETS;
+        const rowsOf = held[windowOf(request.body)];
+        return JSON.stringify(request.body).includes(PRICED)
+          ? rowsOf.priced
+          : rowsOf.all;
+      });
+
+      await expect(totals()).resolves.toMatchObject({
+        current: { spend: 0.1, requests: 1 },
+        previous: { spend: 0.2, requests: 1 },
+      });
     });
 
     it('answers zero for both windows exactly at the start of a period', async () => {

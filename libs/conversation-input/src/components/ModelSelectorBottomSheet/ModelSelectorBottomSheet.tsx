@@ -11,6 +11,7 @@ import {
   Highlight,
   LiveRegion,
   Search,
+  SkeletonListRows,
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconCheck } from '@tabler/icons-react';
@@ -23,11 +24,11 @@ import {
 } from 'react';
 import { List, type RowComponentProps } from 'react-window';
 import { CONVERSATION_INPUT_CLASS } from '../../constants/public-class-names';
+import { MODEL_SELECTOR_SKELETON_ROW_COUNT } from '../../constants/skeleton';
 import type { ModelMenuStyles } from '../../models/Input';
 import { buildDeploymentIcon, filterDeployments } from '../../utils/deployment';
 import type { BottomSheetShellColors } from '../BottomSheetShell/BottomSheetShell';
 import { BottomSheetShell } from '../BottomSheetShell/BottomSheetShell';
-import { ModelSelectorSkeletonRows } from '../ModelSelectorSkeleton/ModelSelectorSkeleton';
 import styles from './ModelSelectorBottomSheet.module.scss';
 
 /** Color overrides for the `ModelSelectorBottomSheet` component, applied as CSS custom properties. */
@@ -254,7 +255,10 @@ export const ModelSelectorBottomSheet: FC<ModelSelectorBottomSheetProps> = ({
   let listContent: ReactNode;
   if (showPlaceholder) {
     listContent = (
-      <ModelSelectorSkeletonRows className={placeholderClassName} />
+      <SkeletonListRows
+        rowCount={MODEL_SELECTOR_SKELETON_ROW_COUNT}
+        className={mergeClasses('px-4 py-3', placeholderClassName)}
+      />
     );
   } else if (stateLabel) {
     listContent = (

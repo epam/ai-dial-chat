@@ -5,6 +5,7 @@ import { UsageHistoryPeriod } from '../types/usage-history-period';
 import {
   buildAvailableHistory,
   mapClientSplit,
+  mapTokenTotals,
   needsUnattributedQuery,
   parseSpend,
   rankDeployments,
@@ -20,10 +21,17 @@ const WEEK = resolveUsageWindow(
 
 const day = (date: string) => `${date} 00:00:00.000`;
 
-const dailyRow = (date: string, spend: string | null, requests: number) => ({
+/* A daily totals row; its latest request defaults to noon of its day. */
+const dailyRow = (
+  date: string,
+  spend: string | null,
+  requests: number,
+  latest = `${date} 12:00:00.000`,
+) => ({
   usage_day: day(date),
   usage_spend: spend,
   usage_requests: requests,
+  usage_latest_request: latest,
 });
 
 const modelRow = (
@@ -109,6 +117,7 @@ const build = ({
   dailyUnattributed,
   servedBy,
   clients,
+  tokens,
 }: {
   window?: UsageWindow;
   budget?: UsageBudget;
@@ -118,6 +127,7 @@ const build = ({
   dailyUnattributed?: Rows;
   servedBy?: Rows;
   clients?: Rows;
+  tokens?: Parameters<typeof buildAvailableHistory>[0]['tokens'];
 }) =>
   buildAvailableHistory({
     period: UsageHistoryPeriod.Week,
@@ -131,6 +141,7 @@ const build = ({
       dailyUnattributed === undefined ? undefined : { rows: dailyUnattributed },
     servedBy: servedBy === undefined ? undefined : { rows: servedBy },
     clientSplit: clients === undefined ? undefined : { rows: clients },
+    tokens,
   });
 
 describe('usage history mapper', () => {
@@ -229,6 +240,7 @@ describe('usage history mapper', () => {
             usage_day: '2026-11-16 12:00:00.000',
             usage_spend: '1',
             usage_requests: 1,
+            usage_latest_request: '2026-11-16 12:00:00.000',
           },
         ],
       ],
@@ -239,6 +251,7 @@ describe('usage history mapper', () => {
             usage_day: day('2026-11-16'),
             usage_spend: '1',
             usage_requests: -1,
+            usage_latest_request: '2026-11-16 12:00:00.000',
           },
         ],
       ],
@@ -249,6 +262,7 @@ describe('usage history mapper', () => {
             usage_day: day('2026-11-16'),
             usage_spend: 'n/a',
             usage_requests: 1,
+            usage_latest_request: '2026-11-16 12:00:00.000',
           },
         ],
       ],
@@ -274,7 +288,14 @@ describe('usage history mapper', () => {
       'reads the day bucket rendered as %j',
       (bucket) => {
         const history = build({
-          daily: [{ usage_day: bucket, usage_spend: '1', usage_requests: 1 }],
+          daily: [
+            {
+              usage_day: bucket,
+              usage_spend: '1',
+              usage_requests: 1,
+              usage_latest_request: '2026-11-16 08:00:00.000',
+            },
+          ],
         });
 
         expect(history.daily?.[0]).toMatchObject({
@@ -291,6 +312,172 @@ describe('usage history mapper', () => {
       });
 
       expect(history.totals?.requests).toBe(7);
+    });
+  });
+
+  describe('latest counted request', () => {
+    it('takes the latest request across the days of the window', () => {
+      const history = build({
+        daily: [
+          dailyRow('2026-11-16', '1', 1, '2026-11-16 18:20:01.500'),
+          dailyRow('2026-11-18', '1', 1, '2026-11-18 09:52:17.204'),
+          dailyRow('2026-11-17', '1', 1, '2026-11-17 23:59:59.999'),
+        ],
+      });
+
+      expect(history.latestRequestAt).toBe('2026-11-18T09:52:17.204Z');
+    });
+
+    it('has no latestRequestAt key for an empty window', () => {
+      expect('latestRequestAt' in build({})).toBe(false);
+    });
+
+    it('places latestRequestAt right after the period', () => {
+      const history = build({ daily: [dailyRow('2026-11-16', '1', 1)] });
+
+      expect(Object.keys(history).slice(0, 3)).toEqual([
+        'available',
+        'period',
+        'latestRequestAt',
+      ]);
+    });
+
+    it.each([
+      ['2026-11-18 09:52:17', '2026-11-18T09:52:17.000Z'],
+      ['2026-11-18 09:52:17.2', '2026-11-18T09:52:17.200Z'],
+      ['2026-11-18 09:52:17.204', '2026-11-18T09:52:17.204Z'],
+      ['2026-11-18 09:52:17.204999', '2026-11-18T09:52:17.204Z'],
+      ['2026-11-18 09:52:17.204999999', '2026-11-18T09:52:17.204Z'],
+    ])('reads the latest request rendered as %j', (cell, expected) => {
+      const history = build({
+        daily: [dailyRow('2026-11-18', '1', 1, cell)],
+      });
+
+      expect(history.latestRequestAt).toBe(expected);
+    });
+
+    it.each([
+      ['null', null],
+      ['a number', 1795010709120],
+      ['an ISO string', '2026-11-18T09:52:17.204Z'],
+      ['text', 'yesterday'],
+      ['an impossible time', '2026-11-18 25:00:00.000'],
+      ['an impossible minute', '2026-11-18 09:61:00.000'],
+      ['another date than its day', '2026-11-17 09:52:17.204'],
+      ['ten fraction digits', '2026-11-18 09:52:17.2049999999'],
+    ])('rejects a latest-request cell that is %s', (_label, cell) => {
+      expect(() =>
+        build({
+          daily: [
+            {
+              usage_day: day('2026-11-18'),
+              usage_spend: '1',
+              usage_requests: 1,
+              usage_latest_request: cell,
+            },
+          ],
+        }),
+      ).toThrow(UsageHistoryMappingError);
+    });
+
+    it('rejects a daily totals row without the latest-request cell', () => {
+      expect(() =>
+        build({
+          daily: [
+            {
+              usage_day: day('2026-11-18'),
+              usage_spend: '1',
+              usage_requests: 1,
+            },
+          ],
+        }),
+      ).toThrow(UsageHistoryMappingError);
+    });
+
+    it('maps the per-day rows without a root, which have no latest-request cell', () => {
+      const history = build({
+        budget: ROOT_BUDGET,
+        daily: [dailyRow('2026-11-16', '2', 2, '2026-11-16 07:00:00.000')],
+        dailyUnattributed: [
+          { usage_day: day('2026-11-16'), usage_spend: '2', usage_requests: 2 },
+        ],
+      });
+
+      expect(history.latestRequestAt).toBe('2026-11-16T07:00:00.000Z');
+      expect(history.byModel).toEqual([
+        { deployment: 'unattributed', spend: 2, requests: 2 },
+      ]);
+    });
+  });
+
+  describe('token totals', () => {
+    const tokenRow = (prompt: unknown, cached: unknown, creation: unknown) => ({
+      usage_prompt_tokens: prompt,
+      usage_cached_tokens: cached,
+      usage_cache_creation_tokens: creation,
+    });
+
+    it('reads the three sums of the single row', () => {
+      expect(mapTokenTotals({ rows: [tokenRow(1200, 800, 100)] })).toEqual({
+        prompt: 1200,
+        cached: 800,
+        cacheCreation: 100,
+      });
+    });
+
+    it('reads null cache counters as zero', () => {
+      expect(mapTokenTotals({ rows: [tokenRow(800, null, null)] })).toEqual({
+        prompt: 800,
+        cached: 0,
+        cacheCreation: 0,
+      });
+    });
+
+    it('reads a row of null sums, a window without rows, as zeros', () => {
+      expect(mapTokenTotals({ rows: [tokenRow(null, null, null)] })).toEqual({
+        prompt: 0,
+        cached: 0,
+        cacheCreation: 0,
+      });
+    });
+
+    it('accepts sums sent as digit strings', () => {
+      expect(mapTokenTotals({ rows: [tokenRow('1200', '0', '7')] })).toEqual({
+        prompt: 1200,
+        cached: 0,
+        cacheCreation: 7,
+      });
+    });
+
+    it.each([
+      ['a negative sum', [tokenRow(-5, 0, 0)]],
+      ['a fraction', [tokenRow(12.5, 0, 0)]],
+      ['text', [tokenRow('abc', 0, 0)]],
+      ['an unsafe integer', [tokenRow(2 ** 53, 0, 0)]],
+      ['a boolean', [tokenRow(1, true, 0)]],
+      ['no row', []],
+      ['two rows', [tokenRow(1, 0, 0), tokenRow(2, 0, 0)]],
+    ])('rejects %s', (_label, rows) => {
+      expect(() => mapTokenTotals({ rows })).toThrow(UsageHistoryMappingError);
+    });
+
+    it('places tokens right after totals when they were read', () => {
+      const history = build({
+        daily: [dailyRow('2026-11-16', '1', 1)],
+        tokens: { prompt: 1200, cached: 800, cacheCreation: 100 },
+      });
+
+      expect(history.tokens).toEqual({
+        prompt: 1200,
+        cached: 800,
+        cacheCreation: 100,
+      });
+      const keys = Object.keys(history);
+      expect(keys.indexOf('tokens')).toBe(keys.indexOf('totals') + 1);
+    });
+
+    it('has no tokens key when they were not read', () => {
+      expect('tokens' in build({})).toBe(false);
     });
   });
 
@@ -892,6 +1079,47 @@ describe('usage history mapper', () => {
       ['an empty model', servedRow('pro-tier', '', '1', 1)],
     ])('rejects a served-by row naming %s', (_label, row) => {
       expect(() => nested('1', 1, [row])).toThrow(UsageHistoryMappingError);
+    });
+  });
+
+  describe('priced rows', () => {
+    /*
+     * ADAS counts only rows with a price, so a day or a group whose calls all
+     * failed is absent from its answer rather than a row with a null spend.
+     */
+    it('maps a day and a deployment whose calls all failed to a zero day and no entry', () => {
+      const history = build({
+        daily: [dailyRow('2026-11-17', '0.5', 2, '2026-11-17 09:30:00.000')],
+        models: [modelRow('gpt-4o', '0.5', 2)],
+        dailyModels: [dailyModelRow('2026-11-17', 'gpt-4o', '0.5', 2)],
+      });
+
+      expect(history.totals).toEqual({ spend: 0.5, requests: 2 });
+      expect(history.daily?.[2]).toEqual({
+        date: '2026-11-18',
+        spend: 0,
+        requests: 0,
+        byModel: {},
+      });
+      expect(history.byModel).toEqual([
+        { deployment: 'gpt-4o', spend: 0.5, requests: 2 },
+      ]);
+      expect(history.latestRequestAt).toBe('2026-11-17T09:30:00.000Z');
+    });
+
+    it('maps the priced paid rows of a budget as before', () => {
+      const history = build({
+        budget: BUDGET,
+        daily: [dailyRow('2026-11-17', '0.25', 1)],
+        models: [modelRow('gpt-4o', '0.25', 1)],
+        dailyModels: [dailyModelRow('2026-11-17', 'gpt-4o', '0.25', 1)],
+      });
+
+      expect(history.totals).toEqual({ spend: 0.25, requests: 1 });
+      expect(history.byModel).toEqual([
+        { deployment: 'gpt-4o', spend: 0.25, requests: 1 },
+      ]);
+      expect(history.daily?.[1].byModel).toEqual({ 'gpt-4o': 0.25 });
     });
   });
 

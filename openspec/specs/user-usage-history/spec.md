@@ -97,12 +97,14 @@ and month stats.
 
 When ADAS answers, the body SHALL have `available: true`, `period` `{ name, from, to }` (ISO-8601 UTC with
 milliseconds), `currency: "USD"`, `totals` `{ spend, requests }`, `daily` and `byModel`. `byClient` is optional, and
-so is `budget`, present only in budget scope. Every `spend` SHALL be a JSON number rounded to 6 decimal places, half
-away from zero. Every `requests` SHALL be a non-negative integer.
+so is `budget`, present only in budget scope, and so are `latestRequestAt` and `tokens`. Every `spend` SHALL be a
+JSON number rounded to 6 decimal places, half away from zero. Every `requests` and `tokens` figure SHALL be a
+non-negative integer.
 
 #### Scenario: Example available response
 
-- **GIVEN** a session, a configured and reachable ADAS, and the request instant `2026-11-03T10:00:00.000Z`
+- **GIVEN** a session, a configured and reachable ADAS whose caller schema lists the client-identity enrichment and
+  the token columns, and the request instant `2026-11-03T10:00:00.000Z`
 - **WHEN** the client sends `GET /api/v1/user/usage/history?period=month`
 - **THEN** the response is `200` with a body of this shape:
 
@@ -110,8 +112,10 @@ away from zero. Every `requests` SHALL be a non-negative integer.
 {
   "available": true,
   "period": { "name": "month", "from": "2026-11-01T00:00:00.000Z", "to": "2026-11-03T10:00:00.000Z" },
+  "latestRequestAt": "2026-11-03T09:52:17.204Z",
   "currency": "USD",
   "totals": { "spend": 1.234568, "requests": 42 },
+  "tokens": { "prompt": 182400, "cached": 121600, "cacheCreation": 9800 },
   "daily": [
     { "date": "2026-11-01", "spend": 0, "requests": 0, "byModel": {} },
     { "date": "2026-11-02", "spend": 1.0, "requests": 30, "byModel": { "gpt-4o": 0.9, "my-app": 0.1 } },
@@ -131,15 +135,18 @@ away from zero. Every `requests` SHALL be a non-negative integer.
 #### Scenario: Example budget response with the models behind each root
 
 - **GIVEN** the same instant, `ANALYTICS_BUDGET_BREAKDOWN=root_nested`, a caller's ADAS without the client-identity
-  enrichment, and paid calls of the budget under alias `pro-tier` (served by `gpt-4o` and `gpt-4o-mini`), application
-  `my-app` (served by `gpt-4o`) and two calls whose rows have no root
+  enrichment and with a `columns` allowlist that hides the token columns, and paid calls of the budget under alias
+  `pro-tier` (served by `gpt-4o` and `gpt-4o-mini`), application `my-app` (served by `gpt-4o`) and two calls whose
+  rows have no root
 - **WHEN** the client sends `GET /api/v1/user/usage/history?period=month&costObject=engineering&policy=policies/company/pro`
-- **THEN** the response is `200` with a body of this shape:
+- **THEN** the response is `200` with a body of this shape, with no `byClient` and no `tokens`, and with
+  `latestRequestAt` taken from the latest paid model call of the budget:
 
 ```json
 {
   "available": true,
   "period": { "name": "month", "from": "2026-11-01T00:00:00.000Z", "to": "2026-11-03T10:00:00.000Z" },
+  "latestRequestAt": "2026-11-03T09:41:05.000Z",
   "budget": { "costObject": "engineering", "policy": "policies/company/pro", "breakdown": "root_nested" },
   "currency": "USD",
   "totals": { "spend": 1.234568, "requests": 42 },
@@ -180,12 +187,12 @@ away from zero. Every `requests` SHALL be a non-negative integer.
 - **WHEN** any available response is returned
 - **THEN** `currency` is `"USD"`. ADAS prices carry no currency, and DIAL Core prices are configured in USD.
 
-### Requirement: Root-span counting
+### Requirement: Priced root-span counting
 
-Each user request SHALL be counted once. Every figure SHALL come only from root spans of the usage log
-(`parent_deployment` is null). Spend SHALL be the sum of the root span's chain-inclusive `total_price`, and a null price
-SHALL count as zero. `requests` SHALL be the number of root spans. Child spans of a call chain SHALL contribute neither
-spend nor requests.
+Each priced user request SHALL be counted once. Every figure except `tokens` SHALL come only from priced root spans:
+rows whose `parent_deployment` is null and whose `total_price` is not null. Spend SHALL be the sum of their
+chain-inclusive `total_price`, and `requests` their number. Child spans and root spans without a price SHALL
+contribute neither. `tokens` follows Prompt token totals, and `latestRequestAt` the priced root spans.
 
 #### Scenario: An application chain counts once
 
@@ -195,17 +202,46 @@ spend nor requests.
 - **THEN** `totals` is `{ "spend": 0.3, "requests": 1 }` and `byModel` holds `my-app` with spend `0.3` and no `gpt-4o`
   entry
 
-#### Scenario: A root span without a price counts as a request
+#### Scenario: A root span without a price is not counted
 
 - **GIVEN** a root span whose `total_price` is null
 - **WHEN** the history is returned
-- **THEN** it adds `1` to `requests` and `0` to `spend`
+- **THEN** it adds `0` to `requests` and `0` to `spend`
+
+#### Scenario: A failed call is not counted
+
+- **GIVEN** DIAL Core writes analytics rows for failed calls (ai-dial-core#2320), and in the window the user made one
+  priced request to `gpt-4o` (`total_price` 0.10) and two that failed: one answered `503` and one stream that broke
+  after its headers and kept status `200`, both with a null `total_price`
+- **WHEN** the history is returned
+- **THEN** `totals` is `{ "spend": 0.1, "requests": 1 }` and the `gpt-4o` entry has `requests` `1`
+
+#### Scenario: A refused call is not counted
+
+- **GIVEN** spending limits in `enforce` refused a root call of the user (`budget_outcome` `exhausted` or `no_budget`,
+  null `total_price`)
+- **WHEN** the history is returned
+- **THEN** that call adds nothing to `requests`, to `spend` or to any `daily`, `byModel` or `byClient` entry
+
+#### Scenario: A call to a model without pricing is not counted
+
+- **GIVEN** a successful root call to a model that has no pricing configured, so its `total_price` is null
+- **WHEN** the history is returned
+- **THEN** that call adds nothing to `requests` or `spend`
+
+#### Scenario: Tokens of an application chain come from its model rows
+
+- **GIVEN** the same request to `my-app`, whose own row reports no usage, and whose `gpt-4o` child row reports
+  `prompt_tokens` 1200 and `cached_prompt_tokens` 800
+- **WHEN** the history is returned with `tokens`
+- **THEN** `totals` is still `{ "spend": 0.3, "requests": 1 }`, and `tokens` is
+  `{ "prompt": 1200, "cached": 800, "cacheCreation": 0 }`
 
 ### Requirement: Daily series
 
 `daily` SHALL have exactly one entry per UTC calendar date from the date of `period.from` to the date of `period.to`
-inclusive. Entries SHALL be in ascending date order, with `date` formatted `YYYY-MM-DD`. A date without usage SHALL
-appear with spend `0`, requests `0` and an empty `byModel`. Each entry's `byModel` SHALL use only the keys of the
+inclusive. Entries SHALL be in ascending date order, with `date` formatted `YYYY-MM-DD`. A date without counted usage
+SHALL appear with spend `0`, requests `0` and an empty `byModel`. Each entry's `byModel` SHALL use only the keys of the
 top-level `byModel`, `other` and `unattributed` included, and SHALL omit keys that have zero spend and zero requests on
 that date.
 
@@ -216,9 +252,15 @@ that date.
 - **THEN** `daily` has four entries in date order, and Monday, Wednesday and Thursday each read
   `{ "spend": 0, "requests": 0, "byModel": {} }`
 
+#### Scenario: A day with only failed calls is zero
+
+- **GIVEN** a `week` window in which every root span of Wednesday failed or was refused, so none has a price
+- **WHEN** the history is returned
+- **THEN** Wednesday reads `{ "spend": 0, "requests": 0, "byModel": {} }`
+
 #### Scenario: Empty usage
 
-- **GIVEN** the caller has no root spans in the window
+- **GIVEN** the caller has no priced root spans in the window
 - **WHEN** the history is returned
 - **THEN** `available` is `true`, `totals` is `{ "spend": 0, "requests": 0 }`, `byModel` is `[]`, and every `daily`
   entry is zero
@@ -234,10 +276,11 @@ that date.
 
 `byModel` SHALL list at most 10 named entries ordered by spend descending, then requests descending, then name
 ascending: the root deployments of the user's whole history; in budget scope the models the budget paid for (`model`)
-or the roots the user called (`root`, `root_nested`). When more named entries have usage, or in a root mode a real
-root is named `other` or `unattributed` (Reserved names in a root breakdown), one entry `deployment: "other"` SHALL
-follow with the remainder of spend and requests, and in a root mode `unattributed` comes last. The entries SHALL sum
-to `totals`, up to rounding.
+or the roots the user called (`root`, `root_nested`). Only counted rows SHALL make an entry, so a deployment or root
+whose calls in the window all lack a price SHALL NOT be listed. When more named entries have usage, or in a root mode a
+real root is named `other` or `unattributed` (Reserved names in a root breakdown), one entry `deployment: "other"`
+SHALL follow with the remainder of spend and requests, and in a root mode `unattributed` comes last. The entries SHALL
+sum to `totals`, up to rounding.
 
 #### Scenario: More than ten deployments are folded into other
 
@@ -251,6 +294,12 @@ to `totals`, up to rounding.
 - **GIVEN** 3 root deployments with usage in the window
 - **WHEN** the history is returned
 - **THEN** `byModel` has exactly 3 entries and no `other`
+
+#### Scenario: A deployment with only failed calls is not listed
+
+- **GIVEN** 10 root deployments with priced calls in the window, and an 11th whose root spans all failed
+- **WHEN** the history is returned
+- **THEN** `byModel` has exactly the 10 priced deployments and no `other`
 
 #### Scenario: Daily other is the day's remainder
 
@@ -268,8 +317,8 @@ to `totals`, up to rounding.
 
 `byClient` SHALL be present only when the caller's view of ADAS exposes the client-identity enrichment
 (`usage_client_identity.client_type`). It SHALL list `{ client, spend, requests }` per client type, ordered by spend
-descending. Root spans without an enrichment value SHALL be reported as client `unknown`. When the enrichment is
-unavailable, `byClient` SHALL be absent, not an empty list.
+descending, from the counted rows only. Priced root spans without an enrichment value SHALL be reported as client
+`unknown`. When the enrichment is unavailable, `byClient` SHALL be absent, not an empty list.
 
 #### Scenario: Enrichment available
 
@@ -277,6 +326,12 @@ unavailable, `byClient` SHALL be absent, not an empty list.
 - **WHEN** the history is returned
 - **THEN** `byClient` is present, and its client values are ADAS's own labels (for example `chat`, `claudecode`,
   `dialcli`, `other`) or `unknown`
+
+#### Scenario: A client with only failed calls is not listed
+
+- **GIVEN** ADAS exposes the enrichment, and every root span of client `dialcli` in the window failed
+- **WHEN** the history is returned
+- **THEN** `byClient` has no `dialcli` entry
 
 #### Scenario: Enrichment missing
 
@@ -289,6 +344,151 @@ unavailable, `byClient` SHALL be absent, not an empty list.
 - **GIVEN** the totals, daily and model queries succeed, and the client-identity check or client query fails
 - **WHEN** the history is returned
 - **THEN** `available` is `true`, `byClient` is absent, and the failure is logged at `warn`
+
+### Requirement: Latest counted request
+
+An available body SHALL include `latestRequestAt` when the window has a counted row: the latest `request_time` among
+the rows its `totals` count, in the same scope, as ISO-8601 UTC with milliseconds. A row without a price is not counted
+and SHALL NOT set it. It SHALL be absent when no row is counted. It is the time of the latest counted request, not an
+ingest watermark: rows ingested later can move it. It SHALL add no ADAS call.
+
+#### Scenario: Latest request across days
+
+- **GIVEN** a `week` window whose daily totals report a latest request of `2026-11-02 18:20:01.500` on Monday and
+  `2026-11-03 09:52:17.204` on Tuesday
+- **WHEN** the history is returned
+- **THEN** `latestRequestAt` is `"2026-11-03T09:52:17.204Z"`
+
+#### Scenario: A later failed call does not move it
+
+- **GIVEN** the caller's latest priced root span of the window was at `2026-11-03T09:52:17.204Z`, and a root span at
+  `2026-11-03T09:58:00.000Z` failed with a null `total_price`
+- **WHEN** the history is returned
+- **THEN** `latestRequestAt` is `"2026-11-03T09:52:17.204Z"`
+
+#### Scenario: Empty window
+
+- **GIVEN** the caller has no counted row in the window, for example because every call in it failed
+- **WHEN** the history is returned
+- **THEN** `available` is `true` and the body has no `latestRequestAt` key
+
+#### Scenario: Budget scope
+
+- **GIVEN** a budget whose latest paid model call with a price in the window was at `2026-11-03T09:41:05.000Z`, and a
+  later call of the same user that no budget paid for
+- **WHEN** the caller requests that budget's history
+- **THEN** `latestRequestAt` is `"2026-11-03T09:41:05.000Z"`
+
+#### Scenario: Every text rendering of the timestamp
+
+- **GIVEN** ADAS renders the latest request of a day as `2026-11-03 09:52:17`, `2026-11-03 09:52:17.204` or
+  `2026-11-03 09:52:17.204000`
+- **WHEN** the history is returned
+- **THEN** `latestRequestAt` is `"2026-11-03T09:52:17.000Z"`, `"2026-11-03T09:52:17.204Z"` and
+  `"2026-11-03T09:52:17.204Z"` respectively
+
+#### Scenario: A malformed latest-request cell is an unexpected response
+
+- **GIVEN** a daily totals row whose latest-request cell is null, not text, not a timestamp, or on another date than
+  the row's day
+- **WHEN** the history is built
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`, logged at `error` without the cell value
+
+### Requirement: Prompt token totals
+
+When read, an available body SHALL include `tokens` `{ prompt, cached, cacheCreation }`: the window's sums of
+`prompt_tokens`, `cached_prompt_tokens` and `cache_creation_tokens` over the caller's own `event_kind = 'llm_call'`
+rows at any depth of the call chain, and in budget scope over those of the budget's paid rows. `prompt` includes
+`cached` and `cacheCreation`. A NULL counter SHALL count as zero.
+
+#### Scenario: Model rows under an application are counted
+
+- **GIVEN** a request to application `my-app` (own row: `prompt_tokens` 0) that called `gpt-4o` (child row:
+  `prompt_tokens` 1200, `cached_prompt_tokens` 800, `cache_creation_tokens` 100)
+- **WHEN** the history is returned with `tokens`
+- **THEN** `tokens` is `{ "prompt": 1200, "cached": 800, "cacheCreation": 100 }`
+
+#### Scenario: Embedding rows are not counted
+
+- **GIVEN** the caller's only rows in the window are embedding calls (`event_kind` `embedding`) with prompt tokens
+- **WHEN** the history is returned with `tokens`
+- **THEN** `tokens` is `{ "prompt": 0, "cached": 0, "cacheCreation": 0 }`
+
+#### Scenario: A provider that reports no cache counters
+
+- **GIVEN** two `llm_call` rows: one with `prompt_tokens` 500 and NULL cache counters, one with `prompt_tokens` 300,
+  `cached_prompt_tokens` 200 and `cache_creation_tokens` 0
+- **WHEN** the history is returned with `tokens`
+- **THEN** `tokens` is `{ "prompt": 800, "cached": 200, "cacheCreation": 0 }`
+
+#### Scenario: Budget scope
+
+- **WHEN** a caller requests `period=month&costObject=engineering&policy=policies/company/pro` and `tokens` is read
+- **THEN** the token totals query filters on the window, the own-rows comparison, the three budget predicates and
+  `event_kind = 'llm_call'`, and no root-span predicate
+
+#### Scenario: No row in the window
+
+- **GIVEN** ADAS answers the token totals query with one row whose sums are all null
+- **WHEN** the history is returned
+- **THEN** `tokens` is `{ "prompt": 0, "cached": 0, "cacheCreation": 0 }`
+
+#### Scenario: The token totals stay confined to the caller's rows
+
+- **WHEN** the token totals query is sent
+- **THEN** its filter carries the own-rows comparison of `user_hash` with `caller.user_hash` as a top-level conjunct
+  and holds no user identifier as a literal
+
+### Requirement: Token totals need the token columns
+
+The BFF SHALL send the token totals query only when the caller's schema of `dial_usage_log` lists `prompt_tokens`,
+`cached_prompt_tokens`, `cache_creation_tokens` and `event_kind`, so that no query names a column a `columns`
+allowlist hides. Otherwise `tokens` SHALL be absent, one `warn` line SHALL name the missing columns, and every other
+field SHALL be unchanged.
+
+#### Scenario: Token columns hidden by an allowlist
+
+- **GIVEN** the caller's `*` grant on `dial_usage_log` has a `columns` allowlist without `cache_creation_tokens`, so
+  the caller's schema does not list it
+- **WHEN** the caller requests `period=week`
+- **THEN** no token totals query is sent, the body has `available: true` and no `tokens` key, every other field is as
+  it would be with the column visible, and one `warn` line names `cache_creation_tokens` and the period
+
+#### Scenario: A failed schema read without a budget
+
+- **GIVEN** no budget, and the schema read fails while the daily totals and ranking succeed
+- **WHEN** the history is returned
+- **THEN** `available` is `true`, `tokens` and `byClient` are absent, and the failure is logged at `warn`
+
+### Requirement: Token totals never fail the history
+
+A failure of the token totals query (any ADAS status, a timeout, a network error) or a response that is not one row of
+non-negative integer or null sums SHALL omit `tokens` and log one `warn` line with the period and the cause, never the
+token or row values. It SHALL NOT change the `available` outcome, the reason, or any other field.
+
+#### Scenario: The token query fails
+
+- **GIVEN** the required queries succeed and ADAS answers the token totals query with `503`
+- **WHEN** the history is returned
+- **THEN** `available` is `true`, `tokens` is absent, every other field is unchanged, and one `warn` line is logged
+
+#### Scenario: The token query alone is rejected
+
+- **GIVEN** the required queries succeed and ADAS answers the token totals query with `400`
+- **WHEN** the history is returned
+- **THEN** `available` is `true`, `tokens` is absent, and the failure is logged at `warn`, not as `forbidden`
+
+#### Scenario: A malformed token row
+
+- **GIVEN** the token totals query answers a row whose `prompt` sum is `-5`, `12.5`, `"abc"`, or two rows
+- **WHEN** the history is returned
+- **THEN** `available` is `true`, `tokens` is absent, and one `warn` line names a malformed token response
+
+#### Scenario: A required query fails while the token query succeeds
+
+- **GIVEN** the token totals query succeeds and ADAS answers the daily totals query with `503`
+- **WHEN** the history is returned
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`, with no `tokens`
 
 ### Requirement: Unavailable states
 
@@ -382,8 +582,10 @@ and the own-rows predicate every usage query carries, which ADAS resolves from t
 Every ADAS query document SHALL be a constant defined in the BFF. Only the window bounds (typed timestamp literals),
 for the per-day model and served-by queries the already-ranked deployment or root names (typed string literals in an
 `in` list), and in budget scope the validated `costObject` and `policy` (string literals) vary. The breakdown mode
-only selects among the constant documents. The own-rows predicate is part of every document and SHALL NOT vary. The
-BFF SHALL NOT build SQL, SHALL NOT use ADAS's SQL endpoint, and SHALL NOT forward any other browser input into a query.
+only selects among the constant documents. The own-rows predicate is part of every document and SHALL NOT vary. Every
+document except the token totals SHALL carry the priced-row condition: the price column it sums compared `ne` with a
+null literal. The BFF SHALL NOT build SQL, SHALL NOT use ADAS's SQL endpoint, and SHALL NOT forward any other browser
+input into a query.
 
 #### Scenario: Only bound values vary
 
@@ -396,6 +598,15 @@ BFF SHALL NOT build SQL, SHALL NOT use ADAS's SQL endpoint, and SHALL NOT forwar
 - **WHEN** their ADAS query documents are compared
 - **THEN** they are identical, because the caller is identified by ADAS from each request's token, not by the document
 
+#### Scenario: The priced-row condition follows the scope
+
+- **WHEN** the daily totals, model ranking, per-day model, client split, per-day without a root and served-by
+  documents of a user-scope and a budget-scope request are inspected
+- **THEN** each filter holds, after the window bounds, the own-rows predicate and the scope conjuncts, exactly one
+  `{ "op": "ne", "args": [{ "type": "field", "name": <price> }, { "type": "value", "value_type": "null", "value": null }] }`
+  whose `<price>` is `total_price` in user scope and `deployment_price` in budget scope, followed by any `in` list or
+  root-null comparison
+
 #### Scenario: Rows without a root are read by a constant query
 
 - **GIVEN** a root mode
@@ -406,15 +617,28 @@ BFF SHALL NOT build SQL, SHALL NOT use ADAS's SQL endpoint, and SHALL NOT forwar
 #### Scenario: Only root modes name the root column
 
 - **WHEN** the documents of `model` and of a root mode are compared for the same budget and period
-- **THEN** only the root mode's documents name `root_deployment`, and the daily totals and client split documents are
-  identical in both
+- **THEN** only the root mode's documents name `root_deployment`, and the daily totals, client split and token totals
+  documents are identical in both
+
+#### Scenario: The latest counted request is a constant column of the daily totals
+
+- **WHEN** the daily totals documents of two requests for different periods, scopes or breakdown modes are compared
+- **THEN** each selects the same `to_string(max(request_time))` column beside the day, spend and request columns, and
+  they differ only as the daily totals documents did before that column existed
+
+#### Scenario: The token totals document is constant
+
+- **WHEN** the token totals documents of a user-scope and a budget-scope request for the same period are compared
+- **THEN** both select the same three token sums, compare `event_kind` with the string literal `llm_call`, have no
+  `group_by` and ask for one row, carry no priced-row condition, and differ only in the scope conjuncts: none beside
+  the own-rows predicate in user scope, the three budget predicates in budget scope
 
 ### Requirement: Bounded upstream work
 
 Each ADAS call SHALL be aborted after `ANALYTICS_TIMEOUT_MS` (default `10000`). A user request SHALL make no retries
-and at most five ADAS calls (six with `root`, seven with `root_nested`), in at most three sequential steps. Each query
+and at most six ADAS calls (seven with `root`, eight with `root_nested`), in at most three sequential steps. Each query
 SHALL request a bounded page: at most 31 daily rows, at most 310 per-day model rows, at most 1000 model rows, at most
-100 client rows, at most 31 per-day rows without a root, at most 1000 served-by rows.
+100 client rows, at most 31 per-day rows without a root, at most 1000 served-by rows, one token totals row.
 
 #### Scenario: Per-day model rows are bounded
 
@@ -426,9 +650,30 @@ SHALL request a bounded page: at most 31 daily rows, at most 310 per-day model r
 
 - **GIVEN** `root_nested`, a `month` window and a budget with 40 roots and rows without a root
 - **WHEN** the history is built
-- **THEN** the request makes at most seven ADAS calls in three sequential steps: the schema read; the daily totals,
-  ranking and client split; then the per-day split of the 10 top roots, the per-day rows without a root and the
-  served-by rows of the 10 top roots, sent together
+- **THEN** the request makes at most eight ADAS calls in three sequential steps: the schema read; the daily totals,
+  ranking, client split and token totals; then the per-day split of the 10 top roots, the per-day rows without a root
+  and the served-by rows of the 10 top roots, sent together
+
+#### Scenario: User scope work is bounded
+
+- **GIVEN** a caller's schema that lists the client-identity enrichment and the token columns, and usage in the window
+- **WHEN** the caller requests `period=month` without a budget
+- **THEN** the request makes exactly six ADAS calls in three sequential steps: the schema read; the daily totals,
+  ranking, client split and token totals; then the per-day model split
+
+#### Scenario: Root work is bounded
+
+- **GIVEN** `ANALYTICS_BUDGET_BREAKDOWN=root`, the same schema plus the budget and root columns, and a ranking that
+  lists rows without a root
+- **WHEN** the caller requests a budget's history
+- **THEN** the request makes at most seven ADAS calls in three sequential steps, the token totals query among those of
+  the second step
+
+#### Scenario: No token query without the token columns
+
+- **GIVEN** a caller's schema without `cached_prompt_tokens`
+- **WHEN** the caller requests `period=month` without a budget
+- **THEN** no token totals query is sent, and the request makes at most five ADAS calls
 
 #### Scenario: No query for rows without a root when the ranking shows none
 
@@ -508,11 +753,19 @@ values SHALL be a named enum schema. The route SHALL appear in `libs/chat-api-cl
 - **WHEN** the OpenAPI document is generated
 - **THEN** the operation documents `200` (both variants), `400` (invalid `period`) and `401` (no session)
 
+#### Scenario: Generated client types the freshness and token fields
+
+- **WHEN** `npm run openapi` regenerates the client
+- **THEN** `UserUsageHistoryResponseDto` has an optional string `latestRequestAt` and an optional `tokens` of a new
+  `UsageHistoryTokensDto` whose `prompt`, `cached` and `cacheCreation` are required numbers, `getUserUsageHistory`
+  keeps its parameters and return type, and `available` stays the only required field of the response
+
 ### Requirement: Feature exposure and observability
 
 The route SHALL NOT be gated by `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`. Only `ANALYTICS_URL` enables it. The
-BFF SHALL log each unavailable outcome once per request: `warn` for `forbidden`, for a degraded `byClient` and for a
-root breakdown without the `root_deployment` column, `error` for every other `unavailable`. Logs SHALL carry the period
+BFF SHALL log each unavailable outcome once per request: `warn` for `forbidden`, for a degraded `byClient` or
+`tokens` and for a root breakdown without the `root_deployment` column, `error` for every other
+`unavailable`. Logs SHALL carry the period
 and ADAS status, never the token or response rows. No new metric is added. The existing HTTP metrics interceptor
 covers the route.
 
@@ -538,22 +791,31 @@ covers the route.
 ### Requirement: Usage history narrowed to one budget
 
 `GET /api/v1/user/usage/history` SHALL accept optional `costObject` and `policy` query parameters. When both are
-present, every figure of an available response SHALL cover only the model calls that budget paid for: rows of the
-window whose `budget_cost_object` equals `costObject`, whose `budget_policy` equals `policy` and whose
-`budget_outcome` is `paid`, at any depth of the call chain, with spend summed from `deployment_price`. The response
-SHALL then include `budget` with the requested `costObject` and `policy` and the configured `breakdown`, and
-`requests` SHALL count those model calls. Without the parameters, the queries and the response SHALL be unchanged and
-SHALL NOT include `budget`. The values SHALL reach DIAL Analytics only as string literals of the fixed structured
-queries.
+present, every figure of an available response SHALL cover only the priced model calls that budget paid for: rows of
+the window whose `budget_cost_object` equals `costObject`, whose `budget_policy` equals `policy`, whose
+`budget_outcome` is `paid` and whose `deployment_price` is not null, at any depth of the call chain, with spend summed
+from `deployment_price`. A paid row without a price, such as a call that failed after the budget check, SHALL count in
+no figure except `tokens`. The response SHALL then include `budget` with the requested `costObject` and `policy` and
+the configured `breakdown`, and `requests` SHALL count those model calls. Without the parameters, the queries and the
+response SHALL be unchanged and SHALL NOT include `budget`. The values SHALL reach DIAL Analytics only as string
+literals of the fixed structured queries.
 
 #### Scenario: Budget narrowing
 
 - **GIVEN** `ANALYTICS_BUDGET_BREAKDOWN` is unset
 - **WHEN** a signed-in caller requests `period=month&costObject=engineering&policy=policies/company/pro` and DIAL
   Analytics lists the budget columns
-- **THEN** every query filters the window by the three budget predicates without the root-span predicate, sums
-  `deployment_price`, and the body includes
+- **THEN** every query except the token totals filters the window by the three budget predicates and the priced-row
+  condition on `deployment_price`, without the root-span predicate, and sums `deployment_price`; the token totals keep
+  the three budget predicates only; and the body includes
   `budget: { costObject: "engineering", policy: "policies/company/pro", breakdown: "model" }`
+
+#### Scenario: A paid call that failed is not counted
+
+- **GIVEN** a model call the budget's check marked `paid` whose upstream then answered `503`, so its row has outcome
+  `paid` and a null `deployment_price`, and one paid call with `deployment_price` 0.25
+- **WHEN** the caller requests that budget's history
+- **THEN** `totals` is `{ "spend": 0.25, "requests": 1 }`
 
 #### Scenario: No budget requested
 
@@ -603,9 +865,9 @@ An available budget response SHALL echo the mode as `budget.breakdown`.
 
 - **GIVEN** `ANALYTICS_BUDGET_BREAKDOWN` is unset or `model`
 - **WHEN** a caller requests `period=month&costObject=engineering&policy=policies/company/pro`
-- **THEN** every ADAS query document is the one sent before this setting existed, no document names
-  `root_deployment`, schema discovery requires no column beyond the budget columns, and the body equals the previous
-  body plus `budget.breakdown: "model"`
+- **THEN** every ADAS query document is the budget-scope document this specification defines without a root
+  breakdown, no document names `root_deployment`, schema discovery requires no column beyond the budget columns, and
+  the body is the budget history with `budget.breakdown: "model"`
 
 #### Scenario: Root mode groups by what the user called
 
@@ -625,8 +887,9 @@ An available budget response SHALL echo the mode as `budget.breakdown`.
 
 - **GIVEN** `ANALYTICS_BUDGET_BREAKDOWN=root_nested`
 - **WHEN** a caller requests `period=week` without a budget
-- **THEN** the queries keep the root-span predicate and `total_price`, none names `root_deployment`, schema discovery
-  requires no new column, no `byModel` entry has `servedBy`, and the body has no `budget`
+- **THEN** every query except the token totals keeps the root-span predicate and `total_price`, the token totals
+  document is the one sent in `model`, none names `root_deployment`, schema discovery requires no new column, no
+  `byModel` entry has `servedBy`, and the body has no `budget`
 
 #### Scenario: Generated client types the new fields
 
@@ -822,12 +1085,13 @@ NOT replace or loosen it. The BFF SHALL NOT send a usage query without it.
 - **WHEN** a caller requests `period=week` with no budget
 - **THEN** the daily totals, model ranking, per-day model and client split queries each filter on
   `{"op": "eq", "args": [{"type": "field", "name": "user_hash"}, {"type": "param", "name": "caller.user_hash"}]}`
-  beside the window bounds and the root-span condition
+  beside the window bounds, the root-span condition and the priced-row condition on `total_price`
 
 #### Scenario: Budget scope
 
 - **WHEN** a caller requests `period=month&costObject=engineering&policy=policies/company/pro`
-- **THEN** every query filters on the own-rows comparison beside the window bounds and the three budget predicates
+- **THEN** every query filters on the own-rows comparison beside the window bounds and the three budget predicates,
+  and every query except the token totals also on the priced-row condition on `deployment_price`
 
 #### Scenario: Client split stays confined to the caller's rows
 
@@ -1035,10 +1299,10 @@ when that is earlier.
 
 ### Requirement: Spend across all budgets
 
-Each window's figures SHALL cover the caller's model calls that any budget paid for: rows of the window whose
-`budget_outcome` is `paid`, whatever their cost object and policy, at any depth of a call chain. `spend` SHALL be the
-sum of their `deployment_price`, a null price counting as zero. `requests` SHALL be their number. Rows without an
-outcome or with another outcome SHALL count neither.
+Each window's figures SHALL cover the caller's priced model calls that any budget paid for: rows of the window whose
+`budget_outcome` is `paid` and whose `deployment_price` is not null, whatever their cost object and policy, at any
+depth of a call chain. `spend` SHALL be the sum of their `deployment_price`. `requests` SHALL be their number. Rows
+without an outcome, with another outcome, or paid but without a price SHALL count neither.
 
 #### Scenario: An application chain counts its paid model call once
 
@@ -1059,6 +1323,13 @@ outcome or with another outcome SHALL count neither.
   the charged budget (no outcome)
 - **WHEN** the totals are returned
 - **THEN** neither adds to `spend` or `requests`
+
+#### Scenario: A paid call without a price is not counted
+
+- **GIVEN** in the current window one paid call with `deployment_price` 0.10, and one paid call whose upstream failed
+  after the budget check, so its row has outcome `paid` and a null `deployment_price`
+- **WHEN** the totals are returned
+- **THEN** `current` has spend `0.1` and requests `1`, and `previous` follows the same rule
 
 ### Requirement: Spend totals response shape
 
@@ -1114,9 +1385,9 @@ An unavailable body SHALL hold only `available: false` and `reason`.
 ### Requirement: Spend totals fixed queries
 
 The route SHALL send one fixed aggregate document per window. Its filter SHALL be the window bounds, the own-rows
-predicate and `budget_outcome = 'paid'`, with no cost object, policy or root-span condition. It SHALL select the
-exact decimal text of `sum(deployment_price)` and `count()`, group by nothing and ask for one row. Only the window's
-timestamp literals SHALL vary.
+predicate, `budget_outcome = 'paid'` and `deployment_price IS NOT NULL` (`ne` against a null literal), with no cost
+object, policy or root-span condition. It SHALL select the exact decimal text of `sum(deployment_price)` and
+`count()`, group by nothing and ask for one row. Only the window's timestamp literals SHALL vary.
 
 #### Scenario: The document of a window
 
@@ -1134,7 +1405,8 @@ timestamp literals SHALL vary.
       { "op": "ge", "args": [{ "type": "field", "name": "request_time" }, { "type": "value", "value_type": "timestamp", "value": "1790812800000" }] },
       { "op": "lt", "args": [{ "type": "field", "name": "request_time" }, { "type": "value", "value_type": "timestamp", "value": "1792505109120" }] },
       { "op": "eq", "args": [{ "type": "field", "name": "user_hash" }, { "type": "param", "name": "caller.user_hash" }] },
-      { "op": "eq", "args": [{ "type": "field", "name": "budget_outcome" }, { "type": "value", "value_type": "string", "value": "paid" }] }
+      { "op": "eq", "args": [{ "type": "field", "name": "budget_outcome" }, { "type": "value", "value_type": "string", "value": "paid" }] },
+      { "op": "ne", "args": [{ "type": "field", "name": "deployment_price" }, { "type": "value", "value_type": "null", "value": null }] }
     ]
   },
   "select": [

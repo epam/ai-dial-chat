@@ -56,6 +56,8 @@ export interface FavoritesProps {
   onItemClick?: (item: CatalogItem) => void;
   /** Grouped typography and color overrides for the section. */
   styles?: FavoritesStyles;
+  /** Whether to animate the section's initial height and entrance; sampled on mount. Defaults to `true`. */
+  isEnterAnimationEnabled?: boolean;
   /** When true the section plays its exit animation. The parent should unmount the section once `onExitComplete` fires. */
   isLeaving?: boolean;
   /** Called when the section exit animation finishes so the parent can safely unmount. */

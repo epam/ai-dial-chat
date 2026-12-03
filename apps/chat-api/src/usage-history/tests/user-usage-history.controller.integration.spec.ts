@@ -182,7 +182,9 @@ describe('UserUsageHistoryController (integration)', () => {
           rows: [
             {
               usage_day: `${today} 00:00:00.000`,
-              ...(groupBy.length === 2 ? { deployment: 'gpt-4o' } : {}),
+              ...(groupBy.length === 2
+                ? { deployment: 'gpt-4o' }
+                : { usage_latest_request: `${today} 00:00:00.000` }),
               ...usage,
             },
           ],
@@ -215,6 +217,7 @@ describe('UserUsageHistoryController (integration)', () => {
       expect(response.body).toMatchObject({
         available: true,
         period: { name: 'today' },
+        latestRequestAt: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
         currency: 'USD',
         totals: { spend: 0.25, requests: 2 },
         byModel: [{ deployment: 'gpt-4o', spend: 0.25, requests: 2 }],
@@ -258,6 +261,99 @@ describe('UserUsageHistoryController (integration)', () => {
           ],
         });
       }
+    });
+
+    /* The minimal caller, with a schema that lists the token columns. */
+    const adasWithTokens =
+      (tokens: FakeResponse) =>
+      (recorded: RecordedRequest): FakeResponse => {
+        if (recorded.path === '/v1/queries/entities/schema/dial_usage_log') {
+          return ok({
+            fields: [
+              { name: 'deployment' },
+              { name: 'prompt_tokens' },
+              { name: 'cached_prompt_tokens' },
+              { name: 'cache_creation_tokens' },
+              { name: 'event_kind' },
+            ],
+          });
+        }
+        return (recorded.body as { group_by: string[] }).group_by.length === 0
+          ? tokens
+          : adas()(recorded);
+      };
+
+    const tokenQueries = (): RecordedRequest[] =>
+      analytics.requests.filter(
+        (recorded) =>
+          recorded.path === '/v1/queries/execute' &&
+          (recorded.body as { group_by: string[] }).group_by.length === 0,
+      );
+
+    it('returns the token totals and the latest counted request', async () => {
+      analytics.setHandler(
+        adasWithTokens(
+          ok({
+            rows: [
+              {
+                usage_prompt_tokens: 1200,
+                usage_cached_tokens: 800,
+                usage_cache_creation_tokens: null,
+              },
+            ],
+          }),
+        ),
+      );
+
+      const response = await request(app?.getHttpServer())
+        .get(`${HISTORY_PATH}?period=today`)
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        available: true,
+        latestRequestAt: `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`,
+        totals: { spend: 0.25, requests: 2 },
+        tokens: { prompt: 1200, cached: 800, cacheCreation: 0 },
+      });
+      expect(tokenQueries()).toHaveLength(1);
+      const filter = JSON.stringify(
+        (tokenQueries()[0].body as { filter: unknown }).filter,
+      );
+      expect(filter).toContain('"name":"caller.user_hash"');
+      expect(filter).toContain('"value":"llm_call"');
+      expect(filter).not.toContain('parent_deployment');
+    });
+
+    it('omits tokens and sends no token query when the schema hides the token columns', async () => {
+      analytics.setHandler(adas());
+
+      const response = await request(app?.getHttpServer())
+        .get(`${HISTORY_PATH}?period=today`)
+        .expect(200);
+
+      expect(response.body.available).toBe(true);
+      expect(response.body).not.toHaveProperty('tokens');
+      expect(tokenQueries()).toEqual([]);
+      expect(
+        logs[2].mock.calls.some((call: unknown[]) =>
+          String(call[0]).includes('tokens omitted'),
+        ),
+      ).toBe(true);
+    });
+
+    it('keeps the history available without tokens when the token query fails', async () => {
+      analytics.setHandler(adasWithTokens({ status: 503 }));
+
+      const response = await request(app?.getHttpServer())
+        .get(`${HISTORY_PATH}?period=today`)
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        available: true,
+        totals: { spend: 0.25, requests: 2 },
+      });
+      expect(response.body).not.toHaveProperty('tokens');
+      expect(tokenQueries()).toHaveLength(1);
     });
 
     it('narrows the queries to the requested budget and echoes it', async () => {
@@ -363,7 +459,15 @@ describe('UserUsageHistoryController (integration)', () => {
           case 'usage_day':
             return JSON.stringify(filter).includes('root_deployment')
               ? ok({ rows: [{ ...day, ...usage('0.05', 1) }] })
-              : ok({ rows: [{ ...day, ...usage('1.15', 38) }] });
+              : ok({
+                  rows: [
+                    {
+                      ...day,
+                      ...usage('1.15', 38),
+                      usage_latest_request: `${today} 00:00:00.000`,
+                    },
+                  ],
+                });
           case 'root_deployment':
             return ok({
               rows: [
@@ -411,6 +515,7 @@ describe('UserUsageHistoryController (integration)', () => {
           policy: 'policies/company/pro',
           breakdown: 'root_nested',
         },
+        latestRequestAt: `${today}T00:00:00.000Z`,
         totals: { spend: 1.15, requests: 38 },
         daily: [
           {
