@@ -68,6 +68,7 @@ import { useSkillEditorRefinement } from '../../hooks/useSkillEditorRefinement';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
 import { useSkillEditorValues } from '../../hooks/useSkillEditorValues';
 import { useSkillFileDropZone } from '../../hooks/useSkillFileDropZone';
+import { useSkillFileTreeState } from '../../hooks/useSkillFileTreeState';
 import { useSkillMetadataFields } from '../../hooks/useSkillMetadataFields';
 import type {
   SkillEditorProps,
@@ -82,7 +83,6 @@ import { SkillFileUploadMode } from '../../types/skill-file-upload-mode';
 import { SkillFilesPane } from '../../types/skill-files-pane';
 import {
   buildDialFileTree,
-  listAncestorPaths,
   listFolderEntries,
   resolveAddTarget,
 } from '../../utils/file-tree';
@@ -212,33 +212,19 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     onBack,
   });
 
-  const [internalSelectedPath, setInternalSelectedPath] =
-    useState(SKILL_MANIFEST_PATH);
-  const selectedPath = controlledSelectedPath ?? internalSelectedPath;
-  const handleSelectedPathChange = useCallback(
-    (path: string) => {
-      setInternalSelectedPath(path);
-      onSelectedPathChange?.(path);
-    },
-    [onSelectedPathChange],
-  );
-
-  const [internalExpandedPaths, setInternalExpandedPaths] = useState<string[]>(
-    [],
-  );
-  const expandedPaths = controlledExpandedPaths ?? internalExpandedPaths;
-  const expandedPathsSet = useMemo(
-    () => new Set(expandedPaths),
-    [expandedPaths],
-  );
-  const handleExpandedPathsChange = useCallback(
-    (next: Set<string>) => {
-      const nextArray = [...next];
-      setInternalExpandedPaths(nextArray);
-      onExpandedPathsChange?.(nextArray);
-    },
-    [onExpandedPathsChange],
-  );
+  const {
+    selectedPath,
+    handleSelectedPathChange,
+    expandedPathsSet,
+    handleExpandedPathsChange,
+    revealFolder,
+    handleOpenFromPreview,
+  } = useSkillFileTreeState({
+    selectedPath: controlledSelectedPath,
+    onSelectedPathChange,
+    expandedPaths: controlledExpandedPaths,
+    onExpandedPathsChange,
+  });
 
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
   const [uploadRequest, setUploadRequest] = useState<UploadRequest>(
@@ -315,13 +301,6 @@ export const SkillEditor: FC<SkillEditorProps> = ({
       t.folderNameInvalidError,
       t.folderNameDuplicateError,
     ],
-  );
-  const revealFolder = useCallback(
-    (path: string) => {
-      if (expandedPathsSet.has(path)) return;
-      handleExpandedPathsChange(new Set([...expandedPathsSet, path]));
-    },
-    [expandedPathsSet, handleExpandedPathsChange],
   );
   const uploadTargetFolderPath = uploadRequest.targetFolderPath;
   /* Reveal the target folder once its upload lands, so the new files are visible without expanding it by hand. */
@@ -401,24 +380,6 @@ export const SkillEditor: FC<SkillEditorProps> = ({
       handleSelectedPathChange(item.path);
     },
     [handleSelectedPathChange, draftPath],
-  );
-
-  const handleOpenFromPreview = useCallback(
-    (path: string, kind: SkillFileNodeKind) => {
-      if (path === '') {
-        handleSelectedPathChange(SKILL_MANIFEST_PATH);
-        return;
-      }
-      const toReveal = [
-        ...listAncestorPaths(path),
-        ...(kind === SkillFileNodeKind.Folder ? [path] : []),
-      ].filter((folderPath) => !expandedPathsSet.has(folderPath));
-      if (toReveal.length > 0) {
-        handleExpandedPathsChange(new Set([...expandedPathsSet, ...toReveal]));
-      }
-      handleSelectedPathChange(path);
-    },
-    [expandedPathsSet, handleExpandedPathsChange, handleSelectedPathChange],
   );
 
   const handleRemoveNode = useCallback(
