@@ -257,22 +257,23 @@ export class PromptsPersonalService {
     }
 
     const currentName = nameFromId(path);
-    const newName = dto.name !== undefined ? dto.name : currentName;
-    const isRename = newName !== currentName;
+    const renamedTo =
+      dto.name !== undefined && dto.name !== currentName ? dto.name : undefined;
+    const isRename = renamedTo !== undefined;
 
     const currentFolderId = folderIdFromId(path);
     let targetId: string;
-    if (!isRename) {
+    if (renamedTo === undefined) {
       targetId = path;
     } else if (currentFolderId) {
-      targetId = `${currentFolderId}/${newName}`;
+      targetId = `${currentFolderId}/${renamedTo}`;
     } else {
-      targetId = newName;
+      targetId = renamedTo;
     }
     const updatedPrompt: PromptPayload = {
       ...existing,
       id: targetId,
-      name: newName,
+      name: dto.name ?? existing.name ?? currentName,
       description:
         dto.description !== undefined ? dto.description : existing.description,
       content: dto.content !== undefined ? dto.content : existing.content,

@@ -347,6 +347,22 @@ describe('UserConfigController (integration)', () => {
       );
     });
 
+    it('returns 204 and forwards a prompt id whose name is not Latin', async () => {
+      service.updateInstalledPrompt.mockResolvedValue(undefined);
+
+      await request(app.getHttpServer())
+        .patch('/user-config/prompts')
+        .send({ id: 'prompts/test-bucket/мой промт', isInstalled: true })
+        .expect(204);
+
+      expect(service.updateInstalledPrompt).toHaveBeenCalledWith(
+        'prompts/test-bucket/мой промт',
+        true,
+        TEST_USER.at,
+        TEST_USER.bucket,
+      );
+    });
+
     it('returns 204 for an unfavorite request', async () => {
       service.updateInstalledPrompt.mockResolvedValue(undefined);
 

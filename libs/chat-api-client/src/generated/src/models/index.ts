@@ -3738,7 +3738,7 @@ export interface CreateProjectResponseDto {
  */
 export interface CreatePromptDto {
   /**
-   * Prompt name. Must not contain a forward slash.
+   * Prompt name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \ { } % & " ? # or control characters; not . or ..
    * @type {string}
    * @memberof CreatePromptDto
    */
@@ -3769,7 +3769,7 @@ export interface CreatePromptDto {
  */
 export interface CreatePromptFolderDto {
   /**
-   * Folder name. Must not contain a forward slash.
+   * Folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \ { } % & " ? # or control characters; not . or ..
    * @type {string}
    * @memberof CreatePromptFolderDto
    */
@@ -9009,7 +9009,7 @@ export interface RenameItemResultDto {
  */
 export interface RenamePromptFolderDto {
   /**
-   * New folder name. Must not contain a forward slash.
+   * New folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \ { } % & " ? # or control characters; not . or ..
    * @type {string}
    * @memberof RenamePromptFolderDto
    */
@@ -11284,7 +11284,7 @@ export interface UpdateProjectResponseDto {
  */
 export interface UpdatePromptDto {
   /**
-   * New display name. Must not contain a forward slash.
+   * New display name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \ { } % & " ? # or control characters; not . or ..
    * @type {string}
    * @memberof UpdatePromptDto
    */

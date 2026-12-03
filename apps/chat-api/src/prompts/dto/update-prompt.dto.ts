@@ -1,28 +1,17 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 import {
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
-import {
-  PROMPT_NAME_PATTERN,
-  PROMPT_NAME_VALIDATION_MESSAGE,
-} from '../constants/prompt-path.constants';
+  DIAL_RESOURCE_NAME_DESCRIPTION,
+  IsDialResourceName,
+} from '../../common/validators/dial-entity-name.validator';
 
 export class UpdatePromptDto {
   @ApiPropertyOptional({
-    description: 'New display name. Must not contain a forward slash.',
-    maxLength: 256,
+    description: `New display name. ${DIAL_RESOURCE_NAME_DESCRIPTION}`,
   })
   @IsOptional()
   @IsString()
-  @MinLength(1)
-  @MaxLength(256)
-  @Matches(PROMPT_NAME_PATTERN, {
-    message: PROMPT_NAME_VALIDATION_MESSAGE,
-  })
+  @IsDialResourceName()
   name?: string;
 
   @ApiPropertyOptional({ description: 'Updated description', maxLength: 2000 })

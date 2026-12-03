@@ -6,8 +6,9 @@ import {
   MinLength,
   Matches,
 } from 'class-validator';
+import { IsDialResourceId } from '../../common/validators/dial-resource-id.validator';
 import {
-  PROMPT_ID_PATTERN,
+  PROMPT_ID_PREFIX_PATTERN,
   PROMPT_ID_VALIDATION_MESSAGE,
 } from '../../prompts/constants/prompt-path.constants';
 
@@ -26,7 +27,8 @@ export class UpdateInstalledPromptDto {
   @IsString()
   @MinLength(1)
   @MaxLength(2048)
-  @Matches(PROMPT_ID_PATTERN, { message: PROMPT_ID_VALIDATION_MESSAGE })
+  @IsDialResourceId()
+  @Matches(PROMPT_ID_PREFIX_PATTERN, { message: PROMPT_ID_VALIDATION_MESSAGE })
   id!: string;
 
   @ApiProperty({

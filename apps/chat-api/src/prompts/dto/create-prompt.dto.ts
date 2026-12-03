@@ -1,30 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import {
-  IsOptional,
-  IsString,
-  Matches,
-  MaxLength,
-  MinLength,
-} from 'class-validator';
-import {
-  OPTIONAL_PROMPT_PATH_PATTERN,
-  PROMPT_NAME_PATTERN,
-  PROMPT_NAME_VALIDATION_MESSAGE,
-  PROMPT_PATH_VALIDATION_MESSAGE,
-} from '../constants/prompt-path.constants';
+  DIAL_RESOURCE_NAME_DESCRIPTION,
+  IsDialResourceName,
+} from '../../common/validators/dial-entity-name.validator';
+import { IsDialResourceId } from '../../common/validators/dial-resource-id.validator';
 
 export class CreatePromptDto {
   @ApiProperty({
-    description: 'Prompt name. Must not contain a forward slash.',
+    description: `Prompt name. ${DIAL_RESOURCE_NAME_DESCRIPTION}`,
     example: 'My Prompt',
-    maxLength: 256,
   })
   @IsString()
-  @MinLength(1)
-  @MaxLength(256)
-  @Matches(PROMPT_NAME_PATTERN, {
-    message: PROMPT_NAME_VALIDATION_MESSAGE,
-  })
+  @IsDialResourceName()
   name!: string;
 
   @ApiPropertyOptional({
@@ -49,9 +37,8 @@ export class CreatePromptDto {
     example: 'Work/AI',
   })
   @IsOptional()
+  @ValidateIf((_object, value) => value !== '')
   @IsString()
-  @Matches(OPTIONAL_PROMPT_PATH_PATTERN, {
-    message: PROMPT_PATH_VALIDATION_MESSAGE,
-  })
+  @IsDialResourceId()
   folderId?: string;
 }
