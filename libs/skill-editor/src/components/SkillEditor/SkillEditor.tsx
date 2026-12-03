@@ -12,38 +12,23 @@ import {
   TextRefinementField,
   useControlErrorAssociation,
 } from '@epam/ai-dial-chat-shared';
-import type { DialFile } from '@epam/ai-dial-react-file-manager';
-import {
-  DialFileNodeType,
-  DialFoldersTree,
-} from '@epam/ai-dial-react-file-manager';
+import { DialFoldersTree } from '@epam/ai-dial-react-file-manager';
 import {
   ButtonAppearance,
   ButtonDropdown,
   ButtonVariant,
   CaptionText,
-  DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   EditorThemes,
   ElementSize,
   ErrorMessageNotification,
   ErrorText,
   GhostButton,
-  GhostIconButton,
   Label,
   PrimaryButton,
   Spinner,
-  type DropdownItem,
 } from '@epam/ai-dial-ui-kit';
 import { LazyMarkdownEditor } from '@epam/ai-dial-ui-kit/editors';
-import {
-  IconDatabase,
-  IconFileZip,
-  IconFolderPlus,
-  IconTrashX,
-  IconUpload,
-  type TablerIcon,
-} from '@tabler/icons-react';
 /*
  * Only needed once `LazyMarkdownEditor` actually renders (below). Importing
  * it here, rather than eagerly from the host app's entry point, keeps this
@@ -52,36 +37,21 @@ import {
  */
 import '@uiw/react-markdown-preview/markdown.css';
 import '@uiw/react-md-editor/markdown-editor.css';
-import {
-  ComponentType,
-  FC,
-  Suspense,
-  lazy,
-  useCallback,
-  useId,
-  useMemo,
-  useState,
-} from 'react';
+import { ComponentType, FC, Suspense, lazy, useId, useState } from 'react';
 import { SKILL_EDITOR_CLASS } from '../../constants/public-class-names';
 import { useSkillEditorRefinement } from '../../hooks/useSkillEditorRefinement';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
 import { useSkillEditorValues } from '../../hooks/useSkillEditorValues';
+import { useSkillFileMenus } from '../../hooks/useSkillFileMenus';
 import { useSkillFileTreeItems } from '../../hooks/useSkillFileTreeItems';
 import { useSkillFileTreeState } from '../../hooks/useSkillFileTreeState';
 import { useSkillFolderCreation } from '../../hooks/useSkillFolderCreation';
 import { useSkillMetadataFields } from '../../hooks/useSkillMetadataFields';
 import { useSkillUploadDialog } from '../../hooks/useSkillUploadDialog';
-import type {
-  SkillEditorProps,
-  SkillFileTreeNode,
-} from '../../models/skill-editor-props';
-import { SkillAddSource } from '../../types/skill-add-source';
+import type { SkillEditorProps } from '../../models/skill-editor-props';
 import { SKILL_MANIFEST_PATH } from '../../types/skill-editor-defaults';
 import { SkillFileNodeKind } from '../../types/skill-file-node-kind';
-import { SkillFileUploadMode } from '../../types/skill-file-upload-mode';
 import { SkillFilesPane } from '../../types/skill-files-pane';
-import { resolveAddTarget } from '../../utils/file-tree';
-import { renderIcon } from '../../utils/icon';
 import { SkillCreateFolderDialog } from '../SkillCreateFolderDialog/SkillCreateFolderDialog';
 import { SkillFileDropOverlay } from '../SkillFileDropOverlay/SkillFileDropOverlay';
 import { SkillFilesSummary } from '../SkillFilesSummary/SkillFilesSummary';
@@ -281,150 +251,21 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     handleSelectedPathChange,
   });
 
-  const { onCreateFolder, extractArchive, pickFromFileSystem } = fileActions;
-
-  const buildAddMenuItems = useCallback(
-    (targetFolderPath: string, pane: SkillFilesPane): DropdownItem[] => {
-      const menuIcon = (Icon: TablerIcon) =>
-        renderIcon(Icon, styles.menuIcon, undefined, menuIconCssVars);
-      const items: DropdownItem[] = [];
-      if (onCreateFolder) {
-        items.push({
-          key: 'create-folder',
-          label: t.createFolderLabel ?? 'Create folder',
-          icon: menuIcon(IconFolderPlus),
-          onClick: () => handleCreateFolderClick(targetFolderPath, pane),
-        });
-      }
-      items.push({
-        key: 'upload-files',
-        label: t.uploadFilesLabel ?? 'Upload files from device',
-        icon: menuIcon(IconUpload),
-        onClick: () =>
-          openUploadDialog({
-            mode: SkillFileUploadMode.Files,
-            targetFolderPath,
-          }),
-      });
-      if (extractArchive) {
-        items.push({
-          key: 'upload-archive',
-          label: t.uploadArchiveLabel ?? 'Upload archive from device',
-          icon: menuIcon(IconFileZip),
-          onClick: () =>
-            openUploadDialog({
-              mode: SkillFileUploadMode.Archive,
-              targetFolderPath,
-            }),
-        });
-      }
-      if (pickFromFileSystem) {
-        items.push({
-          key: 'open-file-system',
-          label: t.openFileSystemLabel ?? 'Open DIAL file system',
-          icon: menuIcon(IconDatabase),
-          onClick: () => void handlePickFromFileSystem(targetFolderPath),
-        });
-      }
-      return items;
-    },
-    [
+  const { headerAddItems, getContextMenuItems, renderItemActions } =
+    useSkillFileMenus({
+      files,
+      selectedPath,
+      draftPath,
+      fileActions,
+      labels: t,
+      menuIconClassName: styles.menuIcon,
       menuIconCssVars,
-      onCreateFolder,
-      extractArchive,
-      pickFromFileSystem,
-      t.createFolderLabel,
-      t.uploadFilesLabel,
-      t.uploadArchiveLabel,
-      t.openFileSystemLabel,
+      removeIconClassName,
       handleCreateFolderClick,
       openUploadDialog,
       handlePickFromFileSystem,
-    ],
-  );
-
-  const headerAddItems = useMemo(() => {
-    const target = resolveAddTarget(
-      SkillAddSource.Header,
-      files.find((node) => node.path === selectedPath),
-    );
-    return {
-      [SkillFilesPane.Mobile]: buildAddMenuItems(target, SkillFilesPane.Mobile),
-      [SkillFilesPane.Desktop]: buildAddMenuItems(
-        target,
-        SkillFilesPane.Desktop,
-      ),
-    };
-  }, [buildAddMenuItems, files, selectedPath]);
-
-  const buildContextMenuItems = useCallback(
-    (item: DialFile, pane: SkillFilesPane): DropdownItem[] => {
-      /* A file has no menu: its only action is the inline delete button. */
-      if (
-        item.path === draftPath ||
-        item.nodeType !== DialFileNodeType.FOLDER
-      ) {
-        return [];
-      }
-      const node: SkillFileTreeNode = {
-        path: item.path,
-        name: item.name,
-        kind: SkillFileNodeKind.Folder,
-      };
-      /* A folder lists its add entries directly, so uploading into it takes
-         one click instead of an extra "Add child" submenu. There is no "Add
-         sibling": the parent folder's own menu and the header Add already
-         cover it (issue #9301). */
-      const items = buildAddMenuItems(
-        resolveAddTarget(SkillAddSource.Child, node),
-        pane,
-      );
-      items.push({
-        key: 'delete',
-        label: t.deleteLabel ?? 'Delete',
-        danger: true,
-        icon: renderIcon(IconTrashX, removeIconClassName),
-        onClick: () => handleRemoveNode(item.path),
-      });
-      return items;
-    },
-    [
-      draftPath,
-      t.deleteLabel,
-      removeIconClassName,
-      buildAddMenuItems,
       handleRemoveNode,
-    ],
-  );
-  const getContextMenuItems = useMemo(
-    () => ({
-      [SkillFilesPane.Mobile]: (item: DialFile) =>
-        buildContextMenuItems(item, SkillFilesPane.Mobile),
-      [SkillFilesPane.Desktop]: (item: DialFile) =>
-        buildContextMenuItems(item, SkillFilesPane.Desktop),
-    }),
-    [buildContextMenuItems],
-  );
-
-  const renderItemActions = useCallback(
-    (item: DialFile) => {
-      if (
-        item.nodeType === DialFileNodeType.FOLDER ||
-        item.path === SKILL_MANIFEST_PATH
-      ) {
-        return null;
-      }
-      return (
-        <GhostIconButton
-          size={ElementSize.Small}
-          icon={renderIcon(IconTrashX, removeIconClassName, DIAL_ICON_SIZE.SM)}
-          aria-label={t.deleteLabel ?? 'Delete'}
-          onClick={() => handleRemoveNode(item.path)}
-        />
-      );
-    },
-    [t.deleteLabel, removeIconClassName, handleRemoveNode],
-  );
+    });
 
   const renderFilesPane = (pane: SkillFilesPane) => (
     <div className="flex flex-col gap-2 desktop:gap-5">
