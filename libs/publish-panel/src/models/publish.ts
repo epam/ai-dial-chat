@@ -90,6 +90,12 @@ export interface PublishDerivationInput {
   /** Whether the host's check of the published path is still running. Default `false`. */
   isTargetChecking?: boolean;
   /**
+   * Whether the selected folder's access rules are still loading. Submit stays
+   * disabled meanwhile, so a publish cannot send another folder's rules, or
+   * `[]`, over the folder's own; the callout is unaffected. Default `false`.
+   */
+  isRulesLoading?: boolean;
+  /**
    * Whether resubmitting when `hasExistingPublicationInFolder` is true is
    * allowed (the host's backend overwrites the existing publication) or
    * blocked entirely (it cannot — neither catalog entities nor conversations
@@ -106,4 +112,25 @@ export interface PublishDerivedState {
   isSubmitDisabled: boolean;
   /** Whether the submit button should show its loading/spinner state. */
   isSubmitLoading: boolean;
+}
+
+/** Combining function applied across a rule's `targets`. */
+export enum PublicationRuleFunction {
+  Equal = 'EQUAL',
+  Contain = 'CONTAIN',
+  Regex = 'REGEX',
+}
+
+/**
+ * One access-restriction rule: grants access when `source`'s claim value
+ * matches any of `targets` (OR) under `function`. Rules within a publish
+ * request are combined with AND.
+ */
+export interface PublicationRule {
+  /** Claim/category name this rule matches against, e.g. `'role'`. */
+  source: string;
+  /** Combining function applied across `targets`. */
+  function: PublicationRuleFunction;
+  /** Values combined with OR; exactly one pattern when `function` is `Regex`. */
+  targets: string[];
 }

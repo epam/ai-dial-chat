@@ -2,9 +2,13 @@ import type { ResourceFoldersResponseDto } from '@epam/ai-dial-chat-api-client';
 import { OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
 import {
   SaveVersionMode,
+  toFolderPathKey,
   type FolderDestination,
   type FolderDestinationRoot,
+  type PublicationRule,
+  type PublishAccessRulesLabels,
   type PublishDependency,
+  type SaveToFolderAccessRulesProps,
   type SaveToFolderVersionProps,
   type StandaloneSaveToFolderPanelProps,
 } from '@epam/ai-dial-publish-panel';
@@ -31,6 +35,9 @@ import {
 import type { UsePublishFoldersResult } from '../usePublishFolders/usePublishFolders';
 import { useResourceFolders } from '../useResourceFolders/useResourceFolders';
 
+/* Stable defaults, so an omitted option does not hand the panel a new array every render. */
+const EMPTY_RULES: PublicationRule[] = [];
+const EMPTY_RULE_SOURCE_OPTIONS: string[] = [];
 const EMPTY_DEPENDENCIES: PublishDependency[] = [];
 
 /** Quiet time after the last keystroke before a typed version is asked about, in ms. */
@@ -48,6 +55,8 @@ export interface UseResourceSavePanelLabels {
   saveError: string;
   /** Returns the error shown under the new version input for `error` and the typed `version`. */
   getVersionError: (error: ResourceSaveVersionError, version: string) => string;
+  /** Text overrides for the access-rules section. */
+  accessRules?: PublishAccessRulesLabels;
 }
 
 /** Parameters for {@link useResourceSavePanel}. */
@@ -70,7 +79,17 @@ export interface UseResourceSavePanelParams {
   organizationFolders?: UsePublishFoldersResult;
   /** Publish operations used for an Organization destination. */
   publishClient: Pick<PublishApiClient, 'publishCatalogEntity'> &
-    Partial<Pick<PublishApiClient, 'checkPublishTarget'>>;
+    Partial<Pick<PublishApiClient, 'checkPublishTarget' | 'getPublishRules'>>;
+  /**
+   * Whether an Organization destination takes publication access rules: the
+   * folder's rules are loaded into an editor under the tree and sent with the
+   * publication request. The host decides (the chat app: while its org-units
+   * feature is off); it needs `publishClient.getPublishRules`. Defaults to
+   * `false`, which loads, shows and sends no rules.
+   */
+  areAccessRulesEnabled?: boolean;
+  /** Options offered in the access-rules editor's source picker. Defaults to `[]`. */
+  ruleSourceOptions?: string[];
   /** Whether an Organization destination takes a direct write into an org unit (the user may write there); omit while the org-unit rule does not apply, which keeps every Organization destination on the publish path. */
   canSaveDirectlyTo?: (
     folderPath: string[],
@@ -121,6 +140,7 @@ export type ResourceSavePanelStateProps = Pick<
   | 'onCreateFolder'
   | 'getDisabledReason'
   | 'version'
+  | 'accessRules'
   | 'onPendingDestinationChange'
   | 'foldersError'
   | 'onRetryFolders'
@@ -164,6 +184,8 @@ export const useResourceSavePanel = ({
   folderReferenceNote,
   iconNote,
   getTargetTakenReason,
+  areAccessRulesEnabled = false,
+  ruleSourceOptions = EMPTY_RULE_SOURCE_OPTIONS,
   labels,
   onSaved,
 }: UseResourceSavePanelParams): UseResourceSavePanelResult => {
@@ -171,7 +193,8 @@ export const useResourceSavePanel = ({
     listFolders: listPersonalFolders,
     isEnabled: isOpen,
   });
-  const { checkPublishTarget } = publishClient;
+  const { checkPublishTarget, getPublishRules } = publishClient;
+  const isRulesActive = areAccessRulesEnabled && getPublishRules != null;
   const publish = useMemo(
     () => createPublishSavedResource(publishClient),
     [publishClient],
@@ -190,6 +213,12 @@ export const useResourceSavePanel = ({
   const [submitError, setSubmitError] = useState<string>();
   const [isPendingOrganization, setIsPendingOrganization] = useState(false);
   const [takenTargetKey, setTakenTargetKey] = useState<string>();
+  const [rules, setRules] = useState<PublicationRule[]>(EMPTY_RULES);
+  const [isRulesLoading, setIsRulesLoading] = useState(false);
+  const [hasRulesLoadError, setHasRulesLoadError] = useState(false);
+  /* Folder the current rules belong to, so returning to it keeps the user's edits; also guards stale fetches. */
+  const rulesFolderKeyRef = useRef<string | undefined>(undefined);
+  const [rulesFolderKey, setRulesFolderKey] = useState<string>();
   /* Organization folders created in this session; nothing can be in them yet, so they are never asked about. */
   const createdFolderKeysRef = useRef(new Set<string>());
 
@@ -218,19 +247,63 @@ export const useResourceSavePanel = ({
     [hasFolderReference, isUnitDestination],
   );
 
+  /* Loads the access rules of one Organization folder, unless they are already the ones being edited. */
+  const loadRulesFor = useCallback(
+    (folderPath: string[]) => {
+      if (!getPublishRules) return;
+      const folderKey = toFolderPathKey(folderPath);
+      if (folderKey === rulesFolderKeyRef.current) return;
+      rulesFolderKeyRef.current = folderKey;
+      setRulesFolderKey(folderKey);
+      setRules(EMPTY_RULES);
+      setHasRulesLoadError(false);
+      setIsRulesLoading(true);
+      const loadRules = async () => {
+        try {
+          const fetched = await getPublishRules(folderPath.join('/'));
+          if (rulesFolderKeyRef.current === folderKey) setRules(fetched);
+        } catch {
+          if (rulesFolderKeyRef.current === folderKey) {
+            setHasRulesLoadError(true);
+          }
+        } finally {
+          if (rulesFolderKeyRef.current === folderKey) {
+            setIsRulesLoading(false);
+          }
+        }
+      };
+      void loadRules();
+    },
+    [getPublishRules],
+  );
+
   const setPendingDestination = useCallback(
     (pending: FolderDestination | undefined) => {
       setIsPendingOrganization(
         pending?.rootKey === SaveDestinationRoot.Organization,
       );
+      /* Rules apply only to Organization folders; browsing Personal keeps the last ones untouched. A direct write stores no rules. */
+      if (
+        !isRulesActive ||
+        pending?.rootKey !== SaveDestinationRoot.Organization ||
+        isDirectDestination(pending)
+      ) {
+        return;
+      }
+      loadRulesFor(pending.path);
     },
-    [],
+    [isDirectDestination, isRulesActive, loadRulesFor],
   );
 
   useEffect(() => {
     if (!isOpen) return;
     setIsPendingOrganization(false);
     setTakenTargetKey(undefined);
+    rulesFolderKeyRef.current = undefined;
+    setRulesFolderKey(undefined);
+    setRules(EMPTY_RULES);
+    setIsRulesLoading(false);
+    setHasRulesLoadError(false);
     createdFolderKeysRef.current.clear();
     setDestination(initialDestination);
     setVersionMode(SaveVersionMode.Keep);
@@ -404,6 +477,19 @@ export const useResourceSavePanel = ({
   const isDirectWrite = isDirectDestination(destination);
   const isOrganizationDestination =
     destination.rootKey === SaveDestinationRoot.Organization;
+  const isRulesDestination =
+    isRulesActive && isOrganizationDestination && !isDirectWrite;
+  const destinationKey = toFolderPathKey(destination.path);
+  /* The rules must be the committed folder's own: after browsing another folder and cancelling, they are read again. */
+  useEffect(() => {
+    if (isOpen && isRulesDestination) loadRulesFor(destination.path);
+    // Keyed by the folder, not its array identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, isRulesDestination, destinationKey, loadRulesFor]);
+  /* Publishing before the committed folder's rules arrive would send `rules: []` over the folder's existing ones. */
+  const isRulesPending =
+    isRulesDestination &&
+    (rulesFolderKey !== destinationKey || isRulesLoading || hasRulesLoadError);
   const iconDestinationNote =
     iconNote != null &&
     isDirectWrite &&
@@ -428,7 +514,7 @@ export const useResourceSavePanel = ({
   const { saveError } = labels;
   const submit = useCallback(async () => {
     setIsNewVersionTouched(true);
-    if (versionError || committedDisabledReason) return;
+    if (versionError || isRulesPending || committedDisabledReason) return;
     setIsSubmitting(true);
     setSubmitError(undefined);
     const choice: ResourceSaveChoice = {
@@ -439,6 +525,7 @@ export const useResourceSavePanel = ({
       versionMode,
       newVersion: trimmedNewVersion,
       isDirectWrite,
+      rules: isRulesDestination ? rules : undefined,
     };
     try {
       const result = await runResourceSave(adapter, choice, publish);
@@ -465,11 +552,14 @@ export const useResourceSavePanel = ({
     destination,
     isNewVersion,
     isDirectWrite,
+    isRulesDestination,
+    isRulesPending,
     committedDisabledReason,
     onSaved,
     publish,
     rememberPublishFolder,
     resourceId,
+    rules,
     saveError,
     trimmedNewVersion,
     versionMode,
@@ -497,9 +587,11 @@ export const useResourceSavePanel = ({
         expandedPaths: organizationFolders.expandedPaths,
         onExpandedPathsChange: organizationFolders.onExpandedPathsChange,
         loadingPaths: organizationFolders.loadingPaths,
+        hasAccessRules: isRulesActive,
       },
     ];
   }, [
+    isRulesActive,
     organizationFolders,
     organizationRoot,
     personal.expandedPaths,
@@ -554,11 +646,37 @@ export const useResourceSavePanel = ({
     ],
   );
 
+  const { accessRules: accessRulesLabels } = labels;
+  const accessRules = useMemo<SaveToFolderAccessRulesProps | undefined>(
+    () =>
+      isRulesActive
+        ? {
+            rules,
+            onRulesChange: setRules,
+            sourceOptions: ruleSourceOptions,
+            isLoading: isRulesLoading,
+            hasLoadError: hasRulesLoadError,
+            labels: accessRulesLabels,
+            isHiddenFor: isDirectDestination,
+          }
+        : undefined,
+    [
+      accessRulesLabels,
+      hasRulesLoadError,
+      isDirectDestination,
+      isRulesActive,
+      isRulesLoading,
+      ruleSourceOptions,
+      rules,
+    ],
+  );
+
   return {
     panelProps: {
       onSubmit: handleSubmit,
       isSubmitDisabled:
         (isNewVersion && Boolean(versionError)) ||
+        isRulesPending ||
         committedDisabledReason != null,
       isSubmitting,
       submitError,
@@ -568,6 +686,7 @@ export const useResourceSavePanel = ({
       onCreateFolder: handleCreateFolder,
       getDisabledReason: getDestinationDisabledReason,
       version,
+      accessRules,
       onPendingDestinationChange: setPendingDestination,
       foldersError: personal.hasError ? labels.foldersLoadError : undefined,
       onRetryFolders: personal.retry,

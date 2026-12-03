@@ -12,6 +12,9 @@ import {
   ToolsetAuthenticationType,
 } from '../types/toolset-auth';
 
+/** Stable empty list for the `ruleSourceOptions` default. */
+export const EMPTY_RULE_SOURCE_OPTIONS: string[] = [];
+
 /** One published folder needs no choice; several require the user to pick one. */
 export const resolveUnpublishFolder = (
   folders: PublishedFolder[],

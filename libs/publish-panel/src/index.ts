@@ -1,6 +1,7 @@
 // Models
-export { PublishCalloutKind } from './models/publish';
+export { PublishCalloutKind, PublicationRuleFunction } from './models/publish';
 export type {
+  PublicationRule,
   PublishDerivationInput,
   PublishDerivedState,
   PublishFolderNode,
@@ -58,6 +59,24 @@ export type {
   VersionHistoryStyles,
 } from './models/version-history';
 
+export { PublishAccessRuleEditor } from './components/PublishAccessRuleEditor/PublishAccessRuleEditor';
+export type {
+  PublishAccessRuleEditorColors,
+  PublishAccessRuleEditorLabels,
+  PublishAccessRuleEditorProps,
+  PublishAccessRuleEditorStyles,
+} from './models/publish-access-rule-editor';
+
+export { PublishAccessRules } from './components/PublishAccessRules/PublishAccessRules';
+export type {
+  PublishAccessRulesLabels,
+  PublishAccessRulesProps,
+} from './components/PublishAccessRules/PublishAccessRules';
+export type {
+  PublishAccessRulesColors,
+  PublishAccessRulesStyles,
+} from './models/publish-access-rules-styles';
+
 export { PublishDependenciesList } from './components/PublishDependenciesList/PublishDependenciesList';
 
 export { PublishHistoryList } from './components/PublishHistoryList/PublishHistoryList';
@@ -106,6 +125,7 @@ export type {
 export { SaveVersionMode } from './types/save-to-folder';
 export { StandaloneSaveToFolderPanel } from './components/SaveToFolderPanel/StandaloneSaveToFolderPanel';
 export type {
+  SaveToFolderAccessRulesProps,
   SaveToFolderPanelColors,
   SaveToFolderPanelLabels,
   SaveToFolderPanelStyles,

@@ -16,6 +16,7 @@ import { UserConfigStatus } from '../../types/user-config-status';
 import AppConfigProvider, {
   useAppConfig,
   useFeatureFlag,
+  usePublishAccessRulesEnabled,
 } from '../AppConfigContext';
 
 vi.mock('../../server-api/app-config.api');
@@ -529,6 +530,58 @@ describe('AppConfigContext', () => {
     });
   });
 
+  describe('usePublishAccessRulesEnabled', () => {
+    it('is true once ready with org units off', async () => {
+      mockGetClientConfig.mockResolvedValue(READY_RESPONSE);
+      const { result } = renderHook(() => usePublishAccessRulesEnabled(), {
+        wrapper,
+      });
+
+      await waitFor(() => expect(result.current).toBe(true));
+    });
+
+    it('is false once ready with org units on', async () => {
+      mockGetClientConfig.mockResolvedValue({
+        ...READY_RESPONSE,
+        features: { orgUnitsEnabled: true },
+      } as unknown as ClientConfigResponseDto);
+      const { result } = renderHook(() => usePublishAccessRulesEnabled(), {
+        wrapper,
+      });
+
+      await waitFor(() =>
+        expect(vi.mocked(appConfigApi.getClientConfig)).toHaveBeenCalledOnce(),
+      );
+      await waitFor(() => expect(result.current).toBe(false));
+    });
+
+    it('is false while loading', () => {
+      mockGetClientConfig.mockReturnValue(new Promise(() => undefined));
+      const { result } = renderHook(() => usePublishAccessRulesEnabled(), {
+        wrapper,
+      });
+
+      expect(result.current).toBe(false);
+    });
+
+    it('is false after the config failed to load', async () => {
+      mockGetClientConfig.mockRejectedValue(new Error('network error'));
+      const { result } = renderHook(
+        () => ({
+          isEnabled: usePublishAccessRulesEnabled(),
+          sources: useAppConfig().config.publicationFilterSources,
+        }),
+        { wrapper },
+      );
+
+      await waitFor(() =>
+        expect(vi.mocked(appConfigApi.getClientConfig)).toHaveBeenCalledOnce(),
+      );
+      expect(result.current.isEnabled).toBe(false);
+      expect(result.current.sources).toEqual(['title', 'role', 'dial_roles']);
+    });
+  });
+
   describe('useAppConfig outside provider', () => {
     it('throws when used outside AppConfigProvider', () => {
       expect(() => renderHook(() => useAppConfig())).toThrow(
@@ -603,15 +656,50 @@ describe('AppConfigContext', () => {
     });
   });
 
-  it('exposes no publication filter sources, since publish access rules are gone', async () => {
-    mockGetClientConfig.mockResolvedValue(READY_RESPONSE);
-    const { result } = renderHook(() => useAppConfig(), { wrapper });
-    await waitFor(() =>
-      expect(result.current.status).toBe(UserConfigStatus.Ready),
-    );
-    expect(result.current.config).not.toHaveProperty(
-      'publicationFilterSources',
-    );
+  describe('publicationFilterSources', () => {
+    it('defaults to the legacy-matching list before the config loads', () => {
+      mockGetClientConfig.mockReturnValue(new Promise(() => undefined));
+      const { result } = renderHook(() => useAppConfig(), { wrapper });
+      expect(result.current.config.publicationFilterSources).toEqual([
+        'title',
+        'role',
+        'dial_roles',
+      ]);
+    });
+
+    it('surfaces an operator-configured list from a successful API call', async () => {
+      mockGetClientConfig.mockResolvedValue({
+        ...READY_RESPONSE,
+        config: {
+          ...(READY_RESPONSE as unknown as { config: object }).config,
+          publicationFilterSources: ['roles', 'department'],
+        },
+      } as unknown as ClientConfigResponseDto);
+
+      const { result } = renderHook(() => useAppConfig(), { wrapper });
+      await waitFor(() =>
+        expect(result.current.status).toBe(UserConfigStatus.Ready),
+      );
+      expect(result.current.config.publicationFilterSources).toEqual([
+        'roles',
+        'department',
+      ]);
+    });
+
+    it('remains at the default when the API call fails', async () => {
+      mockGetClientConfig.mockRejectedValue(new Error('network error'));
+      const { result } = renderHook(() => useAppConfig(), { wrapper });
+
+      await waitFor(() =>
+        expect(result.current.status).toBe(UserConfigStatus.Error),
+      );
+
+      expect(result.current.config.publicationFilterSources).toEqual([
+        'title',
+        'role',
+        'dial_roles',
+      ]);
+    });
   });
 
   describe('additionalContentLocales', () => {

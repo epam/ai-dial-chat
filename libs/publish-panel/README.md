@@ -45,7 +45,7 @@ optional.
 
 ### PublishPanel
 
-Scrollable body of the Publish flow, in two views like the save panel. The main view (`PublishPanelView.Main`) shows the entity summary row, a destination field — one full-width button that calls `onChangeFolderClick`, showing the committed path as one truncating name, or `noFolderSelectedLabel` beside a folder icon, with `changeFolderLabel` / `chooseFolderLabel` as its accessible description — then the callouts, author and credentials. The field is disabled while submitting, and its background turns to `styles.colors.destinationInvalidBackground` while the no-access callout shows. The folder view (`PublishPanelView.ChangeFolder`) shows only the folder search and tree, bound to `pendingFolderPath`. The host owns the view switch, header and footer; `usePublishFolderView` holds that state. Switching views moves focus into the folder view and back to the destination field. It does not render publish history; use `PublishHistoryList` directly to show history in a custom layout.
+Scrollable body of the Publish flow, in two views like the save panel. The main view (`PublishPanelView.Main`) shows the entity summary row, a destination field — one full-width button that calls `onChangeFolderClick`, showing the committed path as one truncating name, or `noFolderSelectedLabel` beside a folder icon, with `changeFolderLabel` / `chooseFolderLabel` as its accessible description — then the callouts, author, credentials and, when the host supplies `onRulesChange`, the access rules. The field is disabled while submitting, and its background turns to `styles.colors.destinationInvalidBackground` while the no-access callout shows. The folder view (`PublishPanelView.ChangeFolder`) shows only the folder search and tree, bound to `pendingFolderPath`. The host owns the view switch, header and footer; `usePublishFolderView` holds that state. Switching views moves focus into the folder view and back to the destination field. It does not render publish history; use `PublishHistoryList` directly to show history in a custom layout.
 
 ```tsx
 import {
@@ -73,8 +73,22 @@ const folderView = usePublishFolderView({
   isSubmitting={false}
   author={author}
   onAuthorChange={setAuthor}
+  rules={rules}
+  onRulesChange={setRules}
+  ruleSourceOptions={['title', 'roles', 'dial_roles']}
 />;
 ```
+
+The access-rules section ("Allow access if all match") renders only when the
+host passes `onRulesChange`; it is loaded lazily, so a host that offers no rules
+never downloads the editor. `rules`, `ruleSourceOptions`, `isRulesLoading` and
+`hasRulesLoadError` come from `usePublishFlow`; text overrides go in
+`labels.accessRulesLabels` and style overrides in `styles.accessRules`. While
+`isRulesLoading` is `true`, `derivePublishState` (and so the panel's Publish)
+stays disabled, so a publish cannot send another folder's rules, or `[]`, over
+the selected folder's own; the callout does not change. The
+library never decides whether rules apply: the chat app passes them only while
+its org-units feature is off. For a direct write the section is not rendered.
 
 `author` is the publication's display author, rendered as a text field after
 the destination row. It is a controlled value: pass `usePublishFlow`'s `author`/`setAuthor` straight through. An
@@ -178,7 +192,7 @@ replaces the default title-only row and is ignored once `resource.type` is set.
 
 Standalone end-edge slide-in shell for the Publish flow: backdrop, header with Close, the `PublishPanel` body, and a pinned `PublishFooter`. It drives the drill-in itself through `usePublishFolderView`: pressing the destination field opens the folder view titled `labels.changeFolderTitle` with a Back button, the footer turns into Cancel and Select, and only Select calls `onSelectedFolderPathChange`. The shell is the UI kit's `SideDrawer`, so focus is kept inside while it is open and Escape or a backdrop press closes it; `returnFocusRef` still decides where focus lands afterwards, and `colors` themes the backdrop, panel, divider, scrollbar and title.
 
-While open it behaves as a modal dialog: it takes focus on mount, cycles Tab and Shift+Tab within itself, closes on Escape, and returns focus to `returnFocusRef` on close. Tab is left alone while focus sits outside the panel, so the folder-row menus it renders through portals stay keyboard-operable. While closed it is `inert`, so nothing inside it is reachable.
+While open it behaves as a modal dialog: it takes focus on mount, cycles Tab and Shift+Tab within itself, closes on Escape, and returns focus to `returnFocusRef` on close. Tab is left alone while focus sits outside the panel, so the folder-row menus and the rule source picker it renders through portals stay keyboard-operable. It forwards `rules`, `onRulesChange`, `ruleSourceOptions`, `isRulesLoading` and `hasRulesLoadError` to `PublishPanel` unchanged, and keeps Publish disabled while `isRulesLoading` is `true`. While closed it is `inert`, so nothing inside it is reachable.
 
 ```tsx
 import { StandalonePublishPanel } from '@epam/ai-dial-publish-panel';
@@ -197,6 +211,35 @@ import { StandalonePublishPanel } from '@epam/ai-dial-publish-panel';
   onAuthorChange={setAuthor}
   onClose={handleClose}
   onSubmit={handleSubmit}
+/>;
+```
+
+### PublishAccessRules
+
+Access-rules section of the Publish flow: one removable chip per rule, an "Add rule" trigger opening `PublishAccessRuleEditor`, and a "Clear all" control shown only when rules exist. Pass `folderName` so the section states which destination folder the rules apply to; leave it `undefined` while no folder is selected and the section prompts the user to pick one instead, warning when rules already exist without a destination. `PublishPanel` and `StandaloneSaveToFolderPanel` render it for you; use it directly only in a custom layout.
+
+```tsx
+import { PublishAccessRules } from '@epam/ai-dial-publish-panel';
+
+<PublishAccessRules
+  rules={rules}
+  onRulesChange={setRules}
+  sourceOptions={['title', 'roles', 'dial_roles']}
+  folderName={selectedFolderName}
+/>;
+```
+
+### PublishAccessRuleEditor
+
+The single-rule editor `PublishAccessRules` opens: a source picker (searchable above eight options, matches drawn with `Highlight`), a function picker (`PublicationRuleFunction.Equal`, `Contain`, `Regex`) and a tag input for targets, or one pattern input for `Regex`. It validates on Save and reports the new rule through `onSave`.
+
+```tsx
+import { PublishAccessRuleEditor } from '@epam/ai-dial-publish-panel';
+
+<PublishAccessRuleEditor
+  sourceOptions={['title', 'roles']}
+  onSave={(rule) => setRules([...rules, rule])}
+  onCancel={closeEditor}
 />;
 ```
 
@@ -225,7 +268,7 @@ The destination folder tree, with search, lazy expansion and inline folder creat
 The "save to a folder, optionally as a new version" flow. `StandaloneSaveToFolderPanel` adapts the file manager's `FolderDestinationPanel` (`@epam/ai-dial-react-file-manager`), an end-edge side panel, to this flow: it supplies the summary, the version choice, the dependency notes and the history, and the package supplies the drawer, the destination row, the folder search and tree, and the Cancel / Save / Select footer. It has two views:
 
 - **Main** — when `getDisabledReason` returns a reason for the committed destination, that reason is shown as an error under the destination (the host also disables Save); the entity summary (the entity header when `resource.type` is set, the title otherwise), the committed destination as a folder name with the file manager's folder icon (`FolderName`, the path joined with `/`) and a small **Change** action, an optional version choice, and a Cancel / Save footer.
-- **Change folder** — a back button, folder search and the multi-root folder tree, with a Cancel / Select footer. A destination picked here is pending until Select commits it through `onDestinationChange`; Back and Cancel discard it.
+- **Change folder** — a back button, folder search and the multi-root folder tree, with a Cancel / Select footer. A destination picked here is pending until Select commits it through `onDestinationChange`; Back and Cancel discard it. While a folder of a root with `hasAccessRules` is pending and `accessRules` (`SaveToFolderAccessRulesProps`) is passed, `PublishAccessRules` renders below the tree for that folder; `onPendingDestinationChange` tells the host which folder is pending — including the reset to `destination` on entering and leaving the view — so it can load that folder's existing rules. `accessRules.isHiddenFor(destination)` hides the section for a destination that takes no rules (a direct write into an org unit); omit `accessRules` and no section renders.
 
 The version section renders only when `version` (`SaveToFolderVersionProps`) is passed: a `RadioGroup` of "Keep version {version}" and "Save as new version", the latter revealing a required version input whose error the host supplies as `newVersionError`. Pass no `version` for an unversioned resource. `submitError` is announced through an assertive `LiveRegion`; `foldersError` shows above the tree with a Retry action when `onRetryFolders` is given. Every control is disabled while `isSubmitting`.
 
@@ -407,7 +450,7 @@ Folder options use the typography class `optionClassName` (default `'dial-small-
 
 ### usePublishFlow
 
-Manages all state for the Publish flow: folder selection, optimistic local folder creation with rollback, existing-publication detection, the display author, and submit handling.
+Manages all state for the Publish flow: folder selection, optimistic local folder creation with rollback, existing-publication detection, access rules, the display author, and submit handling.
 
 ```tsx
 import { usePublishFlow } from '@epam/ai-dial-publish-panel';
@@ -417,7 +460,8 @@ const publishFlow = usePublishFlow({
   history,
   folderItems,
   defaultAuthor: currentUserDisplayName,
-  onPublish: async (item, folderPath, author, publishCredentials) => {
+  onFetchExistingRules: (folderPath) => fetchFolderRules(folderPath),
+  onPublish: async (item, folderPath, author, publishCredentials, rules) => {
     /* ... */
   },
   onPublishSuccess: (item, folderPath, isDirectWrite) => {
@@ -441,10 +485,19 @@ The hook also owns `publishCredentials` (a `boolean`) and
 `setPublishCredentials`, forwarded to `onPublish` as its fourth argument. It
 starts `false`, `reset()` restores it to `false`, and it is never pre-filled
 from history or the selected folder — a folder whose previous publication
-carried shared credentials still opens with the option cleared. A host
-callback declaring only the first three parameters stays assignable. Earlier releases passed access rules as the third argument and
-rendered an access-rules section; both were removed, so a host callback that
-still declares a `rules` parameter must drop it.
+carried shared credentials still opens with the option cleared.
+
+Access rules are on only when the host passes `onFetchExistingRules`. The hook
+then owns `rules`, `setRules`, `isRulesLoading` and `hasRulesLoadError`:
+selecting a different folder empties `rules` at once and then replaces them
+with that folder's existing rules (a late answer for an earlier folder is
+ignored), clearing the selection or `reset()` empties them, and `handleSubmit`
+passes them to `onPublish` as its fifth argument. It passes `undefined` instead
+without `onFetchExistingRules`, while the selected folder's lookup is still
+running, and after a failed lookup the user did not edit, so the host sends no
+rules and the folder keeps the rules it has. After a failed lookup an edit
+starts from `[]`, never from the previous folder's rules. A host callback declaring only the first three
+or four parameters stays assignable.
 
 `onCheckTargetExists(item, folderPath)` is an optional callback resolving to
 `true` when another resource already holds the published path of `item` in
@@ -486,14 +539,14 @@ instead of filing a request. `usePublishFlow` returns `isDirectWrite`: `true`
 when a folder is selected, both options are supplied and the predicate holds for
 it. While it is `true`, `handleSubmit` calls `onPublishDirectly` instead of
 `onPublish`, with the same `onPublishSuccess`, `onPublishError`,
-`isTargetTakenError` and `hasSubmitError` handling, and sends no author or
+`isTargetTakenError` and `hasSubmitError` handling, and sends no rules, author or
 credentials. For a direct folder the hook also reports `hasExistingPublicationInFolder` as `false` (a direct write leaves no
 history), and clears the credentials choice on entering it. A host that supplies
 neither option sees no change. The library learns nothing about endpoints, rights
 data or namespaces: both arrive from the host.
 
 Pass the flow's `isDirectWrite` to `PublishPanel`. For `true` the panel renders
-no author field or credentials checkbox, drops the
+no access-rules section, author field or credentials checkbox, drops the
 admin-approval callout and shows `labels.directWriteNote` (a plain line, nothing
 when the host supplies none) in the credentials checkbox's place.
 `directUnavailableNote` is a finished host sentence for when a request is filed although
@@ -555,9 +608,26 @@ const {
 
 `None`, `Info`, `ReplaceWarning`, `TargetTaken`, `NoAccess` and `SubmitError`: the callout `derivePublishState` picks for the panel. `TargetTaken` means another resource already holds the published path in the selected folder.
 
+### PublicationRuleFunction
+
+`Equal` (`'EQUAL'`), `Contain` (`'CONTAIN'`) and `Regex` (`'REGEX'`): how a `PublicationRule` compares its `source` claim with its `targets`, which are combined with OR; separate rules are combined with AND.
+
+```ts
+import {
+  PublicationRuleFunction,
+  type PublicationRule,
+} from '@epam/ai-dial-publish-panel';
+
+const rule: PublicationRule = {
+  source: 'role',
+  function: PublicationRuleFunction.Contain,
+  targets: ['engineering'],
+};
+```
+
 ### PublishPanelView
 
-`Main` (summary, destination row, author and credentials) and `ChangeFolder` (folder search and tree).
+`Main` (summary, destination row, author, credentials and access rules) and `ChangeFolder` (folder search and tree).
 
 ## Utilities
 

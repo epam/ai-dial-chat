@@ -3,6 +3,24 @@ import { describe, expect, it, vi } from 'vitest';
 import { createPublishApiClient } from '../create-publish-api';
 
 describe('createPublishApiClient', () => {
+  it("reads a folder's access rules through the generated operation", async () => {
+    const getPublishRules = vi.fn().mockResolvedValue({
+      rules: [{ source: 'role', function: 'CONTAIN', targets: ['eng'] }],
+    });
+    const client = createPublishApiClient({
+      getPublishRules,
+    } as unknown as PublishApi);
+
+    const rules = await client.getPublishRules('Organization/Data Science');
+
+    expect(getPublishRules).toHaveBeenCalledWith({
+      folderPath: 'Organization/Data Science',
+    });
+    expect(rules).toEqual([
+      { source: 'role', function: 'CONTAIN', targets: ['eng'] },
+    ]);
+  });
+
   it('reads the publish dependencies of a catalog entity through the generated operation', async () => {
     const result = {
       dependencies: [

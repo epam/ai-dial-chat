@@ -1,7 +1,9 @@
 import { OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
 import {
+  PublicationRuleFunction,
   PublishDependencyType,
   SaveVersionMode,
+  type PublicationRule,
 } from '@epam/ai-dial-publish-panel';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -1242,5 +1244,199 @@ describe('useResourceSavePanel — folder reference', () => {
     await chooseUnit(result, 1);
 
     expect(result.current.panelProps.destinationNote).toBeUndefined();
+  });
+});
+
+describe('useResourceSavePanel — access rules', () => {
+  const RULE: PublicationRule = {
+    source: 'roles',
+    function: PublicationRuleFunction.Equal,
+    targets: ['dev'],
+  };
+  const UNIT = {
+    rootKey: SaveDestinationRoot.Organization,
+    path: ['Acme', 'Teams'],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const renderWithRules = (
+    getPublishRules = vi.fn().mockResolvedValue([RULE]),
+    overrides: Partial<UseResourceSavePanelParams> = {},
+  ) => {
+    const publishCatalogEntity = vi.fn().mockResolvedValue({});
+    const utils = renderPanel({
+      areAccessRulesEnabled: true,
+      ruleSourceOptions: ['roles'],
+      publishClient: { publishCatalogEntity, getPublishRules },
+      ...overrides,
+    });
+    return { ...utils, publishCatalogEntity, getPublishRules };
+  };
+
+  it('offers no rules, reads none and sends none while rules are disabled', async () => {
+    const getPublishRules = vi.fn().mockResolvedValue([RULE]);
+    const publishCatalogEntity = vi.fn().mockResolvedValue({});
+    const { result } = renderPanel({
+      publishClient: { publishCatalogEntity, getPublishRules },
+    });
+
+    const organization = result.current.panelProps.roots.find(
+      (root) => root.key === SaveDestinationRoot.Organization,
+    );
+    expect(organization?.hasAccessRules).toBe(false);
+    expect(result.current.panelProps.accessRules).toBeUndefined();
+
+    act(() => result.current.panelProps.onPendingDestinationChange?.(EPAM));
+    act(() => result.current.panelProps.onDestinationChange(EPAM));
+    await act(() => result.current.submit());
+
+    expect(getPublishRules).not.toHaveBeenCalled();
+    const [, , body] = publishCatalogEntity.mock.calls[0];
+    expect(body).not.toHaveProperty('rules');
+  });
+
+  it('marks the Organization root as taking rules', () => {
+    const { result } = renderWithRules();
+
+    const organization = result.current.panelProps.roots.find(
+      (root) => root.key === SaveDestinationRoot.Organization,
+    );
+    expect(organization?.hasAccessRules).toBe(true);
+    expect(result.current.panelProps.accessRules?.sourceOptions).toEqual([
+      'roles',
+    ]);
+  });
+
+  it('loads the pending Organization folder rules once and publishes the edited ones', async () => {
+    const edited = { ...RULE, targets: ['qa'] };
+    const { result, getPublishRules, publishCatalogEntity } = renderWithRules();
+
+    act(() => result.current.panelProps.onPendingDestinationChange?.(EPAM));
+    await waitFor(() =>
+      expect(result.current.panelProps.accessRules?.rules).toEqual([RULE]),
+    );
+    expect(getPublishRules).toHaveBeenCalledWith('EPAM');
+
+    act(() => result.current.panelProps.accessRules?.onRulesChange([edited]));
+    act(() =>
+      result.current.panelProps.onPendingDestinationChange?.({
+        rootKey: SaveDestinationRoot.Personal,
+        path: [],
+      }),
+    );
+    act(() => result.current.panelProps.onPendingDestinationChange?.(EPAM));
+    expect(getPublishRules).toHaveBeenCalledOnce();
+    expect(result.current.panelProps.accessRules?.rules).toEqual([edited]);
+
+    act(() => result.current.panelProps.onDestinationChange(EPAM));
+    await act(() => result.current.submit());
+
+    expect(publishCatalogEntity).toHaveBeenCalledWith(
+      'application',
+      ID,
+      expect.objectContaining({
+        rules: [{ source: 'roles', function: 'EQUAL', targets: ['qa'] }],
+      }),
+    );
+  });
+
+  it('reads the committed folder again after another folder was browsed', async () => {
+    const getPublishRules = vi.fn().mockResolvedValue([RULE]);
+    const { result } = renderWithRules(getPublishRules);
+
+    act(() => result.current.panelProps.onPendingDestinationChange?.(EPAM));
+    act(() => result.current.panelProps.onDestinationChange(EPAM));
+    await waitFor(() =>
+      expect(result.current.panelProps.isSubmitDisabled).toBe(false),
+    );
+    act(() =>
+      result.current.panelProps.onPendingDestinationChange?.({
+        rootKey: SaveDestinationRoot.Organization,
+        path: ['Other'],
+      }),
+    );
+    /* The user cancels the folder view: the committed destination stays EPAM. */
+    act(() => result.current.panelProps.onPendingDestinationChange?.(EPAM));
+
+    await waitFor(() =>
+      expect(getPublishRules).toHaveBeenLastCalledWith('EPAM'),
+    );
+    expect(getPublishRules).toHaveBeenCalledTimes(3);
+  });
+
+  it('flags a failed rules fetch', async () => {
+    const { result } = renderWithRules(
+      vi.fn().mockRejectedValue(new Error('boom')),
+    );
+
+    act(() => result.current.panelProps.onPendingDestinationChange?.(EPAM));
+
+    await waitFor(() =>
+      expect(result.current.panelProps.accessRules?.hasLoadError).toBe(true),
+    );
+    expect(result.current.panelProps.accessRules?.isLoading).toBe(false);
+  });
+
+  it('blocks Save on an Organization folder while its rules load or after they fail', async () => {
+    let rejectRules: (error: Error) => void = () => undefined;
+    const adapter = makeAdapter();
+    const { result, publishCatalogEntity } = renderWithRules(
+      vi.fn(
+        () =>
+          new Promise<PublicationRule[]>((_resolve, reject) => {
+            rejectRules = reject;
+          }),
+      ),
+      { adapter },
+    );
+
+    act(() => result.current.panelProps.onPendingDestinationChange?.(EPAM));
+    act(() => result.current.panelProps.onDestinationChange(EPAM));
+    expect(result.current.panelProps.isSubmitDisabled).toBe(true);
+
+    act(() => rejectRules(new Error('boom')));
+    await waitFor(() =>
+      expect(result.current.panelProps.accessRules?.hasLoadError).toBe(true),
+    );
+    expect(result.current.panelProps.isSubmitDisabled).toBe(true);
+
+    await act(() => result.current.submit());
+    expect(adapter.saveInPlace).not.toHaveBeenCalled();
+    expect(publishCatalogEntity).not.toHaveBeenCalled();
+  });
+
+  it('keeps Save enabled on a Personal folder when the last Organization rules failed', async () => {
+    const { result } = renderWithRules(
+      vi.fn().mockRejectedValue(new Error('boom')),
+    );
+
+    act(() => result.current.panelProps.onPendingDestinationChange?.(EPAM));
+    await waitFor(() =>
+      expect(result.current.panelProps.accessRules?.hasLoadError).toBe(true),
+    );
+    act(() => result.current.panelProps.onDestinationChange(PERSONAL));
+
+    expect(result.current.panelProps.isSubmitDisabled).toBe(false);
+  });
+
+  it('hides the rules and reads none for a direct destination', () => {
+    const { result, getPublishRules } = renderWithRules(undefined, {
+      adapter: makeAdapter({
+        saveIntoOrgUnit: vi.fn().mockResolvedValue({ id: 'x' }),
+      }),
+      canSaveDirectlyTo: (path) => path[0] === 'Acme',
+    });
+    const isHiddenFor = result.current.panelProps.accessRules?.isHiddenFor;
+
+    act(() => result.current.panelProps.onPendingDestinationChange?.(UNIT));
+    act(() => result.current.panelProps.onDestinationChange(UNIT));
+
+    expect(isHiddenFor?.(UNIT)).toBe(true);
+    expect(isHiddenFor?.(EPAM)).toBe(false);
+    expect(getPublishRules).not.toHaveBeenCalled();
+    expect(result.current.panelProps.isSubmitDisabled).toBe(false);
   });
 });

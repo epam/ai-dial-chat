@@ -37,6 +37,7 @@ import { UnpublishCatalogEntityDto } from './dto/unpublish-catalog-entity.dto';
 import { UnpublishResultDto } from './dto/unpublish-result.dto';
 import { VersionStatusEntryDto } from './dto/version-status-entry.dto';
 import { OrgUnitCopyService } from './org-unit-copy.service';
+import { PublishRulesGate } from './publish-rules.gate';
 import { PublishService } from './publish.service';
 import { VersionStatusesService } from './version-statuses.service';
 
@@ -48,6 +49,7 @@ export class PublishController {
     private readonly publishService: PublishService,
     private readonly orgUnitCopyService: OrgUnitCopyService,
     private readonly versionStatusesService: VersionStatusesService,
+    private readonly publishRulesGate: PublishRulesGate,
   ) {}
 
   @Post(':entityType/:entityId/publish')
@@ -80,7 +82,7 @@ export class PublishController {
   @ApiResponse({
     status: 400,
     description:
-      'Validation error — invalid entityType, entityId, folderPath, version or author, or an undeclared field',
+      'Validation error — invalid entityType, entityId, folderPath, version, author or rules, or an undeclared field',
   })
   @ApiResponse({
     status: 401,
@@ -88,7 +90,8 @@ export class PublishController {
   })
   @ApiResponse({
     status: 403,
-    description: 'Caller lacks write access to the target folder',
+    description:
+      'Caller lacks write access to the target folder, or sent `rules` while the `features.orgUnitsEnabled` flag is on',
   })
   @ApiResponse({
     status: 409,
@@ -105,7 +108,7 @@ export class PublishController {
     description:
       'The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502)',
   })
-  publish(
+  async publish(
     @Req() req: Request,
     @Param() { entityType, entityId }: CatalogEntityParamsDto,
     @Body()
@@ -114,9 +117,12 @@ export class PublishController {
       version,
       author,
       publishCredentials,
+      rules,
     }: PublishCatalogEntityDto,
   ): Promise<PublishResultDto> {
-    const { at, bucket, claims, sub } = req.user as SessionUser;
+    const user = req.user as SessionUser;
+    await this.publishRulesGate.assertRulesAllowed(user, rules);
+    const { at, bucket, claims, sub } = user;
     return this.publishService.publish({
       accessToken: at,
       bucket,
@@ -127,6 +133,7 @@ export class PublishController {
       version,
       author: resolveDisplayAuthor(author, claims),
       publishCredentials,
+      rules,
     });
   }
 

@@ -5,6 +5,7 @@ import { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { PUBLISH_PANEL_CLASS } from '../../../constants/public-class-names';
 import {
+  PublicationRuleFunction,
   PublishFolderNode,
   PublishResourceSummary,
 } from '../../../models/publish';
@@ -206,6 +207,87 @@ describe('PublishPanel', () => {
       );
       expect(caption.id).toBeTruthy();
       expect(checkbox.getAttribute('aria-describedby')).toContain(caption.id);
+    });
+  });
+
+  describe('access rules', () => {
+    const renderWithRules = (
+      props?: Partial<ComponentProps<typeof PublishPanel>>,
+    ) =>
+      renderPanel({
+        rules: [],
+        onRulesChange: vi.fn(),
+        ruleSourceOptions: ['title', 'role', 'dial_roles'],
+        ...props,
+      });
+
+    it('omits the section and its add-rule trigger when onRulesChange is not supplied', () => {
+      renderPanel({ selectedFolderPath: ['Shared', 'Data Science'] });
+
+      expect(screen.queryByText('Allow access if all match')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add rule' })).toBeNull();
+    });
+
+    it('renders the section inside the folder block', async () => {
+      renderWithRules({ selectedFolderPath: ['Shared', 'Data Science'] });
+
+      expect(await screen.findByText('Allow access if all match')).toBeTruthy();
+    });
+
+    it('scopes the hint to the selected folder', async () => {
+      renderWithRules({ selectedFolderPath: ['Shared', 'Data Science'] });
+
+      expect(
+        await screen.findByText(/These rules apply to "Data Science"/),
+      ).toBeTruthy();
+    });
+
+    it('uses the root folder label in the hint when the root is selected', async () => {
+      renderWithRules({ selectedFolderPath: [] });
+
+      expect(
+        await screen.findByText(/These rules apply to "Organization"/),
+      ).toBeTruthy();
+    });
+
+    it('prompts for a destination folder in the hint when none is selected', async () => {
+      renderWithRules();
+
+      expect(
+        await screen.findByText(/pick a folder above to set its rules/),
+      ).toBeTruthy();
+    });
+
+    it('renders existing rules as chips and forwards removals via onRulesChange', async () => {
+      const onRulesChange = vi.fn();
+      renderWithRules({
+        selectedFolderPath: ['Shared'],
+        rules: [
+          {
+            source: 'role',
+            function: PublicationRuleFunction.Contain,
+            targets: ['engineering'],
+          },
+        ],
+        onRulesChange,
+      });
+
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: 'Remove rule for role: engineering',
+        }),
+      );
+
+      expect(onRulesChange).toHaveBeenCalledWith([]);
+    });
+
+    it('renders no section for a direct write', () => {
+      renderWithRules({
+        selectedFolderPath: ['Shared'],
+        isDirectWrite: true,
+      });
+
+      expect(screen.queryByText('Allow access if all match')).toBeNull();
     });
   });
 
