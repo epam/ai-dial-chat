@@ -78,18 +78,54 @@ Chat needs its own Core API key, separate from `DIAL_API_KEY` and
 
 ## 3. Upload the schema and publish
 
-Upload the schema version you publish against (see
-[Verifying an upload](managed-config-schema.md#verifying-an-upload)): `1.2.0`
-adds the welcome text, the File Manager tabs, the usage values and the
-usage-limits control to `1.1.0`, which manages the tour, the announcements and
-the celebrations; `1.0.0` manages only the tour, and this build accepts all
-three. Upload it as a user
-with a role in `schemaManagerRoles`. Studio's UI has no upload screen, and an
-API key is refused with 403, so call the instance route with the user's token:
+### Get the schema file
+
+Each schema version is a file in this repository:
+`apps/chat-api/managed-config-schema/ai-dial-chat-<version>.json`, next to an
+`index.json`. Take it at the Chat release tag of the build you deploy (from
+`development` only for an environment that runs the latest `development`
+image): open
+`https://github.com/epam/ai-dial-chat/tree/<tag>/apps/chat-api/managed-config-schema`
+(for example the tag `1.4.0-rc.9`), open the file, and save it with
+**Download raw file**.
+
+In the same tag's `index.json`, `supported` lists the versions that build
+reads, and `current` is the newest. Upload `current` unless you publish
+against an older supported version; the reader rejects a revision whose
+version its build does not pin (`reason unsupported_schema`). The file is the
+upload body as it is (`appId`, `schemaVersion`, `schema`).
+
+| Version | Adds                                                                                   |
+| ------- | -------------------------------------------------------------------------------------- |
+| `1.0.0` | The onboarding tour                                                                    |
+| `1.1.0` | The announcements and the celebrations                                                 |
+| `1.2.0` | The welcome text, the File Manager tabs, the usage values and the usage-limits control |
+| `1.3.0` | Eight tour targets in the project view and the scheduled task form                     |
+
+Each version includes everything before it. The keys behind each step are in
+[managed-config-schema.md](managed-config-schema.md#rollout).
+
+### Upload it in Studio
+
+Sign in as a user with a role in `schemaManagerRoles`:
+
+1. Open the instance in Studio (standalone, or on the instance's Parameters
+   tab in DIAL Admin) and select **Schemas**. Without a schema-manager role
+   the list has no upload button.
+2. Select **Upload a schema version**, then choose the file or drop it.
+   Pasting its JSON works too.
+3. Select **Validate**, then **Upload**. A stored version cannot be replaced.
+4. On the version's page, compare **Hash** with that version's
+   `schemaSha256` in the tag's `index.json`. A difference means the file is
+   not the released one
+   ([Verifying an upload](managed-config-schema.md#verifying-an-upload)).
+
+To upload by script instead: an API key is refused with 403, so call the
+instance route with the user's token:
 
 ```sh
 BODY=$(jq --arg op "$(uuidgen | tr A-Z a-z)" '. + {operationId: $op}' \
-  apps/chat-api/managed-config-schema/ai-dial-chat-1.2.0.json)
+  ai-dial-chat-1.3.0.json)
 ROUTE="$DIAL_CORE_URL/v1/deployments/ai-dial-chat/route/v1"
 curl -sS -X POST "$ROUTE/schema-validations" -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d "$BODY"   # {"valid":true,"errors":[]}
@@ -97,7 +133,9 @@ curl -sS -X POST "$ROUTE/schemas" -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d "$BODY"   # sha256 = schemaSha256 in index.json
 ```
 
-Then publish in Studio (standalone, or on the instance's Parameters tab in
+### Publish
+
+Publish in Studio (standalone, or on the instance's Parameters tab in
 DIAL Admin): fill in the **Edit** form, or import an export file from another
 environment; select **Validate**, then **Review and publish**, enter a reason,
 and **Publish**. The **Configuration** tab shows the new revision. What each
