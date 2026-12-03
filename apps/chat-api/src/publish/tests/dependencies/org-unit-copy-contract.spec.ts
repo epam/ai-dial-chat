@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv from 'ajv';
 import { describe, expect, it, vi } from 'vitest';
-import type { ApplicationsService } from '../../../applications/applications.service';
+import type { ApplicationResourceService } from '../../../applications/application-resource.service';
 import type { DialClientService } from '../../../dial/dial-client.service';
 import type { OrgUnitsService } from '../../../org-units/org-units.service';
 import type { ToolsetsListingService } from '../../../toolsets/listing/toolsets-listing.service';
@@ -71,7 +71,7 @@ describe('Org-unit copy contract fixtures', () => {
           .fn()
           .mockResolvedValue({ bucket: BUCKET, path: 'Helper__1.0.0' }),
         invalidateAfterWrite: vi.fn().mockResolvedValue(undefined),
-      } as unknown as ApplicationsService,
+      } as unknown as ApplicationResourceService,
       {} as unknown as ToolsetsListingService,
       {
         /* The target of the dependency follows the name the executor hands the plan, as the real plan derives it. */
