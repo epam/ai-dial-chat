@@ -12,6 +12,7 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { StringUtils } from '../../common/utils/string-utils';
 import {
   DeploymentType,
   normalizeDeploymentTypesInput,
@@ -80,6 +81,36 @@ export class AuthEnv {
   @IsNotEmpty()
   @IsUrl({ require_tld: false })
   AUTH_CALLBACK_BASE_URL!: string;
+
+  /*
+   * Other public base URLs the same deployment is reached on, such as a
+   * Microsoft Entra application proxy external URL. Login, logout, the CSRF
+   * origin check and toolset sign-in follow whichever of these, or
+   * AUTH_CALLBACK_BASE_URL, the browser is on; each needs its own redirect
+   * URI registered with the IdP.
+   */
+  @IsOptional()
+  @Transform(({ value }) => {
+    if (value == null || value === '') return undefined;
+    return String(value)
+      .split(',')
+      .map((s: string) => StringUtils.stripTrailingSlashes(s.trim()))
+      .filter((s: string) => s.length > 0);
+  })
+  @IsUrl(
+    {
+      require_tld: false,
+      require_protocol: true,
+      protocols: ['http', 'https'],
+    },
+    { each: true },
+  )
+  @Matches(/^[^?#]*$/, {
+    each: true,
+    message:
+      'AUTH_ADDITIONAL_CALLBACK_BASE_URLS entries must not carry a query or fragment',
+  })
+  AUTH_ADDITIONAL_CALLBACK_BASE_URLS?: string[];
 
   @IsOptional()
   @IsUrl({ require_tld: false })

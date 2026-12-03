@@ -224,3 +224,30 @@ The system SHALL read an app-wide environment variable, `CORS_ORIGIN`, used as t
 - **WHEN** the application boots with `CORS_ORIGIN` set to any valid value
 - **THEN** `app.enableCors(...)`, `AuthController`'s origin checks, and `CsrfGuard` all observe that same value, with no separate raw-`process.env` read producing a different effective origin
 
+### Requirement: Additional public callback base URLs
+
+The system SHALL read an optional app-wide environment variable, `AUTH_ADDITIONAL_CALLBACK_BASE_URLS`, as a comma-separated list of URLs (trimmed, trailing slashes stripped, each validated at boot as an `http`/`https` URL without a query or fragment) naming other public URLs on which browsers reach the same deployment, such as a Microsoft Entra application proxy external URL. When it is unset or empty, behaviour SHALL be unchanged. When it is set:
+
+- `GET /api/v1/auth/login/:providerId` SHALL accept a `callbackUrl` on any of these origins, SHALL build the IdP `redirect_uri` on the listed URL whose origin matches the validated `callbackUrl` (on `AUTH_CALLBACK_BASE_URL` for any other origin), and SHALL record that `redirect_uri` in the transaction cookie.
+- `GET /api/v1/auth/callback/:providerId` SHALL exchange the code with the recorded `redirect_uri` even when the current configuration no longer lists its URL, and SHALL use the `AUTH_CALLBACK_BASE_URL` redirect URI for a transaction cookie that recorded none.
+- `POST /api/v1/auth/logout` SHALL accept these origins, and when the request comes from one of them SHALL move a post-logout redirect equal to, or under, `AUTH_CALLBACK_BASE_URL` onto that URL; a post-logout redirect elsewhere SHALL be sent as configured.
+- `CsrfGuard` SHALL accept these origins next to `CORS_ORIGIN`.
+- The offline-credentials sign-in SHALL accept a `redirectUri` on these origins.
+
+The system SHALL NOT derive the public URL from the `Host` or `X-Forwarded-Host` request headers.
+
+#### Scenario: Login through an application proxy URL
+
+- **WHEN** `AUTH_CALLBACK_BASE_URL=https://chat.internal.example.com` and `AUTH_ADDITIONAL_CALLBACK_BASE_URLS=https://chat-proxy.example.net` are set, and the browser starts login with `callbackUrl=https://chat-proxy.example.net/conversation`
+- **THEN** the IdP receives `redirect_uri=https://chat-proxy.example.net/api/v1/auth/callback/{providerId}`, and the callback exchanges the code with that same `redirect_uri`
+
+#### Scenario: Unlisted origin is still rejected
+
+- **WHEN** `AUTH_ADDITIONAL_CALLBACK_BASE_URLS` is not set and the browser starts login with `callbackUrl=https://chat-proxy.example.net/conversation`
+- **THEN** the login answers `400 Invalid callbackUrl`
+
+#### Scenario: Logout through an application proxy URL
+
+- **WHEN** the same two URLs are configured, `AUTH_POST_LOGOUT_REDIRECT_URI` is not set, and the browser logs out with `Origin: https://chat-proxy.example.net`
+- **THEN** the IdP end-session request carries `post_logout_redirect_uri=https://chat-proxy.example.net`
+

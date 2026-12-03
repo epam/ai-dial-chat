@@ -7657,7 +7657,7 @@ export interface OfflineCredentialsSigninBodyDto {
    */
   code: string;
   /**
-   * OAuth redirect URI used for the code exchange. Must resolve to the configured AUTH_CALLBACK_BASE_URL origin and one of the app's own callback paths.
+   * OAuth redirect URI used for the code exchange. Must resolve to the configured AUTH_CALLBACK_BASE_URL or AUTH_ADDITIONAL_CALLBACK_BASE_URLS origin and one of the app's own callback paths.
    * @type {string}
    * @memberof OfflineCredentialsSigninBodyDto
    */
