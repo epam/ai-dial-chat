@@ -698,7 +698,7 @@ const searchInputRef = useRef<HTMLInputElement>(null);
 
 #### Loading
 
-While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then reveals the results; fast responses never flash a skeleton. On the first load, before any item has arrived, the toolbar and tabs show no counts and an invisible tab row holds the tab-row height. `isFavoritesLoading` independently applies the same timing to the Favorites strip; its heading is hidden together with the placeholders during the delay. Empty states are deferred until the placeholder is gone.
+While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then reveals the results; fast responses never flash a skeleton. On the first load, while the results placeholder is up, the toolbar and tabs show no counts, even for a partial response, and an invisible tab row holds the tab-row height while fewer than two tabs are known. `isFavoritesLoading` independently applies the same timing to the Favorites strip; its heading is hidden together with the placeholders during the delay. Empty states are deferred until the placeholder is gone.
 
 An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading…'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the four-column full-width layout.
 

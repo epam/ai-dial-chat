@@ -2349,6 +2349,14 @@ describe('Catalog loading layout', () => {
     expect(screen.getByRole('tablist', { hidden: true })).toBeTruthy();
   });
 
+  it('shows no item count and holds the tab row height for a partial first response', () => {
+    render(<Catalog items={loadingItems} favorites={[]} isLoading />);
+
+    expect(screen.getByText('totalCount:undefined')).toBeTruthy();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByRole('tablist', { hidden: true })).toBeTruthy();
+  });
+
   it('shows the item count and the real tab row once the first load ends', () => {
     const mixed = [
       makeItem('1', 'Claude'),
@@ -2462,6 +2470,25 @@ describe('Catalog loading layout', () => {
     rerender(<Catalog items={[favorite]} favorites={[favorite]} />);
     act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
 
+    expect(screen.getByText('favoritesEnter:false')).toBeTruthy();
+  });
+
+  it('keeps the favorites slot mounted when favorites load inside the delay', () => {
+    const favorite = makeItem('f1', 'Fav One');
+    const { rerender } = render(
+      <Catalog items={[favorite]} favorites={[]} isFavoritesLoading />,
+    );
+    /* The slot wrapper has no role or name; its node identity is what proves
+       it never unmounted between the placeholder and the strip. */
+    // eslint-disable-next-line testing-library/no-node-access
+    const section = screen.getByText('Your favorites').closest('section');
+    // eslint-disable-next-line testing-library/no-node-access
+    const slot = section?.parentElement;
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
+    rerender(<Catalog items={[favorite]} favorites={[favorite]} />);
+
+    expect(slot?.isConnected).toBe(true);
+    expect(slot?.textContent).toContain('fav-Fav One');
     expect(screen.getByText('favoritesEnter:false')).toBeTruthy();
   });
 

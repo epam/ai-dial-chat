@@ -642,9 +642,15 @@ export const Catalog: FC<CatalogProps> = ({
     isListView: viewMode === CatalogViewMode.Cards,
   });
   /* A read-only catalog cannot favorite anything, so the strip has no way to
-   * gain or lose entries and is dropped rather than shown frozen. */
+   * gain or lose entries and is dropped rather than shown frozen. Favorites
+   * that arrive inside the skeleton delay keep the slot mounted in the render
+   * before the effect sets `isFavoritesRendered`, so the strip never drops
+   * to zero height in between. */
   const isFavoritesVisible =
-    (isFavoritesRendered || favoritesLoading.showPlaceholder) && !isReadonly;
+    (isFavoritesRendered ||
+      favorites.length > 0 ||
+      favoritesLoading.showPlaceholder) &&
+    !isReadonly;
 
   /* A search or a topic filter narrowed the tab to nothing, so the empty
    * state explains how to widen it; otherwise the tab itself is empty. */
@@ -754,9 +760,10 @@ export const Catalog: FC<CatalogProps> = ({
       ? { ...createButtonProps, ...tabCreateButton }
       : undefined;
 
-  /* Nothing is known yet: counts would read `0` and the tab row would be inserted on reveal. */
-  const isInitialBrowseLoad =
-    browseLoading.showPlaceholder && filteredItems.length === 0;
+  /* Nothing is settled while the results placeholder is up: a partial first
+     response would show partial counts, and the tab row would be inserted on
+     reveal. */
+  const isInitialBrowseLoad = browseLoading.showPlaceholder;
 
   const toolbarProps: ToolbarProps = {
     totalCount: isInitialBrowseLoad ? undefined : folderFiltered.length,

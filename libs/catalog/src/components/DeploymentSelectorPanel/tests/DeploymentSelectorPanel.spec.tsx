@@ -17,12 +17,17 @@ import {
 } from 'vitest';
 import type { CatalogItem } from '../../../models/catalog-item';
 import { DeploymentSelectorLayout } from '../../../types/deployment-selector-layout';
+import { scrollChildIntoContainerView } from '../../../utils/scroll-window';
 import { DeploymentSelectorPanel } from '../DeploymentSelectorPanel';
 
 const breakpoint = vi.hoisted(() => ({ isPhone: false }));
 vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-chat-shared')>()),
   useIsPhone: () => breakpoint.isPhone,
+}));
+vi.mock('../../../utils/scroll-window', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../utils/scroll-window')>()),
+  scrollChildIntoContainerView: vi.fn(),
 }));
 
 const makeItem = (id: string, type: CatalogEntityType): CatalogItem => ({
@@ -764,5 +769,39 @@ describe('DeploymentSelectorPanel — loading', () => {
 
     expect(screen.getByText('model-1')).toBeTruthy();
     expect(screen.queryByText('Loading…')).toBeNull();
+  });
+
+  it('scrolls the selected row into view once the rows replace the skeleton', () => {
+    vi.mocked(scrollChildIntoContainerView).mockClear();
+    const favorites = [
+      makeItem('model-1', CatalogEntityType.Model),
+      makeItem('model-2', CatalogEntityType.Model),
+    ];
+    const options = {
+      favorites,
+      selectedId: 'model-2',
+      layout: DeploymentSelectorLayout.Flat,
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <DeploymentSelectorPanel {...options} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<DeploymentSelectorPanel {...options} />);
+
+    expect(scrollChildIntoContainerView).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+    const selectedRow = screen
+      .getByRole('menuitemradio', { name: /model-2/ })
+      // eslint-disable-next-line testing-library/no-node-access -- the scroll target is the row's `li`, which has role="none"
+      .closest('li');
+    expect(scrollChildIntoContainerView).toHaveBeenCalledOnce();
+    expect(scrollChildIntoContainerView).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      selectedRow,
+    );
   });
 });

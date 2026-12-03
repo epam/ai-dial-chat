@@ -32,13 +32,18 @@ While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/component
 
 ### Requirement: The first load does not announce an empty catalog
 
-While the results placeholder is mounted and `Catalog` has no items yet, it SHALL pass no `totalCount` to the toolbar and no per-tab counts, so the chrome never reads `0` before the data arrives. Because the tabs are derived from the items, `Catalog` SHALL hold the tab-row height with an invisible, inert, `aria-hidden` single-tab `Tabs` row during that first load, so the skeleton does not shift down when the real tab row appears.
+While the results placeholder is mounted, `Catalog` SHALL pass no `totalCount` to the toolbar and no per-tab counts, even when part of the first response (for example prompts before deployments) has already arrived, so the chrome never reads `0` or a partial count before the data settles. Because the tabs are derived from the items, `Catalog` SHALL hold the tab-row height with an invisible, inert, `aria-hidden` single-tab `Tabs` row whenever fewer than two tabs are derived during that load, so the skeleton does not shift down when the real tab row appears.
 
 #### Scenario: Counts and the tab row on the first load
 
 - **WHEN** `Catalog` renders with `isLoading` and no items
 - **THEN** no item count is shown, no tab list is exposed to assistive technology, and an invisible tab row holds its height
 - **AND** once the results are revealed, the count and the real tab row are shown in its place
+
+#### Scenario: A partial first response shows no counts
+
+- **WHEN** `Catalog` renders with `isLoading` and items of a single tab type
+- **THEN** no item count is shown, and the invisible tab row holds its height until the results are revealed
 
 ### Requirement: Favorites load behind their own skeleton
 
@@ -60,6 +65,11 @@ While the results placeholder is mounted and `Catalog` has no items yet, it SHAL
 - **THEN** the section keeps its natural height instead of collapsing to zero and expanding again
 - **AND** its heading does not fade out and re-enter
 - **AND** the toolbar and results do not make an intermediate zero-height jump
+
+#### Scenario: Favorites that load inside the delay keep the slot
+
+- **WHEN** `isFavoritesLoading` becomes `false` with favorites before the skeleton delay expires
+- **THEN** the Favorites slot stays mounted in every render until the strip replaces the invisible placeholder
 
 `FavoritesProps.isEnterAnimationEnabled` SHALL default to `true` for standalone consumers and be sampled on mount. `Catalog` SHALL set it to `false` only for the mount that takes over from the favorites placeholder; a strip that mounts later, when the user stars a first favorite, SHALL keep its entrance, matching its exit collapse. This disables only the section's height and entrance animation; card-reordering and exit behavior remain unchanged.
 

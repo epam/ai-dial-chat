@@ -230,7 +230,7 @@ export interface CatalogProps {
    * height of the host's cards. Default: 248, the built-in card's height.
    */
   cardHeight?: number;
-  /** Whether catalog data is loading; a timed skeleton replaces the browse results while the page chrome stays rendered. Default: false. */
+  /** Whether catalog data is loading; a timed skeleton replaces the browse results, the result and tab counts are hidden, and the tab-row height is held while the page chrome stays rendered. Pass it for the first load only. Default: false. */
   isLoading?: boolean;
   /** Whether the favorites are loading; a timed skeleton strip stands in for the Favorites section. Default: false. */
   isFavoritesLoading?: boolean;
