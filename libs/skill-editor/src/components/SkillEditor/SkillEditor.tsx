@@ -13,8 +13,6 @@ import {
   mergeClasses,
   useAvailableHeightCap,
   TextRefinementField,
-  useTextRefinement,
-  type TextRefinementCallback,
   useControlErrorAssociation,
 } from '@epam/ai-dial-chat-shared';
 import type { DialFile } from '@epam/ai-dial-react-file-manager';
@@ -66,11 +64,11 @@ import {
   useCallback,
   useId,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { SKILL_EDITOR_CLASS } from '../../constants/public-class-names';
 import { useDraftFolder } from '../../hooks/useDraftFolder';
+import { useSkillEditorRefinement } from '../../hooks/useSkillEditorRefinement';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
 import { useSkillEditorValues } from '../../hooks/useSkillEditorValues';
 import { useSkillFileDropZone } from '../../hooks/useSkillFileDropZone';
@@ -192,65 +190,30 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     instructionsErrorId,
     Boolean(errors?.instructions),
   );
-  const refinementLock = useRef<AbortSignal | undefined>(undefined);
   const instructionsCapRef = useAvailableHeightCap<HTMLDivElement>({
     bottomGap: INSTRUCTIONS_EDITOR_BOTTOM_GAP,
     minHeight: INSTRUCTIONS_EDITOR_MIN_HEIGHT,
   });
-  const guardRefinement = (
-    callback?: TextRefinementCallback,
-  ): TextRefinementCallback | undefined =>
-    callback
-      ? async (value, signal) => {
-          if (refinementLock.current && !refinementLock.current.aborted)
-            throw new DOMException('Busy', 'AbortError');
-          refinementLock.current = signal;
-          try {
-            return await callback(value, signal);
-          } finally {
-            if (refinementLock.current === signal)
-              refinementLock.current = undefined;
-          }
-        }
-      : undefined;
-  const descriptionRefinement = useTextRefinement({
-    value: values.description,
-    onChange: (description) => updateValues({ description }),
-    onRefine: guardRefinement(onRefineDescription),
-    disabled: isSubmitting || isLoading || hasLoadError,
-    resetKey: initialValues,
+  const {
+    descriptionRefinement,
+    instructionsRefinement,
+    isRefining,
+    handleCancel,
+    handleBack,
+    handleSubmit,
+  } = useSkillEditorRefinement({
+    values,
+    updateValues,
+    initialValues,
+    onRefineDescription,
+    onRefineInstructions,
+    isSubmitting,
+    isLoading,
+    hasLoadError,
+    onSubmit,
+    onCancel,
+    onBack,
   });
-  const instructionsRefinement = useTextRefinement({
-    value: values.instructions,
-    onChange: (instructions) => updateValues({ instructions }),
-    onRefine: guardRefinement(onRefineInstructions),
-    disabled: isSubmitting || isLoading || hasLoadError,
-    resetKey: initialValues,
-  });
-  const isRefining =
-    descriptionRefinement.isPending || instructionsRefinement.isPending;
-  const resetRefinement = () => {
-    descriptionRefinement.reset();
-    instructionsRefinement.reset();
-  };
-  const handleCancel = () => {
-    resetRefinement();
-    onCancel();
-  };
-  const handleBack = () => {
-    resetRefinement();
-    onBack();
-  };
-  const handleSubmit = () => {
-    if (
-      isSubmitting ||
-      isLoading ||
-      hasLoadError ||
-      (refinementLock.current && !refinementLock.current.aborted)
-    )
-      return;
-    onSubmit(values);
-  };
 
   const [internalSelectedPath, setInternalSelectedPath] =
     useState(SKILL_MANIFEST_PATH);
