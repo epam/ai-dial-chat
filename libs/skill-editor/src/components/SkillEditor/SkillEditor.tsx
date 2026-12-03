@@ -1,10 +1,7 @@
 import {
-  DEFAULT_METADATA_FORM_LABELS,
   EntityEditor,
   MetadataField,
   MetadataForm,
-  type DeploymentCreationFormValues,
-  type MetadataFormLabels,
 } from '@epam/ai-dial-builder-form';
 import {
   MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME,
@@ -58,7 +55,6 @@ import '@uiw/react-md-editor/markdown-editor.css';
 import {
   ComponentType,
   FC,
-  ReactNode,
   Suspense,
   lazy,
   useCallback,
@@ -72,6 +68,7 @@ import { useSkillEditorRefinement } from '../../hooks/useSkillEditorRefinement';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
 import { useSkillEditorValues } from '../../hooks/useSkillEditorValues';
 import { useSkillFileDropZone } from '../../hooks/useSkillFileDropZone';
+import { useSkillMetadataFields } from '../../hooks/useSkillMetadataFields';
 import type {
   SkillEditorProps,
   SkillFileSourceEntry,
@@ -650,72 +647,23 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     </div>
   );
 
-  /* MetadataForm edits the shared deployment shape; the skill keeps only Name and Description. */
-  const metadataValues = useMemo<DeploymentCreationFormValues>(
-    () => ({
-      name: values.name,
-      description: values.description,
-      iconUrl: '',
-      version: '',
-      topics: [],
-      otherLocales: [],
-    }),
-    [values.name, values.description],
-  );
-  const metadataErrors = useMemo(
-    () => ({ name: errors?.name, description: errors?.description }),
-    [errors?.name, errors?.description],
-  );
-  const metadataLabels = useMemo<MetadataFormLabels>(
-    () => ({
-      form: {
-        ...DEFAULT_METADATA_FORM_LABELS,
-        name: {
-          label: t.nameLabel ?? 'Name',
-          placeholder: t.namePlaceholder ?? 'good-morning-breakfast',
-        },
-        description: {
-          label: t.descriptionLabel ?? 'Description',
-          placeholder:
-            t.descriptionPlaceholder ??
-            'What this skill does and when to use it',
-        },
-        // The SKILL.md heading above the fields already names them.
-        ariaLabel: undefined,
-      },
-    }),
-    [
-      t.nameLabel,
-      t.namePlaceholder,
-      t.descriptionLabel,
-      t.descriptionPlaceholder,
-    ],
-  );
-  const handleMetadataChange = (
-    patch: Partial<DeploymentCreationFormValues>,
-  ) => {
-    if (patch.name !== undefined) updateValues({ name: patch.name });
-    if (patch.description !== undefined) {
-      descriptionRefinement.reset();
-      updateValues({ description: patch.description });
-    }
-  };
-  const renderRefinableDescription = onRefineDescription
-    ? (textarea: ReactNode, fieldId: string) => (
-        <TextRefinementField
-          isEnabled
-          fieldId={fieldId}
-          required
-          label={t.descriptionLabel ?? 'Description'}
-          labels={t}
-          refinement={descriptionRefinement}
-          disabled={isRefining || isSubmitting}
-          {...refinementStyles}
-        >
-          {textarea}
-        </TextRefinementField>
-      )
-    : undefined;
+  const {
+    metadataValues,
+    metadataErrors,
+    metadataLabels,
+    handleMetadataChange,
+    renderRefinableDescription,
+  } = useSkillMetadataFields({
+    values,
+    errors,
+    labels: t,
+    updateValues,
+    descriptionRefinement,
+    onRefineDescription,
+    isRefining,
+    isSubmitting,
+    refinementStyles,
+  });
 
   const editorProps = {
     title,
