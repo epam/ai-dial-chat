@@ -33,8 +33,13 @@ const getOtelLogger = () => logs.getLogger('chat-api', packageJson.version);
  * `diag.setLogger(new NestOtelLogger(...))`), which would otherwise create a feedback loop.
  */
 export class NestOtelLogger extends ConsoleLogger {
+  /*
+   * `structuredParams: false` keeps the NestJS 11 console format: a plain object passed after the
+   * message is printed as its own entry instead of being merged into the message line (the v12
+   * default). The OTel record is built from the message alone either way.
+   */
   constructor(logLevels: LogLevel[]) {
-    super({ logLevels });
+    super({ logLevels, structuredParams: false });
   }
 
   private emitLogRecord(

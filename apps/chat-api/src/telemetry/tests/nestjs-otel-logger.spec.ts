@@ -161,4 +161,23 @@ describe('NestOtelLogger', () => {
     const [record] = logExporter.getFinishedLogRecords();
     expect(record.attributes['logger.name']).toBe('ThemeService');
   });
+
+  it('prints a plain object after the message as a separate console entry', () => {
+    const writes: string[] = [];
+    vi.spyOn(process.stdout, 'write').mockImplementation((chunk) => {
+      writes.push(String(chunk));
+      return true;
+    });
+    vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    const logger = new NestOtelLogger(['log', 'error', 'warn']);
+
+    logger.warn('upstream request failed', {
+      upstreamStatus: 502,
+    } as unknown as string);
+
+    expect(writes).toHaveLength(2);
+    expect(writes[0]).toContain('upstream request failed');
+    expect(writes[0]).not.toContain('upstreamStatus');
+    expect(writes[1]).toContain('upstreamStatus');
+  });
 });

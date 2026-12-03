@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { validate } from '../validation';
 
 const baseConfig: Record<string, unknown> = {
@@ -812,4 +817,74 @@ describe('validate', () => {
       ).toThrow(/GENERATION_PREPARATION_TIMEOUT_MS/);
     });
   });
+});
+
+describe('validate through ConfigModule.forRoot', () => {
+  const REQUIRED_KEYS = [
+    'DIAL_CORE_URL',
+    'AUTH_SESSION_SECRET',
+    'AUTH_CALLBACK_BASE_URL',
+  ];
+  let directory: string;
+  let processEnvBefore: NodeJS.ProcessEnv;
+
+  const writeEnvFile = (config: Record<string, unknown>): string => {
+    const envFile = join(directory, '.env');
+    writeFileSync(
+      envFile,
+      Object.entries(config)
+        .map(([name, value]) => `${name}=${String(value)}`)
+        .join('\n'),
+    );
+    return envFile;
+  };
+
+  const compileWith = (envFile: string) =>
+    Test.createTestingModule({
+      imports: [ConfigModule.forRoot({ envFilePath: [envFile], validate })],
+    }).compile();
+
+  beforeEach(() => {
+    directory = mkdtempSync(join(tmpdir(), 'chat-api-config-module-'));
+    /* ConfigModule copies validated values into process.env; restore it. */
+    processEnvBefore = { ...process.env };
+    /* The shell must not supply the variables these tests leave out. */
+    for (const key of REQUIRED_KEYS) {
+      vi.stubEnv(key, undefined);
+    }
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    for (const name of Object.keys(process.env)) {
+      if (!(name in processEnvBefore)) {
+        delete process.env[name];
+      }
+    }
+    Object.assign(process.env, processEnvBefore);
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  it('compiles the module when every required variable is present', async () => {
+    const moduleRef = await compileWith(writeEnvFile(baseConfig));
+
+    expect(moduleRef.get(ConfigService).get('DIAL_CORE_URL')).toBe(
+      baseConfig['DIAL_CORE_URL'],
+    );
+    await moduleRef.close();
+  });
+
+  it.each(REQUIRED_KEYS)(
+    'fails module compilation when the required %s is missing',
+    async (key) => {
+      const config = { ...baseConfig };
+      delete config[key];
+
+      await expect(compileWith(writeEnvFile(config))).rejects.toThrow(
+        /Environment validation failed/,
+      );
+    },
+  );
 });
