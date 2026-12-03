@@ -95,9 +95,10 @@ Depends on slice 7.
 
 Depends on slices 6–8.
 
-- [ ] 9.1 Create `apps/chat/src/hooks/application-editor/useApplicationSubmit.ts` with `proceedWithSave`, `handleSubmit`, `isConfirmOpen`, `handleConfirm` and `handleConfirmClose`, verbatim. Params: `definition`, `metadata` (`attemptSubmit`), `setup`, `setSetupErrors`, `isSavePanelFlow`, `isCreationBlocked`, `openSavePanel`, `persist`, `t`. Call it after `useApplicationSavePanel`.
-- [ ] 9.2 Add `apps/chat/src/hooks/application-editor/tests/useApplicationSubmit.spec.ts`: a failed `attemptSubmit` stops; Setup errors are set and stop; a valid submit clears Setup errors; `needsConfirmation` opens the popup and confirm proceeds; close does not proceed; the panel flow opens the panel unless creation is blocked; otherwise `persist` runs.
+- [x] 9.1 Create `apps/chat/src/hooks/application-editor/useApplicationSubmit.ts` with `proceedWithSave`, `handleSubmit`, `isConfirmOpen`, `handleConfirm` and `handleConfirmClose`, verbatim. Params: `definition`, `metadata` (`attemptSubmit`), `setup`, `setSetupErrors`, `isSavePanelFlow`, `isCreationBlocked`, `openSavePanel`, `persist`, `t`. Call it after `useApplicationSavePanel`.
+- [x] 9.2 Add `apps/chat/src/hooks/application-editor/tests/useApplicationSubmit.spec.ts`: a failed `attemptSubmit` stops; Setup errors are set and stop; a valid submit clears Setup errors; `needsConfirmation` opens the popup and confirm proceeds; close does not proceed; the panel flow opens the panel unless creation is blocked; otherwise `persist` runs.
 - Verification: `VITEST src/hooks/application-editor/tests/useApplicationSubmit.spec.ts GUARD_SPECS`, `TSC`, `LINT`. Commit `chore(chat): extract useApplicationSubmit from ApplicationFormEditor`.
+- Result: hook spec 7; `GUARD_SPECS` 109, unedited; `TSC` and `LINT` clean. Moved verbatim; `isConfirmOpen` is declared first in the hook. The component's `SetupErrors` alias is dropped and the hook imports the one `useApplicationSetupState` exports. Component 457 lines, hook 98.
 
 ## 10. Close
 

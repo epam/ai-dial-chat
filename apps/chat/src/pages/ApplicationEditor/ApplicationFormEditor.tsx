@@ -38,6 +38,7 @@ import { useApplicationPersist } from '../../hooks/application-editor/useApplica
 import { useApplicationPreview } from '../../hooks/application-editor/useApplicationPreview';
 import { useApplicationSavePanel } from '../../hooks/application-editor/useApplicationSavePanel';
 import { useApplicationSetupState } from '../../hooks/application-editor/useApplicationSetupState';
+import { useApplicationSubmit } from '../../hooks/application-editor/useApplicationSubmit';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
@@ -45,7 +46,6 @@ import { useOperationNotification } from '../../hooks/useOperationNotification';
 import type {
   ApplicationEditorContext,
   ApplicationEditorFormDefinition,
-  ApplicationSetupErrors,
   ApplicationSetupHandle,
   ApplicationSetupValues,
 } from '../../models/application-editor';
@@ -69,8 +69,6 @@ interface Props {
   /** What creating a new application is checked against, re-read right before each create. */
   creationCheck: CatalogCreationCheck;
 }
-
-type SetupErrors = ApplicationSetupErrors<Record<string, unknown>>;
 
 /* Matches the fixed Metadata column width the editor had before it became resizable. */
 const DEFAULT_METADATA_COLUMN_WIDTH = 400;
@@ -142,7 +140,6 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   });
 
   const [isSaving, setIsSaving] = useState(false);
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const setupRef = useRef<ApplicationSetupHandle>(null);
 
   const { avatarPicker, avatarPickerLabels } = useApplicationAvatarPicker();
@@ -249,39 +246,18 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     t,
   });
 
-  const proceedWithSave = useCallback(() => {
-    if (isSavePanelFlow) {
-      if (isCreationBlocked()) return;
-      openSavePanel();
-      return;
-    }
-    void persist();
-  }, [isCreationBlocked, isSavePanelFlow, openSavePanel, persist]);
-
-  const { attemptSubmit } = metadata;
-  const handleSubmit = useCallback(() => {
-    if (!attemptSubmit()) return;
-
-    const errors = definition.validateSetup(setup, t) as SetupErrors;
-    if (Object.values(errors).some(Boolean)) {
-      setSetupErrors(errors);
-      return;
-    }
-    setSetupErrors({});
-
-    if (definition.needsConfirmation?.(setup)) {
-      setIsConfirmOpen(true);
-      return;
-    }
-    proceedWithSave();
-  }, [attemptSubmit, definition, proceedWithSave, setSetupErrors, setup, t]);
-
-  const handleConfirm = useCallback(() => {
-    setIsConfirmOpen(false);
-    proceedWithSave();
-  }, [proceedWithSave]);
-
-  const handleConfirmClose = useCallback(() => setIsConfirmOpen(false), []);
+  const { handleSubmit, isConfirmOpen, handleConfirm, handleConfirmClose } =
+    useApplicationSubmit({
+      definition,
+      metadata,
+      setup,
+      setSetupErrors,
+      isSavePanelFlow,
+      isCreationBlocked,
+      openSavePanel,
+      persist,
+      t,
+    });
 
   const {
     isPreviewing,
