@@ -21,6 +21,8 @@ const invalidNames: Array<[string, string]> = [
   ['a percent sign', '50%'],
   ['an ampersand', 'a&b'],
   ['a colon', 'a:b'],
+  ['a question mark', 'Why?'],
+  ['a hash', 'C# tips'],
   ['a control character', 'a\nb'],
   ['a bidi-override character', 'a‮b'],
   ['a dot', '.'],

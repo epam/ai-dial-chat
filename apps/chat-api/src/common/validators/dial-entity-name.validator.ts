@@ -78,14 +78,7 @@ const FORBIDDEN_CHAR_TEST_RE = new RegExp(
 );
 const CONTROL_CHAR_RE = /\p{Cc}/u;
 
-/**
- * Returns `true` when `value` can be used verbatim as the name of a new DIAL
- * resource segment: non-empty, no surrounding whitespace, at most
- * `DIAL_ENTITY_NAME_MAX_BYTES` UTF-8 bytes, no forbidden or control
- * character (so no `/`), and not `.` or `..`. Names Core reserves for
- * complex resources are allowed; see {@link isValidDialEntityName}.
- */
-export const isValidDialResourceName = (value: unknown): value is string => {
+const isValidNameSegment = (value: unknown): value is string => {
   if (typeof value !== 'string' || value.length === 0) return false;
   if (value.trim() !== value) return false;
   if (Buffer.byteLength(value, 'utf8') > DIAL_ENTITY_NAME_MAX_BYTES) {
@@ -97,14 +90,35 @@ export const isValidDialResourceName = (value: unknown): value is string => {
   return !DOT_SEGMENTS.has(value);
 };
 
+/*
+ * A resource name becomes part of a raw, unencoded resource id
+ * (`prompts/{bucket}/{path}`), and `isDialResourceId` rejects a literal `?` or
+ * `#` there because they would start a query or fragment. A name with either
+ * would be created and then could not be read, updated, moved or deleted.
+ */
+const ID_RESERVED_CHARS_RE = /[?#]/;
+
+/**
+ * Returns `true` when `value` can be used verbatim as the name of a new DIAL
+ * resource segment whose id is raw, such as a prompt or prompt folder:
+ * non-empty, no surrounding whitespace, at most `DIAL_ENTITY_NAME_MAX_BYTES`
+ * UTF-8 bytes, no forbidden or control character (so no `/`), no `?` or `#`
+ * (every id rule rejects them, so such a resource could not be addressed), and
+ * not `.` or `..`. Names Core reserves for complex resources are allowed; see
+ * {@link isValidDialEntityName}.
+ */
+export const isValidDialResourceName = (value: unknown): value is string =>
+  isValidNameSegment(value) && !ID_RESERVED_CHARS_RE.test(value);
+
 /**
  * Returns `true` when `value` is a valid name for a complex resource such as
- * a project or skill: the resource-name rule plus the names DIAL Core
- * reserves for complex resources (`v`, `files`, `.dial-resource`,
- * `.dial-folder`).
+ * a project or skill: the name rule plus the names DIAL Core reserves for
+ * complex resources (`v`, `files`, `.dial-resource`, `.dial-folder`). Unlike
+ * {@link isValidDialResourceName} it allows `?` and `#`, because the id of a
+ * complex resource is validated segment by segment.
  */
 export const isValidDialEntityName = (value: unknown): value is string =>
-  isValidDialResourceName(value) && !COMPLEX_RESOURCE_RESERVED_NAMES.has(value);
+  isValidNameSegment(value) && !COMPLEX_RESOURCE_RESERVED_NAMES.has(value);
 
 /*
  * A stored file name is not a user-entered name: a conversation file is
@@ -225,10 +239,12 @@ export const IsDialEntityName = (validationOptions?: ValidationOptions) => {
   };
 };
 
-export const DIAL_RESOURCE_NAME_VALIDATION_MESSAGE = `${DIAL_NAME_VALIDATION_MESSAGE_BASE}, and must not be . or ..`;
+export const DIAL_RESOURCE_NAME_VALIDATION_MESSAGE =
+  `must be 1-${DIAL_ENTITY_NAME_MAX_BYTES} UTF-8 bytes with no surrounding ` +
+  'whitespace, control characters, or any of : ; , = / \\ { } % & " ? #, and must not be . or ..';
 
 /** OpenAPI description of the `isValidDialResourceName` rule, shared by every DTO field that uses it. */
-export const DIAL_RESOURCE_NAME_DESCRIPTION = `At most ${DIAL_ENTITY_NAME_MAX_BYTES} UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & " or control characters; not . or ..`;
+export const DIAL_RESOURCE_NAME_DESCRIPTION = `At most ${DIAL_ENTITY_NAME_MAX_BYTES} UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & " ? # or control characters; not . or ..`;
 
 /** class-validator decorator for {@link isValidDialResourceName}. */
 export const IsDialResourceName = (validationOptions?: ValidationOptions) => {

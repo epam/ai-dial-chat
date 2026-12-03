@@ -1778,7 +1778,7 @@
     "error": {
       "required": "This field is required.",
       "nameTooLong": "The name is too long",
-      "nameInvalid": "The name can’t contain : ; , = / \\ { } % & \" or control characters",
+      "nameInvalid": "The name can’t contain : ; , = / \\ { } % & ? # \" or control characters",
       "descriptionTooLong": "Use 2000 characters or fewer.",
       "contentTooLong": "Use 50000 characters or fewer.",
       "nameConflict": "A prompt with this name already exists in this folder."

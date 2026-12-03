@@ -122,7 +122,7 @@ The form SHALL block submission and show inline errors for:
 
 | Field | Rule | Source |
 | --- | --- | --- |
-| name | trimmed; required; more than 255 UTF-8 bytes → `TooLong`; any of `: ; , = / \ { } % & "`, a tab, NUL, control or bidi-override character, or the names `.` and `..` → `InvalidName`. Letters of any script, digits, spaces and emoji are allowed | `CreatePromptDto.name` |
+| name | trimmed; required; more than 255 UTF-8 bytes → `TooLong`; any of `: ; , = / \ { } % & " ? #`, a tab, NUL, control or bidi-override character, or the names `.` and `..` → `InvalidName`. Letters of any script, digits, spaces and emoji are allowed | `CreatePromptDto.name` |
 | description | ≤ 2000 characters | `CreatePromptDto.description` |
 | content | required, ≤ 50 000 characters | `CreatePromptDto.content` |
 

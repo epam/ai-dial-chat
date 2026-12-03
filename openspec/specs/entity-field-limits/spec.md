@@ -66,9 +66,9 @@ or fewer.` and `Use 50000 characters or fewer.`. The name limit is 255 UTF-8 byt
 `promptEditor.error.nameTooLong` reads `The name is too long` (the wording `projects.create.errors.nameTooLong`
 already uses) instead of promising a character count a non-Latin name cannot reach. Its name
 rule is the application's resource-name rule the prompts API applies (the characters DIAL Core's
-clients reject, control and bidi characters, and the names `.` and `..` — not an ASCII allowlist),
-reported through `promptEditor.error.nameInvalid`, whose English text is taken verbatim from
-`projects.create.errors.nameInvalid`, rather than the control-character check.
+clients reject plus `?` and `#`, control and bidi characters, and the names `.` and `..` — not an ASCII allowlist),
+reported through `promptEditor.error.nameInvalid`, whose English text is that of
+`projects.create.errors.nameInvalid` with `? #` added, rather than the control-character check.
 
 Libs SHALL return codes or call host-supplied messages rather than render this text themselves
 (AGENTS.md §Library isolation). Direction impact: none; the errors reuse the kit's existing field

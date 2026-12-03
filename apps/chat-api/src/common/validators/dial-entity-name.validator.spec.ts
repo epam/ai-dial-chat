@@ -144,7 +144,7 @@ describe('isValidDialResourceName', () => {
   it.each([
     'Handbook',
     'мой промт',
-    'what? #1 (draft)',
+    'what (draft) 1',
     // names Core reserves for complex resources only
     'v',
     'files',
@@ -164,6 +164,8 @@ describe('isValidDialResourceName', () => {
     ['a colon', 'a:b'],
     ['a percent sign', '50%'],
     ['an ampersand', 'a&b'],
+    ['a question mark', 'Why?'],
+    ['a hash', 'C# tips'],
     ['a tab', 'a\tb'],
     ['a control character', 'a\nb'],
     ['a bidi override', 'a\u202Eb'],
@@ -175,13 +177,17 @@ describe('isValidDialResourceName', () => {
     expect(isValidDialResourceName(value)).toBe(false);
   });
 
-  it('is the entity-name rule minus the complex-resource reserved names', () => {
+  it('is the entity-name rule minus the complex-resource reserved names, plus ? and #', () => {
     for (const value of ['v', 'files', '.dial-resource', '.dial-folder']) {
       expect(isValidDialResourceName(value)).toBe(true);
       expect(isValidDialEntityName(value)).toBe(false);
     }
     for (const value of ['Handbook', 'мой промт', '.', '..', 'a/b']) {
       expect(isValidDialResourceName(value)).toBe(isValidDialEntityName(value));
+    }
+    for (const value of ['Why?', 'C# tips']) {
+      expect(isValidDialResourceName(value)).toBe(false);
+      expect(isValidDialEntityName(value)).toBe(true);
     }
   });
 });

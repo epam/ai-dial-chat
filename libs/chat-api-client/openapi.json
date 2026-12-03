@@ -19235,7 +19235,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Prompt name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" or control characters; not . or ..",
+            "description": "Prompt name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or ..",
             "example": "My Prompt"
           },
           "description": {
@@ -19261,7 +19261,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "New display name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" or control characters; not . or .."
+            "description": "New display name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or .."
           },
           "description": {
             "type": "string",
@@ -19298,7 +19298,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "Folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" or control characters; not . or ..",
+            "description": "Folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or ..",
             "example": "AI"
           },
           "parentId": {
@@ -19314,7 +19314,7 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "New folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" or control characters; not . or ..",
+            "description": "New folder name. At most 255 UTF-8 bytes, no leading or trailing whitespace, and none of : ; , = / \\ { } % & \" ? # or control characters; not . or ..",
             "example": "Machine Learning"
           }
         },

@@ -16,11 +16,12 @@ export enum PromptFieldError {
  * `apps/chat-api/src/common/validators/dial-entity-name.validator.ts`) and has
  * the shape of `validateProjectName`. The characters equal
  * `PROHIBITED_CONVERSATION_NAME_CHARS_RE` from `@epam/ai-dial-chat-shared`
- * plus the control and bidi-override characters the BFF also rejects; they are
- * spelled out here because this module ships in the `./utils` entry, which
+ * plus `?` and `#` (a prompt id is raw, and every id rule rejects those two, so
+ * a prompt named with one could not be addressed) and the control and
+ * bidi-override characters the BFF also rejects; they are spelled out here because this module ships in the `./utils` entry, which
  * must load without `chat-shared`. `tests/prompt.spec.ts` pins them together.
  */
-const PROMPT_NAME_FORBIDDEN_CHARS_RE = /[\t":;/\\,={}%&]/;
+const PROMPT_NAME_FORBIDDEN_CHARS_RE = /[\t":;/\\,={}%&?#]/;
 const PROMPT_NAME_CONTROL_OR_BIDI_RE =
   /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/u;
 

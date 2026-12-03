@@ -3,8 +3,10 @@ import { validateSync } from 'class-validator';
 import { describe, expect, it } from 'vitest';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import { UpdateInstalledPromptDto } from '../../user-config/dto/update-installed-prompt.dto';
+import { CreatePromptFolderDto } from '../dto/create-prompt-folder.dto';
+import { CreatePromptDto } from '../dto/create-prompt.dto';
 import { GetPromptQueryDto } from '../dto/get-prompt-query.dto';
-import { parsePromptId } from '../utils/prompt-mapper.util';
+import { buildPromptId, parsePromptId } from '../utils/prompt-mapper.util';
 
 const validIds: Array<[string, string]> = [
   ['a Latin name', 'prompts/my-bucket/Work/AI/summarize'],
@@ -68,4 +70,45 @@ describe('an id carrying an encoded slash', () => {
     expect(parsePromptId(id)).toEqual({ bucket: 'my-bucket', path: 'a%2Fb' });
     expect(encodeDialResourcePath('a%2Fb')).toBe('a%2Fb');
   });
+});
+
+describe('a name the create DTOs accept', () => {
+  const nameAccepted = (
+    Dto: typeof CreatePromptDto | typeof CreatePromptFolderDto,
+    name: string,
+  ) =>
+    validateSync(plainToInstance(Dto, { content: 'text', name })).length === 0;
+  const idAccepted = (id: string) =>
+    validateSync(plainToInstance(GetPromptQueryDto, { id })).length === 0;
+
+  it.each([
+    ['CreatePromptDto', CreatePromptDto],
+    ['CreatePromptFolderDto', CreatePromptFolderDto],
+  ] as const)(
+    '%s: every printable ASCII character it allows keeps the id addressable',
+    (_label, Dto) => {
+      for (let code = 0x20; code <= 0x7e; code += 1) {
+        const name = `a${String.fromCharCode(code)}b`;
+
+        if (!nameAccepted(Dto, name)) continue;
+
+        expect(
+          idAccepted(buildPromptId('my-bucket', name)),
+          JSON.stringify(name),
+        ).toBe(true);
+        expect(
+          idAccepted(buildPromptId('my-bucket', `Work/${name}`)),
+          JSON.stringify(name),
+        ).toBe(true);
+      }
+    },
+  );
+
+  it.each(['Handbook', 'мой промт', 'idea 🙂', 'tone (v2) a'])(
+    'keeps %s addressable',
+    (name) => {
+      expect(nameAccepted(CreatePromptDto, name)).toBe(true);
+      expect(idAccepted(buildPromptId('my-bucket', name))).toBe(true);
+    },
+  );
 });

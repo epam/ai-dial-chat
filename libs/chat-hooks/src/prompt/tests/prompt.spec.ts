@@ -62,6 +62,8 @@ describe('validatePromptName', () => {
     ['an equals sign', 'a=b'],
     ['a brace', 'a{b}'],
     ['a double quote', 'a"b'],
+    ['a question mark', 'Why?'],
+    ['a hash', 'C# tips'],
     ['a tab', 'a\tb'],
     ['a control character', 'a\nb'],
     ['a NUL byte', 'a\u0000b'],
@@ -84,7 +86,7 @@ describe('validatePromptName', () => {
     expect(validatePromptName('ж'.repeat(130))).toBe(PromptFieldError.TooLong);
   });
 
-  it('forbids exactly the printable ASCII characters conversation names forbid', () => {
+  it('forbids the printable ASCII characters conversation names forbid, plus ? and #', () => {
     const forbidden = new RegExp(PROHIBITED_CONVERSATION_NAME_CHARS_RE.source);
 
     for (let code = 0x20; code <= 0x7e; code += 1) {
@@ -93,7 +95,7 @@ describe('validatePromptName', () => {
         validatePromptName(`a${char}b`) === PromptFieldError.InvalidName;
 
       expect(isRejected, `character ${JSON.stringify(char)}`).toBe(
-        forbidden.test(char),
+        forbidden.test(char) || char === '?' || char === '#',
       );
     }
   });
