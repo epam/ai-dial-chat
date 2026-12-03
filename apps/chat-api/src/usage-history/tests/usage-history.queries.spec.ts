@@ -9,6 +9,7 @@ import {
   buildModelRankingQuery,
   buildPaidSpendTotalsQuery,
   buildServedByQuery,
+  buildTokenTotalsQuery,
   OWN_ROWS_PREDICATE,
   type UsageBudget,
 } from '../queries/usage-history.queries';
@@ -88,6 +89,15 @@ const REQUESTS = {
   as: 'usage_requests',
 };
 
+const LATEST_REQUEST = {
+  expr: {
+    type: 'fn',
+    name: 'to_string',
+    args: [{ type: 'fn', name: 'max', args: [field('request_time')] }],
+  },
+  as: 'usage_latest_request',
+};
+
 const BUDGET: UsageBudget = {
   costObject: 'engineering',
   policy: 'policies/company/pro',
@@ -119,6 +129,7 @@ const goldenDocuments = (budget?: UsageBudget) => ({
     buildDailyTopModelsQuery(MONTH, ['gpt-4o', "o'brien"], budget),
   ),
   clientSplit: JSON.stringify(buildClientSplitQuery(MONTH, budget)),
+  tokenTotals: JSON.stringify(buildTokenTotalsQuery(MONTH, budget)),
 });
 
 /* The paid-row predicates of BUDGET, after the window and own-rows conjuncts. */
@@ -180,7 +191,7 @@ describe('usage history queries', () => {
       entity: 'dial_usage_log',
       mode: 'aggregate',
       filter: { op: 'and', args: WINDOW_AND_ROOT },
-      select: [DAY, SPEND, REQUESTS],
+      select: [DAY, SPEND, REQUESTS, LATEST_REQUEST],
       group_by: ['usage_day'],
       sort: [{ field: 'usage_day', dir: 'asc' }],
       page: { type: 'offset', offset: 0, limit: 31 },
@@ -348,6 +359,7 @@ describe('usage history queries', () => {
           as: 'usage_spend',
         },
         REQUESTS,
+        LATEST_REQUEST,
       ],
       group_by: ['usage_day'],
       sort: [{ field: 'usage_day', dir: 'asc' }],
@@ -363,6 +375,21 @@ describe('usage history queries', () => {
       'keeps every document of %s byte-identical to before the root breakdown',
       (_label, key, budget) => {
         expect(goldenDocuments(budget)).toEqual(GOLDEN[key]);
+      },
+    );
+
+    it.each([
+      ['a budget in root mode', ROOT_BUDGET],
+      ['a budget in root_nested mode', ROOT_NESTED_BUDGET],
+    ])(
+      'selects the latest request in the daily totals of %s, as in model mode',
+      (_label, budget) => {
+        expect(buildDailyTotalsQuery(MONTH, budget)).toEqual(
+          buildDailyTotalsQuery(MONTH, BUDGET),
+        );
+        expect(buildDailyTotalsQuery(MONTH, budget).select.at(-1)).toEqual(
+          LATEST_REQUEST,
+        );
       },
     );
 
@@ -453,6 +480,7 @@ describe('usage history queries', () => {
       });
       expect(JSON.stringify(query.filter)).not.toContain('"type":"fn"');
       expect(JSON.stringify(query)).not.toContain('coalesce');
+      expect(JSON.stringify(query)).not.toContain('usage_latest_request');
     });
 
     it.each([
@@ -580,6 +608,94 @@ describe('usage history queries', () => {
       );
     },
   );
+});
+
+describe('buildTokenTotalsQuery', () => {
+  const tokenSum = (column: string, alias: string) => ({
+    expr: { type: 'fn', name: 'sum', args: [field(column)] },
+    as: alias,
+  });
+
+  const LLM_CALL = {
+    op: 'eq',
+    args: [
+      field('event_kind'),
+      { type: 'value', value_type: 'string', value: 'llm_call' },
+    ],
+  };
+
+  const TOKEN_SELECT = [
+    tokenSum('prompt_tokens', 'usage_prompt_tokens'),
+    tokenSum('cached_prompt_tokens', 'usage_cached_tokens'),
+    tokenSum('cache_creation_tokens', 'usage_cache_creation_tokens'),
+  ];
+
+  it('sums the tokens of the caller chat-completion rows at any depth', () => {
+    expect(buildTokenTotalsQuery(MONTH)).toEqual({
+      entity: 'dial_usage_log',
+      mode: 'aggregate',
+      filter: { op: 'and', args: [...WINDOW_AND_ROOT.slice(0, 3), LLM_CALL] },
+      select: TOKEN_SELECT,
+      group_by: [],
+      sort: [],
+      page: { type: 'offset', offset: 0, limit: 1 },
+    });
+  });
+
+  it('narrows the token sums to the paid chat-completion rows of a budget', () => {
+    expect(buildTokenTotalsQuery(MONTH, BUDGET)).toEqual({
+      entity: 'dial_usage_log',
+      mode: 'aggregate',
+      filter: { op: 'and', args: [...BUDGET_FILTER, LLM_CALL] },
+      select: TOKEN_SELECT,
+      group_by: [],
+      sort: [],
+      page: { type: 'offset', offset: 0, limit: 1 },
+    });
+  });
+
+  it('keeps the own-rows predicate right after the window bounds and has no root-span predicate', () => {
+    for (const budget of [undefined, BUDGET]) {
+      const { args } = buildTokenTotalsQuery(MONTH, budget).filter;
+
+      expect(args[2]).toEqual(OWN_ROWS_PREDICATE);
+      expect(args.at(-1)).toEqual(LLM_CALL);
+      expect(JSON.stringify(args)).not.toContain('parent_deployment');
+    }
+  });
+
+  it('sends the same document in every breakdown mode', () => {
+    for (const budget of [ROOT_BUDGET, ROOT_NESTED_BUDGET]) {
+      expect(buildTokenTotalsQuery(MONTH, budget)).toEqual(
+        buildTokenTotalsQuery(MONTH, BUDGET),
+      );
+    }
+    expect(
+      JSON.stringify(buildTokenTotalsQuery(MONTH, ROOT_BUDGET)),
+    ).not.toContain('root_deployment');
+  });
+
+  it('differs between periods only in the timestamp literals', () => {
+    const today = resolveUsageWindow(UsageHistoryPeriod.Today, NOW);
+    const masked = (budget?: UsageBudget) => (window: typeof MONTH) =>
+      JSON.stringify(buildTokenTotalsQuery(window, budget)).replace(
+        /"value_type":"timestamp","value":"\d+"/g,
+        'TIMESTAMP',
+      );
+
+    for (const budget of [undefined, BUDGET]) {
+      expect(masked(budget)(today)).toBe(masked(budget)(MONTH));
+    }
+  });
+
+  it('holds no user identifier as a literal', () => {
+    for (const budget of [undefined, BUDGET]) {
+      const query = buildTokenTotalsQuery(MONTH, budget);
+
+      expect(userHashComparisons(query)).toEqual([OWN_ROWS_PREDICATE]);
+      expect(JSON.stringify(query)).not.toMatch(/@|user_ref|sub"/);
+    }
+  });
 });
 
 describe('buildPaidSpendTotalsQuery', () => {

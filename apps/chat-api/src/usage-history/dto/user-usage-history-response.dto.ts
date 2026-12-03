@@ -72,6 +72,47 @@ export class UsageHistoryTotalsDto {
   requests!: number;
 }
 
+const TOKENS_SCOPE =
+  "Summed over the caller's chat-completion rows of the window (DIAL Analytics `event_kind` " +
+  '`llm_call`) at every depth of the call chain: unlike `totals`, it includes the model calls an ' +
+  'application made, plus the usage the application reports itself on its own row (DIAL Core ' +
+  "adds no model tokens to it). With `budget`, only that budget's paid chat-completion calls.";
+
+export class UsageHistoryTokensDto {
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description:
+      `Prompt (input) tokens. ${TOKENS_SCOPE} DIAL Core accounts them the OpenAI way: this ` +
+      'number includes `cached` and `cacheCreation`, so `cached / prompt` is the cache hit rate. ' +
+      'Rows whose provider reported no cache counters add only to this number, so that rate is ' +
+      'a lower bound.',
+    example: 182400,
+  })
+  prompt!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description:
+      'Prompt tokens the provider served from its cache (cache reads), a part of `prompt`. A row ' +
+      'whose provider reported no cache counters adds 0.',
+    example: 121600,
+  })
+  cached!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description:
+      'Prompt tokens the provider wrote to its cache (cache writes), a part of `prompt`. A row ' +
+      'whose provider reported no cache counters adds 0, and rows written by DIAL Core older ' +
+      'than 0.47 never report it.',
+    example: 9800,
+  })
+  cacheCreation!: number;
+}
+
 export class UsageHistoryDailyEntryDto {
   @ApiProperty({
     description: 'UTC calendar date, `YYYY-MM-DD`.',
@@ -190,8 +231,9 @@ export class UserUsageHistoryResponseDto {
   @ApiProperty({
     description:
       'Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and ' +
-      '`byModel` are present (and `byClient` when the client-identity enrichment is available). ' +
-      '`false`: only `reason` is present.',
+      '`byModel` are present (and `byClient` when the client-identity enrichment is available, ' +
+      '`latestRequestAt` when the window has a counted row, `tokens` when the token totals were ' +
+      'read). `false`: only `reason` is present.',
     example: true,
   })
   available!: boolean;
@@ -228,6 +270,19 @@ export class UserUsageHistoryResponseDto {
   period?: UsageHistoryWindowDto;
 
   @ApiPropertyOptional({
+    format: 'date-time',
+    description:
+      'Present only when `available` is `true` and the window has a counted row: the `request_time` ' +
+      'of the latest row that `totals` counts, in the same scope (without `budget` the latest root ' +
+      'span, with `budget` the latest model call that budget paid for), ISO-8601 UTC with ' +
+      'milliseconds. It is the time of the latest counted request, not an ingest watermark: DIAL ' +
+      'Analytics stores a call minutes after it is made (usually 1 to 11, rarely up to a day), so ' +
+      'calls newer than this may exist and appear on a later request. Absent when no row is counted.',
+    example: '2026-11-18T13:52:17.204Z',
+  })
+  latestRequestAt?: string;
+
+  @ApiPropertyOptional({
     description:
       'Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.',
     example: 'USD',
@@ -240,6 +295,18 @@ export class UserUsageHistoryResponseDto {
       'Present only when `available` is `true`. Spend and requests of the whole window.',
   })
   totals?: UsageHistoryTotalsDto;
+
+  @ApiPropertyOptional({
+    type: () => UsageHistoryTokensDto,
+    description:
+      "Present only when `available` is `true` and the token totals were read: the caller's DIAL " +
+      'Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens`, ' +
+      '`cache_creation_tokens` and `event_kind`, and their query succeeded. Otherwise absent, not zero-filled; ' +
+      'the other fields do not depend on it. Rows written by DIAL Core older than ' +
+      "0.47, and applications that copy their models' usage into their own report, are counted " +
+      'twice.',
+  })
+  tokens?: UsageHistoryTokensDto;
 
   @ApiPropertyOptional({
     type: () => [UsageHistoryDailyEntryDto],

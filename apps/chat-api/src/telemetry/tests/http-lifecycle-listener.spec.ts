@@ -53,15 +53,19 @@ describe('http-lifecycle-listener — mechanism against a bare http.Server (no N
       await import('../http-lifecycle-listener'));
 
     server = http.createServer();
-    server.on('request', (_req, res) => {
+    /*
+     * The handler is registered first, as the Express app is in `main.ts`: the lifecycle
+     * listener prepends itself, so it still runs before the handler (D1's "attached first").
+     */
+    server.on('request', (req, res) => handleRequest(req, res));
+    attachHttpLifecycleListener(server, { OTEL_SDK_DISABLED: 'false' });
+    /* Prepended last, so it runs before the lifecycle listener attaches its own listeners. */
+    server.prependListener('request', (_req, res) => {
       listenerBaseline = {
         finish: res.listenerCount('finish'),
         close: res.listenerCount('close'),
       };
     });
-    /* Registered before the test-specific handler below, mirroring D1's "attached first". */
-    attachHttpLifecycleListener(server, { OTEL_SDK_DISABLED: 'false' });
-    server.on('request', (req, res) => handleRequest(req, res));
 
     await new Promise<void>((resolve) => server.listen(0, resolve));
     const { port } = server.address() as AddressInfo;
