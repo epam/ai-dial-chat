@@ -25,6 +25,13 @@ import { vi } from 'vitest';
 
 type ImportOriginal = <T>() => Promise<T>;
 
+/*
+ * Explicit return type for factories that spread `importOriginal()`: the
+ * inferred type is the whole mocked module, which declaration emit
+ * (`tsc --build`, `emitDeclarationOnly`) cannot name.
+ */
+type ModuleMock = Promise<Record<string, unknown>>;
+
 /* Counts renders of the mocked lib panel, which stays `memo`-wrapped like the real one. */
 export const panelRenderCount = { current: 0 };
 /* Props of every render of the mocked lib panel, to compare identities across renders. */
@@ -49,7 +56,9 @@ export const mockUseResolveCatalogIconUrl = async () => {
   return { useResolveCatalogIconUrl: () => resolveCatalogIconUrl };
 };
 
-export const mockConversationPanel = async (importOriginal: ImportOriginal) => {
+export const mockConversationPanel = async (
+  importOriginal: ImportOriginal,
+): ModuleMock => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-conversation-panel')>();
   const { memo } = await import('react');
@@ -160,7 +169,7 @@ export const mockConversationPanel = async (importOriginal: ImportOriginal) => {
   };
 };
 
-export const mockUiKit = async (importOriginal: ImportOriginal) => {
+export const mockUiKit = async (importOriginal: ImportOriginal): ModuleMock => {
   const actual = await importOriginal<typeof import('@epam/ai-dial-ui-kit')>();
   return {
     ...actual,
@@ -431,7 +440,9 @@ export const mockDeploymentsContext = () => ({
   useDeployments: () => deploymentsValue,
 });
 
-export const mockChatShared = async (importOriginal: ImportOriginal) => ({
+export const mockChatShared = async (
+  importOriginal: ImportOriginal,
+): ModuleMock => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-chat-shared')>()),
   useIsMobile: mockUseIsMobile,
 });
@@ -447,7 +458,7 @@ export const mockIconPath = () => ({
 
 export const mockLoadPublishConversationPanel = async (
   importOriginal: ImportOriginal,
-) => ({
+): ModuleMock => ({
   ...(await importOriginal<
     typeof import('../../PublishConversationPanelContainer/load-publish-conversation-panel')
   >()),
@@ -477,7 +488,7 @@ export const mockPublishConversationPanelContainer = () => ({
 
 export const mockConversationTransfer = async (
   importOriginal: ImportOriginal,
-) => {
+): ModuleMock => {
   const actual =
     await importOriginal<
       typeof import('@epam/ai-dial-chat-hooks/conversation-transfer')

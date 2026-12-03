@@ -29,6 +29,13 @@ import { vi } from 'vitest';
 
 type ImportOriginal = <T>() => Promise<T>;
 
+/*
+ * Explicit return type for factories that spread `importOriginal()`: the
+ * inferred type is the whole mocked module, which declaration emit
+ * (`tsc --build`, `emitDeclarationOnly`) cannot name.
+ */
+type ModuleMock = Promise<Record<string, unknown>>;
+
 export const mockHandleAttachmentClick = vi.fn();
 export const mockOpenCanvas = vi.fn();
 
@@ -52,7 +59,9 @@ export const visualizerSubscriptions = new Map<
   (payload: unknown) => void
 >();
 
-export const mockChatHooks = async (importOriginal: ImportOriginal) => {
+export const mockChatHooks = async (
+  importOriginal: ImportOriginal,
+): ModuleMock => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
   return {
@@ -63,7 +72,9 @@ export const mockChatHooks = async (importOriginal: ImportOriginal) => {
   };
 };
 
-export const mockMcpApps = async (importOriginal: ImportOriginal) => {
+export const mockMcpApps = async (
+  importOriginal: ImportOriginal,
+): ModuleMock => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-mcp-apps')>();
   return {
@@ -82,7 +93,7 @@ export const mockMcpAppHostAdapter = () => ({
 
 export const mockConversationMessages = async (
   importOriginal: ImportOriginal,
-) => {
+): ModuleMock => {
   const actual =
     await importOriginal<
       typeof import('@epam/ai-dial-conversation-messages')
@@ -97,7 +108,9 @@ export const mockConversationMessages = async (
   };
 };
 
-export const mockAttachmentCanvas = async (importOriginal: ImportOriginal) => {
+export const mockAttachmentCanvas = async (
+  importOriginal: ImportOriginal,
+): ModuleMock => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-attachment-canvas')>();
   return {
@@ -115,7 +128,7 @@ export const mockThemeContext = () => ({
 
 export const mockVisualizerConnector = async (
   importOriginal: ImportOriginal,
-) => ({
+): ModuleMock => ({
   ...(await importOriginal<
     typeof import('@epam/ai-dial-visualizer-connector')
   >()),
@@ -234,7 +247,9 @@ export const mockConversationStages = async () => {
   };
 };
 
-export const mockConversationInput = async (importOriginal: ImportOriginal) => {
+export const mockConversationInput = async (
+  importOriginal: ImportOriginal,
+): ModuleMock => {
   const actual = await importOriginal();
   return {
     ...(actual as object),

@@ -1,6 +1,6 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type { PublishFolderNode } from '@epam/ai-dial-publish-panel';
-import { render, screen } from '@testing-library/react';
+import { render, screen, type RenderResult } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
 import { vi } from 'vitest';
@@ -38,7 +38,7 @@ export const makeItem = (
 
 export const renderPanel = (
   props?: Partial<ComponentProps<typeof DetailsPanel>>,
-) =>
+): RenderResult =>
   render(
     <DetailsPanel
       item={item}

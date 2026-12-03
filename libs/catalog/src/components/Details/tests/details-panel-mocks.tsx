@@ -10,7 +10,17 @@ import { CredentialsLevel } from '../../../types/toolset-auth';
  * imports `DetailsPanel` or a module it mocks (types aside): a factory that
  * loaded the panel would load the mocked `Header` while it is being built.
  */
-export const mockUiKit = async (importOriginal: <T>() => Promise<T>) => ({
+
+/*
+ * Explicit return type for factories that spread `importOriginal()`: the
+ * inferred type is the whole mocked module, which declaration emit
+ * (`tsc --build`, `emitDeclarationOnly`) cannot name.
+ */
+type ModuleMock = Promise<Record<string, unknown>>;
+
+export const mockUiKit = async (
+  importOriginal: <T>() => Promise<T>,
+): ModuleMock => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-ui-kit')>()),
   Tabs: ({
     tabs,
@@ -144,7 +154,9 @@ export const mockTablerIcons = () => ({
   IconTrashX: () => <svg />,
 });
 
-export const mockChatShared = async (importOriginal: <T>() => Promise<T>) => ({
+export const mockChatShared = async (
+  importOriginal: <T>() => Promise<T>,
+): ModuleMock => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-chat-shared')>()),
   EntityHeader: ({ item }: { item: CatalogItem }) => <div>{item.name}</div>,
 });
@@ -292,7 +304,9 @@ export const mockApiDetails = () => ({
   ),
 });
 
-export const mockPublishPanel = async (importOriginal: <T>() => Promise<T>) => {
+export const mockPublishPanel = async (
+  importOriginal: <T>() => Promise<T>,
+): ModuleMock => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-publish-panel')>();
   return {

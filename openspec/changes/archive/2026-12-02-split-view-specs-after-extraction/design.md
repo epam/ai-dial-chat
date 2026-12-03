@@ -151,7 +151,9 @@ The fix:
 - add `"src/**/tests/**"` to that `exclude`;
 - add `"src/**/tests/**/*.ts"` and `"src/**/tests/**/*.tsx"` to `libs/catalog/tsconfig.spec.json` `include`, so `nx typecheck` still checks the helpers.
 
-The catalog lib has no non-spec file under `tests/` today, so the exclude changes nothing else. `apps/chat` needs no change: its `tests/` helpers already follow the `context/tests/*-mock.ts` precedent, and the app emits no declarations.
+The catalog lib has no non-spec file under `tests/` today, so the exclude changes nothing else. `apps/chat` needs no change: its `tests/` helpers already follow the `context/tests/*-mock.ts` precedent.
+
+> **Correction (review of #10154):** two statements here were wrong. `tsconfig.spec.json` in both projects inherits `composite` and `emitDeclarationOnly` from `tsconfig.base.json`, so the spec program does emit declarations, for `apps/chat` too. Every exported factory that spreads `importOriginal()` therefore has an explicit `ModuleMock` return type (`Promise<Record<string, unknown>>`), and catalog's `renderPanel` returns `RenderResult`. The tsconfig exclude was also only half of keeping `tests/` helpers out of the lib: `libs/catalog/eslint.config.mjs` now lists `{projectRoot}/src/**/tests/**` in `@nx/dependency-checks` `ignoredFiles`, as `libs/chat-hooks` does.
 
 *Alternative:* name the helpers `*.spec-helpers.tsx`. Rejected: the exclude globs do not match that, and vitest's `include` would not either, so nothing would be gained.
 
@@ -201,6 +203,8 @@ The proof is per slice, from the project folder (`C:\tmp\f15\apps\chat` or `C:\t
   - The config is proven before use. A temporary `src/**/tests/zz-probe.spec.tsx` containing `const probe: number = 'x'` must be reported as `TS2322`; then the probe is deleted.
   - Both configs were proven this way while planning: on `b0800e1bb`, catalog reported only the probe, in 30 s, and chat reported only the probe plus TS6059 noise, in 80 s.
   - A config placed outside the repo checks nothing, so it is not used.
+> **Correction (review of #10154):** this config hid exactly the errors CI found. With `noEmit` and `declaration: false` it never runs declaration emit, so TS2883/TS4023 on unnameable inferred types cannot appear. A verifying config keeps `declaration: true` and `emitDeclarationOnly: true` with an `outDir` outside the repo; in this worktree that reproduces the catalog errors, but not the chat ones, because `@epam/*` resolves to lib sources through the junction. The authoritative check is `npm exec nx run-many -t typecheck` in a normal checkout or CI.
+
 - **Not run here:** `verify:full`, `nx typecheck` and the lib build run in CI. `apps/chat` specs resolve `@epam/*` through the junction to the main checkout, which is acceptable because no production file changes.
 
 ## Risks / Trade-offs

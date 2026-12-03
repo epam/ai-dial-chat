@@ -12,6 +12,14 @@ import type { CatalogItem } from '../../../../models/catalog-item';
  * `vi.mock` lines and takes the factory body from here. This module imports
  * only `react` and types, never a module it mocks or the `Header` itself.
  */
+
+/*
+ * Explicit return type for factories that spread `importOriginal()`: the
+ * inferred type is the whole mocked module, which declaration emit
+ * (`tsc --build`, `emitDeclarationOnly`) cannot name.
+ */
+type ModuleMock = Promise<Record<string, unknown>>;
+
 export const mockUiKit = () => ({
   DropdownOverlayRole: { Menu: 'menu', Dialog: 'dialog', None: 'none' },
   LiveRegionPoliteness: { Polite: 'polite', Assertive: 'assertive' },
@@ -209,7 +217,9 @@ export const mockTablerIcons = () => ({
   IconWorldShare: () => <svg />,
 });
 
-export const mockChatShared = async (importOriginal: <T>() => Promise<T>) => ({
+export const mockChatShared = async (
+  importOriginal: <T>() => Promise<T>,
+): ModuleMock => ({
   ...(await importOriginal<typeof import('@epam/ai-dial-chat-shared')>()),
   EntityHeader: ({
     item,
