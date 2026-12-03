@@ -120,7 +120,8 @@ DIAL Core's `POST /v1/user/offline-credentials/signin` via
 
 #### Scenario: Disallowed redirect URI
 - **WHEN** the submitted `redirectUri` does not resolve to the configured
-  `AUTH_CALLBACK_BASE_URL` origin and an app-owned callback path
+  `AUTH_CALLBACK_BASE_URL` or `AUTH_ADDITIONAL_CALLBACK_BASE_URLS` origin and
+  an app-owned callback path
 - **THEN** the endpoint returns `400` and does not forward the request to
   DIAL Core
 

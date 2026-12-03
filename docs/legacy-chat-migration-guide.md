@@ -222,6 +222,15 @@ redirect_uri`.
   [Chat API deployment setup](../apps/chat-api/README.md#dial-core-oauth-redirect-allowlist)
   for the Core configuration example.
 
+- **A deployment reached on more than one URL lists the others explicitly.**
+  next-auth derived its URL from `X-Forwarded-Host`/`Host` when
+  `AUTH_TRUST_HOST` was set, and quietly replaced a `callbackUrl` from another
+  origin with its own. 1.0 does neither: a `callbackUrl` on an unlisted origin
+  is rejected with `400 Invalid callbackUrl`. List every other public URL of
+  the same deployment — an Entra application proxy external URL, for
+  example — in `AUTH_ADDITIONAL_CALLBACK_BASE_URLS` and register its redirect
+  URI with the IdP; see
+  [More than one public URL](../apps/chat-api/README.md#more-than-one-public-url).
 - Existing sessions do not carry over. Users log in once after the switch.
 - Provider configuration keeps the legacy shape: one set of discrete
   `AUTH_{PROVIDER}_*` variables per provider, registered when its `CLIENT_ID` is

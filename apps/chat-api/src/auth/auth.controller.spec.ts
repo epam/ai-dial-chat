@@ -60,6 +60,7 @@ const COOKIE_NAME = '__Host-chat.sess';
 const TX_COOKIE = '__Host-chat.tx';
 const CALLBACK_BASE = 'http://localhost:5000';
 const APP_BASE = 'http://localhost:4207';
+const PROXY_BASE = 'https://chat-proxy.example.net';
 const PROVIDER_ISSUER = 'https://kc.example.com/realms/chat';
 const JWKS_URI = 'https://kc.example.com/realms/chat/jwks';
 
@@ -334,6 +335,53 @@ describe('AuthController (integration)', () => {
       expect(res.headers.location).toContain('keycloak.example.com');
     });
 
+    it('builds the redirect URI on the additional callback base URL the callbackUrl comes from', async () => {
+      configOverride = { AUTH_ADDITIONAL_CALLBACK_BASE_URLS: [PROXY_BASE] };
+      const res = await request(app.getHttpServer())
+        .get(
+          `/api/v1/auth/login/keycloak?callbackUrl=${encodeURIComponent(`${PROXY_BASE}/conversation`)}`,
+        )
+        .expect(302);
+
+      const redirectUri = `${PROXY_BASE}/api/v1/auth/callback/keycloak`;
+      expect(MOCK_CLIENT.authorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ redirect_uri: redirectUri }),
+      );
+      const cookies = res.headers['set-cookie'] as unknown as string[];
+      const txCookie = cookies.find((c) => c.startsWith(`${TX_COOKIE}=`));
+      if (!txCookie) throw new Error('Expected a transaction cookie');
+      const txPayload = await app
+        .get(SessionService)
+        .decrypt(txCookie.split(';')[0].slice(TX_COOKIE.length + 1));
+      expect(JSON.parse(txPayload.at)).toMatchObject({
+        callbackUrl: `${PROXY_BASE}/conversation`,
+        redirectUri,
+      });
+    });
+
+    it('keeps the AUTH_CALLBACK_BASE_URL redirect URI for a callbackUrl on CORS_ORIGIN', async () => {
+      configOverride = { AUTH_ADDITIONAL_CALLBACK_BASE_URLS: [PROXY_BASE] };
+      await request(app.getHttpServer())
+        .get(
+          `/api/v1/auth/login/keycloak?callbackUrl=${encodeURIComponent(`${APP_BASE}/conversation`)}`,
+        )
+        .expect(302);
+
+      expect(MOCK_CLIENT.authorizationUrl).toHaveBeenCalledWith(
+        expect.objectContaining({
+          redirect_uri: `${CALLBACK_BASE}/api/v1/auth/callback/keycloak`,
+        }),
+      );
+    });
+
+    it('returns 400 for a callbackUrl on a proxy origin that is not configured', async () => {
+      await request(app.getHttpServer())
+        .get(
+          `/api/v1/auth/login/keycloak?callbackUrl=${encodeURIComponent(`${PROXY_BASE}/conversation`)}`,
+        )
+        .expect(400);
+    });
+
     it('passes provider audience to authorization request when configured', async () => {
       await app?.close();
       providerConfigOverride = { audience: 'https://dial-core.example.com' };
@@ -495,11 +543,82 @@ describe('AuthController (integration)', () => {
         .expect(302);
 
       expect(res.headers.location).toBe(`${APP_BASE}/conversation`);
+      /* A transaction that recorded no redirect URI was built from AUTH_CALLBACK_BASE_URL. */
+      expect(MOCK_CLIENT.callback).toHaveBeenCalledWith(
+        `${CALLBACK_BASE}/api/v1/auth/callback/keycloak`,
+        expect.anything(),
+        expect.anything(),
+      );
       const cookies: string[] = Array.isArray(res.headers['set-cookie'])
         ? (res.headers['set-cookie'] as string[])
         : [res.headers['set-cookie'] as string];
       const sessCookie = cookies.find((c) => c.startsWith(COOKIE_NAME));
       expect(sessCookie).toBeDefined();
+    });
+
+    it('exchanges the code with the redirect URI the transaction recorded', async () => {
+      configOverride = { AUTH_ADDITIONAL_CALLBACK_BASE_URLS: [PROXY_BASE] };
+      const state = 'proxy-state';
+      const redirectUri = `${PROXY_BASE}/api/v1/auth/callback/keycloak`;
+      const txCookieValue = await makeTxCookie({
+        state,
+        nonce: 'nonce',
+        codeVerifier: 'verifier',
+        providerId: 'keycloak',
+        callbackUrl: `${PROXY_BASE}/conversation`,
+        redirectUri,
+      });
+      MOCK_CLIENT.callbackParams.mockReturnValue({ code: 'code', state });
+      MOCK_CLIENT.callback.mockResolvedValue({
+        access_token: 'at',
+        refresh_token: 'rt',
+        expires_at: 9999999999,
+        claims: () => ({ sub: 'user-1' }),
+      });
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/auth/callback/keycloak?code=code&state=${state}`)
+        .set('Cookie', `${TX_COOKIE}=${txCookieValue}`)
+        .expect(302);
+
+      expect(res.headers.location).toBe(`${PROXY_BASE}/conversation`);
+      expect(MOCK_CLIENT.callback).toHaveBeenCalledWith(
+        redirectUri,
+        expect.anything(),
+        expect.anything(),
+      );
+    });
+
+    it('exchanges the code with the recorded redirect URI on an instance whose configuration does not list it', async () => {
+      /* Mid-rollout, the callback can reach an instance without AUTH_ADDITIONAL_CALLBACK_BASE_URLS. */
+      const state = 'rollout-proxy-state';
+      const redirectUri = `${PROXY_BASE}/api/v1/auth/callback/keycloak`;
+      const txCookieValue = await makeTxCookie({
+        state,
+        nonce: 'nonce',
+        codeVerifier: 'verifier',
+        providerId: 'keycloak',
+        callbackUrl: `${APP_BASE}/conversation`,
+        redirectUri,
+      });
+      MOCK_CLIENT.callbackParams.mockReturnValue({ code: 'code', state });
+      MOCK_CLIENT.callback.mockResolvedValue({
+        access_token: 'at',
+        refresh_token: 'rt',
+        expires_at: 9999999999,
+        claims: () => ({ sub: 'user-1' }),
+      });
+
+      await request(app.getHttpServer())
+        .get(`/api/v1/auth/callback/keycloak?code=code&state=${state}`)
+        .set('Cookie', `${TX_COOKIE}=${txCookieValue}`)
+        .expect(302);
+
+      expect(MOCK_CLIENT.callback).toHaveBeenCalledWith(
+        redirectUri,
+        expect.anything(),
+        expect.anything(),
+      );
     });
 
     it('sets SameSite=None session cookies for secure overlay embedding', async () => {
@@ -1304,6 +1423,42 @@ describe('AuthController (integration)', () => {
         'keycloak.example.com/end-session',
       );
       expect(MOCK_CLIENT.endSessionUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('moves the post-logout redirect onto the additional callback base URL the browser logs out from', async () => {
+      configOverride = { AUTH_ADDITIONAL_CALLBACK_BASE_URLS: [PROXY_BASE] };
+      providerConfigOverride = { postLogoutRedirectUri: CALLBACK_BASE };
+      MOCK_CLIENT.issuer.metadata = {
+        end_session_endpoint: 'https://keycloak.example.com/end-session',
+      };
+      const sessCookie = await makeSessionCookie(sampleSession);
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/logout')
+        .set('Origin', PROXY_BASE)
+        .set('Cookie', `${COOKIE_NAME}=${sessCookie}`)
+        .expect(302);
+
+      expect(MOCK_CLIENT.endSessionUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ post_logout_redirect_uri: PROXY_BASE }),
+      );
+    });
+
+    it('keeps the configured post-logout redirect for a logout from AUTH_CALLBACK_BASE_URL', async () => {
+      configOverride = { AUTH_ADDITIONAL_CALLBACK_BASE_URLS: [PROXY_BASE] };
+      providerConfigOverride = { postLogoutRedirectUri: CALLBACK_BASE };
+      MOCK_CLIENT.issuer.metadata = {
+        end_session_endpoint: 'https://keycloak.example.com/end-session',
+      };
+      const sessCookie = await makeSessionCookie(sampleSession);
+      await request(app.getHttpServer())
+        .post('/api/v1/auth/logout')
+        .set('Origin', CALLBACK_BASE)
+        .set('Cookie', `${COOKIE_NAME}=${sessCookie}`)
+        .expect(302);
+
+      expect(MOCK_CLIENT.endSessionUrl).toHaveBeenCalledWith(
+        expect.objectContaining({ post_logout_redirect_uri: CALLBACK_BASE }),
+      );
     });
 
     it('responds 302 gracefully with no session cookie', async () => {
