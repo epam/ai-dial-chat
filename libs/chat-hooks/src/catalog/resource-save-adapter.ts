@@ -53,3 +53,26 @@ export const isResourceCreateAdapter = (
 
 /** A save failure whose `message` is already translated for the user, e.g. a half-finished version commit. */
 export class ResourceSaveError extends Error {}
+
+/**
+ * Returns `adapter` with its create step re-checking, right before it runs, whether creating is still allowed: when `getCreateBlockedMessage` returns a message, the step rejects with a `ResourceSaveError` carrying it and creates nothing. An edit adapter is returned unchanged.
+ * @param adapter - the editor's Save panel adapter
+ * @param getCreateBlockedMessage - read on every create; the translated reason creating is no longer allowed, or `undefined` while it is
+ */
+export const withResourceCreateGuard = (
+  adapter: ResourceSaveAdapter,
+  getCreateBlockedMessage: () => string | undefined,
+): ResourceSaveAdapter => {
+  if (!isResourceCreateAdapter(adapter)) return adapter;
+  const { createIn } = adapter;
+  return {
+    ...adapter,
+    createIn: async (folderPath) => {
+      /* The panel may stay open across a permission change, so the check
+       * runs on Save, not when the adapter is built. */
+      const message = getCreateBlockedMessage();
+      if (message != null) throw new ResourceSaveError(message);
+      return createIn(folderPath);
+    },
+  };
+};
