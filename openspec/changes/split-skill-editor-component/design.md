@@ -163,7 +163,7 @@ Alternative: leave the block inline. Rejected: it keeps ~60 JSX lines, the lazy 
 
 ### D7 — No relay sub-components
 
-`renderFilesPane` (32 lines, called once per pane) would need 16 props (labels, title class, Add items, tree items, selection, expansion, five tree handlers, draft path and three draft handlers). The alert (25 lines) and the two load states (42 lines) read `t`, `editorProps` and five props. Extracting them adds files and interfaces without removing coupling, as decided in `split-application-form-editor` D6. The composer therefore stays at about 570 lines, most of it imports, props and JSX; that is recorded, not bent (Open Question 4).
+`renderFilesPane` (32 lines, called once per pane) would need 16 props (labels, title class, Add items, tree items, selection, expansion, five tree handlers, draft path and three draft handlers). The alert (25 lines) and the two load states (42 lines) read `t`, `editorProps` and five props. Extracting them adds files and interfaces without removing coupling, as decided in `split-application-form-editor` D6. The composer therefore stays at about 570 lines, most of it imports, props and JSX; that is recorded, not bent (Open Question 4). Measured at close: 568 lines; the largest hook, `useSkillFileMenus`, is 240 lines.
 
 ### D8 — Styles, CSS order and the build output stay identical
 
