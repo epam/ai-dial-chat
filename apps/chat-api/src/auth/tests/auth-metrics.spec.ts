@@ -24,6 +24,8 @@ import type * as AuthMetricsModule from '../auth-metrics';
 import { AuthSource } from '../auth-source.enum';
 import type { AuthController as AuthControllerClass } from '../auth.controller';
 import type { BucketService } from '../bucket/bucket.service';
+import { AuthCallbackService } from '../callback/auth-callback.service';
+import type { AuthLogoutService as AuthLogoutServiceClass } from '../logout/auth-logout.service';
 import type { ProviderRegistryService } from '../providers/provider-registry.service';
 import { AuthProviderId } from '../providers/provider.types';
 import type { RefreshService as RefreshServiceClass } from '../refresh/refresh.service';
@@ -105,6 +107,7 @@ describe('auth and session metrics', () => {
   let reader: TestMetricReader;
   let authMetrics: typeof AuthMetricsModule;
   let AuthController: typeof AuthControllerClass;
+  let AuthLogoutService: typeof AuthLogoutServiceClass;
   let RefreshService: typeof RefreshServiceClass;
   let SessionGuard: typeof SessionGuardClass;
 
@@ -114,6 +117,7 @@ describe('auth and session metrics', () => {
 
     authMetrics = await import('../auth-metrics');
     ({ AuthController } = await import('../auth.controller'));
+    ({ AuthLogoutService } = await import('../logout/auth-logout.service'));
     ({ RefreshService } = await import('../refresh/refresh.service'));
     ({ SessionGuard } = await import('../session/session.guard'));
   });
@@ -149,13 +153,23 @@ describe('auth and session metrics', () => {
       (overrides.registry ?? {}) as ProviderRegistryService,
       (overrides.session ?? {}) as SessionService,
       configStub,
-      {
-        getUserBucket: vi.fn().mockResolvedValue({ bucket: 'bucket-1' }),
-      } as unknown as BucketService,
       new AdminRoleService(
         new UserRolesService(
           (overrides.registry ?? {}) as ProviderRegistryService,
         ),
+      ),
+      new AuthCallbackService(
+        (overrides.registry ?? {}) as ProviderRegistryService,
+        (overrides.session ?? {}) as SessionService,
+        configStub,
+        {
+          getUserBucket: vi.fn().mockResolvedValue({ bucket: 'bucket-1' }),
+        } as unknown as BucketService,
+      ),
+      new AuthLogoutService(
+        (overrides.registry ?? {}) as ProviderRegistryService,
+        (overrides.session ?? {}) as SessionService,
+        configStub,
       ),
     );
 

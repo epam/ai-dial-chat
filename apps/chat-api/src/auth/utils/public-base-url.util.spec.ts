@@ -1,9 +1,13 @@
+import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
+import type { EnvironmentVariables } from '../../config/environment.config';
 import {
   buildAuthRedirectUri,
   findPublicBaseUrl,
+  listAllowedOrigins,
   listPublicBaseUrls,
   parseOrigin,
+  readPublicBaseUrls,
   resolvePostLogoutRedirectUri,
 } from './public-base-url.util';
 
@@ -26,6 +30,31 @@ describe('parseOrigin', () => {
   );
 });
 
+describe('listAllowedOrigins', () => {
+  const PUBLIC = 'http://localhost:5000';
+  const PROXY = 'https://chat-proxy.example.net';
+  const APP = 'http://localhost:4207';
+
+  it('lists the CORS_ORIGIN entries first, then the public base URL origins, once each', () => {
+    expect(
+      listAllowedOrigins(
+        [PUBLIC, `${PROXY}/chat`, `${PUBLIC}/other`],
+        `${APP}, https://second.example.com/app, ${PUBLIC}`,
+      ),
+    ).toEqual([APP, 'https://second.example.com', PUBLIC, PROXY]);
+  });
+
+  it('skips empty, * and unparseable entries', () => {
+    expect(
+      listAllowedOrigins([PUBLIC, 'not a url'], `*, , not a url, ${APP}`),
+    ).toEqual([APP, PUBLIC]);
+  });
+
+  it('lists only the public base URL origins when CORS_ORIGIN is unset', () => {
+    expect(listAllowedOrigins([PUBLIC], undefined)).toEqual([PUBLIC]);
+  });
+});
+
 describe('listPublicBaseUrls', () => {
   it('lists the primary base URL first', () => {
     expect(listPublicBaseUrls(PRIMARY, [PROXY])).toEqual([PRIMARY, PROXY]);
@@ -40,6 +69,30 @@ describe('listPublicBaseUrls', () => {
       PRIMARY,
       PROXY,
     ]);
+  });
+});
+
+describe('readPublicBaseUrls', () => {
+  const configWith = (values: Partial<EnvironmentVariables>) =>
+    ({
+      get: (key: keyof EnvironmentVariables) => values[key],
+    }) as unknown as ConfigService<EnvironmentVariables, true>;
+
+  it('reads only AUTH_CALLBACK_BASE_URL when no additional base URLs are configured', () => {
+    expect(
+      readPublicBaseUrls(configWith({ AUTH_CALLBACK_BASE_URL: PRIMARY })),
+    ).toEqual([PRIMARY]);
+  });
+
+  it('reads AUTH_CALLBACK_BASE_URL first, followed by AUTH_ADDITIONAL_CALLBACK_BASE_URLS', () => {
+    expect(
+      readPublicBaseUrls(
+        configWith({
+          AUTH_CALLBACK_BASE_URL: PRIMARY,
+          AUTH_ADDITIONAL_CALLBACK_BASE_URLS: [PROXY],
+        }),
+      ),
+    ).toEqual([PRIMARY, PROXY]);
   });
 });
 
