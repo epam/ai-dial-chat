@@ -25,7 +25,7 @@ Each of the four specs is split verbatim into per-concern spec files in the same
 | --- | --- | --- |
 | `conversation-streaming.service.spec.ts` | `conversation-streaming.{recovery,routing,payload,responder,annotations,registry-races,foreground-lock}.spec.ts` | `conversation-streaming.fixtures.ts` |
 | `files.controller.spec.ts` | `files.controller.{upload,download,listing,mutations,sharing}.spec.ts` | `files-controller.fixtures.ts` |
-| `app-config.service.spec.ts` | `app-config.service.{client-config,served-applications,catalog-permissions,flags,managed}.spec.ts` | `app-config-service.fixtures.ts` |
+| `app-config.service.spec.ts` | `app-config.service.{client-config,client-config-caching,served-applications,catalog-permissions,flags,managed}.spec.ts` | `app-config-service.fixtures.ts` |
 | `deployments-details.service.spec.ts` | `deployments-details.{limits-usage,details,invalidation}.spec.ts` | `deployments-details.fixtures.ts` |
 
 The streaming spec is cut along the seams of the B12 split (`stream-completion-request.ts`, `generation-preparation.ts`, `conversation-completions.responder.ts`, `foreground-generation-lock.ts`).
