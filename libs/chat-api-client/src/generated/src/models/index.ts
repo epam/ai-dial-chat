@@ -11101,7 +11101,25 @@ export interface UnpublishConversationResultDto {
    * @memberof UnpublishConversationResultDto
    */
   requestedBy: string;
+  /**
+   * `removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.
+   * @type {UnpublishOutcome}
+   * @memberof UnpublishConversationResultDto
+   */
+  outcome: UnpublishOutcome;
 }
+
+/**
+ * `removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.
+ * @export
+ */
+export const UnpublishOutcome = {
+  Requested: 'requested',
+  Removed: 'removed',
+} as const;
+export type UnpublishOutcome =
+  (typeof UnpublishOutcome)[keyof typeof UnpublishOutcome];
+
 /**
  *
  * @export
@@ -11144,6 +11162,12 @@ export interface UnpublishResultDto {
    * @memberof UnpublishResultDto
    */
   requestedBy: string;
+  /**
+   * `removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.
+   * @type {UnpublishOutcome}
+   * @memberof UnpublishResultDto
+   */
+  outcome: UnpublishOutcome;
 }
 
 /**

@@ -1,0 +1,153 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { buildFeatureEvalContext } from '../app-config/feature-flags/feature-eval-context';
+import { FeatureFlagsService } from '../app-config/feature-flags/feature-flags.service';
+import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
+import { AdminRoleService } from '../auth/admin-role.service';
+import type { SessionUser } from '../auth/session/session.types';
+import { UserRolesService } from '../auth/user-roles.service';
+import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import {
+  dialResourceExists,
+  toDialResourceUrl,
+  type DialResourceLocation,
+  type DialResourceType,
+} from '../common/utils/dial-resource-transfer';
+import { DialClientService } from '../dial/dial-client.service';
+import { OrgUnitsService } from '../org-units/org-units.service';
+import { UnpublishOutcome } from './dto/unpublish-outcome.enum';
+
+const APPROVED_STATUS = 'APPROVED';
+
+/** The published copy an unpublish removes, as `dialResourceExists` reads it. */
+export interface PublishedCopy {
+  type: DialResourceType;
+  location: DialResourceLocation;
+}
+
+/** One `DELETE` publication that was just filed and may be approved in the same call. */
+export interface CompleteUnpublicationInput {
+  /** The caller; the approver rule needs the roles, `sub`, token and flag context. */
+  user: SessionUser;
+  /** Plain folder relative to the public bucket the copy is removed from. */
+  folderPath: string;
+  /** Url of the publication `createPublication` returned, when its body could be read. */
+  publicationUrl: string | undefined;
+  /** The published copy to look for when there is no url; `undefined` for a type with no readable resource. */
+  publishedCopy: PublishedCopy | undefined;
+  /** What is being unpublished, for log lines. */
+  context: string;
+}
+
+/**
+ * Approves an approver's own `DELETE` publication in the same call, so an
+ * unpublish by someone who may approve takes effect without the Admin Panel.
+ * DIAL Core stays the authority: any failure answers `requested` and the
+ * publication stays `PENDING`. Shared by the catalog and conversation
+ * unpublish endpoints so they cannot disagree on who may approve.
+ */
+@Injectable()
+export class UnpublishApprovalService {
+  private readonly logger = new Logger(UnpublishApprovalService.name);
+
+  constructor(
+    private readonly dialClient: DialClientService,
+    private readonly adminRoleService: AdminRoleService,
+    private readonly orgUnitsService: OrgUnitsService,
+    private readonly featureFlags: FeatureFlagsService,
+    private readonly userRoles: UserRolesService,
+  ) {}
+
+  /**
+   * Decides the outcome of an unpublish whose request was just filed: approves
+   * it when the caller may approve and Core returned a url, otherwise (no url)
+   * checks whether the copy is gone. Never throws for an approval or existence
+   * failure.
+   * @param input - the caller, folder, filed publication and published copy
+   */
+  async completeUnpublication(
+    input: CompleteUnpublicationInput,
+  ): Promise<UnpublishOutcome> {
+    const { user, folderPath, publicationUrl, publishedCopy, context } = input;
+    if (publicationUrl == null) {
+      return this.readOutcomeFromCopy(user, publishedCopy, context);
+    }
+    if (!(await this.canApprove(user, folderPath))) {
+      return UnpublishOutcome.Requested;
+    }
+    return this.approve(user, publicationUrl, context);
+  }
+
+  /** The chat admin rule, plus Core admin and unit approver while `features.orgUnitsEnabled` is on for the caller. */
+  private async canApprove(
+    user: SessionUser,
+    folderPath: string,
+  ): Promise<boolean> {
+    if (this.adminRoleService.isAdmin(user)) return true;
+    const isOrgUnitsEnabled = await this.featureFlags.isEnabled(
+      FeatureKey.OrgUnitsEnabled,
+      buildFeatureEvalContext(user, this.userRoles),
+    );
+    if (!isOrgUnitsEnabled) return false;
+    return this.orgUnitsService.canApprovePublications(
+      user.sub,
+      user.at,
+      folderPath,
+    );
+  }
+
+  private async approve(
+    user: SessionUser,
+    publicationUrl: string,
+    context: string,
+  ): Promise<UnpublishOutcome> {
+    try {
+      const result = await this.dialClient.client.approvePublication({
+        headers: getBearerAuthHeaders(user.at),
+        body: { url: publicationUrl },
+      });
+      if (result.response.ok && result.data?.status === APPROVED_STATUS) {
+        this.logger.debug(`Approved the unpublish of ${context}`);
+        return UnpublishOutcome.Removed;
+      }
+      this.logger.warn(
+        `Unpublish of ${context} stays requested: approval answered ${result.response.status}` +
+          (result.data?.status ? ` with status ${result.data.status}` : ''),
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Unpublish of ${context} stays requested: approval failed (${
+          err instanceof Error ? err.name : 'unknown error'
+        })`,
+      );
+    }
+    return UnpublishOutcome.Requested;
+  }
+
+  /** With no publication body nothing says whether Core approved on its own, so the copy itself is read; a failed read counts as "still there". */
+  private async readOutcomeFromCopy(
+    user: SessionUser,
+    publishedCopy: PublishedCopy | undefined,
+    context: string,
+  ): Promise<UnpublishOutcome> {
+    if (publishedCopy == null) return UnpublishOutcome.Requested;
+    try {
+      const exists = await dialResourceExists(
+        this.dialClient.client,
+        publishedCopy.type,
+        publishedCopy.location,
+        getBearerAuthHeaders(user.at),
+        `unpublish check of ${context}`,
+        this.logger,
+      );
+      return exists ? UnpublishOutcome.Requested : UnpublishOutcome.Removed;
+    } catch {
+      this.logger.warn(
+        `Could not tell whether the published copy of ${context} ("${toDialResourceUrl(
+          publishedCopy.type,
+          publishedCopy.location,
+        )}") is gone; reporting the unpublish as requested`,
+      );
+      return UnpublishOutcome.Requested;
+    }
+  }
+}

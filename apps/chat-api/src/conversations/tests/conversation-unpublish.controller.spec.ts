@@ -10,6 +10,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
 import { UserRolesService } from '../../auth/user-roles.service';
+import { UnpublishOutcome } from '../../publish/dto/unpublish-outcome.enum';
 import { PublishRulesGate } from '../../publish/publish-rules.gate';
 import { ConversationPublishController } from '../conversation-publish.controller';
 import { ConversationPublishService } from '../conversation-publish.service';
@@ -32,6 +33,7 @@ const unpublishResult = {
   folderPath: 'Organization/Shared chats',
   requestedAt: '2026-08-13T10:00:00.000Z',
   requestedBy: 'Test User',
+  outcome: UnpublishOutcome.Removed,
 };
 
 describe('ConversationPublishController — POST /api/v1/conversations/unpublish', () => {
@@ -99,9 +101,9 @@ describe('ConversationPublishController — POST /api/v1/conversations/unpublish
       .expect(200);
 
     expect(response.body).toEqual(unpublishResult);
+    expect(response.body.outcome).toBe('removed');
     expect(service.unpublish).toHaveBeenCalledWith(
-      TEST_USER.at,
-      TEST_USER.bucket,
+      TEST_USER,
       'Planning/My conversation',
       'Organization/Shared chats',
       'Test User',
@@ -116,8 +118,7 @@ describe('ConversationPublishController — POST /api/v1/conversations/unpublish
       .expect(200);
 
     expect(service.unpublish).toHaveBeenCalledWith(
-      TEST_USER.at,
-      TEST_USER.bucket,
+      TEST_USER,
       'My conversation',
       '',
       'Test User',
@@ -161,8 +162,7 @@ describe('ConversationPublishController — POST /api/v1/conversations/unpublish
       .expect(200);
 
     expect(service.unpublish).toHaveBeenCalledWith(
-      TEST_USER.at,
-      TEST_USER.bucket,
+      TEST_USER,
       '../../other-bucket/conversation',
       'Organization/Shared chats',
       'Test User',

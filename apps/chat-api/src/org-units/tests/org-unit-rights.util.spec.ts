@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { OrgUnitDto } from '../dto/org-unit.dto';
 import {
+  canApprovePublicationsAt,
   canWriteAt,
   canWriteIntoOrgUnitAt,
   findOwningOrgUnit,
@@ -155,5 +156,68 @@ describe('canWriteIntoOrgUnitAt', () => {
         'applications',
       ),
     ).toBe(false);
+  });
+});
+
+describe('canApprovePublicationsAt', () => {
+  const approver = unit('public/Delivery/', {
+    publications: ['read', 'write'],
+  });
+
+  it('is true when the owning unit grants read and write on publications', () => {
+    expect(
+      canApprovePublicationsAt(access([approver]), 'Delivery/Teams/Agents'),
+    ).toBe(true);
+    expect(canApprovePublicationsAt(access([approver]), 'Delivery')).toBe(true);
+  });
+
+  it('is false for a child unit the parent grants do not cover', () => {
+    const child = unit('public/Delivery/Teams/', { publications: ['read'] });
+    expect(
+      canApprovePublicationsAt(access([approver, child]), 'Delivery/Teams/X'),
+    ).toBe(false);
+    expect(
+      canApprovePublicationsAt(
+        access([approver, unit('public/Delivery/Teams/')]),
+        'Delivery/Teams/X',
+      ),
+    ).toBe(false);
+  });
+
+  it('is false for read only and for write only', () => {
+    expect(
+      canApprovePublicationsAt(
+        access([unit('public/Delivery/', { publications: ['read'] })]),
+        'Delivery/X',
+      ),
+    ).toBe(false);
+    expect(
+      canApprovePublicationsAt(
+        access([unit('public/Delivery/', { publications: ['write'] })]),
+        'Delivery/X',
+      ),
+    ).toBe(false);
+  });
+
+  it('ignores other namespaces', () => {
+    expect(
+      canApprovePublicationsAt(
+        access([unit('public/Delivery/', RW)]),
+        'Delivery/X',
+      ),
+    ).toBe(false);
+  });
+
+  it('is false for a path under no unit', () => {
+    expect(
+      canApprovePublicationsAt(access([approver]), 'Finance/Reports'),
+    ).toBe(false);
+    expect(canApprovePublicationsAt(access([]), 'Finance/Reports')).toBe(false);
+  });
+
+  it('is true for an admin anywhere', () => {
+    expect(canApprovePublicationsAt(access([], true), 'Finance/Reports')).toBe(
+      true,
+    );
   });
 });

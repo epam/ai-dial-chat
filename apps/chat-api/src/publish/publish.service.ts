@@ -9,6 +9,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
+import { ApplicationResourceService } from '../applications/application-resource.service';
 import { AdminRoleService } from '../auth/admin-role.service';
 import type { SessionUser } from '../auth/session/session.types';
 import {
@@ -19,12 +20,17 @@ import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import {
   dialResourceExists,
   existsQuietly,
+  DialResourceType,
+  parseDialResourceUrl,
 } from '../common/utils/dial-resource-transfer';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
 import { safeDecodeURIComponent } from '../common/utils/uri';
 import { readPublicationDisplayAuthor } from '../common/utils/user-display-name';
+import { DeploymentsService } from '../deployments/deployments.service';
 import { DialClientService } from '../dial/dial-client.service';
 import { FilesListingService } from '../files/listing/files-listing.service';
+import { ModelsService } from '../models/models.service';
+import { ToolsetsListingService } from '../toolsets/listing/toolsets-listing.service';
 import { ApplicationBeingPublishedException } from './application-publish-copy.service';
 import {
   CATALOG_TYPE_BY_DEPENDENCY,
@@ -36,6 +42,7 @@ import { createTargetExistsConflict } from './dto/publish-conflict.dto';
 import { PublishResultDto } from './dto/publish-result.dto';
 import { PublishTargetCheckDto } from './dto/publish-target-check.dto';
 import type { UnpublishAccessDto } from './dto/unpublish-access.dto';
+import { UnpublishOutcome } from './dto/unpublish-outcome.enum';
 import { UnpublishResultDto } from './dto/unpublish-result.dto';
 import {
   PublicationReaderService,
@@ -60,6 +67,10 @@ import {
   splitEntityNameAndVersion,
 } from './publish-target.util';
 import { buildPublishedFolderDeleteResources } from './published-folder-delete-resources';
+import {
+  UnpublishApprovalService,
+  type PublishedCopy,
+} from './unpublish-approval.service';
 
 /*
  * This service does NOT inject SkillsLookupService. Skill publication uses the
@@ -78,6 +89,16 @@ const unpublishAccessCacheKey = (
 ) => `unpublish-access:${bucket}:${entityType}:${entityId}`;
 
 const UNPUBLISH_ACCESS_TTL_MS = 60 * 1000;
+
+/** Resource type that can read a published copy of each entity kind; a model has none. */
+const COPY_RESOURCE_TYPE: Partial<Record<CatalogEntityType, DialResourceType>> =
+  {
+    [CatalogEntityType.Application]: DialResourceType.Applications,
+    [CatalogEntityType.Toolset]: DialResourceType.Toolsets,
+    [CatalogEntityType.Prompt]: DialResourceType.Prompts,
+    [CatalogEntityType.Skill]: DialResourceType.Skills,
+    [CatalogEntityType.Project]: DialResourceType.Projects,
+  };
 
 /**
  * A publication request's title and version: `"{entity name} {version}"`,
@@ -162,6 +183,11 @@ export class PublishService {
     private readonly applicationPublishPreparation: ApplicationPublishPreparationService,
     private readonly filesListingService: FilesListingService,
     private readonly publicationReader: PublicationReaderService,
+    private readonly unpublishApproval: UnpublishApprovalService,
+    private readonly applicationResources: ApplicationResourceService,
+    private readonly toolsetsListing: ToolsetsListingService,
+    private readonly deploymentsService: DeploymentsService,
+    private readonly modelsService: ModelsService,
   ) {}
 
   /* Kept so `PublishController` calls one service; the history itself is read by `PublicationReaderService`. */
@@ -542,16 +568,17 @@ export class PublishService {
   }
 
   /**
-   * Submits a removal request for one already-published folder of a catalog
+   * Files a removal request for one already-published folder of a catalog
    * entity. DIAL Core models removal as a *publication* whose single resource
-   * carries `action: 'DELETE'` — the same `createPublication` call, the same
-   * `PENDING → APPROVED/REJECTED` lifecycle, the same admin in the loop. Core's
-   * separate `deletePublication` discards a still-pending publication *request*,
-   * which is a different feature.
+   * carries `action: 'DELETE'` — the same `createPublication` call and the same
+   * `PENDING → APPROVED/REJECTED` lifecycle. Core's separate
+   * `deletePublication` discards a still-pending publication *request*, which
+   * is a different feature.
    *
-   * So this returns a submitted request, never a completed removal: the
-   * published copy stays visible to everyone who could already see it until an
-   * administrator approves. Nothing in the result may assert otherwise.
+   * When the caller may approve (see `UnpublishApprovalService`), the request is
+   * approved in the same call and the result says `outcome: removed`. Any
+   * approval failure, and every other caller, ends as `outcome: requested`: the
+   * published copy stays visible to everyone until an administrator approves.
    *
    * Only an administrator or the copy's publisher may ask (see
    * `canUnpublish`); anyone else is refused before Core is called.
@@ -585,11 +612,65 @@ export class PublishService {
       user.bucket,
       undefined,
     );
+    const outcome = await this.unpublishApproval.completeUnpublication({
+      user,
+      folderPath: request.folderPath,
+      publicationUrl: result.data?.url,
+      publishedCopy: this.toPublishedCopy(entityType, target.targetUrl),
+      context: `${entityType} "${entityId}"`,
+    });
+    if (outcome === UnpublishOutcome.Removed) {
+      await this.invalidateRemovalCaches(request);
+    }
     return this.toUnpublishResult(
       request,
       target.publicationVersion,
       result.data,
+      outcome,
     );
+  }
+
+  /** The published copy the existence check reads, or `undefined` for a type with no readable resource. */
+  private toPublishedCopy(
+    entityType: CatalogEntityType,
+    targetUrl: string,
+  ): PublishedCopy | undefined {
+    const type = COPY_RESOURCE_TYPE[entityType];
+    if (type == null) return undefined;
+    const { bucket, path } = parseDialResourceUrl(targetUrl);
+    return { type, location: { bucket, path } };
+  }
+
+  /**
+   * After a removal the caller's own views must not list the copy: the access
+   * answer and the list cache of the unpublished type. Other users' lists
+   * expire with their TTL, as after a revoked share.
+   */
+  private async invalidateRemovalCaches(
+    request: UnpublishRequest,
+  ): Promise<void> {
+    const { user, entityType, entityId } = request;
+    await this.cacheManager.del(
+      unpublishAccessCacheKey(user.bucket, entityType, entityId),
+    );
+    switch (entityType) {
+      case CatalogEntityType.Application:
+        await this.applicationResources.invalidateAfterWrite(
+          user.sub,
+          [entityId],
+          `unpublish of application "${entityId}"`,
+        );
+        break;
+      case CatalogEntityType.Toolset:
+        await this.toolsetsListing.invalidateListCache(user.sub);
+        break;
+      case CatalogEntityType.Model:
+        await this.deploymentsService.invalidateListCache(user.sub);
+        await this.modelsService.invalidateListCache(user.sub);
+        break;
+      default:
+        break;
+    }
   }
 
   /**
@@ -709,10 +790,11 @@ export class PublishService {
     request: UnpublishRequest,
     publicationVersion: string,
     publication: CreatePublicationResult['data'],
+    outcome: UnpublishOutcome,
   ): UnpublishResultDto {
     const { entityType, entityId, folderPath, author } = request;
     this.logger.debug(
-      `Requested unpublish of ${entityType} "${entityId}" from "${folderPath}"`,
+      `Unpublish of ${entityType} "${entityId}" from "${folderPath}" ended as ${outcome}`,
     );
 
     return {
@@ -724,6 +806,7 @@ export class PublishService {
         ? new Date(publication.createdAt).toISOString()
         : new Date().toISOString(),
       requestedBy: readPublicationDisplayAuthor(publication, author),
+      outcome,
     };
   }
 

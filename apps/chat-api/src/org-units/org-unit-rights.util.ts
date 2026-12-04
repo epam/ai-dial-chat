@@ -4,13 +4,16 @@ import type { OrgUnitDto } from './dto/org-unit.dto';
 /**
  * Backend counterpart of the org-unit rights rule in
  * `libs/chat-shared/src/utils/org-unit.ts` (`normalizeOrgUnitFolder`,
- * `findOwningOrgUnit`, `canWriteAt`, `canWriteIntoOrgUnitAt`). chat-api cannot
+ * `findOwningOrgUnit`, `canReadAt`, `canWriteAt`, `canWriteIntoOrgUnitAt`,
+ * `canApprovePublicationsAt`). chat-api cannot
  * import that lib, so the few rules both sides share are kept here and pinned
  * by tests that mirror the frontend's cases: change them together.
  */
 
 const PUBLIC_ROOT = 'public';
 const WRITE_ACTION = 'write';
+const READ_ACTION = 'read';
+const PUBLICATIONS_NAMESPACE = 'publications';
 
 /** The org-unit data a right is decided from. */
 interface OrgUnitRightsData {
@@ -62,6 +65,24 @@ export const findOwningOrgUnit = (
 };
 
 /**
+ * Whether the caller may read `namespace` at `publicPath`: a DIAL admin may
+ * anywhere, otherwise the owning unit's `permissions` decide. A path under no
+ * unit is `false` here.
+ * @param data - the caller's org-unit data
+ * @param publicPath - decoded public-relative path
+ * @param namespace - Core namespace of the resource type
+ */
+export const canReadAt = (
+  data: OrgUnitRightsData,
+  publicPath: string,
+  namespace: string,
+): boolean => {
+  if (data.hasAdminAccess) return true;
+  const owner = findOwningOrgUnit(data.units, publicPath);
+  return owner?.permissions?.[namespace]?.includes(READ_ACTION) ?? false;
+};
+
+/**
  * Whether the caller may write `namespace` at `publicPath`: a DIAL admin may
  * anywhere, otherwise the owning unit's `permissions` decide. A path under no
  * unit is `false` here; role names are never consulted.
@@ -94,3 +115,17 @@ export const canWriteIntoOrgUnitAt = (
 ): boolean =>
   findOwningOrgUnit(data.units, publicPath) != null &&
   canWriteAt(data, publicPath, namespace);
+
+/**
+ * Whether the caller may approve publications into `publicPath`: a DIAL admin
+ * may anywhere, otherwise the owning unit must grant both `read` and `write`
+ * on `publications`. A parent unit's grants do not extend to a child unit.
+ * @param data - the caller's org-unit data
+ * @param publicPath - decoded public-relative path
+ */
+export const canApprovePublicationsAt = (
+  data: OrgUnitRightsData,
+  publicPath: string,
+): boolean =>
+  canReadAt(data, publicPath, PUBLICATIONS_NAMESPACE) &&
+  canWriteAt(data, publicPath, PUBLICATIONS_NAMESPACE);

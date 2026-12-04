@@ -760,6 +760,11 @@ describe('PublishController with application dependencies (integration)', () => 
       preparation,
       {} as never,
       new PublicationReaderService(dialClient, cacheManager as never),
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
     );
     app = await buildApp(publishService);
   });

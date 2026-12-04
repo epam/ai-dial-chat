@@ -268,20 +268,25 @@ export class PublishController {
   @HttpCode(200)
   @ApiOperation({
     operationId: 'unpublishCatalogEntity',
-    summary: 'Request removal of a published catalog entity from a folder',
+    summary:
+      'Remove a published catalog entity from a folder, or request its removal',
     description:
-      'Submits a removal request for one already-published folder of a catalog entity (Toolset, Application, ' +
-      "Prompt, or Skill) by proxying DIAL Core's Publication API (`createPublication`) with a single " +
-      '`DELETE`-action resource. **The removal takes effect only after an administrator approves the ' +
-      'request.** Until then the published copy stays visible to everyone who could already see it, and the ' +
-      'folder continues to appear in the entity’s publish history. This endpoint keeps no records of its ' +
+      'Files a removal request for one already-published folder of a catalog entity (Toolset, Application, ' +
+      "Prompt, Skill, Project, or Model) by proxying DIAL Core's Publication API (`createPublication`) with a " +
+      'single `DELETE`-action resource. A caller who may approve publications into the folder (an administrator, ' +
+      'or, while org units are enabled, a DIAL Core administrator or the folder’s org-unit approver) has the ' +
+      'request approved in the same call, and the response carries `outcome: removed`. **For anyone else, and ' +
+      'whenever the approval fails, the removal takes effect only after an administrator approves the request** ' +
+      '(`outcome: requested`): until then the published copy stays visible to everyone who could already see it, ' +
+      'and the folder continues to appear in the entity’s publish history. This endpoint keeps no records of its ' +
       'own — DIAL Core is the sole source of truth.',
   })
   @ApiBody({ type: UnpublishCatalogEntityDto })
   @ApiDialCoreErrors()
   @ApiResponse({
     status: 200,
-    description: 'Unpublish request submitted for administrator approval',
+    description:
+      'Unpublish done: `outcome` is `removed` when the caller’s request was approved in the same call, or `requested` when it awaits administrator approval',
     type: UnpublishResultDto,
   })
   @ApiResponse({

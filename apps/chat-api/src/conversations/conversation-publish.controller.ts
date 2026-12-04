@@ -123,20 +123,26 @@ export class ConversationPublishController {
   @HttpCode(200)
   @ApiOperation({
     operationId: 'unpublishConversation',
-    summary: 'Request removal of a published conversation from a folder',
+    summary:
+      'Remove a published conversation from a folder, or request its removal',
     description:
-      'Submits a removal request for one already-published folder of an owned conversation by proxying ' +
+      'Files a removal request for one already-published folder of an owned conversation by proxying ' +
       "DIAL Core's Publication API (`createPublication`) with a single `DELETE`-action resource. " +
-      '**The removal takes effect only after an administrator approves the request.** Until then the ' +
-      'published copy stays visible to everyone who could already see it, and the folder continues to ' +
-      'appear in the conversation’s publish history. The conversation title is re-fetched server-side ' +
-      'and used as the publication name, so the request is legible in the admin queue.',
+      'A caller who may approve publications into the folder (an administrator, or, while org units are ' +
+      'enabled, a DIAL Core administrator or the folder’s org-unit approver) has the request approved in ' +
+      'the same call, and the response carries `outcome: removed`. **For anyone else, and whenever the ' +
+      'approval fails, the removal takes effect only after an administrator approves the request** ' +
+      '(`outcome: requested`): until then the published copy stays visible to everyone who could already ' +
+      'see it, and the folder continues to appear in the conversation’s publish history. The conversation ' +
+      'title is re-fetched server-side and used as the publication name, so the request is legible in the ' +
+      'admin queue.',
   })
   @ApiBody({ type: UnpublishConversationDto })
   @ApiDialCoreErrors()
   @ApiResponse({
     status: 200,
-    description: 'Unpublish request submitted for administrator approval',
+    description:
+      'Unpublish done: `outcome` is `removed` when the caller’s request was approved in the same call, or `requested` when it awaits administrator approval',
     type: UnpublishConversationResultDto,
   })
   @ApiResponse({
@@ -165,13 +171,12 @@ export class ConversationPublishController {
     @Query() { path }: ConversationPathDto,
     @Body() { folderPath }: UnpublishConversationDto,
   ): Promise<UnpublishConversationResultDto> {
-    const { at, bucket, claims } = req.user as SessionUser;
+    const user = req.user as SessionUser;
     return this.conversationPublishService.unpublish(
-      at,
-      bucket,
+      user,
       path,
       folderPath,
-      getUserDisplayName(claims),
+      getUserDisplayName(user.claims),
     );
   }
 

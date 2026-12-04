@@ -5,9 +5,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SessionUser } from '../../auth/session/session.types';
 import type { DialClientService } from '../../dial/dial-client.service';
+import { UnpublishOutcome } from '../../publish/dto/unpublish-outcome.enum';
 import { ConversationPublishService } from '../conversation-publish.service';
 
+const TEST_USER = {
+  sub: 'user-123',
+  providerId: 'keycloak',
+  at: 'token-abc',
+  bucket: 'bucket-123',
+  claims: { name: 'Test User' },
+} as SessionUser;
+const PUBLICATION_URL = 'publications/public/Organization/abc';
 const CONVERSATION_PATH = 'my-conversation-abc';
 const SOURCE_URL = 'conversations/bucket-123/my-conversation-abc';
 
@@ -43,11 +53,17 @@ const makeService = (publishedFolders?: string[]) => {
     buildAddResources: vi.fn().mockResolvedValue([]),
     buildDeleteResources: vi.fn().mockResolvedValue([]),
   };
+  const unpublishApproval = {
+    completeUnpublication: vi
+      .fn()
+      .mockResolvedValue(UnpublishOutcome.Requested),
+  };
   const service = new ConversationPublishService(
     dialClient,
     cacheManager as never,
     deploymentsService as never,
     attachmentsService as never,
+    unpublishApproval as never,
   );
   if (publishedFolders != null) {
     vi.spyOn(service, 'getPublishHistory').mockResolvedValue(
@@ -65,6 +81,7 @@ const makeService = (publishedFolders?: string[]) => {
     cacheManager,
     deploymentsService,
     attachmentsService,
+    unpublishApproval,
   };
 };
 
@@ -87,8 +104,7 @@ describe('ConversationPublishService.unpublish', () => {
     );
 
     const result = await service.unpublish(
-      'token-abc',
-      'bucket-123',
+      TEST_USER,
       CONVERSATION_PATH,
       'Organization/Shared chats',
       'Test User',
@@ -115,10 +131,77 @@ describe('ConversationPublishService.unpublish', () => {
       folderPath: 'Organization/Shared chats',
       requestedAt: new Date(1_700_000_000_000).toISOString(),
       requestedBy: 'Test User',
+      outcome: UnpublishOutcome.Requested,
     });
     expect(cacheManager.del).toHaveBeenCalledWith(
       `conversation-publish-history:${SOURCE_URL}`,
     );
+  });
+
+  describe('approval step', () => {
+    const setup = async (outcome: UnpublishOutcome, publication: unknown) => {
+      const t = makeService([]);
+      t.unpublishApproval.completeUnpublication.mockResolvedValue(outcome);
+      vi.spyOn(t.dialClient.client, 'getConversation').mockResolvedValue(
+        okResponse({ name: 'Q3 planning notes' }),
+      );
+      vi.spyOn(t.dialClient.client, 'createPublication').mockResolvedValue(
+        okResponse(publication),
+      );
+      const result = await t.service.unpublish(
+        TEST_USER,
+        CONVERSATION_PATH,
+        'Organization/Shared chats',
+        'Test User',
+      );
+      return { ...t, result };
+    };
+
+    it('hands the whole user, the folder and the new publication url to the approval step, with no copy to read', async () => {
+      const t = await setup(UnpublishOutcome.Removed, {
+        url: PUBLICATION_URL,
+        createdAt: 1_700_000_000_000,
+      });
+
+      expect(t.unpublishApproval.completeUnpublication).toHaveBeenCalledWith({
+        user: TEST_USER,
+        folderPath: 'Organization/Shared chats',
+        publicationUrl: PUBLICATION_URL,
+        publishedCopy: undefined,
+        context: `conversation "${SOURCE_URL}"`,
+      });
+      expect(t.result.outcome).toBe(UnpublishOutcome.Removed);
+    });
+
+    it('passes no url when Core returned no parseable body and reports the outcome it gets', async () => {
+      const t = await setup(UnpublishOutcome.Requested, null);
+
+      expect(
+        t.unpublishApproval.completeUnpublication.mock.calls[0][0]
+          .publicationUrl,
+      ).toBeUndefined();
+      expect(t.result.outcome).toBe(UnpublishOutcome.Requested);
+    });
+
+    it('does not run the approval step when Core rejects the request', async () => {
+      const t = makeService([]);
+      vi.spyOn(t.dialClient.client, 'getConversation').mockResolvedValue(
+        okResponse({ name: 'Q3 planning notes' }),
+      );
+      vi.spyOn(t.dialClient.client, 'createPublication').mockResolvedValue(
+        errResponse(403),
+      );
+
+      await expect(
+        t.service.unpublish(
+          TEST_USER,
+          CONVERSATION_PATH,
+          'Organization/Shared chats',
+          'Test User',
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(t.unpublishApproval.completeUnpublication).not.toHaveBeenCalled();
+    });
   });
 
   it('derives a targetUrl character-for-character identical to the one publish sent', async () => {
@@ -138,8 +221,7 @@ describe('ConversationPublishService.unpublish', () => {
       'Test User',
     );
     await service.unpublish(
-      'token-abc',
-      'bucket-123',
+      TEST_USER,
       CONVERSATION_PATH,
       'test 14.04/Ünïcode',
       'Test User',
@@ -166,8 +248,7 @@ describe('ConversationPublishService.unpublish', () => {
     );
 
     await service.unpublish(
-      'token-abc',
-      'bucket-123',
+      TEST_USER,
       CONVERSATION_PATH,
       'Organization/Shared chats',
       'Test User',
@@ -185,8 +266,7 @@ describe('ConversationPublishService.unpublish', () => {
 
     await expect(
       service.unpublish(
-        'token-abc',
-        'bucket-123',
+        TEST_USER,
         CONVERSATION_PATH,
         'Organization/Shared chats',
         'Test User',
@@ -207,8 +287,7 @@ describe('ConversationPublishService.unpublish', () => {
 
     await expect(
       service.unpublish(
-        'token-abc',
-        'bucket-123',
+        TEST_USER,
         CONVERSATION_PATH,
         'Organization/Shared chats',
         'Test User',
@@ -228,8 +307,7 @@ describe('ConversationPublishService.unpublish', () => {
 
     await expect(
       service.unpublish(
-        'token-abc',
-        'bucket-123',
+        TEST_USER,
         CONVERSATION_PATH,
         'Organization/Shared chats',
         'Test User',
@@ -249,8 +327,7 @@ describe('ConversationPublishService.unpublish', () => {
 
     await expect(
       service.unpublish(
-        'token-abc',
-        'bucket-123',
+        TEST_USER,
         CONVERSATION_PATH,
         'Organization/Shared chats',
         'Test User',
@@ -277,8 +354,7 @@ describe('ConversationPublishService.unpublish', () => {
     ]);
 
     await service.unpublish(
-      'token',
-      'bucket-123',
+      { ...TEST_USER, at: 'token' },
       CONVERSATION_PATH,
       'Organization/Shared chats',
       'Test User',
@@ -317,8 +393,7 @@ describe('ConversationPublishService.unpublish', () => {
     );
 
     await service.unpublish(
-      'token',
-      'bucket-123',
+      { ...TEST_USER, at: 'token' },
       CONVERSATION_PATH,
       'Organization/Shared chats',
       'Test User',

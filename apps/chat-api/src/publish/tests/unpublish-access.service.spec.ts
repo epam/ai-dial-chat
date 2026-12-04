@@ -69,6 +69,11 @@ const makeService = ({ isAdmin = false } = {}) => {
     {} as never,
     {} as never,
     new PublicationReaderService(dialClient, cacheManager as never),
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
   );
   return { service, dialClient, cacheManager };
 };

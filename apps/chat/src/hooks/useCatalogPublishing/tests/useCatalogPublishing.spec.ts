@@ -1,5 +1,8 @@
 import type { CatalogItem } from '@epam/ai-dial-catalog';
-import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
+import {
+  UnpublishOutcome,
+  type DeploymentItemDto,
+} from '@epam/ai-dial-chat-api-client';
 import { PublishTargetTakenError } from '@epam/ai-dial-chat-hooks';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { PublicationRuleFunction } from '@epam/ai-dial-publish-panel';
@@ -877,6 +880,7 @@ describe('useCatalogPublishing', () => {
         version: '1.2.0',
         requestedAt: '2026-08-13T10:00:00.000Z',
         requestedBy: 'user@example.com',
+        outcome: UnpublishOutcome.Requested,
       });
     });
 
