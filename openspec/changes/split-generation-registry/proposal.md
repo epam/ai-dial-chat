@@ -34,7 +34,7 @@ There is no behaviour change. These stay the same: the public API, state-transit
 
 ### Acceptance criteria
 
-- `conversation-generation.service.ts` is at most 660 lines. `generation-lease-store.ts` and `generation-expiry-scheduler.ts` are each at most 200 lines.
+- `conversation-generation.service.ts` is at most 660 lines (measured 672 after the split; accepted, see tasks 3.4). `generation-lease-store.ts` and `generation-expiry-scheduler.ts` are each at most 200 lines.
 - The 84 tests in `conversation-generation.service.spec.ts` and the 399 tests in the 17 other spec files that construct the real service pass, with the same names and no assertion edits. Baseline: 483 tests in 18 files, all passing.
 - The characterization tests from slice 1 pass unchanged before and after the move.
 - New unit specs `generation-lease-store.spec.ts` and `generation-expiry-scheduler.spec.ts` cover each collaborator method.

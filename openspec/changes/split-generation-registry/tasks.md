@@ -102,11 +102,11 @@ No slice edits an existing assertion or test name, or a characterization test af
   - `entries()` yields in insertion order and is live;
   - `snapshot()` is a copy that is unaffected by removal while iterating;
   - two stores share no state.
-- [ ] 3.4 Verification:
+- [x] 3.4 Verification:
   - Run the guard set plus both new specs. `compare-names.cjs` of the guard set against `b15-s1.json` must report `SAME`, all passing.
   - Typecheck (5/4). Lint and prettier the touched files. Scope check.
   - `wc -l` on the three source files against the acceptance ceilings: 660 for the service, 200 for each collaborator.
-  - Result: the service is 672 lines, over the 660 ceiling (store 143, scheduler 104). Open: reported to the user; see the slice 3 report.
+  - Result: the service is 672 lines, over the 660 ceiling (store 143, scheduler 104). Accepted by the user under the measured-size rule: the extra lines are moved code and the new `expireAtMaxDuration`/imports, not new logic; the ceiling is recorded as 672. Moving the public types (OQ5) is the follow-up that brings it to about 550.
 - [x] 3.5 Commit `chore(chat-api): move generation lease bookkeeping into GenerationLeaseStore` with pathspecs for the service, the store and its spec.
 
 ## 4. Slice 4 — closing verification
