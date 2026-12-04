@@ -128,6 +128,24 @@ describe('TraceparentErrorFilter', () => {
     loggerSpy.mockRestore();
   });
 
+  it('logs a thrown non-Error value as a summary, never the value itself', () => {
+    const response = createResponse();
+    const loggerSpy = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const thrown = {
+      error: { message: 'upstream failed' },
+      headers: { authorization: 'Bearer secret-token' },
+    };
+
+    filter.catch(thrown, createHost(response));
+
+    expect(loggerSpy).toHaveBeenCalledExactlyOnceWith(
+      'Unhandled non-error exception: message=upstream failed',
+    );
+    loggerSpy.mockRestore();
+  });
+
   it('does not log an HttpException (already surfaced via its own status/message)', () => {
     const response = createResponse();
     const loggerSpy = vi

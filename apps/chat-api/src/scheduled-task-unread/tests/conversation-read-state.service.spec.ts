@@ -336,8 +336,10 @@ describe('ConversationReadStateService routing by conversation kind', () => {
     ).resolves.toBeUndefined();
 
     expect(warn).toHaveBeenCalledWith(
-      'Failed to mark conversation as unviewed',
-      expect.anything(),
+      'Failed to mark conversation as unviewed: BadGatewayException: DIAL Core returned a server error [status=502]',
+    );
+    expect(warn.mock.calls.flat().every((arg) => typeof arg === 'string')).toBe(
+      true,
     );
     expect(bucket.uploads).toEqual([]);
   });

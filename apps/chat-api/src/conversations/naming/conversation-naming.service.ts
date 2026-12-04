@@ -19,6 +19,7 @@ import {
   getBearerAuthHeaders,
 } from '../../common/utils/auth-header';
 import { buildBudgetHeaders } from '../../common/utils/header-value';
+import { describeUpstreamFailureForLog } from '../../common/utils/log-safe';
 import { resolvePrompt } from '../../common/utils/resolve-prompt';
 import { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -541,7 +542,7 @@ export class ConversationNamingService {
     ];
 
     if (result.error != null) {
-      parts.push(`errorBody=${this.truncateForLog(result.error)}`);
+      parts.push(`errorBody=${describeUpstreamFailureForLog(result.error)}`);
     }
     if (result.data != null) {
       parts.push(`dataBody=${this.truncateForLog(result.data)}`);

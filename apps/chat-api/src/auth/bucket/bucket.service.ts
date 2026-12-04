@@ -1,7 +1,10 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
-import { describeErrorForLog } from '../../common/utils/log-safe';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+} from '../../common/utils/log-safe';
 import { DialClientService } from '../../dial/dial-client.service';
 
 @Injectable()
@@ -20,8 +23,7 @@ export class BucketService {
           headers: getBearerAuthHeaders(token),
         });
       this.logger.debug(
-        'Received response from DIAL Core for getUserBucket',
-        error,
+        `Received response from DIAL Core for getUserBucket: ${error == null ? 'no error' : describeUpstreamFailureForLog(error)}`,
       );
 
       if (error != null || !data) {

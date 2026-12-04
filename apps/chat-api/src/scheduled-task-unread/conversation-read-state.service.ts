@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { describeErrorForLog } from '../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../common/utils/uri';
 import { parseScheduledTaskConversationPath } from '../conversations/utils/parse-scheduled-task-conversation-path';
 import { DialClientService } from '../dial/dial-client.service';
@@ -175,7 +176,9 @@ export class ConversationReadStateService {
     try {
       await this.removeViewed(conversationId, token, bucket);
     } catch (error) {
-      this.logger.warn('Failed to mark conversation as unviewed', error);
+      this.logger.warn(
+        `Failed to mark conversation as unviewed: ${describeErrorForLog(error)}`,
+      );
     }
   }
 
