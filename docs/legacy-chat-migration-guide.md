@@ -193,7 +193,8 @@ Practical consequences for a migration:
 
   The extra `/v1` is easy to miss when `AUTH_CALLBACK_BASE_URL` happens to equal
   the legacy `NEXTAUTH_URL`, because then the host does not change at all. It is
-  fixed in `apps/chat-api/src/auth/auth.controller.ts` and is not derived from
+  fixed by the `AUTH_CALLBACK_PATH` constant in
+  `apps/chat-api/src/auth/utils/public-base-url.util.ts` and is not derived from
   `API_PREFIX`, so it cannot be configured back to the legacy path. A client left
   on the legacy URI is rejected by the IdP before the callback is reached —
   Keycloak answers the authorization request with `Invalid parameter:

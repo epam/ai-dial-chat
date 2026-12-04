@@ -2,7 +2,11 @@ import { renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { CatalogI18nKeys } from '../../../constants/translation-keys';
 import { CatalogCreationDecision } from '../../../types/catalog-creation';
-import { useCatalogCreationBlockedMessage } from '../useCatalogCreationBlockedMessage';
+import {
+  type CatalogCreationBlockedDecision,
+  getCatalogCreationBlockedMessageKey,
+  useCatalogCreationBlockedMessage,
+} from '../useCatalogCreationBlockedMessage';
 
 const renderBlockedMessage = (decision: CatalogCreationDecision) =>
   renderHook(
@@ -10,6 +14,16 @@ const renderBlockedMessage = (decision: CatalogCreationDecision) =>
       useCatalogCreationBlockedMessage(current),
     { initialProps: { current: decision } },
   );
+
+describe('getCatalogCreationBlockedMessageKey', () => {
+  it.each<[CatalogCreationBlockedDecision, CatalogI18nKeys]>([
+    [CatalogCreationDecision.Denied, CatalogI18nKeys.CreationDenied],
+    [CatalogCreationDecision.Unavailable, CatalogI18nKeys.CreationUnavailable],
+    [CatalogCreationDecision.Pending, CatalogI18nKeys.CreationUnavailable],
+  ])('maps the %s decision to its message key', (decision, expected) => {
+    expect(getCatalogCreationBlockedMessageKey(decision)).toBe(expected);
+  });
+});
 
 describe('useCatalogCreationBlockedMessage', () => {
   it.each<[CatalogCreationDecision, string | undefined]>([

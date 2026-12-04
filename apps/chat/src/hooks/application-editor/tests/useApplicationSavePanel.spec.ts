@@ -281,6 +281,9 @@ describe('useApplicationSavePanel', () => {
       vi.mocked(createHostApplicationSaveAdapter).mock.lastCall ?? [];
     await options?.update();
     expect(mockUpdate).toHaveBeenCalledWith(APP_ID, VALUES, SETUP);
+    expect(options?.getMissingIdMessage()).toBe(
+      CustomAppI18nKeys.ErrorCreateFailed,
+    );
   });
 
   it('opens the embedded adapter for an edited application of a kind without update', async () => {

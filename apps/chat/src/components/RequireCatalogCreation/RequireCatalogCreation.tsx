@@ -14,6 +14,7 @@ import {
   CatalogI18nKeys,
   EditorI18nKeys,
 } from '../../constants/translation-keys';
+import { getCatalogCreationBlockedMessageKey } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import type { CatalogCreationCheck } from '../../models/catalog-creation';
 import { CatalogCreationDecision } from '../../types/catalog-creation';
@@ -75,10 +76,7 @@ const RequireCatalogCreation: FC<Props> = ({
     );
   }
 
-  const messageKey =
-    decision === CatalogCreationDecision.Denied
-      ? CatalogI18nKeys.CreationDenied
-      : CatalogI18nKeys.CreationUnavailable;
+  const messageKey = getCatalogCreationBlockedMessageKey(decision);
 
   /* The denied/unavailable state replaces the whole route and is static page
    * content, so it is a `StateScreen` (a section named by its h1) rather than

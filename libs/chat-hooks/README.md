@@ -5959,8 +5959,11 @@ Each one takes a configured generated client and never creates one:
   `PublishApiClient` from `createPublishApiClient`; `createOrgUnitWriter(publishClient, entityType)`
   builds the same `saveIntoOrgUnit` for any other adapter. `publishClient` is optional on every adapter factory (as in `useSkillEditorSubmit`): without it the adapter has no `saveIntoOrgUnit` and keeps only the publish path, and `isWrittenToOrgUnit` on a result is optional, so a host built before org units needs no change. A host that wants the direct write passes the client and a BFF that serves `copy-to-org-unit`.
 
-- **`createHostApplicationSaveAdapter({ applicationsApi, applicationId, update, createVersion, publishClient? })`**
-  is for applications the host writes itself.
+- **`createHostApplicationSaveAdapter({ applicationsApi, applicationId, update, createVersion, getMissingIdMessage, publishClient? })`**
+  is for applications the host writes itself. A new version is a create-only
+  `createVersion(version, folderPath)`; when it resolves without an `id`, it
+  throws a `ResourceSaveError` with `getMissingIdMessage()`, so the Save panel
+  shows the host's translated text inline.
 - **`createToolsetSaveAdapter({ toolsetsApi, toolsetId, body, publishClient? })`** writes a new
   version with `createOnly: true` into the chosen folder.
 - **`createPromptSaveAdapter({ promptsApi, promptId, body, publishClient? })`** is unversioned:
