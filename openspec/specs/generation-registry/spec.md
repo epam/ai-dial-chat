@@ -37,7 +37,7 @@ The registry is not persisted; a pod restart clears it, and the registry is not 
 
 ### Requirement: Stop validates the generation id
 
-`abort(ownerKey, path, generationId)` SHALL only abort when the stored entry is `active` and its `generationId` matches the supplied id; otherwise it returns `false`.
+`abort(ownerKey, path, generationId)` SHALL only abort when the stored entry is `active` and its `generationId` matches the supplied id. It SHALL also return `true`, changing nothing, for a matching entry that shutdown itself cancelled (see "Process shutdown has its own contract…"); otherwise it returns `false`.
 
 #### Scenario: Abort with a stale generation id is a no-op
 
@@ -464,7 +464,7 @@ This requirement adds no lifecycle state, no telemetry instrument and no cross-p
 - When the bound elapses, it SHALL release every entry still present — its timer, listeners, registry key and runtime tracking — exactly as before this change.
 - The bound is a code constant, kept below the usual 30 s termination grace period of a container platform.
 
-**The shutdown reason is final.** During the flush window a user Stop (`abort`, `abortByGeneration`, `requestUserStop`), a lost lock (`cancel` with lock-lost), the stale sweep and the max-duration timer SHALL NOT overwrite the shutdown reason, because each acts only on an `Active` entry. A local client Stop for such an entry therefore gets `false` from `abort`, and the Stop endpoint answers `404`, as for any entry already cancelling. The worker persists the shutdown interruption as a non-user abort (`streamErrorMessage: ''`, no `wasStoppedByUser`) rather than a user stop; when its marker is gone, the terminal write does not apply, exactly as it would after lock-lost.
+**The shutdown reason is final.** During the flush window a user Stop (`abort`, `abortByGeneration`, `requestUserStop`), a lost lock (`cancel` with lock-lost), the stale sweep and the max-duration timer SHALL NOT overwrite the shutdown reason, because each cancels only an `Active` entry. A Stop for an entry that shutdown itself moved to `CancelRequested` SHALL still be acknowledged: `abort` and `abortByGeneration` return `true`, so the Stop endpoint answers `204` as before, while the entry's state, reason and gauge state stay unchanged. An entry already cancelling for any other reason keeps returning `false`. The worker persists the shutdown interruption as a non-user abort (`streamErrorMessage: ''`, no `wasStoppedByUser`) rather than a user stop; when its marker is gone, the terminal write does not apply, exactly as it would after lock-lost.
 
 **No persistence claim.** Shutdown SHALL NOT be documented or reported as establishing an outcome for a write that has not settled within the bound. Neither process shutdown nor a process crash can establish whether such a write committed. A marker whose write did not settle stops holding the conversation at its `expiresAt`.
 
@@ -489,7 +489,13 @@ This requirement adds no lifecycle state, no telemetry instrument and no cross-p
 
 - **GIVEN** the module is being destroyed and a foreground entry that was `Active` is waiting for its worker within the flush bound
 - **WHEN** the principal stops it, its marker is found gone, or a stale sweep runs
-- **THEN** `abort` returns `false`, the cancellation reason stays shutdown, the entry counts as `cancel_requested` on the gauge, and the worker persists a non-user abort
+- **THEN** a Stop through `abort` or `abortByGeneration` returns `true` and the Stop endpoint answers `204`, the cancellation reason stays shutdown, the entry keeps counting as `cancel_requested` on the gauge, and the worker persists a non-user abort
+
+#### Scenario: A Stop during the flush window is still refused for an entry cancelled for another reason
+
+- **GIVEN** the module is being destroyed and a foreground entry was already cancelled for max-duration, stale expiry, a user stop or a lost lock before shutdown
+- **WHEN** the principal stops it during the flush window
+- **THEN** `abort` returns `false` and the entry keeps its original reason
 
 #### Scenario: A terminal write dispatched during the flush arms no bound
 
@@ -510,7 +516,7 @@ This requirement adds no lifecycle state, no telemetry instrument and no cross-p
 It SHALL be called only after a Stop was stored on that generation's marker with the stopping caller's own token (`foreground-generation-lock` "A Stop from any writer is stored on the marker"). The stored write is the authorization: DIAL Core accepted it from a caller who may write the conversation. The operation returns `false` and changes nothing when:
 
 - no entry for that `path` carries that `generationId`;
-- the entry is not `Active`;
+- the entry is not `Active`, unless shutdown itself cancelled it, in which case it returns `true` and changes nothing, as `abort` does;
 - the entry runs on the background path.
 
 The lookup needs no owner key. It SHALL NOT change `register`, `abort` or `attach`, which stay keyed by principal and path. Attach to another principal's generation stays refused.

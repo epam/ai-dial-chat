@@ -137,9 +137,7 @@ describe('ConversationGenerationService', () => {
       [
         'abortByGeneration',
         (generations: ConversationGenerationService) => {
-          expect(generations.abortByGeneration(PATH, GENERATION_ID)).toBe(
-            false,
-          );
+          expect(generations.abortByGeneration(PATH, GENERATION_ID)).toBe(true);
         },
       ],
       [
@@ -218,6 +216,11 @@ describe('ConversationGenerationService', () => {
         const destroyed = tracked.onModuleDestroy();
         await vi.advanceTimersByTimeAsync(0);
 
+        expect(await readState('active')).toBe(0);
+        expect(await readState('cancel_requested')).toBe(1);
+
+        /* An acknowledged Stop in the window changes no gauge state. */
+        expect(tracked.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(true);
         expect(await readState('active')).toBe(0);
         expect(await readState('cancel_requested')).toBe(1);
 
@@ -1858,10 +1861,11 @@ describe('registry timing and bookkeeping characterization', () => {
 
   /*
    * Design Open Question OQ3, resolved: shutdown moves an `Active` entry to
-   * `CancelRequested`, so a Stop inside the flush window fails its guard and
-   * the shutdown reason, and with it the persisted non-user abort, stays.
+   * `CancelRequested`, and a Stop inside the flush window is acknowledged
+   * (`true`, so the endpoint still answers 204) without overwriting the
+   * shutdown reason, so the persisted non-user abort stays.
    */
-  it('rejects a user Stop during the shutdown flush window and keeps the shutdown reason', async () => {
+  it('acknowledges a user Stop during the shutdown flush window and keeps the shutdown reason', async () => {
     const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
 
     const destroyed = service.onModuleDestroy();
@@ -1871,15 +1875,50 @@ describe('registry timing and bookkeeping characterization', () => {
       reason: GenerationCancelReason.Shutdown,
     });
 
-    expect(service.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(false);
+    expect(service.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(true);
     expect(service.getCancellation(lease)).toEqual({
       requested: true,
       reason: GenerationCancelReason.Shutdown,
     });
     expect(service.getStatus(OWNER_KEY, PATH)).toBe(GenerationStatus.Active);
+    expect(service.abort(OWNER_KEY, PATH, 'another-generation')).toBe(false);
 
     service.error(lease);
     await destroyed;
+  });
+
+  it('still rejects a Stop during the shutdown flush window for an entry already cancelling for another reason', async () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      service = new ConversationGenerationService(
+        makeConfigService({ MAX_GENERATION_DURATION_MS: 1000 }),
+      );
+      const expired = service.register(OWNER_KEY, PATH, GENERATION_ID);
+      vi.advanceTimersByTime(1000);
+      const lockLost = service.register(OTHER_OWNER_KEY, PATH, 'gen-2');
+      service.cancel(lockLost, GenerationCancelReason.LockLost);
+
+      const destroyed = service.onModuleDestroy();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(service.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(false);
+      expect(service.abortByGeneration(PATH, GENERATION_ID)).toBe(false);
+      expect(service.abort(OTHER_OWNER_KEY, PATH, 'gen-2')).toBe(false);
+      expect(service.getCancellation(expired)?.reason).toBe(
+        GenerationCancelReason.MaxDuration,
+      );
+      expect(service.getCancellation(lockLost)?.reason).toBe(
+        GenerationCancelReason.LockLost,
+      );
+
+      service.error(expired);
+      service.error(lockLost);
+      await destroyed;
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('keeps an already-recorded user-stop or max-duration reason through shutdown', async () => {
