@@ -74,7 +74,8 @@ export class AuthLogoutService {
 
   /**
    * Returns the request's `Origin` (or the origin of its `Referer`) when it is
-   * allowed; otherwise counts the rejection and throws `403`.
+   * allowed; otherwise counts the rejection and throws `403`. A `Referer`
+   * that does not parse as a URL is treated as an untrusted origin.
    */
   private resolveTrustedOrigin(headers: IncomingHttpHeaders): string {
     /*
@@ -83,8 +84,7 @@ export class AuthLogoutService {
      */
     const origin = headers['origin'];
     const referer = headers['referer'];
-    const candidate =
-      origin ?? (referer ? new URL(referer as string).origin : undefined);
+    const candidate = origin ?? parseOrigin(referer);
     if (
       !candidate ||
       !listAllowedOrigins(

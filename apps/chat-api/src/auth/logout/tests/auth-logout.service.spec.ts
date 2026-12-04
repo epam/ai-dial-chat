@@ -173,6 +173,8 @@ describe('AuthLogoutService', () => {
     it.each([
       ['no Origin or Referer', {}],
       ['a foreign Origin', { origin: 'https://evil.example.com' }],
+      ['a malformed Referer without Origin', { referer: 'not a url' }],
+      ['a wildcard Referer without Origin', { referer: '*' }],
     ])(
       'throws 403, clears no cookie and records origin_rejected for %s',
       async (_label, headers) => {

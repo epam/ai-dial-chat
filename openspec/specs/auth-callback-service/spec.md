@@ -64,7 +64,7 @@ Observability: `AuthController.callback` SHALL record `dial.chat.auth.callback.d
 The auth domain SHALL provide `AuthLogoutService` in `apps/chat-api/src/auth/logout/auth-logout.service.ts`, registered in the providers of `AuthModule` and not exported from it. Its single entry point `logout({ headers, sessionToken }, clearSessionCookie)` SHALL own the order of the logout flow and return an `AuthLogoutResponse` (`apps/chat-api/src/auth/logout/auth-logout.types.ts`):
 
 1. for a request with an `Authorization` header, return `AuthLogoutOutcome.HeaderNoop` without calling `clearSessionCookie`;
-2. otherwise check the `Origin` (or the origin of the `Referer`) against the allowlist from `listAllowedOrigins`, throwing `ForbiddenException('Origin check failed')` before any cookie is touched;
+2. otherwise check the `Origin` (or the origin of the `Referer`) against the allowlist from `listAllowedOrigins`, throwing `ForbiddenException('Origin check failed')` before any cookie is touched. Without an `Origin` header, a `Referer` that does not parse as a URL (or is `*`) counts as an untrusted origin and gets the same 403;
 3. call `clearSessionCookie`;
 4. end the session: decrypt it, revoke the refresh token (best effort), and build the RP-initiated logout URL with the `post_logout_redirect_uri` from `resolvePostLogoutRedirectUri` and an `id_token_hint` when the session holds an ID token; return `AuthLogoutOutcome.Redirect` with that URL, or `'/'` when there is none.
 
@@ -83,6 +83,11 @@ Observability: `dial.chat.auth.logout` SHALL be incremented exactly once per req
 
 - **WHEN** the request has neither an `Origin` nor a `Referer` header, or its origin is not in the allowlist
 - **THEN** the response is `403` `Origin check failed` with no `Set-Cookie`, and the counter records `origin_rejected`/`not_attempted`
+
+#### Scenario: A malformed Referer is an untrusted origin, not a server error
+
+- **WHEN** the request has no `Origin` header and its `Referer` does not parse as a URL (for example `not a url`)
+- **THEN** the response is `403` `Origin check failed`, not `500`, with no `Set-Cookie` and no `Location`, and the counter records `origin_rejected`/`not_attempted`
 
 #### Scenario: Session cookie is cleared before the provider is resolved
 

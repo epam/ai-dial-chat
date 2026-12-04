@@ -1906,11 +1906,13 @@ describe('AuthController (integration)', () => {
         expect(res.headers.location).toBe('/');
       });
 
-      it('characterizes current behaviour: a malformed Referer without Origin answers 500', async () => {
+      it('rejects a malformed Referer without Origin as an untrusted origin with 403 (was 500)', async () => {
         const res = await request(app.getHttpServer())
           .post('/api/v1/auth/logout')
           .set('Referer', 'not a url')
-          .expect(500);
+          .expect(403);
+
+        expect(res.body.message).toBe('Origin check failed');
 
         expect(res.headers['set-cookie']).toBeUndefined();
         expect(res.headers.location).toBeUndefined();
