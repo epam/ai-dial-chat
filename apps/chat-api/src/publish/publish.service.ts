@@ -21,10 +21,8 @@ import {
   existsQuietly,
 } from '../common/utils/dial-resource-transfer';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
-import { RESOURCE_VERSION_SEPARATOR } from '../common/utils/next-free-path';
 import { safeDecodeURIComponent } from '../common/utils/uri';
 import { readPublicationDisplayAuthor } from '../common/utils/user-display-name';
-import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
 import { FilesListingService } from '../files/listing/files-listing.service';
 import { ApplicationBeingPublishedException } from './application-publish-copy.service';
@@ -35,24 +33,19 @@ import {
 } from './application-publish-preparation.service';
 import { CatalogEntityType } from './dto/catalog-entity-params.dto';
 import { createTargetExistsConflict } from './dto/publish-conflict.dto';
-import { PublishHistoryEntryDto } from './dto/publish-history-entry.dto';
 import { PublishResultDto } from './dto/publish-result.dto';
 import { PublishTargetCheckDto } from './dto/publish-target-check.dto';
 import type { UnpublishAccessDto } from './dto/unpublish-access.dto';
 import { UnpublishResultDto } from './dto/unpublish-result.dto';
 import {
-  getPublicationSourceCredentials,
-  getPublicationSourceTargetUrl,
-  publishesCopy,
-  isStatusDetailCandidate,
-  resolvePublicationDetails,
-  resolvePublicationsForSource,
-  toPublicationList,
-} from './publication.util';
+  PublicationReaderService,
+  bucketPublicationsCacheKey,
+  historyCacheKey,
+} from './publication-reader.service';
+import { publishesCopy } from './publication.util';
 import type { PublishRequest, UnpublishRequest } from './publish-request';
 import {
   PUBLIC_URL_PREFIX,
-  getPublicationsListScope,
   getPublicTargetFolder,
   readPublishableApplicationIconUrl,
   getPublishedApplicationFilesFolderUrl,
@@ -64,24 +57,15 @@ import {
   getResourceTypePrefix,
   getVersionedTargetResourceName,
   resolvePublishTarget,
-  stripPublicTargetFolder,
+  splitEntityNameAndVersion,
 } from './publish-target.util';
 import { buildPublishedFolderDeleteResources } from './published-folder-delete-resources';
-import type { StatusPublication } from './version-status.util';
 
 /*
  * This service does NOT inject SkillsLookupService. Skill publication uses the
  * whole resource URL and intentionally has no synthetic version; a missing
  * request version degrades to the empty value already used by skill history.
  */
-const historyCacheKey = (entityType: CatalogEntityType, entityId: string) =>
-  `publish-history:${entityType}:${entityId}`;
-
-/* The caller's resolved own-bucket publications behind the version statuses; cleared by every publish and unpublish. */
-const bucketPublicationsCacheKey = (bucket: string) =>
-  `publish:bucket-publications:${bucket}`;
-
-const BUCKET_PUBLICATIONS_TTL_MS = 60 * 1000;
 
 /* Core's rejection of a publication whose target exists reads "Target resource already exists: {targetUrl}". */
 const TARGET_EXISTS_PATTERN = /target resource already exists/i;
@@ -94,38 +78,6 @@ const unpublishAccessCacheKey = (
 ) => `unpublish-access:${bucket}:${entityType}:${entityId}`;
 
 const UNPUBLISH_ACCESS_TTL_MS = 60 * 1000;
-
-/**
- * Catalog entity names are always `{name}__{version}` (see
- * `applications.service.ts`/`toolsets.service.ts`), so the entity's display
- * name and version are recovered from `entityId`'s own last path segment
- * rather than from `Publication.name` — the latter is a free-text request
- * title, not a version field (see the module doc comment below).
- */
-const splitEntityNameAndVersion = (
-  entityId: string,
-): { name: string; version: string } => {
-  const resourceName = getResourceName(entityId);
-  const separatorIndex = resourceName.lastIndexOf(RESOURCE_VERSION_SEPARATOR);
-  if (separatorIndex === -1) {
-    return { name: safeDecodeURIComponent(resourceName), version: '' };
-  }
-  return {
-    name: safeDecodeURIComponent(resourceName.slice(0, separatorIndex)),
-    version: resourceName.slice(
-      separatorIndex + RESOURCE_VERSION_SEPARATOR.length,
-    ),
-  };
-};
-
-/** The version suffix of a published copy's `targetUrl`, or `fallback` when there is no target or it carries none. */
-const getPublishedVersion = (
-  targetUrl: string | undefined,
-  fallback: string | undefined,
-): string => {
-  const version = targetUrl ? splitEntityNameAndVersion(targetUrl).version : '';
-  return version ? safeDecodeURIComponent(version) : (fallback ?? '');
-};
 
 /**
  * A publication request's title and version: `"{entity name} {version}"`,
@@ -182,9 +134,10 @@ interface UnpublishTarget {
 
 /**
  * Publishes catalog entities (Toolset, Application, Prompt, Skill) to an Organization
- * folder and reads their publish history by proxying DIAL Core's
- * Publication API (`createPublication`/`getPublications`) — this service
- * holds no persistence of its own. `apps/chat-api` has no database, and Core
+ * folder and requests their removal by proxying DIAL Core's Publication API
+ * (`createPublication`) — this service holds no persistence of its own. Their
+ * publish history and the bucket's publications are read by
+ * `PublicationReaderService`. `apps/chat-api` has no database, and Core
  * is the sole source of truth (see `openspec/changes/archive/2026-07-14-add-catalog-publish-to-folder/design.md` D3 for why chat-api-side
  * `PublishHistoryEntry` storage was rejected).
  *
@@ -208,7 +161,13 @@ export class PublishService {
     private readonly adminRoleService: AdminRoleService,
     private readonly applicationPublishPreparation: ApplicationPublishPreparationService,
     private readonly filesListingService: FilesListingService,
+    private readonly publicationReader: PublicationReaderService,
   ) {}
+
+  /* Kept so `PublishController` calls one service; the history itself is read by `PublicationReaderService`. */
+  getPublishHistory = this.publicationReader.getPublishHistory.bind(
+    this.publicationReader,
+  );
 
   /**
    * An application with private dependencies is published together with them in
@@ -660,13 +619,14 @@ export class PublishService {
      * folder's own publication. Deriving it is the fallback for a folder
      * whose publication cannot be read.
      */
-    const publishedTargetUrl = await this.findPublishedTargetUrl(
-      user.at,
-      user.bucket,
-      entityId,
-      folderPath,
-      version,
-    );
+    const publishedTargetUrl =
+      await this.publicationReader.findPublishedTargetUrl(
+        user.at,
+        user.bucket,
+        entityId,
+        folderPath,
+        version,
+      );
     const targetUrl =
       publishedTargetUrl ??
       getPublishedTargetUrl(
@@ -836,9 +796,11 @@ export class PublishService {
     }
 
     const context = `unpublish access to ${entityType} "${entityId}"`;
-    let publications: Awaited<ReturnType<typeof this.listResolvedPublications>>;
+    let publications: Awaited<
+      ReturnType<PublicationReaderService['listResolvedPublications']>
+    >;
     try {
-      publications = await this.listResolvedPublications(
+      publications = await this.publicationReader.listResolvedPublications(
         user.at,
         user.bucket,
         context,
@@ -861,261 +823,5 @@ export class PublishService {
     };
     await this.cacheManager.set(cacheKey, access, UNPUBLISH_ACCESS_TTL_MS);
     return access.canUnpublish;
-  }
-
-  /**
-   * @throws {BadGatewayException} When Core returns an unexpected error
-   * @throws {ServiceUnavailableException} When Core is unreachable or times out
-   */
-  async getPublishHistory(
-    accessToken: string,
-    bucket: string,
-    entityType: CatalogEntityType,
-    entityId: string,
-  ): Promise<PublishHistoryEntryDto[]> {
-    const sourceUrl = entityId;
-    return withCachedDialRequest({
-      cacheManager: this.cacheManager,
-      cacheKey: historyCacheKey(entityType, entityId),
-      ttlMs: 60 * 1000,
-      context: `get publish history for ${entityType} "${entityId}"`,
-      logger: this.logger,
-      fetch: async () => {
-        const { version: sourceVersion } = splitEntityNameAndVersion(sourceUrl);
-        const publications = await this.listSourcePublications(
-          accessToken,
-          bucket,
-          sourceUrl,
-          `publish history for ${entityType} "${entityId}"`,
-        );
-
-        return publications
-          .map((publication): PublishHistoryEntryDto => ({
-            entityId,
-            entityType,
-            folderPath: stripPublicTargetFolder(publication.targetFolder ?? ''),
-            /*
-             * The version this publication put in the folder, read off its
-             * target — the source's own suffix only records the version the
-             * entity was created with (see `getVersionedTargetResourceName`).
-             */
-            version: getPublishedVersion(
-              getPublicationSourceTargetUrl(publication, sourceUrl),
-              sourceVersion,
-            ),
-            publishedAt: publication.createdAt
-              ? new Date(publication.createdAt).toISOString()
-              : '',
-            publishedBy: readPublicationDisplayAuthor(publication, ''),
-            publishCredentials: getPublicationSourceCredentials(
-              publication,
-              sourceUrl,
-            ),
-          }))
-          .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
-      },
-    });
-  }
-
-  /**
-   * Every publication in the caller's own bucket that Core did not reject, with
-   * its `resources` resolved — `PENDING` ones included, unlike
-   * `getPublishHistory`. Read once and cached per bucket for 60 s; publish and
-   * unpublish clear it.
-   *
-   * @throws {BadGatewayException} When Core returns an unexpected error
-   * @throws {ServiceUnavailableException} When Core is unreachable or times out
-   */
-  async getBucketPublications(
-    accessToken: string,
-    bucket: string,
-  ): Promise<StatusPublication[]> {
-    const context = 'version statuses publications';
-    return withCachedDialRequest({
-      cacheManager: this.cacheManager,
-      cacheKey: bucketPublicationsCacheKey(bucket),
-      ttlMs: BUCKET_PUBLICATIONS_TTL_MS,
-      context,
-      logger: this.logger,
-      fetch: () =>
-        this.listResolvedPublications(
-          accessToken,
-          bucket,
-          context,
-          isStatusDetailCandidate,
-        ),
-    });
-  }
-
-  /**
-   * Every live publication of `sourceUrl` in the caller's bucket, with its
-   * `resources` resolved.
-   *
-   * @throws {BadGatewayException} When Core returns an unexpected error
-   */
-  private async listSourcePublications(
-    accessToken: string,
-    bucket: string,
-    sourceUrl: string,
-    context: string,
-  ) {
-    /*
-     * `url` is the caller's own-bucket list scope, not `sourceUrl` itself
-     * (see `getPublicationsListScope`'s doc comment) — Core has no
-     * per-resource filter, so every publication in this bucket is fetched
-     * and narrowed to this entity by `resolvePublicationsForSource` below —
-     * which has to re-read each candidate individually, because this list
-     * response carries publication metadata only and no `resources` array.
-     *
-     * The scope comes from the session `bucket`, never from the entity id:
-     * only some entity ids are full `{type}/{bucket}/{name}` resource paths.
-     * A deployment id can be a bare name (`gemini-pro-vision`), which made
-     * the extracted bucket `undefined` and the scope `publications/undefined/`;
-     * a public resource (`applications/public/...`) yielded the admin-only
-     * `publications/public/` scope instead. Both returned no history while
-     * publishing kept working, which silently hid Unpublish.
-     * `conversation-publish.service.ts` already scoped by session bucket.
-     */
-    return resolvePublicationsForSource(
-      await this.listPublications(accessToken, bucket, context),
-      sourceUrl,
-      (url) => this.fetchPublication(accessToken, url),
-      this.logger,
-      context,
-    );
-  }
-
-  /**
-   * Every publication in the caller's bucket whose full record can be read,
-   * `resources` included — whatever it publishes.
-   *
-   * @throws {BadGatewayException} When Core returns an unexpected error
-   */
-  private async listResolvedPublications(
-    accessToken: string,
-    bucket: string,
-    context: string,
-    isCandidate?: (status: string | undefined) => boolean,
-  ) {
-    return resolvePublicationDetails(
-      await this.listPublications(accessToken, bucket, context),
-      (url) => this.fetchPublication(accessToken, url),
-      this.logger,
-      context,
-      isCandidate,
-    );
-  }
-
-  /**
-   * The caller's own publication list — metadata only, no `resources`.
-   *
-   * @throws {BadGatewayException} When Core returns an unexpected error
-   */
-  private async listPublications(
-    accessToken: string,
-    bucket: string,
-    context: string,
-  ) {
-    const result = await this.dialClient.client.getPublications({
-      headers: getBearerAuthHeaders(accessToken),
-      body: { url: getPublicationsListScope(bucket) },
-    });
-    if (result.error) {
-      return mapDialHttpStatus(
-        result.response.status,
-        `get ${context}`,
-        this.logger,
-        result.error,
-        extractDialErrorMessage(result.error),
-      );
-    }
-
-    return toPublicationList<(typeof result.data)[number]>(
-      result.data,
-      this.logger,
-      context,
-    );
-  }
-
-  /**
-   * The published copy of `sourceUrl` in `folderPath` that an unpublish must
-   * remove: the newest live publication there, preferring one of `version`
-   * when the folder holds several. `undefined` when none can be found.
-   */
-  private async findPublishedTargetUrl(
-    accessToken: string,
-    bucket: string,
-    sourceUrl: string,
-    folderPath: string,
-    version: string | undefined,
-  ): Promise<string | undefined> {
-    const context = `published target of "${sourceUrl}" in "${folderPath}"`;
-    let publications: Awaited<ReturnType<typeof this.listSourcePublications>>;
-    try {
-      publications = await this.listSourcePublications(
-        accessToken,
-        bucket,
-        sourceUrl,
-        context,
-      );
-    } catch (err) {
-      /* The lookup only refines the target; the unpublish itself must not fail on it. */
-      this.logger.warn(
-        `Could not read ${context}; deriving it instead`,
-        err instanceof Error ? err.stack : undefined,
-      );
-      return undefined;
-    }
-    const targetUrls = publications
-      .filter(
-        (publication) =>
-          stripPublicTargetFolder(publication.targetFolder ?? '') ===
-          folderPath,
-      )
-      .sort(
-        (a, b) =>
-          new Date(b.createdAt ?? 0).getTime() -
-          new Date(a.createdAt ?? 0).getTime(),
-      )
-      .map((publication) =>
-        getPublicationSourceTargetUrl(publication, sourceUrl),
-      )
-      .filter((targetUrl): targetUrl is string => targetUrl != null);
-
-    return (
-      targetUrls.find(
-        (targetUrl) => getPublishedVersion(targetUrl, undefined) === version,
-      ) ?? targetUrls[0]
-    );
-  }
-
-  /**
-   * One publication's full record, including the `resources` array the list
-   * call omits, or `null` when it cannot be read.
-   *
-   * Publish history is informational, so an unreadable publication is dropped
-   * rather than propagated: one 403 among a bucket's publications must not take
-   * down the publish panel for the whole entity.
-   */
-  private async fetchPublication(accessToken: string, url: string) {
-    try {
-      const result = await this.dialClient.client.getPublication({
-        headers: getBearerAuthHeaders(accessToken),
-        body: { url },
-      });
-      if (result.error) {
-        this.logger.warn(
-          `Skipping publication "${url}": DIAL Core returned ${result.response.status}`,
-        );
-        return null;
-      }
-      return result.data;
-    } catch (err) {
-      this.logger.warn(
-        `Skipping unreadable publication "${url}"`,
-        err instanceof Error ? err.stack : undefined,
-      );
-      return null;
-    }
   }
 }
