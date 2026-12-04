@@ -23,6 +23,7 @@ import { UsageHistoryBudgetBreakdown } from './types/usage-history-budget-breakd
 import type { UsageHistoryPeriod } from './types/usage-history-period';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
 import {
+  BUDGET_COLUMNS_HINT,
   describeError,
   discoverUsageSchema,
   readUsageSchema,
@@ -140,7 +141,8 @@ export class UsageHistoryService {
       if (!budgetColumns) {
         this.logger.warn(
           `Usage history (${period}) for a budget unsupported: the caller's DIAL Analytics ` +
-            'schema of dial_usage_log has no budget columns (ai-dial-analytics V18, ai-dial-core#2308)',
+            'schema of dial_usage_log has no budget columns (ai-dial-analytics V18, ai-dial-core#2308); ' +
+            BUDGET_COLUMNS_HINT,
         );
         return unavailable(UsageHistoryUnavailableReason.BudgetUnsupported);
       }
@@ -148,7 +150,7 @@ export class UsageHistoryService {
         this.logger.warn(
           `Usage history (${period}) for a budget unavailable: ANALYTICS_BUDGET_BREAKDOWN=` +
             `${budget.breakdown} groups by ${ROOT_DEPLOYMENT_FIELD}, which the caller's DIAL ` +
-            'Analytics schema of dial_usage_log does not list (ADAS 0.25, ai-dial-analytics#107)',
+            'Analytics schema of dial_usage_log does not list (ADAS 0.24, ai-dial-analytics#107)',
         );
         return unavailable(UsageHistoryUnavailableReason.Unavailable);
       }
