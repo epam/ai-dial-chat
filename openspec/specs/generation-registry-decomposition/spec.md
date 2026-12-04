@@ -96,11 +96,11 @@ These counts SHALL hold: exactly one timer per admitted entry from `register`, o
 The orders that SHALL be preserved:
 
 - **`register`:** stale sweep, conflict check, identity minting, entry construction with its tracker, arming of the max-duration timer, and finally insertion.
-- **Cancellation:** reason, `CancelRequested`, gauge state, abort. Every cancellation entry point (`abort`, `abortByGeneration`, `cancel`, `requestUserStop`, the stale sweep and the max-duration callback) SHALL use one private `requestCancellation` that applies these steps in this order. The stale and max-duration warnings SHALL be logged before it runs.
+- **Cancellation:** reason, `CancelRequested`, gauge state, abort. Every cancellation entry point (`abort`, `abortByGeneration`, `cancel`, `requestUserStop`, the stale sweep, the max-duration callback, and shutdown for an `Active` entry) SHALL use one private `requestCancellation` that applies these steps in this order. The stale and max-duration warnings SHALL be logged before it runs.
 - **Resource release:** the guard, the timers, terminal delivery to each raw listener, then `removeAllListeners`.
 - **Key release:** removal from the store, `Released`, `metrics.finish()`, then resolving `settled`.
 - **Settlement:** resource release before key release.
-- **Shutdown:** for each entry in insertion order, `cancelReason ??= Shutdown` then abort. A background entry then settles at once; a foreground entry has its resources released and its `settled` promise collected. The flush wait runs only when that collection is non-empty. Last, every remaining entry settles.
+- **Shutdown:** for each entry in insertion order, an `Active` entry goes through `requestCancellation` with the shutdown reason; any other entry gets `cancelReason ??= Shutdown` then abort, keeping its state. A background entry then settles at once; a foreground entry has its resources released and its `settled` promise collected. The flush wait runs only when that collection is non-empty. Last, every remaining entry settles.
 
 The stale-expiry, max-duration and abandoned-preparation warnings and the subscriber-notification error SHALL keep their exact text and SHALL be emitted by the service's own `Logger`, whose context is `ConversationGenerationService`.
 
