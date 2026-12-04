@@ -24,6 +24,7 @@ import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublishResultDto } from '../dto/publish-result.dto';
 import { VersionPublicationStatus } from '../dto/version-status-entry.dto';
 import { OrgUnitCopyService } from '../org-unit-copy.service';
+import { PublicationReaderService } from '../publication-reader.service';
 import { PublishRulesGate } from '../publish-rules.gate';
 import { PublishController } from '../publish.controller';
 import { PublishService } from '../publish.service';
@@ -751,12 +752,14 @@ describe('PublishController with application dependencies (integration)', () => 
       applications as never,
       schemas as never,
     );
+    const cacheManager = { get: vi.fn(), set: vi.fn(), del: vi.fn() };
     const publishService = new PublishService(
       dialClient,
-      { get: vi.fn(), set: vi.fn(), del: vi.fn() } as never,
+      cacheManager as never,
       { isAdmin: vi.fn() } as never,
       preparation,
       {} as never,
+      new PublicationReaderService(dialClient, cacheManager as never),
     );
     app = await buildApp(publishService);
   });

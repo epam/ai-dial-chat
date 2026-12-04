@@ -13,8 +13,8 @@ import {
   VersionPublicationStatus,
   VersionStatusEntryDto,
 } from './dto/version-status-entry.dto';
+import { PublicationReaderService } from './publication-reader.service';
 import { getResourceBucket } from './publish-target.util';
-import { PublishService } from './publish.service';
 import { resolveVersionStatus } from './version-status.util';
 
 interface VersionItem {
@@ -28,7 +28,7 @@ export class VersionStatusesService {
   constructor(
     private readonly deploymentsService: DeploymentsService,
     private readonly toolsetsListingService: ToolsetsListingService,
-    private readonly publishService: PublishService,
+    private readonly publicationReader: PublicationReaderService,
   ) {}
 
   /**
@@ -72,7 +72,7 @@ export class VersionStatusesService {
       }));
     }
 
-    const publications = await this.publishService.getBucketPublications(
+    const publications = await this.publicationReader.getBucketPublications(
       accessToken,
       bucket,
     );
