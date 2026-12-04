@@ -835,7 +835,7 @@ covers the route.
 
 - **GIVEN** `ANALYTICS_BUDGET_BREAKDOWN=root_nested` and a caller's schema without `root_deployment`
 - **WHEN** a budget history request completes
-- **THEN** one `warn` log line names `root_deployment`, DIAL Analytics 0.25, `root_nested` and the period, and no
+- **THEN** one `warn` log line names `root_deployment`, DIAL Analytics 0.24, `root_nested` and the period, and no
   `error` line is logged
 
 #### Scenario: No UI surface
@@ -897,6 +897,13 @@ log the cause at `warn`, when a budget is requested and the caller's schema of `
 #### Scenario: ADAS without budget columns
 
 - **WHEN** a budget is requested and the schema lists no budget columns
+- **THEN** the body is `{ "available": false, "reason": "budget_unsupported" }` and no query is executed
+
+#### Scenario: A caller without the sensitive clearance
+
+- **GIVEN** ADAS marks `budget_policy` sensitive, and the caller reads `dial_usage_log` through a `*` entry without
+  `sensitive`, so its schema lists `budget_cost_object` and `budget_outcome` but not `budget_policy`
+- **WHEN** a budget is requested
 - **THEN** the body is `{ "available": false, "reason": "budget_unsupported" }` and no query is executed
 
 #### Scenario: A refused schema read
@@ -1098,7 +1105,7 @@ real model named `other` of that root SHALL be folded into it.
 
 In `root` and `root_nested`, a budget request SHALL also require `root_deployment` in the caller's schema of
 `dial_usage_log`, checked after the budget columns. Without it the route SHALL answer `available: false` with reason
-`unavailable`, run no usage query, and log one `warn` line that names the column, DIAL Analytics 0.25 and the mode. It
+`unavailable`, run no usage query, and log one `warn` line that names the column, DIAL Analytics 0.24 and the mode. It
 SHALL NOT fall back to `model` and SHALL NOT add a reason.
 
 #### Scenario: DIAL Analytics without the column
@@ -1107,7 +1114,7 @@ SHALL NOT fall back to `model` and SHALL NOT add a reason.
   but not `root_deployment`
 - **WHEN** a caller requests a budget's history
 - **THEN** the body is `{ "available": false, "reason": "unavailable" }`, no usage query is executed, and one `warn`
-  line names `root_deployment`, DIAL Analytics 0.25 and the mode, and contains no token
+  line names `root_deployment`, DIAL Analytics 0.24 and the mode, and contains no token
 
 #### Scenario: Missing budget columns are reported first
 
@@ -1199,16 +1206,16 @@ usage query SHALL answer `forbidden`.
 ### Requirement: ADAS that cannot run the own-rows filter is refused
 
 When ADAS answers `400` to the daily totals or model ranking query, the BFF SHALL answer `forbidden` and log one `warn`
-line, without the token, naming both causes: an ADAS without query caller values (epam/ai-dial-analytics#86), and a
-column policy hiding `user_hash`. It SHALL NOT send any usage query without the own-rows predicate, as a retry or as a
-fallback.
+line, without the token, naming both causes: an ADAS older than 0.23.3, without query caller values
+(epam/ai-dial-analytics#86, #94), and a column policy hiding `user_hash` or another column the query reads. It SHALL
+NOT send any usage query without the own-rows predicate, as a retry or as a fallback.
 
 #### Scenario: ADAS older than caller values
 
 - **GIVEN** an ADAS that answers every query holding a `param` with `400`
 - **WHEN** a caller requests `period=today`
 - **THEN** the body is `{ "available": false, "reason": "forbidden" }`, and one `warn` log line names query caller
-  values (ADAS 0.24, ai-dial-analytics#86) and a column policy hiding `user_hash` as the causes to check
+  values (ADAS 0.23.3, ai-dial-analytics#86) and a column policy hiding `user_hash` as the causes to check
 
 #### Scenario: user_hash hidden by a column policy
 
@@ -1489,16 +1496,30 @@ object, policy or root-span condition. It SHALL select the exact decimal text of
 
 ### Requirement: Spend totals require the budget columns
 
-Before any usage query the route SHALL read the caller's schema of `dial_usage_log`. When it does not list
-`budget_cost_object`, `budget_policy` and `budget_outcome`, the route SHALL answer `budget_unsupported`, send no usage
-query and log the cause at `warn`. A schema read answered `401`, `403` or `404` (no `get` grant on the table) SHALL
-answer `forbidden` with the grant hint at `warn`, and any other failed read `unavailable`, with no usage query.
+Before any usage query the route SHALL read the caller's schema of `dial_usage_log`. When it lacks `budget_outcome`
+or `deployment_price`, the only columns its queries read beyond the window and own-rows columns, it SHALL answer
+`budget_unsupported`, send no usage query and log one `warn` naming them. A schema read answered `401`, `403` or `404`
+SHALL answer `forbidden` with the grant hint at `warn`, any other failed read `unavailable`, with no usage query.
 
 #### Scenario: ADAS without budget columns
 
 - **GIVEN** the caller's schema of `dial_usage_log` lists no budget columns
 - **WHEN** the client requests `period=month`
 - **THEN** the body is `{ "available": false, "reason": "budget_unsupported" }` and no query is executed
+
+#### Scenario: The budget policy is hidden from the caller
+
+- **GIVEN** the caller's schema lists `budget_outcome` and `deployment_price` but not `budget_policy` (a `*` entry
+  without the `sensitive` clearance) or `budget_cost_object`
+- **WHEN** the client requests `period=month`
+- **THEN** both window queries are sent, each with the own-rows predicate, and the body is the available variant
+
+#### Scenario: The price column is hidden from the caller
+
+- **GIVEN** the caller's schema lists the three budget columns but not `deployment_price`
+- **WHEN** the client requests `period=month`
+- **THEN** the body is `{ "available": false, "reason": "budget_unsupported" }`, no query is executed, and one `warn`
+  line names `deployment_price` and contains no token
 
 #### Scenario: A refused schema read
 
@@ -1535,7 +1556,7 @@ or any other unexpected response.
 - **GIVEN** ADAS answers `400` to a totals query
 - **WHEN** an authenticated client requests `period=week`
 - **THEN** the body is `{ "available": false, "reason": "forbidden" }`, one `warn` line names query caller values
-  (ADAS 0.24, ai-dial-analytics#86) and a column policy hiding `user_hash`, and no query is sent without the own-rows
+  (ADAS 0.23.3, ai-dial-analytics#86) and a column policy hiding `user_hash`, and no query is sent without the own-rows
   predicate
 
 #### Scenario: ADAS refuses the token
@@ -1838,7 +1859,8 @@ that budget's `budget_cost_object`, `budget_policy` and `budget_outcome = 'paid'
 
 A session SHALL be the counted rows of the window that share one `client_session_id`. Its `id` SHALL be that value,
 its `source` the largest `client_session_source` and its `client` the largest `client_type` over those rows, as the
-ADAS `sessions` rollup takes them. An empty `client_type` SHALL read `unknown`. No sensitive column SHALL be read.
+ADAS `sessions` rollup takes them. An empty `client_type` SHALL read `unknown`. No personal-data column SHALL be read.
+The only sensitive column a sessions query reads SHALL be `budget_policy`, in budget scope.
 
 #### Scenario: A chat conversation and a harness session are told apart
 
@@ -1857,6 +1879,11 @@ ADAS `sessions` rollup takes them. An empty `client_type` SHALL read `unknown`. 
 
 - **WHEN** any sessions query is sent
 - **THEN** it names no email, display name, preferred username, user reference or payload column
+
+#### Scenario: Only the budget policy is sensitive
+
+- **WHEN** any sessions query is sent
+- **THEN** the only column it names that ADAS marks sensitive is `budget_policy`, and only in budget scope
 
 ### Requirement: Session figures
 

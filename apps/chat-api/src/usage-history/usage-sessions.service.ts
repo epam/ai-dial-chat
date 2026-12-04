@@ -13,6 +13,7 @@ import type { UsageHistoryPeriod } from './types/usage-history-period';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
 import { UsageSessionsUnavailableReason } from './types/usage-sessions-unavailable-reason';
 import {
+  BUDGET_COLUMNS_HINT,
   describeError,
   discoverSessionSchema,
   readUsageSchema,
@@ -114,7 +115,8 @@ export class UsageSessionsService {
     if (budget && !discovery.budgetColumns) {
       this.logger.warn(
         `${subject} for a budget unsupported: the caller's DIAL Analytics schema of ` +
-          'dial_usage_log has no budget columns (ai-dial-analytics V18, ai-dial-core#2308)',
+          'dial_usage_log has no budget columns (ai-dial-analytics V18, ai-dial-core#2308); ' +
+          BUDGET_COLUMNS_HINT,
       );
       return unavailable(UsageSessionsUnavailableReason.BudgetUnsupported);
     }

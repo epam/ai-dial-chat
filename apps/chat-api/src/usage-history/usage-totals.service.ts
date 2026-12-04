@@ -5,7 +5,7 @@ import { buildPaidSpendTotalsQuery } from './queries/usage-history.queries';
 import type { UsageHistoryPeriod } from './types/usage-history-period';
 import { UsageHistoryUnavailableReason } from './types/usage-history-unavailable-reason';
 import {
-  discoverUsageSchema,
+  missingTotalsColumns,
   readUsageSchema,
   reportQueryFailure,
   reportSchemaFailure,
@@ -44,23 +44,27 @@ export class UsageTotalsService {
     const { current, previous } = resolveUsageComparison(period, new Date());
 
     /*
-     * Step 1: the budget columns must be visible before any query names
-     * `budget_outcome`, or ADAS would answer 400, which the own-rows rule
-     * reads as `forbidden`. There is no permissions pre-check: both queries
-     * carry OWN_ROWS_PREDICATE.
+     * Step 1: the columns T1 reads, `budget_outcome` and `deployment_price`,
+     * must be visible before it is sent, or ADAS would answer 400, which the
+     * own-rows rule reads as `forbidden`. T1 names no other column beyond the
+     * window and own-rows ones, so neither `budget_policy` (sensitive in ADAS)
+     * nor `budget_cost_object` is required. There is no permissions
+     * pre-check: both queries carry OWN_ROWS_PREDICATE.
      */
-    let budgetColumns: boolean;
+    let missing: string[];
     try {
-      ({ budgetColumns } = discoverUsageSchema(
+      missing = missingTotalsColumns(
         await readUsageSchema(this.analytics, accessToken),
-      ));
+      );
     } catch (error) {
       return unavailable(reportSchemaFailure(this.logger, subject, error));
     }
-    if (!budgetColumns) {
+    if (missing.length > 0) {
       this.logger.warn(
-        `${subject} unsupported: the caller's DIAL Analytics schema of dial_usage_log has no ` +
-          'budget columns (ai-dial-analytics V18, ai-dial-core#2308)',
+        `${subject} unsupported: the caller's DIAL Analytics schema of dial_usage_log does not ` +
+          `list ${missing.join(', ')}: an ADAS older than 0.23.3, without the budget ` +
+          'columns (ai-dial-analytics V18, ai-dial-core#2308), or a `columns` allowlist on the `*` ' +
+          'grant that leaves them out',
       );
       return unavailable(UsageHistoryUnavailableReason.BudgetUnsupported);
     }
