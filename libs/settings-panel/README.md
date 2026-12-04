@@ -24,6 +24,11 @@ Provides presentational, host-agnostic surfaces for a chat application's Setting
   a kit `Popup`), and `SettingsFieldGroup`, a titled 400px column of fields. The host supplies the
   buttons, the active section, its content and any draft/Save policy.
 
+- `PackageSelector`, a single-select group of package cards (DIAL Core spending budgets): each card shows
+  a name, a subtitle, the month spend with its percent and a bar, an optional "on pace" projection and the
+  reset date, and the picked card has a gradient border. Each card is the kit `CardShell`, so its radius, resting shadow and hover lift match the catalog cards. Every figure and string is
+  prepared by the host; the lib knows nothing of DIAL Core or the endpoint.
+
 ## Installation
 
 ```json
@@ -152,6 +157,68 @@ nothing. Each label falls back to its English default (`'Log in'`, `'Logging in�
 The component holds no login state and only calls the host's callbacks. `chat-hooks`'
 `resolveExtensionServiceRow` returns the `kind` from the offline-credentials gate.
 
+### PackageSelector
+
+```tsx
+import {
+  PackageSelector,
+  PackageStatus,
+  type PackageCardItem,
+} from '@epam/ai-dial-settings-panel';
+
+const items: PackageCardItem[] = [
+  {
+    id: 'ORG/personal',
+    title: 'Personal',
+    subtitle: 'ORG',
+    amountLabel: '$420',
+    amountCaption: 'used of $500 this month',
+    percentLabel: '84%',
+    progress: { fillPercent: 84, valueText: '$420 of $500 used, 84%' },
+    status: PackageStatus.RunningLow,
+    onPaceLabel: 'On pace for about $504 by Dec 1',
+    resetLabel: 'Resets Dec 1',
+  },
+];
+
+<PackageSelector
+  items={items}
+  value={draftId}
+  onChange={setDraftId}
+  labels={{ listLabel: 'Packages' }}
+/>;
+```
+
+The group is `role="radiogroup"` named by `labels.listLabel` (default `'Packages'`); each card is a visually
+hidden native radio inside an empty, card-sized `<label>` that makes the whole card clickable, named by the title and described by the subtitle and the month
+block. The browser's own radio behaviour gives Tab entering the group once, arrow keys moving the pick
+and Space picking. `onChange` is not called for the card that is already picked, so the pick cannot be
+cleared; with `value={null}` no card is checked.
+
+Per card, all prepared by the host: `amountLabel`, `amountCaption` and `percentLabel` form the month line;
+`progress` draws the kit `ProgressBar` as a `meter` (omit it for an unlimited package or one with no
+spend); `status` colours the bar and the percent (`PackageStatus.WithinLimits` by default); `onPaceLabel`
+adds a line with a trending-up icon that is mirrored in RTL; `resetLabel` adds a line with a refresh icon
+that is not, shown exactly as the host words it (a per-model package's host adds "Per model" itself). `sliceLines` adds an info button beside the title, in the same row and outside the `<label>` (the title shrinks and truncates, the button never does), named
+`labels.perModelInfo` whose tooltip lists the lines, and it opens on focus. `hasNoSpend` shows
+`labels.noSpend` (default `'No spend yet'`) in place of the figures. `iconTint` sets the colours of the
+icon square. On desktop a card has two columns: a fixed-width left one with the icon, the title and the subtitle, and a right one with
+the amount row (the percent at its end edge), the bar, and the projection and reset lines on one row (reset at the end
+edge). On a phone everything stacks in one column, and the month, projection and reset lines wrap instead of truncating;
+only the title truncates, with a tooltip.
+
+Shadow, selected-card border, focus ring and bar colours are themed through `styles.colors`
+(`PackageSelectorColors`, CSS custom properties `--sp-package-*` with the theme token as fallback):
+`cardBackground` (`--bg-layer-raised`), `selectedGradientStart` /
+`selectedGradientEnd` (`--stroke-gradient-1` / `--stroke-gradient-2`), `focusRing` (`--stroke-focus`),
+`iconBackground` (`--bg-layer-sunken`) and `iconForeground` (`--text-primary`) colour the icon tile of every card, and a card's own `iconTint` overrides both; `titleColor` and `amountColor` (`--text-primary`), `detailColor` (`--text-secondary`, for the subtitle, caption, percent and the On pace and reset lines),
+`progressTrack` (`--bg-layer-sunken`), `progressDefault`
+(`--text-control-accent-hover`), `progressWarning` (`--text-warning-icon`), `progressError`
+(`--bg-control-error-active`), `percentWarning` (`--text-warning`) and `percentError` (`--text-error`).
+`styles.typography` (`PackageSelectorTypography`) takes `titleClassName` (`'dial-body-semi-text'`),
+`subtitleClassName` (`'dial-tiny-text'`), `detailClassName` (`'dial-small-text'`), `amountClassName`
+(`'dial-display3-text'`) and `captionClassName` (`'dial-small-text'`).
+
 ### SettingsDialog and SettingsFieldGroup
 
 ```tsx
@@ -204,6 +271,7 @@ keeps a visible edge until the kit's overlay draws its own border.
 
 ## Enums
 
+- `PackageStatus` — `WithinLimits` (`'within-limits'`), `RunningLow` (`'running-low'`), `LimitReached` (`'limit-reached'`)
 - `ExtensionServiceActionKind` — `None` (`'none'`), `LogIn` (`'log-in'`), `LogOut` (`'log-out'`)
 
 ## Types
@@ -225,6 +293,13 @@ keeps a visible edge until the kit's overlay draws its own border.
 - `SettingsFieldGroupProps` — `{ title, children, titleClassName?, colors? }`
 - `SettingsFieldGroupColors` — `{ titleColor? }`
 
+- `PackageCardItem` — `{ id, title, subtitle, iconTint?, amountLabel?, amountCaption?, percentLabel?, progress?, status?, onPaceLabel?, resetLabel?, sliceLines?, hasNoSpend? }`
+- `PackageSelectorProps` — `{ items, value, onChange, labels?, styles?, className? }`
+- `PackageSelectorLabels` — `{ listLabel?, perModelInfo?, noSpend? }`
+- `PackageSelectorStyles` — `{ colors?, typography? }`
+- `PackageSelectorColors`, `PackageSelectorTypography` — the fields listed under `PackageSelector`
+- `PackageIconTint` — `{ background, foreground }`; `PackageProgress` — `{ fillPercent, valueText }`
+
 ## Constants
 
 - `SETTINGS_SELECT_LIST_CLASS_NAME` — `'border border-tertiary'`, the `listClassName` for kit `Select` inside `SettingsFieldGroup`
@@ -238,16 +313,23 @@ they are hashed at build time — nor through DOM order or ARIA attributes, whic
 are structure and accessibility contracts rather than styling ones. Selected
 elements therefore carry a stable public class.
 
-| Key       | Class                          | Element                                        |
-| --------- | ------------------------------ | ---------------------------------------------- |
-| `panel`   | `dial-settings-panel-panel`    | The panel root                                 |
-| `tabList` | `dial-settings-panel-tab-list` | The vertical tab list holding the section rows |
-| `tab`     | `dial-settings-panel-tab`      | Every section row, selected or not             |
+| Key            | Class                                       | Element                                        |
+| -------------- | ------------------------------------------- | ---------------------------------------------- |
+| `panel`        | `dial-settings-panel-panel`                 | The panel root                                 |
+| `tabList`      | `dial-settings-panel-tab-list`              | The vertical tab list holding the section rows |
+| `tab`          | `dial-settings-panel-tab`                   | Every section row, selected or not             |
+| `list`         | `dial-settings-panel-package-list`          | The `PackageSelector` radio group root         |
+| `card`         | `dial-settings-panel-package-card`          | Every `PackageSelector` card, picked or not    |
+| `cardSelected` | `dial-settings-panel-package-card-selected` | The picked card, in addition to `card`         |
 
 ```tsx
-import { SETTINGS_PANEL_CLASS } from '@epam/ai-dial-settings-panel';
+import {
+  PACKAGE_SELECTOR_CLASS,
+  SETTINGS_PANEL_CLASS,
+} from '@epam/ai-dial-settings-panel';
 
 SETTINGS_PANEL_CLASS.tab; // 'dial-settings-panel-tab'
+// PACKAGE_SELECTOR_CLASS.card, .cardSelected and .list name the package cards
 ```
 
 `role="tablist"` and `role="tab"` stay accessibility contracts — these classes

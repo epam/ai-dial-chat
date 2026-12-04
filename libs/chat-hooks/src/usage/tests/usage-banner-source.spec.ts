@@ -1,6 +1,7 @@
 import type { DeploymentLimitsResponseDto } from '@epam/ai-dial-chat-api-client';
 import { UsageLimitBannerSeverity } from '@epam/ai-dial-conversation-input';
 import { describe, expect, it } from 'vitest';
+import type { PackageBannerRow } from '../../budgets/select-package-banner-rows';
 import { isCappedStat, selectUsageBannerSource } from '../usage-banner-source';
 import { UsagePeriod } from '../usage-period';
 import type {
@@ -224,6 +225,107 @@ describe('selectUsageBannerSource', () => {
         period: UsagePeriod.Month,
         severity: UsageLimitBannerSeverity.Reached,
       });
+    });
+  });
+
+  describe('package rows', () => {
+    const noSources: UsageLimitsSources = {
+      deployment: undefined,
+      account: undefined,
+    };
+    const monthRow = (used: number, total = 100): PackageBannerRow => ({
+      period: UsagePeriod.Month,
+      stat: { used, total, resetsAt: RESETS_AT },
+    });
+    const dayRow = (used: number, total = 100): PackageBannerRow => ({
+      period: UsagePeriod.Day,
+      stat: { used, total, resetsAt: RESETS_AT },
+    });
+
+    it('reports a package month row and marks it as a package', () => {
+      expect(selectUsageBannerSource(noSources, 75, [monthRow(90)])).toEqual({
+        period: UsagePeriod.Month,
+        severity: UsageLimitBannerSeverity.Warning,
+        usedPercent: 90,
+        resetsAt: RESETS_AT,
+        isPackage: true,
+      });
+    });
+
+    it('reports a used-up package day row as reached', () => {
+      expect(
+        selectUsageBannerSource(noSources, 75, [dayRow(20, 20)]),
+      ).toMatchObject({
+        period: UsagePeriod.Day,
+        severity: UsageLimitBannerSeverity.Reached,
+        isPackage: true,
+      });
+    });
+
+    it('leaves a token source unmarked', () => {
+      const source = selectUsageBannerSource(
+        {
+          deployment: { dayTokenStats: { used: 90, total: 100 } },
+          account: undefined,
+        },
+        75,
+        [dayRow(10)],
+      );
+
+      expect(source?.isPackage).toBeUndefined();
+    });
+
+    it('gives an equal ratio to the token row over the package row', () => {
+      const source = selectUsageBannerSource(
+        {
+          deployment: { monthTokenStats: { used: 90, total: 100 } },
+          account: undefined,
+        },
+        75,
+        [monthRow(90)],
+      );
+
+      expect(source?.isPackage).toBeUndefined();
+    });
+
+    it('gives an equal ratio to the package row over the account row', () => {
+      const source = selectUsageBannerSource(
+        {
+          deployment: undefined,
+          account: { monthCostStats: { used: 90, total: 100 } },
+        },
+        75,
+        [monthRow(90)],
+      );
+
+      expect(source?.isPackage).toBe(true);
+    });
+
+    it('gives an equal ratio to the longer period over a package day row', () => {
+      expect(
+        selectUsageBannerSource(noSources, 75, [dayRow(90), monthRow(90)]),
+      ).toMatchObject({ period: UsagePeriod.Month });
+    });
+
+    it('prefers a higher package ratio to a lower token ratio', () => {
+      expect(
+        selectUsageBannerSource(
+          {
+            deployment: { monthTokenStats: { used: 80, total: 100 } },
+            account: undefined,
+          },
+          75,
+          [monthRow(95)],
+        ),
+      ).toMatchObject({ usedPercent: 95, isPackage: true });
+    });
+
+    it('ignores an unlimited package row', () => {
+      expect(
+        selectUsageBannerSource(noSources, 75, [
+          monthRow(50, Number.MAX_SAFE_INTEGER),
+        ]),
+      ).toBeUndefined();
     });
   });
 });

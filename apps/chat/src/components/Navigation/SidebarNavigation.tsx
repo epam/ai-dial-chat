@@ -1,4 +1,5 @@
 import { useCelebration } from '@epam/ai-dial-celebrations';
+import { findPickedPackage, getPackageTitle } from '@epam/ai-dial-chat-hooks';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { useIsMobile, useUnsavedChanges } from '@epam/ai-dial-chat-shared';
 import {
@@ -37,6 +38,7 @@ import { useAppConfig } from '../../context/AppConfigContext';
 import { useUser } from '../../context/auth/UserContext';
 import { useIsolatedModelView } from '../../context/IsolatedModelViewContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
 import { useLogout } from '../../hooks/logout/useLogout';
 import { useMobileSidebarContent } from '../../hooks/navigation/useMobileSidebarContent';
 import { useNavigationItems } from '../../hooks/navigation/useNavigationItems';
@@ -99,6 +101,11 @@ const SidebarNavigation: FC<Props> = ({
   const { isActive: isIsolatedView } = useIsolatedModelView();
   const allItems = useNavigationItems();
   const profile = useNavigationUserProfile();
+  const { budgets, selectedBudget } = useUserBudgetsContext();
+  const pickedPackage = findPickedPackage(budgets, selectedBudget);
+  const packageCaption = pickedPackage
+    ? getPackageTitle(pickedPackage)
+    : undefined;
   const { languageGroup, keyboardGroup } = useNavigationMenuGroups();
   const {
     config: { onboardingHints },
@@ -221,6 +228,7 @@ const SidebarNavigation: FC<Props> = ({
             groups={userMenuGroups.length > 0 ? userMenuGroups : undefined}
             actions={menuActions}
             triggerVariant={getUserMenuTriggerVariant()}
+            caption={packageCaption}
             isIdentityHidden={isUserMenuIdentityHidden}
             labels={{
               trigger: t(AuthI18nKeys.SignedInAs, { email: profile.email }),

@@ -52,6 +52,16 @@ const mocks = vi.hoisted(() => ({
   overlay: undefined as { notifyConversationLoaded: () => void } | undefined,
 }));
 
+/* The composer's usage banner reads the user's packages; none are held here. */
+vi.mock('../../../context/UserBudgetsContext', () => {
+  const value = {
+    budgets: [],
+    selectedBudget: null,
+    budgetMandatory: false,
+  };
+  return { useUserBudgetsContext: () => value };
+});
+
 vi.mock('@epam/ai-dial-attachment-canvas', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-attachment-canvas')>();

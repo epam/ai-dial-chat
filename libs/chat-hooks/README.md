@@ -1282,12 +1282,15 @@ const UsageBanner = ({ deploymentId, isGenerating }) => {
 | `activeLocale`            | `string`                                                         | Locale for the reset time.                                                                                                                      |
 | `t`                       | `(key: string, options?: Record<string, unknown>) => string`     | i18next-compatible translate function.                                                                                                          |
 | `spendingLimitsMode`      | `SpendingLimitsMode` (default `Off`)                             | The host's declared DIAL Core spending limits mode. In an effective `Enforce`, the account cost stats are not reported; token limits still are. |
+| `packageBanner`           | `UsageLimitBannerPackageInput` (optional)                        | The user's packages: `{ budgets, selectedBudget, budgetMandatory }`, the values of the host's user-budgets state. See below.                    |
 
 **Returns** (`UseUsageLimitBannerResult`): `banner` — `severity`, `limitText`, `reset`, `onClose`, `closeAriaLabel`, or `undefined` when nothing should render (no deployment, below the threshold, or dismissed).
 
+**Packages.** With `packageBanner`, in an effective `Enforce` (resolved once with `resolveSpendingLimitsMode` from the account usage) the picked package's `day` and `month` windows join the candidate rows; for a package with `slices` only the slice whose id equals `deploymentId` counts, and an agent or a model with no slice adds nothing. An equal ratio goes to the longer period, then to the token row, then to the package row, then to the account row. A package row's dismissal key ends in `:package`. Independently of the mode, when `budgetMandatory` is set, `budgets` is not empty and `selectedBudget` names none of them, the banner shows `USAGE_BANNER_I18N_KEYS.selectPackage` with the `Reached` severity and no reset sentence; it outranks every row and is dismissed under the single key `select-package`, whatever the deployment. It renders only while a deployment is selected, and DIAL Core's own error text never reaches it.
+
 `USAGE_BANNER_I18N_KEYS` and `USAGE_RESET_I18N_KEYS` list the default key paths passed to `t` (include them in your translation bundle); the sentences receive `{ percent }`, `{ time }` and `{ date }`. Dismissals are keyed `${deploymentId}:${period}:${severity}`, so a banner returns when usage escalates from warning to reached, and are held in a module-scoped, in-memory store shared by every consumer of the same package copy.
 
-The pieces are exported separately for hosts that render their own banner or a usage dial: `useDeploymentUsageLimits(deploymentId, api)` (see below), `useRefreshUsageAfterGeneration({ isGenerationInProgress, isLoading, refresh })`, `useUsageLimitBannerDismissal()` (plus `resetUsageLimitBannerDismissals()` for test isolation), `selectUsageBannerSource(sources, thresholdPercent)`, `isCappedStat(total)`, `UsagePeriod`, `formatUsageResetTime(resetsAt, locale, t)` and `formatUsageResetShort(resetsAt, period, locale, t)`. Both formatters return `undefined` on an absent, unparseable or `Intl`-less value, so a missing reset time never hides the limit itself.
+The pieces are exported separately for hosts that render their own banner or a usage dial: `useDeploymentUsageLimits(deploymentId, api)` (see below), `useRefreshUsageAfterGeneration({ isGenerationInProgress, isLoading, refresh })`, `useUsageLimitBannerDismissal()` (plus `resetUsageLimitBannerDismissals()` for test isolation), `selectUsageBannerSource(sources, thresholdPercent, packageRows?)`, `isCappedStat(total)`, `UsagePeriod`, `formatUsageResetTime(resetsAt, locale, t)`, `formatUsageResetShort(resetsAt, period, locale, t)` and `formatUsageResetDate(date, locale, now?)`, the short date of the latter (for example `Dec 1`, with the year only when it is not the current one) that the Settings package cards reuse. The first two formatters return `undefined` on an absent, unparseable or `Intl`-less value, so a missing reset time never hides the limit itself.
 
 ### useDeploymentUsageLimits
 
@@ -3089,6 +3092,57 @@ const budgets = mapBudgetsToDashboard(usage, t, formatResetTime, (id) =>
 
 **Returns**: `SpendingBudgetData[]` — see `@epam/ai-dial-usage-dashboard`'s README for the shape.
 
+### useUserBudgets
+
+Loads the caller's DIAL Core budgets (packages) on mount and on every `reload()`, and saves the pick as the user's default budget. The host passes the calls, so the hook constructs no client: `getUserBudgets()` returns `UserBudgetsResponseDto` and `putUserDefaultBudget(budget)` resolves with `{ budget }`. Available from the root and `./usage-limits`.
+
+- `budgets` is DIAL Core's list in Core's order, empty until the first load succeeds.
+- `selectedBudget` is the response's `defaultBudget`, `null` when it is `null` or absent.
+- `budgetMandatory` is forwarded as received (`false` until the first load succeeds). The response's `autoBudgetSelection` is not returned: under `budgetMandatory` DIAL Core refuses a call that indicates no budget before it would pick one, so no consumer needs it.
+- A failed read keeps the last value, and a newer read supersedes an older one.
+- `saveDefaultBudget(budget)` stores the pick (`null` clears it), shows the stored value and reloads. A failed save rejects and changes nothing.
+- `notifyGenerationCompleted()` re-reads after a model response. Reports that overlap share one read, and one that arrives while a read is in flight adds a single read after it, so the spend of that response is not missed.
+
+```tsx
+import { useUserBudgets } from '@epam/ai-dial-chat-hooks/usage-limits';
+// host-owned configured calls: GET /user/budgets and PUT /user/budgets/default
+import {
+  getUserBudgets,
+  putUserDefaultBudget,
+} from './server-api/user-budgets.api';
+
+const { budgets, selectedBudget, saveDefaultBudget, reload } = useUserBudgets({
+  getUserBudgets,
+  putUserDefaultBudget,
+});
+```
+
+### Package card and banner mapping
+
+Pure functions over the generated `UserBudgetDto`, available from the root and `./usage-limits`. They take host formatters and a clock, never read app state.
+
+- `getPackageTitle(budget)` returns the non-blank `displayName`, otherwise the `budget` id. One rule for the card title, its radio name and the user-menu caption.
+- `findPickedPackage(budgets, budgetId)` returns the listed package with that `budget` id, or `undefined` for no pick or one not in the list.
+- `reconcilePackageDraft({ draft, previousPick, pick, budgets })` returns the draft to keep after the list is read again: an untouched draft follows a new saved pick, an edited draft is kept, and a draft whose package is gone falls back to the listed pick, else to `null`.
+- `mapUserBudgetToPackageCard(budget, { formatResetDate, formatAmount? })` returns a `PackageCardData`: `title`, `subtitle` (the cost object), `state` (`PackageCardState.Limited`, `Unlimited` or `NoSpend`), the formatted `usedLabel` and `totalLabel`, `percent` (rounded, not clamped) and `fillPercent` (0–100), `status` (`PackageStatus` from `@epam/ai-dial-settings-panel`: running low from 75%, reached at 100%), `resetDateLabel`, the `monthWindow` the card is built from, and for a per-model package `isPerModel` and `slices`. A month `total` at or above 2^53 is unlimited and has no percent. A per-model package is built from the slice with the highest used share (a tie keeps the first, an unlimited slice never beats a finite one), and `slices: []` gives `NoSpend`. The reset date is parsed with the offset DIAL Core wrote, and `formatAmount` defaults to `formatCost`.
+- `projectMonthSpend(window, now)` returns the "On pace" figure, `used × window length / elapsed`, where the window ends at `resetsAt` and starts one calendar month earlier at the same local time and offset. It returns `undefined` for an unlimited window, an absent or unparseable `resetsAt`, or less than 24 hours elapsed.
+- `selectPackageBannerRows(budgets, selectedBudget, deploymentId)` returns the `{ period, stat }` day and month rows of the picked package: its `windows`, or the windows of the slice whose id equals `deploymentId`. It returns `[]` with no pick, a pick not in the list, or no matching slice.
+
+```ts
+import {
+  mapUserBudgetToPackageCard,
+  projectMonthSpend,
+} from '@epam/ai-dial-chat-hooks/usage-limits';
+
+const card = mapUserBudgetToPackageCard(budget, {
+  formatResetDate: (date) =>
+    date.toLocaleDateString(locale, { month: 'short', day: 'numeric' }),
+});
+const projected = card.monthWindow
+  ? projectMonthSpend(card.monthWindow, new Date())
+  : undefined;
+```
+
 ### Spending limits mode
 
 DIAL Core does not report its `spendingLimits.mode` to the caller, so the host declares it (`SpendingLimitsMode`: `Off`, `Shadow`, `Enforce`) and these helpers decide what that means for one response. Available from the root and `./usage-limits` (they need only the generated client's types).
@@ -3643,6 +3697,22 @@ const config = new Configuration({
 });
 ```
 
+### createBudgetHeaderMiddleware
+
+Generated-client `Middleware` factory that attaches `X-DIAL-BUDGET` to every request while the host holds a picked DIAL Core budget (package). `getBudget` is read on every request; `null` adds no header. The chat-api BFF validates the header and forwards it only on the routes that reach a deployment.
+
+The header name is exported as `BUDGET_HEADER` (`'X-DIAL-BUDGET'`), for a host that sets it on its own requests.
+
+```ts
+import { createBudgetHeaderMiddleware } from '@epam/ai-dial-chat-hooks';
+
+const config = new Configuration({
+  basePath: '',
+  credentials: 'include',
+  middleware: [createBudgetHeaderMiddleware({ getBudget: getSelectedBudget })],
+});
+```
+
 ### createFilesApiClient
 
 Builds the DIAL files API wrapper functions (`listFiles`, `uploadFile`, `downloadFile`, `copyFiles`, …) over an already-configured generated `FilesApi` instance and an injected progress-reporting upload function.
@@ -3709,6 +3779,8 @@ const { streamCompletion, stopCompletion } = createChatStreamApi({
   getLanguage: () => i18n.language,
 });
 ```
+
+`getBudget?: () => string | null` is read when each request starts; a non-null value is sent as the `X-DIAL-BUDGET` request header on `POST .../completions` (the chat-api BFF validates it and forwards it to DIAL Core), and `null` or an absent resolver omits the header. `stopCompletion` never sends it. For project conversations, `createProjectConversationDataSource` accepts `getBudget` in its `stream` option.
 
 `getLanguage`, like `getTimezone`, is resolved per request; a non-empty value is sent as the `X-Lang` request header on `POST .../completions` (validated by the chat-api BFF and forwarded to DIAL Core for language-sensitive tools), and an absent value omits the header.
 

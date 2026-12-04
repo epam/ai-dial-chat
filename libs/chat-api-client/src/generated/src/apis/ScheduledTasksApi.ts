@@ -27,6 +27,7 @@ import type {
 
 export interface CreateScheduledTaskRequest {
   createScheduledTaskBodyDto: CreateScheduledTaskBodyDto;
+  xDIALBUDGET?: string;
 }
 
 export interface DeleteScheduledTaskRequest {
@@ -71,6 +72,7 @@ export interface StartScheduledTaskRequest {
 export interface UpdateScheduledTaskRequest {
   scheduleId: string;
   updateScheduledTaskBodyDto: UpdateScheduledTaskBodyDto;
+  xDIALBUDGET?: string;
 }
 
 /**
@@ -97,6 +99,12 @@ export class ScheduledTasksApi extends runtime.BaseAPI {
     const headerParameters: runtime.HTTPHeaders = {};
 
     headerParameters['Content-Type'] = 'application/json';
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
 
     if (this.configuration && this.configuration.accessToken) {
       const token = this.configuration.accessToken;
@@ -687,6 +695,12 @@ export class ScheduledTasksApi extends runtime.BaseAPI {
     const headerParameters: runtime.HTTPHeaders = {};
 
     headerParameters['Content-Type'] = 'application/json';
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
 
     if (this.configuration && this.configuration.accessToken) {
       const token = this.configuration.accessToken;

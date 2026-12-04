@@ -337,6 +337,7 @@ export class ConversationStreamingService {
           timezone: request.timezone,
           lang: request.lang,
           jobTitle: request.jobTitle,
+          budget: request.budget,
           storedConversation: prepared.storedConversation,
         });
       } catch (err) {
@@ -680,7 +681,15 @@ export class ConversationStreamingService {
     assembledMessage: ConversationMessageDto,
     timing: GenerationRelayTiming,
   ): AsyncGenerator<Uint8Array | string, GenerationRelayOutcome, void> {
-    const { model, token, clientChannelId, timezone, lang, jobTitle } = request;
+    const { model, token, clientChannelId, timezone, lang, jobTitle, budget } =
+      request;
+    const requestContext = {
+      clientChannelId,
+      timezone,
+      lang,
+      jobTitle,
+      budget,
+    };
     const configuration =
       request.customContent?.configuration_value ??
       messagesForCompletion
@@ -707,13 +716,10 @@ export class ConversationStreamingService {
         token,
         lease.abortController.signal,
         assembledMessage,
-        clientChannelId,
-        timezone,
-        lang,
+        requestContext,
         timing,
         startConversation.id,
         publishChunk,
-        jobTitle,
         { extraHeaders },
       );
     }
@@ -728,7 +734,7 @@ export class ConversationStreamingService {
       token,
       signal: lease.abortController.signal,
       initialAssembledMessage: assembledMessage,
-      context: { clientChannelId, timezone, lang, jobTitle },
+      context: requestContext,
       timing,
       conversationId: startConversation.id,
       onChunkApplied: publishChunk,

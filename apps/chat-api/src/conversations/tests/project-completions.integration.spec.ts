@@ -127,7 +127,7 @@ const makeHarness = () => {
     {} as BackgroundGenerationService,
     config,
   );
-  const run = async (path: string) => {
+  const run = async (path: string, budget?: string) => {
     const stream = streaming.streamCompletion({
       conversationPath: path,
       token: 'token',
@@ -139,6 +139,7 @@ const makeHarness = () => {
       ownerKey: 'c:session',
       onReadyToStream: () => undefined,
       sub: 'sub',
+      budget,
     });
     for await (const chunk of stream) void chunk;
   };
@@ -199,6 +200,20 @@ describe('project conversation completions', () => {
 
     expect(harness.client.downloadProjectFile).not.toHaveBeenCalled();
     expect(harness.client.listProjectFileMetadata).not.toHaveBeenCalled();
+  });
+
+  it('sends X-DIAL-BUDGET with x-project-id when a budget is picked, and omits it otherwise', async () => {
+    const withBudget = makeHarness();
+    const withoutBudget = makeHarness();
+
+    await withBudget.run(LOCATOR, 'PRJ/team-a');
+    await withoutBudget.run(LOCATOR);
+
+    expect(withBudget.request().headers).toMatchObject({
+      'x-project-id': 'projects/a1b2c3/support-quality',
+      'X-DIAL-BUDGET': 'PRJ/team-a',
+    });
+    expect(withoutBudget.request().headers).not.toHaveProperty('X-DIAL-BUDGET');
   });
 
   it('leaves a top-level conversation request unchanged', async () => {

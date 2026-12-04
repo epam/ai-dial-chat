@@ -37,22 +37,45 @@ describe('ChatController', () => {
     const response = { choices: [] };
     service.sendCompletion.mockResolvedValue(response);
 
-    const result = await controller.sendCompletion(mockReq, dto);
+    const result = await controller.sendCompletion(mockReq, dto, undefined);
     expect(result).toEqual(response);
-    expect(service.sendCompletion).toHaveBeenCalledWith(dto, 'test-token');
+    expect(service.sendCompletion).toHaveBeenCalledWith(
+      dto,
+      'test-token',
+      undefined,
+    );
+  });
+
+  it('passes a valid X-DIAL-BUDGET value to the service', async () => {
+    service.sendCompletion.mockResolvedValue({});
+
+    await controller.sendCompletion(mockReq, dto, 'PRJ/team-a');
+
+    expect(service.sendCompletion).toHaveBeenCalledWith(
+      dto,
+      'test-token',
+      'PRJ/team-a',
+    );
+  });
+
+  it('rejects a malformed X-DIAL-BUDGET value before calling the service', () => {
+    expect(() => controller.sendCompletion(mockReq, dto, 'a/b/c')).toThrow(
+      BadRequestException,
+    );
+    expect(service.sendCompletion).not.toHaveBeenCalled();
   });
 
   it('propagates NotFoundException', async () => {
     service.sendCompletion.mockRejectedValue(new NotFoundException());
-    await expect(controller.sendCompletion(mockReq, dto)).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(
+      controller.sendCompletion(mockReq, dto, undefined),
+    ).rejects.toThrow(NotFoundException);
   });
 
   it('propagates BadRequestException', async () => {
     service.sendCompletion.mockRejectedValue(new BadRequestException());
-    await expect(controller.sendCompletion(mockReq, dto)).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      controller.sendCompletion(mockReq, dto, undefined),
+    ).rejects.toThrow(BadRequestException);
   });
 });

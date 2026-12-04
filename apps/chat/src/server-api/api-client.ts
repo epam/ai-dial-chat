@@ -29,6 +29,7 @@ import {
 } from '@epam/ai-dial-chat-api-client';
 import type { Middleware } from '@epam/ai-dial-chat-api-client';
 import {
+  createBudgetHeaderMiddleware,
   createCsrfMiddleware,
   createUnauthorizedMiddleware,
   type CsrfRefreshOutcome,
@@ -43,6 +44,11 @@ import {
   setCsrfToken,
 } from './base';
 import { createBootPrefetchFetch } from './boot-prefetch';
+import { getSelectedBudget } from './budget-header';
+
+const budgetHeaderMiddleware = createBudgetHeaderMiddleware({
+  getBudget: getSelectedBudget,
+});
 
 const csrfMiddleware = createCsrfMiddleware({ getCsrfToken, setCsrfToken });
 
@@ -87,7 +93,12 @@ export const createApiConfiguration = (): Configuration =>
     basePath: '',
     credentials: 'include',
     fetchApi: createBootPrefetchFetch(),
-    middleware: [csrfMiddleware, unauthorizedMiddleware, telemetryMiddleware],
+    middleware: [
+      budgetHeaderMiddleware,
+      csrfMiddleware,
+      unauthorizedMiddleware,
+      telemetryMiddleware,
+    ],
   });
 
 const config = createApiConfiguration();

@@ -69,6 +69,7 @@ export interface DuplicateConversationRequest {
 
 export interface GenerateConversationTitleRequest {
   path: string;
+  xDIALBUDGET?: string;
 }
 
 export interface GetConversationRequest {
@@ -122,6 +123,7 @@ export interface StopCompletionRequest {
 
 export interface StreamCompletionRequest {
   sendCompletionDto: SendCompletionDto;
+  xDIALBUDGET?: string;
   xLang?: string;
   xTimezone?: string;
 }
@@ -523,6 +525,12 @@ export class ConversationsApi extends runtime.BaseAPI {
     }
 
     const headerParameters: runtime.HTTPHeaders = {};
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
 
     if (this.configuration && this.configuration.accessToken) {
       const token = this.configuration.accessToken;
@@ -1278,6 +1286,12 @@ export class ConversationsApi extends runtime.BaseAPI {
     const headerParameters: runtime.HTTPHeaders = {};
 
     headerParameters['Content-Type'] = 'application/json';
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
 
     if (requestParameters['xLang'] != null) {
       headerParameters['X-Lang'] = String(requestParameters['xLang']);

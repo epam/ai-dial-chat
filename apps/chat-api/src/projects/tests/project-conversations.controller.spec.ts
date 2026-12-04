@@ -204,7 +204,33 @@ describe('ProjectConversationsController', () => {
       name,
       USER.at,
       USER.bucket,
+      undefined,
     );
+  });
+
+  it('forwards a valid X-DIAL-BUDGET to title generation and rejects a malformed one', async () => {
+    const name = 'gpt-4o__Hi there__1';
+    service.generateTitle.mockResolvedValue('Greeting chat');
+    const url = `/api/v1/projects/${ENCODED}/conversations/${encodeURIComponent(name)}/generate-title`;
+
+    await request(app.getHttpServer())
+      .post(url)
+      .set('X-DIAL-BUDGET', 'PRJ/team-a')
+      .expect(200);
+    expect(service.generateTitle).toHaveBeenCalledWith(
+      expect.objectContaining({ id: PROJECT_ID }),
+      name,
+      USER.at,
+      USER.bucket,
+      'PRJ/team-a',
+    );
+
+    service.generateTitle.mockClear();
+    await request(app.getHttpServer())
+      .post(url)
+      .set('X-DIAL-BUDGET', 'a/b/c')
+      .expect(400);
+    expect(service.generateTitle).not.toHaveBeenCalled();
   });
 
   it('marks a conversation viewed with 204 for the session user', async () => {

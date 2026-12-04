@@ -185,6 +185,15 @@ vi.mock('../../../context/IsolatedModelViewContext', () => ({
   useIsolatedModelView: () => ({ isActive: isolatedView.isActive }),
 }));
 
+const budgetsState = vi.hoisted(() => ({
+  budgets: [] as { budget: string; displayName?: string }[],
+  selectedBudget: null as string | null,
+}));
+
+vi.mock('../../../context/UserBudgetsContext', () => ({
+  useUserBudgetsContext: () => budgetsState,
+}));
+
 vi.mock('../../../context/ThemeContext', () => ({
   useTheme: () => ({ currentThemeFavicon: undefined }),
 }));
@@ -443,6 +452,54 @@ describe('SidebarNavigation', () => {
     expect(userMenuProps.current?.triggerVariant).toBe(
       UserMenuTriggerVariant.Compact,
     );
+  });
+
+  describe('package caption', () => {
+    const renderSidebar = () =>
+      render(
+        <MemoryRouter>
+          <SidebarNavigation />
+        </MemoryRouter>,
+      );
+
+    afterEach(() => {
+      budgetsState.budgets = [];
+      budgetsState.selectedBudget = null;
+    });
+
+    it('passes the picked package display name as the caption', () => {
+      budgetsState.budgets = [
+        { budget: 'ORG/a', displayName: 'Team A' },
+        { budget: 'ORG/b', displayName: 'Team B' },
+      ];
+      budgetsState.selectedBudget = 'ORG/a';
+      renderSidebar();
+
+      expect(userMenuProps.current?.caption).toBe('Team A');
+    });
+
+    it('falls back to the budget id when the package has no display name', () => {
+      budgetsState.budgets = [{ budget: 'ORG/t-17' }];
+      budgetsState.selectedBudget = 'ORG/t-17';
+      renderSidebar();
+
+      expect(userMenuProps.current?.caption).toBe('ORG/t-17');
+    });
+
+    it('passes no caption when nothing is picked', () => {
+      budgetsState.budgets = [{ budget: 'ORG/a', displayName: 'Team A' }];
+      renderSidebar();
+
+      expect(userMenuProps.current?.caption).toBeUndefined();
+    });
+
+    it('passes no caption when the pick is not in the list', () => {
+      budgetsState.budgets = [{ budget: 'ORG/a', displayName: 'Team A' }];
+      budgetsState.selectedBudget = 'ORG/gone';
+      renderSidebar();
+
+      expect(userMenuProps.current?.caption).toBeUndefined();
+    });
   });
 
   it('renders the Usage link to the settings usage tab', () => {

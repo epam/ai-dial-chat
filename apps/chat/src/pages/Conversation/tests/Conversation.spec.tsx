@@ -54,6 +54,10 @@ const streamMocks = vi.hoisted(() => ({
     | ((update: (prev: Conversation | null) => Conversation | null) => void),
 }));
 
+vi.mock('../../../hooks/budgets/useNotifyBudgetsAfterGeneration', () => ({
+  useNotifyBudgetsAfterGeneration: vi.fn(),
+}));
+
 vi.mock('react-router', () => ({
   useNavigate: () => routerMocks.navigate,
   useParams: () => ({ '*': routerMocks.conversationId }),

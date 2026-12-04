@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
+import { buildBudgetHeaders } from '../common/utils/header-value';
 import type { CreateScheduledTaskBodyDto } from './dto/create-scheduled-task.dto';
 import type {
   ScheduleCronDto,
@@ -43,7 +44,7 @@ interface UpstreamSchedulePayload {
     target_type: 'chat_completion';
     api_version: string;
     create_conversation: true;
-    extra_headers: Record<string, never>;
+    extra_headers: Record<string, string>;
     retry: null;
     timeout: null;
     payload: {
@@ -84,6 +85,8 @@ export interface UpstreamScheduleResponse {
   model?: string;
   is_deleted?: boolean;
   properties?: {
+    /** Headers the Scheduler adds to each run; carries the `X-DIAL-BUDGET` snapshot. */
+    extra_headers?: Record<string, string>;
     payload?: {
       model?: string;
       messages?: {
@@ -157,6 +160,7 @@ export const toUpstreamSchedulePayload = (
   body: CreateScheduledTaskBodyDto,
   dialApiVersion: string,
   serviceId: string,
+  budget?: string,
 ): UpstreamSchedulePayload => ({
   display_name: body.displayName,
   service_id: serviceId,
@@ -167,7 +171,7 @@ export const toUpstreamSchedulePayload = (
     target_type: 'chat_completion',
     api_version: dialApiVersion,
     create_conversation: true,
-    extra_headers: {},
+    extra_headers: buildBudgetHeaders(budget),
     retry: null,
     timeout: null,
     payload: {

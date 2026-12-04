@@ -282,6 +282,28 @@ describe('BackgroundGenerationService.startAndRelay', () => {
     expect(placeholderAtCreate?.responseId).toBeUndefined();
   });
 
+  it('sends X-DIAL-BUDGET on the job create call when a budget is given', async () => {
+    const { service, dialClient } = makeService({ store: makeStore() });
+
+    await drain(
+      service.startAndRelay(params({ budget: 'PRJ/team-a' }) as never),
+    );
+
+    const [init] = vi.mocked(dialClient.client.createResponse).mock
+      .calls[0] as unknown as [{ headers: Record<string, string> }];
+    expect(init.headers['X-DIAL-BUDGET']).toBe('PRJ/team-a');
+  });
+
+  it('sends no X-DIAL-BUDGET on the job create call without a budget', async () => {
+    const { service, dialClient } = makeService({ store: makeStore() });
+
+    await drain(service.startAndRelay(params() as never));
+
+    const [init] = vi.mocked(dialClient.client.createResponse).mock
+      .calls[0] as unknown as [{ headers: Record<string, string> }];
+    expect(init.headers).not.toHaveProperty('X-DIAL-BUDGET');
+  });
+
   it('saves responseId before relaying the first delta', async () => {
     const store = makeStore();
     const { service } = makeService({ store });
@@ -653,6 +675,18 @@ describe('BackgroundGenerationService.stop', () => {
       expect(order).toEqual([`cancel:${BackgroundGenerationStatus.Stopped}`]),
     );
     expect(core.replayResponse).not.toHaveBeenCalled();
+  });
+
+  it('cancels the job with the token alone, sending no budget', async () => {
+    const store = makeStore([running()]);
+    const core = makeCore();
+    const { service } = makeService({ store, core });
+
+    await service.stop(context, GEN, 'Hi');
+
+    await vi.waitFor(() =>
+      expect(core.cancelResponse).toHaveBeenCalledWith(RESPONSE_ID, 'tok'),
+    );
   });
 
   it('responds without waiting for the Core cancel', async () => {

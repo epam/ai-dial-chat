@@ -15,6 +15,7 @@ import {
 } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
+import { buildBudgetHeaders } from '../common/utils/header-value';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
 import {
@@ -206,8 +207,9 @@ export class McpAppService {
     deploymentId: string,
     kind: McpDeploymentKindDto,
     token: string,
+    budget?: string,
   ): Promise<string[]> {
-    const tools = await this.listTools(deploymentId, kind, token);
+    const tools = await this.listTools(deploymentId, kind, token, budget);
     return tools.map((tool) => tool.name);
   }
 
@@ -215,6 +217,7 @@ export class McpAppService {
     deploymentId: string,
     kind: McpDeploymentKindDto,
     token: string,
+    budget?: string,
   ): Promise<McpTool[]> {
     const response = await this.rpcRequestForDeployment<{ tools: McpTool[] }>(
       deploymentId,
@@ -222,6 +225,7 @@ export class McpAppService {
       token,
       'tools/list',
       {},
+      budget,
     );
     return response.tools ?? [];
   }
@@ -232,8 +236,9 @@ export class McpAppService {
     args: Record<string, unknown>,
     kind: McpDeploymentKindDto,
     token: string,
+    budget?: string,
   ): Promise<unknown> {
-    const tools = await this.listTools(deploymentId, kind, token);
+    const tools = await this.listTools(deploymentId, kind, token, budget);
     if (!tools.some((tool) => tool.name === toolName)) {
       this.logger.warn(
         `Rejected mcp-app-tool-call: tool "${toolName}" is not exposed by deployment "${deploymentId}"`,
@@ -252,6 +257,7 @@ export class McpAppService {
         name: toolName,
         arguments: args,
       },
+      budget,
     );
   }
 
@@ -264,6 +270,7 @@ export class McpAppService {
     deploymentId: string,
     kind: McpDeploymentKindDto,
     token: string,
+    budget?: string,
   ): Promise<McpAppToolSummaryDto[]> {
     const { tools } = await this.rpcRequestForDeployment<{ tools?: McpTool[] }>(
       deploymentId,
@@ -271,6 +278,7 @@ export class McpAppService {
       token,
       'tools/list',
       {},
+      budget,
     );
     return (tools ?? [])
       .filter(
@@ -305,6 +313,7 @@ export class McpAppService {
     token: string,
     method: string,
     params: Record<string, unknown>,
+    budget?: string,
   ): Promise<T> {
     try {
       return await this.rpcRequest<T>(
@@ -313,6 +322,8 @@ export class McpAppService {
         token,
         method,
         params,
+        undefined,
+        budget,
       );
     } catch (err) {
       /*
@@ -326,7 +337,12 @@ export class McpAppService {
 
       let session: McpSession | undefined;
       try {
-        session = await this.initializeMcpSession(deploymentId, kind, token);
+        session = await this.initializeMcpSession(
+          deploymentId,
+          kind,
+          token,
+          budget,
+        );
       } catch (handshakeErr) {
         this.logger.warn(
           `MCP initialize fallback for ${kind} "${deploymentId}" failed: ${handshakeErr instanceof Error ? handshakeErr.message : String(handshakeErr)}`,
@@ -346,6 +362,7 @@ export class McpAppService {
         method,
         params,
         session,
+        budget,
       );
     }
   }
@@ -364,6 +381,7 @@ export class McpAppService {
     deploymentId: string,
     kind: McpDeploymentKindDto,
     token: string,
+    budget?: string,
   ): Promise<McpSession | undefined> {
     const context = `mcp "initialize" for ${kind} "${deploymentId}"`;
     const { text, response } = await this.postMcpProxy(
@@ -382,6 +400,7 @@ export class McpAppService {
       },
       undefined,
       context,
+      budget,
     );
 
     let body: JsonRpcResponse<McpInitializeResult>;
@@ -427,6 +446,7 @@ export class McpAppService {
       { jsonrpc: '2.0', method: 'notifications/initialized' },
       session,
       `mcp "notifications/initialized" for ${kind} "${deploymentId}"`,
+      budget,
     );
 
     return session;
@@ -446,9 +466,11 @@ export class McpAppService {
     body: Record<string, unknown>,
     session: McpSession | undefined,
     context: string,
+    budget?: string,
   ): Promise<{ text: string; response: Response }> {
     const headers: Record<string, string> = {
       ...getBearerAuthHeaders(token),
+      ...buildBudgetHeaders(budget),
       /*
        * MCP Streamable HTTP transport requires this on every POST —
        * confirmed via spike: Core's generic MCP proxy 406s without it,
@@ -499,6 +521,7 @@ export class McpAppService {
     method: string,
     params: Record<string, unknown>,
     session?: McpSession,
+    budget?: string,
   ): Promise<T> {
     const context = `mcp "${method}" for ${kind} "${deploymentId}"`;
 
@@ -510,6 +533,7 @@ export class McpAppService {
         { jsonrpc: '2.0', id: 1, method, params },
         session,
         context,
+        budget,
       );
 
       const body = parseJsonRpcBody<T>(

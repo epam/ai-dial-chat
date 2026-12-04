@@ -51,6 +51,7 @@ import { useDeployments } from '../../context/DeploymentsContext';
 import { useGeneration } from '../../context/GenerationContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
+import { useNotifyBudgetsAfterGeneration } from '../../hooks/budgets/useNotifyBudgetsAfterGeneration';
 import { useActiveConversationBridge } from '../../hooks/conversation/useActiveConversationBridge';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useConversationDisplayNameWatch } from '../../hooks/conversation/useConversationDisplayNameWatch';
@@ -397,6 +398,8 @@ export const ConversationPage: FC<Props> = ({
    */
   const isOpenConversationLoaded =
     !isFetching && !!conversation && loadedConversationId === conversationId;
+
+  useNotifyBudgetsAfterGeneration(isStreaming);
 
   useMarkOpenChatViewed({
     conversationId,

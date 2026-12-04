@@ -27,6 +27,11 @@ import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../../app-config/feature-flags/require-feature.decorator';
 import type { SessionUser } from '../../auth/session/session.types';
 import { ApiDialCoreErrors } from '../../common/dial/api-dial-core-errors.decorator';
+import {
+  ApiBudgetHeader,
+  assertValidOptionalBudget,
+  BUDGET_HEADER,
+} from '../../common/utils/budget-header';
 import { AttachGenerationDto } from '../../conversations/dto/attach-generation.dto';
 import { CreateConversationDto } from '../../conversations/dto/create-conversation.dto';
 import { GenerateTitleResponseDto } from '../../conversations/dto/generate-title.dto';
@@ -206,6 +211,7 @@ export class ProjectConversationsController {
       'Streams a completion as SSE exactly as `POST /api/v1/conversations/completions` does, with the `x-project-id` header on the model call and nothing else added to the request.',
   })
   @ApiParam(PROJECT_ID_PARAM)
+  @ApiBudgetHeader()
   @ApiDialCoreErrors()
   @ApiResponse({
     status: 200,
@@ -231,6 +237,7 @@ export class ProjectConversationsController {
     @Body() dto: SendCompletionDto,
     @Headers(TIMEZONE_HEADER) timezoneHeader: string | string[] | undefined,
     @Headers(LANG_HEADER) langHeader: string | string[] | undefined,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<void> {
     const locator = await this.resolveWritableLocator(id, dto.path, req);
     return this.completionsResponder.streamCompletion(
@@ -239,6 +246,7 @@ export class ProjectConversationsController {
       dto,
       timezoneHeader,
       langHeader,
+      budgetHeader,
       locator,
     );
   }
@@ -445,6 +453,7 @@ export class ProjectConversationsController {
   })
   @ApiParam(PROJECT_ID_PARAM)
   @ApiParam(CONVERSATION_NAME_PARAM)
+  @ApiBudgetHeader()
   @ApiDialCoreErrors()
   @ApiResponse({
     status: 200,
@@ -469,13 +478,16 @@ export class ProjectConversationsController {
   async generateProjectConversationTitle(
     @Param() { id, conversationName }: ProjectConversationParamDto,
     @Req() req: Request,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<GenerateTitleResponseDto> {
     const { at, bucket } = req.user as SessionUser;
+    const budget = assertValidOptionalBudget(budgetHeader);
     const name = await this.conversationsService.generateTitle(
       requireProjectId(id),
       conversationName,
       at,
       bucket,
+      budget,
     );
     return { name };
   }

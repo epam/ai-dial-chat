@@ -1,4 +1,12 @@
-import { Body, Controller, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Headers,
+  HttpStatus,
+  Post,
+  Req,
+  Res,
+} from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import {
@@ -6,6 +14,11 @@ import {
   type SessionUser,
 } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import {
+  ApiBudgetHeader,
+  assertValidOptionalBudget,
+  BUDGET_HEADER,
+} from '../common/utils/budget-header';
 import { TranscribeAudioDto } from './dto/transcribe-audio.dto';
 import { TranscriptionUnavailableException } from './transcription-unavailable.exception';
 import { TranscriptionService } from './transcription.service';
@@ -18,12 +31,16 @@ export class TranscriptionController {
   @Post()
   @ApiOperation({ summary: 'Transcribe audio using the configured ASR model' })
   @ApiBody({ type: TranscribeAudioDto })
+  @ApiBudgetHeader()
   @ApiDialCoreErrors({ exclude: [HttpStatus.TOO_MANY_REQUESTS] })
   @ApiResponse({
     status: 200,
     schema: { properties: { transcript: { type: 'string' } } },
   })
-  @ApiResponse({ status: 400, description: 'Invalid request body' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid request body or X-DIAL-BUDGET header',
+  })
   @ApiResponse({ status: 500, description: 'ASR_MODEL is not configured' })
   @ApiResponse({
     status: 502,
@@ -43,13 +60,16 @@ export class TranscriptionController {
     @Req() req: Request,
     @Body() dto: TranscribeAudioDto,
     @Res({ passthrough: true }) res: Response,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<{ transcript: string }> {
     const { at, claims } = req.user as SessionUser;
+    const budget = assertValidOptionalBudget(budgetHeader);
     try {
       const transcript = await this.transcriptionService.transcribeAudio(
         dto,
         at,
         getJobTitleClaim(claims),
+        budget,
       );
       return { transcript };
     } catch (error) {

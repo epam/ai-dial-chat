@@ -10,6 +10,7 @@ import {
   projectViewedWriter,
 } from '../hooks/projects/projects-client';
 import { ApiEndpoints, getCsrfToken, setCsrfToken } from '../server-api/base';
+import { getSelectedBudget } from '../server-api/budget-header';
 
 /**
  * The data source of a conversation stored inside a project, bound to the
@@ -30,6 +31,7 @@ export const createProjectConversationDataSource = ({
     stream: {
       getCsrfToken,
       setCsrfToken,
+      getBudget: getSelectedBudget,
       completionsBasePath: `${ApiEndpoints.PROJECTS}/${encodeURIComponent(projectId)}/conversations`,
     },
     routes: {

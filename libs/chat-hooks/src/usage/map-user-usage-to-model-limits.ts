@@ -18,6 +18,10 @@ import {
   ModelLimitStatus,
 } from '@epam/ai-dial-usage-dashboard';
 import { normalizeDeploymentId } from '../catalog/deployment-id';
+import {
+  RUNNING_LOW_THRESHOLD_PERCENT,
+  UNLIMITED_TOTAL_THRESHOLD,
+} from '../shared/usage-stat';
 import type { FormatResetTime } from './map-usage-data-to-dashboard';
 
 export type { FormatResetTime } from './map-usage-data-to-dashboard';
@@ -33,12 +37,6 @@ type ResolveDisplayName = (
   name: string | Record<string, string> | undefined | null,
   locale: string,
 ) => string;
-
-/** Upstream sentinel (`Long.MAX_VALUE` exceeds this): a `total` at or above it means "unlimited". */
-const UNLIMITED_TOTAL_THRESHOLD = 2 ** 53;
-
-/** Percentage at/above which a metric is `RunningLow`; at/above 100 it's `LimitReached`; otherwise `WithinLimits`. */
-const RUNNING_LOW_THRESHOLD_PERCENT = 75;
 
 /** Formats Tokens metric values with compact K/M suffixes, e.g. `1.6M`, `900K`, `410`. */
 const numberFormatter = new Intl.NumberFormat(undefined, {

@@ -19,6 +19,7 @@ describe('createChatStreamApi', () => {
   const fetchMock = vi.fn();
   let getTimezone: () => string | undefined;
   let getLanguage: () => string | undefined;
+  let getBudget: () => string | null;
 
   const makeApi = () =>
     createChatStreamApi({
@@ -27,6 +28,7 @@ describe('createChatStreamApi', () => {
       completionsBasePath: '/api/v1/conversations',
       getTimezone: () => getTimezone(),
       getLanguage: () => getLanguage(),
+      getBudget: () => getBudget(),
       fetchImpl: fetchMock,
     });
 
@@ -35,6 +37,7 @@ describe('createChatStreamApi', () => {
     csrfToken = null;
     getTimezone = () => undefined;
     getLanguage = () => undefined;
+    getBudget = () => null;
   });
 
   afterEach(() => {
@@ -647,6 +650,41 @@ describe('createChatStreamApi', () => {
 
     const request = fetchMock.mock.calls[0]?.[1] as RequestInit;
     expect(new Headers(request.headers).has('X-Lang')).toBe(false);
+  });
+
+  it('reads the picked package when each request starts', async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(emptyStream(), {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        }),
+    );
+    const picks = ['PRJ/team-a', 'ORG/personal'];
+    let call = 0;
+    getBudget = () => picks[call++];
+
+    await completeStreamRequest();
+    await completeStreamRequest();
+
+    const headersOf = (index: number) =>
+      new Headers((fetchMock.mock.calls[index]?.[1] as RequestInit).headers);
+    expect(headersOf(0).get('X-DIAL-BUDGET')).toBe('PRJ/team-a');
+    expect(headersOf(1).get('X-DIAL-BUDGET')).toBe('ORG/personal');
+  });
+
+  it('omits the budget header when nothing is picked', async () => {
+    fetchMock.mockResolvedValue(
+      new Response(emptyStream(), {
+        status: 200,
+        headers: { 'Content-Type': 'text/event-stream' },
+      }),
+    );
+
+    await completeStreamRequest();
+
+    const request = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(new Headers(request.headers).has('X-DIAL-BUDGET')).toBe(false);
   });
 
   it('preserves CSRF and request body behavior when adding the timezone', async () => {

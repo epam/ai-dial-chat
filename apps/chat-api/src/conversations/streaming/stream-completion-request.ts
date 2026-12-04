@@ -29,4 +29,6 @@ export interface StreamCompletionRequest {
   timezone?: string;
   lang?: string;
   jobTitle?: string;
+  /** Validated `X-DIAL-BUDGET` of the package the user picked. */
+  budget?: string;
 }

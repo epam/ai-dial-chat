@@ -1,6 +1,7 @@
 import { getBrowserTimezone } from '@epam/ai-dial-chat-hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '../base';
+import { setSelectedBudget } from '../budget-header';
 import { stopCompletion, streamCompletion } from '../chat-stream.api';
 
 vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
@@ -21,6 +22,7 @@ describe('chat-stream api', () => {
     vi.mocked(getBrowserTimezone).mockReset();
     vi.mocked(getBrowserTimezone).mockReturnValue(undefined);
     setCsrfToken(null);
+    setSelectedBudget(null);
   });
 
   afterEach(() => {
@@ -95,6 +97,28 @@ describe('chat-stream api', () => {
       }),
     );
     expect(getBrowserTimezone).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends the picked package on a completion, and not on stop', async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(emptyStream(), {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream' },
+        }),
+    );
+    setSelectedBudget('PRJ/team-a');
+
+    await completeStreamRequest();
+    await stopCompletion({
+      generationId: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
+      path: 'gpt-4o__Hello__uuid',
+    });
+
+    const headersOf = (index: number) =>
+      new Headers((fetchMock.mock.calls[index]?.[1] as RequestInit).headers);
+    expect(headersOf(0).get('X-DIAL-BUDGET')).toBe('PRJ/team-a');
+    expect(headersOf(1).has('X-DIAL-BUDGET')).toBe(false);
   });
 
   it('preserves CSRF and request body behavior when adding the timezone', async () => {

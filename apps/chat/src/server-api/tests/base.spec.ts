@@ -14,6 +14,7 @@ import {
   refreshCsrfToken,
   setCsrfToken,
 } from '../base';
+import { setSelectedBudget } from '../budget-header';
 
 /*
  * ---------------------------------------------------------------------------
@@ -492,6 +493,35 @@ describe('base', () => {
    * CSRF token
    * ---------------------------------------------------------------------------
    */
+
+  describe('selected budget', () => {
+    afterEach(() => {
+      setSelectedBudget(null);
+      vi.restoreAllMocks();
+    });
+
+    it.each([
+      ['GET', () => get('/api/test')],
+      ['POST', () => post('/api/test', {})],
+    ])(
+      'adds X-DIAL-BUDGET to a %s request while a package is picked',
+      async (_method, send) => {
+        setSelectedBudget('PRJ/team-a');
+        mockFetch();
+        await send();
+        const [, init] = (global.fetch as ReturnType<typeof vi.fn>).mock
+          .calls[0];
+        expect(init.headers['X-DIAL-BUDGET']).toBe('PRJ/team-a');
+      },
+    );
+
+    it('adds no X-DIAL-BUDGET when nothing is picked', async () => {
+      mockFetch();
+      await get('/api/test');
+      const [, init] = (global.fetch as ReturnType<typeof vi.fn>).mock.calls[0];
+      expect(init.headers).not.toHaveProperty('X-DIAL-BUDGET');
+    });
+  });
 
   describe('setCsrfToken', () => {
     afterEach(() => {

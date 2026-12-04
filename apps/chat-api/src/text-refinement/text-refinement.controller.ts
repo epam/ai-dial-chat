@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Header,
+  Headers,
   HttpCode,
   Post,
   Req,
@@ -10,6 +11,11 @@ import {
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
+import {
+  ApiBudgetHeader,
+  assertValidOptionalBudget,
+  BUDGET_HEADER,
+} from '../common/utils/budget-header';
 import {
   RefineTextRequestDto,
   RefineTextResponseDto,
@@ -29,6 +35,7 @@ export class TextRefinementController {
     description:
       'Rewrite one field using a server-owned prompt and the caller credentials. Does not save or cache drafts. Scheduled-task purposes require scheduled-task access.',
   })
+  @ApiBudgetHeader()
   @ApiResponse({
     status: 200,
     type: RefineTextResponseDto,
@@ -36,7 +43,8 @@ export class TextRefinementController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Invalid purpose, text, length or unknown body fields',
+    description:
+      'Invalid purpose, text, length, unknown body fields or X-DIAL-BUDGET header',
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
   @ApiResponse({
@@ -64,7 +72,9 @@ export class TextRefinementController {
     @Body() dto: RefineTextRequestDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<RefineTextResponseDto> {
+    const budget = assertValidOptionalBudget(budgetHeader);
     const controller = new AbortController();
     const abort = () => controller.abort();
     req.once('aborted', abort);
@@ -75,6 +85,7 @@ export class TextRefinementController {
         dto,
         req.user as SessionUser | undefined,
         controller.signal,
+        budget,
       );
     } finally {
       req.off('aborted', abort);

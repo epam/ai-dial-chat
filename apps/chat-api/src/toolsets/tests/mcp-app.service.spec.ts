@@ -352,6 +352,126 @@ describe('mcp-app', () => {
     });
   });
 
+  describe('McpAppService — X-DIAL-BUDGET', () => {
+    const BUDGET = 'PRJ/team-a';
+    const sentHeaders = (post: ReturnType<typeof vi.fn>) =>
+      post.mock.calls.map(([, init]) => init.headers as Record<string, string>);
+
+    it('sends the header on tools/list and tools/call', async () => {
+      const { service, postToolSetMcp } = makeService();
+      postToolSetMcp
+        .mockResolvedValueOnce(toolsList(['search']))
+        .mockResolvedValueOnce(
+          ok({ jsonrpc: '2.0', id: 1, result: { content: [] } }),
+        );
+
+      await service.callTool(
+        TOOLSET_ID,
+        'search',
+        {},
+        McpDeploymentKindDto.Toolset,
+        TOKEN,
+        BUDGET,
+      );
+
+      expect(postedMethods(postToolSetMcp)).toEqual([
+        'tools/list',
+        'tools/call',
+      ]);
+      for (const headers of sentHeaders(postToolSetMcp)) {
+        expect(headers['X-DIAL-BUDGET']).toBe(BUDGET);
+      }
+    });
+
+    it('sends the header on tools/list for the app tools and tool names listings', async () => {
+      const { service, postToolSetMcp } = makeService();
+      postToolSetMcp.mockResolvedValue(toolsList(['search']));
+
+      await service.listAppTools(
+        TOOLSET_ID,
+        McpDeploymentKindDto.Toolset,
+        TOKEN,
+        BUDGET,
+      );
+      await service.listToolNames(
+        TOOLSET_ID,
+        McpDeploymentKindDto.Toolset,
+        TOKEN,
+        BUDGET,
+      );
+
+      expect(postToolSetMcp).toHaveBeenCalledTimes(2);
+      for (const headers of sentHeaders(postToolSetMcp)) {
+        expect(headers['X-DIAL-BUDGET']).toBe(BUDGET);
+      }
+    });
+
+    it('sends the header on initialize, the acknowledgement and the retry', async () => {
+      const { service, postToolSetMcp } = makeService();
+      postToolSetMcp
+        .mockResolvedValueOnce(failure(400))
+        .mockResolvedValueOnce(initializeOk())
+        .mockResolvedValueOnce(ok({ jsonrpc: '2.0', id: 1, result: {} }))
+        .mockResolvedValueOnce(toolsList(['search']));
+
+      await service.listToolNames(
+        TOOLSET_ID,
+        McpDeploymentKindDto.Toolset,
+        TOKEN,
+        BUDGET,
+      );
+
+      expect(postedMethods(postToolSetMcp)).toEqual([
+        'tools/list',
+        'initialize',
+        'notifications/initialized',
+        'tools/list',
+      ]);
+      for (const headers of sentHeaders(postToolSetMcp)) {
+        expect(headers['X-DIAL-BUDGET']).toBe(BUDGET);
+      }
+    });
+
+    it('sends the header on the application proxy too', async () => {
+      const { service, postApplicationMcp } = makeService();
+      postApplicationMcp.mockResolvedValueOnce(toolsList(['search']));
+
+      await service.listToolNames(
+        'applications/bucket/my-app',
+        McpDeploymentKindDto.Application,
+        TOKEN,
+        BUDGET,
+      );
+
+      expect(sentHeaders(postApplicationMcp)[0]['X-DIAL-BUDGET']).toBe(BUDGET);
+    });
+
+    it('sends no header without a budget', async () => {
+      const { service, postToolSetMcp } = makeService();
+      postToolSetMcp.mockResolvedValueOnce(toolsList(['search']));
+
+      await service.listToolNames(
+        TOOLSET_ID,
+        McpDeploymentKindDto.Toolset,
+        TOKEN,
+      );
+
+      expect(sentHeaders(postToolSetMcp)[0]).not.toHaveProperty(
+        'X-DIAL-BUDGET',
+      );
+    });
+
+    it('keeps the resource read free of the header', async () => {
+      const { service, getApplicationMcpResources } = makeService();
+      getApplicationMcpResources.mockResolvedValueOnce(ok('<html></html>'));
+
+      await service.getResource(TOOLSET_ID, 'ui://widget/1', TOKEN);
+
+      const [, init] = getApplicationMcpResources.mock.calls[0];
+      expect(init.headers).not.toHaveProperty('X-DIAL-BUDGET');
+    });
+  });
+
   describe('McpAppService — getResource', () => {
     it('fetches through the SDK and forwards the allowed headers', async () => {
       const { service, getApplicationMcpResources } = makeService();

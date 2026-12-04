@@ -20,6 +20,7 @@ import type {
 
 export interface RefineTextRequest {
   refineTextRequestDto: RefineTextRequestDto;
+  xDIALBUDGET?: string;
 }
 
 /**
@@ -46,6 +47,12 @@ export class TextRefinementApi extends runtime.BaseAPI {
     const headerParameters: runtime.HTTPHeaders = {};
 
     headerParameters['Content-Type'] = 'application/json';
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
 
     if (this.configuration && this.configuration.accessToken) {
       const token = this.configuration.accessToken;

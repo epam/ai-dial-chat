@@ -1,4 +1,7 @@
-import type { DeploymentLimitsResponseDto } from '@epam/ai-dial-chat-api-client';
+import type {
+  DeploymentLimitsResponseDto,
+  UserBudgetDto,
+} from '@epam/ai-dial-chat-api-client';
 import {
   type AccountUsage,
   resetUsageLimitBannerDismissals,
@@ -65,6 +68,16 @@ vi.mock('../../../server-api/deployment-limits', () => ({
 
 vi.mock('../../../server-api/user-limits', () => ({
   getUserUsage: vi.fn(),
+}));
+
+const budgetsState = vi.hoisted(() => ({
+  budgets: [] as UserBudgetDto[],
+  selectedBudget: null as string | null,
+  budgetMandatory: false,
+}));
+
+vi.mock('../../../context/UserBudgetsContext', () => ({
+  useUserBudgetsContext: () => budgetsState,
 }));
 
 const mockUseAppConfig = vi.mocked(useAppConfig);
@@ -153,6 +166,9 @@ describe('UsageLimitBanner', () => {
     });
     mockUtcZone();
     setThreshold(75);
+    budgetsState.budgets = [];
+    budgetsState.selectedBudget = null;
+    budgetsState.budgetMandatory = false;
   });
 
   afterEach(() => {
@@ -274,6 +290,113 @@ describe('UsageLimitBanner', () => {
       await renderBanner(DEPLOYMENT_ID);
 
       expect(screen.getByRole('status').textContent).not.toBe('');
+    });
+  });
+
+  describe('package banner', () => {
+    const month = (used: number, total: number) => ({
+      used,
+      total,
+      resetsAt: MONTH_RESET,
+    });
+    const day = { used: 1, total: 100, resetsAt: DAY_RESET };
+    const personal = {
+      budget: 'ORG/personal',
+      costObject: 'ORG',
+      windows: { day, month: month(10, 100) },
+    } as UserBudgetDto;
+    const team = {
+      budget: 'PRJ/team',
+      costObject: 'PRJ',
+      windows: { day, month: month(10, 100) },
+    } as UserBudgetDto;
+    const perModel = {
+      budget: 'PRJ/models',
+      costObject: 'PRJ',
+      slices: [
+        { slice: 'gpt-4o', windows: { day, month: month(61, 300) } },
+        { slice: 'claude', windows: { day, month: month(290, 300) } },
+      ],
+    } as UserBudgetDto;
+    const budgetAccount = { costObject: 'ORG', budgets: [] };
+
+    const setMode = (spendingLimitsMode: SpendingLimitsMode): void => {
+      mockUseAppConfig.mockReturnValue({
+        config: { usageLimitsWarningThresholdPercent: 75, spendingLimitsMode },
+      } as ReturnType<typeof useAppConfig>);
+    };
+    const prepare = (mode = SpendingLimitsMode.Enforce): void => {
+      setMode(mode);
+      mockGetDeploymentUsage.mockResolvedValue({});
+      mockGetUserUsage.mockResolvedValue(budgetAccount);
+    };
+    const bannerText = () => screen.getByRole('status').textContent;
+
+    it('asks to select a package when a mandatory package is not picked', async () => {
+      prepare();
+      budgetsState.budgets = [personal, team];
+      budgetsState.budgetMandatory = true;
+      await renderBanner(DEPLOYMENT_ID);
+
+      expect(bannerText()).toBe(
+        'Select a package in Settings to send messages.',
+      );
+    });
+
+    it('drops the select-a-package banner once a package is picked', async () => {
+      prepare();
+      budgetsState.budgets = [personal, team];
+      budgetsState.budgetMandatory = true;
+      const { rerender } = await renderBanner(DEPLOYMENT_ID);
+
+      budgetsState.selectedBudget = 'ORG/personal';
+      await remountBanner(rerender, DEPLOYMENT_ID);
+
+      expect(bannerText()).toBe('');
+    });
+
+    it('shows the picked package month warning', async () => {
+      prepare();
+      budgetsState.budgets = [
+        { ...personal, windows: { day, month: month(450, 500) } },
+      ];
+      budgetsState.selectedBudget = 'ORG/personal';
+      await renderBanner(DEPLOYMENT_ID);
+
+      expect(screen.getByText('Monthly limit 90% used.')).toBeTruthy();
+      expect(screen.getByText('Resets on Nov 1.')).toBeTruthy();
+    });
+
+    it('follows the slice of the selected model', async () => {
+      prepare();
+      budgetsState.budgets = [perModel];
+      budgetsState.selectedBudget = 'PRJ/models';
+      const { rerender } = await renderBanner('gpt-4o');
+      expect(bannerText()).toBe('');
+
+      await remountBanner(rerender, 'claude');
+
+      expect(screen.getByText('Monthly limit 97% used.')).toBeTruthy();
+    });
+
+    it('adds no package row in shadow mode', async () => {
+      prepare(SpendingLimitsMode.Shadow);
+      budgetsState.budgets = [
+        { ...personal, windows: { day, month: month(100, 100) } },
+      ];
+      budgetsState.selectedBudget = 'ORG/personal';
+      await renderBanner(DEPLOYMENT_ID);
+
+      expect(bannerText()).toBe('');
+    });
+
+    it('shows no select-a-package banner without a deployment', async () => {
+      prepare();
+      budgetsState.budgets = [personal];
+      budgetsState.budgetMandatory = true;
+      await renderBanner(undefined);
+
+      expect(bannerText()).toBe('');
     });
   });
 

@@ -1,6 +1,5 @@
 import {
   formatUsageResetTime,
-  normalizeDeploymentId,
   resolveSpendingLimitsMode,
   SpendingLimitsMode,
   omitAccountCostStats,
@@ -33,6 +32,7 @@ import { UsageI18nKeys } from '../../../constants/translation-keys';
 import { useAppConfig } from '../../../context/AppConfigContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useNotification } from '../../../context/NotificationContext';
+import { useModelNameResolver } from '../../../hooks/catalog/useModelNameResolver';
 import { useResolveCatalogIconUrl } from '../../../hooks/catalog/useResolveCatalogIconUrl';
 import { useLanguage } from '../../../hooks/language/useLanguage';
 import { getUserUsage } from '../../../server-api/user-limits';
@@ -133,16 +133,7 @@ const UsageTab: FC = () => {
     [usage, t, formatResetTime],
   );
 
-  const resolveModelName = useMemo(() => {
-    const names = new Map(
-      deploymentItems.map((item) => [
-        normalizeDeploymentId(item.id),
-        resolveLocalizedText(item.displayName, activeLocale) || item.id,
-      ]),
-    );
-    return (deploymentId: string) =>
-      names.get(normalizeDeploymentId(deploymentId));
-  }, [deploymentItems, activeLocale]);
+  const resolveModelName = useModelNameResolver();
 
   const budgets = useMemo(
     () =>

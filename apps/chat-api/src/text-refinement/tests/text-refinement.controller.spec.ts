@@ -258,6 +258,7 @@ describe('Text refinement HTTP contract', () => {
       body,
       req as unknown as Request,
       res as unknown as Response,
+      undefined,
     );
     res.emit('close');
     await pending;

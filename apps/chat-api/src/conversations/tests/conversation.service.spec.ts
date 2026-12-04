@@ -335,6 +335,7 @@ describe('ConversationService facade', () => {
       'test-bucket/gpt-4o__Chat',
       'token',
       'test-bucket',
+      undefined,
     );
     expect(result).toBe('naming-generate-title');
   });

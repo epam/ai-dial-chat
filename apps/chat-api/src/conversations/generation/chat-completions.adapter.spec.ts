@@ -241,6 +241,42 @@ describe('ChatCompletionsAdapter', () => {
       );
     });
 
+    it('sends X-DIAL-BUDGET only when a budget is given', async () => {
+      const { adapter, sendChatCompletionRequest } = makeAdapter();
+      sendChatCompletionRequest.mockImplementation(async () =>
+        okResponse(['data: [DONE]\n\n']),
+      );
+
+      await drain(
+        adapter.stream({
+          model: 'gpt-4o',
+          requestBody: {},
+          token: 'token',
+          signal: new AbortController().signal,
+          initialAssembledMessage: assistantSeed,
+          context: { budget: 'PRJ/team-a' },
+        }),
+      );
+      expect(sentHeaders(sendChatCompletionRequest)).toHaveProperty(
+        'X-DIAL-BUDGET',
+        'PRJ/team-a',
+      );
+
+      sendChatCompletionRequest.mockClear();
+      await drain(
+        adapter.stream({
+          model: 'gpt-4o',
+          requestBody: {},
+          token: 'token',
+          signal: new AbortController().signal,
+          initialAssembledMessage: assistantSeed,
+        }),
+      );
+      expect(sentHeaders(sendChatCompletionRequest)).not.toHaveProperty(
+        'X-DIAL-BUDGET',
+      );
+    });
+
     it('adds the extra headers, such as x-project-id, to the model call', async () => {
       const { adapter, sendChatCompletionRequest } = makeAdapter();
       sendChatCompletionRequest.mockImplementation(async () =>

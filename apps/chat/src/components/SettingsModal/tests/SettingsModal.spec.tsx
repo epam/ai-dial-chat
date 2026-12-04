@@ -1,10 +1,11 @@
 import { SendOnEnter } from '@epam/ai-dial-conversation-input';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BasicI18nKeys,
   ButtonsI18nKeys,
+  SettingsI18nKeys,
 } from '../../../constants/translation-keys';
 import SettingsModal from '../SettingsModal';
 
@@ -17,6 +18,12 @@ const mocks = vi.hoisted(() => ({
   isCelebrationEnabled: false,
   storedAgent: null as string | null,
   hasExtensions: true,
+  hasPackages: false,
+  budgets: [] as { budget: string }[],
+  selectedBudget: null as string | null,
+  reload: vi.fn(),
+  saveDefaultBudget: vi.fn(),
+  showError: vi.fn(),
 }));
 
 vi.mock('react-i18next', () => ({
@@ -82,6 +89,7 @@ vi.mock('@epam/ai-dial-settings-panel', () => ({
 vi.mock('../../../hooks/useSettingsTabConfig', () => ({
   useSettingsTabConfig: () => ({
     items: [
+      ...(mocks.hasPackages ? [{ id: 'package', label: 'Package' }] : []),
       { id: 'preferences', label: 'Preferences' },
       ...(mocks.hasExtensions
         ? [{ id: 'extensions', label: 'Extensions' }]
@@ -93,6 +101,35 @@ vi.mock('../../../hooks/useSettingsTabConfig', () => ({
   }),
 }));
 
+vi.mock('../../../context/UserBudgetsContext', () => ({
+  useUserBudgetsContext: () => ({
+    budgets: mocks.budgets,
+    selectedBudget: mocks.selectedBudget,
+    reload: mocks.reload,
+    saveDefaultBudget: mocks.saveDefaultBudget,
+  }),
+}));
+
+vi.mock('../../../context/NotificationContext', () => ({
+  useNotification: () => ({ showErrorNotification: mocks.showError }),
+}));
+
+/* The tab has its own spec; this stub shows the draft it is given and drives the pick. */
+vi.mock('../../../pages/SettingsPage/PackageTab/PackageTab', () => ({
+  default: ({
+    value,
+    onChange,
+  }: {
+    value: string | null;
+    onChange: (budget: string) => void;
+  }) => (
+    <div>
+      <span aria-label="draft package">{value ?? 'none'}</span>
+      <button onClick={() => onChange('PRJ/team-a')}>pick team a</button>
+    </div>
+  ),
+}));
+
 vi.mock('@epam/ai-dial-ui-kit', () => ({
   DIAL_ICON_SIZE: { MD: 20 },
   DIAL_KIT_ICON_STROKE: 1.5,
@@ -101,6 +138,8 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
   ButtonVariant: { Primary: 'primary' },
   /* Read at import time by conversation-input's UsageLimitBannerView. */
   NotificationVariant: { Warning: 'warning', Error: 'error' },
+  /* Read at import time by the catalog lib the chat-hooks root barrel pulls in. */
+  SKELETON_BAR_WIDTHS: ['100%', '80%', '60%', '40%'],
 }));
 
 vi.mock(
@@ -178,6 +217,10 @@ describe('SettingsModal', () => {
     mocks.storedAgent = null;
     mocks.hasExtensions = true;
     mocks.isCelebrationEnabled = false;
+    mocks.hasPackages = false;
+    mocks.budgets = [];
+    mocks.selectedBudget = null;
+    mocks.saveDefaultBudget.mockResolvedValue(undefined);
   });
 
   it('opens as a dialog named Settings', () => {
@@ -329,6 +372,257 @@ describe('SettingsModal', () => {
       render(<SettingsModal onClose={vi.fn()} />);
 
       expect(screen.queryByRole('tab', { name: 'Extensions' })).toBeNull();
+    });
+  });
+  describe('package tab', () => {
+    const holdPackages = (selected: string | null = 'ORG/personal') => {
+      mocks.hasPackages = true;
+      mocks.budgets = [{ budget: 'ORG/personal' }, { budget: 'PRJ/team-a' }];
+      mocks.selectedBudget = selected;
+    };
+
+    const clickSave = () =>
+      fireEvent.click(
+        screen.getByRole('button', { name: ButtonsI18nKeys.Save }),
+      );
+
+    it('opens on the first configured tab, Package when it is present', () => {
+      holdPackages();
+      render(<SettingsModal onClose={vi.fn()} />);
+
+      const tabs = screen.getAllByRole('tab');
+      expect(tabs.map((tab) => tab.textContent)).toEqual([
+        'Package',
+        'Preferences',
+        'Extensions',
+      ]);
+      expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+      expect(screen.getByLabelText('draft package').textContent).toBe(
+        'ORG/personal',
+      );
+    });
+
+    it('opens on Preferences when the user holds no package', () => {
+      render(<SettingsModal onClose={vi.fn()} />);
+
+      expect(
+        screen
+          .getByRole('tab', { name: 'Preferences' })
+          .getAttribute('aria-selected'),
+      ).toBe('true');
+    });
+
+    it('reloads the packages when it opens', () => {
+      holdPackages();
+      render(<SettingsModal onClose={vi.fn()} />);
+
+      expect(mocks.reload).toHaveBeenCalledOnce();
+    });
+
+    it('shows Cancel and Save on the Package tab', () => {
+      holdPackages();
+      render(<SettingsModal onClose={vi.fn()} />);
+
+      expect(
+        screen.getByRole('button', { name: ButtonsI18nKeys.Cancel }),
+      ).toBeTruthy();
+      expect(
+        screen.getByRole('button', { name: ButtonsI18nKeys.Save }),
+      ).toBeTruthy();
+    });
+
+    it('saves the picked package, then closes', async () => {
+      holdPackages();
+      const onClose = vi.fn();
+      render(<SettingsModal onClose={onClose} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+      expect(mocks.saveDefaultBudget).not.toHaveBeenCalled();
+      clickSave();
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(mocks.saveDefaultBudget).toHaveBeenCalledWith('PRJ/team-a');
+    });
+
+    it('stays open and shows the translated error when the save fails', async () => {
+      holdPackages();
+      mocks.saveDefaultBudget.mockRejectedValue(new Error('400'));
+      const onClose = vi.fn();
+      render(<SettingsModal onClose={onClose} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+      clickSave();
+
+      await waitFor(() =>
+        expect(mocks.showError).toHaveBeenCalledWith({
+          message: SettingsI18nKeys.PackagesSaveError,
+        }),
+      );
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByLabelText('draft package').textContent).toBe(
+        'PRJ/team-a',
+      );
+    });
+
+    it('closes without a request when the draft equals the current pick', () => {
+      holdPackages();
+      const onClose = vi.fn();
+      render(<SettingsModal onClose={onClose} />);
+
+      clickSave();
+
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(mocks.saveDefaultBudget).not.toHaveBeenCalled();
+    });
+
+    it('closes without a request when nothing is picked yet and nothing is chosen', () => {
+      holdPackages(null);
+      const onClose = vi.fn();
+      render(<SettingsModal onClose={onClose} />);
+
+      expect(screen.getByLabelText('draft package').textContent).toBe('none');
+      clickSave();
+
+      expect(onClose).toHaveBeenCalledOnce();
+      expect(mocks.saveDefaultBudget).not.toHaveBeenCalled();
+    });
+
+    it('discards the package draft on Cancel', () => {
+      holdPackages();
+      const onClose = vi.fn();
+      render(<SettingsModal onClose={onClose} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: ButtonsI18nKeys.Cancel }),
+      );
+
+      expect(mocks.saveDefaultBudget).not.toHaveBeenCalled();
+      expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it('saves both drafts when Save is pressed on the Package tab', async () => {
+      holdPackages();
+      const onClose = vi.fn();
+      render(<SettingsModal onClose={onClose} />);
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
+      fireEvent.click(screen.getByRole('button', { name: 'pick dark' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Package' }));
+      fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+      clickSave();
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(mocks.saveDefaultBudget).toHaveBeenCalledWith('PRJ/team-a');
+      expect(mocks.setTheme).toHaveBeenCalledWith('dark');
+    });
+
+    it('saves both drafts when Save is pressed on the Preferences tab', async () => {
+      holdPackages();
+      const onClose = vi.fn();
+      render(<SettingsModal onClose={onClose} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
+      fireEvent.click(screen.getByRole('button', { name: 'pick dark' }));
+      clickSave();
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(mocks.saveDefaultBudget).toHaveBeenCalledWith('PRJ/team-a');
+      expect(mocks.setTheme).toHaveBeenCalledWith('dark');
+    });
+
+    it('applies no preference and stays open when the package save fails', async () => {
+      holdPackages();
+      mocks.saveDefaultBudget.mockRejectedValue(new Error('400'));
+      const onClose = vi.fn();
+      render(<SettingsModal onClose={onClose} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
+      fireEvent.click(screen.getByRole('button', { name: 'pick dark' }));
+      clickSave();
+
+      await waitFor(() =>
+        expect(mocks.showError).toHaveBeenCalledWith({
+          message: SettingsI18nKeys.PackagesSaveError,
+        }),
+      );
+      expect(mocks.setTheme).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('resets the draft to the current pick when the drafted package is withdrawn', () => {
+      holdPackages();
+      const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+
+      mocks.budgets = [{ budget: 'ORG/personal' }];
+      rerender(<SettingsModal onClose={vi.fn()} />);
+
+      expect(screen.getByLabelText('draft package').textContent).toBe(
+        'ORG/personal',
+      );
+    });
+
+    it('follows a changed pick while the draft is untouched', () => {
+      holdPackages();
+      const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+
+      mocks.selectedBudget = 'PRJ/team-a';
+      rerender(<SettingsModal onClose={vi.fn()} />);
+
+      expect(screen.getByLabelText('draft package').textContent).toBe(
+        'PRJ/team-a',
+      );
+    });
+
+    it('keeps a draft the user changed when the pick changes underneath', () => {
+      holdPackages();
+      mocks.budgets = [
+        { budget: 'ORG/personal' },
+        { budget: 'PRJ/team-a' },
+        { budget: 'PRJ/team-b' },
+      ];
+      const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+
+      mocks.selectedBudget = 'PRJ/team-b';
+      rerender(<SettingsModal onClose={vi.fn()} />);
+
+      expect(screen.getByLabelText('draft package').textContent).toBe(
+        'PRJ/team-a',
+      );
+    });
+
+    it('keeps the active tab when a package first appears', () => {
+      const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+
+      holdPackages();
+      rerender(<SettingsModal onClose={vi.fn()} />);
+
+      expect(
+        screen
+          .getByRole('tab', { name: 'Preferences' })
+          .getAttribute('aria-selected'),
+      ).toBe('true');
+      expect(screen.getByRole('tab', { name: 'Package' })).toBeTruthy();
+    });
+
+    it('moves to the first remaining tab when every package is withdrawn', () => {
+      holdPackages();
+      const { rerender } = render(<SettingsModal onClose={vi.fn()} />);
+
+      mocks.hasPackages = false;
+      mocks.budgets = [];
+      rerender(<SettingsModal onClose={vi.fn()} />);
+
+      expect(screen.queryByRole('tab', { name: 'Package' })).toBeNull();
+      expect(
+        screen
+          .getByRole('tab', { name: 'Preferences' })
+          .getAttribute('aria-selected'),
+      ).toBe('true');
     });
   });
 });

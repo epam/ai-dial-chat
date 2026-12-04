@@ -1,0 +1,89 @@
+/* The doubled class keeps the card fill ahead of `CardShell`'s own single-class background utility. */
+.card.card {
+  background: linear-gradient(
+      var(--sp-package-bg, var(--bg-layer-raised, #fcfcfc)),
+      var(--sp-package-bg, var(--bg-layer-raised, #fcfcfc))
+    )
+    padding-box;
+  color: var(--sp-package-title, var(--text-primary, #161b2d));
+
+  &:has(:focus-visible) {
+    outline-color: var(--sp-package-focus, var(--stroke-focus, #161b2d));
+  }
+}
+
+/*
+ * Two background layers: the card fill inside the padding box and the gradient
+ * behind `CardShell`'s transparent border. The picked card has no shadow, at
+ * rest or on hover, as in the mockup and the catalog's selected card.
+ */
+.selected.selected,
+.selected.selected:hover {
+  background:
+    linear-gradient(
+        var(--sp-package-bg, var(--bg-layer-raised, #fcfcfc)),
+        var(--sp-package-bg, var(--bg-layer-raised, #fcfcfc))
+      )
+      padding-box,
+    linear-gradient(
+        135deg,
+        var(--sp-package-gradient-start, var(--stroke-gradient-1, #5976e9)),
+        var(--sp-package-gradient-end, var(--stroke-gradient-2, #885df2))
+      )
+      border-box;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.iconTile {
+  background: var(--sp-package-icon-bg, var(--bg-layer-sunken, #eef1f7));
+  color: var(--sp-package-icon-fg, var(--text-primary, #161b2d));
+}
+
+.title {
+  color: var(--sp-package-title, var(--text-primary, #161b2d));
+}
+
+/* The hex is darker than the kit's secondary fallback so it keeps the 7:1 contrast of WCAG AAA. */
+.detail {
+  color: var(--sp-package-detail, var(--text-secondary, #434f63));
+}
+
+.amount {
+  color: var(--sp-package-amount, var(--text-primary, #161b2d));
+}
+
+.percentWarning {
+  color: var(--sp-package-percent-warning, var(--text-warning, #6b4e00));
+}
+
+.percentError {
+  color: var(--sp-package-percent-error, var(--text-error, #8f1f1f));
+}
+
+/* The doubled class keeps the track color ahead of ProgressBar's own single-class utility. */
+.progressTrack.progressTrack {
+  background: var(--sp-package-track, var(--bg-layer-sunken, #eef1f7));
+}
+
+/* Targets ProgressBar's inner fill element (its only child), which has no color-override prop. */
+.progressFillDefault.progressFillDefault > div {
+  background: var(
+    --sp-package-progress-default,
+    var(--text-control-accent-hover, #5976e9)
+  );
+}
+
+.progressFillWarning.progressFillWarning > div {
+  background: var(
+    --sp-package-progress-warning,
+    var(--text-warning-icon, #eec840)
+  );
+}
+
+.progressFillError.progressFillError > div {
+  background: var(
+    --sp-package-progress-error,
+    var(--bg-control-error-active, #cc4545)
+  );
+}

@@ -566,9 +566,6 @@ describe('ResponsesAdapter', () => {
         undefined,
         undefined,
         undefined,
-        undefined,
-        undefined,
-        undefined,
         { extraHeaders: { 'x-project-id': 'projects/a1b2c3/q4' } },
       );
       let next = await iterator.next();
@@ -615,10 +612,7 @@ describe('ResponsesAdapter', () => {
         undefined,
         undefined,
         undefined,
-        undefined,
-        undefined,
         onChunkApplied,
-        undefined,
         { isPassThrough: true },
       );
       const written: string[] = [];
@@ -644,6 +638,7 @@ describe('ResponsesAdapter', () => {
       status = 200,
       timezone?: string,
       lang?: string,
+      budget?: string,
     ) => {
       vi.spyOn(mockDialClient.client, 'createResponse').mockResolvedValue({
         response: new Response(textToStream(streamChunks), {
@@ -658,9 +653,7 @@ describe('ResponsesAdapter', () => {
         new AbortController().signal,
         res as never,
         { role: ConversationMessageRole.Assistant, content: '' } as never,
-        undefined,
-        timezone,
-        lang,
+        { timezone, lang, budget },
       );
       return { result, res };
     };
@@ -720,6 +713,42 @@ describe('ResponsesAdapter', () => {
           }),
         }),
       );
+    });
+
+    it('forwards X-DIAL-BUDGET to DIAL Core when a budget is given', async () => {
+      const { adapter, mockDialClient } = makeAdapter();
+
+      await relay(
+        adapter,
+        mockDialClient,
+        [
+          'data: {"type":"response.completed","response":{"status":"completed"}}\n\n',
+        ],
+        200,
+        undefined,
+        undefined,
+        'PRJ/team-a',
+      );
+
+      expect(mockDialClient.client.createResponse).toHaveBeenCalledWith(
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            'X-DIAL-BUDGET': 'PRJ/team-a',
+          }),
+        }),
+      );
+    });
+
+    it('omits X-DIAL-BUDGET when no budget is given', async () => {
+      const { adapter, mockDialClient } = makeAdapter();
+
+      await relay(adapter, mockDialClient, [
+        'data: {"type":"response.completed","response":{"status":"completed"}}\n\n',
+      ]);
+
+      const request = vi.mocked(mockDialClient.client.createResponse).mock
+        .calls[0][0];
+      expect(request.headers).not.toHaveProperty('X-DIAL-BUDGET');
     });
 
     it('assembles text deltas into the assistant message and sets responseId on completion', async () => {
