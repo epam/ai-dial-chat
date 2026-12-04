@@ -1,4 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { SkillEditorProps } from '../../../models/skill-editor-props';
@@ -232,6 +239,29 @@ describe('text refinement authoring', () => {
     // eslint-disable-next-line testing-library/no-node-access
     expect(button.querySelector('svg')?.getAttribute('aria-hidden')).toBe(
       'true',
+    );
+  });
+});
+
+describe('accepted refinement', () => {
+  it('reports the full values object with the refined description', async () => {
+    const onValuesChange = vi.fn();
+    render(
+      <Harness
+        onRefineDescription={async () => 'Refined'}
+        onValuesChange={onValuesChange}
+      />,
+    );
+    await screen.findByRole('textbox', { name: 'Instructions' });
+
+    await userEvent.click(action());
+
+    await waitFor(() =>
+      expect(onValuesChange).toHaveBeenLastCalledWith({
+        name: 'skill',
+        description: 'Refined',
+        instructions: 'Original instructions',
+      }),
     );
   });
 });
