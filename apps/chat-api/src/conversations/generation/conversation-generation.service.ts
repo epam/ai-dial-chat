@@ -171,8 +171,10 @@ interface GenerationEntry {
    */
   maxDurationTimer: NodeJS.Timeout;
   /**
-   * Armed when the entry enters `Finalizing`; bounds subscriber/resource
-   * release, never ownership. See `requestFinalizationBound`.
+   * Armed once, when the entry enters `Finalizing`; bounds subscriber/resource
+   * release, never ownership. Its presence marks that the bound was already
+   * armed, so a repeated `beginFinalizing` is ignored. See
+   * `requestFinalizationBound`.
    */
   finalizeTimer?: NodeJS.Timeout;
   /**
@@ -674,11 +676,12 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * awaits it (`generation-registry`, D5) — a cancellation arriving after
    * this point is recorded but never adds, replaces, or cancels the write.
    * Arms the finalization bound so a never-settling save still releases
-   * subscribers and resources.
+   * subscribers and resources. The bound runs from the first call: a repeated
+   * call dispatches no second write, so it neither re-arms nor extends it.
    */
   beginFinalizing(lease: GenerationLease): void {
     const entry = this.resolveByLease(lease);
-    if (!entry) return;
+    if (!entry || entry.finalizeTimer) return;
     entry.lifecycleState = GenerationLifecycleState.Finalizing;
     entry.metrics.setState(toGaugeState(entry.lifecycleState));
     this.requestFinalizationBound(entry);
