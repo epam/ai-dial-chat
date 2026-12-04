@@ -1,11 +1,14 @@
+import type { UserBudgetDto } from '@epam/ai-dial-chat-api-client';
 import {
   UsageLimitBannerSeverity,
   type UsageLimitBannerViewProps,
 } from '@epam/ai-dial-conversation-input';
 import { useCallback, useMemo } from 'react';
+import { selectPackageBannerRows } from '../../budgets/select-package-banner-rows';
 import {
+  omitAccountCostStats,
+  resolveSpendingLimitsMode,
   SpendingLimitsMode,
-  withholdAccountCostInEnforce,
 } from '../spending-limits-mode';
 import { selectUsageBannerSource } from '../usage-banner-source';
 import { UsagePeriod } from '../usage-period';
@@ -36,6 +39,8 @@ export const USAGE_BANNER_I18N_KEYS = {
   reachedWeek: 'conversationInput.usageBanner.reachedWeek',
   /** Reached sentence for a monthly limit. Receives `{ percent: number }`. */
   reachedMonth: 'conversationInput.usageBanner.reachedMonth',
+  /** Reached sentence of the select-a-package state. */
+  selectPackage: 'conversationInput.usageBanner.selectPackage',
   /** Accessible name of the close button. */
   closeLabel: 'conversationInput.usageBanner.closeLabel',
 } as const;
@@ -56,6 +61,19 @@ const PERIOD_SENTENCE_KEYS: Record<
   },
 };
 
+/** The user's packages as the host loaded them; lets the banner report a picked package's limits and a missing pick. */
+export interface UsageLimitBannerPackageInput {
+  /** The packages DIAL Core listed, in Core's order. */
+  budgets: readonly UserBudgetDto[];
+  /** The `budget` id of the pick, or `null` when none is picked. */
+  selectedBudget: string | null;
+  /** Whether DIAL Core refuses model calls that declare no package. */
+  budgetMandatory: boolean;
+}
+
+/** Dismissal key of the select-a-package state; it does not depend on the deployment. */
+const SELECT_PACKAGE_DISMISSAL_KEY = 'select-package';
+
 /** Inputs of {@link useUsageLimitBanner}. */
 export interface UseUsageLimitBannerOptions {
   /** ID of the currently selected deployment. */
@@ -74,6 +92,12 @@ export interface UseUsageLimitBannerOptions {
   t: TranslateFn;
   /** The host's configured spending limits mode; in an effective `Enforce`, the account cost is not reported. Defaults to `SpendingLimitsMode.Off`. */
   spendingLimitsMode?: SpendingLimitsMode;
+  /**
+   * The user's packages. In an effective `Enforce` the picked package's day and month windows (or its slice
+   * for the selected deployment) join the candidate rows. In every mode, a mandatory package with a non-empty
+   * list and no valid pick raises the select-a-package state, which outranks the rows. Omitted: neither applies.
+   */
+  packageBanner?: UsageLimitBannerPackageInput;
 }
 
 /** The part of `UsageLimitBannerViewProps` the hook decides. */
@@ -104,6 +128,7 @@ export const useUsageLimitBanner = ({
   activeLocale,
   t,
   spendingLimitsMode = SpendingLimitsMode.Off,
+  packageBanner,
 }: UseUsageLimitBannerOptions): UseUsageLimitBannerResult => {
   const api = useMemo(
     () => ({ getDeploymentUsage, getAccountUsage }),
@@ -121,6 +146,29 @@ export const useUsageLimitBanner = ({
     refresh,
   });
 
+  const effectiveMode = useMemo(
+    () => resolveSpendingLimitsMode(spendingLimitsMode, sources.account),
+    [spendingLimitsMode, sources.account],
+  );
+
+  const packageBudgets = packageBanner?.budgets;
+  const selectedBudget = packageBanner?.selectedBudget ?? null;
+  const budgetMandatory = packageBanner?.budgetMandatory ?? false;
+
+  const packageRows = useMemo(
+    () =>
+      effectiveMode === SpendingLimitsMode.Enforce && packageBudgets
+        ? selectPackageBannerRows(packageBudgets, selectedBudget, deploymentId)
+        : undefined,
+    [effectiveMode, packageBudgets, selectedBudget, deploymentId],
+  );
+
+  const isPackageSelectionMissing =
+    budgetMandatory &&
+    packageBudgets != null &&
+    packageBudgets.length > 0 &&
+    !packageBudgets.some((entry) => entry.budget === selectedBudget);
+
   /*
    * Applied here rather than to the fetched value, so a mode change takes
    * effect without a re-fetch: in enforce, DIAL Core no longer gates model
@@ -131,23 +179,40 @@ export const useUsageLimitBanner = ({
       selectUsageBannerSource(
         {
           ...sources,
-          account: withholdAccountCostInEnforce(
-            sources.account,
-            spendingLimitsMode,
-          ),
+          account:
+            effectiveMode === SpendingLimitsMode.Enforce && sources.account
+              ? omitAccountCostStats(sources.account)
+              : sources.account,
         },
         warningThresholdPercent,
+        packageRows,
       ),
-    [sources, warningThresholdPercent, spendingLimitsMode],
+    [sources, warningThresholdPercent, effectiveMode, packageRows],
   );
 
   const display = useMemo(() => {
-    if (source == null || !deploymentId) {
+    if (!deploymentId) {
+      return undefined;
+    }
+
+    if (isPackageSelectionMissing) {
+      return {
+        severity: UsageLimitBannerSeverity.Reached,
+        dismissalKey: SELECT_PACKAGE_DISMISSAL_KEY,
+        limitText: t(USAGE_BANNER_I18N_KEYS.selectPackage),
+        reset: undefined,
+      };
+    }
+
+    if (source == null) {
       return undefined;
     }
 
     return {
-      dismissalKey: `${deploymentId}:${source.period}:${source.severity}`,
+      severity: source.severity,
+      dismissalKey: `${deploymentId}:${source.period}:${source.severity}${
+        source.isPackage ? ':package' : ''
+      }`,
       limitText: t(PERIOD_SENTENCE_KEYS[source.severity][source.period], {
         percent: source.usedPercent,
       }),
@@ -158,7 +223,7 @@ export const useUsageLimitBanner = ({
         t,
       ),
     };
-  }, [source, deploymentId, activeLocale, t]);
+  }, [source, deploymentId, isPackageSelectionMissing, activeLocale, t]);
 
   const dismissalKey = display?.dismissalKey;
   const onClose = useCallback(() => {
@@ -170,22 +235,18 @@ export const useUsageLimitBanner = ({
   const closeAriaLabel = t(USAGE_BANNER_I18N_KEYS.closeLabel);
 
   const banner = useMemo<UsageLimitBannerState | undefined>(() => {
-    if (
-      source == null ||
-      display == null ||
-      isDismissed(display.dismissalKey)
-    ) {
+    if (display == null || isDismissed(display.dismissalKey)) {
       return undefined;
     }
 
     return {
-      severity: source.severity,
+      severity: display.severity,
       limitText: display.limitText,
       reset: display.reset,
       onClose,
       closeAriaLabel,
     };
-  }, [source, display, isDismissed, onClose, closeAriaLabel]);
+  }, [display, isDismissed, onClose, closeAriaLabel]);
 
   return { banner };
 };

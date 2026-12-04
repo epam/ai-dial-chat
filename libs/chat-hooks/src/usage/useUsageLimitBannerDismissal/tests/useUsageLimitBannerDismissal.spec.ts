@@ -69,4 +69,19 @@ describe('useUsageLimitBannerDismissal', () => {
 
     expect(result.current.isDismissed(KEY)).toBe(false);
   });
+
+  it('keeps the package key and the select-package key apart from the token key', () => {
+    const { result } = renderHook(() => useUsageLimitBannerDismissal());
+
+    act(() => {
+      result.current.dismiss('select-package');
+      result.current.dismiss('gpt-4o:month:warning:package');
+    });
+
+    expect(result.current.isDismissed('select-package')).toBe(true);
+    expect(result.current.isDismissed('gpt-4o:month:warning:package')).toBe(
+      true,
+    );
+    expect(result.current.isDismissed('gpt-4o:month:warning')).toBe(false);
+  });
 });

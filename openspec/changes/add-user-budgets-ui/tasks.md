@@ -218,7 +218,7 @@ imports stay extensionless.
 
 ## 6. Composer banner
 
-- [ ] 6.1 Extend `useUsageLimitBanner` and `selectUsageBannerSource` (`libs/chat-hooks/src/usage/`) with the
+- [x] 6.1 Extend `useUsageLimitBanner` and `selectUsageBannerSource` (`libs/chat-hooks/src/usage/`) with the
   optional `packageBanner` input, `{ budgets, selectedBudget, budgetMandatory }`.
   - The hook builds package rows with 3.3, only in effective `enforce`.
   - `selectUsageBannerSource` takes them as an optional third argument, with the spec's tie order.
@@ -235,7 +235,7 @@ imports stay extensionless.
   the scenarios of `conversation-input-usage-limit-banner`, including the tie with a token row, an empty list
   under mandatory, separate package and token dismissals, and the global select-a-package dismissal. The
   `useUsageLimitBannerDismissal` spec covers the new keys.
-- [ ] 6.2 Pass `packageBanner` from the context in `apps/chat/src/components/UsageLimitBanner/UsageLimitBanner.tsx`.
+- [x] 6.2 Pass `packageBanner` from the context in `apps/chat/src/components/UsageLimitBanner/UsageLimitBanner.tsx`.
 
   **Verification:** `npm run test:file -- apps/chat/src/components/UsageLimitBanner/tests/UsageLimitBanner.spec.tsx`
   covers mandatory without a pick, a pick made, a slice switch with the model, and shadow mode.

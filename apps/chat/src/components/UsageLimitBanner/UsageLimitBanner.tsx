@@ -1,9 +1,10 @@
 import { useUsageLimitBanner } from '@epam/ai-dial-chat-hooks';
 import { UsageLimitBannerView } from '@epam/ai-dial-conversation-input';
 import { LiveRegion } from '@epam/ai-dial-ui-kit';
-import { type FC, memo } from 'react';
+import { type FC, memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppConfig } from '../../context/AppConfigContext';
+import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { getDeploymentUsage } from '../../server-api/deployment-limits';
 import { getUserUsage } from '../../server-api/user-limits';
@@ -29,6 +30,12 @@ const UsageLimitBanner: FC<Props> = ({
     config: { usageLimitsWarningThresholdPercent, spendingLimitsMode },
   } = useAppConfig();
 
+  const { budgets, selectedBudget, budgetMandatory } = useUserBudgetsContext();
+  const packageBanner = useMemo(
+    () => ({ budgets, selectedBudget, budgetMandatory }),
+    [budgets, selectedBudget, budgetMandatory],
+  );
+
   const { banner } = useUsageLimitBanner({
     deploymentId,
     isGenerationInProgress,
@@ -38,6 +45,7 @@ const UsageLimitBanner: FC<Props> = ({
     activeLocale,
     t,
     spendingLimitsMode,
+    packageBanner,
   });
 
   /* Always mounted, so a banner that appears after streaming is announced; empty, it takes no space. */
