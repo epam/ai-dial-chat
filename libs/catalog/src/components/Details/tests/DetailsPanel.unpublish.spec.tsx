@@ -2,6 +2,7 @@ import { PublishHistoryEntry } from '@epam/ai-dial-publish-panel';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { UnpublishOutcome } from '../../../types/unpublish-outcome';
 import { DetailsPanel } from '../DetailsPanel';
 import { folderItems, item, renderPanel } from './details-panel-fixtures';
 
@@ -348,5 +349,174 @@ describe('DetailsPanel — Unpublish', () => {
     expect(
       screen.getByRole('button', { name: 'UnpublishTrigger' }),
     ).toBeTruthy();
+  });
+
+  describe('outcome', () => {
+    it('closes the panel when the host reports the copy as removed', async () => {
+      const onClose = vi.fn();
+      const onUnpublish = vi.fn().mockResolvedValue(UnpublishOutcome.Removed);
+      renderPanel({
+        onClose,
+        getPublishHistory: vi
+          .fn()
+          .mockResolvedValue([historyEntry(['Shared'])]),
+        onUnpublish,
+      });
+
+      await openUnpublishConfirmation();
+      await userEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
+
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    });
+
+    it.each([
+      ['a requested outcome', UnpublishOutcome.Requested],
+      ['no outcome', undefined],
+    ])('keeps the panel open for %s', async (_name, outcome) => {
+      const onClose = vi.fn();
+      const onUnpublish = vi.fn().mockResolvedValue(outcome);
+      renderPanel({
+        onClose,
+        getPublishHistory: vi
+          .fn()
+          .mockResolvedValue([historyEntry(['Shared'])]),
+        onUnpublish,
+      });
+
+      await openUnpublishConfirmation();
+      await userEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
+
+      await waitFor(() => expect(onUnpublish).toHaveBeenCalledOnce());
+      expect(onClose).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('direct copy', () => {
+    const REQUEST_COPY = /submitted for admin approval/;
+    const DIRECT_COPY = /removed for everyone right away/;
+
+    it('uses the direct copy for a single folder the host marks direct', async () => {
+      const isUnpublishDirect = vi.fn().mockReturnValue(true);
+      renderPanel({
+        getPublishHistory: vi
+          .fn()
+          .mockResolvedValue([historyEntry(['Organization', 'Delivery'])]),
+        onUnpublish: vi.fn(),
+        isUnpublishDirect,
+      });
+
+      await openUnpublishConfirmation();
+
+      expect(screen.getByText(DIRECT_COPY)).toBeTruthy();
+      expect(screen.queryByText(REQUEST_COPY)).toBeNull();
+      expect(isUnpublishDirect).toHaveBeenCalledWith(item, [
+        'Organization',
+        'Delivery',
+      ]);
+    });
+
+    it('keeps the request copy without the callback or when it answers false', async () => {
+      renderPanel({
+        getPublishHistory: vi
+          .fn()
+          .mockResolvedValue([historyEntry(['Shared'])]),
+        onUnpublish: vi.fn(),
+        isUnpublishDirect: () => false,
+      });
+
+      await openUnpublishConfirmation();
+
+      expect(screen.getByText(REQUEST_COPY)).toBeTruthy();
+      expect(screen.queryByText(DIRECT_COPY)).toBeNull();
+    });
+
+    it('uses the direct select-folder copy only when every folder is direct', async () => {
+      renderPanel({
+        getPublishHistory: vi
+          .fn()
+          .mockResolvedValue([
+            historyEntry(['Organization', 'Delivery']),
+            historyEntry(['Organization', 'Finance']),
+          ]),
+        onUnpublish: vi.fn(),
+        isUnpublishDirect: () => true,
+      });
+
+      await openUnpublishConfirmation();
+
+      expect(screen.getByText(/Choose which folder to unpublish/)).toBeTruthy();
+      expect(screen.queryByText(REQUEST_COPY)).toBeNull();
+    });
+
+    it('keeps the request copy when one of several folders is not direct', async () => {
+      renderPanel({
+        getPublishHistory: vi
+          .fn()
+          .mockResolvedValue([
+            historyEntry(['Organization', 'Delivery']),
+            historyEntry(['Organization', 'Finance']),
+          ]),
+        onUnpublish: vi.fn(),
+        isUnpublishDirect: (_item, folderPath) => folderPath[1] === 'Delivery',
+      });
+
+      await openUnpublishConfirmation();
+
+      expect(screen.getByText(REQUEST_COPY)).toBeTruthy();
+    });
+
+    it('prefers a host-supplied direct message and status over the defaults', async () => {
+      let resolveUnpublish: () => void = () => undefined;
+      const onUnpublish = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveUnpublish = resolve;
+          }),
+      );
+      renderPanel({
+        getPublishHistory: vi
+          .fn()
+          .mockResolvedValue([historyEntry(['Shared'])]),
+        onUnpublish,
+        isUnpublishDirect: () => true,
+        texts: {
+          unpublishConfirmMessageDirect: (name, folder) =>
+            `direct ${name} ${folder}`,
+          unpublishingDirectStatusLabel: 'Removing now',
+        },
+      });
+
+      await openUnpublishConfirmation();
+      expect(screen.getByText(`direct ${item.name} Shared`)).toBeTruthy();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
+
+      expect(await screen.findByText('Removing now')).toBeTruthy();
+      await act(async () => resolveUnpublish());
+    });
+
+    it('announces the direct status for a direct folder and the request status otherwise', async () => {
+      let resolveUnpublish: () => void = () => undefined;
+      const onUnpublish = vi.fn(
+        () =>
+          new Promise<void>((resolve) => {
+            resolveUnpublish = resolve;
+          }),
+      );
+      renderPanel({
+        getPublishHistory: vi
+          .fn()
+          .mockResolvedValue([historyEntry(['Shared'])]),
+        onUnpublish,
+        isUnpublishDirect: () => true,
+      });
+
+      await openUnpublishConfirmation();
+      await userEvent.click(screen.getByRole('button', { name: 'Unpublish' }));
+
+      expect(await screen.findByText('Unpublishing…')).toBeTruthy();
+      expect(screen.queryByText('Requesting unpublish')).toBeNull();
+      await act(async () => resolveUnpublish());
+    });
   });
 });

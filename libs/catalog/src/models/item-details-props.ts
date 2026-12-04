@@ -15,6 +15,7 @@ import type {
   CredentialsLevel,
   ToolsetAuthenticationType,
 } from '../types/toolset-auth';
+import type { UnpublishOutcome } from '../types/unpublish-outcome';
 import type { CatalogItem } from './catalog-item';
 import type {
   CatalogAboutFooterRenderProps,
@@ -356,6 +357,20 @@ export interface ItemDetailsTexts {
    * `(name) => \`Choose which folder to unpublish ${name} from. The request is submitted for admin approval.\`` (with the name emphasized).
    */
   unpublishSelectFolderMessage?: (name: string) => ReactNode;
+  /**
+   * Returns the unpublish confirmation's body copy for an item published to
+   * exactly one folder when `isUnpublishDirect` answers `true` for it. Default:
+   * `(name, folder) => \`Unpublish ${name} from "${folder}"? It is removed for everyone right away.\`` (with the name emphasized).
+   */
+  unpublishConfirmMessageDirect?: (name: string, folder: string) => ReactNode;
+  /**
+   * Returns the folder-picking copy for an item published to several folders
+   * when `isUnpublishDirect` answers `true` for every one of them. Default:
+   * `(name) => \`Choose which folder to unpublish ${name} from.\`` (with the name emphasized).
+   */
+  unpublishSelectFolderMessageDirect?: (name: string) => ReactNode;
+  /** Status text announced while an unpublish that `isUnpublishDirect` marks as direct is in flight. Default: `'Unpublishing…'`. */
+  unpublishingDirectStatusLabel?: string;
   /** Accessible name of the published-folder radio group shown when the item is published to more than one folder. Default: `'Published folders'`. */
   unpublishFolderGroupAriaLabel?: string;
   /**
@@ -880,14 +895,16 @@ export interface DetailsPanelProps {
    * Called when unpublish is confirmed, with the published folder's path
    * segments — the same `string[]` shape `onPublish` receives. May return a
    * promise; the confirmation shows a loading state and prevents duplicate
-   * submission while pending. The published copy survives until an
+   * submission while pending. Resolving with nothing or
+   * `UnpublishOutcome.Requested` means the published copy survives until an
    * administrator approves the request, so the panel stays open, the item
-   * stays visible, and cached publish history is left untouched on success.
+   * stays visible, and cached publish history is left untouched.
+   * `UnpublishOutcome.Removed` means the copy is gone, so the panel closes.
    */
   onUnpublish?: (
     item: CatalogItem,
     folderPath: string[],
-  ) => Promise<void> | void;
+  ) => Promise<UnpublishOutcome | void> | UnpublishOutcome | void;
   /**
    * Additional caller-supplied rule for whether "Unpublish" is shown,
    * combined (AND) with the presence of `onUnpublish` and at least one
@@ -896,6 +913,13 @@ export interface DetailsPanelProps {
    * panel shows it, rather than when the Manage menu is reached for.
    */
   isUnpublishVisible?: (item: CatalogItem) => boolean;
+  /**
+   * Whether an unpublish of `item` from `folderPath` (path segments, as
+   * `onUnpublish` receives them) is approved right away, so the confirmation
+   * uses the direct copy instead of "submitted for admin approval". Defaults
+   * to `false` when absent. Only chooses the copy; the host decides the outcome.
+   */
+  isUnpublishDirect?: (item: CatalogItem, folderPath: string[]) => boolean;
   /**
    * Called when the credentials login form is submitted. `level` identifies
    * which credentials slot the call applies to (`USER` for the current

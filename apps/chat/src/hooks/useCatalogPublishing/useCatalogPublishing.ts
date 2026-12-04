@@ -1,8 +1,12 @@
-import type { CatalogItem } from '@epam/ai-dial-catalog';
-import type {
-  ApplicationSchemaSummaryDto,
-  DeploymentItemDto,
-  DialToolsetDto,
+import {
+  UnpublishOutcome as CatalogUnpublishOutcome,
+  type CatalogItem,
+} from '@epam/ai-dial-catalog';
+import {
+  UnpublishOutcome,
+  type ApplicationSchemaSummaryDto,
+  type DeploymentItemDto,
+  type DialToolsetDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
   createPublishDependencyIconResolver,
@@ -18,6 +22,7 @@ import {
   type PublishTargetEntity,
   type UnpublishableFoldersClient,
 } from '@epam/ai-dial-chat-hooks';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type {
   PublicationRule,
   PublishDependency,
@@ -25,7 +30,10 @@ import type {
 } from '@epam/ai-dial-publish-panel';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ResourceSavePanelI18nKeys } from '../../constants/translation-keys';
+import {
+  PublishI18nKeys,
+  ResourceSavePanelI18nKeys,
+} from '../../constants/translation-keys';
 import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
   copyCatalogEntityToOrgUnit,
@@ -90,8 +98,19 @@ interface UseCatalogPublishingParams {
   notifyOperationSuccess: ReturnType<
     typeof useOperationNotification
   >['notifyOperationSuccess'];
-  /** Shows a success notification with a ready message; used for a direct write into an org-unit folder. */
-  showSuccessNotification: (notification: { message: string }) => void;
+  /** Shows a success notification with a ready message; used for a direct write into an org-unit folder and for a completed unpublish. */
+  showSuccessNotification: (notification: {
+    message: string;
+    title?: string;
+  }) => void;
+  /** Reloads the toolset list; called after an unpublish removed a toolset. */
+  refetchToolsets: () => Promise<void>;
+  /** Reloads the skill list; called after an unpublish removed a skill. */
+  refetchSkills: () => Promise<void>;
+  /** Reloads the prompt list; called after an unpublish removed a prompt. */
+  refetchPrompts: () => Promise<void>;
+  /** Reloads the deployment list; called after an unpublish removed any other entity. */
+  refetchDeployments: () => Promise<void>;
   showPublishError: (
     error: unknown,
     operation?: EntityOperation,
@@ -121,7 +140,11 @@ interface UseCatalogPublishingResult {
     item: CatalogItem,
     folderPath: string[],
   ) => Promise<void>;
-  handleUnpublish: (item: CatalogItem, folderPath: string[]) => Promise<void>;
+  /** Files the removal; resolves with `Removed` when the BFF approved it in the same call, otherwise `Requested`. */
+  handleUnpublish: (
+    item: CatalogItem,
+    folderPath: string[],
+  ) => Promise<CatalogUnpublishOutcome>;
   handlePublishSuccess: (
     item: CatalogItem,
     folderPath: string[],
@@ -154,6 +177,10 @@ export const useCatalogPublishing = ({
   rememberPublishFolder,
   notifyOperationSuccess,
   showSuccessNotification,
+  refetchToolsets,
+  refetchSkills,
+  refetchPrompts,
+  refetchDeployments,
   showPublishError,
   isAdmin,
 }: UseCatalogPublishingParams): UseCatalogPublishingResult => {
@@ -331,21 +358,49 @@ export const useCatalogPublishing = ({
     [targetGuard, publishItemDirectly],
   );
 
+  const refetchItemType = useCallback(
+    (type: CatalogItem['type']): Promise<void> => {
+      if (type === CatalogEntityType.Toolset) return refetchToolsets();
+      if (type === CatalogEntityType.Skill) return refetchSkills();
+      if (type === CatalogEntityType.Prompt) return refetchPrompts();
+      return refetchDeployments();
+    },
+    [refetchToolsets, refetchSkills, refetchPrompts, refetchDeployments],
+  );
+
   /*
-   * Reports a submitted request, never a completed removal: the published
-   * copy survives until an administrator approves, so nothing here refreshes
-   * the list or drops the folder from history.
+   * Reports what the BFF says happened: `removed` only when it approved the
+   * request in the same call. A response without `outcome` (an older chat-api)
+   * is a request, so the published copy is never reported gone on a guess; the
+   * list is refreshed only for a removal.
    */
   const handleUnpublish = useCallback(
     async (item: CatalogItem, folderPath: string[]) => {
       const { entityType, body } = getPublishRequestBase(item, folderPath);
+      let outcome: UnpublishOutcome | undefined;
       try {
-        await unpublishCatalogEntity(entityType, item.id, body);
+        ({ outcome } = await unpublishCatalogEntity(entityType, item.id, body));
       } catch (error) {
         /* Notified here, then rethrown so the panel's own rejection path runs
          * — matching `handlePublish`, which lets the error reach the lib. */
         showPublishError(error, EntityOperation.UnpublishRequested);
         throw error;
+      }
+      const folder = getPublishFolderLabel(folderPath, t);
+      if (outcome === UnpublishOutcome.Removed) {
+        showSuccessNotification({
+          title: t(PublishI18nKeys.UnpublishedTitle),
+          message: t(PublishI18nKeys.UnpublishedMessage, {
+            name: item.name,
+            folder,
+          }),
+        });
+        try {
+          await refetchItemType(item.type);
+        } catch {
+          /* The removal already succeeded; a failed refresh must not turn it into a retryable error. */
+        }
+        return CatalogUnpublishOutcome.Removed;
       }
       const deployment = findDeploymentByIdOrReference(deployments, item.id);
       notifyOperationSuccess(
@@ -353,15 +408,24 @@ export const useCatalogPublishing = ({
         EntityOperation.UnpublishRequested,
         {
           name: item.name,
-          folder: getPublishFolderLabel(folderPath, t),
+          folder,
           type: findSchemaDisplayName(
             schemas,
             deployment?.applicationTypeSchemaId,
           ),
         },
       );
+      return CatalogUnpublishOutcome.Requested;
     },
-    [deployments, notifyOperationSuccess, schemas, showPublishError, t],
+    [
+      deployments,
+      notifyOperationSuccess,
+      refetchItemType,
+      schemas,
+      showPublishError,
+      showSuccessNotification,
+      t,
+    ],
   );
 
   const handlePublishSuccess = useCallback(

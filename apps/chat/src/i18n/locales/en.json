@@ -263,6 +263,8 @@
         "confirmTitle": "Unpublish?",
         "confirmMessage": "Unpublish <bold>{{name}}</bold> from \"{{folder}}\"? The request is submitted for admin approval.",
         "selectFolderMessage": "Choose which folder to unpublish <bold>{{name}}</bold> from. The request is submitted for admin approval.",
+        "confirmMessageDirect": "Unpublish <bold>{{name}}</bold> from \"{{folder}}\"? It is removed for everyone right away.",
+        "selectFolderMessageDirect": "Choose which folder to unpublish <bold>{{name}}</bold> from.",
         "folderGroupAriaLabel": "Published folders",
         "consequenceEveryoneLosesAccess": "Everyone loses access to the published copy",
         "consequenceKeepsYourCopy": "Your own copy is not deleted",
