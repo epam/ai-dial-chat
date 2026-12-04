@@ -399,26 +399,51 @@ ingest watermark: rows ingested later can move it. It SHALL add no ADAS call.
 ### Requirement: Prompt token totals
 
 When read, an available body SHALL include `tokens` `{ prompt, cached, cacheCreation }`: the window's sums of
-`prompt_tokens`, `cached_prompt_tokens` and `cache_creation_tokens` over the caller's own `event_kind = 'llm_call'`
-rows at any depth of the call chain, and in budget scope over those of the budget's paid rows. `prompt` includes
-`cached` and `cacheCreation`. A NULL counter SHALL count as zero.
+`prompt_tokens`, `cached_prompt_tokens` and `cache_creation_tokens` over the caller's own rows with a
+`deployment_price`, at any depth and whatever their `event_kind`; in budget scope, the budget's paid ones only. An
+`embedding` row and a NULL counter SHALL add `0`. `prompt` includes `cached` and `cacheCreation`.
 
 #### Scenario: Model rows under an application are counted
 
-- **GIVEN** a request to application `my-app` (own row: `prompt_tokens` 0) that called `gpt-4o` (child row:
-  `prompt_tokens` 1200, `cached_prompt_tokens` 800, `cache_creation_tokens` 100)
+- **GIVEN** a request to application `my-app` (own row: `prompt_tokens` 0, no `deployment_price`) that called
+  `gpt-4o` (child row: `deployment_price` 0.25, `prompt_tokens` 1200, `cached_prompt_tokens` 800,
+  `cache_creation_tokens` 100)
 - **WHEN** the history is returned with `tokens`
 - **THEN** `tokens` is `{ "prompt": 1200, "cached": 800, "cacheCreation": 100 }`
 
+#### Scenario: An application's own usage report is not added
+
+- **GIVEN** the same request, but `my-app` copies its model's usage into its own report, so its own row, which has
+  no `deployment_price`, also has `prompt_tokens` 1200 and `cached_prompt_tokens` 800
+- **WHEN** the history is returned with `tokens`
+- **THEN** `tokens` is `{ "prompt": 1200, "cached": 800, "cacheCreation": 100 }`
+
+#### Scenario: Messages and Responses calls are counted
+
+- **GIVEN** a Claude Code call to `/anthropic/v1/messages` and a Codex call to the OpenAI Responses API, both priced, with
+  `event_kind` `''`, `prompt_tokens` 5000 and 2000, `cached_prompt_tokens` 4000 and 1500, and
+  `cache_creation_tokens` 600 and 0
+- **WHEN** the history is returned with `tokens`
+- **THEN** `tokens` is `{ "prompt": 7000, "cached": 5500, "cacheCreation": 600 }`
+
 #### Scenario: Embedding rows are not counted
 
-- **GIVEN** the caller's only rows in the window are embedding calls (`event_kind` `embedding`) with prompt tokens
+- **GIVEN** the caller's only rows in the window are priced embedding calls (`event_kind` `embedding`) with prompt
+  tokens
 - **WHEN** the history is returned with `tokens`
-- **THEN** `tokens` is `{ "prompt": 0, "cached": 0, "cacheCreation": 0 }`
+- **THEN** `tokens` is `{ "prompt": 0, "cached": 0, "cacheCreation": 0 }`, and the priced root spans that made them
+  still count in `totals`
+
+#### Scenario: Rows without a price are not counted
+
+- **GIVEN** a call to a model without pricing, a call that failed (`503`) and a call that spending limits refused,
+  each with a null `deployment_price` and non-zero `prompt_tokens`
+- **WHEN** the history is returned with `tokens`
+- **THEN** none of them adds to `prompt`, `cached` or `cacheCreation`
 
 #### Scenario: A provider that reports no cache counters
 
-- **GIVEN** two `llm_call` rows: one with `prompt_tokens` 500 and NULL cache counters, one with `prompt_tokens` 300,
+- **GIVEN** two priced model rows: one with `prompt_tokens` 500 and NULL cache counters, one with `prompt_tokens` 300,
   `cached_prompt_tokens` 200 and `cache_creation_tokens` 0
 - **WHEN** the history is returned with `tokens`
 - **THEN** `tokens` is `{ "prompt": 800, "cached": 200, "cacheCreation": 0 }`
@@ -426,8 +451,16 @@ rows at any depth of the call chain, and in budget scope over those of the budge
 #### Scenario: Budget scope
 
 - **WHEN** a caller requests `period=month&costObject=engineering&policy=policies/company/pro` and `tokens` is read
-- **THEN** the token totals query filters on the window, the own-rows comparison, the three budget predicates and
-  `event_kind = 'llm_call'`, and no root-span predicate
+- **THEN** the token totals query filters on the window, the own-rows comparison, the three budget predicates and the
+  priced-row condition on `deployment_price`, with no `event_kind` comparison and no root-span predicate
+
+#### Scenario: A paid call that failed adds no tokens
+
+- **GIVEN** a model call the budget's check marked `paid` whose upstream then answered `503`, so its row has outcome
+  `paid`, a null `deployment_price` and `prompt_tokens` 900, and one paid call with `deployment_price` 0.25 and
+  `prompt_tokens` 1200
+- **WHEN** the caller requests that budget's history with `tokens`
+- **THEN** `tokens.prompt` is `1200`
 
 #### Scenario: No row in the window
 
@@ -444,9 +477,9 @@ rows at any depth of the call chain, and in budget scope over those of the budge
 ### Requirement: Token totals need the token columns
 
 The BFF SHALL send the token totals query only when the caller's schema of `dial_usage_log` lists `prompt_tokens`,
-`cached_prompt_tokens`, `cache_creation_tokens` and `event_kind`, so that no query names a column a `columns`
-allowlist hides. Otherwise `tokens` SHALL be absent, one `warn` line SHALL name the missing columns, and every other
-field SHALL be unchanged.
+`cached_prompt_tokens`, `cache_creation_tokens`, `event_kind` and `deployment_price`, so that no query names a column a
+`columns` allowlist hides. Otherwise `tokens` SHALL be absent, one `warn` line SHALL name the missing columns, and
+every other field SHALL be unchanged.
 
 #### Scenario: Token columns hidden by an allowlist
 
@@ -455,6 +488,15 @@ field SHALL be unchanged.
 - **WHEN** the caller requests `period=week`
 - **THEN** no token totals query is sent, the body has `available: true` and no `tokens` key, every other field is as
   it would be with the column visible, and one `warn` line names `cache_creation_tokens` and the period
+
+#### Scenario: The model price hidden without a budget
+
+- **GIVEN** the caller's `*` grant on `dial_usage_log` has a `columns` allowlist that lists the four token columns and
+  `total_price` but not `deployment_price`
+- **WHEN** the caller requests `period=month` without a budget
+- **THEN** no token totals query is sent, the body has `available: true` and no `tokens` key, `totals`, `daily`,
+  `byModel` and `byClient` are as they would be with the column visible, and one `warn` line names `deployment_price`
+  and the period
 
 #### Scenario: A failed schema read without a budget
 
@@ -586,9 +628,9 @@ for the per-day model and served-by queries the already-ranked deployment or roo
 count the session ids the session page returned (typed string literals in an `in` list), and in budget scope the
 validated `costObject` and `policy` (string literals) vary. The breakdown mode and the caller's schema only select
 among the constant documents. The own-rows predicate is part of every document and SHALL NOT vary. Every document
-except the token totals and the sessions MCP count SHALL carry the priced-row condition: the price column it sums
-compared `ne` with a null literal. The BFF SHALL NOT build SQL, SHALL NOT use ADAS's SQL endpoint, and SHALL NOT
-forward any other browser input into a query.
+except the sessions MCP count SHALL carry the priced-row condition, compared `ne` with a null literal: the price
+column it sums, or `deployment_price` for the token totals. The BFF SHALL NOT build SQL, SHALL NOT use ADAS's SQL
+endpoint, and SHALL NOT forward any other browser input into a query.
 
 #### Scenario: Only bound values vary
 
@@ -632,9 +674,11 @@ forward any other browser input into a query.
 #### Scenario: The token totals document is constant
 
 - **WHEN** the token totals documents of a user-scope and a budget-scope request for the same period are compared
-- **THEN** both select the same three token sums, compare `event_kind` with the string literal `llm_call`, have no
-  `group_by` and ask for one row, carry no priced-row condition, and differ only in the scope conjuncts: none beside
-  the own-rows predicate in user scope, the three budget predicates in budget scope
+- **THEN** both select the same three sums, `sum(if(equals(event_kind, 'embedding'), 0, <counter>))` over
+  `prompt_tokens`, `cached_prompt_tokens` and `cache_creation_tokens`; have no `group_by` and ask for one row; filter,
+  after the window bounds, the own-rows predicate and the scope conjuncts, on exactly one priced-row condition on
+  `deployment_price`; compare `event_kind` in no conjunct and carry no root-span predicate; and differ only in the
+  scope conjuncts: none beside the own-rows predicate in user scope, the three budget predicates in budget scope
 
 #### Scenario: The sessions documents price on deployment_price in both scopes
 
@@ -807,9 +851,9 @@ present, every figure of an available response SHALL cover only the priced model
 the window whose `budget_cost_object` equals `costObject`, whose `budget_policy` equals `policy`, whose
 `budget_outcome` is `paid` and whose `deployment_price` is not null, at any depth of the call chain, with spend summed
 from `deployment_price`. A paid row without a price, such as a call that failed after the budget check, SHALL count in
-no figure except `tokens`. The response SHALL then include `budget` with the requested `costObject` and `policy` and
-the configured `breakdown`, and `requests` SHALL count those model calls. Without the parameters, the queries and the
-response SHALL be unchanged and SHALL NOT include `budget`. The values SHALL reach DIAL Analytics only as string
+no figure, `tokens` included. The response SHALL then include `budget` with the requested `costObject` and `policy`
+and the configured `breakdown`, and `requests` SHALL count those model calls. Without the parameters, the queries and
+the response SHALL be unchanged and SHALL NOT include `budget`. The values SHALL reach DIAL Analytics only as string
 literals of the fixed structured queries.
 
 #### Scenario: Budget narrowing
@@ -817,10 +861,9 @@ literals of the fixed structured queries.
 - **GIVEN** `ANALYTICS_BUDGET_BREAKDOWN` is unset
 - **WHEN** a signed-in caller requests `period=month&costObject=engineering&policy=policies/company/pro` and DIAL
   Analytics lists the budget columns
-- **THEN** every query except the token totals filters the window by the three budget predicates and the priced-row
-  condition on `deployment_price`, without the root-span predicate, and sums `deployment_price`; the token totals keep
-  the three budget predicates only; and the body includes
-  `budget: { costObject: "engineering", policy: "policies/company/pro", breakdown: "model" }`
+- **THEN** every query filters the window by the three budget predicates and the priced-row condition on
+  `deployment_price`, without the root-span predicate; every query except the token totals sums `deployment_price`;
+  and the body includes `budget: { costObject: "engineering", policy: "policies/company/pro", breakdown: "model" }`
 
 #### Scenario: A paid call that failed is not counted
 
@@ -1102,8 +1145,8 @@ NOT replace or loosen it. The BFF SHALL NOT send a usage query without it.
 #### Scenario: Budget scope
 
 - **WHEN** a caller requests `period=month&costObject=engineering&policy=policies/company/pro`
-- **THEN** every query filters on the own-rows comparison beside the window bounds and the three budget predicates,
-  and every query except the token totals also on the priced-row condition on `deployment_price`
+- **THEN** every query filters on the own-rows comparison beside the window bounds, the three budget predicates and
+  the priced-row condition on `deployment_price`
 
 #### Scenario: Client split stays confined to the caller's rows
 

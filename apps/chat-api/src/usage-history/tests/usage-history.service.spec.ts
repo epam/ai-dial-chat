@@ -110,9 +110,10 @@ const TOKEN_COLUMNS = [
   'cached_prompt_tokens',
   'cache_creation_tokens',
   'event_kind',
+  'deployment_price',
 ];
 
-/* A schema response that also lists the given token columns (all four by default). */
+/* A schema response that also lists the given token columns (all five by default). */
 const withTokenColumns = (
   schema: FakeResponse,
   columns: readonly string[] = TOKEN_COLUMNS,
@@ -1428,7 +1429,7 @@ describe('UsageHistoryService', () => {
       ...rest
     }: UserUsageHistoryResponseDto) => rest;
 
-    it('reads the token totals of the caller chat-completion rows at any depth', async () => {
+    it('reads the token totals of the caller priced model rows at any depth', async () => {
       analytics.setHandler(
         adas({ schema: withTokenColumns(SCHEMA_WITH_CLIENT) }),
       );
@@ -1441,9 +1442,10 @@ describe('UsageHistoryService', () => {
         cacheCreation: 9800,
       });
       expect(tokenBody()).toContain(OWN_ROWS);
-      expect(tokenBody()).toContain('"value":"llm_call"');
+      expect(tokenBody()).toContain(pricedRow('deployment_price'));
+      expect(tokenBody()).toContain('"value":"embedding"');
+      expect(tokenBody()).not.toContain('llm_call');
       expect(tokenBody()).not.toContain('parent_deployment');
-      expect(tokenBody()).not.toContain('"op":"ne"');
       expect(tokenWarnings()).toEqual([]);
     });
 
@@ -1467,7 +1469,7 @@ describe('UsageHistoryService', () => {
       );
     });
 
-    it('narrows the token totals to the paid rows of a budget', async () => {
+    it('narrows the token totals to the priced paid rows of a budget', async () => {
       analytics.setHandler(
         adas({ schema: withTokenColumns(SCHEMA_WITH_BUDGET) }),
       );
@@ -1485,7 +1487,8 @@ describe('UsageHistoryService', () => {
       });
       expect(tokenBody()).toContain('"value":"engineering"');
       expect(tokenBody()).toContain('"value":"paid"');
-      expect(tokenBody()).toContain('"value":"llm_call"');
+      expect(tokenBody()).toContain(pricedRow('deployment_price'));
+      expect(tokenBody()).not.toContain('llm_call');
     });
 
     it('sends no token query and omits tokens when a column is hidden, naming it once', async () => {
@@ -1495,6 +1498,7 @@ describe('UsageHistoryService', () => {
             'prompt_tokens',
             'cached_prompt_tokens',
             'event_kind',
+            'deployment_price',
           ]),
         }),
       );
@@ -1507,6 +1511,37 @@ describe('UsageHistoryService', () => {
       expect(analytics.requests).toHaveLength(5);
       expect(tokenWarnings()).toHaveLength(1);
       expect(tokenWarnings()[0]).toContain('cache_creation_tokens');
+      expect(tokenWarnings()[0]).toContain('(month)');
+
+      analytics.setHandler(
+        adas({ schema: withTokenColumns(SCHEMA_WITH_CLIENT) }),
+      );
+      expect(body).toEqual(withoutTokens(await history()));
+    });
+
+    it('sends no token query and omits tokens when the model price is hidden without a budget', async () => {
+      analytics.setHandler(
+        adas({
+          schema: withTokenColumns(SCHEMA_WITH_CLIENT, [
+            'prompt_tokens',
+            'cached_prompt_tokens',
+            'cache_creation_tokens',
+            'event_kind',
+            'total_price',
+          ]),
+        }),
+      );
+
+      const body = await history();
+
+      expect(body.available).toBe(true);
+      expect('tokens' in body).toBe(false);
+      expect(executed(analytics)).not.toContain('tokens');
+      expect(executedFilters(analytics).join()).not.toContain(
+        'deployment_price',
+      );
+      expect(tokenWarnings()).toHaveLength(1);
+      expect(tokenWarnings()[0]).toContain('deployment_price');
       expect(tokenWarnings()[0]).toContain('(month)');
 
       analytics.setHandler(

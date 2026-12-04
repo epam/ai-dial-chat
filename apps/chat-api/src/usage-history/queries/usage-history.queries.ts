@@ -28,12 +28,15 @@ import type { UsageInterval } from '../usage-period';
  * The totals route sends one global aggregate per window over every row a
  * budget paid for (openspec/changes/archive/2026-12-01-add-usage-spend-totals/design.md, D3).
  * The daily totals also carry each day's latest `request_time`, and Q7 sums
- * the prompt tokens of the caller's chat-completion rows at any depth
- * (openspec/changes/archive/2026-12-02-add-usage-history-freshness-and-tokens/design.md, D1, D2).
- * Every document but Q7 counts only rows with a price: the column it sums is
- * compared `ne` with a null literal (`IS NOT NULL`), so a failed or refused
- * call, which DIAL Core logs without a price (ai-dial-core#2320), counts in no
- * figure (openspec/changes/archive/2026-12-03-count-priced-usage-requests/design.md, D1).
+ * the prompt tokens of the caller's priced model rows other than embedding
+ * calls at any depth, whatever their `event_kind`
+ * (openspec/changes/archive/2026-12-02-add-usage-history-freshness-and-tokens/design.md, D1, D2;
+ * openspec/changes/archive/2026-12-04-count-history-tokens-of-priced-model-rows/design.md, D1, D2).
+ * Every document but S4 counts only rows with a price: the column it sums (for
+ * Q7 `deployment_price`) is compared `ne` with a null literal (`IS NOT NULL`),
+ * so a failed or refused call, which DIAL Core logs without a price
+ * (ai-dial-core#2320), counts in no figure
+ * (openspec/changes/archive/2026-12-03-count-priced-usage-requests/design.md, D1).
  * The sessions route sends S1-S3: the caller's sessions of the window (grouped
  * by the `usage_client_identity` session id), the window totals with and
  * without a session id, and the distinct sessions per day, all over the priced
@@ -90,24 +93,32 @@ export const BUDGET_FIELDS = [
 ] as const;
 /** The outcome of a call a budget paid for; the other outcomes charge nothing. */
 export const PAID_OUTCOME = 'paid';
+/**
+ * A model row's own price, what its budget was charged. DIAL Core writes it
+ * only for a call whose own cost is positive.
+ */
+export const DEPLOYMENT_PRICE_FIELD = 'deployment_price';
 
 /*
  * The usage-log columns Q7 reads. DIAL Core accounts prompt tokens the OpenAI
  * way: `prompt_tokens` includes the cache reads (`cached_prompt_tokens`) and
  * writes (`cache_creation_tokens`), both NULL when the provider reported no
- * cache details. ADAS derives `event_kind` from the request URI, so
- * `llm_call` marks every chat-completion row, of a model or an application.
+ * cache details. ADAS derives `event_kind` from the request URI: it marks
+ * `/chat/completions` rows `llm_call` but Messages and Responses rows `''`
+ * (ai-dial-analytics#12), so Q7 reads it only to leave embedding calls out.
+ * It tests `deployment_price`, which no other user-scope document names, so
+ * that column is one Q7 needs too.
  */
 export const PROMPT_TOKENS_FIELD = 'prompt_tokens';
 export const CACHED_PROMPT_TOKENS_FIELD = 'cached_prompt_tokens';
 export const CACHE_CREATION_TOKENS_FIELD = 'cache_creation_tokens';
 export const EVENT_KIND_FIELD = 'event_kind';
-export const LLM_CALL_EVENT_KIND = 'llm_call';
 export const TOKEN_FIELDS = [
   PROMPT_TOKENS_FIELD,
   CACHED_PROMPT_TOKENS_FIELD,
   CACHE_CREATION_TOKENS_FIELD,
   EVENT_KIND_FIELD,
+  DEPLOYMENT_PRICE_FIELD,
 ] as const;
 
 export const PROMPT_TOKENS_ALIAS = 'usage_prompt_tokens';
@@ -319,7 +330,9 @@ const equals = (name: string, value: string): UsageComparison => ({
 /*
  * User scope counts each request once, on its root span. Budget scope counts
  * the model rows the budget paid for, wherever they sit in the chain. Both
- * count only rows with a price (countedScope); Q7 reads this scope alone.
+ * count only rows with a price (countedScope); Q7 and the sessions documents
+ * take the budget conjuncts alone and test the model price at any depth
+ * (pricedModelScope).
  */
 const scopePredicates = (budget?: UsageBudgetRequest): UsageComparison[] =>
   budget
@@ -354,7 +367,7 @@ const windowFilter = (
  * `deployment_price` is what its budget was charged.
  */
 const priceColumn = (budget?: UsageBudget): string =>
-  budget ? 'deployment_price' : 'total_price';
+  budget ? DEPLOYMENT_PRICE_FIELD : 'total_price';
 
 const priceField = (budget?: UsageBudget): FieldExpr =>
   field(priceColumn(budget));
@@ -599,7 +612,7 @@ export const buildServedByQuery = (
  */
 const PAID_SCOPE: readonly UsageComparison[] = [
   equals(BUDGET_OUTCOME_FIELD, PAID_OUTCOME),
-  isNotNull('deployment_price'),
+  isNotNull(DEPLOYMENT_PRICE_FIELD),
 ];
 
 /**
@@ -613,25 +626,55 @@ export const buildPaidSpendTotalsQuery = (
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
   filter: windowFilter(window, PAID_SCOPE),
-  select: [spendSelect(field('deployment_price')), REQUESTS_SELECT],
+  select: [spendSelect(field(DEPLOYMENT_PRICE_FIELD)), REQUESTS_SELECT],
   group_by: [],
   sort: [],
   page: page(PAID_TOTALS_LIMIT),
 });
 
 /*
- * Q7's scope: the budget's paid rows, or without a budget every row of the
- * caller at any depth. Unlike the other figures it has no root-span
- * predicate, because an application's root row carries only the tokens the
- * application reports itself, not those of the models it called.
+ * The model calls of Q7 and of the sessions documents (S1-S3): the caller's
+ * rows at any depth, in budget scope the budget's paid ones, with a
+ * `deployment_price`. Neither scope has the root-span predicate, because an
+ * application's root row carries only the tokens the application reports
+ * itself, not those of the models it called. Core writes that price only for
+ * a call whose own cost is positive, so the conjunct keeps the model calls
+ * (chat completions, Messages, Responses, embeddings) and drops application,
+ * router, MCP and route rows and failed or refused calls, whatever
+ * `event_kind` says (ai-dial-analytics#12).
  */
-const tokenScope = (budget?: UsageBudget): UsageComparison[] =>
-  budget ? scopePredicates(budget) : [];
+const pricedModelScope = (budget?: UsageBudgetRequest): UsageComparison[] => [
+  ...(budget ? scopePredicates(budget) : []),
+  isNotNull(DEPLOYMENT_PRICE_FIELD),
+];
+
+export const EMBEDDING_EVENT_KIND = 'embedding';
+
+/*
+ * A token sum over priced rows other than embedding calls: their prompt tokens
+ * can be large and are never cached, so they would sink the cache hit rate.
+ * The rows are priced, so application rows and their self-reported usage are
+ * not added either. `if` widens the integer `0` against the nullable counter,
+ * and `sum` skips NULL (openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md, D4).
+ */
+const nonEmbeddingTokenSum = (column: string, as: string): UsageColumn => ({
+  expr: fn(
+    'sum',
+    fn(
+      'if',
+      fn('equals', field(EVENT_KIND_FIELD), stringValue(EMBEDDING_EVENT_KIND)),
+      integerValue(0),
+      field(column),
+    ),
+  ),
+  as,
+});
 
 /**
  * Q7: the window's sums of prompt, cached and cache-creation tokens over the
- * caller's chat-completion rows (`event_kind = 'llm_call'`), as one global
- * aggregate row. The breakdown mode does not change it: it groups nothing.
+ * caller's priced model rows other than embedding calls, as one global
+ * aggregate row. Its filter is S2's. The breakdown mode does not change it:
+ * it groups nothing.
  */
 export const buildTokenTotalsQuery = (
   window: UsageInterval,
@@ -639,21 +682,14 @@ export const buildTokenTotalsQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(
-    window,
-    tokenScope(budget),
-    equals(EVENT_KIND_FIELD, LLM_CALL_EVENT_KIND),
-  ),
+  filter: windowFilter(window, pricedModelScope(budget)),
   select: [
-    { expr: fn('sum', field(PROMPT_TOKENS_FIELD)), as: PROMPT_TOKENS_ALIAS },
-    {
-      expr: fn('sum', field(CACHED_PROMPT_TOKENS_FIELD)),
-      as: CACHED_TOKENS_ALIAS,
-    },
-    {
-      expr: fn('sum', field(CACHE_CREATION_TOKENS_FIELD)),
-      as: CACHE_CREATION_TOKENS_ALIAS,
-    },
+    nonEmbeddingTokenSum(PROMPT_TOKENS_FIELD, PROMPT_TOKENS_ALIAS),
+    nonEmbeddingTokenSum(CACHED_PROMPT_TOKENS_FIELD, CACHED_TOKENS_ALIAS),
+    nonEmbeddingTokenSum(
+      CACHE_CREATION_TOKENS_FIELD,
+      CACHE_CREATION_TOKENS_ALIAS,
+    ),
   ],
   group_by: [],
   sort: [],
@@ -681,7 +717,7 @@ export const SESSION_FIELDS = [
   SESSION_SOURCE_FIELD,
   CLIENT_TYPE_FIELD,
   TRACE_ID_FIELD,
-  'deployment_price',
+  DEPLOYMENT_PRICE_FIELD,
 ] as const;
 
 /*
@@ -731,20 +767,6 @@ const countDistinct = (name: string): FnExpr => ({
 });
 
 /*
- * A session is counted over its model rows at any depth, as the ADAS sessions
- * rollup does, so neither scope has the root-span predicate, and both sum and
- * test `deployment_price`. Core writes that price only for a call whose own
- * cost is positive, so the conjunct keeps the model calls (chat completions,
- * Messages, Responses, embeddings) and drops application, router, MCP and
- * route rows and failed or refused calls, whatever `event_kind` says
- * (ai-dial-analytics#12).
- */
-const sessionScope = (budget?: UsageBudgetRequest): UsageComparison[] => [
-  ...(budget ? scopePredicates(budget) : []),
-  isNotNull('deployment_price'),
-];
-
-/*
  * `ne ''`, not `IS NOT NULL`: a row the enrichment has not reached reads the
  * column's type default ('') through ADAS's LEFT JOIN, so only `ne ''` leaves
  * it out (and the real empty id with it).
@@ -754,36 +776,18 @@ const HAS_SESSION_ID: UsageComparison = {
   args: [field(SESSION_ID_FIELD), stringValue('')],
 };
 
-const SESSION_SPEND_SELECT = spendSelect(field('deployment_price'));
+const SESSION_SPEND_SELECT = spendSelect(field(DEPLOYMENT_PRICE_FIELD));
 
 const SESSION_ID_SELECT: UsageColumn = {
   expr: field(SESSION_ID_FIELD),
   as: SESSION_ID_ALIAS,
 };
 
-export const EMBEDDING_EVENT_KIND = 'embedding';
-
 /*
- * A token sum over S1's rows other than embedding calls: their prompt tokens
- * can be large and are never cached, so they would sink the cache hit rate.
- * S1's rows are priced, so application rows, whose self-reported usage the
- * history's Q7 counts on top of their models', are not added either. `if`
- * widens the integer `0` against the nullable counter, and `sum` skips NULL
- * (design D4).
+ * A session is counted over its model rows at any depth, as the ADAS sessions
+ * rollup does (pricedModelScope), so it both sums and tests `deployment_price`.
+ * The per-session token sums are Q7's, without cache creation.
  */
-const nonEmbeddingTokenSum = (column: string, as: string): UsageColumn => ({
-  expr: fn(
-    'sum',
-    fn(
-      'if',
-      fn('equals', field(EVENT_KIND_FIELD), stringValue(EMBEDDING_EVENT_KIND)),
-      integerValue(0),
-      field(column),
-    ),
-  ),
-  as,
-});
-
 const SESSION_TOKEN_SELECT: UsageColumn[] = [
   nonEmbeddingTokenSum(PROMPT_TOKENS_FIELD, PROMPT_TOKENS_ALIAS),
   nonEmbeddingTokenSum(CACHED_PROMPT_TOKENS_FIELD, CACHED_TOKENS_ALIAS),
@@ -805,7 +809,7 @@ export const buildSessionPageQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, sessionScope(budget), HAS_SESSION_ID),
+  filter: windowFilter(window, pricedModelScope(budget), HAS_SESSION_ID),
   select: [
     SESSION_ID_SELECT,
     { expr: fn('max', field(SESSION_SOURCE_FIELD)), as: SESSION_SOURCE_ALIAS },
@@ -843,7 +847,7 @@ export const buildSessionTotalsQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, sessionScope(budget)),
+  filter: windowFilter(window, pricedModelScope(budget)),
   select: [
     {
       expr: fn('not_empty', field(SESSION_ID_FIELD)),
@@ -866,7 +870,7 @@ export const buildSessionDailyQuery = (
 ): UsageQuery => ({
   entity: USAGE_LOG_ENTITY,
   mode: 'aggregate',
-  filter: windowFilter(window, sessionScope(budget), HAS_SESSION_ID),
+  filter: windowFilter(window, pricedModelScope(budget), HAS_SESSION_ID),
   select: [
     DAY_SELECT,
     { expr: countDistinct(SESSION_ID_FIELD), as: SESSIONS_ALIAS },

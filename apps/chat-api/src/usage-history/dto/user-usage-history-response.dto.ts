@@ -75,10 +75,12 @@ export class UsageHistoryTotalsDto {
 }
 
 const TOKENS_SCOPE =
-  "Summed over the caller's chat-completion rows of the window (DIAL Analytics `event_kind` " +
-  '`llm_call`) at every depth of the call chain: unlike `totals`, it includes the model calls an ' +
-  'application made, plus the usage the application reports itself on its own row (DIAL Core ' +
-  "adds no model tokens to it). With `budget`, only that budget's paid chat-completion calls.";
+  "Summed over the caller's priced model calls of the window (rows with a `deployment_price`) " +
+  'at every depth of the call chain, whatever their DIAL Analytics `event_kind`, so Anthropic ' +
+  'Messages and OpenAI Responses calls count: unlike `totals`, it includes the model calls an ' +
+  "application made. Embedding calls add 0. An application's own row, failed and refused " +
+  'calls, and calls to a model without pricing carry no price and add nothing. With `budget`, ' +
+  "only that budget's priced paid calls.";
 
 export class UsageHistoryTokensDto {
   @ApiProperty({
@@ -303,10 +305,10 @@ export class UserUsageHistoryResponseDto {
     description:
       "Present only when `available` is `true` and the token totals were read: the caller's DIAL " +
       'Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens`, ' +
-      '`cache_creation_tokens` and `event_kind`, and their query succeeded. Otherwise absent, not zero-filled; ' +
-      'the other fields do not depend on it. Rows written by DIAL Core older than ' +
-      "0.47, and applications that copy their models' usage into their own report, are counted " +
-      'twice.',
+      '`cache_creation_tokens`, `event_kind` and `deployment_price`, and their query succeeded. ' +
+      'Otherwise absent, not zero-filled; the other fields do not depend on it. Application rows, ' +
+      "failed and refused calls, and calls to a model without pricing add nothing, so an application's " +
+      'own usage report is not counted on top of its models.',
   })
   tokens?: UsageHistoryTokensDto;
 
