@@ -172,7 +172,7 @@ The service SHALL build the upstream body server-side with `service_id` set from
 - `target_type: "chat_completion"`
 - `api_version`: `DialClientService.dialApiVersion` (the same value `ChatService.sendCompletion` sends as `api-version`, backed by `DIAL_API_VERSION`, defaulting to `2024-10-21`)
 - `create_conversation: true` — required for the Scheduler run to create a conversation under the reserved `.scheduler/{scheduleId}/{runId}/` path
-- `extra_headers: {}` — fixed
+- `extra_headers`: `{ "X-DIAL-BUDGET": "<budget>" }` when the create request carried a valid `X-DIAL-BUDGET` header (capability `user-budget-header-forwarding`), otherwise `{}`. The value is a snapshot of the user's pick at save time: a later change of the pick does not touch the saved task until the task itself is saved again. The value comes from the client's request header, not from a body field, and is accepted only after the BFF validates it.
 - `retry: null` — fixed
 - `timeout: null` — fixed
 - `payload: { stream: true, messages: [{ role: "user", content: prompt, custom_content?: { skills: [{ url }] } }], model }` (the extension is present only with an effective skill) — `stream` is fixed (not client-controllable) and appears only inside `properties.payload`
@@ -186,8 +186,18 @@ and a top-level `description` field (mapped 1:1, never merged into `properties` 
 
 #### Scenario: Upstream properties include the fixed Scheduler call fields
 
-- **WHEN** a valid create request is submitted
+- **WHEN** a valid create request is submitted without an `X-DIAL-BUDGET` header
 - **THEN** the upstream request body's `properties` includes `create_conversation: true`, `extra_headers: {}`, `retry: null`, and `timeout: null`, and `properties.payload` contains `stream: true`, `messages`, and `model`; `properties` itself has no `stream` key
+
+#### Scenario: Picked package is stored in extra_headers
+
+- **WHEN** a valid create request carries `X-DIAL-BUDGET: PRJ/team-a`
+- **THEN** the upstream request body's `properties.extra_headers` is `{ "X-DIAL-BUDGET": "PRJ/team-a" }`, and the Scheduler route call itself carries no `X-DIAL-BUDGET`
+
+#### Scenario: Malformed budget header on create
+
+- **WHEN** a create request carries `X-DIAL-BUDGET: a/b/c`
+- **THEN** the response is `400 Bad Request` and DIAL Core is never called
 
 #### Scenario: Upstream properties carry no url
 
@@ -417,7 +427,7 @@ Example request: `GET /api/v1/scheduled-tasks/sched_123/runs?limit=20&offset=40`
 
 ### Requirement: Update scheduled task
 
-`PUT /api/v1/scheduled-tasks/:scheduleId` SHALL accept the same `UpdateScheduledTaskBodyDto` shape as create (`displayName`, `trigger`, `model`, `prompt`, optional array `skillUrls?: string[]`, optional `description` (≤500 chars); no client-supplied `service_id` or `stream`), apply the same server-side `service_id` (from `SCHEDULER_SERVICE_ID`)/`target_type`/`api_version`/`create_conversation`/`extra_headers`/`retry`/`timeout`/`payload` (including `properties.payload.stream: true`)/`description` construction as create, proxy `PUT {DIAL_CORE_URL}/v1/deployments/applications/{SCHEDULER_APP_ID}/route/v1/schedules/{scheduleId}` with the session bearer token, return `200 OK` with the updated `ScheduledTaskDto`, and invalidate that user's list cache on success.
+`PUT /api/v1/scheduled-tasks/:scheduleId` SHALL accept the same `UpdateScheduledTaskBodyDto` shape as create (`displayName`, `trigger`, `model`, `prompt`, optional array `skillUrls?: string[]`, optional `description` (≤500 chars); no client-supplied `service_id` or `stream`), apply the same server-side `service_id` (from `SCHEDULER_SERVICE_ID`)/`target_type`/`api_version`/`create_conversation`/`extra_headers`/`retry`/`timeout`/`payload` (including `properties.payload.stream: true`)/`description` construction as create (except that an update without `X-DIAL-BUDGET` keeps the package the task's stored `properties.extra_headers` already holds), proxy `PUT {DIAL_CORE_URL}/v1/deployments/applications/{SCHEDULER_APP_ID}/route/v1/schedules/{scheduleId}` with the session bearer token, return `200 OK` with the updated `ScheduledTaskDto`, and invalidate that user's list cache on success.
 
 #### Scenario: Valid update succeeds and invalidates list cache
 
@@ -427,7 +437,17 @@ Example request: `GET /api/v1/scheduled-tasks/sched_123/runs?limit=20&offset=40`
 #### Scenario: Update carries the same fixed Scheduler call properties as create
 
 - **WHEN** an authenticated, feature-enabled user submits a valid update body for an existing `scheduleId`
-- **THEN** the upstream `PUT` request body's `properties` includes `create_conversation: true`, `extra_headers: {}`, `retry: null`, and `timeout: null`, with `stream: true` only inside `properties.payload`, matching the create request shape, and `service_id` equals the configured `SCHEDULER_SERVICE_ID` value
+- **THEN** the upstream `PUT` request body's `properties` includes `create_conversation: true`, `extra_headers` built as on create, `retry: null`, and `timeout: null`, with `stream: true` only inside `properties.payload`, matching the create request shape, and `service_id` equals the configured `SCHEDULER_SERVICE_ID` value
+
+#### Scenario: Update refreshes the stored package snapshot
+
+- **WHEN** a task was created with `X-DIAL-BUDGET: ORG/personal`, and the user later picks `PRJ/team-a` and saves the task again
+- **THEN** the upstream `PUT` body's `properties.extra_headers` is `{ "X-DIAL-BUDGET": "PRJ/team-a" }`
+
+#### Scenario: Update without a pick keeps the stored snapshot
+
+- **WHEN** a task holds `{ "X-DIAL-BUDGET": "PRJ/team-a" }` in `properties.extra_headers`, and an update request carries no `X-DIAL-BUDGET` (for example while the client's package list has not loaded)
+- **THEN** the upstream `PUT` body's `properties.extra_headers` is still `{ "X-DIAL-BUDGET": "PRJ/team-a" }`, read from the schedule the BFF loads before the update; a task that holds no package keeps `{}`
 
 #### Scenario: Update body properties carry no url
 

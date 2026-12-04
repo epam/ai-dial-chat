@@ -108,7 +108,9 @@ The banner SHALL consider the day, week, and month rows of:
 - the token stats `dayTokenStats`, `weekTokenStats`, `monthTokenStats`, read from
   `sources.deployment` only;
 - the cost stats `dayCostStats`, `weekCostStats`, `monthCostStats`, read from `sources.account`
-  only.
+  only;
+- the **package rows** of the requirement "Package rows as a banner source": the `day` and `month`
+  windows of the picked package, or of its slice for the selected deployment.
 
 The minute stats are excluded. No cost stat SHALL be read from `sources.deployment`. A
 deployment-limits response (`GET /deployments/{id}/limits`) SHALL NOT be used as either source:
@@ -119,7 +121,8 @@ upstream unlimited sentinel (`Number.MAX_SAFE_INTEGER`). For each capped row,
 `usedPercent = round(max(used, 0) / total × 100)`, clamped to 0–100.
 
 The **source row** is the capped row with the highest ratio. A tie SHALL go to
-the longer period (month > week > day), and an equal period to the token row.
+the longer period (month > week > day). Within an equal period, the token row wins, then the package
+row, then the account row.
 
 Severity SHALL be:
 - **Reached** when the source row's ratio is ≥ 1.
@@ -127,8 +130,9 @@ Severity SHALL be:
 - **None** otherwise. The banner then renders nothing.
 
 The selection SHALL be the pure helper
-`selectUsageBannerSource(sources: UsageLimitsSources, thresholdPercent: number)` in
-`libs/chat-hooks/src/usage/usage-banner-source.ts`. It SHALL NOT go through
+`selectUsageBannerSource(sources: UsageLimitsSources, thresholdPercent: number, packageRows?: PackageBannerRow[])` in
+`libs/chat-hooks/src/usage/usage-banner-source.ts`. `packageRows` defaults to none, so existing
+callers behave as before. It SHALL NOT go through
 `mapDeploymentLimitsToInput`, which drops rows below its fixed 75% ratio.
 
 #### Scenario: Warning at the default threshold
@@ -174,7 +178,10 @@ The selection SHALL be the pure helper
   `{ used: 100, total: 100 }`
 - **THEN** that row is not a candidate and the banner renders nothing on its account
 
----
+#### Scenario: Package row ties a token row
+
+- **WHEN** the selected deployment's `monthTokenStats` and the picked package's month window are both at 90%
+- **THEN** the source row is the token row
 
 ### Requirement: Banner rendering and wording
 
@@ -205,6 +212,11 @@ They are full sentences, not composed fragments, so translators can inflect them
 | Warning | `conversationInput.usageBanner.warningDay` — "Daily limit {{percent}}% used." | `conversationInput.usageBanner.warningWeek` — "Weekly limit {{percent}}% used." | `conversationInput.usageBanner.warningMonth` — "Monthly limit {{percent}}% used." |
 | Reached | `conversationInput.usageBanner.reachedDay` — "Daily limit reached." | `conversationInput.usageBanner.reachedWeek` — "Weekly limit reached." | `conversationInput.usageBanner.reachedMonth` — "Monthly limit reached." |
 
+The select-a-package state (requirement "Select-a-package state") uses one more full sentence,
+`conversationInput.usageBanner.selectPackage` — "Select a package in Settings to send messages." —
+listed in `ConversationInputUsageBannerI18nKeys` and `USAGE_BANNER_I18N_KEYS`. It renders with the
+`Reached` severity and no reset sentence.
+
 Reset sentence, from the source row's `resetsAt`, formatted in the viewer's
 locale and timezone:
 - **Day:** time with zone offset, through `conversationInput.usageBanner.resetsAtTime`, "Resets at {{time}}." (e.g. "Resets at 3:00 AM GMT+3.").
@@ -231,13 +243,16 @@ locale and timezone:
 
 - **WHEN** the banner renders a Warning
 - **THEN** it renders `UsageLimitBannerView` with `severity={UsageLimitBannerSeverity.Warning}`, the translated `limitText`, and an `onClose`
----
 
 ### Requirement: Dismissal until the situation worsens
 
 Pressing the banner's close button SHALL hide it. The dismissal SHALL be
 recorded under the key `${deploymentId}:${period}:${severity}`, where period is
-`day`/`week`/`month` and severity is `warning`/`reached`. The banner SHALL stay
+`day`/`week`/`month` and severity is `warning`/`reached`. A source row that is a package row
+appends `:package` to that key, so dismissing a token or account warning does not hide a package
+warning of the same period and severity, and the reverse. The select-a-package state is recorded
+under the single key `select-package`, independent of the deployment: once closed, it stays hidden
+until the page reloads. The banner SHALL stay
 hidden while the current source row produces the same key. It SHALL reappear
 when the key changes: another deployment is selected, another period becomes the
 source row, or the severity rises from Warning to Reached. A Reached → Warning
@@ -271,7 +286,15 @@ read through `useSyncExternalStore`. They SHALL NOT be written to
 - **WHEN** the user switches to a deployment whose source row is over the threshold
 - **THEN** that deployment's banner shows, regardless of the earlier dismissal
 
----
+#### Scenario: Package and token warnings are dismissed apart
+
+- **WHEN** the user closes a Monthly warning whose source row is a token row, and later the source row becomes a package row with the same period and severity
+- **THEN** the package warning is shown
+
+#### Scenario: Select-a-package dismissal is global
+
+- **WHEN** the user closes the select-a-package banner and selects another deployment
+- **THEN** the banner stays hidden until the page reloads
 
 ### Requirement: Data freshness, loading, and error states
 
@@ -327,3 +350,89 @@ their behaviour cannot drift. `ConversationView` SHALL pass
 
 - **WHEN** a keyboard user tabs to the close button and presses Enter
 - **THEN** the banner is dismissed
+
+### Requirement: Package rows as a banner source
+
+The package rows SHALL come from the user-budgets context of capability `settings-package-tab`.
+`useUsageLimitBanner` takes them as a resolved option, `packageBanner`, carrying `budgets`, `selectedBudget` and
+`budgetMandatory`. The hook takes no client and no endpoint for them. The hook itself decides which rows exist,
+using the effective spending limits mode it already resolves from the account usage response.
+
+- **Only in effective enforce mode.** The rows count only when the effective mode (requirement "Effective
+  spending limits mode" of `usage-spending-budgets`) is `enforce`. In `shadow` and `off` there are none, because
+  DIAL Core does not refuse calls there.
+- **Only for the picked package.** The picked package is the entry of `budgets` whose `budget` equals
+  `selectedBudget`. With no pick, or a pick not in the list, there are none.
+- **Day and month windows.** For an entry with `windows`, the rows are its `day` and `month` windows.
+- **Slices.** For an entry with `slices`, the rows are the `day` and `month` windows of the slice whose `slice`
+  equals the selected deployment id. There are none when no slice matches: an agent or application whose own id
+  is not a slice, or a model with nothing spent yet. An agent whose id the package's policy names as an object
+  does get the rows of its slice.
+
+A package row is capped, scored and ranked with the rules of "Banner severity and source row", using the same
+threshold (`config.usageLimitsWarningThresholdPercent`). A day row maps to the Day period and a month row to the
+Month period. The hook renders the existing period and reset sentences through its own key table, so there are no
+new keys for these rows, and the dismissal rules apply unchanged.
+
+#### Scenario: Picked package near its month limit
+
+- **WHEN** the effective mode is `enforce`, the picked package's `windows.month` is `{ "used": 450, "total": 500 }`, every other row is lower, and the threshold is 75
+- **THEN** the banner shows the Warning severity for the Monthly period at 90%, with "Monthly limit 90% used."
+
+#### Scenario: Day limit reached
+
+- **WHEN** the effective mode is `enforce` and the picked package's `windows.day` is `{ "used": 20, "total": 20 }`
+- **THEN** the banner shows "Daily limit reached." with the day reset sentence
+
+#### Scenario: Slice of the selected model
+
+- **WHEN** the picked package has slices `gpt-4o` at $61 of $300 and `claude` at $290 of $300 for the month, and the selected deployment is `gpt-4o`
+- **THEN** no package row raises the banner; after the user selects `claude`, the banner shows "Monthly limit 97% used."
+
+#### Scenario: Agent selected on a per-model package
+
+- **WHEN** the picked package has slices and the selected deployment is an agent whose id is not a slice
+- **THEN** the package contributes no row
+
+#### Scenario: Shadow mode
+
+- **WHEN** the effective mode is `shadow` and the picked package's month is used up
+- **THEN** the package contributes no row
+
+### Requirement: Select-a-package state
+
+The banner SHALL show the Reached severity with the sentence `conversationInput.usageBanner.selectPackage`
+("Select a package in Settings to send messages."), and no reset sentence, when all of these hold:
+
+- `budgetMandatory` is `true`;
+- `budgets` is not empty;
+- `selectedBudget` is `null`, or names no entry of `budgets`.
+
+It applies in every spending limits mode, because DIAL Core refuses such calls in every mode. With an empty
+`budgets` list the state SHALL NOT show: there is nothing to pick, and DIAL Core's refusal text appears in the
+message's error block. The hook translates the sentence through its key table.
+
+This state SHALL outrank every row-based state. Like every banner state, it renders only while a deployment is
+selected (requirement "Data freshness, loading, and error states"). It SHALL be closable, with the
+`select-package` dismissal key of "Dismissal until the situation worsens", and it reappears after a page reload
+while the condition holds. The banner SHALL never render DIAL Core's own error text.
+
+#### Scenario: Mandatory without a pick
+
+- **WHEN** `GET /api/v1/user/budgets` answers `budgetMandatory: true`, two packages, and `defaultBudget: null`
+- **THEN** the composer shows "Select a package in Settings to send messages." as an error banner, whatever the selected model
+
+#### Scenario: Mandatory with no packages at all
+
+- **WHEN** the answer is `budgetMandatory: true` with `budgets: []`
+- **THEN** no select-a-package banner is shown
+
+#### Scenario: Pick made
+
+- **WHEN** the user then saves a package in Settings
+- **THEN** the select-a-package banner disappears without a reload
+
+#### Scenario: Not mandatory
+
+- **WHEN** `budgetMandatory` is `false` and nothing is picked
+- **THEN** no select-a-package banner is shown
