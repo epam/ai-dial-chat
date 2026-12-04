@@ -31,13 +31,13 @@ No slice edits an existing assertion or test name, or a characterization test af
 
 ## 1. Slice 1 — characterization tests (tests only)
 
-- [ ] 1.1 Append `describe('registry timing and bookkeeping characterization', …)` to `apps/chat-api/src/conversations/generation/conversation-generation.service.spec.ts`. Reuse `makeConfigService`, `destroyNow`, `OWNER_KEY`, `OTHER_OWNER_KEY`, `PATH`, `GENERATION_ID` and `FOREGROUND_SHUTDOWN_FLUSH_MS`. Use fake timers in `beforeEach` and `vi.useRealTimers()` in `afterEach`, and restore every `Logger.prototype` spy. Add cases C1–C15 exactly as listed in design D6. Name each test after the observable behaviour. Give C4, C5 and C6 a `/* … */` comment naming the Open Question they pin (OQ1, OQ2, OQ3) and saying that the behaviour is pinned as current, not endorsed.
-- [ ] 1.2 Verification:
+- [x] 1.1 Append `describe('registry timing and bookkeeping characterization', …)` to `apps/chat-api/src/conversations/generation/conversation-generation.service.spec.ts`. Reuse `makeConfigService`, `destroyNow`, `OWNER_KEY`, `OTHER_OWNER_KEY`, `PATH`, `GENERATION_ID` and `FOREGROUND_SHUTDOWN_FLUSH_MS`. Use fake timers in `beforeEach` and `vi.useRealTimers()` in `afterEach`, and restore every `Logger.prototype` spy. Add cases C1–C15 exactly as listed in design D6. Name each test after the observable behaviour. Give C4, C5 and C6 a `/* … */` comment naming the Open Question they pin (OQ1, OQ2, OQ3) and saying that the behaviour is pinned as current, not endorsed.
+- [x] 1.2 Verification:
   - Run the guard set. Expect 483 + 15 or more tests (more if a case is an `it.each`), all passing.
   - `compare-names.cjs` against `b15-baseline.json` must show only additions, all under the new `describe`.
   - Typecheck both configs (5/4 errors). Lint and prettier the spec file.
   - `git diff --stat` shows only the spec file.
-- [ ] 1.3 Commit `test(chat-api): characterize generation registry timers, shutdown and bookkeeping` with pathspec `apps/chat-api/src/conversations/generation/conversation-generation.service.spec.ts`. Save the report as `<scratch>/b15-s1.json`; it is the name baseline for slices 2–4.
+- [x] 1.3 Commit `test(chat-api): characterize generation registry timers, shutdown and bookkeeping` with pathspec `apps/chat-api/src/conversations/generation/conversation-generation.service.spec.ts`. Save the report as `<scratch>/b15-s1.json`; it is the name baseline for slices 2–4.
 
 ## 2. Slice 2 — `GenerationExpiryScheduler`
 
