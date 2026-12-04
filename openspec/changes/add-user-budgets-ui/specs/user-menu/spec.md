@@ -11,7 +11,7 @@
 The `Profile` trigger SHALL render:
 - the `UserAvatar`;
 - `profile.displayName`, truncated with an ellipsis tooltip when it overflows;
-- when `caption` is a non-empty string, the caption on a second line under the name, also truncated with an ellipsis tooltip when it overflows. Its color comes from a new `UserMenuColors.captionText` field (CSS variable with a `var(--text-secondary, …)` fallback). Its type class comes from a new `UserMenuTypography.captionClassName` field, defaulting to the kit's `dial-small-text`. Both fields are listed in the lib README;
+- when `caption` is a non-empty string, the caption on a second line under the name, also truncated with an ellipsis tooltip when it overflows. Its color comes from a new `UserMenuColors.captionText` field (CSS variable with a `var(--text-secondary, …)` fallback). Its type class comes from a new `UserMenuTypography.captionClassName` field, defaulting to the kit's `dial-tiny-text`, one step below the name, as in the mockup. Both fields are listed in the lib README;
 - a chevron that points up while the dropdown is open and down otherwise. It is decorative and `aria-hidden`; the open state is exposed by the trigger's `aria-expanded`.
 
 The `Compact` and `Avatar` triggers SHALL ignore `caption`. The `Compact` trigger SHALL render the `UserAvatar` alone in a 40px pill, without the 60px square wrapper of the `Avatar` trigger.

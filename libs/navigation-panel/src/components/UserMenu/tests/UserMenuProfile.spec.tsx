@@ -21,7 +21,13 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
     DIAL_ICON_SIZE: { SM: 16 },
     DropdownItemType: { PlainText: 'plainText', Divider: 'divider' },
     MenuItemMark: { Check: 'check', Highlight: 'highlight' },
-    EllipsisTooltip: ({ text }: { text: ReactNode }) => <span>{text}</span>,
+    EllipsisTooltip: ({
+      text,
+      className,
+    }: {
+      text: ReactNode;
+      className?: string;
+    }) => <span className={className}>{text}</span>,
     Dropdown: ({
       children,
       className,
@@ -52,6 +58,9 @@ const profile: NavigationUserProfile = {
   displayName: 'John Doe',
   shortName: 'JD',
 };
+
+const hasClass = (node: Element | null, name: string): boolean =>
+  node?.classList.contains(name) ?? false;
 
 describe('UserMenu — Profile trigger', () => {
   it('lets the profile trigger fill the room its neighbours leave, so a long name truncates', () => {
@@ -152,6 +161,124 @@ describe('UserMenu — Profile trigger', () => {
         .textContent,
     ).not.toContain('John Doe');
     expect(dropdownProps.placement).toBe('top-end');
+  });
+});
+
+describe('UserMenu — Profile trigger caption', () => {
+  const renderProfile = (
+    props: Partial<React.ComponentProps<typeof UserMenu>> = {},
+  ) =>
+    render(
+      <UserMenu
+        profile={{ ...profile, displayName: 'Alex Doe' }}
+        labels={labels}
+        onLogout={vi.fn()}
+        triggerVariant={UserMenuTriggerVariant.Profile}
+        {...props}
+      />,
+    );
+
+  it('shows the caption under the name and names the trigger name, caption, then label', () => {
+    renderProfile({ caption: 'Team A' });
+
+    const trigger = screen.getByRole('button', {
+      name: 'Alex Doe Team A Signed in as john.doe@example.com',
+    });
+    expect(trigger.getAttribute('aria-label')).toBeNull();
+    const name = screen.getByText('Alex Doe');
+    const caption = screen.getByText('Team A');
+    /* eslint-disable testing-library/no-node-access -- the order and column of two plain spans */
+    expect(name.parentElement).toBe(caption.parentElement);
+    expect(name.parentElement?.classList.contains('flex-col')).toBe(true);
+    expect(
+      name.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    /* eslint-enable testing-library/no-node-access */
+  });
+
+  it('truncates a long caption with the ellipsis tooltip component', () => {
+    renderProfile({ caption: 'A very long package name that cannot fit' });
+
+    expect(
+      hasClass(
+        screen.getByText('A very long package name that cannot fit'),
+        'truncate',
+      ),
+    ).toBe(true);
+  });
+
+  it.each([undefined, ''])('renders no caption line for %j', (caption) => {
+    renderProfile({ caption });
+
+    const trigger = screen.getByRole('button', {
+      name: 'Alex Doe Signed in as john.doe@example.com',
+    });
+    /* eslint-disable testing-library/no-node-access -- counts the text lines of the label column */
+    expect(screen.getByText('Alex Doe').parentElement?.children).toHaveLength(
+      2,
+    );
+    /* eslint-enable testing-library/no-node-access */
+    expect(trigger.textContent).toBe(
+      'JDAlex DoeSigned in as john.doe@example.com',
+    );
+  });
+
+  it.each([UserMenuTriggerVariant.Compact, UserMenuTriggerVariant.Avatar])(
+    'ignores the caption in the %s trigger',
+    (triggerVariant) => {
+      renderProfile({ caption: 'Team A', triggerVariant });
+
+      expect(
+        screen.getByRole('button', {
+          name: 'Signed in as john.doe@example.com',
+        }),
+      ).toBeTruthy();
+      expect(screen.queryByText('Team A')).toBeNull();
+    },
+  );
+
+  it('types the caption with the tiny scale class unless the host passes one', () => {
+    const { unmount } = renderProfile({ caption: 'Team A' });
+    expect(hasClass(screen.getByText('Team A'), 'dial-tiny-text')).toBe(true);
+    unmount();
+
+    renderProfile({
+      caption: 'Team A',
+      styles: { typography: { captionClassName: 'dial-small-text' } },
+    });
+    expect(hasClass(screen.getByText('Team A'), 'dial-small-text')).toBe(true);
+    expect(hasClass(screen.getByText('Team A'), 'dial-tiny-text')).toBe(false);
+  });
+
+  it('exposes the caption colour as its own custom property and reads it in a module class', () => {
+    renderProfile({
+      caption: 'Team A',
+      styles: { colors: { captionText: 'rebeccapurple' } },
+    });
+
+    /* eslint-disable testing-library/no-node-access -- the wrapper carries the custom properties */
+    const wrapper = screen.getByRole('button', {
+      name: /^Alex Doe/,
+    }).parentElement;
+    /* eslint-enable testing-library/no-node-access */
+    expect(wrapper?.style.getPropertyValue('--np-caption-text')).toBe(
+      'rebeccapurple',
+    );
+    expect(screen.getByText('Team A').className).toMatch(/captionText/);
+  });
+
+  it('lays out with logical properties and leaves the chevron unmirrored', () => {
+    renderProfile({ caption: 'Team A' });
+
+    const trigger = screen.getByRole('button', { name: /^Alex Doe/ });
+    /* eslint-disable testing-library/no-node-access -- aria-hidden icon and the column's classes */
+    const column = screen.getByText('Alex Doe').parentElement;
+    expect(column?.classList.contains('text-start')).toBe(true);
+    expect(column?.className).not.toMatch(/\b(ml|mr|pl|pr|text-left)\b/);
+    expect(
+      trigger.querySelector('.tabler-icon-chevron-down')?.getAttribute('class'),
+    ).not.toContain('scale-x');
+    /* eslint-enable testing-library/no-node-access */
   });
 });
 

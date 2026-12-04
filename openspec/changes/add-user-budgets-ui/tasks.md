@@ -242,9 +242,9 @@ imports stay extensionless.
 
 ## 7. User menu caption
 
-- [ ] 7.1 Add the caption to `libs/navigation-panel/src/models/user-menu-props.ts`: `caption?: string` on
+- [x] 7.1 Add the caption to `libs/navigation-panel/src/models/user-menu-props.ts`: `caption?: string` on
   `UserMenuProps`, `captionText` on `UserMenuColors`, and `captionClassName` on `UserMenuTypography` (default
-  `dial-small-text`).
+  `dial-tiny-text`).
   - Render it in the `Profile` trigger with `EllipsisTooltip`, in the accessible-name order of the spec.
   - Update `libs/navigation-panel/README.md`.
 
@@ -252,7 +252,7 @@ imports stay extensionless.
   covers the caption, an empty caption, a long caption tooltip and the RTL order.
   `npm run test:file -- libs/navigation-panel/src/components/UserMenu/tests/UserMenu.spec.tsx` covers Compact
   ignoring the caption.
-- [ ] 7.2 Pass the picked package's title, through `getPackageTitle`, from
+- [x] 7.2 Pass the picked package's title, through `getPackageTitle`, from
   `apps/chat/src/components/Navigation/SidebarNavigation.tsx`.
 
   **Verification:** `npm run test:file -- apps/chat/src/components/Navigation/tests/SidebarNavigation.spec.tsx`

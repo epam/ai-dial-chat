@@ -214,7 +214,7 @@ The view (`UsageLimitBannerView`) is unchanged.
 ### 8. The user menu gets a caption
 
 `UserMenu` gains `caption?: string`, rendered only by the `Profile` trigger, with `EllipsisTooltip`. It also gains
-`UserMenuColors.captionText` and `UserMenuTypography.captionClassName` (default `dial-small-text`).
+`UserMenuColors.captionText` and `UserMenuTypography.captionClassName` (default `dial-tiny-text`, one step below the name, as in the mockup).
 `SidebarNavigation` passes the picked package's title from the context. The title rule (non-blank `displayName`,
 else `budget`) lives in one exported helper, `getPackageTitle` in `libs/chat-hooks/src/budgets/`, and the card
 mapper and the sidebar both use it.

@@ -34,6 +34,7 @@ export const UserMenu: FC<UserMenuProps> = memo(
     onLogout,
     onSettings,
     triggerVariant = UserMenuTriggerVariant.Avatar,
+    caption,
     isTooltipHidden,
     isIdentityHidden = false,
     styles: menuStyles,
@@ -54,6 +55,7 @@ export const UserMenu: FC<UserMenuProps> = memo(
           '--np-trigger-hover-bg': colors?.triggerHoverBackground,
           '--np-trigger-open-bg': colors?.triggerOpenBackground,
           '--np-focus-outline': colors?.focusOutline,
+          '--np-caption-text': colors?.captionText,
           '--np-font-family': typography?.fontFamily,
         }),
       [colors, typography?.fontFamily],
@@ -207,17 +209,27 @@ export const UserMenu: FC<UserMenuProps> = memo(
             />
           }
           label={
-            <>
+            <span className="flex min-w-0 flex-col items-start text-start">
               <EllipsisTooltip
                 text={profile.displayName}
                 className={mergeClasses(
                   styles.identityText,
                   labelClassName,
-                  'min-w-0 truncate',
+                  'max-w-full min-w-0 truncate',
                 )}
               />
+              {caption && (
+                <EllipsisTooltip
+                  text={caption}
+                  className={mergeClasses(
+                    styles.captionText,
+                    typography?.captionClassName ?? 'dial-tiny-text',
+                    'max-w-full min-w-0 truncate',
+                  )}
+                />
+              )}
               <span className="sr-only">{labels.trigger}</span>
-            </>
+            </span>
           }
           iconAfter={
             <Chevron
@@ -228,7 +240,7 @@ export const UserMenu: FC<UserMenuProps> = memo(
           }
           textClassName="min-w-0"
           className={mergeClasses(
-            'h-10! min-h-0! max-w-full min-w-0! gap-2 rounded-full! border-0! p-2!',
+            'min-h-10! max-w-full min-w-0! gap-2 rounded-full! border-0! px-2! py-1!',
             styles.trigger,
             isOpen && styles.triggerOpen,
           )}
