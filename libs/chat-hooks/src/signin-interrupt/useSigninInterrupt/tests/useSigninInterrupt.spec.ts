@@ -302,6 +302,28 @@ describe('useSigninInterrupt', () => {
     });
   });
 
+  it('lists resolved requests until nothing is pending', async () => {
+    const options = makeOptions({
+      pendingEvents: [toolsetEvent('evt-1'), externalServiceEvent('evt-2')],
+    });
+    const { result, rerender } = renderSigninInterrupt(options);
+
+    await act(() => result.current.decline('evt-1'));
+    rerender({ ...options, pendingEvents: [externalServiceEvent('evt-2')] });
+
+    expect(result.current.resolvedRows).toEqual([
+      {
+        id: '1',
+        kind: SigninInterruptAnnouncementKind.Declined,
+        name: 'My Toolset',
+      },
+    ]);
+
+    rerender({ ...options, pendingEvents: [] });
+
+    await waitFor(() => expect(result.current.resolvedRows).toEqual([]));
+  });
+
   it('keeps a declined event pending with an error when reporting fails', async () => {
     const options = makeOptions({
       pendingEvents: [toolsetEvent('evt-1')],

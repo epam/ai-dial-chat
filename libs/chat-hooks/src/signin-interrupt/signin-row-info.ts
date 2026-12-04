@@ -23,6 +23,42 @@ import {
 import { resolveLocalizedText } from '../shared/locale';
 import type { SigninRowInfo } from './models';
 
+/** Brand names for identity-provider domains whose name the domain does not spell. */
+const OAUTH_PROVIDER_NAMES: Record<string, string> = {
+  'microsoftonline.com': 'Microsoft',
+  'microsoft.com': 'Microsoft',
+  'live.com': 'Microsoft',
+  'github.com': 'GitHub',
+  'auth0.com': 'Auth0',
+};
+
+/**
+ * Returns a display name for the identity provider behind an OAuth
+ * authorization endpoint: a known brand, else the capitalized domain name
+ * (`mcp.notion.com` gives `Notion`), or the bare host for a single-label
+ * host or an IP address; `undefined` when the URL is missing or invalid.
+ */
+export const resolveOAuthProviderName = (
+  authorizationEndpoint: string | undefined,
+): string | undefined => {
+  if (!authorizationEndpoint) return undefined;
+  let hostname: string;
+  try {
+    hostname = new URL(authorizationEndpoint).hostname;
+  } catch {
+    return undefined;
+  }
+  const labels = hostname.split('.').filter(Boolean);
+  if (labels.length < 2 || /^\d+$/.test(labels[labels.length - 1])) {
+    return hostname || undefined;
+  }
+  const domain = labels.slice(-2).join('.');
+  const known = OAUTH_PROVIDER_NAMES[domain];
+  if (known) return known;
+  const name = labels[labels.length - 2];
+  return name.charAt(0).toUpperCase() + name.slice(1);
+};
+
 /** Returns the key of a pending event's underlying resource: the toolset id, or the external-service scope id. */
 export const getSigninEventResourceKey = (event: PendingSigninEvent): string =>
   event.kind === PendingSigninEventKind.Toolset
@@ -40,6 +76,10 @@ export const resolveToolsetSigninRowInfo = (
     resolveLocalizedText(toolset?.displayName, activeLocale, primaryLocale) ||
     getToolsetFallbackName(toolsetId),
   displayVersion: toolset?.displayVersion,
+  iconUrl: toolset?.iconUrl,
+  oauthProviderName: resolveOAuthProviderName(
+    toolset?.authSettings?.authorizationEndpoint,
+  ),
   authenticationType: toolset?.authSettings?.authenticationType as
     ExternalServiceAuthType | undefined,
   credentialsLevel: resolveToolsetCredentialsLevel(toolsetId),
@@ -53,6 +93,7 @@ export const resolveExternalServiceSigninRowInfo = (
 ): SigninRowInfo => ({
   displayName:
     service?.displayName || getExternalServiceFallbackName(serviceName),
+  oauthProviderName: resolveOAuthProviderName(service?.authorizationEndpoint),
   authenticationType: service?.authenticationType as
     ExternalServiceAuthType | undefined,
   /*

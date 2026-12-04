@@ -1,27 +1,54 @@
 import { buildCssVars, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
-  Badge,
   Button,
   ButtonAppearance,
+  type ButtonProps,
   ButtonVariant,
   Checkbox,
+  DIAL_ICON_SIZE,
   ElementSize,
   LiveRegion,
   LiveRegionElement,
   Popup,
   PopupSize,
   PrimaryButton,
+  Spinner,
 } from '@epam/ai-dial-ui-kit';
-import { type FC, useEffect, useRef } from 'react';
-import type { SigninInterruptDialogProps } from '../../models/signin-interrupt-dialog';
+import { IconLock } from '@tabler/icons-react';
+import { type FC, useEffect, useRef, useState } from 'react';
+import type {
+  SigninInterruptDialogProps,
+  SigninInterruptDialogRow,
+} from '../../models/signin-interrupt-dialog';
+import {
+  getSigninPrimaryLabel,
+  getSigninRowBadge,
+  getSigninRowDescription,
+  getSigninRowTitle,
+  isOAuthSigninRow,
+  isSigninPrimaryDisabled,
+  isSigninWaitingForWindow,
+  resolveSigninInterruptLabels,
+} from '../../utils/signin-interrupt';
 import styles from './SigninInterruptDialog.module.scss';
 import { SigninInterruptRow } from './SigninInterruptRow/SigninInterruptRow';
+import { SigninRequestBody } from './SigninRequestBody/SigninRequestBody';
+import { SigninResolvedRow } from './SigninResolvedRow/SigninResolvedRow';
+import { SigninResourceCard } from './SigninResourceCard/SigninResourceCard';
 
 const FOCUSABLE_ENABLED_BUTTON = 'button:not([disabled])';
+const NO_RESOLVED_ROWS: NonNullable<
+  SigninInterruptDialogProps['resolvedRows']
+> = [];
 
-/** Non-dismissible dialog listing pending sign-in requests as compact rows with per-row Cancel / Log in actions. */
+/**
+ * Non-dismissible dialog for pending sign-in requests. One request gets an
+ * auth-specific layout with footer actions; several are listed as cards with
+ * their own actions, next to the requests already resolved.
+ */
 export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   rows,
+  resolvedRows = NO_RESOLVED_ROWS,
   statusMessage = '',
   isOfflineUsageConsentShown = false,
   offlineUsageConsent,
@@ -37,7 +64,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   onContinueRun,
   onStopRun,
   apiKeyFocusRequest,
-  labels,
+  labels: labelsProp,
   colors,
   descriptionClassName = 'dial-small-text',
   nameClassName = 'dial-body-semi-text',
@@ -48,6 +75,10 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   const rowsRef = useRef<HTMLDivElement>(null);
   const apiKeyInputsRef = useRef(new Map<string, HTMLInputElement>());
   const wasRunActiveRef = useRef(false);
+  /* Rows whose last action was a login, so a running OAuth login shows the waiting panel and a decline does not. */
+  const [loginStartedIds, setLoginStartedIds] = useState<
+    Record<string, boolean>
+  >({});
 
   const isRunActive = run != null;
   const isRunPaused = run?.isPaused === true;
@@ -78,115 +109,234 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
 
   if (rows.length === 0) return null;
 
-  const title = labels?.title ?? 'Sign-in required';
-  const logInTo =
-    labels?.logInTo ?? ((name: string): string => `Log in to ${name}`);
-  const queueProgress =
-    labels?.queueProgress ??
-    ((name: string, position: number, total: number): string =>
-      `Signing in to ${name} (${position} of ${total})`);
-  const continueWith =
-    labels?.continueWith ?? ((name: string): string => `Continue with ${name}`);
-  const rowLabels = {
-    cancel: labels?.cancel ?? 'Cancel',
-    logIn: labels?.logIn ?? 'Log in',
-    retry: labels?.retry ?? 'Retry',
-    apiKeyLabel: labels?.apiKeyLabel ?? 'API key',
-    apiKeyPlaceholder: labels?.apiKeyPlaceholder ?? 'Enter API key',
-    dialNativeHint:
-      labels?.dialNativeHint ??
-      "Connect your account for offline access. An administrator must separately approve this application's access.",
-    noCredentialsRequired:
-      labels?.noCredentialsRequired ?? 'No credentials required',
-    retryReport: labels?.retryReport ?? 'Retry confirmation',
-  };
+  const labels = resolveSigninInterruptLabels(labelsProp);
+  const canRetryReport = onRetryReport != null;
+  const isSingle = rows.length === 1 && resolvedRows.length === 0 && !run;
+  const total = rows.length + resolvedRows.length;
   const progressText = run
-    ? queueProgress(run.name, run.position, run.total)
+    ? labels.queueProgress(run.name, run.position, run.total)
     : '';
 
-  /*
-   * Cancel acts on its row. With several rows the footer also offers
-   * Decline all and, while idle, a login action. An active run has its own
-   * Stop and Continue controls above the rows.
-   */
-  const hasFooter = rows.length > 1;
-  const isLogInAllOffered =
-    hasFooter && onLogInAll != null && canLogInAll && !isRunActive;
-  const nextRow =
-    hasFooter && !isLogInAllOffered && !isRunActive
-      ? rows.find(
-          (row) =>
-            !row.requiresNoCredentials &&
-            !row.isProcessing &&
-            !row.isLoginDisabled &&
-            !row.isReportRetry &&
-            row.canSubmitLogin,
-        )
-      : undefined;
+  const handleLogin = (rowId: string) => {
+    setLoginStartedIds((previous) => ({ ...previous, [rowId]: true }));
+    onLogin(rowId);
+  };
+  const handleDecline = (rowId: string) => {
+    setLoginStartedIds((previous) => ({ ...previous, [rowId]: false }));
+    onDecline(rowId);
+  };
+  const setApiKeyInput =
+    (rowId: string) => (element: HTMLInputElement | null) => {
+      if (element) apiKeyInputsRef.current.set(rowId, element);
+      else apiKeyInputsRef.current.delete(rowId);
+    };
+  const isWaiting = (row: SigninInterruptDialogRow): boolean =>
+    isSigninWaitingForWindow(row, loginStartedIds[row.id] === true);
 
-  let mainButtons: Parameters<typeof Popup>[0]['mainButtons'];
-  if (isLogInAllOffered) {
-    mainButtons = [
-      {
-        label: labels?.logInAll ?? 'Log in all',
-        variant: ButtonVariant.Primary,
-        onClick: onLogInAll,
-      },
-    ];
-  } else if (nextRow) {
-    mainButtons = [
-      {
-        label: logInTo(nextRow.displayName),
-        variant: ButtonVariant.Primary,
-        onClick: () => onLogin(nextRow.id),
-      },
-    ];
+  const cssVars = buildCssVars({
+    '--cat-signin-description-text': colors?.descriptionText,
+    '--cat-signin-row-hover-background': colors?.rowHoverBackground,
+    '--cat-signin-name-text': colors?.nameText,
+    '--cat-signin-error-text': colors?.errorText,
+    '--cat-signin-hint-text': colors?.hintText,
+  });
+
+  const liveRegion = (
+    <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+      {isRunActive ? progressText : statusMessage}
+    </LiveRegion>
+  );
+  const offlineConsent = isOfflineUsageConsentShown && (
+    <Checkbox
+      isSelected={offlineUsageConsent}
+      /* A run keeps the consent it started with. */
+      disabled={isRunActive}
+      onChange={onOfflineUsageConsentChange}
+      labelProps={{ label: labels.offlineUsageConsent }}
+      caption={labels.offlineUsageConsentHint}
+    />
+  );
+
+  if (isSingle) {
+    const row = rows[0];
+    const description = getSigninRowDescription(row, labels);
+    const isPrimaryDisabled = isSigninPrimaryDisabled(row, canRetryReport);
+    const primaryLabel = getSigninPrimaryLabel(
+      row,
+      labels,
+      false,
+      canRetryReport,
+    );
+    const handlePrimary = () => {
+      if (row.isReportRetry && onRetryReport) onRetryReport(row.id);
+      else handleLogin(row.id);
+    };
+    const title = getSigninRowTitle(row, labels);
+    const mainButtons: ButtonProps[] = row.requiresNoCredentials
+      ? []
+      : [
+          {
+            label: labels.skip,
+            variant: ButtonVariant.Primary,
+            appearance: ButtonAppearance.Ghost,
+            disabled: row.isProcessing,
+            onClick: () => handleDecline(row.id),
+          },
+          {
+            label: row.isProcessing ? undefined : primaryLabel,
+            'aria-label': row.isProcessing ? labels.processing : undefined,
+            iconBefore: row.isProcessing ? (
+              <Spinner size={16} ariaLabel={labels.processing} />
+            ) : undefined,
+            variant: ButtonVariant.Primary,
+            disabled: isPrimaryDisabled,
+            onClick: handlePrimary,
+          },
+        ];
+
+    return (
+      <Popup
+        open
+        hideClose
+        closeOnOutsideClick={false}
+        size={PopupSize.Sm}
+        ariaLabel={title}
+        header={title}
+        mainButtons={mainButtons}
+      >
+        {/* The popup is portalled, so the color vars are set inside it. */}
+        <div
+          ref={rowsRef}
+          role="group"
+          aria-label={row.displayName}
+          aria-busy={row.isProcessing}
+          className="flex flex-col gap-4 px-6"
+          style={cssVars}
+        >
+          {description && (
+            <p
+              className={mergeClasses(descriptionClassName, styles.description)}
+            >
+              {description}
+            </p>
+          )}
+          {liveRegion}
+          <SigninResourceCard
+            row={row}
+            badge={getSigninRowBadge(row, labels)}
+            nameClassName={nameClassName}
+            hintClassName={hintClassName}
+          />
+          {row.requiresNoCredentials ? (
+            <p className={mergeClasses(hintClassName, styles.hint)}>
+              {labels.noCredentialsRequired}
+            </p>
+          ) : (
+            <>
+              <SigninRequestBody
+                row={row}
+                labels={labels}
+                isCompact={false}
+                isWaiting={isWaiting(row)}
+                canSubmit={!isPrimaryDisabled}
+                onSubmit={handlePrimary}
+                onApiKeyChange={onApiKeyChange}
+                apiKeyInputRef={setApiKeyInput(row.id)}
+                errorClassName={errorClassName}
+                hintClassName={hintClassName}
+              />
+              <p
+                className={mergeClasses(
+                  'flex items-start gap-2',
+                  'dial-tiny-text',
+                  styles.hint,
+                )}
+              >
+                <IconLock
+                  className="shrink-0"
+                  size={DIAL_ICON_SIZE.SM}
+                  aria-hidden
+                />
+                <span>
+                  {isOAuthSigninRow(row)
+                    ? labels.oauthPrivacy
+                    : labels.apiKeyPrivacy}
+                </span>
+              </p>
+            </>
+          )}
+          {offlineConsent}
+        </div>
+      </Popup>
+    );
   }
+
+  const title = labels.multipleTitle(total);
+  const isLogInAllOffered = onLogInAll != null && canLogInAll && !isRunActive;
+  const additionalButtons: ButtonProps[] | undefined =
+    rows.length > 1
+      ? [
+          {
+            label: labels.skipRest,
+            variant: ButtonVariant.Primary,
+            appearance: ButtonAppearance.Ghost,
+            onClick: onDeclineAll,
+          },
+        ]
+      : undefined;
+  const mainButtons: ButtonProps[] | undefined = isLogInAllOffered
+    ? [
+        {
+          label: labels.logInAll,
+          variant: ButtonVariant.Primary,
+          onClick: onLogInAll,
+        },
+      ]
+    : undefined;
 
   return (
     <Popup
       open
       hideClose
       closeOnOutsideClick={false}
-      size={PopupSize.Md}
+      size={PopupSize.Sm}
       ariaLabel={title}
-      header={
-        <span className="flex items-center gap-2">
-          {title}
-          {hasFooter && <Badge label={String(rows.length)} />}
-        </span>
-      }
+      header={title}
       additionalButtonsOnLeft
-      additionalButtons={
-        hasFooter
-          ? [
-              {
-                label: labels?.declineAll ?? 'Decline all',
-                onClick: onDeclineAll,
-              },
-            ]
-          : undefined
-      }
+      additionalButtons={additionalButtons}
       mainButtons={mainButtons}
     >
       {/* The popup is portalled, so the color vars are set inside it. */}
-      <div
-        className="flex flex-col gap-3 px-6 py-4"
-        style={buildCssVars({
-          '--cat-signin-description-text': colors?.descriptionText,
-          '--cat-signin-row-hover-background': colors?.rowHoverBackground,
-          '--cat-signin-name-text': colors?.nameText,
-          '--cat-signin-error-text': colors?.errorText,
-          '--cat-signin-hint-text': colors?.hintText,
-        })}
-      >
-        <p className={mergeClasses(descriptionClassName, styles.description)}>
-          {labels?.description ??
-            'One or more tools or services need you to sign in before the conversation can continue.'}
-        </p>
-        <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-          {isRunActive ? progressText : statusMessage}
-        </LiveRegion>
+      <div className="flex flex-col gap-4 px-6" style={cssVars}>
+        <div className="flex flex-col gap-2">
+          <p className={mergeClasses(descriptionClassName, styles.description)}>
+            {labels.multipleDescription}
+          </p>
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden
+              className={mergeClasses(
+                'h-1 flex-1 overflow-hidden rounded-full',
+                styles.progressTrack,
+              )}
+            >
+              <span
+                className={mergeClasses('block h-full', styles.progressBar)}
+                style={{ width: `${(resolvedRows.length / total) * 100}%` }}
+              />
+            </span>
+            <span
+              className={mergeClasses(
+                'shrink-0',
+                'dial-tiny-text',
+                styles.hint,
+              )}
+            >
+              {labels.progress(resolvedRows.length, total)}
+            </span>
+          </div>
+        </div>
+        {liveRegion}
         {run && (
           <div ref={runPanelRef} className="flex flex-wrap items-center gap-2">
             {/* Announced through the live region above, so read once. */}
@@ -203,7 +353,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
             {run.isPaused && onContinueRun && (
               <PrimaryButton
                 size={ElementSize.Small}
-                label={continueWith(run.name)}
+                label={labels.continueWith(run.name)}
                 onClick={onContinueRun}
               />
             )}
@@ -212,48 +362,40 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
                 variant={ButtonVariant.Neutral}
                 appearance={ButtonAppearance.Outlined}
                 size={ElementSize.Small}
-                label={labels?.stopQueue ?? 'Stop'}
+                label={labels.stopQueue}
                 onClick={onStopRun}
               />
             )}
           </div>
         )}
-        {/* Negative margin lines row text up with the description while the hover tint keeps its own padding. */}
-        <div ref={rowsRef} className="-mx-3 flex flex-col gap-0.5">
+        <div ref={rowsRef} className="flex flex-col gap-2">
+          {resolvedRows.map((resolved) => (
+            <SigninResolvedRow
+              key={resolved.id}
+              row={resolved}
+              labels={labels}
+              nameClassName={nameClassName}
+              hintClassName={hintClassName}
+            />
+          ))}
           {rows.map((row) => (
             <SigninInterruptRow
               key={row.id}
               row={row}
-              labels={rowLabels}
+              labels={labels}
+              isWaiting={isWaiting(row)}
               nameClassName={nameClassName}
               errorClassName={errorClassName}
               hintClassName={hintClassName}
               onApiKeyChange={onApiKeyChange}
-              onLogin={onLogin}
-              onDecline={onDecline}
+              onLogin={handleLogin}
+              onDecline={handleDecline}
               onRetryReport={onRetryReport}
-              apiKeyInputRef={(element: HTMLInputElement | null) => {
-                if (element) apiKeyInputsRef.current.set(row.id, element);
-                else apiKeyInputsRef.current.delete(row.id);
-              }}
+              apiKeyInputRef={setApiKeyInput(row.id)}
             />
           ))}
         </div>
-        {isOfflineUsageConsentShown && (
-          <Checkbox
-            isSelected={offlineUsageConsent}
-            /* A run keeps the consent it started with. */
-            disabled={isRunActive}
-            onChange={onOfflineUsageConsentChange}
-            labelProps={{
-              label: labels?.offlineUsageConsent ?? 'Allow offline use',
-            }}
-            caption={
-              labels?.offlineUsageConsentHint ??
-              'Required for scheduled and background runs.'
-            }
-          />
-        )}
+        {offlineConsent}
       </div>
     </Popup>
   );
