@@ -775,3 +775,223 @@ describe('SkillEditor — asideData', () => {
     expect(screen.queryByText('quality check')).toBeNull();
   });
 });
+
+const editorElement = (props?: Partial<SkillEditorProps>) => (
+  <SkillEditor
+    title="Test Skill"
+    onBack={vi.fn()}
+    files={[]}
+    fileActions={fileActions}
+    onSubmit={vi.fn()}
+    onCancel={vi.fn()}
+    {...props}
+  />
+);
+
+const notesFile = {
+  path: 'notes.md',
+  name: 'notes.md',
+  kind: SkillFileNodeKind.File,
+};
+const guideFile = {
+  path: 'guide.md',
+  name: 'guide.md',
+  kind: SkillFileNodeKind.File,
+};
+const extraFile = {
+  path: 'extra.md',
+  name: 'extra.md',
+  kind: SkillFileNodeKind.File,
+};
+
+describe('SkillEditor — seeding and dirty state', () => {
+  it('keeps a local edit across a rerender with the same initialValues and reseeds on a new object with equal content', async () => {
+    const user = userEvent.setup({ delay: null });
+    const initialValues = { name: 'seeded-name' };
+    const { rerender } = render(editorElement({ initialValues }));
+
+    await user.type(screen.getByRole('textbox', { name: /Name/ }), '-edited');
+    rerender(editorElement({ initialValues }));
+
+    expect(screen.getByDisplayValue('seeded-name-edited')).toBeTruthy();
+
+    rerender(editorElement({ initialValues: { name: 'seeded-name' } }));
+
+    expect(screen.getByDisplayValue('seeded-name')).toBeTruthy();
+    expect(screen.queryByDisplayValue('seeded-name-edited')).toBeNull();
+  });
+
+  it('reports a clean editor once, and never dirty, when a dirty editor is reseeded with new values and files', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onDirtyChange = vi.fn();
+    const { rerender } = render(
+      editorElement({ onDirtyChange, initialValues: { name: 'first' } }),
+    );
+
+    await user.type(screen.getByRole('textbox', { name: /Name/ }), '-x');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    onDirtyChange.mockClear();
+    rerender(
+      editorElement({
+        onDirtyChange,
+        initialValues: { name: 'second' },
+        files: [notesFile],
+      }),
+    );
+
+    expect(onDirtyChange).toHaveBeenCalledOnce();
+    expect(onDirtyChange).toHaveBeenCalledWith(false);
+  });
+
+  it('derives dirty state from the file set regardless of order and reports each transition once', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onDirtyChange = vi.fn();
+    const initialValues = { name: 'seeded-name' };
+    const { rerender } = render(
+      editorElement({
+        onDirtyChange,
+        initialValues,
+        files: [guideFile, notesFile],
+      }),
+    );
+
+    rerender(
+      editorElement({
+        onDirtyChange,
+        initialValues,
+        files: [notesFile, guideFile],
+      }),
+    );
+    expect(onDirtyChange).not.toHaveBeenCalled();
+
+    rerender(
+      editorElement({
+        onDirtyChange,
+        initialValues,
+        files: [guideFile, notesFile, extraFile],
+      }),
+    );
+    expect(onDirtyChange).toHaveBeenCalledOnce();
+    expect(onDirtyChange).toHaveBeenCalledWith(true);
+
+    onDirtyChange.mockClear();
+    rerender(
+      editorElement({
+        onDirtyChange,
+        initialValues,
+        files: [extraFile, notesFile, guideFile],
+      }),
+    );
+    expect(onDirtyChange).not.toHaveBeenCalled();
+
+    rerender(
+      editorElement({
+        onDirtyChange,
+        initialValues,
+        files: [notesFile, guideFile],
+      }),
+    );
+    expect(onDirtyChange).toHaveBeenCalledOnce();
+    expect(onDirtyChange).toHaveBeenCalledWith(false);
+
+    onDirtyChange.mockClear();
+    await user.type(screen.getByRole('textbox', { name: /Name/ }), 'abc');
+
+    expect(onDirtyChange).toHaveBeenCalledOnce();
+    expect(onDirtyChange).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps working across loading, loaded, load error and loaded again', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onValuesChange = vi.fn();
+    const initialValues = { name: 'seeded-name' };
+    const { rerender } = render(
+      editorElement({ initialValues, onValuesChange, isLoading: true }),
+    );
+    expect(screen.queryByRole('textbox', { name: /Name/ })).toBeNull();
+
+    rerender(editorElement({ initialValues, onValuesChange }));
+    expect(screen.getByDisplayValue('seeded-name')).toBeTruthy();
+
+    rerender(
+      editorElement({ initialValues, onValuesChange, hasLoadError: true }),
+    );
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: /Name/ })).toBeNull();
+
+    rerender(editorElement({ initialValues, onValuesChange }));
+    expect(screen.getByDisplayValue('seeded-name')).toBeTruthy();
+
+    await user.type(screen.getByRole('textbox', { name: /Name/ }), 'x');
+
+    expect(onValuesChange).toHaveBeenLastCalledWith({
+      name: 'seeded-namex',
+      description: '',
+      instructions: '',
+    });
+  });
+});
+
+const ROOT_COLOR_VARS: Record<string, string> = {
+  title: '--se-title-color',
+  helperText: '--se-helper-text-color',
+  refineActionText: '--se-refine-action-text',
+  refineErrorText: '--se-refine-error-text',
+  filesCardBackground: '--se-files-card-bg',
+  filesCardBorder: '--se-files-card-border',
+  folderRowBorder: '--se-folder-row-border',
+  folderRowHoverBackground: '--se-folder-row-hover-bg',
+  dropOverlayIcon: '--se-drop-overlay-icon',
+};
+
+/* The root surface has no role, so it is found from the Name field, as in the public class name cases. */
+const rootStyle = (): CSSStyleDeclaration => {
+  const root = closestWithClass(
+    screen.getByRole('textbox', { name: /Name/ }),
+    SKILL_EDITOR_CLASS.root,
+  ) as HTMLElement;
+  return root.style;
+};
+
+describe('SkillEditor — styles', () => {
+  it('maps every root color to its CSS variable and gives the Files heading its typography', () => {
+    const colors: Record<string, string> = Object.fromEntries(
+      Object.keys(ROOT_COLOR_VARS).map((field, index) => [
+        field,
+        `#00000${index}`,
+      ]),
+    );
+    const { unmount: unmountThemed } = renderEditor({ styles: { colors } });
+
+    const themedStyle = rootStyle();
+    Object.entries(ROOT_COLOR_VARS).forEach(([field, cssVar]) => {
+      expect(themedStyle.getPropertyValue(cssVar)).toBe(colors[field]);
+    });
+    unmountThemed();
+
+    const { unmount: unmountDefault } = renderEditor();
+
+    const defaultStyle = rootStyle();
+    Object.values(ROOT_COLOR_VARS).forEach((cssVar) => {
+      expect(defaultStyle.getPropertyValue(cssVar)).toBe('');
+    });
+    const defaultHeadings = screen.getAllByText('Files');
+    expect(defaultHeadings).toHaveLength(2);
+    defaultHeadings.forEach((heading) => {
+      expect(heading.className).toContain('dial-body-semi-text');
+      expect(heading.className).toMatch(/(?:^|\s)_title_/);
+    });
+    unmountDefault();
+
+    renderEditor({ styles: { typography: { titleClassName: 'host-title' } } });
+
+    const hostHeadings = screen.getAllByText('Files');
+    expect(hostHeadings).toHaveLength(2);
+    hostHeadings.forEach((heading) => {
+      expect(heading.className).toContain('host-title');
+      expect(heading.className).toMatch(/(?:^|\s)_title_/);
+      expect(heading.className).not.toContain('dial-body-semi-text');
+    });
+  });
+});
