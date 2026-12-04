@@ -191,7 +191,7 @@ HTTP 400
 
 ## Tests
 
-**Controller tests** (`apps/chat-api/src/files/tests/files.controller.spec.ts`):
+**Controller tests** (`apps/chat-api/src/files/tests/files.controller.mutations.spec.ts`):
 - `POST /api/v1/files/delete` → 200 with results array (mock `FilesService.deleteFiles`)
 - `POST /api/v1/files/delete` → 400 when body is invalid (missing `items`)
 - `POST /api/v1/files/delete` → 401 when unauthenticated

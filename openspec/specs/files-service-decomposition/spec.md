@@ -3,9 +3,7 @@
 ## Purpose
 
 The ownership map for the split files-domain services, and the contracts that split must preserve.
-
 ## Requirements
-
 ### Requirement: Files domain service ownership map
 
 The backend SHALL implement the files feature's business logic in `apps/chat-api/src/files/` as eight single-concern injectable services, each (except `FilesArchiveUploadService`, which reaches DIAL Core only through `FilesUploadService`) constructor-injecting `DialClientService` (`apps/chat-api/src/dial/dial-client.service.ts`) and `ConfigService` directly — never extending a base class:
@@ -80,4 +78,23 @@ Splitting `FilesService` into sub-services SHALL NOT change any route path, HTTP
 - **WHEN** `apps/chat-api/src/files/**/*.service.ts` (excluding the controller) is searched for `express`/`Response`/`Request` imports
 - **THEN** no matches are found
 
+### Requirement: Files controller specs are organized per concern
 
+The cases of `FilesController` SHALL live in per-concern spec files in `apps/chat-api/src/files/tests/`:
+
+| File | Describe blocks |
+| --- | --- |
+| `files.controller.upload.spec.ts` | upload, uploadFileContent (DIAL Core stubbed), upload-archive |
+| `files.controller.download.spec.ts` | download, downloadArchive, html-preview-frame |
+| `files.controller.listing.spec.ts` | listFiles, getFileMetadata, listPublicFiles, listSharedFiles, listSharedByMe |
+| `files.controller.mutations.spec.ts` | createFolder, deleteFiles, renameFiles, copyFiles, moveFiles |
+| `files.controller.sharing.spec.ts` | revokeAccess, discardShared |
+
+Every describe SHALL keep its `FilesController — <operation>` name. Shared constants and the Nest application builders SHALL live in `files-controller.fixtures.ts`, and every function it exports SHALL declare its return type.
+
+Splitting SHALL NOT drop, rename or weaken a case.
+
+#### Scenario: Each file passes alone
+
+- **WHEN** any one of the five files runs on its own
+- **THEN** all of its cases pass

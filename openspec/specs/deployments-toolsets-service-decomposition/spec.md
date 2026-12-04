@@ -3,9 +3,7 @@
 ## Purpose
 
 Backend decomposition of the monolithic `DeploymentsService` (`apps/chat-api/src/deployments/deployments.service.ts`) and `ToolsetsService` (`apps/chat-api/src/toolsets/toolsets.service.ts`) into focused injectable services plus thin facades, mirroring the earlier `ConversationService` and `FilesService` splits, so listing, lookup, details, mutation, and auth concerns each live in their own testable service while the observable REST contract and cross-domain cache-invalidation behavior stay unchanged.
-
 ## Requirements
-
 ### Requirement: Deployments domain service ownership map
 The deployments domain SHALL be decomposed into three focused injectable services plus a facade, each owning a disjoint set of responsibilities.
 
@@ -65,3 +63,22 @@ The decomposition SHALL NOT change any observable REST contract: request/respons
 #### Scenario: In-flight request dedup preserved
 - **WHEN** two concurrent requests for the same deployment's details arrive before the first upstream call resolves
 - **THEN** `DeploymentsDetailsService` serves both from the single in-flight request, matching pre-split behavior
+
+### Requirement: Deployments details service specs are organized per concern
+
+The cases of `DeploymentsDetailsService` SHALL live in per-concern spec files in `apps/chat-api/src/deployments/details/tests/`:
+
+| File | Describe blocks |
+| --- | --- |
+| `deployments-details.limits-usage.spec.ts` | `getDeploymentConfiguration`, `getDeploymentLimits`, `getDeploymentUsage`, `getUserLimits`, `getUserUsage` |
+| `deployments-details.details.spec.ts` | `getDeploymentDetails`, `getDeploymentInterfaces` |
+| `deployments-details.invalidation.spec.ts` | `getDeploymentDetails invalidation races` |
+
+Each file SHALL wrap its blocks in `describe('DeploymentsDetailsService', …)`. The service factory and response helpers SHALL live in `deployments-details.fixtures.ts`, and every function it exports SHALL declare its return type.
+
+Splitting SHALL NOT drop, rename or weaken a case.
+
+#### Scenario: Each file passes alone
+
+- **WHEN** any one of the three files runs on its own
+- **THEN** all of its cases pass
