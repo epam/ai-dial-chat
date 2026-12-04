@@ -71,11 +71,12 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
     if (isReportRetry) onRetryReport(id);
     else onLogin(id);
   };
+  const isLoginBlocked =
+    isProcessing ||
+    row.isLoginDisabled === true ||
+    (!isReportRetry && !row.canSubmitLogin);
   const handleApiKeySubmit = () => {
-    if (isProcessing || row.isLoginDisabled === true || !row.canSubmitLogin) {
-      return;
-    }
-    handleLogin();
+    if (!isLoginBlocked) handleLogin();
   };
 
   return (
@@ -126,11 +127,7 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
                   <Spinner size={16} ariaLabel={loginLabel} />
                 ) : undefined
               }
-              disabled={
-                isProcessing ||
-                row.isLoginDisabled === true ||
-                (!isReportRetry && !row.canSubmitLogin)
-              }
+              disabled={isLoginBlocked}
               onClick={handleLogin}
             />
           </>
@@ -142,7 +139,6 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
           <Input
             id={`signin-interrupt-api-key-${id}`}
             type="password"
-            // Keeps the browser from autofilling a saved login into the dialog (Issue #10106).
             autoComplete="new-password"
             value={row.apiKey}
             placeholder={labels.apiKeyPlaceholder}

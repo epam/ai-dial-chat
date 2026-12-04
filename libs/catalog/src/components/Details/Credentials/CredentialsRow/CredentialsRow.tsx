@@ -231,7 +231,6 @@ export const CredentialsRow: FC<CredentialsRowProps> = ({
                         .join(' ') || undefined
                     }
                     type="password"
-                    // Browsers ignore `off` on password fields; `new-password` stops login autofill (Issue #10106).
                     autoComplete="new-password"
                     value={apiKey}
                     onChange={handleApiKeyChange}

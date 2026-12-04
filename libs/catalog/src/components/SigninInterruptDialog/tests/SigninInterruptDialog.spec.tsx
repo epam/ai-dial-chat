@@ -104,6 +104,58 @@ describe('SigninInterruptDialog', () => {
     expect(onApiKeyChange).toHaveBeenCalledWith('evt-1', 'k');
   });
 
+  it('logs in when Enter is pressed in the API key field of a submittable row', async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      rows: [makeRow({ requiresApiKey: true, apiKey: 'k' })],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').matches(':focus')).toBe(true),
+    );
+
+    await user.type(screen.getByLabelText('API key'), '{Enter}');
+
+    expect(onLogin).toHaveBeenCalledOnce();
+    expect(onLogin).toHaveBeenCalledWith('evt-1');
+  });
+
+  it('does not log in when Enter is pressed in the API key field of a row the host blocks', async () => {
+    const user = userEvent.setup();
+    renderDialog({
+      rows: [makeRow({ requiresApiKey: true, canSubmitLogin: false })],
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').matches(':focus')).toBe(true),
+    );
+
+    await user.type(screen.getByLabelText('API key'), '{Enter}');
+
+    expect(onLogin).not.toHaveBeenCalled();
+  });
+
+  it('retries the report instead of logging in when Enter is pressed on a report-retry row', async () => {
+    const user = userEvent.setup();
+    const onRetryReport = vi.fn();
+    renderDialog({
+      rows: [
+        makeRow({
+          requiresApiKey: true,
+          canSubmitLogin: false,
+          isReportRetry: true,
+        }),
+      ],
+      onRetryReport,
+    });
+    await waitFor(() =>
+      expect(screen.getByRole('dialog').matches(':focus')).toBe(true),
+    );
+
+    await user.type(screen.getByLabelText('API key'), '{Enter}');
+
+    expect(onRetryReport).toHaveBeenCalledWith('evt-1');
+    expect(onLogin).not.toHaveBeenCalled();
+  });
+
   it('calls onLogin and onDecline with the row id', async () => {
     const user = userEvent.setup();
     renderDialog();
