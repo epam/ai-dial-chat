@@ -538,7 +538,7 @@ describe('PublicationReaderService', () => {
      * first caller's folders, authors and credentials, or hide the owner's
      * history behind someone else's empty list.
      */
-    it("keys the cached history by the caller's bucket, so another bucket reads its own", async () => {
+    it("never returns one bucket's cached history to a caller in another bucket", async () => {
       const { service, dialClient, cacheManager } = makeService();
       const store = new Map<string, unknown>();
       cacheManager.get.mockImplementation(async (key: string) =>
@@ -547,33 +547,60 @@ describe('PublicationReaderService', () => {
       cacheManager.set.mockImplementation(async (key: string, value) => {
         store.set(key, value);
       });
-      vi.spyOn(dialClient.client, 'getPublications').mockResolvedValue(
-        okResponse([]),
-      );
       const entityId = 'toolsets/bucket-a/tool-abc123__1.2.0';
+      vi.spyOn(dialClient.client, 'getPublications')
+        .mockResolvedValueOnce(
+          okResponse([
+            {
+              status: 'APPROVED',
+              targetFolder: 'public/Organization/Data Science/',
+              createdAt: 1_700_000_000_000,
+              author: 'owner@example.com',
+              resources: [
+                {
+                  action: 'ADD',
+                  sourceUrl: entityId,
+                  publishCredentials: true,
+                },
+              ],
+            },
+          ]),
+        )
+        .mockResolvedValueOnce(okResponse([]));
 
-      await service.getPublishHistory(
+      const ownerHistory = await service.getPublishHistory(
         'token-a',
         'bucket-a',
         CatalogEntityType.Toolset,
         entityId,
       );
-      await service.getPublishHistory(
+      const otherHistory = await service.getPublishHistory(
         'token-b',
         'bucket-b',
         CatalogEntityType.Toolset,
         entityId,
       );
 
-      expect(dialClient.client.getPublications).toHaveBeenCalledTimes(2);
+      expect(ownerHistory).toHaveLength(1);
+      expect(ownerHistory[0]).toMatchObject({
+        publishedBy: 'owner@example.com',
+        publishCredentials: true,
+      });
+      expect(otherHistory).toEqual([]);
       expect(dialClient.client.getPublications).toHaveBeenLastCalledWith({
         headers: { Authorization: 'Bearer token-b' },
         body: { url: 'publications/bucket-b/' },
       });
-      expect([...store.keys()]).toEqual([
-        `publish-history:bucket-a:toolset:${entityId}`,
-        `publish-history:bucket-b:toolset:${entityId}`,
-      ]);
+      /* The owner still reads its own history from the cache afterwards. */
+      await expect(
+        service.getPublishHistory(
+          'token-a',
+          'bucket-a',
+          CatalogEntityType.Toolset,
+          entityId,
+        ),
+      ).resolves.toEqual(ownerHistory);
+      expect(dialClient.client.getPublications).toHaveBeenCalledTimes(2);
     });
   });
 
