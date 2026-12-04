@@ -64,6 +64,10 @@ export const sanitizeLogText = (
     : cleaned;
 };
 
+/* Reads at most ERROR_TEXT_READ_LIMIT characters, redacts secrets, then sanitizes. */
+const redactLogText = (value: string): string =>
+  sanitizeLogText(redactSecrets(value.slice(0, ERROR_TEXT_READ_LIMIT)));
+
 const readString = (record: Record<string, unknown>, key: string) => {
   const value = record[key];
   return typeof value === 'string' ? value : undefined;
@@ -74,11 +78,7 @@ const readErrorName = (record: Record<string, unknown>): string =>
 
 /* The error's `message`, JWT/`Bearer` values redacted, as one safe line. */
 const readErrorMessage = (record: Record<string, unknown>): string =>
-  sanitizeLogText(
-    redactSecrets(
-      (readString(record, 'message') ?? '').slice(0, ERROR_TEXT_READ_LIMIT),
-    ),
-  );
+  redactLogText(readString(record, 'message') ?? '');
 
 const readStatus = (record: Record<string, unknown>): number | undefined => {
   if (typeof record.status === 'number') return record.status;
@@ -192,3 +192,50 @@ export const readStackLogFields = (stack: string): ErrorLogFields => {
     stacktrace,
   };
 };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * A one-line, secret-free summary of an upstream error body — such as DIAL
+ * Core's `{ error: { message, type, code } }` — for a log message.
+ *
+ * A string body is redacted and sanitized like an error message. For an
+ * object only a string `message`, a string `type` and a string or numeric
+ * `code` are read, from its `error` envelope when it has one and otherwise
+ * from the object itself (a string `error` counts as the message), as
+ * `message=<text>, type=<t>, code=<c>`; no other
+ * field is touched. Pass the result inside the message string, never the body
+ * itself.
+ */
+export const describeUpstreamErrorBodyForLog = (body: unknown): string => {
+  if (body == null || body === '') return 'empty body';
+  if (typeof body === 'string') return redactLogText(body);
+  if (Array.isArray(body)) return 'array body';
+  if (!isRecord(body)) return `non-object body ${typeof body}`;
+
+  const source = isRecord(body.error) ? body.error : body;
+  /* A bare `{ error: '<text>' }` carries its message in `error` itself. */
+  const message = readString(source, 'message') ?? readString(body, 'error');
+  const parts: string[] = [];
+  if (message) parts.push(`message=${redactLogText(message)}`);
+  const type = readString(source, 'type');
+  if (type) parts.push(`type=${sanitizeLogText(type, 64)}`);
+  const { code } = source;
+  if (typeof code === 'string' && code) {
+    parts.push(`code=${sanitizeLogText(code, 64)}`);
+  } else if (typeof code === 'number') {
+    parts.push(`code=${code}`);
+  }
+  return parts.length > 0 ? parts.join(', ') : 'body without message or code';
+};
+
+/**
+ * {@link describeErrorForLog} for an `Error`, otherwise
+ * {@link describeUpstreamErrorBodyForLog}: for a value that is either a thrown
+ * error or the parsed error body an SDK call resolved with (`result.error`).
+ */
+export const describeUpstreamFailureForLog = (failure: unknown): string =>
+  failure instanceof Error
+    ? describeErrorForLog(failure)
+    : describeUpstreamErrorBodyForLog(failure);

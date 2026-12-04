@@ -137,13 +137,18 @@ describe('mapDialHttpStatus', () => {
     }
   });
 
-  it('logs the raw error body at warning level when provided', () => {
+  it('logs a summary of the error body at warning level when provided', () => {
     const logger = { warn: vi.fn() } as unknown as Logger;
     expect(() =>
-      mapDialHttpStatus(400, 'ctx', logger, { code: 'bad' }),
+      mapDialHttpStatus(400, 'ctx', logger, {
+        error: { message: 'Bad input', code: 'bad', token: 'secret-token' },
+      }),
     ).toThrow(BadRequestException);
     expect(logger.warn).toHaveBeenCalledWith(
-      'DIAL Core error body for ctx: {"code":"bad"}',
+      'DIAL Core error body for ctx: message=Bad input, code=bad',
+    );
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(
+      'secret-token',
     );
   });
 });
@@ -275,6 +280,38 @@ describe('handleDialSdkError', () => {
       BadGatewayException,
     );
     expect(() => handleDialSdkError(null, 'ctx')).toThrow(BadGatewayException);
+  });
+
+  it('logs an unreachable upstream as one string without the error object', () => {
+    const logger = { error: vi.fn() } as unknown as Logger;
+    const err = Object.assign(new TypeError('fetch failed'), {
+      headers: { authorization: 'Bearer secret-token' },
+    });
+
+    expect(() => handleDialSdkError(err, 'ctx', logger)).toThrow(
+      ServiceUnavailableException,
+    );
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      'DIAL Core is unreachable during ctx: TypeError: fetch failed',
+    );
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain(
+      'secret-token',
+    );
+  });
+
+  it('logs an unexpected SDK error body as one string without the body', () => {
+    const logger = { error: vi.fn() } as unknown as Logger;
+    const body = {
+      error: { message: 'weird', code: 'odd' },
+      request: { headers: { authorization: 'Bearer secret-token' } },
+    };
+
+    expect(() => handleDialSdkError(body, 'ctx', logger)).toThrow(
+      BadGatewayException,
+    );
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+      'Unexpected response from DIAL Core during ctx: message=weird, code=odd',
+    );
   });
 
   it('does not require a logger', () => {
