@@ -71,7 +71,12 @@ Chat needs its own Core API key, separate from `DIAL_API_KEY` and
 
 1. Create a Core project key with a dedicated role, one key per Chat
    deployment (for example `config-reader-chat-prod`).
-2. Store it in the Chat deployment secret as `MANAGED_CONFIG_API_KEY`.
+2. Give the key to whoever manages the Chat deployment's secrets, to add as
+   `MANAGED_CONFIG_API_KEY` next to Chat's other secrets such as
+   `DIAL_API_KEY`. Never put it into the deployment values (for example
+   `values.yaml`) or a merge request: values are not secret. Add it before
+   the values change `MANAGED_CONFIG_MODE` from `off`, because a pod with any
+   other mode and no key fails at startup.
 3. Confirm the key's role: `GET {DIAL_CORE_URL}/v1/user/info` with the header
    `Api-Key: <key>` returns it in `roles`.
 4. Put exactly that role into the instance's `readerRoles` and `user_roles`.
@@ -155,6 +160,43 @@ env:
   # 'welcomeScreen.description,fileManager.availableTabs,usageLimits.warningThresholdPercent,usageLimits.spendingLimitsMode,features.usageLimitsControl'
 # secret: MANAGED_CONFIG_API_KEY
 ```
+
+Before you merge the values, check every line:
+
+- [ ] `MANAGED_CONFIG_API_KEY` is in this deployment's secrets
+      ([section 2](#2-get-a-reader-api-key)), not in the values.
+- [ ] The instance exists, and the key's role is in both `readerRoles` and
+      `user_roles` ([section 1](#1-create-the-instance-in-dial-admin)).
+- [ ] The schema version this Chat image reads is uploaded, and a revision is
+      published against it ([section 3](#3-upload-the-schema-and-publish)).
+      The image reads the versions in `supported` of `index.json` at its tag.
+- [ ] Every key in `MANAGED_CONFIG_ACTIVE_KEYS` has its environment variable
+      removed from the values (table below). A variable that stays, even
+      `UI_EVENT: "none"`, keeps the environment value, and the published one
+      is ignored.
+- [ ] The four `ui.celebrationDelivery.*` keys are all listed or none is.
+- [ ] `features.usageLimitsControl` is listed only as described in
+      [managed-config-schema.md](managed-config-schema.md#rollout).
+
+| Managed key                             | Environment variable to remove           |
+| --------------------------------------- | ---------------------------------------- |
+| `onboarding.hints`                      | `ONBOARDING_HINTS`                       |
+| `announcement.title`                    | `ANNOUNCEMENT_TITLE`                     |
+| `announcement.description`              | `ANNOUNCEMENT_DESCRIPTION`               |
+| `announcement.items`                    | `ANNOUNCEMENTS`                          |
+| `ui.activeEventId`                      | `UI_EVENT`                               |
+| `ui.celebrationsEnabledByDefault`       | `UI_EVENT_ENABLED_BY_DEFAULT`            |
+| `ui.celebrationDelivery.mode`           | `UI_EVENT_DELIVERY_MODE`                 |
+| `ui.celebrationDelivery.revision`       | `UI_EVENT_DELIVERY_REVISION`             |
+| `ui.celebrationDelivery.externalScenes` | `UI_EVENT_EXTERNAL_SCENES`               |
+| `ui.celebrationDelivery.externalEvents` | `UI_EVENT_EXTERNAL_EVENTS`               |
+| `welcomeScreen.description`             | `WELCOME_SCREEN_DESCRIPTION`             |
+| `fileManager.availableTabs`             | `FILE_MANAGER_AVAILABLE_TABS`            |
+| `usageLimits.warningThresholdPercent`   | `USAGE_LIMITS_WARNING_THRESHOLD_PERCENT` |
+| `usageLimits.spendingLimitsMode`        | `SPENDING_LIMITS_MODE`                   |
+| `features.usageLimitsControl`           | `USAGE_LIMITS_CONTROL_ENABLED`           |
+
+Then roll out in steps:
 
 1. Deploy with `off` and check that the pod starts with the key.
 2. Optionally switch to `shadow` and watch the shadow comparisons.
