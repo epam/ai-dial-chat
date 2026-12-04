@@ -49,6 +49,7 @@ describe('useOnboardingHints', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   it('starts with the unseen hints on screen once the start delay passes', () => {
@@ -248,5 +249,24 @@ describe('useOnboardingHints', () => {
     act(() => vi.advanceTimersByTime(ONBOARDING_RETRY_INTERVAL_MS));
     expect(result.current.steps.map((step) => step.id)).toEqual(['new-chat']);
     field.remove();
+  });
+
+  it('waits while a modal dialog such as Settings is open', () => {
+    /* jsdom lays nothing out; give the dialog the box an open one has. */
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
+      new DOMRect(0, 0, 1, 1),
+    ] as unknown as DOMRectList);
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    const { result } = renderHints();
+
+    act(() => vi.advanceTimersByTime(ONBOARDING_START_DELAY_MS * 20));
+    expect(result.current.steps).toEqual([]);
+
+    dialog.remove();
+    act(() => vi.advanceTimersByTime(ONBOARDING_RETRY_INTERVAL_MS));
+    expect(result.current.steps.map((step) => step.id)).toEqual(['new-chat']);
   });
 });

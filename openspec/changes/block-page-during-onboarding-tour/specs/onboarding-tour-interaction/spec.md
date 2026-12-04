@@ -67,6 +67,20 @@ While a tour card is open, focus SHALL be trapped in the card: Tab and Shift+Tab
 - **WHEN** a tour opened while a page button had focus and the user presses Escape
 - **THEN** `onFinish` is called with `OnboardingTourEndReason.Closed`, the layer is removed, and focus is back on that page button
 
+### Requirement: A tour does not start over an open modal dialog
+
+`useOnboardingHints` (`libs/onboarding-tour/src/hooks/useOnboardingHints/useOnboardingHints.ts`) SHALL NOT start a tour while a modal dialog is on screen: an element with `aria-modal="true"` that has a box, sits outside an `inert` subtree and is not `visibility: hidden` (`isModalDialogOnScreen` in `libs/onboarding-tour/src/utils/aria-lookup.ts`). It SHALL keep retrying at `ONBOARDING_RETRY_INTERVAL_MS`, as it does while an editable element has focus, and start once the dialog is gone. The kit `Popup` that Settings is built on exposes `aria-modal="true"`, so no host prop is needed. Without this, a dialog opened during the start delay is covered by the tour and blocked by it — the reverse order of the same overlap.
+
+#### Scenario: Settings opened before the tour starts
+
+- **WHEN** the user opens Settings during the start delay and keeps it open
+- **THEN** no tour card opens while Settings is open, and the tour starts at the next retry after Settings closes
+
+#### Scenario: A hidden modal dialog does not hold the tour
+
+- **WHEN** an element with `aria-modal="true"` is mounted but has no box or sits in an `inert` subtree
+- **THEN** the tour starts as usual
+
 ### Requirement: The anchor map view stays click-through
 
 `OnboardingAnchorMap` (`libs/onboarding-tour/src/components/OnboardingAnchorMap/OnboardingAnchorMap.tsx`), shown with `?onboarding-anchors` instead of the tour, SHALL keep letting clicks through its outlines to the page; only its panel takes pointer input. The modal behaviour of this capability applies to `OnboardingTour` only.

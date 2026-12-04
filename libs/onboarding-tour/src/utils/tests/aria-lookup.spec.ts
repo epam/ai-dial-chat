@@ -7,6 +7,7 @@ import {
   findSearch,
   firstNamed,
   firstOnScreen,
+  isModalDialogOnScreen,
   isOnScreen,
   lastOnScreen,
   named,
@@ -80,6 +81,31 @@ describe('aria-lookup', () => {
     it('returns null when nothing is on screen', () => {
       render(`<i ${HIDDEN_ATTRIBUTE}></i>`);
       expect(firstOnScreen(Array.from(document.body.children))).toBeNull();
+    });
+  });
+
+  describe('isModalDialogOnScreen', () => {
+    it.each([
+      [
+        'an open modal dialog',
+        '<div role="dialog" aria-modal="true"></div>',
+        true,
+      ],
+      [
+        'a modal dialog with no box',
+        `<div role="dialog" aria-modal="true" ${HIDDEN_ATTRIBUTE}></div>`,
+        false,
+      ],
+      [
+        'a modal dialog in an inert subtree',
+        '<div inert><div role="dialog" aria-modal="true"></div></div>',
+        false,
+      ],
+      ['a non-modal dialog', '<div role="dialog"></div>', false],
+      ['no dialog', '<button>Settings</button>', false],
+    ])('reports %s as %s', (_, html, expected) => {
+      render(html);
+      expect(isModalDialogOnScreen()).toBe(expected);
     });
   });
 

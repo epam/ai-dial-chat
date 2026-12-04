@@ -7,6 +7,10 @@ export const isOnScreen = (element: Element): element is HTMLElement =>
   element.closest('[inert]') == null &&
   getComputedStyle(element).visibility !== 'hidden';
 
+/** Returns whether a modal dialog (`aria-modal="true"`) is on screen in `root`. */
+export const isModalDialogOnScreen = (root: ParentNode = document): boolean =>
+  Array.from(root.querySelectorAll('[aria-modal="true"]')).some(isOnScreen);
+
 /** Returns the first element of `elements` that is on screen, or `null`. */
 export const firstOnScreen = (
   elements: Iterable<Element>,

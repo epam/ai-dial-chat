@@ -49,6 +49,19 @@ Verification:
 - `npm run validate:docs`
 - `npm run validate:specs`
 
+## 3a. Review follow-ups (PR #10186)
+
+- [x] 3a.1 In `libs/onboarding-tour/src/utils/aria-lookup.ts`, add `isModalDialogOnScreen`, which reports an on-screen `aria-modal="true"` element. In `libs/onboarding-tour/src/hooks/useOnboardingHints/useOnboardingHints.ts`, make `tryStart` wait for it the same way it waits for editable focus (design D6).
+- [x] 3a.2 Tests:
+  - `libs/onboarding-tour/src/utils/tests/aria-lookup.spec.ts`: `isModalDialogOnScreen` cases for an open, boxless, inert or non-modal dialog, and for no dialog.
+  - `useOnboardingHints.spec.ts`: `waits while a modal dialog such as Settings is open`. It fails when the check is mutated out.
+- [x] 3a.3 In `libs/onboarding-tour/README.md`, add the modal-dialog wait to the start conditions, and state that host layers above `z-index: 60`, such as toasts, stay interactive.
+- [x] 3a.4 In `OnboardingTour.spec.tsx`, restore the `Host`-based Escape test and drop its duplicate local `Tour` fixture. Focus return after Escape stays covered by `returns focus to the element focused before each tour`.
+
+Verification:
+
+- `npm run test:file -- libs/onboarding-tour/src/hooks/useOnboardingHints/tests/useOnboardingHints.spec.ts libs/onboarding-tour/src/utils/tests/aria-lookup.spec.ts libs/onboarding-tour/src/components/OnboardingTour/tests/OnboardingTour.spec.tsx`
+
 ## 4. Close
 
 - [ ] 4.1 Run `npm run verify:full` once.

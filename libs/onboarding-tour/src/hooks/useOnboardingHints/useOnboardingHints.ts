@@ -10,6 +10,7 @@ import type {
   UseOnboardingHintsResult,
 } from '../../models/onboarding-tour';
 import { OnboardingTourEndReason } from '../../types/onboarding-tour-end-reason';
+import { isModalDialogOnScreen } from '../../utils/aria-lookup';
 import { isEditableElement } from '../../utils/focus';
 
 const NO_STEPS: OnboardingTourStep[] = [];
@@ -80,7 +81,9 @@ export const useOnboardingHints = ({
    * keep looking for a while: a page such as the catalog renders its controls
    * only once its data arrives. The tour shows the hints that are on screen;
    * the rest stay unseen until a page renders them. A tour never opens while
-   * the user is typing: it would take their focus and keystrokes. */
+   * the user is typing, which would take their focus and keystrokes, or while
+   * a modal dialog such as Settings is open, which the modal tour would cover
+   * and block. */
   const isRunning = steps.length > 0;
   useEffect(() => {
     if (!isEnabled || isClosed || isRunning || pendingSteps.length === 0) {
@@ -89,7 +92,10 @@ export const useOnboardingHints = ({
     let attempts = 0;
     let timer = 0;
     const tryStart = () => {
-      if (isEditableElement(document.activeElement)) {
+      if (
+        isEditableElement(document.activeElement) ||
+        isModalDialogOnScreen()
+      ) {
         timer = window.setTimeout(tryStart, ONBOARDING_RETRY_INTERVAL_MS);
         return;
       }

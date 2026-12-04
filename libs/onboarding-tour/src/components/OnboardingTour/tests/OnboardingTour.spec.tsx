@@ -327,40 +327,18 @@ describe('OnboardingTour', () => {
       await waitFor(() => expect(focused()).toBe(next));
     });
 
-    it('reports only the steps shown when closed with Escape and gives focus back', async () => {
+    /* Focus going back after Escape is covered by `returns focus to the
+       element focused before each tour`. */
+    it('reports only the steps shown when closed with Escape', async () => {
       const user = userEvent.setup();
       const onFinish = vi.fn();
-      const Tour = () => {
-        const [steps, setSteps] = useState<OnboardingTourStep[]>([]);
-        return (
-          <>
-            <button type="button" onClick={() => setSteps(stepsFixture())}>
-              Start
-            </button>
-            <button type="button" aria-label="New chat" />
-            <textarea aria-label="Message" />
-            <OnboardingTour
-              steps={steps}
-              onFinish={(ids, reason) => {
-                onFinish(ids, reason);
-                setSteps([]);
-              }}
-            />
-          </>
-        );
-      };
-      render(<Tour />);
+      render(<Host initialSteps={stepsFixture()} onFinish={onFinish} />);
 
-      await user.click(screen.getByRole('button', { name: 'Start' }));
       await user.keyboard('{Escape}');
-
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(onFinish).toHaveBeenCalledWith(
         ['new-chat'],
         OnboardingTourEndReason.Closed,
-      );
-      await waitFor(() =>
-        expect(focused()).toBe(screen.getByRole('button', { name: 'Start' })),
       );
     });
   });

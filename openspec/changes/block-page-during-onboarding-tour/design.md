@@ -54,10 +54,17 @@ Keep the existing capture-phase listener and its event list (`OUTSIDE_PRESS_EVEN
 
 The lib does not learn about tabs, routes or Settings; it stops passing input through its own layer. `OnboardingHints.tsx` is unchanged. No i18n keys, colors, classes or exports are added, so the README class table and export list stay as they are; only its prose changes.
 
+### D6 — Do not start over an open modal dialog
+
+Found in review: `useOnboardingHints` started a tour as soon as a target resolved. The kit marks content outside a modal `Popup` `aria-hidden`, not `inert`, so the nav targets behind an open Settings dialog still resolve, and a tour started during the start delay covered Settings and (now) blocked it. `tryStart` therefore waits while an on-screen `aria-modal="true"` element exists (`isModalDialogOnScreen`, next to `isOnScreen` in `utils/aria-lookup.ts`), retrying at the same interval as the editable-focus wait, without spending retry attempts. The tour's own card is never mounted while `tryStart` runs, so it cannot hold itself.
+
+*Alternatives:* a host `canStart` callback — rejected, every host would have to re-derive the same "is a modal open" fact; treating `aria-hidden` ancestors as hidden in `isOnScreen` — rejected, the tour's own modal focus manager marks the page `aria-hidden`, so every later step's target would stop resolving mid-tour.
+
 ## Risks / Trade-offs
 
 - [The page cannot be scrolled with the wheel/touch while a card is open; wheel events land on the fixed layer] → the tour already calls `scrollIntoView` on each step's target and the card follows it through `autoUpdate`; Escape/Close restores scrolling. Accepted as the cost of a modal tour; record it in the README.
-- [Host UI above `z-60` (for example a toast) stays clickable] → acceptable: such UI is transient and not "another tab". Do not raise the z-index in this change.
+- [Host UI above `z-60` (for example a toast) stays clickable] → acceptable: such UI is transient and not "another tab". Do not raise the z-index in this change; the README states it.
+- [A modal dialog left open keeps the tour waiting indefinitely] → same as an input left focused today; the wait costs one timer every `ONBOARDING_RETRY_INTERVAL_MS` and ends with the dialog.
 - [A host that relied on the click-through (e.g. a hint saying "click here to try")] → no such hint text exists in `apps/chat`; the README change documents the new contract. Behavioural break for other hosts, flagged **BREAKING** in the proposal.
 - [Floating UI's `aria-hidden` marking interacts with host portals that are open while the tour runs (an open drawer the hint points into is hidden from AT)] → the card's title and description carry the hint; the drawer becomes reachable again the moment the tour ends. Covered by the "Escape returns focus" scenario.
 - [A tour starting while a field has focus] → unchanged: `useOnboardingHints` still waits until no editable element is focused, so trapping focus never steals a user's typing.
