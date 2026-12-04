@@ -839,7 +839,6 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
             message={t(AppsEditorI18nKeys.SettingsStepUnresponsiveMessage, {
               host: targetOrigin ?? schema.editorUrl,
             })}
-            textClassName="break-words"
             action={
               <NeutralButton
                 size={ElementSize.Small}

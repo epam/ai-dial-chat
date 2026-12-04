@@ -6,11 +6,10 @@ Preserve the caller's OIDC job title in authenticated session state and forward
 it to DIAL Core on requests whose behavior, limits, analytics, or audit context
 can depend on that title. Keycloak may supply the value through UserInfo when
 it is absent from the ID token.
-
 ## Requirements
 ### Requirement: The `job_title` OIDC claim is captured into the session on login
 
-`AuthController.callback()` SHALL include `job_title` in the allowlist of OIDC ID-token claims copied into `SessionPayload.claims` when present on the token as a string that is non-empty after trimming, using the same allowlist mechanism as `name`, `email`, `preferred_username`, and the other existing allowlisted claims. No new per-provider configuration key is introduced for this claim name — it is read the same way for every provider, same as the other allowlisted claims (unlike `rolesClaim`, which is configurable). Once a request is authenticated via the session cookie, the same value is available as `SessionUser.claims['job_title']`.
+The OIDC callback (`GET /api/v1/auth/callback/{providerId}`, whose claim allowlist `AuthCallbackService` in `apps/chat-api/src/auth/callback/auth-callback.service.ts` applies) SHALL include `job_title` in the allowlist of OIDC ID-token claims copied into `SessionPayload.claims` when present on the token as a string that is non-empty after trimming, using the same allowlist mechanism as `name`, `email`, `preferred_username`, and the other existing allowlisted claims. No new per-provider configuration key is introduced for this claim name — it is read the same way for every provider, same as the other allowlisted claims (unlike `rolesClaim`, which is configurable). Once a request is authenticated via the session cookie, the same value is available as `SessionUser.claims['job_title']`.
 
 #### Scenario: Provider's ID token includes a job title
 
@@ -141,3 +140,4 @@ This capability SHALL NOT change any REST endpoint path, HTTP method, request/re
 
 - **WHEN** any of the five affected requests succeeds or fails
 - **THEN** existing logs continue recording their current fields, and no new log line includes the caller's job title
+

@@ -40,7 +40,7 @@ export default defineConfig({
      * `ConfigModule.forRoot({ envFilePath: ['.env.local', '.env'] })` writes the developer's
      * local `UTILITY_MODEL` into the worker's `process.env` whenever an `AppModule`-importing
      * spec runs in it, and `Nest's ConfigService.get` falls back to `process.env` when the
-     * internal value is `undefined` — so `app-config.service.spec.ts`'s
+     * internal value is `undefined` — so `app-config.service.client-config.spec.ts`'s
      * "refinement unavailable for model undefined" case would flake by worker file-scheduling
      * order depending on the local `.env` contents.
      */

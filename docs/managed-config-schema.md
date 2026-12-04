@@ -341,8 +341,8 @@ without the client-supplied `operationId`. `index.json` sits next to it:
 {
   "format": "dial-managed-config-schema-index@1",
   "appId": "ai-dial-chat",
-  "current": "1.2.0",
-  "supported": ["1.0.0", "1.1.0", "1.2.0"],
+  "current": "1.3.0",
+  "supported": ["1.0.0", "1.1.0", "1.2.0", "1.3.0"],
   "versions": [
     {
       "schemaVersion": "1.0.0",
@@ -361,6 +361,12 @@ without the client-supplied `operationId`. `index.json` sits next to it:
       "file": "ai-dial-chat-1.2.0.json",
       "schemaSha256": "5761c06c65b9846e965b02074f7291e92d651ffff074c6ad7653b25376fef2e1",
       "canonicalBytes": 11847
+    },
+    {
+      "schemaVersion": "1.3.0",
+      "file": "ai-dial-chat-1.3.0.json",
+      "schemaSha256": "cf11cb878aeedfbfdb4b8d38254dabe1542de7a0abfab1cf8817800d128c4a41",
+      "canonicalBytes": 12055
     }
   ]
 }
@@ -436,15 +442,23 @@ been part of a Chat release tag.
 ## Verifying an upload
 
 The trusted source of a version is its file and `index.json` entry at an
-`epam/ai-dial-chat` release tag. To install it in a `ai-dial-chat` instance:
+`epam/ai-dial-chat` release tag. To install it in an `ai-dial-chat` instance,
+upload `ai-dial-chat-<version>.json` on the instance's **Schemas** view in
+Config Studio (**Upload a schema version**, **Validate**, **Upload**), then
+compare the version's **Hash** with its `schemaSha256` in the tag's
+`index.json`. The step-by-step guide is in
+[managed-config-onboarding.md](managed-config-onboarding.md#3-upload-the-schema-and-publish).
+By API:
 
 1. Post the contents of `ai-dial-chat-<version>.json`, plus a new `operationId`, to
    `POST /v1/schema-validations`. The expected result is
    `{ "valid": true, "errors": [] }`.
 2. Post the same body to `POST /v1/schemas`.
 3. Compare the returned `sha256` with that version's `schemaSha256` in the
-   tag's `index.json`. Any difference means the uploaded schema is not the
-   released artifact.
+   tag's `index.json`.
+
+Any difference between the hash and `schemaSha256` means the uploaded schema
+is not the released artifact.
 
 ## Application identifiers
 

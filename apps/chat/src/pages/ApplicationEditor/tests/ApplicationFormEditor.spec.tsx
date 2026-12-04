@@ -4,6 +4,11 @@ import {
   type ApplicationValuesDependenciesRequestDto,
   type DeploymentItemDto,
 } from '@epam/ai-dial-chat-api-client';
+import {
+  isResourceCreateAdapter,
+  ResourceSaveError,
+  type ResourceSaveAdapter,
+} from '@epam/ai-dial-chat-hooks';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useImperativeHandle, useSyncExternalStore } from 'react';
@@ -443,10 +448,11 @@ describe('ApplicationFormEditor', () => {
 
     await user.click(getAction(ButtonsI18nKeys.Create));
 
-    /* The thrown error's own message wins over the `createFailed` fallback. */
     await waitFor(() =>
       expect(mockShowNotification).toHaveBeenCalledWith(
-        expect.objectContaining({ message: 'Created application has no id' }),
+        expect.objectContaining({
+          message: CustomAppI18nKeys.ErrorCreateFailed,
+        }),
       ),
     );
     expect(mockNotifyOperationSuccess).not.toHaveBeenCalled();
@@ -508,6 +514,34 @@ describe('ApplicationFormEditor', () => {
     );
     expect(screen.queryByRole('dialog', { name: 'Save panel' })).toBeNull();
     expect(mockSavePanelProps).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('creates nothing from an open Save panel once the creation permission is lost', async () => {
+    renderEditor(buildDefinition({ savePanel: SAVE_PANEL }));
+    await fillValidForm();
+    await user.click(getAction(ButtonsI18nKeys.Create));
+    await screen.findByRole('dialog', { name: 'Save panel' });
+
+    act(() =>
+      setCatalogCreationState({
+        allowedTypes: Object.values(CatalogCreationType).filter(
+          (type) => type !== CatalogCreationType.CustomApp,
+        ),
+        restrictedSchemaIds: [],
+      }),
+    );
+
+    /* The panel is mocked; its Save runs the adapter's create and shows a ResourceSaveError inline. */
+    const { adapter } = mockSavePanelProps.mock.lastCall?.[0] as {
+      adapter: ResourceSaveAdapter;
+    };
+    if (!isResourceCreateAdapter(adapter)) {
+      throw new Error('expected a create adapter');
+    }
+    const created = adapter.createIn([]);
+    await expect(created).rejects.toBeInstanceOf(ResourceSaveError);
+    await expect(created).rejects.toThrow(CatalogI18nKeys.CreationDenied);
     expect(mockCreate).not.toHaveBeenCalled();
   });
 

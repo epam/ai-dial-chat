@@ -214,6 +214,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     wasCreatedThisSession,
     deployment,
     context,
+    creationDecision,
     metadata,
     setup,
     setupRef,

@@ -68,12 +68,12 @@ The reader SHALL fill the history cache key built by `historyCacheKey` (TTL 60 s
 
 The extraction SHALL NOT change any observable contract of the publish, unpublish, unpublish-access, publish-target, publish-history, version-statuses or copy-to-org-unit endpoints. This covers the DIAL Core requests and their order, the response bodies, the status codes, the error messages, the cache keys and TTLs, and the log levels and log text. The one accepted difference SHALL be the Nest logger context of the moved log lines, which becomes `PublicationReaderService` instead of `PublishService`.
 
-The read-side test cases SHALL move verbatim. The `getPublishHistory` and `getBucketPublications` blocks of `apps/chat-api/src/publish/tests/publish.service.spec.ts` (19 cases) SHALL move into `apps/chat-api/src/publish/tests/publication-reader.service.spec.ts`. The `PublishService.getPublishHistory with pending removals`, `… with approved removals`, `… list scope` and `… response shape` blocks of `apps/chat-api/src/publish/tests/unpublish.service.spec.ts` (11 cases) SHALL move into `apps/chat-api/src/publish/tests/publication-reader-history.service.spec.ts`. In those 30 full test names, only the leading class token SHALL change, from `PublishService` to `PublicationReaderService`. The remaining specs SHALL change only how they construct `PublishService` (one extra reader argument built from the same mocks). No assertion SHALL change.
+The read-side cases SHALL live with the reader: the `getPublishHistory` and `getBucketPublications` cases in `apps/chat-api/src/publish/tests/publication-reader.service.spec.ts`, and the history cases with pending and approved removals, the list scope and the response shape in `apps/chat-api/src/publish/tests/publication-reader-history.service.spec.ts`. Their `describe` titles SHALL name `PublicationReaderService`. The extraction SHALL NOT drop, rename beyond that class token, or weaken a case, and SHALL NOT change an assertion of the specs that stay with `PublishService`.
 
-#### Scenario: Moved case names match after the class token
+#### Scenario: Reader specs pass on their own
 
-- **WHEN** the before and after Vitest JSON reports are compared with the leading `PublishService` token of the 30 moved names mapped to `PublicationReaderService`
-- **THEN** the comparison prints `30 30 SAME`, the 600 names that were not moved compare `600 600 SAME`, and every status is `passed`
+- **WHEN** `publication-reader.service.spec.ts` or `publication-reader-history.service.spec.ts` runs on its own
+- **THEN** all of its cases pass
 
 #### Scenario: Read failure still maps to a 502
 

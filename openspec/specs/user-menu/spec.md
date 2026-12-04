@@ -6,7 +6,7 @@ The avatar dropdown pinned to the bottom of the desktop navigation rail: the ide
 
 ## Overview
 
-`UserMenu` (`libs/navigation-panel/src/components/UserMenu/UserMenu.tsx`) is a presentational library component. It renders an avatar trigger and a dropdown assembled from host-provided `profile`, a `groups` array of single-select preference submenus, an optional `actions` array of one-shot entries, and the `onSettings` / `onLogout` callbacks. The library owns the menu's order and dividers; the host (`apps/chat/src/components/Navigation/SidebarNavigation.tsx`) owns which groups and actions exist, whether Settings is offered, and every label. The app does not currently pass `actions`.
+`UserMenu` (`libs/navigation-panel/src/components/UserMenu/UserMenu.tsx`) is a presentational library component. It renders an avatar trigger and a dropdown assembled from host-provided `profile`, a `groups` array of single-select preference submenus, an optional `actions` array of one-shot entries, and the `onSettings` / `onLogout` callbacks. The library owns the menu's order and dividers; the host (`apps/chat/src/components/Navigation/SidebarNavigation.tsx`) owns which groups and actions exist, whether Settings is offered, and every label. The app passes one action, "Reset tour progress", while the onboarding tour has hints.
 
 A Logout confirmation dialog guards the logout action.
 
@@ -57,7 +57,8 @@ shipping build, since only one locale ships — and passes `onSettings` unless
 `OverlayFeature.HideSettingsPage` is enabled, so the rendered menu is
 `identity → divider → Settings → Log out` (or `identity → divider → Log out` when the overlay hides
 the settings page). With `OverlayFeature.HideUserMenuIdentity` enabled it is `Settings → Log out`
-(or `Log out` alone).
+(or `Log out` alone). While the client config has onboarding hints, "Reset tour progress" sits
+between the divider and Settings (see "The app offers Reset tour progress").
 
 #### Scenario: Desktop order in this app
 - **WHEN** a signed-in user opens the dropdown
@@ -107,6 +108,36 @@ Actions SHALL render as ordinary keyboard-accessible menu items, not submenus or
 - **GIVEN** the dropdown is open with a host-provided action
 - **WHEN** the user dismisses the menu without selecting an item
 - **THEN** no action callback runs
+
+### Requirement: The app offers Reset tour progress
+
+`SidebarNavigation` SHALL pass `actions` to `UserMenu` with exactly one entry while `useAppConfig().config.onboardingHints` is non-empty, and `undefined` otherwise: `id: 'reset-tour'`, `label: t(NavigationI18nKeys.ResetTour)`, an `IconRefresh` icon (`DIAL_ICON_SIZE.SM`, `stroke={DIAL_KIT_ICON_STROKE}`, `aria-hidden`) and `onSelect: resetOnboardingTour`. The same entry is offered in the desktop sidebar and the mobile drawer.
+
+`resetOnboardingTour` (`apps/chat/src/utils/onboarding-tour-reset.ts`) SHALL write an empty list to the `seenOnboardingHints` local-storage key, logging a warning instead of throwing when the storage is blocked, and SHALL then dispatch `ONBOARDING_TOUR_RESET_EVENT` on `window`. The menu and the tour talk through this event, not through a shared module, because `OnboardingHints` is lazy-loaded and the menu SHALL NOT import it.
+
+`OnboardingHints` (`apps/chat/src/components/OnboardingHints/OnboardingHints.tsx`) SHALL subscribe to the event with `subscribeToOnboardingTourReset`. On each reset it SHALL clear its seen ids and give the tour view a new `key`, so the tour remounts: the tour keeps a closed flag until it remounts, and without the remount a tour the user closed in this session would stay closed. A tour that is not mounted yet reads the cleared storage when it mounts.
+
+i18n keys: `navigation.resetTour`
+
+#### Scenario: The action is offered while the tour has hints
+- **GIVEN** the client config has at least one onboarding hint
+- **WHEN** a signed-in user opens the dropdown
+- **THEN** "Reset tour progress" appears after the divider and before Settings and Log out
+
+#### Scenario: No tour, no action
+- **GIVEN** the client config has no onboarding hints
+- **WHEN** a signed-in user opens the dropdown
+- **THEN** the menu is unchanged and no "Reset tour progress" item appears
+
+#### Scenario: Selecting it restarts a skipped or closed tour
+- **GIVEN** the user skipped the tour, or closed it with Escape
+- **WHEN** the user selects "Reset tour progress"
+- **THEN** `seenOnboardingHints` is `[]` and the tour starts again from its first hint on a page that shows it
+
+#### Scenario: Blocked storage still restarts a mounted tour
+- **GIVEN** writing to local storage throws
+- **WHEN** the user selects "Reset tour progress"
+- **THEN** a warning is logged, no error is thrown, and the mounted tour still restarts
 
 ### Requirement: User identity header
 

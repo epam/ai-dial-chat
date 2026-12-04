@@ -1,3 +1,6 @@
+import type { ConfigService } from '@nestjs/config';
+import type { EnvironmentVariables } from '../../config/environment.config';
+
 /*
  * Public base URLs are the URLs a browser reaches this deployment on, each
  * serving both the SPA and the API. `AUTH_CALLBACK_BASE_URL` is the primary
@@ -23,6 +26,29 @@ export const parseOrigin = (value?: string): string | undefined => {
   }
 };
 
+/**
+ * The auth origin allowlist: the `CORS_ORIGIN` entries first, then the
+ * origins of the public base URLs, without duplicates. Empty, `*` and
+ * unparseable entries are skipped. Both the login `callbackUrl` check and the
+ * logout CSRF origin check use it.
+ */
+export const listAllowedOrigins = (
+  publicBaseUrls: readonly string[],
+  corsOrigin: string | undefined,
+): string[] => {
+  const origins = new Set<string>();
+  for (const candidate of [
+    ...(corsOrigin ?? '').split(',').map((entry) => entry.trim()),
+    ...publicBaseUrls,
+  ]) {
+    const origin = parseOrigin(candidate);
+    if (origin) {
+      origins.add(origin);
+    }
+  }
+  return Array.from(origins);
+};
+
 /** Lists the primary base URL first, followed by the additional ones. */
 export const listPublicBaseUrls = (
   primaryBaseUrl: string,
@@ -31,6 +57,15 @@ export const listPublicBaseUrls = (
   primaryBaseUrl,
   ...(additionalBaseUrls ?? []).filter((baseUrl) => baseUrl !== primaryBaseUrl),
 ];
+
+/** `AUTH_CALLBACK_BASE_URL` first, then `AUTH_ADDITIONAL_CALLBACK_BASE_URLS`. */
+export const readPublicBaseUrls = (
+  config: ConfigService<EnvironmentVariables, true>,
+): string[] =>
+  listPublicBaseUrls(
+    config.get('AUTH_CALLBACK_BASE_URL', { infer: true }),
+    config.get('AUTH_ADDITIONAL_CALLBACK_BASE_URLS', { infer: true }),
+  );
 
 /** Returns the first base URL whose origin is `origin`. */
 export const findPublicBaseUrl = (

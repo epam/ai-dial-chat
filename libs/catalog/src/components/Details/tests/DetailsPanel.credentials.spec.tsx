@@ -377,6 +377,39 @@ describe('DetailsPanel host credential slot', () => {
     );
     expect(screen.queryByText('Application credential forms')).toBeNull();
   });
+  it('keeps a host form keyed by the item id apart from the details tabs', () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
+    const renderCredentials = (label: string) => () => (
+      <div key={item.id}>{label}</div>
+    );
+    const { rerender } = render(
+      <DetailsPanel
+        item={item}
+        isOpen
+        onClose={vi.fn()}
+        renderCredentials={renderCredentials('Loading forms')}
+      />,
+    );
+    rerender(
+      <DetailsPanel
+        item={item}
+        isOpen
+        onClose={vi.fn()}
+        renderCredentials={renderCredentials('Loaded forms')}
+      />,
+    );
+
+    expect(screen.queryByText('Loading forms')).toBeNull();
+    expect(screen.getAllByText('Loaded forms')).toHaveLength(1);
+    expect(
+      consoleError.mock.calls.some((args) =>
+        String(args[0]).includes('same key'),
+      ),
+    ).toBe(false);
+    consoleError.mockRestore();
+  });
   it('does not mount credential forms while the details panel is closed', () => {
     const renderCredentials = vi.fn(() => (
       <div>Application credential forms</div>
