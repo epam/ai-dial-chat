@@ -16,6 +16,7 @@ import { ForegroundStopResult } from '../../generation/foreground-message';
 import { ConversationPersistenceService } from '../../persistence/conversation-persistence.service';
 import { ConversationStreamingService } from '../conversation-streaming.service';
 import {
+  createRunStreamCompletion,
   TEST_CONVERSATION,
   makeMockRes,
   textToStream,
@@ -44,56 +45,7 @@ describe('ConversationStreamingService', () => {
   let mockGenerationService: ConversationGenerationService;
   let persistenceService: ConversationPersistenceService;
 
-  /*
-   * Mirrors ConversationGenerationController.streamCompletion: sets SSE headers via the
-   * `onReadyToStream` callback at the exact point the service is ready to
-   * stream, then writes every yielded chunk to `res` — the same split of
-   * responsibility the controller uses in production.
-   */
-  const runStreamCompletion = async (
-    conversationPath: string,
-    token: string,
-    bucket: string,
-    generationId: string,
-    mode: CompletionMode,
-    message: string | undefined,
-    messageIndex: number | undefined,
-    model: string,
-    customContent: unknown,
-    sessionId: string,
-    res: ReturnType<typeof makeMockRes>,
-    clientChannelId?: string,
-    timezone?: string,
-    lang?: string,
-    jobTitle?: string,
-  ) => {
-    const stream = service.streamCompletion({
-      conversationPath,
-      token,
-      bucket,
-      generationId,
-      mode,
-      message,
-      messageIndex,
-      model,
-      customContent: customContent as never,
-      ownerKey: sessionId,
-      onReadyToStream: () => {
-        res.setHeader('Content-Type', 'text/event-stream');
-        res.setHeader('Cache-Control', 'no-cache');
-        res.setHeader('Connection', 'keep-alive');
-        res.flushHeaders();
-      },
-      sub: 'user1',
-      clientChannelId,
-      timezone,
-      lang,
-      jobTitle,
-    });
-    for await (const chunk of stream) {
-      res.write(chunk);
-    }
-  };
+  const runStreamCompletion = createRunStreamCompletion(() => service);
 
   beforeEach(() => {
     ({ service, mockDialClient, mockGenerationService, persistenceService } =

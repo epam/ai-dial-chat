@@ -3,6 +3,7 @@ import type { FeatureFlagsService } from '../../../app-config/feature-flags/feat
 import type { DeploymentsService } from '../../../deployments/deployments.service';
 import { DeploymentItemType } from '../../../deployments/dto/deployment-item.dto';
 import type { DialClientService } from '../../../dial/dial-client.service';
+import type { CompletionMode } from '../../dto/send-completion.dto';
 import { BackgroundGenerationService } from '../../generation/background-generation.service';
 import { ChatCompletionsAdapter } from '../../generation/chat-completions.adapter';
 import {
@@ -67,6 +68,79 @@ export const makeMockRes = (): MockResponse => {
       ),
   };
 };
+
+/** Streams one completion through the spec's service into `res`; built by `createRunStreamCompletion`. */
+export type RunStreamCompletion = (
+  conversationPath: string,
+  token: string,
+  bucket: string,
+  generationId: string,
+  mode: CompletionMode,
+  message: string | undefined,
+  messageIndex: number | undefined,
+  model: string,
+  customContent: unknown,
+  sessionId: string,
+  res: MockResponse,
+  clientChannelId?: string,
+  timezone?: string,
+  lang?: string,
+  jobTitle?: string,
+) => Promise<void>;
+
+/*
+ * Mirrors ConversationGenerationController.streamCompletion: sets SSE headers via the
+ * `onReadyToStream` callback at the exact point the service is ready to
+ * stream, then writes every yielded chunk to `res` — the same split of
+ * responsibility the controller uses in production. `getService` is read on
+ * each call, because each spec rebuilds its service in `beforeEach`.
+ */
+export const createRunStreamCompletion =
+  (getService: () => ConversationStreamingService): RunStreamCompletion =>
+  async (
+    conversationPath,
+    token,
+    bucket,
+    generationId,
+    mode,
+    message,
+    messageIndex,
+    model,
+    customContent,
+    sessionId,
+    res,
+    clientChannelId,
+    timezone,
+    lang,
+    jobTitle,
+  ) => {
+    const stream = getService().streamCompletion({
+      conversationPath,
+      token,
+      bucket,
+      generationId,
+      mode,
+      message,
+      messageIndex,
+      model,
+      customContent: customContent as never,
+      ownerKey: sessionId,
+      onReadyToStream: () => {
+        res.setHeader('Content-Type', 'text/event-stream');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.setHeader('Connection', 'keep-alive');
+        res.flushHeaders();
+      },
+      sub: 'user1',
+      clientChannelId,
+      timezone,
+      lang,
+      jobTitle,
+    });
+    for await (const chunk of stream) {
+      res.write(chunk);
+    }
+  };
 
 export const makeLease = (
   abortController = new AbortController(),
