@@ -11,6 +11,7 @@ import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { AuthSource } from '../auth-source.enum';
 import type { SessionUser } from '../session/session.types';
+import { parseOrigin } from '../utils/public-base-url.util';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -61,7 +62,19 @@ export class CsrfGuard implements CanActivate {
 
   private validateOrigin(req: Request): void {
     const corsOrigin = this.config.get('CORS_ORIGIN', { infer: true });
-    const appOrigin = new URL(corsOrigin).origin;
+    /*
+     * The SPA is also served on each AUTH_ADDITIONAL_CALLBACK_BASE_URLS
+     * entry (an application proxy URL in front of the same deployment), and
+     * its requests carry that origin.
+     */
+    const allowedOrigins = new Set<string>([new URL(corsOrigin).origin]);
+    for (const baseUrl of this.config.get(
+      'AUTH_ADDITIONAL_CALLBACK_BASE_URLS',
+      { infer: true },
+    ) ?? []) {
+      const origin = parseOrigin(baseUrl);
+      if (origin) allowedOrigins.add(origin);
+    }
 
     const originHeader = req.headers['origin'];
     const refererHeader = req.headers['referer'];
@@ -73,7 +86,7 @@ export class CsrfGuard implements CanActivate {
       : refererHeader;
 
     const candidate = origin ?? (referer ? new URL(referer).origin : undefined);
-    if (!candidate || candidate !== appOrigin) {
+    if (!candidate || !allowedOrigins.has(candidate)) {
       throw new ForbiddenException('Origin check failed');
     }
   }

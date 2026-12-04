@@ -138,9 +138,21 @@ the rail, the width animates except under `prefers-reduced-motion: reduce`.
 
 ### UserMenu
 
-Avatar trigger plus dropdown: identity row, one submenu per settings group, divider, log-out entry. The host owns the log-out confirmation flow — `onLogout` only signals intent. Pass `onSettings` with `labels.settings` to add a Settings entry between the divider and Log out; omit both to hide it.
+Avatar trigger plus dropdown: identity row, one submenu per settings group, divider, optional action entries, Settings, and Log out. The host owns the log-out confirmation flow — `onLogout` only signals intent. Pass `onSettings` with `labels.settings` to add a Settings entry above Log out; omit both to hide it.
+
+Pass `actions` to add one-shot entries in the supplied order, after the divider and before Settings and Log out. Each `NavigationMenuAction` carries a stable `id`, a host-translated `label`, an optional leading `icon`, and an `onSelect` callback. The menu closes before `onSelect` runs. The host owns the action's behavior, confirmation and feedback; the library does not reset or persist anything itself. Omit `actions`, or pass an empty array, to preserve the existing menu.
 
 ```tsx
+import type { NavigationMenuAction } from '@epam/ai-dial-navigation-panel';
+
+const actions: NavigationMenuAction[] = [
+  {
+    id: 'reset-tour',
+    label: translatedResetTourLabel,
+    onSelect: resetTourProgress,
+  },
+];
+
 <UserMenu
   profile={{
     email,
@@ -151,6 +163,7 @@ Avatar trigger plus dropdown: identity row, one submenu per settings group, divi
     onImageError,
   }}
   groups={[languageGroup, keyboardGroup]}
+  actions={actions}
   labels={{
     trigger: t(AuthI18nKeys.SignedInAs, { email }),
     avatarAlt: t(AuthI18nKeys.UserAvatar),
@@ -159,7 +172,7 @@ Avatar trigger plus dropdown: identity row, one submenu per settings group, divi
   }}
   onLogout={openLogoutConfirmation}
   onSettings={() => navigate(ROUTES.Settings)}
-/>
+/>;
 ```
 
 `UserMenu` takes `triggerVariant`. `UserMenuTriggerVariant.Avatar` (the default)
@@ -187,6 +200,8 @@ Pass `isIdentityHidden` to drop the identity row (avatar initials and display na
 
 The mobile counterpart. `onSelectItem` fires after the sheet closes so the host can navigate. Pass `onSettings` with `labels.settings` to add a Settings row to the profile page, above Log out — the sheet closes first, then the host navigates, the same entry `UserMenu` offers on desktop.
 
+The same `actions` array renders on the profile page, after the settings groups and before Settings and Log out. Selecting an action clears the page stack and calls `onClose` before `onSelect`; the host must update `isOpen` in its close handler. Actions are not shown on the root page, and omitting `profile` hides the profile entry and its actions. Omitted or empty `actions` adds no rows. `NavigationMenuPage` forwards the prop, and hosts composing `ProfilePage` directly can also pass it there.
+
 ```tsx
 <NavigationSheet
   isOpen={isOpen}
@@ -195,6 +210,7 @@ The mobile counterpart. `onSelectItem` fires after the sheet closes so the host 
   onSelectItem={(item) => navigate(item.id)}
   profile={profile}
   groups={[keyboardGroup]}
+  actions={actions}
   onLogout={openLogoutConfirmation}
   onSettings={() => navigate(ROUTES.Settings)}
   footer={<FooterMessage />}
@@ -275,6 +291,7 @@ UserMenuTriggerVariant.Compact; // 'compact' — avatar only, in a 40px pill
 import type {
   NavigationItemIcon,
   NavigationLinkRenderer,
+  NavigationMenuAction,
   NavigationMenuGroup,
   NavigationMenuOption,
   NavigationPanelColors,

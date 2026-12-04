@@ -3,9 +3,7 @@
 ## Purpose
 
 `GET /api/v1/client-config`: the client-safe configuration payload and its fully annotated response DTO.
-
 ## Requirements
-
 ### Requirement: GET /api/v1/client-config returns client-safe configuration
 
 The system SHALL expose `GET /api/v1/client-config` as a versioned business endpoint (version `'1'`). It SHALL accept a required `appId` query parameter that matches `^[a-z0-9][a-z0-9-]{0,62}$` and is one of the application identifiers the deployment serves (`CLIENT_CONFIG_APP_IDS`, default `ai-dial-chat`), and return all `visibility='client'` configuration values, including the new `dialCore.externalUrl` key added by the `config-registry-and-env-provider` capability.
@@ -1080,3 +1078,25 @@ A response to either identifier SHALL be identical and SHALL carry `"appId": "ai
 
 - **WHEN** chat-api starts with `PROJECT_CONTEXT_MAX_FILES=500`
 - **THEN** client config reports `projectContextMaxFiles: 500`.
+
+### Requirement: App config service specs are organized per concern
+
+The cases of `AppConfigService` SHALL live in per-concern spec files in `apps/chat-api/src/app-config/tests/`:
+
+| File | Cases |
+| --- | --- |
+| `app-config.service.client-config.spec.ts` | `getClientConfig` fields other than served application identifiers, catalog creation permissions and the caching and ordering cases |
+| `app-config.service.served-applications.spec.ts` | `getClientConfig` › served application identifiers |
+| `app-config.service.client-config-caching.spec.ts` | `getClientConfig` caching per role set, resolution and key order, and value mapping |
+| `app-config.service.catalog-permissions.spec.ts` | `getClientConfig` › `catalogCreationPermissions` |
+| `app-config.service.flags.spec.ts` | `isEnabled`, `resolveValue`, deployment role gate |
+| `app-config.service.managed.spec.ts` | managed classification, managed view capture |
+
+A slice of the cut `getClientConfig` describe SHALL keep the `AppConfigService › getClientConfig` chain, so full test names are unchanged. Shared constants and the service factory SHALL live in `app-config-service.fixtures.ts`, and every function it exports SHALL declare its return type.
+
+Splitting SHALL NOT drop, rename or weaken a case.
+
+#### Scenario: Each file passes alone
+
+- **WHEN** any one of the six files runs on its own
+- **THEN** all of its cases pass

@@ -5,7 +5,15 @@ import {
 } from '@epam/ai-dial-chat-shared';
 import { PublishFooter } from '@epam/ai-dial-publish-panel';
 import { RadioGroup, SideDrawer } from '@epam/ai-dial-ui-kit';
-import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FC,
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { DetailsPanelProps } from '../../models/item-details-props';
 import { CatalogDetailsTab } from '../../types/detail-tab';
 import { DetailsConfirmationKind } from '../../types/details-confirmation';
@@ -498,7 +506,10 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
                 );
               })()}
 
-            {!isReadonly && isOpen && renderCredentials?.(item)}
+            {/* Own key slot: a host key (often `item.id`) must not collide with `DetailsTabs` below. */}
+            {!isReadonly && isOpen && (
+              <Fragment key="credentials">{renderCredentials?.(item)}</Fragment>
+            )}
 
             <DetailsTabs
               key={item.id}

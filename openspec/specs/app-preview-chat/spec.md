@@ -3,7 +3,6 @@
 ## Purpose
 
 The Quick App editor's preview: a header Preview button in `ApplicationFormEditor` that saves the embedded schema editor first, then hides the whole editor (kept mounted) and shows a full-page `QuickAppPreview` — a Back to setup header, a Preview mode banner and a real, session-scoped chat against the application being edited, opened by a static greeting.
-
 ## Requirements
 ### Requirement: EditorHeader preview button
 `ApplicationFormEditor` (`apps/chat/src/pages/ApplicationEditor/ApplicationFormEditor.tsx`) SHALL render the Preview button as a 2.0 `GhostButton` passed to `EntityEditor` (`@epam/ai-dial-builder-form`) through its `extraActions` prop, which `EntityEditor` places before its standard Cancel (`NeutralButton`) and submit (`PrimaryButton`) actions in the header action group. The button SHALL render only when the editor is in edit mode (a non-empty app id query param), the editor definition supplies a `Preview` component, its `messageKeys` supply a `preview` key, and its optional `isPreviewAvailable(ctx)` does not return `false`. Today only `quickAppDefinition` supplies a preview (`BasicI18nKeys.Preview`). Because every schema with an `editorUrl` opens through `quickAppDefinition`, its `isPreviewAvailable` SHALL return `true` only for the Quick Apps schema (`isQuickAppSchema` from `@epam/ai-dial-chat-hooks`, matched against the `schema` query param and the loaded schema list). An external application edited through its own embedded editor SHALL get no Preview button and no mounted preview page. When those conditions are not met, no Preview button SHALL render.
@@ -51,7 +50,7 @@ While `isPreviewing` is `true`, `ApplicationFormEditor` (`apps/chat/src/pages/Ap
 
 The page SHALL include a heading for the preview surface: a visually hidden `<h1>` with the `bannerLabel` text, so the page keeps an `h1` while the editor's own `h1` is hidden.
 
-**State ownership:** `ApplicationFormEditor` owns `isPreviewing` and `previewResetKey` (local `useState`). No new context is introduced.
+**State ownership:** `ApplicationFormEditor` owns `isPreviewing` and `previewResetKey` as React state of the editor, declared in `useApplicationPreview` (`apps/chat/src/hooks/application-editor/useApplicationPreview.ts`), which the editor calls. The same hook owns the Preview-button registry and the effect that returns focus to the visible Preview button when the preview closes. No new context is introduced.
 
 **Memoisation:** `onExit` SHALL be a stable `useCallback`, and `QuickAppPreview` SHALL be exported as `memo(QuickAppPreview)`.
 
@@ -75,6 +74,10 @@ The page SHALL include a heading for the preview surface: a visually hidden `<h1
 #### Scenario: Back arrow mirrors in RTL
 - **WHEN** the active locale is RTL and preview mode is active
 - **THEN** the back arrow icon points toward the inline-start edge (mirrored), and the header and banner content are laid out right to left
+
+#### Scenario: Preview state lives in useApplicationPreview
+- **WHEN** `ApplicationFormEditor` renders a definition with a `Preview` in edit mode
+- **THEN** `isPreviewing` and `previewResetKey` come from `useApplicationPreview`, and opening, leaving and resetting the preview behave exactly as the scenarios above describe
 
 ### Requirement: Preview greeting bubble
 
@@ -397,3 +400,4 @@ The preview capability SHALL be available to any user who can already open the Q
 #### Scenario: Available to all Apps-editor users
 - **WHEN** any user who can already open `/apps-editor` for an existing app reaches it in edit mode
 - **THEN** the preview button is shown, with no additional role or feature-flag check beyond existing Apps-editor access
+

@@ -5979,6 +5979,13 @@ Each one takes a configured generated client and never creates one:
   Moving a saved resource is left untouched, and any other failure passes
   through. **`getResourceNameConflictKind(error)`** returns that kind for such
   a `409`, or `undefined`.
+- **`withResourceCreateGuard(adapter, getCreateBlockedMessage)`** re-checks
+  creation on every `createIn` of a create adapter: when
+  `getCreateBlockedMessage()` returns an already translated message, the step
+  rejects with a `ResourceSaveError` carrying it, which the Save panel shows
+  inline, and the wrapped `createIn` never runs. It returns an edit adapter
+  unchanged. Use it when the permission to create can change while the panel
+  is open.
 
 The client parameters are typed as the narrow `Pick`s
 `ResourceSaveApplicationsApi`, `ResourceSaveToolsetsApi`,

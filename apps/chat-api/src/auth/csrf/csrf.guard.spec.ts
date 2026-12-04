@@ -8,6 +8,7 @@ import { SessionUser } from '../session/session.types';
 import { CsrfErrorCode, CsrfGuard } from './csrf.guard';
 
 const APP_ORIGIN = 'https://app.example.com';
+const PROXY_ORIGIN = 'https://app-proxy.example.net';
 
 const VALID_USER: SessionUser = {
   sid: 'sid-1',
@@ -19,9 +20,16 @@ const VALID_USER: SessionUser = {
   csrf: 'csrf-secret-token',
 };
 
-function buildGuard(isPublic = false): CsrfGuard {
+function buildGuard(
+  isPublic = false,
+  additionalCallbackBaseUrls?: string[],
+): CsrfGuard {
+  const values: Partial<EnvironmentVariables> = {
+    CORS_ORIGIN: APP_ORIGIN,
+    AUTH_ADDITIONAL_CALLBACK_BASE_URLS: additionalCallbackBaseUrls,
+  };
   const config = {
-    get: () => APP_ORIGIN,
+    get: (key: keyof EnvironmentVariables) => values[key],
   } as unknown as ConfigService<EnvironmentVariables, true>;
 
   const reflector = {
@@ -106,6 +114,24 @@ describe('CsrfGuard', () => {
     const guard = buildGuard();
     const ctx = buildContext({
       origin: 'https://evil.example.com',
+      csrfHeader: VALID_USER.csrf,
+    });
+    expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);
+  });
+
+  it('accepts an Origin on an additional callback base URL', () => {
+    const guard = buildGuard(false, [`${PROXY_ORIGIN}/chat`]);
+    const ctx = buildContext({
+      origin: PROXY_ORIGIN,
+      csrfHeader: VALID_USER.csrf,
+    });
+    expect(guard.canActivate(ctx)).toBe(true);
+  });
+
+  it('rejects an Origin on an additional callback base URL that is not configured', () => {
+    const guard = buildGuard();
+    const ctx = buildContext({
+      origin: PROXY_ORIGIN,
       csrfHeader: VALID_USER.csrf,
     });
     expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);

@@ -1,24 +1,15 @@
 import { BadRequestException } from '@nestjs/common';
+import { parseOrigin } from './public-base-url.util';
 
 interface ResolveCallbackUrlOptions {
   authCallbackBaseUrl: string;
+  additionalCallbackBaseUrls?: readonly string[];
   corsOrigin?: string;
 }
 
-const parseOrigin = (value?: string): string | undefined => {
-  if (!value || value === '*') {
-    return undefined;
-  }
-
-  try {
-    return new URL(value).origin;
-  } catch {
-    return undefined;
-  }
-};
-
 const getAllowedOrigins = ({
   authCallbackBaseUrl,
+  additionalCallbackBaseUrls,
   corsOrigin,
 }: ResolveCallbackUrlOptions): string[] => {
   const origins = new Set<string>();
@@ -30,9 +21,14 @@ const getAllowedOrigins = ({
     }
   }
 
-  const callbackOrigin = parseOrigin(authCallbackBaseUrl);
-  if (callbackOrigin) {
-    origins.add(callbackOrigin);
+  for (const baseUrl of [
+    authCallbackBaseUrl,
+    ...(additionalCallbackBaseUrls ?? []),
+  ]) {
+    const origin = parseOrigin(baseUrl);
+    if (origin) {
+      origins.add(origin);
+    }
   }
 
   return Array.from(origins);

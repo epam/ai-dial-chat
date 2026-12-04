@@ -1,0 +1,316 @@
+import {
+  type CanActivate,
+  type INestApplication,
+  Logger,
+  UnauthorizedException,
+  ValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { Test, type TestingModule } from '@nestjs/testing';
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import {
+  type FakeAnalyticsServer,
+  type FakeResponse,
+  type RecordedRequest,
+  startFakeAnalytics,
+} from '../../dial/tests/fake-analytics.server';
+import { UsageSessionsService } from '../usage-sessions.service';
+import { UserUsageSessionsController } from '../user-usage-sessions.controller';
+
+const TEST_USER = {
+  sub: 'user-123',
+  at: 'test-access-token',
+  bucket: 'test-bucket',
+};
+
+/** Stands in for the global session guard rejecting a call with no session. */
+class RejectingSessionGuard implements CanActivate {
+  canActivate(): boolean {
+    throw new UnauthorizedException();
+  }
+}
+
+const SESSIONS_PATH = '/api/v1/user/usage/sessions';
+const SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
+const QUERY_PATH = '/v1/queries/execute';
+const BUDGET_QUERY = 'costObject=engineering&policy=policies%2Fcompany%2Fpro';
+
+/*
+ * ConfigService reads process.env before its constructor config, so the
+ * analytics URL is stubbed in the environment itself, and the timeout is unset
+ * there and given to the constructor as the number the validated env yields.
+ */
+const configureAnalytics = (url: string | undefined): void => {
+  vi.stubEnv('ANALYTICS_URL', url ?? '');
+  vi.stubEnv('ANALYTICS_TIMEOUT_MS', undefined);
+};
+
+const buildApp = async ({
+  hasSession = true,
+} = {}): Promise<INestApplication> => {
+  const module: TestingModule = await Test.createTestingModule({
+    controllers: [UserUsageSessionsController],
+    providers: [
+      DialAnalyticsClientService,
+      UsageSessionsService,
+      {
+        provide: ConfigService,
+        useValue: new ConfigService({ ANALYTICS_TIMEOUT_MS: 1000 }),
+      },
+      ...(hasSession
+        ? []
+        : [{ provide: APP_GUARD, useClass: RejectingSessionGuard }]),
+    ],
+  }).compile();
+
+  const app = module.createNestApplication();
+  app.use(
+    (
+      req: Express.Request & { user?: unknown },
+      _res: unknown,
+      next: () => void,
+    ) => {
+      req.user = TEST_USER;
+      next();
+    },
+  );
+  app.setGlobalPrefix('api');
+  app.enableVersioning({ type: VersioningType.URI });
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  );
+  await app.init();
+  return app;
+};
+
+const ok = (body: unknown): FakeResponse => ({ status: 200, body });
+
+const SCHEMA = ok({
+  fields: [
+    { name: 'usage_client_identity.client_session_id' },
+    { name: 'usage_client_identity.client_session_source' },
+    { name: 'usage_client_identity.client_type' },
+    { name: 'trace_id' },
+    { name: 'deployment_price' },
+    { name: 'budget_cost_object' },
+    { name: 'budget_policy' },
+    { name: 'budget_outcome' },
+  ],
+});
+
+/* A caller with one Codex session on the Monday of the week. */
+const adas = (recorded: RecordedRequest): FakeResponse => {
+  if (recorded.path === SCHEMA_PATH) return SCHEMA;
+  const [group] = (recorded.body as { group_by: string[] }).group_by;
+  if (group === 'usage_session_id') {
+    return ok({
+      rows: [
+        {
+          usage_session_id: '019ad3c1-7e2f-7b40-9a61-3c5d8e9f0a1b',
+          usage_session_source: 'thread-id',
+          usage_client: 'codex',
+          usage_first_request: '2026-11-30 16:20:00.000',
+          usage_latest_request: '2026-11-30 16:51:47.250',
+          usage_latest_request_rank: '2026-11-30T16:51:47.250Z',
+          usage_turns: 5,
+          usage_requests: 7,
+          usage_spend: '0.071201000000',
+        },
+      ],
+    });
+  }
+  if (group === 'usage_has_session') {
+    return ok({
+      rows: [
+        {
+          usage_has_session: true,
+          usage_sessions: 1,
+          usage_turns: 5,
+          usage_requests: 7,
+          usage_spend: '0.071201000000',
+        },
+      ],
+    });
+  }
+  return ok({ rows: [{ usage_day: '2026-11-30', usage_sessions: 1 }] });
+};
+
+describe('UserUsageSessionsController (integration)', () => {
+  let analytics: FakeAnalyticsServer;
+  let app: INestApplication | undefined;
+
+  beforeEach(async () => {
+    vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    analytics = await startFakeAnalytics(adas);
+  });
+
+  afterEach(async () => {
+    await app?.close();
+    app = undefined;
+    await analytics.close();
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  describe('request validation', () => {
+    beforeEach(async () => {
+      configureAnalytics(analytics.url);
+      app = await buildApp();
+    });
+
+    it.each([
+      ['a missing period', ''],
+      ['an unknown period', '?period=year'],
+      ['an empty period', '?period='],
+      ['a repeated period', '?period=week&period=month'],
+      ['a cost object alone', '?period=today&costObject=engineering'],
+      ['a policy alone', '?period=today&policy=policies%2Fcompany%2Fpro'],
+      ['an empty cost object', '?period=today&costObject=&policy=p'],
+      [
+        'an over-long policy',
+        `?period=today&costObject=eng&policy=${'p'.repeat(1025)}`,
+      ],
+      ['a repeated policy', '?period=today&costObject=eng&policy=a&policy=b'],
+      ['a search parameter', '?period=week&search=abc'],
+      ['an offset parameter', '?period=week&offset=100'],
+    ])('rejects %s with 400 and calls no upstream', async (_label, query) => {
+      await request(app?.getHttpServer())
+        .get(`${SESSIONS_PATH}${query}`)
+        .expect(400);
+
+      expect(analytics.requests).toEqual([]);
+    });
+  });
+
+  it('rejects a request without a session with 401 and calls no upstream', async () => {
+    configureAnalytics(analytics.url);
+    app = await buildApp({ hasSession: false });
+
+    await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week`)
+      .expect(401);
+
+    expect(analytics.requests).toEqual([]);
+  });
+
+  it('returns the week sessions through HTTP with no-store', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week`)
+      .expect(200);
+
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(response.body).toEqual({
+      available: true,
+      period: {
+        name: 'week',
+        from: '2026-11-30T00:00:00.000Z',
+        to: '2026-12-02T10:00:00.000Z',
+      },
+      currency: 'USD',
+      totals: { sessions: 1, turns: 5, requests: 7, spend: 0.071201 },
+      withoutSession: { requests: 0, spend: 0 },
+      daily: [
+        { date: '2026-11-30', sessions: 1 },
+        { date: '2026-12-01', sessions: 0 },
+        { date: '2026-12-02', sessions: 0 },
+      ],
+      sessions: [
+        {
+          id: '019ad3c1-7e2f-7b40-9a61-3c5d8e9f0a1b',
+          source: 'thread-id',
+          client: 'codex',
+          firstRequestAt: '2026-11-30T16:20:00.000Z',
+          lastRequestAt: '2026-11-30T16:51:47.250Z',
+          turns: 5,
+          requests: 7,
+          spend: 0.071201,
+        },
+      ],
+      truncated: false,
+    });
+    expect(analytics.requests).toHaveLength(4);
+    for (const recorded of analytics.requests) {
+      expect(recorded.headers.authorization).toBe('Bearer test-access-token');
+    }
+  });
+
+  it('passes the budget to every query and echoes it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week&${BUDGET_QUERY}`)
+      .expect(200);
+
+    expect(response.body.budget).toEqual({
+      costObject: 'engineering',
+      policy: 'policies/company/pro',
+    });
+    const queries = analytics.requests.filter(
+      (recorded) => recorded.path === QUERY_PATH,
+    );
+    expect(queries).toHaveLength(3);
+    for (const recorded of queries) {
+      expect(JSON.stringify(recorded.body)).toContain(
+        '"value":"policies/company/pro"',
+      );
+    }
+  });
+
+  it('answers not_configured with no-store and no outbound call when ANALYTICS_URL is unset', async () => {
+    configureAnalytics(undefined);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=week`)
+      .expect(200);
+
+    expect(response.body).toEqual({
+      available: false,
+      reason: 'not_configured',
+    });
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(analytics.requests).toEqual([]);
+  });
+
+  it('answers sessions_unsupported with no-store when ADAS has no session columns', async () => {
+    analytics.setHandler((recorded) =>
+      recorded.path === SCHEMA_PATH
+        ? ok({ fields: [{ name: 'deployment' }] })
+        : { status: 500 },
+    );
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=today`)
+      .expect(200);
+
+    expect(response.body).toEqual({
+      available: false,
+      reason: 'sessions_unsupported',
+    });
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(analytics.requests.map((recorded) => recorded.path)).toEqual([
+      SCHEMA_PATH,
+    ]);
+  });
+});

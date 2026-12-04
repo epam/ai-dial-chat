@@ -7657,7 +7657,7 @@ export interface OfflineCredentialsSigninBodyDto {
    */
   code: string;
   /**
-   * OAuth redirect URI used for the code exchange. Must resolve to the configured AUTH_CALLBACK_BASE_URL origin and one of the app's own callback paths.
+   * OAuth redirect URI used for the code exchange. Must resolve to the configured AUTH_CALLBACK_BASE_URL or AUTH_ADDITIONAL_CALLBACK_BASE_URLS origin and one of the app's own callback paths.
    * @type {string}
    * @memberof OfflineCredentialsSigninBodyDto
    */
@@ -11892,6 +11892,182 @@ export interface UsageHistoryWindowDto {
 /**
  *
  * @export
+ * @interface UsageSessionEntryDto
+ */
+export interface UsageSessionEntryDto {
+  /**
+   * The client's own session id, as the `usage_client_identity` enrichment normalises it: the DIAL conversation id for chat traffic, else the Claude Code, Codex or OpenCode session header. Id spaces differ per client: read it with `source` and `client`.
+   * @type {string}
+   * @memberof UsageSessionEntryDto
+   */
+  id: string;
+  /**
+   * Which field the id was taken from, as DIAL Analytics labels it (for example `chat_id`, `x-claude-code-session-id`, `thread-id`, `x-session-id`): the largest value over the session's rows, as the DIAL Analytics sessions rollup takes it.
+   * @type {string}
+   * @memberof UsageSessionEntryDto
+   */
+  source: string;
+  /**
+   * Client type from the `usage_client_identity` enrichment (for example `chat`, `claudecode`, `claudedesktop`, `codex`, `opencode`, `dialcli`): the largest value over the session's rows, so a session whose hops are labelled `chat` and a harness reads as the harness; `unknown` when the enrichment has no value.
+   * @type {string}
+   * @memberof UsageSessionEntryDto
+   */
+  client: string;
+  /**
+   * `request_time` of the session's earliest counted row in the window, ISO-8601 UTC with milliseconds. A session that started before the window starts here at its first request in the window.
+   * @type {string}
+   * @memberof UsageSessionEntryDto
+   */
+  firstRequestAt: string;
+  /**
+   * `request_time` of the session's latest counted row in the window, ISO-8601 UTC with milliseconds. The elapsed time is `lastRequestAt − firstRequestAt`. DIAL Analytics stores a call minutes after it is made, and the enrichment adds about a minute, so newer calls may exist.
+   * @type {string}
+   * @memberof UsageSessionEntryDto
+   */
+  lastRequestAt: string;
+  /**
+   * Number of distinct turns (`trace_id`) with a counted row.
+   * @type {number}
+   * @memberof UsageSessionEntryDto
+   */
+  turns: number;
+  /**
+   * Number of counted rows: model calls, including those an application or router made and embedding calls. The usage history counts a user request to an application once; here each model call it made counts.
+   * @type {number}
+   * @memberof UsageSessionEntryDto
+   */
+  requests: number;
+  /**
+   * Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 decimal places (half away from zero). Without `budget` it can differ from the usage history, which sums root spans' chain-inclusive `total_price`.
+   * @type {number}
+   * @memberof UsageSessionEntryDto
+   */
+  spend: number;
+  /**
+   * Prompt (input) tokens of the session's counted rows other than embedding calls, including the Anthropic Messages and OpenAI Responses calls of coding agents. DIAL Core accounts them the OpenAI way: this number includes `cachedPromptTokens`, so `cachedPromptTokens / promptTokens` is the cache hit rate, a lower bound when a provider reports no cache counters. Applications are not counted on top of their models. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `prompt_tokens`, `cached_prompt_tokens` and `event_kind`; absent otherwise, not zero-filled.
+   * @type {number}
+   * @memberof UsageSessionEntryDto
+   */
+  promptTokens?: number;
+  /**
+   * Prompt tokens the provider served from its cache (cache reads), a part of `promptTokens`, over the same rows. A row whose provider reported no cache counters adds 0. Present exactly when `promptTokens` is.
+   * @type {number}
+   * @memberof UsageSessionEntryDto
+   */
+  cachedPromptTokens?: number;
+  /**
+   * Number of the caller's own MCP tool calls through DIAL in the window that carried this session's id: DIAL Analytics rows with `event_kind` `mcp` and `mcp_method` `tools/call`, whatever their price. MCP protocol requests (`initialize`, `tools/list`, notifications) are not counted, and neither is a call whose request DIAL Analytics could not read the method from. MCP calls carry no budget, so with `budget` this is not narrowed: a session can show tool calls that no budget paid for. Present on every session only when the caller's DIAL Analytics schema of the usage log lists `event_kind` and `mcp_method` and the count was read; absent otherwise, not zero-filled.
+   * @type {number}
+   * @memberof UsageSessionEntryDto
+   */
+  mcpCalls?: number;
+}
+/**
+ *
+ * @export
+ * @interface UsageSessionsBudgetDto
+ */
+export interface UsageSessionsBudgetDto {
+  /**
+   * Cost object of the budget the sessions are narrowed to.
+   * @type {string}
+   * @memberof UsageSessionsBudgetDto
+   */
+  costObject: string;
+  /**
+   * Policy of the budget the sessions are narrowed to.
+   * @type {string}
+   * @memberof UsageSessionsBudgetDto
+   */
+  policy: string;
+}
+/**
+ *
+ * @export
+ * @interface UsageSessionsDailyEntryDto
+ */
+export interface UsageSessionsDailyEntryDto {
+  /**
+   * UTC calendar date, `YYYY-MM-DD`.
+   * @type {string}
+   * @memberof UsageSessionsDailyEntryDto
+   */
+  date: string;
+  /**
+   * Number of distinct sessions with a counted row on that date. A session active on two dates counts on both, so the entries can sum to more than `totals.sessions`.
+   * @type {number}
+   * @memberof UsageSessionsDailyEntryDto
+   */
+  sessions: number;
+}
+/**
+ *
+ * @export
+ * @interface UsageSessionsTotalsDto
+ */
+export interface UsageSessionsTotalsDto {
+  /**
+   * Number of distinct sessions of the window, every session and not only the listed page.
+   * @type {number}
+   * @memberof UsageSessionsTotalsDto
+   */
+  sessions: number;
+  /**
+   * Number of distinct turns (`trace_id`) with a counted row. Over every session of the window.
+   * @type {number}
+   * @memberof UsageSessionsTotalsDto
+   */
+  turns: number;
+  /**
+   * Number of counted rows: model calls, including those an application or router made and embedding calls. The usage history counts a user request to an application once; here each model call it made counts. Over every session of the window.
+   * @type {number}
+   * @memberof UsageSessionsTotalsDto
+   */
+  requests: number;
+  /**
+   * Spend in USD, the sum of `deployment_price` over the counted rows, rounded on its own to 6 decimal places (half away from zero). Without `budget` it can differ from the usage history, which sums root spans' chain-inclusive `total_price`. Over every session of the window.
+   * @type {number}
+   * @memberof UsageSessionsTotalsDto
+   */
+  spend: number;
+}
+
+/**
+ * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: `costObject` and `policy` were given, but that schema has no budget columns.
+ * @export
+ */
+export const UsageSessionsUnavailableReason = {
+  NotConfigured: 'not_configured',
+  Unavailable: 'unavailable',
+  Forbidden: 'forbidden',
+  BudgetUnsupported: 'budget_unsupported',
+  SessionsUnsupported: 'sessions_unsupported',
+} as const;
+export type UsageSessionsUnavailableReason =
+  (typeof UsageSessionsUnavailableReason)[keyof typeof UsageSessionsUnavailableReason];
+
+/**
+ *
+ * @export
+ * @interface UsageSessionsWithoutSessionDto
+ */
+export interface UsageSessionsWithoutSessionDto {
+  /**
+   * Number of priced model calls of the window, in the same scope, that have no session id: from clients that send no conversation or session id, model calls an application made below a coding-agent session (DIAL Core does not pass the harness header on), and calls ingested in the last minute or so, which the enrichment has not reached yet.
+   * @type {number}
+   * @memberof UsageSessionsWithoutSessionDto
+   */
+  requests: number;
+  /**
+   * Spend in USD of those calls, the sum of `deployment_price`, rounded to 6 decimal places.
+   * @type {number}
+   * @memberof UsageSessionsWithoutSessionDto
+   */
+  spend: number;
+}
+/**
+ *
+ * @export
  * @interface UsageTotalsWindowDto
  */
 export interface UsageTotalsWindowDto {
@@ -12337,6 +12513,74 @@ export interface UserUsageHistoryResponseDto {
    * @memberof UserUsageHistoryResponseDto
    */
   byClient?: Array<UsageHistoryClientEntryDto>;
+}
+
+/**
+ *
+ * @export
+ * @interface UserUsageSessionsResponseDto
+ */
+export interface UserUsageSessionsResponseDto {
+  /**
+   * Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `withoutSession`, `daily`, `sessions` and `truncated` are present (and `budget` when the request named one). `false`: only `reason` is present.
+   * @type {boolean}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  available: boolean;
+  /**
+   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response. `sessions_unsupported`: the caller's DIAL Analytics schema of the usage log does not list the session columns (the recommended catalog's `usage_client_identity` enrichment and `trace_id`). `budget_unsupported`: `costObject` and `policy` were given, but that schema has no budget columns.
+   * @type {UsageSessionsUnavailableReason}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  reason?: UsageSessionsUnavailableReason;
+  /**
+   * Present only when `available` is `true`. The half-open window `[from, to)`.
+   * @type {UsageHistoryWindowDto}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  period?: UsageHistoryWindowDto;
+  /**
+   * Present only when `available` is `true` and the request named a budget: every figure is then that budget's, from the model calls it paid for.
+   * @type {UsageSessionsBudgetDto}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  budget?: UsageSessionsBudgetDto;
+  /**
+   * Present only when `available` is `true`. Always `USD`: DIAL Analytics prices carry no currency.
+   * @type {string}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  currency?: string;
+  /**
+   * Present only when `available` is `true`. Every session of the window. Counted rows are the caller's priced model calls of the window (a `deployment_price`, as DIAL Core writes it for a call that cost something) at every depth of the call chain, with a session id from the `usage_client_identity` enrichment of DIAL Analytics; with `budget`, only the calls that budget paid for. Application, router, MCP and route rows, failed and refused calls, and calls to a model without pricing carry no price and are not counted.
+   * @type {UsageSessionsTotalsDto}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  totals?: UsageSessionsTotalsDto;
+  /**
+   * Present only when `available` is `true`. The priced model calls of the window that no session lists, so a client can say what the list leaves out.
+   * @type {UsageSessionsWithoutSessionDto}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  withoutSession?: UsageSessionsWithoutSessionDto;
+  /**
+   * Present only when `available` is `true`. One entry per UTC date of the window, ascending, zero-filled; the busiest day is the entry with the most sessions.
+   * @type {Array<UsageSessionsDailyEntryDto>}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  daily?: Array<UsageSessionsDailyEntryDto>;
+  /**
+   * Present only when `available` is `true`. At most the 100 sessions with the latest `lastRequestAt`, latest first, then by `id`. There is no search or offset: filter this page, and read `truncated` to know whether it is partial.
+   * @type {Array<UsageSessionEntryDto>}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  sessions?: Array<UsageSessionEntryDto>;
+  /**
+   * Present only when `available` is `true`. Whether the window has more sessions than `sessions` lists; `totals` and `daily` always cover them all.
+   * @type {boolean}
+   * @memberof UserUsageSessionsResponseDto
+   */
+  truncated?: boolean;
 }
 
 /**

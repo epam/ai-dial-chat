@@ -15,22 +15,21 @@ import {
   IconLogout,
   IconSettings,
 } from '@tabler/icons-react';
-import { memo, useMemo, useState, type FC } from 'react';
+import { memo, useEffect, useMemo, useState, type FC } from 'react';
+import type { NavigationMenuAction } from '../../models/navigation-menu';
 import type { UserMenuProps } from '../../models/user-menu-props';
 import { UserMenuTriggerVariant } from '../../types/user-menu-trigger-variant';
 import { AvatarInitials } from '../common/AvatarInitials';
 import { UserAvatar } from '../common/UserAvatar';
 import styles from './UserMenu.module.scss';
 
-/**
- * User trigger that opens a dropdown with the user's identity, single-select
- * settings submenus, an optional Settings entry and a log-out entry.
- */
+/** User trigger opening a dropdown with identity, settings groups, optional actions and log-out. */
 export const UserMenu: FC<UserMenuProps> = memo(
   ({
     profile,
     labels,
     groups,
+    actions,
     onLogout,
     onSettings,
     triggerVariant = UserMenuTriggerVariant.Avatar,
@@ -41,6 +40,16 @@ export const UserMenu: FC<UserMenuProps> = memo(
   }) => {
     const { colors, typography, className, cssVars } = menuStyles ?? {};
     const [isOpen, setIsOpen] = useState(false);
+    const [pendingAction, setPendingAction] =
+      useState<NavigationMenuAction | null>(null);
+
+    /* Run host behavior only after the closed menu has committed, so a new
+       dialog or other action UI does not open underneath the menu. */
+    useEffect(() => {
+      if (!pendingAction) return;
+      setPendingAction(null);
+      pendingAction.onSelect();
+    }, [pendingAction]);
     const isProfileTrigger = triggerVariant === UserMenuTriggerVariant.Profile;
     const isCompactTrigger = triggerVariant === UserMenuTriggerVariant.Compact;
     const isStartPlacement = isProfileTrigger || isCompactTrigger;
@@ -115,6 +124,15 @@ export const UserMenu: FC<UserMenuProps> = memo(
         ...(headItems.length > 0
           ? [{ key: 'divider-1', type: DropdownItemType.Divider }]
           : []),
+        ...(actions ?? []).map((action) => ({
+          key: action.id,
+          label: <span className={menuLabelClassName}>{action.label}</span>,
+          icon: action.icon,
+          onClick: () => {
+            setIsOpen(false);
+            setPendingAction(action);
+          },
+        })),
         ...(onSettings
           ? [
               {
@@ -148,6 +166,7 @@ export const UserMenu: FC<UserMenuProps> = memo(
       ];
     }, [
       groups,
+      actions,
       isIdentityHidden,
       labelClassName,
       menuLabelClassName,
@@ -270,6 +289,7 @@ export const UserMenu: FC<UserMenuProps> = memo(
           placement={isStartPlacement ? 'top-start' : 'top-end'}
           matchReferenceWidth={false}
           items={items}
+          open={isOpen}
           onOpenChange={setIsOpen}
         >
           {/* The email tooltip describes the button itself (the kit attaches

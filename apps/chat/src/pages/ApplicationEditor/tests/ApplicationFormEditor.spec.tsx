@@ -1,0 +1,638 @@
+import type { DeploymentCreationFormValues } from '@epam/ai-dial-builder-form';
+import {
+  CatalogCreationType,
+  type ApplicationValuesDependenciesRequestDto,
+  type DeploymentItemDto,
+} from '@epam/ai-dial-chat-api-client';
+import {
+  isResourceCreateAdapter,
+  ResourceSaveError,
+  type ResourceSaveAdapter,
+} from '@epam/ai-dial-chat-hooks';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useEffect, useImperativeHandle, useSyncExternalStore } from 'react';
+import { Route, Routes } from 'react-router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  BasicI18nKeys,
+  ButtonsI18nKeys,
+  CatalogI18nKeys,
+  CustomAppI18nKeys,
+  EditorI18nKeys,
+} from '../../../constants/translation-keys';
+import { useNotification } from '../../../context/NotificationContext';
+import {
+  resetCatalogCreationState,
+  setCatalogCreationState,
+} from '../../../context/tests/catalog-creation-state';
+import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
+import { renderWithLeaveGuard } from '../../../hooks/unsaved-changes/tests/render-with-leave-guard';
+import type {
+  ApplicationEditorFormDefinition,
+  ApplicationPreviewProps,
+  ApplicationSetupProps,
+} from '../../../models/application-editor';
+import type { CatalogCreationCheck } from '../../../models/catalog-creation';
+import { ApplicationCreateStrategy } from '../../../types/application-editor';
+import { NotifiableEntity } from '../../../types/entity-notification';
+import { ROUTES } from '../../../types/routes';
+import { defineApplicationEditor } from '../../../utils/application-editor';
+import { resolveCatalogIconUrl } from '../../../utils/icon-path';
+import ApplicationFormEditor from '../ApplicationFormEditor';
+
+interface FakeSetup {
+  endpoint: string;
+  model: string;
+}
+
+const {
+  mockCreate,
+  mockUpdate,
+  mockLoadSetup,
+  mockSetupSave,
+  mockStartPreview,
+  mockPreviewMount,
+  mockSavePanelProps,
+  mockShowNotification,
+  mockRefetchDeployments,
+  mockNotifyOperationSuccess,
+} = vi.hoisted(() => ({
+  mockCreate: vi.fn(),
+  mockUpdate: vi.fn(),
+  mockLoadSetup: vi.fn(),
+  mockSetupSave: vi.fn(),
+  mockStartPreview: vi.fn(),
+  mockPreviewMount: vi.fn(),
+  mockSavePanelProps: vi.fn(),
+  mockShowNotification: vi.fn(),
+  mockRefetchDeployments: vi.fn(),
+  mockNotifyOperationSuccess: vi.fn(),
+}));
+
+/* The deployments list as a store, so an update re-renders the editor the way the real context does. */
+let deploymentItems: DeploymentItemDto[] = [];
+const deploymentListeners = new Set<() => void>();
+const subscribeToDeployments = (listener: () => void) => {
+  deploymentListeners.add(listener);
+  return () => {
+    deploymentListeners.delete(listener);
+  };
+};
+const setDeploymentItems = (items: DeploymentItemDto[]) => {
+  deploymentItems = items;
+  deploymentListeners.forEach((listener) => listener());
+};
+const NO_SCHEMAS: never[] = [];
+const useMockDeployments = () => ({
+  items: useSyncExternalStore(subscribeToDeployments, () => deploymentItems),
+  refetchDeployments: mockRefetchDeployments,
+  isLoading: false,
+  schemas: NO_SCHEMAS,
+});
+
+vi.mock('../../../context/AppConfigContext', async () => {
+  const { useCatalogCreationState } =
+    await import('../../../context/tests/catalog-creation-state');
+  return {
+    useAppConfig: () => ({
+      status: 'ready',
+      config: { additionalContentLocales: [] },
+      ...useCatalogCreationState(),
+    }),
+  };
+});
+vi.mock('../../../context/NotificationContext');
+vi.mock('../../../context/auth/UserContext', () => ({
+  useUser: () => ({ user: { bucket: 'b' } }),
+}));
+vi.mock('../../../context/DeploymentsContext', () => ({
+  useDeployments: () => useMockDeployments(),
+}));
+vi.mock('../../../hooks/useOperationNotification', () => ({
+  useOperationNotification: () => ({
+    notifyOperationSuccess: mockNotifyOperationSuccess,
+  }),
+}));
+vi.mock(
+  '../../../components/DialFileManagerModal/DialFileManagerModal',
+  () => ({ default: () => null }),
+);
+vi.mock(
+  '../../../components/ResourceSavePanelContainer/ResourceSavePanelContainer',
+  () => ({
+    default: (props: { isOpen: boolean }) => {
+      mockSavePanelProps(props);
+      return props.isOpen ? (
+        <div role="dialog" aria-label="Save panel" />
+      ) : null;
+    },
+  }),
+);
+
+/* Two required fields, plus buttons that play what a real Setup does in one handler. */
+const FakeSetupForm = ({
+  value,
+  errors,
+  onChange,
+  onFieldBlur,
+  onPreviewReset,
+  ref,
+}: ApplicationSetupProps<FakeSetup>) => {
+  useImperativeHandle(
+    ref,
+    () => ({ save: mockSetupSave, startPreview: mockStartPreview }),
+    [],
+  );
+  return (
+    <div>
+      <label>
+        fake-endpoint
+        <input
+          value={value.endpoint}
+          onChange={(event) => onChange({ endpoint: event.target.value })}
+          onBlur={() => onFieldBlur('endpoint')}
+        />
+      </label>
+      {errors.endpoint && <span>{errors.endpoint}</span>}
+      <label>
+        fake-model
+        <input
+          value={value.model}
+          onChange={(event) => onChange({ model: event.target.value })}
+          onBlur={() => onFieldBlur('model')}
+        />
+      </label>
+      {errors.model && <span>{errors.model}</span>}
+      <button
+        type="button"
+        onClick={() => {
+          onChange({ endpoint: '' });
+          onFieldBlur('endpoint');
+        }}
+      >
+        clear-endpoint
+      </button>
+      <button type="button" onClick={onPreviewReset}>
+        reset-preview
+      </button>
+    </div>
+  );
+};
+
+const FakePreview = ({ onExit }: ApplicationPreviewProps) => {
+  useEffect(() => {
+    mockPreviewMount();
+  }, []);
+  return (
+    <button type="button" onClick={onExit}>
+      back-to-editor
+    </button>
+  );
+};
+
+const DEFAULT_METADATA: DeploymentCreationFormValues = {
+  name: '',
+  description: '',
+  iconUrl: '',
+  version: '',
+  topics: [],
+  otherLocales: [],
+};
+const VALID_SETUP: FakeSetup = { endpoint: 'https://x.test', model: 'm' };
+const DEPENDENCY_VALUES = {
+  schemaId: 'schema-1',
+} as unknown as ApplicationValuesDependenciesRequestDto;
+const SAVE_PANEL = {
+  getTypeLabel: () => 'Fake type',
+  getDependencyValues: () => DEPENDENCY_VALUES,
+};
+const PREVIEW_OVERRIDES = {
+  Preview: FakePreview,
+  messageKeys: {
+    createTitle: CustomAppI18nKeys.CreateTitle,
+    editTitle: CustomAppI18nKeys.EditTitle,
+    createFailed: CustomAppI18nKeys.ErrorCreateFailed,
+    saveFailed: CustomAppI18nKeys.ErrorSaveFailed,
+    loadFailed: CustomAppI18nKeys.ErrorLoadFailed,
+    savingOverlay: CustomAppI18nKeys.SavingOverlayLabel,
+    loadingOverlay: CustomAppI18nKeys.LoadingOverlayLabel,
+    preview: BasicI18nKeys.Preview,
+  },
+};
+
+const buildDefinition = (
+  overrides: Partial<ApplicationEditorFormDefinition<FakeSetup>> = {},
+) =>
+  defineApplicationEditor<FakeSetup>({
+    kind: 'fake-kind' as ApplicationEditorFormDefinition<FakeSetup>['kind'],
+    creationType: CatalogCreationType.CustomApp,
+    notifiableEntity: NotifiableEntity.CustomApp,
+    createStrategy: ApplicationCreateStrategy.AllAtOnce,
+    idQueryParam: 'id',
+    messageKeys: {
+      createTitle: CustomAppI18nKeys.CreateTitle,
+      editTitle: CustomAppI18nKeys.EditTitle,
+      createFailed: CustomAppI18nKeys.ErrorCreateFailed,
+      saveFailed: CustomAppI18nKeys.ErrorSaveFailed,
+      loadFailed: CustomAppI18nKeys.ErrorLoadFailed,
+      savingOverlay: CustomAppI18nKeys.SavingOverlayLabel,
+      loadingOverlay: CustomAppI18nKeys.LoadingOverlayLabel,
+    },
+    metadataValidation: {},
+    defaultMetadata: DEFAULT_METADATA,
+    defaultSetup: { endpoint: '', model: '' },
+    validateSetup: (setup) => ({
+      ...(setup.endpoint ? {} : { endpoint: 'fake.endpointRequired' }),
+      ...(setup.model ? {} : { model: 'fake.modelRequired' }),
+    }),
+    Setup: FakeSetupForm,
+    create: mockCreate,
+    update: mockUpdate,
+    ...overrides,
+  });
+
+const CREATION_CHECK: CatalogCreationCheck = {
+  type: CatalogCreationType.CustomApp,
+};
+const APP_ID = 'applications/b/Design/my-app__1.0.0';
+const ICON_URL = 'files/b/icons/app.png';
+const DEPLOYMENT = {
+  id: APP_ID,
+  displayName: 'My app',
+  displayVersion: '1.0.0',
+  iconUrl: ICON_URL,
+  isMy: true,
+} as unknown as DeploymentItemDto;
+const TRACE_ID = '4bf92f3577b34da6a3ce929d0e0e4736';
+const EDIT_SEARCH = `?id=${encodeURIComponent(APP_ID)}`;
+
+const renderEditor = (
+  definition: ApplicationEditorFormDefinition<object>,
+  search = '',
+) =>
+  renderWithLeaveGuard(
+    <Routes>
+      <Route
+        path="/editor"
+        element={
+          <ApplicationFormEditor
+            definition={definition}
+            creationCheck={CREATION_CHECK}
+          />
+        }
+      />
+      <Route path={ROUTES.Catalog} element={<div>Catalog</div>} />
+    </Routes>,
+    [`/editor${search}`],
+  );
+
+/* The layout renders its actions in the header and again in the mobile bar; take the header copy. */
+const getAction = (name: string) =>
+  screen.getAllByRole<HTMLButtonElement>('button', { name })[0];
+/* Required labels carry an sr-only "(required)" suffix, hence the loose match. */
+const getNameInput = () =>
+  screen.getByLabelText(EditorI18nKeys.NameLabel, { exact: false });
+const getEndpointInput = () =>
+  screen.getByLabelText<HTMLInputElement>('fake-endpoint');
+const getTitle = (name: string) =>
+  screen.getByRole('heading', { level: 1, name });
+/* The editor layout has its own saving status; the page's busy region is rendered after it. */
+const getBusyRegion = () => screen.getAllByRole('status').at(-1);
+const isEditorInert = () =>
+  // eslint-disable-next-line testing-library/no-node-access -- `inert` has no Testing Library query
+  getTitle(CustomAppI18nKeys.EditTitle).closest('[inert]') != null;
+
+const deferred = <T,>() => {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (reason: unknown) => void = () => undefined;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+};
+
+describe('ApplicationFormEditor', () => {
+  const user = userEvent.setup({ delay: null });
+
+  const fillValidForm = async () => {
+    await user.type(getNameInput(), 'Fake app');
+    await user.type(getEndpointInput(), VALID_SETUP.endpoint);
+    await user.type(screen.getByLabelText('fake-model'), VALID_SETUP.model);
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetCatalogCreationState();
+    setDeploymentItems([]);
+    vi.mocked(useNotification).mockReturnValue(
+      createNotificationContextValue(mockShowNotification),
+    );
+    mockCreate.mockResolvedValue({ id: 'new-id' });
+    mockUpdate.mockResolvedValue(undefined);
+    mockSetupSave.mockResolvedValue(undefined);
+    mockStartPreview.mockResolvedValue(undefined);
+    mockRefetchDeployments.mockResolvedValue(undefined);
+  });
+
+  it('clears only the error of the Setup field the user edits after a failed submit', async () => {
+    renderEditor(buildDefinition());
+    await user.type(getNameInput(), 'Fake app');
+    await user.click(getAction(ButtonsI18nKeys.Create));
+
+    expect(screen.getByText('fake.endpointRequired')).toBeTruthy();
+    expect(screen.getByText('fake.modelRequired')).toBeTruthy();
+
+    await user.type(getEndpointInput(), 'h');
+
+    expect(screen.queryByText('fake.endpointRequired')).toBeNull();
+    expect(screen.getByText('fake.modelRequired')).toBeTruthy();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('validates the value a Setup changed in the same handler as its field blur', async () => {
+    renderEditor(buildDefinition({ defaultSetup: VALID_SETUP }));
+
+    await user.click(screen.getByRole('button', { name: 'clear-endpoint' }));
+
+    expect(screen.getByText('fake.endpointRequired')).toBeTruthy();
+  });
+
+  it('loads the setup once per edited id, even after the deployments list updates', async () => {
+    mockLoadSetup.mockResolvedValue({
+      endpoint: 'https://loaded.test',
+      model: 'm',
+    });
+    renderEditor(buildDefinition({ loadSetup: mockLoadSetup }), EDIT_SEARCH);
+
+    await waitFor(() =>
+      expect(getEndpointInput().value).toBe('https://loaded.test'),
+    );
+    await user.type(getEndpointInput(), '/v2');
+    act(() => setDeploymentItems([DEPLOYMENT]));
+
+    await waitFor(() =>
+      expect((getNameInput() as HTMLInputElement).value).toBe('My app'),
+    );
+    expect(mockLoadSetup).toHaveBeenCalledOnce();
+    expect(mockLoadSetup).toHaveBeenCalledWith(APP_ID, undefined);
+    expect(getEndpointInput().value).toBe('https://loaded.test/v2');
+  });
+
+  it('announces loading and saving from one status region while the editor is inert', async () => {
+    const load = deferred<FakeSetup>();
+    const update = deferred<void>();
+    mockLoadSetup.mockReturnValue(load.promise);
+    mockUpdate.mockReturnValue(update.promise);
+    setDeploymentItems([DEPLOYMENT]);
+    renderEditor(buildDefinition({ loadSetup: mockLoadSetup }), EDIT_SEARCH);
+
+    const region = getBusyRegion();
+    expect(region?.textContent).toBe(CustomAppI18nKeys.LoadingOverlayLabel);
+    expect(isEditorInert()).toBe(true);
+
+    await act(async () => load.resolve(VALID_SETUP));
+
+    expect(getBusyRegion()).toBe(region);
+    expect(region?.textContent).toBe('');
+    expect(isEditorInert()).toBe(false);
+
+    await user.click(getAction(ButtonsI18nKeys.Save));
+
+    expect(getBusyRegion()).toBe(region);
+    expect(region?.textContent).toBe(CustomAppI18nKeys.SavingOverlayLabel);
+
+    await act(async () => update.resolve());
+    await screen.findByText('Catalog');
+  });
+
+  it('falls back to the save-failed message with the trace id when an update fails without an API message', async () => {
+    mockUpdate.mockRejectedValue(
+      Object.assign(new Error(''), {
+        response: new Response(
+          JSON.stringify({
+            statusCode: 500,
+            traceparent: `00-${TRACE_ID}-00f067aa0ba902b7-01`,
+          }),
+          { status: 500, headers: { 'Content-Type': 'application/json' } },
+        ),
+      }),
+    );
+    setDeploymentItems([DEPLOYMENT]);
+    renderEditor(buildDefinition({ defaultSetup: VALID_SETUP }), EDIT_SEARCH);
+
+    await user.click(getAction(ButtonsI18nKeys.Save));
+
+    await waitFor(() =>
+      expect(mockShowNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: CustomAppI18nKeys.ErrorSaveFailed,
+          requestId: TRACE_ID,
+        }),
+      ),
+    );
+    expect(mockUpdate).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Catalog')).toBeNull();
+    expect(getTitle(CustomAppI18nKeys.EditTitle)).toBeTruthy();
+  });
+
+  it('stays in create mode when a metadata-first create resolves without an id', async () => {
+    mockCreate.mockResolvedValue({});
+    const { router } = renderEditor(
+      buildDefinition({
+        createStrategy: ApplicationCreateStrategy.MetadataFirst,
+      }),
+    );
+    await fillValidForm();
+
+    await user.click(getAction(ButtonsI18nKeys.Create));
+
+    await waitFor(() =>
+      expect(mockShowNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: CustomAppI18nKeys.ErrorCreateFailed,
+        }),
+      ),
+    );
+    expect(mockNotifyOperationSuccess).not.toHaveBeenCalled();
+    expect(router.state.location.search).toBe('');
+    expect(getTitle(CustomAppI18nKeys.CreateTitle)).toBeTruthy();
+    expect(getAction(ButtonsI18nKeys.Create)).toBeTruthy();
+  });
+
+  it('leaves without asking after a metadata-first create and opens the Save panel on the next Save', async () => {
+    const definition = buildDefinition({
+      createStrategy: ApplicationCreateStrategy.MetadataFirst,
+      savePanel: SAVE_PANEL,
+    });
+    const createApp = async () => {
+      await fillValidForm();
+      await user.click(getAction(ButtonsI18nKeys.Create));
+      await waitFor(() => getTitle(CustomAppI18nKeys.EditTitle));
+    };
+
+    const { unmount, router } = renderEditor(definition);
+    await createApp();
+    expect(router.state.location.search).toBe('?id=new-id');
+
+    await user.click(getAction(ButtonsI18nKeys.Cancel));
+
+    expect(await screen.findByText('Catalog')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    unmount();
+
+    renderEditor(definition);
+    await createApp();
+    expect(screen.queryByRole('dialog', { name: 'Save panel' })).toBeNull();
+
+    await user.click(getAction(ButtonsI18nKeys.Save));
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Save panel' }),
+    ).toBeTruthy();
+    /* One create per render; the Save after it goes through the panel. */
+    expect(mockCreate).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens no Save panel when the creation permission is lost after the form opened', async () => {
+    renderEditor(buildDefinition({ savePanel: SAVE_PANEL }));
+    await fillValidForm();
+    act(() =>
+      setCatalogCreationState({
+        allowedTypes: Object.values(CatalogCreationType).filter(
+          (type) => type !== CatalogCreationType.CustomApp,
+        ),
+        restrictedSchemaIds: [],
+      }),
+    );
+
+    await user.click(getAction(ButtonsI18nKeys.Create));
+
+    expect(mockShowNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ message: CatalogI18nKeys.CreationDenied }),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Save panel' })).toBeNull();
+    expect(mockSavePanelProps).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('creates nothing from an open Save panel once the creation permission is lost', async () => {
+    renderEditor(buildDefinition({ savePanel: SAVE_PANEL }));
+    await fillValidForm();
+    await user.click(getAction(ButtonsI18nKeys.Create));
+    await screen.findByRole('dialog', { name: 'Save panel' });
+
+    act(() =>
+      setCatalogCreationState({
+        allowedTypes: Object.values(CatalogCreationType).filter(
+          (type) => type !== CatalogCreationType.CustomApp,
+        ),
+        restrictedSchemaIds: [],
+      }),
+    );
+
+    /* The panel is mocked; its Save runs the adapter's create and shows a ResourceSaveError inline. */
+    const { adapter } = mockSavePanelProps.mock.lastCall?.[0] as {
+      adapter: ResourceSaveAdapter;
+    };
+    if (!isResourceCreateAdapter(adapter)) {
+      throw new Error('expected a create adapter');
+    }
+    const created = adapter.createIn([]);
+    await expect(created).rejects.toBeInstanceOf(ResourceSaveError);
+    await expect(created).rejects.toThrow(CatalogI18nKeys.CreationDenied);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the confirmation popup is cancelled', async () => {
+    renderEditor(
+      buildDefinition({
+        savePanel: SAVE_PANEL,
+        needsConfirmation: () => true,
+        confirmation: {
+          titleKey: CustomAppI18nKeys.SaveConfirmTitle,
+          descriptionKey: CustomAppI18nKeys.SaveConfirmDescription,
+          confirmKey: ButtonsI18nKeys.Save,
+        },
+      }),
+    );
+    await fillValidForm();
+
+    await user.click(getAction(ButtonsI18nKeys.Create));
+    const popup = await screen.findByRole('dialog', {
+      name: CustomAppI18nKeys.SaveConfirmTitle,
+    });
+    await user.click(
+      within(popup).getByRole('button', { name: ButtonsI18nKeys.Cancel }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', {
+          name: CustomAppI18nKeys.SaveConfirmTitle,
+        }),
+      ).toBeNull(),
+    );
+    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSavePanelProps).not.toHaveBeenCalled();
+  });
+
+  it('remounts the Preview when the Setup asks for a preview reset', async () => {
+    renderEditor(buildDefinition(PREVIEW_OVERRIDES), EDIT_SEARCH);
+    expect(mockPreviewMount).toHaveBeenCalledOnce();
+
+    await user.click(screen.getByRole('button', { name: 'reset-preview' }));
+
+    expect(mockPreviewMount).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the editor and re-enables Save when starting the preview fails', async () => {
+    const start = deferred<void>();
+    mockStartPreview.mockReturnValue(start.promise);
+    setDeploymentItems([DEPLOYMENT]);
+    renderEditor(
+      buildDefinition({ ...PREVIEW_OVERRIDES, defaultSetup: VALID_SETUP }),
+      EDIT_SEARCH,
+    );
+    const region = getBusyRegion();
+
+    await user.click(getAction(BasicI18nKeys.Preview));
+
+    expect(mockStartPreview).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'My app' }),
+    );
+    expect(region?.textContent).toBe(CustomAppI18nKeys.SavingOverlayLabel);
+
+    await act(async () => start.reject(new Error('preview failed')));
+
+    expect(region?.textContent).toBe('');
+    expect(getTitle(CustomAppI18nKeys.EditTitle)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'back-to-editor' })).toBeNull();
+    expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
+  });
+
+  it('passes the derived folder, icon, version and dependency values to the Save panel', async () => {
+    setDeploymentItems([DEPLOYMENT]);
+    renderEditor(
+      buildDefinition({ savePanel: SAVE_PANEL, defaultSetup: VALID_SETUP }),
+      EDIT_SEARCH,
+    );
+
+    await user.click(getAction(ButtonsI18nKeys.Save));
+
+    await screen.findByRole('dialog', { name: 'Save panel' });
+    expect(mockSavePanelProps).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        isOpen: true,
+        resourceId: APP_ID,
+        currentFolderPath: ['Design'],
+        iconUrl: resolveCatalogIconUrl(ICON_URL),
+        hasUploadedIcon: true,
+        dependencyValues: DEPENDENCY_VALUES,
+        currentVersion: '1.0.0',
+      }),
+    );
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+});

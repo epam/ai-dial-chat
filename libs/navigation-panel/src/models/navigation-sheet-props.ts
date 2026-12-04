@@ -1,6 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { NavigationPanelItem } from './navigation-item';
-import type { NavigationMenuGroup } from './navigation-menu';
+import type {
+  NavigationMenuAction,
+  NavigationMenuGroup,
+} from './navigation-menu';
 import type { NavigationUserProfile } from './user-profile';
 
 /** CSS custom-property overrides for the mobile navigation sheet. */
@@ -85,6 +88,8 @@ export interface NavigationSheetProps {
   profile?: NavigationUserProfile;
   /** Single-select settings groups listed on the profile page; empty groups are skipped. */
   groups?: NavigationMenuGroup[];
+  /** One-shot rows listed above the settings and log-out rows on the profile page. */
+  actions?: NavigationMenuAction[];
   /** Called when the user taps "Log out"; the host owns the confirmation flow. */
   onLogout: () => void;
   /**

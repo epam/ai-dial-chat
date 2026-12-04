@@ -203,6 +203,8 @@ connection there blocks `NestFactory.create(AppModule)` and boot fails with
 
 Login URLs become `/auth/login/:providerId?callbackUrl=<app-url>`. The active provider is encoded in the session, so refresh and logout always use the correct IdP; the validated `callbackUrl` is encoded in the short-lived transaction cookie so the callback can return the browser to the correct SPA origin/page.
 
+A deployment reached on more than one public URL — the internal URL plus a Microsoft Entra application proxy external URL, say — lists the others in `AUTH_ADDITIONAL_CALLBACK_BASE_URLS`. The `tx` and session cookies are host-only, so the IdP must return the browser to the host it started on: when the `callbackUrl` origin is one of these URLs, `login` builds the IdP `redirect_uri` on it and stores that `redirect_uri` in the transaction cookie, and `callback` exchanges the code with the stored value as is (the cookie is server-encrypted, so a callback that reaches an instance configured without that URL mid-rollout still succeeds). The BFF never derives the URL from `Host` or `X-Forwarded-Host`. `CsrfGuard`, the logout origin check, the post-logout redirect and the toolset sign-in `redirectUri` check accept the same origins.
+
 ---
 
 ## 5. Flow Diagrams

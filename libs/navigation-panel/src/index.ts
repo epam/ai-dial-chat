@@ -20,6 +20,7 @@ export type {
   NavigationPanelItem,
 } from './models/navigation-item';
 export type {
+  NavigationMenuAction,
   NavigationMenuGroup,
   NavigationMenuOption,
 } from './models/navigation-menu';

@@ -6,11 +6,12 @@ import {
 import {
   isResourceCreateAdapter,
   type ResourceSaveAdapter,
+  ResourceSaveError,
   ResourceSaveOutcome,
   type ResourceSaveResult,
 } from '@epam/ai-dial-chat-hooks';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -169,8 +170,13 @@ vi.mock(
             isPublished: false,
             isWrittenToOrgUnit: false,
           });
-        } catch {
-          setCreateError('Create failed');
+        } catch (error) {
+          /* The real panel shows a ResourceSaveError's own message inline. */
+          setCreateError(
+            error instanceof ResourceSaveError
+              ? error.message
+              : 'Create failed',
+          );
         }
       };
       return props.isOpen ? (
@@ -751,6 +757,24 @@ describe('PromptEditor', () => {
       expect(showNotification).toHaveBeenCalledWith(
         expect.objectContaining({ message: 'catalog.creation.denied' }),
       );
+    });
+
+    it('creates nothing from an open Save panel once the permission is lost and shows the denied text', async () => {
+      render(<PromptEditor />);
+      await fillRequiredFields('summarize', 'Summarize:');
+      await user.click(screen.getByRole('button', { name: 'buttons.create' }));
+      const panel = await screen.findByRole('dialog', { name: 'Save panel' });
+
+      act(() => denyPrompts());
+      await user.click(
+        within(panel).getByRole('button', { name: 'Finish save' }),
+      );
+
+      expect(
+        await within(panel).findByText('catalog.creation.denied'),
+      ).toBeTruthy();
+      expect(promptsApi.createPrompt).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
     });
 
     it('still loads and saves an existing prompt when creation is denied', async () => {

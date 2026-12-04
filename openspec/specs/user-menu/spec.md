@@ -2,11 +2,11 @@
 
 ## Purpose
 
-The avatar dropdown pinned to the bottom of the desktop navigation rail: the identity header, the single-select preference submenus the host supplies, the Settings entry, and Log out.
+The avatar dropdown pinned to the bottom of the desktop navigation rail: the identity header, the single-select preference submenus and optional one-shot actions the host supplies, the Settings entry, and Log out.
 
 ## Overview
 
-`UserMenu` (`libs/navigation-panel/src/components/UserMenu/UserMenu.tsx`) is a presentational library component. It renders an avatar trigger and a dropdown assembled from three inputs the host passes: `profile`, a `groups` array of single-select preference submenus, and the `onSettings` / `onLogout` callbacks. The library owns the menu's order and dividers; the host (`apps/chat/src/components/Navigation/SidebarNavigation.tsx`) owns which groups exist, whether Settings is offered, and every label.
+`UserMenu` (`libs/navigation-panel/src/components/UserMenu/UserMenu.tsx`) is a presentational library component. It renders an avatar trigger and a dropdown assembled from host-provided `profile`, a `groups` array of single-select preference submenus, an optional `actions` array of one-shot entries, and the `onSettings` / `onLogout` callbacks. The library owns the menu's order and dividers; the host (`apps/chat/src/components/Navigation/SidebarNavigation.tsx`) owns which groups and actions exist, whether Settings is offered, and every label. The app does not currently pass `actions`.
 
 A Logout confirmation dialog guards the logout action.
 
@@ -42,12 +42,13 @@ i18n keys: `auth.signedInAs`, `auth.userAvatar`, `buttons.logOut`, `basic.settin
    rendered as a submenu via `DropdownItem.children`.
 3. `divider-1` — a single `DropdownItemType.Divider`, present only when at least one item (the
    identity row or a group) precedes it.
-4. `settings` — present only when the host passes `onSettings`.
-5. `logout` — always present, last.
+4. One item per entry of `actions`, in the supplied order.
+5. `settings` — present only when the host passes `onSettings`.
+6. `logout` — always present, last.
 
 There is at most **one** divider, and it sits **after** the preference groups, separating them from
-Settings and Log out. The dropdown SHALL NOT open on a divider. A group whose `options` array is
-empty is dropped entirely, so a host that supplies no groups yields
+the actions, Settings and Log out. The dropdown SHALL NOT open on a divider. A group whose `options` array is
+empty is dropped entirely, so a host that supplies no groups or actions yields
 `identity → divider → [settings] → logout`. A host that also passes `isIdentityHidden` yields
 `[settings] → logout`.
 
@@ -83,6 +84,29 @@ the settings page). With `OverlayFeature.HideUserMenuIdentity` enabled it is `Se
 - **THEN** the items are, in order: the group's submenu, a divider, Settings (when `onSettings` is passed), Log out
 
 ---
+
+### Requirement: Host-provided one-shot actions
+
+`UserMenuProps` SHALL accept `actions?: NavigationMenuAction[]`. `NavigationMenuAction`, exported from `libs/navigation-panel/src/index.ts`, SHALL contain `id: string`, `label: string`, `icon?: ReactNode` and `onSelect: () => void`. The host supplies each translated label, optional decorative icon and behavior; the library SHALL NOT perform host-specific persistence, feature gating or integration work. No built-in action label or new app translation key is introduced.
+
+Actions SHALL render as ordinary keyboard-accessible menu items, not submenus or selectable preference rows, with the existing menu typography and colors. They SHALL retain the supplied order and render when `isIdentityHidden` is true. The dropdown SHALL close before calling the selected action's `onSelect` once. Dismissal without selection SHALL NOT invoke any action. Omitted or empty `actions` SHALL leave the existing menu unchanged.
+
+**RTL:** action rows inherit the menu's direction; the host supplies any required mirroring for its optional directional icons. `UserMenu` continues to have no viewport logic or language lookup.
+
+#### Scenario: Actions precede Settings and Log out
+- **GIVEN** a host supplies two actions
+- **WHEN** the menu opens
+- **THEN** the two action items appear in their supplied order after any divider and before Settings and Log out
+
+#### Scenario: Selecting an action closes the menu first
+- **GIVEN** the dropdown is open with a host-provided action
+- **WHEN** the user selects it by pointer or keyboard
+- **THEN** the menu closes before the action callback runs once
+
+#### Scenario: Dismissal does not run an action
+- **GIVEN** the dropdown is open with a host-provided action
+- **WHEN** the user dismisses the menu without selecting an item
+- **THEN** no action callback runs
 
 ### Requirement: User identity header
 

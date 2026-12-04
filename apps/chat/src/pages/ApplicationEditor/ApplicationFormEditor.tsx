@@ -1,27 +1,5 @@
-import {
-  type DeploymentCreationFormValues,
-  EntityEditor,
-  MetadataField,
-  MetadataForm,
-  useMetadataForm,
-  withStoredVersionRule,
-} from '@epam/ai-dial-builder-form';
-import { TextRefinementPurpose } from '@epam/ai-dial-chat-api-client';
-import {
-  createEmbeddedApplicationSaveAdapter,
-  createHostApplicationSaveAdapter,
-  createOrgUnitWriter,
-  getApiErrorDetails,
-  isOwnDialFileId,
-  parseResourceFolderPath,
-  type ResourceSaveAdapter,
-} from '@epam/ai-dial-chat-hooks';
-import {
-  CatalogEntityType,
-  mergeClasses,
-  TextRefinementField,
-  useTextRefinement,
-} from '@epam/ai-dial-chat-shared';
+import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
+import { CatalogEntityType, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ConfirmationPopup,
   DIAL_ICON_SIZE,
@@ -32,14 +10,12 @@ import {
   LiveRegionElement,
 } from '@epam/ai-dial-ui-kit';
 import { IconEye } from '@tabler/icons-react';
-import type { FC, ReactNode } from 'react';
+import type { FC } from 'react';
 import {
   lazy,
   memo,
   Suspense,
   useCallback,
-  useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -47,49 +23,38 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
-  AppsEditorI18nKeys,
   ButtonsI18nKeys,
-  CatalogI18nKeys,
   EditorI18nKeys,
   ResourceSavePanelI18nKeys,
 } from '../../constants/translation-keys';
 import { useAppConfig } from '../../context/AppConfigContext';
-import { useUser } from '../../context/auth/UserContext';
 import { useDeployments } from '../../context/DeploymentsContext';
-import { useNotification } from '../../context/NotificationContext';
 import { useApplicationAvatarPicker } from '../../hooks/application-editor/useApplicationAvatarPicker';
-import { useEditedApplication } from '../../hooks/application-editor/useEditedApplication';
+import { useApplicationDescriptionRefinement } from '../../hooks/application-editor/useApplicationDescriptionRefinement';
+import { useApplicationMetadataForm } from '../../hooks/application-editor/useApplicationMetadataForm';
+import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
+import { useApplicationPersist } from '../../hooks/application-editor/useApplicationPersist';
+import { useApplicationPreview } from '../../hooks/application-editor/useApplicationPreview';
+import { useApplicationSavePanel } from '../../hooks/application-editor/useApplicationSavePanel';
+import { useApplicationSetupState } from '../../hooks/application-editor/useApplicationSetupState';
+import { useApplicationSubmit } from '../../hooks/application-editor/useApplicationSubmit';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
-import { useOperationNotification } from '../../hooks/useOperationNotification';
-import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
-import { useTextRefinementLabels } from '../../hooks/useTextRefinementLabels';
 import type {
   ApplicationEditorContext,
   ApplicationEditorFormDefinition,
-  ApplicationSetupErrors,
   ApplicationSetupHandle,
   ApplicationSetupValues,
 } from '../../models/application-editor';
 import type { CatalogCreationCheck } from '../../models/catalog-creation';
-import { applicationsApi } from '../../server-api/api-client';
 import { listApplicationFolders } from '../../server-api/applications';
-import { publishApiClient } from '../../server-api/publish.api';
 import { ApplicationCreateStrategy } from '../../types/application-editor';
-import { CatalogCreationDecision } from '../../types/catalog-creation';
-import { EntityOperation } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
-import {
-  areSetupValuesEqual,
-  deploymentToMetadata,
-} from '../../utils/application-editor';
-import { translateDeploymentCreationErrors } from '../../utils/entity-field-validation';
 import {
   buildAdditionalLocaleOptions,
   getLocaleDisplayName,
 } from '../../utils/locale';
-import { getResourceNameConflictKey } from '../../utils/resource-name-conflict';
 
 /* Loaded on the first Save of an edit session, so opening the editor fetches no folder listing. */
 const ResourceSavePanelContainer = lazy(
@@ -103,25 +68,20 @@ interface Props {
   creationCheck: CatalogCreationCheck;
 }
 
-type SetupErrors = ApplicationSetupErrors<Record<string, unknown>>;
-
 /* Matches the fixed Metadata column width the editor had before it became resizable. */
 const DEFAULT_METADATA_COLUMN_WIDTH = 400;
 
 const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { refetchDeployments, schemas } = useDeployments();
-  const { showErrorNotification } = useNotification();
-  const { notifyOperationSuccess } = useOperationNotification();
+  const [searchParams] = useSearchParams();
+  const { schemas } = useDeployments();
 
   const appId = searchParams.get(definition.idQueryParam) ?? '';
   const isEditMode = Boolean(appId);
   const isMetadataFirst =
     definition.createStrategy === ApplicationCreateStrategy.MetadataFirst;
   const creationDecision = useCatalogCreationDecision(creationCheck);
-  const returnUrl = ROUTES.Catalog;
   const context = useMemo<ApplicationEditorContext>(
     () => ({ searchParams, schemas, t }),
     [searchParams, schemas, t],
@@ -134,102 +94,39 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     [context, definition],
   );
 
-  /*
-   * True once a metadata-first create has switched this session into edit
-   * mode in place. `switchToCreatedApp`'s deployments-list refetch is
-   * fire-and-forget and does not gate the form as busy, so the user can keep
-   * typing while it is in flight; freezing the reseed key at `undefined` from
-   * that point on (below) means the resolved deployment, whenever it arrives,
-   * never overwrites those in-progress edits. A fresh mount (e.g. a reload)
-   * always starts `false`, so edit mode entered that way still reseeds once
-   * from the resolved deployment as usual.
-   */
-  const [wasCreatedThisSession, setWasCreatedThisSession] = useState(false);
-  const { deployment, isResolving } = useEditedApplication(appId);
-  const metadataInitialValues = useMemo(
-    () =>
-      deployment
-        ? deploymentToMetadata(deployment, definition.defaultMetadata)
-        : definition.defaultMetadata,
-    [deployment, definition.defaultMetadata],
-  );
-  const metadataValidationOptions = useMemo(
-    () => withStoredVersionRule(definition.metadataValidation, isEditMode),
-    [definition.metadataValidation, isEditMode],
-  );
-  const metadata = useMetadataForm({
-    initialValues: metadataInitialValues,
-    validationOptions: metadataValidationOptions,
-    reseedKey: wasCreatedThisSession ? undefined : deployment?.id,
+  const {
+    metadata,
+    deployment,
+    isResolving,
+    wasCreatedThisSession,
+    markCreatedThisSession,
+  } = useApplicationMetadataForm({
+    appId,
+    isEditMode,
+    defaultMetadata: definition.defaultMetadata,
+    metadataValidation: definition.metadataValidation,
   });
 
-  const [setup, setSetup] = useState<ApplicationSetupValues>(
-    definition.defaultSetup,
-  );
-  /*
-   * The Setup values the editor was opened with — defaults, the loaded setup,
-   * or what the Setup applied while initialising itself — against which
-   * unsaved changes are measured.
-   */
-  const [setupBaseline, setSetupBaseline] = useState<ApplicationSetupValues>(
-    definition.defaultSetup,
-  );
-  // Latest setup values, so a blur in the same event cycle as a change validates the new value.
-  const latestSetupRef = useRef(setup);
-  const [setupErrors, setSetupErrors] = useState<SetupErrors>({});
-  const [isLoadingSetup, setIsLoadingSetup] = useState(
-    isEditMode && Boolean(definition.loadSetup),
-  );
-  const [isSetupReady, setIsSetupReady] = useState(true);
-  const [isEmbeddedEditorLoaded, setIsEmbeddedEditorLoaded] = useState(false);
+  const {
+    setup,
+    setupErrors,
+    validateSetupForSubmit,
+    isLoadingSetup,
+    isSetupReady,
+    setIsSetupReady,
+    isEmbeddedEditorLoaded,
+    setIsEmbeddedEditorLoaded,
+    setIsSetupEditorDirty,
+    isSetupDirty,
+    isSetupEditorDirty,
+    rebaselineSetup,
+    handleSetupChange,
+    handleSetupInitialize,
+    handleSetupFieldBlur,
+  } = useApplicationSetupState({ definition, appId, isEditMode, deployment });
+
   const [isSaving, setIsSaving] = useState(false);
-  const [isPreviewing, setIsPreviewing] = useState(false);
-  /*
-   * Bumped whenever a save reports a real configuration change, remounting
-   * the preview so the next preview starts a fresh session.
-   */
-  const [previewResetKey, setPreviewResetKey] = useState(0);
-  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const setupRef = useRef<ApplicationSetupHandle>(null);
-
-  // Read once by the load below, which must not re-run when the deployment list updates.
-  const deploymentRef = useRef(deployment);
-  useLayoutEffect(() => {
-    deploymentRef.current = deployment;
-  });
-
-  useEffect(() => {
-    const { loadSetup } = definition;
-    if (!appId || !loadSetup) return;
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const loaded = await loadSetup(appId, deploymentRef.current);
-        if (!cancelled) {
-          latestSetupRef.current = loaded;
-          setSetup(loaded);
-          setSetupBaseline(loaded);
-        }
-      } catch {
-        if (!cancelled) {
-          showErrorNotification({
-            message: t(definition.messageKeys.loadFailed),
-          });
-          navigate(returnUrl, { replace: true });
-        }
-      } finally {
-        if (!cancelled) setIsLoadingSetup(false);
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-    // one-shot load per edited id — re-fetching on other changes would overwrite in-progress edits
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appId, definition]);
 
   const { avatarPicker, avatarPickerLabels } = useApplicationAvatarPicker();
   /* View preference only: it is not persisted, so every editor open starts at the default. */
@@ -255,440 +152,96 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     [additionalContentLocales],
   );
 
-  const onRefineDescription = useTextRefinementCallback(
-    TextRefinementPurpose.ApplicationDescription,
-  );
-  const refinementLabels = useTextRefinementLabels();
-  const { setValues: setMetadataValues } = metadata;
-  const descriptionRefinement = useTextRefinement({
-    value: metadata.values.description,
-    onChange: (description) => setMetadataValues({ description }),
-    onRefine: onRefineDescription,
-    disabled: isSaving,
-    resetKey: appId,
-  });
-  const renderRefinableDescription = onRefineDescription
-    ? (textarea: ReactNode, fieldId: string) => (
-        <TextRefinementField
-          isEnabled
-          fieldId={fieldId}
-          label={metadataFormLabels.description.label}
-          labels={refinementLabels}
-          refinement={descriptionRefinement}
-          disabled={descriptionRefinement.isPending || isSaving}
-        >
-          {textarea}
-        </TextRefinementField>
-      )
-    : undefined;
+  const { descriptionRefinement, renderRefinableDescription } =
+    useApplicationDescriptionRefinement({
+      metadata,
+      isSaving,
+      appId,
+      descriptionLabel: metadataFormLabels.description.label,
+    });
 
-  /*
-   * The name/version pair a create was rejected for with 409. The conflict
-   * error stays on the Name field until the user changes either value.
-   */
-  const [conflictedIdentity, setConflictedIdentity] = useState<{
-    name: string;
-    version: string;
-    messageKey: AppsEditorI18nKeys;
-  } | null>(null);
-  const isNameConflicted =
-    conflictedIdentity != null &&
-    conflictedIdentity.name === metadata.values.name.trim() &&
-    conflictedIdentity.version === metadata.values.version.trim();
+  const {
+    metadataErrors,
+    setConflictedIdentity,
+    handleNameBlur,
+    handleVersionBlur,
+  } = useApplicationNameConflict({ metadata, t });
 
-  const metadataErrors = useMemo(() => {
-    const errors = translateDeploymentCreationErrors(
-      metadata.visibleErrorCodes,
-      t,
-    );
-    if (isNameConflicted && !errors.name) {
-      errors.name = t(conflictedIdentity.messageKey);
-    }
-    return errors;
-  }, [conflictedIdentity, isNameConflicted, metadata.visibleErrorCodes, t]);
-
-  const { markTouched } = metadata;
-  const handleNameBlur = useCallback(
-    () => markTouched(MetadataField.Name),
-    [markTouched],
-  );
-  const handleVersionBlur = useCallback(
-    () => markTouched(MetadataField.Version),
-    [markTouched],
-  );
-
-  const handleSetupChange = useCallback(
-    (patch: Partial<ApplicationSetupValues>) => {
-      const nextSetup = { ...latestSetupRef.current, ...patch };
-      latestSetupRef.current = nextSetup;
-      setSetup(nextSetup);
-      setSetupErrors((prev) => {
-        const next = { ...prev };
-        for (const key of Object.keys(patch)) delete next[key];
-        return next;
-      });
-    },
-    [],
-  );
-
-  const handleSetupInitialize = useCallback(
-    (patch: Partial<ApplicationSetupValues>) => {
-      handleSetupChange(patch);
-      setSetupBaseline((prev) => ({ ...prev, ...patch }));
-    },
-    [handleSetupChange],
-  );
-
-  /* Unsaved edits a Setup tracks outside `setup`: the Quick App iframe's. */
-  const [isSetupEditorDirty, setIsSetupEditorDirty] = useState(false);
-  const isSetupDirty = useMemo(
-    () => !areSetupValuesEqual(setup, setupBaseline),
-    [setup, setupBaseline],
-  );
   const { allowNextNavigation } = useBuilderLeaveGuard({
     isDirty: metadata.isDirty || isSetupDirty || isSetupEditorDirty,
   });
 
-  const handleSetupFieldBlur = useCallback(
-    (field: string) => {
-      const fieldError = (
-        definition.validateSetup(latestSetupRef.current, t) as SetupErrors
-      )[field];
-      setSetupErrors((prev) => {
-        const next = { ...prev };
-        if (fieldError) next[field] = fieldError;
-        else delete next[field];
-        return next;
-      });
-    },
-    [definition, t],
-  );
-
   const handleCancel = useCallback(() => {
-    navigate(returnUrl);
-  }, [navigate, returnUrl]);
+    navigate(ROUTES.Catalog);
+  }, [navigate]);
 
-  const { reset: resetMetadata } = metadata;
-  const switchToCreatedApp = useCallback(
-    (newAppId: string, createdMetadata: DeploymentCreationFormValues) => {
-      setWasCreatedThisSession(true);
-      /* What was just created is the new baseline: the session goes on in
-       * edit mode, so leaving without further edits must not ask. */
-      resetMetadata(createdMetadata);
-      setSetupBaseline(latestSetupRef.current);
-      allowNextNavigation();
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.set(definition.idQueryParam, newAppId);
-          return next;
-        },
-        { replace: true },
-      );
-      // Best-effort: brings the new deployment into the list for the preview and the catalog.
-      void refetchDeployments().catch(() => undefined);
-    },
-    [
-      allowNextNavigation,
-      definition.idQueryParam,
-      refetchDeployments,
-      resetMetadata,
-      setSearchParams,
-    ],
-  );
-
-  /* The form may have opened under a permission the current config no
-   * longer grants; nothing is created then. */
-  const isCreationBlocked = useCallback(() => {
-    if (isEditMode || creationDecision === CatalogCreationDecision.Allowed) {
-      return false;
-    }
-    showErrorNotification({
-      message: t(
-        creationDecision === CatalogCreationDecision.Denied
-          ? CatalogI18nKeys.CreationDenied
-          : CatalogI18nKeys.CreationUnavailable,
-      ),
-    });
-    return true;
-  }, [creationDecision, isEditMode, showErrorNotification, t]);
-
-  const persist = useCallback(async () => {
-    if (isCreationBlocked()) return;
-    setIsSaving(true);
-    try {
-      if (!isEditMode) {
-        const result = await definition.create(metadata.values, setup, context);
-        if (isMetadataFirst) {
-          const newAppId = result?.id;
-          if (!newAppId) throw new Error('Created application has no id');
-          notifyOperationSuccess(notifiableEntity, EntityOperation.Created, {
-            name: metadata.values.name,
-            type: notificationType,
-          });
-          switchToCreatedApp(newAppId, metadata.values);
-          return;
-        }
-      } else if (definition.update) {
-        await definition.update(appId, metadata.values, setup);
-      } else {
-        try {
-          await setupRef.current?.save(metadata.values);
-        } catch {
-          // The Setup component shows its own save error inline.
-          return;
-        }
-      }
-      // Not awaited: the catalog picks the saved application up when the listing lands.
-      void refetchDeployments().catch(() => undefined);
-      allowNextNavigation();
-      navigate(returnUrl);
-      notifyOperationSuccess(
-        notifiableEntity,
-        isEditMode ? EntityOperation.Edited : EntityOperation.Created,
-        { name: metadata.values.name, type: notificationType },
-      );
-    } catch (error) {
-      const { message, status, traceId } = await getApiErrorDetails(error);
-      const duplicateKey = await getResourceNameConflictKey(error);
-      if (duplicateKey != null || (!isEditMode && status === 409)) {
-        /* Inline on Name, plus a notification: an all-at-once create may be
-         * submitted from the Setup step, where the Name field is not visible.
-         * A duplicate-identity code also applies to a rename in edit mode. */
-        const messageKey = duplicateKey ?? AppsEditorI18nKeys.ErrorNameConflict;
-        setConflictedIdentity({
-          name: metadata.values.name.trim(),
-          version: metadata.values.version.trim(),
-          messageKey,
-        });
-        showErrorNotification({
-          message: t(messageKey),
-          requestId: traceId,
-        });
-        return;
-      }
-      showErrorNotification({
-        message:
-          message ??
-          t(
-            isEditMode
-              ? definition.messageKeys.saveFailed
-              : definition.messageKeys.createFailed,
-          ),
-        requestId: traceId,
-      });
-    } finally {
-      setIsSaving(false);
-    }
-  }, [
-    allowNextNavigation,
-    appId,
-    context,
+  const { persist, isCreationBlocked } = useApplicationPersist({
     definition,
-    isCreationBlocked,
+    appId,
     isEditMode,
     isMetadataFirst,
-    metadata.values,
-    navigate,
+    context,
+    creationDecision,
+    metadata,
+    setup,
+    setupRef,
     notifiableEntity,
     notificationType,
-    notifyOperationSuccess,
-    refetchDeployments,
-    returnUrl,
+    setIsSaving,
+    markCreatedThisSession,
+    rebaselineSetup,
+    setConflictedIdentity,
+    allowNextNavigation,
+  });
+
+  const {
+    isSavePanelFlow,
+    openSavePanel,
+    isSavePanelOpen,
+    saveAdapter,
+    handleSavePanelClose,
+    handleSavePanelSaved,
+    savePanelDependencyValues,
+    savedVersion,
+    currentFolderPath,
+    hasUploadedIcon,
+    savePanelIconUrl,
+  } = useApplicationSavePanel({
+    definition,
+    appId,
+    isEditMode,
+    isMetadataFirst,
+    wasCreatedThisSession,
+    deployment,
+    context,
+    creationDecision,
+    metadata,
     setup,
-    showErrorNotification,
-    switchToCreatedApp,
-    t,
-  ]);
+    setupRef,
+    avatarPicker,
+    allowNextNavigation,
+  });
 
-  /*
-   * Save of a kind that opts in goes through the Save panel, which picks the
-   * folder and may also move, fork or publish the application. A new
-   * all-at-once application always qualifies. A metadata-first create only
-   * starts the application in the Personal root so its embedded editor can
-   * open, so it skips the panel; its later Saves use it. An existing
-   * application qualifies only when it is the user's own, because moving and
-   * forking act on the caller's bucket, so a shared application keeps saving
-   * in place.
-   */
-  const isSavePanelFlow =
-    definition.savePanel != null &&
-    (isEditMode
-      ? wasCreatedThisSession || deployment?.isMy === true
-      : !isMetadataFirst);
-  const [isSavePanelOpen, setIsSavePanelOpen] = useState(false);
-  const savePanelDependencyValues = useMemo(
-    () => definition.savePanel?.getDependencyValues?.(setup, context),
-    [context, definition.savePanel, setup],
-  );
-  const savedVersion = metadata.values.version;
-  /*
-   * Built when the panel opens, never during render: its save reads the Setup
-   * handle ref. The panel is modal, so the Metadata it captures cannot change
-   * while it is open.
-   */
-  const [saveAdapter, setSaveAdapter] = useState<ResourceSaveAdapter>();
-  const openSavePanel = useCallback(() => {
-    const values = metadata.values;
-    const { update } = definition;
-    if (!isEditMode) {
-      setSaveAdapter({
-        publishEntityType: 'application',
-        isVersioned: false,
-        createIn: async (folderPath) => {
-          const created = await definition.create(values, setup, context, {
-            folderPath,
-          });
-          if (!created?.id) throw new Error('Created application has no id');
-          return { id: created.id };
-        },
-        ...createOrgUnitWriter(publishApiClient, 'application'),
-      });
-      setIsSavePanelOpen(true);
-      return;
-    }
-    setSaveAdapter(
-      update
-        ? createHostApplicationSaveAdapter({
-            applicationsApi,
-            applicationId: appId,
-            publishClient: publishApiClient,
-            update: () => update(appId, values, setup),
-            createVersion: (version, folderPath) =>
-              definition.create({ ...values, version }, setup, context, {
-                folderPath,
-              }),
-          })
-        : createEmbeddedApplicationSaveAdapter({
-            applicationsApi,
-            applicationId: appId,
-            publishClient: publishApiClient,
-            // The embedded editor is the single writer; it shows its own save error inline.
-            runEmbeddedSave: async () => {
-              await setupRef.current?.save(values);
-            },
-            getCommitFailedMessage: (version) =>
-              t(ResourceSavePanelI18nKeys.CommitFailed, {
-                version,
-                currentVersion: values.version,
-              }),
-          }),
-    );
-    setIsSavePanelOpen(true);
-  }, [appId, context, definition, isEditMode, metadata.values, setup, t]);
-  const handleSavePanelClose = useCallback(() => setIsSavePanelOpen(false), []);
-  const currentFolderPath = useMemo(
-    () => parseResourceFolderPath(appId),
-    [appId],
-  );
-  const { user } = useUser();
-  const userBucket = user?.bucket;
-  const hasUploadedIcon = useMemo(
-    () =>
-      userBucket != null &&
-      isOwnDialFileId(metadata.values.iconUrl ?? '', userBucket),
-    [metadata.values.iconUrl, userBucket],
-  );
-  const savePanelIconUrl = useMemo(
-    () => avatarPicker?.resolveIconUrl?.(metadata.values.iconUrl),
-    [avatarPicker, metadata.values.iconUrl],
-  );
+  const { handleSubmit, isConfirmOpen, handleConfirm, handleConfirmClose } =
+    useApplicationSubmit({
+      definition,
+      metadata,
+      setup,
+      validateSetupForSubmit,
+      isSavePanelFlow,
+      isCreationBlocked,
+      openSavePanel,
+      persist,
+    });
 
-  /* Every outcome reaching here saved the application; the panel notifies once this returns. */
-  const handleSavePanelSaved = useCallback(() => {
-    /* Best-effort and not awaited: a full uncached listing can take seconds,
-     * and the catalog picks the saved application up when it lands. */
-    void refetchDeployments().catch(() => undefined);
-    setIsSavePanelOpen(false);
-    allowNextNavigation();
-    navigate(returnUrl);
-  }, [allowNextNavigation, navigate, refetchDeployments, returnUrl]);
-
-  const proceedWithSave = useCallback(() => {
-    if (isSavePanelFlow) {
-      if (isCreationBlocked()) return;
-      openSavePanel();
-      return;
-    }
-    void persist();
-  }, [isCreationBlocked, isSavePanelFlow, openSavePanel, persist]);
-
-  const { attemptSubmit } = metadata;
-  const handleSubmit = useCallback(() => {
-    if (!attemptSubmit()) return;
-
-    const errors = definition.validateSetup(setup, t) as SetupErrors;
-    if (Object.values(errors).some(Boolean)) {
-      setSetupErrors(errors);
-      return;
-    }
-    setSetupErrors({});
-
-    if (definition.needsConfirmation?.(setup)) {
-      setIsConfirmOpen(true);
-      return;
-    }
-    proceedWithSave();
-  }, [attemptSubmit, definition, proceedWithSave, setup, t]);
-
-  const handleConfirm = useCallback(() => {
-    setIsConfirmOpen(false);
-    proceedWithSave();
-  }, [proceedWithSave]);
-
-  const handleConfirmClose = useCallback(() => setIsConfirmOpen(false), []);
-
-  const handlePreviewReset = useCallback(
-    () => setPreviewResetKey((prev) => prev + 1),
-    [],
-  );
-
-  const handleExitPreview = useCallback(() => setIsPreviewing(false), []);
-
-  /*
-   * The layout renders its actions twice (header and mobile bar) and hides one
-   * with CSS, so every rendered Preview button is tracked and the visible one
-   * gets focus back when the preview closes.
-   */
-  const previewButtonsRef = useRef(new Set<HTMLButtonElement>());
-  const registerPreviewButton = useCallback(
-    (node: HTMLButtonElement | null) => {
-      if (!node) return;
-      const buttons = previewButtonsRef.current;
-      buttons.add(node);
-      return () => {
-        buttons.delete(node);
-      };
-    },
-    [],
-  );
-
-  const wasPreviewingRef = useRef(isPreviewing);
-  useEffect(() => {
-    const wasPreviewing = wasPreviewingRef.current;
-    wasPreviewingRef.current = isPreviewing;
-    if (!wasPreviewing || isPreviewing) return;
-    const buttons = [...previewButtonsRef.current];
-    const target =
-      buttons.find((button) => button.getClientRects().length > 0) ??
-      buttons[0];
-    target?.focus();
-  }, [isPreviewing]);
-
-  const handlePreviewStart = useCallback(async () => {
-    const startPreview = setupRef.current?.startPreview;
-    if (!startPreview) return;
-
-    setIsSaving(true);
-    try {
-      await startPreview(metadata.values);
-      setIsPreviewing(true);
-    } catch {
-      // The Setup component shows its own save error inline.
-    } finally {
-      setIsSaving(false);
-    }
-  }, [metadata.values]);
+  const {
+    isPreviewing,
+    previewResetKey,
+    handlePreviewReset,
+    handleExitPreview,
+    registerPreviewButton,
+    handlePreviewStart,
+  } = useApplicationPreview({ setupRef, metadata, setIsSaving });
 
   const { Setup, Preview, confirmation } = definition;
   const previewKey = definition.messageKeys.preview;

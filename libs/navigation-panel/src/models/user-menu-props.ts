@@ -1,6 +1,9 @@
 import type { CSSProperties } from 'react';
 import type { UserMenuTriggerVariant } from '../types/user-menu-trigger-variant';
-import type { NavigationMenuGroup } from './navigation-menu';
+import type {
+  NavigationMenuAction,
+  NavigationMenuGroup,
+} from './navigation-menu';
 import type { NavigationUserProfile } from './user-profile';
 
 /** CSS custom-property overrides for `UserMenu`. */
@@ -65,6 +68,8 @@ export interface UserMenuProps {
   labels: UserMenuLabels;
   /** Single-select settings groups rendered as submenus; empty groups are skipped. */
   groups?: NavigationMenuGroup[];
+  /** One-shot entries listed above Settings and Log out; omit for none. */
+  actions?: NavigationMenuAction[];
   /** Called when the user picks "Log out"; the host owns the confirmation flow. */
   onLogout: () => void;
   /** When provided, renders a Settings entry that invokes this callback. */

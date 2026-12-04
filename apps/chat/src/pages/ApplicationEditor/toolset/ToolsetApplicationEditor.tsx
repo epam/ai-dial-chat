@@ -17,6 +17,7 @@ import {
   WithLogin,
   type ResourceSaveAdapter,
   type ResourceSaveResult,
+  withResourceCreateGuard,
 } from '@epam/ai-dial-chat-hooks';
 import {
   CatalogEntityType,
@@ -65,6 +66,7 @@ import { useDeployments } from '../../../context/DeploymentsContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { useApplicationAvatarPicker } from '../../../hooks/application-editor/useApplicationAvatarPicker';
 import { useMetadataLabels } from '../../../hooks/application-editor/useMetadataLabels';
+import { useCatalogCreationBlockedMessage } from '../../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../../hooks/catalog/useCatalogCreationDecision';
 import { useToolsetEditorOAuthLogin } from '../../../hooks/toolsets/useToolsetEditorOAuthLogin';
 import { useBuilderLeaveGuard } from '../../../hooks/unsaved-changes/useBuilderLeaveGuard';
@@ -81,7 +83,6 @@ import {
   logoutToolset,
   updateToolset,
 } from '../../../server-api/toolsets';
-import { CatalogCreationDecision } from '../../../types/catalog-creation';
 import { EditorQuery } from '../../../types/editor-query';
 import {
   EntityOperation,
@@ -147,6 +148,8 @@ const ToolsetApplicationEditor: FC = () => {
   const creationDecision = useCatalogCreationDecision({
     type: CatalogCreationType.Toolset,
   });
+  const getCreationBlockedMessage =
+    useCatalogCreationBlockedMessage(creationDecision);
   const returnUrl = ROUTES.Catalog;
 
   const [initialForm, setInitialForm] = useState<ToolsetFormData | undefined>(
@@ -201,14 +204,11 @@ const ToolsetApplicationEditor: FC = () => {
       toolsetId: string,
       reason: ToolsetPersistReason,
     ): Promise<string | null> => {
-      if (!toolsetId && creationDecision !== CatalogCreationDecision.Allowed) {
-        showErrorNotification({
-          message: t(
-            creationDecision === CatalogCreationDecision.Denied
-              ? CatalogI18nKeys.CreationDenied
-              : CatalogI18nKeys.CreationUnavailable,
-          ),
-        });
+      const creationBlockedMessage = toolsetId
+        ? undefined
+        : getCreationBlockedMessage();
+      if (creationBlockedMessage != null) {
+        showErrorNotification({ message: creationBlockedMessage });
         return null;
       }
       /*
@@ -258,12 +258,16 @@ const ToolsetApplicationEditor: FC = () => {
           pendingPersistRef.current?.(null);
           pendingPersistRef.current = resolve;
           setSaveRequest({
+            /* A permission lost while the panel is open is re-checked on its Save. */
             adapter: isCreate
-              ? createToolsetCreateAdapter({
-                  toolsetsApi,
-                  body,
-                  publishClient: publishApiClient,
-                })
+              ? withResourceCreateGuard(
+                  createToolsetCreateAdapter({
+                    toolsetsApi,
+                    body,
+                    publishClient: publishApiClient,
+                  }),
+                  getCreationBlockedMessage,
+                )
               : createToolsetSaveAdapter({
                   toolsetsApi,
                   toolsetId,
@@ -295,7 +299,7 @@ const ToolsetApplicationEditor: FC = () => {
     },
     [
       avatarPicker,
-      creationDecision,
+      getCreationBlockedMessage,
       isOwnToolset,
       refetchToolsets,
       t,
