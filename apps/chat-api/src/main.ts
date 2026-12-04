@@ -27,6 +27,7 @@ import { createFrontendMiddleware } from './app/static-assets';
 import { clearLegacyCookies } from './auth/cookies/cookie-options';
 import { TraceparentErrorFilter } from './common/filters/traceparent-error.filter';
 import { configureHttpServerTimeouts } from './common/utils/http-server-timeouts';
+import { describeErrorForLog } from './common/utils/log-safe';
 import { buildCorsOptionsDelegate } from './config/cors';
 import {
   buildPermissionsPolicyHeader,
@@ -227,8 +228,8 @@ async function bootstrap() {
 
 bootstrap().catch((error: unknown) => {
   Logger.error(
-    'Failed to start application',
-    error instanceof Error ? error.stack : error,
+    `Failed to start application: ${describeErrorForLog(error)}`,
+    error instanceof Error ? error.stack : undefined,
   );
   process.exitCode = 1;
 });

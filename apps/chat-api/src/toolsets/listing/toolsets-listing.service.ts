@@ -13,6 +13,7 @@ import {
 } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import {
   computeItemOwnershipFlags,
   splitResourcesByPermission,
@@ -87,7 +88,9 @@ export class ToolsetsListingService {
         permissions?: string[];
       }[];
     } catch (err) {
-      this.logger.warn('Failed to resolve shared toolset resources', err);
+      this.logger.warn(
+        `Failed to resolve shared toolset resources: ${describeErrorForLog(err)}`,
+      );
       return [];
     }
   }

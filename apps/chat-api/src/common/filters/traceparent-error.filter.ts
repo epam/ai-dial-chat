@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { getActiveTraceparent } from '../../telemetry/traceparent.middleware';
+import { describeUpstreamFailureForLog } from '../utils/log-safe';
 
 /*
  * Global exception filter that appends the active request's `traceparent` to JSON error
@@ -51,7 +52,9 @@ export class TraceparentErrorFilter implements ExceptionFilter {
 
     if (!(exception instanceof HttpException)) {
       this.logger.error(
-        exception instanceof Error ? exception.stack : exception,
+        exception instanceof Error
+          ? exception.stack
+          : `Unhandled non-error exception: ${describeUpstreamFailureForLog(exception)}`,
       );
     }
 

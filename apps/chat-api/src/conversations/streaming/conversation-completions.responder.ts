@@ -10,6 +10,7 @@ import {
   getJobTitleClaim,
   type SessionUser,
 } from '../../auth/session/session.types';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import {
   endsWithNewline,
   releaseSseResponse,
@@ -529,7 +530,9 @@ export class ConversationCompletionsResponder {
         if (res.writableLength > SSE_ATTACH_MAX_BUFFERED_BYTES) break;
       }
     } catch (err) {
-      this.logger.warn('Background attach stream failed', err);
+      this.logger.warn(
+        `Background attach stream failed: ${describeErrorForLog(err)}`,
+      );
     } finally {
       cleanup();
     }

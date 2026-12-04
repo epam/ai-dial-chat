@@ -2,6 +2,7 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import { PUBLIC_BUCKET } from '../../constants/dial.constants';
 import { DialClientService } from '../../dial/dial-client.service';
 import { FOLDER_SENTINEL } from '../constants/prompt.constants';
@@ -77,7 +78,9 @@ export class PromptsPublicService {
 
       return { prompts, folders };
     } catch (err) {
-      this.logger.error('DIAL Core listPublicPrompts failed', err);
+      this.logger.error(
+        `DIAL Core listPublicPrompts failed: ${describeErrorForLog(err)}`,
+      );
       return handleDialSdkError(err, 'prompts.listPublicPrompts', this.logger);
     }
   }

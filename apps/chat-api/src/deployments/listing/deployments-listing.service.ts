@@ -9,6 +9,7 @@ import {
 } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { buildJobTitleHeaders } from '../../common/utils/header-value';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import {
   computeItemOwnershipFlags,
   splitResourcesByPermission,
@@ -100,7 +101,9 @@ export class DeploymentsListingService {
         permissions?: string[];
       }[];
     } catch (err) {
-      this.logger.warn('Failed to resolve shared APPLICATION resources', err);
+      this.logger.warn(
+        `Failed to resolve shared APPLICATION resources: ${describeErrorForLog(err)}`,
+      );
       return [];
     }
   }
