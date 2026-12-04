@@ -10,6 +10,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UsageHistoryUnavailableReason } from '../types/usage-history-unavailable-reason';
 import {
+  discoverSessionSchema,
   discoverUsageSchema,
   FORBIDDEN_HINT,
   OWN_ROWS_HINT,
@@ -186,6 +187,98 @@ describe('usage analytics', () => {
           'cache_creation_tokens',
           'event_kind',
         ],
+      });
+    });
+  });
+
+  describe('discoverSessionSchema', () => {
+    const SESSION_COLUMNS = [
+      'usage_client_identity.client_session_id',
+      'usage_client_identity.client_session_source',
+      'usage_client_identity.client_type',
+      'trace_id',
+      'deployment_price',
+    ];
+    const BUDGET_COLUMNS = [
+      'budget_cost_object',
+      'budget_policy',
+      'budget_outcome',
+    ];
+    const TOKEN_COLUMNS = ['prompt_tokens', 'cached_prompt_tokens'];
+    const schemaOf = (names: readonly string[]) =>
+      ({ fields: names.map((name) => ({ name })) }) as never;
+
+    it('reports nothing missing when the schema lists every column', () => {
+      expect(
+        discoverSessionSchema(
+          schemaOf([
+            ...SESSION_COLUMNS,
+            ...BUDGET_COLUMNS,
+            ...TOKEN_COLUMNS,
+            'event_kind',
+            'mcp_method',
+          ]),
+        ),
+      ).toEqual({
+        missingSessionColumns: [],
+        budgetColumns: true,
+        missingTokenColumns: [],
+        missingMcpColumns: [],
+      });
+    });
+
+    it.each(SESSION_COLUMNS)(
+      'names the session column %s when the schema hides it',
+      (hidden) => {
+        expect(
+          discoverSessionSchema(
+            schemaOf(SESSION_COLUMNS.filter((name) => name !== hidden)),
+          ).missingSessionColumns,
+        ).toEqual([hidden]);
+      },
+    );
+
+    it('reports no budget columns when one of them is hidden', () => {
+      expect(
+        discoverSessionSchema(
+          schemaOf([...SESSION_COLUMNS, 'budget_cost_object', 'budget_policy']),
+        ).budgetColumns,
+      ).toBe(false);
+    });
+
+    it('names the token columns and event_kind a columns allowlist hides', () => {
+      const discovery = discoverSessionSchema(
+        schemaOf([...SESSION_COLUMNS, 'prompt_tokens', 'mcp_method']),
+      );
+      expect(discovery.missingTokenColumns).toEqual([
+        'cached_prompt_tokens',
+        'event_kind',
+      ]);
+      expect(discovery.missingMcpColumns).toEqual(['event_kind']);
+    });
+
+    it('names mcp_method when only the MCP count lacks its column', () => {
+      expect(
+        discoverSessionSchema(
+          schemaOf([...SESSION_COLUMNS, ...TOKEN_COLUMNS, 'event_kind']),
+        ).missingMcpColumns,
+      ).toEqual(['mcp_method']);
+    });
+
+    it('does not require the cache-creation column the sessions never read', () => {
+      expect(
+        discoverSessionSchema(
+          schemaOf([...SESSION_COLUMNS, ...TOKEN_COLUMNS, 'event_kind']),
+        ).missingTokenColumns,
+      ).toEqual([]);
+    });
+
+    it('reads a schema without a field list as listing nothing', () => {
+      expect(discoverSessionSchema({} as never)).toEqual({
+        missingSessionColumns: SESSION_COLUMNS,
+        budgetColumns: false,
+        missingTokenColumns: [...TOKEN_COLUMNS, 'event_kind'],
+        missingMcpColumns: ['event_kind', 'mcp_method'],
       });
     });
   });

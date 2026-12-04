@@ -1,0 +1,210 @@
+import { VersioningType } from '@nestjs/common';
+import type { OpenAPIObject, SchemaObject } from '@nestjs/swagger';
+import { Test } from '@nestjs/testing';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { UsageHistoryService } from '../../usage-history/usage-history.service';
+import { UsageSessionsService } from '../../usage-history/usage-sessions.service';
+import { UsageTotalsService } from '../../usage-history/usage-totals.service';
+import { UserUsageHistoryController } from '../../usage-history/user-usage-history.controller';
+import { UserUsageSessionsController } from '../../usage-history/user-usage-sessions.controller';
+import { UserUsageTotalsController } from '../../usage-history/user-usage-totals.controller';
+import { createOpenApiDocument } from '../openapi.config';
+
+interface QueryParameter {
+  name: string;
+  in: string;
+  required?: boolean;
+  schema?: unknown;
+}
+
+/*
+ * The named schema a property or parameter refers to. @nestjs/swagger emits a
+ * bare `$ref`, or `allOf: [{ $ref }]` when the schema carries siblings such as
+ * an example; both name the same component.
+ */
+const refOf = (schema: unknown): string | undefined => {
+  const { $ref, allOf, items } = (schema ?? {}) as {
+    $ref?: string;
+    allOf?: { $ref?: string }[];
+    items?: { $ref?: string };
+  };
+  return $ref ?? allOf?.[0]?.$ref ?? items?.$ref;
+};
+
+/* All three usage routes, so the shared schemas are checked beside the new ones. */
+const buildDocument = async (): Promise<OpenAPIObject> => {
+  const moduleRef = await Test.createTestingModule({
+    controllers: [
+      UserUsageHistoryController,
+      UserUsageTotalsController,
+      UserUsageSessionsController,
+    ],
+    providers: [
+      { provide: UsageHistoryService, useValue: {} },
+      { provide: UsageTotalsService, useValue: {} },
+      { provide: UsageSessionsService, useValue: {} },
+    ],
+  }).compile();
+  const app = moduleRef.createNestApplication();
+  app.setGlobalPrefix('api');
+  app.enableVersioning({ type: VersioningType.URI });
+  await app.init();
+  const document = createOpenApiDocument(app, 5000);
+  await app.close();
+  return document;
+};
+
+describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
+  let document: OpenAPIObject;
+  let schemas: Record<string, SchemaObject>;
+
+  beforeAll(async () => {
+    document = await buildDocument();
+    schemas = (document.components?.schemas ?? {}) as Record<
+      string,
+      SchemaObject
+    >;
+  });
+
+  const operation = () => document.paths['/api/v1/user/usage/sessions']?.get;
+
+  it('exposes GET /api/v1/user/usage/sessions as getUserUsageSessions under the user tag', () => {
+    expect(operation()?.operationId).toBe('getUserUsageSessions');
+    expect(operation()?.tags).toEqual(['user']);
+    expect(Object.keys(operation()?.responses ?? {}).sort()).toEqual([
+      '200',
+      '400',
+      '401',
+    ]);
+  });
+
+  it('takes a required period and the optional budget parameters', () => {
+    const parameters = (operation()?.parameters ?? []) as QueryParameter[];
+
+    expect(parameters.map((parameter) => parameter.name)).toEqual([
+      'period',
+      'costObject',
+      'policy',
+    ]);
+    expect(parameters[0]).toMatchObject({ in: 'query', required: true });
+    expect(refOf(parameters[0].schema)).toBe(
+      '#/components/schemas/UsageHistoryPeriod',
+    );
+    for (const parameter of parameters.slice(1)) {
+      expect(parameter).toMatchObject({ in: 'query', required: false });
+      expect(parameter.schema).toMatchObject({
+        type: 'string',
+        maxLength: 1024,
+      });
+    }
+  });
+
+  it('returns UserUsageSessionsResponseDto with available as the only required field', () => {
+    const response = schemas['UserUsageSessionsResponseDto'];
+
+    expect(
+      operation()?.responses?.['200'] as { content?: unknown },
+    ).toMatchObject({
+      content: {
+        'application/json': {
+          schema: {
+            $ref: '#/components/schemas/UserUsageSessionsResponseDto',
+          },
+        },
+      },
+    });
+    expect(response.required).toEqual(['available']);
+    expect(Object.keys(response.properties ?? {}).sort()).toEqual([
+      'available',
+      'budget',
+      'currency',
+      'daily',
+      'period',
+      'reason',
+      'sessions',
+      'totals',
+      'truncated',
+      'withoutSession',
+    ]);
+  });
+
+  it('types the reason with its own named enum and leaves the shared one unchanged', () => {
+    const properties = schemas['UserUsageSessionsResponseDto'].properties ?? {};
+
+    expect(refOf(properties['reason'])).toBe(
+      '#/components/schemas/UsageSessionsUnavailableReason',
+    );
+    expect(schemas['UsageSessionsUnavailableReason']).toMatchObject({
+      type: 'string',
+      enum: [
+        'not_configured',
+        'unavailable',
+        'forbidden',
+        'budget_unsupported',
+        'sessions_unsupported',
+      ],
+    });
+    expect(schemas['UsageHistoryUnavailableReason']).toMatchObject({
+      enum: [
+        'not_configured',
+        'unavailable',
+        'forbidden',
+        'budget_unsupported',
+      ],
+    });
+    expect(
+      refOf(schemas['UserUsageHistoryResponseDto'].properties?.['reason']),
+    ).toBe('#/components/schemas/UsageHistoryUnavailableReason');
+    expect(
+      refOf(schemas['UserUsageTotalsResponseDto'].properties?.['reason']),
+    ).toBe('#/components/schemas/UsageHistoryUnavailableReason');
+  });
+
+  it('reuses the history window and types the page entries', () => {
+    const properties = schemas['UserUsageSessionsResponseDto'].properties ?? {};
+
+    expect(refOf(properties['period'])).toBe(
+      '#/components/schemas/UsageHistoryWindowDto',
+    );
+    expect(refOf(properties['sessions'])).toBe(
+      '#/components/schemas/UsageSessionEntryDto',
+    );
+    expect(refOf(properties['daily'])).toBe(
+      '#/components/schemas/UsageSessionsDailyEntryDto',
+    );
+    expect(schemas['UsageSessionEntryDto']).toMatchObject({
+      required: [
+        'id',
+        'source',
+        'client',
+        'firstRequestAt',
+        'lastRequestAt',
+        'turns',
+        'requests',
+        'spend',
+      ],
+      properties: {
+        firstRequestAt: { type: 'string', format: 'date-time' },
+        lastRequestAt: { type: 'string', format: 'date-time' },
+        turns: { type: 'integer', minimum: 0 },
+        requests: { type: 'integer', minimum: 0 },
+        spend: { type: 'number' },
+      },
+    });
+    expect(
+      schemas['UsageSessionEntryDto'].properties?.['promptTokens'],
+    ).toMatchObject({ type: 'integer', minimum: 0 });
+    expect(
+      schemas['UsageSessionEntryDto'].properties?.['cachedPromptTokens'],
+    ).toMatchObject({ type: 'integer', minimum: 0 });
+    expect(
+      schemas['UsageSessionEntryDto'].properties?.['mcpCalls'],
+    ).toMatchObject({ type: 'integer', minimum: 0 });
+    expect(schemas['UsageSessionsTotalsDto']).toMatchObject({
+      required: ['sessions', 'turns', 'requests', 'spend'],
+    });
+    expect(schemas['UsageSessionsWithoutSessionDto']).toMatchObject({
+      required: ['requests', 'spend'],
+    });
+  });
+});

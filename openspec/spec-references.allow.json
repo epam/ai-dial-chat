@@ -3,12 +3,12 @@
   "entries": [
     {
       "reference": "tools/list",
-      "spec": ["catalog-connect-action", "mcp-app-*"],
+      "spec": ["catalog-connect-action", "mcp-app-*", "user-usage-history"],
       "reason": "MCP JSON-RPC method name, not a repo path under tools/."
     },
     {
       "reference": "tools/call",
-      "spec": ["chat-cold-load-performance", "mcp-app-*"],
+      "spec": ["chat-cold-load-performance", "mcp-app-*", "user-usage-history"],
       "reason": "MCP JSON-RPC method name, not a repo path under tools/."
     },
     {

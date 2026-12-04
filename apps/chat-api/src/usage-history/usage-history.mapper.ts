@@ -128,7 +128,8 @@ export const parseSpend = (cell: unknown): bigint => {
   return sign === '-' ? -picos : picos;
 };
 
-const parseRequests = (cell: unknown): number => {
+/** A count cell: a JSON number or digits, a non-negative safe integer. */
+export const parseRequests = (cell: unknown): number => {
   const value =
     typeof cell === 'string' && COUNT_PATTERN.test(cell) ? Number(cell) : cell;
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
@@ -137,7 +138,8 @@ const parseRequests = (cell: unknown): number => {
   return value;
 };
 
-const parseDay = (cell: unknown, dates: ReadonlySet<string>): string => {
+/** A day-bucket cell, `YYYY-MM-DD` of one of `dates`. */
+export const parseDay = (cell: unknown, dates: ReadonlySet<string>): string => {
   const match = typeof cell === 'string' ? DAY_PATTERN.exec(cell) : null;
   if (!match || !dates.has(match[1])) {
     throw new UsageHistoryMappingError('A day cell is outside the window');
@@ -146,10 +148,11 @@ const parseDay = (cell: unknown, dates: ReadonlySet<string>): string => {
 };
 
 /*
- * A day's latest request: on that day, and a real time of it. The fraction is
- * truncated to milliseconds, so the instant never passes the request itself.
+ * A `request_time` aggregate as ClickHouse `toString` renders it, and a real
+ * time. The fraction is truncated to milliseconds, so the instant never passes
+ * the request itself.
  */
-const parseLatestRequest = (cell: unknown, day: string): Date => {
+export const parseRequestTime = (cell: unknown): Date => {
   const match =
     typeof cell === 'string' ? LATEST_REQUEST_PATTERN.exec(cell) : null;
   if (!match) {
@@ -158,11 +161,6 @@ const parseLatestRequest = (cell: unknown, day: string): Date => {
     );
   }
   const [, year, month, date, hours, minutes, seconds, fraction = ''] = match;
-  if (`${year}-${month}-${date}` !== day) {
-    throw new UsageHistoryMappingError(
-      'A latest-request cell is outside its day',
-    );
-  }
   const instant = new Date(
     Date.UTC(
       Number(year),
@@ -176,7 +174,7 @@ const parseLatestRequest = (cell: unknown, day: string): Date => {
   );
   if (
     instant.toISOString().slice(0, 19) !==
-    `${day}T${hours}:${minutes}:${seconds}`
+    `${year}-${month}-${date}T${hours}:${minutes}:${seconds}`
   ) {
     throw new UsageHistoryMappingError(
       'A latest-request cell is not a time of its day',
@@ -185,11 +183,34 @@ const parseLatestRequest = (cell: unknown, day: string): Date => {
   return instant;
 };
 
-const parseName = (cell: unknown, what: string): string => {
+/* A day's latest request: a real time of that day. */
+const parseLatestRequest = (cell: unknown, day: string): Date => {
+  const instant = parseRequestTime(cell);
+  if (instant.toISOString().slice(0, 10) !== day) {
+    throw new UsageHistoryMappingError(
+      'A latest-request cell is outside its day',
+    );
+  }
+  return instant;
+};
+
+/** A non-empty text cell, such as a deployment, root or session id. */
+export const parseName = (cell: unknown, what: string): string => {
   if (typeof cell !== 'string' || cell.length === 0) {
     throw new UsageHistoryMappingError(`A ${what} cell is not a name`);
   }
   return cell;
+};
+
+/**
+ * A client-type cell of the client-identity enrichment: a missing value (null
+ * or empty) is `unknown`, anything but text is malformed.
+ */
+export const parseClientName = (cell: unknown): string => {
+  if (cell != null && typeof cell !== 'string') {
+    throw new UsageHistoryMappingError('A client cell is not a name');
+  }
+  return cell ? cell : UNKNOWN_CLIENT;
 };
 
 /*
@@ -197,7 +218,7 @@ const parseName = (cell: unknown, what: string): string => {
  * report) is zero; otherwise a non-negative safe integer, sent as a JSON
  * number or as digits.
  */
-const parseTokenCount = (cell: unknown): number => {
+export const parseTokenCount = (cell: unknown): number => {
   if (cell == null) return 0;
   const value =
     typeof cell === 'string' && COUNT_PATTERN.test(cell) ? Number(cell) : cell;
@@ -513,11 +534,7 @@ export const mapClientSplit = (
 ): UsageHistoryClientEntryDto[] => {
   const byClient = new Map<string, Usage>();
   for (const row of readRows(body)) {
-    const raw = row[CLIENT_ALIAS];
-    if (raw != null && typeof raw !== 'string') {
-      throw new UsageHistoryMappingError('A client cell is not a name');
-    }
-    const client = raw ? raw : UNKNOWN_CLIENT;
+    const client = parseClientName(row[CLIENT_ALIAS]);
     byClient.set(
       client,
       addUsage(byClient.get(client) ?? ZERO, parseUsage(row)),

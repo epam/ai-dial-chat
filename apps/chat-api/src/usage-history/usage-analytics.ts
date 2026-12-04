@@ -17,6 +17,9 @@ import {
   BUDGET_FIELDS,
   CLIENT_TYPE_FIELD,
   ROOT_DEPLOYMENT_FIELD,
+  SESSION_FIELDS,
+  SESSION_MCP_FIELDS,
+  SESSION_TOKEN_FIELDS,
   TOKEN_FIELDS,
   toStructuredQuery,
   USAGE_LOG_ENTITY,
@@ -95,6 +98,38 @@ export const discoverUsageSchema = (
     budgetColumns: BUDGET_FIELDS.every((name) => names.has(name)),
     rootColumn: names.has(ROOT_DEPLOYMENT_FIELD),
     missingTokenColumns: TOKEN_FIELDS.filter((name) => !names.has(name)),
+  };
+};
+
+/**
+ * What the sessions route needs from the caller's schema of the usage log:
+ * the session columns it cannot answer without, the budget columns, and the
+ * columns of the optional per-session token sums and MCP count. Lists are
+ * empty when every column is listed.
+ */
+export interface SessionSchemaDiscovery {
+  missingSessionColumns: string[];
+  budgetColumns: boolean;
+  missingTokenColumns: string[];
+  missingMcpColumns: string[];
+}
+
+/**
+ * Which columns of the sessions route the caller's schema lists. Separate from
+ * discoverUsageSchema so the history's discovery stays as it is. See
+ * openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md (D3).
+ */
+export const discoverSessionSchema = (
+  schema: QueryEntitySchemaDto,
+): SessionSchemaDiscovery => {
+  const names = schemaFieldNames(schema);
+  return {
+    missingSessionColumns: SESSION_FIELDS.filter((name) => !names.has(name)),
+    budgetColumns: BUDGET_FIELDS.every((name) => names.has(name)),
+    missingTokenColumns: SESSION_TOKEN_FIELDS.filter(
+      (name) => !names.has(name),
+    ),
+    missingMcpColumns: SESSION_MCP_FIELDS.filter((name) => !names.has(name)),
   };
 };
 
