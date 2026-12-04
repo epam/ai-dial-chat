@@ -112,7 +112,7 @@ For a generation on the background path defined by `background-responses-generat
 
 The timer SHALL resolve its target entry by the entry's internal operation identity, so a timer armed for one generation can never abort a later generation that occupies the same key — including one that reuses the same client-supplied `generationId`.
 
-No path other than settlement SHALL clear this timer. In particular, stale handling SHALL NOT clear it, because the stale threshold is derived to be strictly greater than the configured maximum duration.
+Only the release of the entry's resources SHALL clear this timer. That release runs on settlement, and also while the key is retained: when the finalization bound elapses, when preparation is abandoned, and when shutdown releases a foreground entry's subscribers before its flush. In each of those retained cases the entry has already left `Active` (it is `Finalizing`, `Settling` or `CancelRequested`), so the timer, which acts only on an `Active` entry, could no longer do anything. No cancellation entry point SHALL clear it. In particular, stale handling SHALL NOT clear it, because the stale threshold is derived to be strictly greater than the configured maximum duration.
 
 This bound is independent of the client's HTTP connection: it fires whether or not the originating browser connection is still open, and it is not affected by disconnect (which, per `backend-owned-generation-persistence`, has no effect on the generation). It is the traffic-independent bound on a running generation; stale handling is a backstop for entries this timer cannot cover, and is not a backstop for a process crash, which loses the timer and the registry together.
 
