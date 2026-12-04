@@ -29,14 +29,14 @@ Baseline on `origin/development` (`ed0d8a12a`):
 
 ## 1. Slice 1 — characterization tests (tests only)
 
-- [ ] 1.1 Add the callback cases K1–K15 (design D6) to `describe('GET /api/v1/auth/callback/:providerId')` in `apps/chat-api/src/auth/auth.controller.spec.ts`. For K11/K12, build the access token with `jose`'s `UnsecuredJWT`. The spec's `vi.mock('jose')` keeps the actual module. For K3/K7/K15, assert through `app.get(ProviderRegistryService).getProvider` and `MOCK_CLIENT.callback` that the provider and the exchange are not reached. Every failure case also asserts that `set-cookie` and `location` are absent.
-- [ ] 1.2 Add the logout cases G1–G7 (design D6) to `describe('POST /api/v1/auth/logout')`. G2 pins today's 500 for a malformed `Referer` (design OQ3). Its title says it characterizes current behaviour.
-- [ ] 1.3 If a case does not match the expected value in design D6 on the base code, change the test to the observed behaviour. Do not change production code. Add the discrepancy to design Open Questions and report it.
-- [ ] 1.4 Verification:
+- [x] 1.1 Add the callback cases K1–K15 (design D6) to `describe('GET /api/v1/auth/callback/:providerId')` in `apps/chat-api/src/auth/auth.controller.spec.ts`. For K11/K12, build the access token with `jose`'s `UnsecuredJWT`. The spec's `vi.mock('jose')` keeps the actual module. For K3/K7/K15, assert through `app.get(ProviderRegistryService).getProvider` and `MOCK_CLIENT.callback` that the provider and the exchange are not reached. Every failure case also asserts that `set-cookie` and `location` are absent.
+- [x] 1.2 Add the logout cases G1–G7 (design D6) to `describe('POST /api/v1/auth/logout')`. G2 pins today's 500 for a malformed `Referer` (design OQ3). Its title says it characterizes current behaviour.
+- [x] 1.3 If a case does not match the expected value in design D6 on the base code, change the test to the observed behaviour. Do not change production code. Add the discrepancy to design Open Questions and report it.
+- [x] 1.4 Verification:
   - Run the guard pair. Expect 94 + 22 = 116 and 26, all passing. Save the report as `<scratch>/b14-s1.json`. This is the reference for every later slice.
   - Lint the spec.
   - `git diff --stat` shows only `apps/chat-api/src/auth/auth.controller.spec.ts`.
-- [ ] 1.5 Commit: `test(chat-api): characterize the auth callback and logout side effects`.
+- [x] 1.5 Commit: `test(chat-api): characterize the auth callback and logout side effects`.
 
 ## 2. Slice 2 — shared helpers
 

@@ -15,6 +15,7 @@ import {
   exportJWK,
   generateKeyPair,
   SignJWT,
+  UnsecuredJWT,
   type JWTVerifyGetKey,
 } from 'jose';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -902,6 +903,308 @@ describe('AuthController (integration)', () => {
       expect(payload.claims['phone_number']).toBeUndefined();
       expect(payload.claims['address']).toBeUndefined();
     });
+
+    describe('characterization: callback side effects', () => {
+      const setCookies = (res: { headers: Record<string, unknown> }) =>
+        [res.headers['set-cookie'] ?? []].flat() as string[];
+
+      const expectNoWrites = (res: { headers: Record<string, unknown> }) => {
+        expect(res.headers['set-cookie']).toBeUndefined();
+        expect(res.headers['location']).toBeUndefined();
+      };
+
+      const validTx = (overrides: Record<string, unknown> = {}) =>
+        makeTxCookie({
+          state: 'char-state',
+          nonce: 'char-nonce',
+          codeVerifier: 'char-verifier',
+          providerId: 'keycloak',
+          callbackUrl: `${APP_BASE}/conversation`,
+          ...overrides,
+        });
+
+      const callbackWithTx = (txCookie: string, state = 'char-state') =>
+        request(app.getHttpServer())
+          .get(`/api/v1/auth/callback/keycloak?code=code&state=${state}`)
+          .set('Cookie', `${TX_COOKIE}=${txCookie}`);
+
+      const mockExchange = (tokenSet: Record<string, unknown> = {}) => {
+        MOCK_CLIENT.callbackParams.mockReturnValue({
+          code: 'code',
+          state: 'char-state',
+        });
+        MOCK_CLIENT.callback.mockResolvedValue({
+          access_token: 'at',
+          refresh_token: 'rt',
+          expires_at: 9999999999,
+          claims: () => ({ sub: 'user-1' }),
+          ...tokenSet,
+        });
+      };
+
+      const readSession = async (res: {
+        headers: Record<string, unknown>;
+      }): Promise<SessionPayload> => {
+        const cookie = setCookies(res).find((value) =>
+          value.startsWith(`${COOKIE_NAME}=`),
+        );
+        if (!cookie) throw new Error('Expected a session cookie');
+        const token = cookie.split(';')[0].slice(COOKIE_NAME.length + 1);
+        return app.get(SessionService).decrypt(token);
+      };
+
+      it('rejects an IdP error without a description using the error code and writes nothing', async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/auth/callback/keycloak?error=access_denied')
+          .expect(400);
+
+        expect(res.body.message).toBe('Authentication failed: access_denied');
+        expectNoWrites(res);
+      });
+
+      it('rejects a code without a state as missing callback parameters', async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/auth/callback/keycloak?code=code')
+          .expect(400);
+
+        expect(res.body.message).toBe(
+          'Missing required callback parameters (code, state)',
+        );
+        expectNoWrites(res);
+      });
+
+      it('rejects a callback without a transaction cookie before resolving the provider', async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/auth/callback/keycloak?code=code&state=char-state')
+          .expect(400);
+
+        expect(res.body.message).toBe('Missing transaction cookie');
+        expect(
+          app.get(ProviderRegistryService).getProvider,
+        ).not.toHaveBeenCalled();
+        expect(MOCK_CLIENT.callback).not.toHaveBeenCalled();
+        expectNoWrites(res);
+      });
+
+      it('rejects a transaction cookie that does not decrypt as invalid', async () => {
+        const res = await callbackWithTx('not-a-jwe').expect(400);
+
+        expect(res.body.message).toBe('Invalid transaction cookie');
+        expectNoWrites(res);
+      });
+
+      it('rejects a transaction cookie whose payload is not JSON as invalid', async () => {
+        const txCookie = await makeSessionCookie({
+          v: 2,
+          sid: randomUUID(),
+          providerId: 'keycloak',
+          sub: '',
+          at: 'not json',
+          rt: '',
+          at_exp: 9999999999,
+          session_exp: 9999999999,
+          iat: Math.floor(Date.now() / 1000),
+          csrf: randomUUID(),
+          claims: {},
+          bucket: '',
+        });
+
+        const res = await callbackWithTx(txCookie).expect(400);
+
+        expect(res.body.message).toBe('Invalid transaction cookie');
+        expectNoWrites(res);
+      });
+
+      it('rejects a transaction cookie with a non-integer expiry as expired', async () => {
+        const txCookie = await makeSessionCookie({
+          v: 2,
+          sid: randomUUID(),
+          providerId: 'keycloak',
+          sub: '',
+          at: JSON.stringify({
+            state: 'char-state',
+            nonce: 'char-nonce',
+            codeVerifier: 'char-verifier',
+            providerId: 'keycloak',
+          }),
+          rt: '',
+          at_exp: 9999999999.5,
+          session_exp: 9999999999,
+          iat: Math.floor(Date.now() / 1000),
+          csrf: randomUUID(),
+          claims: {},
+          bucket: '',
+        });
+
+        const res = await callbackWithTx(txCookie).expect(400);
+
+        expect(res.body.message).toBe('Transaction expired');
+        expectNoWrites(res);
+      });
+
+      it('rejects a transaction recorded for another provider before resolving the provider', async () => {
+        const txCookie = await validTx({ providerId: 'other-provider' });
+
+        const res = await callbackWithTx(txCookie).expect(400);
+
+        expect(res.body.message).toBe('Provider mismatch');
+        expect(
+          app.get(ProviderRegistryService).getProvider,
+        ).not.toHaveBeenCalled();
+        expect(MOCK_CLIENT.callback).not.toHaveBeenCalled();
+        expectNoWrites(res);
+      });
+
+      it('answers 502 when the code exchange fails and keeps the transaction cookie', async () => {
+        MOCK_CLIENT.callbackParams.mockReturnValue({
+          code: 'code',
+          state: 'char-state',
+        });
+        MOCK_CLIENT.callback.mockRejectedValueOnce(new Error('idp down'));
+        const txCookie = await validTx();
+
+        const res = await callbackWithTx(txCookie).expect(502);
+
+        expect(res.body.message).toBe('Token exchange failed');
+        expectNoWrites(res);
+      });
+
+      it('exchanges the code with the request parameters and the transaction state, nonce and PKCE verifier', async () => {
+        mockExchange();
+        const txCookie = await validTx({
+          nonce: 'pkce-nonce',
+          codeVerifier: 'pkce-verifier',
+        });
+
+        await callbackWithTx(txCookie).expect(302);
+
+        expect(MOCK_CLIENT.callbackParams).toHaveBeenCalledTimes(1);
+        const [incoming] = MOCK_CLIENT.callbackParams.mock.calls[0] as [
+          { url: string; method: string },
+        ];
+        expect(incoming.method).toBe('GET');
+        expect(incoming.url).toBe(
+          '/api/v1/auth/callback/keycloak?code=code&state=char-state',
+        );
+        expect(MOCK_CLIENT.callback).toHaveBeenCalledWith(
+          `${CALLBACK_BASE}/api/v1/auth/callback/keycloak`,
+          { code: 'code', state: 'char-state' },
+          {
+            state: 'char-state',
+            nonce: 'pkce-nonce',
+            code_verifier: 'pkce-verifier',
+          },
+        );
+      });
+
+      it('expires the transaction cookie and sets the session cookie with its security attributes', async () => {
+        mockExchange();
+        const txCookie = await validTx();
+
+        const res = await callbackWithTx(txCookie).expect(302);
+
+        const cookies = setCookies(res);
+        const txCleared = cookies.find((value) =>
+          value.startsWith(`${TX_COOKIE}=;`),
+        );
+        expect(txCleared).toBeDefined();
+        expect(txCleared).toMatch(/Max-Age=0/);
+        const session = cookies.find((value) =>
+          value.startsWith(`${COOKIE_NAME}=`),
+        );
+        expect(session).toBeDefined();
+        for (const cookie of [txCleared, session]) {
+          expect(cookie).toContain('HttpOnly');
+          expect(cookie).toContain('Secure');
+          expect(cookie).toContain('SameSite=Lax');
+          expect(cookie).toContain('Path=/');
+        }
+        expect(
+          cookies.findIndex((value) => value.startsWith(`${COOKIE_NAME}=`)),
+        ).toBeLessThan(
+          cookies.findIndex((value) => value.startsWith(`${TX_COOKIE}=`)),
+        );
+      });
+
+      it('stores the roles claim from the access token instead of the ID token', async () => {
+        mockExchange({
+          access_token: new UnsecuredJWT({ roles: ['from-access-token'] })
+            .setSubject('user-1')
+            .encode(),
+          claims: () => ({ sub: 'user-1', roles: ['from-id-token'] }),
+        });
+        const txCookie = await validTx();
+
+        const res = await callbackWithTx(txCookie).expect(302);
+
+        const session = await readSession(res);
+        expect(session.claims['roles']).toEqual(['from-access-token']);
+      });
+
+      it('stores a dotted roles claim resolved from the access token under its flat key', async () => {
+        providerConfigOverride = { rolesClaim: 'realm_access.roles' };
+        mockExchange({
+          access_token: new UnsecuredJWT({
+            realm_access: { roles: ['realm-admin'] },
+          })
+            .setSubject('user-1')
+            .encode(),
+        });
+        const txCookie = await validTx();
+
+        const res = await callbackWithTx(txCookie).expect(302);
+
+        const session = await readSession(res);
+        expect(session.claims['realm_access.roles']).toEqual(['realm-admin']);
+        expect(session.claims['realm_access']).toBeUndefined();
+      });
+
+      it('completes the login with an empty bucket when the bucket lookup fails', async () => {
+        mockExchange();
+        MOCK_BUCKET_SERVICE.getUserBucket.mockRejectedValueOnce(
+          new Error('core down'),
+        );
+
+        const failed = await callbackWithTx(await validTx()).expect(302);
+        expect((await readSession(failed)).bucket).toBe('');
+
+        const succeeded = await callbackWithTx(await validTx()).expect(302);
+        expect((await readSession(succeeded)).bucket).toBe('test-bucket');
+      });
+
+      it('fills the session defaults for a token set without expiry or refresh token', async () => {
+        mockExchange({
+          expires_at: undefined,
+          refresh_token: undefined,
+          id_token: 'id-token-value',
+        });
+        const txCookie = await validTx();
+        const before = Math.floor(Date.now() / 1000);
+
+        const res = await callbackWithTx(txCookie).expect(302);
+
+        const after = Math.floor(Date.now() / 1000);
+        const session = await readSession(res);
+        expect(session.at_exp).toBeGreaterThanOrEqual(before + 3600);
+        expect(session.at_exp).toBeLessThanOrEqual(after + 3600);
+        expect(session.rt).toBe('');
+        expect(session.it).toBe('id-token-value');
+        expect('pic' in session).toBe(false);
+      });
+
+      it('rejects a transaction whose callbackUrl is on an unconfigured origin before the exchange', async () => {
+        mockExchange();
+        const txCookie = await validTx({
+          callbackUrl: 'https://evil.example.com/conversation',
+        });
+
+        const res = await callbackWithTx(txCookie).expect(400);
+
+        expect(res.body.message).toBe('Invalid callbackUrl');
+        expect(MOCK_CLIENT.callback).not.toHaveBeenCalled();
+        expectNoWrites(res);
+      });
+    });
   });
 
   describe('job title and picture from Keycloak UserInfo', () => {
@@ -1533,6 +1836,114 @@ describe('AuthController (integration)', () => {
 
       expect(res.headers['set-cookie']).toBeUndefined();
       expect(res.headers.location).toBeUndefined();
+    });
+
+    describe('characterization: logout side effects', () => {
+      const END_SESSION = 'https://keycloak.example.com/end-session';
+
+      const sessionCookieHeader = (res: {
+        headers: Record<string, unknown>;
+      }): string | undefined =>
+        ([res.headers['set-cookie'] ?? []].flat() as string[]).find((value) =>
+          value.startsWith(`${COOKIE_NAME}=`),
+        );
+
+      const logoutWith = (cookie: string) =>
+        request(app.getHttpServer())
+          .post('/api/v1/auth/logout')
+          .set('Origin', CALLBACK_BASE)
+          .set('Cookie', `${COOKIE_NAME}=${cookie}`);
+
+      it('accepts an Origin listed in CORS_ORIGIN', async () => {
+        const res = await request(app.getHttpServer())
+          .post('/api/v1/auth/logout')
+          .set('Origin', APP_BASE)
+          .expect(302);
+
+        expect(res.headers.location).toBe('/');
+      });
+
+      it('characterizes current behaviour: a malformed Referer without Origin answers 500', async () => {
+        const res = await request(app.getHttpServer())
+          .post('/api/v1/auth/logout')
+          .set('Referer', 'not a url')
+          .expect(500);
+
+        expect(res.headers['set-cookie']).toBeUndefined();
+        expect(res.headers.location).toBeUndefined();
+      });
+
+      it('expires a session cookie that does not decrypt and redirects to / without contacting the IdP', async () => {
+        MOCK_CLIENT.issuer.metadata = {
+          revocation_endpoint: 'https://keycloak.example.com/revoke',
+          end_session_endpoint: END_SESSION,
+        };
+
+        const res = await logoutWith('not-a-jwe').expect(302);
+
+        expect(res.headers.location).toBe('/');
+        expect(sessionCookieHeader(res)).toMatch(/Max-Age=0/);
+        expect(MOCK_CLIENT.revoke).not.toHaveBeenCalled();
+        expect(MOCK_CLIENT.endSessionUrl).not.toHaveBeenCalled();
+      });
+
+      it('revokes the session refresh token only when the provider advertises revocation and a token exists', async () => {
+        MOCK_CLIENT.issuer.metadata = {
+          revocation_endpoint: 'https://keycloak.example.com/revoke',
+        };
+
+        await logoutWith(await makeSessionCookie(sampleSession)).expect(302);
+        expect(MOCK_CLIENT.revoke).toHaveBeenCalledTimes(1);
+        expect(MOCK_CLIENT.revoke).toHaveBeenCalledWith('refresh-token');
+
+        MOCK_CLIENT.revoke.mockClear();
+        await logoutWith(
+          await makeSessionCookie({ ...sampleSession, rt: '' }),
+        ).expect(302);
+        expect(MOCK_CLIENT.revoke).not.toHaveBeenCalled();
+      });
+
+      it('passes the stored ID token as id_token_hint only when the session holds one', async () => {
+        MOCK_CLIENT.issuer.metadata = { end_session_endpoint: END_SESSION };
+
+        await logoutWith(
+          await makeSessionCookie({ ...sampleSession, it: 'id-token-value' }),
+        ).expect(302);
+        expect(MOCK_CLIENT.endSessionUrl).toHaveBeenLastCalledWith({
+          post_logout_redirect_uri: 'https://app.example.com',
+          id_token_hint: 'id-token-value',
+        });
+
+        await logoutWith(await makeSessionCookie(sampleSession)).expect(302);
+        const [lastArgs] = MOCK_CLIENT.endSessionUrl.mock.lastCall as [
+          Record<string, unknown>,
+        ];
+        expect('id_token_hint' in lastArgs).toBe(false);
+      });
+
+      it('still expires the session cookie when the session names an unknown provider', async () => {
+        const res = await logoutWith(
+          await makeSessionCookie({ ...sampleSession, providerId: 'unknown' }),
+        ).expect(404);
+
+        expect(sessionCookieHeader(res)).toMatch(/Max-Age=0/);
+        expect(res.headers.location).toBeUndefined();
+      });
+
+      it('still redirects to the end-session URL when revocation fails', async () => {
+        MOCK_CLIENT.issuer.metadata = {
+          revocation_endpoint: 'https://keycloak.example.com/revoke',
+          end_session_endpoint: END_SESSION,
+        };
+        MOCK_CLIENT.revoke.mockRejectedValueOnce(new Error('revoke failed'));
+
+        const res = await logoutWith(
+          await makeSessionCookie(sampleSession),
+        ).expect(302);
+
+        expect(res.headers.location).toBe(END_SESSION);
+        expect(MOCK_CLIENT.revoke).toHaveBeenCalledTimes(1);
+      });
     });
   });
 
