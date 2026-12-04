@@ -27,6 +27,15 @@ vi.mock('../../../context/DeploymentsContext', () => ({
   useDeployments: vi.fn(),
 }));
 
+const budgetsMock = vi.hoisted(() => ({
+  budgets: [{ budget: 'ORG/personal' }] as { budget: string }[],
+}));
+
+/* The page never lists the dialog-only Package tab, even for a user who holds packages. */
+vi.mock('../../../context/UserBudgetsContext', () => ({
+  useUserBudgetsContext: () => ({ budgets: budgetsMock.budgets }),
+}));
+
 vi.mock('../../../context/NotificationContext', () => ({
   useNotification: vi.fn(),
 }));
@@ -171,6 +180,19 @@ describe('SettingsPage', () => {
       expect(currentPath()).toBe(
         `${ROUTES.Settings}/${SettingsTabs.Preferences}`,
       );
+    });
+
+    it('redirects /settings/package to the default tab and lists no Package tab', () => {
+      renderAt(`${ROUTES.Settings}/${SettingsTabs.Package}`);
+
+      expect(currentPath()).toBe(
+        `${ROUTES.Settings}/${SettingsTabs.Preferences}`,
+      );
+      expect(
+        screen.queryByRole('tab', {
+          name: new RegExp(SettingsI18nKeys.Package),
+        }),
+      ).toBeNull();
     });
 
     it('lands an old /settings/usage link on the standalone Usage page', () => {

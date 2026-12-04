@@ -8,4 +8,5 @@ export enum ConversationInputUsageBannerI18nKeys {
   ResetsAtTime = 'conversationInput.usageBanner.resetsAtTime',
   ResetsOnDate = 'conversationInput.usageBanner.resetsOnDate',
   CloseLabel = 'conversationInput.usageBanner.closeLabel',
+  SelectPackage = 'conversationInput.usageBanner.selectPackage',
 }

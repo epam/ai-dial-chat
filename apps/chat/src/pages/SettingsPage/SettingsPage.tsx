@@ -6,12 +6,14 @@ import { getSettingsTabRoute } from '../../constants/routes';
 import { BasicI18nKeys } from '../../constants/translation-keys';
 import { useSettingsTabConfig } from '../../hooks/useSettingsTabConfig';
 import { ROUTES } from '../../types/routes';
-import { SettingsTabs } from '../../types/settings-tabs';
+import { SettingsSurface, SettingsTabs } from '../../types/settings-tabs';
 
 const SettingsPage: FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { items, tabComponents } = useSettingsTabConfig();
+  const { items, tabComponents } = useSettingsTabConfig({
+    surface: SettingsSurface.Page,
+  });
   const { tab } = useParams<{ tab: string }>();
 
   /*

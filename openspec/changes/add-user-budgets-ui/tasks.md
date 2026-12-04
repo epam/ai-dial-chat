@@ -157,13 +157,13 @@ imports stay extensionless.
   design decision 5:
   - a visually hidden native radio per card;
   - the kit `ProgressBar`, `EllipsisTooltip` and an info button with a tooltip;
-  - the gradient selected border on `--stroke-gradient-1/2`, plus a check mark and a `:focus-within` ring;
+  - the gradient selected border on `--stroke-gradient-1/2`, plus a keyboard-only focus ring outside the border, and no check mark;
   - `PackageSelectorLabels`, `PackageSelectorColors` and typography props with defaults.
 
   Export them from `src/index.ts`, and update `libs/settings-panel/README.md`, including its class table.
 
   **Verification:** `npm run test:file -- libs/settings-panel/src/components/PackageSelector/tests/PackageSelector.spec.tsx`
-  covers the radio-group roles and names, arrow-key picking, no unselect, the check mark on the picked card, the
+  covers the radio-group roles and names, arrow-key picking, no unselect, no pick icon on the picked card, the
   unlimited card without a bar, and the slice tooltip on focus. `npm run validate:docs` passes.
 - [x] 4.2 Run the `lib-theming` check on the new component: no hardcoded colors, and type classes come from props.
 - [x] 4.3 Architecture guard: the lib imports no client, endpoint or app module, and receives every value as a
@@ -180,7 +180,7 @@ imports stay extensionless.
 
 ## 5. Package tab in Settings
 
-- [ ] 5.1 Add the en.json keys, with their enum members in `apps/chat/src/constants/i18n-keys/settings.ts` and
+- [x] 5.1 Add the en.json keys, with their enum members in `apps/chat/src/constants/i18n-keys/settings.ts` and
   `apps/chat/src/constants/i18n-keys/conversation-input-usage-banner.ts`:
   - `settings.package`;
   - `settings.packages.listLabel`, `usedOfTotal`, `usedPercent`, `spentThisMonth`, `onPace`, `resets`,
@@ -189,13 +189,13 @@ imports stay extensionless.
 
   **Verification:** every key resolves in `en.json` with an enum member. The tests of 5.2, 5.3 and 6.1 assert the
   translated texts.
-- [ ] 5.2 Add `apps/chat/src/pages/SettingsPage/PackageTab/PackageTab.tsx`, taking `value` and `onChange`. It maps
+- [x] 5.2 Add `apps/chat/src/pages/SettingsPage/PackageTab/PackageTab.tsx`, taking `value` and `onChange`. It maps
   the context entries with 3.1 and 3.2 and the `pickAvatarColor` tint, and fills every label with `t()`. It has no
   loading state.
 
   **Verification:** `npm run test:file -- apps/chat/src/pages/SettingsPage/PackageTab/tests/PackageTab.spec.tsx`
   (new).
-- [ ] 5.3 Make the Settings dialog changes:
+- [x] 5.3 Make the Settings dialog changes:
   - `SettingsTabs.Package` in `apps/chat/src/types/settings-tabs.ts`;
   - in `apps/chat/src/hooks/useSettingsTabConfig.tsx`: a surface option, an optional
     `SettingsTabConfigEntry.Component`, and the first, conditional, dialog-only entry with no `Component`;
@@ -214,7 +214,7 @@ imports stay extensionless.
   - `apps/chat/src/hooks/tests/useSettingsTabConfig.spec.tsx` (new): no packages means no tab, and the page
     surface has no Package;
   - `apps/chat/src/pages/SettingsPage/tests/SettingsPage.spec.tsx`: `/settings/package` redirects.
-- [ ] 5.4 Run `npm run verify:changed`.
+- [x] 5.4 Run `npm run verify:changed`.
 
 ## 6. Composer banner
 

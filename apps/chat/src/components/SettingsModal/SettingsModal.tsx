@@ -4,20 +4,23 @@ import {
   SettingsFieldGroup,
 } from '@epam/ai-dial-settings-panel';
 import { ButtonVariant } from '@epam/ai-dial-ui-kit';
-import { memo, useCallback, useState, type FC } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
   ButtonsI18nKeys,
   SettingsI18nKeys,
 } from '../../constants/translation-keys';
+import { useNotification } from '../../context/NotificationContext';
+import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
 import { useCelebrationPreference } from '../../hooks/celebration/useCelebrationPreference';
 import { useDefaultAgentPreference } from '../../hooks/default-agent/useDefaultAgentPreference';
 import { useKeyboardShortcutPreference } from '../../hooks/keyboard-shortcut/useKeyboardShortcutPreference';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useThemeOptions } from '../../hooks/theme/useThemeOptions';
 import { useSettingsTabConfig } from '../../hooks/useSettingsTabConfig';
-import { SettingsTabs } from '../../types/settings-tabs';
+import PackageTab from '../../pages/SettingsPage/PackageTab/PackageTab';
+import { SettingsSurface, SettingsTabs } from '../../types/settings-tabs';
 import PreferencesFields from '../Settings/PreferencesFields/PreferencesFields';
 
 interface Props {
@@ -26,10 +29,10 @@ interface Props {
 
 /**
  * The Settings dialog opened from the sidebar's user menu. Its sections are the
- * configured Settings tabs. Preferences edits are held as a draft and written to
- * the stored preferences only on Save; Cancel, the close button and Escape
- * discard them. The other sections act on their own and the dialog only offers
- * Close. It is mounted only while open, so every opening starts from the stored
+ * configured Settings tabs. Preferences edits and the package pick are held as
+ * drafts, each applied only by its own tab's Save; Cancel, the close button and
+ * Escape discard them. The other sections act on their own and the dialog only
+ * offers Close. It is mounted only while open, so every opening starts from the stored
  * values.
  */
 const SettingsModal: FC<Props> = ({ onClose }) => {
@@ -45,8 +48,21 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     setIsEnabled: setIsCelebrationEnabled,
   } = useCelebrationPreference();
 
-  const { items, tabComponents } = useSettingsTabConfig();
-  const [activeId, setActiveId] = useState<string>(SettingsTabs.Preferences);
+  const { budgets, selectedBudget, reload, saveDefaultBudget } =
+    useUserBudgetsContext();
+  const { showErrorNotification } = useNotification();
+
+  const { items, tabComponents } = useSettingsTabConfig({
+    surface: SettingsSurface.Dialog,
+  });
+  const [activeId, setActiveId] = useState<string>(
+    items[0]?.id ?? SettingsTabs.Preferences,
+  );
+  const [packageDraft, setPackageDraft] = useState<string | null>(
+    selectedBudget,
+  );
+  const previousSelectedBudgetRef = useRef(selectedBudget);
+  const isSavingPackageRef = useRef(false);
   const [theme, setThemeDraft] = useState(storedTheme);
   const [language, setLanguageDraft] = useState(storedLanguage);
   const [keyboard, setKeyboardDraft] = useState<SendOnEnter>(storedKeyboard);
@@ -56,6 +72,54 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   const [isCelebrationEnabled, setIsCelebrationEnabledDraft] = useState(
     storedIsCelebrationEnabled,
   );
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
+
+  useEffect(() => {
+    const previous = previousSelectedBudgetRef.current;
+    previousSelectedBudgetRef.current = selectedBudget;
+    const isListed = (id: string | null) =>
+      id != null && budgets.some((budget) => budget.budget === id);
+
+    setPackageDraft((draft) => {
+      const next = draft === previous ? selectedBudget : draft;
+      if (next == null || isListed(next)) return next;
+      return isListed(selectedBudget) ? selectedBudget : null;
+    });
+  }, [budgets, selectedBudget]);
+
+  useEffect(() => {
+    const first = items[0];
+    if (first && !items.some((item) => item.id === activeId)) {
+      setActiveId(first.id);
+    }
+  }, [items, activeId]);
+
+  const handleSavePackage = useCallback(async () => {
+    if (packageDraft == null || packageDraft === selectedBudget) {
+      onClose();
+      return;
+    }
+    if (isSavingPackageRef.current) return;
+    isSavingPackageRef.current = true;
+    try {
+      await saveDefaultBudget(packageDraft);
+      onClose();
+    } catch {
+      showErrorNotification({ message: t(SettingsI18nKeys.PackagesSaveError) });
+    } finally {
+      isSavingPackageRef.current = false;
+    }
+  }, [
+    packageDraft,
+    selectedBudget,
+    saveDefaultBudget,
+    onClose,
+    showErrorNotification,
+    t,
+  ]);
 
   const handleSave = useCallback(() => {
     if (theme !== storedTheme) setTheme(theme);
@@ -86,14 +150,16 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   ]);
 
   const isPreferences = activeId === SettingsTabs.Preferences;
+  const isPackage = activeId === SettingsTabs.Package;
   const ActiveTab = tabComponents[activeId as SettingsTabs];
-  const mainButtons = isPreferences
+  const hasDraft = isPreferences || isPackage;
+  const mainButtons = hasDraft
     ? [
         { label: t(ButtonsI18nKeys.Cancel), onClick: onClose },
         {
           label: t(ButtonsI18nKeys.Save),
           variant: ButtonVariant.Primary,
-          onClick: handleSave,
+          onClick: isPackage ? handleSavePackage : handleSave,
         },
       ]
     : [
@@ -113,7 +179,10 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
       mainButtons={mainButtons}
       onClose={onClose}
     >
-      {isPreferences ? (
+      {isPackage && (
+        <PackageTab value={packageDraft} onChange={setPackageDraft} />
+      )}
+      {isPreferences && (
         <SettingsFieldGroup title={t(SettingsI18nKeys.General)}>
           <PreferencesFields
             theme={theme}
@@ -128,9 +197,8 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
             onDefaultAgentChange={setAgentDraft}
           />
         </SettingsFieldGroup>
-      ) : (
-        ActiveTab && <ActiveTab />
       )}
+      {!hasDraft && ActiveTab && <ActiveTab />}
     </SettingsDialog>
   );
 };
