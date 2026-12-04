@@ -128,7 +128,7 @@ describe('PublishService', () => {
         publishedBy: 'user@example.com',
       });
       expect(cacheManager.del).toHaveBeenCalledWith(
-        'publish-history:toolset:toolsets/bucket-123/tool-abc123__1.2.0',
+        `publish-history:${TEST_BUCKET}:toolset:toolsets/bucket-123/tool-abc123__1.2.0`,
       );
       expect(cacheManager.del).toHaveBeenCalledWith(
         `publish:bucket-publications:${TEST_BUCKET}`,
@@ -1646,9 +1646,9 @@ describe('PublishService, publishing an application with its dependencies', () =
     const cleared = cacheManager.del.mock.calls.map(([key]) => key);
     expect(cleared).toEqual(
       expect.arrayContaining([
-        `publish-history:application:${APP_ID}`,
-        'publish-history:skill:skills/bucket-123/Docs helper',
-        'publish-history:toolset:toolsets/bucket-123/Search__1.0.0',
+        `publish-history:${TEST_BUCKET}:application:${APP_ID}`,
+        `publish-history:${TEST_BUCKET}:skill:skills/bucket-123/Docs helper`,
+        `publish-history:${TEST_BUCKET}:toolset:toolsets/bucket-123/Search__1.0.0`,
         `publish:bucket-publications:${TEST_BUCKET}`,
       ]),
     );

@@ -218,7 +218,7 @@ Dependencies published with an application are resources of that publication: a 
 
 ### Requirement: Publishing with dependencies is observable and not separately gated
 
-The backend SHALL log a debug line stating the number of dependencies published with the application and the number reused, and a warning for each failed cleanup, and SHALL NOT log tokens, request bodies or application bodies. No new metric or analytics event is added. The behaviour is not behind `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`; it is available wherever Publish is. The existing publish-history and bucket-publications caches (`publish-history:{entityType}:{entityId}` and `publish:bucket-publications:{bucket}`) SHALL still be cleared by a successful publish, for the application and for each dependency published with it.
+The backend SHALL log a debug line stating the number of dependencies published with the application and the number reused, and a warning for each failed cleanup, and SHALL NOT log tokens, request bodies or application bodies. No new metric or analytics event is added. The behaviour is not behind `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`; it is available wherever Publish is. The existing publish-history and bucket-publications caches (`publish-history:{bucket}:{entityType}:{entityId}` and `publish:bucket-publications:{bucket}`) SHALL still be cleared by a successful publish, for the application and for each dependency published with it.
 
 #### Scenario: Caches are cleared
 - **WHEN** a publish with dependencies succeeds

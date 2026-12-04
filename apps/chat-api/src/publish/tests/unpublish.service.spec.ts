@@ -209,7 +209,7 @@ describe('PublishService.unpublish', () => {
       requestedBy: 'user@example.com',
     });
     expect(cacheManager.del).toHaveBeenCalledWith(
-      `publish-history:toolset:${TOOLSET_ID}`,
+      `publish-history:${TEST_BUCKET}:toolset:${TOOLSET_ID}`,
     );
     expect(cacheManager.del).toHaveBeenCalledWith(
       `publish:bucket-publications:${TEST_BUCKET}`,

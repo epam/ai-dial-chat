@@ -102,7 +102,7 @@ The decomposition SHALL NOT change any observable contract of the publish, unpub
 
 - the request bodies, headers and call order sent to DIAL Core;
 - the response bodies and status codes, including the `PublishConflictDto` codes `target-exists` and `publish-in-progress`;
-- the cache keys (`publish-history:{entityType}:{entityId}`, `publish:bucket-publications:{bucket}` and `unpublish-access:{bucket}:{entityType}:{entityId}`) and their TTLs;
+- the cache keys (the history key built by `historyCacheKey`, `publish:bucket-publications:{bucket}` and `unpublish-access:{bucket}:{entityType}:{entityId}`) and their TTLs. The decomposition kept the history key as `publish-history:{entityType}:{entityId}`; the cross-bucket fix later added `{bucket}` to it, so one bucket's cached history is never served to another (see the `catalog-publish-api` requirement "Publish history endpoint derives history from Core publications, not chat-api storage");
 - the log levels and log text.
 
 No cache is added or removed.

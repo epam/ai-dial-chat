@@ -27,11 +27,18 @@ import {
 } from './publish-target.util';
 import type { StatusPublication } from './version-status.util';
 
-/* One entity's publish history; cleared by every publish and unpublish of it. */
+/*
+ * One entity's publish history as the caller's bucket sees it; cleared by
+ * every publish and unpublish of it from that bucket. The history is built
+ * from the caller's own publications, so the key carries the bucket: without
+ * it a second user reading the same entity within the TTL got the first
+ * caller's folders, authors and credentials.
+ */
 export const historyCacheKey = (
+  bucket: string,
   entityType: CatalogEntityType,
   entityId: string,
-) => `publish-history:${entityType}:${entityId}`;
+) => `publish-history:${bucket}:${entityType}:${entityId}`;
 
 /* The caller's resolved own-bucket publications behind the version statuses; cleared by every publish and unpublish. */
 export const bucketPublicationsCacheKey = (bucket: string) =>
@@ -76,7 +83,7 @@ export class PublicationReaderService {
     const sourceUrl = entityId;
     return withCachedDialRequest({
       cacheManager: this.cacheManager,
-      cacheKey: historyCacheKey(entityType, entityId),
+      cacheKey: historyCacheKey(bucket, entityType, entityId),
       ttlMs: 60 * 1000,
       context: `get publish history for ${entityType} "${entityId}"`,
       logger: this.logger,

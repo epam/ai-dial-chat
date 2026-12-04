@@ -208,11 +208,11 @@ The controller's 403 `@ApiResponse` description SHALL read `Caller is neither an
 
 #### Scenario: A rejected request leaves the history cache intact
 - **WHEN** the local access check rejects the request
-- **THEN** `publish-history:{entityType}:{entityId}` is not deleted
+- **THEN** `publish-history:{bucket}:{entityType}:{entityId}` is not deleted
 
 ### Requirement: A successful unpublish request invalidates the publish-history cache
 
-On success the service SHALL synchronously delete the cache entry `publish-history:{entityType}:{entityId}` — the same key the publish endpoint invalidates — so the next history read re-queries Core rather than serving a snapshot taken before the DELETE publication existed.
+On success the service SHALL synchronously delete the cache entry `publish-history:{bucket}:{entityType}:{entityId}` — the same key the publish endpoint invalidates — so the next history read re-queries Core rather than serving a snapshot taken before the DELETE publication existed.
 
 #### Scenario: Next history read bypasses the stale cache
 - **WHEN** an unpublish request for `{entityType}/{entityId}` succeeds
