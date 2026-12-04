@@ -10,6 +10,10 @@ import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+} from '../../common/utils/log-safe';
 import { StringUtils } from '../../common/utils/string-utils';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import type { EnvironmentVariables } from '../../config/environment.config';
@@ -275,7 +279,9 @@ export class SkillsListingService {
         error?: unknown;
       };
       if (error != null || data == null) {
-        this.logger.warn('getSharedResources (SKILL) returned an error', error);
+        this.logger.warn(
+          `getSharedResources (SKILL) returned an error: ${describeUpstreamFailureForLog(error)}`,
+        );
         return [];
       }
 
@@ -314,7 +320,9 @@ export class SkillsListingService {
           sharedWithMe: true,
         }));
     } catch (err) {
-      this.logger.warn('getSharedResources (SKILL) failed', err);
+      this.logger.warn(
+        `getSharedResources (SKILL) failed: ${describeErrorForLog(err)}`,
+      );
       return [];
     }
   }

@@ -16,6 +16,7 @@ import {
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import { resolveLocalizedValue } from '../../common/utils/localized-value';
+import { describeUpstreamErrorBodyForLog } from '../../common/utils/log-safe';
 import { StringUtils } from '../../common/utils/string-utils';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { withCachedDialRequest } from '../../dial/cached-dial-request.helper';
@@ -696,7 +697,7 @@ export class DeploymentsDetailsService {
       });
       if (result.error) {
         this.logger.debug(
-          `DIAL Core get user limits error: status=${result.response.status} body=${JSON.stringify(result.error)}`,
+          `DIAL Core get user limits error: status=${result.response.status} body=${describeUpstreamErrorBodyForLog(result.error)}`,
         );
         return mapDialHttpStatus(
           result.response.status,
@@ -739,7 +740,7 @@ export class DeploymentsDetailsService {
       });
       if (result.error) {
         this.logger.debug(
-          `DIAL Core get user usage error: status=${result.response.status} body=${JSON.stringify(result.error)}`,
+          `DIAL Core get user usage error: status=${result.response.status} body=${describeUpstreamErrorBodyForLog(result.error)}`,
         );
         return mapDialHttpStatus(
           result.response.status,
