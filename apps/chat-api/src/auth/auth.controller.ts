@@ -2,7 +2,6 @@ import { createHash, randomUUID } from 'crypto';
 import {
   BadGatewayException,
   Controller,
-  ForbiddenException,
   Get,
   Logger,
   NotFoundException,
@@ -33,14 +32,9 @@ import { AdminRoleService } from './admin-role.service';
 import {
   AUTH_OUTCOME_ATTRIBUTE,
   AUTH_PROVIDER_ATTRIBUTE,
-  AUTH_RESULT_ATTRIBUTE,
-  AUTH_REVOCATION_ATTRIBUTE,
   AuthCallbackOutcome,
-  AuthLogoutResult,
-  AuthLogoutRevocation,
   authCallbackDuration,
   authLoginStarted,
-  authLogout,
   classifyCallbackFailure,
   elapsedSeconds,
   resolveAuthProvider,
@@ -58,22 +52,20 @@ import {
 import { AuthCallbackQueryDto } from './dto/auth-callback.query.dto';
 import { LoginQueryDto } from './dto/login-query.dto';
 import { ProviderIdParamDto } from './dto/provider-id-param.dto';
+import { AuthLogoutService } from './logout/auth-logout.service';
 import { ProviderRegistryService } from './providers/provider-registry.service';
 import { SessionService } from './session/session.service';
 import {
   getPictureClaim,
   InlinePictureType,
   parseInlinePicture,
-  type SessionPayload,
   type SessionUser,
 } from './session/session.types';
 import { resolveCallbackUrl } from './utils/callback-url.util';
 import {
   buildAuthRedirectUri,
   findPublicBaseUrl,
-  parseOrigin,
   readPublicBaseUrls,
-  resolvePostLogoutRedirectUri,
 } from './utils/public-base-url.util';
 
 /** Same-origin URL `GET /auth/me` advertises as `pictureUrl` for an inline picture. */
@@ -105,28 +97,8 @@ export class AuthController {
     private readonly config: ConfigService<EnvironmentVariables, true>,
     private readonly adminRoleService: AdminRoleService,
     private readonly callbackService: AuthCallbackService,
+    private readonly logoutService: AuthLogoutService,
   ) {}
-
-  private isOriginAllowed(origin: string): boolean {
-    const corsOrigin = this.config.get('CORS_ORIGIN', { infer: true });
-
-    const allowed = new Set<string>();
-    for (const baseUrl of readPublicBaseUrls(this.config)) {
-      const baseOrigin = parseOrigin(baseUrl);
-      if (baseOrigin) allowed.add(baseOrigin);
-    }
-    for (const candidate of (corsOrigin ?? '').split(',')) {
-      const trimmed = candidate.trim();
-      if (trimmed && trimmed !== '*') {
-        try {
-          allowed.add(new URL(trimmed).origin);
-        } catch {
-          /* skip unparseable entries */
-        }
-      }
-    }
-    return allowed.has(origin);
-  }
 
   @Get('providers')
   @Public()
@@ -328,33 +300,14 @@ export class AuthController {
      * cookie/redirect flow below, which assumes a browser caller.
      */
     if (req.headers['authorization']) {
-      authLogout.add(1, {
-        [AUTH_RESULT_ATTRIBUTE]: AuthLogoutResult.HeaderNoop,
-        [AUTH_REVOCATION_ATTRIBUTE]: AuthLogoutRevocation.NotAttempted,
-      });
+      this.logoutService.recordHeaderNoop();
       res.status(200).send();
       return;
     }
 
-    /*
-     * Protect against CSRF logout even though this route is @Public().
-     * Native HTML form POSTs always carry an Origin header the browser sets.
-     */
-    const origin = req.headers['origin'];
-    const referer = req.headers['referer'];
-    const candidate =
-      origin ?? (referer ? new URL(referer as string).origin : undefined);
-    if (!candidate || !this.isOriginAllowed(candidate)) {
-      authLogout.add(1, {
-        [AUTH_RESULT_ATTRIBUTE]: AuthLogoutResult.OriginRejected,
-        [AUTH_REVOCATION_ATTRIBUTE]: AuthLogoutRevocation.NotAttempted,
-      });
-      throw new ForbiddenException('Origin check failed');
-    }
-
+    const origin = this.logoutService.resolveTrustedOrigin(req.headers);
     const cookieName = getSessionCookieName(this.config);
     const requestCookies = req.cookies as Record<string, string> | undefined;
-
     const sessionToken = readCookieValue(requestCookies, cookieName);
 
     // Clear the session cookie unconditionally so even an expired session can log out.
@@ -364,65 +317,7 @@ export class AuthController {
       getCookieOptions(this.config),
       requestCookies,
     );
-
-    let endSessionUrl: string | undefined;
-    /*
-     * The cookie is already cleared at this point, so the local result is settled; only
-     * the best-effort revocation outcome is still open. Recorded in `finally` so an
-     * unexpected failure below (an unconfigured provider on a still-valid cookie, say)
-     * cannot leave this logout uncounted.
-     */
-    let revocation = AuthLogoutRevocation.NotAttempted;
-
-    try {
-      if (sessionToken) {
-        let payload: SessionPayload | undefined;
-        try {
-          payload = await this.session.decrypt(sessionToken);
-        } catch {
-          // Expired or tampered cookie — proceed to plain redirect.
-        }
-
-        if (payload) {
-          const { client, config: providerConfig } = this.registry.getProvider(
-            payload.providerId,
-          );
-
-          // Best-effort revocation — do not block logout on failure.
-          const revocationEndpoint =
-            client.issuer.metadata['revocation_endpoint'];
-          if (revocationEndpoint && payload.rt) {
-            try {
-              await client.revoke(payload.rt);
-              revocation = AuthLogoutRevocation.Success;
-            } catch (err) {
-              revocation = AuthLogoutRevocation.Failed;
-              this.logger.warn('Token revocation failed (non-fatal)', err);
-            }
-          }
-
-          const endSession = client.issuer.metadata['end_session_endpoint'];
-          if (endSession) {
-            const baseUrls = readPublicBaseUrls(this.config);
-            endSessionUrl = client.endSessionUrl({
-              post_logout_redirect_uri: resolvePostLogoutRedirectUri(
-                providerConfig.postLogoutRedirectUri,
-                baseUrls[0],
-                findPublicBaseUrl(baseUrls, candidate),
-              ),
-              ...(payload.it ? { id_token_hint: payload.it } : {}),
-            });
-          }
-        }
-      }
-
-      res.redirect(endSessionUrl ?? '/');
-    } finally {
-      authLogout.add(1, {
-        [AUTH_RESULT_ATTRIBUTE]: AuthLogoutResult.CookieCleared,
-        [AUTH_REVOCATION_ATTRIBUTE]: revocation,
-      });
-    }
+    res.redirect(await this.logoutService.endSession(sessionToken, origin));
   }
 
   @Get('me')

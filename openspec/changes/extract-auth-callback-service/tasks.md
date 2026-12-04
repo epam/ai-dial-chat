@@ -82,15 +82,15 @@ Baseline on `origin/development` (`ed0d8a12a`):
 
 ## 4. Slice 4 — `AuthLogoutService`
 
-- [ ] 4.1 Create `apps/chat-api/src/auth/logout/auth-logout.service.ts` (design D1, D3):
+- [x] 4.1 Create `apps/chat-api/src/auth/logout/auth-logout.service.ts` (design D1, D3):
   - It is `@Injectable()` and injects `ProviderRegistryService`, `SessionService` and `ConfigService`. It uses `new Logger(AuthLogoutService.name)`.
   - It exports `isAllowedLogoutOrigin(origin: string, publicBaseUrls: string[], corsOrigin: string | undefined): boolean`, with the body of the former `isOriginAllowed`.
   - Its methods are `recordHeaderNoop(): void`, `resolveTrustedOrigin(headers: IncomingHttpHeaders): string` (throws `ForbiddenException('Origin check failed')` after recording `origin_rejected`) and `endSession(sessionToken: string | undefined, origin: string): Promise<string>`. `endSession` keeps the `try`/`finally` that records `cookie_cleared` with the revocation outcome and returns `endSessionUrl ?? '/'`.
   - Comments and log text move verbatim.
-- [ ] 4.2 In `apps/chat-api/src/auth/auth.controller.ts`, inject `AuthLogoutService` and reduce `logout` to the D3 body: header no-op, origin, read, then clear the cookie, then `endSession`, then redirect. Delete `isOriginAllowed`. Keep the decorators unchanged and remove the imports that become unused.
-- [ ] 4.3 Register `AuthLogoutService` in `apps/chat-api/src/auth/auth.module.ts` `providers`.
-- [ ] 4.4 Make the D7 wiring edits: add `AuthLogoutService` to `buildApp()`'s providers, and to `buildController` in `auth-metrics.spec.ts` as `new AuthLogoutService(registry, session, configStub)`.
-- [ ] 4.5 Add the unit tests in `apps/chat-api/src/auth/logout/tests/auth-logout.service.spec.ts`:
+- [x] 4.2 In `apps/chat-api/src/auth/auth.controller.ts`, inject `AuthLogoutService` and reduce `logout` to the D3 body: header no-op, origin, read, then clear the cookie, then `endSession`, then redirect. Delete `isOriginAllowed`. Keep the decorators unchanged and remove the imports that become unused.
+- [x] 4.3 Register `AuthLogoutService` in `apps/chat-api/src/auth/auth.module.ts` `providers`.
+- [x] 4.4 Make the D7 wiring edits: add `AuthLogoutService` to `buildApp()`'s providers, and to `buildController` in `auth-metrics.spec.ts` as `new AuthLogoutService(registry, session, configStub)`.
+- [x] 4.5 Add the unit tests in `apps/chat-api/src/auth/logout/tests/auth-logout.service.spec.ts`:
   - `isAllowedLogoutOrigin` accepts public base URL origins and `CORS_ORIGIN` entries, skips `*` and unparseable entries, and rejects others;
   - `resolveTrustedOrigin` prefers `Origin` over `Referer` and throws 403 with `origin_rejected` recorded;
   - `endSession` without a token returns `/` and records `cookie_cleared`/`not_attempted`;
@@ -100,13 +100,13 @@ Baseline on `origin/development` (`ed0d8a12a`):
   - when `getProvider` throws, `endSession` rejects and `cookie_cleared` is still recorded once.
 
   Extend `src/auth/tests/auth.module.spec.ts` with `AuthLogoutService`.
-- [ ] 4.6 Verification:
+- [x] 4.6 Verification:
   - Run the guard pair, both service specs and the module spec. `compare-names` on the guard pair against `b14-s1.json` must print `SAME`.
   - The guard-file diff since slice 3 shows only the D7 wiring lines.
   - Typecheck both programs, with the probe on the new file. Lint the touched files.
   - `wc -l apps/chat-api/src/auth/auth.controller.ts` is at most about 450, and the `logout` body is at most 25 lines.
   - `grep -n "BucketService\|isOriginAllowed\|getPublicBaseUrls\|decodeJwt\|ALLOWED_CLAIM_KEYS" apps/chat-api/src/auth/auth.controller.ts` finds nothing.
-- [ ] 4.7 Commit: `chore(chat-api): move the logout flow into AuthLogoutService`.
+- [x] 4.7 Commit: `chore(chat-api): move the logout flow into AuthLogoutService`.
 
 ## 5. Slice 5 — docs, specs, close-out
 
