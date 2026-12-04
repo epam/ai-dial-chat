@@ -146,6 +146,8 @@ Each gate SHALL decide through `useDeferredOverlayMount` (`apps/chat/src/hooks/u
 
 `OnboardingHints` SHALL mount only once `useIsAfterLoadIdle` is true, because it shows nothing before its start delay.
 
+The user menu's "Reset tour progress" action SHALL reach the tour through a window event (`apps/chat/src/utils/onboarding-tour-reset.ts`), not by importing `OnboardingHints`, so the tour stays out of the entry chunk.
+
 `App` already re-renders when the sources sidebar or the canvas toggles, because it reads both contexts. The sign-in gate is a separate component, so client-channel updates never re-render `App`.
 
 No user-visible string, ARIA contract, RTL behaviour or feature gate changes.
