@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import { describeUpstreamFailureForLog } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
 import {
@@ -244,7 +245,7 @@ export class FilesBatchOperationsService {
       }
 
       this.logger.warn(
-        `deleteFileItem failed: bucket=${bucket}, relPath=${relPath}, status=${response.status}, error=${JSON.stringify(error)}`,
+        `deleteFileItem failed: bucket=${bucket}, relPath=${relPath}, status=${response.status}, error=${describeUpstreamFailureForLog(error)}`,
       );
       return { path: relPath, success: false, error: 'Delete failed' };
     } catch (err) {

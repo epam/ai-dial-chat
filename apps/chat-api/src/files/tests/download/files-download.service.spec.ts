@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -165,6 +166,28 @@ describe('FilesDownloadService', () => {
       await expect(service.downloadFile('b', 'p', 't')).rejects.toThrow(
         ServiceUnavailableException,
       );
+    });
+
+    it('logs a thrown error as one string, never the error object', async () => {
+      const { service, sdkClient } = makeService();
+      const errorSpy = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      const failure = Object.assign(new TypeError('ECONNREFUSED'), {
+        headers: { authorization: 'Bearer secret-token' },
+      });
+      sdkClient.downloadFile.mockRejectedValue(failure);
+
+      await expect(service.downloadFile('b', 'p', 't')).rejects.toThrow(
+        ServiceUnavailableException,
+      );
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        'Download failed for b/p: TypeError: ECONNREFUSED',
+      );
+      expect(errorSpy.mock.calls.flat()).not.toContain(failure);
+      expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('secret-token');
+      errorSpy.mockRestore();
     });
   });
 });
