@@ -72,13 +72,14 @@ Total 122. The module-level helpers used only by `uploadFileContent` (`answerAft
 
 | File | Blocks | Occ. |
 | --- | --- | --- |
-| `app-config.service.client-config.spec.ts` | `getClientConfig` up to `served application identifiers` (73–1365) | 90 |
-| `app-config.service.served-applications.spec.ts` | `getClientConfig` › `served application identifiers` | 14 |
-| `app-config.service.catalog-permissions.spec.ts` | `getClientConfig` › `catalogCreationPermissions` | 8 |
+| `app-config.service.client-config.spec.ts` | `getClientConfig` cases before `served application identifiers` (74–1365) | 90 |
+| `app-config.service.served-applications.spec.ts` | `getClientConfig` › `served application identifiers` (1366–1428) | 3 |
+| `app-config.service.client-config-caching.spec.ts` | the direct `getClientConfig` cases after `served application identifiers` (1430–1826: caching per role set, resolution and key order, value mapping) and the cache-hit metadata case after `catalogCreationPermissions` (2010–2023) | 12 |
+| `app-config.service.catalog-permissions.spec.ts` | `getClientConfig` › `catalogCreationPermissions` (1828–2008) | 7 |
 | `app-config.service.flags.spec.ts` | `isEnabled`, `resolveValue`, `deployment role gate` | 9 |
 | `app-config.service.managed.spec.ts` | `managed classification`, `AppConfigService managed view capture` | 4 |
 
-Total 125. `getClientConfig` is cut across three files; each keeps the `AppConfigService › getClientConfig` chain and the `getClientConfig` `beforeEach`, if any. `client-config` stays about 1,300 lines (Open Questions).
+Total 125. `getClientConfig` is cut across four files; each keeps the `AppConfigService › getClientConfig` chain and the `getClientConfig` `beforeEach`, if any. `client-config` stays about 1,300 lines (Open Questions).
 
 **`deployments-details.service.spec.ts`** (outer describe `DeploymentsDetailsService`):
 
@@ -172,7 +173,7 @@ Per slice, from `C:\tmp\b16\apps\chat-api` (uppercase `C:`):
 Four independent commits, simplest first, each typed `test(chat-api)`:
 
 1. `deployments-details.service.spec.ts`: no mocks, plain factory.
-2. `app-config.service.spec.ts`: one describe cut across three files.
+2. `app-config.service.spec.ts`: one describe cut across four files.
 3. `files.controller.spec.ts`: independent top-level describes, Nest app setup, and the main-spec path edit.
 4. `conversation-streaming.service.spec.ts`: outer harness, repeated closures, leaked-state check.
 
@@ -185,6 +186,7 @@ Rollback: revert a slice commit.
 3. **Repeated closures in the streaming files (D3 item 2).** Copying `runStreamCompletion`, `baseConversation` and `callStream` costs about 100 lines in up to four files. The alternative is a fixtures factory taking the harness, which changes every call site and breaks the verbatim rule. Default: copy.
 4. **`file-manager-delete-api` `## Tests` section.** It is not a requirement, so the change cannot carry it as a delta. Default: the files slice edits that one path in the main spec directly, in the same commit, so `npm run validate:specs` keeps passing.
 5. **`publish.service.spec.ts`.** Re-measure after #10173 merges and decide whether to split it in a follow-up change.
+6. **Resolved (user, option C): line ranges vs concerns in `app-config.service.spec.ts`.** The planned counts (served applications 14, catalog permissions 8) came from line ranges that also swept in 12 direct `getClientConfig` cases about caching, resolution order and value mapping (lines 1430–1826 and 2010–2023). Filing them under served applications or catalog permissions would hide them; adding them to `client-config` would grow it to about 1,730 lines. They move to a sixth file, `app-config.service.client-config-caching.spec.ts`, so `served-applications` holds 3 cases and `catalog-permissions` 7. Totals are unchanged.
 
 ## Follow-ups (out of scope)
 

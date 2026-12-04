@@ -29,11 +29,11 @@ Bodies move **verbatim**. Review each slice with `git diff --color-moved=zebra`.
 
 ## 2. `app-config.service.spec.ts`
 
-- [ ] 2.1 `VITEST` before (192). Read the `getClientConfig` `beforeEach` and any describe-local helpers above line 126; they are repeated in each `getClientConfig` slice (design D3 item 4). Resolve Open Question 1 before cutting lines 73–1365.
-- [ ] 2.2 Create `app-config/tests/app-config-service.fixtures.ts` with `ctx`, `CLIENT_DEFINITIONS_COUNT` and the service factory (lines 24–67), with explicit return types.
-- [ ] 2.3 Create `app-config.service.client-config.spec.ts` (90), `app-config.service.served-applications.spec.ts` (14), `app-config.service.catalog-permissions.spec.ts` (8), `app-config.service.flags.spec.ts` (9) and `app-config.service.managed.spec.ts` (4; it also holds the top-level `AppConfigService managed view capture` describe).
-- [ ] 2.4 `git rm` the original. `VITEST` after, `NAMES` (192 192 SAME), `OCC` (125), `ALONE`, `LINT`, `TSC`.
-- [ ] 2.5 Commit `test(chat-api): split the app config service spec by concern`.
+- [x] 2.1 `VITEST` before (192). Read the `getClientConfig` `beforeEach` and any describe-local helpers above line 126; they are repeated in each `getClientConfig` slice (design D3 item 4). Resolve Open Question 1 before cutting lines 73–1365.
+- [x] 2.2 Create `app-config/tests/app-config-service.fixtures.ts` with `ctx`, `CLIENT_DEFINITIONS_COUNT` and the service factory (lines 24–67), with explicit return types.
+- [x] 2.3 Create `app-config.service.client-config.spec.ts` (90), `app-config.service.served-applications.spec.ts` (3), `app-config.service.client-config-caching.spec.ts` (12; the direct `getClientConfig` cases at lines 1430–1826 and 2010–2023, design Open Question 6), `app-config.service.catalog-permissions.spec.ts` (7), `app-config.service.flags.spec.ts` (9) and `app-config.service.managed.spec.ts` (4; it also holds the top-level `AppConfigService managed view capture` describe).
+- [x] 2.4 `git rm` the original. `VITEST` after, `NAMES` (192 192 SAME), `OCC` (125), `ALONE`, `LINT`, `TSC`.
+- [x] 2.5 Commit `test(chat-api): split app-config.service.spec into per-concern files`.
 
 ## 3. `files.controller.spec.ts`
 
