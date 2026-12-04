@@ -210,6 +210,32 @@ never the other parameters.
 - **WHEN** any level is called with a message, object parameters and a trailing context
 - **THEN** the console output equals what `ConsoleLogger` writes for the same arguments
 
+### Requirement: chat-api logs failures as one safe string
+Every `Logger` call in `apps/chat-api/src` that reports a thrown error, a DIAL SDK error result or an
+upstream error body SHALL pass a single string: its fixed text, `: `, and a summary from
+`apps/chat-api/src/common/utils/log-safe.ts` — `describeErrorForLog` for a thrown value,
+`describeUpstreamErrorBodyForLog` for an upstream error body, or `describeUpstreamFailureForLog`
+when the value may be either. The error object, the SDK error body, the raw upstream response text
+and a `JSON.stringify` of any of them SHALL NOT be passed to or interpolated into a log line, because
+`ConsoleLogger` prints every enumerable property and upstream errors can carry tokens, headers or
+request data. A body summary reads only a string `message`, a string `type` and a string or numeric
+`code` (from the `error` envelope when present), redacts JWT-shaped substrings and `Bearer`
+credentials, removes control characters and caps the length. An `error`-level line MAY still pass
+`err.stack` as a string stack argument where it already did; build-time scripts that are not part
+of the running server (`apps/chat-api/src/openapi-spec.ts`, `apps/chat-api/src/managed-config-schema.ts`)
+are out of scope.
+
+#### Scenario: Thrown error logged as a summary
+- **WHEN** a DIAL Core call throws `TypeError('fetch failed')` that also carries request headers
+- **THEN** the logger receives exactly one argument, such as
+  `DIAL Core is unreachable during <context>: TypeError: fetch failed`, and no part of the headers
+
+#### Scenario: Upstream error body logged as a summary
+- **WHEN** DIAL Core answers `400` with `{ "error": { "message": "Bad input", "code": "bad" } }`
+  and other fields
+- **THEN** the warning reads `DIAL Core error body for <context>: message=Bad input, code=bad` and
+  contains none of the other fields
+
 ### Requirement: Request duration and count metric
 The application SHALL record an HTTP server request duration histogram, in seconds, attributed by
 HTTP method, normalized route template, and response status code, replacing the monitoring TODOs
