@@ -137,17 +137,34 @@ describe('PackageSelector', () => {
     ).toBe(false);
   });
 
-  it('shows the check mark on the picked card only', () => {
+  it('shows no selection icon on the picked card; only its border differs', () => {
     const { container } = render(<Harness initial="ORG/personal" />);
 
-    const marks = container.querySelectorAll('.tabler-icon-check');
-    expect(marks).toHaveLength(1);
-    expect(
-      screen
-        .getByRole('radio', { name: 'Personal' })
-        .closest('label')
-        ?.contains(marks[0]),
-    ).toBe(true);
+    expect(container.querySelector('.tabler-icon-check')).toBeNull();
+    const card = screen
+      .getByRole('radio', { name: 'Personal' })
+      .closest('.dial-settings-panel-package-card');
+    expect(card?.className).toMatch(/selected/);
+  });
+
+  it('draws the focus ring only for keyboard focus, outside the border', () => {
+    render(<Harness />);
+
+    const card = screen
+      .getByRole('radio', { name: 'Personal' })
+      .closest('.dial-settings-panel-package-card');
+    expect(hasClass(card, 'has-focus-visible:outline-2')).toBe(true);
+    expect(hasClass(card, 'outline-offset-2')).toBe(true);
+    expect(card?.className).not.toContain('focus-within');
+  });
+
+  it('keeps a border on every card so picking does not shift the layout', () => {
+    render(<Harness initial="ORG/personal" />);
+
+    for (const radio of screen.getAllByRole('radio')) {
+      const card = radio.closest('.dial-settings-panel-package-card');
+      expect(hasClass(card, 'border-2')).toBe(true);
+    }
   });
 
   it('picks a card on click and reports its id', async () => {
@@ -244,7 +261,7 @@ describe('PackageSelector', () => {
     expect(screen.getByText('claude: $290 of $300')).toBeTruthy();
   });
 
-  it('reserves room for the info button in the title row only when there are slice lines', () => {
+  it('places the info button beside the title, outside the label, and only with slice lines', () => {
     render(
       <Harness
         items={[
@@ -254,10 +271,17 @@ describe('PackageSelector', () => {
       />,
     );
 
-    const reserved = (title: string) =>
-      screen.getByText(title).closest('.pe-18') !== null;
-    expect(reserved('With slices')).toBe(true);
-    expect(reserved('Without slices')).toBe(false);
+    const info = screen.getByRole('button', { name: 'Limits per model' });
+    const titleRow = info.parentElement as HTMLElement;
+    expect(titleRow.contains(screen.getByText('With slices'))).toBe(true);
+    expect(info.closest('label')).toBeNull();
+    expect(hasClass(info, 'shrink-0')).toBe(true);
+    expect(
+      hasClass(screen.getByText('With slices').parentElement, 'min-w-0'),
+    ).toBe(true);
+    expect(
+      screen.getAllByRole('button', { name: 'Limits per model' }),
+    ).toHaveLength(1);
   });
 
   it('offers an info button only on a card with slice lines', () => {
@@ -298,6 +322,7 @@ describe('PackageSelector', () => {
         styles={{
           colors: {
             selectedGradientStart: '#123456',
+            cardShadow: '#00000020',
             progressError: '#ff0000',
             iconBackground: '#abcdef',
             iconForeground: '#fedcba',
@@ -309,6 +334,9 @@ describe('PackageSelector', () => {
     const group = screen.getByRole('radiogroup');
     expect(group.style.getPropertyValue('--sp-package-gradient-start')).toBe(
       '#123456',
+    );
+    expect(group.style.getPropertyValue('--sp-package-shadow')).toBe(
+      '#00000020',
     );
     expect(group.style.getPropertyValue('--sp-package-progress-error')).toBe(
       '#ff0000',
@@ -375,9 +403,7 @@ describe('PackageSelector', () => {
         ),
       ).toBe(true);
       expect(
-        container
-          .querySelector('.tabler-icon-calendar-event')
-          ?.getAttribute('class'),
+        container.querySelector('.tabler-icon-refresh')?.getAttribute('class'),
       ).not.toContain('scale-x');
     });
 

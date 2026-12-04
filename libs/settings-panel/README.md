@@ -26,7 +26,7 @@ Provides presentational, host-agnostic surfaces for a chat application's Setting
 
 - `PackageSelector`, a single-select group of package cards (DIAL Core spending budgets): each card shows
   a name, a subtitle, the month spend with its percent and a bar, an optional "on pace" projection and the
-  reset date, and the picked card has a gradient border and a check mark. Every figure and string is
+  reset date, and the picked card has a gradient border. Every figure and string is
   prepared by the host; the lib knows nothing of DIAL Core or the endpoint.
 
 ## Installation
@@ -190,7 +190,7 @@ const items: PackageCardItem[] = [
 ```
 
 The group is `role="radiogroup"` named by `labels.listLabel` (default `'Packages'`); each card is a visually
-hidden native radio inside a `<label>`, named by the title and described by the subtitle and the month
+hidden native radio inside an empty, card-sized `<label>` that makes the whole card clickable, named by the title and described by the subtitle and the month
 block. The browser's own radio behaviour gives Tab entering the group once, arrow keys moving the pick
 and Space picking. `onChange` is not called for the card that is already picked, so the pick cannot be
 cleared; with `value={null}` no card is checked.
@@ -198,19 +198,21 @@ cleared; with `value={null}` no card is checked.
 Per card, all prepared by the host: `amountLabel`, `amountCaption` and `percentLabel` form the month line;
 `progress` draws the kit `ProgressBar` as a `meter` (omit it for an unlimited package or one with no
 spend); `status` colours the bar and the percent (`PackageStatus.WithinLimits` by default); `onPaceLabel`
-adds a line with a trending-up icon that is mirrored in RTL; `resetLabel` adds a line with a calendar icon
-that is not, suffixed with `labels.perModel` when `isPerModel`. `sliceLines` adds an info button (the title row reserves room for it, so a long name never runs under it) named
+adds a line with a trending-up icon that is mirrored in RTL; `resetLabel` adds a line with a refresh icon
+that is not, suffixed with `labels.perModel` when `isPerModel`. `sliceLines` adds an info button beside the title, in the same row and outside the `<label>` (the title shrinks and truncates, the button never does), named
 `labels.perModelInfo` whose tooltip lists the lines, and it opens on focus. `hasNoSpend` shows
 `labels.noSpend` (default `'No spend yet'`) in place of the figures. `iconTint` sets the colours of the
-icon square. The month, projection and reset lines wrap on narrow screens instead of truncating, and the
-cards stack in one column; only the title truncates, with a tooltip.
+icon square. On desktop a card has two columns: a fixed-width left one with the icon, the title and the subtitle, and a right one with
+the amount row (the percent at its end edge), the bar, and the projection and reset lines on one row (reset at the end
+edge). On a phone everything stacks in one column, and the month, projection and reset lines wrap instead of truncating;
+only the title truncates, with a tooltip.
 
-Selected-card border, focus ring and bar colours are themed through `styles.colors`
+Shadow, selected-card border, focus ring and bar colours are themed through `styles.colors`
 (`PackageSelectorColors`, CSS custom properties `--sp-package-*` with the theme token as fallback):
-`cardBackground` (`--bg-layer-raised`), `cardBorder` (`--stroke-tertiary`), `selectedGradientStart` /
+`cardBackground` (`--bg-layer-raised`), `cardShadow` (`--shadow-xs-1`, the unpicked card's soft shadow), `selectedGradientStart` /
 `selectedGradientEnd` (`--stroke-gradient-1` / `--stroke-gradient-2`), `focusRing` (`--stroke-focus`),
-`iconBackground` (`--bg-layer-sunken`) and `iconForeground` (`--text-primary`) colour the icon tile of every card, and a card's own `iconTint` overrides both; `titleColor`, `detailColor` and `amountColor` (`--text-primary`), `checkMarkColor`
-(`--text-accent-primary`), `progressTrack` (`--bg-layer-sunken`), `progressDefault`
+`iconBackground` (`--bg-layer-sunken`) and `iconForeground` (`--text-primary`) colour the icon tile of every card, and a card's own `iconTint` overrides both; `titleColor`, `detailColor` and `amountColor` (`--text-primary`),
+`progressTrack` (`--bg-layer-sunken`), `progressDefault`
 (`--text-control-accent-hover`), `progressWarning` (`--text-warning-icon`), `progressError`
 (`--bg-control-error-active`), `percentWarning` (`--text-warning`) and `percentError` (`--text-error`).
 `styles.typography` (`PackageSelectorTypography`) takes `titleClassName` (`'dial-small-semi-text'`),

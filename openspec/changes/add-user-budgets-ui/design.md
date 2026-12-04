@@ -155,8 +155,9 @@ A `PackageSelector` (group) and `PackageCard` (item) render:
 - the kit `ProgressBar`, as `UsageLimitCard` does;
 - `EllipsisTooltip` for long names;
 - an info icon button with a kit tooltip for slices;
-- a check-mark icon on the picked card, so the pick is not shown by color alone, and a `:focus-within` ring for
-  keyboard focus, distinct from the picked border.
+- a keyboard-only focus ring (`:has(:focus-visible)`) drawn outside the card border, distinct from the picked
+  border. The pick is shown by the gradient border alone, as in the mockup: the user rejected an extra check-mark
+  icon.
 
 **Theming.**
 - **Colors** come from `PackageSelectorColors`, as `--sp-package-*` custom properties with

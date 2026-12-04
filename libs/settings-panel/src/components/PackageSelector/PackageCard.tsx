@@ -10,10 +10,9 @@ import {
   Tooltip,
 } from '@epam/ai-dial-ui-kit';
 import {
-  IconCalendarEvent,
-  IconCheck,
   IconInfoCircle,
   IconPackage,
+  IconRefresh,
   IconTrendingUp,
 } from '@tabler/icons-react';
 import { useId, type CSSProperties, type FC } from 'react';
@@ -77,14 +76,14 @@ export const PackageCard: FC<PackageCardProps> = ({
   return (
     <div
       className={mergeClasses(
-        'relative flex min-w-0 rounded-xl border-2 border-solid outline-offset-2 focus-within:outline-2',
+        'relative flex min-w-0 rounded-xl border-2 border-solid outline-offset-2 has-focus-visible:outline-2',
         styles.card,
         isSelected && styles.selected,
         PACKAGE_SELECTOR_CLASS.card,
         isSelected && PACKAGE_SELECTOR_CLASS.cardSelected,
       )}
     >
-      <label className="flex min-w-0 grow cursor-pointer items-start gap-3 p-4">
+      <label className="absolute inset-0 cursor-pointer rounded-[inherit]">
         <input
           type="radio"
           name={groupName}
@@ -95,44 +94,77 @@ export const PackageCard: FC<PackageCardProps> = ({
           aria-describedby={`${subtitleId} ${monthId}`}
           className="sr-only"
         />
-        <span
-          aria-hidden
-          className={mergeClasses(
-            'flex size-10 shrink-0 items-center justify-center rounded-lg',
-            styles.iconTile,
-          )}
-          style={tintVars}
-        >
-          <IconPackage
-            size={DIAL_ICON_SIZE.MD}
-            stroke={DIAL_KIT_ICON_STROKE}
-            aria-hidden
-          />
-        </span>
-        <span className="flex min-w-0 grow flex-col gap-2">
-          <span
-            className={mergeClasses(
-              'flex min-w-0 items-center gap-1',
-              sliceLines.length > 0 && 'pe-18',
-            )}
-          >
-            <EllipsisTooltip
-              id={titleId}
-              text={item.title}
-              className={mergeClasses(typography.titleClassName, styles.title)}
-            />
-          </span>
-          <span
-            id={subtitleId}
-            className={mergeClasses(
-              'wrap-break-word',
-              typography.detailClassName,
-              styles.detail,
-            )}
-          >
-            {item.subtitle}
-          </span>
-          <span id={monthId} className="flex min-w-0 flex-col gap-2">
+      </label>
+      <div className="pointer-events-none relative flex min-w-0 grow items-center gap-3 p-4">
+        <div className="flex min-w-0 grow flex-col gap-3 desktop:flex-row desktop:items-center desktop:gap-6">
+          <div className="flex min-w-0 items-center gap-3 desktop:w-60 desktop:shrink-0">
+            <span
+              aria-hidden
+              className={mergeClasses(
+                'flex size-10 shrink-0 items-center justify-center rounded-lg',
+                styles.iconTile,
+              )}
+              style={tintVars}
+            >
+              <IconPackage
+                size={DIAL_ICON_SIZE.MD}
+                stroke={DIAL_KIT_ICON_STROKE}
+                aria-hidden
+              />
+            </span>
+            <div className="flex min-w-0 grow flex-col gap-1">
+              <div className="flex min-w-0 items-center gap-1">
+                <span
+                  className="pointer-events-auto min-w-0"
+                  onClick={() => onSelect(item.id)}
+                >
+                  <EllipsisTooltip
+                    id={titleId}
+                    text={item.title}
+                    className={mergeClasses(
+                      typography.titleClassName,
+                      styles.title,
+                    )}
+                  />
+                </span>
+                {sliceLines.length > 0 && (
+                  <Tooltip
+                    asChild
+                    tooltip={
+                      <ul className="m-0 list-none p-0">
+                        {sliceLines.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    }
+                  >
+                    <GhostIconButton
+                      icon={
+                        <IconInfoCircle
+                          size={DIAL_ICON_SIZE.SM}
+                          stroke={DIAL_KIT_ICON_STROKE}
+                          aria-hidden
+                        />
+                      }
+                      aria-label={labels.perModelInfo}
+                      className="pointer-events-auto shrink-0"
+                    />
+                  </Tooltip>
+                )}
+              </div>
+              <span
+                id={subtitleId}
+                className={mergeClasses(
+                  'wrap-break-word',
+                  typography.detailClassName,
+                  styles.detail,
+                )}
+              >
+                {item.subtitle}
+              </span>
+            </div>
+          </div>
+          <div id={monthId} className="flex min-w-0 grow flex-col gap-2">
             {item.hasNoSpend ? (
               <span
                 className={mergeClasses(
@@ -169,6 +201,7 @@ export const PackageCard: FC<PackageCardProps> = ({
                     {item.percentLabel && (
                       <span
                         className={mergeClasses(
+                          'ms-auto',
                           typography.captionClassName,
                           styles.detail,
                           PERCENT_CLASS[status],
@@ -196,75 +229,47 @@ export const PackageCard: FC<PackageCardProps> = ({
                 )}
               </>
             )}
-            {item.onPaceLabel && (
-              <span
-                className={mergeClasses(
-                  'flex items-start gap-1',
-                  typography.detailClassName,
-                  styles.detail,
+            {(item.onPaceLabel || resetLabel) && (
+              <span className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+                {item.onPaceLabel && (
+                  <span
+                    className={mergeClasses(
+                      'flex items-start gap-1',
+                      typography.detailClassName,
+                      styles.detail,
+                    )}
+                  >
+                    <IconTrendingUp
+                      size={DIAL_ICON_SIZE.SM}
+                      stroke={DIAL_KIT_ICON_STROKE}
+                      aria-hidden
+                      className="mt-0.5 shrink-0 rtl:scale-x-[-1]"
+                    />
+                    <span className="wrap-break-word">{item.onPaceLabel}</span>
+                  </span>
                 )}
-              >
-                <IconTrendingUp
-                  size={DIAL_ICON_SIZE.SM}
-                  stroke={DIAL_KIT_ICON_STROKE}
-                  aria-hidden
-                  className="mt-0.5 shrink-0 rtl:scale-x-[-1]"
-                />
-                <span className="wrap-break-word">{item.onPaceLabel}</span>
+                {resetLabel && (
+                  <span
+                    className={mergeClasses(
+                      'ms-auto flex items-start gap-1',
+                      typography.detailClassName,
+                      styles.detail,
+                    )}
+                  >
+                    <IconRefresh
+                      size={DIAL_ICON_SIZE.SM}
+                      stroke={DIAL_KIT_ICON_STROKE}
+                      aria-hidden
+                      className="mt-0.5 shrink-0"
+                    />
+                    <span className="wrap-break-word">{resetLabel}</span>
+                  </span>
+                )}
               </span>
             )}
-            {resetLabel && (
-              <span
-                className={mergeClasses(
-                  'flex items-start gap-1',
-                  typography.detailClassName,
-                  styles.detail,
-                )}
-              >
-                <IconCalendarEvent
-                  size={DIAL_ICON_SIZE.SM}
-                  stroke={DIAL_KIT_ICON_STROKE}
-                  aria-hidden
-                  className="mt-0.5 shrink-0"
-                />
-                <span className="wrap-break-word">{resetLabel}</span>
-              </span>
-            )}
-          </span>
-        </span>
-        {isSelected && (
-          <IconCheck
-            size={DIAL_ICON_SIZE.MD}
-            stroke={DIAL_KIT_ICON_STROKE}
-            aria-hidden
-            className={mergeClasses('shrink-0', styles.checkMark)}
-          />
-        )}
-      </label>
-      {sliceLines.length > 0 && (
-        <Tooltip
-          asChild
-          tooltip={
-            <ul className="m-0 list-none p-0">
-              {sliceLines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          }
-        >
-          <GhostIconButton
-            icon={
-              <IconInfoCircle
-                size={DIAL_ICON_SIZE.SM}
-                stroke={DIAL_KIT_ICON_STROKE}
-                aria-hidden
-              />
-            }
-            aria-label={labels.perModelInfo}
-            className="absolute inset-e-12 top-3"
-          />
-        </Tooltip>
-      )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

@@ -178,9 +178,9 @@ The projection is a pure function in `libs/chat-hooks`.
 ### Requirement: Picking and saving a package
 
 The cards SHALL form one single-select group. The picked card has the gradient border drawn from the
-`--stroke-gradient-1` / `--stroke-gradient-2` tokens. It also has a check-mark icon at the card's end edge, so
-the pick is not shown by color alone (WCAG 1.4.1). A card holding keyboard focus SHALL show a visible focus ring
-(`:focus-within`), distinct from the picked border. With `selectedBudget` `null`, no card is picked. A user
+`--stroke-gradient-1` / `--stroke-gradient-2` tokens, as in the mockup, and no extra pick icon. A card holding
+keyboard focus SHALL show a visible focus ring outside its border, only for keyboard focus (`:focus-visible` on
+its radio), never after a mouse click. With `selectedBudget` `null`, no card is picked. A user
 SHALL NOT be able to clear the pick: activating the picked card keeps it.
 
 The pick is a draft until Save. While the Package tab is active, the dialog footer SHALL show Cancel and Save,

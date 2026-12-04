@@ -64,8 +64,8 @@ export interface PackageSelectorLabels {
 export interface PackageSelectorColors {
   /** Card background. Fallback: `--bg-layer-raised`. */
   cardBackground?: string;
-  /** Border of an unpicked card. Fallback: `--stroke-tertiary`. */
-  cardBorder?: string;
+  /** Soft shadow of an unpicked card; the picked card has none. Fallback: `--shadow-xs-1`. */
+  cardShadow?: string;
   /** Start colour of the picked card's gradient border. Fallback: `--stroke-gradient-1`. */
   selectedGradientStart?: string;
   /** End colour of the picked card's gradient border. Fallback: `--stroke-gradient-2`. */
@@ -82,8 +82,6 @@ export interface PackageSelectorColors {
   detailColor?: string;
   /** Month spend colour. Fallback: `--text-primary`. */
   amountColor?: string;
-  /** Check mark of the picked card. Fallback: `--text-accent-primary`. */
-  checkMarkColor?: string;
   /** Bar track. Fallback: `--bg-layer-sunken`. */
   progressTrack?: string;
   /** Bar fill of a package within its limits. Fallback: `--text-control-accent-hover`. */

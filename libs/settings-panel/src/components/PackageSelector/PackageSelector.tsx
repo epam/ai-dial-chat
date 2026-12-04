@@ -38,7 +38,7 @@ export const PackageSelector: FC<PackageSelectorProps> = ({
 
   const cssVars = buildCssVars({
     '--sp-package-bg': colors?.cardBackground,
-    '--sp-package-border': colors?.cardBorder,
+    '--sp-package-shadow': colors?.cardShadow,
     '--sp-package-gradient-start': colors?.selectedGradientStart,
     '--sp-package-gradient-end': colors?.selectedGradientEnd,
     '--sp-package-focus': colors?.focusRing,
@@ -47,7 +47,6 @@ export const PackageSelector: FC<PackageSelectorProps> = ({
     '--sp-package-title': colors?.titleColor,
     '--sp-package-detail': colors?.detailColor,
     '--sp-package-amount': colors?.amountColor,
-    '--sp-package-check': colors?.checkMarkColor,
     '--sp-package-track': colors?.progressTrack,
     '--sp-package-progress-default': colors?.progressDefault,
     '--sp-package-progress-warning': colors?.progressWarning,

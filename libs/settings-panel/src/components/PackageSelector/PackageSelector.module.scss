@@ -4,10 +4,12 @@
       var(--sp-package-bg, var(--bg-layer-raised, #fcfcfc))
     )
     padding-box;
-  border-color: var(--sp-package-border, var(--stroke-tertiary, #e0e6f0));
+  border-color: transparent;
+  box-shadow: 0 0 8px 1px
+    var(--sp-package-shadow, var(--shadow-xs-1, #2764d933));
   color: var(--sp-package-detail, var(--text-primary, #161b2d));
 
-  &:focus-within {
+  &:has(:focus-visible) {
     outline-color: var(--sp-package-focus, var(--stroke-focus, #161b2d));
   }
 }
@@ -27,6 +29,7 @@
       )
       border-box;
   border-color: transparent;
+  box-shadow: none;
 }
 
 .iconTile {
@@ -44,10 +47,6 @@
 
 .amount {
   color: var(--sp-package-amount, var(--text-primary, #161b2d));
-}
-
-.checkMark {
-  color: var(--sp-package-check, var(--text-accent-primary, #3a56c5));
 }
 
 .percentWarning {
