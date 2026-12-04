@@ -3,9 +3,7 @@
 ## Purpose
 
 Backend decomposition of the monolithic `ConversationService` (`apps/chat-api/src/conversations/conversation.service.ts`) into four focused injectable services plus a thin facade, mirroring the earlier files-domain split, so persistence, listing, lifecycle mutation, and SSE streaming concerns each live in their own testable service while the observable REST/SSE contract stays unchanged.
-
 ## Requirements
-
 ### Requirement: Conversation domain service ownership map
 The conversation domain SHALL be decomposed into four focused injectable services plus a facade, each owning a disjoint set of responsibilities, so that no single service mixes persistence, listing, lifecycle mutation, and SSE streaming concerns.
 
@@ -61,3 +59,27 @@ The decomposition SHALL NOT change any observable REST or SSE contract: request/
 #### Scenario: Terminal write after a completed relay
 - **WHEN** a foreground relay completes
 - **THEN** `ForegroundGenerationLock.writeTerminalState` re-reads the conversation, applies the final message only to the message still carrying this generation's marker, and completes the lease
+
+### Requirement: Conversation streaming service specs are organized per concern
+
+The cases of `ConversationStreamingService` SHALL live in per-concern spec files in `apps/chat-api/src/conversations/streaming/tests/`:
+
+| File | Cases |
+| --- | --- |
+| `conversation-streaming.recovery.spec.ts` | background recovery with the background flag off, `saveClientConversation` |
+| `conversation-streaming.routing.spec.ts` | `streamCompletion`: hidden model, forwarded headers, Responses API routing, background start and eligibility |
+| `conversation-streaming.payload.spec.ts` | `streamCompletion`: the DIAL Core payload (status messages, custom fields) |
+| `conversation-streaming.responder.spec.ts` | `streamCompletion`: stream errors, SSE relay, finalization and terminal writes |
+| `conversation-streaming.annotations.spec.ts` | `streamCompletion — customViewState annotation pool` |
+| `conversation-streaming.registry-races.spec.ts` | `streamCompletion — cross-layer races against the real registry` |
+| `conversation-streaming.foreground-lock.spec.ts` | `streamCompletion — foreground generation lock` |
+
+Each file SHALL wrap its blocks in `describe('ConversationStreamingService', …)`. A slice of the cut `streamCompletion` describe keeps that describe name, so full test names are unchanged. Shared constants, factories and the outer setup SHALL live in `conversation-streaming.fixtures.ts`, and every function it exports SHALL declare its return type.
+
+Splitting SHALL NOT drop, rename or weaken a case.
+
+#### Scenario: Each file passes alone
+
+- **WHEN** any one of the seven files runs on its own
+- **THEN** all of its cases pass
+
