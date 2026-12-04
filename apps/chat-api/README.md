@@ -231,7 +231,8 @@ configuration on the identity provider side:
 
 `{providerId}` is the provider's fixed id, e.g.
 `http://localhost:5000/api/v1/auth/callback/keycloak`. Note that the `/api/v1`
-part of the callback is a literal in `src/auth/auth.controller.ts` and does not
+part of the callback is the `AUTH_CALLBACK_PATH` constant
+(`/api/v1/auth/callback`) in `src/auth/utils/public-base-url.util.ts` and does not
 follow `API_PREFIX`, so a deployment that overrides `API_PREFIX` sends the IdP a
 `redirect_uri` that no longer resolves to a route.
 

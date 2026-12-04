@@ -182,6 +182,7 @@ export const useApplicationSavePanel = ({
               definition.create({ ...values, version }, setup, context, {
                 folderPath,
               }),
+            getMissingIdMessage: () => t(definition.messageKeys.createFailed),
           })
         : createEmbeddedApplicationSaveAdapter({
             applicationsApi,

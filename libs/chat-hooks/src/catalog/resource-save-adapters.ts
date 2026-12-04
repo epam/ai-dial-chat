@@ -72,6 +72,8 @@ export interface HostApplicationSaveAdapterParams {
     version: string,
     folderPath: string[],
   ) => Promise<{ id?: string } | void>;
+  /** Translated message for a created version that came back without an id. */
+  getMissingIdMessage: () => string;
   /** Client whose `copyCatalogEntityToOrgUnit` the direct write into an org unit calls; without it the adapter offers no direct write. */
   publishClient?: ResourceSavePublishClient;
 }
@@ -186,6 +188,7 @@ export const createHostApplicationSaveAdapter = ({
   applicationId,
   update,
   createVersion,
+  getMissingIdMessage,
   publishClient,
 }: HostApplicationSaveAdapterParams): ResourceEditSaveAdapter => ({
   publishEntityType: 'application',
@@ -196,7 +199,7 @@ export const createHostApplicationSaveAdapter = ({
   },
   saveAsNewVersion: async (version, folderPath) => {
     const created = await createVersion(version, folderPath);
-    if (!created?.id) throw new Error('Created version has no id');
+    if (!created?.id) throw new ResourceSaveError(getMissingIdMessage());
     return { id: created.id };
   },
   move: moveApplicationToFolder(applicationsApi),

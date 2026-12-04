@@ -808,8 +808,9 @@ There is no refresh endpoint: `CookieSessionStrategy` renews an expired access
 token through `RefreshService` while authenticating the incoming request, so the
 browser never triggers a refresh explicitly. The redirect URI a deployment must
 register with each identity provider is
-`{AUTH_CALLBACK_BASE_URL}/api/v1/auth/callback/{providerId}` — the `/api/v1`
-prefix is fixed in `auth.controller.ts`, not derived from `API_PREFIX`. A
+`{AUTH_CALLBACK_BASE_URL}/api/v1/auth/callback/{providerId}` — the
+`/api/v1/auth/callback` path is the `AUTH_CALLBACK_PATH` constant in
+`auth/utils/public-base-url.util.ts`, not derived from `API_PREFIX`. A
 deployment reached on more than one public URL (an application proxy in front
 of the internal URL) lists the others in `AUTH_ADDITIONAL_CALLBACK_BASE_URLS`;
 login picks the redirect URI on the URL the validated `callbackUrl` comes
