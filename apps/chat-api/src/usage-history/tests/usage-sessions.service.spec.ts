@@ -1,0 +1,710 @@
+import { Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EnvironmentVariables } from '../../config/environment.config';
+import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import {
+  type FakeAnalyticsServer,
+  type FakeResponse,
+  type RecordedRequest,
+  startFakeAnalytics,
+} from '../../dial/tests/fake-analytics.server';
+import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { UsageSessionsService } from '../usage-sessions.service';
+
+const TOKEN = 'session-token-for-sessions';
+const NOW = new Date('2026-12-02T10:00:00.000Z');
+const SCHEMA_PATH = '/v1/queries/entities/schema/dial_usage_log';
+const QUERY_PATH = '/v1/queries/execute';
+const SESSION_ID = '2f6d1c3e-8a7b-4c19-9e55-0b1d2a3c4e5f';
+const BUDGET = { costObject: 'engineering', policy: 'policies/company/pro' };
+
+const OWN_ROWS =
+  '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]}';
+const PRICED =
+  '{"op":"ne","args":[{"type":"field","name":"deployment_price"},{"type":"value","value_type":"null","value":null}]}';
+
+const SESSION_COLUMNS = [
+  'usage_client_identity.client_session_id',
+  'usage_client_identity.client_session_source',
+  'usage_client_identity.client_type',
+  'trace_id',
+  'deployment_price',
+];
+const BUDGET_COLUMNS = [
+  'budget_cost_object',
+  'budget_policy',
+  'budget_outcome',
+];
+
+const schemaOf = (names: readonly string[]): FakeResponse => ({
+  status: 200,
+  body: { fields: names.map((name) => ({ name })) },
+});
+
+const TOKEN_COLUMNS = ['prompt_tokens', 'cached_prompt_tokens', 'event_kind'];
+
+const FULL_SCHEMA = schemaOf([
+  ...SESSION_COLUMNS,
+  ...BUDGET_COLUMNS,
+  ...TOKEN_COLUMNS,
+  'mcp_method',
+]);
+
+/* How often `text` occurs in `line`. */
+const occurrences = (line: string, text: string): number =>
+  line.split(text).length - 1;
+
+type Doc = 'page' | 'totals' | 'daily' | 'mcp';
+
+/*
+ * Tells the documents apart by their only group key, and the MCP count from
+ * the page, which share it, by its count alias.
+ */
+const docOf = (body: unknown): Doc => {
+  const { group_by, select } = body as {
+    group_by: string[];
+    select: { as: string }[];
+  };
+  if (select.some((column) => column.as === 'usage_mcp_calls')) return 'mcp';
+  const [key] = group_by;
+  if (key === 'usage_session_id') return 'page';
+  if (key === 'usage_has_session') return 'totals';
+  return 'daily';
+};
+
+const rows = (...values: unknown[]): FakeResponse => ({
+  status: 200,
+  body: { rows: values },
+});
+
+const EXAMPLE: Record<Doc, FakeResponse> = {
+  page: rows({
+    usage_session_id: SESSION_ID,
+    usage_session_source: 'x-claude-code-session-id',
+    usage_client: 'claudecode',
+    usage_first_request: '2026-12-02 08:11:03.120',
+    usage_latest_request: '2026-12-02 09:58:41.007',
+    usage_latest_request_rank: '2026-12-02T09:58:41.007Z',
+    usage_turns: 27,
+    usage_requests: '96',
+    usage_spend: '3.912000000000',
+    usage_prompt_tokens: 2840000,
+    usage_cached_tokens: '2556000',
+  }),
+  totals: rows(
+    {
+      usage_has_session: true,
+      usage_sessions: 1,
+      usage_turns: 27,
+      usage_requests: 96,
+      usage_spend: '3.912000000000',
+    },
+    {
+      usage_has_session: false,
+      usage_sessions: 1,
+      usage_turns: 3,
+      usage_requests: 6,
+      usage_spend: '0.052000000000',
+    },
+  ),
+  daily: rows({ usage_day: '2026-12-02', usage_sessions: 1 }),
+  mcp: rows({ usage_session_id: SESSION_ID, usage_mcp_calls: 14 }),
+};
+
+interface AdasScript {
+  schema?: FakeResponse;
+  queries?: Partial<Record<Doc, FakeResponse>>;
+}
+
+const adas =
+  ({ schema = FULL_SCHEMA, queries = {} }: AdasScript = {}) =>
+  (request: RecordedRequest): FakeResponse => {
+    if (request.path === SCHEMA_PATH) return schema;
+    if (request.path === QUERY_PATH) {
+      const doc = docOf(request.body);
+      return queries[doc] ?? EXAMPLE[doc];
+    }
+    return { status: 404 };
+  };
+
+const executed = (server: FakeAnalyticsServer): RecordedRequest[] =>
+  server.requests.filter((request) => request.path === QUERY_PATH);
+
+describe('UsageSessionsService', () => {
+  let analytics: FakeAnalyticsServer;
+  let service: UsageSessionsService;
+  let logs: Record<
+    'log' | 'debug' | 'warn' | 'error',
+    ReturnType<typeof vi.spyOn>
+  >;
+
+  const sessions = (period = UsageHistoryPeriod.Week, budget?: typeof BUDGET) =>
+    service.getUsageSessions(TOKEN, period, budget);
+
+  const logged = (): string =>
+    JSON.stringify(Object.values(logs).flatMap((spy) => spy.mock.calls));
+
+  /*
+   * ConfigService reads process.env before its constructor config, so the
+   * analytics URL is stubbed in the environment.
+   */
+  const buildService = (): UsageSessionsService =>
+    new UsageSessionsService(
+      new DialAnalyticsClientService(
+        new ConfigService<EnvironmentVariables>({ ANALYTICS_TIMEOUT_MS: 1000 }),
+      ),
+    );
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+    analytics = await startFakeAnalytics(adas());
+    vi.stubEnv('ANALYTICS_URL', analytics.url);
+    vi.stubEnv('ANALYTICS_TIMEOUT_MS', undefined);
+    service = buildService();
+    logs = {
+      log: vi
+        .spyOn(Logger.prototype, 'log')
+        .mockImplementation(() => undefined),
+      debug: vi
+        .spyOn(Logger.prototype, 'debug')
+        .mockImplementation(() => undefined),
+      warn: vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined),
+      error: vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined),
+    };
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    await analytics.close();
+  });
+
+  describe('available sessions', () => {
+    it('returns the sessions, totals and daily series of the window', async () => {
+      await expect(sessions()).resolves.toEqual({
+        available: true,
+        period: {
+          name: 'week',
+          from: '2026-11-30T00:00:00.000Z',
+          to: '2026-12-02T10:00:00.000Z',
+        },
+        currency: 'USD',
+        totals: { sessions: 1, turns: 27, requests: 96, spend: 3.912 },
+        withoutSession: { requests: 6, spend: 0.052 },
+        daily: [
+          { date: '2026-11-30', sessions: 0 },
+          { date: '2026-12-01', sessions: 0 },
+          { date: '2026-12-02', sessions: 1 },
+        ],
+        sessions: [
+          {
+            id: SESSION_ID,
+            source: 'x-claude-code-session-id',
+            client: 'claudecode',
+            firstRequestAt: '2026-12-02T08:11:03.120Z',
+            lastRequestAt: '2026-12-02T09:58:41.007Z',
+            turns: 27,
+            requests: 96,
+            spend: 3.912,
+            promptTokens: 2840000,
+            cachedPromptTokens: 2556000,
+            mcpCalls: 14,
+          },
+        ],
+        truncated: false,
+      });
+      expect(logs.warn).not.toHaveBeenCalled();
+      expect(logs.error).not.toHaveBeenCalled();
+    });
+
+    it('reads the schema, sends the three queries before any is answered, then the MCP count', async () => {
+      let queriesSeenAtFirstAnswer = 0;
+      let release: () => void = () => undefined;
+      const allArrived = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      analytics.setHandler(async (request) => {
+        if (request.path === SCHEMA_PATH) return FULL_SCHEMA;
+        if (executed(analytics).length >= 3) release();
+        if (docOf(request.body) === 'mcp') return EXAMPLE.mcp;
+        /* Hold every answer until all three arrived, or a short fallback. */
+        await Promise.race([
+          allArrived,
+          new Promise((resolve) => setTimeout(resolve, 300)),
+        ]);
+        queriesSeenAtFirstAnswer ||= executed(analytics).length;
+        return EXAMPLE[docOf(request.body)];
+      });
+
+      await expect(sessions()).resolves.toMatchObject({ available: true });
+
+      expect(analytics.requests.map((request) => request.path)).toEqual([
+        SCHEMA_PATH,
+        QUERY_PATH,
+        QUERY_PATH,
+        QUERY_PATH,
+        QUERY_PATH,
+      ]);
+      expect(queriesSeenAtFirstAnswer).toBe(3);
+      const docs = executed(analytics).map((r) => docOf(r.body));
+      expect(docs.slice(0, 3).sort()).toEqual(['daily', 'page', 'totals']);
+      expect(docs[3]).toBe('mcp');
+    });
+
+    it('sends the session token on every call and the own-rows and priced predicates in every query', async () => {
+      await sessions();
+
+      for (const request of analytics.requests) {
+        expect(request.headers.authorization).toBe(`Bearer ${TOKEN}`);
+      }
+      const queries = executed(analytics);
+      expect(queries).toHaveLength(4);
+      for (const request of queries) {
+        const filter = JSON.stringify(
+          (request.body as { filter: unknown }).filter,
+        );
+        expect(filter).toContain(OWN_ROWS);
+        expect(filter).not.toContain('parent_deployment');
+        expect(filter).not.toContain('budget_outcome');
+        /* MCP rows carry no price; every other document tests it. */
+        if (docOf(request.body) === 'mcp') {
+          expect(filter).not.toContain('deployment_price');
+          expect(filter).toContain('"value":"tools/call"');
+          expect(filter).toContain(`"value":"${SESSION_ID}"`);
+        } else {
+          expect(filter).toContain(PRICED);
+        }
+      }
+    });
+
+    it('narrows every query to the budget, and echoes it', async () => {
+      await expect(
+        sessions(UsageHistoryPeriod.Week, BUDGET),
+      ).resolves.toMatchObject({ available: true, budget: BUDGET });
+
+      const queries = executed(analytics);
+      const mcp = queries.filter((request) => docOf(request.body) === 'mcp');
+      expect(mcp).toHaveLength(1);
+      expect(JSON.stringify(mcp[0].body)).not.toContain('budget_');
+      for (const request of queries.filter(
+        (query) => docOf(query.body) !== 'mcp',
+      )) {
+        const filter = JSON.stringify(
+          (request.body as { filter: unknown }).filter,
+        );
+        expect(filter).toContain('"value":"engineering"');
+        expect(filter).toContain('"value":"policies/company/pro"');
+        expect(filter).toContain('"value":"paid"');
+        expect(filter).toContain(PRICED);
+        expect(filter).not.toContain('parent_deployment');
+      }
+    });
+
+    it.each(TOKEN_COLUMNS)(
+      'omits the session tokens, names no token column and warns once when the schema hides %s',
+      async (hidden) => {
+        analytics.setHandler(
+          adas({
+            schema: schemaOf(
+              [...SESSION_COLUMNS, ...TOKEN_COLUMNS, 'mcp_method'].filter(
+                (name) => name !== hidden,
+              ),
+            ),
+          }),
+        );
+
+        const result = await sessions();
+
+        expect(result).toMatchObject({ available: true });
+        expect(result.sessions?.[0]).not.toHaveProperty('promptTokens');
+        expect(result.sessions?.[0]).not.toHaveProperty('cachedPromptTokens');
+        const page = executed(analytics).find(
+          (request) => docOf(request.body) === 'page',
+        );
+        expect(JSON.stringify(page?.body)).not.toContain('prompt_tokens');
+        expect(logs.warn).toHaveBeenCalledOnce();
+        const line = String(logs.warn.mock.calls[0][0]);
+        expect(line).toContain('Usage sessions (week)');
+        expect(line).toContain('promptTokens, cachedPromptTokens');
+        /* A hidden event_kind, which the MCP count reads too, is named once. */
+        expect(occurrences(line, hidden)).toBe(1);
+      },
+    );
+
+    it('sends the token sums in the page when the schema lists their columns', async () => {
+      await sessions();
+
+      const page = executed(analytics).find(
+        (request) => docOf(request.body) === 'page',
+      );
+      const aliases = (page?.body as { select: { as: string }[] }).select.map(
+        (column) => column.as,
+      );
+      expect(aliases.slice(-2)).toEqual([
+        'usage_prompt_tokens',
+        'usage_cached_tokens',
+      ]);
+    });
+
+    it('reads a null token sum as zero', async () => {
+      analytics.setHandler(
+        adas({
+          queries: {
+            page: rows({
+              ...(EXAMPLE.page.body as { rows: object[] }).rows[0],
+              usage_prompt_tokens: null,
+              usage_cached_tokens: null,
+            }),
+          },
+        }),
+      );
+
+      await expect(sessions()).resolves.toMatchObject({
+        sessions: [{ promptTokens: 0, cachedPromptTokens: 0 }],
+      });
+    });
+
+    it('answers unavailable for a malformed token sum, since the page is required', async () => {
+      analytics.setHandler(
+        adas({
+          queries: {
+            page: rows({
+              ...(EXAMPLE.page.body as { rows: object[] }).rows[0],
+              usage_prompt_tokens: -5,
+            }),
+          },
+        }),
+      );
+
+      await expect(sessions()).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+    });
+
+    describe('MCP calls', () => {
+      const mcpLines = () =>
+        logs.warn.mock.calls.filter(([line]: unknown[]) =>
+          String(line).includes('MCP calls omitted'),
+        );
+
+      it('sends no MCP count for an empty page', async () => {
+        analytics.setHandler(
+          adas({ queries: { page: rows(), totals: rows(), daily: rows() } }),
+        );
+
+        await sessions();
+
+        expect(executed(analytics).map((r) => docOf(r.body))).not.toContain(
+          'mcp',
+        );
+        expect(analytics.requests).toHaveLength(4);
+      });
+
+      it('sends no MCP count and names event_kind in one warn line without it', async () => {
+        analytics.setHandler(
+          adas({
+            schema: schemaOf([
+              ...SESSION_COLUMNS,
+              'prompt_tokens',
+              'cached_prompt_tokens',
+              'mcp_method',
+            ]),
+          }),
+        );
+
+        const result = await sessions();
+
+        expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
+        expect(analytics.requests).toHaveLength(4);
+        expect(logs.warn).toHaveBeenCalledOnce();
+        const line = String(logs.warn.mock.calls[0][0]);
+        expect(line).toContain('mcpCalls');
+        expect(occurrences(line, 'event_kind')).toBe(1);
+      });
+
+      it('sends no MCP count without mcp_method and keeps the tokens', async () => {
+        analytics.setHandler(
+          adas({
+            schema: schemaOf([...SESSION_COLUMNS, ...TOKEN_COLUMNS]),
+          }),
+        );
+
+        const result = await sessions();
+
+        expect(result.sessions?.[0]).toMatchObject({ promptTokens: 2840000 });
+        expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
+        expect(analytics.requests).toHaveLength(4);
+        expect(logs.warn).toHaveBeenCalledOnce();
+        const line = String(logs.warn.mock.calls[0][0]);
+        expect(line).toContain('mcpCalls omitted');
+        expect(line).toContain('mcp_method');
+        expect(line).not.toContain('promptTokens');
+      });
+
+      it('counts the tool calls of a truncated page, exactly its 100 listed sessions', async () => {
+        const base = (EXAMPLE.page.body as { rows: Record<string, unknown>[] })
+          .rows[0];
+        const pageRows = Array.from({ length: 101 }, (_, index) => ({
+          ...base,
+          usage_session_id: `session-${String(index).padStart(3, '0')}`,
+        }));
+        analytics.setHandler(
+          adas({
+            queries: {
+              page: rows(...pageRows),
+              mcp: rows({
+                usage_session_id: 'session-000',
+                usage_mcp_calls: 2,
+              }),
+            },
+          }),
+        );
+
+        const result = await sessions();
+
+        expect(result.truncated).toBe(true);
+        expect(result.sessions).toHaveLength(100);
+        expect(result.sessions?.every((s) => s.mcpCalls !== undefined)).toBe(
+          true,
+        );
+        expect(result.sessions?.[0]).toMatchObject({
+          id: 'session-000',
+          mcpCalls: 2,
+        });
+        const mcp = executed(analytics).find(
+          (request) => docOf(request.body) === 'mcp',
+        );
+        const ids = JSON.stringify(mcp?.body).match(/"session-\d{3}"/g);
+        expect(ids).toHaveLength(100);
+        expect(ids).not.toContain('"session-100"');
+        expect(mcpLines()).toHaveLength(0);
+      });
+
+      it.each<[string, FakeResponse]>([
+        ['503', { status: 503 }],
+        ['400', { status: 400 }],
+        ['403', { status: 403 }],
+        ['a timeout', { hang: true }],
+        [
+          'an unknown session',
+          rows({ usage_session_id: 'x', usage_mcp_calls: 1 }),
+        ],
+        [
+          'a malformed count',
+          rows({ usage_session_id: SESSION_ID, usage_mcp_calls: 'x' }),
+        ],
+      ])(
+        'keeps the sessions available without mcpCalls when the MCP count answers %s',
+        async (_label, response) => {
+          analytics.setHandler(adas({ queries: { mcp: response } }));
+
+          const result = await sessions();
+
+          expect(result).toMatchObject({
+            available: true,
+            totals: { sessions: 1 },
+            sessions: [{ id: SESSION_ID, promptTokens: 2840000 }],
+          });
+          expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
+          expect(mcpLines()).toHaveLength(1);
+          expect(logs.error).not.toHaveBeenCalled();
+        },
+      );
+
+      it('counts zero for a listed session without MCP rows', async () => {
+        analytics.setHandler(adas({ queries: { mcp: rows() } }));
+
+        await expect(sessions()).resolves.toMatchObject({
+          sessions: [{ mcpCalls: 0 }],
+        });
+      });
+    });
+
+    it('answers an empty list for a window without sessions', async () => {
+      analytics.setHandler(
+        adas({ queries: { page: rows(), totals: rows(), daily: rows() } }),
+      );
+
+      await expect(sessions()).resolves.toMatchObject({
+        available: true,
+        totals: { sessions: 0, turns: 0, requests: 0, spend: 0 },
+        withoutSession: { requests: 0, spend: 0 },
+        sessions: [],
+        truncated: false,
+      });
+    });
+
+    it('queries ADAS again for every request', async () => {
+      await sessions(UsageHistoryPeriod.Today);
+      await sessions(UsageHistoryPeriod.Today);
+
+      expect(analytics.requests).toHaveLength(10);
+    });
+
+    it('never logs the token, a session id or row values', async () => {
+      analytics.setHandler(adas({ queries: { totals: { status: 502 } } }));
+
+      await sessions();
+
+      expect(logged()).not.toContain(TOKEN);
+      expect(logged()).not.toContain(SESSION_ID);
+    });
+  });
+
+  describe('unavailable states', () => {
+    it('answers not_configured without any outbound request when ANALYTICS_URL is unset', async () => {
+      vi.stubEnv('ANALYTICS_URL', undefined);
+      service = buildService();
+
+      await expect(sessions()).resolves.toEqual({
+        available: false,
+        reason: 'not_configured',
+      });
+      expect(analytics.requests).toHaveLength(0);
+    });
+
+    it.each(SESSION_COLUMNS)(
+      'answers sessions_unsupported at warn and runs no query when the schema hides %s',
+      async (hidden) => {
+        analytics.setHandler(
+          adas({
+            schema: schemaOf(SESSION_COLUMNS.filter((name) => name !== hidden)),
+          }),
+        );
+
+        await expect(sessions()).resolves.toEqual({
+          available: false,
+          reason: 'sessions_unsupported',
+        });
+        expect(executed(analytics)).toHaveLength(0);
+        expect(logs.warn).toHaveBeenCalledOnce();
+        expect(JSON.stringify(logs.warn.mock.calls)).toContain(hidden);
+      },
+    );
+
+    it('reports the missing session columns before the missing budget columns', async () => {
+      analytics.setHandler(adas({ schema: schemaOf(['deployment']) }));
+
+      await expect(sessions(UsageHistoryPeriod.Week, BUDGET)).resolves.toEqual({
+        available: false,
+        reason: 'sessions_unsupported',
+      });
+      expect(executed(analytics)).toHaveLength(0);
+    });
+
+    it('answers budget_unsupported at warn and runs no query without the budget columns', async () => {
+      analytics.setHandler(adas({ schema: schemaOf(SESSION_COLUMNS) }));
+
+      await expect(sessions(UsageHistoryPeriod.Week, BUDGET)).resolves.toEqual({
+        available: false,
+        reason: 'budget_unsupported',
+      });
+      expect(executed(analytics)).toHaveLength(0);
+      expect(logs.warn).toHaveBeenCalledOnce();
+    });
+
+    it('needs no budget column without a budget', async () => {
+      analytics.setHandler(adas({ schema: schemaOf(SESSION_COLUMNS) }));
+
+      await expect(sessions()).resolves.toMatchObject({ available: true });
+    });
+
+    it.each<[string, FakeResponse, string, 'warn' | 'error']>([
+      ['403', { status: 403 }, 'forbidden', 'warn'],
+      ['404', { status: 404 }, 'forbidden', 'warn'],
+      ['502', { status: 502 }, 'unavailable', 'error'],
+    ])(
+      'answers a schema read failing with %s with %s and no query',
+      async (_, schema, reason, level) => {
+        analytics.setHandler(adas({ schema }));
+
+        await expect(sessions()).resolves.toEqual({
+          available: false,
+          reason,
+        });
+        expect(executed(analytics)).toHaveLength(0);
+        /* The transport also logs the raw status; the route logs once. */
+        const own = logs[level].mock.calls.filter(([line]: unknown[]) =>
+          String(line).startsWith('Usage sessions (week)'),
+        );
+        expect(own).toHaveLength(1);
+      },
+    );
+
+    it.each<[string, Doc, FakeResponse, string]>([
+      ['401', 'page', { status: 401 }, 'forbidden'],
+      ['403', 'totals', { status: 403 }, 'forbidden'],
+      ['404', 'daily', { status: 404 }, 'forbidden'],
+      ['400', 'daily', { status: 400 }, 'forbidden'],
+      ['503', 'totals', { status: 503 }, 'unavailable'],
+      ['a timeout', 'page', { hang: true }, 'unavailable'],
+      [
+        'a malformed page cell',
+        'page',
+        rows({ usage_session_id: '', usage_session_source: 'chat_id' }),
+        'unavailable',
+      ],
+      [
+        'a malformed totals key',
+        'totals',
+        rows({ usage_has_session: 'x' }),
+        'unavailable',
+      ],
+    ])(
+      'answers %s to the %s query with %s and no partial data',
+      async (_, doc, response, reason) => {
+        analytics.setHandler(adas({ queries: { [doc]: response } }));
+
+        await expect(sessions()).resolves.toEqual({
+          available: false,
+          reason,
+        });
+      },
+    );
+
+    it('refuses an ADAS that rejects the own-rows filter, with the hint and no retry', async () => {
+      analytics.setHandler(
+        adas({
+          queries: {
+            page: { status: 400 },
+            totals: { status: 400 },
+            daily: { status: 400 },
+          },
+        }),
+      );
+
+      await expect(sessions()).resolves.toEqual({
+        available: false,
+        reason: 'forbidden',
+      });
+      const docs = executed(analytics).map((request) => docOf(request.body));
+      expect(new Set(docs).size).toBe(docs.length);
+      for (const request of executed(analytics)) {
+        expect(JSON.stringify(request.body)).toContain(OWN_ROWS);
+      }
+      const warned = JSON.stringify(logs.warn.mock.calls);
+      expect(warned).toContain('ai-dial-analytics#86');
+      expect(warned).toContain('column policy hides `user_hash`');
+      expect(logs.error).not.toHaveBeenCalled();
+    });
+
+    it('logs one error line with the period and the ADAS status when a query fails', async () => {
+      analytics.setHandler(adas({ queries: { page: { status: 502 } } }));
+
+      await sessions(UsageHistoryPeriod.Month);
+
+      expect(logs.error).toHaveBeenCalledOnce();
+      const line = JSON.stringify(logs.error.mock.calls);
+      expect(line).toContain('Usage sessions (month)');
+      expect(line).toContain('502');
+    });
+  });
+});

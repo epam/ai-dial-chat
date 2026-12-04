@@ -1,0 +1,234 @@
+import { type INestApplication, Logger, VersioningType } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import { metrics } from '@opentelemetry/api';
+import {
+  MeterProvider,
+  MetricReader,
+  type MetricData,
+} from '@opentelemetry/sdk-metrics';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { DialAnalyticsClientService } from '../../dial/dial-analytics-client.service';
+import {
+  type FakeAnalyticsServer,
+  type FakeResponse,
+  type RecordedRequest,
+  startFakeAnalytics,
+} from '../../dial/tests/fake-analytics.server';
+import { UsageSessionsService } from '../usage-sessions.service';
+import { UserUsageSessionsController } from '../user-usage-sessions.controller';
+
+class TestMetricReader extends MetricReader {
+  protected async onForceFlush(): Promise<void> {
+    /* Tests collect in-memory data directly. */
+  }
+
+  protected async onShutdown(): Promise<void> {
+    /* No external resources. */
+  }
+}
+
+const SESSIONS_PATH = '/api/v1/user/usage/sessions';
+const ADAS_DELAY_MS = 50;
+
+const delayed = (response: FakeResponse): Promise<FakeResponse> =>
+  new Promise((resolve) => {
+    setTimeout(() => resolve(response), ADAS_DELAY_MS);
+  });
+
+/* One session, listed, so the MCP count is sent as a third step. */
+const SESSION_ROW = {
+  usage_session_id: 'session-a',
+  usage_session_source: 'chat_id',
+  usage_client: 'chat',
+  usage_first_request: '',
+  usage_latest_request: '',
+  usage_turns: 1,
+  usage_requests: 1,
+  usage_spend: '0.1',
+};
+
+/*
+ * The start of the current UTC day, as ClickHouse `toString` renders it: in
+ * the `today` window of any request made after midnight.
+ */
+const startOfToday = (): string =>
+  `${new Date().toISOString().slice(0, 10)} 00:00:00.000`;
+
+/*
+ * Every ADAS answer arrives after ADAS_DELAY_MS: the schema read, then the
+ * page, totals and daily queries together, then the MCP count.
+ */
+const slowAdas = (recorded: RecordedRequest): Promise<FakeResponse> => {
+  if (recorded.path === '/v1/queries/entities/schema/dial_usage_log') {
+    return delayed({
+      status: 200,
+      body: {
+        fields: [
+          { name: 'usage_client_identity.client_session_id' },
+          { name: 'usage_client_identity.client_session_source' },
+          { name: 'usage_client_identity.client_type' },
+          { name: 'trace_id' },
+          { name: 'deployment_price' },
+          { name: 'event_kind' },
+          { name: 'mcp_method' },
+        ],
+      },
+    });
+  }
+  const { group_by, select } = recorded.body as {
+    group_by: string[];
+    select: { as: string }[];
+  };
+  if (select.some((column) => column.as === 'usage_mcp_calls')) {
+    return delayed({ status: 200, body: { rows: [] } });
+  }
+  if (group_by[0] === 'usage_session_id') {
+    const instant = startOfToday();
+    return delayed({
+      status: 200,
+      body: {
+        rows: [
+          {
+            ...SESSION_ROW,
+            usage_first_request: instant,
+            usage_latest_request: instant,
+          },
+        ],
+      },
+    });
+  }
+  return delayed({ status: 200, body: { rows: [] } });
+};
+
+describe('UserUsageSessionsController request timing (integration)', () => {
+  const metricReader = new TestMetricReader();
+  let meterProvider: MeterProvider;
+  let analytics: FakeAnalyticsServer;
+  let app: INestApplication;
+
+  beforeAll(async () => {
+    vi.spyOn(Logger.prototype, 'debug').mockImplementation(() => undefined);
+    meterProvider = new MeterProvider({ readers: [metricReader] });
+    metrics.setGlobalMeterProvider(meterProvider);
+    /* The meter is created at module load, after the provider is installed. */
+    const { createRequestTimingMiddleware } =
+      await import('../../telemetry/request-timing');
+
+    analytics = await startFakeAnalytics(slowAdas);
+    vi.stubEnv('ANALYTICS_URL', analytics.url);
+    vi.stubEnv('ANALYTICS_TIMEOUT_MS', undefined);
+
+    const module = await Test.createTestingModule({
+      controllers: [UserUsageSessionsController],
+      providers: [
+        DialAnalyticsClientService,
+        UsageSessionsService,
+        {
+          provide: ConfigService,
+          useValue: new ConfigService({ ANALYTICS_TIMEOUT_MS: 5000 }),
+        },
+      ],
+    }).compile();
+    app = module.createNestApplication();
+    app.use(
+      createRequestTimingMiddleware({
+        OTEL_SDK_DISABLED: 'false',
+        OTEL_METRICS_EXPORTER: 'prometheus',
+        OTEL_TRACES_EXPORTER: 'none',
+        OTEL_LOGS_EXPORTER: 'none',
+      }),
+    );
+    /* Stands in for the session guard, which runs after the timing middleware. */
+    app.use(
+      (
+        req: Express.Request & { user?: unknown },
+        _res: unknown,
+        next: () => void,
+      ) => {
+        req.user = { sub: 'user-123', at: 'test-access-token', bucket: 'b' };
+        next();
+      },
+    );
+    app.setGlobalPrefix('api');
+    app.enableVersioning({ type: VersioningType.URI });
+    await app.init();
+  });
+
+  afterAll(async () => {
+    await app?.close();
+    await analytics?.close();
+    await meterProvider?.shutdown();
+    metrics.disable();
+    const { stopUpstreamRequestTiming } =
+      await import('../../telemetry/upstream-request-timing');
+    stopUpstreamRequestTiming();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  const getPhases = async (): Promise<
+    Record<string, { sum: number; count: number }>
+  > => {
+    const { resourceMetrics } = await metricReader.collect();
+    return Object.fromEntries(
+      resourceMetrics.scopeMetrics
+        .flatMap((scope) => scope.metrics)
+        .filter(
+          (metric) =>
+            metric.descriptor.name === 'dial.chat.http.request.phase.duration',
+        )
+        .flatMap<MetricData['dataPoints'][number]>(
+          (metric) => metric.dataPoints,
+        )
+        .filter((point) => point.attributes['http.route'] === SESSIONS_PATH)
+        .map((point) => {
+          const value = point.value;
+          if (typeof value === 'number' || !('sum' in value)) {
+            throw new Error('Expected request phase histogram data');
+          }
+          return [
+            String(point.attributes['dial.chat.http.phase']),
+            { sum: value.sum ?? 0, count: value.count },
+          ];
+        }),
+    );
+  };
+
+  it('records the schema read, the three parallel queries and the MCP count as the analytics phase and keeps them out of chat time', async () => {
+    const response = await request(app.getHttpServer())
+      .get(`${SESSIONS_PATH}?period=today`)
+      .expect(200);
+    expect(response.body).toMatchObject({
+      available: true,
+      sessions: [{ id: 'session-a', mcpCalls: 0 }],
+    });
+    expect(analytics.requests).toHaveLength(5);
+
+    const phases = await getPhases();
+    expect(Object.keys(phases).sort()).toEqual([
+      'analytics',
+      'chat',
+      'core',
+      'total',
+    ]);
+    for (const phase of Object.values(phases)) {
+      expect(phase.count).toBe(1);
+    }
+    expect(phases.core.sum).toBe(0);
+    /*
+     * Three sequential steps of one delay each: the schema read, the three
+     * queries together, then the MCP count. That overlap is counted once is
+     * proven by the request-timing specs; no wall-clock ceiling is asserted.
+     */
+    expect(phases.analytics.sum).toBeGreaterThanOrEqual(
+      (3 * ADAS_DELAY_MS - 15) / 1000,
+    );
+    expect(phases.chat.sum).toBeGreaterThanOrEqual(0);
+    expect(phases.chat.sum).toBeCloseTo(
+      phases.total.sum - phases.analytics.sum,
+      10,
+    );
+  });
+});
