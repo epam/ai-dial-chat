@@ -833,13 +833,23 @@ describe('AuthController (integration)', () => {
       expect(res.headers.location).toBe(`${APP_BASE}/`);
     });
 
-    it('returns 400 with descriptive message on IdP error parameter', async () => {
+    it('returns 400 with the error code but never reflects the IdP error_description (was reflected)', async () => {
       const res = await request(app.getHttpServer())
         .get(
           '/api/v1/auth/callback/keycloak?error=access_denied&error_description=User%20cancelled',
         )
         .expect(400);
-      expect(JSON.stringify(res.body)).toContain('User cancelled');
+      expect(res.body.message).toBe('Authentication failed: access_denied');
+      expect(JSON.stringify(res.body)).not.toContain('User cancelled');
+    });
+
+    it('returns 400 with a fixed message when the IdP error is not an OAuth error code', async () => {
+      const res = await request(app.getHttpServer())
+        .get(
+          '/api/v1/auth/callback/keycloak?error=%3Cb%3Eoops%3C%2Fb%3E%0D%0Aforged',
+        )
+        .expect(400);
+      expect(res.body.message).toBe('Authentication failed');
     });
 
     it('returns 400 on issuer mismatch (RFC 9207)', async () => {

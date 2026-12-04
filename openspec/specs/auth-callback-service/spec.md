@@ -45,7 +45,7 @@ Observability: `AuthController.callback` SHALL record `dial.chat.auth.callback.d
 #### Scenario: A rejected callback writes nothing
 
 - **WHEN** any validation step, the provider lookup or the code exchange throws
-- **THEN** the response carries one of: 400 `Authentication failed: …`, 400 `Missing required callback parameters (code, state)`, 400 `Missing transaction cookie`, 400 `Invalid transaction cookie`, 400 `Transaction expired`, 400 `State mismatch`, 400 `Provider mismatch`, 404 for an unknown provider, 400 `Issuer mismatch`, 400 `Invalid callbackUrl` or `Invalid callback URL configuration`, 502 `Token exchange failed`
+- **THEN** the response carries the same status and message as before this change, except the IdP-error message (see "IdP-supplied callback text is neutralised") (400 `Authentication failed: <error code>` or `Authentication failed`, 400 `Missing required callback parameters (code, state)`, 400 `Missing transaction cookie`, 400 `Invalid transaction cookie`, 400 `Transaction expired`, 400 `State mismatch`, 400 `Provider mismatch`, 404 for an unknown provider, 400 `Issuer mismatch`, 400 `Invalid callbackUrl` or `Invalid callback URL configuration`, 502 `Token exchange failed`)
 - **AND** the response sets no cookie and no `Location` header
 
 #### Scenario: PKCE, nonce and state reach the code exchange
@@ -129,6 +129,27 @@ A line that reports a thrown error (the failed code exchange, the failed bucket 
 
 - **WHEN** `client.revoke` rejects with an `OPError`
 - **THEN** the single warning reads `Token revocation failed (non-fatal): OPError: <message> [error=<code>, status=<n>]` under the context `AuthLogoutService`, and the logout still completes
+
+### Requirement: IdP-supplied callback text is neutralised
+
+The `error`, `error_description` and `iss` query parameters of the OIDC callback are attacker-reachable text. Before `AuthCallbackService` writes any of them into a log line it SHALL pass it through `sanitizeLogText` (`apps/chat-api/src/common/utils/log-safe.ts`): every run of C0/C1 control characters (including CR, LF and TAB), DEL, the Unicode line and paragraph separators and the bidirectional override and isolate marks becomes one space, and the value is capped (64 code points for `error`, 200 for `error_description` and `iss`, a cut marked with `…`).
+
+The 400 answer to an IdP `error` SHALL NOT contain `error_description` or any other IdP text except the `error` value itself, and that only when it is an OAuth-style error code of 1–64 ASCII letters, digits, `_`, `.` or `-` (`buildIdpErrorMessage`): `Authentication failed: <error>`. Any other `error` value SHALL answer the fixed message `Authentication failed`. The frontend does not read this message: the callback is a top-level browser navigation, and no code under `apps/chat/src` parses its body.
+
+#### Scenario: error_description is not reflected
+
+- **WHEN** the IdP redirects back with `error=access_denied&error_description=User cancelled`
+- **THEN** the response is `400` `Authentication failed: access_denied` and its body does not contain `User cancelled`
+
+#### Scenario: A non-code error gets the fixed message
+
+- **WHEN** the IdP `error` contains markup, CR/LF or more than 64 characters
+- **THEN** the response is `400` `Authentication failed`
+
+#### Scenario: CR/LF in IdP text cannot forge a log line
+
+- **WHEN** `error`, `error_description` or a mismatching `iss` contains CR, LF, a C1 control or U+2028
+- **THEN** the warning is a single line in which each such run is one space, and an over-long `error_description` is cut at 200 code points followed by `…`
 
 ### Requirement: Each service has a unit spec
 

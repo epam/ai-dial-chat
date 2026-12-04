@@ -189,6 +189,82 @@ describe('AuthCallbackService', () => {
     ]);
   });
 
+  it('logs a forged issuer on one line, with control characters neutralised', async () => {
+    await expect(
+      service.completeCallback(
+        await input({
+          query: {
+            code: 'code-1',
+            state: 'state-1',
+            iss: 'https://evil.example.com\r\n[Nest] 1 - LOG forged line',
+          },
+        }),
+      ),
+    ).rejects.toThrow(new BadRequestException('Issuer mismatch'));
+
+    expect(logged.map((line) => line.args)).toEqual([
+      [
+        `Issuer mismatch on callback: expected ${ISSUER}, got https://evil.example.com [Nest] 1 - LOG forged line`,
+      ],
+    ]);
+  });
+
+  describe('an IdP error callback', () => {
+    const idpError = async (query: AuthCallbackInput['query']) => {
+      const pending = service.completeCallback(await input({ query }));
+      await expect(pending).rejects.toBeInstanceOf(BadRequestException);
+      return pending.catch((err: BadRequestException) => err.message);
+    };
+
+    it('answers with the OAuth error code only and never reflects error_description', async () => {
+      const message = await idpError({
+        error: 'access_denied',
+        error_description: 'User cancelled <img src=x>',
+      });
+
+      expect(message).toBe('Authentication failed: access_denied');
+      expect(registry.getProvider).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['markup', '<b>denied</b>'],
+      ['CR/LF', 'access_denied\r\nforged'],
+      ['an over-long value', 'x'.repeat(65)],
+    ])(
+      'answers with a fixed message when error contains %s',
+      async (_label, error) => {
+        expect(await idpError({ error })).toBe('Authentication failed');
+      },
+    );
+
+    it('logs error and error_description on one line, neutralised and capped', async () => {
+      await idpError({
+        error: 'access_denied\r\n[Nest] forged',
+        error_description: `User\u0085cancelled‮ ${'d'.repeat(500)}`,
+      });
+
+      expect(logged).toEqual([
+        {
+          level: 'warn',
+          context: AuthCallbackService.name,
+          args: [
+            `IdP returned error for provider=google: access_denied [Nest] forged - User cancelled  ${'d'.repeat(184)}…`,
+          ],
+        },
+      ]);
+    });
+
+    it('logs a missing error_description as "no description"', async () => {
+      await idpError({ error: 'login_required' });
+
+      expect(logged.map((line) => line.args)).toEqual([
+        [
+          'IdP returned error for provider=google: login_required - no description',
+        ],
+      ]);
+    });
+  });
+
   it('exchanges the code with the request parameters and the transaction state, nonce and PKCE verifier', async () => {
     await service.completeCallback(await input());
 
