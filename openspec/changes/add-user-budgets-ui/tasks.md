@@ -153,7 +153,7 @@ imports stay extensionless.
 
 ## 4. Settings panel lib: package selector
 
-- [ ] 4.1 Add `PackageSelector` and `PackageCard` in `libs/settings-panel/src/components/PackageSelector/`, per
+- [x] 4.1 Add `PackageSelector` and `PackageCard` in `libs/settings-panel/src/components/PackageSelector/`, per
   design decision 5:
   - a visually hidden native radio per card;
   - the kit `ProgressBar`, `EllipsisTooltip` and an info button with a tooltip;
@@ -165,15 +165,15 @@ imports stay extensionless.
   **Verification:** `npm run test:file -- libs/settings-panel/src/components/PackageSelector/tests/PackageSelector.spec.tsx`
   covers the radio-group roles and names, arrow-key picking, no unselect, the check mark on the picked card, the
   unlimited card without a bar, and the slice tooltip on focus. `npm run validate:docs` passes.
-- [ ] 4.2 Run the `lib-theming` check on the new component: no hardcoded colors, and type classes come from props.
-- [ ] 4.3 Architecture guard: the lib imports no client, endpoint or app module, and receives every value as a
+- [x] 4.2 Run the `lib-theming` check on the new component: no hardcoded colors, and type classes come from props.
+- [x] 4.3 Architecture guard: the lib imports no client, endpoint or app module, and receives every value as a
   prop.
-- [ ] 4.4 RTL: logical classes only, the bar fills from the start, the trending-up icon is mirrored with
+- [x] 4.4 RTL: logical classes only, the bar fills from the start, the trending-up icon is mirrored with
   `rtl:scale-x-[-1]`, and the reset icon is not.
 
   **Verification:** an RTL test in `PackageSelector.spec.tsx` renders under `dir="rtl"` and asserts the mirrored
   icon class.
-- [ ] 4.5 Phone layout: cards stack and lines wrap through CSS (`mobile:` variants), with no JS branch.
+- [x] 4.5 Phone layout: cards stack and lines wrap through CSS (`mobile:` variants), with no JS branch.
 
   **Verification:** a `PackageSelector.spec.tsx` case asserts the wrapping classes on the month, On pace and reset
   lines, and no truncation classes.
