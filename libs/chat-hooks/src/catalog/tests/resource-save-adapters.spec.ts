@@ -152,6 +152,7 @@ describe('resource save adapters', () => {
       applicationId: APP_ID,
       update,
       createVersion,
+      getMissingIdMessage: () => 'no id',
       publishClient,
     });
 
@@ -189,10 +190,19 @@ describe('resource save adapters', () => {
       expect(applicationsApi.forkApplicationVersion).not.toHaveBeenCalled();
     });
 
-    it('rejects a create that returns no id', async () => {
-      createVersion.mockResolvedValue(undefined);
-      await expect(adapter.saveAsNewVersion?.('1.1.0', [])).rejects.toThrow();
-    });
+    it.each([undefined, {}])(
+      'rejects a create that returns %o with the host message as a ResourceSaveError',
+      async (created) => {
+        createVersion.mockResolvedValue(created);
+
+        const error = await adapter
+          .saveAsNewVersion?.('1.1.0', [])
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(ResourceSaveError);
+        expect(error).toHaveProperty('message', 'no id');
+      },
+    );
   });
 
   describe('createToolsetSaveAdapter', () => {
@@ -459,6 +469,7 @@ describe('resource save adapters', () => {
             applicationId: APP_ID,
             update: vi.fn(),
             createVersion: vi.fn(),
+            getMissingIdMessage: () => 'no id',
           }),
       ],
       [
