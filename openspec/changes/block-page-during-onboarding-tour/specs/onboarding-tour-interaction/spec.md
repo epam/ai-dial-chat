@@ -69,12 +69,19 @@ While a tour card is open, focus SHALL be trapped in the card: Tab and Shift+Tab
 
 ### Requirement: A tour does not start over an open modal dialog
 
-`useOnboardingHints` (`libs/onboarding-tour/src/hooks/useOnboardingHints/useOnboardingHints.ts`) SHALL NOT start a tour while a modal dialog is on screen: an element with `aria-modal="true"` that has a box, sits outside an `inert` subtree and is not `visibility: hidden` (`isModalDialogOnScreen` in `libs/onboarding-tour/src/utils/aria-lookup.ts`). It SHALL keep retrying at `ONBOARDING_RETRY_INTERVAL_MS`, as it does while an editable element has focus, and start once the dialog is gone. The kit `Popup` that Settings is built on exposes `aria-modal="true"`, so no host prop is needed. Without this, a dialog opened during the start delay is covered by the tour and blocked by it — the reverse order of the same overlap.
+While a modal dialog is on screen, `useOnboardingHints` (`libs/onboarding-tour/src/hooks/useOnboardingHints/useOnboardingHints.ts`) SHALL start a tour only with the hints whose target is inside an on-screen modal dialog. A modal dialog is an element with `aria-modal="true"` that has a box, sits outside an `inert` subtree and is not `visibility: hidden` (`modalDialogsOnScreen` in `libs/onboarding-tour/src/utils/aria-lookup.ts`). A hint whose target is behind the dialog SHALL wait, without spending a retry attempt, and SHALL be eligible again once the dialog is gone.
+
+The kit `Popup` (Settings), `SideDrawer` (the catalog item details drawer) and `BottomSheet` expose `aria-modal="true"`, so no host prop is needed. Without this rule, a dialog opened during the start delay is covered by the tour and blocked by it — the reverse order of the same overlap. Without the inside-the-dialog exception, every hint aimed into the catalog details drawer could never show.
 
 #### Scenario: Settings opened before the tour starts
 
-- **WHEN** the user opens Settings during the start delay and keeps it open
+- **WHEN** the user opens Settings during the start delay and keeps it open, and the page's hints target elements behind it
 - **THEN** no tour card opens while Settings is open, and the tour starts at the next retry after Settings closes
+
+#### Scenario: Hints inside the catalog details drawer
+
+- **WHEN** the catalog item details drawer is open and unseen hints target both an element inside the drawer (for example `catalog-details-use-in-chat`) and an element behind it
+- **THEN** the tour starts with the hint inside the drawer only, and the hint behind it stays unseen until the drawer closes
 
 #### Scenario: A hidden modal dialog does not hold the tour
 

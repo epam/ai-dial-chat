@@ -56,7 +56,9 @@ The lib does not learn about tabs, routes or Settings; it stops passing input th
 
 ### D6 — Do not start over an open modal dialog
 
-Found in review: `useOnboardingHints` started a tour as soon as a target resolved. The kit marks content outside a modal `Popup` `aria-hidden`, not `inert`, so the nav targets behind an open Settings dialog still resolve, and a tour started during the start delay covered Settings and (now) blocked it. `tryStart` therefore waits while an on-screen `aria-modal="true"` element exists (`isModalDialogOnScreen`, next to `isOnScreen` in `utils/aria-lookup.ts`), retrying at the same interval as the editable-focus wait, without spending retry attempts. The tour's own card is never mounted while `tryStart` runs, so it cannot hold itself.
+Found in review: `useOnboardingHints` started a tour as soon as a target resolved. The kit marks content outside a modal `Popup` `aria-hidden`, not `inert`, so the nav targets behind an open Settings dialog still resolve, and a tour started during the start delay covered Settings and (now) blocked it. `tryStart` therefore reads the on-screen `aria-modal="true"` elements (`modalDialogsOnScreen`, next to `isOnScreen` in `utils/aria-lookup.ts`). While any exist, it starts only with the visible steps whose target one of them contains, and otherwise retries at the same interval as the editable-focus wait, without spending retry attempts. The tour's own card is never mounted while `tryStart` runs, so it cannot hold itself.
+
+A first version held the tour for *any* open modal dialog. The second review found that this suppressed the seven `catalog-details*` anchors forever: they live only inside the kit `SideDrawer`, which is `aria-modal="true"` while open. The hints are meant to point into open drawers, so the rule had to hold only the targets behind the dialog.
 
 *Alternatives:* a host `canStart` callback — rejected, every host would have to re-derive the same "is a modal open" fact; treating `aria-hidden` ancestors as hidden in `isOnScreen` — rejected, the tour's own modal focus manager marks the page `aria-hidden`, so every later step's target would stop resolving mid-tour.
 

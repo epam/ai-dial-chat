@@ -47,9 +47,11 @@ the page loads its data, runs the tour, and reports the merged seen ids through
 
 A tour never starts while an input, textarea, select or editable region has
 focus, so it never takes the user's keystrokes; it waits until they leave the
-field. It also waits while a modal dialog (an on-screen `aria-modal="true"`
-element, such as a settings dialog) is open, so the modal tour never covers
-and blocks it. Next marks the hint just passed as seen at once, so a tour left halfway
+field. While a modal dialog (an on-screen `aria-modal="true"` element) is
+open, it shows only the hints whose element is inside that dialog, such as an
+item details drawer; a hint behind the dialog, such as one behind a settings
+dialog, waits for it to close, so the modal tour never covers and blocks it.
+Next marks the hint just passed as seen at once, so a tour left halfway
 — another page, a reload, a closed tab — later resumes from the first hint the
 user has not passed. Done marks the hints that were on screen as seen. Close
 and Escape mark nothing beyond the hints already passed with Next and put the

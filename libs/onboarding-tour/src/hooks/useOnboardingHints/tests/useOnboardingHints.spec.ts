@@ -251,22 +251,50 @@ describe('useOnboardingHints', () => {
     field.remove();
   });
 
-  it('waits while a modal dialog such as Settings is open', () => {
-    /* jsdom lays nothing out; give the dialog the box an open one has. */
-    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
-      new DOMRect(0, 0, 1, 1),
-    ] as unknown as DOMRectList);
-    const dialog = document.createElement('div');
-    dialog.setAttribute('role', 'dialog');
-    dialog.setAttribute('aria-modal', 'true');
-    document.body.append(dialog);
-    const { result } = renderHints();
+  describe('with a modal dialog open', () => {
+    let dialog: HTMLElement;
 
-    act(() => vi.advanceTimersByTime(ONBOARDING_START_DELAY_MS * 20));
-    expect(result.current.steps).toEqual([]);
+    beforeEach(() => {
+      /* jsdom lays nothing out; give the dialog the box an open one has. */
+      vi.spyOn(HTMLElement.prototype, 'getClientRects').mockReturnValue([
+        new DOMRect(0, 0, 1, 1),
+      ] as unknown as DOMRectList);
+      dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      dialog.setAttribute('aria-modal', 'true');
+      document.body.append(dialog);
+    });
 
-    dialog.remove();
-    act(() => vi.advanceTimersByTime(ONBOARDING_RETRY_INTERVAL_MS));
-    expect(result.current.steps.map((step) => step.id)).toEqual(['new-chat']);
+    afterEach(() => {
+      dialog.remove();
+    });
+
+    it('holds a hint behind the dialog, such as Settings, until it closes', () => {
+      const { result } = renderHints();
+
+      act(() => vi.advanceTimersByTime(ONBOARDING_START_DELAY_MS * 20));
+      expect(result.current.steps).toEqual([]);
+
+      dialog.remove();
+      act(() => vi.advanceTimersByTime(ONBOARDING_RETRY_INTERVAL_MS));
+      expect(result.current.steps.map((step) => step.id)).toEqual(['new-chat']);
+    });
+
+    it('shows only the hints inside the dialog, such as the catalog details drawer', () => {
+      const inside = document.createElement('button');
+      dialog.append(inside);
+      onScreen = new Set(['new-chat', 'catalog-create']);
+      const { result } = renderHints({
+        resolveTarget: (target) => {
+          if (target === 'catalog-create') {
+            return inside;
+          }
+          return onScreen.has(target) ? element : null;
+        },
+      });
+
+      act(() => vi.advanceTimersByTime(ONBOARDING_START_DELAY_MS));
+      expect(result.current.steps.map((step) => step.id)).toEqual(['catalog']);
+    });
   });
 });

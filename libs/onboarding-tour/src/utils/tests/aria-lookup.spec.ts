@@ -7,9 +7,9 @@ import {
   findSearch,
   firstNamed,
   firstOnScreen,
-  isModalDialogOnScreen,
   isOnScreen,
   lastOnScreen,
+  modalDialogsOnScreen,
   named,
   queryAll,
 } from '../aria-lookup';
@@ -84,28 +84,35 @@ describe('aria-lookup', () => {
     });
   });
 
-  describe('isModalDialogOnScreen', () => {
+  describe('modalDialogsOnScreen', () => {
+    it('returns the on-screen modal dialogs', () => {
+      render(
+        '<div id="settings" role="dialog" aria-modal="true"></div><div id="details" role="dialog" aria-modal="true"></div>',
+      );
+      expect(modalDialogsOnScreen().map(({ id }) => id)).toEqual([
+        'settings',
+        'details',
+      ]);
+    });
+
     it.each([
-      [
-        'an open modal dialog',
-        '<div role="dialog" aria-modal="true"></div>',
-        true,
-      ],
       [
         'a modal dialog with no box',
         `<div role="dialog" aria-modal="true" ${HIDDEN_ATTRIBUTE}></div>`,
-        false,
+      ],
+      [
+        'a closed drawer marked inert',
+        '<div role="dialog" aria-modal="true" inert></div>',
       ],
       [
         'a modal dialog in an inert subtree',
         '<div inert><div role="dialog" aria-modal="true"></div></div>',
-        false,
       ],
-      ['a non-modal dialog', '<div role="dialog"></div>', false],
-      ['no dialog', '<button>Settings</button>', false],
-    ])('reports %s as %s', (_, html, expected) => {
+      ['a non-modal dialog', '<div role="dialog"></div>'],
+      ['no dialog', '<button>Settings</button>'],
+    ])('leaves out %s', (_, html) => {
       render(html);
-      expect(isModalDialogOnScreen()).toBe(expected);
+      expect(modalDialogsOnScreen()).toEqual([]);
     });
   });
 

@@ -10,7 +10,7 @@ import type {
   UseOnboardingHintsResult,
 } from '../../models/onboarding-tour';
 import { OnboardingTourEndReason } from '../../types/onboarding-tour-end-reason';
-import { isModalDialogOnScreen } from '../../utils/aria-lookup';
+import { modalDialogsOnScreen } from '../../utils/aria-lookup';
 import { isEditableElement } from '../../utils/focus';
 
 const NO_STEPS: OnboardingTourStep[] = [];
@@ -81,9 +81,10 @@ export const useOnboardingHints = ({
    * keep looking for a while: a page such as the catalog renders its controls
    * only once its data arrives. The tour shows the hints that are on screen;
    * the rest stay unseen until a page renders them. A tour never opens while
-   * the user is typing, which would take their focus and keystrokes, or while
-   * a modal dialog such as Settings is open, which the modal tour would cover
-   * and block. */
+   * the user is typing, which would take their focus and keystrokes. While a
+   * modal dialog is open it shows only the hints inside that dialog, such as
+   * the catalog details drawer; a hint behind it, say behind Settings, waits
+   * for it to close, so the modal tour never covers and blocks the dialog. */
   const isRunning = steps.length > 0;
   useEffect(() => {
     if (!isEnabled || isClosed || isRunning || pendingSteps.length === 0) {
@@ -92,19 +93,28 @@ export const useOnboardingHints = ({
     let attempts = 0;
     let timer = 0;
     const tryStart = () => {
-      if (
-        isEditableElement(document.activeElement) ||
-        isModalDialogOnScreen()
-      ) {
+      if (isEditableElement(document.activeElement)) {
         timer = window.setTimeout(tryStart, ONBOARDING_RETRY_INTERVAL_MS);
         return;
       }
-      const visible = pendingSteps.filter((step) => step.getTarget() != null);
+      const dialogs = modalDialogsOnScreen();
+      const visible = pendingSteps.filter((step) => {
+        const target = step.getTarget();
+        return (
+          target != null &&
+          (dialogs.length === 0 ||
+            dialogs.some((dialog) => dialog.contains(target)))
+        );
+      });
       if (visible.length > 0) {
         setSteps(visible);
         return;
       }
-      attempts += 1;
+      /* Waiting for an open dialog to close spends no attempt, like waiting
+       * for the user to leave a field. */
+      if (dialogs.length === 0) {
+        attempts += 1;
+      }
       if (attempts < ONBOARDING_RETRY_ATTEMPTS) {
         timer = window.setTimeout(tryStart, ONBOARDING_RETRY_INTERVAL_MS);
       }
