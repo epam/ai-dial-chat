@@ -18,6 +18,10 @@ import {
   parseDialApplicationResource,
 } from '../../common/utils/dial-application-resource';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import {
+  describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+} from '../../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { EnvironmentVariables } from '../../config/environment.config';
 import { resolveConversationLocation } from '../../conversations/utils/conversation.utils';
@@ -553,7 +557,7 @@ export class ShareInvitationService {
     errorBody: unknown,
   ): never {
     this.logger.warn(
-      `DIAL Core has no live invitation for invitationId=${invitationId}: ${JSON.stringify(errorBody)}`,
+      `DIAL Core has no live invitation for invitationId=${invitationId}: ${describeUpstreamErrorBodyForLog(errorBody)}`,
     );
     throw new NotFoundException({
       statusCode: 404,
@@ -635,8 +639,7 @@ export class ShareInvitationService {
       return {};
     } catch (err) {
       this.logger.warn(
-        `Failed to resolve shared item summary for itemId=${itemId}`,
-        err,
+        `Failed to resolve shared item summary for itemId=${itemId}: ${describeErrorForLog(err)}`,
       );
       return {};
     }

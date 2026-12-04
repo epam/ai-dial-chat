@@ -1,6 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { handleDialSdkError } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+} from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 import {
   CURRENT_CONFIG_VERSION,
@@ -108,7 +112,9 @@ export class UserConfigService {
       await this.writeConfig(config, token, bucket);
       return true;
     } catch (err) {
-      this.logger.warn('Failed to persist migrated user config', err);
+      this.logger.warn(
+        `Failed to persist migrated user config: ${describeErrorForLog(err)}`,
+      );
       return false;
     }
   }
@@ -132,7 +138,9 @@ export class UserConfigService {
         );
       }
     } catch (err) {
-      this.logger.warn(`Failed to delete legacy config file at ${path}`, err);
+      this.logger.warn(
+        `Failed to delete legacy config file at ${path}: ${describeErrorForLog(err)}`,
+      );
     }
   }
 
@@ -267,10 +275,8 @@ export class UserConfigService {
       )) as { error?: unknown; response: Response };
 
       if (error != null) {
-        const body = await response.text().catch(() => '(unreadable)');
         this.logger.error(
-          `Failed to write user config — DIAL Core ${response.status}: ${body}`,
-          error,
+          `Failed to write user config — DIAL Core ${response.status}: ${describeUpstreamFailureForLog(error)}`,
         );
         return handleDialSdkError(
           error,
@@ -280,7 +286,9 @@ export class UserConfigService {
         );
       }
     } catch (err) {
-      this.logger.error('Failed to write user config', err);
+      this.logger.error(
+        `Failed to write user config: ${describeErrorForLog(err)}`,
+      );
       throw err;
     }
   }
