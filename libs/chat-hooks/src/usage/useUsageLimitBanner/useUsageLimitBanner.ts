@@ -4,6 +4,7 @@ import {
   type UsageLimitBannerViewProps,
 } from '@epam/ai-dial-conversation-input';
 import { useCallback, useMemo } from 'react';
+import { findPickedPackage } from '../../budgets/package-pick';
 import { selectPackageBannerRows } from '../../budgets/select-package-banner-rows';
 import {
   omitAccountCostStats,
@@ -167,7 +168,7 @@ export const useUsageLimitBanner = ({
     budgetMandatory &&
     packageBudgets != null &&
     packageBudgets.length > 0 &&
-    !packageBudgets.some((entry) => entry.budget === selectedBudget);
+    !findPickedPackage(packageBudgets, selectedBudget);
 
   /*
    * Applied here rather than to the fetched value, so a mode change takes

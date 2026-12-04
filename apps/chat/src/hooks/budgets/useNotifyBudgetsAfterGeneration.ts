@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useRefreshUsageAfterGeneration } from '@epam/ai-dial-chat-hooks';
 import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
 
 /**
@@ -8,10 +8,11 @@ import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
  */
 export const useNotifyBudgetsAfterGeneration = (isStreaming: boolean): void => {
   const { notifyGenerationCompleted } = useUserBudgetsContext();
-  const wasStreamingRef = useRef(isStreaming);
 
-  useEffect(() => {
-    if (wasStreamingRef.current && !isStreaming) notifyGenerationCompleted();
-    wasStreamingRef.current = isStreaming;
-  }, [isStreaming, notifyGenerationCompleted]);
+  // The context coalesces overlapping reads itself, so nothing waits on a load here.
+  useRefreshUsageAfterGeneration({
+    isGenerationInProgress: isStreaming,
+    isLoading: false,
+    refresh: notifyGenerationCompleted,
+  });
 };

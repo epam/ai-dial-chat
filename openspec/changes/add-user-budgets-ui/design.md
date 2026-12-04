@@ -73,8 +73,9 @@ Save does a PUT of the default. The app sends that value as `X-DIAL-BUDGET` on e
   subscription, and the streaming flag lives in the page components. So the context exposes `notifyGenerationCompleted()`,
   and a small hook, `apps/chat/src/hooks/budgets/useNotifyBudgetsAfterGeneration.ts`, calls it when a streaming
   flag goes from on to off. The hook is used by `pages/Conversation/Conversation.tsx` (its `isStreaming`) and
-  `pages/ApplicationEditor/setup/AppPreviewChat.tsx`. The context coalesces requests that overlap into one
-  reload. Banners do not trigger it.
+  `pages/ApplicationEditor/setup/AppPreviewChat.tsx`. `useUserBudgets` coalesces reports that overlap into one
+  reload, and a report that arrives while a read is in flight adds one more read after it; the context only passes
+  `notifyGenerationCompleted` on. Banners do not trigger it.
 
 **The getter for transports.** Transports run outside React, so the context also writes the current pick to
 `apps/chat/src/server-api/budget-header.ts`, which exposes `getSelectedBudget()` and `setSelectedBudget()`. This

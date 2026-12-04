@@ -1,3 +1,4 @@
+import { reconcilePackageDraft } from '@epam/ai-dial-chat-hooks';
 import { SendOnEnter } from '@epam/ai-dial-conversation-input';
 import {
   SettingsDialog,
@@ -78,16 +79,17 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
   }, [reload]);
 
   useEffect(() => {
-    const previous = previousSelectedBudgetRef.current;
+    const previousPick = previousSelectedBudgetRef.current;
     previousSelectedBudgetRef.current = selectedBudget;
-    const isListed = (id: string | null) =>
-      id != null && budgets.some((budget) => budget.budget === id);
 
-    setPackageDraft((draft) => {
-      const next = draft === previous ? selectedBudget : draft;
-      if (next == null || isListed(next)) return next;
-      return isListed(selectedBudget) ? selectedBudget : null;
-    });
+    setPackageDraft((draft) =>
+      reconcilePackageDraft({
+        draft,
+        previousPick,
+        pick: selectedBudget,
+        budgets,
+      }),
+    );
   }, [budgets, selectedBudget]);
 
   useEffect(() => {

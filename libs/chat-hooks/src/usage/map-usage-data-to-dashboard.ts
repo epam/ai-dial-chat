@@ -9,6 +9,10 @@ import type {
   UsageLimitCardData,
 } from '@epam/ai-dial-usage-dashboard';
 import { UsageLimitStatus } from '@epam/ai-dial-usage-dashboard';
+import {
+  RUNNING_LOW_THRESHOLD_PERCENT,
+  UNLIMITED_TOTAL_THRESHOLD,
+} from '../shared/usage-stat';
 import type { ResetTimeDisplay } from './usage-reset-time';
 
 /** A translate function compatible with i18next's `TFunction`. */
@@ -42,12 +46,6 @@ export const USAGE_DATA_I18N_KEYS = {
   /** Aria label for a progress bar with a finite limit. Receives `{ used: string, total: string, percent: number }`. */
   progressAriaLabel: 'usage.progressAriaLabel',
 } as const;
-
-/** Upstream sentinel (`Long.MAX_VALUE` exceeds this): a `total` at or above it means "unlimited". */
-const UNLIMITED_TOTAL_THRESHOLD = 2 ** 53;
-
-/** Percentage at/above which a card is `RunningLow` — below this it's `Default` ("within limits"). */
-const RUNNING_LOW_THRESHOLD_PERCENT = 75;
 
 const isUsableStats = (
   stats: LimitStatsDto | undefined,

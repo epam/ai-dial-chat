@@ -1,5 +1,6 @@
 export * from '../budgets/get-package-title';
 export * from '../budgets/map-user-budget-to-package-card';
+export * from '../budgets/package-pick';
 export * from '../budgets/project-month-spend';
 export * from '../budgets/select-package-banner-rows';
 export * from '../budgets/useUserBudgets';

@@ -36,6 +36,11 @@ export interface UseUserBudgetsResult {
    * @param budget - the `budget` id to pick, or `null` to clear the pick
    */
   saveDefaultBudget: (budget: string | null) => Promise<void>;
+  /**
+   * Reports that a model response finished, so the spend is read again. Reports that overlap share one
+   * read; one that arrives while a read is in flight adds a single read after it, so its spend is not missed.
+   */
+  notifyGenerationCompleted: () => void;
 }
 
 /**
@@ -72,6 +77,38 @@ export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
 
   const reload = useCallback(() => setReloadToken((token) => token + 1), []);
 
+  const isGenerationReloadScheduledRef = useRef(false);
+  const isGenerationReloadInFlightRef = useRef(false);
+  const isTrailingReloadPendingRef = useRef(false);
+
+  useEffect(() => {
+    if (isLoading) {
+      if (isGenerationReloadScheduledRef.current) {
+        isGenerationReloadInFlightRef.current = true;
+      }
+      return;
+    }
+    isGenerationReloadScheduledRef.current = false;
+    isGenerationReloadInFlightRef.current = false;
+    if (isTrailingReloadPendingRef.current) {
+      isTrailingReloadPendingRef.current = false;
+      isGenerationReloadScheduledRef.current = true;
+      reload();
+    }
+  }, [isLoading, reload]);
+
+  const notifyGenerationCompleted = useCallback(() => {
+    if (isGenerationReloadScheduledRef.current) {
+      // A report before the scheduled read starts is covered by that read.
+      if (isGenerationReloadInFlightRef.current) {
+        isTrailingReloadPendingRef.current = true;
+      }
+      return;
+    }
+    isGenerationReloadScheduledRef.current = true;
+    reload();
+  }, [reload]);
+
   const saveDefaultBudget = useCallback(
     async (budget: string | null): Promise<void> => {
       const stored = await apiRef.current.putUserDefaultBudget(budget);
@@ -94,7 +131,8 @@ export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
       isLoading,
       reload,
       saveDefaultBudget,
+      notifyGenerationCompleted,
     }),
-    [data, isLoading, reload, saveDefaultBudget],
+    [data, isLoading, reload, saveDefaultBudget, notifyGenerationCompleted],
   );
 };

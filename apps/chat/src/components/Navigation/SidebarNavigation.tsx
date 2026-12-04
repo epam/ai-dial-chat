@@ -1,5 +1,5 @@
 import { useCelebration } from '@epam/ai-dial-celebrations';
-import { getPackageTitle } from '@epam/ai-dial-chat-hooks';
+import { findPickedPackage, getPackageTitle } from '@epam/ai-dial-chat-hooks';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { useIsMobile, useUnsavedChanges } from '@epam/ai-dial-chat-shared';
 import {
@@ -96,9 +96,7 @@ const SidebarNavigation: FC<Props> = ({
   const allItems = useNavigationItems();
   const profile = useNavigationUserProfile();
   const { budgets, selectedBudget } = useUserBudgetsContext();
-  const pickedPackage = budgets.find(
-    (entry) => entry.budget === selectedBudget,
-  );
+  const pickedPackage = findPickedPackage(budgets, selectedBudget);
   const packageCaption = pickedPackage
     ? getPackageTitle(pickedPackage)
     : undefined;

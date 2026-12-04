@@ -6,11 +6,9 @@ import {
   createContext,
   FC,
   ReactNode,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
-  useRef,
 } from 'react';
 import { setSelectedBudget } from '../server-api/budget-header';
 import {
@@ -19,7 +17,7 @@ import {
 } from '../server-api/user-budgets.api';
 
 /** The user's DIAL Core budgets (packages) and pick, as shared by the whole app. */
-export interface UserBudgetsContextValue extends Pick<
+export type UserBudgetsContextValue = Pick<
   UseUserBudgetsResult,
   | 'budgets'
   | 'selectedBudget'
@@ -27,13 +25,8 @@ export interface UserBudgetsContextValue extends Pick<
   | 'autoBudgetSelection'
   | 'reload'
   | 'saveDefaultBudget'
-> {
-  /**
-   * Reports that a model response finished. Reloads the budgets, and overlapping
-   * notifications cause one reload: later ones are ignored until it settles.
-   */
-  notifyGenerationCompleted: () => void;
-}
+  | 'notifyGenerationCompleted'
+>;
 
 const UserBudgetsContext = createContext<UserBudgetsContextValue | undefined>(
   undefined,
@@ -53,49 +46,16 @@ export const UserBudgetsProvider: FC<Props> = ({ children }) => {
     selectedBudget,
     budgetMandatory,
     autoBudgetSelection,
-    isLoading,
     reload,
     saveDefaultBudget,
+    notifyGenerationCompleted,
   } = useUserBudgets({ getUserBudgets, putUserDefaultBudget });
-  const isReloadScheduledRef = useRef(false);
-  const isReloadInFlightRef = useRef(false);
-  const isTrailingReloadPendingRef = useRef(false);
 
   useEffect(() => {
     setSelectedBudget(selectedBudget);
   }, [selectedBudget]);
 
   useEffect(() => () => setSelectedBudget(null), []);
-
-  useEffect(() => {
-    if (isLoading) {
-      if (isReloadScheduledRef.current) isReloadInFlightRef.current = true;
-      return;
-    }
-    isReloadScheduledRef.current = false;
-    isReloadInFlightRef.current = false;
-    /*
-     * A generation that finished while the read was in flight may not be in its
-     * figures, so one more read follows; any number of such signals share it.
-     */
-    if (isTrailingReloadPendingRef.current) {
-      isTrailingReloadPendingRef.current = false;
-      isReloadScheduledRef.current = true;
-      reload();
-    }
-  }, [isLoading, reload]);
-
-  const notifyGenerationCompleted = useCallback(() => {
-    if (isReloadScheduledRef.current) {
-      // A signal before the scheduled read starts is covered by that read.
-      if (isReloadInFlightRef.current) {
-        isTrailingReloadPendingRef.current = true;
-      }
-      return;
-    }
-    isReloadScheduledRef.current = true;
-    reload();
-  }, [reload]);
 
   const value = useMemo(
     (): UserBudgetsContextValue => ({

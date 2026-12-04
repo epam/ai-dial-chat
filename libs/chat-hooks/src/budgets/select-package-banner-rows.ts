@@ -3,6 +3,7 @@ import type {
   UserBudgetWindowStatsDto,
 } from '@epam/ai-dial-chat-api-client';
 import { UsagePeriod } from '../usage/usage-period';
+import { findPickedPackage } from './package-pick';
 
 /** One window of the picked package that the composer banner may report on. */
 export interface PackageBannerRow {
@@ -27,8 +28,7 @@ export const selectPackageBannerRows = (
   selectedBudget: string | null,
   deploymentId: string | undefined,
 ): PackageBannerRow[] => {
-  if (selectedBudget === null) return [];
-  const picked = budgets.find((entry) => entry.budget === selectedBudget);
+  const picked = findPickedPackage(budgets, selectedBudget);
   if (!picked) return [];
 
   const windows =

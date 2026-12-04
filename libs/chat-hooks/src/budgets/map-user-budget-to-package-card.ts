@@ -3,15 +3,15 @@ import type {
   UserBudgetWindowStatsDto,
 } from '@epam/ai-dial-chat-api-client';
 import { formatCost } from '@epam/ai-dial-chat-shared';
+import { PackageStatus } from '@epam/ai-dial-settings-panel';
+import {
+  RUNNING_LOW_THRESHOLD_PERCENT,
+  UNLIMITED_TOTAL_THRESHOLD,
+} from '../shared/usage-stat';
 import { getPackageTitle } from './get-package-title';
 import { parseResetsAt } from './parse-resets-at';
 
-/** Share of the limit from which a package card reads as running low. */
-const RUNNING_LOW_THRESHOLD_PERCENT = 75;
 const FULL_PERCENT = 100;
-
-/** DIAL Core's unlimited sentinel: a window `total` at or above it is "unlimited". */
-const UNLIMITED_TOTAL_THRESHOLD = 2 ** 53;
 
 /** What a package card shows for the month. */
 export enum PackageCardState {
@@ -21,13 +21,6 @@ export enum PackageCardState {
   Unlimited = 'unlimited',
   /** A per-model package nothing has been spent on yet: DIAL Core lists only models with spend. */
   NoSpend = 'no-spend',
-}
-
-/** Colour state of a limited card's bar and percent. */
-export enum PackageCardStatus {
-  WithinLimits = 'within-limits',
-  RunningLow = 'running-low',
-  LimitReached = 'limit-reached',
 }
 
 /** One model's month figures, for the per-model tooltip. */
@@ -67,7 +60,7 @@ export interface PackageCardData {
   /** `percent` clamped to 0–100, for the bar fill; set only when limited. */
   fillPercent: number | undefined;
   /** Bar and percent colour state; `WithinLimits` when the card has no bar. */
-  status: PackageCardStatus;
+  status: PackageStatus;
   /** The reset date, formatted; `undefined` when `resetsAt` is absent or unparseable. */
   resetDateLabel: string | undefined;
   /** The month window the card is built from, for the "On pace" projection; `undefined` when there is none. */
@@ -102,12 +95,12 @@ const pickWorstMonthWindow = (
   return worst;
 };
 
-const getStatus = (ratio: number): PackageCardStatus => {
-  if (ratio >= 1) return PackageCardStatus.LimitReached;
+const getStatus = (ratio: number): PackageStatus => {
+  if (ratio >= 1) return PackageStatus.LimitReached;
   if (ratio * FULL_PERCENT >= RUNNING_LOW_THRESHOLD_PERCENT) {
-    return PackageCardStatus.RunningLow;
+    return PackageStatus.RunningLow;
   }
-  return PackageCardStatus.WithinLimits;
+  return PackageStatus.WithinLimits;
 };
 
 /**
@@ -158,7 +151,7 @@ export const mapUserBudgetToPackageCard = (
       totalLabel: undefined,
       percent: undefined,
       fillPercent: undefined,
-      status: PackageCardStatus.WithinLimits,
+      status: PackageStatus.WithinLimits,
       resetDateLabel: undefined,
     };
   }
@@ -177,7 +170,7 @@ export const mapUserBudgetToPackageCard = (
       totalLabel: undefined,
       percent: undefined,
       fillPercent: undefined,
-      status: PackageCardStatus.WithinLimits,
+      status: PackageStatus.WithinLimits,
       resetDateLabel,
     };
   }

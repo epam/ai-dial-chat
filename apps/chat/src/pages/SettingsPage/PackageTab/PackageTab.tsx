@@ -1,16 +1,13 @@
 import {
   formatUsageResetDate,
   mapUserBudgetToPackageCard,
-  normalizeDeploymentId,
   PackageCardState,
-  PackageCardStatus,
   projectMonthSpend,
   type PackageCardData,
 } from '@epam/ai-dial-chat-hooks';
 import { formatCost, pickAvatarColor } from '@epam/ai-dial-chat-shared';
 import {
   PackageSelector,
-  PackageStatus,
   type PackageCardItem,
   type PackageSelectorLabels,
 } from '@epam/ai-dial-settings-panel';
@@ -20,10 +17,9 @@ import {
   SettingsI18nKeys,
   UsageI18nKeys,
 } from '../../../constants/translation-keys';
-import { useDeployments } from '../../../context/DeploymentsContext';
 import { useUserBudgetsContext } from '../../../context/UserBudgetsContext';
+import { useModelNameResolver } from '../../../hooks/catalog/useModelNameResolver';
 import { useLanguage } from '../../../hooks/language/useLanguage';
-import { resolveLocalizedText } from '../../../utils/locale';
 
 interface Props {
   /** The `budget` id of the drafted pick, or `null` when none is picked. */
@@ -31,12 +27,6 @@ interface Props {
   /** Called with the `budget` id of the card the user picks. */
   onChange: (budget: string) => void;
 }
-
-const STATUS_BY_CARD_STATUS: Record<PackageCardStatus, PackageStatus> = {
-  [PackageCardStatus.WithinLimits]: PackageStatus.WithinLimits,
-  [PackageCardStatus.RunningLow]: PackageStatus.RunningLow,
-  [PackageCardStatus.LimitReached]: PackageStatus.LimitReached,
-};
 
 /**
  * The Package tab: one selectable card per DIAL Core package the user holds. The pick is a draft owned by
@@ -48,18 +38,8 @@ const PackageTab: FC<Props> = ({ value, onChange }) => {
   };
   const { budgets } = useUserBudgetsContext();
   const { language: activeLocale } = useLanguage();
-  const { items: deploymentItems } = useDeployments();
 
-  const resolveModelName = useMemo(() => {
-    const names = new Map(
-      deploymentItems.map((item) => [
-        normalizeDeploymentId(item.id),
-        resolveLocalizedText(item.displayName, activeLocale) || item.id,
-      ]),
-    );
-    return (deploymentId: string) =>
-      names.get(normalizeDeploymentId(deploymentId)) ?? deploymentId;
-  }, [deploymentItems, activeLocale]);
+  const resolveModelName = useModelNameResolver();
 
   const items = useMemo((): PackageCardItem[] => {
     const now = new Date();
@@ -91,7 +71,7 @@ const PackageTab: FC<Props> = ({ value, onChange }) => {
               { date: card.resetDateLabel },
             );
       const sliceLines = card.slices.map((slice) => {
-        const model = resolveModelName(slice.id);
+        const model = resolveModelName(slice.id) ?? slice.id;
         if (slice.totalLabel === undefined) {
           return t(SettingsI18nKeys.PackagesSliceLineUnlimited, {
             model,
@@ -136,7 +116,7 @@ const PackageTab: FC<Props> = ({ value, onChange }) => {
             percent,
           }),
         },
-        status: STATUS_BY_CARD_STATUS[card.status],
+        status: card.status,
         onPaceLabel:
           projected === undefined
             ? undefined

@@ -138,6 +138,8 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
   ButtonVariant: { Primary: 'primary' },
   /* Read at import time by conversation-input's UsageLimitBannerView. */
   NotificationVariant: { Warning: 'warning', Error: 'error' },
+  /* Read at import time by the catalog lib the chat-hooks root barrel pulls in. */
+  SKELETON_BAR_WIDTHS: ['100%', '80%', '60%', '40%'],
 }));
 
 vi.mock(
