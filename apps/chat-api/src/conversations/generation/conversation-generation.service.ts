@@ -20,11 +20,10 @@ import {
   ConversationMessageRole,
 } from '../dto/conversation-message.dto';
 import { FOREGROUND_SHUTDOWN_FLUSH_MS } from './foreground-generation';
+import { GenerationExpiryScheduler } from './generation-expiry-scheduler';
 import type { GenerationPreparationStep } from './generation.types';
 import { GENERATION_PERSISTENCE_ERROR } from './persistence-error';
 
-const STALE_ENTRY_FLOOR_MS = 30 * 60 * 1000; // 30 minutes
-const STALE_GRACE_MS = 60 * 1000; // 1 minute
 /* Enough digest to correlate one principal's entries across log lines. */
 const OWNER_DIGEST_LENGTH = 12;
 
@@ -232,10 +231,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
   private readonly logger = new Logger(ConversationGenerationService.name);
   private readonly registry = new Map<string, GenerationEntry>();
   private readonly entriesByOperationId = new Map<number, GenerationEntry>();
-  private readonly maxGenerationDurationMs: number;
-  private readonly staleThresholdMs: number;
-  private readonly finalizeTimeoutMs: number;
-  private readonly shutdownFlushMs: number;
+  private readonly expiry: GenerationExpiryScheduler;
   private nextOperationId = 1;
 
   constructor(
@@ -244,22 +240,17 @@ export class ConversationGenerationService implements OnModuleDestroy {
     @Inject(GENERATION_SHUTDOWN_FLUSH_MS)
     shutdownFlushMs: number = FOREGROUND_SHUTDOWN_FLUSH_MS,
   ) {
-    this.shutdownFlushMs = shutdownFlushMs ?? FOREGROUND_SHUTDOWN_FLUSH_MS;
-    this.maxGenerationDurationMs =
+    const maxGenerationDurationMs =
       configService.get('MAX_GENERATION_DURATION_MS', { infer: true }) ??
       DEFAULT_MAX_GENERATION_DURATION_MS;
-    /*
-     * Derived so the sweep can never pre-empt the max-duration timer
-     * (`generation-registry`, D8): `MAX_GENERATION_DURATION_MS` has no
-     * configured upper bound, so a deployment above 30 minutes must still see
-     * its own timer fire first.
-     */
-    this.staleThresholdMs =
-      Math.max(STALE_ENTRY_FLOOR_MS, this.maxGenerationDurationMs) +
-      STALE_GRACE_MS;
-    this.finalizeTimeoutMs =
+    const finalizeTimeoutMs =
       configService.get('GENERATION_FINALIZE_TIMEOUT_MS', { infer: true }) ??
       DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS;
+    this.expiry = new GenerationExpiryScheduler({
+      maxGenerationDurationMs,
+      finalizeTimeoutMs,
+      shutdownFlushMs: shutdownFlushMs ?? FOREGROUND_SHUTDOWN_FLUSH_MS,
+    });
   }
 
   private buildKey(ownerKey: string, path: string): string {
@@ -281,8 +272,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
   ): void {
     if (entry.resourcesReleased) return;
     entry.resourcesReleased = true;
-    clearTimeout(entry.maxDurationTimer);
-    if (entry.finalizeTimer) clearTimeout(entry.finalizeTimer);
+    this.expiry.clearTimers(entry);
     /*
      * Isolate subscribers so one throwing callback cannot prevent the others
      * from being notified or prevent the rest of this cleanup from running;
@@ -357,14 +347,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
       pending.push(entry.settled);
     }
     if (pending.length > 0) {
-      let timer: NodeJS.Timeout | undefined;
-      await Promise.race([
-        Promise.all(pending),
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, this.shutdownFlushMs);
-        }),
-      ]);
-      clearTimeout(timer);
+      await this.expiry.awaitFlush(pending);
     }
     for (const entry of [...this.registry.values()]) {
       this.settle(entry, { type: 'stopped' });
@@ -379,7 +362,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * be a pointless second abort (`generation-registry`, D3).
    */
   private requestCancellationForExpired(): void {
-    const cutoff = Date.now() - this.staleThresholdMs;
+    const cutoff = this.expiry.staleCutoff();
     for (const entry of this.registry.values()) {
       if (
         entry.lifecycleState === GenerationLifecycleState.Active &&
@@ -401,10 +384,10 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * (`generation-registry`, D7).
    */
   private requestFinalizationBound(entry: GenerationEntry): void {
-    entry.finalizeTimer = setTimeout(() => {
+    entry.finalizeTimer = this.expiry.armFinalizationBound(() => {
       if (entry.resourcesReleased) return;
       this.retainUnsettled(entry);
-    }, this.finalizeTimeoutMs);
+    });
   }
 
   /**
@@ -477,25 +460,31 @@ export class ConversationGenerationService implements OnModuleDestroy {
       metrics: trackGeneration(GenerationGaugeState.Active),
       logLabel: `path=${path} owner=${digestOwnerKey(ownerKey)}`,
     };
-    entry.maxDurationTimer = setTimeout(() => {
-      const current = this.entriesByOperationId.get(operationId);
-      if (
-        current &&
-        current.lifecycleState === GenerationLifecycleState.Active
-      ) {
-        this.logger.warn(
-          `Aborting generation past MAX_GENERATION_DURATION_MS: ${current.logLabel}`,
-        );
-        current.cancelReason = GenerationCancelReason.MaxDuration;
-        current.lifecycleState = GenerationLifecycleState.CancelRequested;
-        current.metrics.setState(toGaugeState(current.lifecycleState));
-        current.abortController.abort();
-      }
-    }, this.maxGenerationDurationMs);
+    entry.maxDurationTimer = this.expiry.armMaxDuration(() =>
+      this.expireAtMaxDuration(operationId),
+    );
 
     this.registry.set(key, entry);
     this.entriesByOperationId.set(operationId, entry);
     return { abortController, operationId };
+  }
+
+  /**
+   * The max-duration timer's callback. Resolves its target by `operationId`,
+   * so a timer armed for one generation can never abort a later one on the
+   * same key, and acts only on an entry that is still `Active`.
+   */
+  private expireAtMaxDuration(operationId: number): void {
+    const current = this.entriesByOperationId.get(operationId);
+    if (current && current.lifecycleState === GenerationLifecycleState.Active) {
+      this.logger.warn(
+        `Aborting generation past MAX_GENERATION_DURATION_MS: ${current.logLabel}`,
+      );
+      current.cancelReason = GenerationCancelReason.MaxDuration;
+      current.lifecycleState = GenerationLifecycleState.CancelRequested;
+      current.metrics.setState(toGaugeState(current.lifecycleState));
+      current.abortController.abort();
+    }
   }
 
   private resolveByLease(lease: GenerationLease): GenerationEntry | undefined {

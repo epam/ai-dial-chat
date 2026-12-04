@@ -41,12 +41,12 @@ No slice edits an existing assertion or test name, or a characterization test af
 
 ## 2. Slice 2 — `GenerationExpiryScheduler`
 
-- [ ] 2.1 Create `apps/chat-api/src/conversations/generation/generation-expiry-scheduler.ts` (design D2, D3, D4):
+- [x] 2.1 Create `apps/chat-api/src/conversations/generation/generation-expiry-scheduler.ts` (design D2, D3, D4):
   - **Exports:** `STALE_ENTRY_FLOOR_MS` and `STALE_GRACE_MS`, moved from the service with their comments; `interface GenerationExpiryTiming { maxGenerationDurationMs; finalizeTimeoutMs; shutdownFlushMs }`; `const deriveStaleThresholdMs = (maxGenerationDurationMs: number): number`, which keeps the D8 comment from the constructor.
   - **`class GenerationExpiryScheduler`:** readonly `maxGenerationDurationMs`, `finalizeTimeoutMs`, `shutdownFlushMs` and `staleThresholdMs`.
   - **Methods:** `armMaxDuration(onElapsed: () => void): NodeJS.Timeout`; `armFinalizationBound(onElapsed: () => void): NodeJS.Timeout`; `clearTimers(timers: { maxDurationTimer: NodeJS.Timeout; finalizeTimer?: NodeJS.Timeout }): void`, which clears max-duration first, then finalize if set; `staleCutoff(): number`, which returns `Date.now() - this.staleThresholdMs`; and `awaitFlush(pending: Promise<void>[]): Promise<void>`, which moves the `Promise.race` and `clearTimeout` block verbatim.
   - **Rules:** call the globals `setTimeout` and `clearTimeout` directly in each method. No `unref`, no logger, no `@Injectable`. Give every exported member an explicit return type.
-- [ ] 2.2 In `apps/chat-api/src/conversations/generation/conversation-generation.service.ts`:
+- [x] 2.2 In `apps/chat-api/src/conversations/generation/conversation-generation.service.ts`:
   - Keep the constructor signature and the two `configService.get` calls in their order. Build `private readonly expiry = new GenerationExpiryScheduler({...})` from the resolved values, and drop the four private timing fields.
   - In `register`, replace the inline `setTimeout` with `this.expiry.armMaxDuration(() => this.expireAtMaxDuration(operationId))`, in the same position: after the entry literal, before insertion. Move the callback body verbatim, including the warning, into a private `expireAtMaxDuration(operationId: number): void`. It keeps its inline cancellation steps until slice 3.
   - In `requestFinalizationBound`, use `this.expiry.armFinalizationBound(...)` with the unchanged arrow.
@@ -54,7 +54,7 @@ No slice edits an existing assertion or test name, or a characterization test af
   - In `requestCancellationForExpired`, use `const cutoff = this.expiry.staleCutoff()`.
   - In `onModuleDestroy`, keep `if (pending.length > 0)` and call `await this.expiry.awaitFlush(pending)` inside it.
   - Keep every exported name.
-- [ ] 2.3 Create `apps/chat-api/src/conversations/generation/generation-expiry-scheduler.spec.ts` with these cases:
+- [x] 2.3 Create `apps/chat-api/src/conversations/generation/generation-expiry-scheduler.spec.ts` with these cases:
   - `deriveStaleThresholdMs` for a maximum below, equal to and above the 30-minute floor;
   - `armMaxDuration` and `armFinalizationBound` fire at their configured milliseconds and not one earlier;
   - `clearTimers` clears both handles and tolerates a missing finalize handle;
@@ -62,11 +62,11 @@ No slice edits an existing assertion or test name, or a characterization test af
   - `awaitFlush` resolves when every pending promise settles and leaves `vi.getTimerCount()` at 0; it resolves at the bound when one never settles;
   - it honours fake timers installed after the scheduler was constructed under real timers (I19);
   - under real timers, armed timers report `hasRef()` as `true`, so nothing is unref'd; clear them at the end of the test.
-- [ ] 2.4 Verification:
+- [x] 2.4 Verification:
   - Run the guard set plus `generation-expiry-scheduler.spec.ts`. `compare-names.cjs` of the guard set against `b15-s1.json` must report `SAME`, all passing.
   - Typecheck (5/4). Once only, add `const probe: number = 'x';` to the new scheduler file, confirm both configs report exactly one extra TS2322 there, then remove it.
   - Lint and prettier the touched files. Scope check.
-- [ ] 2.5 Commit `chore(chat-api): move generation expiry timing and timers into GenerationExpiryScheduler` with pathspecs for the service, the scheduler and its spec.
+- [x] 2.5 Commit `chore(chat-api): move generation expiry timing and timers into GenerationExpiryScheduler` with pathspecs for the service, the scheduler and its spec.
 
 ## 3. Slice 3 — `GenerationLeaseStore` and one cancellation path
 
