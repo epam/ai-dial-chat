@@ -1,6 +1,14 @@
 import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type Mock,
+  vi,
+} from 'vitest';
 import type { EnvironmentVariables } from '../../../config/environment.config';
 import {
   AUTH_RESULT_ATTRIBUTE,
@@ -72,7 +80,7 @@ describe('AuthLogoutService', () => {
   let session: { decrypt: ReturnType<typeof vi.fn> };
   let service: AuthLogoutService;
   let addSpy: ReturnType<typeof vi.spyOn>;
-  let clearSessionCookie: ReturnType<typeof vi.fn>;
+  let clearSessionCookie: Mock<() => void>;
 
   const redirectUrlOf = (response: AuthLogoutResponse): string | undefined =>
     response.outcome === AuthLogoutOutcome.Redirect
