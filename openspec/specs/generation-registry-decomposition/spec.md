@@ -69,7 +69,7 @@ The store SHALL NOT read or write an entry's lifecycle state, cancellation reaso
 
 The scheduler SHALL call the global `setTimeout` and `clearTimeout` at the moment of each operation and SHALL NOT capture them at construction, so fake timers installed after the service is constructed still govern every timer. It SHALL NOT introduce any other timer, interval or sweep, SHALL NOT call `unref()` or `ref()` on any timer, SHALL NOT log, and SHALL NOT change an entry's state.
 
-These counts SHALL hold: exactly one timer per admitted entry from `register`, one more for the entry's first `beginFinalizing` call (a repeated call arms none), and one shutdown flush timer only when at least one foreground entry is pending.
+These counts SHALL hold: exactly one timer per admitted entry from `register`, one more for the entry's first `beginFinalizing` call while its resources are not yet released (a repeated call, or one after the release, arms none), and one shutdown flush timer only when at least one foreground entry is pending.
 
 #### Scenario: Timer counts are unchanged
 

@@ -606,10 +606,14 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * Arms the finalization bound so a never-settling save still releases
    * subscribers and resources. The bound runs from the first call: a repeated
    * call dispatches no second write, so it neither re-arms nor extends it.
+   * Once the entry's resources are released — by shutdown, the finalization
+   * bound or an abandoned preparation — there is nothing left to bound, so the
+   * call changes nothing: no timer that no release would clear, and no move
+   * from `Settling` back to `Finalizing`.
    */
   beginFinalizing(lease: GenerationLease): void {
     const entry = this.leases.findByLease(lease);
-    if (!entry || entry.finalizeTimer) return;
+    if (!entry || entry.resourcesReleased || entry.finalizeTimer) return;
     entry.lifecycleState = GenerationLifecycleState.Finalizing;
     entry.metrics.setState(toGaugeState(entry.lifecycleState));
     this.requestFinalizationBound(entry);
