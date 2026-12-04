@@ -1666,6 +1666,24 @@ describe('SkillEditor page — creation permissions', { timeout: 15000 }, () => 
     );
   });
 
+  it('creates nothing from an open Save panel once the permission is lost and shows the denied text', async () => {
+    render(<SkillEditor />);
+    await fillRequiredFields(user, 'Helper', 'Helps');
+    await user.click(getCreateButton());
+    const panel = await findSavePanel();
+
+    act(() => denySkills());
+    await user.click(
+      within(panel).getByRole('button', { name: 'Finish save' }),
+    );
+
+    expect(
+      await within(panel).findByText('catalog.creation.denied'),
+    ).toBeTruthy();
+    expect(createSkill).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
   it('loads and saves an existing own skill through the Save panel when creation is denied', async () => {
     denySkills();
     /* A bare path resolves to the user's own bucket, so the save goes through the panel. */

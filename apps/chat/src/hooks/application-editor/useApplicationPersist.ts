@@ -11,10 +11,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
-import {
-  AppsEditorI18nKeys,
-  CatalogI18nKeys,
-} from '../../constants/translation-keys';
+import { AppsEditorI18nKeys } from '../../constants/translation-keys';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useNotification } from '../../context/NotificationContext';
 import type {
@@ -24,10 +21,11 @@ import type {
   ApplicationSetupHandle,
   ApplicationSetupValues,
 } from '../../models/application-editor';
-import { CatalogCreationDecision } from '../../types/catalog-creation';
+import type { CatalogCreationDecision } from '../../types/catalog-creation';
 import { EntityOperation } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
 import { getResourceNameConflictKey } from '../../utils/resource-name-conflict';
+import { useCatalogCreationBlockedMessage } from '../catalog/useCatalogCreationBlockedMessage';
 import type { useBuilderLeaveGuard } from '../unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../useOperationNotification';
 import type { ApplicationNameConflict } from './useApplicationNameConflict';
@@ -99,6 +97,8 @@ export const useApplicationPersist = ({
   allowNextNavigation,
 }: Params): ApplicationPersist => {
   const { t } = useTranslation();
+  const getCreationBlockedMessage =
+    useCatalogCreationBlockedMessage(creationDecision);
   const navigate = useNavigate();
   const [, setSearchParams] = useSearchParams();
   const { refetchDeployments } = useDeployments();
@@ -138,18 +138,11 @@ export const useApplicationPersist = ({
   /* The form may have opened under a permission the current config no
    * longer grants; nothing is created then. */
   const isCreationBlocked = useCallback(() => {
-    if (isEditMode || creationDecision === CatalogCreationDecision.Allowed) {
-      return false;
-    }
-    showErrorNotification({
-      message: t(
-        creationDecision === CatalogCreationDecision.Denied
-          ? CatalogI18nKeys.CreationDenied
-          : CatalogI18nKeys.CreationUnavailable,
-      ),
-    });
+    const message = isEditMode ? undefined : getCreationBlockedMessage();
+    if (message == null) return false;
+    showErrorNotification({ message });
     return true;
-  }, [creationDecision, isEditMode, showErrorNotification, t]);
+  }, [getCreationBlockedMessage, isEditMode, showErrorNotification]);
 
   const persist = useCallback(async () => {
     if (isCreationBlocked()) return;
@@ -159,7 +152,13 @@ export const useApplicationPersist = ({
         const result = await definition.create(metadata.values, setup, context);
         if (isMetadataFirst) {
           const newAppId = result?.id;
-          if (!newAppId) throw new Error('Created application has no id');
+          if (!newAppId) {
+            /* Nothing to switch to: stay in create mode with the generic create failure. */
+            showErrorNotification({
+              message: t(definition.messageKeys.createFailed),
+            });
+            return;
+          }
           notifyOperationSuccess(notifiableEntity, EntityOperation.Created, {
             name: metadata.values.name,
             type: notificationType,

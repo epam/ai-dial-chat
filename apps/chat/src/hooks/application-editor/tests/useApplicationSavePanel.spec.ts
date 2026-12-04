@@ -11,12 +11,16 @@ import {
   createEmbeddedApplicationSaveAdapter,
   createHostApplicationSaveAdapter,
   isResourceCreateAdapter,
+  ResourceSaveError,
   type ResourceSaveAdapter,
 } from '@epam/ai-dial-chat-hooks';
 import { act, renderHook } from '@testing-library/react';
 import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { CustomAppI18nKeys } from '../../../constants/translation-keys';
+import {
+  CatalogI18nKeys,
+  CustomAppI18nKeys,
+} from '../../../constants/translation-keys';
 import type {
   ApplicationEditorContext,
   ApplicationEditorFormDefinition,
@@ -25,6 +29,7 @@ import type {
 import { applicationsApi } from '../../../server-api/api-client';
 import { publishApiClient } from '../../../server-api/publish.api';
 import { ApplicationCreateStrategy } from '../../../types/application-editor';
+import { CatalogCreationDecision } from '../../../types/catalog-creation';
 import { NotifiableEntity } from '../../../types/entity-notification';
 import { ROUTES } from '../../../types/routes';
 import { defineApplicationEditor } from '../../../utils/application-editor';
@@ -130,6 +135,7 @@ interface Options {
   isMetadataFirst?: boolean;
   wasCreatedThisSession?: boolean;
   deployment?: DeploymentItemDto;
+  creationDecision?: CatalogCreationDecision;
 }
 
 const renderSavePanel = ({
@@ -138,25 +144,32 @@ const renderSavePanel = ({
   isMetadataFirst = false,
   wasCreatedThisSession = false,
   deployment,
+  creationDecision: initialCreationDecision = CatalogCreationDecision.Allowed,
 }: Options = {}) => {
   const setupRef = {
     current: { save: mockSetupSave } as ApplicationSetupHandle,
   };
-  return renderHook(() =>
-    useApplicationSavePanel({
-      definition,
-      appId,
-      isEditMode: Boolean(appId),
-      isMetadataFirst,
-      wasCreatedThisSession,
-      deployment,
-      context: CONTEXT,
-      metadata: { values: VALUES },
-      setup: SETUP,
-      setupRef,
-      avatarPicker: AVATAR_PICKER,
-      allowNextNavigation: mockAllowNextNavigation,
-    }),
+  return renderHook(
+    /* A bare `rerender()` keeps the initial decision. */
+    ({
+      creationDecision = initialCreationDecision,
+    }: { creationDecision?: CatalogCreationDecision } = {}) =>
+      useApplicationSavePanel({
+        definition,
+        appId,
+        isEditMode: Boolean(appId),
+        isMetadataFirst,
+        wasCreatedThisSession,
+        deployment,
+        context: CONTEXT,
+        creationDecision,
+        metadata: { values: VALUES },
+        setup: SETUP,
+        setupRef,
+        avatarPicker: AVATAR_PICKER,
+        allowNextNavigation: mockAllowNextNavigation,
+      }),
+    { initialProps: { creationDecision: initialCreationDecision } },
   );
 };
 
@@ -219,6 +232,36 @@ describe('useApplicationSavePanel', () => {
     expect(mockCreate).toHaveBeenCalledWith(VALUES, SETUP, CONTEXT, {
       folderPath: ['Design'],
     });
+  });
+
+  it('rejects with the translated create-failed text when the create returns no id', async () => {
+    mockCreate.mockResolvedValue({});
+    const { result } = renderSavePanel();
+    act(() => result.current.openSavePanel());
+
+    const adapter = result.current.saveAdapter;
+    if (!adapter || !isResourceCreateAdapter(adapter)) {
+      throw new Error('expected a create adapter');
+    }
+    const created = adapter.createIn([]);
+    await expect(created).rejects.toBeInstanceOf(ResourceSaveError);
+    await expect(created).rejects.toThrow(CustomAppI18nKeys.ErrorCreateFailed);
+  });
+
+  it('creates nothing and rejects with the denied text when the permission is lost while the panel is open', async () => {
+    const { result, rerender } = renderSavePanel();
+    act(() => result.current.openSavePanel());
+
+    rerender({ creationDecision: CatalogCreationDecision.Denied });
+
+    const adapter = result.current.saveAdapter;
+    if (!adapter || !isResourceCreateAdapter(adapter)) {
+      throw new Error('expected a create adapter');
+    }
+    const created = adapter.createIn(['Design']);
+    await expect(created).rejects.toBeInstanceOf(ResourceSaveError);
+    await expect(created).rejects.toThrow(CatalogI18nKeys.CreationDenied);
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   it('opens the host adapter for an edited application of a kind with update', async () => {

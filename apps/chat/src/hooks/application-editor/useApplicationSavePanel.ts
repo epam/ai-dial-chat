@@ -12,7 +12,9 @@ import {
   createOrgUnitWriter,
   isOwnDialFileId,
   parseResourceFolderPath,
+  ResourceSaveError,
   type ResourceSaveAdapter,
+  withResourceCreateGuard,
 } from '@epam/ai-dial-chat-hooks';
 import { type RefObject, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +30,9 @@ import type {
 } from '../../models/application-editor';
 import { applicationsApi } from '../../server-api/api-client';
 import { publishApiClient } from '../../server-api/publish.api';
+import type { CatalogCreationDecision } from '../../types/catalog-creation';
 import { ROUTES } from '../../types/routes';
+import { useCatalogCreationBlockedMessage } from '../catalog/useCatalogCreationBlockedMessage';
 import type { useBuilderLeaveGuard } from '../unsaved-changes/useBuilderLeaveGuard';
 
 interface Params {
@@ -43,6 +47,8 @@ interface Params {
   /** The edited deployment; an own one saves through the panel. */
   deployment: DeploymentItemDto | undefined;
   context: ApplicationEditorContext;
+  /** The current creation decision, re-checked when the panel creates. */
+  creationDecision: CatalogCreationDecision;
   /** The editor's Metadata form. */
   metadata: Pick<UseMetadataFormResult, 'values'>;
   setup: ApplicationSetupValues;
@@ -96,6 +102,7 @@ export const useApplicationSavePanel = ({
   wasCreatedThisSession,
   deployment,
   context,
+  creationDecision,
   metadata,
   setup,
   setupRef,
@@ -103,6 +110,8 @@ export const useApplicationSavePanel = ({
   allowNextNavigation,
 }: Params): ApplicationSavePanel => {
   const { t } = useTranslation();
+  const getCreationBlockedMessage =
+    useCatalogCreationBlockedMessage(creationDecision);
   const navigate = useNavigate();
   const { refetchDeployments } = useDeployments();
   const { user } = useUser();
@@ -137,18 +146,28 @@ export const useApplicationSavePanel = ({
     const values = metadata.values;
     const { update } = definition;
     if (!isEditMode) {
-      setSaveAdapter({
-        publishEntityType: 'application',
-        isVersioned: false,
-        createIn: async (folderPath) => {
-          const created = await definition.create(values, setup, context, {
-            folderPath,
-          });
-          if (!created?.id) throw new Error('Created application has no id');
-          return { id: created.id };
-        },
-        ...createOrgUnitWriter(publishApiClient, 'application'),
-      });
+      /* Permission may be lost while the panel is open; its Save re-checks it. */
+      setSaveAdapter(
+        withResourceCreateGuard(
+          {
+            publishEntityType: 'application',
+            isVersioned: false,
+            createIn: async (folderPath) => {
+              const created = await definition.create(values, setup, context, {
+                folderPath,
+              });
+              if (!created?.id) {
+                throw new ResourceSaveError(
+                  t(definition.messageKeys.createFailed),
+                );
+              }
+              return { id: created.id };
+            },
+            ...createOrgUnitWriter(publishApiClient, 'application'),
+          },
+          getCreationBlockedMessage,
+        ),
+      );
       setIsSavePanelOpen(true);
       return;
     }
@@ -184,6 +203,7 @@ export const useApplicationSavePanel = ({
     appId,
     context,
     definition,
+    getCreationBlockedMessage,
     isEditMode,
     metadata.values,
     setup,
