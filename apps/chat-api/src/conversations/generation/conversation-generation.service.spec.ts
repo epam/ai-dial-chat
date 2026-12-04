@@ -133,6 +133,107 @@ describe('ConversationGenerationService', () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
+    it.each([
+      [
+        'abortByGeneration',
+        (generations: ConversationGenerationService) => {
+          expect(generations.abortByGeneration(PATH, GENERATION_ID)).toBe(true);
+        },
+      ],
+      [
+        'requestUserStop',
+        (
+          generations: ConversationGenerationService,
+          lease: GenerationLease,
+        ) => {
+          generations.requestUserStop(lease);
+        },
+      ],
+      [
+        'cancel with LockLost',
+        (
+          generations: ConversationGenerationService,
+          lease: GenerationLease,
+        ) => {
+          generations.cancel(lease, GenerationCancelReason.LockLost);
+        },
+      ],
+      [
+        'the stale sweep',
+        (generations: ConversationGenerationService) => {
+          vi.setSystemTime(Date.now() + 31 * 60 * 1000 + 1);
+          generations.register(OTHER_OWNER_KEY, 'another-path', 'gen-2');
+        },
+      ],
+    ])(
+      'keeps the shutdown reason when %s runs during the flush window',
+      async (_label, trigger) => {
+        vi.useFakeTimers();
+        const warn = vi
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        try {
+          const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
+          const destroyed = service.onModuleDestroy();
+          await vi.advanceTimersByTimeAsync(0);
+
+          trigger(service, lease);
+
+          expect(service.getCancellation(lease)).toEqual({
+            requested: true,
+            reason: GenerationCancelReason.Shutdown,
+          });
+          expect(warn).not.toHaveBeenCalled();
+          service.error(lease);
+          await vi.advanceTimersByTimeAsync(FOREGROUND_SHUTDOWN_FLUSH_MS);
+          await destroyed;
+        } finally {
+          warn.mockRestore();
+        }
+      },
+    );
+
+    it('reports a foreground entry as cancel_requested on the gauge during the flush window', async () => {
+      vi.useFakeTimers();
+      const reader = new TestMetricReader();
+      const meterProvider = new MeterProvider({ readers: [reader] });
+      const stopMetrics = initializeRuntimeMetrics(
+        meterProvider.getMeter('test'),
+      );
+      const readState = async (state: string) => {
+        const { resourceMetrics } = await reader.collect();
+        return resourceMetrics.scopeMetrics
+          .flatMap((scope) => scope.metrics)
+          .find(
+            (metric) =>
+              metric.descriptor.name === 'dial.chat.generations.active',
+          )
+          ?.dataPoints.find((point) => point.attributes.state === state)?.value;
+      };
+      const tracked = new ConversationGenerationService(makeConfigService());
+      try {
+        const lease = tracked.register(OWNER_KEY, PATH, GENERATION_ID);
+        const destroyed = tracked.onModuleDestroy();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(await readState('active')).toBe(0);
+        expect(await readState('cancel_requested')).toBe(1);
+
+        /* An acknowledged Stop in the window changes no gauge state. */
+        expect(tracked.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(true);
+        expect(await readState('active')).toBe(0);
+        expect(await readState('cancel_requested')).toBe(1);
+
+        tracked.error(lease);
+        await destroyed;
+        expect(await readState('cancel_requested')).toBe(0);
+      } finally {
+        await destroyNow(tracked);
+        stopMetrics();
+        await meterProvider.shutdown();
+      }
+    });
+
     it('detaches a background entry at once without waiting', async () => {
       vi.useFakeTimers();
       const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
@@ -946,6 +1047,43 @@ describe('ConversationGenerationService', () => {
       timed.error(lease);
       expect(vi.getTimerCount()).toBe(0);
     });
+
+    it('stays settling and arms no bound when the worker begins finalizing afterwards', async () => {
+      vi.useFakeTimers();
+      const reader = new TestMetricReader();
+      const meterProvider = new MeterProvider({ readers: [reader] });
+      const stopMetrics = initializeRuntimeMetrics(
+        meterProvider.getMeter('test'),
+      );
+      const readState = async (state: string) => {
+        const { resourceMetrics } = await reader.collect();
+        return resourceMetrics.scopeMetrics
+          .flatMap((scope) => scope.metrics)
+          .find(
+            (metric) =>
+              metric.descriptor.name === 'dial.chat.generations.active',
+          )
+          ?.dataPoints.find((point) => point.attributes.state === state)?.value;
+      };
+      const timed = new ConversationGenerationService(makeConfigService());
+      try {
+        const lease = timed.register(OWNER_KEY, PATH, GENERATION_ID);
+        timed.abandonPreparation(
+          lease,
+          GenerationPreparationStep.StartStateSave,
+        );
+
+        timed.beginFinalizing(lease);
+
+        expect(vi.getTimerCount()).toBe(0);
+        expect(await readState('settling')).toBe(1);
+        expect(await readState('finalizing')).toBe(0);
+      } finally {
+        await destroyNow(timed);
+        stopMetrics();
+        await meterProvider.shutdown();
+      }
+    });
   });
 
   describe('a throwing terminal listener does not block other listeners or cleanup', () => {
@@ -1079,6 +1217,20 @@ describe('ConversationGenerationService', () => {
       expect(lease.abortController.signal.aborted).toBe(false);
       timed.complete(lease);
       expect(timed.getStatus(OWNER_KEY, PATH)).toBeUndefined();
+      await destroyNow(timed);
+    });
+
+    it('leaves no finalization timer pending after settlement when beginFinalizing ran twice', async () => {
+      const timed = new ConversationGenerationService(
+        makeConfigService({ GENERATION_FINALIZE_TIMEOUT_MS: 5000 }),
+      );
+      const lease = timed.register(OWNER_KEY, PATH, GENERATION_ID);
+
+      timed.beginFinalizing(lease);
+      timed.beginFinalizing(lease);
+      timed.complete(lease);
+
+      expect(vi.getTimerCount()).toBe(0);
       await destroyNow(timed);
     });
   });
@@ -1637,11 +1789,11 @@ describe('registry timing and bookkeeping characterization', () => {
   });
 
   /*
-   * Pins design Open Question OQ1 as current behaviour, not endorsed: a second
-   * `beginFinalizing` arms another bound without clearing the first, and the
-   * first one still retains the entry before the second bound is due.
+   * Design Open Question OQ1, resolved: a repeated `beginFinalizing` is
+   * ignored, so the one bound still runs from the first call — the dispatch
+   * of the only terminal write — and is neither doubled nor extended.
    */
-  it('arms a second finalization bound on a repeated beginFinalizing and retains the entry when the first elapses', () => {
+  it('ignores a repeated beginFinalizing, keeping one finalization bound measured from the first call', () => {
     const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
     const onTerminal = vi.fn();
     service.attach(OWNER_KEY, PATH)?.emitter.on('terminal', onTerminal);
@@ -1649,10 +1801,13 @@ describe('registry timing and bookkeeping characterization', () => {
     service.beginFinalizing(lease);
     vi.advanceTimersByTime(1000);
     service.beginFinalizing(lease);
-    /* The max-duration timer plus two pending finalization bounds. */
-    expect(vi.getTimerCount()).toBe(3);
+    /* The max-duration timer plus the first call's finalization bound. */
+    expect(vi.getTimerCount()).toBe(2);
 
-    vi.advanceTimersByTime(DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS - 1000);
+    vi.advanceTimersByTime(DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS - 1001);
+    expect(onTerminal).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
 
     expect(onTerminal).toHaveBeenCalledExactlyOnceWith({ type: 'error' });
     expect(service.attach(OWNER_KEY, PATH)).toBeUndefined();
@@ -1665,11 +1820,11 @@ describe('registry timing and bookkeeping characterization', () => {
   });
 
   /*
-   * Pins design Open Question OQ2 as current behaviour, not endorsed: a
-   * finalization bound armed after shutdown released the entry's resources is
-   * never cleared, and it does nothing when it fires.
+   * Design Open Question OQ2, resolved: once shutdown released the entry's
+   * resources, a worker's `beginFinalizing` during the flush arms no bound, so
+   * no timer outlives shutdown, and changes no gauge state.
    */
-  it('leaves a finalization bound armed during the shutdown flush pending after shutdown, inert when it fires', async () => {
+  it('arms no finalization bound during the shutdown flush, leaving no timer pending after shutdown', async () => {
     const reader = new TestMetricReader();
     const meterProvider = new MeterProvider({ readers: [reader] });
     const stopMetrics = initializeRuntimeMetrics(
@@ -1684,18 +1839,20 @@ describe('registry timing and bookkeeping characterization', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(onTerminal).toHaveBeenCalledExactlyOnceWith({ type: 'stopped' });
 
-      service.beginFinalizing(lease);
-      service.complete(lease);
-      await destroyed;
-
+      /* Only the shutdown flush timer is pending. */
       expect(vi.getTimerCount()).toBe(1);
       const gaugeBefore = await collectGaugePoints(reader);
 
-      vi.advanceTimersByTime(DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS + 1);
+      service.beginFinalizing(lease);
 
-      expect(onTerminal).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(1);
       expect(await collectGaugePoints(reader)).toEqual(gaugeBefore);
+
+      service.complete(lease);
+      await destroyed;
+
       expect(vi.getTimerCount()).toBe(0);
+      expect(onTerminal).toHaveBeenCalledOnce();
     } finally {
       stopMetrics();
       await meterProvider.shutdown();
@@ -1703,11 +1860,12 @@ describe('registry timing and bookkeeping characterization', () => {
   });
 
   /*
-   * Pins design Open Question OQ3 as current behaviour, not endorsed: shutdown
-   * records its reason without leaving `Active`, so a Stop inside the flush
-   * window still passes its guard and overwrites the reason.
+   * Design Open Question OQ3, resolved: shutdown moves an `Active` entry to
+   * `CancelRequested`, and a Stop inside the flush window is acknowledged
+   * (`true`, so the endpoint still answers 204) without overwriting the
+   * shutdown reason, so the persisted non-user abort stays.
    */
-  it('lets a user Stop during the shutdown flush window overwrite the shutdown reason', async () => {
+  it('acknowledges a user Stop during the shutdown flush window and keeps the shutdown reason', async () => {
     const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
 
     const destroyed = service.onModuleDestroy();
@@ -1720,12 +1878,47 @@ describe('registry timing and bookkeeping characterization', () => {
     expect(service.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(true);
     expect(service.getCancellation(lease)).toEqual({
       requested: true,
-      reason: GenerationCancelReason.UserStop,
+      reason: GenerationCancelReason.Shutdown,
     });
-    expect(service.getStatus(OWNER_KEY, PATH)).toBe(GenerationStatus.Stopped);
+    expect(service.getStatus(OWNER_KEY, PATH)).toBe(GenerationStatus.Active);
+    expect(service.abort(OWNER_KEY, PATH, 'another-generation')).toBe(false);
 
     service.error(lease);
     await destroyed;
+  });
+
+  it('still rejects a Stop during the shutdown flush window for an entry already cancelling for another reason', async () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    try {
+      service = new ConversationGenerationService(
+        makeConfigService({ MAX_GENERATION_DURATION_MS: 1000 }),
+      );
+      const expired = service.register(OWNER_KEY, PATH, GENERATION_ID);
+      vi.advanceTimersByTime(1000);
+      const lockLost = service.register(OTHER_OWNER_KEY, PATH, 'gen-2');
+      service.cancel(lockLost, GenerationCancelReason.LockLost);
+
+      const destroyed = service.onModuleDestroy();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(service.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(false);
+      expect(service.abortByGeneration(PATH, GENERATION_ID)).toBe(false);
+      expect(service.abort(OTHER_OWNER_KEY, PATH, 'gen-2')).toBe(false);
+      expect(service.getCancellation(expired)?.reason).toBe(
+        GenerationCancelReason.MaxDuration,
+      );
+      expect(service.getCancellation(lockLost)?.reason).toBe(
+        GenerationCancelReason.LockLost,
+      );
+
+      service.error(expired);
+      service.error(lockLost);
+      await destroyed;
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('keeps an already-recorded user-stop or max-duration reason through shutdown', async () => {

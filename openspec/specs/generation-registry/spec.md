@@ -37,7 +37,7 @@ The registry is not persisted; a pod restart clears it, and the registry is not 
 
 ### Requirement: Stop validates the generation id
 
-`abort(ownerKey, path, generationId)` SHALL only abort when the stored entry is `active` and its `generationId` matches the supplied id; otherwise it returns `false`.
+`abort(ownerKey, path, generationId)` SHALL only abort when the stored entry is `active` and its `generationId` matches the supplied id. It SHALL also return `true`, changing nothing, for a matching entry that shutdown itself cancelled (see "Process shutdown has its own contract…"); otherwise it returns `false`.
 
 #### Scenario: Abort with a stale generation id is a no-op
 
@@ -112,7 +112,7 @@ For a generation on the background path defined by `background-responses-generat
 
 The timer SHALL resolve its target entry by the entry's internal operation identity, so a timer armed for one generation can never abort a later generation that occupies the same key — including one that reuses the same client-supplied `generationId`.
 
-No path other than settlement SHALL clear this timer. In particular, stale handling SHALL NOT clear it, because the stale threshold is derived to be strictly greater than the configured maximum duration.
+Only the release of the entry's resources SHALL clear this timer. That release runs on settlement, and also while the key is retained: when the finalization bound elapses, when preparation is abandoned, and when shutdown releases a foreground entry's subscribers before its flush. In each of those retained cases the entry has already left `Active` (it is `Finalizing`, `Settling` or `CancelRequested`), so the timer, which acts only on an `Active` entry, could no longer do anything. No cancellation entry point SHALL clear it. In particular, stale handling SHALL NOT clear it, because the stale threshold is derived to be strictly greater than the configured maximum duration.
 
 This bound is independent of the client's HTTP connection: it fires whether or not the originating browser connection is still open, and it is not affected by disconnect (which, per `backend-owned-generation-persistence`, has no effect on the generation). It is the traffic-independent bound on a running generation; stale handling is a backstop for entries this timer cannot cover, and is not a backstop for a process crash, which loses the timer and the registry together.
 
@@ -278,6 +278,8 @@ Upstream termination SHALL be bounded: every cancellation entry point SHALL abor
 
 Subscriber and resource release SHALL be bounded: if a generation's terminal write has not settled within a configured finalization bound measured from the moment that write was dispatched, the entry SHALL deliver its terminal event to every subscriber, remove all listeners, clear its timer, and release its runtime generation tracking — so no attach subscriber or SSE response is held open by an unsettled write.
 
+`beginFinalizing(lease)` records that dispatch and arms the bound once per entry. A repeated call on the same lease SHALL be ignored: it SHALL NOT arm a second timer, SHALL NOT restart or extend the bound, and SHALL NOT leave a timer pending after settlement, because a worker makes one terminal write and the bound runs from its dispatch. A call on an entry whose subscriber resources were already released — by shutdown, the finalization bound or an abandoned preparation — SHALL change nothing: it SHALL NOT arm the bound, because no later release would clear that timer, and SHALL NOT change the lifecycle state or the gauge, so a `Settling` entry never moves back to `Finalizing`.
+
 That bound SHALL also cover subscribers that would arrive after it: once an entry's subscriber resources have been released — by the finalization bound or by any other path that releases them while the key is retained — `attach(ownerKey, path)` SHALL return no attachment for that entry, exactly as for an absent entry, so no listener can be added to an emitter that will never deliver another terminal event and no later settlement is relied on to release one. The check SHALL key on the entry's resources-released guard, not on a particular lifecycle state, and SHALL be evaluated in the same synchronous step that would otherwise hand out the attachment. An entry whose resources have not yet been released — including one in `Finalizing` — SHALL keep returning its attachment unchanged.
 
 Safe ownership handoff SHALL NOT be bounded. An entry whose terminal write has not settled SHALL be **retained** in the registry in a distinct retained state, continuing to own its `ownerKey + path` key and continuing to reject `register` with 409, because releasing the key would readmit the stale-overwrite this capability exists to prevent. Ownership SHALL NOT be cleared merely in order to report fewer active generations, and SHALL NOT be cleared in order to refuse an attach: refusing a late attachment SHALL NOT remove, replace, or settle the retained entry, and SHALL NOT change `hasLocalForegroundGeneration`, `abort`, or any lease-scoped worker method.
@@ -324,6 +326,18 @@ Recovery SHALL be: the write settling — resolving or rejecting — releases th
 - **GIVEN** an entry is releasing its subscriber resources — on settlement, the finalization bound, or shutdown — and is notifying its `terminal` listeners
 - **WHEN** a listener calls `attach` for the same principal and path from inside that notification
 - **THEN** `attach` returns no attachment, while the key is still owned at that moment (`hasLocalForegroundGeneration` is true for a non-background entry)
+
+#### Scenario: A repeated beginFinalizing keeps the first bound
+
+- **GIVEN** a generation's lease called `beginFinalizing`
+- **WHEN** `beginFinalizing` is called again on the same lease before the bound elapses
+- **THEN** exactly one finalization timer stays pending, the entry is retained when the bound measured from the first call elapses, and settling the lease leaves no finalization timer pending
+
+#### Scenario: A retained entry does not return to finalizing
+
+- **GIVEN** a generation's preparation was abandoned, so its entry is `Settling` with its subscribers released
+- **WHEN** its worker then calls `beginFinalizing`
+- **THEN** no timer is armed and the entry stays `Settling` on the gauge
 
 #### Scenario: An attach during finalization, before the bound, still receives the terminal event
 
@@ -433,8 +447,8 @@ This requirement adds no lifecycle state, no telemetry instrument and no cross-p
 
 `onModuleDestroy` SHALL remain a distinct path from stale cancellation, and SHALL NOT be reused as the implementation of eviction. For every entry it SHALL, at once:
 
-- set the cancellation reason to shutdown unless one is already recorded;
-- abort the entry's `AbortController`;
+- for an `Active` entry, request cancellation with the shutdown reason exactly as every other cancellation entry point does — reason, `CancelRequested`, gauge state, then abort — so the entry leaves the cancellable state;
+- for any other entry, set the cancellation reason to shutdown unless one is already recorded, keep its lifecycle state, and abort the entry's `AbortController`;
 - notify every attach subscriber with a `stopped` terminal event, using the same isolated raw-listener delivery.
 
 **Background entries.** For an entry on the background path defined by `background-responses-generation`, shutdown SHALL detach instead of finishing it:
@@ -449,6 +463,8 @@ This requirement adds no lifecycle state, no telemetry instrument and no cross-p
 - `onModuleDestroy` SHALL wait for those entries to settle for at most `FOREGROUND_SHUTDOWN_FLUSH_MS` (10 s) in total.
 - When the bound elapses, it SHALL release every entry still present — its timer, listeners, registry key and runtime tracking — exactly as before this change.
 - The bound is a code constant, kept below the usual 30 s termination grace period of a container platform.
+
+**The shutdown reason is final.** During the flush window a user Stop (`abort`, `abortByGeneration`, `requestUserStop`), a lost lock (`cancel` with lock-lost), the stale sweep and the max-duration timer SHALL NOT overwrite the shutdown reason, because each cancels only an `Active` entry. A Stop for an entry that shutdown itself moved to `CancelRequested` SHALL still be acknowledged: `abort` and `abortByGeneration` return `true`, so the Stop endpoint answers `204` as before, while the entry's state, reason and gauge state stay unchanged. An entry already cancelling for any other reason keeps returning `false`. The worker persists the shutdown interruption as a non-user abort (`streamErrorMessage: ''`, no `wasStoppedByUser`) rather than a user stop; when its marker is gone, the terminal write does not apply, exactly as it would after lock-lost.
 
 **No persistence claim.** Shutdown SHALL NOT be documented or reported as establishing an outcome for a write that has not settled within the bound. Neither process shutdown nor a process crash can establish whether such a write committed. A marker whose write did not settle stops holding the conversation at its `expiresAt`.
 
@@ -469,6 +485,24 @@ This requirement adds no lifecycle state, no telemetry instrument and no cross-p
 - **WHEN** the module is destroyed while a foreground terminal write never settles
 - **THEN** after `FOREGROUND_SHUTDOWN_FLUSH_MS` the entry is released directly, and the capability does not assert whether the write committed
 
+#### Scenario: A Stop during the flush window does not replace the shutdown reason
+
+- **GIVEN** the module is being destroyed and a foreground entry that was `Active` is waiting for its worker within the flush bound
+- **WHEN** the principal stops it, its marker is found gone, or a stale sweep runs
+- **THEN** a Stop through `abort` or `abortByGeneration` returns `true` and the Stop endpoint answers `204`, the cancellation reason stays shutdown, the entry keeps counting as `cancel_requested` on the gauge, and the worker persists a non-user abort
+
+#### Scenario: A Stop during the flush window is still refused for an entry cancelled for another reason
+
+- **GIVEN** the module is being destroyed and a foreground entry was already cancelled for max-duration, stale expiry, a user stop or a lost lock before shutdown
+- **WHEN** the principal stops it during the flush window
+- **THEN** `abort` returns `false` and the entry keeps its original reason
+
+#### Scenario: A terminal write dispatched during the flush arms no bound
+
+- **GIVEN** the module is being destroyed and a foreground entry's subscribers were already released
+- **WHEN** its worker calls `beginFinalizing` before its terminal write and then settles
+- **THEN** no finalization timer is armed, the gauge state is unchanged by that call, and no timer is pending once `onModuleDestroy` resolves
+
 #### Scenario: Shutdown detaches a background generation
 
 - **GIVEN** a background generation is running on the instance
@@ -482,7 +516,7 @@ This requirement adds no lifecycle state, no telemetry instrument and no cross-p
 It SHALL be called only after a Stop was stored on that generation's marker with the stopping caller's own token (`foreground-generation-lock` "A Stop from any writer is stored on the marker"). The stored write is the authorization: DIAL Core accepted it from a caller who may write the conversation. The operation returns `false` and changes nothing when:
 
 - no entry for that `path` carries that `generationId`;
-- the entry is not `Active`;
+- the entry is not `Active`, unless shutdown itself cancelled it, in which case it returns `true` and changes nothing, as `abort` does;
 - the entry runs on the background path.
 
 The lookup needs no owner key. It SHALL NOT change `register`, `abort` or `attach`, which stay keyed by principal and path. Attach to another principal's generation stays refused.

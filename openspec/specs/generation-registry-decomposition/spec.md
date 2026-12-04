@@ -69,7 +69,7 @@ The store SHALL NOT read or write an entry's lifecycle state, cancellation reaso
 
 The scheduler SHALL call the global `setTimeout` and `clearTimeout` at the moment of each operation and SHALL NOT capture them at construction, so fake timers installed after the service is constructed still govern every timer. It SHALL NOT introduce any other timer, interval or sweep, SHALL NOT call `unref()` or `ref()` on any timer, SHALL NOT log, and SHALL NOT change an entry's state.
 
-These counts SHALL stay as they are today: exactly one timer per admitted entry from `register`, one more per `beginFinalizing` call, and one shutdown flush timer only when at least one foreground entry is pending.
+These counts SHALL hold: exactly one timer per admitted entry from `register`, one more for the entry's first `beginFinalizing` call while its resources are not yet released (a repeated call, or one after the release, arms none), and one shutdown flush timer only when at least one foreground entry is pending.
 
 #### Scenario: Timer counts are unchanged
 
@@ -96,11 +96,11 @@ These counts SHALL stay as they are today: exactly one timer per admitted entry 
 The orders that SHALL be preserved:
 
 - **`register`:** stale sweep, conflict check, identity minting, entry construction with its tracker, arming of the max-duration timer, and finally insertion.
-- **Cancellation:** reason, `CancelRequested`, gauge state, abort. Every cancellation entry point (`abort`, `abortByGeneration`, `cancel`, `requestUserStop`, the stale sweep and the max-duration callback) SHALL use one private `requestCancellation` that applies these steps in this order. The stale and max-duration warnings SHALL be logged before it runs.
+- **Cancellation:** reason, `CancelRequested`, gauge state, abort. Every cancellation entry point (`abort`, `abortByGeneration`, `cancel`, `requestUserStop`, the stale sweep, the max-duration callback, and shutdown for an `Active` entry) SHALL use one private `requestCancellation` that applies these steps in this order. The stale and max-duration warnings SHALL be logged before it runs.
 - **Resource release:** the guard, the timers, terminal delivery to each raw listener, then `removeAllListeners`.
 - **Key release:** removal from the store, `Released`, `metrics.finish()`, then resolving `settled`.
 - **Settlement:** resource release before key release.
-- **Shutdown:** for each entry in insertion order, `cancelReason ??= Shutdown` then abort. A background entry then settles at once; a foreground entry has its resources released and its `settled` promise collected. The flush wait runs only when that collection is non-empty. Last, every remaining entry settles.
+- **Shutdown:** for each entry in insertion order, an `Active` entry goes through `requestCancellation` with the shutdown reason; any other entry gets `cancelReason ??= Shutdown` then abort, keeping its state. A background entry then settles at once; a foreground entry has its resources released and its `settled` promise collected. The flush wait runs only when that collection is non-empty. Last, every remaining entry settles.
 
 The stale-expiry, max-duration and abandoned-preparation warnings and the subscriber-notification error SHALL keep their exact text and SHALL be emitted by the service's own `Logger`, whose context is `ConversationGenerationService`.
 

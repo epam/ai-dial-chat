@@ -264,11 +264,21 @@ export class ConversationGenerationService implements OnModuleDestroy {
      * closes the HTTP server, so that write can still reach DIAL Core. After
      * the flush bound every remaining entry is settled directly, with no claim
      * about a write still in flight.
+     *
+     * An `Active` entry is cancelled like any other, so it leaves the
+     * cancellable state: a Stop, lost lock or stale sweep during the flush
+     * window cannot overwrite the shutdown reason and change what the worker
+     * persists. An entry already cancelling or finalizing keeps its state and
+     * any reason it already has.
      */
     const pending: Promise<void>[] = [];
     for (const entry of this.leases.snapshot()) {
-      entry.cancelReason ??= GenerationCancelReason.Shutdown;
-      entry.abortController.abort();
+      if (entry.lifecycleState === GenerationLifecycleState.Active) {
+        this.requestCancellation(entry, GenerationCancelReason.Shutdown);
+      } else {
+        entry.cancelReason ??= GenerationCancelReason.Shutdown;
+        entry.abortController.abort();
+      }
       if (entry.isBackground) {
         this.settle(entry, { type: 'stopped' });
         continue;
@@ -514,17 +524,29 @@ export class ConversationGenerationService implements OnModuleDestroy {
     );
   }
 
-  /** Public, client-addressed Stop. Unchanged signature and behaviour. */
+  /*
+   * Shutdown moved this entry out of `Active` itself. A Stop that lands in the
+   * flush window is acknowledged — the generation is already ending — without
+   * changing its state, reason or gauge, so the shutdown abort is what persists.
+   */
+  private isCancelledByShutdown(entry: GenerationEntry): boolean {
+    return (
+      entry.lifecycleState === GenerationLifecycleState.CancelRequested &&
+      entry.cancelReason === GenerationCancelReason.Shutdown
+    );
+  }
+
+  /**
+   * Public, client-addressed Stop. Returns `true` for an active entry, which it
+   * cancels as a user stop, and for an entry shutdown already cancelled, which it
+   * leaves unchanged; `false` otherwise.
+   */
   abort(ownerKey: string, path: string, generationId: string): boolean {
     const key = this.buildKey(ownerKey, path);
     const entry = this.leases.findByKey(key);
-    if (
-      !entry ||
-      entry.generationId !== generationId ||
-      entry.lifecycleState !== GenerationLifecycleState.Active
-    ) {
-      return false;
-    }
+    if (!entry || entry.generationId !== generationId) return false;
+    if (this.isCancelledByShutdown(entry)) return true;
+    if (entry.lifecycleState !== GenerationLifecycleState.Active) return false;
     this.requestCancellation(entry, GenerationCancelReason.UserStop);
     return true;
   }
@@ -534,18 +556,22 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * carrying `generationId`, whatever principal owns it, as a user stop. Called only
    * after a Stop was stored on that generation's marker with the stopping caller's own
    * token, which is the authorization (`generation-registry`). Leaves `register`,
-   * `abort` and `attach` principal-scoped.
+   * `abort` and `attach` principal-scoped. Like `abort`, it also returns `true`,
+   * changing nothing, for an entry shutdown already cancelled.
    * @param resourcePath - bucket-qualified conversation path, as passed to `register`
    * @param generationId - client-supplied generation id
    */
   abortByGeneration(resourcePath: string, generationId: string): boolean {
     for (const entry of this.leases.entries()) {
       if (
-        entry.resourcePath === resourcePath &&
-        entry.generationId === generationId &&
-        !entry.isBackground &&
-        entry.lifecycleState === GenerationLifecycleState.Active
+        entry.resourcePath !== resourcePath ||
+        entry.generationId !== generationId ||
+        entry.isBackground
       ) {
+        continue;
+      }
+      if (this.isCancelledByShutdown(entry)) return true;
+      if (entry.lifecycleState === GenerationLifecycleState.Active) {
         this.requestCancellation(entry, GenerationCancelReason.UserStop);
         return true;
       }
@@ -604,11 +630,16 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * awaits it (`generation-registry`, D5) — a cancellation arriving after
    * this point is recorded but never adds, replaces, or cancels the write.
    * Arms the finalization bound so a never-settling save still releases
-   * subscribers and resources.
+   * subscribers and resources. The bound runs from the first call: a repeated
+   * call dispatches no second write, so it neither re-arms nor extends it.
+   * Once the entry's resources are released — by shutdown, the finalization
+   * bound or an abandoned preparation — there is nothing left to bound, so the
+   * call changes nothing: no timer that no release would clear, and no move
+   * from `Settling` back to `Finalizing`.
    */
   beginFinalizing(lease: GenerationLease): void {
     const entry = this.leases.findByLease(lease);
-    if (!entry) return;
+    if (!entry || entry.resourcesReleased || entry.finalizeTimer) return;
     entry.lifecycleState = GenerationLifecycleState.Finalizing;
     entry.metrics.setState(toGaugeState(entry.lifecycleState));
     this.requestFinalizationBound(entry);

@@ -36,8 +36,10 @@ export interface GenerationEntry {
    */
   maxDurationTimer: NodeJS.Timeout;
   /**
-   * Armed when the entry enters `Finalizing`; bounds subscriber/resource
-   * release, never ownership. See `requestFinalizationBound`.
+   * Armed once, when the entry enters `Finalizing`; bounds subscriber/resource
+   * release, never ownership. Its presence marks that the bound was already
+   * armed, so a repeated `beginFinalizing` is ignored. See
+   * `requestFinalizationBound`.
    */
   finalizeTimer?: NodeJS.Timeout;
   /**
