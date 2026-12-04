@@ -461,6 +461,27 @@ describe('ToolsetsListingService', () => {
       );
     });
 
+    it('logs a thrown getSharedResources error as one string without the error object', async () => {
+      const { service } = makeService();
+      const warnSpy = vi.spyOn(service['logger'], 'warn');
+      vi.spyOn(service['dialClient'].client, 'getToolSets').mockResolvedValue(
+        okResponse(mockList),
+      );
+      const failure = new TypeError('fetch failed');
+      vi.spyOn(
+        service['dialClient'].client,
+        'getSharedResources',
+      ).mockRejectedValue(failure);
+
+      const result = await service.listToolsets('user1', 'token-abc', 'bucket');
+
+      expect(result.data[0].sharedWithMe).toBe(false);
+      expect(warnSpy).toHaveBeenCalledWith(
+        'Failed to resolve shared toolset resources: TypeError: fetch failed',
+      );
+      expect(warnSpy.mock.calls.flat()).not.toContain(failure);
+    });
+
     /*
      * One call, not two: `with: 'me'` derives canEdit/sharedWithMe list-wide,
      * and the mirror-image `with: 'others'` query that used to derive a

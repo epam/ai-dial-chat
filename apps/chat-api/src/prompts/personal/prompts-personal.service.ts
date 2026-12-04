@@ -2,6 +2,10 @@ import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+} from '../../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { DialClientService } from '../../dial/dial-client.service';
 import { FOLDER_SENTINEL } from '../constants/prompt.constants';
@@ -86,7 +90,9 @@ export class PromptsPersonalService {
 
       return { prompts, folders, sharedWithMe };
     } catch (err) {
-      this.logger.error('DIAL Core listPrompts failed', err);
+      this.logger.error(
+        `DIAL Core listPrompts failed: ${describeErrorForLog(err)}`,
+      );
       return handleDialSdkError(err, 'prompts.listPrompts', this.logger);
     }
   }
@@ -102,7 +108,9 @@ export class PromptsPersonalService {
       })) as SharedResourcesResult;
 
       if (error != null || data == null) {
-        this.logger.warn('getSharedResources (PROMPT) returned error', error);
+        this.logger.warn(
+          `getSharedResources (PROMPT) returned error: ${describeUpstreamFailureForLog(error)}`,
+        );
         return [];
       }
 
@@ -147,7 +155,7 @@ export class PromptsPersonalService {
 
       return results.filter((p): p is PromptResponseDto => p != null);
     } catch (err) {
-      this.logger.warn('getSharedPrompts failed', err);
+      this.logger.warn(`getSharedPrompts failed: ${describeErrorForLog(err)}`);
       return [];
     }
   }
@@ -337,7 +345,9 @@ export class PromptsPersonalService {
     )) as PromptWriteResult;
 
     if (error != null) {
-      this.logger.error('DIAL Core rejected deletePrompt', error);
+      this.logger.error(
+        `DIAL Core rejected deletePrompt: ${describeUpstreamFailureForLog(error)}`,
+      );
       handleDialSdkError(error, 'prompts.deletePrompt', this.logger, response);
     }
   }

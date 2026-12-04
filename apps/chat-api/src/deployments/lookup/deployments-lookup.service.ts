@@ -5,6 +5,7 @@ import {
   mapDialHttpStatus,
 } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import {
   computeItemOwnershipFlags,
   splitResourcesByPermission,
@@ -108,8 +109,7 @@ export class DeploymentsLookupService {
       }[];
     } catch (err) {
       this.logger.warn(
-        `Failed to resolve shared ${resourceType} resources`,
-        err,
+        `Failed to resolve shared ${resourceType} resources: ${describeErrorForLog(err)}`,
       );
       return [];
     }

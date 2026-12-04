@@ -17,6 +17,7 @@ import {
   listDialResourceFolders,
   transferDialResource,
 } from '../../common/utils/dial-resource-transfer';
+import { describeUpstreamErrorBodyForLog } from '../../common/utils/log-safe';
 import {
   MAX_CREATE_PATH_ATTEMPTS,
   buildNextFreeLeaf,
@@ -212,7 +213,7 @@ export class ToolsetsMutationService {
           throw new ConflictException('Toolset version already exists');
         }
         this.logger.warn(
-          `DIAL Core rejected create toolset: ${JSON.stringify(response.error)}`,
+          `DIAL Core rejected create toolset: ${describeUpstreamErrorBodyForLog(response.error)}`,
         );
         return mapDialHttpStatus(
           response.response.status,
@@ -275,7 +276,7 @@ export class ToolsetsMutationService {
       });
       if (response.error) {
         this.logger.warn(
-          `DIAL Core rejected update toolset "${toolsetName}": ${JSON.stringify(response.error)}`,
+          `DIAL Core rejected update toolset "${toolsetName}": ${describeUpstreamErrorBodyForLog(response.error)}`,
         );
         return mapDialHttpStatus(
           response.response.status,
