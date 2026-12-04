@@ -42,6 +42,7 @@ describe('useOrgUnitFolderGuards', () => {
       canSaveAt,
       canSaveDirectlyAt,
       canPublishDirectlyAt: vi.fn(() => false),
+      canApprovePublicationsAt: vi.fn(() => false),
       canPublishAt,
       hasAdminAccess: false,
     });

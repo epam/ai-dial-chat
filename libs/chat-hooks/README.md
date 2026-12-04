@@ -1182,7 +1182,7 @@ exception: it is `false` until `Ready`, so a direct write always needs a proven
 right. `canPublishDirectlyAt` is strict in the same way: it is `true` only when the
 path lies inside a listed unit, the user may write the namespace there and may
 approve publications (`read` and `write` on `publications`, or DIAL admin), which is
-what lets a publish panel write directly instead of filing a request. Each takes a decoded public-relative path and an `OrgUnitNamespace` from
+what lets a publish panel write directly instead of filing a request. `canApprovePublicationsAt(publicPath)` is that approval half on its own (`canApprovePublicationsAt` from `@epam/ai-dial-chat-shared`): DIAL admin, or the owning unit grants `read` and `write` on `publications`; it takes the path alone and is `false` until `Ready`. The other checks take a decoded public-relative path and an `OrgUnitNamespace` from
 `@epam/ai-dial-chat-shared`. `hasAdminAccess` is a boolean, `false` until `Ready`: whether the user is a
 DIAL admin, the global role. A unit's own `admin` role does not count, and DIAL Core lets only a DIAL admin
 copy an application that refers to a folder of files. Two answers take the path alone and describe the
@@ -1223,6 +1223,19 @@ translated sentence) only for a disabled folder; without it `getDisabledReason`
 is `undefined`. Both `isDestinationUsable` and `getDisabledReason` take an optional `SaveDestinationRoot` as a second argument: only `SaveDestinationRoot.Organization` (also the meaning of an omitted root, since the publish panels have one tree) is matched against units, and a Personal folder is always usable even when it is named like a unit. With the flag off, a status
 other than `Ready`, or no namespace, both guards are `undefined`, so the panel
 keeps its default behaviour. `canSaveDirectlyTo` takes the same optional root and is `false` for any root but Organization, so a Personal folder named like a unit never direct-writes. `useFolderGuards({ purpose, namespace, isActive, isEnabled, orgUnits, shouldRefreshOnOpen?, getReason? })` wraps it for a panel: it calls `orgUnits.ensureUnits()` while `isActive`, re-reads loaded rights on open when `shouldRefreshOnOpen`, and returns the guards; `orgUnits` is the `useOrgUnits` result (or one shared through a host context) and `isEnabled` the host's flag. `toPublishDisabledReason(getDisabledReason)` adapts a guard's `getDisabledReason(folderPath)` to a publish panel's `getDisabledReason(destination)`. `toSaveDestinationRoot(rootKey)` turns a destination's `rootKey` into a `SaveDestinationRoot`, or `undefined`. `getDependencyOrgUnitNamespaces(dependencies)` lists the namespaces a direct write needs to copy the given dependencies (a `file` needs none), and `getMissingDirectWriteNamespaces({ isEnabled, status, canSaveDirectlyAt }, folderPath, namespaces)` returns those of `namespaces` the user may not write in the folder's unit, or none while the rights are not known. `getPublishDirectAvailability(folderPath, namespace, dependencies, { canPublishDirectlyAt, canSaveDirectlyAt, hasAdminAccess })` takes the listed dependencies (`{ type, isFolder? }`, not only their types) and returns `{ isDirect, missingNamespaces, missingTypes, hasFolderReference }`: whether a publish writes directly, which dependency namespaces the user may not write there (plus `missingTypes`, the dependency kinds of those namespaces), and whether an application refers to a folder of files and the user is not a DIAL admin, which also makes `isDirect` false; the lists and the flag are empty or `false` when the entity itself may not be published directly, since a request is filed anyway. `hasBlockingFolderReference(namespace, dependencies, hasAdminAccess)` is that last rule on its own. `NO_DIRECT_AVAILABILITY` is the frozen outcome for "not direct, nothing named" (both helpers return it for an entity that may not be published directly, and a host can use it while the rule does not apply); its lists are `readonly`. `getCatalogPublishDirectAvailability(itemType, folderPath, dependencies, checks)` does the same for a catalog item type, taking the namespace from its publish entity type; a type that cannot be published is never direct. All are available from the root and `./utils`.
+
+`canUnpublishDirectly({ isAdmin, isOrgUnitsEnabled, orgUnits, folderPaths })` (root and `./utils`) says whether an unpublish from every listed plain public-relative folder is approved in the same call, so a host can word its confirmation as "removed" instead of "request submitted". It is `true` for `isAdmin` (the host's own administrator rule); otherwise only while `isOrgUnitsEnabled` is `true`, `orgUnits.status` is `OrgUnitsStatus.Ready` and every folder passes `orgUnits.hasAdminAccess` or `orgUnits.canApprovePublicationsAt(folder)`. An empty `folderPaths` is never direct for a non-administrator. `orgUnits` is the `useOrgUnits` result (or one shared through a host context). The server decides the real outcome; this only chooses the copy shown before the request.
+
+```tsx
+import { canUnpublishDirectly } from '@epam/ai-dial-chat-hooks';
+
+const isDirect = canUnpublishDirectly({
+  isAdmin,
+  isOrgUnitsEnabled,
+  orgUnits,
+  folderPaths: ['Organization/Delivery'],
+});
+```
 
 ```tsx
 import {

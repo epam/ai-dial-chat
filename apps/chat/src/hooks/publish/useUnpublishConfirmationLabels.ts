@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
   ButtonsI18nKeys,
+  PublishI18nKeys,
 } from '../../constants/translation-keys';
 
 /** A key of the app's `translation` namespace, so `t()` stays type-checked. */
@@ -24,6 +25,22 @@ interface UnpublishConfirmationKeys {
   requestingStatus: TranslationKey;
 }
 
+/** The message keys used instead of the request copy when the unpublish is approved in the same call. */
+interface UnpublishDirectKeys {
+  /** Single-folder message; interpolates `name` and `folder`. */
+  confirmMessage: TranslationKey;
+  /** Pick-a-folder message; interpolates `name`. */
+  selectFolderMessage: TranslationKey;
+}
+
+/** Keys of one unpublish surface plus the optional direct copy and which copy applies. */
+interface Options extends UnpublishConfirmationKeys {
+  /** Message keys for an unpublish approved in the same call; used only while `isDirect` is `true`. */
+  directKeys?: UnpublishDirectKeys;
+  /** Whether the caller may approve in every listed folder. Defaults to `false`. */
+  isDirect?: boolean;
+}
+
 /** Translated `UnpublishConfirmationDialog` labels: the surface's own copy plus the shared buttons and root folder name. */
 export const useUnpublishConfirmationLabels = ({
   title,
@@ -31,8 +48,17 @@ export const useUnpublishConfirmationLabels = ({
   selectFolderMessage,
   folderGroupAriaLabel,
   requestingStatus,
-}: UnpublishConfirmationKeys): UnpublishConfirmationDialogLabels => {
+  directKeys,
+  isDirect = false,
+}: Options): UnpublishConfirmationDialogLabels => {
   const { t } = useTranslation();
+  const isShowingDirect = isDirect && directKeys != null;
+  const activeConfirmMessage = isShowingDirect
+    ? directKeys.confirmMessage
+    : confirmMessage;
+  const activeSelectFolderMessage = isShowingDirect
+    ? directKeys.selectFolderMessage
+    : selectFolderMessage;
 
   return useMemo(
     () => ({
@@ -41,16 +67,20 @@ export const useUnpublishConfirmationLabels = ({
       cancelLabel: t(ButtonsI18nKeys.Cancel),
       rootFolderLabel: t(BasicI18nKeys.Organization),
       folderGroupAriaLabel: t(folderGroupAriaLabel),
-      loadingStatusLabel: t(requestingStatus),
+      loadingStatusLabel: t(
+        isShowingDirect ? PublishI18nKeys.UnpublishingStatus : requestingStatus,
+      ),
       confirmMessage: (name: string, folder: string) =>
-        t(confirmMessage, { name, folder }),
-      selectFolderMessage: (name: string) => t(selectFolderMessage, { name }),
+        t(activeConfirmMessage, { name, folder }),
+      selectFolderMessage: (name: string) =>
+        t(activeSelectFolderMessage, { name }),
     }),
     [
-      confirmMessage,
+      activeConfirmMessage,
+      activeSelectFolderMessage,
       folderGroupAriaLabel,
+      isShowingDirect,
       requestingStatus,
-      selectFolderMessage,
       t,
       title,
     ],

@@ -149,6 +149,7 @@ const mockOrgUnits = (status: OrgUnitsStatus, hasAdminAccess = false) =>
     canSaveAt: vi.fn(),
     canSaveDirectlyAt,
     canPublishDirectlyAt: vi.fn(() => false),
+    canApprovePublicationsAt: vi.fn(() => false),
     canPublishAt: vi.fn(),
     hasAdminAccess,
   });
