@@ -58,5 +58,5 @@ Slicing: contract-first on the backend (the `outcome` field and the approval ste
 
 ## 6. Integration
 
-- [ ] 6.1 Check the READMEs touched by the slices (`libs/chat-hooks/README.md`, `libs/catalog/README.md`, and `libs/publish-panel/README.md` if it describes unpublish as always pending), then run `npm run validate:specs`, `npm run validate:docs` and `openspec validate admin-direct-unpublish --strict`. Verification: all pass
+- [x] 6.1 Check the READMEs touched by the slices (`libs/chat-hooks/README.md`, `libs/catalog/README.md`, and `libs/publish-panel/README.md` if it describes unpublish as always pending), then run `npm run validate:specs`, `npm run validate:docs` and `openspec validate admin-direct-unpublish --strict`. Verification: all pass
 - [ ] 6.2 Close the change with one `npm run verify:full`. Verification: it passes
