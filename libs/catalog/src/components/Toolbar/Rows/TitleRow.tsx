@@ -210,6 +210,7 @@ export const TitleRow: FC<TitleRowProps> = ({
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
               inputRef={searchInputRef}
+              autoComplete="off"
             />
           </div>
           {isPhone ? (
