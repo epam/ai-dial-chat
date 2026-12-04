@@ -1,10 +1,4 @@
-import {
-  type Dispatch,
-  type SetStateAction,
-  useCallback,
-  useMemo,
-  useState,
-} from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type {
   SkillEditorFileActions,
   SkillEditorLabels,
@@ -33,8 +27,8 @@ export interface UseSkillFolderCreationResult {
   draftFolder: UseDraftFolderResult;
   /** Parent of the folder the mobile Create folder dialog is naming; `null` while it is closed. */
   createFolderParentPath: string | null;
-  /** Opens (with a parent path) or closes (with `null`) the mobile Create folder dialog. */
-  setCreateFolderParentPath: Dispatch<SetStateAction<string | null>>;
+  /** Closes the mobile Create folder dialog. */
+  closeCreateFolderDialog: () => void;
   /** Starts creating a folder inside `parentPath` in `pane`: an inline draft on desktop, a dialog on mobile. */
   handleCreateFolderClick: (parentPath: string, pane: SkillFilesPane) => void;
 }
@@ -88,11 +82,15 @@ export const useSkillFolderCreation = ({
     },
     [startDraft],
   );
+  const closeCreateFolderDialog = useCallback(
+    () => setCreateFolderParentPath(null),
+    [],
+  );
 
   return {
     draftFolder,
     createFolderParentPath,
-    setCreateFolderParentPath,
+    closeCreateFolderDialog,
     handleCreateFolderClick,
   };
 };

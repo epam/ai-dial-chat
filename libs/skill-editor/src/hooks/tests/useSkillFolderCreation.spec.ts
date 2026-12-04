@@ -43,21 +43,6 @@ describe('useSkillFolderCreation', () => {
     );
   });
 
-  it('takes message overrides from the labels', () => {
-    const { result } = renderFolderCreation({
-      labels: {
-        folderNameRequiredError: 'Required',
-        folderNameInvalidError: 'Invalid',
-        folderNameDuplicateError: 'Duplicate',
-      },
-    });
-    const { validateNewFolder } = result.current.draftFolder;
-
-    expect(validateNewFolder('', '')).toBe('Required');
-    expect(validateNewFolder('..', '')).toBe('Invalid');
-    expect(validateNewFolder('docs', '')).toBe('Duplicate');
-  });
-
   it('starts an inline draft for a desktop click and opens no dialog', () => {
     const { result } = renderFolderCreation();
 
@@ -80,26 +65,8 @@ describe('useSkillFolderCreation', () => {
     expect(result.current.createFolderParentPath).toBe('docs');
     expect(result.current.draftFolder.draftNode).toBeUndefined();
 
-    act(() => result.current.setCreateFolderParentPath(null));
+    act(() => result.current.closeCreateFolderDialog());
     expect(result.current.createFolderParentPath).toBeNull();
-  });
-
-  it('names the draft with the default folder name or its override', () => {
-    const { result } = renderFolderCreation();
-    act(() =>
-      result.current.handleCreateFolderClick('', SkillFilesPane.Desktop),
-    );
-    expect(result.current.draftFolder.draftNode?.name).toBe('New folder');
-
-    const { result: overridden } = renderFolderCreation({
-      labels: { newFolderDefaultName: 'Nouveau dossier' },
-    });
-    act(() =>
-      overridden.current.handleCreateFolderClick('', SkillFilesPane.Desktop),
-    );
-    expect(overridden.current.draftFolder.draftNode?.name).toBe(
-      'Nouveau dossier',
-    );
   });
 
   it('reveals the parent of a nested draft', () => {

@@ -104,13 +104,12 @@ export const SkillEditor: FC<SkillEditorProps> = ({
   dir,
   instructionsEditorTheme = EditorThemes.light,
 }) => {
-  const { values, updateValues, setHasReplacedFileContent } =
-    useSkillEditorValues({
-      initialValues,
-      files,
-      onValuesChange,
-      onDirtyChange,
-    });
+  const { values, updateValues, handleUploadCommitted } = useSkillEditorValues({
+    initialValues,
+    files,
+    onValuesChange,
+    onDirtyChange,
+  });
   const instructionsId = useId();
   const instructionsErrorId = useId();
   useControlErrorAssociation(
@@ -159,7 +158,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
 
   const {
     isUploadDialogOpen,
-    setIsUploadDialogOpen,
+    closeUploadDialog,
     uploadRequest,
     openUploadDialog,
     isSurfaceDragActive,
@@ -178,31 +177,33 @@ export const SkillEditor: FC<SkillEditorProps> = ({
 
   const t = labels ?? {};
   const {
-    colors,
-    typography,
     titleClassName,
-    helperTextClassName,
+    instructionsLabelClassName,
     removeIconClassName,
     menuIconCssVars,
     cssVars,
+    refinementStyles,
     dialogColors,
+    uploadColors,
+    uploadTypography,
+    dropOverlayTypography,
+    filesSummaryTypography,
+    folderItemCountClassName,
     editorStyles,
-  } = useSkillEditorStyles({ styles: stylesProp });
-
-  const refinementStyles = {
-    feedbackClassName: mergeClasses(
-      // Unset overrides keep the kit CaptionText input-caption styling.
-      colors?.refineActionText && styles.refineFeedback,
-      typography.refineFeedbackClassName,
-      SKILL_EDITOR_CLASS.refineFeedback,
-    ),
-    errorClassName: styles.refineError,
-  };
+  } = useSkillEditorStyles({
+    styles: stylesProp,
+    moduleClassNames: {
+      title: styles.title,
+      helperText: styles.helperText,
+      refineFeedback: styles.refineFeedback,
+      refineError: styles.refineError,
+    },
+  });
 
   const {
     draftFolder,
     createFolderParentPath,
-    setCreateFolderParentPath,
+    closeCreateFolderDialog,
     handleCreateFolderClick,
   } = useSkillFolderCreation({
     files,
@@ -232,8 +233,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
 
   const { headerAddItems, getContextMenuItems, renderItemActions } =
     useSkillFileMenus({
-      files,
-      selectedPath,
+      selectedNode,
       draftPath,
       fileActions,
       labels: t,
@@ -249,9 +249,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
   const renderFilesPane = (pane: SkillFilesPane) => (
     <div className="flex flex-col gap-2 desktop:gap-5">
       <div className="flex items-center justify-between">
-        <span className={mergeClasses(styles.title, titleClassName)}>
-          {t.filesHeading ?? 'Files'}
-        </span>
+        <span className={titleClassName}>{t.filesHeading ?? 'Files'}</span>
         <ButtonDropdown
           label={t.addLabel ?? 'Add'}
           variant={ButtonVariant.Neutral}
@@ -408,7 +406,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
       labels={t}
       error={errors?.instructions}
       theme={instructionsEditorTheme}
-      labelClassName={mergeClasses(styles.helperText, helperTextClassName)}
+      labelClassName={instructionsLabelClassName}
       refinementStyles={refinementStyles}
     />
   );
@@ -426,8 +424,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
       <SkillFileDropOverlay
         isVisible={isSurfaceDragActive && !isUploadDialogOpen}
         labels={labels}
-        titleClassName={typography.dropOverlayTitleClassName}
-        subtitleClassName={typography.dropOverlaySubtitleClassName}
+        {...dropOverlayTypography}
       />
 
       <EntityEditor
@@ -447,8 +444,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
                 }
                 isExpanded={isFilesExpanded}
                 onToggle={setIsFilesExpanded}
-                labelClassName={typography.editingFileLabelClassName}
-                fileNameClassName={typography.editingFileNameClassName}
+                {...filesSummaryTypography}
               >
                 {renderFilesPane(SkillFilesPane.Mobile)}
               </SkillFilesSummary>
@@ -502,7 +498,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
                   emptyTitle={t.folderEmptyTitle}
                   emptyDescription={t.folderEmptyDescription}
                   itemCountLabel={t.folderItemCountLabel}
-                  itemCountClassName={typography.folderItemCountClassName}
+                  itemCountClassName={folderItemCountClassName}
                 />
               )}
               {selectedNode?.kind === SkillFileNodeKind.File && (
@@ -524,31 +520,23 @@ export const SkillEditor: FC<SkillEditorProps> = ({
 
       <SkillFileUploadDialog
         isOpen={isUploadDialogOpen}
-        onClose={() => setIsUploadDialogOpen(false)}
+        onClose={closeUploadDialog}
         fileActions={uploadDialogFileActions}
         mode={uploadRequest.mode}
         targetFolderPath={uploadRequest.targetFolderPath}
         initialFiles={uploadRequest.initialFiles}
         initialEntries={uploadRequest.initialEntries}
         existingFilePaths={existingFilePaths}
-        onCommitted={(candidates) => {
-          if (candidates.some((candidate) => candidate.replacesExisting)) {
-            setHasReplacedFileContent(true);
-          }
-        }}
-        messageClassName={typography.uploadMessageClassName}
-        rowCaptionClassName={typography.uploadRowCaptionClassName}
+        onCommitted={handleUploadCommitted}
+        {...uploadTypography}
         labels={labels}
         dialogColors={dialogColors}
-        colors={{
-          invalidDropZoneBorder: colors?.uploadInvalidDropZoneBorder,
-          rowBorder: colors?.uploadRowBorder,
-        }}
+        colors={uploadColors}
       />
 
       <SkillCreateFolderDialog
         isOpen={createFolderParentPath != null}
-        onClose={() => setCreateFolderParentPath(null)}
+        onClose={closeCreateFolderDialog}
         validateName={(name) =>
           draftFolder.validateNewFolder(name, createFolderParentPath ?? '')
         }

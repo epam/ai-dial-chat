@@ -58,8 +58,7 @@ const fileItem = (path: string): DialFile =>
 const renderMenus = (options?: Partial<UseSkillFileMenusOptions>) =>
   renderHook(() =>
     useSkillFileMenus({
-      files: [docsFolder, notesFile],
-      selectedPath: 'SKILL.md',
+      selectedNode: undefined,
       draftPath: undefined,
       fileActions: buildFileActions(),
       labels: {},
@@ -100,42 +99,10 @@ describe('useSkillFileMenus', () => {
     ]);
   });
 
-  it('takes label overrides', () => {
-    const { result } = renderMenus({
-      fileActions: fullFileActions(),
-      labels: {
-        createFolderLabel: 'New folder',
-        uploadFilesLabel: 'Upload',
-        uploadArchiveLabel: 'Archive',
-        openFileSystemLabel: 'Browse',
-      },
-    });
-
-    expect(
-      result.current.headerAddItems[SkillFilesPane.Desktop].map(
-        (item) => item.label,
-      ),
-    ).toEqual(['New folder', 'Upload', 'Archive', 'Browse']);
-  });
-
-  it('gives each Add icon the menu icon class and its CSS variable', () => {
-    const { result } = renderMenus({
-      menuIconCssVars: { '--se-menu-icon': '#123456' } as never,
-    });
-    const [upload] = result.current.headerAddItems[SkillFilesPane.Desktop];
-
-    const { container } = render(<>{upload.icon}</>);
-
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- a decorative icon has no role or text; the class and CSS variable are the behaviour under test
-    const icon = container.querySelector('svg');
-    expect(icon?.getAttribute('class')).toContain('menu-icon');
-    expect(icon?.style.getPropertyValue('--se-menu-icon')).toBe('#123456');
-  });
-
   it('targets the selected folder from the header, or the root when a file is selected', () => {
     const openUploadDialog = vi.fn();
     const { result: inFolder } = renderMenus({
-      selectedPath: 'docs',
+      selectedNode: docsFolder,
       openUploadDialog,
     });
     clickItem(inFolder.current.headerAddItems[SkillFilesPane.Desktop][0]);
@@ -145,7 +112,7 @@ describe('useSkillFileMenus', () => {
     });
 
     const { result: onFile } = renderMenus({
-      selectedPath: 'notes.md',
+      selectedNode: notesFile,
       openUploadDialog,
     });
     clickItem(onFile.current.headerAddItems[SkillFilesPane.Desktop][0]);

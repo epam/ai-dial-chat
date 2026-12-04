@@ -1,10 +1,4 @@
-import {
-  type Dispatch,
-  type SetStateAction,
-  useCallback,
-  useMemo,
-  useState,
-} from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type {
   SkillEditorFileActions,
   SkillFileTreeNode,
@@ -37,8 +31,8 @@ export interface UseSkillUploadDialogOptions {
 export interface UseSkillUploadDialogResult {
   /** Whether the upload dialog is open. */
   isUploadDialogOpen: boolean;
-  /** Opens or closes the upload dialog. */
-  setIsUploadDialogOpen: Dispatch<SetStateAction<boolean>>;
+  /** Closes the upload dialog. */
+  closeUploadDialog: () => void;
   /** What the dialog was last opened for. */
   uploadRequest: UploadRequest;
   /** Opens the dialog for `request`. */
@@ -69,6 +63,7 @@ export const useSkillUploadDialog = ({
     setUploadRequest(request);
     setIsUploadDialogOpen(true);
   }, []);
+  const closeUploadDialog = useCallback(() => setIsUploadDialogOpen(false), []);
 
   /*
    * Files dropped anywhere on the editor surface (not just inside the
@@ -132,7 +127,7 @@ export const useSkillUploadDialog = ({
 
   return {
     isUploadDialogOpen,
-    setIsUploadDialogOpen,
+    closeUploadDialog,
     uploadRequest,
     openUploadDialog,
     isSurfaceDragActive,

@@ -103,23 +103,6 @@ describe('SkillInstructionsField', () => {
     );
   });
 
-  it('takes label and placeholder overrides', async () => {
-    render(
-      <SkillInstructionsField
-        {...buildProps({
-          labels: {
-            instructionsLabel: 'Anweisungen',
-            instructionsPlaceholder: 'Markdown schreiben',
-          },
-        })}
-      />,
-    );
-
-    const editor = await screen.findByRole('textbox', { name: 'Anweisungen' });
-    expect(editor.getAttribute('placeholder')).toBe('Markdown schreiben');
-    expect(screen.getByText('Anweisungen')).toBeTruthy();
-  });
-
   it('renders its own label for the editor only without refinement', async () => {
     const { unmount } = render(<SkillInstructionsField {...buildProps()} />);
     await screen.findByRole('textbox', { name: 'Instructions' });

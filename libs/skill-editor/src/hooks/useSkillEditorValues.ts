@@ -1,14 +1,9 @@
-import {
-  type Dispatch,
-  type SetStateAction,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type {
   SkillEditorProps,
   SkillEditorValues,
   SkillFileTreeNode,
+  SkillFileUploadCandidate,
 } from '../models/skill-editor-props';
 
 /** Options accepted by `useSkillEditorValues`. */
@@ -29,8 +24,8 @@ export interface UseSkillEditorValuesResult {
   values: SkillEditorValues;
   /** Merges `patch` onto the latest values and reports the result through `onValuesChange`. */
   updateValues: (patch: Partial<SkillEditorValues>) => void;
-  /** Marks that a committed upload replaced an existing file's content. */
-  setHasReplacedFileContent: Dispatch<SetStateAction<boolean>>;
+  /** Records a committed upload; one that replaced an existing file's content marks the editor dirty until the next reseed. */
+  handleUploadCommitted: (candidates: SkillFileUploadCandidate[]) => void;
 }
 
 /** `SkillEditor`'s field values, their reseeding from `initialValues` and the dirty state reported to the host. */
@@ -99,5 +94,12 @@ export const useSkillEditorValues = ({
     onDirtyChange,
   ]);
 
-  return { values, updateValues, setHasReplacedFileContent };
+  /* Only the reseed clears the flag, so nothing outside this hook can report a replaced file as clean. */
+  const handleUploadCommitted = (candidates: SkillFileUploadCandidate[]) => {
+    if (candidates.some((candidate) => candidate.replacesExisting)) {
+      setHasReplacedFileContent(true);
+    }
+  };
+
+  return { values, updateValues, handleUploadCommitted };
 };

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   SkillEditorValues,
   SkillFileTreeNode,
+  SkillFileUploadCandidate,
 } from '../../models/skill-editor-props';
 import { SkillFileNodeKind } from '../../types/skill-file-node-kind';
 import {
@@ -15,6 +16,9 @@ const notes: SkillFileTreeNode = {
   name: 'notes.md',
   kind: SkillFileNodeKind.File,
 };
+
+const committed = (replacesExisting: boolean) =>
+  [{ replacesExisting }] as SkillFileUploadCandidate[];
 
 const renderValues = (options?: Partial<UseSkillEditorValuesOptions>) => {
   const initialProps: UseSkillEditorValuesOptions = {
@@ -116,11 +120,13 @@ describe('useSkillEditorValues', () => {
     expect(initialProps.onDirtyChange).toHaveBeenCalledWith(true);
   });
 
-  it('becomes dirty when a replaced file is flagged', () => {
+  it('becomes dirty only after an upload that replaced an existing file', () => {
     const { result, initialProps } = renderValues();
 
-    act(() => result.current.setHasReplacedFileContent(true));
+    act(() => result.current.handleUploadCommitted(committed(false)));
+    expect(initialProps.onDirtyChange).not.toHaveBeenCalled();
 
+    act(() => result.current.handleUploadCommitted(committed(true)));
     expect(initialProps.onDirtyChange).toHaveBeenCalledWith(true);
   });
 
@@ -128,7 +134,7 @@ describe('useSkillEditorValues', () => {
     const onDirtyChange = vi.fn();
     const { result, rerender, initialProps } = renderValues({ onDirtyChange });
     rerender({ ...initialProps, files: [notes] });
-    act(() => result.current.setHasReplacedFileContent(true));
+    act(() => result.current.handleUploadCommitted(committed(true)));
     onDirtyChange.mockClear();
 
     rerender({ ...initialProps, files: [notes], initialValues: {} });

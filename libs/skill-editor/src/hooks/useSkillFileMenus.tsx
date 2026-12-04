@@ -36,10 +36,8 @@ import { renderIcon } from '../utils/icon';
 
 /** Options accepted by `useSkillFileMenus`. */
 export interface UseSkillFileMenusOptions {
-  /** The editor's current supporting files and folders. */
-  files: SkillFileTreeNode[];
-  /** The selected path, from `useSkillFileTreeState`. */
-  selectedPath: string;
+  /** The selected node, from `useSkillFileTreeItems`; `undefined` for `SKILL.md` and implicit folders. */
+  selectedNode: SkillFileTreeNode | undefined;
   /** Path of the inline draft folder node; it gets no menu. */
   draftPath: string | undefined;
   /** Host file actions; the optional capabilities decide which Add entries exist. */
@@ -77,8 +75,7 @@ export interface UseSkillFileMenusResult {
 
 /** The skill file tree's header Add menu, per-folder context menu and inline file Delete action. */
 export const useSkillFileMenus = ({
-  files,
-  selectedPath,
+  selectedNode,
   draftPath,
   fileActions,
   labels: t,
@@ -154,10 +151,7 @@ export const useSkillFileMenus = ({
   );
 
   const headerAddItems = useMemo(() => {
-    const target = resolveAddTarget(
-      SkillAddSource.Header,
-      files.find((node) => node.path === selectedPath),
-    );
+    const target = resolveAddTarget(SkillAddSource.Header, selectedNode);
     return {
       [SkillFilesPane.Mobile]: buildAddMenuItems(target, SkillFilesPane.Mobile),
       [SkillFilesPane.Desktop]: buildAddMenuItems(
@@ -165,7 +159,7 @@ export const useSkillFileMenus = ({
         SkillFilesPane.Desktop,
       ),
     };
-  }, [buildAddMenuItems, files, selectedPath]);
+  }, [buildAddMenuItems, selectedNode]);
 
   const buildContextMenuItems = useCallback(
     (item: DialFile, pane: SkillFilesPane): DropdownItem[] => {

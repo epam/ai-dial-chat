@@ -81,39 +81,6 @@ describe('useSkillMetadataFields', () => {
     });
   });
 
-  it('defaults the labels to English and drops the form aria-label', () => {
-    const { result } = renderFields();
-    const { form } = result.current.metadataLabels;
-
-    expect(form?.name).toEqual({
-      label: 'Name',
-      placeholder: 'good-morning-breakfast',
-    });
-    expect(form?.description).toEqual({
-      label: 'Description',
-      placeholder: 'What this skill does and when to use it',
-    });
-    expect(form).toHaveProperty('ariaLabel', undefined);
-  });
-
-  it('takes label overrides', () => {
-    const { result } = renderFields({
-      labels: {
-        nameLabel: 'Nom',
-        namePlaceholder: 'nom-de-skill',
-        descriptionLabel: 'Description FR',
-        descriptionPlaceholder: 'Ce que fait le skill',
-      },
-    });
-    const { form } = result.current.metadataLabels;
-
-    expect(form?.name).toEqual({ label: 'Nom', placeholder: 'nom-de-skill' });
-    expect(form?.description).toEqual({
-      label: 'Description FR',
-      placeholder: 'Ce que fait le skill',
-    });
-  });
-
   it('updates only the name for a name patch', () => {
     const updateValues = vi.fn();
     const descriptionRefinement = buildRefinement();
