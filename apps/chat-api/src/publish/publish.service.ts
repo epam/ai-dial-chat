@@ -384,12 +384,16 @@ export class PublishService {
     bucket: string,
     prepared: PreparedApplicationPublication | undefined,
   ): Promise<void> {
-    await this.cacheManager.del(historyCacheKey(entityType, entityId));
+    await this.cacheManager.del(historyCacheKey(bucket, entityType, entityId));
     for (const dependency of prepared?.publishedDependencies ?? []) {
       const dependencyType = CATALOG_TYPE_BY_DEPENDENCY[dependency.type];
       if (dependencyType == null) continue;
       await this.cacheManager.del(
-        historyCacheKey(dependencyType, safeDecodeURIComponent(dependency.id)),
+        historyCacheKey(
+          bucket,
+          dependencyType,
+          safeDecodeURIComponent(dependency.id),
+        ),
       );
     }
     await this.cacheManager.del(bucketPublicationsCacheKey(bucket));
