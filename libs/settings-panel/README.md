@@ -26,7 +26,7 @@ Provides presentational, host-agnostic surfaces for a chat application's Setting
 
 - `PackageSelector`, a single-select group of package cards (DIAL Core spending budgets): each card shows
   a name, a subtitle, the month spend with its percent and a bar, an optional "on pace" projection and the
-  reset date, and the picked card has a gradient border. Every figure and string is
+  reset date, and the picked card has a gradient border. Each card is the kit `CardShell`, so its radius, resting shadow and hover lift match the catalog cards. Every figure and string is
   prepared by the host; the lib knows nothing of DIAL Core or the endpoint.
 
 ## Installation
@@ -199,7 +199,7 @@ Per card, all prepared by the host: `amountLabel`, `amountCaption` and `percentL
 `progress` draws the kit `ProgressBar` as a `meter` (omit it for an unlimited package or one with no
 spend); `status` colours the bar and the percent (`PackageStatus.WithinLimits` by default); `onPaceLabel`
 adds a line with a trending-up icon that is mirrored in RTL; `resetLabel` adds a line with a refresh icon
-that is not, suffixed with `labels.perModel` when `isPerModel`. `sliceLines` adds an info button beside the title, in the same row and outside the `<label>` (the title shrinks and truncates, the button never does), named
+that is not, shown exactly as the host words it (a per-model package's host adds "Per model" itself). `sliceLines` adds an info button beside the title, in the same row and outside the `<label>` (the title shrinks and truncates, the button never does), named
 `labels.perModelInfo` whose tooltip lists the lines, and it opens on focus. `hasNoSpend` shows
 `labels.noSpend` (default `'No spend yet'`) in place of the figures. `iconTint` sets the colours of the
 icon square. On desktop a card has two columns: a fixed-width left one with the icon, the title and the subtitle, and a right one with
@@ -209,15 +209,15 @@ only the title truncates, with a tooltip.
 
 Shadow, selected-card border, focus ring and bar colours are themed through `styles.colors`
 (`PackageSelectorColors`, CSS custom properties `--sp-package-*` with the theme token as fallback):
-`cardBackground` (`--bg-layer-raised`), `cardShadow` (`--shadow-xs-1`, the unpicked card's soft shadow), `selectedGradientStart` /
+`cardBackground` (`--bg-layer-raised`), `selectedGradientStart` /
 `selectedGradientEnd` (`--stroke-gradient-1` / `--stroke-gradient-2`), `focusRing` (`--stroke-focus`),
-`iconBackground` (`--bg-layer-sunken`) and `iconForeground` (`--text-primary`) colour the icon tile of every card, and a card's own `iconTint` overrides both; `titleColor`, `detailColor` and `amountColor` (`--text-primary`),
+`iconBackground` (`--bg-layer-sunken`) and `iconForeground` (`--text-primary`) colour the icon tile of every card, and a card's own `iconTint` overrides both; `titleColor` and `amountColor` (`--text-primary`), `detailColor` (`--text-secondary`, for the subtitle, caption, percent and the On pace and reset lines),
 `progressTrack` (`--bg-layer-sunken`), `progressDefault`
 (`--text-control-accent-hover`), `progressWarning` (`--text-warning-icon`), `progressError`
 (`--bg-control-error-active`), `percentWarning` (`--text-warning`) and `percentError` (`--text-error`).
-`styles.typography` (`PackageSelectorTypography`) takes `titleClassName` (`'dial-small-semi-text'`),
-`detailClassName` (`'dial-small-text'`), `amountClassName` (`'dial-h3-text'`) and `captionClassName`
-(`'dial-small-text'`).
+`styles.typography` (`PackageSelectorTypography`) takes `titleClassName` (`'dial-body-semi-text'`),
+`subtitleClassName` (`'dial-tiny-text'`), `detailClassName` (`'dial-small-text'`), `amountClassName`
+(`'dial-display3-text'`) and `captionClassName` (`'dial-small-text'`).
 
 ### SettingsDialog and SettingsFieldGroup
 
@@ -293,9 +293,9 @@ keeps a visible edge until the kit's overlay draws its own border.
 - `SettingsFieldGroupProps` — `{ title, children, titleClassName?, colors? }`
 - `SettingsFieldGroupColors` — `{ titleColor? }`
 
-- `PackageCardItem` — `{ id, title, subtitle, iconTint?, amountLabel?, amountCaption?, percentLabel?, progress?, status?, onPaceLabel?, resetLabel?, isPerModel?, sliceLines?, hasNoSpend? }`
+- `PackageCardItem` — `{ id, title, subtitle, iconTint?, amountLabel?, amountCaption?, percentLabel?, progress?, status?, onPaceLabel?, resetLabel?, sliceLines?, hasNoSpend? }`
 - `PackageSelectorProps` — `{ items, value, onChange, labels?, styles?, className? }`
-- `PackageSelectorLabels` — `{ listLabel?, perModelInfo?, perModel?, noSpend? }`
+- `PackageSelectorLabels` — `{ listLabel?, perModelInfo?, noSpend? }`
 - `PackageSelectorStyles` — `{ colors?, typography? }`
 - `PackageSelectorColors`, `PackageSelectorTypography` — the fields listed under `PackageSelector`
 - `PackageIconTint` — `{ background, foreground }`; `PackageProgress` — `{ fillPercent, valueText }`

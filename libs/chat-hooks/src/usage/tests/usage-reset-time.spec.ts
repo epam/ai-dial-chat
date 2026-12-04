@@ -3,6 +3,7 @@ import { UsagePeriod } from '../usage-period';
 import {
   UsageResetOffsetPolicy,
   USAGE_RESET_I18N_KEYS,
+  formatUsageResetDate,
   formatUsageResetShort,
   formatUsageResetTime,
 } from '../usage-reset-time';
@@ -271,5 +272,27 @@ describe('usage-reset-time', () => {
         ).toBeUndefined();
       },
     );
+  });
+
+  describe('formatUsageResetDate', () => {
+    it('writes a date of the current year without the year', () => {
+      expect(
+        formatUsageResetDate(
+          new Date('2026-12-20T12:00:00Z'),
+          'en',
+          new Date('2026-12-04T12:00:00Z'),
+        ),
+      ).toBe('Dec 20');
+    });
+
+    it('adds the year to a date of another year', () => {
+      expect(
+        formatUsageResetDate(
+          new Date('2027-01-01T12:00:00Z'),
+          'en',
+          new Date('2026-12-04T12:00:00Z'),
+        ),
+      ).toBe('Jan 1, 2027');
+    });
   });
 });

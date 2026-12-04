@@ -213,6 +213,36 @@ export interface ShortResetTimeDisplay {
 }
 
 /**
+ * Returns a reset instant as a short date in the viewer's time zone, for
+ * example `Dec 1`, with the year only when it is not the current one.
+ * @param boundary - the reset instant
+ * @param activeLocale - locale the date is written in
+ * @param now - the current instant, compared with `boundary` for the year
+ */
+export const formatUsageResetDate = (
+  boundary: Date,
+  activeLocale: string,
+  now: Date = new Date(),
+): string => {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zoneOverride = timeZone ? { timeZone } : {};
+  // Compared in the viewer's zone, the same one the date is shown in.
+  const yearFormatter = new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    ...zoneOverride,
+  });
+  const isOtherYear =
+    yearFormatter.format(boundary) !== yearFormatter.format(now);
+
+  return new Intl.DateTimeFormat(activeLocale, {
+    month: 'short',
+    day: 'numeric',
+    ...(isOtherYear ? { year: 'numeric' } : {}),
+    ...zoneOverride,
+  }).format(boundary);
+};
+
+/**
  * Formats DIAL Core's `resetsAt` as the banner's reset sentence: a time with
  * its zone offset for a daily period, a short date (with the year only when it
  * is not the current one) for a weekly or monthly period.
@@ -251,20 +281,7 @@ export const formatUsageResetShort = (
       };
     }
 
-    // Compared in the viewer's zone, the same one the date is shown in.
-    const yearFormatter = new Intl.DateTimeFormat('en-US', {
-      year: 'numeric',
-      ...zoneOverride,
-    });
-    const isOtherYear =
-      yearFormatter.format(boundary) !== yearFormatter.format(new Date());
-
-    const date = new Intl.DateTimeFormat(activeLocale, {
-      month: 'short',
-      day: 'numeric',
-      ...(isOtherYear ? { year: 'numeric' } : {}),
-      ...zoneOverride,
-    }).format(boundary);
+    const date = formatUsageResetDate(boundary, activeLocale);
 
     return {
       isoValue: full.isoValue,

@@ -2,6 +2,7 @@ import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
+  CardShell,
   ElementSize,
   EllipsisTooltip,
   GhostIconButton,
@@ -62,10 +63,7 @@ export const PackageCard: FC<PackageCardProps> = ({
   const monthId = `${baseId}-month`;
   const status = item.status ?? PackageStatus.WithinLimits;
   const sliceLines = item.sliceLines ?? [];
-  const resetLabel =
-    item.resetLabel && item.isPerModel
-      ? `${item.resetLabel} · ${labels.perModel}`
-      : item.resetLabel;
+  const { resetLabel } = item;
   const tintVars: CSSProperties | undefined = item.iconTint
     ? ({
         '--sp-package-icon-bg': item.iconTint.background,
@@ -74,9 +72,10 @@ export const PackageCard: FC<PackageCardProps> = ({
     : undefined;
 
   return (
-    <div
+    <CardShell
       className={mergeClasses(
-        'relative flex min-w-0 rounded-xl border-2 border-solid outline-offset-2 has-focus-visible:outline-2',
+        // Radius, padding, the transparent 2px border, the shadow and the hover lift are `CardShell`'s own.
+        'min-w-0 flex-row items-center gap-3 outline-offset-2 has-focus-visible:outline-2 desktop:min-h-28',
         styles.card,
         isSelected && styles.selected,
         PACKAGE_SELECTOR_CLASS.card,
@@ -95,19 +94,19 @@ export const PackageCard: FC<PackageCardProps> = ({
           className="sr-only"
         />
       </label>
-      <div className="pointer-events-none relative flex min-w-0 grow items-center gap-3 p-4">
+      <div className="pointer-events-none relative flex min-w-0 grow items-center gap-3">
         <div className="flex min-w-0 grow flex-col gap-3 desktop:flex-row desktop:items-center desktop:gap-6">
           <div className="flex min-w-0 items-center gap-3 desktop:w-60 desktop:shrink-0">
             <span
               aria-hidden
               className={mergeClasses(
-                'flex size-10 shrink-0 items-center justify-center rounded-lg',
+                'flex size-13 shrink-0 items-center justify-center rounded-lg',
                 styles.iconTile,
               )}
               style={tintVars}
             >
               <IconPackage
-                size={DIAL_ICON_SIZE.MD}
+                size={DIAL_ICON_SIZE.LG}
                 stroke={DIAL_KIT_ICON_STROKE}
                 aria-hidden
               />
@@ -156,7 +155,7 @@ export const PackageCard: FC<PackageCardProps> = ({
                 id={subtitleId}
                 className={mergeClasses(
                   'wrap-break-word',
-                  typography.detailClassName,
+                  typography.subtitleClassName,
                   styles.detail,
                 )}
               >
@@ -219,7 +218,7 @@ export const PackageCard: FC<PackageCardProps> = ({
                     max={100}
                     size={ElementSize.Small}
                     className={mergeClasses(
-                      'h-1! w-full',
+                      'w-full',
                       styles.progressTrack,
                       PROGRESS_FILL_CLASS[status],
                     )}
@@ -240,10 +239,10 @@ export const PackageCard: FC<PackageCardProps> = ({
                     )}
                   >
                     <IconTrendingUp
-                      size={DIAL_ICON_SIZE.SM}
+                      size={DIAL_ICON_SIZE.MD}
                       stroke={DIAL_KIT_ICON_STROKE}
                       aria-hidden
-                      className="mt-0.5 shrink-0 rtl:scale-x-[-1]"
+                      className="shrink-0 rtl:scale-x-[-1]"
                     />
                     <span className="wrap-break-word">{item.onPaceLabel}</span>
                   </span>
@@ -257,10 +256,10 @@ export const PackageCard: FC<PackageCardProps> = ({
                     )}
                   >
                     <IconRefresh
-                      size={DIAL_ICON_SIZE.SM}
+                      size={DIAL_ICON_SIZE.MD}
                       stroke={DIAL_KIT_ICON_STROKE}
                       aria-hidden
-                      className="mt-0.5 shrink-0"
+                      className="shrink-0"
                     />
                     <span className="wrap-break-word">{resetLabel}</span>
                   </span>
@@ -270,6 +269,6 @@ export const PackageCard: FC<PackageCardProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </CardShell>
   );
 };

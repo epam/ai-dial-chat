@@ -68,7 +68,13 @@ export const SettingsDialog: FC<SettingsDialogProps> = ({
           activeId={activeId}
           onSelect={onSelect}
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto pt-3 desktop:py-6">
+        {/*
+          The scroll box reaches into the gutters around it (the gap to the rail
+          and the dialog's own side padding) and pads its content back by the
+          same amount, so the content stays in place while card shadows have
+          room to fade out instead of being cut at the scroll box edge.
+        */}
+        <div className="-mx-4 flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pt-3 pb-6 desktop:-mx-6 desktop:px-6 desktop:pt-6 desktop:pb-10">
           {children}
         </div>
       </div>

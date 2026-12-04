@@ -168,7 +168,9 @@ A `PackageSelector` (group) and `PackageCard` (item) render:
 
 **Props.** Strings arrive through `PackageSelectorLabels`, with English defaults, and the app fills each one with
 `t()`. The lib gets prepared values only. The kit has no selectable card (checked through the `ui-kit` MCP: only
-`CardShell`, `Radio` and `RadioGroup`), which is why the lib owns this component.
+`CardShell`, `Radio` and `RadioGroup`), which is why the lib owns this component. Each card is drawn on the kit
+`CardShell`, as the catalog cards are, so the radius, resting shadow and hover lift come from the kit; the picked
+card drops the shadow, at rest and on hover.
 
 **The new tab.** `apps/chat/src/pages/SettingsPage/PackageTab/PackageTab.tsx` composes it.
 

@@ -1,4 +1,5 @@
 import {
+  formatUsageResetDate,
   mapUserBudgetToPackageCard,
   normalizeDeploymentId,
   PackageCardState,
@@ -62,11 +63,8 @@ const PackageTab: FC<Props> = ({ value, onChange }) => {
 
   const items = useMemo((): PackageCardItem[] => {
     const now = new Date();
-    const dateFormat = new Intl.DateTimeFormat(activeLocale, {
-      month: 'short',
-      day: 'numeric',
-    });
-    const formatResetDate = (date: Date) => dateFormat.format(date);
+    const formatResetDate = (date: Date) =>
+      formatUsageResetDate(date, activeLocale, now);
 
     return budgets.map((budget): PackageCardItem => {
       const card: PackageCardData = mapUserBudgetToPackageCard(budget, {
@@ -77,7 +75,6 @@ const PackageTab: FC<Props> = ({ value, onChange }) => {
         title: card.title,
         subtitle: card.subtitle,
         iconTint: pickAvatarColor(card.id),
-        isPerModel: card.isPerModel,
       };
 
       if (card.state === PackageCardState.NoSpend) {
@@ -87,7 +84,12 @@ const PackageTab: FC<Props> = ({ value, onChange }) => {
       const resetLabel =
         card.resetDateLabel === undefined
           ? undefined
-          : t(SettingsI18nKeys.PackagesResets, { date: card.resetDateLabel });
+          : t(
+              card.isPerModel
+                ? SettingsI18nKeys.PackagesResetsPerModel
+                : SettingsI18nKeys.PackagesResets,
+              { date: card.resetDateLabel },
+            );
       const sliceLines = card.slices.map((slice) => {
         const model = resolveModelName(slice.id);
         if (slice.totalLabel === undefined) {
@@ -152,7 +154,6 @@ const PackageTab: FC<Props> = ({ value, onChange }) => {
     (): PackageSelectorLabels => ({
       listLabel: t(SettingsI18nKeys.PackagesListLabel),
       perModelInfo: t(SettingsI18nKeys.PackagesPerModelInfo),
-      perModel: t(SettingsI18nKeys.PackagesPerModel),
       noSpend: t(SettingsI18nKeys.PackagesNoSpendPerModel),
     }),
     [t],

@@ -1,21 +1,24 @@
-.card {
+/* The doubled class keeps the card fill ahead of `CardShell`'s own single-class background utility. */
+.card.card {
   background: linear-gradient(
       var(--sp-package-bg, var(--bg-layer-raised, #fcfcfc)),
       var(--sp-package-bg, var(--bg-layer-raised, #fcfcfc))
     )
     padding-box;
-  border-color: transparent;
-  box-shadow: 0 0 8px 1px
-    var(--sp-package-shadow, var(--shadow-xs-1, #2764d933));
-  color: var(--sp-package-detail, var(--text-primary, #161b2d));
+  color: var(--sp-package-title, var(--text-primary, #161b2d));
 
   &:has(:focus-visible) {
     outline-color: var(--sp-package-focus, var(--stroke-focus, #161b2d));
   }
 }
 
-/* Two background layers: the card fill inside the padding box and the gradient behind the transparent border. */
-.selected {
+/*
+ * Two background layers: the card fill inside the padding box and the gradient
+ * behind `CardShell`'s transparent border. The picked card has no shadow, at
+ * rest or on hover, as in the mockup and the catalog's selected card.
+ */
+.selected.selected,
+.selected.selected:hover {
   background:
     linear-gradient(
         var(--sp-package-bg, var(--bg-layer-raised, #fcfcfc)),
@@ -41,8 +44,9 @@
   color: var(--sp-package-title, var(--text-primary, #161b2d));
 }
 
+/* The hex is darker than the kit's secondary fallback so it keeps the 7:1 contrast of WCAG AAA. */
 .detail {
-  color: var(--sp-package-detail, var(--text-primary, #161b2d));
+  color: var(--sp-package-detail, var(--text-secondary, #434f63));
 }
 
 .amount {

@@ -92,8 +92,9 @@ The tab SHALL render one card per entry of `budgets`, in DIAL Core's order. Each
   - the used percent, through the existing `usage.usedPercentLabel` ("{{percent}}%"), which the Usage page cards also use;
   - a progress bar.
 - **Reset line:** `settings.packages.resets` ("Resets {{date}}") from the month `resetsAt`. It is parsed as an
-  instant with its own offset, shown in the viewer's locale and time zone, and omitted when `resetsAt` is absent
-  or unparseable.
+  instant with its own offset, shown in the viewer's locale and time zone, with the year only when it is not the current one (the
+  same short date as the usage banner, `formatUsageResetDate`), and omitted when `resetsAt` is absent or
+  unparseable.
 - **On pace line:** see the "On pace" requirement.
 
 The status color of the bar and percent SHALL use the thresholds of the Usage page cards: running low from 75%,
@@ -130,8 +131,8 @@ month window has the highest used percent. A tie goes to the first slice in Core
 slice is never picked over a finite one. Next to the title it SHALL show an info button, named
 `settings.packages.perModelInfo` ("Limits per model"). Its tooltip lists every slice as
 `settings.packages.sliceLine` ("{{model}}: {{used}} of {{total}}"), with the model's localized deployment display
-name, or the slice id when the deployment is unknown. The reset line SHALL be suffixed with
-`settings.packages.perModel` ("Per model").
+name, or the slice id when the deployment is unknown. The reset line SHALL read
+`settings.packages.resetsPerModel` ("Resets {{date}} · Per model") instead of `settings.packages.resets`.
 
 An entry with `slices: []` has spent nothing on any model yet: DIAL Core lists only objects with spend. Its card
 SHALL show `settings.packages.noSpendPerModel` ("No spend yet"), with no amount, percent, bar, On pace line or

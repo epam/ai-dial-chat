@@ -184,7 +184,7 @@ imports stay extensionless.
   `apps/chat/src/constants/i18n-keys/conversation-input-usage-banner.ts`:
   - `settings.package`;
   - `settings.packages.listLabel`, `usedOfTotal`, `spentThisMonth`, `onPace`, `resets`,
-    `perModel`, `perModelInfo`, `sliceLine`, `noSpendPerModel`, `progressLabel` and `saveError`;
+    `resetsPerModel`, `perModelInfo`, `sliceLine`, `noSpendPerModel`, `progressLabel` and `saveError`;
   - `conversationInput.usageBanner.selectPackage`.
 
   **Verification:** every key resolves in `en.json` with an enum member. The tests of 5.2, 5.3 and 6.1 assert the

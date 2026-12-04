@@ -793,7 +793,7 @@
       "spentThisMonth": "spent this month",
       "onPace": "On pace for about {{amount}} by {{date}}",
       "resets": "Resets {{date}}",
-      "perModel": "Per model",
+      "resetsPerModel": "Resets {{date}} · Per model",
       "perModelInfo": "Limits per model",
       "sliceLine": "{{model}}: {{used}} of {{total}}",
       "sliceLineUnlimited": "{{model}}: {{used}} spent",

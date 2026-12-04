@@ -38,10 +38,8 @@ export interface PackageCardItem {
   status?: PackageStatus;
   /** The projection line, for example `'On pace for about $504 by Dec 1'`; omitted when none applies. */
   onPaceLabel?: string;
-  /** The reset line, for example `'Resets Dec 1'`; omitted when the package has no reset date. */
+  /** The reset line as the host words it, for example `'Resets Dec 1'` or `'Resets Dec 1 · Per model'`; omitted when the package has no reset date. */
   resetLabel?: string;
-  /** Whether the figures come from the worst of several per-model slices; adds `labels.perModel` to the reset line. Defaults to `false`. */
-  isPerModel?: boolean;
   /** One prepared line per model for the info tooltip, for example `'gpt-4o: $61 of $300'`; no info button when empty. */
   sliceLines?: string[];
   /** Whether the package has no spend yet; shows `labels.noSpend` in place of the figures. Defaults to `false`. */
@@ -54,8 +52,6 @@ export interface PackageSelectorLabels {
   listLabel?: string;
   /** Accessible name of the per-model info button. Defaults to `'Limits per model'`. */
   perModelInfo?: string;
-  /** Suffix of the reset line of a per-model package. Defaults to `'Per model'`. */
-  perModel?: string;
   /** Text shown for a package with no spend yet. Defaults to `'No spend yet'`. */
   noSpend?: string;
 }
@@ -64,8 +60,6 @@ export interface PackageSelectorLabels {
 export interface PackageSelectorColors {
   /** Card background. Fallback: `--bg-layer-raised`. */
   cardBackground?: string;
-  /** Soft shadow of an unpicked card; the picked card has none. Fallback: `--shadow-xs-1`. */
-  cardShadow?: string;
   /** Start colour of the picked card's gradient border. Fallback: `--stroke-gradient-1`. */
   selectedGradientStart?: string;
   /** End colour of the picked card's gradient border. Fallback: `--stroke-gradient-2`. */
@@ -78,7 +72,7 @@ export interface PackageSelectorColors {
   iconForeground?: string;
   /** Package name colour. Fallback: `--text-primary`. */
   titleColor?: string;
-  /** Subtitle, caption and detail line colour. Fallback: `--text-primary`. */
+  /** Subtitle, caption, percent and detail line colour. Fallback: `--text-secondary`. */
   detailColor?: string;
   /** Month spend colour. Fallback: `--text-primary`. */
   amountColor?: string;
@@ -98,11 +92,13 @@ export interface PackageSelectorColors {
 
 /** Typography class overrides for `PackageSelector`. */
 export interface PackageSelectorTypography {
-  /** CSS class for the package name. Defaults to `'dial-small-semi-text'`. */
+  /** CSS class for the package name. Defaults to `'dial-body-semi-text'`. */
   titleClassName?: string;
-  /** CSS class for the subtitle and the detail lines. Defaults to `'dial-small-text'`. */
+  /** CSS class for the subtitle under the name. Defaults to `'dial-tiny-text'`. */
+  subtitleClassName?: string;
+  /** CSS class for the On pace, reset and no-spend lines. Defaults to `'dial-small-text'`. */
   detailClassName?: string;
-  /** CSS class for the month spend. Defaults to `'dial-h3-text'`. */
+  /** CSS class for the month spend. Defaults to `'dial-display3-text'`. */
   amountClassName?: string;
   /** CSS class for the text after the spend and the percent. Defaults to `'dial-small-text'`. */
   captionClassName?: string;

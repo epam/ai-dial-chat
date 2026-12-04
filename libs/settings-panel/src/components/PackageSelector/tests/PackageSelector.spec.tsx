@@ -33,8 +33,7 @@ const team: PackageCardItem = {
   percentLabel: '97%',
   progress: { fillPercent: 97, valueText: '$290 of $300 used, 97%' },
   status: PackageStatus.RunningLow,
-  resetLabel: 'Resets Dec 1',
-  isPerModel: true,
+  resetLabel: 'Resets Dec 1 · Per model',
   sliceLines: ['gpt-4o: $61 of $300', 'claude: $290 of $300'],
 };
 const unlimited: PackageCardItem = {
@@ -49,7 +48,6 @@ const empty: PackageCardItem = {
   title: 'New',
   subtitle: 'PRJ',
   hasNoSpend: true,
-  isPerModel: true,
 };
 
 const Harness: FC<
@@ -241,7 +239,7 @@ describe('PackageSelector', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('adds "Per model" to the reset line of a per-model card', () => {
+  it('shows the reset line exactly as the host words it', () => {
     render(<Harness />);
 
     expect(screen.getByText('Resets Dec 1 · Per model')).toBeTruthy();
@@ -299,7 +297,6 @@ describe('PackageSelector', () => {
         labels={{
           listLabel: 'Pakete',
           perModelInfo: 'Limits je Modell',
-          perModel: 'Je Modell',
           noSpend: 'Noch keine Ausgaben',
         }}
       />,
@@ -309,7 +306,6 @@ describe('PackageSelector', () => {
     expect(
       screen.getByRole('button', { name: 'Limits je Modell' }),
     ).toBeTruthy();
-    expect(screen.getByText('Resets Dec 1 · Je Modell')).toBeTruthy();
     expect(screen.getByText('Noch keine Ausgaben')).toBeTruthy();
   });
 
@@ -322,7 +318,6 @@ describe('PackageSelector', () => {
         styles={{
           colors: {
             selectedGradientStart: '#123456',
-            cardShadow: '#00000020',
             progressError: '#ff0000',
             iconBackground: '#abcdef',
             iconForeground: '#fedcba',
@@ -334,9 +329,6 @@ describe('PackageSelector', () => {
     const group = screen.getByRole('radiogroup');
     expect(group.style.getPropertyValue('--sp-package-gradient-start')).toBe(
       '#123456',
-    );
-    expect(group.style.getPropertyValue('--sp-package-shadow')).toBe(
-      '#00000020',
     );
     expect(group.style.getPropertyValue('--sp-package-progress-error')).toBe(
       '#ff0000',

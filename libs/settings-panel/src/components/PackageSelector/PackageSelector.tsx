@@ -11,14 +11,14 @@ import { PackageCard } from './PackageCard';
 const DEFAULT_LABELS: Required<PackageSelectorLabels> = {
   listLabel: 'Packages',
   perModelInfo: 'Limits per model',
-  perModel: 'Per model',
   noSpend: 'No spend yet',
 };
 
 const DEFAULT_TYPOGRAPHY: Required<PackageSelectorTypography> = {
-  titleClassName: 'dial-small-semi-text',
+  titleClassName: 'dial-body-semi-text',
+  subtitleClassName: 'dial-tiny-text',
   detailClassName: 'dial-small-text',
-  amountClassName: 'dial-h3-text',
+  amountClassName: 'dial-display3-text',
   captionClassName: 'dial-small-text',
 };
 
@@ -38,7 +38,6 @@ export const PackageSelector: FC<PackageSelectorProps> = ({
 
   const cssVars = buildCssVars({
     '--sp-package-bg': colors?.cardBackground,
-    '--sp-package-shadow': colors?.cardShadow,
     '--sp-package-gradient-start': colors?.selectedGradientStart,
     '--sp-package-gradient-end': colors?.selectedGradientEnd,
     '--sp-package-focus': colors?.focusRing,
@@ -60,7 +59,7 @@ export const PackageSelector: FC<PackageSelectorProps> = ({
       role="radiogroup"
       aria-label={labels.listLabel}
       className={mergeClasses(
-        'flex flex-col gap-3',
+        'flex flex-col gap-8',
         className,
         PACKAGE_SELECTOR_CLASS.list,
       )}

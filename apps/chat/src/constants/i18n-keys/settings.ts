@@ -22,7 +22,7 @@ export enum SettingsI18nKeys {
   PackagesSpentThisMonth = 'settings.packages.spentThisMonth',
   PackagesOnPace = 'settings.packages.onPace',
   PackagesResets = 'settings.packages.resets',
-  PackagesPerModel = 'settings.packages.perModel',
+  PackagesResetsPerModel = 'settings.packages.resetsPerModel',
   PackagesPerModelInfo = 'settings.packages.perModelInfo',
   PackagesSliceLine = 'settings.packages.sliceLine',
   PackagesSliceLineUnlimited = 'settings.packages.sliceLineUnlimited',
