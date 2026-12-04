@@ -92,7 +92,8 @@
     "menu": "Navigation menu",
     "sidebar": "Sidebar",
     "collapseSidebar": "Collapse sidebar",
-    "expandSidebar": "Expand sidebar"
+    "expandSidebar": "Expand sidebar",
+    "resetTour": "Reset tour progress"
   },
   "favorites": {
     "title": "Your Favorites",

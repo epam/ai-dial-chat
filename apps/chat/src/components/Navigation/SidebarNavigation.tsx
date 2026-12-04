@@ -6,8 +6,11 @@ import {
   NavigationSidebarVariant,
   UserMenu,
   UserMenuTriggerVariant,
+  type NavigationMenuAction,
   type NavigationMenuGroup,
 } from '@epam/ai-dial-navigation-panel';
+import { DIAL_ICON_SIZE, DIAL_KIT_ICON_STROKE } from '@epam/ai-dial-ui-kit';
+import { IconRefresh } from '@tabler/icons-react';
 import {
   lazy,
   memo,
@@ -15,6 +18,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useMemo,
   useState,
   type FC,
   type ReactNode,
@@ -29,6 +33,7 @@ import {
   ChatI18nKeys,
   NavigationI18nKeys,
 } from '../../constants/translation-keys';
+import { useAppConfig } from '../../context/AppConfigContext';
 import { useUser } from '../../context/auth/UserContext';
 import { useIsolatedModelView } from '../../context/IsolatedModelViewContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -40,6 +45,7 @@ import { useNavigationUserProfile } from '../../hooks/navigation/useNavigationUs
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { AuthStatus } from '../../types/auth-status';
 import { getIconPath } from '../../utils/icon-path';
+import { resetOnboardingTour } from '../../utils/onboarding-tour-reset';
 import LogoutConfirmationModal from '../LogoutConfirmation/LogoutConfirmationModal';
 import UsageLink from './UsageLink';
 
@@ -94,7 +100,33 @@ const SidebarNavigation: FC<Props> = ({
   const allItems = useNavigationItems();
   const profile = useNavigationUserProfile();
   const { languageGroup, keyboardGroup } = useNavigationMenuGroups();
+  const {
+    config: { onboardingHints },
+  } = useAppConfig();
+  const hasTour = onboardingHints.length > 0;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  /* Offered only while there is a tour to restart. */
+  const menuActions = useMemo<NavigationMenuAction[] | undefined>(
+    () =>
+      hasTour
+        ? [
+            {
+              id: 'reset-tour',
+              label: t(NavigationI18nKeys.ResetTour),
+              icon: (
+                <IconRefresh
+                  size={DIAL_ICON_SIZE.SM}
+                  stroke={DIAL_KIT_ICON_STROKE}
+                  aria-hidden
+                />
+              ),
+              onSelect: resetOnboardingTour,
+            },
+          ]
+        : undefined,
+    [hasTour, t],
+  );
 
   const handleOpenSettings = useCallback(() => setIsSettingsOpen(true), []);
   const handleCloseSettings = useCallback(() => setIsSettingsOpen(false), []);
@@ -187,6 +219,7 @@ const SidebarNavigation: FC<Props> = ({
           <UserMenu
             profile={profile}
             groups={userMenuGroups.length > 0 ? userMenuGroups : undefined}
+            actions={menuActions}
             triggerVariant={getUserMenuTriggerVariant()}
             isIdentityHidden={isUserMenuIdentityHidden}
             labels={{

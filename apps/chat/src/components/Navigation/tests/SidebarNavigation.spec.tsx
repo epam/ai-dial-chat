@@ -29,6 +29,7 @@ import * as useUiFeatureModule from '../../../hooks/useUiFeature';
 import { logout } from '../../../server-api/auth.api';
 import { AuthStatus } from '../../../types/auth-status';
 import { ROUTES } from '../../../types/routes';
+import { StorageKey } from '../../../types/storage-key';
 import { UserConfigStatus } from '../../../types/user-config-status';
 import SidebarNavigation from '../SidebarNavigation';
 
@@ -240,6 +241,7 @@ const setDefaults = (
   useAppConfigMock.mockReturnValue({
     status: UserConfigStatus.Ready,
     features: { scheduledTasksEnabled: true },
+    config: { onboardingHints: [] },
   });
   useFeatureFlagMock.mockReturnValue(false);
   useUserMock.mockReturnValue(authenticatedUser);
@@ -561,6 +563,7 @@ describe('SidebarNavigation', () => {
       useAppConfigMock.mockReturnValue({
         status: UserConfigStatus.Ready,
         features: { scheduledTasksEnabled: false },
+        config: { onboardingHints: [] },
       });
       renderItems();
 
@@ -572,6 +575,7 @@ describe('SidebarNavigation', () => {
       useAppConfigMock.mockReturnValue({
         status: UserConfigStatus.Ready,
         features: { projectsEnabled: true, scheduledTasksEnabled: true },
+        config: { onboardingHints: [] },
       });
       renderItems();
 
@@ -588,6 +592,7 @@ describe('SidebarNavigation', () => {
       useAppConfigMock.mockReturnValue({
         status: UserConfigStatus.Ready,
         features: { projectsEnabled: true },
+        config: { onboardingHints: [] },
       });
       render(
         <MemoryRouter initialEntries={['/projects']}>
@@ -683,6 +688,53 @@ describe('SidebarNavigation', () => {
       );
       renderMenu();
       expect(userMenuProps.current?.onSettings).toBeUndefined();
+    });
+
+    describe('reset tour progress', () => {
+      const withTour = () =>
+        useAppConfigMock.mockReturnValue({
+          status: UserConfigStatus.Ready,
+          features: { scheduledTasksEnabled: true },
+          config: { onboardingHints: [{ id: 'new-chat' }] },
+        });
+
+      afterEach(() => {
+        localStorage.clear();
+      });
+
+      it('offers the action while the tour has hints', () => {
+        withTour();
+        renderMenu();
+
+        expect(userMenuProps.current?.actions).toEqual([
+          expect.objectContaining({
+            id: 'reset-tour',
+            label: NavigationI18nKeys.ResetTour,
+          }),
+        ]);
+      });
+
+      it('clears the seen hints when the action is selected', () => {
+        withTour();
+        localStorage.setItem(
+          StorageKey.SeenOnboardingHints,
+          JSON.stringify(['new-chat']),
+        );
+        renderMenu();
+
+        const [action] = userMenuProps.current?.actions as {
+          onSelect: () => void;
+        }[];
+        action.onSelect();
+
+        expect(localStorage.getItem(StorageKey.SeenOnboardingHints)).toBe('[]');
+      });
+
+      it('offers nothing when no hints are configured', () => {
+        renderMenu();
+
+        expect(userMenuProps.current?.actions).toBeUndefined();
+      });
     });
 
     it('keeps the identity row by default and hides it under hide-user-menu-identity', () => {
