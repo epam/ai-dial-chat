@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppConfig as mockUseAppConfig } from '../../../context/tests/app-config-context-mock';
 import { StorageKey } from '../../../types/storage-key';
 import { UserConfigStatus } from '../../../types/user-config-status';
+import { resetOnboardingTour } from '../../../utils/onboarding-tour-reset';
 import { getOnboardingAnchorTargets } from '../onboarding-targets';
 import OnboardingHints from '../OnboardingHints';
 
@@ -160,6 +161,44 @@ describe('OnboardingHints', () => {
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(readSeen()).toEqual(['new-chat', 'composer']);
+  });
+
+  it('starts a skipped tour again after a reset', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await startTour();
+    await user.click(
+      screen.getByRole('button', { name: 'onboardingTour.skip' }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(readSeen()).toEqual(['new-chat', 'composer']);
+
+    act(() => {
+      resetOnboardingTour();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(ONBOARDING_START_DELAY_MS);
+    });
+
+    expect(readSeen()).toEqual([]);
+    expect(
+      screen.getByRole('dialog', { name: 'Start a chat' }).textContent,
+    ).toContain('onboardingTour.stepCounter:1/2');
+  });
+
+  it('starts a tour closed with Escape again after a reset', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await startTour();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    act(() => {
+      resetOnboardingTour();
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(ONBOARDING_START_DELAY_MS);
+    });
+
+    expect(screen.getByRole('dialog', { name: 'Start a chat' })).toBeTruthy();
   });
 
   it('goes back a step', async () => {

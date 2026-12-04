@@ -39,6 +39,7 @@ import { useAppConfig } from '../../context/AppConfigContext';
 import useLocalStorage from '../../hooks/useLocalStorage';
 import { StorageKey } from '../../types/storage-key';
 import { UserConfigStatus } from '../../types/user-config-status';
+import { subscribeToOnboardingTourReset } from '../../utils/onboarding-tour-reset';
 import { getOnboardingPage, isHintOnOnboardingPage } from './onboarding-page';
 import {
   getOnboardingAnchorTargets,
@@ -82,6 +83,19 @@ const OnboardingHints: FC = () => {
   const [seenIds, setSeenIds] = useLocalStorage<string[]>(
     StorageKey.SeenOnboardingHints,
     [],
+  );
+
+  /* Bumped on every reset. The tour's own "closed" state lasts until it
+   * remounts, so clearing the seen ids alone would not restart a tour the
+   * user closed in this session; a new key does. */
+  const [tourKey, setTourKey] = useState(0);
+  useEffect(
+    () =>
+      subscribeToOnboardingTourReset(() => {
+        setSeenIds([]);
+        setTourKey((key) => key + 1);
+      }),
+    [setSeenIds],
   );
 
   /* Keyed on the strings, not on `t`, so the effect below reruns only when
@@ -254,6 +268,7 @@ const OnboardingHints: FC = () => {
   /* Hints wait on every route, so the pathname restarts the lookup. */
   return (
     <OnboardingHintsView
+      key={tourKey}
       hints={config.onboardingHints}
       resolveTarget={resolveTarget}
       anchorTargets={anchorTargets}
