@@ -23,6 +23,7 @@ import type { EnvironmentVariables } from '../config/environment.config';
 import { AdminRoleService } from './admin-role.service';
 import { AuthController } from './auth.controller';
 import { BucketService } from './bucket/bucket.service';
+import { AuthCallbackService } from './callback/auth-callback.service';
 import { KeysService } from './keys/keys.service';
 import { ProviderRegistryService } from './providers/provider-registry.service';
 import { RefreshService } from './refresh/refresh.service';
@@ -197,6 +198,7 @@ async function buildApp(): Promise<INestApplication> {
       { provide: ConfigService, useValue: configMock },
       { provide: RefreshService, useValue: MOCK_REFRESH_SERVICE },
       { provide: BucketService, useValue: MOCK_BUCKET_SERVICE },
+      AuthCallbackService,
       { provide: CACHE_MANAGER, useValue: MOCK_CACHE_MANAGER },
       HeaderTokenStrategy,
       CookieSessionStrategy,

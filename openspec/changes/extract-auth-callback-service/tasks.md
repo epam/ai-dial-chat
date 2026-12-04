@@ -51,19 +51,20 @@ Baseline on `origin/development` (`ed0d8a12a`):
 
 ## 3. Slice 3 — `AuthCallbackService`
 
-- [ ] 3.1 Create `apps/chat-api/src/auth/callback/auth-transaction.ts` exporting `interface AuthTransaction { state; nonce; codeVerifier; providerId; callbackUrl; redirectUri? }`, with the field types of today's `txData`.
-- [ ] 3.2 Create `apps/chat-api/src/auth/callback/auth-callback.service.ts` (design D1, D2):
+- [x] 3.1 Create `apps/chat-api/src/auth/callback/auth-transaction.ts` exporting `interface AuthTransaction { state; nonce; codeVerifier; providerId; callbackUrl; redirectUri? }`, with the field types of today's `txData`.
+- [x] 3.2 Create `apps/chat-api/src/auth/callback/auth-callback.service.ts` (design D1, D2):
   - It is `@Injectable()` and injects `ProviderRegistryService`, `SessionService`, `ConfigService<EnvironmentVariables, true>` and `BucketService`.
   - It uses `new Logger(AuthCallbackService.name)` and exports `AuthCallbackInput`, `AuthCallbackResult` and `ALLOWED_SESSION_CLAIM_KEYS`.
   - `completeCallback(input): Promise<AuthCallbackResult>` runs the private stages `assertCallbackParams`, `readTransaction`, `assertIssuer`, `resolveRedirects`, `exchangeCode`, `buildSessionClaims`, `resolveBucket` and `buildSessionPayload`, in the C1–C13 order of design Context.
   - Bodies, comments, log calls and exception messages move verbatim. Only the receivers change, `req.cookies` becomes `input.cookies`, and `client.callbackParams(req)` becomes `client.callbackParams(input.request)`.
   - Every exported symbol has an explicit type, and relative imports are extensionless.
-- [ ] 3.3 In `apps/chat-api/src/auth/auth.controller.ts`, inject `AuthCallbackService` and drop `BucketService`. Reduce `processCallback` to the D2 body: call the service, then `setCookieValue(…, cookies)`, `res.cookie(tx, '', maxAge 0)` and `res.redirect`, in that order. Keep `callback()` and its metrics unchanged. Remove the imports that become unused.
-- [ ] 3.4 Register `AuthCallbackService` in the `providers` of `apps/chat-api/src/auth/auth.module.ts` (not in `exports`).
-- [ ] 3.5 Make the fixture wiring edits allowed by design D7, and nothing else:
+  - As built: `exchangeCode` also takes `exchangeStartedAt` just before the exchange and reads `tokenSet.claims()` and `now` just after it (the same points as before), returning them together so `completeCallback` stays at 37 lines of body; `buildSessionPayload` builds the payload and `completeCallback` encrypts it.
+- [x] 3.3 In `apps/chat-api/src/auth/auth.controller.ts`, inject `AuthCallbackService` and drop `BucketService`. Reduce `processCallback` to the D2 body: call the service, then `setCookieValue(…, cookies)`, `res.cookie(tx, '', maxAge 0)` and `res.redirect`, in that order. Keep `callback()` and its metrics unchanged. Remove the imports that become unused.
+- [x] 3.4 Register `AuthCallbackService` in the `providers` of `apps/chat-api/src/auth/auth.module.ts` (not in `exports`).
+- [x] 3.5 Make the fixture wiring edits allowed by design D7, and nothing else:
   - add `AuthCallbackService` to `buildApp()`'s `providers` in `auth.controller.spec.ts`;
   - in `auth-metrics.spec.ts` `buildController`, construct `new AuthCallbackService(registry, session, configStub, bucketStub)` and pass it.
-- [ ] 3.6 Add the unit tests in `apps/chat-api/src/auth/callback/tests/auth-callback.service.spec.ts` (stubbed dependencies, behaviour-named):
+- [x] 3.6 Add the unit tests in `apps/chat-api/src/auth/callback/tests/auth-callback.service.spec.ts` (stubbed dependencies, behaviour-named):
   - a missing transaction cookie never calls `getProvider`;
   - the issuer is checked after the provider lookup and before the exchange;
   - the exchange receives the transaction's `state`/`nonce`/`code_verifier` and `callbackParams(input.request)`;
@@ -71,13 +72,13 @@ Baseline on `origin/development` (`ed0d8a12a`):
   - `ALLOWED_SESSION_CLAIM_KEYS` holds exactly the 13 keys;
   - a failed exchange logs `error('Token exchange failed', err)` under the context `AuthCallbackService` (spy on `Logger.prototype.error`, assert that `this.context` is `AuthCallbackService`);
   - a bucket failure logs the same `warn` text and yields `bucket: ''`;
-- [ ] 3.7 Add a wiring test, `apps/chat-api/src/auth/tests/auth.module.spec.ts` (new): `Reflect.getMetadata('providers', AuthModule)` contains `AuthCallbackService`. Slice 4 extends it.
-- [ ] 3.8 Verification:
+- [x] 3.7 Add a wiring test, `apps/chat-api/src/auth/tests/auth.module.spec.ts` (new): `Reflect.getMetadata('providers', AuthModule)` contains `AuthCallbackService`. Slice 4 extends it.
+- [x] 3.8 Verification:
   - Run the guard pair, `src/auth/callback/tests/auth-callback.service.spec.ts` and `src/auth/tests/auth.module.spec.ts`. `compare-names` on the guard pair against `b14-s1.json` must print `SAME`.
   - `git diff <slice-2 commit> -- apps/chat-api/src/auth/auth.controller.spec.ts apps/chat-api/src/auth/tests/auth-metrics.spec.ts` shows only the D7 wiring lines.
   - Typecheck both programs, with the probe on each new file. Lint the touched files.
   - `processCallback` is at most 25 lines of body, and `completeCallback` at most 40.
-- [ ] 3.9 Commit: `chore(chat-api): move the OIDC callback flow into AuthCallbackService`.
+- [x] 3.9 Commit: `chore(chat-api): move the OIDC callback flow into AuthCallbackService`.
 
 ## 4. Slice 4 — `AuthLogoutService`
 

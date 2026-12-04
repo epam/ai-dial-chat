@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { AdminRoleService } from './admin-role.service';
 import { AuthController } from './auth.controller';
 import { BucketService } from './bucket/bucket.service';
+import { AuthCallbackService } from './callback/auth-callback.service';
 import { CsrfGuard } from './csrf/csrf.guard';
 import { KeysService } from './keys/keys.service';
 import { ProviderRegistryService } from './providers/provider-registry.service';
@@ -26,6 +27,7 @@ import { UserRolesService } from './user-roles.service';
     UserRolesService,
     AdminRoleService,
     BucketService,
+    AuthCallbackService,
     HeaderTokenStrategy,
     CookieSessionStrategy,
     {
