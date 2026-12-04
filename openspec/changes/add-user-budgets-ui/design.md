@@ -120,8 +120,9 @@ The value needs no `encodeHeaderValue`, because the pattern is ASCII. Paths:
   `getApplicationMcpResources`, which Core does not check, and its cache key is not per user, so it stays
   without the header.
 - **Scheduled tasks.** `toUpstreamSchedulePayload` takes the value. `extra_headers` becomes
-  `Record<string, string>`, `{ 'X-DIAL-BUDGET': budget }` or `{}`. The Scheduler route call itself does not carry
-  it.
+  `Record<string, string>`, `{ 'X-DIAL-BUDGET': budget }` or `{}`. An update without the header keeps the
+  package the stored schedule holds, read from the GET the update already makes, so a client whose package list
+  has not loaded does not erase it. The Scheduler route call itself does not carry it.
 - **OpenAPI.** Each listed handler gains `@ApiHeader({ name: 'X-DIAL-BUDGET', required: false })`, then
   `npm run openapi` regenerates the client.
 

@@ -53,16 +53,18 @@ export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
 
   useEffect(() => {
     let cancelled = false;
-    setIsLoading(true);
-    apiRef.current
-      .getUserBudgets()
-      .then((response) => {
+    const load = async () => {
+      setIsLoading(true);
+      try {
+        const response = await apiRef.current.getUserBudgets();
         if (!cancelled) setData(response);
-      })
-      .catch(() => undefined)
-      .finally(() => {
+      } catch {
+        // A failed read keeps the last value and shows no error state, as the spec requires.
+      } finally {
         if (!cancelled) setIsLoading(false);
-      });
+      }
+    };
+    void load();
     return () => {
       cancelled = true;
     };

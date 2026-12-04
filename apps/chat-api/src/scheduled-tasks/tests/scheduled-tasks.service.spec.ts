@@ -741,7 +741,7 @@ describe('ScheduledTasksService', () => {
       expect(headers).not.toHaveProperty('X-DIAL-BUDGET');
     });
 
-    it('clears the snapshot on update without a pick', async () => {
+    it('keeps an empty snapshot on update without a pick when the task holds none', async () => {
       const service = makeService();
 
       await service.updateScheduledTask(
@@ -752,6 +752,39 @@ describe('ScheduledTasksService', () => {
       );
 
       expect(sentCall('PUT').body.properties.extra_headers).toEqual({});
+    });
+
+    it('keeps the saved package on update without a pick', async () => {
+      const service = makeService();
+      fetchMock.mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              id: 'sched_123',
+              display_name: 'Daily summary',
+              trigger: taskBody.trigger,
+              properties: {
+                extra_headers: { 'X-DIAL-BUDGET': 'PRJ/team-a' },
+                payload: {
+                  model: taskBody.model,
+                  messages: [{ role: 'user', content: taskBody.prompt }],
+                },
+              },
+            }),
+        }),
+      );
+
+      await service.updateScheduledTask(
+        'user-1',
+        'token',
+        'sched_123',
+        taskBody,
+      );
+
+      expect(sentCall('PUT').body.properties.extra_headers).toEqual({
+        'X-DIAL-BUDGET': 'PRJ/team-a',
+      });
     });
   });
 

@@ -89,6 +89,30 @@ describe('UserBudgetsContext', () => {
     expect(getUserBudgets).toHaveBeenCalledTimes(2);
   });
 
+  it('reads once more when a notification arrives while a reload is in flight', async () => {
+    const { result } = renderContext();
+    await waitFor(() => expect(result.current.budgets).toHaveLength(2));
+    let resolveInFlight: (value: never) => void = () => undefined;
+    vi.mocked(getUserBudgets).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveInFlight = resolve as (value: never) => void;
+        }),
+    );
+
+    act(() => result.current.notifyGenerationCompleted());
+    await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
+    act(() => {
+      result.current.notifyGenerationCompleted();
+      result.current.notifyGenerationCompleted();
+    });
+    await act(async () => resolveInFlight(response('PRJ/team-a') as never));
+
+    await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(3));
+    await act(async () => undefined);
+    expect(getUserBudgets).toHaveBeenCalledTimes(3);
+  });
+
   it('accepts a new notification once the previous reload settled', async () => {
     const { result } = renderContext();
     await waitFor(() => expect(result.current.budgets).toHaveLength(2));

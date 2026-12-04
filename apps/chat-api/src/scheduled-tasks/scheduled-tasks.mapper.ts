@@ -85,6 +85,8 @@ export interface UpstreamScheduleResponse {
   model?: string;
   is_deleted?: boolean;
   properties?: {
+    /** Headers the Scheduler adds to each run; carries the `X-DIAL-BUDGET` snapshot. */
+    extra_headers?: Record<string, string>;
     payload?: {
       model?: string;
       messages?: {

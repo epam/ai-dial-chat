@@ -82,6 +82,12 @@ export const PackageCard: FC<PackageCardProps> = ({
         isSelected && PACKAGE_SELECTOR_CLASS.cardSelected,
       )}
     >
+      {/*
+        A visually hidden native radio, not the kit `Radio`: the mockup marks the
+        pick with the card border only and has no radio circle, while the native
+        input still gives the group its arrow-key behaviour. The label covers the
+        whole card, so a click anywhere picks it.
+      */}
       <label className="absolute inset-0 cursor-pointer rounded-[inherit]">
         <input
           type="radio"
@@ -113,6 +119,11 @@ export const PackageCard: FC<PackageCardProps> = ({
             </span>
             <div className="flex min-w-0 grow flex-col gap-1">
               <div className="flex min-w-0 items-center gap-1">
+                {/*
+                  The title takes pointer events so its ellipsis tooltip opens on
+                  hover, which also keeps clicks from reaching the label below; this
+                  handler picks the card for them. Keyboard users pick through the radio.
+                */}
                 <span
                   className="pointer-events-auto min-w-0"
                   onClick={() => onSelect(item.id)}

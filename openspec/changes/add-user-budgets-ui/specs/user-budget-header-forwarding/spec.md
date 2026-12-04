@@ -69,6 +69,7 @@ on each DIAL Core call made with the user's access token for that request on the
 | `POST /api/v1/text-refinement` | Chat Completions to the utility model |
 | `POST /api/v1/conversations/generate-title` and the project variant | Chat Completions to the naming model |
 | `POST /api/v1/toolsets/:toolsetName/mcp-app-tool-call`, `GET /api/v1/toolsets/mcp-apps/tools` and `GET /api/v1/toolsets/mcp-apps/tool-names` (`apps/chat-api/src/toolsets/mcp-app.controller.ts`) | every MCP proxy call for the request (`initialize`, `tools/list`, `tools/call`) |
+| `POST /api/v1/scheduled-tasks` and `PUT /api/v1/scheduled-tasks/:scheduleId` | none: the Scheduler route call carries no header; the value is stored as a snapshot in the schedule's `properties.extra_headers` (capability `scheduled-tasks-api`) |
 
 Calls that DIAL Core does not check for a budget SHALL NOT carry it. These include:
 

@@ -58,6 +58,8 @@ export const UserBudgetsProvider: FC<Props> = ({ children }) => {
     saveDefaultBudget,
   } = useUserBudgets({ getUserBudgets, putUserDefaultBudget });
   const isReloadScheduledRef = useRef(false);
+  const isReloadInFlightRef = useRef(false);
+  const isTrailingReloadPendingRef = useRef(false);
 
   useEffect(() => {
     setSelectedBudget(selectedBudget);
@@ -66,11 +68,31 @@ export const UserBudgetsProvider: FC<Props> = ({ children }) => {
   useEffect(() => () => setSelectedBudget(null), []);
 
   useEffect(() => {
-    if (!isLoading) isReloadScheduledRef.current = false;
-  }, [isLoading]);
+    if (isLoading) {
+      if (isReloadScheduledRef.current) isReloadInFlightRef.current = true;
+      return;
+    }
+    isReloadScheduledRef.current = false;
+    isReloadInFlightRef.current = false;
+    /*
+     * A generation that finished while the read was in flight may not be in its
+     * figures, so one more read follows; any number of such signals share it.
+     */
+    if (isTrailingReloadPendingRef.current) {
+      isTrailingReloadPendingRef.current = false;
+      isReloadScheduledRef.current = true;
+      reload();
+    }
+  }, [isLoading, reload]);
 
   const notifyGenerationCompleted = useCallback(() => {
-    if (isReloadScheduledRef.current) return;
+    if (isReloadScheduledRef.current) {
+      // A signal before the scheduled read starts is covered by that read.
+      if (isReloadInFlightRef.current) {
+        isTrailingReloadPendingRef.current = true;
+      }
+      return;
+    }
     isReloadScheduledRef.current = true;
     reload();
   }, [reload]);

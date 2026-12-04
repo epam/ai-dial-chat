@@ -1,6 +1,7 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
+import { BUDGET_HEADER } from '../common/utils/budget-header';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
 import type { CreateScheduledTaskBodyDto } from './dto/create-scheduled-task.dto';
@@ -24,6 +25,7 @@ import {
   fromUpstreamRun,
   fromUpstreamSchedule,
   toUpstreamSchedulePayload,
+  type UpstreamScheduleResponse,
   type UpstreamScheduleRun,
 } from './scheduled-tasks.mapper';
 import { SchedulerUpstreamClient } from './scheduler-upstream.client';
@@ -136,13 +138,9 @@ export class ScheduledTasksService {
     accessToken: string,
     scheduleId: string,
   ): Promise<ScheduledTaskDto> {
-    const result = await this.upstream.request(
-      this.upstream.schedulesUrl(scheduleId),
-      'GET',
-      accessToken,
-      `get scheduled task "${scheduleId}"`,
+    const task = fromUpstreamSchedule(
+      await this.getUpstreamSchedule(accessToken, scheduleId),
     );
-    const task = fromUpstreamSchedule(result);
     return {
       ...task,
       isCompleted: await this.completion.resolveIsCompleted(task, accessToken),
@@ -191,7 +189,18 @@ export class ScheduledTasksService {
   ): Promise<ScheduledTaskDto> {
     const serviceId = this.upstream.getSchedulerServiceId();
     await this.preconditions.assertSchedulerConsent(accessToken);
-    const saved = await this.getScheduledTask(accessToken, scheduleId);
+    const savedUpstream = await this.getUpstreamSchedule(
+      accessToken,
+      scheduleId,
+    );
+    const saved = fromUpstreamSchedule(savedUpstream);
+    /*
+     * An update without the header keeps the package the task already holds: the
+     * client sends none while its package list is not loaded, and that must not
+     * erase the snapshot.
+     */
+    const effectiveBudget =
+      budget ?? savedUpstream.properties?.extra_headers?.[BUDGET_HEADER];
     const effectiveBody = {
       ...body,
       skillUrls:
@@ -206,7 +215,7 @@ export class ScheduledTasksService {
       effectiveBody,
       this.dialClient.dialApiVersion,
       serviceId,
-      budget,
+      effectiveBudget,
     );
 
     const result = await this.upstream.request(
@@ -219,6 +228,23 @@ export class ScheduledTasksService {
 
     await this.listCache.invalidate(userSub);
     return fromUpstreamSchedule(result);
+  }
+
+  /**
+   * Reads one schedule from the Scheduler as it stores it, without mapping.
+   * @param accessToken - the caller's DIAL Core token
+   * @param scheduleId - id of the schedule to read
+   */
+  private async getUpstreamSchedule(
+    accessToken: string,
+    scheduleId: string,
+  ): Promise<UpstreamScheduleResponse> {
+    return this.upstream.request(
+      this.upstream.schedulesUrl(scheduleId),
+      'GET',
+      accessToken,
+      `get scheduled task "${scheduleId}"`,
+    );
   }
 
   /*

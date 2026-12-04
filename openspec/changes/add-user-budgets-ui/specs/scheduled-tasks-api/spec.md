@@ -110,7 +110,7 @@ Skill-bearing requests SHALL additionally meet the server capability-validation 
 
 ### Requirement: Update scheduled task
 
-`PUT /api/v1/scheduled-tasks/:scheduleId` SHALL accept the same `UpdateScheduledTaskBodyDto` shape as create (`displayName`, `trigger`, `model`, `prompt`, optional array `skillUrls?: string[]`, optional `description` (≤500 chars); no client-supplied `service_id` or `stream`), apply the same server-side `service_id` (from `SCHEDULER_SERVICE_ID`)/`target_type`/`api_version`/`create_conversation`/`extra_headers`/`retry`/`timeout`/`payload` (including `properties.payload.stream: true`)/`description` construction as create, proxy `PUT {DIAL_CORE_URL}/v1/deployments/applications/{SCHEDULER_APP_ID}/route/v1/schedules/{scheduleId}` with the session bearer token, return `200 OK` with the updated `ScheduledTaskDto`, and invalidate that user's list cache on success.
+`PUT /api/v1/scheduled-tasks/:scheduleId` SHALL accept the same `UpdateScheduledTaskBodyDto` shape as create (`displayName`, `trigger`, `model`, `prompt`, optional array `skillUrls?: string[]`, optional `description` (≤500 chars); no client-supplied `service_id` or `stream`), apply the same server-side `service_id` (from `SCHEDULER_SERVICE_ID`)/`target_type`/`api_version`/`create_conversation`/`extra_headers`/`retry`/`timeout`/`payload` (including `properties.payload.stream: true`)/`description` construction as create (except that an update without `X-DIAL-BUDGET` keeps the package the task's stored `properties.extra_headers` already holds), proxy `PUT {DIAL_CORE_URL}/v1/deployments/applications/{SCHEDULER_APP_ID}/route/v1/schedules/{scheduleId}` with the session bearer token, return `200 OK` with the updated `ScheduledTaskDto`, and invalidate that user's list cache on success.
 
 #### Scenario: Valid update succeeds and invalidates list cache
 
@@ -127,10 +127,10 @@ Skill-bearing requests SHALL additionally meet the server capability-validation 
 - **WHEN** a task was created with `X-DIAL-BUDGET: ORG/personal`, and the user later picks `PRJ/team-a` and saves the task again
 - **THEN** the upstream `PUT` body's `properties.extra_headers` is `{ "X-DIAL-BUDGET": "PRJ/team-a" }`
 
-#### Scenario: Update without a pick clears the snapshot
+#### Scenario: Update without a pick keeps the stored snapshot
 
-- **WHEN** an update request carries no `X-DIAL-BUDGET`
-- **THEN** the upstream `PUT` body's `properties.extra_headers` is `{}`
+- **WHEN** a task holds `{ "X-DIAL-BUDGET": "PRJ/team-a" }` in `properties.extra_headers`, and an update request carries no `X-DIAL-BUDGET` (for example while the client's package list has not loaded)
+- **THEN** the upstream `PUT` body's `properties.extra_headers` is still `{ "X-DIAL-BUDGET": "PRJ/team-a" }`, read from the schedule the BFF loads before the update; a task that holds no package keeps `{}`
 
 #### Scenario: Update body properties carry no url
 
