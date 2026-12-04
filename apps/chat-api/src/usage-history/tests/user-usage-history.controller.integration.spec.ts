@@ -275,6 +275,7 @@ describe('UserUsageHistoryController (integration)', () => {
               { name: 'cached_prompt_tokens' },
               { name: 'cache_creation_tokens' },
               { name: 'event_kind' },
+              { name: 'deployment_price' },
             ],
           });
         }
@@ -320,7 +321,10 @@ describe('UserUsageHistoryController (integration)', () => {
         (tokenQueries()[0].body as { filter: unknown }).filter,
       );
       expect(filter).toContain('"name":"caller.user_hash"');
-      expect(filter).toContain('"value":"llm_call"');
+      expect(filter).toContain(
+        '{"op":"ne","args":[{"type":"field","name":"deployment_price"},{"type":"value","value_type":"null","value":null}]}',
+      );
+      expect(filter).not.toContain('llm_call');
       expect(filter).not.toContain('parent_deployment');
     });
 
