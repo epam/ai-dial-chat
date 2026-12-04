@@ -617,6 +617,8 @@
     "confirmTitle": "Unpublish conversation?",
     "confirmMessage": "Unpublish \"{{name}}\" from \"{{folder}}\"? The request is submitted for admin approval.",
     "selectFolderMessage": "Choose which folder to unpublish \"{{name}}\" from. The request is submitted for admin approval.",
+    "confirmMessageDirect": "Unpublish \"{{name}}\" from \"{{folder}}\"? It is removed for everyone right away.",
+    "selectFolderMessageDirect": "Choose which folder to unpublish \"{{name}}\" from.",
     "folderGroupAriaLabel": "Published folders",
     "requestingStatus": "Requesting unpublish…"
   },

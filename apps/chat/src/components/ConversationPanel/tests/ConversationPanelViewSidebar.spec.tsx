@@ -413,6 +413,15 @@ vi.mock(
 vi.mock('../../../context/auth/UserContext', () => ({
   useUser: () => ({ user: { bucket: 'bucket' } }),
 }));
+vi.mock('../../../context/OrgUnitsContext', () => ({
+  useOrgUnitsContext: () => ({
+    status: 'idle',
+    hasAdminAccess: false,
+    ensureUnits: vi.fn(),
+    refreshUnits: vi.fn(),
+    canApprovePublicationsAt: () => false,
+  }),
+}));
 vi.mock('../get-conversation-source', () => ({
   getConversationSource: () => undefined,
 }));

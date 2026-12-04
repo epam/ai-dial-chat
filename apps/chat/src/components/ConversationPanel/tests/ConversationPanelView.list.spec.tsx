@@ -103,6 +103,9 @@ vi.mock(
 vi.mock('../../../context/auth/UserContext', async () =>
   (await import('./conversation-panel-view-mocks')).mockUserContext(),
 );
+vi.mock('../../../context/OrgUnitsContext', async () =>
+  (await import('./conversation-panel-view-mocks')).mockOrgUnitsContext(),
+);
 vi.mock('../get-conversation-source', async () =>
   (await import('./conversation-panel-view-mocks')).mockGetConversationSource(),
 );

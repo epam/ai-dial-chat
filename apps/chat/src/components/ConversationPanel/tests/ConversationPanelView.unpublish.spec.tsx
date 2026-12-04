@@ -1,6 +1,9 @@
+import { UnpublishOutcome } from '@epam/ai-dial-chat-api-client';
+import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useFeatureFlag } from '../../../context/AppConfigContext';
 import { useConversations } from '../../../context/ConversationsContext';
 import {
   getConversationPublishHistory,
@@ -16,6 +19,10 @@ import {
   defaultProps,
   setupConversationPanelView,
 } from './conversation-panel-view-fixtures';
+import {
+  mockOrgUnitsState,
+  mockSessionUser,
+} from './conversation-panel-view-mocks';
 
 vi.mock('../../../hooks/catalog/useResolveCatalogIconUrl', async () =>
   (
@@ -104,6 +111,9 @@ vi.mock(
 );
 vi.mock('../../../context/auth/UserContext', async () =>
   (await import('./conversation-panel-view-mocks')).mockUserContext(),
+);
+vi.mock('../../../context/OrgUnitsContext', async () =>
+  (await import('./conversation-panel-view-mocks')).mockOrgUnitsContext(),
 );
 vi.mock('../get-conversation-source', async () =>
   (await import('./conversation-panel-view-mocks')).mockGetConversationSource(),
@@ -373,6 +383,133 @@ describe('ConversationPanelView', () => {
       );
 
       expect(unpublishConversation).not.toHaveBeenCalled();
+    });
+  });
+  describe('ConversationPanelView — unpublish copy and outcome', () => {
+    const historyEntry = (folderPath: string) => ({
+      path: 'conversations/bucket-123/conv1',
+      folderPath,
+      publishedAt: '2026-07-15T10:00:00.000Z',
+      publishedBy: 'Test User',
+    });
+    const REQUEST_COPY = 'conversationUnpublish.confirmMessage';
+    const DIRECT_COPY = 'conversationUnpublish.confirmMessageDirect';
+
+    const openUnpublishPopup = async (folders: string[]) => {
+      vi.mocked(getConversationPublishHistory).mockResolvedValue(
+        folders.map(historyEntry),
+      );
+      render(<ConversationPanelView {...defaultProps} />);
+      await userEvent.click(
+        screen.getByRole('button', { name: 'action trigger conv1' }),
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: UNPUBLISH_LABEL }),
+      );
+    };
+    const dialog = () => within(screen.getByRole('dialog'));
+    const confirmButton = () =>
+      dialog().getByRole('button', { name: UNPUBLISH_LABEL });
+    const result = (outcome?: UnpublishOutcome) => ({
+      path: 'conversations/bucket-123/conv1',
+      folderPath: 'Organization/Shared chats',
+      requestedAt: '2026-08-13T10:00:00.000Z',
+      requestedBy: 'Test User',
+      outcome,
+    });
+
+    afterEach(() => {
+      mockSessionUser.isAdmin = false;
+      mockOrgUnitsState.status = 'idle';
+      mockOrgUnitsState.hasAdminAccess = false;
+      mockOrgUnitsState.canApprovePublicationsAt.mockImplementation(
+        () => false,
+      );
+      vi.mocked(useFeatureFlag).mockReturnValue(false);
+    });
+
+    it('shows the direct copy to an administrator', async () => {
+      mockSessionUser.isAdmin = true;
+      await openUnpublishPopup(['Organization/Shared chats']);
+
+      expect(screen.getByText(DIRECT_COPY, { exact: false })).toBeTruthy();
+      expect(screen.queryByText(REQUEST_COPY)).toBeNull();
+    });
+
+    it('keeps the request copy for a non-approver', async () => {
+      await openUnpublishPopup(['Organization/Shared chats']);
+
+      expect(screen.getByText(REQUEST_COPY)).toBeTruthy();
+    });
+
+    it('shows the direct copy to a unit approver of the folder once the rights are ready', async () => {
+      vi.mocked(useFeatureFlag).mockReturnValue(true);
+      mockOrgUnitsState.status = OrgUnitsStatus.Ready;
+      mockOrgUnitsState.canApprovePublicationsAt.mockImplementation((path) =>
+        path.startsWith('Organization/Shared'),
+      );
+      await openUnpublishPopup(['Organization/Shared chats']);
+
+      expect(screen.getByText(DIRECT_COPY)).toBeTruthy();
+      expect(mockOrgUnitsState.ensureUnits).toHaveBeenCalled();
+    });
+
+    it('keeps the request copy while the org-units flag is off', async () => {
+      mockOrgUnitsState.status = OrgUnitsStatus.Ready;
+      mockOrgUnitsState.canApprovePublicationsAt.mockImplementation(() => true);
+      await openUnpublishPopup(['Organization/Shared chats']);
+
+      expect(screen.getByText(REQUEST_COPY)).toBeTruthy();
+      expect(mockOrgUnitsState.ensureUnits).not.toHaveBeenCalled();
+    });
+
+    it('raises the Unpublished notification and refreshes the list once for a removal', async () => {
+      const mockRefresh = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useConversations).mockReturnValue({
+        ...baseContextValue,
+        refreshConversations: mockRefresh,
+      } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+      vi.mocked(unpublishConversation).mockResolvedValue(
+        result(UnpublishOutcome.Removed) as never,
+      );
+      await openUnpublishPopup(['Organization/Shared chats']);
+
+      await userEvent.click(confirmButton());
+
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalledOnce());
+      expect(mockShowNotification).toHaveBeenCalledOnce();
+      expect(mockShowNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: 'success',
+          title: 'publish.unpublishedTitle',
+        }),
+      );
+    });
+
+    it.each([
+      ['a requested outcome', UnpublishOutcome.Requested],
+      ['a response without outcome', undefined],
+    ])('refreshes nothing for %s', async (_name, outcome) => {
+      const mockRefresh = vi.fn();
+      vi.mocked(useConversations).mockReturnValue({
+        ...baseContextValue,
+        refreshConversations: mockRefresh,
+      } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+      vi.mocked(unpublishConversation).mockResolvedValue(
+        result(outcome) as never,
+      );
+      await openUnpublishPopup(['Organization/Shared chats']);
+
+      await userEvent.click(confirmButton());
+
+      await waitFor(() =>
+        expect(mockShowNotification).toHaveBeenCalledWith(
+          expect.objectContaining({
+            title: 'entityNotifications.conversation.unpublishRequestedTitle',
+          }),
+        ),
+      );
+      expect(mockRefresh).not.toHaveBeenCalled();
     });
   });
 });

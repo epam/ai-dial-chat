@@ -26,10 +26,16 @@ import { useConversationSharingDialogs } from '../../hooks/conversation-panel/us
 import { useConversationTransfer } from '../../hooks/conversation-panel/useConversationTransfer';
 import { usePinnedProjectsPanel } from '../../hooks/projects/usePinnedProjectsPanel';
 import { useUnpublishConfirmationLabels } from '../../hooks/publish/useUnpublishConfirmationLabels';
+import { useUnpublishDirectCheck } from '../../hooks/publish/useUnpublishDirectCheck';
 import { useDeleteConfirmationLabels } from '../../hooks/useDeleteConfirmationLabels';
 import PinnedProjectActionOverlays from '../PinnedProjectActionOverlays/PinnedProjectActionOverlays';
 import { loadPublishConversationPanel } from '../PublishConversationPanelContainer/load-publish-conversation-panel';
 import ShareConversationPopoverContainer from '../ShareConversationPopoverContainer/ShareConversationPopoverContainer';
+
+const UNPUBLISH_DIRECT_KEYS = {
+  confirmMessage: ConversationUnpublishI18nKeys.ConfirmMessageDirect,
+  selectFolderMessage: ConversationUnpublishI18nKeys.SelectFolderMessageDirect,
+} as const;
 
 const PublishConversationPanelContainer = lazy(loadPublishConversationPanel);
 
@@ -65,13 +71,6 @@ const ConversationPanelOverlays: FC<ConversationPanelOverlaysProps> = ({
   isConversationsPublishingEnabled,
 }) => {
   const { t } = useTranslation();
-  const unpublishLabels = useUnpublishConfirmationLabels({
-    title: ConversationUnpublishI18nKeys.ConfirmTitle,
-    confirmMessage: ConversationUnpublishI18nKeys.ConfirmMessage,
-    selectFolderMessage: ConversationUnpublishI18nKeys.SelectFolderMessage,
-    folderGroupAriaLabel: ConversationUnpublishI18nKeys.FolderGroupAriaLabel,
-    requestingStatus: ConversationUnpublishI18nKeys.RequestingStatus,
-  });
   const {
     importFileInputRef,
     handleImportFileChange,
@@ -122,6 +121,20 @@ const ConversationPanelOverlays: FC<ConversationPanelOverlaysProps> = ({
     handleCloseRevokeDialog,
     unpublishDialog,
   } = sharingDialogs;
+  /* Rights load while the dialog is open, and are re-read on each open, because the dialog exists only for an unpublish. */
+  const isUnpublishDirectFor = useUnpublishDirectCheck({
+    isActive: unpublishDialog.isOpen,
+    shouldRefreshOnOpen: true,
+  });
+  const unpublishLabels = useUnpublishConfirmationLabels({
+    title: ConversationUnpublishI18nKeys.ConfirmTitle,
+    confirmMessage: ConversationUnpublishI18nKeys.ConfirmMessage,
+    selectFolderMessage: ConversationUnpublishI18nKeys.SelectFolderMessage,
+    folderGroupAriaLabel: ConversationUnpublishI18nKeys.FolderGroupAriaLabel,
+    requestingStatus: ConversationUnpublishI18nKeys.RequestingStatus,
+    directKeys: UNPUBLISH_DIRECT_KEYS,
+    isDirect: isUnpublishDirectFor(unpublishDialog.folders),
+  });
 
   return (
     <>

@@ -45,9 +45,9 @@ Slicing: contract-first on the backend (the `outcome` field and the approval ste
 
 ## 4. Conversation slice
 
-- [ ] 4.1 Add `conversationUnpublish.confirmMessageDirect` and `conversationUnpublish.selectFolderMessageDirect` to `en.json` and `apps/chat/src/constants/i18n-keys/conversation-unpublish.ts`. Verification: covered by 4.3
-- [ ] 4.2 In `apps/chat/src/hooks/conversation-panel/useConversationSharingDialogs.ts`, on `outcome: removed` raise the "Unpublished" notification and call `refreshConversations()` once; on `requested`, or when `outcome` is missing, keep today's behaviour. Verification: covered by 4.3
-- [ ] 4.3 In `apps/chat/src/components/ConversationPanel/ConversationPanelOverlays.tsx`, use `useUnpublishDirectCheck` (active while the unpublish dialog is open, with `shouldRefreshOnOpen`) and the dialog's current folders to pass the direct labels through `useUnpublishConfirmationLabels`. Tests in `apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.unpublish.spec.tsx`: admin copy; non-approver copy; removed → refresh; requested → no refresh. Verification: `npm run test:file -- apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.unpublish.spec.tsx`
+- [x] 4.1 Add `conversationUnpublish.confirmMessageDirect` and `conversationUnpublish.selectFolderMessageDirect` to `en.json` and `apps/chat/src/constants/i18n-keys/conversation-unpublish.ts`. Verification: covered by 4.3
+- [x] 4.2 In `apps/chat/src/hooks/conversation-panel/useConversationSharingDialogs.ts`, on `outcome: removed` raise the "Unpublished" notification and call `refreshConversations()` once; on `requested`, or when `outcome` is missing, keep today's behaviour. Verification: covered by 4.3
+- [x] 4.3 In `apps/chat/src/components/ConversationPanel/ConversationPanelOverlays.tsx`, use `useUnpublishDirectCheck` (active while the unpublish dialog is open, with `shouldRefreshOnOpen`) and the dialog's current folders to pass the direct labels through `useUnpublishConfirmationLabels`. Tests in `apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.unpublish.spec.tsx`: admin copy; non-approver copy; removed → refresh; requested → no refresh. Verification: `npm run test:file -- apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.unpublish.spec.tsx`
 - [ ] 4.4 Run `npm run verify:changed` for the slice. Verification: the command passes
 
 ## 5. Project slice
