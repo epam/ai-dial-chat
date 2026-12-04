@@ -1081,6 +1081,20 @@ describe('ConversationGenerationService', () => {
       expect(timed.getStatus(OWNER_KEY, PATH)).toBeUndefined();
       await destroyNow(timed);
     });
+
+    it('leaves no finalization timer pending after settlement when beginFinalizing ran twice', async () => {
+      const timed = new ConversationGenerationService(
+        makeConfigService({ GENERATION_FINALIZE_TIMEOUT_MS: 5000 }),
+      );
+      const lease = timed.register(OWNER_KEY, PATH, GENERATION_ID);
+
+      timed.beginFinalizing(lease);
+      timed.beginFinalizing(lease);
+      timed.complete(lease);
+
+      expect(vi.getTimerCount()).toBe(0);
+      await destroyNow(timed);
+    });
   });
 
   describe('attach after the finalization bound', () => {
@@ -1637,11 +1651,11 @@ describe('registry timing and bookkeeping characterization', () => {
   });
 
   /*
-   * Pins design Open Question OQ1 as current behaviour, not endorsed: a second
-   * `beginFinalizing` arms another bound without clearing the first, and the
-   * first one still retains the entry before the second bound is due.
+   * Design Open Question OQ1, resolved: a repeated `beginFinalizing` is
+   * ignored, so the one bound still runs from the first call — the dispatch
+   * of the only terminal write — and is neither doubled nor extended.
    */
-  it('arms a second finalization bound on a repeated beginFinalizing and retains the entry when the first elapses', () => {
+  it('ignores a repeated beginFinalizing, keeping one finalization bound measured from the first call', () => {
     const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
     const onTerminal = vi.fn();
     service.attach(OWNER_KEY, PATH)?.emitter.on('terminal', onTerminal);
@@ -1649,10 +1663,13 @@ describe('registry timing and bookkeeping characterization', () => {
     service.beginFinalizing(lease);
     vi.advanceTimersByTime(1000);
     service.beginFinalizing(lease);
-    /* The max-duration timer plus two pending finalization bounds. */
-    expect(vi.getTimerCount()).toBe(3);
+    /* The max-duration timer plus the first call's finalization bound. */
+    expect(vi.getTimerCount()).toBe(2);
 
-    vi.advanceTimersByTime(DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS - 1000);
+    vi.advanceTimersByTime(DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS - 1001);
+    expect(onTerminal).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
 
     expect(onTerminal).toHaveBeenCalledExactlyOnceWith({ type: 'error' });
     expect(service.attach(OWNER_KEY, PATH)).toBeUndefined();

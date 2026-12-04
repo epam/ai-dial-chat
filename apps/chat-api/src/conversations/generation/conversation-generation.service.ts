@@ -604,11 +604,12 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * awaits it (`generation-registry`, D5) — a cancellation arriving after
    * this point is recorded but never adds, replaces, or cancels the write.
    * Arms the finalization bound so a never-settling save still releases
-   * subscribers and resources.
+   * subscribers and resources. The bound runs from the first call: a repeated
+   * call dispatches no second write, so it neither re-arms nor extends it.
    */
   beginFinalizing(lease: GenerationLease): void {
     const entry = this.leases.findByLease(lease);
-    if (!entry) return;
+    if (!entry || entry.finalizeTimer) return;
     entry.lifecycleState = GenerationLifecycleState.Finalizing;
     entry.metrics.setState(toGaugeState(entry.lifecycleState));
     this.requestFinalizationBound(entry);
