@@ -3,6 +3,8 @@ import { errors as oidcErrors } from 'openid-client';
 import { describe, expect, it } from 'vitest';
 import {
   describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+  describeUpstreamFailureForLog,
   LOG_TEXT_MAX_LENGTH,
   sanitizeLogText,
 } from '../log-safe';
@@ -90,5 +92,69 @@ describe('describeErrorForLog', () => {
     ['an object without name or message', { jwt: ID_TOKEN }, 'Error'],
   ])('summarizes %s without its contents', (_label, value, expected) => {
     expect(describeErrorForLog(value)).toBe(expected);
+  });
+});
+
+describe('describeUpstreamErrorBodyForLog', () => {
+  it('reads message, type and code from a DIAL error envelope only', () => {
+    const body = {
+      error: {
+        message: 'Model\r\nnot found',
+        type: 'invalid_request_error',
+        code: 404,
+        param: ID_TOKEN,
+      },
+      headers: { authorization: `Bearer ${ID_TOKEN}` },
+    };
+
+    const summary = describeUpstreamErrorBodyForLog(body);
+
+    expect(summary).toBe(
+      'message=Model not found, type=invalid_request_error, code=404',
+    );
+    expect(summary).not.toContain(ID_TOKEN);
+  });
+
+  it('reads a bare error object and a string error field', () => {
+    expect(describeUpstreamErrorBodyForLog({ code: 'bad' })).toBe('code=bad');
+    expect(describeUpstreamErrorBodyForLog({ error: 'Forbidden' })).toBe(
+      'message=Forbidden',
+    );
+  });
+
+  it('redacts credentials in a string body', () => {
+    expect(
+      describeUpstreamErrorBodyForLog(`denied for Bearer ${ID_TOKEN}`),
+    ).toBe('denied for Bearer [redacted]');
+  });
+
+  it.each([
+    ['undefined', undefined, 'empty body'],
+    ['an empty string', '', 'empty body'],
+    ['an array', [ID_TOKEN], 'array body'],
+    ['a number', 42, 'non-object body number'],
+    [
+      'an object without known fields',
+      { token: ID_TOKEN },
+      'body without message or code',
+    ],
+  ])('summarizes %s without its contents', (_label, value, expected) => {
+    expect(describeUpstreamErrorBodyForLog(value)).toBe(expected);
+  });
+});
+
+describe('describeUpstreamFailureForLog', () => {
+  it('describes an Error by name and message', () => {
+    expect(describeUpstreamFailureForLog(new TypeError('fetch failed'))).toBe(
+      'TypeError: fetch failed',
+    );
+  });
+
+  it('describes an SDK error body by its message and code', () => {
+    expect(
+      describeUpstreamFailureForLog({
+        error: { message: 'Not allowed', code: '403' },
+      }),
+    ).toBe('message=Not allowed, code=403');
   });
 });
