@@ -4,9 +4,9 @@ Onboarding hints over any page: hint cards shown one after another, each next to
 
 ## Overview
 
-`@epam/ai-dial-onboarding-tour` presents operator-authored hints about a page. `OnboardingTour` is a first-visit walkthrough: it opens a hint card next to one element at a time, with Back/Next/Done, Skip (on every step, the last one too) and Escape. It dims the page around a cut-out over the element, so the element stays lit, and points the card at it with an arrow. The page stays usable while a card is open: the dimming lets clicks through, and only the card takes them. Each hint is an `OnboardingTourStep` — a title, an optional description and a `getTarget` callback that returns the element — and the card follows its target through scrolling, resizes and layout shifts.
+`@epam/ai-dial-onboarding-tour` presents operator-authored hints about a page. `OnboardingTour` is a first-visit walkthrough: it opens a hint card next to one element at a time, with Back/Next/Done, Skip (on every step, the last one too) and Escape. It dims the page around a cut-out over the element, so the element stays lit, and points the card at it with an arrow. While a card is open the tour is modal: a layer over the whole page, the lit element included, takes every click and tap, so nothing behind the tour opens until the user picks Done, Skip, Close or Escape. The layer sits at `z-index: 60`; host layers drawn above it, such as a toast stack, stay interactive. A press on the dimming neither ends the tour nor reaches the page's outside-press listeners, so an open drawer or popover a hint points into stays open. The page cannot be scrolled with the wheel or touch while a card is open; the tour scrolls each step's element into view itself. Each hint is an `OnboardingTourStep` — a title, an optional description and a `getTarget` callback that returns the element — and the card follows its target through scrolling, resizes and layout shifts.
 
-Cards are positioned with [Floating UI](https://floating-ui.com) (`@floating-ui/react`): a card goes below its target, otherwise above or beside it, start-aligned and kept inside the viewport; on mobile it is a bottom sheet. Each step moves focus to its card so the new title is announced. Focus is not trapped, and when the tour ends it goes back to where it was when the tour started. A step whose target is not on screen is skipped.
+Cards are positioned with [Floating UI](https://floating-ui.com) (`@floating-ui/react`): a card goes below its target, otherwise above or beside it, start-aligned and kept inside the viewport; on mobile it is a bottom sheet. Each step moves focus to its card so the new title is announced. Focus is trapped in the card, which is a modal dialog (`aria-modal="true"`; the rest of the page is hidden from assistive technology meanwhile), and when the tour ends it goes back to where it was when the tour started. A step whose target is not on screen is skipped.
 
 The lib owns presentation only. Which hints exist, how their elements are found, when the tour starts and which hints the user has already seen are host decisions: the host builds the steps, receives each passed step through `onStepComplete` and the shown ids through `onFinish`, persists them however it likes and drops them from the list.
 
@@ -47,7 +47,11 @@ the page loads its data, runs the tour, and reports the merged seen ids through
 
 A tour never starts while an input, textarea, select or editable region has
 focus, so it never takes the user's keystrokes; it waits until they leave the
-field. Next marks the hint just passed as seen at once, so a tour left halfway
+field. While a modal dialog (an on-screen `aria-modal="true"` element) is
+open, it shows only the hints whose element is inside that dialog, such as an
+item details drawer; a hint behind the dialog, such as one behind a settings
+dialog, waits for it to close, so the modal tour never covers and blocks it.
+Next marks the hint just passed as seen at once, so a tour left halfway
 — another page, a reload, a closed tab — later resumes from the first hint the
 user has not passed. Done marks the hints that were on screen as seen. Close
 and Escape mark nothing beyond the hints already passed with Next and put the
