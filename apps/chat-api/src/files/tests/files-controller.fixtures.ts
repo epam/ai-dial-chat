@@ -35,7 +35,7 @@ export const MOCK_LIST_RESPONSE = {
   ],
 };
 
-export async function buildApp(
+export const buildApp = async (
   service: unknown,
   opts: {
     fileSizeLimit?: number;
@@ -43,7 +43,7 @@ export async function buildApp(
     allowedIframeOrigins?: string[];
     useHelmet?: boolean;
   } = {},
-): Promise<INestApplication> {
+): Promise<INestApplication> => {
   const {
     fileSizeLimit,
     injectUser = true,
@@ -110,7 +110,7 @@ export async function buildApp(
   await app.init();
   await app.listen(0, '127.0.0.1');
   return app;
-}
+};
 
 /**
  * Returns the `Content-Security-Policy` header Helmet alone produces for
@@ -120,9 +120,9 @@ export async function buildApp(
  * than asserting it is merely `undefined` (which a Helmet-less test app would
  * also satisfy, proving nothing about override behavior).
  */
-export async function getShellCspHeader(
+export const getShellCspHeader = async (
   allowedIframeOrigins: string[] = [],
-): Promise<string> {
+): Promise<string> => {
   const referenceApp = express();
   referenceApp.use(
     helmet(
@@ -133,4 +133,4 @@ export async function getShellCspHeader(
 
   const res = await request(referenceApp).get('/reference').expect(200);
   return res.headers['content-security-policy'];
-}
+};
