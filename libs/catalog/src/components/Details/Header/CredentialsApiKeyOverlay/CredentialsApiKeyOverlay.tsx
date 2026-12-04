@@ -21,6 +21,7 @@ import {
   CredentialsLevel,
   CredentialStatus,
 } from '../../../../types/toolset-auth';
+import { ApiKeyForm } from '../../../ApiKeyForm/ApiKeyForm';
 import { CredentialsInfoCard } from '../../Credentials/CredentialsInfoCard/CredentialsInfoCard';
 import styles from './CredentialsApiKeyOverlay.module.scss';
 
@@ -164,30 +165,31 @@ export const CredentialsApiKeyOverlay: FC<CredentialsApiKeyOverlayProps> = ({
       {!isSignedIn && (
         <div className="flex animate-fadeIn flex-col gap-1 px-4 py-3.5">
           <div className="flex items-end gap-2">
-            <Input
-              id={inputId}
-              aria-describedby={
-                [
-                  headerHint ? headerHintId : undefined,
-                  hasEmptyKeyError ? emptyKeyErrorId : undefined,
-                ]
-                  .filter(Boolean)
-                  .join(' ') || undefined
-              }
-              type="password"
-              /*
-               * An API key is not a login password: `current-password` made the
-               * browser autofill a saved "username" into the nearest text field
-               * before it — the catalog search (Issue #10106).
-               */
-              autoComplete="new-password"
-              value={apiKey}
-              onChange={handleApiKeyChange}
-              labelProps={{ label: texts?.apiKeyFieldLabel ?? 'API key' }}
-              invalid={hasEmptyKeyError}
-              disabled={isSaving}
-              containerClassName="min-w-0 flex-1"
-            />
+            <ApiKeyForm onSubmit={handleAdd} className="min-w-0 flex-1">
+              <Input
+                id={inputId}
+                aria-describedby={
+                  [
+                    headerHint ? headerHintId : undefined,
+                    hasEmptyKeyError ? emptyKeyErrorId : undefined,
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
+                type="password"
+                /*
+                 * An API key is not a login password: `current-password` made the
+                 * browser autofill a saved "username" into the nearest text field
+                 * before it — the catalog search (Issue #10106).
+                 */
+                autoComplete="new-password"
+                value={apiKey}
+                onChange={handleApiKeyChange}
+                labelProps={{ label: texts?.apiKeyFieldLabel ?? 'API key' }}
+                invalid={hasEmptyKeyError}
+                disabled={isSaving}
+              />
+            </ApiKeyForm>
             <NeutralButton
               label={isSaving ? undefined : addLabel}
               aria-label={isSaving ? addingStatusLabel : undefined}

@@ -21,6 +21,7 @@ import {
   CredentialStatus,
   ToolsetAuthenticationType,
 } from '../../../../types/toolset-auth';
+import { ApiKeyForm } from '../../../ApiKeyForm/ApiKeyForm';
 import { CredentialsIdentityIcon } from '../CredentialsIdentityIcon/CredentialsIdentityIcon';
 import { CredentialsInfoCard } from '../CredentialsInfoCard/CredentialsInfoCard';
 import styles from '../CredentialsManagementPanel/CredentialsManagementPanel.module.scss';
@@ -218,26 +219,27 @@ export const CredentialsRow: FC<CredentialsRowProps> = ({
           !isSignedIn && (
             <div className="flex animate-fadeIn flex-col gap-1 pt-1">
               <div className="flex items-end gap-2">
-                <Input
-                  id={inputId}
-                  aria-describedby={
-                    [
-                      headerHint ? headerHintId : undefined,
-                      hasEmptyKeyError ? emptyKeyErrorId : undefined,
-                    ]
-                      .filter(Boolean)
-                      .join(' ') || undefined
-                  }
-                  type="password"
-                  // Browsers ignore `off` on password fields; `new-password` stops login autofill (Issue #10106).
-                  autoComplete="new-password"
-                  value={apiKey}
-                  onChange={handleApiKeyChange}
-                  labelProps={{ label: texts?.apiKeyFieldLabel ?? 'API key' }}
-                  invalid={hasEmptyKeyError}
-                  disabled={isSaving || disabled}
-                  containerClassName="min-w-0 flex-1"
-                />
+                <ApiKeyForm onSubmit={handleLogin} className="min-w-0 flex-1">
+                  <Input
+                    id={inputId}
+                    aria-describedby={
+                      [
+                        headerHint ? headerHintId : undefined,
+                        hasEmptyKeyError ? emptyKeyErrorId : undefined,
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    type="password"
+                    // Browsers ignore `off` on password fields; `new-password` stops login autofill (Issue #10106).
+                    autoComplete="new-password"
+                    value={apiKey}
+                    onChange={handleApiKeyChange}
+                    labelProps={{ label: texts?.apiKeyFieldLabel ?? 'API key' }}
+                    invalid={hasEmptyKeyError}
+                    disabled={isSaving || disabled}
+                  />
+                </ApiKeyForm>
                 <NeutralButton
                   label={isSaving ? undefined : addLabel}
                   aria-label={isSaving ? addingStatusLabel : undefined}

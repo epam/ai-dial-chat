@@ -16,6 +16,7 @@ import type {
   SigninInterruptDialogProps,
   SigninInterruptDialogRow,
 } from '../../../models/signin-interrupt-dialog';
+import { ApiKeyForm } from '../../ApiKeyForm/ApiKeyForm';
 import styles from '../SigninInterruptDialog.module.scss';
 
 interface SigninInterruptRowProps extends Pick<
@@ -69,6 +70,12 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
   const handleLogin = () => {
     if (isReportRetry) onRetryReport(id);
     else onLogin(id);
+  };
+  const handleApiKeySubmit = () => {
+    if (isProcessing || row.isLoginDisabled === true || !row.canSubmitLogin) {
+      return;
+    }
+    handleLogin();
   };
 
   return (
@@ -131,18 +138,20 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
       </div>
 
       {row.requiresApiKey && (
-        <Input
-          id={`signin-interrupt-api-key-${id}`}
-          type="password"
-          // Keeps the browser from autofilling a saved login into the dialog (Issue #10106).
-          autoComplete="new-password"
-          value={row.apiKey}
-          placeholder={labels.apiKeyPlaceholder}
-          labelProps={{ label: labels.apiKeyLabel }}
-          inputRef={apiKeyInputRef}
-          disabled={isProcessing}
-          onChange={(value) => onApiKeyChange(id, value ?? '')}
-        />
+        <ApiKeyForm onSubmit={handleApiKeySubmit}>
+          <Input
+            id={`signin-interrupt-api-key-${id}`}
+            type="password"
+            // Keeps the browser from autofilling a saved login into the dialog (Issue #10106).
+            autoComplete="new-password"
+            value={row.apiKey}
+            placeholder={labels.apiKeyPlaceholder}
+            labelProps={{ label: labels.apiKeyLabel }}
+            inputRef={apiKeyInputRef}
+            disabled={isProcessing}
+            onChange={(value) => onApiKeyChange(id, value ?? '')}
+          />
+        </ApiKeyForm>
       )}
 
       {/* Always mounted so an error that appears later is announced. */}
