@@ -1,6 +1,7 @@
 import type { IncomingHttpHeaders } from 'http';
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import {
   AUTH_RESULT_ATTRIBUTE,
@@ -142,7 +143,9 @@ export class AuthLogoutService {
               revocation = AuthLogoutRevocation.Success;
             } catch (err) {
               revocation = AuthLogoutRevocation.Failed;
-              this.logger.warn('Token revocation failed (non-fatal)', err);
+              this.logger.warn(
+                `Token revocation failed (non-fatal): ${describeErrorForLog(err)}`,
+              );
             }
           }
 

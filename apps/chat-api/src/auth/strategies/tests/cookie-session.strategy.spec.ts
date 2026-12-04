@@ -1,11 +1,13 @@
 import { randomUUID } from 'crypto';
 import {
+  Logger,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import type { Request, Response } from 'express';
+import { errors as oidcErrors } from 'openid-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BucketService } from '../../bucket/bucket.service';
 import { RefreshService } from '../../refresh/refresh.service';
@@ -52,7 +54,10 @@ function makeReqRes(cookieValue?: string): {
 }
 
 describe('CookieSessionStrategy', () => {
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
   let strategy: CookieSessionStrategy;
   let sessionService: {
     decryptFromRequest: ReturnType<typeof vi.fn>;
@@ -322,6 +327,33 @@ describe('CookieSessionStrategy', () => {
     ).rejects.toThrow(UnauthorizedException);
   });
 
+  it('logs an unexpected refresh failure as a one-line summary, never the error object or its token', async () => {
+    const errorSpy = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const now = Math.floor(Date.now() / 1000);
+    sessionService.decryptFromRequest.mockResolvedValue(
+      makePayload({ at_exp: now + 30 }),
+    );
+    refreshService.refresh.mockRejectedValue(
+      new oidcErrors.RPError({
+        message: 'unexpected JWT alg received',
+        jwt: 'eyJhbGciOiJub25lIn0.eyJzdWIiOiJ1In0.',
+      }),
+    );
+
+    const { req, res } = makeReqRes('valid-token');
+    await expect(
+      strategy.authenticate(req, res as unknown as Response),
+    ).rejects.toThrow(UnauthorizedException);
+
+    expect(errorSpy.mock.calls).toEqual([
+      [
+        'Unexpected error during token refresh: RPError: unexpected JWT alg received',
+      ],
+    ]);
+  });
+
   it('keeps the CSRF token stable when refreshing the session', async () => {
     const now = Math.floor(Date.now() / 1000);
     const payload = makePayload({ at_exp: now + 30 });
@@ -538,6 +570,27 @@ describe('CookieSessionStrategy', () => {
       await expect(
         strategy.authenticate(req, res as unknown as Response),
       ).rejects.toThrow(ServiceUnavailableException);
+    });
+
+    it('logs a failed bucket fetch as a one-line summary, never the error object', async () => {
+      const errorSpy = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      sessionService.decryptFromRequest.mockResolvedValue(
+        makePayload({ bucket: '' }),
+      );
+      bucketService.getUserBucket.mockRejectedValue(
+        new Error('DIAL Core down'),
+      );
+
+      const { req, res } = makeReqRes('valid-token');
+      await expect(
+        strategy.authenticate(req, res as unknown as Response),
+      ).rejects.toThrow(ServiceUnavailableException);
+
+      expect(errorSpy.mock.calls).toEqual([
+        ['Lazy bucket resolution failed: Error: DIAL Core down'],
+      ]);
     });
 
     it('skips bucket fetch when payload already has a bucket', async () => {

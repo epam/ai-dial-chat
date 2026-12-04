@@ -1,5 +1,6 @@
 import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { errors as oidcErrors } from 'openid-client';
 import {
   afterEach,
   beforeEach,
@@ -249,8 +250,11 @@ describe('AuthLogoutService', () => {
       ]);
     });
 
-    it('records a failed revocation, logs it as a warning under its own context and still logs out', async () => {
-      const failure = new Error('revoke failed');
+    it('records a failed revocation, logs a one-line summary as a warning under its own context and still logs out', async () => {
+      const failure = new oidcErrors.OPError(
+        { error: 'invalid_token', error_description: 'bad refresh-token' },
+        { statusCode: 400 } as never,
+      );
       const warnings: { context: string | undefined; args: unknown[] }[] = [];
       vi.spyOn(Logger.prototype, 'warn').mockImplementation(function (
         this: unknown,
@@ -272,7 +276,9 @@ describe('AuthLogoutService', () => {
       expect(warnings).toEqual([
         {
           context: AuthLogoutService.name,
-          args: ['Token revocation failed (non-fatal)', failure],
+          args: [
+            'Token revocation failed (non-fatal): OPError: invalid_token (bad refresh-token) [error=invalid_token, status=400]',
+          ],
         },
       ]);
       expect(addSpy.mock.calls).toEqual([

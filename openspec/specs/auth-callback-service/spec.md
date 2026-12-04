@@ -104,17 +104,32 @@ Observability: `dial.chat.auth.logout` SHALL be incremented exactly once per req
 - **WHEN** `CORS_ORIGIN` is `*, not a url, http://localhost:4207`
 - **THEN** the allowlist holds `http://localhost:4207` and the public base URL origins, and neither `*` nor `not a url`
 
-### Requirement: Logs and errors of the callback and logout services
+### Requirement: Callback and logout logs carry no secrets
 
-Each log line SHALL be written under the context of the class that writes it, `AuthCallbackService` or `AuthLogoutService`, and SHALL NOT include a token, cookie value or session payload as a separate argument. Every exception SHALL keep the class and message listed in the scenarios above.
+Every log line that the moved code wrote before the extraction SHALL keep its level, and its log context SHALL be the class that now writes it, `AuthCallbackService` or `AuthLogoutService` (design D5). Every exception SHALL keep its class and message unless another requirement of this spec says otherwise.
 
-Known issue: the `Token exchange failed` error entry logs the thrown error object, which can carry the ID token. A security follow-up is to log only a sanitized description.
+A line that reports a thrown error (the failed code exchange, the failed bucket lookup, the failed refresh-token revocation) SHALL be a single string: its fixed text, `: `, and the summary that `describeErrorForLog` in `apps/chat-api/src/common/utils/log-safe.ts` builds — the error's `name`, its `message` with control characters neutralised, JWT-shaped substrings and `Bearer` credentials redacted and the length capped, plus a string OP `error` code and a numeric HTTP status when present. The error object itself SHALL NOT be passed to the logger, because `openid-client` copies the rejected ID token onto an `RPError` as `jwt` and Nest's `ConsoleLogger` prints every enumerable property. The same rule applies to the auth strategies' refresh and bucket failure lines (`CookieSessionStrategy`, `HeaderTokenStrategy`) and to `BucketService`. No auth log line SHALL contain a token, cookie value or session payload.
 
 #### Scenario: Token exchange failure log
 
 - **WHEN** the code exchange throws
-- **THEN** exactly one `error` entry `Token exchange failed` is written under the context `AuthCallbackService`, and the response is `502` `Token exchange failed`
+- **THEN** exactly one `error` entry `Token exchange failed: <summary>` is written under the context `AuthCallbackService`, with no other logged argument, and the response is `502` `Token exchange failed`
+
+#### Scenario: An ID-token validation failure never logs the ID token
+
+- **WHEN** `client.callback` rejects with an `RPError` that carries the ID token as `jwt`
+- **THEN** the logged arguments are the single string `Token exchange failed: RPError: <message>` and contain neither the error object nor the ID token
+
+#### Scenario: A rejected revocation logs the OP error code only
+
+- **WHEN** `client.revoke` rejects with an `OPError`
+- **THEN** the single warning reads `Token revocation failed (non-fatal): OPError: <message> [error=<code>, status=<n>]` under the context `AuthLogoutService`, and the logout still completes
 
 ### Requirement: Each service has a unit spec
 
 `AuthCallbackService` and `AuthLogoutService` SHALL each have a unit spec under `apps/chat-api/src/auth/callback/tests/` and `apps/chat-api/src/auth/logout/tests/`, and the controller-level behaviour above SHALL be covered in `apps/chat-api/src/auth/auth.controller.spec.ts`.
+
+#### Scenario: Both services are tested directly
+
+- **WHEN** the chat-api suite runs
+- **THEN** `apps/chat-api/src/auth/callback/tests/auth-callback.service.spec.ts` and `apps/chat-api/src/auth/logout/tests/auth-logout.service.spec.ts` exercise `AuthCallbackService` and `AuthLogoutService` without going through `AuthController`

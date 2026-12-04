@@ -9,6 +9,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { decodeJwt } from 'jose';
 import type { Client, IdTokenClaims, TokenSet } from 'openid-client';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { BucketService } from '../bucket/bucket.service';
 import { getTransactionCookieName } from '../cookies/cookie-options';
@@ -264,7 +265,7 @@ export class AuthCallbackService {
         code_verifier: txData.codeVerifier,
       });
     } catch (err) {
-      this.logger.error('Token exchange failed', err);
+      this.logger.error(`Token exchange failed: ${describeErrorForLog(err)}`);
       throw new BadGatewayException('Token exchange failed');
     }
 
@@ -369,8 +370,7 @@ export class AuthCallbackService {
       ({ bucket } = await this.bucketService.getUserBucket(accessToken));
     } catch (err) {
       this.logger.warn(
-        'Bucket fetch failed during callback — will retry on first authenticated request',
-        err,
+        `Bucket fetch failed during callback — will retry on first authenticated request: ${describeErrorForLog(err)}`,
       );
     }
     return bucket;
