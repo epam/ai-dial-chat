@@ -609,6 +609,9 @@ describe('UsageSessionsService', () => {
       });
       expect(executed(analytics)).toHaveLength(0);
       expect(logs.warn).toHaveBeenCalledOnce();
+      expect(String(logs.warn.mock.calls[0][0])).toContain(
+        '`sensitive` clearance',
+      );
     });
 
     it('needs no budget column without a budget', async () => {

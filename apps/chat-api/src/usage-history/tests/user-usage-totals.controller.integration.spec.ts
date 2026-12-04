@@ -102,6 +102,7 @@ const adas = (recorded: RecordedRequest): FakeResponse => {
         { name: 'budget_cost_object' },
         { name: 'budget_policy' },
         { name: 'budget_outcome' },
+        { name: 'deployment_price' },
       ],
     });
   }
@@ -236,6 +237,25 @@ describe('UserUsageTotalsController (integration)', () => {
     });
     expect(response.headers['cache-control']).toBe('private, no-store');
     expect(analytics.requests).toEqual([]);
+  });
+
+  it('answers 200 with the totals when the caller cannot see budget_policy', async () => {
+    analytics.setHandler((recorded) =>
+      recorded.path === SCHEMA_PATH
+        ? ok({
+            fields: [{ name: 'budget_outcome' }, { name: 'deployment_price' }],
+          })
+        : adas(recorded),
+    );
+    configureAnalytics(analytics.url);
+    app = await buildApp();
+
+    const response = await request(app.getHttpServer())
+      .get(`${TOTALS_PATH}?period=today`)
+      .expect(200);
+
+    expect(response.body).toMatchObject({ available: true, period: 'today' });
+    expect(response.headers['cache-control']).toBe('private, no-store');
   });
 
   it('answers budget_unsupported with no-store when ADAS has no budget columns', async () => {

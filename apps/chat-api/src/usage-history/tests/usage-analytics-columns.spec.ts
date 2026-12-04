@@ -1,0 +1,340 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+import {
+  buildClientSplitQuery,
+  buildDailyTopModelsQuery,
+  buildDailyTotalsQuery,
+  buildDailyUnattributedQuery,
+  buildModelRankingQuery,
+  buildPaidSpendTotalsQuery,
+  buildServedByQuery,
+  buildSessionDailyQuery,
+  buildSessionMcpCallsQuery,
+  buildSessionPageQuery,
+  buildSessionTotalsQuery,
+  buildTokenTotalsQuery,
+  type UsageBudget,
+  type UsageQuery,
+} from '../queries/usage-history.queries';
+import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
+import { UsageHistoryPeriod } from '../types/usage-history-period';
+import { resolveUsageWindow } from '../usage-period';
+
+/*
+ * The README's "Columns each feature reads" table is the `columns` allowlist
+ * recipe operators copy into the ADAS `*` grant. A column a query names but
+ * the table omits makes that feature fail on such a deployment, so the table
+ * is checked against the documents the builders produce, in both directions.
+ * See openspec/changes/archive/2026-12-04-document-usage-analytics-access/design.md (D6).
+ */
+
+const README_PATH = join(__dirname, '../../../README.md');
+const TABLE_HEADING = '#### Columns each feature reads';
+
+/** The first cell of each table row, exactly as the README writes it. */
+enum Row {
+  Every = 'Every usage query',
+  WholeHistory = 'Whole history (`daily`, `byModel`, `totals`)',
+  ByClient = '`byClient`',
+  Tokens = '`tokens`',
+  BudgetModel = 'Budget history, `model`',
+  BudgetRoot = 'Budget history, `root`',
+  BudgetRootNested = 'Budget history, `root_nested`',
+  Totals = 'Totals route',
+  Sessions = 'Sessions route',
+  SessionTokens = 'Sessions `promptTokens`, `cachedPromptTokens`',
+  SessionMcp = 'Sessions `mcpCalls`',
+  SessionsBudget = 'Sessions with a budget',
+}
+
+type ColumnTable = Map<string, Set<string>>;
+
+/** One feature: the table rows a deployment lists for it, and the documents it sends. */
+interface FeatureCase {
+  name: string;
+  rows: Row[];
+  documents: UsageQuery[];
+}
+
+const isTableLine = (line: string): boolean => line.trim().startsWith('|');
+
+const isAlignmentRow = (line: string): boolean =>
+  /^\|[\s:|-]+\|$/.test(line.trim());
+
+/** Parses the table under TABLE_HEADING: first cell → the backticked names of the second. */
+const parseColumnTable = (markdown: string): ColumnTable => {
+  const lines = markdown.split('\n');
+  const heading = lines.findIndex((line) => line.trim() === TABLE_HEADING);
+  if (heading < 0) {
+    throw new Error(`README has no "${TABLE_HEADING}" heading`);
+  }
+  const start = lines.findIndex(
+    (line, index) => index > heading && isTableLine(line),
+  );
+  if (start < 0) {
+    throw new Error(`No table follows "${TABLE_HEADING}"`);
+  }
+  const table: ColumnTable = new Map();
+  for (const line of lines.slice(start + 1)) {
+    if (!isTableLine(line)) break;
+    if (isAlignmentRow(line)) continue;
+    const [feature, columns] = line
+      .trim()
+      .slice(1, -1)
+      .split('|')
+      .map((cell) => cell.trim());
+    table.set(
+      feature,
+      new Set([...columns.matchAll(/`([^`]+)`/g)].map((match) => match[1])),
+    );
+  }
+  return table;
+};
+
+/** Every column a document names: the `field` expressions, never an alias. */
+const fieldsOf = (node: unknown, names = new Set<string>()): Set<string> => {
+  if (Array.isArray(node)) {
+    for (const item of node) fieldsOf(item, names);
+  } else if (node !== null && typeof node === 'object') {
+    const record = node as Record<string, unknown>;
+    if (record.type === 'field' && typeof record.name === 'string') {
+      names.add(record.name);
+    }
+    for (const value of Object.values(record)) fieldsOf(value, names);
+  }
+  return names;
+};
+
+const NOW = new Date('2026-11-18T14:05:09.120Z');
+const MONTH = resolveUsageWindow(UsageHistoryPeriod.Month, NOW);
+const TOP_NAMES = ['gpt-4o'];
+const SESSION_IDS = ['conversation-1'];
+
+const budgetIn = (breakdown: UsageHistoryBudgetBreakdown): UsageBudget => ({
+  costObject: 'engineering',
+  policy: 'policies/company/pro',
+  breakdown,
+});
+
+const MODEL = budgetIn(UsageHistoryBudgetBreakdown.Model);
+const ROOT = budgetIn(UsageHistoryBudgetBreakdown.Root);
+const ROOT_NESTED = budgetIn(UsageHistoryBudgetBreakdown.RootNested);
+
+/* Q1-Q3, which every history sends in its scope. */
+const requiredHistory = (budget?: UsageBudget): UsageQuery[] => [
+  buildDailyTotalsQuery(MONTH, budget),
+  buildModelRankingQuery(MONTH, budget),
+  buildDailyTopModelsQuery(MONTH, TOP_NAMES, budget),
+];
+
+/* The budget history's own row for each breakdown mode. */
+const BUDGET_ROWS: [UsageBudget, Row][] = [
+  [MODEL, Row.BudgetModel],
+  [ROOT, Row.BudgetRoot],
+  [ROOT_NESTED, Row.BudgetRootNested],
+];
+
+const FEATURE_CASES: FeatureCase[] = [
+  {
+    name: 'whole history',
+    rows: [Row.Every, Row.WholeHistory],
+    documents: requiredHistory(),
+  },
+  {
+    name: 'whole history byClient',
+    rows: [Row.Every, Row.WholeHistory, Row.ByClient],
+    documents: [buildClientSplitQuery(MONTH)],
+  },
+  {
+    name: 'whole history tokens',
+    rows: [Row.Every, Row.WholeHistory, Row.Tokens],
+    documents: [buildTokenTotalsQuery(MONTH)],
+  },
+  {
+    name: 'budget history, model',
+    rows: [Row.Every, Row.BudgetModel],
+    documents: requiredHistory(MODEL),
+  },
+  {
+    name: 'budget history, root',
+    rows: [Row.Every, Row.BudgetRoot],
+    documents: [
+      ...requiredHistory(ROOT),
+      buildDailyUnattributedQuery(MONTH, ROOT),
+    ],
+  },
+  {
+    name: 'budget history, root_nested',
+    rows: [Row.Every, Row.BudgetRootNested],
+    documents: [
+      ...requiredHistory(ROOT_NESTED),
+      buildDailyUnattributedQuery(MONTH, ROOT_NESTED),
+      buildServedByQuery(MONTH, TOP_NAMES, ROOT_NESTED),
+    ],
+  },
+  ...BUDGET_ROWS.flatMap(([budget, row]): FeatureCase[] => [
+    {
+      name: `budget history byClient, ${budget.breakdown}`,
+      rows: [Row.Every, row, Row.ByClient],
+      documents: [buildClientSplitQuery(MONTH, budget)],
+    },
+    {
+      name: `budget history tokens, ${budget.breakdown}`,
+      rows: [Row.Every, row, Row.Tokens],
+      documents: [buildTokenTotalsQuery(MONTH, budget)],
+    },
+  ]),
+  {
+    name: 'totals',
+    rows: [Row.Every, Row.Totals],
+    documents: [buildPaidSpendTotalsQuery(MONTH)],
+  },
+  {
+    name: 'sessions',
+    rows: [Row.Every, Row.Sessions],
+    documents: [
+      buildSessionPageQuery(MONTH, undefined, { tokens: false }),
+      buildSessionTotalsQuery(MONTH),
+      buildSessionDailyQuery(MONTH),
+    ],
+  },
+  {
+    name: 'sessions token sums',
+    rows: [Row.Every, Row.Sessions, Row.SessionTokens],
+    documents: [buildSessionPageQuery(MONTH, undefined, { tokens: true })],
+  },
+  {
+    name: 'sessions mcpCalls',
+    rows: [Row.Every, Row.Sessions, Row.SessionMcp],
+    documents: [buildSessionMcpCallsQuery(MONTH, SESSION_IDS)],
+  },
+  {
+    name: 'sessions with a budget',
+    rows: [Row.Every, Row.Sessions, Row.SessionsBudget],
+    documents: [
+      buildSessionPageQuery(MONTH, MODEL, { tokens: false }),
+      buildSessionTotalsQuery(MONTH, MODEL),
+      buildSessionDailyQuery(MONTH, MODEL),
+    ],
+  },
+  {
+    name: 'sessions token sums with a budget',
+    rows: [Row.Every, Row.Sessions, Row.SessionTokens, Row.SessionsBudget],
+    documents: [buildSessionPageQuery(MONTH, MODEL, { tokens: true })],
+  },
+];
+
+/**
+ * Every disagreement between the table and the documents: a row the test
+ * expects but the table lacks (or the reverse), a column a document names
+ * that the rows of its feature omit, and a column a row lists that it does
+ * not add: no feature using that row reads it without another of the
+ * feature's rows already listing it.
+ */
+const findDrift = (table: ColumnTable, cases: FeatureCase[]): string[] => {
+  const drift: string[] = [];
+  const expectedRows = new Set<string>(Object.values(Row));
+  for (const row of expectedRows) {
+    if (!table.has(row)) drift.push(`the table has no row "${row}"`);
+  }
+  for (const row of table.keys()) {
+    if (!expectedRows.has(row))
+      drift.push(`the test has no case for row "${row}"`);
+  }
+
+  const addedByRow = new Map<string, Set<string>>();
+  for (const { name, rows, documents } of cases) {
+    const read = new Set(
+      documents.flatMap((document) => [...fieldsOf(document)]),
+    );
+    const allowed = new Set(rows.flatMap((row) => [...(table.get(row) ?? [])]));
+    for (const column of read) {
+      if (!allowed.has(column)) {
+        drift.push(`${name} reads ${column}, which its rows do not list`);
+      }
+    }
+    /*
+     * A row adds a column to this feature only when the feature reads it and
+     * none of its other rows lists it, so a column moved to a sibling row
+     * cannot be excused by that sibling.
+     */
+    for (const row of rows) {
+      const added = addedByRow.get(row) ?? new Set<string>();
+      for (const column of table.get(row) ?? []) {
+        const isListedElsewhere = rows.some(
+          (other) => other !== row && table.get(other)?.has(column),
+        );
+        if (read.has(column) && !isListedElsewhere) added.add(column);
+      }
+      addedByRow.set(row, added);
+    }
+  }
+  for (const [row, columns] of table) {
+    for (const column of columns) {
+      if (!addedByRow.get(row)?.has(column)) {
+        drift.push(
+          `row "${row}" lists ${column}, which none of its features read`,
+        );
+      }
+    }
+  }
+  return [...new Set(drift)];
+};
+
+describe('the README column table', () => {
+  const table = parseColumnTable(readFileSync(README_PATH, 'utf8'));
+
+  it('lists exactly the columns each feature reads', () => {
+    expect(findDrift(table, FEATURE_CASES)).toEqual([]);
+  });
+
+  it('reports a column a document reads when its row omits it', () => {
+    const narrowed = new Map(table);
+    narrowed.set(
+      Row.Totals,
+      new Set(
+        [...(table.get(Row.Totals) ?? [])].filter(
+          (c) => c !== 'deployment_price',
+        ),
+      ),
+    );
+
+    expect(findDrift(narrowed, FEATURE_CASES)).toContain(
+      'totals reads deployment_price, which its rows do not list',
+    );
+  });
+
+  it('reports a column a row lists that none of its features read', () => {
+    const widened = new Map(table);
+    widened.set(
+      Row.Totals,
+      new Set([...(table.get(Row.Totals) ?? []), 'budget_policy']),
+    );
+
+    expect(findDrift(widened, FEATURE_CASES)).toContain(
+      'row "Totals route" lists budget_policy, which none of its features read',
+    );
+  });
+
+  it('reports a column a row lists that only a sibling row adds', () => {
+    const misattributed = new Map(table);
+    misattributed.set(
+      Row.ByClient,
+      new Set([...(table.get(Row.ByClient) ?? []), 'deployment_price']),
+    );
+
+    expect(findDrift(misattributed, FEATURE_CASES)).toContain(
+      'row "`byClient`" lists deployment_price, which none of its features read',
+    );
+  });
+
+  it('reports a row the table lacks', () => {
+    const shortened = new Map(table);
+    shortened.delete(Row.SessionMcp);
+
+    expect(findDrift(shortened, FEATURE_CASES)).toContain(
+      `the table has no row "${Row.SessionMcp}"`,
+    );
+  });
+});
