@@ -60,7 +60,6 @@ import { useUiFeature } from '../../hooks/useUiFeature';
 import { promptsApi } from '../../server-api/api-client';
 import { getPrompt, updatePrompt } from '../../server-api/prompts.api';
 import { publishApiClient } from '../../server-api/publish.api';
-import { CatalogCreationDecision } from '../../types/catalog-creation';
 import { EditorQuery } from '../../types/editor-query';
 import {
   EntityOperation,
@@ -258,14 +257,11 @@ const PromptEditorPage: FC = () => {
       }
       /* The form may have opened under a permission the current config no
        * longer grants; nothing is created then. */
-      if (!isEditMode && creationDecision !== CatalogCreationDecision.Allowed) {
-        showErrorNotification({
-          message: t(
-            creationDecision === CatalogCreationDecision.Denied
-              ? CatalogI18nKeys.CreationDenied
-              : CatalogI18nKeys.CreationUnavailable,
-          ),
-        });
+      const creationBlockedMessage = isEditMode
+        ? undefined
+        : getCreationBlockedMessage();
+      if (creationBlockedMessage != null) {
+        showErrorNotification({ message: creationBlockedMessage });
         return;
       }
       setErrors({});
@@ -344,7 +340,6 @@ const PromptEditorPage: FC = () => {
     },
     [
       allowNextNavigation,
-      creationDecision,
       getCreationBlockedMessage,
       isSaving,
       isEditMode,

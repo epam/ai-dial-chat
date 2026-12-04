@@ -83,7 +83,6 @@ import {
   logoutToolset,
   updateToolset,
 } from '../../../server-api/toolsets';
-import { CatalogCreationDecision } from '../../../types/catalog-creation';
 import { EditorQuery } from '../../../types/editor-query';
 import {
   EntityOperation,
@@ -205,14 +204,11 @@ const ToolsetApplicationEditor: FC = () => {
       toolsetId: string,
       reason: ToolsetPersistReason,
     ): Promise<string | null> => {
-      if (!toolsetId && creationDecision !== CatalogCreationDecision.Allowed) {
-        showErrorNotification({
-          message: t(
-            creationDecision === CatalogCreationDecision.Denied
-              ? CatalogI18nKeys.CreationDenied
-              : CatalogI18nKeys.CreationUnavailable,
-          ),
-        });
+      const creationBlockedMessage = toolsetId
+        ? undefined
+        : getCreationBlockedMessage();
+      if (creationBlockedMessage != null) {
+        showErrorNotification({ message: creationBlockedMessage });
         return null;
       }
       /*
@@ -303,7 +299,6 @@ const ToolsetApplicationEditor: FC = () => {
     },
     [
       avatarPicker,
-      creationDecision,
       getCreationBlockedMessage,
       isOwnToolset,
       refetchToolsets,

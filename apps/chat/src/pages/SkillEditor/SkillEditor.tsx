@@ -458,25 +458,20 @@ const SkillEditorPage: FC = () => {
    * longer grants; nothing is created then. */
   const handleFormSubmit = useCallback(
     (values: SkillEditorValues) => {
-      if (!isEditMode && !isCreationAllowed) {
-        showErrorNotification({
-          message: t(
-            creationDecision === CatalogCreationDecision.Denied
-              ? CatalogI18nKeys.CreationDenied
-              : CatalogI18nKeys.CreationUnavailable,
-          ),
-        });
+      const creationBlockedMessage = isEditMode
+        ? undefined
+        : getCreationBlockedMessage();
+      if (creationBlockedMessage != null) {
+        showErrorNotification({ message: creationBlockedMessage });
         return;
       }
       return handleSubmit(values);
     },
     [
-      creationDecision,
+      getCreationBlockedMessage,
       handleSubmit,
-      isCreationAllowed,
       isEditMode,
       showErrorNotification,
-      t,
     ],
   );
 
