@@ -16,6 +16,7 @@ import type { SessionPayload } from '../session/session.types';
 import {
   findPublicBaseUrl,
   listAllowedOrigins,
+  parseOrigin,
   readPublicBaseUrls,
   resolvePostLogoutRedirectUri,
 } from '../utils/public-base-url.util';
