@@ -790,7 +790,6 @@
     "packages": {
       "listLabel": "Packages",
       "usedOfTotal": "used of {{total}} this month",
-      "usedPercent": "{{percent}}%",
       "spentThisMonth": "spent this month",
       "onPace": "On pace for about {{amount}} by {{date}}",
       "resets": "Resets {{date}}",

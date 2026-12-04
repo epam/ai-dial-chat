@@ -19,7 +19,6 @@ export enum SettingsI18nKeys {
   Package = 'settings.package',
   PackagesListLabel = 'settings.packages.listLabel',
   PackagesUsedOfTotal = 'settings.packages.usedOfTotal',
-  PackagesUsedPercent = 'settings.packages.usedPercent',
   PackagesSpentThisMonth = 'settings.packages.spentThisMonth',
   PackagesOnPace = 'settings.packages.onPace',
   PackagesResets = 'settings.packages.resets',

@@ -183,7 +183,7 @@ imports stay extensionless.
 - [x] 5.1 Add the en.json keys, with their enum members in `apps/chat/src/constants/i18n-keys/settings.ts` and
   `apps/chat/src/constants/i18n-keys/conversation-input-usage-banner.ts`:
   - `settings.package`;
-  - `settings.packages.listLabel`, `usedOfTotal`, `usedPercent`, `spentThisMonth`, `onPace`, `resets`,
+  - `settings.packages.listLabel`, `usedOfTotal`, `spentThisMonth`, `onPace`, `resets`,
     `perModel`, `perModelInfo`, `sliceLine`, `noSpendPerModel`, `progressLabel` and `saveError`;
   - `conversationInput.usageBanner.selectPackage`.
 
@@ -260,12 +260,12 @@ imports stay extensionless.
 
 ## 8. Integration checks
 
-- [ ] 8.1 Run the `i18n-strings` skill audit on the branch: no lib literal strings, and every new `*Labels` field
+- [x] 8.1 Run the `i18n-strings` skill audit on the branch: no lib literal strings, and every new `*Labels` field
   filled by the app.
-- [ ] 8.2 Run `npm run validate:docs`, `npm run validate:specs` and `npm run spec:impact`. Address every spec it
+- [x] 8.2 Run `npm run validate:docs`, `npm run validate:specs` and `npm run spec:impact`. Address every spec it
   lists as touched.
-- [ ] 8.3 Run `npm run build:quiet`: a new provider and a lib component can affect the bundle split.
-- [ ] 8.4 Run `npm run verify:full` once, to close the change.
+- [x] 8.3 Run `npm run build:quiet`: a new provider and a lib component can affect the bundle split.
+- [x] 8.4 Run `npm run verify:full` once, to close the change.
 
 ## Follow-ups (not in this change)
 

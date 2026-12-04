@@ -89,7 +89,7 @@ The tab SHALL render one card per entry of `budgets`, in DIAL Core's order. Each
 - **Month line** from the entry's month window:
   - the spend, formatted with `formatCost`, as the prominent amount;
   - `settings.packages.usedOfTotal` ("used of {{total}} this month");
-  - the used percent, through `settings.packages.usedPercent` ("{{percent}}%");
+  - the used percent, through the existing `usage.usedPercentLabel` ("{{percent}}%"), which the Usage page cards also use;
   - a progress bar.
 - **Reset line:** `settings.packages.resets` ("Resets {{date}}") from the month `resetsAt`. It is parsed as an
   instant with its own offset, shown in the viewer's locale and time zone, and omitted when `resetsAt` is absent

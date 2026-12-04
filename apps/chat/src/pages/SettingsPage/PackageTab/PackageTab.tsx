@@ -15,7 +15,10 @@ import {
 } from '@epam/ai-dial-settings-panel';
 import { memo, useCallback, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SettingsI18nKeys } from '../../../constants/translation-keys';
+import {
+  SettingsI18nKeys,
+  UsageI18nKeys,
+} from '../../../constants/translation-keys';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useUserBudgetsContext } from '../../../context/UserBudgetsContext';
 import { useLanguage } from '../../../hooks/language/useLanguage';
@@ -122,7 +125,7 @@ const PackageTab: FC<Props> = ({ value, onChange }) => {
         amountCaption: t(SettingsI18nKeys.PackagesUsedOfTotal, {
           total: card.totalLabel,
         }),
-        percentLabel: t(SettingsI18nKeys.PackagesUsedPercent, { percent }),
+        percentLabel: t(UsageI18nKeys.UsedPercentLabel, { percent }),
         progress: {
           fillPercent: card.fillPercent ?? 0,
           valueText: t(SettingsI18nKeys.PackagesProgressLabel, {
