@@ -447,8 +447,8 @@ This requirement adds no lifecycle state, no telemetry instrument and no cross-p
 
 `onModuleDestroy` SHALL remain a distinct path from stale cancellation, and SHALL NOT be reused as the implementation of eviction. For every entry it SHALL, at once:
 
-- set the cancellation reason to shutdown unless one is already recorded;
-- abort the entry's `AbortController`;
+- for an `Active` entry, request cancellation with the shutdown reason exactly as every other cancellation entry point does — reason, `CancelRequested`, gauge state, then abort — so the entry leaves the cancellable state;
+- for any other entry, set the cancellation reason to shutdown unless one is already recorded, keep its lifecycle state, and abort the entry's `AbortController`;
 - notify every attach subscriber with a `stopped` terminal event, using the same isolated raw-listener delivery.
 
 **Background entries.** For an entry on the background path defined by `background-responses-generation`, shutdown SHALL detach instead of finishing it:
@@ -463,6 +463,8 @@ This requirement adds no lifecycle state, no telemetry instrument and no cross-p
 - `onModuleDestroy` SHALL wait for those entries to settle for at most `FOREGROUND_SHUTDOWN_FLUSH_MS` (10 s) in total.
 - When the bound elapses, it SHALL release every entry still present — its timer, listeners, registry key and runtime tracking — exactly as before this change.
 - The bound is a code constant, kept below the usual 30 s termination grace period of a container platform.
+
+**The shutdown reason is final.** During the flush window a user Stop (`abort`, `abortByGeneration`, `requestUserStop`), a lost lock (`cancel` with lock-lost), the stale sweep and the max-duration timer SHALL NOT overwrite the shutdown reason, because each acts only on an `Active` entry. A local client Stop for such an entry therefore gets `false` from `abort`, and the Stop endpoint answers `404`, as for any entry already cancelling. The worker persists the shutdown interruption as a non-user abort (`streamErrorMessage: ''`, no `wasStoppedByUser`) rather than a user stop; when its marker is gone, the terminal write does not apply, exactly as it would after lock-lost.
 
 **No persistence claim.** Shutdown SHALL NOT be documented or reported as establishing an outcome for a write that has not settled within the bound. Neither process shutdown nor a process crash can establish whether such a write committed. A marker whose write did not settle stops holding the conversation at its `expiresAt`.
 
@@ -482,6 +484,12 @@ This requirement adds no lifecycle state, no telemetry instrument and no cross-p
 
 - **WHEN** the module is destroyed while a foreground terminal write never settles
 - **THEN** after `FOREGROUND_SHUTDOWN_FLUSH_MS` the entry is released directly, and the capability does not assert whether the write committed
+
+#### Scenario: A Stop during the flush window does not replace the shutdown reason
+
+- **GIVEN** the module is being destroyed and a foreground entry that was `Active` is waiting for its worker within the flush bound
+- **WHEN** the principal stops it, its marker is found gone, or a stale sweep runs
+- **THEN** `abort` returns `false`, the cancellation reason stays shutdown, the entry counts as `cancel_requested` on the gauge, and the worker persists a non-user abort
 
 #### Scenario: A terminal write dispatched during the flush arms no bound
 

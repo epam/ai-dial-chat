@@ -331,11 +331,21 @@ export class ConversationGenerationService implements OnModuleDestroy {
      * closes the HTTP server, so that write can still reach DIAL Core. After
      * the flush bound every remaining entry is settled directly, with no claim
      * about a write still in flight.
+     *
+     * An `Active` entry is cancelled like any other, so it leaves the
+     * cancellable state: a Stop, lost lock or stale sweep during the flush
+     * window cannot overwrite the shutdown reason and change what the worker
+     * persists. An entry already cancelling or finalizing keeps its state and
+     * any reason it already has.
      */
     const pending: Promise<void>[] = [];
     for (const entry of this.leases.snapshot()) {
-      entry.cancelReason ??= GenerationCancelReason.Shutdown;
-      entry.abortController.abort();
+      if (entry.lifecycleState === GenerationLifecycleState.Active) {
+        this.requestCancellation(entry, GenerationCancelReason.Shutdown);
+      } else {
+        entry.cancelReason ??= GenerationCancelReason.Shutdown;
+        entry.abortController.abort();
+      }
       if (entry.isBackground) {
         this.settle(entry, { type: 'stopped' });
         continue;
