@@ -1,3 +1,4 @@
+import { ConsoleLogger, type LogLevel } from '@nestjs/common';
 import { context, trace } from '@opentelemetry/api';
 import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks';
@@ -11,6 +12,7 @@ import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
 } from '@opentelemetry/sdk-trace-base';
+import { errors as oidcErrors } from 'openid-client';
 import {
   afterAll,
   afterEach,
@@ -21,6 +23,16 @@ import {
   vi,
 } from 'vitest';
 import { NestOtelLogger } from '../nestjs-otel-logger';
+
+const ALL_LEVELS: LogLevel[] = [
+  'verbose',
+  'debug',
+  'log',
+  'warn',
+  'error',
+  'fatal',
+];
+const ID_TOKEN = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1c2VyLTEifQ.c2lnbmF0dXJl';
 
 describe('NestOtelLogger', () => {
   let logExporter: InMemoryLogRecordExporter;
@@ -179,5 +191,120 @@ describe('NestOtelLogger', () => {
     expect(writes[0]).toContain('upstream request failed');
     expect(writes[0]).not.toContain('upstreamStatus');
     expect(writes[1]).toContain('upstreamStatus');
+  });
+
+  describe('optional parameters, as Nest `Logger` passes them (context appended last)', () => {
+    const captureWrites = (): string[] => {
+      const writes: string[] = [];
+      const push = (chunk: unknown) => {
+        writes.push(String(chunk));
+        return true;
+      };
+      vi.spyOn(process.stdout, 'write').mockImplementation(push);
+      vi.spyOn(process.stderr, 'write').mockImplementation(push);
+      return writes;
+    };
+
+    it.each(['verbose', 'debug', 'log', 'warn', 'fatal'] as const)(
+      'keeps the trailing string as the context of %s(message, error, context)',
+      (method) => {
+        const writes = captureWrites();
+        const logger = new NestOtelLogger(ALL_LEVELS);
+
+        logger[method](
+          'Token revocation failed',
+          new Error('boom'),
+          'AuthLogoutService',
+        );
+
+        const [record] = logExporter.getFinishedLogRecords();
+        expect(record.attributes['logger.name']).toBe('AuthLogoutService');
+        expect(record.body).toBe('Token revocation failed');
+        expect(writes[0]).toContain('[AuthLogoutService]');
+      },
+    );
+
+    it('never makes a non-string parameter the context', () => {
+      captureWrites();
+      const logger = new NestOtelLogger(ALL_LEVELS);
+
+      logger.warn('upstream request failed', { upstreamStatus: 502 });
+      logger.error('Token exchange failed', new Error('boom'));
+
+      const records = logExporter.getFinishedLogRecords();
+      expect(records.map((record) => record.attributes['logger.name'])).toEqual(
+        ['', ''],
+      );
+      expect(records[1].attributes['exception.stacktrace']).toBeUndefined();
+    });
+
+    it('exports neither the error object nor its ID token for error(message, error, context)', () => {
+      captureWrites();
+      const logger = new NestOtelLogger(ALL_LEVELS);
+
+      logger.error(
+        'Token exchange failed',
+        new oidcErrors.RPError({ message: 'bad signature', jwt: ID_TOKEN }),
+        'AuthCallbackService',
+      );
+
+      const [record] = logExporter.getFinishedLogRecords();
+      expect(record.attributes).toEqual({
+        'logger.name': 'AuthCallbackService',
+      });
+      expect(record.body).toBe('Token exchange failed');
+      expect(JSON.stringify(record.attributes)).not.toContain(ID_TOKEN);
+    });
+
+    it.each([
+      ['a message only', []],
+      ['Logger.error with no stack', [undefined, 'ThemeService']],
+      [
+        'a stack and a context',
+        ['Error: boom\n    at somewhere.ts:1:1', 'ThemeService'],
+      ],
+    ])(
+      'exports the stack and context ConsoleLogger.error reads from %s',
+      (_label, params) => {
+        captureWrites();
+        const logger = new NestOtelLogger(ALL_LEVELS);
+
+        logger.error('something failed', ...params);
+
+        const [record] = logExporter.getFinishedLogRecords();
+        const [stack, contextName] = params;
+        expect(record.attributes['logger.name']).toBe(contextName ?? '');
+        expect(record.attributes['exception.stacktrace']).toBe(stack);
+      },
+    );
+
+    it.each<['warn' | 'log' | 'error', string, [string, ...unknown[]]]>([
+      ['warn', 'an error', ['failed', new Error('boom'), 'AuthLogoutService']],
+      ['warn', 'a plain object', ['failed', { upstreamStatus: 502 }, 'Svc']],
+      ['log', 'two objects', ['failed', { a: 1 }, { b: 2 }, 'Svc']],
+      ['error', 'an error', ['failed', new Error('boom'), 'Svc']],
+      ['error', 'no stack', ['failed', undefined, 'Svc']],
+      ['error', 'a stack', ['failed', 'Error: x\n    at f.ts:1:1', 'Svc']],
+    ])(
+      'writes to the console exactly what ConsoleLogger writes for %s with %s and a context',
+      (method, _label, [message, ...params]) => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(Date.UTC(2026, 11, 4, 12, 0, 0));
+        try {
+          const writes = captureWrites();
+          new NestOtelLogger(ALL_LEVELS)[method](message, ...params);
+          const bridged = writes.splice(0);
+          new ConsoleLogger({
+            logLevels: ALL_LEVELS,
+            structuredParams: false,
+          } as never)[method](message, ...params);
+
+          expect(bridged.length).toBeGreaterThan(0);
+          expect(bridged).toEqual(writes);
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+    );
   });
 });
