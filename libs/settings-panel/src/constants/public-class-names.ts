@@ -17,3 +17,16 @@ export const SETTINGS_PANEL_CLASS = {
   /** Every section row, selected or not. */
   tab: 'dial-settings-panel-tab',
 } as const;
+
+/*
+ * Public, host-addressable class names of `PackageSelector`: the same contract
+ * as `SETTINGS_PANEL_CLASS`, with no declarations of their own.
+ */
+export const PACKAGE_SELECTOR_CLASS = {
+  /** The radio group root holding the cards. */
+  list: 'dial-settings-panel-package-list',
+  /** Every package card, picked or not. */
+  card: 'dial-settings-panel-package-card',
+  /** The picked package card, in addition to `card`. */
+  cardSelected: 'dial-settings-panel-package-card-selected',
+} as const;

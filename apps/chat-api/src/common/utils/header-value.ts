@@ -1,3 +1,5 @@
+import { BUDGET_HEADER } from './budget-header';
+
 /** Header DIAL Core reads the originating conversation id from. */
 export const CONVERSATION_ID_HEADER = 'X-CONVERSATION-ID';
 
@@ -75,3 +77,25 @@ export const buildJobTitleHeaders = (
   jobTitle?: string,
 ): Record<string, string> =>
   jobTitle ? { [JOB_TITLE_HEADER]: encodeHeaderValue(jobTitle) } : {};
+
+/**
+ * Builds the `X-DIAL-BUDGET` header object for spreading into a DIAL Core
+ * call's `headers`, omitting it when no budget was picked. The value is
+ * validated ASCII (`assertValidOptionalBudget`), so it is sent unchanged.
+ */
+export const buildBudgetHeaders = (budget?: string): Record<string, string> =>
+  budget ? { [BUDGET_HEADER]: budget } : {};
+
+/**
+ * Returns the `X-DIAL-BUDGET` value from a stored header map, matching the
+ * name in any case, since header names are case-insensitive.
+ * @param headers - header map read back from an upstream, such as a schedule's `extra_headers`
+ */
+export const findBudgetHeader = (
+  headers?: Record<string, string>,
+): string | undefined => {
+  const budgetHeader = BUDGET_HEADER.toLowerCase();
+  return Object.entries(headers ?? {}).find(
+    ([name]) => name.toLowerCase() === budgetHeader,
+  )?.[1];
+};

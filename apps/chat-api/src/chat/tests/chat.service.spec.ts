@@ -53,6 +53,25 @@ describe('ChatService', () => {
     );
   });
 
+  it('sends X-DIAL-BUDGET only when a budget is given', async () => {
+    sendChatCompletionRequest.mockResolvedValue({
+      data: {},
+      error: undefined,
+      response: { ok: true, status: 200 },
+    });
+
+    await service.sendCompletion(dto, TOKEN, 'PRJ/team-a');
+    expect(sendChatCompletionRequest.mock.calls[0][1].headers).toEqual({
+      Authorization: `Bearer ${TOKEN}`,
+      'X-DIAL-BUDGET': 'PRJ/team-a',
+    });
+
+    await service.sendCompletion(dto, TOKEN);
+    expect(
+      sendChatCompletionRequest.mock.calls[1][1].headers,
+    ).not.toHaveProperty('X-DIAL-BUDGET');
+  });
+
   it('throws NotFoundException when DIAL Core returns error with 404 status', async () => {
     sendChatCompletionRequest.mockResolvedValue({
       data: undefined,

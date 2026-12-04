@@ -6,7 +6,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
-import { buildJobTitleHeaders } from '../common/utils/header-value';
+import {
+  buildBudgetHeaders,
+  buildJobTitleHeaders,
+} from '../common/utils/header-value';
 import { resolvePrompt } from '../common/utils/resolve-prompt';
 import type { EnvironmentVariables } from '../config/environment.config';
 import { DialClientService } from '../dial/dial-client.service';
@@ -30,6 +33,7 @@ export class TranscriptionService {
     dto: TranscribeAudioDto,
     token: string,
     jobTitle?: string,
+    budget?: string,
   ): Promise<string> {
     const asrModelId = this.configService.get('ASR_MODEL', { infer: true });
     if (!asrModelId) {
@@ -66,6 +70,7 @@ export class TranscriptionService {
           headers: {
             ...getBearerAuthHeaders(token),
             ...buildJobTitleHeaders(jobTitle),
+            ...buildBudgetHeaders(budget),
           },
           params: {
             query: { 'api-version': this.dialClient.dialApiVersion },

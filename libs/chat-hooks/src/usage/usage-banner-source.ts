@@ -1,8 +1,6 @@
-import type {
-  DeploymentLimitsResponseDto,
-  LimitStatsDto,
-} from '@epam/ai-dial-chat-api-client';
+import type { DeploymentLimitsResponseDto } from '@epam/ai-dial-chat-api-client';
 import { UsageLimitBannerSeverity } from '@epam/ai-dial-conversation-input';
+import type { PackageBannerRow } from '../budgets/select-package-banner-rows';
 import { isCappedStat } from '../shared/usage-stat';
 import { UsagePeriod } from './usage-period';
 import type { UsageLimitsSources } from './useDeploymentUsageLimits/useDeploymentUsageLimits';
@@ -19,68 +17,92 @@ export interface UsageBannerSource {
   usedPercent: number;
   /** DIAL Core's `resetsAt` for the stat, when it sent one. */
   resetsAt: string | undefined;
+  /** `true` when the stat is a window of the picked package; absent for a token or account stat. */
+  isPackage?: boolean;
 }
 
-type CalendarStatKey = keyof Pick<
+type CalendarTokenKey = keyof Pick<
   DeploymentLimitsResponseDto,
-  | 'dayTokenStats'
-  | 'weekTokenStats'
-  | 'monthTokenStats'
-  | 'dayCostStats'
-  | 'weekCostStats'
-  | 'monthCostStats'
+  'dayTokenStats' | 'weekTokenStats' | 'monthTokenStats'
 >;
 
-/** Which source a candidate stat is read from. */
-type StatSource = keyof UsageLimitsSources;
+type CalendarCostKey = keyof Pick<
+  DeploymentLimitsResponseDto,
+  'dayCostStats' | 'weekCostStats' | 'monthCostStats'
+>;
+
+/** The part of a usage stat the banner reads; `LimitStatsDto` and `UserBudgetWindowStatsDto` both fit it. */
+interface BannerStat {
+  total: number;
+  used: number;
+  resetsAt?: string;
+}
 
 /*
- * Visited in tie-break order: a longer period wins an equal ratio, and within
- * a period the token stat wins over the cost stat. Only a strictly higher
- * ratio replaces the current pick, so the first entry of a tie is kept. The
- * minute stats are a rolling counter the user cannot act on, so they are left
- * out, as in the usage dial.
+ * Visited longest period first, so a longer period wins an equal ratio. Within a
+ * period the order is token stat, then package row, then account cost stat. Only a
+ * strictly higher ratio replaces the current pick, so the first entry of a tie is
+ * kept. The minute stats are a rolling counter the user cannot act on, so they are
+ * left out, as in the usage dial.
  *
  * Token stats come from the deployment's own usage and cost stats from the
  * account usage, never the other way round: the account budget is the only
  * cost cap, and reading it from a deployment-limits response would count an
  * agent's spend twice (#9361).
  */
-const BANNER_CANDIDATE_STATS: ReadonlyArray<
-  readonly [StatSource, CalendarStatKey, UsagePeriod]
+const BANNER_PERIODS: ReadonlyArray<
+  readonly [UsagePeriod, CalendarTokenKey, CalendarCostKey]
 > = [
-  ['deployment', 'monthTokenStats', UsagePeriod.Month],
-  ['account', 'monthCostStats', UsagePeriod.Month],
-  ['deployment', 'weekTokenStats', UsagePeriod.Week],
-  ['account', 'weekCostStats', UsagePeriod.Week],
-  ['deployment', 'dayTokenStats', UsagePeriod.Day],
-  ['account', 'dayCostStats', UsagePeriod.Day],
+  [UsagePeriod.Month, 'monthTokenStats', 'monthCostStats'],
+  [UsagePeriod.Week, 'weekTokenStats', 'weekCostStats'],
+  [UsagePeriod.Day, 'dayTokenStats', 'dayCostStats'],
 ];
 
 /**
- * Returns the capped day/week/month token stat of `sources.deployment` or cost
- * stat of `sources.account` with the highest used/total ratio, classified
- * against `thresholdPercent`, or `undefined` when no stat is capped or the
- * worst one is below the threshold.
+ * Returns the capped day/week/month token stat of `sources.deployment`, cost
+ * stat of `sources.account` or package row with the highest used/total ratio,
+ * classified against `thresholdPercent`, or `undefined` when no stat is capped
+ * or the worst one is below the threshold. An equal ratio goes to the longer
+ * period, then to the token stat, then to the package row, then to the account stat.
+ * @param sources - the selected deployment's usage and the account usage
+ * @param thresholdPercent - used percentage from which a not yet exhausted stat warns
+ * @param packageRows - day and month windows of the picked package; none when omitted
  */
 export const selectUsageBannerSource = (
   sources: UsageLimitsSources,
   thresholdPercent: number,
+  packageRows: readonly PackageBannerRow[] = [],
 ): UsageBannerSource | undefined => {
   let worst:
-    { stat: LimitStatsDto; period: UsagePeriod; ratio: number } | undefined;
+    | {
+        stat: BannerStat;
+        period: UsagePeriod;
+        ratio: number;
+        isPackage: boolean;
+      }
+    | undefined;
 
-  for (const [source, key, period] of BANNER_CANDIDATE_STATS) {
-    const stats: Partial<Record<CalendarStatKey, LimitStatsDto>> | undefined =
-      sources[source];
-    const stat = stats?.[key];
-    if (stat == null || !isCappedStat(stat.total)) {
-      continue;
-    }
+  for (const [period, tokenKey, costKey] of BANNER_PERIODS) {
+    const candidates: Array<{
+      stat: BannerStat | undefined;
+      isPackage: boolean;
+    }> = [
+      { stat: sources.deployment?.[tokenKey], isPackage: false },
+      ...packageRows
+        .filter((row) => row.period === period)
+        .map((row) => ({ stat: row.stat, isPackage: true })),
+      { stat: sources.account?.[costKey], isPackage: false },
+    ];
 
-    const ratio = Math.max(stat.used, 0) / stat.total;
-    if (worst == null || ratio > worst.ratio) {
-      worst = { stat, period, ratio };
+    for (const { stat, isPackage } of candidates) {
+      if (stat == null || !isCappedStat(stat.total)) {
+        continue;
+      }
+
+      const ratio = Math.max(stat.used, 0) / stat.total;
+      if (worst == null || ratio > worst.ratio) {
+        worst = { stat, period, ratio, isPackage };
+      }
     }
   }
 
@@ -103,5 +125,6 @@ export const selectUsageBannerSource = (
     severity,
     usedPercent,
     resetsAt: worst.stat.resetsAt,
+    ...(worst.isPackage && { isPackage: true }),
   };
 };

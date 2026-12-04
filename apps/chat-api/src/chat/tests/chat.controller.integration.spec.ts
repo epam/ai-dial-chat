@@ -65,8 +65,38 @@ describe('ChatController (integration)', () => {
       expect(service.sendCompletion).toHaveBeenCalledWith(
         VALID_BODY,
         'test-access-token',
+        undefined,
       );
     });
+
+    it('forwards a valid X-DIAL-BUDGET header to the service', async () => {
+      service.sendCompletion.mockResolvedValue({});
+
+      await request(app.getHttpServer())
+        .post('/chat/completions')
+        .set('X-DIAL-BUDGET', 'IMF/key:imf-app')
+        .send(VALID_BODY)
+        .expect(201);
+
+      expect(service.sendCompletion).toHaveBeenCalledWith(
+        VALID_BODY,
+        'test-access-token',
+        'IMF/key:imf-app',
+      );
+    });
+
+    it.each(['TKT-1', 'a/b/c', 'PRJ/team%20a', 'PRJ/team a'])(
+      'returns 400 without calling the service for X-DIAL-BUDGET %s',
+      async (value) => {
+        await request(app.getHttpServer())
+          .post('/chat/completions')
+          .set('X-DIAL-BUDGET', value)
+          .send(VALID_BODY)
+          .expect(400);
+
+        expect(service.sendCompletion).not.toHaveBeenCalled();
+      },
+    );
 
     it('returns 400 when deployment is missing', async () => {
       await request(app.getHttpServer())

@@ -1,3 +1,4 @@
+import type { UserBudgetDto } from '@epam/ai-dial-chat-api-client';
 import { UsageLimitBannerSeverity } from '@epam/ai-dial-conversation-input';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -210,6 +211,323 @@ describe('useUsageLimitBanner', () => {
       });
 
       await waitFor(() => expect(result.current.banner).toBeDefined());
+    });
+  });
+
+  describe('package banner', () => {
+    const month = (used: number, total: number) => ({
+      used,
+      total,
+      resetsAt: '2026-12-01T00:00:00Z',
+    });
+    const day = (used: number, total: number) => ({
+      used,
+      total,
+      resetsAt: '2026-11-26T00:00:00Z',
+    });
+    const entry = (
+      budget: string,
+      monthStat = month(10, 100),
+      dayStat = day(1, 100),
+    ): UserBudgetDto =>
+      ({
+        budget,
+        costObject: 'ORG',
+        windows: { day: dayStat, month: monthStat },
+      }) as UserBudgetDto;
+    const perModel = {
+      budget: 'PRJ/models',
+      costObject: 'PRJ',
+      slices: [
+        {
+          slice: 'gpt-4o',
+          windows: { day: day(1, 100), month: month(61, 300) },
+        },
+        {
+          slice: 'claude',
+          windows: { day: day(1, 100), month: month(290, 300) },
+        },
+      ],
+    } as UserBudgetDto;
+
+    /* The evidence that makes the configured mode effective. */
+    const evidence = { costObject: 'ORG', budgets: [] };
+
+    type Props = Parameters<typeof useUsageLimitBanner>[0];
+
+    const mount = (initial: Partial<Props>) => {
+      const getDeploymentUsage = vi.fn().mockResolvedValue({});
+      const getAccountUsage = vi.fn().mockResolvedValue(evidence);
+      const view = renderHook(
+        (props: Partial<Props>) =>
+          useUsageLimitBanner({
+            deploymentId: 'gpt-4o',
+            getDeploymentUsage,
+            getAccountUsage,
+            warningThresholdPercent: 75,
+            activeLocale: 'en',
+            t,
+            spendingLimitsMode: SpendingLimitsMode.Enforce,
+            ...props,
+          }),
+        { initialProps: initial },
+      );
+      return { ...view, getAccountUsage };
+    };
+    const settle = async (getAccountUsage: ReturnType<typeof vi.fn>) => {
+      await waitFor(() => expect(getAccountUsage).toHaveBeenCalled());
+      await act(async () => {
+        await Promise.resolve();
+      });
+    };
+    const picked = (
+      budgets: UserBudgetDto[],
+      selectedBudget: string | null,
+      budgetMandatory = false,
+    ) => ({ budgets, selectedBudget, budgetMandatory });
+
+    it('warns for the picked package near its month limit', async () => {
+      const { result } = mount({
+        packageBanner: picked([entry('ORG/a', month(450, 500))], 'ORG/a'),
+      });
+
+      await waitFor(() => expect(result.current.banner).toBeDefined());
+
+      expect(result.current.banner).toMatchObject({
+        severity: UsageLimitBannerSeverity.Warning,
+        limitText: 'conversationInput.usageBanner.warningMonth:{"percent":90}',
+      });
+    });
+
+    it('reports a used-up day window as reached, with the day reset', async () => {
+      const { result } = mount({
+        packageBanner: picked(
+          [entry('ORG/a', month(10, 100), day(20, 20))],
+          'ORG/a',
+        ),
+      });
+
+      await waitFor(() => expect(result.current.banner).toBeDefined());
+
+      expect(result.current.banner).toMatchObject({
+        severity: UsageLimitBannerSeverity.Reached,
+        limitText: 'conversationInput.usageBanner.reachedDay:{"percent":100}',
+        reset: { isoValue: '2026-11-26T00:00:00Z' },
+      });
+    });
+
+    it('follows the slice of the selected model', async () => {
+      const { result, rerender, getAccountUsage } = mount({
+        packageBanner: picked([perModel], 'PRJ/models'),
+      });
+      await settle(getAccountUsage);
+
+      expect(result.current.banner).toBeUndefined();
+
+      rerender({
+        deploymentId: 'claude',
+        packageBanner: picked([perModel], 'PRJ/models'),
+      });
+
+      await waitFor(() => expect(result.current.banner).toBeDefined());
+      expect(result.current.banner?.limitText).toBe(
+        'conversationInput.usageBanner.warningMonth:{"percent":97}',
+      );
+    });
+
+    it('adds no row for an agent whose id is not a slice', async () => {
+      const { result, getAccountUsage } = mount({
+        deploymentId: 'my-agent',
+        packageBanner: picked([perModel], 'PRJ/models'),
+      });
+      await settle(getAccountUsage);
+
+      expect(result.current.banner).toBeUndefined();
+    });
+
+    it('adds no row in shadow mode', async () => {
+      const { result, getAccountUsage } = mount({
+        spendingLimitsMode: SpendingLimitsMode.Shadow,
+        packageBanner: picked([entry('ORG/a', month(100, 100))], 'ORG/a'),
+      });
+      await settle(getAccountUsage);
+
+      expect(result.current.banner).toBeUndefined();
+    });
+
+    it('adds no row when the account usage shows no budgets, so the mode is effectively off', async () => {
+      const getAccountUsage = vi.fn().mockResolvedValue({});
+      const { result } = mount({
+        getAccountUsage,
+        packageBanner: picked([entry('ORG/a', month(100, 100))], 'ORG/a'),
+      });
+      await settle(getAccountUsage);
+
+      expect(result.current.banner).toBeUndefined();
+    });
+
+    it('adds no row for a pick that is not in the list', async () => {
+      const { result, getAccountUsage } = mount({
+        packageBanner: picked([entry('ORG/a', month(100, 100))], 'ORG/gone'),
+      });
+      await settle(getAccountUsage);
+
+      expect(result.current.banner).toBeUndefined();
+    });
+
+    it('lets a token row win a tie with the package row', async () => {
+      const { result } = mount({
+        getDeploymentUsage: vi
+          .fn()
+          .mockResolvedValue({ monthTokenStats: { used: 90, total: 100 } }),
+        packageBanner: picked([entry('ORG/a', month(90, 100))], 'ORG/a'),
+      });
+      await waitFor(() => expect(result.current.banner).toBeDefined());
+
+      act(() => result.current.banner?.onClose?.());
+
+      expect(result.current.banner).toBeUndefined();
+    });
+
+    it('keeps a package warning visible after the same-period token warning was dismissed', async () => {
+      const getDeploymentUsage = vi
+        .fn()
+        .mockResolvedValue({ monthTokenStats: { used: 90, total: 100 } });
+      const { result, rerender } = mount({
+        getDeploymentUsage,
+        packageBanner: picked([entry('ORG/a', month(90, 100))], 'ORG/a'),
+      });
+      await waitFor(() => expect(result.current.banner).toBeDefined());
+      act(() => result.current.banner?.onClose?.());
+      expect(result.current.banner).toBeUndefined();
+
+      rerender({
+        getDeploymentUsage,
+        packageBanner: picked([entry('ORG/a', month(95, 100))], 'ORG/a'),
+      });
+
+      await waitFor(() => expect(result.current.banner).toBeDefined());
+      expect(result.current.banner?.limitText).toBe(
+        'conversationInput.usageBanner.warningMonth:{"percent":95}',
+      );
+    });
+
+    it('keeps a dismissed package warning hidden as usage creeps up', async () => {
+      const { result, rerender } = mount({
+        packageBanner: picked([entry('ORG/a', month(90, 100))], 'ORG/a'),
+      });
+      await waitFor(() => expect(result.current.banner).toBeDefined());
+      act(() => result.current.banner?.onClose?.());
+
+      rerender({
+        packageBanner: picked([entry('ORG/a', month(95, 100))], 'ORG/a'),
+      });
+
+      expect(result.current.banner).toBeUndefined();
+    });
+
+    describe('select-a-package state', () => {
+      const two = [entry('ORG/a'), entry('ORG/b')];
+
+      it('shows the reached sentence without a reset when a mandatory package is not picked', async () => {
+        const { result } = mount({ packageBanner: picked(two, null, true) });
+
+        await waitFor(() => expect(result.current.banner).toBeDefined());
+
+        expect(result.current.banner).toMatchObject({
+          severity: UsageLimitBannerSeverity.Reached,
+          limitText: 'conversationInput.usageBanner.selectPackage',
+          reset: undefined,
+        });
+      });
+
+      it('shows in any mode, whatever the selected model', async () => {
+        const { result } = mount({
+          deploymentId: 'my-agent',
+          spendingLimitsMode: SpendingLimitsMode.Off,
+          packageBanner: picked(two, null, true),
+        });
+
+        await waitFor(() => expect(result.current.banner).toBeDefined());
+      });
+
+      it('shows when the pick names no listed package', async () => {
+        const { result } = mount({
+          packageBanner: picked(two, 'ORG/gone', true),
+        });
+
+        await waitFor(() => expect(result.current.banner).toBeDefined());
+        expect(result.current.banner?.limitText).toBe(
+          'conversationInput.usageBanner.selectPackage',
+        );
+      });
+
+      it('outranks a reached token limit', async () => {
+        const { result } = mount({
+          getDeploymentUsage: vi
+            .fn()
+            .mockResolvedValue({ dayTokenStats: { used: 100, total: 100 } }),
+          packageBanner: picked(two, null, true),
+        });
+
+        await waitFor(() => expect(result.current.banner).toBeDefined());
+        expect(result.current.banner?.limitText).toBe(
+          'conversationInput.usageBanner.selectPackage',
+        );
+      });
+
+      it('does not show for an empty package list', async () => {
+        const { result, getAccountUsage } = mount({
+          packageBanner: picked([], null, true),
+        });
+        await settle(getAccountUsage);
+
+        expect(result.current.banner).toBeUndefined();
+      });
+
+      it('does not show when packages are not mandatory', async () => {
+        const { result, getAccountUsage } = mount({
+          packageBanner: picked(two, null, false),
+        });
+        await settle(getAccountUsage);
+
+        expect(result.current.banner).toBeUndefined();
+      });
+
+      it('does not show without a selected deployment', async () => {
+        const { result } = mount({
+          deploymentId: undefined,
+          packageBanner: picked(two, null, true),
+        });
+
+        expect(result.current.banner).toBeUndefined();
+      });
+
+      it('disappears once a package is picked', async () => {
+        const { result, rerender } = mount({
+          packageBanner: picked(two, null, true),
+        });
+        await waitFor(() => expect(result.current.banner).toBeDefined());
+
+        rerender({ packageBanner: picked(two, 'ORG/a', true) });
+
+        expect(result.current.banner).toBeUndefined();
+      });
+
+      it('stays hidden for every deployment once closed', async () => {
+        const { result, rerender } = mount({
+          packageBanner: picked(two, null, true),
+        });
+        await waitFor(() => expect(result.current.banner).toBeDefined());
+        act(() => result.current.banner?.onClose?.());
+
+        rerender({
+          deploymentId: 'claude',
+          packageBanner: picked(two, null, true),
+        });
+
+        expect(result.current.banner).toBeUndefined();
+      });
     });
   });
 });

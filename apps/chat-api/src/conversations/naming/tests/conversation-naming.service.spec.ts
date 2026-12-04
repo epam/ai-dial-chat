@@ -576,6 +576,45 @@ describe('ConversationNamingService', () => {
       );
     });
 
+    it('sends X-DIAL-BUDGET only when a budget is given', async () => {
+      await service.generateTitle(
+        'gpt-4o__Hello',
+        'test-token',
+        'test-bucket',
+        'PRJ/team-a',
+      );
+      await service.generateTitle('gpt-4o__Hello', 'test-token', 'test-bucket');
+
+      const calls = vi.mocked(mockDialClient.client.sendChatCompletionRequest)
+        .mock.calls as unknown as Array<
+        [string, { headers: Record<string, string> }]
+      >;
+      expect(calls[0][1].headers).toEqual({
+        Authorization: 'Bearer test-token',
+        'X-DIAL-BUDGET': 'PRJ/team-a',
+      });
+      expect(calls[1][1].headers).toEqual({
+        Authorization: 'Bearer test-token',
+      });
+    });
+
+    it('keeps the background rename free of X-DIAL-BUDGET', async () => {
+      await service['runMaybeRenameAfterFirstReply'](
+        'gpt-4o__Hello',
+        'test-token',
+        'test-bucket',
+        makeConversation(),
+      );
+
+      const [, init] = vi.mocked(
+        mockDialClient.client.sendChatCompletionRequest,
+      ).mock.calls[0] as unknown as [
+        string,
+        { headers: Record<string, string> },
+      ];
+      expect(init.headers).toEqual({ 'Api-Key': 'dial-api-key' });
+    });
+
     it('does not require DIAL_API_KEY to be configured', async () => {
       vi.mocked(mockConfigService.get).mockImplementation((key: string) => {
         if (key === 'DIAL_CORE_URL') return 'http://localhost:3000';

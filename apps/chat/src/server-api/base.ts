@@ -1,3 +1,6 @@
+import { BUDGET_HEADER } from '@epam/ai-dial-chat-hooks';
+import { getSelectedBudget } from './budget-header';
+
 export enum ApiEndpoints {
   THEME_ICON = '/api/themes/icon',
   CELEBRATION_ASSETS = '/api/v1/celebrations/assets',
@@ -207,6 +210,7 @@ const request = async <TResponse>(
   const { body, headers, responseHandler, ...restOptions } = options;
   const isFormData = body instanceof FormData;
   const csrfTokenForRequest = _csrfToken;
+  const selectedBudget = getSelectedBudget();
   let requestBody: FormData | string | undefined;
   if (body != null) {
     requestBody = isFormData ? body : JSON.stringify(body);
@@ -219,6 +223,7 @@ const request = async <TResponse>(
     headers: {
       ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       ...(method !== 'GET' && _csrfToken ? { 'X-CSRF-Token': _csrfToken } : {}),
+      ...(selectedBudget === null ? {} : { [BUDGET_HEADER]: selectedBudget }),
       ...(headers ?? {}),
     },
     body: requestBody,

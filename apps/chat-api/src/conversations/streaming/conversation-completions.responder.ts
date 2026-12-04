@@ -10,6 +10,7 @@ import {
   getJobTitleClaim,
   type SessionUser,
 } from '../../auth/session/session.types';
+import { assertValidOptionalBudget } from '../../common/utils/budget-header';
 import {
   endsWithNewline,
   releaseSseResponse,
@@ -91,6 +92,7 @@ export class ConversationCompletionsResponder {
     dto: SendCompletionDto,
     timezoneHeader: string | string[] | undefined,
     langHeader: string | string[] | undefined,
+    budgetHeader: string | string[] | undefined,
     path: string,
     { isUnreadTracked = false }: { isUnreadTracked?: boolean } = {},
   ): Promise<void> {
@@ -99,6 +101,7 @@ export class ConversationCompletionsResponder {
     const ownerKey = resolvePrincipalKey(user, req.authSource);
     const timezone = assertValidOptionalTimezone(timezoneHeader);
     const lang = assertValidOptionalLang(langHeader);
+    const budget = assertValidOptionalBudget(budgetHeader);
     /*
      * Set when the generation is accepted (`onReadyToStream`), so a request
      * rejected before it starts (409, validation) leaves the viewed ids alone.
@@ -135,6 +138,7 @@ export class ConversationCompletionsResponder {
       clientChannelId: dto.clientChannelId,
       timezone,
       lang,
+      budget,
       jobTitle: getJobTitleClaim(claims),
     });
 

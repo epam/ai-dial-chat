@@ -20,6 +20,7 @@ import type {
 
 export interface SendCompletionRequest {
   chatCompletionDto: ChatCompletionDto;
+  xDIALBUDGET?: string;
 }
 
 /**
@@ -45,6 +46,12 @@ export class ChatApi extends runtime.BaseAPI {
     const headerParameters: runtime.HTTPHeaders = {};
 
     headerParameters['Content-Type'] = 'application/json';
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
 
     if (this.configuration && this.configuration.accessToken) {
       const token = this.configuration.accessToken;

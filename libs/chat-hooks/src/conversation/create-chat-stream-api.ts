@@ -3,6 +3,7 @@ import type {
   MessageCustomContent,
   StreamChunk,
 } from '@epam/ai-dial-chat-shared';
+import { BUDGET_HEADER } from '../api-transport/create-budget-header-middleware';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -137,6 +138,8 @@ export interface CreateChatStreamApiDeps {
   getTimezone?: () => string | undefined;
   /** Resolves the caller's current UI language, attached as `X-Lang` when non-empty. */
   getLanguage?: () => string | undefined;
+  /** Resolves the picked package id, attached as `X-DIAL-BUDGET` when non-null. Read when each request starts. */
+  getBudget?: () => string | null;
   /** `fetch` implementation to issue requests through. Defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
   /**
@@ -356,6 +359,7 @@ export const createChatStreamApi = (
       try {
         const timezone = deps.getTimezone?.();
         const language = deps.getLanguage?.();
+        const budget = deps.getBudget?.() ?? null;
         response = await doFetch(`${completionsBasePath}/completions`, {
           method: 'POST',
           credentials: 'include',
@@ -367,6 +371,7 @@ export const createChatStreamApi = (
               : {}),
             ...(timezone ? { 'X-Timezone': timezone } : {}),
             ...(language ? { 'X-Lang': language } : {}),
+            ...(budget === null ? {} : { [BUDGET_HEADER]: budget }),
           },
           body: JSON.stringify({
             path,

@@ -20,6 +20,8 @@ export interface UserMenuColors {
   triggerOpenBackground?: string;
   /** Focus outline color of the trigger. Defaults to `--stroke-focus`. */
   focusOutline?: string;
+  /** Text color of the `Profile` trigger's caption. Defaults to `--text-secondary`. */
+  captionText?: string;
 }
 
 /** Typography overrides for `UserMenu`. */
@@ -30,6 +32,8 @@ export interface UserMenuTypography {
   fontFamily?: string;
   /** Typography class of the avatar's initials fallback. Defaults to `'dial-tiny-text'`. */
   avatarInitialsClassName?: string;
+  /** Typography class of the `Profile` trigger's caption. Defaults to `'dial-tiny-text'`. */
+  captionClassName?: string;
 }
 
 /** Combined style overrides for `UserMenu`. */
@@ -72,6 +76,8 @@ export interface UserMenuProps {
   onSettings?: () => void;
   /** Presentation of the trigger. Defaults to `UserMenuTriggerVariant.Avatar`. */
   triggerVariant?: UserMenuTriggerVariant;
+  /** Secondary line under the name in the `Profile` trigger; other triggers ignore it, and an empty string renders no line. */
+  caption?: string;
   /** Hides the avatar tooltip — set on touch layouts where hover never fires. */
   isTooltipHidden?: boolean;
   /** Omits the identity row — avatar initials and display name — from the top of the dropdown. Defaults to `false`. */

@@ -86,6 +86,7 @@ export type RunStreamCompletion = (
   timezone?: string,
   lang?: string,
   jobTitle?: string,
+  budget?: string,
 ) => Promise<void>;
 
 /*
@@ -113,6 +114,7 @@ export const createRunStreamCompletion =
     timezone,
     lang,
     jobTitle,
+    budget,
   ) => {
     const stream = getService().streamCompletion({
       conversationPath,
@@ -136,6 +138,7 @@ export const createRunStreamCompletion =
       timezone,
       lang,
       jobTitle,
+      budget,
     });
     for await (const chunk of stream) {
       res.write(chunk);

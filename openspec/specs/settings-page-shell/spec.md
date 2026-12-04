@@ -15,14 +15,23 @@ The system SHALL provide a "Settings" item, marked with the `IconSettings` icon 
 (`libs/navigation-panel/src/components/UserMenu/UserMenu.tsx`, driven by the host's `onSettings`
 and `labels.settings` props from `apps/chat/src/components/Navigation/SidebarNavigation.tsx`). Selecting
 it SHALL open the Settings dialog (`SettingsModal`, lazily loaded) over the current page without
-changing the route. The dialog lists the configured Settings tabs from `useSettingsTabConfig`,
-Preferences (edited as a draft, applied on Save) and, while `scheduledTasksEnabled` is on,
-Extensions (acting on its own, with a Close button). The dialog's title (`BasicI18nKeys.Settings`)
-already names the section, so its `SettingsPanel` rail SHALL render no `sectionLabel` heading and
-SHALL be named through `ariaLabel` with the same key instead. On desktop the rail SHALL sit flush
-under the dialog header — no top gap and no rounded corners — while the active tab's content keeps
-its own vertical padding; on a phone the rail keeps its rounded, padded stacked layout. The item's accessible
-name SHALL come from an i18n key (not a hardcoded string): `BasicI18nKeys.Settings` (`basic.settings`).
+changing the route. The dialog lists the configured Settings tabs from `useSettingsTabConfig`:
+
+- Package, while the user holds at least one package (see `settings-package-tab`); the pick is
+  edited as a draft and applied on Save;
+- Preferences, edited as a draft and applied on Save;
+- Extensions, while `scheduledTasksEnabled` is on; it acts on its own and shows a Close button.
+
+Save on either draft tab SHALL apply both drafts: the package pick first, then the Preferences;
+a failed package save applies neither and keeps the dialog open. The dialog SHALL open on the first tab the config
+returns, never on a hardcoded member: Package when it is present, otherwise Preferences.
+
+The dialog's title (`BasicI18nKeys.Settings`) already names the section, so its `SettingsPanel` rail
+SHALL render no `sectionLabel` heading and SHALL be named through `ariaLabel` with the same key
+instead. On desktop the rail SHALL sit flush under the dialog header — no top gap and no rounded
+corners — while the active tab's content keeps its own vertical padding. On a phone the rail keeps its
+rounded, padded stacked layout. The item's accessible name SHALL come from an i18n key (not a
+hardcoded string): `BasicI18nKeys.Settings` (`basic.settings`).
 
 The item SHALL be included for every authenticated user unless the overlay host hides the Settings
 page. The `SettingsPageEnabled` feature flag that previously gated it is **removed** — there is no
@@ -33,7 +42,8 @@ unless `OverlayFeature.HideSettingsPage` resolves to `true`; in that case it pas
 
 `UserMenu` remains suppressed as a whole by `OverlayFeature.HideUserMenu` and for unauthenticated
 users; those are unrelated to the removed flag. The `/settings` page stays registered and reachable
-by URL, but the app offers no link to it.
+by URL, but the app offers no link to it. The page applies changes immediately and has no Save, so it
+SHALL NOT list the dialog-only Package tab.
 
 #### Scenario: Opening Settings from the user menu
 - **WHEN** a signed-in user opens the `UserMenu` dropdown and clicks/activates the "Settings" item
@@ -49,6 +59,18 @@ by URL, but the app offers no link to it.
 - **THEN** "Settings" is shown only as the dialog title, and the rail's tablist is still announced
   as "Settings"
 
+#### Scenario: The dialog opens on the first configured tab
+- **WHEN** a user who holds packages opens Settings
+- **THEN** the Package tab is active; for a user without packages, Preferences is active
+
+#### Scenario: Save applies both drafts
+- **WHEN** the user edits the theme on Preferences, switches to Package, picks another package and presses Save
+- **THEN** the package pick is saved, then the theme change is applied, and the dialog closes
+
+#### Scenario: A failed package save applies nothing
+- **WHEN** the user edits the theme and the package, presses Save, and the package save fails
+- **THEN** the theme is not changed, the dialog stays open on both drafts and shows the package save error
+
 #### Scenario: Gear icon is present for an authenticated user unless the host hides Settings
 - **WHEN** a signed-in user opens the `UserMenu` dropdown in any deployment and
   `OverlayFeature.HideSettingsPage` does not resolve to `true`
@@ -57,8 +79,6 @@ by URL, but the app offers no link to it.
 #### Scenario: The host hides the Settings entry
 - **WHEN** `OverlayFeature.HideSettingsPage` resolves to `true`
 - **THEN** `SidebarNavigation` passes no `onSettings` and the `UserMenu` dropdown has no "Settings" item
-
----
 
 ### Requirement: Settings page route and lazy loading
 

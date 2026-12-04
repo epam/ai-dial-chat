@@ -127,6 +127,7 @@ export interface BackgroundStartParams {
   timezone?: string;
   lang?: string;
   jobTitle?: string;
+  budget?: string;
   /** The conversation version read at request start; reused for the placeholder write. */
   storedConversation?: VersionedConversation;
 }
@@ -190,13 +191,16 @@ export class BackgroundGenerationService {
       token,
       lease.abortController.signal,
       placeholderMessage,
-      params.clientChannelId,
-      params.timezone,
-      params.lang,
+      {
+        clientChannelId: params.clientChannelId,
+        timezone: params.timezone,
+        lang: params.lang,
+        jobTitle: params.jobTitle,
+        budget: params.budget,
+      },
       undefined,
       placeholder.conversation.id,
       undefined,
-      params.jobTitle,
       {
         isPassThrough: true,
         extraHeaders: buildProjectHeadersForPath(params.conversationPath),
@@ -592,9 +596,6 @@ export class BackgroundGenerationService {
         context.token,
         signal,
         message,
-        undefined,
-        undefined,
-        undefined,
         undefined,
         undefined,
         undefined,

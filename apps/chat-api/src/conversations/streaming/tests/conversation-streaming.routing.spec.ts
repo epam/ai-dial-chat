@@ -80,6 +80,7 @@ describe('ConversationStreamingService', () => {
       timezone?: string,
       lang?: string,
       jobTitle?: string,
+      budget?: string,
     ) => {
       vi.spyOn(mockDialClient.client, 'getConversation').mockResolvedValue({
         data: conversationData,
@@ -116,6 +117,7 @@ describe('ConversationStreamingService', () => {
         timezone,
         lang,
         jobTitle,
+        budget,
       );
       return { sendSpy, res };
     };
@@ -251,6 +253,10 @@ describe('ConversationStreamingService', () => {
       [
         'omits X-Lang when no request language is provided',
         { header: 'X-Lang' },
+      ],
+      [
+        'omits X-DIAL-BUDGET when no budget is provided',
+        { header: 'X-DIAL-BUDGET' },
       ],
     ])('%s', async (_name, { header }) => {
       const conversation = {
@@ -536,6 +542,92 @@ describe('ConversationStreamingService', () => {
       expect(sendSpy).not.toHaveBeenCalled();
       expect(res.getWritten()).toContain('Hello');
       expect(res.getWritten()).toContain('data: [DONE]');
+    });
+
+    it('forwards the picked budget as X-DIAL-BUDGET for Chat Completions', async () => {
+      const conversation = {
+        ...baseConversation,
+        messages: [
+          {
+            id: 'u1',
+            role: ConversationMessageRole.User,
+            content: 'Hello',
+            timestamp: '2024-01-01T00:00:00.000Z',
+          },
+        ],
+      };
+
+      const { sendSpy } = await callStream(
+        conversation,
+        'Next message',
+        'gpt-4o',
+        undefined,
+        CompletionMode.Append,
+        [': keepalive\n\n'],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'PRJ/team-a',
+      );
+
+      expect(sendSpy.mock.calls[0][1].headers).toMatchObject({
+        'X-DIAL-BUDGET': 'PRJ/team-a',
+      });
+    });
+
+    it('forwards the picked budget as X-DIAL-BUDGET for the Responses API, and omits it without one', async () => {
+      vi.mocked(mockDeploymentsService.getDeploymentDetails).mockResolvedValue({
+        id: 'gpt-4o',
+        type: DeploymentItemType.Model,
+        modelDetails: { features: { responsesApi: true } },
+      });
+      const createResponseSpy = vi
+        .spyOn(mockDialClient.client, 'createResponse')
+        .mockImplementation(
+          async () =>
+            ({
+              response: new Response(
+                textToStream([
+                  'data: {"type":"response.completed","response":{"id":"resp-1","status":"completed"}}\n\n',
+                ]),
+                { status: 200 },
+              ),
+            }) as never,
+        );
+      const conversation = {
+        ...baseConversation,
+        messages: [
+          {
+            id: 'u1',
+            role: ConversationMessageRole.User,
+            content: 'Hello',
+            timestamp: '2024-01-01T00:00:00.000Z',
+          },
+        ],
+      };
+
+      await callStream(
+        conversation,
+        'Next message',
+        'gpt-4o',
+        undefined,
+        CompletionMode.Append,
+        [': keepalive\n\n'],
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        'PRJ/team-a',
+      );
+      expect(createResponseSpy.mock.calls[0][0].headers).toMatchObject({
+        'X-DIAL-BUDGET': 'PRJ/team-a',
+      });
+
+      await callStream(conversation, 'Next message', 'gpt-4o');
+      expect(createResponseSpy.mock.calls[1][0].headers).not.toHaveProperty(
+        'X-DIAL-BUDGET',
+      );
     });
 
     it('forwards the job title as X-JOB-TITLE for the Responses API', async () => {

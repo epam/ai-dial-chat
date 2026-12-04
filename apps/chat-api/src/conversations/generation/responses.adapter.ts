@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { extractDialErrorMessage } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import {
+  buildBudgetHeaders,
   buildConversationIdHeaders,
   buildJobTitleHeaders,
 } from '../../common/utils/header-value';
@@ -44,6 +45,19 @@ export const RESPONSES_FAILED_MESSAGE = 'Responses generation failed';
 
 /** Error shown when a Responses generation ends `incomplete` (e.g. an output limit). */
 export const RESPONSES_INCOMPLETE_MESSAGE = 'Generation ended incomplete';
+
+/**
+ * Request-scoped context the Responses relay forwards to DIAL Core as headers,
+ * mirroring `ChatCompletionsRequestContext`.
+ */
+export type ResponsesRequestContext = {
+  clientChannelId?: string;
+  timezone?: string;
+  lang?: string;
+  jobTitle?: string;
+  /** The `budget` of the package picked by the user, sent as `X-DIAL-BUDGET`. */
+  budget?: string;
+};
 
 /**
  * Builds the Responses request and normalizes the Responses SSE event
@@ -196,16 +210,13 @@ export class ResponsesAdapter {
     token: string,
     signal: AbortSignal,
     initialAssembledMessage: ConversationMessageDto,
-    clientChannelId?: string,
-    timezone?: string,
-    lang?: string,
+    context: ResponsesRequestContext = {},
     timing?: GenerationRelayTiming,
     conversationId?: string,
     onChunkApplied?: (
       rawChunk: NormalizedStreamChunk,
       message: ConversationMessageDto,
     ) => void,
-    jobTitle?: string,
     options?: {
       isPassThrough?: boolean;
       /**
@@ -236,13 +247,16 @@ export class ResponsesAdapter {
           headers: {
             ...getBearerAuthHeaders(token),
             Accept: 'text/event-stream',
-            ...(clientChannelId
-              ? { 'X-DIAL-CLIENT-CHANNEL-ID': clientChannelId }
+            ...(context.clientChannelId
+              ? { 'X-DIAL-CLIENT-CHANNEL-ID': context.clientChannelId }
               : {}),
-            ...(timezone ? { [TIMEZONE_HEADER]: timezone } : {}),
-            ...(lang ? { [LANG_HEADER]: lang } : {}),
+            ...(context.timezone
+              ? { [TIMEZONE_HEADER]: context.timezone }
+              : {}),
+            ...(context.lang ? { [LANG_HEADER]: context.lang } : {}),
             ...buildConversationIdHeaders(conversationId),
-            ...buildJobTitleHeaders(jobTitle),
+            ...buildJobTitleHeaders(context.jobTitle),
+            ...buildBudgetHeaders(context.budget),
             ...options?.extraHeaders,
           },
           parseAs: 'stream',
@@ -540,9 +554,7 @@ export class ResponsesAdapter {
     signal: AbortSignal,
     res: Response,
     initialAssembledMessage: ConversationMessageDto,
-    clientChannelId?: string,
-    timezone?: string,
-    lang?: string,
+    context: ResponsesRequestContext = {},
     timing?: GenerationRelayTiming,
     conversationId?: string,
   ): Promise<GenerationRelayOutcome> {
@@ -551,9 +563,7 @@ export class ResponsesAdapter {
       token,
       signal,
       initialAssembledMessage,
-      clientChannelId,
-      timezone,
-      lang,
+      context,
       timing,
       conversationId,
     );

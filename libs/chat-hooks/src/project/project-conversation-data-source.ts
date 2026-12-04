@@ -43,7 +43,7 @@ export interface ProjectConversationDataSourceOptions {
   /** Where and how the completion stream is sent: the host's base path under the project, and its CSRF token store. */
   stream: Pick<
     CreateChatStreamApiDeps,
-    'getCsrfToken' | 'setCsrfToken' | 'completionsBasePath'
+    'getCsrfToken' | 'setCsrfToken' | 'completionsBasePath' | 'getBudget'
   >;
   /** The host's routes: a project conversation's page, and where a deleted or missing one goes. */
   routes: {

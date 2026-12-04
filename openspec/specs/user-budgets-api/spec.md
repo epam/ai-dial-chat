@@ -156,7 +156,7 @@ There SHALL be no BFF route for `GET /v1/user/budgets/default`: its only field i
 
 ### Requirement: Budgets API contract artifacts
 
-The OpenAPI document and the generated `@epam/ai-dial-chat-api-client` SHALL be regenerated in the same change as the endpoints, so `getUserBudgets` and `putUserDefaultBudget` exist as typed methods and the document passes `npm run openapi:check`. Every success response SHALL declare a response DTO, every status the endpoints return SHALL be declared with `@ApiResponse`, and every DTO field SHALL carry `@ApiProperty` or `@ApiPropertyOptional` metadata. `UpdateDefaultBudgetRequestDto.budget`, `DefaultBudgetResponseDto.budget` and `UserBudgetsResponseDto.defaultBudget` SHALL be declared nullable, so the generated client types them `string | null` and accepts `null` to clear. Frontend wrappers, hooks and mappers over these methods are left to the change that adds the budget UI, and hand-authored libraries SHALL NOT call these routes or import the generated client for them.
+The OpenAPI document and the generated `@epam/ai-dial-chat-api-client` SHALL be regenerated in the same change as the endpoints, so `getUserBudgets` and `putUserDefaultBudget` exist as typed methods and the document passes `npm run openapi:check`. Every success response SHALL declare a response DTO, every status the endpoints return SHALL be declared with `@ApiResponse`, and every DTO field SHALL carry `@ApiProperty` or `@ApiPropertyOptional` metadata. `UpdateDefaultBudgetRequestDto.budget`, `DefaultBudgetResponseDto.budget` and `UserBudgetsResponseDto.defaultBudget` SHALL be declared nullable, so the generated client types them `string | null` and accepts `null` to clear. Frontend wrappers live in `apps/chat/src/server-api/user-budgets.api.ts`. Under the `libs/chat-hooks` exception of AGENTS.md, `libs/chat-hooks` MAY import the generated types `UserBudgetsResponseDto`, `UserBudgetDto`, `UserBudgetSliceDto` and `UserBudgetWindowStatsDto` for its budget hooks and mappers. It receives the calls as callbacks the app passes, and never constructs or configures a client. No other hand-authored library SHALL call these routes or import the generated client for them.
 
 The routes SHALL NOT be gated behind `ENABLED_FEATURES` or `ENABLED_FEATURES_ROLES`, SHALL add no cache and no new telemetry beyond the global request metrics, and SHALL introduce no user-visible string, so there is no i18n key and no RTL impact.
 
@@ -177,5 +177,5 @@ The routes SHALL NOT be gated behind `ENABLED_FEATURES` or `ENABLED_FEATURES_ROL
 
 #### Scenario: Libraries stay isolated
 
-- **WHEN** this change is merged
-- **THEN** no file under `libs/` other than the regenerated `libs/chat-api-client` has changed, and no file under `apps/chat` has changed
+- **WHEN** the budget UI change is merged
+- **THEN** among hand-authored libraries only `libs/chat-hooks` imports the generated budget types, it constructs no client and calls no route itself, and no other hand-authored library imports them

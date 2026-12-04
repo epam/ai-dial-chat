@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Header,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -27,6 +28,11 @@ import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import {
+  ApiBudgetHeader,
+  assertValidOptionalBudget,
+  BUDGET_HEADER,
+} from '../common/utils/budget-header';
 import {
   CreateScheduledTaskBodyDto,
   CreatedScheduledTaskDto,
@@ -130,6 +136,7 @@ export class ScheduledTasksController {
       'Invalidates the scheduled tasks list cache on success.',
   })
   @ApiBody({ type: CreateScheduledTaskBodyDto })
+  @ApiBudgetHeader()
   @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
   @ApiResponse({
     status: 201,
@@ -138,7 +145,8 @@ export class ScheduledTasksController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Validation error — missing or invalid fields',
+    description:
+      'Validation error — missing or invalid fields, or invalid X-DIAL-BUDGET header',
     type: ScheduledTaskValidationErrorDto,
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
@@ -167,6 +175,7 @@ export class ScheduledTasksController {
   createScheduledTask(
     @Req() req: Request,
     @Body() body: CreateScheduledTaskBodyDto,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<CreatedScheduledTaskDto> {
     const { sub, at, bucket } = req.user as SessionUser;
     return this.scheduledTasksService.createScheduledTask(
@@ -174,6 +183,7 @@ export class ScheduledTasksController {
       at,
       body,
       bucket,
+      assertValidOptionalBudget(budgetHeader),
     );
   }
 
@@ -555,6 +565,7 @@ export class ScheduledTasksController {
       'Invalidates the scheduled tasks list cache on success.',
   })
   @ApiBody({ type: UpdateScheduledTaskBodyDto })
+  @ApiBudgetHeader()
   @ApiDialCoreErrors({ errorType: ScheduledTaskValidationErrorDto })
   @ApiResponse({
     status: 200,
@@ -563,7 +574,8 @@ export class ScheduledTasksController {
   })
   @ApiResponse({
     status: 400,
-    description: 'Validation error — invalid scheduleId or body fields',
+    description:
+      'Validation error — invalid scheduleId, body fields or X-DIAL-BUDGET header',
     type: ScheduledTaskValidationErrorDto,
   })
   @ApiResponse({ status: 401, description: 'Not authenticated' })
@@ -594,6 +606,7 @@ export class ScheduledTasksController {
     @Req() req: Request,
     @Param() params: GetScheduledTaskDto,
     @Body() body: UpdateScheduledTaskBodyDto,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<UpdatedScheduledTaskDto> {
     const { sub, at, bucket } = req.user as SessionUser;
     return this.scheduledTasksService.updateScheduledTask(
@@ -602,6 +615,7 @@ export class ScheduledTasksController {
       params.scheduleId,
       body,
       bucket,
+      assertValidOptionalBudget(budgetHeader),
     );
   }
 

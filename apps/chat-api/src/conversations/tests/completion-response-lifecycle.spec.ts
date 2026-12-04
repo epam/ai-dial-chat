@@ -205,6 +205,7 @@ describe('completion-response-lifecycle', () => {
         VALID_COMPLETION_BODY,
         undefined,
         undefined,
+        undefined,
       );
 
       await waitUntil(() => events.includes('end'), 'the response to be ended');
@@ -245,6 +246,7 @@ describe('completion-response-lifecycle', () => {
         TEST_REQUEST,
         res,
         VALID_COMPLETION_BODY,
+        undefined,
         undefined,
         undefined,
       );
@@ -291,6 +293,7 @@ describe('completion-response-lifecycle', () => {
         VALID_COMPLETION_BODY,
         undefined,
         undefined,
+        undefined,
       );
 
       // Every chunk plus the `: init` comment reached the client.
@@ -319,6 +322,7 @@ describe('completion-response-lifecycle', () => {
         TEST_REQUEST,
         res,
         VALID_COMPLETION_BODY,
+        undefined,
         undefined,
         undefined,
       );
@@ -356,6 +360,7 @@ describe('completion-response-lifecycle', () => {
         TEST_REQUEST,
         writable as unknown as ExpressResponse,
         VALID_COMPLETION_BODY,
+        undefined,
         undefined,
         undefined,
       );
@@ -397,6 +402,7 @@ describe('completion-response-lifecycle', () => {
           TEST_REQUEST,
           writable as unknown as ExpressResponse,
           VALID_COMPLETION_BODY,
+          undefined,
           undefined,
           undefined,
         ),
@@ -471,6 +477,7 @@ describe('completion-response-lifecycle', () => {
         VALID_COMPLETION_BODY,
         undefined,
         undefined,
+        undefined,
       );
 
       await releaseNext();
@@ -496,6 +503,7 @@ describe('completion-response-lifecycle', () => {
         TEST_REQUEST,
         res,
         VALID_COMPLETION_BODY,
+        undefined,
         undefined,
         undefined,
       );
@@ -528,6 +536,7 @@ describe('completion-response-lifecycle', () => {
         TEST_REQUEST,
         res,
         VALID_COMPLETION_BODY,
+        undefined,
         undefined,
         undefined,
       );
@@ -565,6 +574,7 @@ describe('completion-response-lifecycle', () => {
           VALID_COMPLETION_BODY,
           undefined,
           undefined,
+          undefined,
         ),
       ).rejects.toBe(conflict);
       await vi.advanceTimersByTimeAsync(KEEPALIVE_INTERVAL_MS * 2);
@@ -587,6 +597,7 @@ describe('completion-response-lifecycle', () => {
         TEST_REQUEST,
         res,
         VALID_COMPLETION_BODY,
+        undefined,
         undefined,
         undefined,
       );
@@ -695,6 +706,7 @@ describe('completion-response-lifecycle', () => {
             req as unknown as ExpressRequest,
             res as unknown as ExpressResponse,
             VALID_COMPLETION_BODY,
+            undefined,
             undefined,
             undefined,
           )

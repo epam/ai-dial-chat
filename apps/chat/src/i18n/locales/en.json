@@ -786,7 +786,22 @@
     "defaultAgentOptionLastUsed": "Last used agent",
     "general": "General",
     "celebrations": "Seasonal celebrations",
-    "celebrationsDescription": "Show holiday decorations and animations on the start page."
+    "celebrationsDescription": "Show holiday decorations and animations on the start page.",
+    "package": "Package",
+    "packages": {
+      "listLabel": "Packages",
+      "usedOfTotal": "used of {{total}} this month",
+      "spentThisMonth": "spent this month",
+      "onPace": "On pace for about {{amount}} by {{date}}",
+      "resets": "Resets {{date}}",
+      "resetsPerModel": "Resets {{date}} · Per model",
+      "perModelInfo": "Limits per model",
+      "sliceLine": "{{model}}: {{used}} of {{total}}",
+      "sliceLineUnlimited": "{{model}}: {{used}} spent",
+      "noSpendPerModel": "No spend yet",
+      "progressLabel": "{{used}} of {{total}} used, {{percent}}%",
+      "saveError": "Could not save the package. Try again."
+    }
   },
   "extensions": {
     "description": "Access additional tools and capabilities through extensions.",
@@ -1760,7 +1775,8 @@
       "reachedMonth": "Monthly limit reached.",
       "resetsAtTime": "Resets at {{time}}.",
       "resetsOnDate": "Resets on {{date}}.",
-      "closeLabel": "Close usage notice"
+      "closeLabel": "Close usage notice",
+      "selectPackage": "Select a package in Settings to send messages."
     }
   },
   "customApp": {

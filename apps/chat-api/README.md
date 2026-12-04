@@ -1557,6 +1557,36 @@ access token as the bearer; `DIAL_API_KEY` is not used.
   the text of an upstream `401` or `403` is withheld.
 - Both responses carry `Cache-Control: private, no-store`, and nothing is cached on the server.
 
+#### The `X-DIAL-BUDGET` request header
+
+The browser sends the budget ("package") the user picked as the optional request header `X-DIAL-BUDGET`, with
+the exact `budget` value from `GET /api/v1/user/budgets`. The BFF validates it and forwards it to DIAL Core, so
+DIAL Core pays the call from that budget. Without the header nothing is sent and DIAL Core's own rules apply.
+
+- **Validation.** One string of at most 256 characters matching `^[A-Za-z0-9._:@\[\]()-]+/[A-Za-z0-9._:@\[\]()-]+$`:
+  two path elements, ASCII only, no `%` and no space. Any other value, or the header repeated, gets
+  `400 Bad Request` (`X-DIAL-BUDGET header is invalid`) before any DIAL Core call. The value is forwarded
+  unchanged, with no percent-encoding. The helpers are in `src/common/utils/budget-header.ts`
+  (`assertValidOptionalBudget`, `ApiBudgetHeader`) and `src/common/utils/header-value.ts` (`buildBudgetHeaders`).
+- **Routes that forward it** (each declares the header in OpenAPI):
+
+  | BFF route                                                                                                                                 | DIAL Core call that carries `X-DIAL-BUDGET`                                                                                                                                                                                                                                           |
+  | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `POST /api/v1/conversations/completions`                                                                                                  | Chat Completions, Responses, or the background Responses job start                                                                                                                                                                                                                    |
+  | `POST /api/v1/projects/:id/conversations/completions`                                                                                     | the same, for a project conversation                                                                                                                                                                                                                                                  |
+  | `POST /api/v1/chat/completions`                                                                                                           | the Chat Completions proxy                                                                                                                                                                                                                                                            |
+  | `POST /api/v1/transcription`                                                                                                              | Chat Completions to the ASR model                                                                                                                                                                                                                                                     |
+  | `POST /api/v1/text-refinement`                                                                                                            | Chat Completions to the utility model                                                                                                                                                                                                                                                 |
+  | `POST /api/v1/conversations/generate-title`, `POST /api/v1/projects/:id/conversations/:conversationName/generate-title`                   | Chat Completions to the naming model                                                                                                                                                                                                                                                  |
+  | `POST /api/v1/toolsets/:toolsetName/mcp-app-tool-call`, `GET /api/v1/toolsets/mcp-apps/tools`, `GET /api/v1/toolsets/mcp-apps/tool-names` | every MCP proxy call of the request (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`)                                                                                                                                                                           |
+  | `POST /api/v1/scheduled-tasks`, `PUT /api/v1/scheduled-tasks/:scheduleId`                                                                 | not sent to the Scheduler route; stored in the schedule's `properties.extra_headers` as `{ "X-DIAL-BUDGET": "<budget>" }`. It is a snapshot taken when the task is saved; a create without a pick stores `{}`, and an update without a pick keeps the package the task already holds. |
+
+- **Calls that never carry it:** attach, stop, replay, cancel and delete of a background response; the MCP App
+  resource read (`GET /api/v1/toolsets/:toolsetName/mcp-app-resource`); resource, file, publication and catalog
+  reads; and the automatic rename after the first reply, which runs without a browser request under
+  `DIAL_API_KEY`.
+- The value is not logged beyond the existing request logging, and no metric is added.
+
 ### Usage history (DIAL Analytics)
 
 `GET /api/v1/user/usage/history?period=today|week|month` returns the signed-in user's own spend and request history

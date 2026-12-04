@@ -13,6 +13,10 @@ import * as conversationsApi from '../../../../server-api/conversations.api';
 import * as deploymentsServerApi from '../../../../server-api/deployments';
 import AppPreviewChat from '../AppPreviewChat';
 
+vi.mock('../../../../hooks/budgets/useNotifyBudgetsAfterGeneration', () => ({
+  useNotifyBudgetsAfterGeneration: vi.fn(),
+}));
+
 vi.mock(
   '../../../../context/AppConfigContext',
   async () => import('../../../../context/tests/app-config-context-mock'),

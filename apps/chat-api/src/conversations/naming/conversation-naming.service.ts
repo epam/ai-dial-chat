@@ -18,6 +18,7 @@ import {
   getApiKeyAuthHeaders,
   getBearerAuthHeaders,
 } from '../../common/utils/auth-header';
+import { buildBudgetHeaders } from '../../common/utils/header-value';
 import { resolvePrompt } from '../../common/utils/resolve-prompt';
 import { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -86,6 +87,7 @@ export class ConversationNamingService {
     conversationPath: string,
     token: string,
     bucket: string,
+    budget?: string,
   ): Promise<string> {
     const utilityModelId = this.configService.get('UTILITY_MODEL', {
       infer: true,
@@ -128,7 +130,7 @@ export class ConversationNamingService {
      */
     const llmTitle = await this.sendNamingCompletion(
       utilityModelId,
-      getBearerAuthHeaders(token),
+      { ...getBearerAuthHeaders(token), ...buildBudgetHeaders(budget) },
       userContent,
       timeoutMs,
     );

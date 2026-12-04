@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { handleDialSdkError } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { buildBudgetHeaders } from '../common/utils/header-value';
 import { DialClientService } from '../dial/dial-client.service';
 import { ChatCompletionDto } from './dto/chat-completion.dto';
 
@@ -13,6 +14,7 @@ export class ChatService {
   async sendCompletion(
     dto: ChatCompletionDto,
     token: string,
+    budget?: string,
   ): Promise<unknown> {
     const { deployment, ...body } = dto;
     try {
@@ -22,7 +24,10 @@ export class ChatService {
           body: body as Parameters<
             typeof this.dialClient.client.sendChatCompletionRequest
           >[1]['body'],
-          headers: getBearerAuthHeaders(token),
+          headers: {
+            ...getBearerAuthHeaders(token),
+            ...buildBudgetHeaders(budget),
+          },
           params: {
             query: { 'api-version': this.dialClient.dialApiVersion },
           },

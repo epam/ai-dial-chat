@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Headers,
   HttpCode,
   Post,
   Query,
@@ -16,6 +17,11 @@ import {
 import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
+import {
+  ApiBudgetHeader,
+  assertValidOptionalBudget,
+  BUDGET_HEADER,
+} from '../common/utils/budget-header';
 import { ConversationService } from './conversation.service';
 import { ConversationPathDto } from './dto/conversation-path.dto';
 import {
@@ -159,6 +165,7 @@ export class ConversationTitlesController {
     description:
       'Generates a title for an existing conversation using the operator-configured utility model, based on the most recent messages. The suggestion is returned but NOT persisted — the caller confirms the rename separately. Does not read or set the llmNamingDone flag.',
   })
+  @ApiBudgetHeader()
   @ApiDialCoreErrors()
   @ApiResponse({
     status: 200,
@@ -187,12 +194,15 @@ export class ConversationTitlesController {
   async generateConversationTitle(
     @Req() req: Request,
     @Query() query: ConversationPathDto,
+    @Headers(BUDGET_HEADER) budgetHeader: string | string[] | undefined,
   ): Promise<GenerateTitleResponseDto> {
     const { at, bucket } = req.user as SessionUser;
+    const budget = assertValidOptionalBudget(budgetHeader);
     const name = await this.conversationService.generateTitle(
       query.path,
       at,
       bucket,
+      budget,
     );
     return { name };
   }
