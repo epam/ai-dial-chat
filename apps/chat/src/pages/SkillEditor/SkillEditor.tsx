@@ -21,6 +21,7 @@ import {
   type ResourceSaveAdapter,
   type ResourceSaveResult,
   type SkillFileActionsMessages,
+  withResourceCreateGuard,
 } from '@epam/ai-dial-chat-hooks';
 import {
   CatalogEntityType,
@@ -73,6 +74,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { useSkills } from '../../context/SkillsContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useSkillFilePreviewSync } from '../../hooks/attachment/useSkillFilePreviewSync';
+import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useSkillFileSystemPicker } from '../../hooks/skills/useSkillFileSystemPicker';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
@@ -172,6 +174,8 @@ const SkillEditorPage: FC = () => {
   });
   const isCreationAllowed =
     creationDecision === CatalogCreationDecision.Allowed;
+  const getCreationBlockedMessage =
+    useCatalogCreationBlockedMessage(creationDecision);
   const skillEditorSubmitClient = useMemo<SkillEditorSubmitClient>(
     () => ({
       createSkill: isCreationAllowed ? createSkill : blockedCreateSkill,
@@ -250,10 +254,15 @@ const SkillEditorPage: FC = () => {
   const [isSavePanelOpen, setIsSavePanelOpen] = useState(false);
   const handleSaveRequest = useCallback(
     (adapter: ResourceSaveAdapter, values: SkillEditorValues) => {
-      setSaveRequest({ adapter, name: values.name.trim() });
+      /* The adapter keeps the client it was built with, so a permission lost
+       * while the panel is open is re-checked on its Save. */
+      setSaveRequest({
+        adapter: withResourceCreateGuard(adapter, getCreationBlockedMessage),
+        name: values.name.trim(),
+      });
       setIsSavePanelOpen(true);
     },
-    [],
+    [getCreationBlockedMessage],
   );
   const handleSavePanelClose = useCallback(() => setIsSavePanelOpen(false), []);
   const handleSavePanelSaved = useCallback(
@@ -449,25 +458,20 @@ const SkillEditorPage: FC = () => {
    * longer grants; nothing is created then. */
   const handleFormSubmit = useCallback(
     (values: SkillEditorValues) => {
-      if (!isEditMode && !isCreationAllowed) {
-        showErrorNotification({
-          message: t(
-            creationDecision === CatalogCreationDecision.Denied
-              ? CatalogI18nKeys.CreationDenied
-              : CatalogI18nKeys.CreationUnavailable,
-          ),
-        });
+      const creationBlockedMessage = isEditMode
+        ? undefined
+        : getCreationBlockedMessage();
+      if (creationBlockedMessage != null) {
+        showErrorNotification({ message: creationBlockedMessage });
         return;
       }
       return handleSubmit(values);
     },
     [
-      creationDecision,
+      getCreationBlockedMessage,
       handleSubmit,
-      isCreationAllowed,
       isEditMode,
       showErrorNotification,
-      t,
     ],
   );
 
