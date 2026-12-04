@@ -226,6 +226,27 @@ describe('CredentialsApiKeyOverlay', () => {
     expect(screen.getByText('Please enter a key')).toBeTruthy();
   });
 
+  it('submits the key when Enter is pressed in the API key field', async () => {
+    const onLogin = vi.fn();
+    render(
+      <CredentialsApiKeyOverlay
+        item={item}
+        level={CredentialsLevel.User}
+        status={CredentialStatus.SignedOut}
+        onLogin={onLogin}
+        onClose={vi.fn()}
+      />,
+    );
+
+    await userEvent.type(screen.getByLabelText('API key'), 'secret-key{Enter}');
+
+    expect(onLogin).toHaveBeenCalledOnce();
+    expect(onLogin).toHaveBeenCalledWith(item, {
+      level: CredentialsLevel.User,
+      apiKey: 'secret-key',
+    });
+  });
+
   it('shows a spinner and disables Add while saving, only closing once the save resolves', async () => {
     const { promise, resolve } = deferred<void>();
     const onLogin = vi.fn(() => promise);

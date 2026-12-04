@@ -287,6 +287,39 @@ describe('CredentialsManagementPanel', () => {
     });
   });
 
+  it('submits the personal API key at USER level when Enter is pressed in the field', async () => {
+    const onLogin = vi.fn();
+    const item = makeItem({
+      authenticationType: ToolsetAuthenticationType.ApiKey,
+    });
+    render(<CredentialsManagementPanel item={item} onLogin={onLogin} />);
+
+    const [personalInput] = screen.getAllByLabelText('API key');
+    await userEvent.type(personalInput, 'user-key{Enter}');
+
+    expect(onLogin).toHaveBeenCalledOnce();
+    expect(onLogin).toHaveBeenCalledWith(item, {
+      level: CredentialsLevel.User,
+      apiKey: 'user-key',
+    });
+  });
+
+  it('shows the validation error and does not submit when Enter is pressed in an empty field', async () => {
+    const onLogin = vi.fn();
+    const item = makeItem({
+      authenticationType: ToolsetAuthenticationType.ApiKey,
+    });
+    render(<CredentialsManagementPanel item={item} onLogin={onLogin} />);
+
+    const [personalInput] = screen.getAllByLabelText('API key');
+    await userEvent.type(personalInput, '{Enter}');
+
+    expect(screen.getAllByText('API key is required.').length).toBeGreaterThan(
+      0,
+    );
+    expect(onLogin).not.toHaveBeenCalled();
+  });
+
   it('shows a spinner in place of the Add label while saving', async () => {
     const { promise, resolve } = deferred<void>();
     const onLogin = vi.fn(() => promise);

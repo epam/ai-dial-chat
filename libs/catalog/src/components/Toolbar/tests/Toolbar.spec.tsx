@@ -113,6 +113,16 @@ describe('Toolbar', () => {
       within(screen.getByRole('search')).getByLabelText('Search'),
     );
   });
+
+  it('turns browser autocomplete off on the search field so saved logins are not filled into it', () => {
+    renderToolbar({ searchPlaceholder: 'Search' });
+
+    expect(
+      within(screen.getByRole('search'))
+        .getByLabelText('Search')
+        .getAttribute('autocomplete'),
+    ).toBe('off');
+  });
 });
 
 /*

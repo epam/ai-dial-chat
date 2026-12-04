@@ -129,7 +129,10 @@ configures a key header (`credentials.apiKeyHeader`), shows a hint naming that h
 input as the input's accessible description (`aria-describedby`; default text
 `Enter your API key value for "{header}" header`, overridable through `apiKeyHeaderHint`), and, on submit
 ("Add"), SHALL call the toolset login endpoint with `credentialsLevel` set to the level of the
-popover or row submitted (`USER` or `GLOBAL`).
+popover or row submitted (`USER` or `GLOBAL`). The API key input SHALL sit in its own `<form>` (the
+`ApiKeyForm` component in `libs/catalog`), so that pressing Enter in the field submits like "Add"
+and the browser's saved-login autofill treats it as a password-only form instead of filling a saved
+username into another text field on the page. The catalog search field SHALL set `autocomplete="off"`.
 
 #### Scenario: Submit API key at USER level
 - **WHEN** a user enters an API key in the API-key popover of a public toolset or the "Personal
@@ -141,6 +144,17 @@ popover or row submitted (`USER` or `GLOBAL`).
 - **WHEN** an admin enters an API key in the "Organization credentials" row and submits
 - **THEN** the system calls `POST /api/v1/toolsets/{toolsetName}/login` with
   `credentialsLevel: GLOBAL` and the entered `apiKey`
+
+#### Scenario: Enter submits the API key
+- **WHEN** a user types an API key and presses Enter in the API key input of the popover or of a
+  `CredentialsManagementPanel` row
+- **THEN** the system submits it exactly as "Add" would, including the empty-key validation error,
+  and the page does not reload
+
+#### Scenario: Saved logins are not filled into the catalog search
+- **WHEN** the API key input is used while the browser holds a saved login for the site
+- **THEN** the catalog search field behind the panel stays unchanged, because the API key input is
+  isolated in its own form and the search field has `autocomplete="off"`
 
 #### Scenario: API key hint names the configured header
 - **WHEN** the toolset's `API_KEY` authentication is configured with a key header (e.g.
