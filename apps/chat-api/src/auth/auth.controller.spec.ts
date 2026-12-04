@@ -18,6 +18,7 @@ import {
   UnsecuredJWT,
   type JWTVerifyGetKey,
 } from 'jose';
+import { generators } from 'openid-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../config/environment.config';
 import { AdminRoleService } from './admin-role.service';
@@ -317,6 +318,44 @@ describe('AuthController (integration)', () => {
       expect(txCookie).toContain('Secure');
       expect(txCookie).toContain('SameSite=Lax');
       expect(txCookie).toContain('Path=/');
+    });
+
+    it('writes a transaction cookie the callback completes the login with', async () => {
+      const callbackUrl = `${APP_BASE}/conversation`;
+      const login = await request(app.getHttpServer())
+        .get(
+          `/api/v1/auth/login/keycloak?callbackUrl=${encodeURIComponent(callbackUrl)}`,
+        )
+        .expect(302);
+      const txCookie = (login.headers['set-cookie'] as unknown as string[])
+        .find((c) => c.startsWith(`${TX_COOKIE}=`))
+        ?.split(';')[0];
+      if (!txCookie) throw new Error('Expected a transaction cookie');
+      const { state, nonce, code_challenge } =
+        MOCK_CLIENT.authorizationUrl.mock.calls.at(-1)?.[0] ?? {};
+      MOCK_CLIENT.callbackParams.mockReturnValue({ code: 'code', state });
+      MOCK_CLIENT.callback.mockResolvedValue({
+        access_token: 'at',
+        refresh_token: 'rt',
+        expires_at: 9999999999,
+        claims: () => ({ sub: 'user-1' }),
+      });
+
+      const res = await request(app.getHttpServer())
+        .get(`/api/v1/auth/callback/keycloak?code=code&state=${state}`)
+        .set('Cookie', txCookie)
+        .expect(302);
+
+      expect(res.headers.location).toBe(callbackUrl);
+      const [redirectUri, , checks] =
+        MOCK_CLIENT.callback.mock.calls.at(-1) ?? [];
+      expect(redirectUri).toBe(
+        `${CALLBACK_BASE}/api/v1/auth/callback/keycloak`,
+      );
+      expect(checks).toMatchObject({ state, nonce });
+      expect(generators.codeChallenge(checks.code_verifier)).toBe(
+        code_challenge,
+      );
     });
 
     it('accepts a safe callbackUrl query', async () => {

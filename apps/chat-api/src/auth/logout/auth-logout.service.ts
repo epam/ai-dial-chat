@@ -14,42 +14,21 @@ import { SessionService } from '../session/session.service';
 import type { SessionPayload } from '../session/session.types';
 import {
   findPublicBaseUrl,
-  parseOrigin,
+  listAllowedOrigins,
   readPublicBaseUrls,
   resolvePostLogoutRedirectUri,
 } from '../utils/public-base-url.util';
+import {
+  AuthLogoutOutcome,
+  type AuthLogoutRequest,
+  type AuthLogoutResponse,
+} from './auth-logout.types';
 
 /**
- * Whether `origin` may trigger a cookie logout: the origin of a public base
- * URL or a `CORS_ORIGIN` entry. `*` and unparseable entries are skipped.
- */
-export const isAllowedLogoutOrigin = (
-  origin: string,
-  publicBaseUrls: string[],
-  corsOrigin: string | undefined,
-): boolean => {
-  const allowed = new Set<string>();
-  for (const baseUrl of publicBaseUrls) {
-    const baseOrigin = parseOrigin(baseUrl);
-    if (baseOrigin) allowed.add(baseOrigin);
-  }
-  for (const candidate of (corsOrigin ?? '').split(',')) {
-    const trimmed = candidate.trim();
-    if (trimmed && trimmed !== '*') {
-      try {
-        allowed.add(new URL(trimmed).origin);
-      } catch {
-        /* skip unparseable entries */
-      }
-    }
-  }
-  return allowed.has(origin);
-};
-
-/**
- * The cookie logout flow: the header-auth no-op metric, the CSRF origin check
- * and the end-session flow. `AuthController` clears the session cookie between
- * `resolveTrustedOrigin` and `endSession`, and issues every response write.
+ * The logout flow, in order: the header-auth no-op, the CSRF origin check,
+ * clearing the session cookie and ending the session. Each outcome is counted
+ * where it happens. `AuthController` passes the cookie clear in and issues
+ * every response write.
  */
 @Injectable()
 export class AuthLogoutService {
@@ -61,19 +40,42 @@ export class AuthLogoutService {
     private readonly config: ConfigService<EnvironmentVariables, true>,
   ) {}
 
-  /** Counts a logout from a header-authenticated caller, which has no session to clear. */
-  recordHeaderNoop(): void {
-    authLogout.add(1, {
-      [AUTH_RESULT_ATTRIBUTE]: AuthLogoutResult.HeaderNoop,
-      [AUTH_REVOCATION_ATTRIBUTE]: AuthLogoutRevocation.NotAttempted,
-    });
+  /**
+   * Logs the caller out. A header-authenticated caller gets a no-op; a browser
+   * caller passes the origin check (or gets `403`), has its cookie cleared
+   * through `clearSessionCookie` and is redirected to the provider's
+   * end-session URL or `/`.
+   */
+  async logout(
+    { headers, sessionToken }: AuthLogoutRequest,
+    clearSessionCookie: () => void,
+  ): Promise<AuthLogoutResponse> {
+    /*
+     * A header-authenticated caller never had a session created for it — no
+     * cookie to clear, no RP-initiated logout flow tied to a stored ID token.
+     */
+    if (headers['authorization']) {
+      authLogout.add(1, {
+        [AUTH_RESULT_ATTRIBUTE]: AuthLogoutResult.HeaderNoop,
+        [AUTH_REVOCATION_ATTRIBUTE]: AuthLogoutRevocation.NotAttempted,
+      });
+      return { outcome: AuthLogoutOutcome.HeaderNoop };
+    }
+
+    const origin = this.resolveTrustedOrigin(headers);
+    // Clear the session cookie unconditionally so even an expired session can log out.
+    clearSessionCookie();
+    return {
+      outcome: AuthLogoutOutcome.Redirect,
+      redirectUrl: await this.endSession(sessionToken, origin),
+    };
   }
 
   /**
    * Returns the request's `Origin` (or the origin of its `Referer`) when it is
    * allowed; otherwise counts the rejection and throws `403`.
    */
-  resolveTrustedOrigin(headers: IncomingHttpHeaders): string {
+  private resolveTrustedOrigin(headers: IncomingHttpHeaders): string {
     /*
      * Protect against CSRF logout even though this route is @Public().
      * Native HTML form POSTs always carry an Origin header the browser sets.
@@ -84,11 +86,10 @@ export class AuthLogoutService {
       origin ?? (referer ? new URL(referer as string).origin : undefined);
     if (
       !candidate ||
-      !isAllowedLogoutOrigin(
-        candidate,
+      !listAllowedOrigins(
         readPublicBaseUrls(this.config),
         this.config.get('CORS_ORIGIN', { infer: true }),
-      )
+      ).includes(candidate)
     ) {
       authLogout.add(1, {
         [AUTH_RESULT_ATTRIBUTE]: AuthLogoutResult.OriginRejected,
@@ -102,9 +103,10 @@ export class AuthLogoutService {
   /**
    * Revokes the refresh token (best effort) and returns where to send the
    * browser: the provider's end-session URL, or `/`. Records the
-   * `cookie_cleared` logout once, also when it throws.
+   * `cookie_cleared` logout once, also when it throws. Runs only after
+   * `logout` cleared the cookie.
    */
-  async endSession(
+  private async endSession(
     sessionToken: string | undefined,
     origin: string,
   ): Promise<string> {

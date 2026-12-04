@@ -41,6 +41,7 @@ import {
 } from './auth-metrics';
 import { AuthSource } from './auth-source.enum';
 import { AuthCallbackService } from './callback/auth-callback.service';
+import type { AuthTransaction } from './callback/auth-transaction';
 import {
   clearCookieValue,
   getCookieOptions,
@@ -53,6 +54,7 @@ import { AuthCallbackQueryDto } from './dto/auth-callback.query.dto';
 import { LoginQueryDto } from './dto/login-query.dto';
 import { ProviderIdParamDto } from './dto/provider-id-param.dto';
 import { AuthLogoutService } from './logout/auth-logout.service';
+import { AuthLogoutOutcome } from './logout/auth-logout.types';
 import { ProviderRegistryService } from './providers/provider-registry.service';
 import { SessionService } from './session/session.service';
 import {
@@ -170,7 +172,7 @@ export class AuthController {
 
     const authUrl = client.authorizationUrl(authorizationParams);
 
-    const txPayload = {
+    const txPayload: AuthTransaction = {
       state,
       nonce,
       codeVerifier,
@@ -293,31 +295,27 @@ export class AuthController {
       'No-op success for a header-authenticated caller (no session to clear)',
   })
   async logout(@Req() req: Request, @Res() res: Response): Promise<void> {
-    /*
-     * A header-authenticated caller never had a session created for it — no
-     * cookie to clear, no RP-initiated logout flow tied to a stored ID token.
-     * Respond as a plain no-op success rather than the CSRF-protected
-     * cookie/redirect flow below, which assumes a browser caller.
-     */
-    if (req.headers['authorization']) {
-      this.logoutService.recordHeaderNoop();
+    const cookieName = getSessionCookieName(this.config);
+    const requestCookies = req.cookies as Record<string, string> | undefined;
+    const result = await this.logoutService.logout(
+      {
+        headers: req.headers,
+        sessionToken: readCookieValue(requestCookies, cookieName),
+      },
+      () =>
+        clearCookieValue(
+          res,
+          cookieName,
+          getCookieOptions(this.config),
+          requestCookies,
+        ),
+    );
+    /* A header-authenticated caller gets a plain no-op success, not the cookie/redirect flow. */
+    if (result.outcome === AuthLogoutOutcome.HeaderNoop) {
       res.status(200).send();
       return;
     }
-
-    const origin = this.logoutService.resolveTrustedOrigin(req.headers);
-    const cookieName = getSessionCookieName(this.config);
-    const requestCookies = req.cookies as Record<string, string> | undefined;
-    const sessionToken = readCookieValue(requestCookies, cookieName);
-
-    // Clear the session cookie unconditionally so even an expired session can log out.
-    clearCookieValue(
-      res,
-      cookieName,
-      getCookieOptions(this.config),
-      requestCookies,
-    );
-    res.redirect(await this.logoutService.endSession(sessionToken, origin));
+    res.redirect(result.redirectUrl);
   }
 
   @Get('me')

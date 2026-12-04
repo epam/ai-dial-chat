@@ -26,6 +26,29 @@ export const parseOrigin = (value?: string): string | undefined => {
   }
 };
 
+/**
+ * The auth origin allowlist: the `CORS_ORIGIN` entries first, then the
+ * origins of the public base URLs, without duplicates. Empty, `*` and
+ * unparseable entries are skipped. Both the login `callbackUrl` check and the
+ * logout CSRF origin check use it.
+ */
+export const listAllowedOrigins = (
+  publicBaseUrls: readonly string[],
+  corsOrigin: string | undefined,
+): string[] => {
+  const origins = new Set<string>();
+  for (const candidate of [
+    ...(corsOrigin ?? '').split(',').map((entry) => entry.trim()),
+    ...publicBaseUrls,
+  ]) {
+    const origin = parseOrigin(candidate);
+    if (origin) {
+      origins.add(origin);
+    }
+  }
+  return Array.from(origins);
+};
+
 /** Lists the primary base URL first, followed by the additional ones. */
 export const listPublicBaseUrls = (
   primaryBaseUrl: string,

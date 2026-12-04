@@ -12,10 +12,11 @@ import {
 import type { ProviderRegistryService } from '../../providers/provider-registry.service';
 import type { SessionService } from '../../session/session.service';
 import type { SessionPayload } from '../../session/session.types';
+import { AuthLogoutService } from '../auth-logout.service';
 import {
-  AuthLogoutService,
-  isAllowedLogoutOrigin,
-} from '../auth-logout.service';
+  AuthLogoutOutcome,
+  type AuthLogoutResponse,
+} from '../auth-logout.types';
 
 const CALLBACK_BASE = 'http://localhost:5000';
 const APP_BASE = 'http://localhost:4207';
@@ -61,57 +62,6 @@ const logoutPoint = (
   },
 ];
 
-describe('isAllowedLogoutOrigin', () => {
-  const PROXY_BASE = 'https://chat-proxy.example.net';
-
-  it.each([
-    ['the primary public base URL origin', CALLBACK_BASE],
-    ['an additional public base URL origin', PROXY_BASE],
-    ['the first CORS_ORIGIN entry', APP_BASE],
-    ['a later CORS_ORIGIN entry', 'https://second.example.com'],
-  ])('accepts %s', (_label, origin) => {
-    expect(
-      isAllowedLogoutOrigin(
-        origin,
-        [CALLBACK_BASE, `${PROXY_BASE}/chat`],
-        `${APP_BASE}, https://second.example.com/app`,
-      ),
-    ).toBe(true);
-  });
-
-  it('rejects an origin that is neither a public base URL nor a CORS_ORIGIN entry', () => {
-    expect(
-      isAllowedLogoutOrigin(
-        'https://evil.example.com',
-        [CALLBACK_BASE],
-        APP_BASE,
-      ),
-    ).toBe(false);
-  });
-
-  it('skips the * wildcard and unparseable CORS_ORIGIN entries', () => {
-    expect(isAllowedLogoutOrigin('*', [CALLBACK_BASE], '*, not a url')).toBe(
-      false,
-    );
-    expect(
-      isAllowedLogoutOrigin(
-        APP_BASE,
-        [CALLBACK_BASE],
-        `*, not a url, ${APP_BASE}`,
-      ),
-    ).toBe(true);
-  });
-
-  it('accepts only the public base URL origins when CORS_ORIGIN is unset', () => {
-    expect(
-      isAllowedLogoutOrigin(CALLBACK_BASE, [CALLBACK_BASE], undefined),
-    ).toBe(true);
-    expect(isAllowedLogoutOrigin(APP_BASE, [CALLBACK_BASE], undefined)).toBe(
-      false,
-    );
-  });
-});
-
 describe('AuthLogoutService', () => {
   let client: {
     revoke: ReturnType<typeof vi.fn>;
@@ -122,9 +72,26 @@ describe('AuthLogoutService', () => {
   let session: { decrypt: ReturnType<typeof vi.fn> };
   let service: AuthLogoutService;
   let addSpy: ReturnType<typeof vi.spyOn>;
+  let clearSessionCookie: ReturnType<typeof vi.fn>;
+
+  const redirectUrlOf = (response: AuthLogoutResponse): string | undefined =>
+    response.outcome === AuthLogoutOutcome.Redirect
+      ? response.redirectUrl
+      : undefined;
+  /* A browser logout from the primary base URL; resolves to the redirect URL. */
+  const endSession = async (sessionToken: string | undefined) =>
+    redirectUrlOf(
+      await service.logout(
+        { headers: { origin: CALLBACK_BASE }, sessionToken },
+        clearSessionCookie,
+      ),
+    );
+  const checkOrigin = (headers: Record<string, string>) =>
+    service.logout({ headers, sessionToken: undefined }, clearSessionCookie);
 
   beforeEach(() => {
     addSpy = vi.spyOn(authLogout, 'add');
+    clearSessionCookie = vi.fn();
     client = {
       revoke: vi.fn().mockResolvedValue(undefined),
       endSessionUrl: vi.fn().mockReturnValue(END_SESSION_URL),
@@ -148,9 +115,22 @@ describe('AuthLogoutService', () => {
     vi.restoreAllMocks();
   });
 
-  it('records a header-authenticated logout as a no-op without a revocation attempt', () => {
-    service.recordHeaderNoop();
+  it('answers a header-authenticated logout with a no-op, clears no cookie and records no revocation attempt', async () => {
+    await expect(
+      service.logout(
+        {
+          headers: {
+            authorization: 'Bearer t',
+            origin: 'https://evil.example.com',
+          },
+          sessionToken: 'token',
+        },
+        clearSessionCookie,
+      ),
+    ).resolves.toEqual({ outcome: AuthLogoutOutcome.HeaderNoop });
 
+    expect(clearSessionCookie).not.toHaveBeenCalled();
+    expect(session.decrypt).not.toHaveBeenCalled();
     expect(addSpy.mock.calls).toEqual([
       logoutPoint(
         AuthLogoutResult.HeaderNoop,
@@ -159,44 +139,60 @@ describe('AuthLogoutService', () => {
     ]);
   });
 
-  describe('resolveTrustedOrigin', () => {
-    it('prefers the Origin header over the Referer', () => {
-      expect(
-        service.resolveTrustedOrigin({
+  describe('origin check', () => {
+    it('prefers the Origin header over the Referer', async () => {
+      await expect(
+        checkOrigin({
           origin: APP_BASE,
           referer: 'https://evil.example.com/page',
         }),
-      ).toBe(APP_BASE);
-      expect(addSpy).not.toHaveBeenCalled();
+      ).resolves.toEqual({
+        outcome: AuthLogoutOutcome.Redirect,
+        redirectUrl: '/',
+      });
     });
 
-    it('falls back to the origin of the Referer', () => {
-      expect(
-        service.resolveTrustedOrigin({ referer: `${CALLBACK_BASE}/some/page` }),
-      ).toBe(CALLBACK_BASE);
+    it('falls back to the origin of the Referer', async () => {
+      await expect(
+        checkOrigin({ referer: `${CALLBACK_BASE}/some/page` }),
+      ).resolves.toEqual({
+        outcome: AuthLogoutOutcome.Redirect,
+        redirectUrl: '/',
+      });
     });
 
     it.each([
       ['no Origin or Referer', {}],
       ['a foreign Origin', { origin: 'https://evil.example.com' }],
-    ])('throws 403 and records origin_rejected for %s', (_label, headers) => {
-      expect(() => service.resolveTrustedOrigin(headers)).toThrow(
-        new ForbiddenException('Origin check failed'),
-      );
-      expect(addSpy.mock.calls).toEqual([
-        logoutPoint(
-          AuthLogoutResult.OriginRejected,
-          AuthLogoutRevocation.NotAttempted,
-        ),
-      ]);
-    });
+    ])(
+      'throws 403, clears no cookie and records origin_rejected for %s',
+      async (_label, headers) => {
+        await expect(checkOrigin(headers)).rejects.toThrow(
+          new ForbiddenException('Origin check failed'),
+        );
+        expect(clearSessionCookie).not.toHaveBeenCalled();
+        expect(addSpy.mock.calls).toEqual([
+          logoutPoint(
+            AuthLogoutResult.OriginRejected,
+            AuthLogoutRevocation.NotAttempted,
+          ),
+        ]);
+      },
+    );
   });
 
-  describe('endSession', () => {
-    it('returns / without a session token and records cookie_cleared without revocation', async () => {
-      await expect(service.endSession(undefined, CALLBACK_BASE)).resolves.toBe(
-        '/',
+  describe('end session', () => {
+    it('clears the cookie before it decrypts the session', async () => {
+      await endSession('token');
+
+      expect(clearSessionCookie).toHaveBeenCalledOnce();
+      expect(clearSessionCookie.mock.invocationCallOrder[0]).toBeLessThan(
+        session.decrypt.mock.invocationCallOrder[0],
       );
+    });
+
+    it('returns / without a session token and records cookie_cleared without revocation', async () => {
+      await expect(endSession(undefined)).resolves.toBe('/');
 
       expect(session.decrypt).not.toHaveBeenCalled();
       expect(addSpy.mock.calls).toEqual([
@@ -210,9 +206,7 @@ describe('AuthLogoutService', () => {
     it('returns / for a session token that does not decrypt', async () => {
       session.decrypt.mockRejectedValueOnce(new Error('tampered'));
 
-      await expect(service.endSession('token', CALLBACK_BASE)).resolves.toBe(
-        '/',
-      );
+      await expect(endSession('token')).resolves.toBe('/');
 
       expect(registry.getProvider).not.toHaveBeenCalled();
     });
@@ -230,7 +224,7 @@ describe('AuthLogoutService', () => {
       client.issuer.metadata = { revocation_endpoint: endpoint };
       session.decrypt.mockResolvedValueOnce(sessionPayload({ rt }));
 
-      await service.endSession('token', CALLBACK_BASE);
+      await endSession('token');
 
       if (shouldRevoke) {
         expect(client.revoke).toHaveBeenCalledWith('rt-1');
@@ -265,9 +259,7 @@ describe('AuthLogoutService', () => {
       };
       client.revoke.mockRejectedValueOnce(failure);
 
-      await expect(service.endSession('token', CALLBACK_BASE)).resolves.toBe(
-        END_SESSION_URL,
-      );
+      await expect(endSession('token')).resolves.toBe(END_SESSION_URL);
 
       expect(warnings).toEqual([
         {
@@ -289,8 +281,8 @@ describe('AuthLogoutService', () => {
         sessionPayload({ it: 'id-token-1' }),
       );
 
-      await service.endSession('token', CALLBACK_BASE);
-      await service.endSession('token', CALLBACK_BASE);
+      await endSession('token');
+      await endSession('token');
 
       expect(client.endSessionUrl.mock.calls).toEqual([
         [
@@ -309,9 +301,7 @@ describe('AuthLogoutService', () => {
         throw unknownProvider;
       });
 
-      await expect(service.endSession('token', CALLBACK_BASE)).rejects.toBe(
-        unknownProvider,
-      );
+      await expect(endSession('token')).rejects.toBe(unknownProvider);
 
       expect(addSpy.mock.calls).toEqual([
         logoutPoint(

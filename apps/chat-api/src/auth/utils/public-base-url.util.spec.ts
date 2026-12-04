@@ -4,6 +4,7 @@ import type { EnvironmentVariables } from '../../config/environment.config';
 import {
   buildAuthRedirectUri,
   findPublicBaseUrl,
+  listAllowedOrigins,
   listPublicBaseUrls,
   parseOrigin,
   readPublicBaseUrls,
@@ -27,6 +28,31 @@ describe('parseOrigin', () => {
       expect(parseOrigin(value)).toBeUndefined();
     },
   );
+});
+
+describe('listAllowedOrigins', () => {
+  const PUBLIC = 'http://localhost:5000';
+  const PROXY = 'https://chat-proxy.example.net';
+  const APP = 'http://localhost:4207';
+
+  it('lists the CORS_ORIGIN entries first, then the public base URL origins, once each', () => {
+    expect(
+      listAllowedOrigins(
+        [PUBLIC, `${PROXY}/chat`, `${PUBLIC}/other`],
+        `${APP}, https://second.example.com/app, ${PUBLIC}`,
+      ),
+    ).toEqual([APP, 'https://second.example.com', PUBLIC, PROXY]);
+  });
+
+  it('skips empty, * and unparseable entries', () => {
+    expect(
+      listAllowedOrigins([PUBLIC, 'not a url'], `*, , not a url, ${APP}`),
+    ).toEqual([APP, PUBLIC]);
+  });
+
+  it('lists only the public base URL origins when CORS_ORIGIN is unset', () => {
+    expect(listAllowedOrigins([PUBLIC], undefined)).toEqual([PUBLIC]);
+  });
 });
 
 describe('listPublicBaseUrls', () => {
