@@ -1,7 +1,7 @@
 import type { Middleware } from '@epam/ai-dial-chat-api-client';
 
 /** Name of the request header that carries the picked DIAL Core budget (package). */
-const BUDGET_HEADER = 'X-DIAL-BUDGET';
+export const BUDGET_HEADER = 'X-DIAL-BUDGET';
 
 /** Host capability {@link createBudgetHeaderMiddleware} needs to read the picked package. */
 export interface CreateBudgetHeaderMiddlewareDeps {

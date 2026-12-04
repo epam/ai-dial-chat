@@ -22,7 +22,8 @@ changing the route. The dialog lists the configured Settings tabs from `useSetti
 - Preferences, edited as a draft and applied on Save;
 - Extensions, while `scheduledTasksEnabled` is on; it acts on its own and shows a Close button.
 
-Each tab's Save applies only that tab's draft. The dialog SHALL open on the first tab the config
+Save on either draft tab SHALL apply both drafts: the package pick first, then the Preferences;
+a failed package save applies neither and keeps the dialog open. The dialog SHALL open on the first tab the config
 returns, never on a hardcoded member: Package when it is present, otherwise Preferences.
 
 The dialog's title (`BasicI18nKeys.Settings`) already names the section, so its `SettingsPanel` rail
@@ -62,9 +63,13 @@ SHALL NOT list the dialog-only Package tab.
 - **WHEN** a user who holds packages opens Settings
 - **THEN** the Package tab is active; for a user without packages, Preferences is active
 
-#### Scenario: Each tab saves only its own draft
+#### Scenario: Save applies both drafts
 - **WHEN** the user edits the theme on Preferences, switches to Package, picks another package and presses Save
-- **THEN** only the package pick is saved, and the theme change is discarded with the dialog
+- **THEN** the package pick is saved, then the theme change is applied, and the dialog closes
+
+#### Scenario: A failed package save applies nothing
+- **WHEN** the user edits the theme and the package, presses Save, and the package save fails
+- **THEN** the theme is not changed, the dialog stays open on both drafts and shows the package save error
 
 #### Scenario: Gear icon is present for an authenticated user unless the host hides Settings
 - **WHEN** a signed-in user opens the `UserMenu` dropdown in any deployment and

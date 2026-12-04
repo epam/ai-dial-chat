@@ -24,8 +24,6 @@ export interface UseUserBudgetsResult {
   selectedBudget: string | null;
   /** Whether DIAL Core refuses model calls that declare no budget. `false` until the first load succeeds. */
   budgetMandatory: boolean;
-  /** Whether DIAL Core picks a budget itself when a call declares none. `false` until the first load succeeds. */
-  autoBudgetSelection: boolean;
   /** `true` while a read is in flight, the first one included. */
   isLoading: boolean;
   /** Reads the budgets again. The last value stays in use while the read runs and if it fails. */
@@ -55,9 +53,18 @@ export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
   const [reloadToken, setReloadToken] = useState(0);
   const apiRef = useRef(api);
   apiRef.current = api;
+  /* `true` from the moment a read is requested until the latest read settles. */
+  const isReadBusyRef = useRef(true);
+  /* A generation report that no read started after it has covered yet. */
+  const hasUncoveredReportRef = useRef(false);
+
+  const reload = useCallback(() => setReloadToken((token) => token + 1), []);
 
   useEffect(() => {
     let cancelled = false;
+    isReadBusyRef.current = true;
+    // This read starts after every report so far, so it covers them.
+    hasUncoveredReportRef.current = false;
     const load = async () => {
       setIsLoading(true);
       try {
@@ -66,47 +73,28 @@ export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
       } catch {
         // A failed read keeps the last value and shows no error state, as the spec requires.
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+          if (hasUncoveredReportRef.current) {
+            reload();
+          } else {
+            isReadBusyRef.current = false;
+          }
+        }
       }
     };
     void load();
     return () => {
       cancelled = true;
     };
-  }, [reloadToken]);
-
-  const reload = useCallback(() => setReloadToken((token) => token + 1), []);
-
-  const isGenerationReloadScheduledRef = useRef(false);
-  const isGenerationReloadInFlightRef = useRef(false);
-  const isTrailingReloadPendingRef = useRef(false);
-
-  useEffect(() => {
-    if (isLoading) {
-      if (isGenerationReloadScheduledRef.current) {
-        isGenerationReloadInFlightRef.current = true;
-      }
-      return;
-    }
-    isGenerationReloadScheduledRef.current = false;
-    isGenerationReloadInFlightRef.current = false;
-    if (isTrailingReloadPendingRef.current) {
-      isTrailingReloadPendingRef.current = false;
-      isGenerationReloadScheduledRef.current = true;
-      reload();
-    }
-  }, [isLoading, reload]);
+  }, [reloadToken, reload]);
 
   const notifyGenerationCompleted = useCallback(() => {
-    if (isGenerationReloadScheduledRef.current) {
-      // A report before the scheduled read starts is covered by that read.
-      if (isGenerationReloadInFlightRef.current) {
-        isTrailingReloadPendingRef.current = true;
-      }
-      return;
+    hasUncoveredReportRef.current = true;
+    if (!isReadBusyRef.current) {
+      isReadBusyRef.current = true;
+      reload();
     }
-    isGenerationReloadScheduledRef.current = true;
-    reload();
   }, [reload]);
 
   const saveDefaultBudget = useCallback(
@@ -127,7 +115,6 @@ export const useUserBudgets = (api: UserBudgetsApi): UseUserBudgetsResult => {
       budgets: data?.budgets ?? NO_BUDGETS,
       selectedBudget: data?.defaultBudget == null ? null : data.defaultBudget,
       budgetMandatory: data?.budgetMandatory ?? false,
-      autoBudgetSelection: data?.autoBudgetSelection ?? false,
       isLoading,
       reload,
       saveDefaultBudget,

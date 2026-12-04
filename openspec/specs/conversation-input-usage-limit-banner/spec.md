@@ -408,7 +408,9 @@ The banner SHALL show the Reached severity with the sentence `conversationInput.
 - `budgets` is not empty;
 - `selectedBudget` is `null`, or names no entry of `budgets`.
 
-It applies in every spending limits mode, because DIAL Core refuses such calls in every mode. With an empty
+It applies in every spending limits mode, because DIAL Core refuses such calls in every mode. It does not
+depend on `autoBudgetSelection`: with `budgetMandatory` DIAL Core answers a call that indicates no budget with
+400 `budget_indication_required` before it would pick a budget itself. With an empty
 `budgets` list the state SHALL NOT show: there is nothing to pick, and DIAL Core's refusal text appears in the
 message's error block. The hook translates the sentence through its key table.
 

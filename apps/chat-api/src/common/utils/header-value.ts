@@ -85,3 +85,17 @@ export const buildJobTitleHeaders = (
  */
 export const buildBudgetHeaders = (budget?: string): Record<string, string> =>
   budget ? { [BUDGET_HEADER]: budget } : {};
+
+/**
+ * Returns the `X-DIAL-BUDGET` value from a stored header map, matching the
+ * name in any case, since header names are case-insensitive.
+ * @param headers - header map read back from an upstream, such as a schedule's `extra_headers`
+ */
+export const findBudgetHeader = (
+  headers?: Record<string, string>,
+): string | undefined => {
+  const budgetHeader = BUDGET_HEADER.toLowerCase();
+  return Object.entries(headers ?? {}).find(
+    ([name]) => name.toLowerCase() === budgetHeader,
+  )?.[1];
+};

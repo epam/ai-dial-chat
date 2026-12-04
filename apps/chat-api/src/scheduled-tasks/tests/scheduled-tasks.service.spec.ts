@@ -754,38 +754,41 @@ describe('ScheduledTasksService', () => {
       expect(sentCall('PUT').body.properties.extra_headers).toEqual({});
     });
 
-    it('keeps the saved package on update without a pick', async () => {
-      const service = makeService();
-      fetchMock.mockImplementation(() =>
-        Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              id: 'sched_123',
-              display_name: 'Daily summary',
-              trigger: taskBody.trigger,
-              properties: {
-                extra_headers: { 'X-DIAL-BUDGET': 'PRJ/team-a' },
-                payload: {
-                  model: taskBody.model,
-                  messages: [{ role: 'user', content: taskBody.prompt }],
+    it.each(['X-DIAL-BUDGET', 'x-dial-budget'])(
+      'keeps the saved package stored under %s on update without a pick',
+      async (storedName) => {
+        const service = makeService();
+        fetchMock.mockImplementation(() =>
+          Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 'sched_123',
+                display_name: 'Daily summary',
+                trigger: taskBody.trigger,
+                properties: {
+                  extra_headers: { [storedName]: 'PRJ/team-a' },
+                  payload: {
+                    model: taskBody.model,
+                    messages: [{ role: 'user', content: taskBody.prompt }],
+                  },
                 },
-              },
-            }),
-        }),
-      );
+              }),
+          }),
+        );
 
-      await service.updateScheduledTask(
-        'user-1',
-        'token',
-        'sched_123',
-        taskBody,
-      );
+        await service.updateScheduledTask(
+          'user-1',
+          'token',
+          'sched_123',
+          taskBody,
+        );
 
-      expect(sentCall('PUT').body.properties.extra_headers).toEqual({
-        'X-DIAL-BUDGET': 'PRJ/team-a',
-      });
-    });
+        expect(sentCall('PUT').body.properties.extra_headers).toEqual({
+          'X-DIAL-BUDGET': 'PRJ/team-a',
+        });
+      },
+    );
   });
 
   it('throws ServiceUnavailableException on create when SCHEDULER_SERVICE_ID is unset', async () => {

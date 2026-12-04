@@ -501,7 +501,7 @@ describe('SettingsModal', () => {
       expect(onClose).toHaveBeenCalledOnce();
     });
 
-    it('saves only the package draft and drops the Preferences draft', async () => {
+    it('saves both drafts when Save is pressed on the Package tab', async () => {
       holdPackages();
       const onClose = vi.fn();
       render(<SettingsModal onClose={onClose} />);
@@ -514,20 +514,42 @@ describe('SettingsModal', () => {
 
       await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
       expect(mocks.saveDefaultBudget).toHaveBeenCalledWith('PRJ/team-a');
-      expect(mocks.setTheme).not.toHaveBeenCalled();
+      expect(mocks.setTheme).toHaveBeenCalledWith('dark');
     });
 
-    it('saves only the Preferences draft and not the package draft', () => {
+    it('saves both drafts when Save is pressed on the Preferences tab', async () => {
       holdPackages();
-      render(<SettingsModal onClose={vi.fn()} />);
+      const onClose = vi.fn();
+      render(<SettingsModal onClose={onClose} />);
 
       fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
       fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
       fireEvent.click(screen.getByRole('button', { name: 'pick dark' }));
       clickSave();
 
+      await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+      expect(mocks.saveDefaultBudget).toHaveBeenCalledWith('PRJ/team-a');
       expect(mocks.setTheme).toHaveBeenCalledWith('dark');
-      expect(mocks.saveDefaultBudget).not.toHaveBeenCalled();
+    });
+
+    it('applies no preference and stays open when the package save fails', async () => {
+      holdPackages();
+      mocks.saveDefaultBudget.mockRejectedValue(new Error('400'));
+      const onClose = vi.fn();
+      render(<SettingsModal onClose={onClose} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'pick team a' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Preferences' }));
+      fireEvent.click(screen.getByRole('button', { name: 'pick dark' }));
+      clickSave();
+
+      await waitFor(() =>
+        expect(mocks.showError).toHaveBeenCalledWith({
+          message: SettingsI18nKeys.PackagesSaveError,
+        }),
+      );
+      expect(mocks.setTheme).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
     });
 
     it('resets the draft to the current pick when the drafted package is withdrawn', () => {

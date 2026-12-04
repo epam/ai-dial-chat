@@ -3,6 +3,7 @@ import type {
   MessageCustomContent,
   StreamChunk,
 } from '@epam/ai-dial-chat-shared';
+import { BUDGET_HEADER } from '../api-transport/create-budget-header-middleware';
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
@@ -370,7 +371,7 @@ export const createChatStreamApi = (
               : {}),
             ...(timezone ? { 'X-Timezone': timezone } : {}),
             ...(language ? { 'X-Lang': language } : {}),
-            ...(budget === null ? {} : { 'X-DIAL-BUDGET': budget }),
+            ...(budget === null ? {} : { [BUDGET_HEADER]: budget }),
           },
           body: JSON.stringify({
             path,

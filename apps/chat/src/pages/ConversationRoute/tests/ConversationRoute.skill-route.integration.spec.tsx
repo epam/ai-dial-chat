@@ -46,7 +46,6 @@ vi.mock('../../../context/UserBudgetsContext', () => {
     budgets: [],
     selectedBudget: null,
     budgetMandatory: false,
-    autoBudgetSelection: false,
   };
   return { useUserBudgetsContext: () => value };
 });

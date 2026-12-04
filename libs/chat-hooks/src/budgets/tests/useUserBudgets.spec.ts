@@ -41,7 +41,6 @@ describe('useUserBudgets', () => {
       'ORG/personal',
     ]);
     expect(result.current.budgetMandatory).toBe(true);
-    expect(result.current.autoBudgetSelection).toBe(false);
   });
 
   it.each([null, undefined])(
@@ -108,6 +107,86 @@ describe('useUserBudgets', () => {
     await act(async () => resolveFirst(response('PRJ/team-a')));
 
     expect(result.current.selectedBudget).toBe('ORG/personal');
+  });
+
+  describe('generation reports', () => {
+    /** Makes the next read hang until the returned resolver is called. */
+    const holdNextRead = () => {
+      let resolveRead: (value: UserBudgetsResponseDto) => void = () =>
+        undefined;
+      getUserBudgets.mockImplementationOnce(
+        () => new Promise((resolve) => (resolveRead = resolve)),
+      );
+      return (value: UserBudgetsResponseDto) => resolveRead(value);
+    };
+
+    const renderLoaded = async () => {
+      getUserBudgets.mockResolvedValue(response('PRJ/team-a'));
+      const view = render();
+      await waitFor(() => expect(view.result.current.isLoading).toBe(false));
+      return view;
+    };
+
+    beforeEach(() => {
+      getUserBudgets.mockReset();
+    });
+
+    it('reads once after reports that arrive during an unrelated reload', async () => {
+      const { result } = await renderLoaded();
+      const resolveUnrelated = holdNextRead();
+
+      act(() => result.current.reload());
+      await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
+      act(() => result.current.notifyGenerationCompleted());
+      act(() => result.current.notifyGenerationCompleted());
+      expect(getUserBudgets).toHaveBeenCalledTimes(2);
+      await act(async () => resolveUnrelated(response('PRJ/team-a')));
+
+      await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(3));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      expect(getUserBudgets).toHaveBeenCalledTimes(3);
+    });
+
+    it('ends with one trailing read for reports during the read of an earlier one', async () => {
+      const { result } = await renderLoaded();
+      const resolveReportRead = holdNextRead();
+
+      act(() => result.current.notifyGenerationCompleted());
+      await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
+      act(() => {
+        result.current.notifyGenerationCompleted();
+        result.current.notifyGenerationCompleted();
+      });
+      await act(async () => resolveReportRead(response('PRJ/team-a')));
+
+      await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(3));
+      await act(async () => undefined);
+      expect(getUserBudgets).toHaveBeenCalledTimes(3);
+    });
+
+    it('shares one read between reports made before it starts', async () => {
+      const { result } = await renderLoaded();
+
+      act(() => {
+        result.current.notifyGenerationCompleted();
+        result.current.notifyGenerationCompleted();
+      });
+
+      await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
+      await act(async () => undefined);
+      expect(getUserBudgets).toHaveBeenCalledTimes(2);
+    });
+
+    it('reads again after a report once the previous read settled', async () => {
+      const { result } = await renderLoaded();
+
+      act(() => result.current.notifyGenerationCompleted());
+      await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(2));
+      await waitFor(() => expect(result.current.isLoading).toBe(false));
+      act(() => result.current.notifyGenerationCompleted());
+
+      await waitFor(() => expect(getUserBudgets).toHaveBeenCalledTimes(3));
+    });
   });
 
   it('does not update state after unmount', async () => {

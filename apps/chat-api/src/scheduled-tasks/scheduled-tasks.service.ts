@@ -1,7 +1,7 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
-import { BUDGET_HEADER } from '../common/utils/budget-header';
+import { findBudgetHeader } from '../common/utils/header-value';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
 import type { CreateScheduledTaskBodyDto } from './dto/create-scheduled-task.dto';
@@ -200,7 +200,7 @@ export class ScheduledTasksService {
      * erase the snapshot.
      */
     const effectiveBudget =
-      budget ?? savedUpstream.properties?.extra_headers?.[BUDGET_HEADER];
+      budget ?? findBudgetHeader(savedUpstream.properties?.extra_headers);
     const effectiveBody = {
       ...body,
       skillUrls:

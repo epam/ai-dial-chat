@@ -16,7 +16,8 @@ app-level wrapper in `apps/chat/src/server-api/`. The response is held by one ap
 
 - `budgets` — DIAL Core's entries, in Core's order, unfiltered;
 - `selectedBudget` — the response's `defaultBudget` (`null` when Core sends `null`; tested with `== null`);
-- `budgetMandatory` and `autoBudgetSelection` — forwarded as received.
+- `budgetMandatory` — forwarded as received. The response's `autoBudgetSelection` is not held: no consumer
+  reads it (see "Select-a-package state" in `conversation-input-usage-limit-banner`).
 
 The context SHALL reload the list:
 
@@ -197,8 +198,8 @@ as for Preferences.
   shown.
 - **Cancel**, the close button and Escape discard the draft.
 
-Saving the Package tab SHALL NOT save the Preferences draft, and saving Preferences SHALL NOT save the package
-draft.
+Save on either tab SHALL apply both drafts. The package is saved first; when its save fails, no Preferences
+change is applied and the dialog stays open on both drafts.
 
 #### Scenario: Change and save
 

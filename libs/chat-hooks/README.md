@@ -3098,7 +3098,7 @@ Loads the caller's DIAL Core budgets (packages) on mount and on every `reload()`
 
 - `budgets` is DIAL Core's list in Core's order, empty until the first load succeeds.
 - `selectedBudget` is the response's `defaultBudget`, `null` when it is `null` or absent.
-- `budgetMandatory` and `autoBudgetSelection` are forwarded as received (`false` until the first load succeeds).
+- `budgetMandatory` is forwarded as received (`false` until the first load succeeds). The response's `autoBudgetSelection` is not returned: under `budgetMandatory` DIAL Core refuses a call that indicates no budget before it would pick one, so no consumer needs it.
 - A failed read keeps the last value, and a newer read supersedes an older one.
 - `saveDefaultBudget(budget)` stores the pick (`null` clears it), shows the stored value and reloads. A failed save rejects and changes nothing.
 - `notifyGenerationCompleted()` re-reads after a model response. Reports that overlap share one read, and one that arrives while a read is in flight adds a single read after it, so the spend of that response is not missed.
@@ -3700,6 +3700,8 @@ const config = new Configuration({
 ### createBudgetHeaderMiddleware
 
 Generated-client `Middleware` factory that attaches `X-DIAL-BUDGET` to every request while the host holds a picked DIAL Core budget (package). `getBudget` is read on every request; `null` adds no header. The chat-api BFF validates the header and forwards it only on the routes that reach a deployment.
+
+The header name is exported as `BUDGET_HEADER` (`'X-DIAL-BUDGET'`), for a host that sets it on its own requests.
 
 ```ts
 import { createBudgetHeaderMiddleware } from '@epam/ai-dial-chat-hooks';

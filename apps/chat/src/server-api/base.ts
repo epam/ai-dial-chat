@@ -1,4 +1,5 @@
-import { BUDGET_HEADER, getSelectedBudget } from './budget-header';
+import { BUDGET_HEADER } from '@epam/ai-dial-chat-hooks';
+import { getSelectedBudget } from './budget-header';
 
 export enum ApiEndpoints {
   THEME_ICON = '/api/themes/icon',

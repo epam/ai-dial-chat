@@ -1,6 +1,3 @@
-/** Name of the request header that carries the picked DIAL Core budget (package). */
-export const BUDGET_HEADER = 'X-DIAL-BUDGET';
-
 let _selectedBudget: string | null = null;
 
 /**

@@ -31,7 +31,7 @@ interface Props {
 /**
  * The Settings dialog opened from the sidebar's user menu. Its sections are the
  * configured Settings tabs. Preferences edits and the package pick are held as
- * drafts, each applied only by its own tab's Save; Cancel, the close button and
+ * drafts, and Save on either tab applies both; Cancel, the close button and
  * Escape discard them. The other sections act on their own and the dialog only
  * offers Close. It is mounted only while open, so every opening starts from the stored
  * values.
@@ -63,7 +63,7 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     selectedBudget,
   );
   const previousSelectedBudgetRef = useRef(selectedBudget);
-  const isSavingPackageRef = useRef(false);
+  const isSavingRef = useRef(false);
   const [theme, setThemeDraft] = useState(storedTheme);
   const [language, setLanguageDraft] = useState(storedLanguage);
   const [keyboard, setKeyboardDraft] = useState<SendOnEnter>(storedKeyboard);
@@ -99,31 +99,24 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     }
   }, [items, activeId]);
 
-  const handleSavePackage = useCallback(async () => {
-    if (packageDraft == null || packageDraft === selectedBudget) {
-      onClose();
-      return;
-    }
-    if (isSavingPackageRef.current) return;
-    isSavingPackageRef.current = true;
+  const handleSave = useCallback(async () => {
+    if (isSavingRef.current) return;
+    isSavingRef.current = true;
+    /*
+     * The package goes first because its save can fail: a failed PUT keeps the
+     * dialog open with both drafts, and no preference is applied yet.
+     */
     try {
-      await saveDefaultBudget(packageDraft);
-      onClose();
+      if (packageDraft != null && packageDraft !== selectedBudget) {
+        await saveDefaultBudget(packageDraft);
+      }
     } catch {
       showErrorNotification({ message: t(SettingsI18nKeys.PackagesSaveError) });
+      return;
     } finally {
-      isSavingPackageRef.current = false;
+      isSavingRef.current = false;
     }
-  }, [
-    packageDraft,
-    selectedBudget,
-    saveDefaultBudget,
-    onClose,
-    showErrorNotification,
-    t,
-  ]);
 
-  const handleSave = useCallback(() => {
     if (theme !== storedTheme) setTheme(theme);
     if (language !== storedLanguage) changeLanguage(language);
     if (keyboard !== storedKeyboard) setKeyboard(keyboard);
@@ -148,6 +141,11 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
     isCelebrationEnabled,
     storedIsCelebrationEnabled,
     setIsCelebrationEnabled,
+    packageDraft,
+    selectedBudget,
+    saveDefaultBudget,
+    showErrorNotification,
+    t,
     onClose,
   ]);
 
@@ -161,7 +159,7 @@ const SettingsModal: FC<Props> = ({ onClose }) => {
         {
           label: t(ButtonsI18nKeys.Save),
           variant: ButtonVariant.Primary,
-          onClick: isPackage ? handleSavePackage : handleSave,
+          onClick: handleSave,
         },
       ]
     : [
