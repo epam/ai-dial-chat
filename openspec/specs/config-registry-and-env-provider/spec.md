@@ -3,9 +3,7 @@
 ## Purpose
 
 The backend configuration registry and the provider chain — env, static defaults, composite — that resolves every declared key.
-
 ## Requirements
-
 ### Requirement: ConfigDefinition registry declares all known keys
 
 The system SHALL maintain a `CONFIG_DEFINITIONS` registry in `apps/chat-api/src/app-config/config-registry/config-registry.constants.ts` that is the single authoritative list of all known configuration keys. Each entry SHALL conform to the `ConfigDefinition` interface:
@@ -810,10 +808,10 @@ The auth domain (`apps/chat-api/src/auth/`) SHALL provide `UserRolesService`, re
 
 1. Return `[]` for an `undefined` user, or for a user whose `providerId` the `ProviderRegistryService` does not know.
 2. Use the provider's `rolesClaim`, or `roles` when the provider has none.
-3. Read `user.claims[rolesClaim]` as a flat key first. This is how the OIDC callback (`AuthController.callback`) stores the value. When that key is absent, it SHALL resolve `rolesClaim` as a dot-separated path into `user.claims`. This is how a header-token session (`apps/chat-api/src/auth/strategies/header-token.strategy.ts`) keeps the full verified payload.
+3. Read `user.claims[rolesClaim]` as a flat key first. This is how the OIDC callback (`AuthCallbackService` in `apps/chat-api/src/auth/callback/auth-callback.service.ts`) stores the value. When that key is absent, it SHALL resolve `rolesClaim` as a dot-separated path into `user.claims`. This is how a header-token session (`apps/chat-api/src/auth/strategies/header-token.strategy.ts`) keeps the full verified payload.
 4. Convert the value into a list. An array is converted with `map(String)`, preserving the existing `AdminRoleService` coercion, and a string becomes a one-element list. Anything else yields `[]`.
 
-The dot-path resolver that `AuthController` uses today SHALL move to a shared `claims.util.ts` helper in the auth utilities. `AuthController` and `UserRolesService` SHALL both import it, so the two cannot interpret a path differently. `AdminRoleService.isAdmin` SHALL get its roles from `UserRolesService.getRoles`. Its admin rule itself SHALL stay unchanged: the provider's `adminRoles` must intersect the user's roles.
+The dot-path resolver SHALL live in the shared `apps/chat-api/src/auth/utils/claims.util.ts` helper (`resolveClaimPath`). `AuthCallbackService` and `UserRolesService` SHALL both import it, so the two cannot interpret a path differently. `AdminRoleService.isAdmin` SHALL get its roles from `UserRolesService.getRoles`. Its admin rule itself SHALL stay unchanged: the provider's `adminRoles` must intersect the user's roles.
 
 **RTL impact:** None. **i18n impact:** None.
 
@@ -1057,3 +1055,4 @@ The value it returns SHALL be the member's value for a configuration key, or the
 
 - **WHEN** the mode is `shadow`
 - **THEN** the managed provider returns `undefined` for every key
+

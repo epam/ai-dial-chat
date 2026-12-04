@@ -444,13 +444,16 @@ subfolder inside each concern folder, or a sibling `*.spec.ts` file).
 ```
 apps/chat-api/src/auth/
 ├── auth.module.ts                      # wires controllers + services; SessionGuard + CsrfGuard as APP_GUARDs
-├── auth.controller.ts                  # /api/v1/auth/* endpoints
+├── auth.controller.ts                  # /api/v1/auth/* endpoints; HTTP writes only for callback/logout
 ├── auth-source.enum.ts                 # AuthSource: Header | Cookie — which strategy authenticated the request
 ├── strategies/
 │   ├── auth-strategy.interface.ts      # AuthStrategy: supports()/authenticate()/authenticateOptional()
 │   ├── auth-strategies.token.ts        # AUTH_STRATEGIES DI token (ordered array, header before cookie)
 │   ├── header-token.strategy.ts        # verifies Authorization: Bearer <token> against provider JWKS (jose)
 │   └── cookie-session.strategy.ts      # today's cookie decrypt → refresh → lazy bucket resolution, unchanged
+├── callback/
+│   ├── auth-callback.service.ts        # OIDC callback: transaction checks, code exchange, session build
+│   └── auth-transaction.ts             # AuthTransaction: the login transaction stored in the tx cookie
 ├── cookies/
 │   └── cookie-options.ts               # cookie names, chunking, read/write helpers
 ├── csrf/
@@ -461,6 +464,8 @@ apps/chat-api/src/auth/
 │   └── login-query.dto.ts              # callbackUrl for app return after login
 ├── keys/
 │   └── keys.service.ts                 # active + previous keys from env (hex, validated on init)
+├── logout/
+│   └── auth-logout.service.ts          # CSRF origin check, best-effort revocation, RP-initiated logout
 ├── providers/
 │   ├── provider-registry.service.ts    # per-provider env assembly + struct-validate + Issuer.discover; findByIssuer() for header-token lookup
 │   └── provider.types.ts               # ProviderConfig with class-validator decorators
