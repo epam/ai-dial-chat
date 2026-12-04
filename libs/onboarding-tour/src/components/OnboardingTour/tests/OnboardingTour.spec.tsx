@@ -83,7 +83,7 @@ describe('OnboardingTour', () => {
     expect(tourRoot()?.querySelector('[class*="backdrop"]')).toBeNull();
   });
 
-  it('applies the backdrop color override and lets clicks through the dimming', () => {
+  it('applies the backdrop color override', () => {
     render(
       <Host
         initialSteps={stepsFixture()}
@@ -94,8 +94,29 @@ describe('OnboardingTour', () => {
     expect(tourRoot()?.style.getPropertyValue('--ot-backdrop')).toBe(
       'rgb(1, 2, 3)',
     );
-    expect(tourRoot()?.className).toContain('pointer-events-none');
   });
+
+  /* jsdom has no layout or hit-testing, so a click on a page button behind
+     the layer cannot be shown to miss it; the classes that make the layer
+     cover the viewport and take presses are the assertion. */
+  it.each([
+    ['next to its target', false],
+    ['as a sheet', true],
+  ])(
+    'covers the page with a layer that takes presses while the card is %s',
+    (_, isMobile) => {
+      render(
+        <Host
+          initialSteps={stepsFixture()}
+          onFinish={vi.fn()}
+          isMobile={isMobile}
+        />,
+      );
+      const classes = tourRoot()?.className.split(/\s+/) ?? [];
+      expect(classes).toEqual(expect.arrayContaining(['fixed', 'inset-0']));
+      expect(classes).not.toContain('pointer-events-none');
+    },
+  );
 
   it('docks the mobile sheet away from a target low on the screen', async () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
@@ -183,7 +204,20 @@ describe('OnboardingTour', () => {
     expect(onStepComplete).toHaveBeenCalledOnce();
   });
 
-  it('keeps the page usable while a card is open', async () => {
+  it('keeps the tour open when the dimmed area is pressed', async () => {
+    const user = userEvent.setup();
+    const onFinish = vi.fn();
+    render(<Host initialSteps={stepsFixture()} onFinish={onFinish} />);
+
+    const layer = tourRoot();
+    expect(layer).toBeTruthy();
+    await user.pointer({ keys: '[MouseLeft]', target: layer as HTMLElement });
+
+    expect(onFinish).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: 'Start a chat' })).toBeTruthy();
+  });
+
+  it('removes the layer and lets the page take clicks once the tour ends', async () => {
     const user = userEvent.setup();
     const onPageClick = vi.fn();
     render(
@@ -191,49 +225,144 @@ describe('OnboardingTour', () => {
         <button type="button" onClick={onPageClick}>
           Page action
         </button>
-        <Host initialSteps={stepsFixture()} onFinish={vi.fn()} />
+        <Host initialSteps={stepsFixture().slice(0, 1)} onFinish={vi.fn()} />
       </>,
-    );
-
-    const dialog = screen.getByRole('dialog', { name: 'Start a chat' });
-    expect(dialog.getAttribute('aria-modal')).toBeNull();
-
-    await user.click(screen.getByRole('button', { name: 'Page action' }));
-    expect(onPageClick).toHaveBeenCalledOnce();
-    expect(screen.getByRole('dialog', { name: 'Start a chat' })).toBeTruthy();
-  });
-
-  it('keeps a press on the card from reaching outside-press listeners', async () => {
-    const user = userEvent.setup();
-    const onOutsidePress = vi.fn();
-    const onFinish = vi.fn();
-    document.addEventListener('pointerdown', onOutsidePress, true);
-    document.addEventListener('mousedown', onOutsidePress);
-    render(
-      <Host initialSteps={stepsFixture().slice(0, 1)} onFinish={onFinish} />,
     );
 
     await user.click(screen.getByRole('button', { name: 'Done' }));
 
-    expect(onOutsidePress).not.toHaveBeenCalled();
-    expect(onFinish).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole('button', { name: 'New chat' }));
-    expect(onOutsidePress).toHaveBeenCalled();
-    document.removeEventListener('pointerdown', onOutsidePress, true);
-    document.removeEventListener('mousedown', onOutsidePress);
+    expect(tourRoot()).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Page action' }));
+    expect(onPageClick).toHaveBeenCalledOnce();
   });
 
-  it('reports only the steps shown when closed with Escape', async () => {
-    const user = userEvent.setup();
-    const onFinish = vi.fn();
-    render(<Host initialSteps={stepsFixture()} onFinish={onFinish} />);
+  describe('outside-press listeners', () => {
+    const onOutsidePress = vi.fn();
 
-    await user.keyboard('{Escape}');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(onFinish).toHaveBeenCalledWith(
-      ['new-chat'],
-      OnboardingTourEndReason.Closed,
-    );
+    beforeEach(() => {
+      onOutsidePress.mockClear();
+      document.addEventListener('pointerdown', onOutsidePress, true);
+      document.addEventListener('mousedown', onOutsidePress);
+    });
+
+    afterEach(() => {
+      document.removeEventListener('pointerdown', onOutsidePress, true);
+      document.removeEventListener('mousedown', onOutsidePress);
+    });
+
+    it('keeps a press on the card from reaching them', async () => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      render(
+        <Host initialSteps={stepsFixture().slice(0, 1)} onFinish={onFinish} />,
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Done' }));
+
+      expect(onOutsidePress).not.toHaveBeenCalled();
+      expect(onFinish).toHaveBeenCalledOnce();
+      await user.click(screen.getByRole('button', { name: 'New chat' }));
+      expect(onOutsidePress).toHaveBeenCalled();
+    });
+
+    it('keeps a press on the dimmed area from reaching them', async () => {
+      const user = userEvent.setup();
+      render(
+        <Host initialSteps={stepsFixture().slice(0, 1)} onFinish={vi.fn()} />,
+      );
+
+      await user.pointer({
+        keys: '[MouseLeft]',
+        target: tourRoot() as HTMLElement,
+      });
+      expect(onOutsidePress).not.toHaveBeenCalled();
+
+      await user.click(screen.getByRole('button', { name: 'Done' }));
+      await user.click(screen.getByRole('button', { name: 'New chat' }));
+      expect(onOutsidePress).toHaveBeenCalled();
+    });
+  });
+
+  describe('keyboard', () => {
+    /* The card's controls in tab order on the first step: no Back yet. */
+    const cardControls = () => [
+      screen.getByRole('button', { name: 'Close tour' }),
+      screen.getByRole('button', { name: 'Skip tour' }),
+      screen.getByRole('button', { name: 'Next' }),
+    ];
+    const focused = () =>
+      // eslint-disable-next-line testing-library/no-node-access -- focus placement has no query; the focused element is the assertion
+      document.activeElement;
+
+    it('marks the card as a modal dialog', () => {
+      render(<Host initialSteps={stepsFixture()} onFinish={vi.fn()} />);
+      expect(
+        screen
+          .getByRole('dialog', { name: 'Start a chat' })
+          .getAttribute('aria-modal'),
+      ).toBe('true');
+    });
+
+    it('traps Tab inside the open card', async () => {
+      const user = userEvent.setup();
+      render(<Host initialSteps={stepsFixture()} onFinish={vi.fn()} />);
+      const dialog = screen.getByRole('dialog', { name: 'Start a chat' });
+      await waitFor(() => expect(focused()).toBe(dialog));
+      const [close, skip, next] = cardControls();
+
+      /* Past the last control a focus guard takes focus and hands it on. */
+      for (const expected of [close, skip, next, close, skip]) {
+        await user.tab();
+        await waitFor(() => expect(focused()).toBe(expected));
+      }
+    });
+
+    it('traps Shift+Tab inside the open card', async () => {
+      const user = userEvent.setup();
+      render(<Host initialSteps={stepsFixture()} onFinish={vi.fn()} />);
+      const [close, , next] = cardControls();
+      close.focus();
+
+      await user.tab({ shift: true });
+      await waitFor(() => expect(focused()).toBe(next));
+    });
+
+    it('reports only the steps shown when closed with Escape and gives focus back', async () => {
+      const user = userEvent.setup();
+      const onFinish = vi.fn();
+      const Tour = () => {
+        const [steps, setSteps] = useState<OnboardingTourStep[]>([]);
+        return (
+          <>
+            <button type="button" onClick={() => setSteps(stepsFixture())}>
+              Start
+            </button>
+            <button type="button" aria-label="New chat" />
+            <textarea aria-label="Message" />
+            <OnboardingTour
+              steps={steps}
+              onFinish={(ids, reason) => {
+                onFinish(ids, reason);
+                setSteps([]);
+              }}
+            />
+          </>
+        );
+      };
+      render(<Tour />);
+
+      await user.click(screen.getByRole('button', { name: 'Start' }));
+      await user.keyboard('{Escape}');
+
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(onFinish).toHaveBeenCalledWith(
+        ['new-chat'],
+        OnboardingTourEndReason.Closed,
+      );
+      await waitFor(() =>
+        expect(focused()).toBe(screen.getByRole('button', { name: 'Start' })),
+      );
+    });
   });
 
   it('reports the close button as closed, not skipped', async () => {
