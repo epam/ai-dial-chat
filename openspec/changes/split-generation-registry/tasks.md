@@ -70,7 +70,7 @@ No slice edits an existing assertion or test name, or a characterization test af
 
 ## 3. Slice 3 — `GenerationLeaseStore` and one cancellation path
 
-- [ ] 3.1 Create `apps/chat-api/src/conversations/generation/generation-lease-store.ts` (design D2, D8).
+- [x] 3.1 Create `apps/chat-api/src/conversations/generation/generation-lease-store.ts` (design D2, D8).
   - Move the `GenerationEntry` interface and its JSDoc verbatim, and export it. Import `GenerationLifecycleState`, `GenerationCancelReason` and `GenerationLease` with `import type` from `./conversation-generation.service`. `ConversationMessageDto`, `GenerationTracker` and `EventEmitter` are type-only imports too.
   - `class GenerationLeaseStore` holds `private readonly registry = new Map<string, GenerationEntry>()`, `private readonly entriesByOperationId = new Map<number, GenerationEntry>()` and `private nextOperationId = 1`.
   - Its methods, each with an explicit return type:
@@ -84,7 +84,7 @@ No slice edits an existing assertion or test name, or a characterization test af
     - `entries(): IterableIterator<GenerationEntry>` (live `registry.values()`);
     - `snapshot(): GenerationEntry[]` (`[...registry.values()]`).
   - No logger, no state writes.
-- [ ] 3.2 In `conversation-generation.service.ts`:
+- [x] 3.2 In `conversation-generation.service.ts`:
   - Add `private readonly leases = new GenerationLeaseStore()` and drop the two maps, the counter and `resolveByLease`.
   - **`register`:** `this.leases.has(key)` for the conflict, `this.leases.mintOperationId()` after it, and `this.leases.insert(entry)` where the two `set` calls were.
   - **`releaseKey`:** call `this.leases.remove(entry)` first, then the unchanged state, `finish` and `resolveSettled` lines.
@@ -93,7 +93,7 @@ No slice edits an existing assertion or test name, or a characterization test af
   - **Lookups:** every `this.registry.get(this.buildKey(...))` becomes `this.leases.findByKey(...)`, and every `resolveByLease` becomes `this.leases.findByLease`. `expireAtMaxDuration` resolves through `this.leases.findByOperationId(operationId)`.
   - **Cancellation dedupe (design D5):** `abort`, `requestCancellationForExpired` and `expireAtMaxDuration` call `this.requestCancellation(entry, reason)` in place of their inline four-step copies, after their guards and warnings.
   - Keep every JSDoc that describes public behaviour. Fix any comment that named a moved field.
-- [ ] 3.3 Create `apps/chat-api/src/conversations/generation/generation-lease-store.spec.ts` with these cases:
+- [x] 3.3 Create `apps/chat-api/src/conversations/generation/generation-lease-store.spec.ts` with these cases:
   - minted ids start at 1 and increase by one;
   - `insert`, `has`, `findByKey`, `findByOperationId` and `findByLease` agree;
   - `remove` frees the key and index entry;
@@ -106,7 +106,8 @@ No slice edits an existing assertion or test name, or a characterization test af
   - Run the guard set plus both new specs. `compare-names.cjs` of the guard set against `b15-s1.json` must report `SAME`, all passing.
   - Typecheck (5/4). Lint and prettier the touched files. Scope check.
   - `wc -l` on the three source files against the acceptance ceilings: 660 for the service, 200 for each collaborator.
-- [ ] 3.5 Commit `chore(chat-api): move generation lease bookkeeping into GenerationLeaseStore` with pathspecs for the service, the store and its spec.
+  - Result: the service is 672 lines, over the 660 ceiling (store 143, scheduler 104). Open: reported to the user; see the slice 3 report.
+- [x] 3.5 Commit `chore(chat-api): move generation lease bookkeeping into GenerationLeaseStore` with pathspecs for the service, the store and its spec.
 
 ## 4. Slice 4 — closing verification
 
