@@ -40,21 +40,21 @@ Baseline on `origin/development` (`ed0d8a12a`):
 
 ## 2. Slice 2 — shared helpers
 
-- [ ] 2.1 Add `readPublicBaseUrls(config: ConfigService<EnvironmentVariables, true>): string[]` to `apps/chat-api/src/auth/utils/public-base-url.util.ts`, with the body of the controller's private `getPublicBaseUrls` (design D4). Add unit cases to `apps/chat-api/src/auth/utils/public-base-url.util.spec.ts`: the primary only, and the primary followed by the additional URLs.
-- [ ] 2.2 Add `apps/chat-api/src/auth/auth-log-context.ts` exporting `AUTH_CONTROLLER_LOG_CONTEXT = 'AuthController'` (design D5; keep it unless the user decides otherwise on OQ1).
-- [ ] 2.3 In `apps/chat-api/src/auth/auth.controller.ts`, replace the private `getPublicBaseUrls` with `readPublicBaseUrls(this.config)` at every call site (`login`, `processCallback`, `isOriginAllowed`, `logout`) and delete the method. Nothing else changes.
-- [ ] 2.4 Verification:
+- [x] 2.1 Add `readPublicBaseUrls(config: ConfigService<EnvironmentVariables, true>): string[]` to `apps/chat-api/src/auth/utils/public-base-url.util.ts`, with the body of the controller's private `getPublicBaseUrls` (design D4). Add unit cases to `apps/chat-api/src/auth/utils/public-base-url.util.spec.ts`: the primary only, and the primary followed by the additional URLs.
+- [x] 2.2 Dropped: OQ1 resolved to the service class names (design D5), so no shared log-context file or constant is added.
+- [x] 2.3 In `apps/chat-api/src/auth/auth.controller.ts`, replace the private `getPublicBaseUrls` with `readPublicBaseUrls(this.config)` at every call site (`login`, `processCallback`, `isOriginAllowed`, `logout`) and delete the method. Nothing else changes.
+- [x] 2.4 Verification:
   - Run the guard pair plus `src/auth/utils/public-base-url.util.spec.ts`. `compare-names` against `b14-s1.json` must print `SAME`.
-  - Typecheck both programs, with the probe on `auth-log-context.ts`.
+  - Typecheck both programs (this slice adds no production file, so there is no probe).
   - Lint the touched files.
-- [ ] 2.5 Commit: `chore(chat-api): share the public base URL reader across the auth flows`.
+- [x] 2.5 Commit: `chore(chat-api): share the public base URL reader across the auth flows`.
 
 ## 3. Slice 3 — `AuthCallbackService`
 
 - [ ] 3.1 Create `apps/chat-api/src/auth/callback/auth-transaction.ts` exporting `interface AuthTransaction { state; nonce; codeVerifier; providerId; callbackUrl; redirectUri? }`, with the field types of today's `txData`.
 - [ ] 3.2 Create `apps/chat-api/src/auth/callback/auth-callback.service.ts` (design D1, D2):
   - It is `@Injectable()` and injects `ProviderRegistryService`, `SessionService`, `ConfigService<EnvironmentVariables, true>` and `BucketService`.
-  - It uses `new Logger(AUTH_CONTROLLER_LOG_CONTEXT)` and exports `AuthCallbackInput`, `AuthCallbackResult` and `ALLOWED_SESSION_CLAIM_KEYS`.
+  - It uses `new Logger(AuthCallbackService.name)` and exports `AuthCallbackInput`, `AuthCallbackResult` and `ALLOWED_SESSION_CLAIM_KEYS`.
   - `completeCallback(input): Promise<AuthCallbackResult>` runs the private stages `assertCallbackParams`, `readTransaction`, `assertIssuer`, `resolveRedirects`, `exchangeCode`, `buildSessionClaims`, `resolveBucket` and `buildSessionPayload`, in the C1–C13 order of design Context.
   - Bodies, comments, log calls and exception messages move verbatim. Only the receivers change, `req.cookies` becomes `input.cookies`, and `client.callbackParams(req)` becomes `client.callbackParams(input.request)`.
   - Every exported symbol has an explicit type, and relative imports are extensionless.
@@ -69,9 +69,8 @@ Baseline on `origin/development` (`ed0d8a12a`):
   - the exchange receives the transaction's `state`/`nonce`/`code_verifier` and `callbackParams(input.request)`;
   - the result object (`redirectUrl`, a decryptable `sessionToken`, `sessionCookieMaxAge` equal to `getSessionCookieMaxAge` of the payload);
   - `ALLOWED_SESSION_CLAIM_KEYS` holds exactly the 13 keys;
-  - a failed exchange logs `error('Token exchange failed', err)` under the context `AuthController` (spy on `Logger.prototype.error`, assert that `this.context` is `AuthController`);
+  - a failed exchange logs `error('Token exchange failed', err)` under the context `AuthCallbackService` (spy on `Logger.prototype.error`, assert that `this.context` is `AuthCallbackService`);
   - a bucket failure logs the same `warn` text and yields `bucket: ''`;
-  - `AUTH_CONTROLLER_LOG_CONTEXT === AuthController.name`.
 - [ ] 3.7 Add a wiring test, `apps/chat-api/src/auth/tests/auth.module.spec.ts` (new): `Reflect.getMetadata('providers', AuthModule)` contains `AuthCallbackService`. Slice 4 extends it.
 - [ ] 3.8 Verification:
   - Run the guard pair, `src/auth/callback/tests/auth-callback.service.spec.ts` and `src/auth/tests/auth.module.spec.ts`. `compare-names` on the guard pair against `b14-s1.json` must print `SAME`.
@@ -83,7 +82,7 @@ Baseline on `origin/development` (`ed0d8a12a`):
 ## 4. Slice 4 — `AuthLogoutService`
 
 - [ ] 4.1 Create `apps/chat-api/src/auth/logout/auth-logout.service.ts` (design D1, D3):
-  - It is `@Injectable()` and injects `ProviderRegistryService`, `SessionService` and `ConfigService`. It uses `new Logger(AUTH_CONTROLLER_LOG_CONTEXT)`.
+  - It is `@Injectable()` and injects `ProviderRegistryService`, `SessionService` and `ConfigService`. It uses `new Logger(AuthLogoutService.name)`.
   - It exports `isAllowedLogoutOrigin(origin: string, publicBaseUrls: string[], corsOrigin: string | undefined): boolean`, with the body of the former `isOriginAllowed`.
   - Its methods are `recordHeaderNoop(): void`, `resolveTrustedOrigin(headers: IncomingHttpHeaders): string` (throws `ForbiddenException('Origin check failed')` after recording `origin_rejected`) and `endSession(sessionToken: string | undefined, origin: string): Promise<string>`. `endSession` keeps the `try`/`finally` that records `cookie_cleared` with the revocation outcome and returns `endSessionUrl ?? '/'`.
   - Comments and log text move verbatim.
@@ -95,7 +94,7 @@ Baseline on `origin/development` (`ed0d8a12a`):
   - `resolveTrustedOrigin` prefers `Origin` over `Referer` and throws 403 with `origin_rejected` recorded;
   - `endSession` without a token returns `/` and records `cookie_cleared`/`not_attempted`;
   - an undecryptable token returns `/`;
-  - revocation runs only with `revocation_endpoint` and `rt`, and a failure records `failed` and logs `warn('Token revocation failed (non-fatal)', err)` under `AuthController`;
+  - revocation runs only with `revocation_endpoint` and `rt`, and a failure records `failed` and logs `warn('Token revocation failed (non-fatal)', err)` under `AuthLogoutService`;
   - `id_token_hint` is present only when the session has `it`;
   - when `getProvider` throws, `endSession` rejects and `cookie_cleared` is still recorded once.
 
@@ -110,7 +109,7 @@ Baseline on `origin/development` (`ed0d8a12a`):
 
 ## 5. Slice 5 — docs, specs, close-out
 
-- [ ] 5.1 In `docs/auth/auth-bff-encrypted-cookie.md` §6 "NestJS Module Layout (Shipped)", add to the tree `callback/` (`auth-callback.service.ts`: OIDC callback, code exchange, session build; `auth-transaction.ts`), `logout/` (`auth-logout.service.ts`: CSRF origin check, revocation, RP-initiated logout) and `auth-log-context.ts`. Change the `auth.controller.ts` comment to "/api/v1/auth/\* endpoints; HTTP writes only for callback/logout".
+- [ ] 5.1 In `docs/auth/auth-bff-encrypted-cookie.md` §6 "NestJS Module Layout (Shipped)", add to the tree `callback/` (`auth-callback.service.ts`: OIDC callback, code exchange, session build; `auth-transaction.ts`), `logout/` (`auth-logout.service.ts`: CSRF origin check, revocation, RP-initiated logout). Change the `auth.controller.ts` comment to "/api/v1/auth/\* endpoints; HTTP writes only for callback/logout".
 - [ ] 5.2 In `docs/auth/testing-current-auth-implementation.md`, where `auth.controller.spec.ts` is named as the integration tests, add one clause naming `callback/tests/auth-callback.service.spec.ts` and `logout/tests/auth-logout.service.spec.ts` as the unit specs. `docs/architecture.md` does not change (design D9). Leave the `/api/v1`-literal sentences to OQ5 unless the user decided otherwise.
 - [ ] 5.3 Run `npm run validate:docs` and `npm run validate:specs` from `C:\tmp\b14`. Both are read-only Node scripts with no `nx`. If either one writes outside the worktree or needs `nx`, leave it to CI and say so in the PR.
 - [ ] 5.4 Run `npx openspec validate extract-auth-callback-service --strict`.

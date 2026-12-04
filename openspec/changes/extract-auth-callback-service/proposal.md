@@ -9,7 +9,7 @@
 - Move the controller's private `getPublicBaseUrls` to an exported helper in `apps/chat-api/src/auth/utils/public-base-url.util.ts`, because login, callback and logout all read it. Move the private `isOriginAllowed` to an exported pure helper next to the logout service.
 - `AuthController` keeps every route, decorator, DTO, status code and the callback duration histogram. `callback`, `processCallback` and `logout` become thin.
 - Before any production code moves, add characterization tests for the branches of the callback and logout that no test covers today (design D6).
-- No change to the HTTP or OpenAPI contract, cookies, redirects, error bodies or metrics. Log message text and the log context (`AuthController`) stay unchanged (design D5).
+- No change to the HTTP or OpenAPI contract, cookies, redirects, error bodies or metrics. Log levels, message text and arguments stay unchanged; the moved lines log under the service class names instead of `AuthController` (design D5, OQ1 resolved).
 
 Non-goals: moving `login`, `getCurrentUser` or `getCurrentUserPicture`; fixing any of the pre-existing security observations listed in design Open Questions; changing the session payload format, cookie names or options.
 

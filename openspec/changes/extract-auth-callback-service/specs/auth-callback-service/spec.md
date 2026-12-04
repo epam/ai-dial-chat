@@ -91,12 +91,12 @@ Observability: `dial.chat.auth.logout` SHALL be incremented exactly once per req
 
 ### Requirement: Log output and errors are unchanged by the extraction
 
-Every log line that the moved code wrote before this change SHALL keep its level, its message text and its logged arguments, and SHALL keep the log context `AuthController` (design D5). Every exception SHALL keep its class and message. The moved code SHALL NOT log any additional value, and in particular no token, cookie value or session payload.
+Every log line that the moved code wrote before this change SHALL keep its level, its message text and its logged arguments. Its log context SHALL be the class that now writes it, `AuthCallbackService` or `AuthLogoutService` (design D5). Every exception SHALL keep its class and message. The moved code SHALL NOT log any additional value, and in particular no token, cookie value or session payload.
 
 #### Scenario: Token exchange failure log
 
 - **WHEN** the code exchange throws
-- **THEN** exactly one `error` entry `Token exchange failed` with the thrown error is written under the context `AuthController`, and the response is `502` `Token exchange failed`
+- **THEN** exactly one `error` entry `Token exchange failed` with the thrown error is written under the context `AuthCallbackService`, and the response is `502` `Token exchange failed`
 
 ### Requirement: The extraction is proven by the frozen controller tests and new service tests
 

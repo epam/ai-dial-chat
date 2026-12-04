@@ -1,3 +1,6 @@
+import type { ConfigService } from '@nestjs/config';
+import type { EnvironmentVariables } from '../../config/environment.config';
+
 /*
  * Public base URLs are the URLs a browser reaches this deployment on, each
  * serving both the SPA and the API. `AUTH_CALLBACK_BASE_URL` is the primary
@@ -31,6 +34,15 @@ export const listPublicBaseUrls = (
   primaryBaseUrl,
   ...(additionalBaseUrls ?? []).filter((baseUrl) => baseUrl !== primaryBaseUrl),
 ];
+
+/** `AUTH_CALLBACK_BASE_URL` first, then `AUTH_ADDITIONAL_CALLBACK_BASE_URLS`. */
+export const readPublicBaseUrls = (
+  config: ConfigService<EnvironmentVariables, true>,
+): string[] =>
+  listPublicBaseUrls(
+    config.get('AUTH_CALLBACK_BASE_URL', { infer: true }),
+    config.get('AUTH_ADDITIONAL_CALLBACK_BASE_URLS', { infer: true }),
+  );
 
 /** Returns the first base URL whose origin is `origin`. */
 export const findPublicBaseUrl = (

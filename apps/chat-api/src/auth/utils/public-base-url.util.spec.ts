@@ -1,9 +1,12 @@
+import type { ConfigService } from '@nestjs/config';
 import { describe, expect, it } from 'vitest';
+import type { EnvironmentVariables } from '../../config/environment.config';
 import {
   buildAuthRedirectUri,
   findPublicBaseUrl,
   listPublicBaseUrls,
   parseOrigin,
+  readPublicBaseUrls,
   resolvePostLogoutRedirectUri,
 } from './public-base-url.util';
 
@@ -40,6 +43,30 @@ describe('listPublicBaseUrls', () => {
       PRIMARY,
       PROXY,
     ]);
+  });
+});
+
+describe('readPublicBaseUrls', () => {
+  const configWith = (values: Partial<EnvironmentVariables>) =>
+    ({
+      get: (key: keyof EnvironmentVariables) => values[key],
+    }) as unknown as ConfigService<EnvironmentVariables, true>;
+
+  it('reads only AUTH_CALLBACK_BASE_URL when no additional base URLs are configured', () => {
+    expect(
+      readPublicBaseUrls(configWith({ AUTH_CALLBACK_BASE_URL: PRIMARY })),
+    ).toEqual([PRIMARY]);
+  });
+
+  it('reads AUTH_CALLBACK_BASE_URL first, followed by AUTH_ADDITIONAL_CALLBACK_BASE_URLS', () => {
+    expect(
+      readPublicBaseUrls(
+        configWith({
+          AUTH_CALLBACK_BASE_URL: PRIMARY,
+          AUTH_ADDITIONAL_CALLBACK_BASE_URLS: [PROXY],
+        }),
+      ),
+    ).toEqual([PRIMARY, PROXY]);
   });
 });
 

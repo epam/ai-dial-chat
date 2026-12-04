@@ -82,8 +82,8 @@ import { resolveClaimPath } from './utils/claims.util';
 import {
   buildAuthRedirectUri,
   findPublicBaseUrl,
-  listPublicBaseUrls,
   parseOrigin,
+  readPublicBaseUrls,
   resolvePostLogoutRedirectUri,
 } from './utils/public-base-url.util';
 
@@ -118,19 +118,11 @@ export class AuthController {
     private readonly adminRoleService: AdminRoleService,
   ) {}
 
-  /** `AUTH_CALLBACK_BASE_URL` first, then `AUTH_ADDITIONAL_CALLBACK_BASE_URLS`. */
-  private getPublicBaseUrls(): string[] {
-    return listPublicBaseUrls(
-      this.config.get('AUTH_CALLBACK_BASE_URL', { infer: true }),
-      this.config.get('AUTH_ADDITIONAL_CALLBACK_BASE_URLS', { infer: true }),
-    );
-  }
-
   private isOriginAllowed(origin: string): boolean {
     const corsOrigin = this.config.get('CORS_ORIGIN', { infer: true });
 
     const allowed = new Set<string>();
-    for (const baseUrl of this.getPublicBaseUrls()) {
+    for (const baseUrl of readPublicBaseUrls(this.config)) {
       const baseOrigin = parseOrigin(baseUrl);
       if (baseOrigin) allowed.add(baseOrigin);
     }
@@ -185,7 +177,7 @@ export class AuthController {
     const codeVerifier = generators.codeVerifier();
     const codeChallenge = generators.codeChallenge(codeVerifier);
 
-    const publicBaseUrls = this.getPublicBaseUrls();
+    const publicBaseUrls = readPublicBaseUrls(this.config);
     const [callbackBase, ...additionalCallbackBases] = publicBaseUrls;
     const corsOrigin = this.config.get('CORS_ORIGIN', { infer: true });
     const callbackUrl = resolveCallbackUrl(query.callbackUrl, {
@@ -371,7 +363,9 @@ export class AuthController {
       throw new BadRequestException('Issuer mismatch');
     }
 
-    const [callbackBase, ...additionalCallbackBases] = this.getPublicBaseUrls();
+    const [callbackBase, ...additionalCallbackBases] = readPublicBaseUrls(
+      this.config,
+    );
     const corsOrigin = this.config.get('CORS_ORIGIN', { infer: true });
     /*
      * The tx cookie is encrypted by this server, so its redirect URI is
@@ -655,7 +649,7 @@ export class AuthController {
 
           const endSession = client.issuer.metadata['end_session_endpoint'];
           if (endSession) {
-            const baseUrls = this.getPublicBaseUrls();
+            const baseUrls = readPublicBaseUrls(this.config);
             endSessionUrl = client.endSessionUrl({
               post_logout_redirect_uri: resolvePostLogoutRedirectUri(
                 providerConfig.postLogoutRedirectUri,
