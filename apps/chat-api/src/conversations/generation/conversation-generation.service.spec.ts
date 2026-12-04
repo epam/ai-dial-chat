@@ -946,6 +946,43 @@ describe('ConversationGenerationService', () => {
       timed.error(lease);
       expect(vi.getTimerCount()).toBe(0);
     });
+
+    it('stays settling and arms no bound when the worker begins finalizing afterwards', async () => {
+      vi.useFakeTimers();
+      const reader = new TestMetricReader();
+      const meterProvider = new MeterProvider({ readers: [reader] });
+      const stopMetrics = initializeRuntimeMetrics(
+        meterProvider.getMeter('test'),
+      );
+      const readState = async (state: string) => {
+        const { resourceMetrics } = await reader.collect();
+        return resourceMetrics.scopeMetrics
+          .flatMap((scope) => scope.metrics)
+          .find(
+            (metric) =>
+              metric.descriptor.name === 'dial.chat.generations.active',
+          )
+          ?.dataPoints.find((point) => point.attributes.state === state)?.value;
+      };
+      const timed = new ConversationGenerationService(makeConfigService());
+      try {
+        const lease = timed.register(OWNER_KEY, PATH, GENERATION_ID);
+        timed.abandonPreparation(
+          lease,
+          GenerationPreparationStep.StartStateSave,
+        );
+
+        timed.beginFinalizing(lease);
+
+        expect(vi.getTimerCount()).toBe(0);
+        expect(await readState('settling')).toBe(1);
+        expect(await readState('finalizing')).toBe(0);
+      } finally {
+        await destroyNow(timed);
+        stopMetrics();
+        await meterProvider.shutdown();
+      }
+    });
   });
 
   describe('a throwing terminal listener does not block other listeners or cleanup', () => {
@@ -1682,11 +1719,11 @@ describe('registry timing and bookkeeping characterization', () => {
   });
 
   /*
-   * Pins design Open Question OQ2 as current behaviour, not endorsed: a
-   * finalization bound armed after shutdown released the entry's resources is
-   * never cleared, and it does nothing when it fires.
+   * Design Open Question OQ2, resolved: once shutdown released the entry's
+   * resources, a worker's `beginFinalizing` during the flush arms no bound, so
+   * no timer outlives shutdown, and changes no gauge state.
    */
-  it('leaves a finalization bound armed during the shutdown flush pending after shutdown, inert when it fires', async () => {
+  it('arms no finalization bound during the shutdown flush, leaving no timer pending after shutdown', async () => {
     const reader = new TestMetricReader();
     const meterProvider = new MeterProvider({ readers: [reader] });
     const stopMetrics = initializeRuntimeMetrics(
@@ -1701,18 +1738,20 @@ describe('registry timing and bookkeeping characterization', () => {
       await vi.advanceTimersByTimeAsync(0);
       expect(onTerminal).toHaveBeenCalledExactlyOnceWith({ type: 'stopped' });
 
-      service.beginFinalizing(lease);
-      service.complete(lease);
-      await destroyed;
-
+      /* Only the shutdown flush timer is pending. */
       expect(vi.getTimerCount()).toBe(1);
       const gaugeBefore = await collectGaugePoints(reader);
 
-      vi.advanceTimersByTime(DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS + 1);
+      service.beginFinalizing(lease);
 
-      expect(onTerminal).toHaveBeenCalledOnce();
+      expect(vi.getTimerCount()).toBe(1);
       expect(await collectGaugePoints(reader)).toEqual(gaugeBefore);
+
+      service.complete(lease);
+      await destroyed;
+
       expect(vi.getTimerCount()).toBe(0);
+      expect(onTerminal).toHaveBeenCalledOnce();
     } finally {
       stopMetrics();
       await meterProvider.shutdown();
