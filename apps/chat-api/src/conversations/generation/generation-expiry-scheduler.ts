@@ -31,8 +31,8 @@ export const deriveStaleThresholdMs = (
  * entry.
  *
  * Every timer goes through the global `setTimeout`/`clearTimeout` read at call
- * time, so fake timers installed after construction still apply, and nothing
- * is unref'd.
+ * time, so fake timers installed after construction still apply, and every
+ * timer keeps the event loop alive until it fires or is cleared.
  */
 export class GenerationExpiryScheduler {
   readonly maxGenerationDurationMs: number;
