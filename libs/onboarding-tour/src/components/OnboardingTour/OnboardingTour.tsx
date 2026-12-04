@@ -55,7 +55,7 @@ const OUTSIDE_PRESS_EVENTS = [
 const defaultStepCounter = (current: number, total: number) =>
   `Step ${current} of ${total}`;
 
-/** Dims the page around each step's element and walks through the steps one hint card at a time, the card pointing at the element; the page stays usable while a card is open. */
+/** Dims the page around each step's element and walks through the steps one hint card at a time, the card pointing at the element; while a card is open it is the only part of the page that takes input. */
 export const OnboardingTour: FC<OnboardingTourProps> = ({
   steps,
   onFinish,
@@ -72,6 +72,7 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
 }) => {
   const [index, setIndex] = useState(0);
   const [trackedSteps, setTrackedSteps] = useState(steps);
+  const rootRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
@@ -174,8 +175,9 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
     target?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [target]);
 
-  /* The card is portaled outside any open drawer or popover, so a press on it
-   * would count as an outside press and close what the hint points at. */
+  /* The tour is portaled outside any open drawer or popover, so a press on the
+   * card or on the blocking layer would count as an outside press and close
+   * what the hint points at. */
   useEffect(() => {
     if (!step) {
       return undefined;
@@ -183,7 +185,7 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
     const stopOutsidePress = (event: Event) => {
       if (
         event.target instanceof Node &&
-        cardRef.current?.contains(event.target)
+        rootRef.current?.contains(event.target)
       ) {
         event.stopPropagation();
       }
@@ -198,7 +200,8 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
     };
   }, [step]);
 
-  /* Each step moves focus to its card so the new title is announced. */
+  /* Each step moves focus to its card so the new title is announced; the
+   * modal focus manager keeps it there until the tour ends. */
   useEffect(() => {
     if (step) {
       cardRef.current?.focus();
@@ -242,18 +245,20 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
   return (
     <FloatingPortal>
       <div
+        ref={rootRef}
         dir={dir}
         style={cssVars}
         className={mergeClasses(
           ONBOARDING_TOUR_CLASS.root,
-          /* The layer passes clicks through; only the card takes them. */
-          'pointer-events-none fixed inset-0 z-60',
+          /* The layer covers the page and takes its presses, so nothing
+           * behind the tour opens until the tour ends; only the card acts. */
+          'fixed inset-0 z-60',
           className,
         )}
       >
-        {/* Visual only: like the layer, it lets clicks through to the page.
-         * With a target, the dimming is a huge shadow around a cut-out over
-         * the element, so the element stays lit. */}
+        {/* Visual only; the layer around it blocks the page, the lit element
+         * too. With a target, the dimming is a huge shadow around a cut-out
+         * over the element, so the element stays lit. */}
         {rect ? (
           <div
             aria-hidden
@@ -274,13 +279,13 @@ export const OnboardingTour: FC<OnboardingTourProps> = ({
         )}
         <FloatingFocusManager
           context={context}
-          modal={false}
           closeOnFocusOut={false}
           initialFocus={cardRef}
           returnFocus={returnFocusRef}
         >
           <HintCard
             {...getFloatingProps()}
+            aria-modal
             ref={cardRefs}
             heading={step.title}
             description={step.description}

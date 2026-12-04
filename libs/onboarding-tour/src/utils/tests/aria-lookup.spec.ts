@@ -9,6 +9,7 @@ import {
   firstOnScreen,
   isOnScreen,
   lastOnScreen,
+  modalDialogsOnScreen,
   named,
   queryAll,
 } from '../aria-lookup';
@@ -80,6 +81,38 @@ describe('aria-lookup', () => {
     it('returns null when nothing is on screen', () => {
       render(`<i ${HIDDEN_ATTRIBUTE}></i>`);
       expect(firstOnScreen(Array.from(document.body.children))).toBeNull();
+    });
+  });
+
+  describe('modalDialogsOnScreen', () => {
+    it('returns the on-screen modal dialogs', () => {
+      render(
+        '<div id="settings" role="dialog" aria-modal="true"></div><div id="details" role="dialog" aria-modal="true"></div>',
+      );
+      expect(modalDialogsOnScreen().map(({ id }) => id)).toEqual([
+        'settings',
+        'details',
+      ]);
+    });
+
+    it.each([
+      [
+        'a modal dialog with no box',
+        `<div role="dialog" aria-modal="true" ${HIDDEN_ATTRIBUTE}></div>`,
+      ],
+      [
+        'a closed drawer marked inert',
+        '<div role="dialog" aria-modal="true" inert></div>',
+      ],
+      [
+        'a modal dialog in an inert subtree',
+        '<div inert><div role="dialog" aria-modal="true"></div></div>',
+      ],
+      ['a non-modal dialog', '<div role="dialog"></div>'],
+      ['no dialog', '<button>Settings</button>'],
+    ])('leaves out %s', (_, html) => {
+      render(html);
+      expect(modalDialogsOnScreen()).toEqual([]);
     });
   });
 
