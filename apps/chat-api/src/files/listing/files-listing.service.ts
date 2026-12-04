@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import { StringUtils } from '../../common/utils/string-utils';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import type { EnvironmentVariables } from '../../config/environment.config';
@@ -185,7 +186,9 @@ export class FilesListingService {
         permissions: permissions ?? resolvedPermissions,
       };
     } catch (err) {
-      this.logger.warn(`listFiles failed for bucket=${bucket}`, err);
+      this.logger.warn(
+        `listFiles failed for bucket=${bucket}: ${describeErrorForLog(err)}`,
+      );
       return handleDialSdkError(err, 'files.listFiles', this.logger);
     }
   }
@@ -251,7 +254,7 @@ export class FilesListingService {
 
       return { bucket: '', path: query.path ?? '', items };
     } catch (err) {
-      this.logger.warn('listSharedFiles failed', err);
+      this.logger.warn(`listSharedFiles failed: ${describeErrorForLog(err)}`);
       return handleDialSdkError(err, 'files.listSharedFiles', this.logger);
     }
   }
@@ -300,7 +303,9 @@ export class FilesListingService {
 
       return { bucket, path: '', items };
     } catch (err) {
-      this.logger.warn(`listSharedByMe failed for bucket=${bucket}`, err);
+      this.logger.warn(
+        `listSharedByMe failed for bucket=${bucket}: ${describeErrorForLog(err)}`,
+      );
       return handleDialSdkError(err, 'files.listSharedByMe', this.logger);
     }
   }
@@ -359,8 +364,7 @@ export class FilesListingService {
       };
     } catch (err) {
       this.logger.error(
-        `getFileMetadata failed for bucket=${bucket}, path=${path}`,
-        err,
+        `getFileMetadata failed for bucket=${bucket}, path=${path}: ${describeErrorForLog(err)}`,
       );
       return handleDialSdkError(err, 'files.getFileMetadata', this.logger);
     }
