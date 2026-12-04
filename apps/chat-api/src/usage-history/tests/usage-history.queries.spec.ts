@@ -9,8 +9,11 @@ import {
   buildModelRankingQuery,
   buildPaidSpendTotalsQuery,
   buildServedByQuery,
+  buildSessionTotalsQuery,
   buildTokenTotalsQuery,
+  BUDGET_FIELDS,
   OWN_ROWS_PREDICATE,
+  TOKEN_FIELDS,
   type UsageBudget,
 } from '../queries/usage-history.queries';
 import { UsageHistoryBudgetBreakdown } from '../types/usage-history-budget-breakdown';
@@ -677,14 +680,15 @@ describe('usage history queries', () => {
       ['the user scope', undefined],
       ['a budget', BUDGET],
     ])(
-      'leaves the token totals of %s without a priced-row conjunct',
+      'counts the token totals of %s only over rows with a model price, tested last',
       (_label, budget) => {
         const { args } = buildTokenTotalsQuery(MONTH, budget).filter;
 
-        expect(args.some((arg) => arg.op === 'ne')).toBe(false);
-        expect(JSON.stringify(args)).not.toMatch(
-          /total_price|deployment_price/,
-        );
+        expect(nullComparisons(args, 'ne')).toEqual([
+          pricedRow('deployment_price'),
+        ]);
+        expect(args.at(-1)).toEqual(pricedRow('deployment_price'));
+        expect(JSON.stringify(args)).not.toContain('total_price');
       },
     );
   });
@@ -702,30 +706,47 @@ describe('usage history queries', () => {
 });
 
 describe('buildTokenTotalsQuery', () => {
-  const tokenSum = (column: string, alias: string) => ({
-    expr: { type: 'fn', name: 'sum', args: [field(column)] },
+  /* sum(if(equals(event_kind, 'embedding'), 0, <counter>)): embedding rows add 0. */
+  const nonEmbeddingSum = (column: string, alias: string) => ({
+    expr: {
+      type: 'fn',
+      name: 'sum',
+      args: [
+        {
+          type: 'fn',
+          name: 'if',
+          args: [
+            {
+              type: 'fn',
+              name: 'equals',
+              args: [
+                field('event_kind'),
+                { type: 'value', value_type: 'string', value: 'embedding' },
+              ],
+            },
+            { type: 'value', value_type: 'integer', value: '0' },
+            field(column),
+          ],
+        },
+      ],
+    },
     as: alias,
   });
 
-  const LLM_CALL = {
-    op: 'eq',
-    args: [
-      field('event_kind'),
-      { type: 'value', value_type: 'string', value: 'llm_call' },
-    ],
-  };
-
   const TOKEN_SELECT = [
-    tokenSum('prompt_tokens', 'usage_prompt_tokens'),
-    tokenSum('cached_prompt_tokens', 'usage_cached_tokens'),
-    tokenSum('cache_creation_tokens', 'usage_cache_creation_tokens'),
+    nonEmbeddingSum('prompt_tokens', 'usage_prompt_tokens'),
+    nonEmbeddingSum('cached_prompt_tokens', 'usage_cached_tokens'),
+    nonEmbeddingSum('cache_creation_tokens', 'usage_cache_creation_tokens'),
   ];
 
-  it('sums the tokens of the caller chat-completion rows at any depth', () => {
+  it('sums the tokens of the caller priced model rows at any depth, embeddings as zero', () => {
     expect(buildTokenTotalsQuery(MONTH)).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
-      filter: { op: 'and', args: [...WINDOW_AND_ROOT.slice(0, 3), LLM_CALL] },
+      filter: {
+        op: 'and',
+        args: [...WINDOW_AND_ROOT.slice(0, 3), pricedRow('deployment_price')],
+      },
       select: TOKEN_SELECT,
       group_by: [],
       sort: [],
@@ -733,11 +754,11 @@ describe('buildTokenTotalsQuery', () => {
     });
   });
 
-  it('narrows the token sums to the paid chat-completion rows of a budget', () => {
+  it('narrows the token sums to the priced paid rows of a budget', () => {
     expect(buildTokenTotalsQuery(MONTH, BUDGET)).toEqual({
       entity: 'dial_usage_log',
       mode: 'aggregate',
-      filter: { op: 'and', args: [...BUDGET_SCOPE, LLM_CALL] },
+      filter: { op: 'and', args: BUDGET_FILTER },
       select: TOKEN_SELECT,
       group_by: [],
       sort: [],
@@ -745,13 +766,54 @@ describe('buildTokenTotalsQuery', () => {
     });
   });
 
-  it('keeps the own-rows predicate right after the window bounds and has no root-span predicate', () => {
+  it('filters on no event kind and has no root-span predicate', () => {
     for (const budget of [undefined, BUDGET]) {
       const { args } = buildTokenTotalsQuery(MONTH, budget).filter;
 
       expect(args[2]).toEqual(OWN_ROWS_PREDICATE);
-      expect(args.at(-1)).toEqual(LLM_CALL);
+      expect(JSON.stringify(args)).not.toMatch(/event_kind|llm_call/);
       expect(JSON.stringify(args)).not.toContain('parent_deployment');
+    }
+  });
+
+  it('names only columns the token column check covers', () => {
+    /* Every field a document names must be visible, or ADAS answers 400. */
+    const fieldNames = (node: unknown): string[] => {
+      if (Array.isArray(node)) return node.flatMap(fieldNames);
+      if (node === null || typeof node !== 'object') return [];
+      const record = node as Record<string, unknown>;
+      const own =
+        record.type === 'field' && typeof record.name === 'string'
+          ? [record.name]
+          : [];
+      return [...own, ...Object.values(record).flatMap(fieldNames)];
+    };
+    /* The window and own-rows columns every document names, and the budget columns step 1 checks. */
+    const checked = new Set<string>([
+      'request_time',
+      'user_hash',
+      ...BUDGET_FIELDS,
+      ...TOKEN_FIELDS,
+    ]);
+
+    for (const budget of [undefined, BUDGET]) {
+      const names = fieldNames(buildTokenTotalsQuery(MONTH, budget));
+
+      expect(names.length).toBeGreaterThan(0);
+      expect(names.filter((name) => !checked.has(name))).toEqual([]);
+    }
+    expect(
+      fieldNames(buildTokenTotalsQuery(MONTH)).filter(
+        (name) => !['request_time', 'user_hash'].includes(name),
+      ),
+    ).toEqual(expect.arrayContaining([...TOKEN_FIELDS]));
+  });
+
+  it('filters the rows the sessions totals count', () => {
+    for (const budget of [undefined, BUDGET]) {
+      expect(buildTokenTotalsQuery(MONTH, budget).filter).toEqual(
+        buildSessionTotalsQuery(MONTH, budget).filter,
+      );
     }
   });
 

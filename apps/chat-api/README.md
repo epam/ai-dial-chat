@@ -1569,9 +1569,9 @@ the top 10 root deployments by spend plus an `other` remainder. `byClient` is pr
 
 **Failed and refused calls.** DIAL Core writes analytics rows for calls that fail and for calls spending limits refuse
 (`analytics.collectFailedRequests`, epam/ai-dial-core#2320), and ADAS ingests them as they are. Those rows carry no
-price, and neither does a call to a model without `pricing`. Every query except the token totals counts only rows
-whose summed price column is not null, so such calls add nothing to `requests`, `daily`, `byModel`, `byClient` or
-`latestRequestAt`. A day with only failed calls reads `spend: 0, requests: 0`. On an installation without pricing the
+price, and neither does a call to a model without `pricing`. Every query counts only rows whose summed price column
+is not null (the token totals test `deployment_price`), so such calls add nothing to `requests`, `daily`, `byModel`,
+`byClient`, `latestRequestAt` or `tokens`. A day with only failed calls reads `spend: 0, requests: 0`. On an installation without pricing the
 history therefore counts no requests.
 
 **How far the figures reach.** `latestRequestAt` is the `request_time` of the latest row the response counts, in the
@@ -1584,15 +1584,17 @@ newer calls may exist that a later request will count. ADAS exposes no ingest wa
 **Prompt tokens.** `tokens` is `{ prompt, cached, cacheCreation }`: the window's sums of `prompt_tokens`,
 `cached_prompt_tokens` and `cache_creation_tokens`, as non-negative integers. DIAL Core accounts them the OpenAI way:
 `prompt` includes the cache reads (`cached`) and writes (`cacheCreation`), so `cached / prompt` is the cache hit rate.
-Unlike the other figures, the sums do not come from root spans: they cover the caller's chat-completion rows
-(`event_kind = 'llm_call'`) at any depth of the call chain, so the models an application called count, and embedding
-calls do not. With a budget they cover that budget's paid chat-completion calls. ADAS has no column that tells a model
-row from an application row, so an application's row adds the usage it reports itself. Since DIAL Core 0.47 that is
-zero unless the application copies its models' usage into its own report. Rows written by an older Core carried the
-whole chain's tokens and are counted twice. A row whose provider reported no cache counters adds its `prompt` and
-nothing else, so the hit rate is a lower bound. `cacheCreation` is `0` for rows written by DIAL Core older than 0.47.
+Unlike the other figures, the sums do not come from root spans: they cover the caller's priced model rows (a
+`deployment_price`) at any depth of the call chain, so the models an application called count. The price, not
+`event_kind`, marks a model call, so Anthropic Messages and OpenAI Responses calls count although ADAS labels them `''`
+(epam/ai-dial-analytics#12). Embedding calls add `0`: their prompt tokens are never cached and would sink the hit rate.
+With a budget the sums cover that budget's priced paid calls. An application's own row, router, route and MCP rows,
+failed and refused calls, and calls to a model without `pricing` have no `deployment_price` and add nothing, so an
+application's own usage report is never added on top of its models', and on an installation without pricing `tokens`
+reads zero. A row whose provider reported no cache counters adds its `prompt` and nothing else, so the hit rate is a
+lower bound. `cacheCreation` is `0` for rows written by DIAL Core older than 0.47.
 
-The sums come from one more single-row query, sent with the client split once the schema read shows the four columns
+The sums come from one more single-row query, sent with the client split once the schema read shows the five columns
 it names. Like `byClient`, `tokens` never fails the history. It is absent, and one `warn` line says why, when a
 column is hidden from the caller, when the schema read or the query fails, or when its row is malformed.
 
@@ -1759,8 +1761,8 @@ unread, so it is never logged or returned.
    applied together (and the `root_deployment` entry copied into a custom `SYNC_MAPPING_FILE`), and DIAL Core with
    epam/ai-dial-core#2419 (0.51 once its backport ships). A catalog that lists the column while ClickHouse lacks it
    fails the ranking query.
-9. For `tokens`: `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens` and `event_kind` visible to the
-   caller. They are in the default catalog. A `*` grant whose `columns` allowlist leaves any of them out gets no
+9. For `tokens`: `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens`, `event_kind` and
+   `deployment_price` visible to the caller. They are in the default catalog. A `*` grant whose `columns` allowlist leaves any of them out gets no
    `tokens`, and each history request logs one `warn` naming the missing columns, until they are added.
 10. For `GET /api/v1/user/usage/sessions`: the recommended catalog's `usage_client_identity` enrichment, with its
     `usage-client-identity-live` pipeline armed, so the caller's schema of `dial_usage_log` lists

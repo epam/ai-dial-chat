@@ -147,11 +147,12 @@ describe('usage analytics', () => {
           'cached_prompt_tokens',
           'cache_creation_tokens',
           'event_kind',
+          'deployment_price',
         ],
       });
     });
 
-    it('reports no missing token column when the schema lists all four', () => {
+    it('reports no missing token column when the schema lists all five', () => {
       expect(
         discoverUsageSchema({
           fields: [
@@ -159,9 +160,24 @@ describe('usage analytics', () => {
             { name: 'cached_prompt_tokens' },
             { name: 'cache_creation_tokens' },
             { name: 'event_kind' },
+            { name: 'deployment_price' },
           ],
         } as never).missingTokenColumns,
       ).toEqual([]);
+    });
+
+    it('names the model price the token totals test when an allowlist hides it', () => {
+      expect(
+        discoverUsageSchema({
+          fields: [
+            { name: 'prompt_tokens' },
+            { name: 'cached_prompt_tokens' },
+            { name: 'cache_creation_tokens' },
+            { name: 'event_kind' },
+            { name: 'total_price' },
+          ],
+        } as never).missingTokenColumns,
+      ).toEqual(['deployment_price']);
     });
 
     it('names the token column a columns allowlist hides', () => {
@@ -171,6 +187,7 @@ describe('usage analytics', () => {
             { name: 'prompt_tokens' },
             { name: 'cached_prompt_tokens' },
             { name: 'event_kind' },
+            { name: 'deployment_price' },
           ],
         } as never).missingTokenColumns,
       ).toEqual(['cache_creation_tokens']);
@@ -186,6 +203,7 @@ describe('usage analytics', () => {
           'cached_prompt_tokens',
           'cache_creation_tokens',
           'event_kind',
+          'deployment_price',
         ],
       });
     });
