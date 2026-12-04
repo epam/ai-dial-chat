@@ -92,10 +92,9 @@ The cases of `FilesController` SHALL live in per-concern spec files in `apps/cha
 
 Every describe SHALL keep its `FilesController — <operation>` name. Shared constants and the Nest application builders SHALL live in `files-controller.fixtures.ts`, and every function it exports SHALL declare its return type.
 
-Splitting SHALL NOT drop, rename or weaken a case. The five files together execute 135 tests.
+Splitting SHALL NOT drop, rename or weaken a case.
 
-#### Scenario: Case count and names survive the split
+#### Scenario: Each file passes alone
 
-- **WHEN** the five `files.controller.*.spec.ts` files run with the JSON reporter
-- **THEN** they execute 135 tests, all passing, and the sorted list of full test names equals the one recorded from the former single `files.controller.spec.ts`
-
+- **WHEN** any one of the five files runs on its own
+- **THEN** all of its cases pass

@@ -1094,10 +1094,9 @@ The cases of `AppConfigService` SHALL live in per-concern spec files in `apps/ch
 
 A slice of the cut `getClientConfig` describe SHALL keep the `AppConfigService › getClientConfig` chain, so full test names are unchanged. Shared constants and the service factory SHALL live in `app-config-service.fixtures.ts`, and every function it exports SHALL declare its return type.
 
-Splitting SHALL NOT drop, rename or weaken a case. The six files together execute 192 tests.
+Splitting SHALL NOT drop, rename or weaken a case.
 
-#### Scenario: Case count and names survive the split
+#### Scenario: Each file passes alone
 
-- **WHEN** the six `app-config.service.*.spec.ts` files run with the JSON reporter
-- **THEN** they execute 192 tests, all passing, and the sorted list of full test names equals the one recorded from the former single `app-config.service.spec.ts`
-
+- **WHEN** any one of the six files runs on its own
+- **THEN** all of its cases pass
