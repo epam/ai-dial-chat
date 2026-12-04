@@ -2,6 +2,10 @@ import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+} from '../../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { PUBLIC_BUCKET, HIDDEN_FILE } from '../../constants/dial.constants';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -143,8 +147,7 @@ export class ConversationListingService {
           aggregateAllPages,
         ).catch((err: unknown) => {
           this.logger.warn(
-            'DIAL Core listConversations (public bucket) failed',
-            err,
+            `DIAL Core listConversations (public bucket) failed: ${describeErrorForLog(err)}`,
           );
           return { data: undefined, error: err } satisfies MetadataResult;
         }),
@@ -155,8 +158,7 @@ export class ConversationListingService {
           }) as Promise<SharedResourcesResult>
         ).catch((err: unknown) => {
           this.logger.warn(
-            'DIAL Core listConversations (shared resources) failed',
-            err,
+            `DIAL Core listConversations (shared resources) failed: ${describeErrorForLog(err)}`,
           );
           return {
             data: undefined,
@@ -176,8 +178,7 @@ export class ConversationListingService {
 
       if (userError !== undefined || !userData) {
         this.logger.error(
-          'DIAL Core rejected listConversations (user bucket)',
-          userError,
+          `DIAL Core rejected listConversations (user bucket): ${describeUpstreamFailureForLog(userError)}`,
         );
         return handleDialSdkError(
           userError,
@@ -193,16 +194,14 @@ export class ConversationListingService {
       const { data: publicData, error: publicError } = publicResult;
       if (publicError !== undefined) {
         this.logger.warn(
-          'DIAL Core rejected listConversations (public bucket)',
-          publicError,
+          `DIAL Core rejected listConversations (public bucket): ${describeUpstreamFailureForLog(publicError)}`,
         );
       }
 
       const { data: sharedData, error: sharedError } = sharedResult;
       if (sharedError !== undefined) {
         this.logger.warn(
-          'DIAL Core listConversations (shared resources) failed',
-          sharedError,
+          `DIAL Core listConversations (shared resources) failed: ${describeUpstreamFailureForLog(sharedError)}`,
         );
       }
 
@@ -357,7 +356,9 @@ export class ConversationListingService {
         ),
       };
     } catch (error) {
-      this.logger.error('DIAL Core listConversations failed', error);
+      this.logger.error(
+        `DIAL Core listConversations failed: ${describeErrorForLog(error)}`,
+      );
       return handleDialSdkError(
         error,
         'conversations.listConversations',
@@ -386,7 +387,9 @@ export class ConversationListingService {
           },
         );
       if (error != null || !data) {
-        this.logger.error('DIAL Core rejected getConversationMetadata', error);
+        this.logger.error(
+          `DIAL Core rejected getConversationMetadata: ${describeUpstreamFailureForLog(error)}`,
+        );
         return handleDialSdkError(
           error,
           'conversations.getConversationMetadata',
@@ -396,7 +399,9 @@ export class ConversationListingService {
       }
       return data as ConversationMetadataDto;
     } catch (error) {
-      this.logger.error('DIAL Core rejected getConversationMetadata', error);
+      this.logger.error(
+        `DIAL Core rejected getConversationMetadata: ${describeErrorForLog(error)}`,
+      );
       return handleDialSdkError(
         error,
         'conversations.getConversationMetadata',
