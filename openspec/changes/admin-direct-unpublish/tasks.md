@@ -52,9 +52,9 @@ Slicing: contract-first on the backend (the `outcome` field and the approval ste
 
 ## 5. Project slice
 
-- [ ] 5.1 Add `projects.unpublish.confirmMessageDirect` and `projects.unpublish.selectFolderMessageDirect` to `en.json` and `apps/chat/src/constants/i18n-keys/projects.ts`. Verification: covered by 5.3
-- [ ] 5.2 In `apps/chat/src/hooks/projects/useProjectUnpublish.ts`, on `outcome: removed` raise the "Unpublished" notification and `navigate(ROUTES.Projects, { replace: true })`; on `requested` keep `refreshPublishState()`. Tests in `apps/chat/src/hooks/projects/tests/useProjectUnpublish.spec.ts`. Verification: `npm run test:file -- apps/chat/src/hooks/projects/tests/useProjectUnpublish.spec.ts`
-- [ ] 5.3 In `apps/chat/src/pages/ProjectViewPage/ProjectViewPage.tsx`, use `useUnpublishDirectCheck` (active while the dialog is open, with `shouldRefreshOnOpen`) and the dialog's folders to pass the direct labels. Test it in the page's existing unpublish spec. Run `npm run verify:changed` for the slice. Verification: the spec and the command pass
+- [x] 5.1 Add `projects.unpublish.confirmMessageDirect` and `projects.unpublish.selectFolderMessageDirect` to `en.json` and `apps/chat/src/constants/i18n-keys/projects.ts`. Verification: covered by 5.3
+- [x] 5.2 In `apps/chat/src/hooks/projects/useProjectUnpublish.ts`, on `outcome: removed` raise the "Unpublished" notification and `navigate(ROUTES.Projects, { replace: true })`; on `requested` keep `refreshPublishState()`. Tests in `apps/chat/src/hooks/projects/tests/useProjectUnpublish.spec.ts`. Verification: `npm run test:file -- apps/chat/src/hooks/projects/tests/useProjectUnpublish.spec.ts`
+- [x] 5.3 In `apps/chat/src/pages/ProjectViewPage/ProjectViewPage.tsx`, use `useUnpublishDirectCheck` (active while the dialog is open, with `shouldRefreshOnOpen`) and the dialog's folders to pass the direct labels. Test it in the page's existing unpublish spec. Run `npm run verify:changed` for the slice. Verification: the spec and the command pass
 
 ## 6. Integration
 

@@ -115,6 +115,8 @@ export enum ProjectsI18nKeys {
   UnpublishConfirmTitle = 'projects.unpublish.confirmTitle',
   UnpublishConfirmMessage = 'projects.unpublish.confirmMessage',
   UnpublishSelectFolderMessage = 'projects.unpublish.selectFolderMessage',
+  UnpublishConfirmMessageDirect = 'projects.unpublish.confirmMessageDirect',
+  UnpublishSelectFolderMessageDirect = 'projects.unpublish.selectFolderMessageDirect',
   UnpublishFolderGroupAriaLabel = 'projects.unpublish.folderGroupAriaLabel',
   UnpublishRequestingStatus = 'projects.unpublish.requestingStatus',
 }
