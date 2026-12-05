@@ -2,7 +2,6 @@
 
 In-memory tracking of active generations per principal+path, enforcing one active generation per conversation and supporting stop, complete, and error transitions. The owner key is opaque to this capability — `generation-principal-ownership` defines how it is derived.
 ## Requirements
-
 ### Requirement: In-memory generation registry keyed by principal and path
 
 `ConversationGenerationService` (`apps/chat-api/src/conversations/generation/conversation-generation.service.ts`) SHALL track generations in an in-memory map keyed by `` `${ownerKey}::${path}` ``, where `ownerKey` is the caller's principal key as defined by `generation-principal-ownership` — the cookie session id for a cookie-authenticated caller, and the verified `providerId`+`sub` pair for a header-authenticated caller. The service SHALL accept that key as an opaque `ownerKey` parameter on the public, client-addressed operations `register`, `abort` and `attach`, and SHALL NOT itself inspect the authentication mode or derive the key. Worker-facing operations address their entry through the lease returned by `register` instead.
@@ -10,6 +9,8 @@ In-memory tracking of active generations per principal+path, enforcing one activ
 Each entry stores the client-supplied `generationId`, the internal operation identity, an `AbortController`, an explicit lifecycle state drawn from a named string enum, an optional cancellation reason, `startedAt`, the assembled message snapshot, its attach emitter, its max-duration timer, its runtime-tracking release, and its pre-rendered subject-free log label.
 
 The lifecycle states SHALL be exactly the members of `GenerationLifecycleState`: `Active` (`'active'`, running); `CancelRequested` (`'cancel_requested'`); `Finalizing` (`'finalizing'`), entered when the terminal write is dispatched; `Settling` (`'settling'`), the retained state entered when that write has not settled within the finalization bound; and `Released` (`'released'`), meaning the entry is no longer in the map. Every state other than released denotes continuing ownership of the key.
+
+The registry map, its index by internal operation identity, the operation-identity counter and the `GenerationEntry` record type SHALL be held by `GenerationLeaseStore` (`apps/chat-api/src/conversations/generation/generation-lease-store.ts`), a plain class each `ConversationGenerationService` instance constructs and owns privately, so every service instance keeps its own registry. The entry's timers SHALL be armed and cleared through `GenerationExpiryScheduler` (`apps/chat-api/src/conversations/generation/generation-expiry-scheduler.ts`), owned the same way, while their handles stay on the entry. `ConversationGenerationService` remains the only class that reads or changes an entry's lifecycle state, cancellation reason, subscribers or runtime tracking; see `generation-registry-decomposition`.
 
 The registry is not persisted; a pod restart clears it, and the registry is not a cross-pod coordination mechanism.
 
@@ -496,3 +497,4 @@ The lookup needs no owner key. It SHALL NOT change `register`, `abort` or `attac
 
 - **WHEN** the operation is called with a `generationId` no local entry on that path carries
 - **THEN** it returns `false` and no entry changes
+
