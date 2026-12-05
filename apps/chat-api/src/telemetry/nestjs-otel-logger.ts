@@ -3,10 +3,8 @@ import { context, type Attributes } from '@opentelemetry/api';
 import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 import packageJson from '../../package.json';
 
-type NestLogMethod = 'verbose' | 'debug' | 'log' | 'warn' | 'error' | 'fatal';
-
-const SEVERITY_BY_METHOD: Record<
-  NestLogMethod,
+const SEVERITY_BY_LEVEL: Record<
+  LogLevel,
   { number: SeverityNumber; text: string }
 > = {
   verbose: { number: SeverityNumber.TRACE, text: 'TRACE' },
@@ -36,68 +34,74 @@ export class NestOtelLogger extends ConsoleLogger {
   /*
    * `structuredParams: false` keeps the NestJS 11 console format: a plain object passed after the
    * message is printed as its own entry instead of being merged into the message line (the v12
-   * default). The OTel record is built from the message alone either way.
+   * default).
    */
   constructor(logLevels: LogLevel[]) {
     super({ logLevels, structuredParams: false });
   }
 
-  private emitLogRecord(
-    method: NestLogMethod,
-    message: unknown,
-    stack: string | undefined,
-    contextOverride: string | undefined,
+  /*
+   * Every `ConsoleLogger` level method calls this after its `LOG_LEVEL` check, with the arguments
+   * already split into the messages, the context and (for `error`/`fatal`) the stack. Hooking it
+   * means the OTel record always agrees with the console output. The body is the first message,
+   * `logger.name` is the context, and the `exception.*` attributes come from the first `Error`
+   * among the messages, or else from the stack string.
+   */
+  protected override printMessages(
+    messages: unknown[],
+    loggerName?: string,
+    logLevel?: LogLevel,
+    writeStreamType?: 'stdout' | 'stderr',
+    errorStack?: unknown,
+    params?: Record<string, unknown>,
   ): void {
-    if (!this.isLevelEnabled(method)) return;
+    super.printMessages(
+      messages,
+      loggerName,
+      logLevel,
+      writeStreamType,
+      errorStack,
+      params,
+    );
+    this.emitLogRecord(messages, loggerName, logLevel ?? 'log', errorStack);
+  }
 
-    const severity = SEVERITY_BY_METHOD[method];
-    const attributes: Attributes = {
-      'logger.name': contextOverride ?? this.context ?? '',
-    };
+  private emitLogRecord(
+    messages: unknown[],
+    loggerName: string | undefined,
+    logLevel: LogLevel,
+    stack: unknown,
+  ): void {
+    const [message] = messages;
+    const body = typeof message === 'string' ? message : String(message);
+    const severity = SEVERITY_BY_LEVEL[logLevel];
+    const attributes: Attributes = {};
 
-    if (stack) {
+    if (typeof loggerName === 'string' && loggerName) {
+      attributes['logger.name'] = loggerName;
+    }
+
+    const error = messages.find((arg): arg is Error => arg instanceof Error);
+
+    if (error) {
+      attributes['exception.type'] = error.name;
+      attributes['exception.message'] = error.message;
+
+      if (error.stack) {
+        attributes['exception.stacktrace'] = error.stack;
+      }
+    } else if (typeof stack === 'string' && stack) {
       attributes['exception.type'] = 'Error';
-      attributes['exception.message'] =
-        typeof message === 'string' ? message : String(message);
+      attributes['exception.message'] = body;
       attributes['exception.stacktrace'] = stack;
     }
 
     getOtelLogger().emit({
-      body: typeof message === 'string' ? message : String(message),
+      body,
       severityNumber: severity.number,
       severityText: severity.text,
       attributes,
       context: context.active(),
     });
-  }
-
-  override log(message: unknown, contextArg?: string): void {
-    super.log(message, contextArg);
-    this.emitLogRecord('log', message, undefined, contextArg);
-  }
-
-  override warn(message: unknown, contextArg?: string): void {
-    super.warn(message, contextArg);
-    this.emitLogRecord('warn', message, undefined, contextArg);
-  }
-
-  override debug(message: unknown, contextArg?: string): void {
-    super.debug(message, contextArg);
-    this.emitLogRecord('debug', message, undefined, contextArg);
-  }
-
-  override verbose(message: unknown, contextArg?: string): void {
-    super.verbose(message, contextArg);
-    this.emitLogRecord('verbose', message, undefined, contextArg);
-  }
-
-  override fatal(message: unknown, contextArg?: string): void {
-    super.fatal(message, contextArg);
-    this.emitLogRecord('fatal', message, undefined, contextArg);
-  }
-
-  override error(message: unknown, stack?: string, contextArg?: string): void {
-    super.error(message, stack, contextArg);
-    this.emitLogRecord('error', message, stack, contextArg);
   }
 }
