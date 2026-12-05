@@ -2,19 +2,21 @@ import * as chatHooksModule from '@epam/ai-dial-chat-hooks';
 import type { Conversation, Message } from '@epam/ai-dial-chat-shared';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useFormSchemaToolSync } from '../useFormSchemaToolSync';
+import { useConfigurationSchemaToolSync } from '../useConfigurationSchemaToolSync';
 
 vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
   return {
     ...actual,
-    getFormSchemaToolSyncKey: vi.fn(),
+    getConfigurationSchemaToolSyncKey: vi.fn(),
     getLatestToolConfiguration: vi.fn(),
   };
 });
 
-const mockGetSyncKey = vi.mocked(chatHooksModule.getFormSchemaToolSyncKey);
+const mockGetSyncKey = vi.mocked(
+  chatHooksModule.getConfigurationSchemaToolSyncKey,
+);
 const mockGetLatest = vi.mocked(chatHooksModule.getLatestToolConfiguration);
 
 const ID = 'conversations/b/a';
@@ -32,7 +34,7 @@ const restoreToolConfiguration = vi.fn();
 const renderSync = (initialProps: HookProps = {}) =>
   renderHook(
     (props: HookProps) =>
-      useFormSchemaToolSync({
+      useConfigurationSchemaToolSync({
         conversationId: props.conversationId ?? ID,
         conversation:
           'conversation' in props ? (props.conversation ?? null) : CONVERSATION,
@@ -42,26 +44,27 @@ const renderSync = (initialProps: HookProps = {}) =>
     { initialProps },
   );
 
-describe('useFormSchemaToolSync', () => {
+describe('useConfigurationSchemaToolSync', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetLatest.mockReturnValue({ deep_research: true });
     mockGetSyncKey.mockReturnValue(undefined);
   });
 
-  it('restores the saved tool configuration once per conversation id', () => {
+  it('restores the saved tool configuration once per conversation id, bound to the conversation deployment', () => {
     const { result } = renderSync();
 
-    act(() => result.current(ID, MESSAGES));
-    act(() => result.current(ID, MESSAGES));
+    act(() => result.current(ID, MESSAGES, 'applications/bucket/app__1.0.0'));
+    act(() => result.current(ID, MESSAGES, 'applications/bucket/app__1.0.0'));
 
     expect(restoreToolConfiguration).toHaveBeenCalledOnce();
-    expect(restoreToolConfiguration).toHaveBeenCalledWith({
-      deep_research: true,
-    });
+    expect(restoreToolConfiguration).toHaveBeenCalledWith(
+      { deep_research: true },
+      'applications/bucket/app__1.0.0',
+    );
   });
 
-  it('does not apply a form_schema value before the restore of the open id', () => {
+  it('does not apply a configuration_schema value before the restore of the open id', () => {
     mockGetSyncKey.mockReturnValue({
       key: 'k1',
       values: { deep_research: false },
@@ -72,13 +75,13 @@ describe('useFormSchemaToolSync', () => {
     expect(restoreToolConfiguration).not.toHaveBeenCalled();
   });
 
-  it('applies a new form_schema value once, and not the value it restored with', () => {
+  it('applies a new configuration_schema value once, and not the value it restored with', () => {
     mockGetSyncKey.mockReturnValue({
       key: 'k1',
       values: { deep_research: false },
     });
     const { result, rerender } = renderSync();
-    act(() => result.current(ID, MESSAGES));
+    act(() => result.current(ID, MESSAGES, null));
     restoreToolConfiguration.mockClear();
 
     rerender({ conversation: { ...CONVERSATION } });
@@ -99,7 +102,7 @@ describe('useFormSchemaToolSync', () => {
 
   it('applies the pending value when the tool ids arrive after the load', () => {
     const { result, rerender } = renderSync({ toolIds: [] });
-    act(() => result.current(ID, MESSAGES));
+    act(() => result.current(ID, MESSAGES, null));
     restoreToolConfiguration.mockClear();
     mockGetSyncKey.mockImplementation((_id, _messages, toolIds) =>
       toolIds.length

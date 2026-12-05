@@ -13,6 +13,7 @@ import {
 import { ActiveScheduledTaskStatus } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
 import {
   MessageRating,
+  MessageRole,
   type Conversation,
   type Message,
 } from '@epam/ai-dial-chat-shared';
@@ -54,9 +55,9 @@ import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useNotifyBudgetsAfterGeneration } from '../../hooks/budgets/useNotifyBudgetsAfterGeneration';
 import { useActiveConversationBridge } from '../../hooks/conversation/useActiveConversationBridge';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
+import { useConfigurationSchemaToolSync } from '../../hooks/conversation/useConfigurationSchemaToolSync';
 import { useConversationDisplayNameWatch } from '../../hooks/conversation/useConversationDisplayNameWatch';
 import { useConversationLoader } from '../../hooks/conversation/useConversationLoader';
-import { useFormSchemaToolSync } from '../../hooks/conversation/useFormSchemaToolSync';
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
@@ -143,6 +144,18 @@ export const ConversationPage: FC<Props> = ({
     isLoading: isDeploymentsLoading,
     schemas,
   } = useDeployments();
+  /*
+   * `configuration_schema` of the last assistant message: its boolean
+   * properties that the deployment schema does not declare are surfaced as
+   * extra tools-menu toggles while that message is the latest one.
+   */
+  const messageConfigurationSchema = useMemo(() => {
+    const messages = conversation?.messages;
+    const last = messages?.[messages.length - 1];
+    return last?.role === MessageRole.Assistant
+      ? last.custom_content?.configuration_schema
+      : undefined;
+  }, [conversation?.messages]);
   const {
     toolsMenuItems,
     onToolToggle,
@@ -151,6 +164,7 @@ export const ConversationPage: FC<Props> = ({
   } = useToolsMenu({
     selectedItemId: currentSelectedItemId,
     selectedDeploymentConfiguration,
+    messageConfigurationSchema,
     toolIcon: (
       <IconTelescope
         size={DIAL_ICON_SIZE.SM}
@@ -287,7 +301,7 @@ export const ConversationPage: FC<Props> = ({
 
   useSourcesSidebarConversationSync({ conversation });
 
-  const restoreToolsForLoadedConversation = useFormSchemaToolSync({
+  const restoreToolsForLoadedConversation = useConfigurationSchemaToolSync({
     conversationId,
     conversation,
     toolIds,

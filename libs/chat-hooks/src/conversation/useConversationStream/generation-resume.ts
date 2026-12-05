@@ -38,6 +38,7 @@ export const hasGeneratedPayload = (message: Message): boolean => {
     !!customContent?.stages?.length ||
     !!customContent?.annotations?.length ||
     !!customContent?.form_schema ||
+    !!customContent?.configuration_schema ||
     customContent?.state != null
   );
 };
