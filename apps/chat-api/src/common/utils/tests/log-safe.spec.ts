@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describeErrorForLog,
   LOG_TEXT_MAX_LENGTH,
+  redactStackForLog,
   sanitizeLogText,
 } from '../log-safe';
 
@@ -75,6 +76,24 @@ describe('describeErrorForLog', () => {
     expect(summary).not.toContain('opaque-token-123');
   });
 
+  it('redacts a JWT that the 4096-character read limit cuts before its signature', () => {
+    const longPayload = Buffer.from(
+      JSON.stringify({
+        sub: 'user-1',
+        email: 'jane@corp.example',
+        groups: Array.from({ length: 400 }, (_, i) => `group-${i}`),
+      }),
+    ).toString('base64url');
+    const longToken = `eyJhbGciOiJSUzI1NiJ9.${longPayload}.c2lnbmF0dXJl`;
+    expect(longToken.length).toBeGreaterThan(4096);
+
+    const summary = describeErrorForLog(
+      new Error(`id token rejected: ${longToken}`),
+    );
+
+    expect(summary).toBe('Error: id token rejected: [redacted-jwt]');
+  });
+
   it('describes a jose error by its class name', () => {
     expect(
       describeErrorForLog(
@@ -90,5 +109,37 @@ describe('describeErrorForLog', () => {
     ['an object without name or message', { jwt: ID_TOKEN }, 'Error'],
   ])('summarizes %s without its contents', (_label, value, expected) => {
     expect(describeErrorForLog(value)).toBe(expected);
+  });
+});
+
+describe('redactStackForLog', () => {
+  it('keeps the stack frames and redacts tokens in its first line', () => {
+    const error = new Error(
+      `rejected ${ID_TOKEN} with Bearer opaque-token-123`,
+    );
+
+    const stack = redactStackForLog(error);
+
+    expect(stack).toMatch(
+      /^Error: rejected \[redacted-jwt\] with Bearer \[redacted\]\n\s+at .+:\d+:\d+/,
+    );
+    expect(stack).not.toContain('opaque-token-123');
+  });
+
+  it('never reads properties other than the stack', () => {
+    const error = new oidcErrors.RPError({
+      message: 'unexpected JWT alg received',
+      jwt: ID_TOKEN,
+    });
+
+    expect(redactStackForLog(error)).not.toContain(ID_TOKEN);
+  });
+
+  it.each([
+    ['undefined', undefined],
+    ['a thrown string', `raw ${ID_TOKEN}`],
+    ['a plain object with a stack', { stack: ID_TOKEN }],
+  ])('returns undefined for %s', (_label, value) => {
+    expect(redactStackForLog(value)).toBeUndefined();
   });
 });

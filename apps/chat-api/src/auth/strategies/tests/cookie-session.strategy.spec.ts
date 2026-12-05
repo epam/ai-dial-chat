@@ -327,7 +327,7 @@ describe('CookieSessionStrategy', () => {
     ).rejects.toThrow(UnauthorizedException);
   });
 
-  it('logs an unexpected refresh failure as a one-line summary, never the error object or its token', async () => {
+  it('logs an unexpected refresh failure as a summary and its redacted stack, never the error object or its token', async () => {
     const errorSpy = vi
       .spyOn(Logger.prototype, 'error')
       .mockImplementation(() => undefined);
@@ -350,8 +350,14 @@ describe('CookieSessionStrategy', () => {
     expect(errorSpy.mock.calls).toEqual([
       [
         'Unexpected error during token refresh: RPError: unexpected JWT alg received',
+        expect.stringMatching(
+          /^RPError: unexpected JWT alg received\n\s+at .+:\d+:\d+/,
+        ),
       ],
     ]);
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(
+      'eyJhbGciOiJub25lIn0',
+    );
   });
 
   it('keeps the CSRF token stable when refreshing the session', async () => {

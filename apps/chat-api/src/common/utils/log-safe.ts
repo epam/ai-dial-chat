@@ -2,8 +2,20 @@
 export const LOG_TEXT_MAX_LENGTH = 200;
 
 const TRUNCATION_MARKER = '…';
-const JWT_PATTERN = /eyJ[\w-]*\.[\w-]+\.[\w-]*/g;
+/*
+ * A JWT, or what a length cut left of one: the `eyJ` run of a base64url JSON
+ * header and up to two more dot-separated segments. The later segments are
+ * optional, so a token cut before its payload or signature is still redacted.
+ */
+const JWT_PATTERN = /eyJ[\w-]*(?:\.[\w-]*){0,2}/g;
 const BEARER_PATTERN = /\bBearer\s+\S+/gi;
+/* The most characters of an error's message or stack that are read at all. */
+const ERROR_TEXT_READ_LIMIT = 4096;
+
+const redactSecrets = (text: string): string =>
+  text
+    .replace(JWT_PATTERN, '[redacted-jwt]')
+    .replace(BEARER_PATTERN, 'Bearer [redacted]');
 
 /*
  * C0 controls (incl. TAB, CR, LF), DEL, C1 controls, the Unicode line and
@@ -84,12 +96,11 @@ export const describeErrorForLog = (error: unknown): string => {
 
   const record = error as Record<string, unknown>;
   const name = sanitizeLogText(readString(record, 'name') ?? 'Error', 64);
-  const rawMessage = (readString(record, 'message') ?? '').slice(0, 4096);
-  const message = sanitizeLogText(
-    rawMessage
-      .replace(JWT_PATTERN, '[redacted-jwt]')
-      .replace(BEARER_PATTERN, 'Bearer [redacted]'),
+  const rawMessage = (readString(record, 'message') ?? '').slice(
+    0,
+    ERROR_TEXT_READ_LIMIT,
   );
+  const message = sanitizeLogText(redactSecrets(rawMessage));
 
   const details: string[] = [];
   const code = readString(record, 'error');
@@ -99,4 +110,18 @@ export const describeErrorForLog = (error: unknown): string => {
 
   const summary = message ? `${name}: ${message}` : name;
   return details.length > 0 ? `${summary} [${details.join(', ')}]` : summary;
+};
+
+/**
+ * The stack of a thrown `Error`, for the stack argument of
+ * `Logger.error(message, stack)`: JWT-shaped substrings and `Bearer`
+ * credentials redacted, capped at 4096 characters. Line breaks are kept so
+ * Nest still prints it as a stack. Only `stack` is read; anything that is not
+ * an `Error` with a string stack gives `undefined`.
+ */
+export const redactStackForLog = (error: unknown): string | undefined => {
+  if (!(error instanceof Error) || typeof error.stack !== 'string') {
+    return undefined;
+  }
+  return redactSecrets(error.stack.slice(0, ERROR_TEXT_READ_LIMIT));
 };
