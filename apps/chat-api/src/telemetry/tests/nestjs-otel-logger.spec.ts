@@ -231,6 +231,47 @@ describe('NestOtelLogger', () => {
       );
     });
 
+    it('keeps the logger context when a string follows the message in a scoped warn', () => {
+      const writes = captureConsole();
+
+      install();
+      new Logger('ThemeService').warn('Theme fallback used', 'dark');
+
+      expect(writes).toHaveLength(2);
+      expect(writes[0]).toContain('[ThemeService]');
+      expect(writes[0]).toContain('Theme fallback used');
+      expect(writes[1]).toContain('[ThemeService]');
+      expect(writes[1]).toContain('dark');
+
+      const [record] = logExporter.getFinishedLogRecords();
+      expect(record.body).toBe('Theme fallback used');
+      expect(record.attributes).toEqual({ 'logger.name': 'ThemeService' });
+    });
+
+    it('keeps the logger context for a scoped warn(message, err.message) call', () => {
+      const writes = captureConsole();
+
+      install();
+      const err: unknown = new Error('upstream returned 503');
+      new Logger('SchedulerConsentService').warn(
+        'Could not read consent status of scheduler service "scheduler"; treating it as unknown',
+        err instanceof Error ? err.message : undefined,
+      );
+
+      expect(writes).toHaveLength(2);
+      expect(writes[0]).toContain('[SchedulerConsentService]');
+      expect(writes[1]).toContain('[SchedulerConsentService]');
+      expect(writes[1]).toContain('upstream returned 503');
+
+      const [record] = logExporter.getFinishedLogRecords();
+      expect(record.body).toBe(
+        'Could not read consent status of scheduler service "scheduler"; treating it as unknown',
+      );
+      expect(record.attributes).toEqual({
+        'logger.name': 'SchedulerConsentService',
+      });
+    });
+
     it.each(['error', 'fatal'] as const)(
       'fills the exception attributes from an Error passed to %s',
       (method) => {

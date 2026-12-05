@@ -3,10 +3,8 @@ import { context, type Attributes } from '@opentelemetry/api';
 import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 import packageJson from '../../package.json';
 
-type NestLogMethod = 'verbose' | 'debug' | 'log' | 'warn' | 'error' | 'fatal';
-
-const SEVERITY_BY_METHOD: Record<
-  NestLogMethod,
+const SEVERITY_BY_LEVEL: Record<
+  LogLevel,
   { number: SeverityNumber; text: string }
 > = {
   verbose: { number: SeverityNumber.TRACE, text: 'TRACE' },
@@ -36,36 +34,47 @@ export class NestOtelLogger extends ConsoleLogger {
   /*
    * `structuredParams: false` keeps the NestJS 11 console format: a plain object passed after the
    * message is printed as its own entry instead of being merged into the message line (the v12
-   * default). The OTel record is built from the message alone either way.
+   * default).
    */
   constructor(logLevels: LogLevel[]) {
     super({ logLevels, structuredParams: false });
   }
 
   /*
-   * Splits the arguments the same way `ConsoleLogger` does for its console output: NestJS's
-   * `Logger` calls the installed logger as `method(message, ...optionalParams, context)`, so the
-   * context is the trailing string argument (falling back to `this.context`). `error` and `fatal`
-   * use the stack-aware splitter, because `ConsoleLogger.error` and `ConsoleLogger.fatal` (in
-   * `@nestjs/common` 12) both do.
+   * Every `ConsoleLogger` level method calls this after its `LOG_LEVEL` check, with the arguments
+   * already split into the messages, the context and (for `error`/`fatal`) the stack. Hooking it
+   * means the OTel record always agrees with the console output. The body is the first message,
+   * `logger.name` is the context, and the `exception.*` attributes come from the first `Error`
+   * among the messages, or else from the stack string.
    */
-  private emitLogRecord(
-    method: NestLogMethod,
-    message: unknown,
-    optionalParams: unknown[],
+  protected override printMessages(
+    messages: unknown[],
+    loggerName?: string,
+    logLevel?: LogLevel,
+    writeStreamType?: 'stdout' | 'stderr',
+    errorStack?: unknown,
+    params?: Record<string, unknown>,
   ): void {
-    if (!this.isLevelEnabled(method)) return;
-
-    const args = [message, ...optionalParams];
-    const {
+    super.printMessages(
       messages,
-      context: loggerName,
-      stack,
-    } = method === 'error' || method === 'fatal'
-      ? this.getContextAndStackAndMessagesToPrint(args)
-      : { ...this.getContextAndMessagesToPrint(args), stack: undefined };
+      loggerName,
+      logLevel,
+      writeStreamType,
+      errorStack,
+      params,
+    );
+    this.emitLogRecord(messages, loggerName, logLevel ?? 'log', errorStack);
+  }
+
+  private emitLogRecord(
+    messages: unknown[],
+    loggerName: string | undefined,
+    logLevel: LogLevel,
+    stack: unknown,
+  ): void {
+    const [message] = messages;
     const body = typeof message === 'string' ? message : String(message);
-    const severity = SEVERITY_BY_METHOD[method];
+    const severity = SEVERITY_BY_LEVEL[logLevel];
     const attributes: Attributes = {};
 
     if (typeof loggerName === 'string' && loggerName) {
@@ -94,35 +103,5 @@ export class NestOtelLogger extends ConsoleLogger {
       attributes,
       context: context.active(),
     });
-  }
-
-  override log(message: unknown, ...optionalParams: unknown[]): void {
-    super.log(message, ...optionalParams);
-    this.emitLogRecord('log', message, optionalParams);
-  }
-
-  override warn(message: unknown, ...optionalParams: unknown[]): void {
-    super.warn(message, ...optionalParams);
-    this.emitLogRecord('warn', message, optionalParams);
-  }
-
-  override debug(message: unknown, ...optionalParams: unknown[]): void {
-    super.debug(message, ...optionalParams);
-    this.emitLogRecord('debug', message, optionalParams);
-  }
-
-  override verbose(message: unknown, ...optionalParams: unknown[]): void {
-    super.verbose(message, ...optionalParams);
-    this.emitLogRecord('verbose', message, optionalParams);
-  }
-
-  override fatal(message: unknown, ...optionalParams: unknown[]): void {
-    super.fatal(message, ...optionalParams);
-    this.emitLogRecord('fatal', message, optionalParams);
-  }
-
-  override error(message: unknown, ...optionalParams: unknown[]): void {
-    super.error(message, ...optionalParams);
-    this.emitLogRecord('error', message, optionalParams);
   }
 }
