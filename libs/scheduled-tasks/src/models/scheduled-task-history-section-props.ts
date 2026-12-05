@@ -18,6 +18,8 @@ export interface ScheduledTaskHistorySectionLabels {
   historyRetryLabel: string;
   /** Announced via `aria-live` while a load-more runs fetch is in flight. */
   historyLoadingMoreLabel?: string;
+  /** Announced while the first-page skeleton is shown. Defaults to `'Loading run history'`. */
+  historyLoadingLabel?: string;
   /** Label for the "Show more" button rendered below the loaded runs when `hasMore` is `true`. Required when `onLoadMore` is supplied. */
   historyShowMoreLabel?: string;
   /** Per-status label used to build each run row's accessible name, e.g. `{ success: 'Succeeded', ... }`. */

@@ -117,6 +117,7 @@ export const ScheduledTaskHistorySection: FC<
       labels={{
         historyTitle: labels.historyTitle,
         emptyLabel: labels.historyEmptyLabel,
+        loadingLabel: labels.historyLoadingLabel,
         emptyDescription: labels.historyEmptyDescription,
         errorLabel: labels.historyErrorLabel,
         retryLabel: labels.historyRetryLabel,
