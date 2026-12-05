@@ -26,6 +26,8 @@ export interface SpendingBudgetsSectionLabels {
   noticeLabel?: string;
   /** Text shown in place of the budgets when the list is empty; the section renders nothing when the list is empty and this is not set. */
   emptyStateLabel?: string;
+  /** Text announced while the section draws its loading skeleton. Defaults to `'Loading spending budgets'`. */
+  loadingLabel?: string;
 }
 
 /** Color overrides for `SpendingBudgetsSection`, applied as CSS custom properties. */
@@ -72,4 +74,6 @@ export interface SpendingBudgetsSectionProps {
   cardLabels: UsageLimitCardGroupLabels;
   /** Style overrides. */
   styles?: SpendingBudgetsSectionStyles;
+  /** Whether the host is still loading the budgets; draws one placeholder budget in place of the list, and keeps the heading, description and notice only when `labels.emptyStateLabel` is set. Defaults to `false`. */
+  isLoading?: boolean;
 }

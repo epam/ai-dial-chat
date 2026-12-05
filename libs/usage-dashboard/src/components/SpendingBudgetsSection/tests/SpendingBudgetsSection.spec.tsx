@@ -1,5 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import { USAGE_DASHBOARD_CLASS } from '../../../constants/public-class-names';
 import type {
   SpendingBudgetData,
@@ -192,5 +199,192 @@ describe('SpendingBudgetsSection', () => {
     for (const element of cards) {
       expect(element.style.getPropertyValue('--uld-card-bg')).toBe('#abcdef');
     }
+  });
+});
+
+describe('SpendingBudgetsSection — loading skeleton', () => {
+  const LOADING_LABEL = 'Loading budgets';
+  const loadingLabels = {
+    headingLabel: 'Budgets',
+    descriptionLabel: 'How budgets are charged',
+    noticeLabel: 'Budgets are being tested',
+    emptyStateLabel: 'No budget is assigned',
+    loadingLabel: LOADING_LABEL,
+  };
+  const queryFirstBudget = () =>
+    screen.queryByRole('heading', { level: 3, name: 'Organization-wide' });
+  let rerenderSection: (ui: React.ReactElement) => void = () => undefined;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the heading, description and notice usable while the budgets load when an empty-state label makes the section certain', () => {
+    renderSection({ budgets: [], labels: loadingLabels, isLoading: true });
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Budgets' }),
+    ).toBeTruthy();
+    expect(screen.getByText('How budgets are charged')).toBeTruthy();
+    expect(screen.getByRole('note')).toBeTruthy();
+    expect(screen.queryByText('No budget is assigned')).toBeNull();
+  });
+
+  it('holds the loaded budgets behind the skeleton until it has met its minimum time', () => {
+    vi.useFakeTimers();
+
+    expectDrawnSkeletonLifecycle({
+      renderLoading: () => {
+        rerenderSection = renderSection({
+          budgets: [],
+          labels: loadingLabels,
+          isLoading: true,
+        }).rerender;
+      },
+      settle: () =>
+        rerenderSection(
+          <SpendingBudgetsSection
+            budgets={budgets}
+            labels={loadingLabels}
+            cardLabels={cardLabels}
+          />,
+        ),
+      loadingLabel: LOADING_LABEL,
+      querySettled: queryFirstBudget,
+    });
+  });
+
+  it('holds the empty-state text behind the skeleton until it has met its minimum time', () => {
+    vi.useFakeTimers();
+
+    expectDrawnSkeletonLifecycle({
+      renderLoading: () => {
+        rerenderSection = renderSection({
+          budgets: [],
+          labels: loadingLabels,
+          isLoading: true,
+        }).rerender;
+      },
+      settle: () =>
+        rerenderSection(
+          <SpendingBudgetsSection
+            budgets={[]}
+            labels={loadingLabels}
+            cardLabels={cardLabels}
+          />,
+        ),
+      loadingLabel: LOADING_LABEL,
+      querySettled: () => screen.queryByText('No budget is assigned'),
+    });
+  });
+
+  it('removes the section only after the skeleton when the list is empty and has no empty-state label', () => {
+    vi.useFakeTimers();
+    const labelsWithoutEmpty = {
+      headingLabel: 'Budgets',
+      loadingLabel: LOADING_LABEL,
+    };
+    const { rerender } = renderSection({
+      budgets: [],
+      labels: labelsWithoutEmpty,
+      isLoading: true,
+    });
+    advancePastSkeletonDelay();
+    rerender(
+      <SpendingBudgetsSection
+        budgets={[]}
+        labels={labelsWithoutEmpty}
+        cardLabels={cardLabels}
+      />,
+    );
+
+    expect(screen.getByRole('status').textContent).toBe(LOADING_LABEL);
+
+    advancePastSkeletonMinDuration();
+
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('draws only the skeleton, without the heading, description or notice, while the existence of the section is unknown', () => {
+    vi.useFakeTimers();
+    const { emptyStateLabel: _omitted, ...labelsWithoutEmpty } = loadingLabels;
+
+    renderSection({
+      budgets: [],
+      labels: labelsWithoutEmpty,
+      isLoading: true,
+    });
+    advancePastSkeletonDelay();
+
+    expect(screen.getByRole('status').textContent).toBe(LOADING_LABEL);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(screen.queryByText('How budgets are charged')).toBeNull();
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.queryByRole('region')).toBeNull();
+  });
+
+  it('reveals the heading, description and notice with the budgets when the section exists after loading', () => {
+    vi.useFakeTimers();
+    const { emptyStateLabel: _omitted, ...labelsWithoutEmpty } = loadingLabels;
+    const { rerender } = renderSection({
+      budgets: [],
+      labels: labelsWithoutEmpty,
+      isLoading: true,
+    });
+    advancePastSkeletonDelay();
+    rerender(
+      <SpendingBudgetsSection
+        budgets={budgets}
+        labels={labelsWithoutEmpty}
+        cardLabels={cardLabels}
+      />,
+    );
+    advancePastSkeletonMinDuration();
+
+    expect(screen.getByRole('region', { name: 'Budgets' })).toBeTruthy();
+    expect(screen.getByText('How budgets are charged')).toBeTruthy();
+    expect(screen.getByRole('note')).toBeTruthy();
+    expect(queryFirstBudget()).toBeTruthy();
+  });
+
+  it('announces nothing for a load that ends within the show delay', () => {
+    vi.useFakeTimers();
+
+    expectFastLoadWithoutSkeleton({
+      renderLoading: () => {
+        rerenderSection = renderSection({
+          budgets: [],
+          labels: loadingLabels,
+          isLoading: true,
+        }).rerender;
+      },
+      settle: () =>
+        rerenderSection(
+          <SpendingBudgetsSection
+            budgets={budgets}
+            labels={loadingLabels}
+            cardLabels={cardLabels}
+          />,
+        ),
+      loadingLabel: LOADING_LABEL,
+      querySettled: queryFirstBudget,
+    });
+  });
+
+  it('announces the English default label, and not the cards label, when the host passes none', () => {
+    vi.useFakeTimers();
+    renderSection({
+      budgets: [],
+      labels: { headingLabel: 'Budgets' },
+      cardLabels: { ...cardLabels, loadingLabel: 'Loading cards' },
+      isLoading: true,
+    });
+    advancePastSkeletonDelay();
+
+    expect(
+      screen.getAllByRole('status').map((region) => region.textContent),
+    ).toEqual(['Loading spending budgets']);
   });
 });
