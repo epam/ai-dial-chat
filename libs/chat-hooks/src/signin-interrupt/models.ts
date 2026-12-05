@@ -18,6 +18,10 @@ export interface SigninRowInfo {
   displayName: string;
   /** Resource version shown next to the name, when known. */
   displayVersion?: string;
+  /** Resource icon URL, when known. */
+  iconUrl?: string;
+  /** Identity provider shown on OAuth rows, derived from the authorization endpoint. */
+  oauthProviderName?: string;
   /** Authentication mechanism, or `undefined` while metadata is missing. */
   authenticationType?: ExternalServiceAuthType;
   /** Credentials level the login targets. */
@@ -82,4 +86,10 @@ export interface SigninInterruptAnnouncement {
   kind: SigninInterruptAnnouncementKind;
   /** Display name of the resolved resource; `''` when it is no longer known. */
   name: string;
+}
+
+/** A request resolved since the sign-in dialog opened. */
+export interface SigninInterruptResolvedRow extends SigninInterruptAnnouncement {
+  /** Stable key within the dialog session. */
+  id: string;
 }

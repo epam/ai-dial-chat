@@ -38,6 +38,7 @@ import { buildExternalServiceScopeId } from '../../shared/external-services';
 import type {
   SigninInterruptAnnouncement,
   SigninInterruptFocusRequest,
+  SigninInterruptResolvedRow,
   SigninInterruptRow,
   SigninInterruptRunState,
   SigninRowInfo,
@@ -104,6 +105,8 @@ export interface UseSigninInterruptResult {
   rows: SigninInterruptRow[];
   /** Latest resolution to announce, or `undefined` before the first one. */
   announcement?: SigninInterruptAnnouncement;
+  /** Requests resolved since the dialog opened, in resolution order; cleared once nothing is pending. */
+  resolvedRows: SigninInterruptResolvedRow[];
   /** Whether logins grant offline-use consent. Defaults to `true`. */
   offlineUsageConsent: boolean;
   /** Sets `offlineUsageConsent`. */
@@ -233,6 +236,10 @@ export const useSigninInterrupt = ({
   >({});
   const [announcement, setAnnouncement] =
     useState<SigninInterruptAnnouncement>();
+  const [resolvedRows, setResolvedRows] = useState<
+    SigninInterruptResolvedRow[]
+  >([]);
+  const resolvedCountRef = useRef(0);
   /*
    * Standing permission for the application to use these credentials while the
    * user is away; Core gates every on-behalf-of mint on it. Offered checked
@@ -432,6 +439,20 @@ export const useSigninInterrupt = ({
   const getInfoRef = useRef(getInfo);
   getInfoRef.current = getInfo;
 
+  /* Announces a resolution and lists it among the requests resolved since the dialog opened. */
+  const announce = useCallback((next: SigninInterruptAnnouncement) => {
+    setAnnouncement(next);
+    resolvedCountRef.current += 1;
+    const id = String(resolvedCountRef.current);
+    setResolvedRows((previous) => [...previous, { id, ...next }]);
+  }, []);
+
+  /* The resolved list covers one dialog session: it clears once nothing is pending. */
+  const hasPendingEvents = pendingEvents.length > 0;
+  useEffect(() => {
+    if (!hasPendingEvents && resolvedRows.length > 0) setResolvedRows([]);
+  }, [hasPendingEvents, resolvedRows.length]);
+
   /* Reports one event, bound to `boundChannelId` when the host tracks channels. */
   const report = useCallback(
     (
@@ -452,12 +473,12 @@ export const useSigninInterrupt = ({
         ReportClientChannelDtoResultEnum.Success,
         latestRef.current.channelId,
       );
-      setAnnouncement({
+      announce({
         kind: SigninInterruptAnnouncementKind.LoginSucceeded,
         name: displayName,
       });
     },
-    [report],
+    [report, announce],
   );
 
   /*
@@ -489,13 +510,13 @@ export const useSigninInterrupt = ({
         confirmedChannelId: boundChannelId,
       });
       if (failedIds.length < eventIds.length) {
-        setAnnouncement({
+        announce({
           kind: SigninInterruptAnnouncementKind.LoginSucceeded,
           name: displayName,
         });
       }
     },
-    [report, setRowsState],
+    [report, setRowsState, announce],
   );
 
   /* A resolved-to-NONE external service needs no credentials — auto-resolve it once, rather than showing a dead-end row. */
@@ -531,7 +552,7 @@ export const useSigninInterrupt = ({
           latestRef.current.channelId,
         );
         const event = pendingEvents.find((item) => item.id === eventId);
-        setAnnouncement({
+        announce({
           kind: SigninInterruptAnnouncementKind.Declined,
           name: event
             ? (infoByResourceKey.get(getSigninEventResourceKey(event))
@@ -545,7 +566,7 @@ export const useSigninInterrupt = ({
         });
       }
     },
-    [report, setRowState, pendingEvents, infoByResourceKey],
+    [report, setRowState, pendingEvents, infoByResourceKey, announce],
   );
 
   const resolveSiblingIds = useCallback(
@@ -711,7 +732,7 @@ export const useSigninInterrupt = ({
           ReportClientChannelDtoResultEnum.Success,
           state.confirmedChannelId,
         );
-        setAnnouncement({
+        announce({
           kind: SigninInterruptAnnouncementKind.LoginSucceeded,
           name: event ? getInfo(event).displayName : '',
         });
@@ -722,7 +743,7 @@ export const useSigninInterrupt = ({
         });
       }
     },
-    [rowStates, pendingEvents, setRowState, report, getInfo],
+    [rowStates, pendingEvents, setRowState, report, getInfo, announce],
   );
 
   /* ---- Log in all ---- */
@@ -1194,6 +1215,7 @@ export const useSigninInterrupt = ({
   return {
     rows,
     announcement,
+    resolvedRows,
     offlineUsageConsent,
     setOfflineUsageConsent,
     isOfflineUsageConsentShown,
