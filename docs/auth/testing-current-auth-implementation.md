@@ -131,7 +131,8 @@ request (`POST`/`PATCH`/`PUT`/`DELETE`) on a non-`@Public()` route. It rejects t
 with `403 Forbidden` (`{ "code": "CSRF_INVALID", ... }` when the token check fails) unless
 **both** of these hold:
 
-1. The `Origin` header (or, if absent, `Referer`'s origin) matches `CORS_ORIGIN`.
+1. The `Origin` header (or, if absent, `Referer`'s origin) matches `CORS_ORIGIN`. A `Referer`
+   that is not a valid URL counts as an untrusted origin (`403 Origin check failed`).
 2. The `X-CSRF-Token` request header exactly matches the CSRF secret bound to the caller's
    session.
 

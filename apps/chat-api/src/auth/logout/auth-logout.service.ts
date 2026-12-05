@@ -1,6 +1,7 @@
 import type { IncomingHttpHeaders } from 'http';
 import { ForbiddenException, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import {
   AUTH_RESULT_ATTRIBUTE,
@@ -15,6 +16,7 @@ import type { SessionPayload } from '../session/session.types';
 import {
   findPublicBaseUrl,
   listAllowedOrigins,
+  parseOrigin,
   readPublicBaseUrls,
   resolvePostLogoutRedirectUri,
 } from '../utils/public-base-url.util';
@@ -73,7 +75,8 @@ export class AuthLogoutService {
 
   /**
    * Returns the request's `Origin` (or the origin of its `Referer`) when it is
-   * allowed; otherwise counts the rejection and throws `403`.
+   * allowed; otherwise counts the rejection and throws `403`. A `Referer`
+   * that does not parse as a URL is treated as an untrusted origin.
    */
   private resolveTrustedOrigin(headers: IncomingHttpHeaders): string {
     /*
@@ -82,8 +85,7 @@ export class AuthLogoutService {
      */
     const origin = headers['origin'];
     const referer = headers['referer'];
-    const candidate =
-      origin ?? (referer ? new URL(referer as string).origin : undefined);
+    const candidate = origin ?? parseOrigin(referer);
     if (
       !candidate ||
       !listAllowedOrigins(
@@ -142,7 +144,9 @@ export class AuthLogoutService {
               revocation = AuthLogoutRevocation.Success;
             } catch (err) {
               revocation = AuthLogoutRevocation.Failed;
-              this.logger.warn('Token revocation failed (non-fatal)', err);
+              this.logger.warn(
+                `Token revocation failed (non-fatal): ${describeErrorForLog(err)}`,
+              );
             }
           }
 

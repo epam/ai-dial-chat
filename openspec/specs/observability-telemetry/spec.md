@@ -186,6 +186,30 @@ level, and SHALL include the active `trace_id`/`span_id` when emitted within a s
 - **THEN** the exported log record's attributes include the exception type, message, and
   stack trace as structured fields
 
+### Requirement: Logger context follows ConsoleLogger semantics
+`NestOtelLogger` (`apps/chat-api/src/telemetry/nestjs-otel-logger.ts`) SHALL pass every optional
+parameter of every level to `ConsoleLogger` unchanged, so the console line is the one Nest prints
+without the bridge. For the exported record it SHALL take the context only from a trailing string
+parameter (the one Nest's `Logger` appends), and for `error` the stack only from a string
+parameter in the position `ConsoleLogger.error` reads it from. A non-string parameter, such as an
+error object passed as `logger.warn(message, err)`, SHALL never become the context or the stack,
+and the exported record SHALL carry only the message, that string context and that string stack —
+never the other parameters.
+
+#### Scenario: Error object before the context
+- **WHEN** a `Logger('AuthLogoutService')` instance calls `warn('Token revocation failed', err)`
+- **THEN** the console line carries `[AuthLogoutService]` and the exported record's `logger.name`
+  is `AuthLogoutService`
+
+#### Scenario: Error object never exported
+- **WHEN** `error(message, err, context)` is called with an error object that carries a token
+- **THEN** the exported record's attributes are only `logger.name`, with no exception fields and no
+  part of the error object
+
+#### Scenario: Console output identical to ConsoleLogger
+- **WHEN** any level is called with a message, object parameters and a trailing context
+- **THEN** the console output equals what `ConsoleLogger` writes for the same arguments
+
 ### Requirement: Request duration and count metric
 The application SHALL record an HTTP server request duration histogram, in seconds, attributed by
 HTTP method, normalized route template, and response status code, replacing the monitoring TODOs

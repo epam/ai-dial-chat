@@ -1,6 +1,7 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import { DialClientService } from '../../dial/dial-client.service';
 
 @Injectable()
@@ -43,7 +44,9 @@ export class BucketService {
       this.logger.debug(`getUserBucket succeeded, bucket=${data.bucket}`);
       return { bucket: data.bucket, appdata: data.appdata };
     } catch (error) {
-      this.logger.error('DIAL Core rejected getUserBucket', error);
+      this.logger.error(
+        `DIAL Core rejected getUserBucket: ${describeErrorForLog(error)}`,
+      );
       return handleDialSdkError(error, 'bucket.getUserBucket', this.logger);
     }
   }

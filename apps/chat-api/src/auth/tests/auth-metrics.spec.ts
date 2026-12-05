@@ -439,6 +439,27 @@ describe('auth and session metrics', () => {
       expect(point?.value).toBe(1);
     });
 
+    it('records a malformed Referer without Origin as a rejected origin', async () => {
+      const rejected = {
+        'dial.chat.auth.result': 'origin_rejected',
+        'dial.chat.auth.revocation': 'not_attempted',
+      };
+      const before =
+        ((await pointFor('dial.chat.auth.logout', rejected))?.value as
+          number | undefined) ?? 0;
+      const controller = buildController();
+
+      await expect(
+        controller.logout(
+          { headers: { referer: 'not a url' } } as unknown as Request,
+          responseStub(),
+        ),
+      ).rejects.toThrow(ForbiddenException);
+
+      const point = await pointFor('dial.chat.auth.logout', rejected);
+      expect(point?.value).toBe(before + 1);
+    });
+
     it('records a successful best-effort revocation alongside the cleared cookie', async () => {
       const controller = buildController({
         registry: {
