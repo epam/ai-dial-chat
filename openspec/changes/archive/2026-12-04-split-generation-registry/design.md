@@ -162,7 +162,7 @@ The runtime is single-threaded Node. Every registry method except `onModuleDestr
 
 | Owner                       | Holds                                                                                                                                                                                                                                                                                                                                                              |
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GenerationLeaseStore`      | `registry` map, `entriesByOperationId` map, `nextOperationId`; `has(key)`, `findByKey(key)`, `findByOperationId(id)`, `findByLease(lease)`, `mintOperationId()`, `insert(entry)`, `remove(entry)`, `entries()` (live iterator), `snapshot()` (array copy); exported `GenerationEntry` interface (moved verbatim with its JSDoc)                                                                |
+| `GenerationLeaseStore<T>`   | `registry` map, `entriesByOperationId` map, `nextOperationId`; `findByKey(key)`, `findByOperationId(id)`, `mintOperationId()`, `insert(entry)`, `remove(entry)`, `entries()` (live iterator), `snapshot()` (array copy); generic over `T extends GenerationLeaseStoreEntry` (`{ key, operationId }`). Revised in review, see D8                                                                |
 | `GenerationExpiryScheduler` | `maxGenerationDurationMs`, `finalizeTimeoutMs`, `shutdownFlushMs`, `staleThresholdMs` (readonly); `armMaxDuration(onElapsed)`, `armFinalizationBound(onElapsed)`, `clearTimers(entry)` (takes `Pick<GenerationEntry, 'maxDurationTimer' \| 'finalizeTimer'>`), `staleCutoff()`, `awaitFlush(pending)`; exported `deriveStaleThresholdMs(maxMs)` plus `STALE_ENTRY_FLOOR_MS`/`STALE_GRACE_MS` |
 | `ConversationGenerationService` | config resolution (same `configService.get` calls in the same order), `buildKey`, entry construction, `register`, every public method, `requestCancellation`, `releaseResources`, `releaseKey`, `settle`, `retainUnsettled`, `onModuleDestroy` policy, every log line, every gauge call, `digestOwnerKey`, `createPlaceholderMessage`, `toGaugeState` and every public export                    |
 
@@ -211,9 +211,13 @@ The new `describe('registry timing and bookkeeping characterization', …)` bloc
 
 Neither collaborator logs. Every message keeps its text and is still emitted by `new Logger(ConversationGenerationService.name)`, so, unlike `split-applications-service` D8, no logger context changes. C12 proves it.
 
-### D8. `GenerationEntry` moves to the store; type-only back-reference
+### D8. `GenerationEntry` stays beside the service; the store is generic
 
-`generation-lease-store.ts` exports `GenerationEntry` and imports `GenerationLifecycleState`, `GenerationCancelReason` and `GenerationLease` with `import type` from `./conversation-generation.service`. `ConversationMessageDto`, `GenerationTracker` and `EventEmitter` are also type-only imports. The service imports the store as a value. Under `isolatedModules`, the type-only edge is erased, so there is no runtime cycle. No `import/no-cycle` rule is configured.
+**Revised in review (PR #10185).** The first version moved `GenerationEntry` into `generation-lease-store.ts`, which then imported `GenerationLifecycleState`, `GenerationCancelReason` and `GenerationLease` back from the service with `import type`. The edge was erased at runtime, but the leaf depended on its facade, and "the store never reads lifecycle state" was enforced only by a doc comment.
+
+The final version keeps `GenerationEntry` as a private interface in `conversation-generation.service.ts`, where it is on `development`. The store is `GenerationLeaseStore<T extends GenerationLeaseStoreEntry>`, and `GenerationLeaseStoreEntry` is `{ readonly key: string; readonly operationId: number }`. The store imports nothing from the service, so there is no cycle, and it cannot read anything else on an entry. The service builds `new GenerationLeaseStore<GenerationEntry>()`.
+
+The same revision drops two duplicate store methods. `has(key)` was `findByKey(key) !== undefined`, which `register` now calls. `findByLease(lease)` was `findByOperationId(lease.operationId)`, which is now the service's private `resolveByLease(lease)` again, as on `development`.
 
 **Rejected:** moving the public enums into a new types file to break the edge. It changes where 7 importers' names are declared, which is outside B15, and it is listed as a follow-up.
 

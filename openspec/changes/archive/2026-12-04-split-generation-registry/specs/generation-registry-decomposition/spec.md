@@ -23,21 +23,19 @@ The service SHALL construct, in its constructor, one `GenerationLeaseStore` (`ap
 
 - the registry map keyed by `` `${ownerKey}::${path}` ``;
 - the index from internal operation identity to entry;
-- the operation-identity counter, which starts at 1 and increments by one per minted identity;
-- the `GenerationEntry` record type.
+- the operation-identity counter, which starts at 1 and increments by one per minted identity.
+
+The store SHALL be generic over the record it holds and SHALL read only that record's key and operation identity. The `GenerationEntry` record type SHALL stay declared beside `ConversationGenerationService`, so the store cannot depend on the service and cannot read or write an entry's lifecycle state, cancellation reason, subscribers, timers or runtime tracking. The store SHALL NOT log.
 
 It SHALL expose these operations:
 
-- check whether a key is occupied;
-- find an entry by key, by internal operation identity, and by lease;
+- find an entry by key and by internal operation identity;
 - mint the next operation identity;
 - insert an entry into both maps, registry map first;
 - remove an entry: delete its key only if the key still maps to that same entry, then delete its operation-identity index entry;
 - iterate live entries, and return a snapshot array of them.
 
-Iteration SHALL use the registry map's insertion order.
-
-The store SHALL NOT read or write an entry's lifecycle state, cancellation reason, subscribers, timers or runtime tracking, and SHALL NOT log. `ConversationGenerationService.register` SHALL mint an identity only after the conflict check passes, so a rejected registration consumes no identity.
+Iteration SHALL use the registry map's insertion order. `ConversationGenerationService.register` SHALL mint an identity only after the conflict check passes, so a rejected registration consumes no identity.
 
 #### Scenario: A rejected registration consumes no operation identity
 

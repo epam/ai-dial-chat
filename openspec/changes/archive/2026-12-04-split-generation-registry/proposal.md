@@ -14,7 +14,7 @@ The change follows the plain-class collaborators the streaming service already o
 
 1. **Characterization tests first, against the unchanged service.** They pin the timer, ordering and shutdown branches that no test covers today (design D6). This slice changes no production code.
 2. **`GenerationExpiryScheduler`** (new `generation-expiry-scheduler.ts`, a plain class). It owns the timeout values, the derived stale threshold, arming and clearing the max-duration and finalization-bound timers, the stale cutoff, and the shutdown flush race. It decides when; it never changes an entry's state, logs, or touches the gauge.
-3. **`GenerationLeaseStore`** (new `generation-lease-store.ts`, a plain class). It owns the two maps, operation-id minting, lookup by key and by lease, insertion, identity-checked removal, and the `GenerationEntry` type. It makes no lifecycle decision.
+3. **`GenerationLeaseStore`** (new `generation-lease-store.ts`, a plain class). It owns the two maps, operation-id minting, lookup by key and by operation id, insertion and identity-checked removal. It is generic over the entry and reads only its key and operation id; `GenerationEntry` stays in the service file (design D8, revised in review). It makes no lifecycle decision.
 4. **`ConversationGenerationService` stays the registry facade.** It keeps:
    - its file, class name, constructor signature, `GENERATION_SHUTDOWN_FLUSH_MS` injection and every exported name;
    - every public method;
@@ -34,7 +34,7 @@ There is no behaviour change. These stay the same: the public API, state-transit
 
 ### Acceptance criteria
 
-- `conversation-generation.service.ts` is at most 660 lines (measured 672 after the split; accepted, see tasks 3.4). `generation-lease-store.ts` and `generation-expiry-scheduler.ts` are each at most 200 lines.
+- `conversation-generation.service.ts` is at most 660 lines (measured 672 after the split; accepted, see tasks 3.4; 742 after the review kept `GenerationEntry` in the service file, see tasks 5.1). `generation-lease-store.ts` and `generation-expiry-scheduler.ts` are each at most 200 lines.
 - The 84 tests in `conversation-generation.service.spec.ts` and the 399 tests in the 17 other spec files that construct the real service pass, with the same names and no assertion edits. Baseline: 483 tests in 18 files, all passing.
 - The characterization tests from slice 1 pass unchanged before and after the move.
 - New unit specs `generation-lease-store.spec.ts` and `generation-expiry-scheduler.spec.ts` cover each collaborator method.
@@ -64,7 +64,7 @@ The change is internal to `chat-api`. It keeps behaviour and has no data, config
 
 ### Modified Capabilities
 
-- `generation-registry`: the requirement "In-memory generation registry keyed by principal and path" says `ConversationGenerationService` tracks generations in an in-memory map and lists the entry's fields. After the split, the maps, the operation-id counter and the `GenerationEntry` type live in `GenerationLeaseStore`, which the service owns. The requirement gains one paragraph that says so. The behaviour does not change.
+- `generation-registry`: the requirement "In-memory generation registry keyed by principal and path" says `ConversationGenerationService` tracks generations in an in-memory map and lists the entry's fields. After the split, the maps and the operation-id counter live in `GenerationLeaseStore`, which the service owns; `GenerationEntry` stays beside the service. The requirement gains one paragraph that says so. The behaviour does not change.
 
 ## Impact
 
