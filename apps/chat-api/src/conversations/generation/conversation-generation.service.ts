@@ -12,6 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import {
   GenerationGaugeState,
+  type GenerationTracker,
   trackGeneration,
 } from '../../telemetry/runtime-metrics';
 import {
@@ -20,10 +21,7 @@ import {
 } from '../dto/conversation-message.dto';
 import { FOREGROUND_SHUTDOWN_FLUSH_MS } from './foreground-generation';
 import { GenerationExpiryScheduler } from './generation-expiry-scheduler';
-import {
-  GenerationLeaseStore,
-  type GenerationEntry,
-} from './generation-lease-store';
+import { GenerationLeaseStore } from './generation-lease-store';
 import type { GenerationPreparationStep } from './generation.types';
 import { GENERATION_PERSISTENCE_ERROR } from './persistence-error';
 
@@ -144,6 +142,73 @@ const createPlaceholderMessage = (): ConversationMessageDto => ({
 const toGaugeState = (state: GenerationLifecycleState): GenerationGaugeState =>
   state as unknown as GenerationGaugeState;
 
+/** One registry entry: a generation's identity, control, timing, subscribers and settlement. */
+interface GenerationEntry {
+  key: string;
+  generationId: string;
+  operationId: number;
+  abortController: AbortController;
+  lifecycleState: GenerationLifecycleState;
+  cancelReason?: GenerationCancelReason;
+  startedAt: number;
+  /**
+   * The assistant message as currently assembled. Seeded with an empty
+   * placeholder at `register`, overwritten once with the real start-state
+   * message via `seedAssembledMessage`, then kept current by `applyChunk` as
+   * the generation streams — so a late `attach` always has something valid
+   * to snapshot.
+   */
+  assembledMessage: ConversationMessageDto;
+  /** Per-generation event bus for `generation-live-replay` attach subscribers. */
+  emitter: EventEmitter;
+  /**
+   * Server-owned bound, independent of the client connection: requests
+   * cancellation if the entry is still `Active` after
+   * `MAX_GENERATION_DURATION_MS`. Cleared by settlement, so a normal-speed
+   * generation never triggers it. Resolves its target by `operationId`, so a
+   * timer armed for one generation can never abort a later one on the same
+   * key.
+   */
+  maxDurationTimer: NodeJS.Timeout;
+  /**
+   * Armed when the entry enters `Finalizing`; bounds subscriber/resource
+   * release, never ownership. See `requestFinalizationBound`.
+   */
+  finalizeTimer?: NodeJS.Timeout;
+  /**
+   * Guards `releaseResources` so it runs at most once per entry, and gates
+   * `attach`: once set, no later terminal notification will run for this
+   * emitter, so a retained entry must not hand it to a new subscriber.
+   */
+  resourcesReleased: boolean;
+  /**
+   * The generation runs as a DIAL Core background job, so its state lives in the
+   * stored message; Stop and attach must consult storage instead of this entry.
+   */
+  isBackground: boolean;
+  /** Reports this entry's lifecycle state on the generations gauge. */
+  metrics: GenerationTracker;
+  /**
+   * Pre-rendered, subject-free identification of this entry for log lines:
+   * the conversation path plus a truncated digest of the owner key. The
+   * registry key itself must never be logged — under header authentication
+   * its owner half is the caller's OIDC subject
+   * (`generation-principal-ownership`) — and it is never parsed back into its
+   * components, so the label is built once at `register` from the values the
+   * caller supplied.
+   */
+  logLabel: string;
+  /**
+   * Bucket-qualified conversation path. A personal path in the key is bucket-relative,
+   * so two users' conversations can share it; a cross-principal Stop must match this
+   * instead (`foreground-generation-lock`).
+   */
+  resourcePath: string;
+  /** Resolves once the entry's key is released, by its worker or by shutdown. */
+  settled: Promise<void>;
+  resolveSettled: () => void;
+}
+
 /**
  * In-memory registry of active generations, keyed by `` `${ownerKey}::${path}` ``.
  *
@@ -166,7 +231,7 @@ const toGaugeState = (state: GenerationLifecycleState): GenerationGaugeState =>
 @Injectable()
 export class ConversationGenerationService implements OnModuleDestroy {
   private readonly logger = new Logger(ConversationGenerationService.name);
-  private readonly leases = new GenerationLeaseStore();
+  private readonly leases = new GenerationLeaseStore<GenerationEntry>();
   private readonly expiry: GenerationExpiryScheduler;
 
   constructor(
@@ -347,7 +412,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
     this.requestCancellationForExpired();
 
     const key = this.buildKey(ownerKey, path);
-    if (this.leases.has(key)) {
+    if (this.leases.findByKey(key) !== undefined) {
       throw new ConflictException(
         `A generation is already active for this conversation. Stop it before starting a new one.`,
       );
@@ -393,6 +458,11 @@ export class ConversationGenerationService implements OnModuleDestroy {
     return { abortController, operationId };
   }
 
+  /** @returns the lease's own entry, or `undefined` once it was released */
+  private resolveByLease(lease: GenerationLease): GenerationEntry | undefined {
+    return this.leases.findByOperationId(lease.operationId);
+  }
+
   /** The max-duration timer's callback; see `GenerationEntry.maxDurationTimer`. */
   private expireAtMaxDuration(operationId: number): void {
     const current = this.leases.findByOperationId(operationId);
@@ -414,7 +484,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
     lease: GenerationLease,
     message: ConversationMessageDto,
   ): void {
-    const entry = this.leases.findByLease(lease);
+    const entry = this.resolveByLease(lease);
     if (!entry) return;
     entry.assembledMessage = message;
   }
@@ -430,7 +500,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
     rawChunk: unknown,
     message: ConversationMessageDto,
   ): void {
-    const entry = this.leases.findByLease(lease);
+    const entry = this.resolveByLease(lease);
     if (!entry) return;
     entry.assembledMessage = message;
     entry.emitter.emit('chunk', rawChunk);
@@ -443,7 +513,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * or released, so a stale worker never sees a replacement's state.
    */
   getCancellation(lease: GenerationLease): GenerationCancellation | undefined {
-    const entry = this.leases.findByLease(lease);
+    const entry = this.resolveByLease(lease);
     if (!entry) return undefined;
     return {
       requested: entry.cancelReason != null,
@@ -459,7 +529,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
   getAssembledMessage(
     lease: GenerationLease,
   ): ConversationMessageDto | undefined {
-    return this.leases.findByLease(lease)?.assembledMessage;
+    return this.resolveByLease(lease)?.assembledMessage;
   }
 
   /**
@@ -489,7 +559,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * @param isBackground - whether it runs on the background path
    */
   setBackground(lease: GenerationLease, isBackground: boolean): void {
-    const entry = this.leases.findByLease(lease);
+    const entry = this.resolveByLease(lease);
     if (entry) entry.isBackground = isBackground;
   }
 
@@ -569,7 +639,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * @param reason - why the generation is cancelled
    */
   cancel(lease: GenerationLease, reason: GenerationCancelReason): void {
-    const entry = this.leases.findByLease(lease);
+    const entry = this.resolveByLease(lease);
     if (entry?.lifecycleState !== GenerationLifecycleState.Active) return;
     this.requestCancellation(entry, reason);
   }
@@ -607,7 +677,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * subscribers and resources.
    */
   beginFinalizing(lease: GenerationLease): void {
-    const entry = this.leases.findByLease(lease);
+    const entry = this.resolveByLease(lease);
     if (!entry) return;
     entry.lifecycleState = GenerationLifecycleState.Finalizing;
     entry.metrics.setState(toGaugeState(entry.lifecycleState));
@@ -628,7 +698,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
     lease: GenerationLease,
     step: GenerationPreparationStep,
   ): void {
-    const entry = this.leases.findByLease(lease);
+    const entry = this.resolveByLease(lease);
     if (!entry || entry.resourcesReleased) return;
     this.logger.warn(
       `Abandoning generation preparation past GENERATION_PREPARATION_TIMEOUT_MS at ${step}: ${entry.logLabel}`,
@@ -638,14 +708,14 @@ export class ConversationGenerationService implements OnModuleDestroy {
 
   /** Thin lease-checked wrapper around `settle` for the success outcome. */
   complete(lease: GenerationLease): void {
-    const entry = this.leases.findByLease(lease);
+    const entry = this.resolveByLease(lease);
     if (!entry) return;
     this.settle(entry, { type: 'done' });
   }
 
   /** Storage failure must be visible even when the model was stopped by the user. */
   persistenceFailed(lease: GenerationLease): void {
-    const entry = this.leases.findByLease(lease);
+    const entry = this.resolveByLease(lease);
     if (!entry) return;
     this.settle(entry, {
       type: 'error',
@@ -661,7 +731,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * only `UserStop` yields `stopped`.
    */
   error(lease: GenerationLease, message?: string): void {
-    const entry = this.leases.findByLease(lease);
+    const entry = this.resolveByLease(lease);
     if (!entry) return;
     const outcome: GenerationTerminalEvent =
       entry.cancelReason === GenerationCancelReason.UserStop
