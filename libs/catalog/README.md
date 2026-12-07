@@ -2346,9 +2346,12 @@ callbacks refresh and supply new service data. Key the component by application
 identity to reset drafts when switching applications.
 
 `isLoading` and `hasError` expose metadata loading/retry states. The initial
-metadata request reuses the details-tab skeleton with the kit's delay and
-minimum display duration; `texts.loading` is announced through an always-mounted
-live region only when that skeleton becomes visible. Loaded service forms remain
+metadata request shows the section title above one service-row skeleton, with
+the kit's delay and minimum display duration, then crossfades into the forms,
+the retry error or the empty message; with nothing to show it goes at once. One
+row keeps the change small both when an agent has more services and when it has
+none. `texts.loading` (default `'Loading credentials'`) is announced through an
+always-mounted live region only when that skeleton becomes visible. Loaded service forms remain
 mounted during background refreshes, preserving drafts and usable controls.
 With no services, the default is no content; `showEmptyState` enables an explicit
 empty message after loading and any minimum skeleton duration end.

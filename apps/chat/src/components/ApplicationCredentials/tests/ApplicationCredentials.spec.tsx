@@ -60,6 +60,16 @@ describe('ApplicationCredentials', () => {
     login.mockResolvedValue({ type: ExternalServiceLoginOutcomeType.Success });
   });
 
+  it('announces the credentials loading with its translated label once the skeleton is drawn', async () => {
+    vi.mocked(listExternalServices).mockReturnValue(
+      new Promise(() => undefined),
+    );
+    render(<ApplicationCredentials appId="agent" />);
+
+    const announcement = await screen.findByText(Labels.Loading);
+    expect(announcement.getAttribute('role')).toBe('status');
+  });
+
   it('loads each authenticated service and omits services needing no credentials', async () => {
     vi.mocked(listExternalServices).mockResolvedValue([
       apiKeyService,

@@ -2201,6 +2201,7 @@
   },
   "applicationCredentials": {
     "title": "Application credentials",
+    "loading": "Loading credentials",
     "loadError": "Failed to load application credentials.",
     "signedIn": "You are logged in.",
     "signedOut": "You are not logged in.",

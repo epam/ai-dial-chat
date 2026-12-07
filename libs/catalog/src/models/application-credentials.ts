@@ -38,7 +38,7 @@ export interface ApplicationCredentialLoginParams {
 export interface ApplicationCredentialsTexts extends ItemDetailsTexts {
   /** Section title. Defaults to 'Credentials'. */
   title?: string;
-  /** Initial loading status. Defaults to 'Loading…'. */
+  /** Announced while the initial loading skeleton is visible. Defaults to 'Loading credentials'. */
   loading?: string;
   /** Metadata error message. Defaults to 'Unable to load credentials'. */
   loadError?: string;
