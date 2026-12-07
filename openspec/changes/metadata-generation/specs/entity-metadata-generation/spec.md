@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Generate a Description and an icon for an entity from the metadata the chat editor already holds (its name, tags and, for the icon, its description), using the shared utility model, so authors do not start from an empty field and every host of the BFF gets the capability without client-side prompts. The two generations are independent operations.
+Generate a Description and an icon for an entity from the metadata the chat editor already holds (its name, tags and, for the icon, its description), using the shared utility model for text and a configured image model for the icon, so authors do not start from an empty field and every host of the BFF gets the capability without client-side prompts. The two generations are independent operations.
 
 ## ADDED Requirements
 
@@ -43,7 +43,7 @@ Example icon request and response:
 | 401 | not authenticated |
 | 403 | CSRF or model permission denied |
 | 429 | DIAL Core quota or rate limit exceeded |
-| 502 | upstream failure, or output that is unusable after sanitizing and the allowed fallback |
+| 502 | upstream failure, or output that is unusable (no usable image and no usable sanitized SVG) |
 | 503 | the needed model is not configured, the network is unavailable, or the deadline passed |
 
 Authorization: any authenticated session may call either operation for its own use; no role is required and neither is behind `ENABLED_FEATURES`. The icon response names a newly written file in the caller's own bucket; no entity references it until the author saves.
@@ -94,25 +94,25 @@ The input SHALL be quoted to the model as data. The system prompt SHALL state th
 
 ### Requirement: Models and availability
 
-The Description and the SVG icon SHALL use the deployment named by `UTILITY_MODEL`, with no further setting. The raster icon SHALL use the deployment named by the optional `ICON_GENERATION_MODEL`, which is an upgrade over the SVG icon and never a replacement for `UTILITY_MODEL`. No model id SHALL reach the client or any log.
+The Description SHALL use the deployment named by `UTILITY_MODEL`. The icon SHALL use only the deployment named by `ICON_GENERATION_MODEL`: no text model is ever asked to draw it. No model id SHALL reach the client or any log.
 
-Both operations are available exactly when `UTILITY_MODEL` is set and not blank, and SHALL answer 503 otherwise, even when `ICON_GENERATION_MODEL` is set. No new client-config flag is introduced: the existing `aiTextRefinementAvailable` (already true exactly when `UTILITY_MODEL` is set and not blank) SHALL gate both the Description and the icon action.
+The Description operation is available exactly when `UTILITY_MODEL` is set and not blank, and the icon operation exactly when `ICON_GENERATION_MODEL` is set and not blank; an operation whose model is unset SHALL answer 503. `GET /api/v1/client-config` SHALL report in `config` the existing `aiTextRefinementAvailable` (true exactly when `UTILITY_MODEL` is set and not blank), which gates the Description action, and a new `iconGenerationAvailable` (true exactly when `ICON_GENERATION_MODEL` is set and not blank), which gates the icon action. The two are independent.
 
 #### Scenario: Only the utility model is set
 - **WHEN** `UTILITY_MODEL` is set and `ICON_GENERATION_MODEL` is unset
-- **THEN** `aiTextRefinementAvailable` is true and the icon is produced as an SVG
-
-#### Scenario: Both models are set
-- **WHEN** `UTILITY_MODEL` and `ICON_GENERATION_MODEL` are set
-- **THEN** the icon is produced by the image model, with the SVG route as the fallback
+- **THEN** `aiTextRefinementAvailable` is true, `iconGenerationAvailable` is false, the Description works, and the icon operation answers 503
 
 #### Scenario: Only the icon model is set
 - **WHEN** `ICON_GENERATION_MODEL` is set and `UTILITY_MODEL` is unset
-- **THEN** `aiTextRefinementAvailable` is false and both operations answer 503
+- **THEN** `iconGenerationAvailable` is true, `aiTextRefinementAvailable` is false, the icon works, and the description operation answers 503
+
+#### Scenario: Both models are set
+- **WHEN** both are set
+- **THEN** both flags are true and both operations work
 
 #### Scenario: Neither is set
 - **WHEN** both are unset or blank
-- **THEN** `aiTextRefinementAvailable` is false and both operations answer 503
+- **THEN** both flags are false and both operations answer 503
 
 ### Requirement: Description output rules
 
@@ -126,36 +126,40 @@ The generated Description SHALL be plain text on one line and at most 500 charac
 - **WHEN** the model returns prose with no JSON object, or `{"description": ""}`
 - **THEN** the response is 502 and nothing is stored
 
-### Requirement: Icon generation with an image-model preference and an SVG fallback
+### Requirement: Icon generation by the image model
 
-When `ICON_GENERATION_MODEL` is configured the service SHALL first ask it for the icon and accept the first PNG or JPEG image attachment of the reply, given as inline data or as a DIAL file reference read with the caller's credentials, up to 1 MB. A DIAL file reference SHALL be a relative `files/<bucket>/<path>` resource without `.` or `..` segments; any other form is unusable. The attachment SHALL be accepted only when its bytes carry the PNG or JPEG signature, whatever type it declares. An attachment that is an absolute URL SHALL NOT be fetched by the server; it counts as unusable. When no image model is configured, or it fails, times out or returns nothing usable, and `UTILITY_MODEL` is configured, the service SHALL ask `UTILITY_MODEL` for a standalone SVG document and use it after sanitizing.
+The service SHALL ask the model named by `ICON_GENERATION_MODEL` once for the icon, with a deadline of 60 seconds, and SHALL NOT call any other model when that call fails, times out or returns nothing usable. It SHALL accept the first PNG or JPEG image attachment of the reply, given as inline data or as a DIAL file reference read with the caller's credentials, up to 1 MB. A DIAL file reference SHALL be a relative `files/<bucket>/<path>` resource without `.` or `..` segments; any other form is unusable. The attachment SHALL be accepted only when its bytes carry the PNG or JPEG signature, whatever type it declares. An attachment that is an absolute URL SHALL NOT be fetched by the server; it counts as unusable. When the reply holds no usable image attachment, the service SHALL look for a standalone SVG document in the message text of the same reply, which is the image model's own answer when it cannot return a picture, and use it after sanitizing.
 
-The prompt for both asks for one centered symbol for the entity's main purpose, a flat 2D style with solid fills and no gradients, shadows, textures, text, letters, numbers, watermarks or trademarks, a full-canvas opaque background that reaches all four square corners, workplace-appropriate content, and the same data-not-instructions rule as the Description. When the input is sensitive or unclear the prompt asks for a neutral abstract symbol. These are instructions to the model, not guarantees about the output; the output rules that are checked are the signature, size and sanitizer rules.
+The prompt asks for an avatar illustration with one centered symbol for the entity's main purpose, a flat 2D style with solid fills and no gradients, shadows, textures, text, letters, numbers, watermarks or trademarks, a full-canvas opaque background that reaches all four square corners, workplace-appropriate content, and the same data-not-instructions rule as the Description; when the input is sensitive or unclear it asks for a neutral abstract symbol; and it asks for a standalone SVG only when the model cannot return an image. These are instructions to the model, not guarantees about the output; the output rules that are checked are the signature, size and sanitizer rules.
 
-The image-model call SHALL have its own deadline of 60 seconds and the SVG route SHALL then have up to 30 seconds, so a slow image model cannot starve the fallback; the overall deadline is 90 seconds (503 when passed). A fallback after an image-model failure SHALL be logged at warning level with the upstream status or error class only, never model ids, names, descriptions, prompts, replies, SVG parse errors or tokens, and SHALL NOT be visible to the caller. The operation SHALL answer 502 only when neither route produced a usable icon.
+A failed or unusable attempt SHALL be logged at warning level with the upstream status or error class only, never model ids, names, descriptions, prompts, replies, SVG parse errors or tokens. The operation SHALL answer 502 when the reply holds neither a usable image nor a usable SVG, and 503 when the 60-second deadline passes or the model is not configured; nothing is written in either case, and the author sees an error and can retry.
 
 #### Scenario: Image model succeeds
 - **WHEN** the image model returns a 200 KB PNG
 - **THEN** the stored icon is that PNG
 
 #### Scenario: Image attachment is a remote URL or not an image
-- **WHEN** the image model returns an `https` URL, or bytes that are not a PNG or JPEG
-- **THEN** the server fetches nothing, treats the reply as unusable and applies the SVG fallback
+- **WHEN** the image model returns an `https` URL, or bytes that are not a PNG or JPEG, and no SVG in the text
+- **THEN** the server fetches nothing, no other model is called, the response is 502 and nothing is stored
 
-#### Scenario: Image model returns nothing usable
-- **WHEN** the image model returns text only, or an image over 1 MB, and `UTILITY_MODEL` is set
-- **THEN** an SVG is generated and stored, and the response is 200
+#### Scenario: Image model answers with an SVG
+- **WHEN** the image model returns no image but a standalone SVG document in its message text
+- **THEN** the SVG is sanitized and stored, and the response is 200
+
+#### Scenario: Image over 1 MB
+- **WHEN** the image model returns an image over 1 MB and no SVG
+- **THEN** the response is 502 and nothing is stored
 
 #### Scenario: Slow image model
-- **WHEN** the image model has not answered after 60 seconds and `UTILITY_MODEL` is set
-- **THEN** the image call is abandoned and the SVG route still gets its own time and can succeed
+- **WHEN** the image model has not answered after 60 seconds
+- **THEN** the call is abandoned, no other model is called, the response is 503 and nothing is stored
 
 #### Scenario: Unsafe file reference
 - **WHEN** the image model returns a file reference with a `..` segment or in any form other than `files/<bucket>/<path>`
 - **THEN** it is treated as unusable and nothing is downloaded
 
-#### Scenario: No route works
-- **WHEN** the image model is unset and the utility model returns text with no `<svg>` document
+#### Scenario: Nothing usable
+- **WHEN** the reply holds text with no `<svg>` document and no image
 - **THEN** the response is 502 and no file is written
 
 ### Requirement: SVG is sanitized on the server before it is stored
@@ -172,7 +176,7 @@ Verification after sanitizing: the serialized document SHALL start with the `<sv
 
 #### Scenario: Nothing left to draw
 - **WHEN** the SVG contained only a `<text>` element
-- **THEN** it is unusable and the fallback rules apply
+- **THEN** it is unusable, the response is 502 and nothing is stored
 
 #### Scenario: Not an SVG
 - **WHEN** the reply holds HTML with a `<script>` and no `<svg>` root
@@ -232,7 +236,7 @@ The app-level adapter (a `server-api` wrapper over the generated client and edit
 - **Description.** The Description keeps its shared `TextRefinementField` row. While the field is empty its action SHALL read "Generate with AI" (key `textRefinement.generateAction`) and call `generateDescription`; while it has text the action SHALL read "Refine with AI" and keep the existing refinement for that entity. A generated value replaces the field through the editor's existing value-change path, shows the existing Restore original and Regenerate row (Restore original returns the empty field, Regenerate generates again) and SHALL NOT save anything by itself. In generate mode (empty Description) the action SHALL be disabled while the Name is blank; in refine mode it is not, so a filled Description can still be refined with a blank Name as today. Pending, error, abort and read-only behavior are those of `ai-text-refinement`.
 - **Icon.** Beside the avatar control a "Generate icon" action (key `editor.generateIconButtonLabel`) SHALL call `generateIcon`. On success the returned `iconUrl` replaces the form's icon exactly as a file picked through the file manager does, so the entity changes only when the author saves and the unsaved-changes guard sees a change. While pending the action shows a spinner and reads "Generating icon" (key `editor.generateIconPending`), is disabled, and the avatar picker stays usable; on failure the current icon stays and an inline error (key `editor.generateIconError`) is announced with a way to retry. The action SHALL be disabled while the Name is blank.
 - **Independence.** Description and icon generation have separate requests, pending and error states, and either can run while the other is pending or failed.
-- **Availability.** Both the Description action and the icon action render only while the client config is ready and `config.aiTextRefinementAvailable` is true, the way the existing refinement callback is gated. Both are disabled while the editor saves, loads or is otherwise unavailable, and at most one generation of each kind runs at a time (a new one supersedes the old).
+- **Availability.** The Description action renders only while the client config is ready and `config.aiTextRefinementAvailable` is true, the way the existing refinement callback is gated, and the icon action only while the client config is ready and `config.iconGenerationAvailable` is true. Both are disabled while the editor saves, loads or is otherwise unavailable, and at most one generation of each kind runs at a time (a new one supersedes the old).
 - **Accessibility and direction.** The actions are keyboard-reachable buttons with visible text; pending, success and failure are announced through the kit live region mounted before its text (success keys `textRefinement.generateSuccess` and `editor.generateIconSuccess`). The sparkle icon is not directional; spacing uses logical utilities. At phone width the icon action stays beside the avatar, wrapping under the preview when needed, with no horizontal scrolling.
 
 #### Scenario: Generate an empty Description in the application editor
@@ -288,6 +292,10 @@ The app-level adapter (a `server-api` wrapper over the generated client and edit
 - **WHEN** a call answers 502 or times out
 - **THEN** the Description or icon is unchanged, the error is announced inline, and the author can retry
 
-#### Scenario: Feature unavailable
+#### Scenario: Description unavailable
 - **WHEN** the client config reports `aiTextRefinementAvailable` false
-- **THEN** no editor shows a Description Generate action and no editor shows "Generate icon"
+- **THEN** no editor shows a Description Generate action, and "Generate icon" is unaffected
+
+#### Scenario: Icon unavailable
+- **WHEN** the client config reports `iconGenerationAvailable` false
+- **THEN** no editor shows "Generate icon", and the Description actions are unaffected
