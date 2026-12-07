@@ -46,7 +46,7 @@ const DATA_RULE = `The user message holds the metadata of the entity as a JSON o
  */
 export const buildIconImagePrompt = (
   entityType: MetadataGenerationIconEntityType,
-): string => `Create a professional square icon for ${ENTITY_WORDING[entityType]}, for a workplace chat product.
+): string => `Create a professional avatar illustration for ${ENTITY_WORDING[entityType]}, for a workplace chat product.
 ${DATA_RULE}
 ${IMAGE_REQUIREMENTS}
 ${WORKPLACE_RULES}
@@ -59,14 +59,14 @@ Output only the final image, with no explanation or alternatives. Before returni
  */
 export const buildIconSvgPrompt = (
   entityType: MetadataGenerationIconEntityType,
-): string => `Write a professional square icon as one standalone SVG document for ${ENTITY_WORDING[entityType]}, for a workplace chat product.
+): string => `Write a professional avatar illustration as one standalone SVG document for ${ENTITY_WORDING[entityType]}, for a workplace chat product.
 ${DATA_RULE}
 ${SVG_REQUIREMENTS}
 ${WORKPLACE_RULES}
 SVG rules:
 - Use the namespace xmlns="http://www.w3.org/2000/svg" and a viewBox of "0 0 512 512".
 - The first visible element must be a full-canvas <rect width="512" height="512" fill="..."/> with a solid, opaque fill.
-- Build the icon only from basic shapes and paths. Do not use opacity, gradients, filters, masks, clip paths, embedded images, external references, scripts or text elements.
+- Build the illustration only from basic shapes and paths. Do not use opacity, gradients, filters, masks, clip paths, embedded images, external references, scripts or text elements.
 Before replying, check that the canvas is square and fully opaque, the background reaches all four corners, the style is flat and the content is workplace-appropriate.
 Reply with only the SVG document, with no commentary and no code fence.`;
 

@@ -15,6 +15,11 @@ describe('icon generation prompts', () => {
   describe.each(builders)('the %s', (_label, build) => {
     const prompt = build(MetadataGenerationIconEntityType.Application);
 
+    it('asks for an avatar illustration, never for an icon that models draw as a card on white', () => {
+      expect(prompt).toContain('avatar illustration');
+      expect(prompt).not.toMatch(/square icon|an icon|the icon/i);
+    });
+
     it('asks for a flat 2D centered symbol with solid fills', () => {
       expect(prompt).toContain('centered symbol');
       expect(prompt).toContain('flat 2D');
