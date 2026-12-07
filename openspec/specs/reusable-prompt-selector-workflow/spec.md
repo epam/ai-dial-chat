@@ -48,9 +48,23 @@ The parent SHALL pass its resolved `OverlayFeature.Prompts` policy from its exis
 - **WHEN** a parent adapter supplies false and a second host supplies true
 - **THEN** the parent exposes no prompt surface while the second host uses the same public workflow with its own catalog
 
+### Requirement: The favorites list shows a skeleton while its data loads
+
+`usePromptSelectorOverlay` SHALL accept `isLoading` and forward it to `FavoritePromptsPanel`; the app adapter (`apps/chat/src/components/PromptSelector/usePromptSelectorOverlay.tsx`) SHALL pass `true` while either the prompt listing (`usePrompts`) or the favorites (`useFavoriteApplications`) is loading. While loading, the panel SHALL render one `SkeletonListRows` block in the list's slot, timed by `useSkeletonTiming` with the `crossfade` option, and SHALL NOT render the empty-state hint, because a list that has not loaded is unknown, not empty. The header and the Browse action SHALL stay real and usable. The skeleton and the rows (or the hint) SHALL share one padding-free `relative` slot, so the leaving skeleton fades out over the content fading in. The shimmer's status region SHALL announce `labels.loadingLabel` (default `'Loading prompts'`; the app passes the `promptSelector.loading` translation key) only once the skeleton is drawn.
+
+#### Scenario: Favorites still loading
+
+- **WHEN** the Prompts entry of the Add menu opens before the prompts or favorites have loaded
+- **THEN** the list area shows the skeleton instead of "Star a prompt to pin it here", and the loading label is announced only after the kit's show delay
+
+#### Scenario: Loading finishes with no favorites
+
+- **WHEN** loading finishes and the user has no favorite prompts
+- **THEN** the empty-state hint appears only after the skeleton's minimum display time
+
 ### Requirement: Prompt UI preserves localization and accessibility
 
-Labels SHALL be supplied by the host using existing translation keys; no new user-facing strings or feature flags SHALL be required. Existing keyboard/focus handling, accessible names, parameter validation and RTL/mobile behavior SHALL be preserved. Callbacks and derived lists SHALL be memoized. No new API endpoint, cache or telemetry transport SHALL be introduced.
+Labels SHALL be supplied by the host using existing translation keys, plus the favorites loading announcement (`promptSelector.loading`); no other new user-facing strings or feature flags SHALL be required. Existing keyboard/focus handling, accessible names, parameter validation and RTL/mobile behavior SHALL be preserved. Callbacks and derived lists SHALL be memoized. No new API endpoint, cache or telemetry transport SHALL be introduced.
 
 #### Scenario: Localized keyboard flow
 

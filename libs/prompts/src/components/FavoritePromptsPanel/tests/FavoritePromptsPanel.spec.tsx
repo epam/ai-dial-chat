@@ -1,4 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -161,6 +172,114 @@ describe('FavoritePromptsPanel', () => {
           PROMPTS_CLASS.favoritesPanel,
         ),
       ).toBeTruthy();
+    });
+  });
+
+  describe('FavoritePromptsPanel — loading', () => {
+    /* The kit shimmer marks the skeleton `aria-busy`; it has no role or text of its own. */
+    const getBusyRegion = () =>
+      // eslint-disable-next-line testing-library/no-node-access
+      document.querySelector('[aria-busy="true"]');
+
+    const renderLoading = (
+      isLoading: boolean,
+      favorites: FavoritePromptItem[],
+    ) => (
+      <FavoritePromptsPanel
+        favorites={favorites}
+        isLoading={isLoading}
+        onSelect={vi.fn()}
+        onToggleFavorite={vi.fn()}
+        onBrowse={vi.fn()}
+      />
+    );
+
+    it('keeps the header and Browse real, and holds the empty hint back while loading', () => {
+      vi.useFakeTimers();
+      render(renderLoading(true, []));
+
+      expect(screen.getByText('My Collection')).toBeTruthy();
+      expect(screen.getByRole('menuitem', { name: 'Browse' })).toBeTruthy();
+      expect(getBusyRegion()).toBeTruthy();
+      expect(screen.queryByText('Star a prompt to pin it here')).toBeNull();
+    });
+
+    it('announces loading only once the skeleton is drawn, from a region mounted before', () => {
+      vi.useFakeTimers();
+      render(renderLoading(true, []));
+      const region = screen.getByRole('status');
+      expect(region.textContent).toBe('');
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      expect(screen.getByRole('status')).toBe(region);
+      expect(region.textContent).toBe('Loading prompts');
+    });
+
+    it('announces labels.loadingLabel', () => {
+      vi.useFakeTimers();
+      render(
+        <FavoritePromptsPanel
+          favorites={[]}
+          isLoading
+          onSelect={vi.fn()}
+          onToggleFavorite={vi.fn()}
+          onBrowse={vi.fn()}
+          labels={{ loadingLabel: 'Chargement des prompts' }}
+        />,
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      expect(screen.getByRole('status').textContent).toBe(
+        'Chargement des prompts',
+      );
+    });
+
+    it('crossfades: rows arrive under the leaving skeleton after its minimum time, which then goes', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(renderLoading(true, []));
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      rerender(renderLoading(false, [makeItem()]));
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1);
+      });
+      expect(screen.queryByRole('menuitem', { name: 'Summarizer' })).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByRole('menuitem', { name: 'Summarizer' })).toBeTruthy();
+      expect(getBusyRegion()).toBeTruthy();
+      expect(screen.queryByText('Loading prompts')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+      });
+      expect(getBusyRegion()).toBeNull();
+      expect(screen.getByRole('menuitem', { name: 'Summarizer' })).toBeTruthy();
+    });
+
+    it('shows the empty hint once a load that found no favorites has finished', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(renderLoading(true, []));
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      rerender(renderLoading(false, []));
+      expect(screen.queryByText('Star a prompt to pin it here')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+      });
+      expect(screen.getByText('Star a prompt to pin it here')).toBeTruthy();
     });
   });
 });

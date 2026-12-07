@@ -393,6 +393,7 @@
     "myCollectionLabel": "My Collection",
     "browseLabel": "Catalog",
     "emptyHint": "Star a prompt to pin it here",
+    "loading": "Loading prompts",
     "modalTitle": "Use prompt",
     "parametersTitle": "Prompt parameters",
     "parametersLabel": "Parameters",

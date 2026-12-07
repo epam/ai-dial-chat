@@ -41,8 +41,17 @@ export const usePromptSelectorOverlay = ({
 }: UseAppPromptSelectorOverlayOptions): UsePromptSelectorOverlayResult => {
   const { t } = useTranslation();
   const isPromptsEnabled = useUiFeature(OverlayFeature.Prompts);
-  const { prompts, sharedWithMe, publicPrompts } = usePrompts();
-  const { favoriteIds, toggleFavorite } = useFavoriteApplications();
+  const {
+    prompts,
+    sharedWithMe,
+    publicPrompts,
+    isLoading: isPromptsLoading,
+  } = usePrompts();
+  const {
+    favoriteIds,
+    toggleFavorite,
+    isLoading: isFavoritesLoading,
+  } = useFavoriteApplications();
 
   const allPrompts = useMemo(
     () => [...prompts, ...sharedWithMe, ...publicPrompts],
@@ -77,6 +86,7 @@ export const usePromptSelectorOverlay = ({
       panelLabels: {
         myCollectionLabel: t(PromptSelectorI18nKeys.MyCollectionLabel),
         emptyHintLabel: t(PromptSelectorI18nKeys.EmptyHint),
+        loadingLabel: t(PromptSelectorI18nKeys.Loading),
         browseLabel: t(PromptSelectorI18nKeys.BrowseLabel),
         removeFromFavoritesLabel: t(FavoritesI18nKeys.RemoveFromFavorites),
       },
@@ -99,6 +109,8 @@ export const usePromptSelectorOverlay = ({
     isEnabled: isPromptsEnabled,
     prompts: allPrompts,
     favoriteIds,
+    /* Until both have loaded, the favorites list is unknown, not empty. */
+    isLoading: isPromptsLoading || isFavoritesLoading,
     onToggleFavorite: handleToggleFavorite,
     onInsertText,
     isRowTooltipHidden: true,

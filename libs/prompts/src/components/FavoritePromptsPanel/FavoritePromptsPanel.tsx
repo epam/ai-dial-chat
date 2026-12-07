@@ -10,7 +10,9 @@ import {
   GhostButton,
   InteractiveTooltip,
   MenuItem,
+  SkeletonListRows,
   ToggleIconButton,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconStarFilled } from '@tabler/icons-react';
 import { useEffect, useLayoutEffect, useRef, useState, type FC } from 'react';
@@ -24,12 +26,16 @@ const SECTION_HEADING_CLASS_NAME = 'px-3 pb-0.5 pt-2';
 /* Must match the .rowLeaving exit-animation duration in FavoritePromptsPanel.module.scss. */
 const ROW_LEAVE_ANIMATION_MS = 180;
 
+/* Placeholder rows while the favorites load; the kit asks for at least three in a content-sized popup. */
+const SKELETON_ROW_COUNT = 4;
+
 /**
  * Second-level "My Collection" panel: the user's favorite prompts, or an
  * empty-state hint, plus a "Browse" action.
  */
 export const FavoritePromptsPanel: FC<FavoritePromptsPanelProps> = ({
   favorites,
+  isLoading = false,
   onSelect,
   onToggleFavorite,
   onBrowse,
@@ -45,7 +51,16 @@ export const FavoritePromptsPanel: FC<FavoritePromptsPanelProps> = ({
     emptyHintLabel = 'Star a prompt to pin it here',
     browseLabel = 'Browse',
     removeFromFavoritesLabel = 'Remove from favorites',
+    loadingLabel = 'Loading prompts',
   } = labels;
+
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading, { crossfade: true });
 
   const cssVars = buildCssVars({
     '--fp-header-text': colors?.headerText,
@@ -83,7 +98,7 @@ export const FavoritePromptsPanel: FC<FavoritePromptsPanelProps> = ({
         ),
       );
     }
-  }, [favorites]);
+  }, [favorites, showPlaceholder, showContent]);
 
   /*
    * Plays the row's fade-out animation before actually committing the
@@ -204,21 +219,35 @@ export const FavoritePromptsPanel: FC<FavoritePromptsPanelProps> = ({
         )}
         style={{ maxHeight: listHeight }}
       >
-        <div ref={listContentRef}>
-          {favorites.length > 0 ? (
-            <ul role="none" className="flex flex-col gap-1 px-1 pb-1">
-              {favorites.map(renderRow)}
-            </ul>
-          ) : (
-            <p
-              className={mergeClasses(
-                emptyHintClassName,
-                'px-4 py-4 text-start',
-                styles.emptyHint,
+        {/* The list's slot: `relative` and without padding, so the
+            crossfading skeleton lies exactly over the rows that replace it.
+            While loading the list is unknown, not empty, so the hint waits. */}
+        <div ref={listContentRef} className="relative">
+          {showPlaceholder && (
+            <SkeletonListRows
+              rowCount={SKELETON_ROW_COUNT}
+              className={mergeClasses('p-3', placeholderClassName)}
+              label={showSkeleton ? loadingLabel : undefined}
+            />
+          )}
+          {showContent && (
+            <div className={contentClassName}>
+              {favorites.length > 0 ? (
+                <ul role="none" className="flex flex-col gap-1 px-1 pb-1">
+                  {favorites.map(renderRow)}
+                </ul>
+              ) : (
+                <p
+                  className={mergeClasses(
+                    emptyHintClassName,
+                    'px-4 py-4 text-start',
+                    styles.emptyHint,
+                  )}
+                >
+                  {emptyHintLabel}
+                </p>
               )}
-            >
-              {emptyHintLabel}
-            </p>
+            </div>
           )}
         </div>
       </div>

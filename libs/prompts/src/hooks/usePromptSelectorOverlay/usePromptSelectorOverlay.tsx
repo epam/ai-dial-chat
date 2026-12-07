@@ -21,6 +21,7 @@ export const usePromptSelectorOverlay = ({
   isEnabled,
   prompts,
   favoriteIds,
+  isLoading = false,
   onToggleFavorite,
   onInsertText,
   isRowTooltipHidden = false,
@@ -58,6 +59,7 @@ export const usePromptSelectorOverlay = ({
     (onClose: () => void): ReactNode => (
       <FavoritePromptsPanel
         favorites={favoritePromptItems}
+        isLoading={isLoading}
         onSelect={(item) => {
           handlePromptPicked(item, false);
           onClose();
@@ -73,6 +75,7 @@ export const usePromptSelectorOverlay = ({
     ),
     [
       favoritePromptItems,
+      isLoading,
       handlePromptPicked,
       onToggleFavorite,
       isRowTooltipHidden,
