@@ -5,6 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
+import { errors as oidcErrors } from 'openid-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../../config/environment.config';
 import type { BucketService } from '../../bucket/bucket.service';
@@ -25,6 +26,8 @@ const APP_BASE = 'http://localhost:4207';
 const ISSUER = 'https://idp.example.com';
 const TX_COOKIE = '__Host-chat.tx';
 const NOW_MS = Date.UTC(2026, 11, 4, 12, 0, 0);
+const ID_TOKEN =
+  'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1c2VyLTEiLCJub25jZSI6Im4ifQ.c2lnbmF0dXJl';
 
 const config = {
   get: (key: string) =>
@@ -186,6 +189,82 @@ describe('AuthCallbackService', () => {
     ]);
   });
 
+  it('logs a forged issuer on one line, with control characters neutralised', async () => {
+    await expect(
+      service.completeCallback(
+        await input({
+          query: {
+            code: 'code-1',
+            state: 'state-1',
+            iss: 'https://evil.example.com\r\n[Nest] 1 - LOG forged line',
+          },
+        }),
+      ),
+    ).rejects.toThrow(new BadRequestException('Issuer mismatch'));
+
+    expect(logged.map((line) => line.args)).toEqual([
+      [
+        `Issuer mismatch on callback: expected ${ISSUER}, got https://evil.example.com [Nest] 1 - LOG forged line`,
+      ],
+    ]);
+  });
+
+  describe('an IdP error callback', () => {
+    const idpError = async (query: AuthCallbackInput['query']) => {
+      const pending = service.completeCallback(await input({ query }));
+      await expect(pending).rejects.toBeInstanceOf(BadRequestException);
+      return pending.catch((err: BadRequestException) => err.message);
+    };
+
+    it('answers with the OAuth error code only and never reflects error_description', async () => {
+      const message = await idpError({
+        error: 'access_denied',
+        error_description: 'User cancelled <img src=x>',
+      });
+
+      expect(message).toBe('Authentication failed: access_denied');
+      expect(registry.getProvider).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['markup', '<b>denied</b>'],
+      ['CR/LF', 'access_denied\r\nforged'],
+      ['an over-long value', 'x'.repeat(65)],
+    ])(
+      'answers with a fixed message when error contains %s',
+      async (_label, error) => {
+        expect(await idpError({ error })).toBe('Authentication failed');
+      },
+    );
+
+    it('logs error and error_description on one line, neutralised and capped', async () => {
+      await idpError({
+        error: 'access_denied\r\n[Nest] forged',
+        error_description: `User\u0085cancelled‮ ${'d'.repeat(500)}`,
+      });
+
+      expect(logged).toEqual([
+        {
+          level: 'warn',
+          context: AuthCallbackService.name,
+          args: [
+            `IdP returned error for provider=google: access_denied [Nest] forged - User cancelled  ${'d'.repeat(184)}…`,
+          ],
+        },
+      ]);
+    });
+
+    it('logs a missing error_description as "no description"', async () => {
+      await idpError({ error: 'login_required' });
+
+      expect(logged.map((line) => line.args)).toEqual([
+        [
+          'IdP returned error for provider=google: login_required - no description',
+        ],
+      ]);
+    });
+  });
+
   it('exchanges the code with the request parameters and the transaction state, nonce and PKCE verifier', async () => {
     await service.completeCallback(await input());
 
@@ -235,8 +314,12 @@ describe('AuthCallbackService', () => {
     ]);
   });
 
-  it('logs a failed code exchange as an error under its own context and answers 502', async () => {
-    const failure = new Error('idp down');
+  it('logs a failed code exchange as a one-line summary under its own context, never the ID token, and answers 502', async () => {
+    /* openid-client copies the rejected ID token onto the error as `jwt`. */
+    const failure = new oidcErrors.RPError({
+      message: 'failed to validate JWT signature',
+      jwt: ID_TOKEN,
+    });
     client.callback.mockRejectedValueOnce(failure);
 
     await expect(service.completeCallback(await input())).rejects.toThrow(
@@ -247,7 +330,34 @@ describe('AuthCallbackService', () => {
       {
         level: 'error',
         context: AuthCallbackService.name,
-        args: ['Token exchange failed', failure],
+        args: [
+          'Token exchange failed: RPError: failed to validate JWT signature',
+        ],
+      },
+    ]);
+    expect(JSON.stringify(logged)).not.toContain(ID_TOKEN);
+    expect(logged[0].args).not.toContain(failure);
+  });
+
+  it('logs the OP error code of a rejected token request without the error object', async () => {
+    client.callback.mockRejectedValueOnce(
+      new oidcErrors.OPError({
+        error: 'invalid_grant',
+        error_description: 'Code\r\nnot valid',
+      }),
+    );
+
+    await expect(service.completeCallback(await input())).rejects.toThrow(
+      new BadGatewayException('Token exchange failed'),
+    );
+
+    expect(logged).toEqual([
+      {
+        level: 'error',
+        context: AuthCallbackService.name,
+        args: [
+          'Token exchange failed: OPError: invalid_grant (Code not valid) [error=invalid_grant]',
+        ],
       },
     ]);
   });
@@ -265,8 +375,7 @@ describe('AuthCallbackService', () => {
         level: 'warn',
         context: AuthCallbackService.name,
         args: [
-          'Bucket fetch failed during callback — will retry on first authenticated request',
-          failure,
+          'Bucket fetch failed during callback — will retry on first authenticated request: Error: core down',
         ],
       },
     ]);

@@ -146,6 +146,16 @@ describe('CsrfGuard', () => {
     expect(guard.canActivate(ctx)).toBe(true);
   });
 
+  it('rejects a malformed Referer without Origin as an untrusted origin with 403', () => {
+    const guard = buildGuard();
+    const ctx = buildContext({
+      referer: 'not a url',
+      csrfHeader: VALID_USER.csrf,
+    });
+    expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);
+    expect(() => guard.canActivate(ctx)).toThrow('Origin check failed');
+  });
+
   it('throws ForbiddenException when X-CSRF-Token header is missing', () => {
     const guard = buildGuard();
     const ctx = buildContext({ origin: APP_ORIGIN });

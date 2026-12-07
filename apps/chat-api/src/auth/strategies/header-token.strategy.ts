@@ -17,6 +17,7 @@ import {
   jwtVerify,
   type JWTVerifyGetKey,
 } from 'jose';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { AuthSource } from '../auth-source.enum';
 import { BucketService } from '../bucket/bucket.service';
@@ -245,8 +246,7 @@ export class HeaderTokenStrategy implements AuthStrategy {
       return bucket;
     } catch (err) {
       this.logger.error(
-        'Bucket resolution failed for header-authenticated request',
-        err,
+        `Bucket resolution failed for header-authenticated request: ${describeErrorForLog(err)}`,
       );
       throw new ServiceUnavailableException(
         'Unable to resolve user bucket — DIAL Core unavailable',

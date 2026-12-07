@@ -1,5 +1,6 @@
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
+  Logger,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -14,7 +15,7 @@ import {
   type JWTVerifyGetKey,
   type KeyLike,
 } from 'jose';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../../config/environment.config';
 import { BucketService } from '../../bucket/bucket.service';
 import { ProviderRegistryService } from '../../providers/provider-registry.service';
@@ -404,6 +405,35 @@ describe('HeaderTokenStrategy', () => {
       await expect(
         strategy.authenticate(makeReq({ authorization: `Bearer ${token}` })),
       ).rejects.toThrow(ServiceUnavailableException);
+    });
+
+    describe('when the bucket lookup fails', () => {
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it('logs a one-line summary, never the error object or the bearer token', async () => {
+        const errorSpy = vi
+          .spyOn(Logger.prototype, 'error')
+          .mockImplementation(() => undefined);
+        const token = await makeToken(privateKey, kid);
+        bucketService.getUserBucket.mockRejectedValue(
+          Object.assign(new Error(`DIAL Core refused Bearer ${token}`), {
+            token,
+          }),
+        );
+
+        await expect(
+          strategy.authenticate(makeReq({ authorization: `Bearer ${token}` })),
+        ).rejects.toThrow(ServiceUnavailableException);
+
+        expect(errorSpy.mock.calls).toEqual([
+          [
+            'Bucket resolution failed for header-authenticated request: Error: DIAL Core refused Bearer [redacted]',
+          ],
+        ]);
+        expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(token);
+      });
     });
   });
 });
