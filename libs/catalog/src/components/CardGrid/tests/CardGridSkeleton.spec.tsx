@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SKELETON_ROW_COUNT } from '../../../constants/virtual-grid';
 import { CardGridSkeleton } from '../CardGridSkeleton';
@@ -95,9 +95,21 @@ describe('CardGridSkeleton', () => {
     expect(grid.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
   });
 
-  it('applies the timing class so the placeholders hold space during the delay', () => {
+  it('draws every card in one loading region that takes the timing class', () => {
     const { container } = render(<CardGridSkeleton className="invisible" />);
+    /* The kit shimmer marks the loading region `aria-busy`; it has no role or text of its own. */
+    // eslint-disable-next-line testing-library/no-node-access
+    const regions = document.querySelectorAll('[aria-busy="true"]');
 
-    expect(getSkeletonGrid(container).className).toContain('invisible');
+    expect(regions).toHaveLength(1);
+    expect(regions[0].className).toContain('invisible');
+    expect(regions[0].contains(getSkeletonGrid(container))).toBe(true);
+  });
+
+  it('announces the label once for the whole grid', () => {
+    render(<CardGridSkeleton loadingLabel="Loading catalog" />);
+
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status').textContent).toBe('Loading catalog');
   });
 });

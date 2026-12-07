@@ -101,6 +101,7 @@ export enum CatalogI18nKeys {
   SkillsLoadError = 'catalog.skillsLoadError',
   PromptsLoadError = 'catalog.promptsLoadError',
   ScrollToTop = 'catalog.scrollToTop',
+  Loading = 'catalog.loading',
   CreatePrompt = 'catalog.create.prompt',
   CreateSkill = 'catalog.create.skill',
   CreateSkillWriteInstructions = 'catalog.create.skillWriteInstructions',

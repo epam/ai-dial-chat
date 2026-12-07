@@ -128,6 +128,8 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
     hideCreateButton,
     items,
     favorites,
+    isLoading,
+    isFavoritesLoading,
     onToggleFavorite,
     onUseInChat,
     onCardClick,
@@ -188,6 +190,8 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
     hideCreateButton?: boolean;
     items?: CatalogItem[];
     favorites?: CatalogItem[];
+    isLoading?: boolean;
+    isFavoritesLoading?: boolean;
     onToggleFavorite?: (id: string, isFavorite: boolean) => void;
     onUseInChat?: (item: CatalogItem) => void;
     onCardClick?: (item: CatalogItem) => void;
@@ -254,7 +258,11 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
       root?: string;
       path: string[];
     }) => void;
-    titles?: { browseTitle?: string; folders?: Record<string, string> };
+    titles?: {
+      browseTitle?: string;
+      loadingLabel?: string;
+      folders?: Record<string, string>;
+    };
     activeTab?: string;
     onActiveTabChange?: (tabId: string) => void;
   }) => {
@@ -302,6 +310,15 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
           {(items ?? [])
             .map((item) => `${item.id}:${(item.catalogTabs ?? []).join('+')}`)
             .join(',')}
+        </output>
+        <output aria-label="Results loading">
+          {String(Boolean(isLoading))}
+        </output>
+        <output aria-label="Favorites loading">
+          {String(Boolean(isFavoritesLoading))}
+        </output>
+        <output aria-label="Loading announcement">
+          {titles?.loadingLabel ?? ''}
         </output>
         <output aria-label="Is full width">
           {String(Boolean(isFullWidth))}
@@ -1628,6 +1645,75 @@ describe('CatalogView', () => {
       );
       expect(showNotification).toHaveBeenCalledOnce();
       expect(screen.getByLabelText('Catalog item ids')).toBeTruthy();
+    });
+
+    it('keeps the results loading until the prompt listing settles', () => {
+      enablePrompts();
+      mockPrompts({ prompts: [], publicPrompts: [], isLoading: true });
+
+      /* The contexts are mocked hooks and the view is memoised, so each state is a fresh render. */
+      const { unmount } = render(<CatalogView />);
+      expect(screen.getByLabelText('Results loading').textContent).toBe('true');
+      unmount();
+
+      mockPrompts();
+      render(<CatalogView />);
+      expect(screen.getByLabelText('Results loading').textContent).toBe(
+        'false',
+      );
+    });
+
+    it('keeps the favourites loading while prompts load for a user with favourites', () => {
+      enablePrompts();
+      mockPrompts({ prompts: [], publicPrompts: [], isLoading: true });
+      vi.mocked(useFavoriteApplications).mockReturnValue({
+        favoriteIds: new Set([personalPrompt.id]),
+        isLoading: false,
+        toggleFavorite: vi.fn(),
+      });
+
+      render(<CatalogView />);
+
+      expect(screen.getByLabelText('Favorites loading').textContent).toBe(
+        'true',
+      );
+    });
+
+    it('does not wait for prompts while the feature is off', () => {
+      setFeatures([], [OverlayFeature.Prompts]);
+      mockPrompts({ isLoading: true });
+
+      render(<CatalogView />);
+
+      expect(screen.getByLabelText('Results loading').textContent).toBe(
+        'false',
+      );
+    });
+
+    it('waits for prompts only in a picker that lists them', () => {
+      enablePrompts();
+      mockPrompts({ isLoading: true });
+
+      const { rerender } = render(<CatalogView isSelectorMode />);
+      expect(screen.getByLabelText('Results loading').textContent).toBe(
+        'false',
+      );
+
+      rerender(
+        <CatalogView
+          isSelectorMode
+          visibleTypes={new Set([CatalogEntityType.Prompt])}
+        />,
+      );
+      expect(screen.getByLabelText('Results loading').textContent).toBe('true');
+    });
+
+    it('names the catalog in its loading announcement', () => {
+      render(<CatalogView />);
+
+      expect(screen.getByLabelText('Loading announcement').textContent).toBe(
+        CatalogI18nKeys.Loading,
+      );
     });
 
     it('offers both a favourite and an unshare control for a prompt', () => {

@@ -264,6 +264,7 @@ const CatalogView: FC<Props> = ({
     prompts,
     sharedWithMe: sharedPrompts,
     publicPrompts,
+    isLoading: isPromptsLoading,
     error: promptsError,
     refetchPrompts,
   } = usePrompts();
@@ -288,8 +289,15 @@ const CatalogView: FC<Props> = ({
     handleFilesRejected: handleSkillArchiveFilesRejected,
   } = useSkillArchiveImport();
 
-  const isLoading =
-    isDeploymentsLoading || isFavoritesLoading || isSkillsLoading;
+  /* Prompts are listed only when the feature is on and, in a picker, only when it shows them. */
+  const isPromptsListLoading =
+    isPromptsLoading &&
+    isPromptsEnabled &&
+    (!isSelectorMode || visibleTypes.has(CatalogEntityType.Prompt));
+  /* Every listing the items are built from; until all have settled, an empty tab is unknown, not empty. */
+  const isItemsLoading =
+    isDeploymentsLoading || isSkillsLoading || isPromptsListLoading;
+  const isLoading = isItemsLoading || isFavoritesLoading;
 
   /* Labelled like the items' own folder paths, so an item's first segment
      matches its root. Personal is dropped while owned items are hidden. */
@@ -756,9 +764,9 @@ const CatalogView: FC<Props> = ({
       </LiveRegion>
       <Catalog
         items={visibleCatalogItems}
-        isLoading={isDeploymentsLoading || isSkillsLoading}
+        isLoading={isItemsLoading}
         isFavoritesLoading={
-          isFavoritesLoading || (isDeploymentsLoading && favoriteIds.size > 0)
+          isFavoritesLoading || (isItemsLoading && favoriteIds.size > 0)
         }
         favorites={favorites}
         createOptions={createOptions}
@@ -944,7 +952,7 @@ const CatalogView: FC<Props> = ({
           },
           ariaLabel: t(NavigationI18nKeys.Catalog),
           scrollToTopLabel: t(CatalogI18nKeys.ScrollToTop),
-          loadingLabel: t(BasicI18nKeys.Loading),
+          loadingLabel: t(CatalogI18nKeys.Loading),
           tabLabels: {
             [CatalogEntityType.Model]: t(CatalogI18nKeys.TabModels),
             [CatalogEntityType.Agent]: t(CatalogI18nKeys.TabApplications),

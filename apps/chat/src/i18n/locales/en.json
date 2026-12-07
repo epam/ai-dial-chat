@@ -335,6 +335,7 @@
     "skillsLoadError": "Failed to load skills",
     "promptsLoadError": "Failed to load prompts",
     "scrollToTop": "Scroll to top",
+    "loading": "Loading catalog",
     "tab": {
       "models": "Models",
       "applications": "Agents",

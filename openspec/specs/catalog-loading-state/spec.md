@@ -8,7 +8,14 @@ Defines how `@epam/ai-dial-catalog`'s `Catalog` shows loading: the page chrome s
 
 ### Requirement: Loading never replaces the whole catalog page
 
-While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/components/Catalog/Catalog.tsx`) SHALL keep rendering its page heading, Create button, toolbar and tabs, and SHALL NOT return a page-wide spinner in their place. A `CardGridSkeleton` (`libs/catalog/src/components/CardGrid/CardGridSkeleton.tsx`) SHALL occupy only the content area below the toolbar and tabs, in place of the card grid, the list view, the personal empty state and any `renderEmptyState` result. Results and Favorites SHALL use `useSkeletonTiming` with the kit defaults independently: mount placeholders invisibly during the delay, retain visible skeletons for the minimum display duration, and defer loaded, empty and error states until `showContent` is true. One always-mounted `LiveRegion` SHALL announce `titles.loadingLabel` (default `'Loading…'`) only while at least one skeleton is visible, with no duplicate announcement when both load.
+While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/components/Catalog/Catalog.tsx`) SHALL keep rendering its page heading, Create button, toolbar and tabs, and SHALL NOT return a page-wide spinner in their place. A `CardGridSkeleton` (`libs/catalog/src/components/CardGrid/CardGridSkeleton.tsx`) SHALL occupy only the content area below the toolbar and tabs, in place of the card grid, the list view, the personal empty state and any `renderEmptyState` result. Results and Favorites SHALL use `useSkeletonTiming` with the kit delay and minimum duration independently: mount placeholders invisibly during the delay, retain visible skeletons for the minimum display duration, and defer loaded, empty and error states until `showContent` is true. One always-mounted `LiveRegion` SHALL announce `titles.loadingLabel` (default `'Loading catalog'`) only while at least one skeleton is visible, with no duplicate announcement when both load.
+
+The results SHALL crossfade from the skeleton (`useSkeletonTiming` with `crossfade`): the skeleton and the results are sibling conditionals inside one results slot that is `relative`, carries the width cap and has no padding of its own; the skeleton and the results wrapper each carry the results padding, and the reveal class sits on the results wrapper, never on the slot. While the leaving skeleton fades out over the results, the results, their counts and the real tab row are already shown.
+
+#### Scenario: The results skeleton crossfades into the results
+
+- **WHEN** the results arrive after their skeleton was visible and its minimum display duration ends
+- **THEN** the results and their count are rendered while the skeleton fades out over them for `SKELETON_REVEAL_DURATION_MS`, and the skeleton is then removed
 
 #### Scenario: The chrome stays while data loads
 
@@ -32,7 +39,7 @@ While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/component
 
 ### Requirement: The first load does not announce an empty catalog
 
-While the results placeholder is mounted, `Catalog` SHALL pass no `totalCount` to the toolbar and no per-tab counts, even when part of the first response (for example prompts before deployments) has already arrived, so the chrome never reads `0` or a partial count before the data settles. Because the tabs are derived from the items, `Catalog` SHALL hold the tab-row height with an invisible, inert, `aria-hidden` single-tab `Tabs` row whenever fewer than two tabs are derived during that load, so the skeleton does not shift down when the real tab row appears.
+Until the results are shown (`showContent`), `Catalog` SHALL pass no `totalCount` to the toolbar and no per-tab counts, even when part of the first response (for example prompts before deployments) has already arrived, so the chrome never reads `0` or a partial count before the data settles. Because the tabs are derived from the items, `Catalog` SHALL hold the tab-row height with an invisible, inert, `aria-hidden` single-tab `Tabs` row whenever fewer than two tabs are derived during that load, so the skeleton does not shift down when the real tab row appears.
 
 #### Scenario: Counts and the tab row on the first load
 
@@ -47,12 +54,19 @@ While the results placeholder is mounted, `Catalog` SHALL pass no `totalCount` t
 
 ### Requirement: Favorites load behind their own skeleton
 
-`CatalogProps.isFavoritesLoading` (default `false`) SHALL make `Catalog` render `FavoritesSkeleton` (`libs/catalog/src/components/Favorites/FavoritesSkeleton.tsx`) in the Favorites slot instead of `Favorites`, independently of `isLoading`. Both skeletons SHALL be built from kit primitives only — `CardShell` for the card (its radius and shadow), one `SkeletonShimmer` inside each card, so the wave covers only the placeholders and never the gaps or padding between cards, and `Skeleton` bars and circles with `SkeletonTone` and the `SKELETON_*` sizing constants — with no hand-set colour, radius or shadow. The skeletons SHALL omit their own labels because the catalog's always-mounted live region owns the announcement. The favorites skeleton SHALL show the favorites heading (`titles.favoritesTitle`) above one row of card-shaped `Skeleton` placeholders — `useFavColumns` columns on desktop, three cards in a swipe row below the desktop breakpoint — with the whole section, heading included, hidden during the timing delay, so a fast favorites response never flashes the heading. `SkeletonShimmer` marks the placeholder content busy and hidden. A read-only catalog SHALL NOT show it, matching the strip it stands in for. When `isFavoritesLoading` turns `false`, the skeleton SHALL complete its minimum display duration before giving way to `Favorites` if there are favorites or disappearing if there are none.
+`CatalogProps.isFavoritesLoading` (default `false`) SHALL make `Catalog` render `FavoritesSkeleton` (`libs/catalog/src/components/Favorites/FavoritesSkeleton.tsx`) in the Favorites slot instead of `Favorites`, independently of `isLoading`. Both skeletons SHALL be built from kit primitives only — `CardShell` for the card (its radius and shadow), one `SkeletonShimmer` per loading region (around every placeholder card of the results grid, and around the favorites row, not its heading), so each region has a single wave that also crosses the gaps between cards, and `Skeleton` bars and circles with `SkeletonTone` and the `SKELETON_*` sizing constants — with no hand-set colour, radius or shadow. The skeletons SHALL omit their own labels because the catalog's always-mounted live region owns the announcement. The favorites skeleton SHALL show the favorites heading (`titles.favoritesTitle`) above one row of card-shaped `Skeleton` placeholders — `useFavColumns` columns on desktop, three cards in a swipe row below the desktop breakpoint — with the whole section, heading included, hidden during the timing delay, so a fast favorites response never flashes the heading. `SkeletonShimmer` marks the placeholder content busy and hidden. A read-only catalog SHALL NOT show it, matching the strip it stands in for. When `isFavoritesLoading` turns `false`, the skeleton SHALL complete its minimum display duration before giving way to `Favorites` if there are favorites or disappearing if there are none.
+
+With favorites to show, the skeleton SHALL crossfade into the strip: both sit in one `relative`, unpadded slot inside the padded Favorites row, the strip is wrapped in an element carrying the reveal class, and the leaving skeleton is `aria-hidden` and inert so its heading is not read twice. With no favorites the skeleton is removed at once, because there is no strip for it to fade over.
+
+#### Scenario: The favorites skeleton crossfades into the strip
+
+- **WHEN** favorites arrive after their skeleton was visible and its minimum display duration ends
+- **THEN** the strip is rendered while the skeleton, hidden from assistive technology, fades out over it for `SKELETON_REVEAL_DURATION_MS`
 
 #### Scenario: Skeleton while favorites load
 
 - **WHEN** `Catalog` renders with `isFavoritesLoading` and no favorites
-- **THEN** the heading `Your favorites` is held invisibly with the placeholders during the delay, and the skeleton and `Loading…` appear together once it becomes visible
+- **THEN** the heading `Your favorites` is held invisibly with the placeholders during the delay, and the skeleton and `Loading catalog` appear together once it becomes visible
 
 #### Scenario: Skeleton gives way to the strip
 
@@ -71,7 +85,7 @@ While the results placeholder is mounted, `Catalog` SHALL pass no `totalCount` t
 - **WHEN** `isFavoritesLoading` becomes `false` with favorites before the skeleton delay expires
 - **THEN** the Favorites slot stays mounted in every render until the strip replaces the invisible placeholder
 
-`FavoritesProps.isEnterAnimationEnabled` SHALL default to `true` for standalone consumers and be sampled on mount. `Catalog` SHALL set it to `false` only for the mount that takes over from the favorites placeholder; a strip that mounts later, when the user stars a first favorite, SHALL keep its entrance, matching its exit collapse. This disables only the section's height and entrance animation; card-reordering and exit behavior remain unchanged.
+`FavoritesProps.isEnterAnimationEnabled` SHALL default to `true` for standalone consumers and be sampled on mount. `Catalog` SHALL set it to `false` only for the mount that takes over from the favorites placeholder, including a mount during the crossfade while the placeholder is still fading out; a strip that mounts later, when the user stars a first favorite, SHALL keep its entrance, matching its exit collapse. This disables only the section's height and entrance animation; card-reordering and exit behavior remain unchanged.
 
 #### Scenario: A first favorite starred after loading animates in
 
@@ -100,12 +114,22 @@ While the results placeholder is mounted, `Catalog` SHALL pass no `totalCount` t
 
 ### Requirement: The host splits loading between results and favorites
 
-`CatalogView` (`apps/chat/src/components/CatalogView/CatalogView.tsx`) SHALL pass `isLoading` as true while deployments or skills load, and `isFavoritesLoading` as true while the favorites load, or while deployments load and the user has at least one favorite id, so a user with no favorites does not see a skeleton flash.
+`CatalogView` (`apps/chat/src/components/CatalogView/CatalogView.tsx`) SHALL pass `isLoading` as true while deployments, skills or prompts load, and `isFavoritesLoading` as true while the favorites load, or while any of those listings loads and the user has at least one favorite id, so a user with no favorites does not see a skeleton flash. Prompts count only when the prompts feature is on and, in selector mode, only when `visibleTypes` includes prompts, so the model picker does not wait for a listing it never shows; without them the Prompts tab and the prompt picker showed their empty state while prompts loaded. The announcement is `titles.loadingLabel` from the `catalog.loading` translation key ("Loading catalog").
 
 #### Scenario: Favorites skeleton waits for items
 
 - **WHEN** the favorite ids have loaded, the user has favorites, and deployments are still loading
 - **THEN** `Catalog` receives `isLoading` and `isFavoritesLoading` both `true`
+
+#### Scenario: The Prompts tab waits for the prompt listing
+
+- **WHEN** the prompts feature is on and the prompt listing is still loading
+- **THEN** `Catalog` receives `isLoading` as `true` and shows its skeleton instead of an empty Prompts tab
+
+#### Scenario: The model picker does not wait for prompts
+
+- **WHEN** `CatalogView` renders in selector mode for models and agents while prompts load
+- **THEN** prompt loading does not set `isLoading`
 
 ### Requirement: Content reveal preserves the preview slot
 

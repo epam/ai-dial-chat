@@ -105,7 +105,7 @@ export interface CatalogTitles {
   ariaLabel?: string;
   /** Accessible name and tooltip of the button that returns a scrolled catalog to its top. Default: 'Scroll to top'. */
   scrollToTopLabel?: string;
-  /** Accessible name of the spinner shown while `isLoading` is set. Default: 'Loading…'. */
+  /** Text announced while the results or Favorites skeleton is shown. Default: 'Loading catalog'. */
   loadingLabel?: string;
   /**
    * Display labels for entity-type filter tabs. Only types present in `items`
