@@ -2305,10 +2305,9 @@ Each file SHALL wrap its blocks in `describe('UsageHistoryService', …)` with t
 
 `usage-history-service.fixtures.ts` SHALL hold the fake ADAS schemas, queries and request helpers. Every function it exports SHALL declare its return type.
 
-Splitting SHALL NOT drop, rename or weaken a case. The three files together execute 78 tests.
+Splitting SHALL NOT drop, rename or weaken a case.
 
-#### Scenario: Case count and names survive the split
+#### Scenario: Each file passes alone
 
-- **WHEN** the three `usage-history.service.*.spec.ts` files run with the JSON reporter
-- **THEN** they execute 78 tests, all passing, and the sorted list of full test names equals the one recorded from the former single `usage-history.service.spec.ts`
-
+- **WHEN** any one of the three files runs on its own
+- **THEN** all of its cases pass

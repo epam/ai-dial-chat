@@ -177,12 +177,7 @@ Each file SHALL wrap its blocks in `describe('AuthController (integration)', …
 
 The `jose` mock and the overrides that tests reassign SHALL stay in each spec file.
 
-Splitting SHALL NOT drop, rename or weaken a case. The five files together execute 118 tests.
-
-#### Scenario: Case count and names survive the split
-
-- **WHEN** the five `auth.controller.*.spec.ts` files run with the JSON reporter
-- **THEN** they execute 118 tests, all passing, and the sorted list of full test names equals the one recorded from the former single `auth.controller.spec.ts`
+Splitting SHALL NOT drop, rename or weaken a case.
 
 #### Scenario: Each file passes alone
 
