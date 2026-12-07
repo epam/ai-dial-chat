@@ -13,6 +13,7 @@ export * from './DeploymentsApi';
 export * from './ExternalServicesApi';
 export * from './FilesApi';
 export * from './HealthApi';
+export * from './MetadataGenerationApi';
 export * from './ModelsApi';
 export * from './OfflineCredentialsApi';
 export * from './OrgUnitsApi';

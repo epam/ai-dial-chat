@@ -6375,6 +6375,32 @@ export interface ForkApplicationVersionDto {
 /**
  *
  * @export
+ * @interface GenerateDescriptionRequestDto
+ */
+export interface GenerateDescriptionRequestDto {
+  /**
+   * Kind of entity the Description is for
+   * @type {MetadataGenerationEntityType}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  entityType: MetadataGenerationEntityType;
+  /**
+   * Nonblank entity name as typed in the editor, at most 256 Unicode code points
+   * @type {string}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  name: string;
+  /**
+   * Tags as typed in the editor: at most 20 items of at most 64 Unicode code points each
+   * @type {Array<string>}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  topics?: Array<string>;
+}
+
+/**
+ *
+ * @export
  * @interface GenerateTitleResponseDto
  */
 export interface GenerateTitleResponseDto {
@@ -6384,6 +6410,19 @@ export interface GenerateTitleResponseDto {
    * @memberof GenerateTitleResponseDto
    */
   name: string;
+}
+/**
+ *
+ * @export
+ * @interface GeneratedDescriptionDto
+ */
+export interface GeneratedDescriptionDto {
+  /**
+   * Plain-text, single-line Description of at most 500 characters
+   * @type {string}
+   * @memberof GeneratedDescriptionDto
+   */
+  description: string;
 }
 /**
  *
@@ -7015,6 +7054,19 @@ export const MessageDtoRoleEnum = {
 } as const;
 export type MessageDtoRoleEnum =
   (typeof MessageDtoRoleEnum)[keyof typeof MessageDtoRoleEnum];
+
+/**
+ * Kind of entity the Description is for
+ * @export
+ */
+export const MetadataGenerationEntityType = {
+  Application: 'application',
+  Toolset: 'toolset',
+  Prompt: 'prompt',
+  Skill: 'skill',
+} as const;
+export type MetadataGenerationEntityType =
+  (typeof MetadataGenerationEntityType)[keyof typeof MetadataGenerationEntityType];
 
 /**
  *

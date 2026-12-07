@@ -15,6 +15,7 @@ src/apis/DeploymentsApi.ts
 src/apis/ExternalServicesApi.ts
 src/apis/FilesApi.ts
 src/apis/HealthApi.ts
+src/apis/MetadataGenerationApi.ts
 src/apis/ModelsApi.ts
 src/apis/OfflineCredentialsApi.ts
 src/apis/OrgUnitsApi.ts

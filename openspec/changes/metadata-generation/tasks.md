@@ -20,8 +20,8 @@ Slicing strategy: **vertical slices, delivered in three independent stages insid
 
 ## 3. Generated client and server-api wrapper (Description)
 
-- [ ] 3.1 Run `npm run openapi` and `npm run openapi:check`, then `npm exec nx build chat-api-client` and `npm exec nx lint chat-api-client`; commit the regenerated `libs/chat-api-client` output without hand edits. Verification: all exit 0 and `generateDescription` and the entity-type enum appear in `libs/chat-api-client/openapi.json`.
-- [ ] 3.2 Add the generated API singleton to `apps/chat/src/server-api/api-client.ts` and the wrapper `apps/chat/src/server-api/metadata-generation.api.ts` (description only for now): takes the entity type, name, tags and an `AbortSignal`, keeps the first 20 tags each cut to 64 characters, returns the string, passes the budget header the way the other wrappers do. Verification: `npm run test:file -- apps/chat/src/server-api/tests/metadata-generation.api.spec.ts` checks tag shaping, the signal and the returned text.
+- [x] 3.1 Run `npm run openapi` and `npm run openapi:check`, then `npm exec nx build chat-api-client` and `npm exec nx lint chat-api-client`; commit the regenerated `libs/chat-api-client` output without hand edits. Verification: all exit 0 and `generateDescription` and the entity-type enum appear in `libs/chat-api-client/openapi.json`.
+- [x] 3.2 Add the generated API singleton to `apps/chat/src/server-api/api-client.ts` and the wrapper `apps/chat/src/server-api/metadata-generation.api.ts` (description only for now): takes the entity type, name, tags and an `AbortSignal`, keeps the first 20 tags each cut to 64 characters, returns the string, passes the budget header the way the other wrappers do. Verification: `npm run test:file -- apps/chat/src/server-api/tests/metadata-generation.api.spec.ts` checks tag shaping, the signal and the returned text.
 
 ## 4. Shared library: empty-field generation (`chat-shared`)
 

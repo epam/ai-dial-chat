@@ -13032,6 +13032,68 @@
         "tags": ["text-refinement"]
       }
     },
+    "/api/v1/metadata-generation/description": {
+      "post": {
+        "description": "Writes a short Description from the entity name and tags sent in the body, using the utility model and the caller credentials. Reads and saves no entity and caches nothing.",
+        "operationId": "generateDescription",
+        "parameters": [
+          {
+            "name": "X-DIAL-BUDGET",
+            "in": "header",
+            "description": "The DIAL Core budget (package) the user picked, forwarded to DIAL Core so the call is paid from it. Two path elements, for example `PRJ/team-a`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^[A-Za-z0-9._:@[\\]()-]+\\/[A-Za-z0-9._:@[\\]()-]+$",
+              "example": "PRJ/team-a"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateDescriptionRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Generated single-line Description",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GeneratedDescriptionDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid body, unknown or unsupported entity type, blank name, over-limit field or invalid X-DIAL-BUDGET header"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "CSRF or model permission denied"
+          },
+          "429": {
+            "description": "DIAL Core quota or rate limit exceeded"
+          },
+          "502": {
+            "description": "Upstream failure or unusable output"
+          },
+          "503": {
+            "description": "Utility model unconfigured, network unavailable or 30-second deadline exceeded"
+          }
+        },
+        "summary": "Generate a Description from entity metadata",
+        "tags": ["metadata-generation"]
+      }
+    },
     "/api/v1/custom-api/{id}": {
       "get": {
         "description": "Dispatches an authenticated request to the exact Core path configured for this operation ID under CUSTOM_CORE_API_CONFIG, using the caller's own session access token and the operation's configured method; a different method returns 405. Core remains the authority for route role authorization and business rate limits; this endpoint adds no BFF business schema or field filtering, so the response is an opaque JSON value the calling application must validate for its own domain. Query parameters are accepted only by the names the operation allowlists (each at most once); they are not declared here because each deployment configures its own. A caller passing them builds the request URL itself on the generated client's Configuration.fetchApi — a documented generator gap.",
@@ -23675,6 +23737,55 @@
           }
         },
         "required": ["text"]
+      },
+      "MetadataGenerationEntityType": {
+        "type": "string",
+        "enum": ["application", "toolset", "prompt", "skill"],
+        "description": "Kind of entity the Description is for"
+      },
+      "GenerateDescriptionRequestDto": {
+        "type": "object",
+        "properties": {
+          "entityType": {
+            "description": "Kind of entity the Description is for",
+            "example": "application",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MetadataGenerationEntityType"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "description": "Nonblank entity name as typed in the editor, at most 256 Unicode code points",
+            "example": "Travel Policy Helper"
+          },
+          "topics": {
+            "maxItems": 20,
+            "description": "Tags as typed in the editor: at most 20 items of at most 64 Unicode code points each",
+            "example": ["travel", "hr"],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": ["entityType", "name"]
+      },
+      "GeneratedDescriptionDto": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Plain-text, single-line Description of at most 500 characters",
+            "example": "Helps employees find and understand the company travel policy."
+          }
+        },
+        "required": ["description"]
       },
       "CustomApiResponseDto": {
         "type": "object",
