@@ -4,8 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDeploymentsContextValue } from '../../../../context/tests/deployments-context-mock';
 import PackageTab from '../PackageTab';
 
-process.env.TZ = 'UTC';
-
 const mocks = vi.hoisted(() => ({
   budgets: [] as UserBudgetDto[],
   deployments: [] as { id: string; displayName: string }[],

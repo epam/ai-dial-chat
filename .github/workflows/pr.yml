@@ -139,6 +139,10 @@ jobs:
       # non-mutating lint and validate_agent_docs a non-mutating prettier check.
       format-checks-enabled: false
       style-checks-enabled: false
+      # code_checks runs `npm run test` (`nx run-many -t test --all`) on one
+      # runner, ~15 minutes. The repository-owned `unit_tests` and
+      # `unit_tests_nx` jobs below run the same tests split across runners.
+      code-checks-enabled: false
       # ORT analyzes the dependency tree only, so its result cannot change
       # unless a manifest did; `!= 'false'` keeps it on if `changes` failed.
       ort-enabled: ${{ needs.changes.outputs.deps != 'false' }}
@@ -146,9 +150,82 @@ jobs:
       trivy-severity-for-sarif: 'CRITICAL,HIGH,MEDIUM,LOW'
     secrets: inherit
 
+  # The unit tests, split in two by `tools/test-partition.mjs`:
+  # - `unit_tests`: every project whose `test` target needs no build, listed in
+  #   the root `vitest.config.mts`, as one Vitest run in four shards. Vitest
+  #   splits the spec files between shards; each shard pins one worker per vCPU
+  #   of the 4-vCPU runner (the default, CPUs - 1, leaves one idle).
+  # - `unit_tests_nx`: projects whose `test` target depends on a build or a
+  #   pack (attachment-canvas's package-boundary specs, the consumer fixtures),
+  #   run through Nx so those tasks run first.
+  # `Unit tests` sums both up as one check, for branch protection.
+  unit_tests:
+    name: Unit tests (shard ${{ matrix.shard }}/4)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm run test:ci -- --shard=${{ matrix.shard }}/4 --maxWorkers=4
+
+  unit_tests_nx:
+    name: Unit tests that need a build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        id: install
+        run: npm ci
+      # Fails when a project with a Vitest `test` target is in neither job.
+      - name: Guard the test partition
+        run: npm run test:partition:test
+      - name: Run tests through Nx
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:ci:nx
+
+  unit_tests_result:
+    name: Unit tests
+    needs: [changes, unit_tests, unit_tests_nx]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the unit test jobs
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          SHARDS: ${{ needs.unit_tests.result }}
+          NX: ${{ needs.unit_tests_nx.result }}
+        run: |
+          if [ "$CODE" = 'false' ]; then
+            echo "Docs-only PR: unit tests skipped."
+            exit 0
+          fi
+          echo "Sharded run: $SHARDS. Nx run: $NX."
+          [ "$SHARDS" = 'success' ] && [ "$NX" = 'success' ]
+
   # Repository-owned: run_tests delegates to epam/ai-dial-ci/.github/workflows/node_pr.yml,
-  # whose remaining code_checks job is `npm run test` (Vitest, which strips types
-  # without checking them) — it neither lints nor typechecks. Scope: every project
+  # whose code_checks job is turned off above; the unit tests run in the jobs
+  # above. Vitest strips types without checking them, so neither lints nor
+  # typechecks. Scope: every project
   # with a `lint`/`typecheck` target. Typecheck runs even when lint fails, so a
   # single PR run reports both.
   typecheck:
