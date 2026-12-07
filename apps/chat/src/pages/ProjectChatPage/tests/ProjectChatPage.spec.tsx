@@ -1,10 +1,17 @@
 import { ProjectSource, ResponseError } from '@epam/ai-dial-chat-api-client';
 import { useIsMobile } from '@epam/ai-dial-chat-shared';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { SKELETON_MIN_DURATION_MS } from '@epam/ai-dial-ui-kit';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advanceSkeletonTime,
+  getStatusRegions,
+  queryBusyRegion,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import {
   NotFoundI18nKeys,
   ProjectsI18nKeys,
@@ -109,7 +116,32 @@ const renderAt = (
   return { router };
 };
 
+/* A `getProject` the test settles by hand. */
+const deferProject = () => {
+  const handlers: {
+    resolve: (value: ReturnType<typeof project>) => void;
+    reject: (reason: unknown) => void;
+  } = { resolve: () => undefined, reject: () => undefined };
+  vi.mocked(getProject).mockReturnValue(
+    new Promise((resolve, reject) => {
+      handlers.resolve = resolve;
+      handlers.reject = reject;
+    }),
+  );
+  return handlers;
+};
+
+/* No status region of the page carries text: the conversation page owns the loading announcement. */
+const expectNothingAnnounced = () =>
+  expect(
+    getStatusRegions().filter((region) => region.textContent !== ''),
+  ).toEqual([]);
+
 describe('ProjectChatPage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     conversationPageMounts.count = 0;
@@ -219,21 +251,15 @@ describe('ProjectChatPage', () => {
   });
 
   it('leaves the loading state to the conversation page while the project loads, and keeps that page when it arrives', async () => {
-    let resolveProject: (value: ReturnType<typeof project>) => void = () =>
-      undefined;
-    vi.mocked(getProject).mockReturnValue(
-      new Promise((resolve) => {
-        resolveProject = resolve;
-      }),
-    );
+    const pending = deferProject();
 
     renderAt();
 
     expect(screen.getByText('waiting for the project')).toBeTruthy();
-    expect(screen.queryByRole('status')).toBeNull();
+    expectNothingAnnounced();
     expect(screen.queryByRole('link', { name: 'Q4 launch' })).toBeNull();
 
-    resolveProject(project(true));
+    pending.resolve(project(true));
 
     expect(
       await screen.findByText(
@@ -242,6 +268,73 @@ describe('ProjectChatPage', () => {
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Q4 launch' })).toBeTruthy();
     expect(conversationPageMounts.count).toBe(1);
+  });
+
+  it('announces the not-found state that replaces a drawn loading skeleton, through a region mounted before it', async () => {
+    vi.useFakeTimers();
+    const pending = deferProject();
+    renderAt();
+    advancePastSkeletonDelay();
+    expect(screen.getByText('waiting for the project')).toBeTruthy();
+    const regionsBefore = getStatusRegions();
+
+    await act(async () => {
+      pending.reject(new ResponseError(new Response(null, { status: 404 })));
+    });
+
+    const announcing = getStatusRegions().find(
+      (region) =>
+        within(region).queryByRole('heading', {
+          name: ProjectsI18nKeys.ViewNotFound,
+        }) != null,
+    );
+    expect(announcing).toBeTruthy();
+    expect(regionsBefore).toContain(announcing);
+    expect(screen.queryByText('waiting for the project')).toBeNull();
+  });
+
+  it('holds the breadcrumb bar on mobile while the project loads, so the conversation below does not move', async () => {
+    vi.useFakeTimers();
+    vi.mocked(useIsMobile).mockReturnValue(true);
+    const pending = deferProject();
+    renderAt(undefined, undefined, { inLayout: true });
+
+    const placeholder = queryBusyRegion();
+    expect(placeholder).toBeTruthy();
+    expect(
+      placeholder?.compareDocumentPosition(
+        screen.getByText('waiting for the project'),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      within(screen.getByRole('banner', { name: 'layout bar' })).queryByRole(
+        'link',
+      ),
+    ).toBeNull();
+
+    advancePastSkeletonDelay();
+    expect(queryBusyRegion()).toBe(placeholder);
+    expectNothingAnnounced();
+
+    await act(async () => {
+      pending.resolve(project(true));
+    });
+    advanceSkeletonTime(SKELETON_MIN_DURATION_MS - 1);
+    expect(queryBusyRegion()).toBe(placeholder);
+    expect(screen.queryByRole('link', { name: 'Q4 launch' })).toBeNull();
+
+    advanceSkeletonTime(1);
+    expect(queryBusyRegion()).toBeNull();
+    expect(screen.getByRole('link', { name: 'Q4 launch' })).toBeTruthy();
+  });
+
+  it('holds no breadcrumb placeholder when the breadcrumb takes the layout top bar', () => {
+    deferProject();
+
+    renderAt(undefined, undefined, { inLayout: true });
+
+    expect(screen.getByText('waiting for the project')).toBeTruthy();
+    expect(queryBusyRegion()).toBeNull();
   });
 
   it('renders the breadcrumb in the layout top bar on desktop', async () => {

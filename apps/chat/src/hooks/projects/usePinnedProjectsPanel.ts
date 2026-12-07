@@ -46,7 +46,7 @@ import {
   ButtonsI18nKeys,
   ProjectsI18nKeys,
 } from '../../constants/translation-keys';
-import { useFeatureFlag } from '../../context/AppConfigContext';
+import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useUserConfig } from '../../context/UserConfigContext';
 import type { PinnedProjectActionState } from '../../models/pinned-project-action';
@@ -105,6 +105,7 @@ export interface PinnedProjectActionOverlay {
  */
 export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
   const { t } = useTranslation();
+  const { status: appConfigStatus } = useAppConfig();
   const isEnabled = useFeatureFlag('projectsEnabled');
   const { pinnedProjectIds, setPinnedProject, replacePinnedProjectId, status } =
     useUserConfig();
@@ -149,9 +150,18 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
 
   /* Only the first load of the trees holds the list's skeleton. A project
      pinned later loads into a list the user is already reading, so the hook's
-     `isLoading` turning true again for it must not hide the whole list. */
+     `isLoading` turning true again for it must not hide the whole list.
+     `projectsEnabled` reads `false` while the app config loads, and so does
+     `isLoading`: the latch waits for the config, or the trees the flag then
+     starts would load with no hold and pop in above the revealed list. */
   const [haveTreesLoaded, setHaveTreesLoaded] = useState(false);
-  if (!haveTreesLoaded && !isTreesLoading) setHaveTreesLoaded(true);
+  if (
+    !haveTreesLoaded &&
+    !isTreesLoading &&
+    appConfigStatus !== UserConfigStatus.Loading
+  ) {
+    setHaveTreesLoaded(true);
+  }
   const isFirstTreesLoad = isTreesLoading && !haveTreesLoaded;
 
   /* A chat read on a project page loses its dot here too. */
