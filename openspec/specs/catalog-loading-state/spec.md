@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Defines how `@epam/ai-dial-catalog`'s `Catalog` shows loading: the page chrome stays rendered, a card-grid skeleton covers only the browse results, and the Favorites strip shows a skeleton of its own while favorites load; the catalog dialogs show the same results skeleton while the catalog chunk loads.
+Defines how `@epam/ai-dial-catalog`'s `Catalog` shows loading: the page chrome stays rendered, a card-grid skeleton covers only the browse results, and the Favorites strip shows a skeleton of its own while favorites load; the catalog dialogs show the selector-mode catalog's own loading layout while the catalog chunk loads.
 
 ## Requirements
 
 ### Requirement: Loading never replaces the whole catalog page
 
-While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/components/Catalog/Catalog.tsx`) SHALL keep rendering its page heading, Create button, toolbar and tabs, and SHALL NOT return a page-wide spinner in their place. A `CardGridSkeleton` (`libs/catalog/src/components/CardGrid/CardGridSkeleton.tsx`) SHALL occupy only the content area below the toolbar and tabs, in place of the card grid, the list view, the personal empty state and any `renderEmptyState` result. Results and Favorites SHALL use `useSkeletonTiming` with the kit delay and minimum duration independently: mount placeholders invisibly during the delay, retain visible skeletons for the minimum display duration, and defer loaded, empty and error states until `showContent` is true. One always-mounted `LiveRegion` SHALL announce `titles.loadingLabel` (default `'Loading catalog'`) only while at least one skeleton is visible, with no duplicate announcement when both load.
+While `CatalogProps.isLoading` is `true`, `Catalog` (`libs/catalog/src/components/Catalog/Catalog.tsx`) SHALL keep rendering its page heading, Create button, toolbar and tabs, and SHALL NOT return a page-wide spinner in their place. A `CardGridSkeleton` (`libs/catalog/src/components/CardGrid/CardGridSkeleton.tsx`) SHALL occupy only the content area below the toolbar and tabs, in place of the card grid, the list view, the personal empty state and any `renderEmptyState` result. Results and Favorites SHALL use `useSkeletonTiming` with the kit delay (unless `CatalogProps.isSkeletonDelayed` is `false`, see the catalog dialogs requirement) and minimum duration independently: mount placeholders invisibly during the delay, retain visible skeletons for the minimum display duration, and defer loaded, empty and error states until `showContent` is true. One always-mounted `LiveRegion` SHALL announce `titles.loadingLabel` (default `'Loading catalog'`) only while at least one skeleton is visible, with no duplicate announcement when both load.
 
 The results SHALL crossfade from the skeleton (`useSkeletonTiming` with `crossfade`): the skeleton and the results are sibling conditionals inside one results slot that is `relative`, carries the width cap and has no padding of its own; the skeleton and the results wrapper each carry the results padding, and the reveal class sits on the results wrapper, never on the slot. While the leaving skeleton fades out over the results, the results, their counts and the real tab row are already shown.
 
@@ -114,7 +114,7 @@ With favorites to show, the skeleton SHALL crossfade into the strip: both sit in
 
 ### Requirement: The host splits loading between results and favorites
 
-`CatalogView` (`apps/chat/src/components/CatalogView/CatalogView.tsx`) SHALL pass `isLoading` as true while deployments, skills or prompts load, and `isFavoritesLoading` as true while the favorites load, or while any of those listings loads and the user has at least one favorite id, so a user with no favorites does not see a skeleton flash. Prompts count only when the prompts feature is on and, in selector mode, only when `visibleTypes` includes prompts, so the model picker does not wait for a listing it never shows; without them the Prompts tab and the prompt picker showed their empty state while prompts loaded. The announcement is `titles.loadingLabel` from the `catalog.loading` translation key ("Loading catalog").
+`CatalogView` (`apps/chat/src/components/CatalogView/CatalogView.tsx`) SHALL pass `isLoading` as true while deployments, skills or prompts load, and `isFavoritesLoading` as true while the favorites load, or while any of those listings loads and the user has at least one favorite id, so a user with no favorites does not see a skeleton flash. Prompts count only when the prompts feature is on; without them the Prompts tab and the prompt picker showed their empty state while prompts loaded. In selector mode a listing counts only when `visibleTypes` includes a type built from it — the deployments listing for models, agents and toolsets, the skills listing for skills, the prompts listing for prompts — so a picker, its results and its Favorites strip wait only for the listings it shows: the model picker does not wait for skills or prompts, and the prompt picker does not wait for deployments or skills. Outside selector mode every listing counts. The announcement is `titles.loadingLabel` from the `catalog.loading` translation key ("Loading catalog").
 
 #### Scenario: Favorites skeleton waits for items
 
@@ -130,6 +130,16 @@ With favorites to show, the skeleton SHALL crossfade into the strip: both sit in
 
 - **WHEN** `CatalogView` renders in selector mode for models and agents while prompts load
 - **THEN** prompt loading does not set `isLoading`
+
+#### Scenario: The model picker does not wait for skills
+
+- **WHEN** `CatalogView` renders in selector mode for models and agents while skills load, for a user with favorites
+- **THEN** `Catalog` receives `isLoading` and `isFavoritesLoading` both `false`
+
+#### Scenario: The prompt picker does not wait for deployments or skills
+
+- **WHEN** `CatalogView` renders in selector mode for prompts while deployments and skills load and prompts have loaded, for a user with favorites
+- **THEN** `Catalog` receives `isLoading` and `isFavoritesLoading` both `false`
 
 ### Requirement: Content preview crossfades inside its sized slot
 
@@ -204,11 +214,23 @@ The skeleton of a structured tab SHALL be one `SkeletonShimmer` of at least thre
 - **WHEN** the panel renders with `isDetailsLoading` on the About tab
 - **THEN** the About content is shown and no skeleton is rendered
 
-### Requirement: The catalog dialogs show the results skeleton while the catalog chunk loads
+### Requirement: The catalog dialogs show the catalog's loading layout while the catalog chunk loads
 
-`CatalogModal` (`apps/chat/src/components/DeploymentSelector/CatalogModal.tsx`) and `PromptCatalogModal` (`apps/chat/src/components/PromptSelector/PromptCatalogModal.tsx`) lazy-load `CatalogView` inside a `Popup` that is already open. The `Suspense` boundary around `CatalogView` SHALL fall back to `CatalogViewSkeleton` (`apps/chat/src/components/CatalogView/CatalogViewSkeleton.tsx`), so the open dialog never shows a blank body. It renders the catalog's exported `CardGridSkeleton`, one `SkeletonShimmer` around every placeholder card, with the results padding, takes its timing from `useSkeletonTiming(true, { delay: 0 })` and announces the `catalog.loading` translation key only while `showSkeleton` is true, so the chunk wait matches the catalog's own results skeleton. As a `Suspense` fallback it unmounts as soon as the chunk resolves, so the minimum display duration cannot apply; the component states that trade-off. The outer boundary that lazy-loads a dialog itself keeps `fallback={null}`, because nothing is on screen until the dialog mounts.
+`CatalogModal` (`apps/chat/src/components/DeploymentSelector/CatalogModal.tsx`) and `PromptCatalogModal` (`apps/chat/src/components/PromptSelector/PromptCatalogModal.tsx`) lazy-load `CatalogView` inside a `Popup` that is already open. The `Suspense` boundary around `CatalogView` SHALL fall back to `CatalogViewSkeleton` (`apps/chat/src/components/CatalogView/CatalogViewSkeleton.tsx`), so the open dialog never shows a blank body. It renders the catalog's exported `CatalogSelectorSkeleton` (`libs/catalog/src/components/Catalog/CatalogSelectorSkeleton.tsx`), the loading layout of a selector-mode `Catalog`, built from the layout classes `Catalog` itself uses (`libs/catalog/src/constants/catalog-layout.ts`): the toolbar row and the tab row held at their height, invisible, inert and hidden from assistive technology, above the results slot with its width cap and the padded `CardGridSkeleton`, one `SkeletonShimmer` around every placeholder card. It draws the Favorites skeleton above the toolbar, headed by the `favorites.title` translation key, while the favorites load or the user has at least one favorite id, as `CatalogView` does while its listings load; outside the favorites provider it draws none rather than fail. It takes its timing from `useSkeletonTiming(true, { delay: 0 })` and announces the `catalog.loading` translation key only while `showSkeleton` is true. As a `Suspense` fallback it unmounts as soon as the chunk resolves, so the minimum display duration cannot apply; the component states that trade-off. The outer boundary that lazy-loads a dialog itself keeps `fallback={null}`, because nothing is on screen until the dialog mounts.
+
+In selector mode `CatalogView` SHALL pass `isSkeletonDelayed` as `false`, so `Catalog` draws its results and Favorites skeletons without the kit's show delay (`delay: 0`) and the chunk wait and a data wait read as one skeleton, instead of the fallback's skeleton, a blank delay and a second skeleton. A skeleton drawn that way SHALL still keep the kit's minimum display duration. Outside selector mode `isSkeletonDelayed` stays `true`.
 
 #### Scenario: A catalog dialog opens before its chunk has loaded
 
 - **WHEN** a catalog dialog opens while the `CatalogView` chunk is still loading
-- **THEN** the dialog body shows the card-grid skeleton at once as one busy region, and the catalog replaces it when the chunk resolves
+- **THEN** the dialog body shows the card-grid skeleton at once as one busy region below the held toolbar and tab rows, and the catalog replaces it when the chunk resolves
+
+#### Scenario: The catalog carries on the fallback's skeleton
+
+- **WHEN** the `CatalogView` chunk resolves while the picker's listings are still loading
+- **THEN** `Catalog` draws its results skeleton at once, without leaving the results blank for `SKELETON_DELAY_MS`, and keeps it for `SKELETON_MIN_DURATION_MS`
+
+#### Scenario: A user with favorites sees the Favorites skeleton in the fallback
+
+- **WHEN** a catalog dialog opens before its chunk has loaded for a user with at least one favorite id
+- **THEN** the fallback draws the Favorites skeleton above the held toolbar as a second busy region, and announces loading once

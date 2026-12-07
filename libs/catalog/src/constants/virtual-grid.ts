@@ -46,7 +46,7 @@ export const MOBILE_COLUMNS = 1;
 
 /**
  * Max width (px) of the Browse content column when the catalog is not
- * full-width. Mirrors the `max-w-[1180px]` class on that column in `Catalog`;
+ * full-width. Mirrors the `max-w-[1180px]` class of `RESULTS_WIDTH_CAP_CLASS`;
  * `useScrollVirtualizer` uses it to guess the column count before its
  * `ResizeObserver` reports the real container width.
  */

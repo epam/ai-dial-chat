@@ -108,6 +108,11 @@ export type {
 export { CardGrid } from './components/CardGrid/CardGrid';
 export { CardGridSkeleton } from './components/CardGrid/CardGridSkeleton';
 export type { CardGridSkeletonProps } from './components/CardGrid/CardGridSkeleton';
+export { CatalogSelectorSkeleton } from './components/Catalog/CatalogSelectorSkeleton';
+export type {
+  CatalogSelectorSkeletonLabels,
+  CatalogSelectorSkeletonProps,
+} from './components/Catalog/CatalogSelectorSkeleton';
 export { CardRowRenderer } from './components/CardGrid/CardRowRenderer';
 export type { CardRowRendererProps } from './components/CardGrid/CardRowRenderer';
 export type { CardRowData } from './models/card-row-data';

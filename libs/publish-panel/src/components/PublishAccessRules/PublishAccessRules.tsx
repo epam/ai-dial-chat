@@ -85,7 +85,7 @@ export interface PublishAccessRulesProps {
   folderName?: string;
   /** Disables every control in the section, e.g. while a publish request is in flight. Default: `false`. */
   disabled?: boolean;
-  /** Whether existing rules are currently being fetched for the selected folder; the rules list is drawn as a skeleton meanwhile and the other controls stay usable. Default: `false`. */
+  /** Whether existing rules are currently being fetched for the selected folder; the rules list is drawn as a skeleton meanwhile and "Add rule" stays disabled until the loaded rules are shown. Default: `false`. */
   isLoading?: boolean;
   /** Whether the most recent existing-rules fetch failed. Default: `false`. */
   hasLoadError?: boolean;
@@ -228,7 +228,8 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
   };
 
   const isMaxRulesReached = rules.length >= maxRules;
-  const isAddDisabled = disabled || isMaxRulesReached;
+  /* A rule added before the folder's rules are shown would sit hidden behind the skeleton, then be replaced by the loaded rules. */
+  const isAddDisabled = disabled || isMaxRulesReached || !showContent;
   const hasFolder = folderName != null && folderName !== '';
 
   return (

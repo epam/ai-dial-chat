@@ -235,6 +235,8 @@ export interface CatalogProps {
   isLoading?: boolean;
   /** Whether the favorites are loading; a timed skeleton strip stands in for the Favorites section. Default: false. */
   isFavoritesLoading?: boolean;
+  /** Whether the results and Favorites skeletons wait for the kit's show delay. Pass `false` inside an already-open dialog whose `Suspense` fallback draws `CatalogSelectorSkeleton`, so the fallback and the catalog's own skeleton read as one. Default: true. */
+  isSkeletonDelayed?: boolean;
   /** Error to display if data loading failed (reserved for future error state). */
   error?: Error | null;
   /** Called when any item's star is toggled. */

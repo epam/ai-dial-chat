@@ -231,7 +231,9 @@ import { PublishAccessRules } from '@epam/ai-dial-publish-panel';
 
 While `isLoading` is `true` (the host is fetching the selected folder's
 existing rules) the rules list is a kit skeleton of three bars timed by
-`useSkeletonTiming`; the heading, the hints and "Add rule" stay usable. Rules
+`useSkeletonTiming`; the heading and the hints stay usable, and "Add rule" stays
+rendered but disabled until the loaded rules are shown, so a rule is never added
+behind the skeleton and then replaced by the folder's own rules. Rules
 that arrive within the kit's show delay draw no skeleton; a drawn one stays for
 the kit's minimum time and the rules then crossfade in, followed by
 `labels.rulesLoadedAnnouncement`. `labels.loadingLabel` is announced once the

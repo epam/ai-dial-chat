@@ -127,6 +127,13 @@ const PICKER_VISIBLE_TYPES = new Set<CatalogEntityType>([
   CatalogEntityType.Agent,
 ]);
 
+/* Entity types built from the deployments listing (`useDeployments`): models, applications, and toolsets with MCP applications. */
+const DEPLOYMENT_LISTING_TYPES: readonly CatalogEntityType[] = [
+  CatalogEntityType.Model,
+  CatalogEntityType.Agent,
+  CatalogEntityType.Toolset,
+];
+
 /** Props for `CatalogView`. */
 interface Props {
   /**
@@ -289,14 +296,21 @@ const CatalogView: FC<Props> = ({
     handleFilesRejected: handleSkillArchiveFilesRejected,
   } = useSkillArchiveImport();
 
-  /* Prompts are listed only when the feature is on and, in a picker, only when it shows them. */
-  const isPromptsListLoading =
-    isPromptsLoading &&
+  /* A picker waits only for the listings whose types it shows; the full catalog waits for all of them. */
+  const isDeploymentsListShown =
+    !isSelectorMode ||
+    DEPLOYMENT_LISTING_TYPES.some((type) => visibleTypes.has(type));
+  const isSkillsListShown =
+    !isSelectorMode || visibleTypes.has(CatalogEntityType.Skill);
+  /* Prompts are listed only when the feature is on. */
+  const isPromptsListShown =
     isPromptsEnabled &&
     (!isSelectorMode || visibleTypes.has(CatalogEntityType.Prompt));
   /* Every listing the items are built from; until all have settled, an empty tab is unknown, not empty. */
   const isItemsLoading =
-    isDeploymentsLoading || isSkillsLoading || isPromptsListLoading;
+    (isDeploymentsLoading && isDeploymentsListShown) ||
+    (isSkillsLoading && isSkillsListShown) ||
+    (isPromptsLoading && isPromptsListShown);
   const isLoading = isItemsLoading || isFavoritesLoading;
 
   /* Labelled like the items' own folder paths, so an item's first segment
@@ -768,6 +782,8 @@ const CatalogView: FC<Props> = ({
         isFavoritesLoading={
           isFavoritesLoading || (isItemsLoading && favoriteIds.size > 0)
         }
+        /* A picker sits in an already-open dialog, so its skeleton is drawn at once, carrying on the dialog's `CatalogViewSkeleton` fallback. */
+        isSkeletonDelayed={!isSelectorMode}
         favorites={favorites}
         createOptions={createOptions}
         createSearch={createSearch}

@@ -704,6 +704,8 @@ While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and rese
 
 An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading catalog'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the four-column full-width layout.
 
+`isSkeletonDelayed` (default `true`) makes both skeletons wait for the kit's show delay. Pass `false` for a catalog inside an already-open dialog whose `Suspense` fallback is [`CatalogSelectorSkeleton`](#catalogselectorskeleton): the catalog then draws its skeletons at once, carrying on the fallback's, instead of leaving the slots blank for the delay and drawing them a second time. A drawn skeleton still keeps its minimum display duration.
+
 The Favorites handoff does not replay the section's zero-height entrance or
 fade its heading. `Catalog` disables that mount animation only when the strip
 takes over from the skeleton, keeping the strip's existing card, pagination and
@@ -759,9 +761,10 @@ container width always wins afterwards.
 The card-shaped placeholder `Catalog` and `CardGrid` draw while the results
 load: rows of `CardShell` cards under one `SkeletonShimmer`, with as many
 columns as the loaded grid would measure. Export it for a loading state the
-catalog cannot draw itself, such as the `Suspense` fallback of a dialog that
-lazy-loads a catalog, so the chunk wait and the data wait read as one
-skeleton. The caller owns the timing and the padding through `className`, and
+catalog cannot draw itself, so the chunk wait and the data wait read as one
+skeleton; for the `Suspense` fallback of a dialog that lazy-loads a
+selector-mode catalog, use `CatalogSelectorSkeleton`, which also holds the
+toolbar and tab rows above it. The caller owns the timing and the padding through `className`, and
 passes `loadingLabel` only while the skeleton is visible; omit it when the
 host already announces loading.
 
@@ -781,6 +784,41 @@ const { showSkeleton, placeholderClassName } = useSkeletonTiming(true, {
 
 `columnCount` skips the measurement when the caller already knows the columns;
 `isFullWidth` and `cardHeight` match the grid it stands in for.
+
+### CatalogSelectorSkeleton
+
+The loading layout of a selector-mode `Catalog` (`hidePageTitle` and
+`hideCreateButton`, as in a model or prompt picker) for the `Suspense` fallback
+of a dialog that lazy-loads the catalog. It stacks the rows the catalog draws
+while it loads, from the same layout classes: the Favorites skeleton when
+`isFavoritesLoading` is set, the toolbar row and the tab row held at their
+height (invisible, inert and hidden from assistive technology, because their
+controls work only once the catalog is there), then `CardGridSkeleton` with the
+results padding and width cap. When the catalog takes over with
+`isSkeletonDelayed={false}`, nothing moves and the skeleton is not drawn twice.
+
+The caller owns the timing: pass `useSkeletonTiming`'s `placeholderClassName`
+and `showSkeleton` (as `isLoadingAnnounced`). The results region announces
+`labels.loadingLabel` (default `'Loading catalog'`) only while
+`isLoadingAnnounced` is `true`; `labels.favoritesTitle` (default
+`'Your favorites'`) heads the Favorites skeleton. `isFullWidth` and
+`cardHeight` match the catalog it stands in for.
+
+```tsx
+import { CatalogSelectorSkeleton } from '@epam/ai-dial-catalog';
+import { useSkeletonTiming } from '@epam/ai-dial-ui-kit';
+
+const { showSkeleton, placeholderClassName } = useSkeletonTiming(true, {
+  delay: 0,
+});
+
+<CatalogSelectorSkeleton
+  labels={{ loadingLabel: 'Loading catalog', favoritesTitle: 'Your favorites' }}
+  isLoadingAnnounced={showSkeleton}
+  placeholderClassName={placeholderClassName}
+  isFavoritesLoading={hasFavorites}
+/>;
+```
 
 ### Card
 

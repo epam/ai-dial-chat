@@ -7,6 +7,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getSkeletonRevealClassName } from '../../../../../../../tools/testing/skeleton.mjs';
 import type {
   CatalogContentFilePreview,
   CatalogContentTreeNode,
@@ -620,6 +621,7 @@ describe('ContentTab — file preview', () => {
 
   it('applies the reveal to the preview wrapper, never to the sized slot', () => {
     vi.useFakeTimers();
+    const revealClassName = getSkeletonRevealClassName();
     const previewContent = (
       <div role="region" aria-label="Host file preview" className="h-full" />
     );
@@ -639,8 +641,8 @@ describe('ContentTab — file preview', () => {
     const wrapper = preview.parentElement;
     // eslint-disable-next-line testing-library/no-node-access
     const slot = wrapper?.parentElement;
-    expect(wrapper?.className).toContain('animate-skeleton-reveal');
-    expect(slot?.className).not.toContain('animate-skeleton-reveal');
+    expect(wrapper?.className).toContain(revealClassName);
+    expect(slot?.className).not.toContain(revealClassName);
   });
 
   it('crossfades the file skeleton into the loaded preview', () => {

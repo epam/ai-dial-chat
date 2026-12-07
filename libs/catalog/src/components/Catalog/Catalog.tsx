@@ -22,6 +22,15 @@ import {
   ALL_ENTITIES_FOLDER_SELECTION,
   DEFAULT_CATALOG_FOLDER_ROOTS,
 } from '../../constants/catalog-folders';
+import {
+  CATALOG_ROOT_LAYOUT_CLASS,
+  CATALOG_SCROLL_BODY_CLASS,
+  FAVORITES_ROW_CLASS,
+  RESULTS_PADDING_CLASS,
+  RESULTS_SLOT_CLASS,
+  RESULTS_WIDTH_CAP_CLASS,
+  TOOLBAR_ROW_CLASS,
+} from '../../constants/catalog-layout';
 import { CATALOG_CLASS } from '../../constants/public-class-names';
 import { useCatalogScrollToTop } from '../../hooks/useCatalogScrollToTop/useCatalogScrollToTop';
 import { CatalogItem } from '../../models/catalog-item';
@@ -67,6 +76,7 @@ import { ScrollToTopButton } from '../ScrollToTopButton/ScrollToTopButton';
 import { Toolbar } from '../Toolbar/Toolbar';
 import styles from './Catalog.module.scss';
 import { CreateButton, type CreateButtonProps } from './CreateButton';
+import { TabRowPlaceholder } from './TabRowPlaceholder';
 
 /**
  * How many times the post-login/post-logout details refetch retries before
@@ -80,14 +90,6 @@ import { CreateButton, type CreateButtonProps } from './CreateButton';
  */
 const POST_AUTH_REFRESH_ATTEMPTS = 3;
 const POST_AUTH_REFRESH_DELAY_MS = 300;
-
-/* Id of the lone tab in the invisible row that holds the tab-row height on the first load. */
-const TAB_ROW_PLACEHOLDER_ID = 'placeholder';
-/* A non-breaking space gives that tab a full line box, so the row matches a real tab row's height. */
-const TAB_ROW_PLACEHOLDER_LABEL = String.fromCharCode(0xa0);
-const ignoreTabChange = () => undefined;
-/* Padding of the Browse results; the skeleton and the results each carry it, so their slot stays unpadded for the crossfade. */
-const RESULTS_PADDING_CLASS = 'px-4 py-6 desktop:px-8';
 
 enum ListMountState {
   Unmounted = 'unmounted',
@@ -182,6 +184,7 @@ export const Catalog: FC<CatalogProps> = ({
   onCardClick,
   isLoading,
   isFavoritesLoading = false,
+  isSkeletonDelayed = true,
   styles: catalogStyles,
   detailsTexts,
   detailsLimitsFooterNote,
@@ -221,8 +224,11 @@ export const Catalog: FC<CatalogProps> = ({
   const resolvedAriaLabel = titles?.ariaLabel ?? 'Catalog';
   const scrollToTopLabel = titles?.scrollToTopLabel ?? 'Scroll to top';
   const loadingLabel = titles?.loadingLabel ?? 'Loading catalog';
+  /* `undefined` keeps the kit's show delay; `0` draws at once, carrying on a fallback that already drew the skeleton. */
+  const skeletonDelay = isSkeletonDelayed ? undefined : 0;
   const browseLoading = useSkeletonTiming(isLoading ?? false, {
     crossfade: true,
+    delay: skeletonDelay,
   });
 
   const sortLabel = titles?.sortLabel ?? 'Sort';
@@ -307,7 +313,7 @@ export const Catalog: FC<CatalogProps> = ({
      laid over an empty slot would cover the toolbar, so it goes at once. */
   const favoritesLoading = useSkeletonTiming(
     isFavoritesLoading && !isReadonly,
-    { crossfade: favorites.length > 0 },
+    { crossfade: favorites.length > 0, delay: skeletonDelay },
   );
 
   const allFilterValues = useMemo(
@@ -818,7 +824,7 @@ export const Catalog: FC<CatalogProps> = ({
     <section
       aria-label={resolvedAriaLabel}
       className={mergeClasses(
-        'relative flex size-full min-h-0 flex-1 flex-col',
+        CATALOG_ROOT_LAYOUT_CLASS,
         styles.root,
         CATALOG_CLASS.root,
       )}
@@ -884,12 +890,12 @@ export const Catalog: FC<CatalogProps> = ({
       <div
         ref={setScrollBody}
         className={mergeClasses(
-          'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto',
+          CATALOG_SCROLL_BODY_CLASS,
           isFloatingCreateVisible && 'pb-16',
         )}
       >
         {isFavoritesVisible && (
-          <div className="w-full px-4 desktop:px-8">
+          <div className={FAVORITES_ROW_CLASS}>
             {/* The slot holds both so the leaving skeleton fades out over the strip. */}
             <div className="relative">
               {favoritesLoading.showPlaceholder && (
@@ -936,7 +942,7 @@ export const Catalog: FC<CatalogProps> = ({
           </div>
         )}
 
-        <div className="w-full pt-6 desktop:px-4">
+        <div className={TOOLBAR_ROW_CLASS}>
           {renderToolbar ? (
             renderToolbar(toolbarProps)
           ) : (
@@ -981,39 +987,15 @@ export const Catalog: FC<CatalogProps> = ({
         )}
         {/* The tabs are built from the items, so on the first load an invisible
             row holds their height and the skeleton does not shift down on reveal. */}
-        {tabs.length <= 1 && isInitialBrowseLoad && (
-          <div
-            aria-hidden
-            inert
-            className="invisible mx-4 shrink-0 desktop:mx-8"
-          >
-            <Tabs
-              tabs={[
-                {
-                  id: TAB_ROW_PLACEHOLDER_ID,
-                  label: TAB_ROW_PLACEHOLDER_LABEL,
-                },
-              ]}
-              activeTabId={TAB_ROW_PLACEHOLDER_ID}
-              onTabChange={ignoreTabChange}
-            />
-          </div>
-        )}
+        {tabs.length <= 1 && isInitialBrowseLoad && <TabRowPlaceholder />}
         {/* The results slot holds the skeleton and the results. It is
             `relative` and unpadded, so the leaving skeleton is laid exactly
             over the results it crossfades into; each carries the padding. */}
         <div
           className={mergeClasses(
-            /* `flex-1`, not `min-h-full`: 100% of the scroll body plus the
-               Favorites/Toolbar/Tabs above it always overflowed, so a lone
-               result still showed a scrollbar (#9325). */
-            'relative w-full flex-1',
+            RESULTS_SLOT_CLASS,
             isResultsSlotCapped
-              ? /* Tailwind's JIT cannot scan a variable, so the cap is a
-                   literal here and `CONTENT_MAX_WIDTH` in
-                   `constants/virtual-grid.ts` — which the virtualizer reads
-                   to guess the column count. Change both together. */
-                !isFullWidth && 'mx-auto max-w-[1180px]'
+              ? !isFullWidth && RESULTS_WIDTH_CAP_CLASS
               : 'min-h-[180px]',
           )}
         >

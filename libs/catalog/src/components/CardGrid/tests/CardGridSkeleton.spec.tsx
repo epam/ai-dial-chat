@@ -95,14 +95,15 @@ describe('CardGridSkeleton', () => {
     expect(grid.style.gridTemplateColumns).toBe('repeat(2, minmax(0, 1fr))');
   });
 
-  it('draws every card in one loading region that takes the timing class', () => {
-    const { container } = render(<CardGridSkeleton className="invisible" />);
+  it('draws every card in one loading region that takes the caller’s timing class', () => {
+    const { container } = render(<CardGridSkeleton className="timing-class" />);
     /* The kit shimmer marks the loading region `aria-busy`; it has no role or text of its own. */
     // eslint-disable-next-line testing-library/no-node-access
     const regions = document.querySelectorAll('[aria-busy="true"]');
 
     expect(regions).toHaveLength(1);
-    expect(regions[0].className).toContain('invisible');
+    /* The caller's class is CSS-level: it hides the region during the caller's delay. */
+    expect(regions[0].classList.contains('timing-class')).toBe(true);
     expect(regions[0].contains(getSkeletonGrid(container))).toBe(true);
   });
 

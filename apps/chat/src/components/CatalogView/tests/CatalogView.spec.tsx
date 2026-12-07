@@ -130,6 +130,7 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
     favorites,
     isLoading,
     isFavoritesLoading,
+    isSkeletonDelayed,
     onToggleFavorite,
     onUseInChat,
     onCardClick,
@@ -192,6 +193,7 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
     favorites?: CatalogItem[];
     isLoading?: boolean;
     isFavoritesLoading?: boolean;
+    isSkeletonDelayed?: boolean;
     onToggleFavorite?: (id: string, isFavorite: boolean) => void;
     onUseInChat?: (item: CatalogItem) => void;
     onCardClick?: (item: CatalogItem) => void;
@@ -319,6 +321,9 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
         </output>
         <output aria-label="Favorites loading">
           {String(Boolean(isFavoritesLoading))}
+        </output>
+        <output aria-label="Skeleton delayed">
+          {String(isSkeletonDelayed ?? true)}
         </output>
         <output aria-label="Loading announcement">
           {titles?.loadingLabel ?? ''}
@@ -1712,6 +1717,94 @@ describe('CatalogView', () => {
         />,
       );
       expect(screen.getByLabelText('Results loading').textContent).toBe('true');
+    });
+
+    describe('listings a picker never shows', () => {
+      const mockDeploymentsLoading = () =>
+        vi.mocked(useDeployments).mockReturnValue({
+          ...vi.mocked(useDeployments)(),
+          isLoading: true,
+        });
+      const mockSkillsLoading = () =>
+        vi.mocked(useSkills).mockReturnValue({
+          ...vi.mocked(useSkills)(),
+          isLoading: true,
+        });
+      const mockFavoriteIds = () =>
+        vi.mocked(useFavoriteApplications).mockReturnValue({
+          favoriteIds: new Set([personalPrompt.id]),
+          isLoading: false,
+          toggleFavorite: vi.fn(),
+        });
+      const getLoadingFlags = () => ({
+        results: screen.getByLabelText('Results loading').textContent,
+        favorites: screen.getByLabelText('Favorites loading').textContent,
+      });
+
+      it('keeps the model picker and its favourites from waiting for the skill listing', () => {
+        mockSkillsLoading();
+        mockFavoriteIds();
+
+        render(<CatalogView isSelectorMode />);
+
+        expect(getLoadingFlags()).toEqual({
+          results: 'false',
+          favorites: 'false',
+        });
+      });
+
+      it('keeps the model picker waiting for the deployment listing it shows', () => {
+        mockDeploymentsLoading();
+        mockFavoriteIds();
+
+        render(<CatalogView isSelectorMode />);
+
+        expect(getLoadingFlags()).toEqual({
+          results: 'true',
+          favorites: 'true',
+        });
+      });
+
+      it('keeps the prompt picker and its favourites from waiting for the deployment and skill listings', () => {
+        enablePrompts();
+        mockPrompts();
+        mockDeploymentsLoading();
+        mockSkillsLoading();
+        mockFavoriteIds();
+
+        render(
+          <CatalogView
+            isSelectorMode
+            visibleTypes={new Set([CatalogEntityType.Prompt])}
+          />,
+        );
+
+        expect(getLoadingFlags()).toEqual({
+          results: 'false',
+          favorites: 'false',
+        });
+      });
+
+      it('keeps the full catalog waiting for the skill listing', () => {
+        mockSkillsLoading();
+
+        render(<CatalogView />);
+
+        expect(getLoadingFlags().results).toBe('true');
+      });
+    });
+
+    it('draws a picker skeleton without the show delay, carrying on the dialog fallback, and keeps the delay on the catalog page', () => {
+      const { unmount } = render(<CatalogView isSelectorMode />);
+      expect(screen.getByLabelText('Skeleton delayed').textContent).toBe(
+        'false',
+      );
+      unmount();
+
+      render(<CatalogView />);
+      expect(screen.getByLabelText('Skeleton delayed').textContent).toBe(
+        'true',
+      );
     });
 
     it('names the catalog in its loading announcement', () => {

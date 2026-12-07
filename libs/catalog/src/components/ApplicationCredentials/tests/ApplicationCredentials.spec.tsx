@@ -39,18 +39,14 @@ describe('ApplicationCredentials', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
-    it('reserves space with an invisible row skeleton, its title included, instead of a spinner during the delay', () => {
+    it('reserves space with the row skeleton under its title from the first render, announcing nothing and drawing no spinner during the delay', () => {
       render(<ApplicationCredentials {...props()} services={[]} isLoading />);
 
-      /* The timing class belongs to an unnamed decorative container, so this is a CSS-level assertion. */
-      // eslint-disable-next-line testing-library/no-node-access
-      const hiddenSkeleton = getBusyRegions()[0]?.closest('.invisible');
-      expect(hiddenSkeleton).toBeTruthy();
+      expect(getBusyRegions()).toHaveLength(1);
+      expect(screen.getByRole('heading', { name: 'Credentials' })).toBeTruthy();
       expect(
-        hiddenSkeleton?.contains(
-          screen.getByRole('heading', { name: 'Credentials' }),
-        ),
-      ).toBe(true);
+        screen.getAllByRole('status').map((region) => region.textContent),
+      ).not.toContain('Loading credentials');
       expect(
         screen.queryByRole('img', { name: 'Loading credentials' }),
       ).toBeNull();

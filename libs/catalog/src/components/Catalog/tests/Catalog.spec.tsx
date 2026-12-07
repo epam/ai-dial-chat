@@ -2586,6 +2586,45 @@ describe('Catalog loading layout', () => {
     expect(screen.getByRole('status').textContent).toBe('Loading catalog');
   });
 
+  it.each([
+    { case: 'results', props: { isLoading: true } },
+    { case: 'favorites', props: { isFavoritesLoading: true } },
+  ])(
+    'draws the $case skeleton without the show delay when isSkeletonDelayed is false',
+    ({ props }) => {
+      render(
+        <Catalog
+          items={loadingItems}
+          favorites={[]}
+          isSkeletonDelayed={false}
+          {...props}
+        />,
+      );
+      const region = screen.getByRole('status');
+      expect(region.textContent).toBe('');
+
+      act(() => vi.advanceTimersByTime(0));
+
+      expect(screen.getByRole('status')).toBe(region);
+      expect(region.textContent).toBe('Loading catalog');
+    },
+  );
+
+  it('keeps a skeleton drawn without the show delay for its minimum duration', () => {
+    const { rerender } = render(
+      <Catalog items={[]} favorites={[]} isLoading isSkeletonDelayed={false} />,
+    );
+    act(() => vi.advanceTimersByTime(0));
+    rerender(
+      <Catalog items={loadingItems} favorites={[]} isSkeletonDelayed={false} />,
+    );
+
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
+    expect(screen.queryByText('Claude')).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText('Claude')).toBeTruthy();
+  });
+
   it('omits the favorites skeleton for a read-only catalog', () => {
     render(
       <Catalog
