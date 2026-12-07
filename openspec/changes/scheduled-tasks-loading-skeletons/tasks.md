@@ -90,7 +90,22 @@ flag; loading state and strings arrive as props. Relative imports are extensionl
       affected-lint failure in `libs/conversation-panel` (`ConversationList.spec.tsx` importing
       `tools/testing/skeleton.mjs` by relative path) comes from separate, uncommitted work.
 
-## 6. Follow-ups (out of scope)
+## 6. Crossfade and kit compliance
 
-- [ ] 6.1 Check in a browser at both breakpoints that the desktop title placeholder is vertically
+- [x] 6.1 Crossfade every skeleton into its content in a `relative`, unpadded slot, the reveal on
+      the content: `ScheduledTasks` content slot, both title copies, Details and Configuration,
+      the model and skill values (only with a name to show) and `ScheduledTaskRunHistoryList`.
+- [x] 6.2 Title bar: `SKELETON_BAR_WIDTHS[0]` of a slot sized to the title's 600px cap while the
+      title is unknown, instead of `TITLE_BAR_WIDTH = 240`.
+- [x] 6.3 Rebuild `ScheduledTaskCardSkeleton` from kit tones and `SKELETON_*` sizes (static bars,
+      `index` cycles the title width); remove the skeleton colour API and its README/tests.
+- [x] 6.4 History load-more rows: one `aria-hidden` list item under one `SkeletonShimmer`.
+- [x] 6.5 App: name the list and detail announcements (`scheduledTasks.list.loadingLabel`,
+      `scheduledTasks.detail.loadingLabel`) instead of the generic loading key.
+- [x] 6.6 Tests: crossfade overlap on the list, the detail view, the model value and the run list;
+      one shimmer for load-more rows; card skeleton tones; app labels.
+
+## 7. Follow-ups (out of scope)
+
+- [ ] 7.1 Check in a browser at both breakpoints that the desktop title placeholder is vertically
       aligned and no slot changes height when content arrives.

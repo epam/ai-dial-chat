@@ -27,12 +27,14 @@ export const ScheduledTaskDetailsSection: FC<
   fieldLabelClassName = 'dial-tiny-text',
   fieldValueClassName = 'dial-small-text',
 }) => {
+  /* Without a name to show there is nothing to fade over, so the placeholder goes at once. */
   const {
     showPlaceholder: showModelPlaceholder,
     showSkeleton: showModelSkeleton,
     placeholderClassName: modelPlaceholderClassName,
+    showContent: showModelContent,
     contentClassName: modelContentClassName,
-  } = useSkeletonTiming(isModelLoading);
+  } = useSkeletonTiming(isModelLoading, { crossfade: Boolean(modelLabel) });
   /* Trimmed so pre-wrap keeps only the author's inner line breaks: blank
    * lines around the raw textarea value would otherwise render as empty rows
    * under the label, and a whitespace-only value would render an empty field. */
@@ -92,23 +94,25 @@ export const ScheduledTaskDetailsSection: FC<
           >
             {labels.modelLabel}
           </span>
-          {showModelPlaceholder ? (
-            <ScheduledTaskFieldValueSkeleton
-              label={showModelSkeleton ? loadingLabel : undefined}
-              className={modelPlaceholderClassName}
-            />
-          ) : (
-            <p
-              className={mergeClasses(
-                fieldValueClassName,
-                modelContentClassName,
-              )}
-            >
-              {renderModelName && modelLabel
-                ? renderModelName(modelLabel)
-                : modelLabel}
-            </p>
-          )}
+          {/* The value slot holds the placeholder and the name, so the leaving placeholder fades out over it. */}
+          <div className="relative min-w-0">
+            {showModelPlaceholder && (
+              <ScheduledTaskFieldValueSkeleton
+                label={showModelSkeleton ? loadingLabel : undefined}
+                className={modelPlaceholderClassName}
+              />
+            )}
+            {showModelContent && modelLabel && (
+              <p
+                className={mergeClasses(
+                  fieldValueClassName,
+                  modelContentClassName,
+                )}
+              >
+                {renderModelName ? renderModelName(modelLabel) : modelLabel}
+              </p>
+            )}
+          </div>
         </div>
       )}
 

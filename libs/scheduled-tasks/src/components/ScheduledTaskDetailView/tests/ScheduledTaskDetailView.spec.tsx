@@ -3,6 +3,7 @@ import { join } from 'path';
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -45,6 +46,7 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         SKELETON_BAR_CLASS_NAME,
         SKELETON_DELAY_MS,
         SKELETON_MIN_DURATION_MS,
+        SKELETON_REVEAL_DURATION_MS,
         SKELETON_BAR_HEIGHT,
         SKELETON_BAR_WIDTHS,
         SKELETON_SHORT_BAR_WIDTH,
@@ -56,6 +58,7 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         SKELETON_BAR_CLASS_NAME,
         SKELETON_DELAY_MS,
         SKELETON_MIN_DURATION_MS,
+        SKELETON_REVEAL_DURATION_MS,
         SKELETON_BAR_HEIGHT,
         SKELETON_BAR_WIDTHS,
         SKELETON_SHORT_BAR_WIDTH,
@@ -315,6 +318,9 @@ const buildRun = (
   ...overrides,
 });
 
+/* The kit shimmer marks a loading region `aria-busy`; it has no role or text of its own. */
+const getBusyRegions = () => document.querySelectorAll('[aria-busy="true"]'); // eslint-disable-line testing-library/no-node-access
+
 describe('ScheduledTaskDetailView — library isolation', () => {
   it('contains no imports of host apps, generated API clients, routing, feature-flag, auth, env, or analytics modules', () => {
     const source = readFileSync(
@@ -383,13 +389,16 @@ describe('ScheduledTaskDetailView', () => {
      * min-w-0 to let the title shrink below its nowrap min-content width,
      * and the 600px cap so a long line never sprawls (the desktop header
      * copy keeps the action buttons in place, the tablet copy stops a
-     * single line from running the full row width). */
+     * single line from running the full row width). The contract sits on
+     * the title slot that also holds the title's loading placeholder. */
     const titles = screen.getAllByRole('heading', { level: 1 });
     expect(titles).toHaveLength(2);
     for (const title of titles) {
       expect(title.firstElementChild?.textContent).toBe(longTitle);
-      expect(title.className).toContain('min-w-0');
-      expect(title.className).toContain('max-w-[600px]');
+      // eslint-disable-next-line testing-library/no-node-access -- the width contract sits on the unnamed title slot
+      const slot = title.parentElement;
+      expect(slot?.className).toContain('min-w-0');
+      expect(slot?.className).toContain('max-w-[600px]');
     }
   });
 
@@ -719,7 +728,7 @@ describe('ScheduledTaskDetailView', () => {
       const user = userEvent.setup({ delay: null });
       useIsMobileMock.mockReturnValue(true);
       const run = buildRun();
-      const { container, rerender } = renderLoading({ runs: [run] });
+      const { rerender } = renderLoading({ runs: [run] });
       await user.click(screen.getByRole('tab', { name: 'History' }));
       act(() => {
         vi.advanceTimersByTime(SKELETON_DELAY_MS);
@@ -737,10 +746,11 @@ describe('ScheduledTaskDetailView', () => {
         vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
       });
 
-      expect(screen.getByRole('list', { name: 'History' })).toBeTruthy();
+      const history = screen.getByRole('list', { name: 'History' });
+      /* The title fades in with the task; the History panel, already on screen, does not. */
       expect(
-        // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the reveal fade is a CSS class with no accessible equivalent
-        container.querySelector('[class*="animate-skeleton-reveal"]'),
+        // eslint-disable-next-line testing-library/no-node-access -- the reveal fade is a CSS class with no accessible equivalent
+        history.closest('[class*="animate-skeleton-reveal"]'),
       ).toBeNull();
     });
 
@@ -768,12 +778,49 @@ describe('ScheduledTaskDetailView', () => {
       const fading = container.querySelectorAll(
         '[class*="animate-skeleton-reveal"]',
       );
-      expect(fading).toHaveLength(2);
+      /* The two title copies and the Details and Configuration content. */
+      expect(fading).toHaveLength(4);
       fading.forEach((slot) => {
         expect(
           within(slot as HTMLElement).queryByRole('list', { name: 'History' }),
         ).toBeNull();
       });
+    });
+
+    it('crossfades the title and task sections, the leaving skeleton over the content', () => {
+      vi.useFakeTimers();
+      const { rerender } = renderLoading();
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      /* The title copies and the Details and Configuration fields. */
+      expect(getBusyRegions()).toHaveLength(4);
+
+      rerender(
+        <ScheduledTaskDetailView
+          labels={labels}
+          onBack={vi.fn()}
+          displayName="Daily summary"
+          description="Summarize my inbox"
+          runs={[]}
+        />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+      });
+
+      /* Both are mounted while the skeletons fade out over the content. */
+      expect(screen.getByText('Summarize my inbox')).toBeTruthy();
+      expect(
+        screen.getAllByRole('heading', { level: 1, name: 'Daily summary' }),
+      ).toHaveLength(2);
+      expect(getBusyRegions()).toHaveLength(4);
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+      });
+      expect(getBusyRegions()).toHaveLength(0);
+      expect(screen.getByText('Summarize my inbox')).toBeTruthy();
     });
 
     it('waits for a drawn skeleton before showing the page-level error', () => {
@@ -845,6 +892,13 @@ describe('ScheduledTaskDetailView', () => {
 
       expect(screen.getByText('GPT-4o')).toBeTruthy();
       expect(screen.queryByText('Loading model or agent')).toBeNull();
+      /* The value placeholder fades out over the name, then leaves. */
+      expect(getBusyRegions()).toHaveLength(1);
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+      });
+      expect(getBusyRegions()).toHaveLength(0);
+      expect(screen.getByText('GPT-4o')).toBeTruthy();
     });
 
     it('announces the model and skill placeholders with their own labels', () => {

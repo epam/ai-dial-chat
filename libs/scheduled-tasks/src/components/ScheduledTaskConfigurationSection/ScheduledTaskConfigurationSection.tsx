@@ -44,16 +44,19 @@ export const ScheduledTaskConfigurationSection: FC<
   markdownLabels,
   fieldLabelClassName = 'dial-tiny-text',
 }) => {
+  const hasSkills = Boolean(skillDisplayNames?.length);
+  /* Without a skill to show there is nothing to fade over, so the placeholder goes at once. */
   const {
     showPlaceholder: showSkillsPlaceholder,
     showSkeleton: showSkillsSkeleton,
     placeholderClassName: skillsPlaceholderClassName,
+    showContent: showSkillsContent,
     contentClassName: skillsContentClassName,
-  } = useSkeletonTiming(isSkillsLoading);
+  } = useSkeletonTiming(isSkillsLoading, { crossfade: hasSkills });
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      {(showSkillsPlaceholder || Boolean(skillDisplayNames?.length)) && (
+      {(showSkillsPlaceholder || hasSkills) && (
         <div
           role="group"
           aria-label={skillLabel}
@@ -64,28 +67,32 @@ export const ScheduledTaskConfigurationSection: FC<
           >
             {skillLabel}
           </span>
-          {showSkillsPlaceholder ? (
-            <ScheduledTaskFieldValueSkeleton
-              label={showSkillsSkeleton ? loadingLabel : undefined}
-              className={skillsPlaceholderClassName}
-            />
-          ) : (
-            /* overflow-wrap:anywhere breaks a skill name only when it cannot
-             * fit a line by itself; break-all would chop ordinary names at
-             * the column edge. */
-            <p
-              className={mergeClasses(
-                'wrap-anywhere whitespace-normal',
-                skillsContentClassName,
-              )}
-            >
-              {skillDisplayNames?.map((name, index) => (
-                <span className="block" key={`${index}:${name}`}>
-                  {renderSkillName ? renderSkillName(name, index) : name}
-                </span>
-              ))}
-            </p>
-          )}
+          {/* The value slot holds the placeholder and the names, so the leaving placeholder fades out over them. */}
+          <div className="relative min-w-0">
+            {showSkillsPlaceholder && (
+              <ScheduledTaskFieldValueSkeleton
+                label={showSkillsSkeleton ? loadingLabel : undefined}
+                className={skillsPlaceholderClassName}
+              />
+            )}
+            {showSkillsContent && hasSkills && (
+              /* overflow-wrap:anywhere breaks a skill name only when it cannot
+               * fit a line by itself; break-all would chop ordinary names at
+               * the column edge. */
+              <p
+                className={mergeClasses(
+                  'wrap-anywhere whitespace-normal',
+                  skillsContentClassName,
+                )}
+              >
+                {skillDisplayNames?.map((name, index) => (
+                  <span className="block" key={`${index}:${name}`}>
+                    {renderSkillName ? renderSkillName(name, index) : name}
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
         </div>
       )}
       {instructionsMarkdown && (

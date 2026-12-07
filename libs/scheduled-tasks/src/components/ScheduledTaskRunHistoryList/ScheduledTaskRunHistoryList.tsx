@@ -116,8 +116,9 @@ export const ScheduledTaskRunHistoryList: FC<
     showPlaceholder,
     showSkeleton,
     placeholderClassName,
+    showContent,
     contentClassName,
-  } = useSkeletonTiming(isLoading && items.length === 0);
+  } = useSkeletonTiming(isLoading && items.length === 0, { crossfade: true });
 
   const rowIdPrefix = useId();
   const [expandedRunIds, setExpandedRunIds] = useState<ReadonlySet<string>>(
@@ -376,17 +377,26 @@ export const ScheduledTaskRunHistoryList: FC<
   const skeletonRowClassName =
     '-mx-(--strhl-row-bleed,0px) flex min-h-(--strhl-row-min-height,32px) items-center justify-between gap-2 px-3';
 
-  /* Load-more rows sit inside the run list, below the loaded rows. */
-  const renderLoadMoreSkeletons = (count: number) =>
+  const renderSkeletonRows = (count: number) =>
     Array.from({ length: count }, (_, index) => (
-      <li
-        key={`history-skeleton-${index}`}
-        aria-hidden="true"
-        className={skeletonRowClassName}
-      >
+      <div key={index} className={skeletonRowClassName}>
         {renderSkeletonRowContent(index)}
-      </li>
+      </div>
     ));
+
+  /*
+   * Load-more rows sit inside the run list, below the loaded rows, as one
+   * hidden list item holding one shimmer, so the region has one motion source
+   * and the list keeps `listitem` children. The section footer announces the
+   * load, so the shimmer takes no label.
+   */
+  const renderLoadMoreSkeletons = (count: number) => (
+    <li aria-hidden="true">
+      <SkeletonShimmer className="flex flex-col gap-0.5">
+        {renderSkeletonRows(count)}
+      </SkeletonShimmer>
+    </li>
+  );
 
   const listStyle = {
     ...cssVars,
@@ -394,54 +404,41 @@ export const ScheduledTaskRunHistoryList: FC<
   } as CSSProperties;
   const isInitialError = !isLoading && error != null && items.length === 0;
 
-  let content: ReactNode;
-  if (showPlaceholder) {
-    content = (
-      <SkeletonShimmer
-        style={listStyle}
-        label={showSkeleton ? loadingLabel : undefined}
-        className={mergeClasses('flex flex-col gap-0.5', placeholderClassName)}
-      >
-        {Array.from({ length: skeletonCount }, (_, index) => (
-          <div key={index} className={skeletonRowClassName}>
-            {renderSkeletonRowContent(index)}
-          </div>
-        ))}
-      </SkeletonShimmer>
-    );
-  } else if (isInitialError) {
-    content = (
-      <div
-        style={cssVars}
-        className={mergeClasses(
-          'flex flex-col items-start gap-3',
-          contentClassName,
-        )}
-      >
-        <p
-          aria-hidden
-          className={mergeClasses(subtitleClassName, styles.subtitleText)}
+  const renderContent = (): ReactNode => {
+    if (isInitialError) {
+      return (
+        <div
+          style={cssVars}
+          className={mergeClasses(
+            'flex flex-col items-start gap-3',
+            contentClassName,
+          )}
         >
-          {labels.errorLabel}
-        </p>
-        <GhostButton label={labels.retryLabel} onClick={onRetry} />
-      </div>
-    );
-  } else if (items.length === 0) {
-    content = (
-      <div
-        style={cssVars}
-        className={mergeClasses('w-full py-4', contentClassName)}
-      >
-        <NoDataContent
-          title={labels.emptyLabel}
-          description={labels.emptyDescription}
-          live
-        />
-      </div>
-    );
-  } else {
-    content = (
+          <p
+            aria-hidden
+            className={mergeClasses(subtitleClassName, styles.subtitleText)}
+          >
+            {labels.errorLabel}
+          </p>
+          <GhostButton label={labels.retryLabel} onClick={onRetry} />
+        </div>
+      );
+    }
+    if (items.length === 0) {
+      return (
+        <div
+          style={cssVars}
+          className={mergeClasses('w-full py-4', contentClassName)}
+        >
+          <NoDataContent
+            title={labels.emptyLabel}
+            description={labels.emptyDescription}
+            live
+          />
+        </div>
+      );
+    }
+    return (
       <ul
         style={listStyle}
         aria-label={labels.historyTitle}
@@ -461,14 +458,30 @@ export const ScheduledTaskRunHistoryList: FC<
         )}
       </ul>
     );
-  }
+  };
 
   return (
     <>
-      {content}
+      {/* The slot holds the first-page skeleton and the list, so the leaving skeleton fades out over it; it is `relative` and unpadded. */}
+      <div className="relative min-w-0">
+        {showPlaceholder && (
+          <SkeletonShimmer
+            style={listStyle}
+            label={showSkeleton ? loadingLabel : undefined}
+            className={mergeClasses(
+              'flex flex-col gap-0.5',
+              placeholderClassName,
+            )}
+          >
+            {renderSkeletonRows(skeletonCount)}
+          </SkeletonShimmer>
+        )}
+        {/* The error, empty and loaded states wait until the skeleton is gone or leaving. */}
+        {showContent && renderContent()}
+      </div>
       {/* Both regions stay mounted across every state, so a failure is announced when its row or message appears. */}
       <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-        {isInitialError && !showPlaceholder ? labels.errorLabel : ''}
+        {isInitialError && showContent ? labels.errorLabel : ''}
       </LiveRegion>
       <LiveRegion
         politeness={LiveRegionPoliteness.Assertive}

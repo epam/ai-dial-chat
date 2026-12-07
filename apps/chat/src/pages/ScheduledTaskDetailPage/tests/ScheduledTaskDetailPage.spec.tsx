@@ -16,6 +16,7 @@ import {
   ButtonsI18nKeys,
   ChatI18nKeys,
   NotFoundI18nKeys,
+  ScheduledTasksI18nKeys,
 } from '../../../constants/translation-keys';
 import {
   useAppConfig as useAppConfigMock,
@@ -227,6 +228,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
     labels: {
       errorLabel: string;
       retryLabel: string;
+      loadingAriaLabel?: string;
       historyErrorLabel: string;
       historyRetryLabel: string;
       editButtonLabel: string;
@@ -285,6 +287,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
     <div>
       <span>displayName:{displayName}</span>
       <span>isLoading:{String(isLoading)}</span>
+      <span>loadingAriaLabel:{labels.loadingAriaLabel}</span>
       <span>isDeleting:{String(isDeleting)}</span>
       <span>isDeleted:{String(isDeleted)}</span>
       {isDeleted && <span>{labels.deletedStateLabel}</span>}
@@ -567,6 +570,22 @@ describe('ScheduledTaskDetailPage', () => {
           ChatI18nKeys.ScrollableTable,
           ChatI18nKeys.ScrollableFormula,
         ].join('|')}`,
+      ),
+    ).toBeTruthy();
+  });
+
+  it('names the scheduled task in its loading announcement', async () => {
+    useFeatureFlagMock.mockReturnValue(true);
+    getScheduledTaskMock.mockResolvedValue({
+      id: 'sched_123',
+      displayName: 'Daily summary',
+      trigger: {},
+    });
+    renderDetailPage();
+
+    expect(
+      await screen.findByText(
+        `loadingAriaLabel:${ScheduledTasksI18nKeys.DetailLoadingLabel}`,
       ),
     ).toBeTruthy();
   });

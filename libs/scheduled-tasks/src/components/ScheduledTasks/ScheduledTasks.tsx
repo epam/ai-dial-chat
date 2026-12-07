@@ -169,15 +169,11 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     placeholderClassName,
     showContent,
     contentClassName,
-  } = useSkeletonTiming(isLoading);
-  const skeletonStyles = useMemo(
-    () => ({ colors: { skeletonColor: colors?.skeletonColor } }),
-    [colors?.skeletonColor],
-  );
+  } = useSkeletonTiming(isLoading, { crossfade: true });
 
   const statusMessage = getStatusMessage(
     showSkeleton,
-    showPlaceholder,
+    !showContent,
     isLoadingMore,
     Boolean(error),
     items.length,
@@ -219,22 +215,6 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
   }, [hasMore, isLoadingMore, isLoading, loadMoreError, onLoadMore]);
 
   const renderContent = () => {
-    if (showPlaceholder) {
-      /* The page-level status region announces the load, so the shimmer takes no label. */
-      return (
-        <SkeletonShimmer
-          className={mergeClasses('w-full', placeholderClassName)}
-        >
-          <ScheduledTaskCardGrid
-            items={[]}
-            trailingSkeletonCount={skeletonCount}
-            skeletonStyles={skeletonStyles}
-            layout={gridLayout}
-          />
-        </SkeletonShimmer>
-      );
-    }
-
     if (error) {
       return (
         <div className="flex flex-col items-center gap-3">
@@ -271,7 +251,6 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
           onCardClick={onCardClick}
           labels={labels.cardLabels}
           trailingSkeletonCount={isLoadingMore ? skeletonCount : 0}
-          skeletonStyles={skeletonStyles}
           cardStyles={cardStyles}
           layout={gridLayout}
         />
@@ -295,7 +274,7 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     );
   };
 
-  const isCentered = !showPlaceholder && (Boolean(error) || items.length === 0);
+  const isCentered = Boolean(error) || items.length === 0;
 
   return (
     <div
@@ -400,14 +379,32 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
         {statusMessage}
       </LiveRegion>
 
-      <div
-        className={mergeClasses(
-          'mx-auto flex size-full w-full min-w-0 flex-col',
-          isCentered && 'items-center justify-center',
-          showContent && contentClassName,
+      {/* The content slot holds the first-page skeleton and the content, so the leaving skeleton fades out over it; it is `relative` and unpadded. */}
+      <div className="relative mx-auto flex size-full w-full min-w-0 flex-col">
+        {showPlaceholder && (
+          /* The page-level status region announces the load, so the shimmer takes no label. */
+          <SkeletonShimmer
+            className={mergeClasses('w-full', placeholderClassName)}
+          >
+            <ScheduledTaskCardGrid
+              items={[]}
+              trailingSkeletonCount={skeletonCount}
+              layout={gridLayout}
+            />
+          </SkeletonShimmer>
         )}
-      >
-        {renderContent()}
+        {/* The error, empty, no-results and loaded states wait until the skeleton is gone or leaving. */}
+        {showContent && (
+          <div
+            className={mergeClasses(
+              'flex w-full min-w-0 flex-1 flex-col',
+              isCentered && 'items-center justify-center',
+              contentClassName,
+            )}
+          >
+            {renderContent()}
+          </div>
+        )}
       </div>
     </div>
   );

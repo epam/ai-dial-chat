@@ -3,6 +3,7 @@ import {
   DIAL_KIT_ICON_STROKE,
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -22,6 +23,7 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         SKELETON_BAR_CLASS_NAME,
         SKELETON_DELAY_MS,
         SKELETON_MIN_DURATION_MS,
+        SKELETON_REVEAL_DURATION_MS,
         SKELETON_BAR_HEIGHT,
         SKELETON_BAR_WIDTHS,
         SKELETON_SHORT_BAR_WIDTH,
@@ -33,6 +35,7 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         SKELETON_BAR_CLASS_NAME,
         SKELETON_DELAY_MS,
         SKELETON_MIN_DURATION_MS,
+        SKELETON_REVEAL_DURATION_MS,
         SKELETON_BAR_HEIGHT,
         SKELETON_BAR_WIDTHS,
         SKELETON_SHORT_BAR_WIDTH,
@@ -137,6 +140,9 @@ const buildRun = (
   timestampLabel: 'today at 9:01 AM (99s)',
   ...overrides,
 });
+
+/* The kit shimmer marks a loading region `aria-busy`; it has no role or text of its own. */
+const getBusyRegions = () => document.querySelectorAll('[aria-busy="true"]'); // eslint-disable-line testing-library/no-node-access
 
 describe('ScheduledTaskRunHistoryList', () => {
   it('renders a row per item with its timestamp and status icon', () => {
@@ -247,6 +253,35 @@ describe('ScheduledTaskRunHistoryList', () => {
       });
 
       expect(screen.getByText('No runs yet')).toBeTruthy();
+    });
+
+    it('crossfades the first-page skeleton into the loaded rows', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(
+        <ScheduledTaskRunHistoryList items={[]} isLoading labels={labels} />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      expect(getBusyRegions()).toHaveLength(1);
+
+      rerender(
+        <ScheduledTaskRunHistoryList items={[buildRun()]} labels={labels} />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+      });
+
+      /* Both are mounted while the skeleton fades out over the rows. */
+      expect(screen.getByRole('list', { name: 'History' })).toBeTruthy();
+      expect(getBusyRegions()).toHaveLength(1);
+      expect(screen.queryByText('Loading run history')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+      });
+      expect(getBusyRegions()).toHaveLength(0);
+      expect(screen.getByRole('list', { name: 'History' })).toBeTruthy();
     });
 
     it('shows no first-page skeleton while a refresh runs over loaded rows', () => {
@@ -943,9 +978,9 @@ describe('ScheduledTaskRunHistoryList', () => {
     );
 
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
-    expect(
-      screen.getAllByRole('listitem', { hidden: true }).length,
-    ).toBeGreaterThan(1);
+    /* One hidden list item holds every placeholder row under one shimmer. */
+    expect(screen.getAllByRole('listitem', { hidden: true })).toHaveLength(2);
+    expect(getBusyRegions()).toHaveLength(1);
     expect(
       // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- skeleton rows are plain divs with no accessible role/text; only their data-skeleton CSS hook distinguishes them
       container.querySelectorAll('[data-skeleton]').length,

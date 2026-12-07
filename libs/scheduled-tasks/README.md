@@ -39,7 +39,7 @@ it while preserving the control's accessible name and keyboard behaviour.
 
 ### ScheduledTasks
 
-Page shell: header with title/subtitle and an optional create action (the header renders the create button only while `onCreateClick` is provided — omit the callback to withdraw the affordance entirely), a search + sort toolbar, an optional `banner` slot, and a content region that shows placeholder cards, an error with retry, the empty state, a no-results state, or a flat card grid, depending on `isLoading`/`error`/`items`. While `isLoading` is `true` the region renders `skeletonCount` (default `6`) `ScheduledTaskCardSkeleton` cards under one kit `SkeletonShimmer`, timed by the kit's `useSkeletonTiming`: nothing is drawn for a load that ends within the kit's delay (the cards hold the space invisibly), a drawn skeleton stays for the kit's minimum display time, and the error, empty and no-results states wait until it is gone. The header, search, sort and banner stay rendered and usable. The page's always-mounted status region announces `labels.loadingAriaLabel` (default `'Loading scheduled tasks'`) from the moment the skeleton is drawn.
+Page shell: header with title/subtitle and an optional create action (the header renders the create button only while `onCreateClick` is provided — omit the callback to withdraw the affordance entirely), a search + sort toolbar, an optional `banner` slot, and a content region that shows placeholder cards, an error with retry, the empty state, a no-results state, or a flat card grid, depending on `isLoading`/`error`/`items`. While `isLoading` is `true` the region renders `skeletonCount` (default `6`) `ScheduledTaskCardSkeleton` cards under one kit `SkeletonShimmer`, timed by the kit's `useSkeletonTiming`: nothing is drawn for a load that ends within the kit's delay (the cards hold the space invisibly), a drawn skeleton stays for the kit's minimum display time, and the error, empty and no-results states wait until it is gone. When the content is ready the placeholder cards crossfade into it inside one content slot. The header, search, sort and banner stay rendered and usable. The page's always-mounted status region announces `labels.loadingAriaLabel` (default `'Loading scheduled tasks'`) from the moment the skeleton is drawn. While `isLoadingMore` is `true` the same placeholder cards trail the loaded cards inside their grid, so they fill its last row; they are drawn static, because one shimmer cannot span the grid's cells.
 
 The sort control is an icon-only button (`SortMenuButton` from `@epam/ai-dial-chat-shared`) named and tooltipped by `labels.sortLabel`, whichever option is applied; `sortIcon` replaces its glyph and `styles.colors.sortButtonText` colours it (fallback `--text-secondary`). Inside the menu each option is a `menuitemradio` whose `aria-checked` marks the sort currently in effect, with a trailing check carrying the same meaning visually; picking one reports through `onSortChange` and closes the menu. The lib never sorts `items` — it renders them in the order it receives them.
 
@@ -115,7 +115,22 @@ import { ScheduledTaskCard } from '@epam/ai-dial-scheduled-tasks';
 
 ### ScheduledTaskCardGrid
 
-`ScheduledTaskCardGrid` renders a responsive grid of `ScheduledTaskCard`s for a list of items, in the order received — no grouping or client-side sorting.
+`ScheduledTaskCardGrid` renders a responsive grid of `ScheduledTaskCard`s for a list of items, in the order received — no grouping or client-side sorting. `trailingSkeletonCount` appends that many `ScheduledTaskCardSkeleton` cards inside the same grid.
+
+### ScheduledTaskCardSkeleton
+
+A card-shaped placeholder for `ScheduledTaskCard`: a title bar, a two-line description and a status bar, drawn from the kit's `Skeleton` with `SkeletonTone` and the `SKELETON_*` sizes. Its bars are static; put the cards of a loading region under one kit `SkeletonShimmer`, as `ScheduledTasks` does. `index` (default `0`) picks the title bar's width from the kit's `SKELETON_BAR_WIDTHS`, so neighbouring cards differ. The former `styles.colors.skeletonColor` field and the `ScheduledTaskCardSkeletonStyles` / `ScheduledTaskCardSkeletonColors` types, `ScheduledTaskCardGrid`'s `skeletonStyles` and `ScheduledTasks`' `styles.colors.skeletonColor` have been removed: the skeleton takes its colours from the kit's tones, so a host that set them can drop them.
+
+```tsx
+import { ScheduledTaskCardSkeleton } from '@epam/ai-dial-scheduled-tasks';
+import { SkeletonShimmer } from '@epam/ai-dial-ui-kit';
+
+<SkeletonShimmer className="grid gap-5">
+  {[0, 1, 2].map((index) => (
+    <ScheduledTaskCardSkeleton key={index} index={index} />
+  ))}
+</SkeletonShimmer>;
+```
 
 ### ScheduledTaskCreateForm
 
@@ -234,7 +249,8 @@ does not.
 While `isLoading` is `true` the view shows a skeleton instead of the task's
 own data: a title bar in both title copies, four label-and-value placeholder
 fields in Details, and a label with paragraph lines in Configuration, each in
-the slot its content takes. The back control, section titles, the mobile tab
+the slot its content takes, and each crossfading into its content when the task
+arrives. The back control, section titles, the mobile tab
 row and the History panel stay rendered; the header actions whose callbacks are
 supplied render disabled, and the Active switch renders disabled and off while
 `isActive` is still `undefined`. Timing comes from the kit's
@@ -248,7 +264,9 @@ announcing its own label: `labels.modelLoadingLabel` (default
 `'Loading model or agent'`) and `labels.skillsLoadingLabel` (default
 `'Loading skills'`). The History panel times its own first-page skeleton
 (`runsIsLoading` with no `runs`) the same way and announces
-`labels.historyLoadingLabel` (default `'Loading run history'`).
+`labels.historyLoadingLabel` (default `'Loading run history'`). The model and
+skill placeholders crossfade into their names, and the run history skeleton
+into the runs, the same way.
 
 Presentational detail page for a single scheduled task: a back-navigable header with an optional Edit action, a Details/Configuration body (description, model/agent, recurrence, activity window, read-only markdown instructions), and a paginated History panel listing past runs with a status icon, timestamp, and duration per row, with a "Show more" button (not scroll-triggered) for loading further pages. A run row renders as clickable only when its item carries a non-empty `conversationId` and `onRunClick` is supplied — rows without a `conversationId` stay static even if `onRunClick` is passed for the list. A row whose item has `isUnread: true` renders its timestamp semibold and a small unread dot in a fixed slot at the row's end. An `Error` row whose item carries non-empty `errorText` is expandable. Clicking it, or pressing Enter or Space, toggles the error text under the row, and a chevron in the row's end slot shows whether it is open. The row header exposes `aria-expanded`/`aria-controls`, and the error text is not part of its accessible name. When that run also has a `conversationId` and `onRunClick` is supplied, the expanded details add a link labelled `labels.openConversationLabel` (default `'Open conversation'`) that calls `onRunClick`; the header itself only toggles. Rows start collapsed, and the run list keeps which rows are expanded in its own local state. The details text takes `historyStyles.colors.errorDetailsTextColor` (var `--strhl-error-details-text`, default `--text-secondary`) and `ScheduledTaskHistorySection`'s `errorDetailsClassName` (default `'dial-tiny-text'`). The chevron takes `historyStyles.colors.chevronIconColor` (var `--strhl-chevron-icon`, default `--text-secondary`). An expanded header uses `historyStyles.rowExpandedBackground` (var `--strhl-row-expanded-bg`, default `--bg-control-accent-alpha-active`). At the desktop breakpoint the Details, Configuration, and History sections render side by side in a three-column layout and scroll independently beneath the fixed header; below it (mobile and tablet) they render as a tab row — Details active by default — inside one body scroll container, with one section visible at a time and the History panel in standard top-to-bottom page flow (inline "Show more", no self-scrolling card). The page root clips overflow so the document itself does not become the scrolling surface. The header title ellipsizes instead of stretching the header — capped at 600px on every breakpoint (phones never reach the cap and truncate at the row edge; tablets and the desktop header stop the line at 600px) — so a long title never pushes the action buttons out or overflows the header; the title text renders through the kit's `EllipsisTooltip` (the same mechanism as the card title), showing the full name in a tooltip only when actually clipped. The Details description renders at the field-value step (`dial-small-text`, 14px/20px, via `styles.typography.fieldValueClassName`) alongside every other value in the section, while the built-in instructions render at the 14px/24px prose step (`dial-small-paragraph-text` — the same step as the card description and run timestamps, list items included) through a lib-scoped `MarkdownRendererClassNames` record spread from `COMPACT_MARKDOWN_CLASS_NAMES`; the shared presets themselves are untouched, so no other markdown surface changes. The header can render an Active switch and a Delete action when their props are supplied; a task with `isCompleted: true` renders no Active switch at all — the completed line in the Details summary carries the state. Field values, runs, and markdown rendering are all supplied by the host app; this component performs no routing, i18n, or network calls. Its internal state is the selected mobile tab, whether the reveal fade is done, and the kit's skeleton timing (plus the run list's set of expanded failed rows).
 
@@ -499,8 +517,9 @@ While `isLoading` is `true` and there are no `items`, the run list shows
 `skeletonCount` placeholder rows under one kit `SkeletonShimmer`, timed by the
 kit's `useSkeletonTiming`, and announces `labels.loadingLabel` (default
 `'Loading run history'`) once they are drawn; the empty and error states wait
-until the skeleton is gone. A load-more appends placeholder rows below the
-loaded ones instead.
+until the skeleton is gone, and the skeleton crossfades into the runs. A
+load-more appends placeholder rows below the loaded ones instead, as one hidden
+list item under one shimmer.
 
 ```tsx
 import {

@@ -51,6 +51,12 @@ import styles from './ScheduledTaskDetailView.module.scss';
  * line from sprawling past 600px.
  */
 const TITLE_WIDTH_CLASS_NAME = 'min-w-0 max-w-[600px]';
+/*
+ * While the title is unknown its slot takes the whole 600px cap (shrinking
+ * with the row on narrow screens), so the placeholder bar, a kit share of the
+ * slot, keeps one width; the loaded title sizes the slot to its text again.
+ */
+const TITLE_SKELETON_WIDTH_CLASS_NAME = 'w-[600px]';
 
 /* Placeholder shape of the Details fields (description, model, repeats, window) and the Instructions paragraph. */
 const DETAILS_SKELETON_FIELD_COUNT = 4;
@@ -150,7 +156,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
     placeholderClassName,
     showContent,
     contentClassName,
-  } = useSkeletonTiming(isLoading);
+  } = useSkeletonTiming(isLoading, { crossfade: true });
   /* While the task loads, header actions render disabled rather than absent. */
   const isHeaderDisabled = isDeleting || isLoading;
   const isActiveSwitchShown =
@@ -292,22 +298,48 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   const sectionContentClassName = isRevealFadeDone
     ? undefined
     : contentClassName;
+  /* Each slot holds its skeleton and its content, so the leaving skeleton fades out over the content; it is `relative` and unpadded. */
   const renderTaskSlot = (
     content: ReactNode,
     skeleton: ReactNode,
-  ): ReactNode =>
-    showPlaceholder ? (
-      skeleton
-    ) : (
-      <div
-        className={mergeClasses(
-          'flex min-w-0 flex-col gap-5',
-          sectionContentClassName,
-        )}
-      >
-        {content}
-      </div>
-    );
+  ): ReactNode => (
+    <div className="relative min-w-0">
+      {showPlaceholder && skeleton}
+      {showContent && (
+        <div
+          className={mergeClasses(
+            'flex min-w-0 flex-col gap-5',
+            sectionContentClassName,
+          )}
+        >
+          {content}
+        </div>
+      )}
+    </div>
+  );
+  /* The title slot: the width contract, and the full cap while the title is unknown. */
+  const renderTitleSlot = (slotClassName?: string): ReactNode => (
+    <div
+      className={mergeClasses(
+        'relative',
+        TITLE_WIDTH_CLASS_NAME,
+        slotClassName,
+        !showContent && TITLE_SKELETON_WIDTH_CLASS_NAME,
+      )}
+    >
+      {showPlaceholder && (
+        <ScheduledTaskTitleSkeleton
+          titleClassName={titleClassName}
+          className={placeholderClassName}
+        />
+      )}
+      {showContent && (
+        <h1 className={contentClassName}>
+          <EllipsisTooltip text={displayName} className={titleClassName} />
+        </h1>
+      )}
+    </div>
+  );
   const detailsSlot = renderTaskSlot(
     detailsSection,
     <ScheduledTaskFieldsSkeleton
@@ -373,32 +405,14 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
           {/*
            * Hidden below the desktop breakpoint, where the standalone title
            * row after the header renders its own copy — exactly one copy of
-           * the title is visible at any width. The h1 carries only the
-           * shared width contract (TITLE_WIDTH_CLASS_NAME); the text itself
+           * the title is visible at any width. The title slot carries only
+           * the shared width contract (TITLE_WIDTH_CLASS_NAME); the text itself
            * goes through the kit's EllipsisTooltip — the same mechanism as
            * the card title — so a long title ellipsizes and reveals the
            * full name in a tooltip only when actually clipped, instead of
            * running to the action buttons.
            */}
-          {showPlaceholder ? (
-            <ScheduledTaskTitleSkeleton
-              titleClassName={titleClassName}
-              className={mergeClasses(
-                TITLE_WIDTH_CLASS_NAME,
-                styles.desktopTitle,
-                placeholderClassName,
-              )}
-            />
-          ) : (
-            <h1
-              className={mergeClasses(
-                TITLE_WIDTH_CLASS_NAME,
-                styles.desktopTitle,
-              )}
-            >
-              <EllipsisTooltip text={displayName} className={titleClassName} />
-            </h1>
-          )}
+          {renderTitleSlot(styles.desktopTitle)}
           {isDeleted && (
             <span
               className={mergeClasses(
@@ -541,20 +555,8 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
       >
         {/* The shared width contract caps the line here too — see
          * TITLE_WIDTH_CLASS_NAME; the Deleted badge stays adjacent since
-         * the h1 sizes to its content up to the cap. */}
-        {showPlaceholder ? (
-          <ScheduledTaskTitleSkeleton
-            titleClassName={titleClassName}
-            className={mergeClasses(
-              TITLE_WIDTH_CLASS_NAME,
-              placeholderClassName,
-            )}
-          />
-        ) : (
-          <h1 className={TITLE_WIDTH_CLASS_NAME}>
-            <EllipsisTooltip text={displayName} className={titleClassName} />
-          </h1>
-        )}
+         * the loaded title slot sizes to its content up to the cap. */}
+        {renderTitleSlot()}
         {isDeleted && (
           <span
             className={mergeClasses(

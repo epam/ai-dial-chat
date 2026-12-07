@@ -1,6 +1,7 @@
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -178,6 +179,9 @@ const renderScheduledTasks = (overrides?: Partial<ScheduledTasksProps>) =>
     />,
   );
 
+/* The kit shimmer marks a loading region `aria-busy`; it has no role or text of its own. */
+const getBusyRegions = () => document.querySelectorAll('[aria-busy="true"]'); // eslint-disable-line testing-library/no-node-access
+
 describe('ScheduledTasks', () => {
   beforeEach(() => {
     onCreateClickMock = vi.fn();
@@ -274,6 +278,44 @@ describe('ScheduledTasks', () => {
       expect(
         screen.getAllByText(baseLabels.emptyStateLabel).length,
       ).toBeGreaterThan(0);
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+      });
+      expect(countPlaceholderCards()).toBe(0);
+    });
+
+    it('crossfades the placeholder cards into the loaded cards', () => {
+      vi.useFakeTimers();
+      const { rerender } = renderScheduledTasks({ isLoading: true, items: [] });
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      expect(getBusyRegions()).toHaveLength(1);
+
+      rerender(
+        <ScheduledTasks
+          labels={baseLabels}
+          searchQuery=""
+          onSearchQueryChange={vi.fn()}
+          sortKey={ScheduledTasksSortKey.FirstToRun}
+          onSortChange={vi.fn()}
+          items={[buildItem()]}
+        />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+      });
+
+      /* Both are mounted while the placeholder cards fade out over the loaded ones. */
+      expect(screen.getByText('Competitor Updates')).toBeTruthy();
+      expect(getBusyRegions()).toHaveLength(1);
+      expect(screen.queryByText('Loading scheduled tasks')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+      });
+      expect(getBusyRegions()).toHaveLength(0);
       expect(countPlaceholderCards()).toBe(0);
     });
   });
@@ -455,23 +497,6 @@ describe('ScheduledTasks', () => {
     });
 
     expect(countSkeletonCards()).toBe(6);
-  });
-
-  it('forwards styles.colors.skeletonColor down to every skeleton bar', () => {
-    renderScheduledTasks({
-      items: [buildItem()],
-      hasMore: true,
-      isLoadingMore: true,
-      styles: { colors: { skeletonColor: '#ff00ff' } },
-    });
-
-    const skeletonCards = screen
-      .queryAllByRole('article', { hidden: true })
-      .filter((card) => card.getAttribute('aria-hidden') === 'true');
-    expect(skeletonCards.length).toBeGreaterThan(0);
-    skeletonCards.forEach((card) => {
-      expect(card.style.getPropertyValue('--stcs-skeleton-bg')).toBe('#ff00ff');
-    });
   });
 
   it('renders a custom skeletonCount of placeholder cards', () => {

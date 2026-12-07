@@ -62,8 +62,6 @@ export interface ScheduledTasksColors {
   subtitleText?: string;
   /** Sort button glyph color. Fallback: `--text-secondary`. */
   sortButtonText?: string;
-  /** Background color of the placeholder card skeleton bars, on the first load and on load-more. Fallback: `--bg-control-disable-primary`. */
-  skeletonColor?: string;
 }
 
 /** Typography overrides for the {@link ScheduledTasks} component. */

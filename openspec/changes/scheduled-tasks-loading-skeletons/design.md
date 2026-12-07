@@ -42,18 +42,31 @@ A failed load renders none.
 - List page: the page's existing status region returns `loadingAriaLabel` while `showSkeleton`, and
   nothing during the delay; the shimmer takes no label.
 
-### D5. Reveal fade only on the task slots
+### D5. Reveal fade only on the task slots (title included)
 
 `contentClassName` goes on the Details and Configuration content wrappers, never on the mobile tab
 panel, because History may already be on screen when the task arrives. A mobile tab switch remounts
 the panel's children while the class stays set, so the view clears the fade after the first tab
 switch (`isRevealFadeDone`, reset during render when a new load starts).
 
-### D6. List page reuses the card skeleton
+### D6. List page reuses the card skeleton, rebuilt from the kit
 
 The first load renders the existing `ScheduledTaskCardSkeleton` through `ScheduledTaskCardGrid`
-under one `SkeletonShimmer`, so the first load and load-more show the same card shape and keep the
-public `skeletonColor` API.
+under one `SkeletonShimmer`, so the first load and load-more show the same card shape. The card
+skeleton is built from kit tones and `SKELETON_*` sizes with static bars, and its former
+`skeletonColor` API is removed, because the loading-skeleton spec forbids a skeleton colour prop. Load-more cards stay inside the grid to fill its last row;
+one shimmer cannot cover only those cells, so they are drawn static.
+
+### D7. Crossfade in one slot per skeleton
+
+Every skeleton and its content are sibling conditionals in a `relative` slot with no padding of
+its own, timed with `useSkeletonTiming(…, { crossfade: true })`, and the reveal class sits on the
+content: the list content wrapper, each title heading, the Details and Configuration content
+wrappers, the model and skill values, and the run list. The model and skill values crossfade only
+when they have a name to show; otherwise the placeholder goes at once. The page-level error
+replaces the whole body, so the task placeholders do not fade over it. The title slot takes the
+title's 600px cap while the title is unknown, so the bar can take the kit's shortest width share
+instead of a fixed 240px; a loaded title sizes the slot to its text again.
 
 ## Loading, empty and error states
 
@@ -73,5 +86,6 @@ The lib receives booleans and translated strings only. The app derives them:
   required "never an unchecked switch while the active state is unknown"; this change narrows that
   rule to after loading. A placeholder for the switch would keep the old rule; it needs a product
   decision.
-- The desktop title placeholder bar may sit at the top of the title line: the title copy's
+- Resolved by the follow-up (the visibility class now sits on the title slot, not the shimmer):
+  the desktop title placeholder bar may sit at the top of the title line: the title copy's
   visibility class overrides the shimmer's `flex` at desktop. Cosmetic; to check in a browser.

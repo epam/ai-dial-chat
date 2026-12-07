@@ -25,11 +25,21 @@ run history skeleton was untimed (no delay, no minimum display time, no announce
 - **List skeleton (lib).** `ScheduledTasks` renders `skeletonCount` existing
   `ScheduledTaskCardSkeleton` cards under one shimmer on the first load instead of the `Spinner`;
   the status region announces `loadingAriaLabel` once the skeleton is drawn.
+- **Crossfade and kit compliance (follow-up).** Every skeleton above crossfades into its content
+  (`useSkeletonTiming` with `crossfade`) in a `relative`, unpadded slot: list cards, both title
+  copies, Details and Configuration, the model and skill values, and the run history. The title
+  bar takes a kit width of a slot sized to the title's 600px cap instead of a fixed 240px.
+  `ScheduledTaskCardSkeleton` is rebuilt from kit tones and `SKELETON_*` sizes, and its colour API
+  (`skeletonColor`, `ScheduledTaskCardSkeletonStyles`, `ScheduledTaskCardSkeletonColors`,
+  `ScheduledTaskCardGrid.skeletonStyles`, `ScheduledTasksColors.skeletonColor`) is removed. History
+  load-more rows sit under one shimmer. The list and detail announcements name what loads.
 - **App wiring.** `ScheduledTaskDetailPage` passes the field loading flags, the new labels and the
   header callbacks while loading; `useScheduledTaskSkillPreview` exposes `isLoading`;
   `TaskHistorySection` passes the history loading label.
 
-No **BREAKING** change: every new prop and label is optional with an English default. The visible
+Every new prop and label is optional with an English default. The skeleton colour props listed
+above are removed, as the loading-skeleton spec forbids a skeleton colour prop; a host that set
+them drops them. The visible
 behaviour change is that loading shows placeholders instead of a spinner, and the detail header
 shows disabled actions while loading.
 
@@ -40,7 +50,8 @@ review with the user); a spinner inside the model field (violates "one primary i
 ## Non-goals
 
 - `ScheduledTaskEditPage` form loading, and the conversation banner (which already has a skeleton).
-- Restyling `ScheduledTaskCardSkeleton` (it keeps its public `skeletonColor` API).
+- A shimmer on the list's load-more placeholder cards: they trail the loaded cards inside one grid
+  to fill its last row, and one shimmer box cannot cover only those cells, so they are static.
 - Removing the header shift when a loaded task turns out completed, deleted or without consent.
 
 ## Capabilities
@@ -60,7 +71,8 @@ review with the user); a spinner inside the model field (violates "one primary i
 - **Host boundary:** loading state comes from the app (`ScheduledTaskDetailPage`, the deployments
   context, skill metadata hooks) as booleans; the lib reads no context, route or API.
 - **App:** `ScheduledTaskDetailPage`, `useScheduledTaskSkillPreview`, `TaskHistorySection`, specs.
-- **i18n:** three new keys — `scheduledTasks.detail.historyLoadingLabel`,
+- **i18n:** five new keys — `scheduledTasks.list.loadingLabel`, `scheduledTasks.detail.loadingLabel`,
+  `scheduledTasks.detail.historyLoadingLabel`,
   `scheduledTasks.detail.modelLoadingLabel`, `scheduledTasks.detail.skillsLoadingLabel`.
 - **Bundle:** no new dependency; the skeleton primitives come from `@epam/ai-dial-ui-kit`, which the lib already depends on.
 - **Rollback:** revert the change; no data or API contract is involved.

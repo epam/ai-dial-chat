@@ -1087,6 +1087,7 @@
     "list": {
       "noResultsLabel": "No scheduled tasks found",
       "errorLabel": "Failed to load scheduled tasks",
+      "loadingLabel": "Loading scheduled tasks",
       "loadingMoreLabel": "Loading more scheduled tasks…",
       "loadMoreErrorLabel": "Failed to load more scheduled tasks"
     },
@@ -1173,6 +1174,7 @@
       "historyEmptyDescription": "Runs will appear here once the task starts.",
       "historyErrorLabel": "Failed to load history",
       "tabsAriaLabel": "Scheduled task sections",
+      "loadingLabel": "Loading scheduled task",
       "historyLoadingMoreLabel": "Loading more runs…",
       "historyLoadingLabel": "Loading run history",
       "modelLoadingLabel": "Loading model or agent",
