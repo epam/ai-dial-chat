@@ -102,6 +102,70 @@ describe('ApplicationSchemasService', () => {
       expect(result.schemas[0]).toEqual(expectedDto);
     });
 
+    describe('dev editor URL overrides', () => {
+      const loopSchema = {
+        ...mockSummary,
+        $id: 'https://core.example/custom_application_schemas/dial-loop',
+        'dial:applicationTypeEditorUrl': 'https://loop.example/editor',
+      };
+      const quickAppSchema = {
+        ...mockSummary,
+        $id: 'https://core.example/custom_application_schemas/quickapps2',
+      };
+
+      const listWith = async (
+        env: Record<string, string | undefined>,
+        schemas: unknown[],
+      ) => {
+        const { dialClient, cacheManager, configService } = makeDeps();
+        configService.get.mockImplementation((key: string) => env[key]);
+        const service = new ApplicationSchemasService(
+          dialClient,
+          configService as never,
+          cacheManager as never,
+        );
+        vi.spyOn(
+          service['dialClient'].client,
+          'listCustomApplicationSchemas',
+        ).mockResolvedValue(okListResponse(schemas));
+        return service.listApplicationSchemas('user1', 'tok');
+      };
+
+      it('replaces the DIAL Loop editor URL with DEV_DIAL_LOOP_EDITOR_URL', async () => {
+        const result = await listWith(
+          { DEV_DIAL_LOOP_EDITOR_URL: 'http://localhost:5173' },
+          [loopSchema, quickAppSchema],
+        );
+        expect(result.schemas.map((s) => s.editorUrl)).toEqual([
+          'http://localhost:5173',
+          'https://example.com/editor',
+        ]);
+      });
+
+      it('keeps the upstream DIAL Loop editor URL when the override is unset', async () => {
+        const result = await listWith(
+          { DEV_QUICKAPPS_EDITOR_URL: 'http://localhost:4600' },
+          [loopSchema],
+        );
+        expect(result.schemas[0].editorUrl).toBe('https://loop.example/editor');
+      });
+
+      it('applies each override to its own schema only', async () => {
+        const result = await listWith(
+          {
+            DEV_QUICKAPPS_EDITOR_URL: 'http://localhost:4600',
+            DEV_DIAL_LOOP_EDITOR_URL: 'http://localhost:5173',
+          },
+          [loopSchema, quickAppSchema, mockSummary],
+        );
+        expect(result.schemas.map((s) => s.editorUrl)).toEqual([
+          'http://localhost:5173',
+          'http://localhost:4600',
+          'https://example.com/editor',
+        ]);
+      });
+    });
+
     it('returns empty schemas array when upstream returns empty list', async () => {
       const { service } = makeService();
       vi.spyOn(

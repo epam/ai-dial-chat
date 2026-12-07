@@ -4,3 +4,7 @@
    matching. */
 export const isQuickAppSchema = (schemaId?: string): boolean =>
   schemaId?.includes('quickapps2') ?? false;
+
+/* Same id-suffix heuristic as the chat-hooks `isDialLoopSchema` (and the same TODO as above). */
+export const isDialLoopSchema = (schemaId?: string): boolean =>
+  schemaId?.endsWith('dial-loop') ?? false;
