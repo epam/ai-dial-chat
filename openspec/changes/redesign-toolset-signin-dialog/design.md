@@ -14,7 +14,7 @@
 
 ### Layout modes
 
-One pending row and nothing resolved: single mode (`PopupSize.Sm`, footer actions). Otherwise: list mode (`PopupSize.Md`, per-row actions, footer `Skip the rest` / `Log in all`). The dialog keeps `hideClose` and `closeOnOutsideClick={false}`: it is still non-dismissible, and `Skip toolset` is the way out.
+One pending row and nothing resolved: single mode (`PopupSize.Md`, footer actions). Otherwise: list mode (`PopupSize.Md`, per-row actions, footer `Skip the rest` / `Log in all`). The dialog keeps `hideClose` and `closeOnOutsideClick={false}`: it is still non-dismissible, and `Skip toolset` is the way out.
 
 ### Labels
 

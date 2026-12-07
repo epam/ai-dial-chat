@@ -199,7 +199,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
         open
         hideClose
         closeOnOutsideClick={false}
-        size={PopupSize.Sm}
+        size={PopupSize.Md}
         ariaLabel={title}
         header={title}
         mainButtons={mainButtons}
@@ -299,7 +299,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
       open
       hideClose
       closeOnOutsideClick={false}
-      size={PopupSize.Sm}
+      size={PopupSize.Md}
       ariaLabel={title}
       header={title}
       additionalButtonsOnLeft
