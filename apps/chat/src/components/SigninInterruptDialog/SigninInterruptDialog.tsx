@@ -141,7 +141,6 @@ const SigninInterruptDialog: FC = () => {
       apiKeyPlaceholder: t(ToolsetSigninI18nKeys.ApiKeyPlaceholder),
       showApiKey: t(ToolsetSigninI18nKeys.ShowApiKey),
       hideApiKey: t(ToolsetSigninI18nKeys.HideApiKey),
-      apiKeyHelp: t(ToolsetSigninI18nKeys.ApiKeyHelp),
       whatHappensNext: t(ToolsetSigninI18nKeys.WhatHappensNext),
       oauthStepOpen: (provider?: string) =>
         provider
@@ -201,6 +200,7 @@ const SigninInterruptDialog: FC = () => {
         isPopupBlocked: row.error === SigninInterruptRowError.PopupBlocked,
         apiKey: row.apiKey,
         isProcessing: row.isProcessing,
+        isLoggingIn: row.isLoggingIn,
         canSubmitLogin: row.canSubmitLogin,
         requiresApiKey: row.requiresApiKey,
         requiresNoCredentials: row.requiresNoCredentials,

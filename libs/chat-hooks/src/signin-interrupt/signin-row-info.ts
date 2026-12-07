@@ -26,17 +26,31 @@ import type { SigninRowInfo } from './models';
 /** Brand names for identity-provider domains whose name the domain does not spell. */
 const OAUTH_PROVIDER_NAMES: Record<string, string> = {
   'microsoftonline.com': 'Microsoft',
+  'microsoftonline.us': 'Microsoft',
   'microsoft.com': 'Microsoft',
   'live.com': 'Microsoft',
   'github.com': 'GitHub',
   'auth0.com': 'Auth0',
 };
 
+/* Second-level labels that country-code registries sell under, as in `example.co.uk`. */
+const GENERIC_SECOND_LEVEL_LABELS: ReadonlySet<string> = new Set([
+  'ac',
+  'co',
+  'com',
+  'edu',
+  'gov',
+  'net',
+  'or',
+  'org',
+]);
+
 /**
  * Returns a display name for the identity provider behind an OAuth
  * authorization endpoint: a known brand, else the capitalized domain name
- * (`mcp.notion.com` gives `Notion`), or the bare host for a single-label
- * host or an IP address; `undefined` when the URL is missing or invalid.
+ * (`mcp.notion.com` and `login.notion.co.uk` give `Notion`), or the bare host
+ * for a single-label host, a bare public suffix or an IP address; `undefined`
+ * when the URL is missing or invalid.
  */
 export const resolveOAuthProviderName = (
   authorizationEndpoint: string | undefined,
@@ -52,10 +66,15 @@ export const resolveOAuthProviderName = (
   if (labels.length < 2 || /^\d+$/.test(labels[labels.length - 1])) {
     return hostname || undefined;
   }
-  const domain = labels.slice(-2).join('.');
+  const isCountryCodeSuffix =
+    labels[labels.length - 1].length === 2 &&
+    GENERIC_SECOND_LEVEL_LABELS.has(labels[labels.length - 2]);
+  const domainLength = isCountryCodeSuffix ? 3 : 2;
+  if (labels.length < domainLength) return hostname;
+  const domain = labels.slice(-domainLength).join('.');
   const known = OAUTH_PROVIDER_NAMES[domain];
   if (known) return known;
-  const name = labels[labels.length - 2];
+  const name = labels[labels.length - domainLength];
   return name.charAt(0).toUpperCase() + name.slice(1);
 };
 

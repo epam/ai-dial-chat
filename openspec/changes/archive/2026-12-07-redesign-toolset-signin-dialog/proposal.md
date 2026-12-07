@@ -19,7 +19,7 @@ Redesign `SigninInterruptDialog` around the authentication type of each pending 
 
 ### Non-goals
 
-Reopening or cancelling an OAuth window that is already open (closing it still returns the row to idle), a backend field for API-key help links (the dialog accepts one but nothing fills it yet), and human-readable scope descriptions (raw scope names are listed).
+Reopening or cancelling an OAuth window that is already open (closing it still returns the row to idle), an API-key help link (no backend field supplies one, so the dialog has none), and human-readable scope descriptions (raw scope names are listed).
 
 ### Acceptance criteria
 

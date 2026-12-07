@@ -1,7 +1,6 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   DIAL_ICON_SIZE,
-  LinkButton,
   LiveRegion,
   LiveRegionPoliteness,
   Notification,
@@ -76,7 +75,7 @@ export const SigninRequestBody: FC<SigninRequestBodyProps> = ({
   return (
     <>
       {row.requiresApiKey && (
-        <form className="flex flex-col gap-1" onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit}>
           <PasswordInput
             id={`signin-interrupt-api-key-${id}`}
             // Keeps the browser from autofilling a saved login into the dialog (Issue #10106).
@@ -94,15 +93,6 @@ export const SigninRequestBody: FC<SigninRequestBodyProps> = ({
             disabled={row.isProcessing}
             onChange={(value) => onApiKeyChange(id, value ?? '')}
           />
-          {row.apiKeyHelpUrl && (
-            <LinkButton
-              className="self-start"
-              href={row.apiKeyHelpUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              label={labels.apiKeyHelp}
-            />
-          )}
         </form>
       )}
 

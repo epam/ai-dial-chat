@@ -31,7 +31,6 @@ export const resolveSigninInterruptLabels = (
   apiKeyPlaceholder: 'Enter API key',
   showApiKey: 'Show API key',
   hideApiKey: 'Hide API key',
-  apiKeyHelp: 'How to get a key',
   whatHappensNext: 'What happens next',
   oauthStepOpen: (provider) =>
     provider
@@ -141,15 +140,11 @@ export const isSigninPrimaryDisabled = (
   row.isLoginDisabled === true ||
   (!(row.isReportRetry && canRetryReport) && !row.canSubmitLogin);
 
-/**
- * Whether a request shows the OAuth waiting panel: the user started its OAuth
- * login (`isLoginStarted`, not a decline) and it is still in flight.
- */
+/** Whether a request shows the OAuth waiting panel: its OAuth login, not a decline or a report retry, is in flight. */
 export const isSigninWaitingForWindow = (
   row: SigninInterruptDialogRow,
-  isLoginStarted: boolean,
 ): boolean =>
-  isLoginStarted &&
+  row.isLoggingIn === true &&
   row.isProcessing &&
   isOAuthSigninRow(row) &&
   row.isReportRetry !== true;

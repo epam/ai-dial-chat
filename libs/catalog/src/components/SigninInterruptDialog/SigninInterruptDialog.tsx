@@ -6,6 +6,7 @@ import {
   ButtonVariant,
   Checkbox,
   DIAL_ICON_SIZE,
+  DIAL_KIT_ICON_STROKE,
   ElementSize,
   LiveRegion,
   LiveRegionElement,
@@ -15,10 +16,10 @@ import {
   Spinner,
 } from '@epam/ai-dial-ui-kit';
 import { IconLock } from '@tabler/icons-react';
-import { type FC, useEffect, useRef, useState } from 'react';
+import { type FC, useEffect, useRef } from 'react';
 import type {
+  SigninFocusedApiKeyField,
   SigninInterruptDialogProps,
-  SigninInterruptDialogRow,
 } from '../../models/signin-interrupt-dialog';
 import {
   getSigninPrimaryLabel,
@@ -79,10 +80,11 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   const rowsRef = useRef<HTMLDivElement>(null);
   const apiKeyInputsRef = useRef(new Map<string, HTMLInputElement>());
   const wasRunActiveRef = useRef(false);
-  /* Rows whose last action was a login, so a running OAuth login shows the waiting panel and a decline does not. */
-  const [loginStartedIds, setLoginStartedIds] = useState<
-    Record<string, boolean>
-  >({});
+  /*
+   * The API key field that a layout change (single to list mode) unmounted
+   * while it had focus, with its caret, so the replacing field takes both.
+   */
+  const focusedApiKeyRef = useRef<SigninFocusedApiKeyField | null>(null);
 
   const isRunActive = run != null;
   const isRunPaused = run?.isPaused === true;
@@ -111,6 +113,11 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     apiKeyInputsRef.current.get(focusRowId)?.focus();
   }, [focusRequestId, focusRowId]);
 
+  /* A focused field that no replacement claimed in this commit is forgotten. */
+  useEffect(() => {
+    focusedApiKeyRef.current = null;
+  });
+
   if (rows.length === 0) return null;
 
   const labels = resolveSigninInterruptLabels(labelsProp);
@@ -121,21 +128,33 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     ? labels.queueProgress(run.name, run.position, run.total)
     : '';
 
-  const handleLogin = (rowId: string) => {
-    setLoginStartedIds((previous) => ({ ...previous, [rowId]: true }));
-    onLogin(rowId);
-  };
-  const handleDecline = (rowId: string) => {
-    setLoginStartedIds((previous) => ({ ...previous, [rowId]: false }));
-    onDecline(rowId);
-  };
   const setApiKeyInput =
     (rowId: string) => (element: HTMLInputElement | null) => {
-      if (element) apiKeyInputsRef.current.set(rowId, element);
-      else apiKeyInputsRef.current.delete(rowId);
+      if (element) {
+        apiKeyInputsRef.current.set(rowId, element);
+        const focused = focusedApiKeyRef.current;
+        if (focused?.rowId === rowId && focused.element !== element) {
+          focusedApiKeyRef.current = null;
+          element.focus();
+          element.setSelectionRange(
+            focused.selectionStart,
+            focused.selectionEnd,
+          );
+        }
+        return;
+      }
+      /* Detached refs run before the node leaves the document, so its focus is still readable. */
+      const previous = apiKeyInputsRef.current.get(rowId);
+      apiKeyInputsRef.current.delete(rowId);
+      if (previous && previous.ownerDocument.activeElement === previous) {
+        focusedApiKeyRef.current = {
+          rowId,
+          element: previous,
+          selectionStart: previous.selectionStart,
+          selectionEnd: previous.selectionEnd,
+        };
+      }
     };
-  const isWaiting = (row: SigninInterruptDialogRow): boolean =>
-    isSigninWaitingForWindow(row, loginStartedIds[row.id] === true);
 
   const cssVars = buildCssVars({
     '--cat-signin-description-text': colors?.descriptionText,
@@ -179,7 +198,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     );
     const handlePrimary = () => {
       if (row.isReportRetry && onRetryReport) onRetryReport(row.id);
-      else handleLogin(row.id);
+      else onLogin(row.id);
     };
     const title = getSigninRowTitle(row, labels);
     const mainButtons: ButtonProps[] = row.requiresNoCredentials
@@ -190,7 +209,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
             variant: ButtonVariant.Primary,
             appearance: ButtonAppearance.Ghost,
             disabled: row.isProcessing,
-            onClick: () => handleDecline(row.id),
+            onClick: () => onDecline(row.id),
           },
           {
             label: row.isProcessing ? undefined : primaryLabel,
@@ -247,7 +266,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
                 row={row}
                 labels={labels}
                 isCompact={false}
-                isWaiting={isWaiting(row)}
+                isWaiting={isSigninWaitingForWindow(row)}
                 canSubmit={!isPrimaryDisabled}
                 onSubmit={handlePrimary}
                 onApiKeyChange={onApiKeyChange}
@@ -267,6 +286,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
                 <IconLock
                   className="shrink-0"
                   size={DIAL_ICON_SIZE.SM}
+                  stroke={DIAL_KIT_ICON_STROKE}
                   aria-hidden
                 />
                 <span>
@@ -395,13 +415,13 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
               key={row.id}
               row={row}
               labels={labels}
-              isWaiting={isWaiting(row)}
+              isWaiting={isSigninWaitingForWindow(row)}
               nameClassName={nameClassName}
               errorClassName={errorClassName}
               hintClassName={hintClassName}
               onApiKeyChange={onApiKeyChange}
-              onLogin={handleLogin}
-              onDecline={handleDecline}
+              onLogin={onLogin}
+              onDecline={onDecline}
               onRetryReport={onRetryReport}
               apiKeyInputRef={setApiKeyInput(row.id)}
             />

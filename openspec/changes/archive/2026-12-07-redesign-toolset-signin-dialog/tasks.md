@@ -5,7 +5,7 @@
 
 ## 2. Dialog
 
-- [x] 2.1 Extend `libs/catalog/src/models/signin-interrupt-dialog.ts` with the auth type, icon, provider, scopes, help link, pop-up-blocked flag, resolved rows and the new labels; remove `title`, `description`, `cancel`, `logIn`, `logInTo`.
+- [x] 2.1 Extend `libs/catalog/src/models/signin-interrupt-dialog.ts` with the auth type, icon, provider, scopes, pop-up-blocked flag, resolved rows and the new labels; remove `title`, `description`, `cancel`, `logIn`, `logInTo`.
 - [x] 2.2 Rebuild `SigninInterruptDialog` and `SigninInterruptRow` for the single and list modes. Verification: `npm run test:file -- libs/catalog/src/components/SigninInterruptDialog/tests/SigninInterruptDialog.spec.tsx`.
 
 ## 3. App

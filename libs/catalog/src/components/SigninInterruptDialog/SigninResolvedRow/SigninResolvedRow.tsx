@@ -1,5 +1,5 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
-import { DIAL_ICON_SIZE } from '@epam/ai-dial-ui-kit';
+import { DIAL_ICON_SIZE, DIAL_KIT_ICON_STROKE } from '@epam/ai-dial-ui-kit';
 import { IconCircleCheck, IconCircleMinus } from '@tabler/icons-react';
 import type { FC } from 'react';
 import type { SigninInterruptDialogResolvedRow } from '../../../models/signin-interrupt-dialog';
@@ -53,7 +53,11 @@ export const SigninResolvedRow: FC<SigninResolvedRowProps> = ({
           isConnected ? styles.success : styles.hint,
         )}
       >
-        <Icon size={DIAL_ICON_SIZE.SM} aria-hidden />
+        <Icon
+          size={DIAL_ICON_SIZE.SM}
+          stroke={DIAL_KIT_ICON_STROKE}
+          aria-hidden
+        />
         {isConnected ? labels.connected : labels.skipped}
       </span>
     </div>

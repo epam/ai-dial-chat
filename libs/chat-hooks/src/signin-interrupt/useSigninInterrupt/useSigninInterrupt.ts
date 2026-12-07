@@ -144,6 +144,8 @@ interface RowState {
   /** Channel the row's confirmed login must be reported on, once its report failed. */
   confirmedChannelId?: string | null;
   isLoginConfirmed?: boolean;
+  /** Whether the in-flight action is a login, not a decline or a report retry. */
+  isLoggingIn?: boolean;
 }
 
 const DEFAULT_ROW_STATE: RowState = {
@@ -439,13 +441,23 @@ export const useSigninInterrupt = ({
   const getInfoRef = useRef(getInfo);
   getInfoRef.current = getInfo;
 
-  /* Announces a resolution and lists it among the requests resolved since the dialog opened. */
-  const announce = useCallback((next: SigninInterruptAnnouncement) => {
-    setAnnouncement(next);
-    resolvedCountRef.current += 1;
-    const id = String(resolvedCountRef.current);
-    setResolvedRows((previous) => [...previous, { id, ...next }]);
-  }, []);
+  /*
+   * Announces a resolution once and lists one resolved row per event it
+   * resolved, so a login that also resolves its siblings keeps the dialog's
+   * pending-plus-resolved total unchanged.
+   */
+  const announce = useCallback(
+    (next: SigninInterruptAnnouncement, resolvedEventCount = 1) => {
+      setAnnouncement(next);
+      const added: SigninInterruptResolvedRow[] = [];
+      for (let index = 0; index < resolvedEventCount; index += 1) {
+        resolvedCountRef.current += 1;
+        added.push({ id: String(resolvedCountRef.current), ...next });
+      }
+      setResolvedRows((previous) => [...previous, ...added]);
+    },
+    [],
+  );
 
   /* The resolved list covers one dialog session: it clears once nothing is pending. */
   const hasPendingEvents = pendingEvents.length > 0;
@@ -510,10 +522,13 @@ export const useSigninInterrupt = ({
         confirmedChannelId: boundChannelId,
       });
       if (failedIds.length < eventIds.length) {
-        announce({
-          kind: SigninInterruptAnnouncementKind.LoginSucceeded,
-          name: displayName,
-        });
+        announce(
+          {
+            kind: SigninInterruptAnnouncementKind.LoginSucceeded,
+            name: displayName,
+          },
+          eventIds.length - failedIds.length,
+        );
       }
     },
     [report, setRowsState, announce],
@@ -543,6 +558,7 @@ export const useSigninInterrupt = ({
     async (eventId: string) => {
       setRowState(eventId, {
         status: SigninInterruptRowStatus.Processing,
+        isLoggingIn: false,
         error: undefined,
       });
       try {
@@ -699,6 +715,7 @@ export const useSigninInterrupt = ({
        */
       setRowState(eventId, {
         status: SigninInterruptRowStatus.Processing,
+        isLoggingIn: true,
         error: undefined,
       });
       if (event.kind === PendingSigninEventKind.Toolset) {
@@ -724,6 +741,7 @@ export const useSigninInterrupt = ({
       const event = pendingEvents.find((item) => item.id === eventId);
       setRowState(eventId, {
         status: SigninInterruptRowStatus.Processing,
+        isLoggingIn: false,
         error: undefined,
       });
       try {
@@ -894,6 +912,7 @@ export const useSigninInterrupt = ({
           for (const id of stepIds) activeRun.processingIds.add(id);
           setRowsState(stepIds, {
             status: SigninInterruptRowStatus.Processing,
+            isLoggingIn: true,
             error: undefined,
           });
 
@@ -1171,16 +1190,17 @@ export const useSigninInterrupt = ({
     (): SigninInterruptRow[] =>
       pendingEvents.map((event) => {
         const info = getInfo(event);
-        const { status, error, apiKey, isLoginConfirmed } = getRowState(
-          event.id,
-        );
+        const { status, error, apiKey, isLoginConfirmed, isLoggingIn } =
+          getRowState(event.id);
         const requiresApiKey =
           info.authenticationType === ExternalServiceAuthType.ApiKey;
+        const isProcessing = status === SigninInterruptRowStatus.Processing;
         return {
           event,
           info,
           status,
-          isProcessing: status === SigninInterruptRowStatus.Processing,
+          isProcessing,
+          isLoggingIn: isProcessing && isLoggingIn === true,
           error,
           apiKey,
           requiresApiKey,

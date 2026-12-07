@@ -17,14 +17,14 @@ export interface SigninInterruptDialogRow {
   oauthProviderName?: string;
   /** OAuth scopes the request asks for, listed under What happens next. */
   oauthScopes?: string[];
-  /** Page explaining how to obtain the API key, linked under the key field. */
-  apiKeyHelpUrl?: string;
   /** Whether the last login failed because the browser blocked the OAuth window; shown as a warning instead of `errorMessage`. */
   isPopupBlocked?: boolean;
   /** Current value of the row's API key field. */
   apiKey: string;
   /** Whether a login or decline is in flight; disables the row's controls and shows a spinner on its login action. */
   isProcessing: boolean;
+  /** Whether the in-flight action is a login, so an OAuth request shows the waiting panel. Defaults to `false`. */
+  isLoggingIn?: boolean;
   /** Whether `Log in` is enabled while the row is idle. */
   canSubmitLogin: boolean;
   /** Whether to render the password-type API key field. */
@@ -49,6 +49,18 @@ export interface SigninInterruptDialogResolvedRow {
   displayName: string;
   /** Whether it was connected or skipped. */
   resolution: SigninInterruptResolution;
+}
+
+/** An API key field of `SigninInterruptDialog` that lost its node while focused, and where its caret was. */
+export interface SigninFocusedApiKeyField {
+  /** Id of the row the field belongs to. */
+  rowId: string;
+  /** The node that left, so a ref re-attaching the same node is not taken for a replacement. */
+  element: HTMLInputElement;
+  /** Caret start when the node left. */
+  selectionStart: number | null;
+  /** Caret end when the node left. */
+  selectionEnd: number | null;
 }
 
 /** Progress of a Log in all run, as the dialog shows it. */
@@ -99,8 +111,6 @@ export interface SigninInterruptDialogLabels {
   showApiKey?: string;
   /** Accessible name of the reveal toggle while the key is visible. Defaults to `'Hide API key'`. */
   hideApiKey?: string;
-  /** Link to `apiKeyHelpUrl`. Defaults to `'How to get a key'`. */
-  apiKeyHelp?: string;
   /** Heading of the OAuth steps. Defaults to `'What happens next'`. */
   whatHappensNext?: string;
   /** First OAuth step, given the provider when known. Defaults to `` (provider) => `A ${provider} sign-in window opens.` ``, or `'A sign-in window opens.'`. */

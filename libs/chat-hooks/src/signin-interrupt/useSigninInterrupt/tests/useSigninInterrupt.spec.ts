@@ -324,6 +324,53 @@ describe('useSigninInterrupt', () => {
     await waitFor(() => expect(result.current.resolvedRows).toEqual([]));
   });
 
+  it('lists one resolved request per event that a sibling login resolves', async () => {
+    const options = makeOptions({
+      pendingEvents: [
+        toolsetEvent('evt-1'),
+        toolsetEvent('evt-2'),
+        externalServiceEvent('evt-3'),
+      ],
+    });
+    const { result } = renderSigninInterrupt(options);
+
+    act(() => result.current.login('evt-1'));
+
+    await waitFor(() =>
+      expect(result.current.resolvedRows).toEqual([
+        {
+          id: '1',
+          kind: SigninInterruptAnnouncementKind.LoginSucceeded,
+          name: 'My Toolset',
+        },
+        {
+          id: '2',
+          kind: SigninInterruptAnnouncementKind.LoginSucceeded,
+          name: 'My Toolset',
+        },
+      ]),
+    );
+  });
+
+  it('marks a row as logging in while its login runs, but not while it is declined', async () => {
+    const options = makeOptions({
+      pendingEvents: [toolsetEvent('evt-1'), toolsetEvent('evt-2')],
+      loginToolset: vi.fn().mockReturnValue(new Promise(() => undefined)),
+      reportEvent: vi.fn().mockReturnValue(new Promise(() => undefined)),
+    });
+    const { result } = renderSigninInterrupt(options);
+    expect(result.current.rows[0].isLoggingIn).toBe(false);
+
+    act(() => result.current.login('evt-1'));
+    await waitFor(() => expect(result.current.rows[0].isLoggingIn).toBe(true));
+
+    act(() => {
+      void result.current.decline('evt-2');
+    });
+    expect(result.current.rows[1].isProcessing).toBe(true);
+    expect(result.current.rows[1].isLoggingIn).toBe(false);
+  });
+
   it('keeps a declined event pending with an error when reporting fails', async () => {
     const options = makeOptions({
       pendingEvents: [toolsetEvent('evt-1')],

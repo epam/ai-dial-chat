@@ -155,16 +155,58 @@ describe('SigninInterruptDialog', () => {
       expect(onLogin).not.toHaveBeenCalled();
     });
 
-    it('links the help page when the host gives one', () => {
-      renderDialog({
-        rows: [apiKeyRow({ apiKeyHelpUrl: 'https://example.com/keys' })],
+    it('keeps the typed key focused, with its caret, when a second request turns the dialog into a list', async () => {
+      const user = userEvent.setup();
+      const { rerender } = renderDialog({
+        rows: [apiKeyRow({ apiKey: 'sk-123' })],
       });
+      await waitForPopupFocus();
+      const input = screen.getByLabelText<HTMLInputElement>('API key');
+      await user.click(input);
+      input.setSelectionRange(2, 4);
 
-      expect(
-        screen
-          .getByRole('link', { name: 'How to get a key' })
-          .getAttribute('href'),
-      ).toBe('https://example.com/keys');
+      rerender(
+        <SigninInterruptDialog
+          {...baseProps({
+            rows: [
+              apiKeyRow({ apiKey: 'sk-123' }),
+              apiKeyRow({ id: 'evt-2', displayName: 'Jira' }),
+            ],
+          })}
+        />,
+      );
+
+      const [replacement] =
+        screen.getAllByLabelText<HTMLInputElement>('API key');
+      expect(replacement).not.toBe(input);
+      // Focus is a document-level fact; no Testing Library query reports it.
+      // eslint-disable-next-line testing-library/no-node-access
+      expect(document.activeElement).toBe(replacement);
+      expect([replacement.selectionStart, replacement.selectionEnd]).toEqual([
+        2, 4,
+      ]);
+    });
+
+    it('does not move focus to a key field the user was not typing in', () => {
+      const { rerender } = renderDialog({ rows: [apiKeyRow()] });
+      const skip = screen.getByRole('button', { name: 'Skip toolset' });
+      skip.focus();
+
+      rerender(
+        <SigninInterruptDialog
+          {...baseProps({
+            rows: [
+              apiKeyRow(),
+              apiKeyRow({ id: 'evt-2', displayName: 'Jira' }),
+            ],
+          })}
+        />,
+      );
+
+      // Focus is a document-level fact; no Testing Library query reports it.
+      // eslint-disable-next-line testing-library/no-node-access
+      const focused = document.activeElement;
+      expect(screen.getAllByLabelText('API key')).not.toContain(focused);
     });
 
     it('marks a rejected key invalid, announces the error and offers Retry', async () => {
@@ -251,30 +293,36 @@ describe('SigninInterruptDialog', () => {
       expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     });
 
-    it('shows the waiting panel after the user starts the login, not after a decline', async () => {
-      const user = userEvent.setup();
-      const { rerender } = renderDialog({ rows: [oauthRow()] });
-
-      await user.click(
-        screen.getByRole('button', { name: 'Sign in with Microsoft' }),
-      );
-      rerender(
-        <SigninInterruptDialog
-          {...baseProps({ rows: [oauthRow({ isProcessing: true })] })}
-        />,
-      );
+    it('shows the waiting panel while a login is in flight, not a decline or a report retry', () => {
+      const { rerender } = renderDialog({
+        rows: [oauthRow({ isProcessing: true, isLoggingIn: true })],
+      });
       expect(
         screen.getByText('Finish signing in in the Microsoft window'),
       ).toBeTruthy();
       expect(screen.queryByText('What happens next')).toBeNull();
 
       rerender(
-        <SigninInterruptDialog {...baseProps({ rows: [oauthRow()] })} />,
-      );
-      await user.click(screen.getByRole('button', { name: 'Skip toolset' }));
-      rerender(
         <SigninInterruptDialog
           {...baseProps({ rows: [oauthRow({ isProcessing: true })] })}
+        />,
+      );
+      expect(
+        screen.queryByText('Finish signing in in the Microsoft window'),
+      ).toBeNull();
+
+      rerender(
+        <SigninInterruptDialog
+          {...baseProps({
+            rows: [
+              oauthRow({
+                isProcessing: true,
+                isLoggingIn: true,
+                isReportRetry: true,
+              }),
+            ],
+            onRetryReport: vi.fn(),
+          })}
         />,
       );
       expect(
@@ -450,8 +498,7 @@ describe('SigninInterruptDialog', () => {
     );
   });
 
-  it('applies host typography classes to the OAuth steps, privacy note, waiting heading and progress', async () => {
-    const user = userEvent.setup();
+  it('applies host typography classes to the OAuth steps, privacy note, waiting heading and progress', () => {
     const typography = {
       stepsHeadingClassName: 'host-steps',
       waitingTitleClassName: 'host-waiting',
@@ -474,13 +521,10 @@ describe('SigninInterruptDialog', () => {
       ).className,
     ).toContain('host-privacy');
 
-    await user.click(
-      screen.getByRole('button', { name: 'Sign in with Microsoft' }),
-    );
     rerender(
       <SigninInterruptDialog
         {...baseProps({
-          rows: [oauthRow({ isProcessing: true })],
+          rows: [oauthRow({ isProcessing: true, isLoggingIn: true })],
           ...typography,
         })}
       />,

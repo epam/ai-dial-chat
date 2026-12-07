@@ -1741,7 +1741,6 @@
     "oauthBadgeGeneric": "OAuth",
     "showApiKey": "Show API key",
     "hideApiKey": "Hide API key",
-    "apiKeyHelp": "How to get a key",
     "whatHappensNext": "What happens next",
     "oauthStepOpen": "A {{provider}} sign-in window opens.",
     "oauthStepOpenGeneric": "A sign-in window opens.",

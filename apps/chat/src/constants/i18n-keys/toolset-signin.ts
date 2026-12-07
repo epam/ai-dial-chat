@@ -39,7 +39,6 @@ export enum ToolsetSigninI18nKeys {
   OauthBadgeGeneric = 'toolsetSignin.oauthBadgeGeneric',
   ShowApiKey = 'toolsetSignin.showApiKey',
   HideApiKey = 'toolsetSignin.hideApiKey',
-  ApiKeyHelp = 'toolsetSignin.apiKeyHelp',
   WhatHappensNext = 'toolsetSignin.whatHappensNext',
   OauthStepOpen = 'toolsetSignin.oauthStepOpen',
   OauthStepOpenGeneric = 'toolsetSignin.oauthStepOpenGeneric',

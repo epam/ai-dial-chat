@@ -144,6 +144,11 @@ describe('resolveOAuthProviderName', () => {
     ['https://github.com/login/oauth/authorize', 'GitHub'],
     ['https://accounts.google.com/o/oauth2/v2/auth', 'Google'],
     ['https://mcp.notion.com/authorize', 'Notion'],
+    ['https://login.microsoftonline.us/tenant/oauth2/authorize', 'Microsoft'],
+    ['https://login.example.co.uk/authorize', 'Example'],
+    ['https://sso.example.com.au/authorize', 'Example'],
+    ['https://example.co/authorize', 'Example'],
+    ['https://co.uk/authorize', 'co.uk'],
     ['http://localhost:8080/authorize', 'localhost'],
     ['https://10.0.0.5/authorize', '10.0.0.5'],
   ])('derives the provider of %s', (endpoint, expected) => {

@@ -40,6 +40,8 @@ export interface SigninInterruptRow {
   status: SigninInterruptRowStatus;
   /** Shorthand for `status === SigninInterruptRowStatus.Processing`. */
   isProcessing: boolean;
+  /** Whether the in-flight action is a login (the row's own or a Log in all step), not a decline or a report retry. */
+  isLoggingIn: boolean;
   /** Recoverable failure of the last attempt, if any. */
   error?: SigninInterruptRowError;
   /** API key typed into the row; `''` until the user types. */

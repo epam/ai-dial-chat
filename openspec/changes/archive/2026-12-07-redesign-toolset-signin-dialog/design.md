@@ -6,11 +6,11 @@
 
 ### Row metadata
 
-`SigninRowInfo` gains `iconUrl` and `oauthProviderName`. The provider name is derived from the host of `authorizationEndpoint`: known identity providers map to a brand name (Microsoft, Google, GitHub, Atlassian, Okta, Auth0, Salesforce, Slack), any other host is shown as is. Scopes already travel in `oauthSettings.scopes`.
+`SigninRowInfo` gains `iconUrl` and `oauthProviderName`. The provider name is derived from the host of `authorizationEndpoint`: a few identity providers whose brand the domain does not spell map to it (`microsoftonline.com`, `microsoftonline.us`, `microsoft.com` and `live.com` to Microsoft, `github.com` to GitHub, `auth0.com` to Auth0); any other host gives its capitalized registrable-domain label (`accounts.google.com` → `Google`, `login.example.co.uk` → `Example`, counting a generic second level such as `co`/`com` under a two-letter country code as part of the suffix), and a single-label host, a bare public suffix or an IP address is shown as is. Scopes already travel in `oauthSettings.scopes`.
 
 ### Resolved requests
 
-`useSigninInterrupt` returns `resolvedRows`: one entry per announcement (login succeeded or declined) with the event id, name and outcome. The list clears when no event is pending, so it covers one dialog session. The dialog counts `resolvedRows.length` against `resolvedRows.length + rows.length` for its progress line.
+`useSigninInterrupt` returns `resolvedRows`: one entry per resolved event (login succeeded or declined; a login that also resolves sibling events adds one per event) with a session key, name and outcome. The list clears when no event is pending, so it covers one dialog session. The dialog counts `resolvedRows.length` against `resolvedRows.length + rows.length` for its progress line.
 
 ### Layout modes
 
@@ -23,4 +23,4 @@ Copy that depends on a name, a provider or counts is a function label with an En
 ## Risks
 
 - Hosts that pass the removed labels fail type-checking until they migrate (pg-chat).
-- Provider detection by host is a heuristic; an unknown host shows the bare hostname.
+- Provider detection by host is a heuristic; a self-hosted identity provider shows its organization's domain label (`sso.example.com` → `Example`).
