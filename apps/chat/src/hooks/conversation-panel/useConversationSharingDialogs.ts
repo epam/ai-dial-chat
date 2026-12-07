@@ -11,10 +11,7 @@ import { useShareRecipientsCount } from '@epam/ai-dial-chat-hooks/sharing';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import {
-  ConversationPanelI18nKeys,
-  PublishI18nKeys,
-} from '../../constants/translation-keys';
+import { ConversationPanelI18nKeys } from '../../constants/translation-keys';
 import { useConversations } from '../../context/ConversationsContext';
 import { useNotification } from '../../context/NotificationContext';
 import { usePublishErrorNotification } from '../../hooks/publish/usePublishErrorNotification';
@@ -32,7 +29,10 @@ import {
 } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
 import { conversationIdsMatch } from '../../utils/conversation-id-match';
-import { getPublishFolderLabel } from '../../utils/publish';
+import {
+  getPublishFolderLabel,
+  getUnpublishedNotification,
+} from '../../utils/publish';
 
 interface DialogParams {
   items: ConversationListItemDto[];
@@ -181,10 +181,7 @@ export const useConversationSharingDialogs = ({
 
       const folder = getPublishFolderLabel(folderPath, t);
       if (outcome === UnpublishOutcome.Removed) {
-        showSuccessNotification({
-          title: t(PublishI18nKeys.UnpublishedTitle),
-          message: t(PublishI18nKeys.UnpublishedMessage, { name, folder }),
-        });
+        showSuccessNotification(getUnpublishedNotification(t, name, folder));
         try {
           await refreshConversations();
         } catch {

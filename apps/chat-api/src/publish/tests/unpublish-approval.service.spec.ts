@@ -12,6 +12,7 @@ import {
   UnpublishApprovalService,
   type CompleteUnpublicationInput,
 } from '../unpublish-approval.service';
+import { errResponse } from './unpublish.fixtures';
 
 const USER = {
   sub: 'user-123',
@@ -32,8 +33,6 @@ const approvedResponse = (status = 'APPROVED') =>
     data: { status },
     response: { ok: true, status: 200 } as Response,
   }) as never;
-const errorResponse = (status: number) =>
-  ({ error: {}, response: { ok: false, status } as Response }) as never;
 const metadataResponse = (status: number) =>
   ({ response: { ok: status === 200, status } as Response }) as never;
 
@@ -222,7 +221,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
 
     it('requests with a warning when approval answers 403, never logging the token', async () => {
       const t = adminService();
-      t.approvePublication.mockResolvedValue(errorResponse(403));
+      t.approvePublication.mockResolvedValue(errResponse(403));
 
       await expect(t.service.completeUnpublication(input())).resolves.toBe(
         UnpublishOutcome.Requested,

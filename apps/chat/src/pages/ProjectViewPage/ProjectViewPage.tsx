@@ -51,8 +51,7 @@ import { useProjectRemoveFromList } from '../../hooks/projects/useProjectRemoveF
 import { useProjectShareRecipients } from '../../hooks/projects/useProjectShareRecipients';
 import { useProjectUnpublish } from '../../hooks/projects/useProjectUnpublish';
 import { useProjectViewLabels } from '../../hooks/projects/useProjectViewLabels';
-import { useUnpublishConfirmationLabels } from '../../hooks/publish/useUnpublishConfirmationLabels';
-import { useUnpublishDirectCheck } from '../../hooks/publish/useUnpublishDirectCheck';
+import { useUnpublishDialogLabels } from '../../hooks/publish/useUnpublishDialogLabels';
 import { ROUTES } from '../../types/routes';
 import { UserConfigStatus } from '../../types/user-config-status';
 import { resolveProjectFileDownloadUrl } from '../../utils/dial-file';
@@ -61,11 +60,6 @@ import {
   toStoredProjectFileAttachment,
 } from '../../utils/project-file-preview';
 import NotFoundPage from '../NotFound/NotFound';
-
-const UNPUBLISH_DIRECT_KEYS = {
-  confirmMessage: ProjectsI18nKeys.UnpublishConfirmMessageDirect,
-  selectFolderMessage: ProjectsI18nKeys.UnpublishSelectFolderMessageDirect,
-} as const;
 
 const ProjectViewPage: FC = () => {
   const { t } = useTranslation();
@@ -275,20 +269,16 @@ const ProjectViewPage: FC = () => {
   const hasPublishedFolders = unpublish.publishedFolders.length > 0;
   const shouldOfferPublish =
     canManage && unpublish.isPublishStateResolved && !hasPublishedFolders;
-  /* Rights load while the dialog is open, and are re-read on each open, because the dialog exists only for an unpublish. */
-  const isUnpublishDirectFor = useUnpublishDirectCheck({
-    isActive: unpublish.dialog.isOpen,
-    shouldRefreshOnOpen: true,
-  });
-  const unpublishLabels = useUnpublishConfirmationLabels({
-    title: ProjectsI18nKeys.UnpublishConfirmTitle,
-    confirmMessage: ProjectsI18nKeys.UnpublishConfirmMessage,
-    selectFolderMessage: ProjectsI18nKeys.UnpublishSelectFolderMessage,
-    folderGroupAriaLabel: ProjectsI18nKeys.UnpublishFolderGroupAriaLabel,
-    requestingStatus: ProjectsI18nKeys.UnpublishRequestingStatus,
-    directKeys: UNPUBLISH_DIRECT_KEYS,
-    isDirect: isUnpublishDirectFor(unpublish.dialog.folders),
-  });
+  const unpublishLabels = useUnpublishDialogLabels(
+    {
+      title: ProjectsI18nKeys.UnpublishConfirmTitle,
+      confirmMessage: ProjectsI18nKeys.UnpublishConfirmMessage,
+      selectFolderMessage: ProjectsI18nKeys.UnpublishSelectFolderMessage,
+      folderGroupAriaLabel: ProjectsI18nKeys.UnpublishFolderGroupAriaLabel,
+      requestingStatus: ProjectsI18nKeys.UnpublishRequestingStatus,
+    },
+    unpublish.dialog,
+  );
   const isSharedWithMe = isProjectSharedWithMe(project);
   const handleCloseRemove = useCallback(() => setIsRemoveOpen(false), []);
   const handleRequestRemove = useCallback(() => setIsRemoveOpen(true), []);

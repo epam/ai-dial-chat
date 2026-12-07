@@ -4,7 +4,7 @@ import type { UseOrgUnitsResult } from './useOrgUnits/useOrgUnits';
 /** What {@link canUnpublishDirectly} reads from `useOrgUnits`. */
 export type UnpublishDirectOrgUnits = Pick<
   UseOrgUnitsResult,
-  'status' | 'hasAdminAccess' | 'canApprovePublicationsAt'
+  'status' | 'canApprovePublicationsAt'
 >;
 
 /** Parameters of {@link canUnpublishDirectly}. */
@@ -23,7 +23,7 @@ export interface CanUnpublishDirectlyParams {
  * Whether an unpublish from every given folder is approved in the same call, so
  * the host can say "removed" instead of "request submitted". `true` for an
  * administrator, otherwise only while the flag is on, the rights are `Ready`
- * and every folder passes DIAL admin access or `canApprovePublicationsAt`.
+ * and every folder passes `canApprovePublicationsAt`, which already counts DIAL admin access.
  * An empty folder list is never direct for a non-administrator.
  * @param params - admin rule, flag, org-unit result and folders
  */
@@ -38,8 +38,7 @@ export const canUnpublishDirectly = ({
     return false;
   }
   if (folderPaths.length === 0) return false;
-  return folderPaths.every(
-    (folderPath) =>
-      orgUnits.hasAdminAccess || orgUnits.canApprovePublicationsAt(folderPath),
+  return folderPaths.every((folderPath) =>
+    orgUnits.canApprovePublicationsAt(folderPath),
   );
 };

@@ -24,6 +24,9 @@ export type OrgUnitRightCheck = (
   namespace: OrgUnitNamespace,
 ) => boolean;
 
+/** Answers whether a state holds at a decoded public-relative path, with no namespace. */
+export type OrgUnitPathCheck = (publicPath: string) => boolean;
+
 /** State returned by {@link useOrgUnits}. */
 export interface UseOrgUnitsResult {
   /** Load state of the units. */
@@ -43,11 +46,11 @@ export interface UseOrgUnitsResult {
   /** Whether a publish panel may write straight into the path instead of filing a request: it lies inside an org unit, the user may write the namespace there and may approve publications (`read` and `write` on `publications`, or DIAL admin). `false` until the status is `Ready`. */
   canPublishDirectlyAt: OrgUnitRightCheck;
   /** Whether the user may approve publications into the path: DIAL admin, or the owning unit grants `read` and `write` on `publications`. `false` until the status is `Ready`. */
-  canApprovePublicationsAt: (publicPath: string) => boolean;
+  canApprovePublicationsAt: OrgUnitPathCheck;
   /** Whether a public folder stays listed: it is a unit, lies inside one or is an ancestor of one. `true` until the status is `Ready`, so missing data never hides a folder. */
-  isPublicFolderVisible: (publicPath: string) => boolean;
+  isPublicFolderVisible: OrgUnitPathCheck;
   /** Whether a new public folder created inside the path would stay listed by `isPublicFolderVisible`: the path lies inside an org unit. `false` for the public root and an ancestor-only folder once the status is `Ready`; `true` until then. */
-  canCreatePublicFolderIn: (publicPath: string) => boolean;
+  canCreatePublicFolderIn: OrgUnitPathCheck;
 }
 
 const NO_UNITS: OrgUnitAccess = { hasAdminAccess: false, units: [] };

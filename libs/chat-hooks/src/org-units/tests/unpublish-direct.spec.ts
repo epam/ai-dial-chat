@@ -9,7 +9,6 @@ const orgUnits = (
   overrides: Partial<UnpublishDirectOrgUnits> = {},
 ): UnpublishDirectOrgUnits => ({
   status: OrgUnitsStatus.Ready,
-  hasAdminAccess: false,
   canApprovePublicationsAt: (path) => path.startsWith('Delivery'),
   ...overrides,
 });
@@ -61,18 +60,6 @@ describe('canUnpublishDirectly', () => {
 
   it('is false when one folder is not approved', () => {
     expect(check({ folderPaths: ['Delivery/A', 'Finance/B'] })).toBe(false);
-  });
-
-  it('is true for DIAL admin access in every folder', () => {
-    expect(
-      check({
-        orgUnits: orgUnits({
-          hasAdminAccess: true,
-          canApprovePublicationsAt: () => false,
-        }),
-        folderPaths: ['Finance/B'],
-      }),
-    ).toBe(true);
   });
 
   it('is false for a non-administrator with no folders', () => {

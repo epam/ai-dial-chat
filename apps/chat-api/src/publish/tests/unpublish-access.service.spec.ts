@@ -10,6 +10,11 @@ import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublicationReaderService } from '../publication-reader.service';
 import { PublishService } from '../publish.service';
 import { UnpublishApprovalService } from '../unpublish-approval.service';
+import {
+  errResponse,
+  makeCacheManager,
+  okResponse,
+} from './unpublish.fixtures';
 
 const COPY_ID = 'applications/public/Org/my-app__1.0.0';
 
@@ -21,12 +26,6 @@ const makeUser = (bucket = 'bucket-123'): SessionUser =>
     bucket,
     claims: { name: 'Test User' },
   }) as SessionUser;
-
-const okResponse = (data: unknown) =>
-  ({ data, response: { ok: true, status: 200 } as Response }) as never;
-
-const errResponse = (status: number) =>
-  ({ error: {}, response: { ok: false, status } as Response }) as never;
 
 const approvedAdd = (
   targetUrl: string,
@@ -45,20 +44,6 @@ const approvedAdd = (
   ],
   ...extra,
 });
-
-/* A cache that behaves like the real one, so a hit and a miss are both observable. */
-const makeCacheManager = () => {
-  const store = new Map<string, unknown>();
-  return {
-    get: vi.fn(async (key: string) => store.get(key)),
-    set: vi.fn(async (key: string, value: unknown) => {
-      store.set(key, value);
-    }),
-    del: vi.fn(async (key: string) => {
-      store.delete(key);
-    }),
-  };
-};
 
 const makeService = ({ isAdmin = false } = {}) => {
   const dialClient = {

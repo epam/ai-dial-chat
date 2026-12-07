@@ -25,13 +25,8 @@ export const useUnpublishDirectCheck = ({
   const isOrgUnitsEnabled = useFeatureFlag('orgUnitsEnabled');
   const { user } = useUser();
   const isAdmin = user?.isAdmin ?? false;
-  const {
-    status,
-    ensureUnits,
-    refreshUnits,
-    hasAdminAccess,
-    canApprovePublicationsAt,
-  } = useOrgUnitsContext();
+  const { status, ensureUnits, refreshUnits, canApprovePublicationsAt } =
+    useOrgUnitsContext();
 
   const latestRef = useRef({ status, refreshUnits });
   useEffect(() => {
@@ -53,15 +48,9 @@ export const useUnpublishDirectCheck = ({
       canUnpublishDirectly({
         isAdmin,
         isOrgUnitsEnabled,
-        orgUnits: { status, hasAdminAccess, canApprovePublicationsAt },
+        orgUnits: { status, canApprovePublicationsAt },
         folderPaths,
       }),
-    [
-      isAdmin,
-      isOrgUnitsEnabled,
-      status,
-      hasAdminAccess,
-      canApprovePublicationsAt,
-    ],
+    [isAdmin, isOrgUnitsEnabled, status, canApprovePublicationsAt],
   );
 };

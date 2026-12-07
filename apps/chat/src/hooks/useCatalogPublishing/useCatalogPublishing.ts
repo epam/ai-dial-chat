@@ -30,10 +30,7 @@ import type {
 } from '@epam/ai-dial-publish-panel';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import {
-  PublishI18nKeys,
-  ResourceSavePanelI18nKeys,
-} from '../../constants/translation-keys';
+import { ResourceSavePanelI18nKeys } from '../../constants/translation-keys';
 import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
   copyCatalogEntityToOrgUnit,
@@ -46,7 +43,10 @@ import {
 } from '../../server-api/publish.api';
 import { EntityOperation } from '../../types/entity-notification';
 import { resolveCatalogItemEntity } from '../../utils/entity-notification';
-import { getPublishFolderLabel } from '../../utils/publish';
+import {
+  getPublishFolderLabel,
+  getUnpublishedNotification,
+} from '../../utils/publish';
 import { useResolveCatalogIconUrl } from '../catalog/useResolveCatalogIconUrl';
 import type { PublishErrorOptions } from '../publish/usePublishErrorNotification';
 import type { useOperationNotification } from '../useOperationNotification';
@@ -388,13 +388,9 @@ export const useCatalogPublishing = ({
       }
       const folder = getPublishFolderLabel(folderPath, t);
       if (outcome === UnpublishOutcome.Removed) {
-        showSuccessNotification({
-          title: t(PublishI18nKeys.UnpublishedTitle),
-          message: t(PublishI18nKeys.UnpublishedMessage, {
-            name: item.name,
-            folder,
-          }),
-        });
+        showSuccessNotification(
+          getUnpublishedNotification(t, item.name, folder),
+        );
         try {
           await refetchItemType(item.type);
         } catch {

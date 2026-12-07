@@ -292,7 +292,7 @@ export class PublishController {
   @ApiResponse({
     status: 400,
     description:
-      'Validation error — invalid entityType, entityId, folderPath, or version',
+      'Validation error — invalid entityType, entityId, folderPath, or version, or a folderPath that is not the folder the published copy sits in',
   })
   @ApiResponse({
     status: 401,

@@ -4,14 +4,9 @@
 
 ### Requirement: Project approvers see direct unpublish copy
 
-`ProjectViewPage` (`apps/chat/src/pages/ProjectViewPage/ProjectViewPage.tsx`) SHALL pass `UnpublishConfirmationDialog` the direct labels when the caller may approve in every folder the dialog lists. It uses the same `useUnpublishDirectCheck` and `useUnpublishConfirmationLabels` as the conversation flow, active while the dialog is open and with `shouldRefreshOnOpen: true`. Otherwise it passes today's labels.
+`ProjectViewPage` (`apps/chat/src/pages/ProjectViewPage/ProjectViewPage.tsx`) SHALL pass `UnpublishConfirmationDialog` the direct labels when the caller may approve in every folder the dialog lists. It uses the same `useUnpublishDialogLabels` as the conversation flow, which activates `useUnpublishDirectCheck` while the dialog is open with `shouldRefreshOnOpen: true`. Otherwise it passes today's labels.
 
-New `en.json` keys, with `ProjectsI18nKeys` members; the status reuses `publish.unpublishingStatus`:
-
-| Key | English |
-| --- | --- |
-| `projects.unpublish.confirmMessageDirect` | Unpublish "{{name}}" from "{{folder}}"? It is removed for everyone right away. |
-| `projects.unpublish.selectFolderMessageDirect` | Choose which folder to unpublish "{{name}}" from. |
+The direct copy and status are the shared `publish.unpublishConfirmMessageDirect`, `publish.unpublishSelectFolderMessageDirect` and `publish.unpublishingStatus` keys (see `conversation-unpublish-flow`); the project flow adds none of its own.
 
 Direction, accessibility and gating are unchanged: the same dialog, the same polite status region, the same feature flag.
 

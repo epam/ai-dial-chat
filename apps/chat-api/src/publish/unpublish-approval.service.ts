@@ -1,3 +1,4 @@
+import type { components } from '@epam/ai-dial-typescript-sdk';
 import { Injectable, Logger } from '@nestjs/common';
 import { buildFeatureEvalContext } from '../app-config/feature-flags/feature-eval-context';
 import { FeatureFlagsService } from '../app-config/feature-flags/feature-flags.service';
@@ -15,8 +16,7 @@ import {
 import { DialClientService } from '../dial/dial-client.service';
 import { OrgUnitsService } from '../org-units/org-units.service';
 import { UnpublishOutcome } from './dto/unpublish-outcome.enum';
-
-const APPROVED_STATUS = 'APPROVED';
+import { PublicationStatus } from './publication.util';
 
 /** The published copy an unpublish removes, as `dialResourceExists` reads it. */
 export interface PublishedCopy {
@@ -33,7 +33,7 @@ export interface CompleteUnpublicationInput {
   /** Url of the publication `createPublication` returned, when its body could be read. */
   publicationUrl: string | undefined;
   /** Status of the publication `createPublication` returned; `APPROVED` means Core already approved it. */
-  publicationStatus: string | undefined;
+  publicationStatus: components['schemas']['PublicationStatus'] | undefined;
   /** The published copy to look for when there is no url; `undefined` for a type with no readable resource. */
   publishedCopy: PublishedCopy | undefined;
   /** What is being unpublished, for log lines. */
@@ -80,7 +80,7 @@ export class UnpublishApprovalService {
       publishedCopy,
       context,
     } = input;
-    if (publicationStatus === APPROVED_STATUS) {
+    if (publicationStatus === PublicationStatus.Approved) {
       this.logger.debug(`Core already approved the unpublish of ${context}`);
       return UnpublishOutcome.Removed;
     }
@@ -116,6 +116,12 @@ export class UnpublishApprovalService {
     );
   }
 
+  /**
+   * Approves the filed publication and reports `removed` only when Core answers `APPROVED`.
+   * @param user - the caller, whose token approves
+   * @param publicationUrl - url of the publication to approve
+   * @param context - what is being unpublished, for log lines
+   */
   private async approve(
     user: SessionUser,
     publicationUrl: string,
@@ -126,7 +132,10 @@ export class UnpublishApprovalService {
         headers: getBearerAuthHeaders(user.at),
         body: { url: publicationUrl },
       });
-      if (result.response.ok && result.data?.status === APPROVED_STATUS) {
+      if (
+        result.response.ok &&
+        result.data?.status === PublicationStatus.Approved
+      ) {
         this.logger.debug(`Approved the unpublish of ${context}`);
         return UnpublishOutcome.Removed;
       }
@@ -145,6 +154,12 @@ export class UnpublishApprovalService {
   }
 
   /** With no publication body nothing says whether Core approved on its own, so an approver's copy is read; a failed read counts as "still there". */
+  /**
+   * `removed` when the published copy is gone, `requested` when it is still there, unreadable or has no readable type.
+   * @param user - the caller, whose token reads
+   * @param publishedCopy - the copy to look for, if its type can be read
+   * @param context - what is being unpublished, for log lines
+   */
   private async readOutcomeFromCopy(
     user: SessionUser,
     publishedCopy: PublishedCopy | undefined,

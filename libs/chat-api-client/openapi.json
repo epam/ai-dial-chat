@@ -9560,7 +9560,7 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid entityType, entityId, folderPath, or version"
+            "description": "Validation error — invalid entityType, entityId, folderPath, or version, or a folderPath that is not the folder the published copy sits in"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"

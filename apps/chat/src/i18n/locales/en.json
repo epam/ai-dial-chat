@@ -617,8 +617,6 @@
     "confirmTitle": "Unpublish conversation?",
     "confirmMessage": "Unpublish \"{{name}}\" from \"{{folder}}\"? The request is submitted for admin approval.",
     "selectFolderMessage": "Choose which folder to unpublish \"{{name}}\" from. The request is submitted for admin approval.",
-    "confirmMessageDirect": "Unpublish \"{{name}}\" from \"{{folder}}\"? It is removed for everyone right away.",
-    "selectFolderMessageDirect": "Choose which folder to unpublish \"{{name}}\" from.",
     "folderGroupAriaLabel": "Published folders",
     "requestingStatus": "Requesting unpublish…"
   },
@@ -629,6 +627,8 @@
     "unpublishFailedTitle": "Unpublish failed",
     "unpublishFailedMessage": "The unpublish request was not submitted. Please try again.",
     "unpublishNetworkErrorMessage": "The unpublish request was not submitted because your internet connection was lost. Please check your connection and try again.",
+    "unpublishConfirmMessageDirect": "Unpublish \"{{name}}\" from \"{{folder}}\"? It is removed for everyone right away.",
+    "unpublishSelectFolderMessageDirect": "Choose which folder to unpublish \"{{name}}\" from.",
     "unpublishingStatus": "Unpublishing…",
     "unpublishedTitle": "Unpublished",
     "unpublishedMessage": "\"{{name}}\" was unpublished from \"{{folder}}\".",
@@ -1029,8 +1029,6 @@
       "confirmTitle": "Unpublish project?",
       "confirmMessage": "Unpublish \"{{name}}\" from \"{{folder}}\"? The request is submitted for admin approval.",
       "selectFolderMessage": "Choose which folder to unpublish \"{{name}}\" from. The request is submitted for admin approval.",
-      "confirmMessageDirect": "Unpublish \"{{name}}\" from \"{{folder}}\"? It is removed for everyone right away.",
-      "selectFolderMessageDirect": "Choose which folder to unpublish \"{{name}}\" from.",
       "folderGroupAriaLabel": "Published folders",
       "requestingStatus": "Requesting unpublish…"
     },

@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   ForbiddenException,
   INestApplication,
   NotFoundException,
@@ -188,6 +189,23 @@ describe('PublishController — POST /api/v1/catalog/:entityType/:entityId/unpub
       .post('/api/v1/catalog/toolset/tool-abc123/unpublish')
       .send({ folderPath: 'Organization/Data Science' })
       .expect(403);
+  });
+
+  it('surfaces a folder that is not the published copy’s as 400', async () => {
+    service.unpublish.mockRejectedValue(
+      new BadRequestException(
+        "folderPath does not match the published copy's folder",
+      ),
+    );
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/catalog/toolset/tool-abc123/unpublish')
+      .send({ folderPath: 'Finance' })
+      .expect(400);
+
+    expect(res.body.message).toBe(
+      "folderPath does not match the published copy's folder",
+    );
   });
 
   it('surfaces a service NotFoundException as 404', async () => {

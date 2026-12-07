@@ -4,14 +4,14 @@
 
 ### Requirement: Conversation approvers see direct unpublish copy
 
-`ConversationPanelOverlays` (`apps/chat/src/components/ConversationPanel/ConversationPanelOverlays.tsx`) SHALL pass `UnpublishConfirmationDialog` the direct labels when the caller may approve in every folder the dialog lists. It decides this with `useUnpublishDirectCheck({ isActive: <the unpublish dialog is open>, shouldRefreshOnOpen: true })` and the dialog's current folders (see `catalog-unpublish-flow`, "Approvers see direct unpublish copy", for the rule, the `orgUnitsEnabled` gate and the rights loading). Otherwise it passes today's labels. `useUnpublishConfirmationLabels` (`apps/chat/src/hooks/publish/useUnpublishConfirmationLabels.ts`) SHALL take an optional direct key set and an `isDirect` flag and return the matching labels. The choice is made in the app; `libs/publish-panel` receives only the resolved labels.
+`ConversationPanelOverlays` (`apps/chat/src/components/ConversationPanel/ConversationPanelOverlays.tsx`) SHALL pass `UnpublishConfirmationDialog` the direct labels when the caller may approve in every folder the dialog lists. It decides this through `useUnpublishDialogLabels` (`apps/chat/src/hooks/publish/useUnpublishDialogLabels.ts`), which calls `useUnpublishDirectCheck({ isActive: <the unpublish dialog is open>, shouldRefreshOnOpen: true })` with the dialog's current folders and passes the shared direct keys to `useUnpublishConfirmationLabels` (see `catalog-unpublish-flow`, "Approvers see direct unpublish copy", for the rule, the `orgUnitsEnabled` gate and the rights loading). Otherwise it passes today's labels. `useUnpublishConfirmationLabels` (`apps/chat/src/hooks/publish/useUnpublishConfirmationLabels.ts`) SHALL take an optional direct key set and an `isDirect` flag and return the matching labels. The choice is made in the app; `libs/publish-panel` receives only the resolved labels.
 
-New `en.json` keys, with `ConversationUnpublishI18nKeys` members; the status reuses `publish.unpublishingStatus`:
+The direct copy and status are shared with the project flow and live in `PublishI18nKeys` (`en.json`, `publish.*`), because their wording is identical; the status is `publish.unpublishingStatus`:
 
 | Key | English |
 | --- | --- |
-| `conversationUnpublish.confirmMessageDirect` | Unpublish "{{name}}" from "{{folder}}"? It is removed for everyone right away. |
-| `conversationUnpublish.selectFolderMessageDirect` | Choose which folder to unpublish "{{name}}" from. |
+| `publish.unpublishConfirmMessageDirect` | Unpublish "{{name}}" from "{{folder}}"? It is removed for everyone right away. |
+| `publish.unpublishSelectFolderMessageDirect` | Choose which folder to unpublish "{{name}}" from. |
 
 The labels object stays `useMemo`-ised in `useUnpublishConfirmationLabels`, and the chosen set changes only when the folders, `isAdmin` or the org-unit rights change. Direction and accessibility are unchanged: the same dialog, the same polite status region.
 

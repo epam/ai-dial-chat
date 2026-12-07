@@ -8,6 +8,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionUser } from '../../auth/session/session.types';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { UnpublishOutcome } from '../../publish/dto/unpublish-outcome.enum';
+import {
+  errResponse,
+  makeCacheManager,
+  okResponse,
+} from '../../publish/tests/unpublish.fixtures';
 import { ConversationPublishService } from '../conversation-publish.service';
 
 const TEST_USER = {
@@ -21,21 +26,9 @@ const PUBLICATION_URL = 'publications/public/Organization/abc';
 const CONVERSATION_PATH = 'my-conversation-abc';
 const SOURCE_URL = 'conversations/bucket-123/my-conversation-abc';
 
-const okResponse = (data: unknown) =>
-  ({ data, response: { ok: true, status: 200 } as Response }) as never;
-
-const errResponse = (status: number) =>
-  ({ error: {}, response: { ok: false, status } as Response }) as never;
-
 // `openapi-fetch` leaves `error` undefined when the error body is empty.
 const emptyErrResponse = (status: number) =>
   ({ response: { ok: false, status } as Response }) as never;
-
-const makeCacheManager = () => ({
-  get: vi.fn(),
-  set: vi.fn(),
-  del: vi.fn(),
-});
 
 const makeService = (publishedFolders?: string[]) => {
   const dialClient = {

@@ -3,6 +3,7 @@ import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PublishI18nKeys } from '../../../constants/translation-keys';
 import { useFeatureFlag } from '../../../context/AppConfigContext';
 import { useConversations } from '../../../context/ConversationsContext';
 import {
@@ -393,7 +394,7 @@ describe('ConversationPanelView', () => {
       publishedBy: 'Test User',
     });
     const REQUEST_COPY = 'conversationUnpublish.confirmMessage';
-    const DIRECT_COPY = 'conversationUnpublish.confirmMessageDirect';
+    const DIRECT_COPY = PublishI18nKeys.UnpublishConfirmMessageDirect;
 
     const openUnpublishPopup = async (folders: string[]) => {
       vi.mocked(getConversationPublishHistory).mockResolvedValue(

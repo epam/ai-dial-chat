@@ -51,12 +51,12 @@ It decides who may approve (D2), calls `approvePublication` or checks whether th
 ```
 canApprove =
   adminRoleService.isAdmin(user)
-  || (isOrgUnitsEnabled(user) && (rights.hasAdminAccess || canApprovePublicationsAt(rights, folderPath)))
+  || (isOrgUnitsEnabled(user) && canApprovePublicationsAt(rights, folderPath))  // true for Core admin access too
 ```
 
 - `isAdmin` is the chat rule `/auth/me` reports, and the rule under which the chat already offers an administrator Unpublish (`canUnpublish`). The issue is about this user.
 - The org-unit half applies only while `features.orgUnitsEnabled` is on for the caller, evaluated the way `PublishRulesGate` does it. This follows #9952. Its direct publish is offered to "a DIAL admin or a unit `publications` approver", and only while the flag is on (`copy-to-org-unit` is `@RequireFeature(FeatureKey.OrgUnitsEnabled)`). With the flag off the client never loads rights (`ensureUnits` is a no-op), so the server must not use them either; otherwise the user would see request copy and then an "Unpublished" toast.
-- `canApprovePublicationsAt` is new in `org-unit-rights.util.ts`: the owning unit's `permissions.publications` holds both `read` and `write`. It is pinned by test cases mirroring `libs/chat-shared/src/utils/org-unit.ts`. `OrgUnitsService` gets `canApprovePublications(userSub, accessToken, folderPath): Promise<boolean>`, which checks `hasAdminAccess` or the unit right on top of `readRights` and answers `false` when org units are off in Core or the rights cannot be read.
+- `canApprovePublicationsAt` is new in `org-unit-rights.util.ts`: the owning unit's `permissions.publications` holds both `read` and `write`. It is pinned by test cases mirroring `libs/chat-shared/src/utils/org-unit.ts`. `OrgUnitsService` gets `canApprovePublications(userSub, accessToken, folderPath): Promise<boolean>`, which answers `canApprovePublicationsAt` (it already counts `hasAdminAccess`) on top of `readRights` and answers `false` when org units are off in Core or the rights cannot be read.
 
 The chat admin check runs first and needs no Core call. The flag and the cached listing come next, the same data the Save panel and direct publish already read.
 
@@ -82,9 +82,9 @@ The chat admin check runs first and needs no Core call. The flag and the cached 
 
 ### D6. One client rule and one loader, after the Save/Publish panels
 
-- `libs/chat-hooks` exports a pure `canUnpublishDirectly({ isAdmin, isOrgUnitsEnabled, orgUnits, folderPaths })` in `libs/chat-hooks/src/org-units/`: `true` when `isAdmin`, or when the flag is on, the rights are `Ready`, and every folder passes `hasAdminAccess || canApprovePublicationsAt`. `useOrgUnits` exposes `canApprovePublicationsAt(publicPath)` for it. This is the client half of D2, and it is pure so tests pin it next to the server mirror.
+- `libs/chat-hooks` exports a pure `canUnpublishDirectly({ isAdmin, isOrgUnitsEnabled, orgUnits, folderPaths })` in `libs/chat-hooks/src/org-units/`: `true` when `isAdmin`, or when the flag is on, the rights are `Ready`, and every folder passes `canApprovePublicationsAt`, which already counts DIAL admin access. `useOrgUnits` exposes `canApprovePublicationsAt(publicPath)` for it. This is the client half of D2, and it is pure so tests pin it next to the server mirror.
 - `apps/chat/src/hooks/publish/useUnpublishDirectCheck.ts` (new) reads `useFeatureFlag('orgUnitsEnabled')`, `useOrgUnitsContext()` and the session's `isAdmin`. Like `useFolderGuards`, it takes `isActive` and `shouldRefreshOnOpen`. It calls `ensureUnits()` when active, and `refreshUnits()` on activation when `shouldRefreshOnOpen` is set and the rights are already loaded. It returns `isDirect(folderPaths)`. Until the rights load, a non-admin gets the request copy. The conversation and project dialogs set `shouldRefreshOnOpen`, because they open only for an unpublish. The catalog does not: it is active whenever a details panel shows a public copy, and refreshing on every panel open would add a request per item opened.
-- `useUnpublishConfirmationLabels` takes an optional `directKeys` set and an `isDirect` flag, and picks the set; both call sites (`ConversationPanelOverlays.tsx`, `ProjectViewPage.tsx`) pass the dialog's current folders through `useUnpublishDirectCheck`. `libs/publish-panel` does not change.
+- `useUnpublishConfirmationLabels` takes an optional `directKeys` set and an `isDirect` flag, and picks the set. `useUnpublishDialogLabels` (`apps/chat/src/hooks/publish/useUnpublishDialogLabels.ts`) wraps it for both call sites (`ConversationPanelOverlays.tsx`, `ProjectViewPage.tsx`): it activates `useUnpublishDirectCheck` while the dialog is open, passes the dialog's current folders, and supplies the shared `publish.unpublish*Direct` keys, so the wiring exists once. The "Unpublished" notification the three surfaces raise is built by `getUnpublishedNotification` (`apps/chat/src/utils/publish.ts`). `libs/publish-panel` does not change.
 - `libs/catalog` gets `isUnpublishDirect(item, folderPath)` plus three labels, threaded through `Catalog.tsx` and `DetailsPanel.tsx`. `onUnpublish` may resolve with `UnpublishOutcome`, and `Removed` closes the panel. `CatalogView` passes `isUnpublishDirect` from `useUnpublishDirectCheck`. Because the lib has no "details opened" event, the check turns on the first time the panel's publish history resolves with at least one folder for an item `isUnpublishVisible` accepts, and it stays on. An empty history, an item the rule rejects, and selector mode never turn it on, so a non-owner opening items costs no org-unit request. Adding a lib event only for this was rejected as API the change does not otherwise need.
 
 No lib learns an endpoint, the admin source, the flag or a Core detail; each receives a resolved boolean or callback.
@@ -106,6 +106,10 @@ There is one generic notification instead of ten per-entity ones, following #995
 - *Why "any copy", not "own":* a direct write (#9952) creates no publication and records no author, so ownership of such a copy cannot be proven. It is also the right DIAL Core already grants: creating a `DELETE` needs read on the target (`AccessService.hasPublicAccess`), and approving it needs the unit's approval right (`OrgUnitApprovals.mayDecide`). Narrowing it later is one more condition in `canUnpublish`.
 - *Rejected: only copies they published.* Cannot be verified for direct writes, so the approver who wrote the copy would still have no Unpublish, which is the bug this decision fixes.
 - *Rejected: a name heuristic* (copy name, `displayAuthor`, folder owner name). Names are free text and not an identity (see `catalog-publish-api`).
+
+### D9. A public copy is unpublished from its own folder
+
+`canUnpublish` grants access from the folder in `entityId` (D8), but the `DELETE` is built from the request's `folderPath`. `PublishService.unpublish` therefore first checks that, for a public copy, `folderPath` equals the copy's decoded folder (`getResourceIdentityFolder`) and throws `BadRequestException` otherwise, before any Core call, for every caller. Without it an approver of unit X could name a copy in X and a folder in Y and file a `DELETE` into Y's queue. Our clients always send the copy's own folder, so nothing changes for them. Ids that are not public copies have no folder in the id and are not checked.
 
 ## Risks / Trade-offs
 

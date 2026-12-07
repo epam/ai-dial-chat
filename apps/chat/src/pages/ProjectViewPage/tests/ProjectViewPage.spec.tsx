@@ -18,6 +18,7 @@ import {
   CatalogI18nKeys,
   NotFoundI18nKeys,
   ProjectsI18nKeys,
+  PublishI18nKeys,
 } from '../../../constants/translation-keys';
 import {
   useAppConfig as useAppConfigMock,
@@ -710,9 +711,7 @@ describe('ProjectViewPage', () => {
         name: ProjectsI18nKeys.UnpublishConfirmTitle,
       });
       expect(
-        within(dialog).getByText(
-          ProjectsI18nKeys.UnpublishConfirmMessageDirect,
-        ),
+        within(dialog).getByText(PublishI18nKeys.UnpublishConfirmMessageDirect),
       ).toBeTruthy();
       await userEvent.click(
         within(dialog).getByRole('button', { name: ButtonsI18nKeys.Unpublish }),
@@ -757,7 +756,7 @@ describe('ProjectViewPage', () => {
       ).toBeTruthy();
       expect(
         within(dialog).queryByText(
-          ProjectsI18nKeys.UnpublishConfirmMessageDirect,
+          PublishI18nKeys.UnpublishConfirmMessageDirect,
         ),
       ).toBeNull();
     });
@@ -775,9 +774,7 @@ describe('ProjectViewPage', () => {
       const dialog = await openUnpublishDialog();
 
       expect(
-        within(dialog).getByText(
-          ProjectsI18nKeys.UnpublishConfirmMessageDirect,
-        ),
+        within(dialog).getByText(PublishI18nKeys.UnpublishConfirmMessageDirect),
       ).toBeTruthy();
       expect(orgUnits.ensureUnits).toHaveBeenCalled();
     });

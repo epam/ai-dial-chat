@@ -27,7 +27,7 @@ When the caller may approve publications into the folder, chat-api files the `DE
 - libs/catalog: `onUnpublish` may resolve with an `UnpublishOutcome`, and `removed` closes the details panel; resolving with nothing keeps today's behaviour. A new `isUnpublishDirect` callback and three labels choose the copy.
 - libs/chat-hooks: a pure `canUnpublishDirectly` rule, and `canApprovePublicationsAt` on `useOrgUnits`.
 - apps/chat: a `useUnpublishDirectCheck` hook that loads rights when the confirmation opens and chooses the copy; `useUnpublishConfirmationLabels` gains a direct key set; the three unpublish handlers act on `outcome`.
-- i18n: new keys `catalog.details.unpublish.confirmMessageDirect`, `catalog.details.unpublish.selectFolderMessageDirect`, `conversationUnpublish.confirmMessageDirect`, `conversationUnpublish.selectFolderMessageDirect`, `projects.unpublish.confirmMessageDirect`, `projects.unpublish.selectFolderMessageDirect`, `publish.unpublishingStatus`, `publish.unpublishedTitle`, `publish.unpublishedMessage`.
+- i18n: new keys `catalog.details.unpublish.confirmMessageDirect`, `catalog.details.unpublish.selectFolderMessageDirect`, `publish.unpublishConfirmMessageDirect`, `publish.unpublishSelectFolderMessageDirect` (shared by conversations and projects), `publish.unpublishingStatus`, `publish.unpublishedTitle`, `publish.unpublishedMessage`.
 
 ## Capabilities
 
@@ -52,6 +52,7 @@ None.
 - **Favourites** that point at a removed public copy are left as they are.
 - **Who sees Unpublish, beyond approvers.** Everyone else keeps "chat administrator, owner of the resource, or the copy's publisher". A user who is none of these and approves nowhere sees no Unpublish.
 - **Other users' list caches.** They keep listing a removed copy until their cache TTL expires, as after a revoked share.
+- **Catalog type to resource type map.** A single exported catalog-type → `DialResourceType` map shared with `OrgUnitCopyService.copyTypes` is a possible follow-up refactor; `COPY_RESOURCE_TYPE` partly overlaps it.
 
 ## Acceptance criteria
 

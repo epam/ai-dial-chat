@@ -7,7 +7,6 @@ import {
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { PublishI18nKeys } from '../../constants/translation-keys';
 import { useNotification } from '../../context/NotificationContext';
 import {
   CatalogPublishEntityType,
@@ -19,7 +18,10 @@ import {
   NotifiableEntity,
 } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
-import { getPublishFolderLabel } from '../../utils/publish';
+import {
+  getPublishFolderLabel,
+  getUnpublishedNotification,
+} from '../../utils/publish';
 import { usePublishErrorNotification } from '../publish/usePublishErrorNotification';
 import { useOperationNotification } from '../useOperationNotification';
 
@@ -105,10 +107,7 @@ export const useProjectUnpublish = ({ project, isAdmin }: Params) => {
 
       const folder = getPublishFolderLabel(folderPath, t);
       if (outcome === UnpublishOutcome.Removed) {
-        showSuccessNotification({
-          title: t(PublishI18nKeys.UnpublishedTitle),
-          message: t(PublishI18nKeys.UnpublishedMessage, { name, folder }),
-        });
+        showSuccessNotification(getUnpublishedNotification(t, name, folder));
         /* The public copy this page shows no longer exists, as after Delete. */
         navigate(ROUTES.Projects, { replace: true });
         return;

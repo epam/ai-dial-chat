@@ -168,7 +168,7 @@ The response SHALL NOT include any other field asserting removal (no `unpublishe
 
 ### Requirement: Unpublish authorization and error mapping match publish
 
-The caller SHALL be authenticated by the existing session guard. In addition, before any DIAL Core write, the service SHALL evaluate `PublishService.canUnpublish` (see "Unpublish access is limited to administrators and the copy's publisher") and, when it answers `false`, SHALL throw `ForbiddenException` with the generic message `You can only unpublish resources you published` and SHALL NOT call `createPublication`. The rejection is logged at `warn` naming the entity type and id only — no token, no request body, no claims.
+The caller SHALL be authenticated by the existing session guard. When `entityId` is a public copy (`{type}/public/{folder…}/{name}`), the request's `folderPath` SHALL equal the copy's own decoded folder (`getResourceIdentityFolder`), for every caller, evaluated first and before any DIAL Core call: access is granted from the folder in `entityId`, so the removal must target that same folder, or a right in one unit could file a `DELETE` into another unit's queue. Otherwise the service SHALL throw `BadRequestException` (`folderPath does not match the published copy's folder`) and SHALL NOT call `createPublication`. Ids that are not public copies carry no folder and are not checked. In addition, before any DIAL Core write, the service SHALL evaluate `PublishService.canUnpublish` (see "Unpublish access is limited to administrators and the copy's publisher") and, when it answers `false`, SHALL throw `ForbiddenException` with the generic message `You can only unpublish resources you published` and SHALL NOT call `createPublication`. The rejection is logged at `warn` naming the entity type and id only — no token, no request body, no claims.
 
 This is a local check of *who may ask*, not a replacement for DIAL Core's own enforcement: Core still applies its folder write-access rules when `createPublication` runs, and approval stays Core's decision: chat-api approves only a caller it counts as an approver (see "An approver's unpublish is approved in the same call"), and anyone else's request still waits for an administrator in the Admin Panel. When the access check itself cannot complete (the publication list is unreadable), its mapped exception (`BadGatewayException` for a Core 5xx or a thrown SDK/network error) propagates and no publication is created.
 
@@ -176,7 +176,8 @@ Core failures of the `createPublication` call SHALL be mapped through the same h
 
 | Outcome | Thrown exception |
 |---|---|
-| Caller is neither administrator nor publisher (local check) | `ForbiddenException` (`You can only unpublish resources you published`) |
+| `entityId` is a public copy and `folderPath` is not its folder | `BadRequestException` (`folderPath does not match the published copy's folder`) |
+| Caller is neither administrator, approver of the copy's folder nor publisher (local check) | `ForbiddenException` (`You can only unpublish resources you published`) |
 | Access check cannot read the caller's publications | per `mapDialHttpStatus`, or `BadGatewayException` when thrown |
 | Core 403 (no write access to the target folder) | `ForbiddenException` (generic message) |
 | Core 404 (unknown entity or target) | `NotFoundException` (`Resource not found`) |
@@ -184,7 +185,7 @@ Core failures of the `createPublication` call SHALL be mapped through the same h
 | Core 5xx | `BadGatewayException`, carrying Core's message |
 | thrown SDK/network error (including unreachable / timeout) | `BadGatewayException` |
 
-The controller's 403 `@ApiResponse` description SHALL read `Caller is neither an administrator nor the publisher of this copy, or lacks write access to the target folder`.
+The controller's 400 `@ApiResponse` description SHALL also name a `folderPath` that is not the folder the published copy sits in. The controller's 403 `@ApiResponse` description SHALL read `Caller is neither an administrator nor the publisher of this copy, or lacks write access to the target folder`.
 
 #### Scenario: Unauthenticated caller
 - **WHEN** a request arrives without a valid session cookie
@@ -204,6 +205,15 @@ The controller's 403 `@ApiResponse` description SHALL read `Caller is neither an
 - **GIVEN** the caller is an administrator who did not publish the copy
 - **WHEN** they `POST` an unpublish request for it
 - **THEN** `createPublication` is called and the endpoint returns 200
+
+#### Scenario: A folder that is not the copy's own is refused
+- **GIVEN** the caller approves publications in the unit owning `Delivery`
+- **WHEN** they `POST` an unpublish for `toolsets/public/Delivery/Teams/tool__1.0.0` with `folderPath: "Finance"`
+- **THEN** the endpoint returns 400 and neither the access check's Core reads nor `createPublication` run
+
+#### Scenario: The copy's own folder is accepted
+- **WHEN** the request's `folderPath` equals the copy's decoded folder (`Data Science` for `toolsets/public/Data%20Science/tool__1.0.0`, `''` for a copy in the public root)
+- **THEN** the request proceeds as before
 
 #### Scenario: Caller lacks write access to the folder
 - **GIVEN** the caller passes the local access check

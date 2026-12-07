@@ -137,9 +137,7 @@ export class OrgUnitsService {
       'publication approval',
     );
     if (rights == null || !rights.enabled) return false;
-    return (
-      rights.hasAdminAccess || canApprovePublicationsAt(rights, folderPath)
-    );
+    return canApprovePublicationsAt(rights, folderPath);
   }
 
   /**

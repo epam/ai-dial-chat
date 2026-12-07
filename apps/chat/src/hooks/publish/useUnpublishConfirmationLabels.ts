@@ -12,7 +12,7 @@ import {
 type TranslationKey = ParseKeys<'translation'>;
 
 /** The feature-specific translation keys of one unpublish surface. */
-interface UnpublishConfirmationKeys {
+export interface UnpublishConfirmationKeys {
   /** Dialog title. */
   title: TranslationKey;
   /** Single-folder message; interpolates `name` and `folder`. */

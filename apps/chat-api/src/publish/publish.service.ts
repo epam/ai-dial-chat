@@ -24,6 +24,7 @@ import {
   parseDialResourceUrl,
 } from '../common/utils/dial-resource-transfer';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
+import { getResourceIdentityFolder } from '../common/utils/resource-identity';
 import { safeDecodeURIComponent } from '../common/utils/uri';
 import { readPublicationDisplayAuthor } from '../common/utils/user-display-name';
 import { DeploymentsService } from '../deployments/deployments.service';
@@ -580,16 +581,20 @@ export class PublishService {
    * approval failure, and every other caller, ends as `outcome: requested`: the
    * published copy stays visible to everyone until an administrator approves.
    *
-   * Only an administrator or the copy's publisher may ask (see
-   * `canUnpublish`); anyone else is refused before Core is called.
+   * Only an administrator, the copy's publisher or an approver of the copy's
+   * folder may ask (see `canUnpublish`); anyone else is refused before Core is
+   * called. For a public copy the request's folder must be the copy's own
+   * folder, so a right in one unit never files a removal into another's queue.
    *
    * @param request - the caller, the entity and the folder to remove it from (see `UnpublishRequest`)
+   * @throws {BadRequestException} When `entityId` is a public copy and `folderPath` is not the folder it sits in
    * @throws {NotFoundException} When Core reports the entity or target as unknown
-   * @throws {ForbiddenException} When the caller is neither an administrator nor the publisher, or lacks write access to `folderPath`
+   * @throws {ForbiddenException} When the caller is neither an administrator, the publisher nor an approver of the copy's folder, or lacks write access to `folderPath`
    * @throws {BadGatewayException} When Core returns an unexpected error, a 5xx, or is unreachable
    */
   async unpublish(request: UnpublishRequest): Promise<UnpublishResultDto> {
     const { user, entityType, entityId } = request;
+    this.assertFolderMatchesCopy(request);
     await this.assertCanUnpublish(request);
     const target = await this.resolveUnpublishTarget(request);
     const result = await this.submitUnpublication(request, target);
@@ -631,7 +636,11 @@ export class PublishService {
     );
   }
 
-  /** The published copy the existence check reads, or `undefined` for a type with no readable resource. */
+  /**
+   * The published copy the existence check reads, or `undefined` for a type with no readable resource.
+   * @param entityType - the entity kind
+   * @param targetUrl - the published copy's resource url
+   */
   private toPublishedCopy(
     entityType: CatalogEntityType,
     targetUrl: string,
@@ -646,6 +655,7 @@ export class PublishService {
    * After a removal the caller's own views must not list the copy: the access
    * answer and the list cache of the unpublished type. Other users' lists
    * expire with their TTL, as after a revoked share.
+   * @param request - the unpublish that just removed the copy
    */
   private async invalidateRemovalCaches(
     request: UnpublishRequest,
@@ -676,14 +686,46 @@ export class PublishService {
   }
 
   /**
-   * Refuses an unpublish by anyone but an administrator or the copy's publisher.
+   * Refuses a request whose folder is not the one a public copy sits in: access
+   * is granted from the copy's own folder, so the removal must target it too.
+   * Other ids carry no folder and pass.
+   * @param request - the unpublish request
+   * @throws {BadRequestException} When `entityId` is a public copy and `folderPath` differs from its folder
+   */
+  private assertFolderMatchesCopy(request: UnpublishRequest): void {
+    const copyFolder = this.getPublicCopyFolder(request.entityId);
+    if (copyFolder != null && request.folderPath !== copyFolder) {
+      this.logger.warn(
+        `Refused unpublish of ${request.entityType} "${request.entityId}": folderPath does not match the published copy's folder`,
+      );
+      throw new BadRequestException(
+        "folderPath does not match the published copy's folder",
+      );
+    }
+  }
+
+  /**
+   * The decoded folder a public copy sits in, or `undefined` when `entityId`
+   * is not a public copy.
+   * @param entityId - the entity's resource path
+   */
+  private getPublicCopyFolder(entityId: string): string | undefined {
+    return getResourceBucket(entityId) === PUBLIC_URL_PREFIX
+      ? getResourceIdentityFolder(entityId)
+      : undefined;
+  }
+
+  /**
+   * Refuses an unpublish by anyone but an administrator, the copy's publisher
+   * or an approver of the copy's folder.
+   * @param request - the unpublish request
    * @throws {ForbiddenException} When the caller may not unpublish the entity
    */
   private async assertCanUnpublish(request: UnpublishRequest): Promise<void> {
     const { user, entityType, entityId } = request;
     if (!(await this.canUnpublish(user, entityType, entityId))) {
       this.logger.warn(
-        `Refused unpublish of ${entityType} "${entityId}": caller is neither an administrator nor its publisher`,
+        `Refused unpublish of ${entityType} "${entityId}": caller is neither an administrator, an approver of its folder nor its publisher`,
       );
       throw new ForbiddenException(
         'You can only unpublish resources you published',
@@ -925,19 +967,15 @@ export class PublishService {
   /**
    * Whether `entityId` is a public copy in a folder the caller may approve
    * publications into. A non-public id answers `false`.
+   * @param user - the caller
+   * @param entityId - the entity's resource path
    */
-  private isApproverOfCopyFolder(
+  private async isApproverOfCopyFolder(
     user: SessionUser,
     entityId: string,
   ): Promise<boolean> {
-    if (getResourceBucket(entityId) !== PUBLIC_URL_PREFIX) {
-      return Promise.resolve(false);
-    }
-    const folderPath = entityId
-      .split('/')
-      .slice(2, -1)
-      .map(safeDecodeURIComponent)
-      .join('/');
-    return this.unpublishApproval.canApprove(user, folderPath);
+    const copyFolder = this.getPublicCopyFolder(entityId);
+    if (copyFolder == null) return false;
+    return this.unpublishApproval.canApprove(user, copyFolder);
   }
 }
