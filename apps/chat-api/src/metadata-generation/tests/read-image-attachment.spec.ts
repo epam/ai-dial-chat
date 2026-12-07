@@ -175,7 +175,6 @@ describe('readImageAttachment', () => {
     expect(
       await read(
         message({
-          type: 'image/png',
           ...inline(PNG),
           url: 'files/b/x.png',
         }),

@@ -56,7 +56,9 @@ export const writeIcon = async (
   const body = new FormData();
   body.append(
     'file',
-    new Blob([bytes as BlobPart], { type: CONTENT_TYPES[type] }),
+    new Blob([typeof bytes === 'string' ? bytes : Buffer.from(bytes)], {
+      type: CONTENT_TYPES[type],
+    }),
     path,
   );
   try {

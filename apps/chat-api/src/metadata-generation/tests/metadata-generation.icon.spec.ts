@@ -253,7 +253,9 @@ describe('MetadataGenerationService.generateIcon', () => {
     });
 
     it('logs the fallback by status or error class only', async () => {
-      const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation();
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
       send
         .mockRejectedValueOnce(new TypeError('secret detail for GitHub Tools'))
         .mockResolvedValueOnce(text(SVG));

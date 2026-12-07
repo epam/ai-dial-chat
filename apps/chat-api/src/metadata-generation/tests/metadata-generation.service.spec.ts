@@ -161,7 +161,9 @@ describe('MetadataGenerationService.generateDescription', () => {
   });
 
   it('logs neither the name, the tags, the token nor the reply', async () => {
-    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
     send.mockResolvedValue(completion('secret reply text'));
     await expect(generate()).rejects.toMatchObject({ status: 502 });
     const logged = JSON.stringify(warn.mock.calls);
