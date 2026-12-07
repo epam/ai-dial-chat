@@ -1,7 +1,12 @@
 import { MarkdownRenderer } from '@epam/ai-dial-chat-shared';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AttachmentCanvasContent } from '../../../models/attachment-canvas';
 import {
   AttachmentContentType,
@@ -65,17 +70,22 @@ interface PdfContentMockProps {
   configurePdfWorker?: () => void | Promise<void>;
   selectedPageNumber?: number;
   onLoadError?: (url: string) => void;
+  onPendingChange?: (isPending: boolean) => void;
 }
 
-const pdfMounts = vi.hoisted(() => ({ onMount: vi.fn() }));
+/* `isPreparing` stands for a host runtime still being prepared: the viewer reports it until a test settles it. */
+const pdfMounts = vi.hoisted(() => ({ onMount: vi.fn(), isPreparing: false }));
 
 vi.mock('../../PdfContent/PdfContent', async () => {
   const { useEffect } = await import('react');
   return {
-    PdfContent: vi.fn(({ url }: PdfContentMockProps) => {
+    PdfContent: vi.fn(({ url, onPendingChange }: PdfContentMockProps) => {
       useEffect(() => {
         pdfMounts.onMount();
       }, []);
+      useEffect(() => {
+        onPendingChange?.(pdfMounts.isPreparing);
+      }, [onPendingChange]);
       return <section aria-label="pdf-content">{url}</section>;
     }),
   };
@@ -114,90 +124,6 @@ const renderBody = (
 describe('AttachmentCanvasBody', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  it('renders a spinner and no content while isLoading', () => {
-    renderBody(
-      { type: AttachmentContentType.PlainText, text: 'ignored' },
-      { isLoading: true },
-    );
-    expect(screen.queryByText('ignored')).toBeNull();
-    expect(screen.getByRole('img', { name: 'Loading…' })).toBeTruthy();
-  });
-
-  it('names the isLoading spinner with labels.loadingLabel, defaulting to "Loading…"', () => {
-    const content: AttachmentCanvasContent = {
-      type: AttachmentContentType.PlainText,
-      text: 'ignored',
-    };
-    const { rerender } = renderBody(content, { isLoading: true });
-    expect(screen.getByRole('img', { name: 'Loading…' })).toBeTruthy();
-
-    rerender(
-      <AttachmentCanvasBody
-        content={content}
-        isLoading
-        labels={{ loadingLabel: 'Chargement…' }}
-      />,
-    );
-    expect(screen.getByRole('img', { name: 'Chargement…' })).toBeTruthy();
-  });
-
-  it('keeps the PDF loading announcement mounted before, during, and after loading', async () => {
-    const previousContent: AttachmentCanvasContent = {
-      type: AttachmentContentType.PlainText,
-      text: 'previous attachment',
-    };
-    const labels = {
-      loadingLabel: 'Loading another file',
-      pdfContentLoadingLabel: 'Chargement du PDF…',
-    };
-    const { container, rerender } = renderBody(previousContent, { labels });
-    const status = screen.getByRole('status');
-    expect(status.textContent).toBe('');
-
-    rerender(
-      <AttachmentCanvasBody
-        content={previousContent}
-        isLoading
-        loadingContentType={AttachmentContentType.Pdf}
-        labels={labels}
-      />,
-    );
-
-    expect(screen.getByRole('status')).toBe(status);
-    expect(status.textContent).toBe('Loading another file');
-    expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.queryByText('previous attachment')).toBeNull();
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the skeleton is decorative and hidden from accessible role queries
-    expect(container.querySelector('[aria-busy="true"]')).toBeTruthy();
-
-    rerender(
-      <AttachmentCanvasBody
-        content={{ type: AttachmentContentType.Pdf, url: 'blob:resolved-pdf' }}
-        labels={labels}
-      />,
-    );
-    await screen.findByRole('region', { name: 'pdf-content' });
-
-    expect(screen.getAllByRole('status')).toContain(status);
-    expect(status.textContent).toBe('');
-    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the decorative skeleton must disappear after loading
-    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
-  });
-
-  it('keeps the spinner when non-PDF content replaces a PDF', () => {
-    renderBody(
-      { type: AttachmentContentType.Pdf, url: 'blob:previous-pdf' },
-      {
-        isLoading: true,
-        labels: { loadingLabel: 'Loading another file' },
-      },
-    );
-
-    expect(
-      screen.getByRole('img', { name: 'Loading another file' }),
-    ).toBeTruthy();
   });
 
   it('renders PlainText content', () => {
@@ -464,31 +390,6 @@ describe('AttachmentCanvasBody', () => {
     expect(pdfMounts.onMount).toHaveBeenCalledOnce();
   });
 
-  it("announces the pdfContentLoadingLabel while PdfContent's dynamic import is pending", async () => {
-    /*
-     * `PdfContent` is behind `lazy()`, so even a synchronously-resolving
-     * mocked module still suspends for the first render — the
-     * `LazyContentBoundary` pending state (asserted here) is what's on
-     * screen before that microtask settles.
-     */
-    renderBody(
-      { type: AttachmentContentType.Pdf, url: 'blob:pdf-url' },
-      { labels: { pdfContentLoadingLabel: 'Loading the PDF viewer…' } },
-    );
-
-    expect(screen.getByText('Loading the PDF viewer…')).toBeTruthy();
-    expect(screen.queryByRole('img')).toBeNull();
-    const loadingStatus = screen
-      .getAllByRole('status')
-      .find((status) => status.textContent === 'Loading the PDF viewer…');
-    // eslint-disable-next-line testing-library/no-node-access -- the skeleton is decorative and hidden from accessible role queries
-    expect(loadingStatus?.querySelector('[aria-busy="true"]')).toBeTruthy();
-
-    // Let the mocked dynamic import settle before the test ends, so its
-    // resolution doesn't land as an unwrapped `act(...)` update afterward.
-    await screen.findByRole('region', { name: 'pdf-content' });
-  });
-
   it('renders OoxmlContent for OOXML content', () => {
     renderBody({
       type: AttachmentContentType.Ooxml,
@@ -730,5 +631,148 @@ describe('AttachmentCanvasBody', () => {
     expect(
       screen.getByText("You don't have permission to access this file"),
     ).toBeTruthy();
+  });
+});
+
+describe('AttachmentCanvasBody — loading skeleton', () => {
+  const PLAIN: AttachmentCanvasContent = {
+    type: AttachmentContentType.PlainText,
+    text: 'loaded text',
+  };
+  const PDF: AttachmentCanvasContent = {
+    type: AttachmentContentType.Pdf,
+    url: 'blob:resolved-pdf',
+  };
+  const labels = {
+    loadingLabel: 'Loading another file',
+    pdfContentLoadingLabel: 'Chargement du PDF…',
+  };
+
+  const getBusyRegion = () =>
+    // eslint-disable-next-line testing-library/no-node-access -- the skeleton is decorative; its busy container has no role of its own
+    document.querySelector('[aria-busy="true"]');
+  const getAnnouncements = () =>
+    screen.getAllByRole('status').map((region) => region.textContent);
+  const advance = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  const settleLazyImports = () =>
+    act(async () => {
+      await vi.dynamicImportSettled();
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    pdfMounts.isPreparing = false;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('draws a skeleton, not a spinner, while any content loads, and announces it only once drawn', () => {
+    renderBody(PLAIN, { isLoading: true });
+
+    expect(screen.queryByText('loaded text')).toBeNull();
+    expect(screen.queryByRole('img')).toBeNull();
+    expect(getBusyRegion()).toBeTruthy();
+    expect(getAnnouncements()).not.toContain('Loading preview');
+
+    advance(SKELETON_DELAY_MS);
+
+    expect(getAnnouncements()).toContain('Loading preview');
+  });
+
+  it('names the announcement with labels.loadingLabel for a non-PDF request, even after a PDF', () => {
+    renderBody(PDF, { isLoading: true, labels });
+    advance(SKELETON_DELAY_MS);
+
+    expect(getAnnouncements()).toContain('Loading another file');
+    expect(getAnnouncements()).not.toContain('Chargement du PDF…');
+  });
+
+  it('announces nothing and draws no skeleton for content that arrives within the show delay', () => {
+    const { rerender } = renderBody(PLAIN, { isLoading: true, labels });
+    advance(SKELETON_DELAY_MS - 1);
+
+    rerender(<AttachmentCanvasBody content={PLAIN} labels={labels} />);
+
+    expect(getBusyRegion()).toBeNull();
+    expect(getAnnouncements().every((text) => text === '')).toBe(true);
+    expect(screen.getByText('loaded text')).toBeTruthy();
+  });
+
+  it('keeps a drawn skeleton for its minimum time, then crossfades the content in', () => {
+    const { rerender } = renderBody(PLAIN, { isLoading: true, labels });
+    advance(SKELETON_DELAY_MS);
+    rerender(<AttachmentCanvasBody content={PLAIN} labels={labels} />);
+    advance(SKELETON_MIN_DURATION_MS - 1);
+
+    expect(screen.queryByText('loaded text')).toBeNull();
+    expect(getAnnouncements()).toContain('Loading another file');
+
+    advance(1);
+
+    /* The crossfade: the content is in while the leaving skeleton still lies over it. */
+    expect(screen.getByText('loaded text')).toBeTruthy();
+    expect(getBusyRegion()).toBeTruthy();
+    expect(getAnnouncements()).not.toContain('Loading another file');
+
+    advance(SKELETON_REVEAL_DURATION_MS);
+
+    expect(getBusyRegion()).toBeNull();
+  });
+
+  it('keeps one PDF skeleton, and one announcement, from the request through the viewer import and runtime preparation', async () => {
+    pdfMounts.isPreparing = true;
+    const { rerender } = renderBody(PLAIN, { labels });
+    const region = screen.getByRole('status');
+    expect(region.textContent).toBe('');
+
+    rerender(
+      <AttachmentCanvasBody
+        content={PLAIN}
+        isLoading
+        loadingContentType={AttachmentContentType.Pdf}
+        labels={labels}
+      />,
+    );
+    advance(SKELETON_DELAY_MS);
+    const skeleton = getBusyRegion();
+    expect(skeleton).toBeTruthy();
+    expect(region.textContent).toBe('Chargement du PDF…');
+
+    /* The content arrives; the viewer's chunk and the host's runtime are still on their way. */
+    rerender(<AttachmentCanvasBody content={PDF} labels={labels} />);
+    await settleLazyImports();
+    advance(SKELETON_MIN_DURATION_MS);
+
+    expect(getBusyRegion()).toBe(skeleton);
+    expect(region.textContent).toBe('Chargement du PDF…');
+
+    const viewerProps = vi.mocked(PdfContent).mock.lastCall?.[0];
+    act(() => viewerProps?.onPendingChange?.(false));
+    advance(0);
+
+    expect(screen.getByRole('region', { name: 'pdf-content' })).toBeTruthy();
+    expect(getBusyRegion()).toBe(skeleton);
+    expect(region.textContent).toBe('');
+
+    advance(SKELETON_REVEAL_DURATION_MS);
+
+    expect(getBusyRegion()).toBeNull();
+    expect(screen.getAllByRole('status')).toContain(region);
+  });
+
+  it('draws no skeleton for a PDF whose viewer is ready within the show delay', async () => {
+    renderBody(PDF, { labels });
+    await settleLazyImports();
+    advance(SKELETON_DELAY_MS);
+
+    expect(getBusyRegion()).toBeNull();
+    expect(getAnnouncements()).not.toContain('Chargement du PDF…');
+    expect(screen.getByRole('region', { name: 'pdf-content' })).toBeTruthy();
   });
 });

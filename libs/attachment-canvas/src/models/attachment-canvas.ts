@@ -485,7 +485,7 @@ export interface AttachmentCanvasLabels {
   pdfHideThumbnailsLabel?: string;
   /** Accessible label for the current-page number input at the top of the PDF thumbnails panel. Defaults to `'Page number'`. */
   pdfPageNumberLabel?: string;
-  /** Accessible status text announced while the PDF viewer's dynamic import is loading. Defaults to `'Loading…'`. */
+  /** Announced once the PDF skeleton is drawn; one skeleton spans the content request, the viewer's dynamic import and the host's runtime preparation. Defaults to `'Loading PDF'`. */
   pdfContentLoadingLabel?: string;
   /** Message shown when the PDF viewer's dynamic import fails to load. Defaults to `'Failed to load content'`. */
   pdfContentErrorLabel?: string;
@@ -519,7 +519,7 @@ export interface AttachmentCanvasLabels {
   ooxmlHighlightsLabel?: string;
   /** Status announced once navigation to the selected OOXML citation highlight completes. Defaults to `'Scrolled to the cited location'`. */
   ooxmlHighlightNavigatedLabel?: string;
-  /** Accessible name of the content loading spinners. Defaults to `'Loading…'`. */
+  /** Announced once the content skeleton is drawn for any type but a PDF, and the accessible name of the HTML, OOXML and MCP App loading spinners. Defaults to `'Loading preview'`. */
   loadingLabel?: string;
 }
 
@@ -635,9 +635,9 @@ export type AttachmentCanvasBodyLabels = Pick<
 export interface AttachmentCanvasBodyProps {
   /** The attachment content to render. */
   content: AttachmentCanvasContent;
-  /** When `true`, renders a loading placeholder instead of content. Defaults to `false`. */
+  /** When `true`, renders a loading skeleton instead of content. Defaults to `false`. */
   isLoading?: boolean;
-  /** Content type being resolved; `Pdf` uses a skeleton while loading. */
+  /** Content type being resolved; it picks the skeleton's shape (a PDF page, a media block for an image or visualizer, text lines otherwise). */
   loadingContentType?: AttachmentContentType;
   /** File name used for image `alt` text and the audio player's accessible label. */
   fileName?: string;

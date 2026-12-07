@@ -511,7 +511,7 @@ describe('PdfContent', () => {
       expect(documentPreviewState.props).toBeDefined();
     });
 
-    it('waits for configurePdfWorker to resolve before mounting the viewer', async () => {
+    it('waits for configurePdfWorker to resolve before mounting the viewer, reporting the wait to its host', async () => {
       const IsolatedPdfContent = await importIsolatedPdfContent();
       let resolvePreparation: () => void = () => undefined;
       const configurePdfWorker = vi.fn(
@@ -520,30 +520,52 @@ describe('PdfContent', () => {
             resolvePreparation = resolve;
           }),
       );
+      const onPendingChange = vi.fn();
 
       render(
         <IsolatedPdfContent
           url="doc.pdf"
           highlights={[]}
           configurePdfWorker={configurePdfWorker}
-          labels={{ loadingLabel: 'Preparing PDF…' }}
+          onPendingChange={onPendingChange}
         />,
       );
       expect(configurePdfWorker).toHaveBeenCalledOnce();
       expect(documentPreviewState.props).toBeUndefined();
-      const loadingStatus = screen
-        .getAllByRole('status')
-        .find((status) => status.textContent === 'Preparing PDF…');
-      expect(loadingStatus).toBeTruthy();
+      expect(onPendingChange).toHaveBeenLastCalledWith(true);
+      /* The host's skeleton covers this step: no spinner and no busy region of its own. */
       expect(screen.queryByText('spinner')).toBeNull();
-      // eslint-disable-next-line testing-library/no-node-access -- the skeleton is decorative and hidden from accessible role queries
-      expect(loadingStatus?.querySelector('[aria-busy="true"]')).toBeTruthy();
+      // eslint-disable-next-line testing-library/no-node-access -- a busy container has no role of its own
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull();
 
       await act(async () => {
         resolvePreparation();
       });
       expect(documentPreviewState.props).toBeDefined();
-      expect(screen.queryByText('Preparing PDF…')).toBeNull();
+      expect(onPendingChange).toHaveBeenLastCalledWith(false);
+    });
+
+    it('reports a failed preparation as no longer pending, so the host shows the retry state', async () => {
+      const IsolatedPdfContent = await importIsolatedPdfContent();
+      const configurePdfWorker = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('worker setup failed'));
+      const onPendingChange = vi.fn();
+
+      render(
+        <IsolatedPdfContent
+          url="doc.pdf"
+          highlights={[]}
+          configurePdfWorker={configurePdfWorker}
+          onPendingChange={onPendingChange}
+        />,
+      );
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      expect(onPendingChange).toHaveBeenLastCalledWith(false);
+      expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
     });
 
     it('shares one in-flight preparation across two concurrent opens', async () => {

@@ -27,11 +27,7 @@ import {
   useState,
 } from 'react';
 import { fetchBlobFromUrl } from '../../utils/download';
-import {
-  LazyContentError,
-  LazyContentPending,
-} from '../LazyContentBoundary/LazyContentBoundary';
-import { PdfLoadingSkeleton } from '../PdfLoadingSkeleton/PdfLoadingSkeleton';
+import { LazyContentError } from '../LazyContentBoundary/LazyContentBoundary';
 import styles from './PdfContent.module.scss';
 /*
  * These stylesheets are only needed once a PDF is actually being rendered.
@@ -134,8 +130,6 @@ export interface PdfContentLabels {
   hideThumbnailsLabel?: string;
   /** Accessible label for the current-page number input at the top of the thumbnails panel. Defaults to `'Page number'`. */
   pageNumberLabel?: string;
-  /** Accessible status text announced while the host prepares the PDF runtime. Defaults to `'Loading…'`. */
-  loadingLabel?: string;
   /** Message shown when the host fails to prepare the PDF runtime. Defaults to `'Failed to load content'`. */
   errorLabel?: string;
   /** Label and accessible name for retrying PDF runtime preparation. Defaults to `'Retry'`. */
@@ -190,6 +184,13 @@ export interface PdfContentProps {
   onLoadError?: (url: string) => void;
   /** Typography class of the worker-preparation error message. Defaults to `'dial-body-text'`. */
   errorLabelClassName?: string;
+  /**
+   * Called with `true` while the host prepares the PDF runtime and `false`
+   * once it is ready or has failed. `PdfContent` draws nothing while it
+   * prepares: the canvas body keeps one skeleton, and one announcement, up
+   * from the content request through the viewer's import to this step.
+   */
+  onPendingChange?: (isPending: boolean) => void;
 }
 
 /** Renders a PDF with highlight annotations, a floating collapsible thumbnails panel, and page navigation. */
@@ -203,12 +204,12 @@ export const PdfContent: FC<PdfContentProps> = ({
   hideHeader = false,
   onLoadError,
   errorLabelClassName,
+  onPendingChange,
   labels: {
     thumbnailsLabel = 'Thumbnails',
     showThumbnailsLabel = 'Show thumbnails',
     hideThumbnailsLabel = 'Hide thumbnails',
     pageNumberLabel = 'Page number',
-    loadingLabel = 'Loading…',
     errorLabel = 'Failed to load content',
     retryLabel = 'Retry',
   } = {},
@@ -261,6 +262,11 @@ export const PdfContent: FC<PdfContentProps> = ({
   const handleRetryPreparation = useCallback(() => {
     setPreparationRetryKey((key) => key + 1);
   }, []);
+
+  const isPreparing = preparationState === PdfWorkerPreparationState.Preparing;
+  useEffect(() => {
+    onPendingChange?.(isPreparing);
+  }, [isPreparing, onPendingChange]);
 
   const thumbnailsRegionId = useId();
   const [totalPages, setTotalPages] = useState(0);
@@ -600,17 +606,8 @@ export const PdfContent: FC<PdfContentProps> = ({
     </LiveRegion>
   );
 
-  if (preparationState === PdfWorkerPreparationState.Preparing) {
-    return (
-      <>
-        {errorRegion}
-        <LazyContentPending
-          loadingLabel={loadingLabel}
-          pendingContent={<PdfLoadingSkeleton />}
-        />
-      </>
-    );
-  }
+  /* The host's skeleton covers this step (see `onPendingChange`). */
+  if (isPreparing) return errorRegion;
 
   if (preparationState === PdfWorkerPreparationState.Error) {
     return (

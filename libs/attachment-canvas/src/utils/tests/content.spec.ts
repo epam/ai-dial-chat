@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { OoxmlFileType } from '../../types/attachment-canvas';
 import {
+  AttachmentContentType,
+  CanvasSkeletonKind,
+  OoxmlFileType,
+} from '../../types/attachment-canvas';
+import {
+  getCanvasSkeletonKind,
   getOoxmlFileType,
   getOoxmlMimeType,
   isOoxmlPreviewable,
@@ -117,5 +122,19 @@ describe('OOXML content detection', () => {
 
   it('returns no canonical MIME type without an extension or a matching MIME type', () => {
     expect(getOoxmlMimeType('Quarterly Report')).toBeUndefined();
+  });
+});
+
+describe('getCanvasSkeletonKind', () => {
+  it.each([
+    [AttachmentContentType.Pdf, CanvasSkeletonKind.Document],
+    [AttachmentContentType.Image, CanvasSkeletonKind.Media],
+    [AttachmentContentType.Visualizer, CanvasSkeletonKind.Media],
+    [AttachmentContentType.GroupedVisualizer, CanvasSkeletonKind.Media],
+    [AttachmentContentType.Markdown, CanvasSkeletonKind.Text],
+    [AttachmentContentType.Json, CanvasSkeletonKind.Text],
+    [undefined, CanvasSkeletonKind.Text],
+  ])('draws %s content as a %s skeleton', (type, expected) => {
+    expect(getCanvasSkeletonKind(type)).toBe(expected);
   });
 });
