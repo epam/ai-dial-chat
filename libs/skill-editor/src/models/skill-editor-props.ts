@@ -378,6 +378,14 @@ export interface SkillEditorStyles {
 export interface SkillEditorProps {
   /** Optional Description rewrite callback; omission hides its action. */
   onRefineDescription?: (value: string, signal: AbortSignal) => Promise<string>;
+  /**
+   * Lets the Description action work on an empty Description: it then shows the
+   * generate wording from the refinement labels and calls `onRefineDescription`
+   * with the empty value, which the host may ignore. The action is disabled
+   * while the Name is blank in that mode only. Has no effect without
+   * `onRefineDescription`. Defaults to `false`.
+   */
+  canGenerateDescription?: boolean;
   /** Optional Instructions rewrite callback; omission hides its action. */
   onRefineInstructions?: (
     value: string,

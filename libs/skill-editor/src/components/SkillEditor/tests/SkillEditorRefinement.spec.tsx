@@ -290,3 +290,92 @@ describe('draft replacement', () => {
     ).toBeNull();
   });
 });
+
+describe('description generation', () => {
+  const emptyValues = { ...initialValues, description: '' };
+  const generate = () =>
+    group('Description').getByRole<HTMLButtonElement>('button', {
+      name: 'Generate with AI',
+    });
+
+  it('offers Generate with AI on an empty Description and calls the host with the empty value', async () => {
+    const refine = vi.fn().mockResolvedValue('Generated');
+    render(
+      <Harness
+        initialValues={emptyValues}
+        onRefineDescription={refine}
+        canGenerateDescription
+      />,
+    );
+    await screen.findByRole('textbox', { name: 'Instructions' });
+
+    await userEvent.click(generate());
+
+    expect(refine).toHaveBeenCalledWith('', expect.any(AbortSignal));
+    await waitFor(() => expect(field().value).toBe('Generated'));
+    expect(restore().disabled).toBe(false);
+  });
+
+  it('keeps the empty Description action disabled when generation is off', async () => {
+    render(
+      <Harness initialValues={emptyValues} onRefineDescription={vi.fn()} />,
+    );
+    await screen.findByRole('textbox', { name: 'Instructions' });
+
+    expect(action().disabled).toBe(true);
+    expect(
+      screen.queryByRole('button', { name: 'Generate with AI' }),
+    ).toBeNull();
+  });
+
+  it('disables Generate while the Name is blank and enables it with a Name', async () => {
+    render(
+      <Harness
+        initialValues={emptyValues}
+        onRefineDescription={vi.fn()}
+        canGenerateDescription
+      />,
+    );
+    await screen.findByRole('textbox', { name: 'Instructions' });
+    const name = screen.getByRole<HTMLInputElement>('textbox', {
+      name: /^Name/,
+    });
+
+    fireEvent.change(name, { target: { value: '' } });
+    expect(generate().disabled).toBe(true);
+
+    fireEvent.change(name, { target: { value: 'skill' } });
+    expect(generate().disabled).toBe(false);
+  });
+
+  it('keeps Refine with AI enabled for a filled Description with a blank Name', async () => {
+    render(<Harness onRefineDescription={vi.fn()} canGenerateDescription />);
+    await screen.findByRole('textbox', { name: 'Instructions' });
+
+    fireEvent.change(
+      screen.getByRole<HTMLInputElement>('textbox', { name: /^Name/ }),
+      { target: { value: '' } },
+    );
+
+    expect(action().disabled).toBe(false);
+  });
+
+  it('leaves Instructions refinement unchanged when generation is on', async () => {
+    const refineInstructions = vi.fn().mockResolvedValue('Better');
+    render(
+      <Harness
+        onRefineDescription={vi.fn()}
+        onRefineInstructions={refineInstructions}
+        canGenerateDescription
+      />,
+    );
+    await screen.findByRole('textbox', { name: 'Instructions' });
+
+    await userEvent.click(action('Instructions'));
+
+    expect(refineInstructions).toHaveBeenCalledWith(
+      'Original instructions',
+      expect.any(AbortSignal),
+    );
+  });
+});

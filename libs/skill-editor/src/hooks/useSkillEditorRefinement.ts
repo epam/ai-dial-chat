@@ -19,6 +19,8 @@ export interface UseSkillEditorRefinementOptions {
   initialValues: SkillEditorProps['initialValues'];
   /** Host Description rewrite; omission disables its refinement. */
   onRefineDescription: SkillEditorProps['onRefineDescription'];
+  /** Lets the Description refinement run on an empty Description; see `SkillEditorProps.canGenerateDescription`. */
+  canGenerateDescription?: boolean;
   /** Host Instructions rewrite; omission disables its refinement. */
   onRefineInstructions: SkillEditorProps['onRefineInstructions'];
   /** Whether the host is saving. */
@@ -57,6 +59,7 @@ export const useSkillEditorRefinement = ({
   updateValues,
   initialValues,
   onRefineDescription,
+  canGenerateDescription = false,
   onRefineInstructions,
   isSubmitting,
   isLoading,
@@ -86,6 +89,7 @@ export const useSkillEditorRefinement = ({
     value: values.description,
     onChange: (description) => updateValues({ description }),
     onRefine: guardRefinement(onRefineDescription),
+    allowEmptyValue: canGenerateDescription,
     disabled: isSubmitting || isLoading || hasLoadError,
     resetKey: initialValues,
   });

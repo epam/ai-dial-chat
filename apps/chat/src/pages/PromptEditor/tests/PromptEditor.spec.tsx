@@ -27,13 +27,25 @@ import { promptsApi } from '../../../server-api/api-client';
 import { getPrompt, updatePrompt } from '../../../server-api/prompts.api';
 import PromptEditor from '../PromptEditor';
 
+const { mockGenerateDescription, mockRefineText, refinementConfig } =
+  vi.hoisted(() => ({
+    mockGenerateDescription: vi.fn(),
+    mockRefineText: vi.fn(),
+    refinementConfig: { aiTextRefinementAvailable: false },
+  }));
+vi.mock('../../../server-api/metadata-generation.api', () => ({
+  generateDescription: mockGenerateDescription,
+}));
+vi.mock('../../../server-api/text-refinement.api', () => ({
+  refineText: mockRefineText,
+}));
 vi.mock('../../../context/AppConfigContext', async () => {
   const { useCatalogCreationState } =
     await import('../../../context/tests/catalog-creation-state');
   return {
     useAppConfig: () => ({
       status: 'ready',
-      config: {},
+      config: refinementConfig,
       ...useCatalogCreationState(),
     }),
   };
@@ -212,6 +224,7 @@ describe('PromptEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetCatalogCreationState();
+    refinementConfig.aiTextRefinementAvailable = false;
     mockSearchParams = new URLSearchParams();
     vi.mocked(useUiFeature).mockImplementation(
       (feature) => feature === OverlayFeature.Prompts,
@@ -842,6 +855,138 @@ describe('PromptEditor', () => {
       expect(mockAllowNextNavigation.mock.invocationCallOrder[0]).toBeLessThan(
         mockNavigate.mock.invocationCallOrder[0],
       );
+    });
+  });
+
+  describe('description generation', () => {
+    const nameInput = () =>
+      screen.getByRole<HTMLInputElement>('textbox', {
+        name: /promptEditor.nameLabel/,
+      });
+    const descriptionInput = () =>
+      screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: /promptEditor.descriptionLabel/,
+      });
+    const generateButton = () =>
+      screen.queryByRole<HTMLButtonElement>('button', {
+        name: 'textRefinement.generateAction',
+      });
+
+    beforeEach(() => {
+      refinementConfig.aiTextRefinementAvailable = true;
+      mockGenerateDescription.mockResolvedValue('Generated description');
+      mockRefineText.mockResolvedValue('Refined description');
+    });
+
+    it('generates into an empty Description on the create form from the typed name, with no tags and nothing saved', async () => {
+      render(<PromptEditor />);
+      await user.type(nameInput(), 'summarize');
+
+      await user.click(generateButton() as HTMLElement);
+
+      await waitFor(() =>
+        expect(descriptionInput().value).toBe('Generated description'),
+      );
+      expect(mockGenerateDescription).toHaveBeenCalledWith(
+        'prompt',
+        'summarize',
+        [],
+        expect.any(AbortSignal),
+      );
+      expect(mockRefineText).not.toHaveBeenCalled();
+      expect(promptsApi.createPrompt).not.toHaveBeenCalled();
+      expect(updatePrompt).not.toHaveBeenCalled();
+    });
+
+    it('generates on the edit form after the Description is cleared, using the stored name', async () => {
+      mockSearchParams = new URLSearchParams({ id: promptDto.id });
+      render(<PromptEditor />);
+      await waitFor(() => expect(nameInput().value).toBe('summarize'));
+      await user.clear(descriptionInput());
+
+      await user.click(generateButton() as HTMLElement);
+
+      await waitFor(() =>
+        expect(descriptionInput().value).toBe('Generated description'),
+      );
+      expect(mockGenerateDescription.mock.calls[0][1]).toBe('summarize');
+      expect(updatePrompt).not.toHaveBeenCalled();
+    });
+
+    it('refines a filled Description with the prompt-description purpose', async () => {
+      mockSearchParams = new URLSearchParams({ id: promptDto.id });
+      render(<PromptEditor />);
+      await waitFor(() => expect(nameInput().value).toBe('summarize'));
+
+      await user.click(
+        screen.getAllByRole('button', { name: 'textRefinement.action' })[0],
+      );
+
+      await waitFor(() =>
+        expect(descriptionInput().value).toBe('Refined description'),
+      );
+      expect(mockRefineText).toHaveBeenCalledWith(
+        'prompt-description',
+        'Summarize a document',
+        expect.any(AbortSignal),
+      );
+      expect(mockGenerateDescription).not.toHaveBeenCalled();
+    });
+
+    it('disables Generate while the Name is blank and keeps Refine enabled', async () => {
+      render(<PromptEditor />);
+
+      expect(generateButton()?.disabled).toBe(true);
+
+      await user.type(descriptionInput(), 'My draft');
+      expect(
+        screen.getAllByRole<HTMLButtonElement>('button', {
+          name: 'textRefinement.action',
+        })[0].disabled,
+      ).toBe(false);
+    });
+
+    it('offers no generate wording while AI text refinement is unavailable', () => {
+      refinementConfig.aiTextRefinementAvailable = false;
+      render(<PromptEditor />);
+
+      expect(generateButton()).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'textRefinement.action' }),
+      ).toBeNull();
+    });
+
+    it('has no icon action', () => {
+      render(<PromptEditor />);
+
+      expect(
+        screen.queryByRole('button', {
+          name: 'editor.generateIconButtonLabel',
+        }),
+      ).toBeNull();
+    });
+
+    it('announces the generated text in a right-to-left page', async () => {
+      document.documentElement.dir = 'rtl';
+      try {
+        render(<PromptEditor />);
+        await user.type(nameInput(), 'تلخيص');
+
+        await user.click(generateButton() as HTMLElement);
+
+        await waitFor(() =>
+          expect(
+            screen
+              .getAllByRole('status')
+              .some(
+                (region) =>
+                  region.textContent === 'textRefinement.generateSuccess',
+              ),
+          ).toBe(true),
+        );
+      } finally {
+        document.documentElement.removeAttribute('dir');
+      }
     });
   });
 });

@@ -116,6 +116,7 @@ export const PromptEditor: FC<PromptEditorProps> = ({
   onDirtyChange,
   onRetry,
   onRefineDescription,
+  canGenerateDescription = false,
   onRefineInstructions,
   labels,
   markdownEditorTheme,
@@ -226,6 +227,7 @@ export const PromptEditor: FC<PromptEditorProps> = ({
     value: values.description,
     onChange: (description) => setField('description', description),
     onRefine: onRefineDescription,
+    allowEmptyValue: canGenerateDescription,
     disabled: isSaving,
     resetKey: initialValues,
   });
@@ -239,6 +241,10 @@ export const PromptEditor: FC<PromptEditorProps> = ({
   /* One refinement per form: while either field refines, both actions and Save are disabled. */
   const isRefining =
     descriptionRefinement.isPending || contentRefinement.isPending;
+  const fieldDescriptionRefinement =
+    descriptionRefinement.isGenerateMode === true && !values.name.trim()
+      ? { ...descriptionRefinement, canRefine: false }
+      : descriptionRefinement;
   const renderRefinableDescription = onRefineDescription
     ? (textarea: ReactNode, fieldId: string) => (
         <TextRefinementField
@@ -246,7 +252,7 @@ export const PromptEditor: FC<PromptEditorProps> = ({
           fieldId={fieldId}
           label={labels?.descriptionLabel ?? 'Description'}
           labels={labels}
-          refinement={descriptionRefinement}
+          refinement={fieldDescriptionRefinement}
           disabled={isRefining || isSaving}
         >
           {textarea}

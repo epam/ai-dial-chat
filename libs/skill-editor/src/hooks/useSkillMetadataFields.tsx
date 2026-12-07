@@ -118,6 +118,10 @@ export const useSkillMetadataFields = ({
       updateValues({ description: patch.description });
     }
   };
+  const fieldDescriptionRefinement =
+    descriptionRefinement.isGenerateMode === true && !values.name.trim()
+      ? { ...descriptionRefinement, canRefine: false }
+      : descriptionRefinement;
   const renderRefinableDescription = onRefineDescription
     ? (textarea: ReactNode, fieldId: string) => (
         <TextRefinementField
@@ -126,7 +130,7 @@ export const useSkillMetadataFields = ({
           required
           label={t.descriptionLabel ?? 'Description'}
           labels={t}
-          refinement={descriptionRefinement}
+          refinement={fieldDescriptionRefinement}
           disabled={isRefining || isSubmitting}
           {...refinementStyles}
         >

@@ -145,6 +145,16 @@ time — while either request is pending both actions and Save are disabled.
 `refineUndoLabel`, …) is passed through `labels`. A new `initialValues`
 identity clears Restore original.
 
+`canGenerateDescription` (default `false`) lets the Description action work on an empty Description: it then reads `generateWithAiLabel` ("Generate with AI") from the refinement labels and calls `onRefineDescription` with the empty value, which the host may ignore, so one callback decides between generating and refining. In that mode the action is disabled while the Name is blank; Refine on a filled Description is not. It has no effect without `onRefineDescription`, never touches Instructions refinement, and the library holds no endpoint, model, translation or feature-flag knowledge.
+
+```tsx
+<PromptEditor
+  {...editorProps}
+  onRefineDescription={generateOrRefineDescription}
+  canGenerateDescription
+/>
+```
+
 ### `PromptFolderField`
 
 ```tsx

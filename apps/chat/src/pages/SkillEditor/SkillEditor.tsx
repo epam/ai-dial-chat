@@ -1,6 +1,7 @@
 import { useAttachmentCanvas } from '@epam/ai-dial-attachment-canvas';
 import {
   CatalogCreationType,
+  MetadataGenerationEntityType,
   TextRefinementPurpose,
 } from '@epam/ai-dial-chat-api-client';
 import {
@@ -54,6 +55,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -76,6 +78,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useSkillFilePreviewSync } from '../../hooks/attachment/useSkillFilePreviewSync';
 import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
+import { useDescriptionGeneration } from '../../hooks/metadata-generation/useDescriptionGeneration';
 import { useSkillFileSystemPicker } from '../../hooks/skills/useSkillFileSystemPicker';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
@@ -138,7 +141,7 @@ const SKILL_NOTIFICATIONS =
 
 const SkillEditorPage: FC = () => {
   const { t } = useTranslation();
-  const onRefineDescription = useTextRefinementCallback(
+  const onRefine = useTextRefinementCallback(
     TextRefinementPurpose.SkillDescription,
   );
   const onRefineInstructions = useTextRefinementCallback(
@@ -425,6 +428,26 @@ const SkillEditorPage: FC = () => {
     onSaveRequest: isSavePanelFlow ? handleSaveRequest : undefined,
   });
 
+  /* The library owns the form, so the host follows the Name it reports through `onValuesChange`. */
+  const nameRef = useRef('');
+  const handleTrackedValuesChange = useCallback(
+    (values: Parameters<typeof handleValuesChange>[0]) => {
+      nameRef.current = values.name;
+      handleValuesChange(values);
+    },
+    [handleValuesChange],
+  );
+  const getInputs = useCallback(
+    () => ({ name: nameRef.current, topics: [] }),
+    [],
+  );
+  const { onRefineDescription, isGenerationAvailable } =
+    useDescriptionGeneration({
+      entityType: MetadataGenerationEntityType.Skill,
+      onRefine,
+      getInputs,
+    });
+
   /*
    * A skill stored with two frontmatter blocks (created before the editor
    * refused them) seeds an Instructions body that still opens with a fence.
@@ -434,12 +457,12 @@ const SkillEditorPage: FC = () => {
    */
   useEffect(() => {
     if (loadState !== SkillEditorLoadState.Loaded || !loadedValues) return;
-    handleValuesChange({
+    handleTrackedValuesChange({
       name: loadedValues.name ?? '',
       description: loadedValues.description ?? '',
       instructions: loadedValues.instructions ?? '',
     });
-  }, [loadState, loadedValues, handleValuesChange]);
+  }, [loadState, loadedValues, handleTrackedValuesChange]);
 
   // Reset selection and close any open preview when switching between
   // resources (create <-> edit, or editing a different skill).
@@ -650,6 +673,7 @@ const SkillEditorPage: FC = () => {
         <SkillEditorForm
           key={`${bucket}/${skillPath ?? NEW_SKILL_CANVAS_SCOPE}`}
           onRefineDescription={onRefineDescription}
+          canGenerateDescription={isGenerationAvailable}
           onRefineInstructions={onRefineInstructions}
           initialValues={loadedValues}
           files={files}
@@ -669,7 +693,7 @@ const SkillEditorPage: FC = () => {
           onReloadLatest={handleReloadLatestClick}
           isNameReadOnly={isEditMode}
           onDirtyChange={setIsDirty}
-          onValuesChange={handleValuesChange}
+          onValuesChange={handleTrackedValuesChange}
           fileActions={fileActions}
           supportingFileContent={
             <SkillFilePreview state={previewState} onRetry={retryPreview} />

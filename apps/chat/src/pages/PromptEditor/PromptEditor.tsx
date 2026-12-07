@@ -1,5 +1,6 @@
 import {
   CatalogCreationType,
+  MetadataGenerationEntityType,
   TextRefinementPurpose,
 } from '@epam/ai-dial-chat-api-client';
 import {
@@ -37,6 +38,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -52,6 +54,7 @@ import { usePrompts } from '../../context/PromptsContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
+import { useDescriptionGeneration } from '../../hooks/metadata-generation/useDescriptionGeneration';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
@@ -368,9 +371,31 @@ const PromptEditorPage: FC = () => {
     [allowNextNavigation, navigate, refetchPrompts, returnUrl],
   );
 
-  const onRefineDescription = useTextRefinementCallback(
+  const onRefine = useTextRefinementCallback(
     TextRefinementPurpose.PromptDescription,
   );
+  /* The library owns the form, so the host follows the Name it reports through `onFieldChange`. */
+  const nameRef = useRef('');
+  useEffect(() => {
+    nameRef.current = loadedValues?.name ?? '';
+  }, [loadedValues]);
+  const handleTrackedFieldChange = useCallback(
+    (field: keyof PromptEditorValues, value: string) => {
+      if (field === 'name') nameRef.current = value;
+      handleFieldChange(field, value);
+    },
+    [handleFieldChange],
+  );
+  const getInputs = useCallback(
+    () => ({ name: nameRef.current, topics: [] }),
+    [],
+  );
+  const { onRefineDescription, isGenerationAvailable } =
+    useDescriptionGeneration({
+      entityType: MetadataGenerationEntityType.Prompt,
+      onRefine,
+      getInputs,
+    });
   const onRefineInstructions = useTextRefinementCallback(
     TextRefinementPurpose.PromptInstructions,
   );
@@ -422,12 +447,13 @@ const PromptEditorPage: FC = () => {
           currentTheme === ThemeId.Dark ? EditorThemes.dark : EditorThemes.light
         }
         onSubmit={handleSubmit}
-        onFieldChange={handleFieldChange}
+        onFieldChange={handleTrackedFieldChange}
         onBack={handleBack}
         onCancel={handleCancel}
         onDirtyChange={setIsDirty}
         onRetry={handleRetry}
         onRefineDescription={onRefineDescription}
+        canGenerateDescription={isGenerationAvailable}
         onRefineInstructions={onRefineInstructions}
       />
       {saveRequest && (
