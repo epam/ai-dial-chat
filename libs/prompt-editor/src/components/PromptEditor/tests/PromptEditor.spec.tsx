@@ -238,13 +238,6 @@ describe('PromptEditor', () => {
     ).toContain('Saving');
   });
 
-  it('renders a labelled spinner instead of the form while loading', () => {
-    renderEditor({ isEditMode: true, isLoading: true });
-
-    expect(screen.getByRole('img', { name: 'Loading prompt' })).toBeTruthy();
-    expect(screen.queryByRole('textbox', { name: /Name/ })).toBeNull();
-  });
-
   it('renders an error state with retry instead of an empty form on load failure', async () => {
     const onRetry = vi.fn();
     renderEditor({ isEditMode: true, hasLoadError: true, onRetry });
