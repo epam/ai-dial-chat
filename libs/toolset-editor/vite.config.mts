@@ -100,6 +100,10 @@ export default defineConfig(() => ({
         import.meta.dirname,
         '../scheduled-tasks/src/index.ts',
       ),
+      '@epam/ai-dial-settings-panel': path.resolve(
+        import.meta.dirname,
+        '../settings-panel/src/index.ts',
+      ),
       '@epam/ai-dial-share': path.resolve(
         import.meta.dirname,
         '../share/src/index.ts',
