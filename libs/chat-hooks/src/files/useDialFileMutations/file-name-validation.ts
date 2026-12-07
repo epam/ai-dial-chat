@@ -11,16 +11,44 @@ import type { FileNameValidationError } from '../dial-file-manager.types';
 import { FileNameValidationErrorReason } from '../dial-file-manager.types';
 import { splitFileNameExtension } from '../file-name';
 
-/** Returns the name of `parentFolder`, or `undefined` when it is the listing root, whose name is only a display label and not a folder. */
-export const getParentFolderName = (
-  parentFolder: DialFile,
+/** Returns `name` for a folder at `path`, or `undefined` when that folder is the listing root, whose name is only a display label and not a folder. */
+const getFolderNameBelowRoot = (
+  path: string | undefined,
+  name: string,
   rootLabel: string,
 ): string | undefined => {
   /* The grid's synthetic parent for a sibling folder carries the listing's `parentPath`, which can be absent. */
-  const path = (parentFolder.path ?? '').replace(/\/+$/, '');
-  if (path === '' || path === `/${rootLabel}`) return undefined;
-  return parentFolder.name;
+  const trimmedPath = (path ?? '').replace(/\/+$/, '');
+  if (trimmedPath === '' || trimmedPath === `/${rootLabel}`) return undefined;
+  return name;
 };
+
+/** Returns the name of `parentFolder`, or `undefined` when it is the listing root. */
+export const getParentFolderName = (
+  parentFolder: DialFile,
+  rootLabel: string,
+): string | undefined =>
+  getFolderNameBelowRoot(parentFolder.path, parentFolder.name, rootLabel);
+
+/** Returns the name of the folder that holds `item`, read from `item.path`, or `undefined` when `item` sits in the listing root. */
+export const getItemParentFolderName = (
+  item: DialFile,
+  rootLabel: string,
+): string | undefined => {
+  const segments = (item.path ?? '').split('/').filter(Boolean);
+  segments.pop();
+  const parentName = segments[segments.length - 1];
+  if (parentName === undefined) return undefined;
+  return getFolderNameBelowRoot(
+    `/${segments.join('/')}`,
+    parentName,
+    rootLabel,
+  );
+};
+
+/** Whether `name` repeats `parentName`, ignoring case and surrounding spaces; `parentName` is omitted for a root, which has no parent folder to repeat. */
+const isSameAsParentName = (name: string, parentName?: string): boolean =>
+  parentName?.toLowerCase() === name.trim().toLowerCase();
 
 /** Returns the first rule a new folder name breaks among `siblings`, or `null` when it is valid; `parentName` is omitted for a root, which has no parent folder to repeat. */
 export const getNewFolderNameError = (
@@ -52,19 +80,20 @@ export const getNewFolderNameError = (
         reason: FileNameValidationErrorReason.DuplicateName,
         existingName: matched.name,
       };
-    } else if (parentName?.toLowerCase() === name.trim().toLowerCase()) {
+    } else if (isSameAsParentName(name, parentName)) {
       error = { reason: FileNameValidationErrorReason.SameAsParent };
     }
   }
   return error;
 };
 
-/** Returns the first rule a new name for `item` breaks among `siblings`, or `null` when it is valid. */
+/** Returns the first rule a new name for `item` breaks among `siblings`, or `null` when it is valid; `parentName` is the name of the folder holding `item` and is omitted in the listing root. */
 export const getRenameNameError = (
   value: string,
   item: DialFile,
   siblings: DialFile[],
   forbiddenSymbolsRegExp: RegExp | undefined,
+  parentName?: string,
 ): FileNameValidationError | null => {
   if (!value || value.trim() === '') {
     return { reason: FileNameValidationErrorReason.Empty };
@@ -106,6 +135,18 @@ export const getRenameNameError = (
       reason: FileNameValidationErrorReason.DuplicateName,
       existingName: matched.name,
     };
+  }
+  /*
+   * Only a folder is checked, and only when its name changes: a folder that
+   * already shares its parent's name stays renamable to itself, as a name
+   * that is not new cannot add to the confusion.
+   */
+  if (
+    item.nodeType === DialFileNodeType.FOLDER &&
+    value !== item.name &&
+    isSameAsParentName(value, parentName)
+  ) {
+    return { reason: FileNameValidationErrorReason.SameAsParent };
   }
   return null;
 };

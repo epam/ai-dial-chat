@@ -417,7 +417,7 @@ export const buildValidationErrorMessage = (
       { notAllowedSymbols: error.symbols ?? NOT_ALLOWED_SYMBOLS },
     );
   }
-  /* Only folder creation reports this reason, so it has no rename wording. */
+  /* The wording names the folder rule, so creation and rename share it. */
   if (error.reason === FileNameValidationErrorReason.SameAsParent) {
     return t(ConversationPublishI18nKeys.SameAsParentFolderNameError);
   }
