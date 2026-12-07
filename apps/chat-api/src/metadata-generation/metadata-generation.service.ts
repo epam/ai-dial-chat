@@ -11,10 +11,10 @@ import { BucketService } from '../auth/bucket/bucket.service';
 import type { SessionUser } from '../auth/session/session.types';
 import {
   assertUpstreamCompletion,
-  callUtilityModel,
+  callDialModel,
   readFirstChoice,
   readFirstChoiceMessage,
-} from '../common/dial/utility-model-call';
+} from '../common/dial/dial-model-call';
 import { runWithDeadline } from '../common/utils/request-abort';
 import { resolvePrompt } from '../common/utils/resolve-prompt';
 import { EnvironmentVariables } from '../config/environment.config';
@@ -82,7 +82,7 @@ export class MetadataGenerationService {
         DESCRIPTION_DEADLINE_MS,
         UNAVAILABLE_MESSAGE,
         (deadlineSignal) =>
-          callUtilityModel(this.dialClient, {
+          callDialModel(this.dialClient, {
             model,
             messages: [
               {
@@ -159,7 +159,7 @@ export class MetadataGenerationService {
         ICON_DEADLINE_MS,
         UNAVAILABLE_MESSAGE,
         async (deadline) => {
-          const result = await callUtilityModel(this.dialClient, {
+          const result = await callDialModel(this.dialClient, {
             model: imageModel,
             messages: [{ role: 'user', content: message }],
             token,
@@ -176,6 +176,7 @@ export class MetadataGenerationService {
             token,
             sessionBucket: user.bucket,
             ...icon,
+            signal: deadline,
           });
           return { iconUrl };
         },

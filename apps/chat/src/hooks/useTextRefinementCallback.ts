@@ -17,18 +17,6 @@ export const useIsTextRefinementAvailable = (): boolean => {
   );
 };
 
-/**
- * Whether icon generation is available: the client config is ready and
- * `iconGenerationAvailable` is true. It follows the icon model alone, so it is
- * independent of the text refinement rule above.
- */
-export const useIsIconGenerationAvailable = (): boolean => {
-  const { config, status } = useAppConfig();
-  return (
-    status === UserConfigStatus.Ready && config.iconGenerationAvailable === true
-  );
-};
-
 /** Supplies a stable field adapter only after the host's refinement capability is available. */
 export const useTextRefinementCallback = (purpose: TextRefinementPurpose) => {
   const isAvailable = useIsTextRefinementAvailable();

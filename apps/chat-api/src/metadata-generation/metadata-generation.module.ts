@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
-import { BucketService } from '../auth/bucket/bucket.service';
+import { AuthModule } from '../auth/auth.module';
 import { MetadataGenerationController } from './metadata-generation.controller';
 import { MetadataGenerationService } from './metadata-generation.service';
 
 @Module({
+  imports: [AuthModule],
   controllers: [MetadataGenerationController],
-  providers: [MetadataGenerationService, BucketService],
+  providers: [MetadataGenerationService],
 })
 export class MetadataGenerationModule {}

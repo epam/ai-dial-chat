@@ -422,6 +422,32 @@ describe('MetadataForm', () => {
       expect(screen.queryByRole('button', { name: /Generat/ })).toBeNull();
     });
 
+    it('cancels a running request and drops its result when the host disables the action', async () => {
+      const pending = deferred();
+      const onChange = vi.fn();
+      const onGenerate = vi.fn().mockReturnValueOnce(pending.promise);
+      const { rerender } = renderForm({
+        onChange,
+        avatarGeneration: { onGenerate },
+      });
+      await user.click(generateButton());
+
+      rerender(
+        <MetadataForm
+          values={values}
+          errors={{}}
+          onChange={onChange}
+          avatarPicker={makeAvatarPicker()}
+          avatarGeneration={{ onGenerate, isDisabled: true }}
+        />,
+      );
+
+      expect((onGenerate.mock.calls[0][1] as AbortSignal).aborted).toBe(true);
+      await act(async () => pending.resolve('files/b/late.png'));
+      expect(onChange).not.toHaveBeenCalled();
+      expect(generateButton().disabled).toBe(true);
+    });
+
     it('cancels a running request on unmount', async () => {
       const onGenerate = vi.fn(() => new Promise<string>(() => undefined));
       const { unmount } = renderForm({ avatarGeneration: { onGenerate } });
@@ -473,7 +499,7 @@ describe('MetadataForm', () => {
         // eslint-disable-next-line testing-library/no-node-access -- layout classes have no role
         generateButton().parentElement;
       expect(row?.className).toContain('flex-wrap');
-      expect(row?.className).toContain('gap-x-1');
+      expect(row?.className).toContain('gap-1');
       expect(row?.outerHTML).not.toMatch(/\b(?:ml|mr|pl|pr)-\d/);
     });
   });

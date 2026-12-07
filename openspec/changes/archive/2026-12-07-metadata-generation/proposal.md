@@ -57,7 +57,7 @@ A downstream host application already generates both in its own Agent Builder, c
 
 ## Rollback and compatibility
 
-Additive and not breaking. New endpoints, one new optional env var, one new optional client-config flag, optional new props on `MetadataForm`, `useTextRefinement`, `ToolsetEditor`, `PromptEditor` and `SkillEditor`. With `UTILITY_MODEL` unset the Description action does not render and the description endpoint answers 503; with `ICON_GENERATION_MODEL` unset the icon action does not render and the icon endpoint answers 503. New optional client-config flag `iconGenerationAvailable`. Revert by removing the new domain and the editor wirings; generated icons are ordinary files in the user's bucket and stay valid.
+Additive and not breaking. New endpoints, two new optional env vars, one new optional client-config flag, optional new props on `MetadataForm`, `useTextRefinement`, `ToolsetEditor`, `PromptEditor` and `SkillEditor`. With `UTILITY_MODEL` unset the Description action does not render and the description endpoint answers 503; with `ICON_GENERATION_MODEL` unset the icon action does not render and the icon endpoint answers 503. New optional client-config flag `iconGenerationAvailable`. Revert by removing the new domain and the editor wirings; generated icons are ordinary files in the user's bucket and stay valid.
 
 ## Investigation (closest existing code)
 

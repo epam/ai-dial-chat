@@ -8,7 +8,7 @@ import { DialClientService } from '../../dial/dial-client.service';
 import { getBearerAuthHeaders } from '../utils/auth-header';
 import { buildBudgetHeaders } from '../utils/header-value';
 
-export interface UtilityModelCallOptions {
+export interface DialModelCallOptions {
   model: string;
   messages: { role: 'system' | 'user'; content: string }[];
   token: string;
@@ -23,9 +23,9 @@ export interface UtilityModelCallOptions {
  * @param dialClient - shared DIAL Core client
  * @param options - model, messages, caller token, optional budget and signal
  */
-export const callUtilityModel = (
+export const callDialModel = (
   dialClient: DialClientService,
-  { model, messages, token, budget, signal }: UtilityModelCallOptions,
+  { model, messages, token, budget, signal }: DialModelCallOptions,
 ) =>
   dialClient.client.sendChatCompletionRequest(model, {
     body: { messages, stream: false } as Parameters<
@@ -61,23 +61,18 @@ export const assertUpstreamCompletion = (
     throw new BadGatewayException(`${subject} failed`);
 };
 
-/**
- * Reads the first choice of a chat completion body without trusting its shape.
- * @param data - parsed completion body
- */
-export const readFirstChoice = (
+/* The first choice of a completion body as an untrusted object, or `undefined`. */
+const readFirstChoiceObject = (
   data: unknown,
-): { finishReason: unknown; content: unknown } => {
+): { finish_reason?: unknown; message?: unknown } | undefined => {
   const choices =
     typeof data === 'object' && data !== null && 'choices' in data
       ? data.choices
       : undefined;
-  const choice = (Array.isArray(choices) ? choices[0] : undefined) as
-    { finish_reason?: unknown; message?: { content?: unknown } } | undefined;
-  return {
-    finishReason: choice?.finish_reason,
-    content: choice?.message?.content,
-  };
+  const choice: unknown = Array.isArray(choices) ? choices[0] : undefined;
+  return typeof choice === 'object' && choice !== null
+    ? (choice as { finish_reason?: unknown; message?: unknown })
+    : undefined;
 };
 
 /**
@@ -86,13 +81,23 @@ export const readFirstChoice = (
  * untrusted and must be shape-checked by the caller.
  * @param data - parsed completion body
  */
-export const readFirstChoiceMessage = (data: unknown): unknown => {
-  const choices =
-    typeof data === 'object' && data !== null && 'choices' in data
-      ? data.choices
-      : undefined;
-  const choice = Array.isArray(choices) ? choices[0] : undefined;
-  return typeof choice === 'object' && choice !== null
-    ? (choice as { message?: unknown }).message
-    : undefined;
+export const readFirstChoiceMessage = (data: unknown): unknown =>
+  readFirstChoiceObject(data)?.message;
+
+/**
+ * Reads the first choice of a chat completion body without trusting its shape.
+ * @param data - parsed completion body
+ */
+export const readFirstChoice = (
+  data: unknown,
+): { finishReason: unknown; content: unknown } => {
+  const choice = readFirstChoiceObject(data);
+  const message = choice?.message;
+  return {
+    finishReason: choice?.finish_reason,
+    content:
+      typeof message === 'object' && message !== null
+        ? (message as { content?: unknown }).content
+        : undefined,
+  };
 };

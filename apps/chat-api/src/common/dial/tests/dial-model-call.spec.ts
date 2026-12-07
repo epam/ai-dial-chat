@@ -3,7 +3,7 @@ import {
   assertUpstreamCompletion,
   readFirstChoice,
   readFirstChoiceMessage,
-} from '../utility-model-call';
+} from '../dial-model-call';
 
 const result = (status: number, error?: unknown) => ({
   response: { status, ok: status >= 200 && status < 300 },

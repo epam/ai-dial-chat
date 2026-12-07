@@ -1,4 +1,6 @@
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import { safeDecodeURIComponent } from '../../common/utils/uri';
+import { isDialResourceId } from '../../common/validators/dial-resource-id.validator';
 import { DialClientService } from '../../dial/dial-client.service';
 import { encodeDialFilePath } from '../../files/dial-resource-path.util';
 
@@ -34,46 +36,23 @@ const detectImageType = (bytes: Uint8Array): IconImageType | undefined => {
   return undefined;
 };
 
-const hasControlCharacter = (value: string): boolean =>
-  [...value].some((char) => char.charCodeAt(0) < 0x20);
-
 /**
  * Parses a DIAL file reference of the exact form `files/<bucket>/<path>`,
- * with percent-encoded segments as DIAL Core returns them. Anything else,
- * including absolute URLs, `.`/`..`/empty segments (also when encoded),
- * backslashes, encoded separators and control characters, is not a reference
- * this service will read. Returned segments are plain, not encoded.
+ * with percent-encoded segments as DIAL Core returns them. The shape is
+ * checked by the shared {@link isDialResourceId}; on top of it a segment may
+ * not hide a `/` in its encoding, so the parsed path has the same segments as
+ * the reference. Absolute URLs and anything else are not read.
  * @param url - attachment `url` from the model reply
+ * @returns plain (decoded) bucket and path, or `undefined`
  */
 export const parseFileReference = (
   url: string,
 ): { bucket: string; path: string } | undefined => {
-  if (
-    !url.startsWith('files/') ||
-    /[\\?#]/.test(url) ||
-    hasControlCharacter(url)
-  )
-    return undefined;
-  const decoded: string[] = [];
-  for (const segment of url.split('/').slice(1)) {
-    let value: string;
-    try {
-      value = decodeURIComponent(segment);
-    } catch {
-      return undefined;
-    }
-    if (
-      !value ||
-      value === '.' ||
-      value === '..' ||
-      /[/\\]/.test(value) ||
-      hasControlCharacter(value)
-    )
-      return undefined;
-    decoded.push(value);
-  }
-  const [bucket, ...segments] = decoded;
+  if (!url.startsWith('files/') || !isDialResourceId(url)) return undefined;
+  const [, bucket, ...segments] = url.split('/').map(safeDecodeURIComponent);
   if (!bucket || segments.length === 0) return undefined;
+  if ([bucket, ...segments].some((segment) => segment.includes('/')))
+    return undefined;
   return { bucket, path: segments.join('/') };
 };
 
@@ -107,7 +86,7 @@ const readCapped = async (
 
 /**
  * Downloads a DIAL file with the caller's token. Any failure is "nothing
- * usable", so the caller falls back instead of failing the click.
+ * usable", so the caller moves on to the next attachment or the SVG text.
  * @param dialClient - shared DIAL Core client
  * @param reference - parsed `files/<bucket>/<path>` reference
  * @param token - caller's bearer token

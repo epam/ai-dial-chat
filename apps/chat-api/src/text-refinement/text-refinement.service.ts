@@ -15,9 +15,9 @@ import type { SessionUser } from '../auth/session/session.types';
 import { UserRolesService } from '../auth/user-roles.service';
 import {
   assertUpstreamCompletion,
-  callUtilityModel,
+  callDialModel,
   readFirstChoice,
-} from '../common/dial/utility-model-call';
+} from '../common/dial/dial-model-call';
 import { runWithDeadline } from '../common/utils/request-abort';
 import { resolvePrompt } from '../common/utils/resolve-prompt';
 import { CHAT_APP_ID } from '../config/env/app-ids';
@@ -165,7 +165,7 @@ export class TextRefinementService {
         30_000,
         'Text refinement is unavailable',
         (deadlineSignal) =>
-          callUtilityModel(this.dialClient, {
+          callDialModel(this.dialClient, {
             model,
             messages: [
               { role: 'system', content: prompt },

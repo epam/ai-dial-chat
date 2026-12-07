@@ -3,13 +3,13 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorI18nKeys } from '../../../constants/translation-keys';
 import { generateIcon } from '../../../server-api/metadata-generation.api';
-import { useIsIconGenerationAvailable } from '../../useTextRefinementCallback';
 import { useIconGeneration } from '../useIconGeneration';
+import { useIsIconGenerationAvailable } from '../useIsIconGenerationAvailable';
 
 vi.mock('../../../server-api/metadata-generation.api', () => ({
   generateIcon: vi.fn(),
 }));
-vi.mock('../../useTextRefinementCallback', () => ({
+vi.mock('../useIsIconGenerationAvailable', () => ({
   useIsIconGenerationAvailable: vi.fn(),
 }));
 

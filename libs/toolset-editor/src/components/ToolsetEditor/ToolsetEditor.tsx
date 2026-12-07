@@ -14,6 +14,7 @@ import {
   ENTITY_DESCRIPTION_MAX_LENGTH,
   ENTITY_NAME_MAX_LENGTH,
   TextRefinementField,
+  bindDescriptionGeneration,
   useTextRefinement,
 } from '@epam/ai-dial-chat-shared';
 import type { FC, ReactNode } from 'react';
@@ -431,14 +432,10 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
     value: metadataValues.description,
     onChange: (description) => handleChange({ description }),
     onRefine: onRefineDescription,
-    onGenerate: onGenerateDescription
-      ? (signal) =>
-          onGenerateDescription(
-            { name: metadataValues.name, topics: metadataValues.topics },
-            signal,
-          )
-      : undefined,
-    canGenerate: Boolean(metadataValues.name.trim()),
+    ...bindDescriptionGeneration(onGenerateDescription, {
+      name: metadataValues.name,
+      topics: metadataValues.topics,
+    }),
     disabled: isSaving,
     resetKey: seed.key,
   });

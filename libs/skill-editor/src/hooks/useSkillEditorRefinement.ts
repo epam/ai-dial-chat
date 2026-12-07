@@ -1,6 +1,7 @@
 import {
   useTextRefinement,
-  type TextGenerationCallback,
+  bindDescriptionGeneration,
+  type DescriptionGenerationCallback,
   type TextRefinementCallback,
   type TextRefinementResult,
 } from '@epam/ai-dial-chat-shared';
@@ -89,19 +90,19 @@ export const useSkillEditorRefinement = ({
     callback
       ? (value, signal) => runGuarded(signal, () => callback(value, signal))
       : undefined;
-  const generateDescription: TextGenerationCallback | undefined =
+  const generateDescription: DescriptionGenerationCallback | undefined =
     onGenerateDescription
-      ? (signal) =>
-          runGuarded(signal, () =>
-            onGenerateDescription({ name: values.name, topics: [] }, signal),
-          )
+      ? (inputs, signal) =>
+          runGuarded(signal, () => onGenerateDescription(inputs, signal))
       : undefined;
   const descriptionRefinement = useTextRefinement({
     value: values.description,
     onChange: (description) => updateValues({ description }),
     onRefine: guardRefinement(onRefineDescription),
-    onGenerate: generateDescription,
-    canGenerate: Boolean(values.name.trim()),
+    ...bindDescriptionGeneration(generateDescription, {
+      name: values.name,
+      topics: [],
+    }),
     disabled: isSubmitting || isLoading || hasLoadError,
     resetKey: initialValues,
   });

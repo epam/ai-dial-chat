@@ -15,6 +15,7 @@ import {
   mergeClasses,
   TextRefinementField,
   useAvailableHeightCap,
+  bindDescriptionGeneration,
   useTextRefinement,
   useUnsavedChangesGuard,
   useControlErrorAssociation,
@@ -227,11 +228,10 @@ export const PromptEditor: FC<PromptEditorProps> = ({
     value: values.description,
     onChange: (description) => setField('description', description),
     onRefine: onRefineDescription,
-    onGenerate: onGenerateDescription
-      ? (signal) =>
-          onGenerateDescription({ name: values.name, topics: [] }, signal)
-      : undefined,
-    canGenerate: Boolean(values.name.trim()),
+    ...bindDescriptionGeneration(onGenerateDescription, {
+      name: values.name,
+      topics: [],
+    }),
     disabled: isSaving,
     resetKey: initialValues,
   });

@@ -6,6 +6,7 @@ import {
 import {
   TextRefinementField,
   type TextRefinementResult,
+  bindDescriptionGeneration,
   useTextRefinement,
 } from '@epam/ai-dial-chat-shared';
 import type { ReactNode } from 'react';
@@ -60,31 +61,28 @@ export const useApplicationDescriptionRefinement = ({
     value: metadata.values.description,
     onChange: (description) => setMetadataValues({ description }),
     onRefine,
-    onGenerate: onGenerateDescription
-      ? (signal) =>
-          onGenerateDescription(
-            { name: metadata.values.name, topics: metadata.values.topics },
-            signal,
-          )
-      : undefined,
-    canGenerate: Boolean(metadata.values.name.trim()),
+    ...bindDescriptionGeneration(onGenerateDescription, {
+      name: metadata.values.name,
+      topics: metadata.values.topics,
+    }),
     disabled: isSaving,
     resetKey: appId,
   });
-  const renderRefinableDescription = onRefine
-    ? (textarea: ReactNode, fieldId: string) => (
-        <TextRefinementField
-          isEnabled
-          fieldId={fieldId}
-          label={descriptionLabel}
-          labels={refinementLabels}
-          refinement={descriptionRefinement}
-          disabled={descriptionRefinement.isPending || isSaving}
-        >
-          {textarea}
-        </TextRefinementField>
-      )
-    : undefined;
+  const renderRefinableDescription =
+    onRefine || onGenerateDescription
+      ? (textarea: ReactNode, fieldId: string) => (
+          <TextRefinementField
+            isEnabled
+            fieldId={fieldId}
+            label={descriptionLabel}
+            labels={refinementLabels}
+            refinement={descriptionRefinement}
+            disabled={descriptionRefinement.isPending || isSaving}
+          >
+            {textarea}
+          </TextRefinementField>
+        )
+      : undefined;
 
   return { descriptionRefinement, renderRefinableDescription };
 };

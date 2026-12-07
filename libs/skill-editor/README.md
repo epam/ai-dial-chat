@@ -361,7 +361,9 @@ The form accepts optional `onRefineDescription` and `onRefineInstructions` callb
 <SkillEditor
   {...editorProps}
   onRefineDescription={refineDescription}
-  onGenerateDescription={({ name }, signal) => generateDescription(name, signal)}
+  onGenerateDescription={({ name }, signal) =>
+    generateDescription(name, signal)
+  }
 />
 ```
 

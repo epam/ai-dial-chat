@@ -7,7 +7,7 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EditorI18nKeys } from '../../constants/translation-keys';
 import { generateIcon } from '../../server-api/metadata-generation.api';
-import { useIsIconGenerationAvailable } from '../useTextRefinementCallback';
+import { useIsIconGenerationAvailable } from './useIsIconGenerationAvailable';
 
 /**
  * Supplies `MetadataForm.avatarGeneration` for an editor, or `undefined` while

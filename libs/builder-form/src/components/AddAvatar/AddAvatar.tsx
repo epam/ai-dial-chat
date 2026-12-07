@@ -68,7 +68,7 @@ export const AddAvatar: FC<AddAvatarProps> = ({
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+          <div className="flex flex-wrap items-center gap-1">
             <GhostButton
               size={ElementSize.Small}
               iconBefore={

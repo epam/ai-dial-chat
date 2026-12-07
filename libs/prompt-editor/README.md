@@ -151,7 +151,9 @@ identity clears Restore original.
 <PromptEditor
   {...editorProps}
   onRefineDescription={refineDescription}
-  onGenerateDescription={({ name }, signal) => generateDescription(name, signal)}
+  onGenerateDescription={({ name }, signal) =>
+    generateDescription(name, signal)
+  }
 />
 ```
 

@@ -28,7 +28,8 @@ const CONTENT_TYPES: Record<IconFileType, string> = {
  * reference is returned.
  * @param dialClient - shared DIAL Core client
  * @param buckets - bucket lookup for sessions without a resolved bucket
- * @param params - caller token, session bucket and the icon bytes with type
+ * @param params - caller token, session bucket, the icon bytes with type, and
+ *   the signal that abandons the write on deadline or client disconnect
  * @returns the `files/<bucket>/<path>` reference an entity icon field stores
  */
 export const writeIcon = async (
@@ -39,9 +40,10 @@ export const writeIcon = async (
     sessionBucket: string | undefined;
     bytes: Uint8Array | string;
     type: IconFileType;
+    signal: AbortSignal;
   },
 ): Promise<string> => {
-  const { token, sessionBucket, bytes, type } = params;
+  const { token, sessionBucket, bytes, type, signal } = params;
   let bucket = sessionBucket;
   if (!bucket) {
     try {
@@ -68,6 +70,7 @@ export const writeIcon = async (
       {
         headers: getBearerAuthHeaders(token),
         body: body as unknown as string,
+        signal,
       },
     )) as { error?: unknown; response: Response };
     if (error != null || !response.ok)

@@ -21,6 +21,7 @@ describe('writeIcon', () => {
       sessionBucket: 'SessionBucket',
       bytes,
       type: IconFileType.Png,
+      signal: new AbortController().signal,
       ...overrides,
     });
   const uploadedPart = () => {
@@ -41,6 +42,13 @@ describe('writeIcon', () => {
     expect(url).toBe(`files/${bucket}/${path}`);
     expect(options.headers).toEqual({ Authorization: 'Bearer caller-token' });
     expect(getUserBucket).not.toHaveBeenCalled();
+  });
+
+  it('passes the caller signal to the upload so a deadline or disconnect abandons it', async () => {
+    const controller = new AbortController();
+    await write({ signal: controller.signal });
+
+    expect(uploadFile.mock.calls[0][2].signal).toBe(controller.signal);
   });
 
   it.each([

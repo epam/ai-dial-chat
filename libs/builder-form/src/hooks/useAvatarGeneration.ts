@@ -15,8 +15,9 @@ import {
 /**
  * Runs "Generate icon" for `MetadataForm` and returns its presentational
  * state, or `undefined` without host wiring. A new request supersedes the
- * previous one, unmounting or removing the wiring cancels it, and the icon is
- * replaced only when a request succeeds. The action is disabled while the
+ * previous one, unmounting, removing the wiring or the host disabling it (for
+ * example on Save) cancels it, and the icon is replaced only when a request
+ * succeeds. The action is disabled while the
  * Name is blank.
  * @param options - host wiring, current values and the form's `onChange`
  */
@@ -33,13 +34,16 @@ export const useAvatarGeneration = ({
   });
 
   const hasGeneration = Boolean(generation);
+  const isHostDisabled = generation?.isDisabled === true;
   useEffect(() => {
-    if (hasGeneration) return undefined;
-    controllerRef.current?.abort();
-    controllerRef.current = undefined;
-    setState(AvatarGenerationState.Idle);
+    if (hasGeneration && !isHostDisabled) return undefined;
+    if (controllerRef.current) {
+      controllerRef.current.abort();
+      controllerRef.current = undefined;
+      setState(AvatarGenerationState.Idle);
+    }
     return undefined;
-  }, [hasGeneration]);
+  }, [hasGeneration, isHostDisabled]);
   useEffect(
     () => () => {
       controllerRef.current?.abort();
