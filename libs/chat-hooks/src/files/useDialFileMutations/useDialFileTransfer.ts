@@ -27,7 +27,10 @@ import type {
   UseDialFileMutationsOptions,
   UseDialFileMutationsResult,
 } from './dial-file-mutations.types';
-import { getRenameNameError } from './file-name-validation';
+import {
+  getItemParentFolderName,
+  getRenameNameError,
+} from './file-name-validation';
 import {
   collectTransferAffectedFolderKeys,
   getRenamedBrowsedFolderPath,
@@ -94,8 +97,9 @@ export const useDialFileTransfer = ({
         item,
         currentFolder?.items ?? [],
         forbiddenSymbolsRegExp,
+        getItemParentFolderName(item, rootLabel),
       ),
-    [forbiddenSymbolsRegExp, currentFolder],
+    [forbiddenSymbolsRegExp, currentFolder, rootLabel],
   );
 
   const onCopyFiles = useCallback(
