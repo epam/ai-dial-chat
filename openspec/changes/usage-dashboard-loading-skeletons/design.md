@@ -117,16 +117,23 @@ correct data and not an empty state.
 
 `resolveSpendingLimitsMode` returns `Off` for an undefined `usage`, so with the current code an
 `enforce` page would draw the cards skeleton and then swap it for budgets. `UsageTab` therefore uses
-`layoutMode = isUsageInitialLoading ? spendingLimitsMode : effectiveMode` for `renderCostSections`
-and `budgetsLabels`. Two jumps remain, both recorded in the `usage-spending-budgets` delta:
+`layoutMode = isUsageInitialLoading ? spendingLimitsMode : effectiveMode` for the cost sections
+and `budgetsLabels`. The cost sections are one fragment with a fixed slot for the cards (every mode
+but `enforce`) and one for the budgets (every mode but `off`), so a mode change never changes the
+element type at a slot: when a configured `shadow` page falls back to `off` the cards keep their
+`useSkeletonTiming` state, and a drawn cards skeleton still holds for `SKELETON_MIN_DURATION_MS`.
+Two jumps remain, both recorded in the `usage-spending-budgets` delta, and both move content up:
 
 - A deployment configured for shadow/enforce whose Core reports no budgets (effective mode falls
-  back to `off`): the budgets skeleton is replaced by the cards. That is a misconfiguration path.
+  back to `off`): the budgets section is removed and, in `enforce`, the cards are rendered in its
+  place. That is a misconfiguration path.
 - `shadow` without a budget matching `costObject`, a normal state: the section is removed once
-  loaded. The section therefore draws only its skeleton while loading, with no heading, description
-  or notice, so the page never announces budgets the user does not have; the jump is the model
-  table moving up by the skeleton's height. `enforce` always renders the section, so it keeps its
-  real heading and description while loading.
+  loaded. The page must never show or announce budgets the user does not have, so while loading
+  the section keeps the space of its heading, description and notice without drawing or exposing
+  them (`invisible` and `aria-hidden`), and reveals them with `contentClassName` together with the
+  budgets; when budgets load nothing below the heading moves. When none load, the jump is the model
+  table moving up by the held space and the skeleton's height. `enforce` always renders the
+  section, so it keeps its real heading and description while loading.
 
 ### D6. Announcements
 
@@ -148,8 +155,9 @@ content branches rendered only once `showContent` is true:
   `relative` slot; `crossfade: cards.length > 0`, because with no cards there is nothing to fade over.
 - `SpendingBudgetsSection`: hooks run before the early return; `showContent && budgets.length === 0
   && emptyStateLabel == null` → `null`; the section shell renders otherwise. The heading,
-  description and notice render when `emptyStateLabel != null` (the section is certain to exist) or
-  once `showContent`; otherwise only the skeleton shows while loading (D5). The list slot shows the
+  description and notice are real throughout when `emptyStateLabel != null` (the section is certain
+  to exist); otherwise they are mounted but hidden until `showContent` and then fade in with
+  `contentClassName` (D5). The list slot shows the
   skeleton on `showPlaceholder`, then the empty text or groups inside one wrapper with
   `contentClassName`, both in one unpadded `relative` slot; `crossfade` is on whenever the
   section stays rendered (`budgets.length > 0 || emptyStateLabel != null`).

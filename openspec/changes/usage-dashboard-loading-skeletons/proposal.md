@@ -16,19 +16,23 @@ server, has the size of the real content, waits `SKELETON_DELAY_MS` before it is
   loads ("Loading cost limits", "Loading spending budgets", "Loading model limits").
 - **Cost cards** draw a skeleton of three card boxes (title, amount, caption and reset bars) in the
   same responsive grid slot as the real cards, timed with `useSkeletonTiming`.
-- **Spending budgets** draw one placeholder budget (title bar, coverage bar, three card boxes) in
-  place of the list. With an empty-state label (`enforce`) the heading and description stay real;
-  without one (`shadow`), where the section is removed when no budget is charged, only the skeleton
-  is drawn so no heading or notice appears and then vanishes. The empty state waits for the skeleton
+- **Spending budgets** draw one placeholder budget (a title bar above a shorter, lighter coverage
+  bar, three card boxes) in place of the list. With an empty-state label (`enforce`) the heading
+  and description stay real; without one (`shadow`), where the section is removed when no budget
+  is charged, the heading, description and notice keep their space but are neither drawn nor
+  announced until the budgets load, so no heading or notice appears and then vanishes, and they
+  fade in with the budgets without pushing anything down. The empty state waits for the skeleton
   to finish.
 - **Model limits table** uses the kit `Grid`'s built-in skeleton
   (`loadingAppearance={GridLoadingAppearance.Skeleton}`, `loading`, `loadingLabel`). The heading
   stays real; the row count is hidden while loading, because it is data.
 - **`apps/chat` drops the full-tab `Spinner`.** `UsageTab` always renders the sections and passes
   each one the loading flag of the data it shows: the cards wait for the initial usage fetch; the
-  budgets and the table also wait for the deployment list, whose names they display. While usage
-  loads, the layout follows the operator-configured spending limits mode, so enforce/shadow pages
-  draw the budgets skeleton instead of jumping when the response arrives.
+  budgets and the table also wait for the deployment list, whose names they display. The flags
+  cover the first load only, so a refresh never hides loaded figures. While usage loads, the layout
+  follows the operator-configured spending limits mode, so enforce/shadow pages draw the budgets
+  skeleton instead of jumping when the response arrives; each section keeps its own slot in every
+  mode, so a fallback to `off` does not remount the cost cards.
 - **Announcements move to the skeletons.** Each drawn skeleton announces its own label through the
   kit's always-mounted status region; the page's existing `LiveRegion` no longer carries
   `usage.loading` and keeps announcing only the loaded / empty result.
@@ -54,7 +58,9 @@ None.
 - `usage-spending-budgets`: the budgets section shows its skeleton while usage loads, and the
   skeleton's status region is the one exception to "no second live region".
 - `usage-period-reset-times`: the silent refresh rule now says no skeleton instead of no spinner.
-- `loading-skeletons`: the Usage page joins the list of compliant surfaces.
+
+The `loading-skeletons` coverage list (`openspec/specs/loading-skeletons/spec.md`) was updated in
+place to name the Usage page, so this change carries no delta for that capability.
 
 ## Impact
 

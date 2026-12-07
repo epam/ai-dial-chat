@@ -7,8 +7,9 @@ optional `isLoading?: boolean` prop (default `false`) and an optional `loadingLa
 in their labels type (`UsageLimitCardGroupLabels`, `SpendingBudgetsSectionLabels`,
 `ModelLimitsLabels`). The English defaults SHALL be `'Loading cost limits'`, `'Loading spending
 budgets'` and `'Loading model limits'`, kept in `libs/usage-dashboard/src/constants/loading-labels.ts`.
-The library SHALL NOT decide that data is loading; the host passes the flag. The skeletons follow
-the `loading-skeletons` capability: kit `Skeleton`, `SkeletonShimmer`, `SkeletonTone`,
+The library SHALL NOT decide that data is loading; the host passes the flag, for the first load
+only: while `isLoading` is `true` a section hides its loaded content, so a host refreshing data
+already shown keeps it `false`. The skeletons follow the `loading-skeletons` capability: kit `Skeleton`, `SkeletonShimmer`, `SkeletonTone`,
 `SKELETON_*` constants and `useSkeletonTiming` only, no skeleton colour prop, no hand-rolled timer.
 No skeleton component is exported from `src/index.ts`.
 
@@ -21,9 +22,12 @@ No skeleton component is exported from `src/index.ts`.
   the grid share one unpadded `relative` slot and the hook gets `crossfade: cards.length > 0`, so
   the leaving skeleton fades out over the cards and goes at once when there are none.
 - **`SpendingBudgetsSection`** SHALL render one `SkeletonShimmer` in place of the budget list while
-  loading: a budget title bar, a coverage bar and three card boxes. It SHALL keep the `section`, its
-  heading, description and notice real while loading only when `labels.emptyStateLabel` is set; without
-  it the section may be removed for an empty list, so only the skeleton is drawn until `showContent`. The empty-state text, the budget groups, and the
+  loading: a budget title bar (`SkeletonTone.Sunken`) above a shorter coverage bar
+  (`SkeletonTone.Base`) and three card boxes. It SHALL keep the `section`, its heading,
+  description and notice real while loading when `labels.emptyStateLabel` is set; without it the
+  section may be removed for an empty list, so until `showContent` the heading, description and
+  notice stay mounted to hold their space but are invisible and `aria-hidden`, and on
+  `showContent` they are revealed with `contentClassName`. The empty-state text, the budget groups, and the
   "renders nothing" outcome for an empty list without `emptyStateLabel` SHALL wait for
   `showContent`. The skeleton and the list share one unpadded `relative` slot and the hook gets
   `crossfade` whenever the section stays rendered (budgets loaded or `emptyStateLabel` set), so
@@ -64,8 +68,9 @@ Each skeleton announces its label through the kit's status region only once it i
 #### Scenario: Budgets chrome waits for the data without an empty-state label
 
 - **WHEN** `SpendingBudgetsSection` is loading and `labels.emptyStateLabel` is not set
-- **THEN** only the skeleton is drawn, and the heading, description and notice appear with the
-  budgets once loaded, or never when the list is empty
+- **THEN** only the skeleton is drawn, the heading, description and notice hold their space unseen
+  and unannounced, and they fade in with the budgets once loaded, or never appear when the list is
+  empty
 
 #### Scenario: The table uses the grid's own skeleton
 

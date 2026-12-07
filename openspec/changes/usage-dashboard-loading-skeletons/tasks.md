@@ -54,20 +54,26 @@ Spec rules for every test task: kit mocks spread the real `Skeleton*`, `SKELETON
       `SpendingBudgetsSectionLabels` in `libs/usage-dashboard/src/models/spending-budgets-props.ts`.
 - [x] 3.2 In `libs/usage-dashboard/src/components/SpendingBudgetsSection/SpendingBudgetsSection.tsx`
       (design D7): run `useSkeletonTiming` before any early return; keep heading, description and
-      notice real while loading only when `emptyStateLabel` is set, otherwise draw only the
-      skeleton until `showContent` (review: shadow without a charged budget); render the list slot as one `SkeletonShimmer` (budget title bar in the title
-      typography wrapper, `SkeletonTone.Base` coverage bar, three `UsageLimitCardSkeleton` boxes) on
+      notice real while loading when `emptyStateLabel` is set, otherwise keep them mounted but
+      invisible and `aria-hidden` until `showContent` and reveal them with `contentClassName`
+      (review: shadow without a charged budget, and the heading pushing the budgets down); render
+      the list slot as one `SkeletonShimmer` (a `SKELETON_BAR_WIDTHS[1]` budget title bar in the
+      title typography wrapper, a shorter `SKELETON_BAR_WIDTHS[0]` `SkeletonTone.Base` coverage
+      bar, three `UsageLimitCardSkeleton` boxes) on
       `showPlaceholder`; render the empty text or the groups inside one wrapper with
       `contentClassName` on `showContent`; return `null` for an empty list without
       `emptyStateLabel` only once `showContent`.
 - [x] 3.3 Tests in `libs/usage-dashboard/src/components/SpendingBudgetsSection/tests/SpendingBudgetsSection.spec.tsx`:
-      heading, description and notice visible while loading with an empty-state label and absent
-      without one; drawn lifecycle settling to groups and
+      heading, description and notice visible while loading with an empty-state label and held
+      but inaccessible without one, then revealed with the budgets; title and coverage bar widths
+      and tones; drawn lifecycle settling to groups and
       to the empty-state text; empty list without `emptyStateLabel` renders nothing only after the
       minimum time; fast load; default label; the cards' `loadingLabel` is not announced.
       Verification: `npm run test:file -- libs/usage-dashboard/src/components/SpendingBudgetsSection/tests/SpendingBudgetsSection.spec.tsx`
 - [x] 3.4 In `UsageTab.tsx` (design D5): derive `layoutMode = isUsageInitialLoading ?
-      spendingLimitsMode : effectiveMode`, use it in `renderCostSections` and `budgetsLabels`, add
+      spendingLimitsMode : effectiveMode`, use it for the cost sections (one fragment with a fixed
+      slot for the cards and one for the budgets, so a fallback to `off` does not remount the
+      cards) and `budgetsLabels`, add
       `loadingLabel: t(UsageI18nKeys.BudgetsLoading)`, and pass
       `isLoading={isUsageInitialLoading || isDeploymentsLoading}` to `SpendingBudgetsSection`.
       Keep `effectiveMode` for `modelTableUsage`, `budgets` and `resetBoundariesMs`.
@@ -95,7 +101,8 @@ Spec rules for every test task: kit mocks spread the real `Skeleton*`, `SKELETON
       spinner/loading-text tests with: no `Spinner` while loading; cards, budgets and table receive
       `isLoading` per design D2 (usage loading vs deployments loading); enforce/shadow layout while
       loading follows the configured mode (shadow draws no budgets heading or notice, and none when it
-      loads into no charged budget), off mode draws no budgets section; page status region
+      loads into no charged budget), off mode draws no budgets section; a drawn card skeleton holds
+      its minimum time when a shadow page falls back to off; page status region
       empty while loading, then `Loaded`; a refresh passes no `isLoading` (update the
       "does not re-show the full-tab spinner" test).
       Verification: `npm run test:file -- apps/chat/src/pages/SettingsPage/UsageTab/tests/UsageTab.spec.tsx`
@@ -103,8 +110,9 @@ Spec rules for every test task: kit mocks spread the real `Skeleton*`, `SKELETON
 
 ## 5. Docs and close
 
-- [x] 5.1 Update `libs/usage-dashboard/README.md`: `isLoading` on the three sections, the
-      `loadingLabel` fields and their English defaults, and a loading example per section.
+- [x] 5.1 Update `libs/usage-dashboard/README.md`: `isLoading` on the three sections (first load
+      only, `false` while refreshing loaded data), the `loadingLabel` fields and their English
+      defaults, and a loading example per section that passes `isUsageLoading && usage == null`.
 - [x] 5.2 RTL: confirm the skeletons use only logical classes and the same grid as the real content
       (no directional icon is involved); covered by the existing RTL scenarios of the lib specs.
 - [x] 5.3 Run `npm run validate:docs` and `npm run validate:specs`.

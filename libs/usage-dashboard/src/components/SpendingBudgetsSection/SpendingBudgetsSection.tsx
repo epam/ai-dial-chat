@@ -89,9 +89,7 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
 }) => {
   const headingId = useId();
   /* Without an empty-state label the section disappears for an empty list, so
-     whether it exists is unknown until the budgets load. The heading,
-     description and notice would announce budgets the user may not have, so
-     only the skeleton is drawn until then. */
+     whether it exists is unknown until the budgets load. */
   const isSectionCertain = labels.emptyStateLabel != null;
   const {
     showPlaceholder,
@@ -111,7 +109,11 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
     coverageClassName = 'dial-small-text',
   } = typography ?? {};
 
-  const showIntro = isSectionCertain || showContent;
+  /* Until then the heading, description and notice would announce budgets the
+     user may not have, so they keep their space but are neither drawn nor
+     exposed to assistive technology, and fade in with the budgets; nothing
+     below them moves when they appear. */
+  const isIntroHeld = !isSectionCertain && !showContent;
 
   if (showContent && budgets.length === 0 && !isSectionCertain) {
     return null;
@@ -126,44 +128,48 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
 
   return (
     <section
-      aria-labelledby={showIntro ? headingId : undefined}
+      aria-labelledby={isIntroHeld ? undefined : headingId}
       className={mergeClasses(
         'flex flex-col gap-4',
         USAGE_DASHBOARD_CLASS.budgets,
       )}
       style={cssVars}
     >
-      {showIntro && (
-        <>
-          <div className="flex flex-col gap-0.5">
-            <h2
-              id={headingId}
-              className={mergeClasses('m-0', headingClassName, styles.heading)}
+      <div
+        aria-hidden={isIntroHeld || undefined}
+        className={mergeClasses(
+          'flex flex-col gap-4',
+          isIntroHeld ? 'invisible' : !isSectionCertain && contentClassName,
+        )}
+      >
+        <div className="flex flex-col gap-0.5">
+          <h2
+            id={headingId}
+            className={mergeClasses('m-0', headingClassName, styles.heading)}
+          >
+            {labels.headingLabel}
+          </h2>
+          {labels.descriptionLabel != null && (
+            <p
+              className={mergeClasses(
+                'm-0',
+                descriptionClassName,
+                styles.description,
+              )}
             >
-              {labels.headingLabel}
-            </h2>
-            {labels.descriptionLabel != null && (
-              <p
-                className={mergeClasses(
-                  'm-0',
-                  descriptionClassName,
-                  styles.description,
-                )}
-              >
-                {labels.descriptionLabel}
-              </p>
-            )}
-          </div>
-          {labels.noticeLabel != null && (
-            <Notification
-              variant={NotificationVariant.Info}
-              type={NotificationType.SectionMessage}
-              message={labels.noticeLabel}
-              role="note"
-            />
+              {labels.descriptionLabel}
+            </p>
           )}
-        </>
-      )}
+        </div>
+        {labels.noticeLabel != null && (
+          <Notification
+            variant={NotificationVariant.Info}
+            type={NotificationType.SectionMessage}
+            message={labels.noticeLabel}
+            role="note"
+          />
+        )}
+      </div>
       {/* One slot for the skeleton and the budgets, so the leaving skeleton
           fades out over them; it is `relative` and has no padding of its own. */}
       <div className="relative">
@@ -182,11 +188,13 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
               placeholderClassName,
             )}
           >
+            {/* The title is the longer, darker bar and the coverage line under
+                it the shorter, lighter one. */}
             <div className="flex flex-col gap-0.5">
               <UsageSkeletonLine className={titleClassName}>
                 <Skeleton
                   variant={SkeletonVariant.Text}
-                  width={SKELETON_BAR_WIDTHS[0]}
+                  width={SKELETON_BAR_WIDTHS[1]}
                   height={SKELETON_BAR_HEIGHT}
                   tone={SkeletonTone.Sunken}
                   className={SKELETON_BAR_CLASS_NAME}
@@ -195,7 +203,7 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
               <UsageSkeletonLine className={coverageClassName}>
                 <Skeleton
                   variant={SkeletonVariant.Text}
-                  width={SKELETON_BAR_WIDTHS[1]}
+                  width={SKELETON_BAR_WIDTHS[0]}
                   height={SKELETON_BAR_HEIGHT}
                   tone={SkeletonTone.Base}
                   className={SKELETON_BAR_CLASS_NAME}

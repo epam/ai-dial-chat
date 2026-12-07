@@ -181,8 +181,9 @@ typography classes (applied as CSS custom properties and class overrides):
 
 #### Loading
 
-Pass `isLoading` (default `false`) while the host is still fetching the cards. After the kit's
-show delay the group draws three placeholder cards in the same grid, with the cards' padding,
+Pass `isLoading` (default `false`) only while the host fetches the cards for the first time. Keep
+it `false` while refreshing cards that are already shown: while it is `true` the group hides them
+behind the skeleton. After the kit's show delay the group draws three placeholder cards in the same grid, with the cards' padding,
 background and typography line heights, under one `SkeletonShimmer`, and announces
 `labels.loadingLabel` (default `'Loading cost limits'`). A load that ends within the delay draws
 nothing. Once the skeleton has met its minimum display time the cards fade in while the skeleton
@@ -193,7 +194,8 @@ The library never decides that data is loading.
 <UsageLimitCardGroup
   cards={cards}
   labels={{ ...labels, loadingLabel: 'Loading cost limits' }}
-  isLoading={isUsageLoading}
+  // The first load only: a refresh keeps the loaded cards on screen.
+  isLoading={isUsageLoading && usage == null}
 />
 ```
 
@@ -303,11 +305,15 @@ import {
 
 #### Loading
 
-Pass `isLoading` (default `false`) while the budgets are loading. With `labels.emptyStateLabel` set
-the section always renders, so its heading, description and notice stay rendered. Without it the
-section disappears for an empty list, which is not yet known, so only the skeleton is drawn and the
-heading, description and notice appear with the budgets. The budget list is replaced, after the kit's show delay, by one placeholder
-budget (title bar, coverage bar and three placeholder cards) announced as `labels.loadingLabel`
+Pass `isLoading` (default `false`) only while the budgets load for the first time. Keep it `false`
+while refreshing budgets that are already shown: while it is `true` the section hides them behind
+the skeleton. With `labels.emptyStateLabel` set the section always renders, so its heading,
+description and notice stay rendered. Without it the section disappears for an empty list, which is
+not yet known, so the heading, description and notice keep their space but are neither drawn nor
+exposed to assistive technology until the budgets load; they then fade in with the budgets, so
+nothing below them moves, and never appear for an empty list. The budget list is replaced, after the
+kit's show delay, by one placeholder budget (a title bar above a shorter, lighter coverage bar, and
+three placeholder cards) announced as `labels.loadingLabel`
 (default `'Loading spending budgets'`). The empty-state text, the budgets, and the
 render-nothing outcome for an empty list without `emptyStateLabel` wait until the skeleton has met
 its minimum display time; the empty text or the budgets then fade in while the skeleton fades out
@@ -319,7 +325,7 @@ is not announced here.
   budgets={budgets}
   labels={{ headingLabel: 'Budgets', loadingLabel: 'Loading spending budgets' }}
   cardLabels={cardLabels}
-  isLoading={isUsageLoading}
+  isLoading={isUsageLoading && usage == null}
 />
 ```
 
@@ -464,7 +470,9 @@ with `labels.emptyStateLabel`.
 
 #### Loading
 
-Pass `isLoading` (default `false`) while the rows are loading. The section hands it to the kit
+Pass `isLoading` (default `false`) only while the rows load for the first time. Keep it `false`
+while refreshing rows that are already shown: while it is `true` the table hides them behind its
+skeleton. The section hands it to the kit
 `Grid` with `GridLoadingAppearance.Skeleton`, so the grid owns the skeleton rows, their timing,
 the empty-state suppression and the announcement of `labels.loadingLabel` (default
 `'Loading model limits'`). The heading stays visible; the row count — in the heading and in the
@@ -475,7 +483,7 @@ grid's accessible name — is omitted while loading.
   rows={rows}
   labels={{ ...labels, loadingLabel: 'Loading model limits' }}
   periodStatuses={periodStatuses}
-  isLoading={isUsageLoading || isDeploymentsLoading}
+  isLoading={(isUsageLoading && usage == null) || isDeploymentsLoading}
 />
 ```
 

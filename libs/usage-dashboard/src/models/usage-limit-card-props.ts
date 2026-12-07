@@ -141,7 +141,7 @@ export interface UsageLimitCardGroupProps {
   labels: UsageLimitCardGroupLabels;
   /** Style overrides applied as CSS custom properties and typography class overrides. */
   styles?: UsageLimitCardGroupStyles;
-  /** Whether the host is still loading the cards; draws three placeholder cards in their place. Defaults to `false`. */
+  /** Whether the host is loading the cards for the first time; draws three placeholder cards in their place. Keep it `false` while refreshing cards already shown, which it would hide. Defaults to `false`. */
   isLoading?: boolean;
 }
 

@@ -13,11 +13,14 @@ lay out its cost sections by the operator-configured `spendingLimitsMode`: when 
 loading, because the coverage line names models) and the label `t(UsageI18nKeys.BudgetsLoading)`
 ("Loading spending budgets"). In `enforce`, which always renders the section, its heading and
 description stay real and the budget list is a skeleton. In `shadow`, where the section is removed
-when no budget is charged, only the skeleton is drawn: the heading, description and the not-enforced
-notice appear with the budgets once loaded and never when there are none. When the response resolves
-the effective mode to `off` (DIAL Core reports no budgets), the section is removed and the aggregate
-cards render, as in `off` mode. The model table moving up when a loading section is removed
-(`shadow` without a charged budget, or a fallback to `off`) is accepted.
+when no budget is charged, the heading, description and the not-enforced notice keep their space
+while loading but are neither drawn nor exposed to assistive technology; they fade in with the
+budgets once loaded, so nothing below them moves, and are never drawn when there are none. When the
+response resolves the effective mode to `off` (DIAL Core reports no budgets), the section is removed
+and the aggregate cards render, as in `off` mode; a configured `shadow` page keeps its aggregate
+cards mounted through that fallback, so a drawn card skeleton still stays for
+`SKELETON_MIN_DURATION_MS`. The model table moving up when a loading section is removed (`shadow`
+without a charged budget, or a fallback to `off`) is accepted.
 
 #### Scenario: Enforce without a charged budget
 
@@ -38,14 +41,29 @@ cards render, as in `off` mode. The model table moving up when a loading section
 #### Scenario: Shadow page loading
 
 - **WHEN** the configured mode is `shadow` and the initial usage fetch is in flight
-- **THEN** a budgets skeleton and the aggregate card skeleton are drawn, and neither the budgets
-  heading, its description nor the not-enforced notice is rendered
+- **THEN** a budgets skeleton and the aggregate card skeleton are drawn, and the budgets heading,
+  its description and the not-enforced notice hold their space but are neither drawn nor exposed
+  to assistive technology
+
+#### Scenario: Shadow page loads into charged budgets
+
+- **WHEN** the configured mode is `shadow` and the initial usage fetch resolves with a budget that
+  matches `costObject`
+- **THEN** the budgets heading, description and notice fade in with the budgets in the space they
+  held, and nothing below them moves
+
+#### Scenario: Shadow page falls back to off
+
+- **GIVEN** the configured mode is `shadow` and the aggregate card skeleton is drawn
+- **WHEN** the initial usage fetch resolves with no `costObject`
+- **THEN** the budgets section is removed and the card skeleton stays until
+  `SKELETON_MIN_DURATION_MS` has passed before the cards fade in
 
 #### Scenario: Shadow page loads into no charged budget
 
 - **WHEN** the configured mode is `shadow`, the initial usage fetch resolves and no budget matches `costObject`
-- **THEN** no budgets heading or notice is rendered at any point, and the section is removed once the
-  skeleton has met its minimum display time
+- **THEN** no budgets heading or notice is drawn or announced at any point, and the section is
+  removed once the skeleton has met its minimum display time
 
 #### Scenario: Off page loading
 

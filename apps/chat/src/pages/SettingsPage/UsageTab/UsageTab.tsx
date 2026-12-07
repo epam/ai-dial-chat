@@ -25,7 +25,6 @@ import {
   useRef,
   useState,
   type FC,
-  type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UsageI18nKeys } from '../../../constants/translation-keys';
@@ -308,40 +307,30 @@ const UsageTab: FC = () => {
    * Off renders today's page, and shadow adds the budgets below the role cost
    * cards, which still decide. Enforce shows the budgets only: model calls are
    * limited by them, not by the role cost limit.
+   *
+   * Each section keeps its own slot in every mode, so when a configured shadow
+   * page falls back to off the cards are not remounted and a drawn skeleton
+   * still holds for its minimum time.
    */
-  const renderCostSections = (): ReactNode => {
-    const cardGroup = (
-      <UsageLimitCardGroup
-        cards={cards}
-        labels={labels}
-        isLoading={isUsageInitialLoading}
-      />
-    );
-
-    if (layoutMode === SpendingLimitsMode.Off) {
-      return cardGroup;
-    }
-
-    const budgetsSection = (
-      <SpendingBudgetsSection
-        budgets={budgets}
-        labels={budgetsLabels}
-        cardLabels={labels}
-        isLoading={isModelDataLoading}
-      />
-    );
-
-    if (layoutMode === SpendingLimitsMode.Enforce) {
-      return budgetsSection;
-    }
-
-    return (
-      <>
-        {cardGroup}
-        {budgetsSection}
-      </>
-    );
-  };
+  const costSections = (
+    <>
+      {layoutMode !== SpendingLimitsMode.Enforce && (
+        <UsageLimitCardGroup
+          cards={cards}
+          labels={labels}
+          isLoading={isUsageInitialLoading}
+        />
+      )}
+      {layoutMode !== SpendingLimitsMode.Off && (
+        <SpendingBudgetsSection
+          budgets={budgets}
+          labels={budgetsLabels}
+          cardLabels={labels}
+          isLoading={isModelDataLoading}
+        />
+      )}
+    </>
+  );
 
   /*
    * The page live region. It stays mounted so every change is announced. It is
@@ -371,7 +360,7 @@ const UsageTab: FC = () => {
         {statusMessage}
       </LiveRegion>
       <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-8 py-4">
-        {renderCostSections()}
+        {costSections}
         <ModelLimitsSection
           rows={modelLimitRows}
           labels={modelLimitsLabels}

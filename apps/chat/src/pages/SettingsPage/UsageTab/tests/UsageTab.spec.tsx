@@ -5,13 +5,21 @@ import type {
   ModelLimitPeriodStatuses,
   ModelLimitRow,
   ModelLimitsLabels,
+  UsageLimitCardGroupProps,
 } from '@epam/ai-dial-usage-dashboard';
-import { act, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  isInaccessible,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   advancePastSkeletonDelay,
   advancePastSkeletonMinDuration,
+  expectDrawnSkeletonLifecycle,
 } from '../../../../../../../tools/testing/skeleton.mjs';
 import { UsageI18nKeys } from '../../../../constants/translation-keys';
 import {
@@ -30,10 +38,14 @@ vi.mock('../../../../hooks/catalog/useResolveCatalogIconUrl', async () => {
   return { useResolveCatalogIconUrl: () => resolveCatalogIconUrl };
 });
 
-const { modelLimitsSectionSpy, cardGroupSpy } = vi.hoisted(() => ({
-  modelLimitsSectionSpy: vi.fn(),
-  cardGroupSpy: vi.fn(),
-}));
+const { modelLimitsSectionSpy, cardGroupSpy, cardGroupRendering } = vi.hoisted(
+  () => ({
+    modelLimitsSectionSpy: vi.fn(),
+    cardGroupSpy: vi.fn(),
+    /* Set by a test that needs the real card group and its skeleton timing. */
+    cardGroupRendering: { isReal: false },
+  }),
+);
 
 /*
  * Overrides the global test-setup mock, which returns the bare key. Reset
@@ -78,16 +90,12 @@ vi.mock('@epam/ai-dial-usage-dashboard', async (importOriginal) => {
     await importOriginal<typeof import('@epam/ai-dial-usage-dashboard')>();
   return {
     ...actual,
-    UsageLimitCardGroup: ({
-      cards,
-      labels,
-      isLoading,
-    }: {
-      cards: { title: string; resetLabel?: string }[];
-      labels: { loadingLabel?: string };
-      isLoading?: boolean;
-    }) => {
+    UsageLimitCardGroup: (props: UsageLimitCardGroupProps) => {
+      const { cards, labels, isLoading } = props;
       cardGroupSpy({ cards, labels, isLoading });
+      if (cardGroupRendering.isReal) {
+        return <actual.UsageLimitCardGroup {...props} />;
+      }
       return (
         <div>
           {cards.map((card) => (
@@ -137,6 +145,7 @@ const usableStats = { used: 1, total: 10 };
 describe('UsageTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    cardGroupRendering.isReal = false;
     mockUseFeatureFlag.mockReturnValue(true);
     mockUseAppConfig.mockReturnValue({
       config: { spendingLimitsMode: SpendingLimitsMode.Off },
@@ -882,18 +891,21 @@ describe('UsageTab', () => {
       render(<UsageTab />);
 
       expect(budgetsRegion()).toBeNull();
-      expect(screen.queryByText(UsageI18nKeys.BudgetsHeading)).toBeNull();
+      expect(
+        screen.queryByRole('heading', { name: UsageI18nKeys.BudgetsHeading }),
+      ).toBeNull();
+      /* The heading only holds its space, unseen and unannounced. */
+      expect(
+        isInaccessible(screen.getByText(UsageI18nKeys.BudgetsHeading)),
+      ).toBe(true);
       expect(screen.queryByRole('note')).toBeNull();
       expect(lastCardGroupProps().isLoading).toBe(true);
     });
 
-    it('never draws the budgets heading or notice when shadow mode loads into no charged budget', () => {
-      vi.useFakeTimers();
-      configureMode(SpendingLimitsMode.Shadow);
+    type UsageDataResult = ReturnType<typeof useUsageData>;
 
-      type UsageDataResult = ReturnType<typeof useUsageData>;
-
-      /* State-backed so the memoized tab re-renders when the result changes. */
+    /* State-backed so the memoized tab re-renders when the result changes; starts on the first load. */
+    const mockLoadingUsageData = () => {
       let setUsageData: (next: UsageDataResult) => void = () => undefined;
       mockUseUsageData.mockImplementation(() => {
         const [result, setResult] = useState<UsageDataResult>({
@@ -904,24 +916,61 @@ describe('UsageTab', () => {
         setUsageData = setResult;
         return result;
       });
+      return {
+        settle: (next: UsageDataResult) => {
+          act(() => {
+            setUsageData(next);
+          });
+        },
+      };
+    };
+
+    it('keeps a drawn cost card skeleton for its minimum time when a shadow page falls back to off', () => {
+      vi.useFakeTimers();
+      cardGroupRendering.isReal = true;
+      configureMode(SpendingLimitsMode.Shadow);
+      const usageData = mockLoadingUsageData();
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => render(<UsageTab />),
+        /* No cost object: Core reports no budgets, so the page falls back to off. */
+        settle: () =>
+          usageData.settle({
+            usage: { deployments: {}, ...legacyStats },
+            isLoading: false,
+            usageError: undefined,
+          }),
+        loadingLabel: UsageI18nKeys.LoadingCostLimits,
+        crossfade: true,
+        querySettled: () =>
+          screen.queryAllByText(UsageI18nKeys.TodayTitle)[0] ?? null,
+      });
+      expect(budgetsRegion()).toBeNull();
+    });
+
+    it('never draws the budgets heading or notice when shadow mode loads into no charged budget', () => {
+      vi.useFakeTimers();
+      configureMode(SpendingLimitsMode.Shadow);
+      const usageData = mockLoadingUsageData();
 
       render(<UsageTab />);
       advancePastSkeletonDelay();
 
       expect(budgetsRegion()).toBeNull();
+      expect(
+        screen.queryByRole('heading', { name: UsageI18nKeys.BudgetsHeading }),
+      ).toBeNull();
       expect(screen.queryByRole('note')).toBeNull();
 
-      act(() => {
-        setUsageData({
-          usage: {
-            deployments: {},
-            ...legacyStats,
-            costObject: 'ORG',
-            budgets: [otherProject],
-          },
-          isLoading: false,
-          usageError: undefined,
-        });
+      usageData.settle({
+        usage: {
+          deployments: {},
+          ...legacyStats,
+          costObject: 'ORG',
+          budgets: [otherProject],
+        },
+        isLoading: false,
+        usageError: undefined,
       });
       advancePastSkeletonMinDuration();
 

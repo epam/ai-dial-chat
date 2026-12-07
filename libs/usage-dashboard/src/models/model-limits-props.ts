@@ -228,6 +228,6 @@ export interface ModelLimitsSectionProps {
   periodStatuses: ModelLimitPeriodStatuses;
   /** Style overrides applied as CSS custom properties and typography class overrides. */
   styles?: ModelLimitsStyles;
-  /** Whether the host is still loading the rows; the table draws its skeleton rows and the heading hides the row count. Defaults to `false`. */
+  /** Whether the host is loading the rows for the first time; the table draws its skeleton rows and the heading hides the row count. Keep it `false` while refreshing rows already shown, which it would hide. Defaults to `false`. */
   isLoading?: boolean;
 }
