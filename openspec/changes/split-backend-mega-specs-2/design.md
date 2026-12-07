@@ -277,6 +277,8 @@ Rollback: revert the slice commit.
 
 ## Open Questions
 
+**Resolved (user, 2026-12-07):** every question below takes its stated default — cut the lifecycle cross-method describes per method; auth files in `auth/tests/`; `buildAuthApp` with getters; keep the callback file whole; leave `conversation-listing`; sync main-spec blocks in each slice commit; record publish and generation as third-wave follow-ups.
+
 1. **Lifecycle cross-method describes.** The default cuts `encoded conversation resource paths — mutations` and `DIAL SDK error status propagation` by method (D1). The alternative keeps both whole in `rename` (18 cases), which then holds one delete case, one duplicate case and three non-rename error cases. That is simpler, but it hides cases the way the first wave's app-config ranges did.
 2. **Auth location.** The default is `auth/tests/` (D6). The alternative keeps the files next to `auth.controller.ts` (NestJS co-location), which saves the `../` edits.
 3. **Auth overrides.** The default is `buildAuthApp` with getters, which changes three lines in the moved body. The alternative copies the 116-line `buildApp` verbatim into each of the five files, about 580 duplicated lines.
