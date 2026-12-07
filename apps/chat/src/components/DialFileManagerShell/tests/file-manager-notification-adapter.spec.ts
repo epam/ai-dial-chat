@@ -412,6 +412,13 @@ describe('buildValidationErrorMessage', () => {
     expect(message).toBe('dialFileManager.folderNameEmpty');
   });
 
+  it('explains that a folder cannot share its parent folder name', () => {
+    const message = buildValidationErrorMessage(t, {
+      reason: FileNameValidationErrorReason.SameAsParent,
+    });
+    expect(message).toBe('conversationPublish.sameAsParentFolderNameError');
+  });
+
   it('uses rename wording when renaming a file', () => {
     const message = buildValidationErrorMessage(
       t,

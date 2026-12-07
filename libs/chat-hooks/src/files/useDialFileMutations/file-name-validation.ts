@@ -11,11 +11,23 @@ import type { FileNameValidationError } from '../dial-file-manager.types';
 import { FileNameValidationErrorReason } from '../dial-file-manager.types';
 import { splitFileNameExtension } from '../file-name';
 
-/** Returns the first rule a new folder name breaks among `siblings`, or `null` when it is valid. */
+/** Returns the name of `parentFolder`, or `undefined` when it is the listing root, whose name is only a display label and not a folder. */
+export const getParentFolderName = (
+  parentFolder: DialFile,
+  rootLabel: string,
+): string | undefined => {
+  /* The grid's synthetic parent for a sibling folder carries the listing's `parentPath`, which can be absent. */
+  const path = (parentFolder.path ?? '').replace(/\/+$/, '');
+  if (path === '' || path === `/${rootLabel}`) return undefined;
+  return parentFolder.name;
+};
+
+/** Returns the first rule a new folder name breaks among `siblings`, or `null` when it is valid; `parentName` is omitted for a root, which has no parent folder to repeat. */
 export const getNewFolderNameError = (
   name: string,
   siblings: DialFile[],
   forbiddenSymbolsRegExp: RegExp | undefined,
+  parentName?: string,
 ): FileNameValidationError | null => {
   let error: FileNameValidationError | null = null;
   if (!name || name.trim() === '') {
@@ -40,6 +52,8 @@ export const getNewFolderNameError = (
         reason: FileNameValidationErrorReason.DuplicateName,
         existingName: matched.name,
       };
+    } else if (parentName?.toLowerCase() === name.trim().toLowerCase()) {
+      error = { reason: FileNameValidationErrorReason.SameAsParent };
     }
   }
   return error;

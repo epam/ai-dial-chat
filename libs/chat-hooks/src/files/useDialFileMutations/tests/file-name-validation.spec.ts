@@ -5,6 +5,7 @@ import { RESERVED_MARKER_NAME } from '../../dial-file-manager.model';
 import { FileNameValidationErrorReason } from '../../dial-file-manager.types';
 import {
   getNewFolderNameError,
+  getParentFolderName,
   getRenameNameError,
 } from '../file-name-validation';
 
@@ -69,6 +70,88 @@ describe('file-name-validation', () => {
         reason: FileNameValidationErrorReason.DuplicateName,
         existingName: 'Reports',
       });
+    });
+
+    it('reports a name equal to its parent folder, ignoring case and surrounding spaces', () => {
+      expect(getNewFolderNameError('  DOCS ', [], undefined, 'docs')).toEqual({
+        reason: FileNameValidationErrorReason.SameAsParent,
+      });
+    });
+
+    it('reports a sibling duplicate before the parent name', () => {
+      expect(
+        getNewFolderNameError(
+          'docs',
+          [makeFile({ name: 'docs' })],
+          undefined,
+          'docs',
+        ),
+      ).toEqual({
+        reason: FileNameValidationErrorReason.DuplicateName,
+        existingName: 'docs',
+      });
+    });
+
+    it('accepts a name that differs from its parent folder', () => {
+      expect(
+        getNewFolderNameError('reports', [], undefined, 'docs'),
+      ).toBeNull();
+    });
+  });
+
+  describe('getParentFolderName', () => {
+    const folder = (overrides: Partial<DialFile>): DialFile =>
+      makeFile({ nodeType: DialFileNodeType.FOLDER, ...overrides });
+
+    it('returns the name of a folder below the root', () => {
+      expect(
+        getParentFolderName(
+          folder({ name: 'docs', path: '/My files/docs' }),
+          'My files',
+        ),
+      ).toBe('docs');
+    });
+
+    it('returns undefined for the listing root in virtual form, with or without a trailing slash', () => {
+      expect(
+        getParentFolderName(
+          folder({ name: 'My files', path: '/My files' }),
+          'My files',
+        ),
+      ).toBeUndefined();
+      expect(
+        getParentFolderName(
+          folder({ name: 'My files', path: '/My files/' }),
+          'My files',
+        ),
+      ).toBeUndefined();
+    });
+
+    it('returns undefined for the root in API form and for a missing path', () => {
+      expect(
+        getParentFolderName(folder({ name: 'My files', path: '' }), 'My files'),
+      ).toBeUndefined();
+      expect(
+        getParentFolderName(
+          folder({ name: '', path: undefined as unknown as string }),
+          'My files',
+        ),
+      ).toBeUndefined();
+    });
+
+    it('returns the name of a real folder that is called like the root', () => {
+      expect(
+        getParentFolderName(
+          folder({ name: 'My files', path: 'My files/' }),
+          'My files',
+        ),
+      ).toBe('My files');
+      expect(
+        getParentFolderName(
+          folder({ name: 'My files', path: '/My files/My files' }),
+          'My files',
+        ),
+      ).toBe('My files');
     });
   });
 

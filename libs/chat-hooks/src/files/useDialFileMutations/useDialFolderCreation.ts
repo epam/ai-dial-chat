@@ -22,7 +22,10 @@ import type {
   UseDialFileMutationsOptions,
   UseDialFileMutationsResult,
 } from './dial-file-mutations.types';
-import { getNewFolderNameError } from './file-name-validation';
+import {
+  getNewFolderNameError,
+  getParentFolderName,
+} from './file-name-validation';
 
 type UseDialFolderCreationParams = Pick<
   UseDialFileMutationsOptions,
@@ -88,11 +91,12 @@ export const useDialFolderCreation = ({
         name,
         parentFolder.items ?? [],
         forbiddenSymbolsRegExp,
+        getParentFolderName(parentFolder, rootLabel),
       );
       lastLiveValidationErrorRef.current = error;
       return error;
     },
-    [forbiddenSymbolsRegExp],
+    [forbiddenSymbolsRegExp, rootLabel],
   );
 
   const onCreateFolder = useCallback(
