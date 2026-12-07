@@ -393,7 +393,7 @@ describe('MetadataForm', () => {
         // eslint-disable-next-line testing-library/no-node-access -- layout classes have no role
         screen.getByRole('button', { name: 'Generate icon' }).parentElement;
       expect(row?.className).toContain('flex-wrap');
-      expect(row?.className).toContain('gap-x-3');
+      expect(row?.className).toContain('gap-x-1');
       expect(row?.outerHTML).not.toMatch(/\b(?:ml|mr|pl|pr)-\d/);
     });
   });
