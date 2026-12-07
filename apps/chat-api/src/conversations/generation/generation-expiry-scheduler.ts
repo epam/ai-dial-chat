@@ -11,6 +11,19 @@ export interface GenerationExpiryTiming {
   shutdownFlushMs: number;
 }
 
+/**
+ * The per-entry timer slots `GenerationExpiryScheduler` owns. A registry entry
+ * satisfies it; only the scheduler writes the two handles.
+ */
+export interface GenerationTimerSlots {
+  /** The pending max-duration timer, until it is cleared. */
+  maxDurationTimer?: NodeJS.Timeout;
+  /** The pending finalization-bound timer, until it is cleared. */
+  finalizeTimer?: NodeJS.Timeout;
+  /** Once set, the entry's resources are released and no slot is armed again. */
+  readonly resourcesReleased: boolean;
+}
+
 /*
  * Derived so the sweep can never pre-empt the max-duration timer
  * (`generation-registry`, D8): `MAX_GENERATION_DURATION_MS` has no
@@ -22,13 +35,20 @@ export const deriveStaleThresholdMs = (
 ): number =>
   Math.max(STALE_ENTRY_FLOOR_MS, maxGenerationDurationMs) + STALE_GRACE_MS;
 
+/* `clearTimeout` is read here, at call time, like every scheduler timer call. */
+const clearHandle = (handle: NodeJS.Timeout | undefined): void => {
+  if (handle !== undefined) clearTimeout(handle);
+};
+
 /**
- * Decides when a generation registry entry expires: arms and clears the
- * per-entry max-duration and finalization-bound timers, computes the stale
- * cutoff, and bounds the shutdown flush. It never changes an entry's state,
- * logs, or touches the gauge — `ConversationGenerationService` does all of
- * that in the callbacks it passes here and keeps the returned handles on the
- * entry.
+ * Decides when a generation registry entry expires: owns the per-entry
+ * max-duration and finalization-bound timer slots, computes the stale cutoff,
+ * and bounds the shutdown flush. Each slot holds at most one handle: arming
+ * clears the handle already there, and once the entry's resources are released
+ * arms nothing, so no timer outlives the release that should have cleared it.
+ * It never changes an entry's lifecycle state, logs, or touches the gauge —
+ * `ConversationGenerationService` does all of that in the callbacks it passes
+ * here.
  *
  * Every timer goes through the global `setTimeout`/`clearTimeout` read at call
  * time, so fake timers installed after construction still apply, and every
@@ -50,35 +70,47 @@ export class GenerationExpiryScheduler {
   }
 
   /**
-   * Arms the server-owned max-duration bound of one entry.
+   * Arms the server-owned max-duration bound of one entry into its
+   * `maxDurationTimer` slot, replacing any handle already there. Arms nothing
+   * once the entry's resources are released.
+   * @param slots - the entry's timer slots
    * @param onElapsed - runs once `maxGenerationDurationMs` has elapsed
-   * @returns the handle the entry keeps as `maxDurationTimer`
    */
-  armMaxDuration(onElapsed: () => void): NodeJS.Timeout {
-    return setTimeout(onElapsed, this.maxGenerationDurationMs);
+  armMaxDuration(slots: GenerationTimerSlots, onElapsed: () => void): void {
+    clearHandle(slots.maxDurationTimer);
+    slots.maxDurationTimer = slots.resourcesReleased
+      ? undefined
+      : setTimeout(onElapsed, this.maxGenerationDurationMs);
   }
 
   /**
-   * Arms the bound on subscriber and resource release for an entry whose
-   * terminal write was dispatched.
+   * Arms the bound on subscriber and resource release of an entry whose
+   * terminal write was dispatched. The timer goes into the entry's
+   * `finalizeTimer` slot, replacing any handle already there; nothing is armed
+   * once the entry's resources are released.
+   * @param slots - the entry's timer slots
    * @param onElapsed - runs once `finalizeTimeoutMs` has elapsed
-   * @returns the handle the entry keeps as `finalizeTimer`
    */
-  armFinalizationBound(onElapsed: () => void): NodeJS.Timeout {
-    return setTimeout(onElapsed, this.finalizeTimeoutMs);
+  armFinalizationBound(
+    slots: GenerationTimerSlots,
+    onElapsed: () => void,
+  ): void {
+    clearHandle(slots.finalizeTimer);
+    slots.finalizeTimer = slots.resourcesReleased
+      ? undefined
+      : setTimeout(onElapsed, this.finalizeTimeoutMs);
   }
 
   /**
-   * Clears an entry's max-duration timer, then its finalization bound if one
-   * was armed.
-   * @param timers - the entry's timer handles
+   * Clears an entry's max-duration timer, then its finalization bound, and
+   * empties both slots.
+   * @param slots - the entry's timer slots
    */
-  clearTimers(timers: {
-    maxDurationTimer: NodeJS.Timeout;
-    finalizeTimer?: NodeJS.Timeout;
-  }): void {
-    clearTimeout(timers.maxDurationTimer);
-    if (timers.finalizeTimer) clearTimeout(timers.finalizeTimer);
+  clearTimers(slots: GenerationTimerSlots): void {
+    clearHandle(slots.maxDurationTimer);
+    slots.maxDurationTimer = undefined;
+    clearHandle(slots.finalizeTimer);
+    slots.finalizeTimer = undefined;
   }
 
   /** @returns the start time before which an entry counts as stale, read from `Date.now()` once */

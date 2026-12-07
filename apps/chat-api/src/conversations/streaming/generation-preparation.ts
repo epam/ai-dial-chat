@@ -119,7 +119,9 @@ export class GenerationPreparation {
     };
     /*
      * Shutdown cancels a preparing foreground entry and keeps its key for the worker to
-     * settle, or has already released it.
+     * settle, or has already released it. A user Stop during the shutdown flush replaces
+     * the shutdown reason (`generation-registry`), so that worker carries on as a
+     * stopped preparation and persists the stop.
      */
     const assertStillOwned = (): void => {
       const cancellation = this.generationService.getCancellation(lease);
