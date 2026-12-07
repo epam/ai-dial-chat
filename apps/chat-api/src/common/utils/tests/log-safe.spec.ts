@@ -1,0 +1,145 @@
+import { errors as joseErrors } from 'jose';
+import { errors as oidcErrors } from 'openid-client';
+import { describe, expect, it } from 'vitest';
+import {
+  describeErrorForLog,
+  LOG_TEXT_MAX_LENGTH,
+  redactStackForLog,
+  sanitizeLogText,
+} from '../log-safe';
+
+const ID_TOKEN =
+  'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ1c2VyLTEiLCJub25jZSI6Im4ifQ.c2lnbmF0dXJl';
+
+describe('sanitizeLogText', () => {
+  it.each([
+    ['CR/LF', 'a\r\nFAKE b', 'a FAKE b'],
+    ['other C0 controls, TAB and DEL', 'a\u0000\tb\u007fc', 'a b c'],
+    ['C1 controls', 'a\u0085b\u009bc', 'a b c'],
+    ['Unicode line and paragraph separators', 'a b c', 'a b c'],
+    ['bidi overrides and isolates', 'a‮b⁦c', 'a b c'],
+  ])('replaces %s with a single space', (_label, input, expected) => {
+    expect(sanitizeLogText(input)).toBe(expected);
+  });
+
+  it('keeps printable text, including non-ASCII, unchanged', () => {
+    expect(sanitizeLogText('access_denied — Zugriff verweigert ✓')).toBe(
+      'access_denied — Zugriff verweigert ✓',
+    );
+  });
+
+  it('caps the length and marks the cut', () => {
+    const result = sanitizeLogText('x'.repeat(10_000));
+
+    expect(result).toBe(`${'x'.repeat(LOG_TEXT_MAX_LENGTH)}…`);
+  });
+
+  it('honours an explicit cap without splitting a surrogate pair', () => {
+    expect(sanitizeLogText('ab😀cd', 3)).toBe('ab😀…');
+  });
+});
+
+describe('describeErrorForLog', () => {
+  it('reads only the name and message of an RPError and never its jwt', () => {
+    const error = new oidcErrors.RPError({
+      message: 'failed to validate JWT signature',
+      jwt: ID_TOKEN,
+    });
+
+    const summary = describeErrorForLog(error);
+
+    expect(summary).toBe('RPError: failed to validate JWT signature');
+    expect(summary).not.toContain(ID_TOKEN);
+  });
+
+  it('adds the OP error code and HTTP status of an OPError', () => {
+    const error = new oidcErrors.OPError(
+      { error: 'invalid_grant', error_description: 'Code\r\nnot valid' },
+      { statusCode: 400 } as never,
+    );
+
+    expect(describeErrorForLog(error)).toBe(
+      'OPError: invalid_grant (Code not valid) [error=invalid_grant, status=400]',
+    );
+  });
+
+  it('redacts JWTs and bearer credentials embedded in a message', () => {
+    const error = new Error(
+      `rejected ${ID_TOKEN} with Authorization: Bearer opaque-token-123`,
+    );
+
+    const summary = describeErrorForLog(error);
+
+    expect(summary).toBe(
+      'Error: rejected [redacted-jwt] with Authorization: Bearer [redacted]',
+    );
+    expect(summary).not.toContain('opaque-token-123');
+  });
+
+  it('redacts a JWT that the 4096-character read limit cuts before its signature', () => {
+    const longPayload = Buffer.from(
+      JSON.stringify({
+        sub: 'user-1',
+        email: 'jane@corp.example',
+        groups: Array.from({ length: 400 }, (_, i) => `group-${i}`),
+      }),
+    ).toString('base64url');
+    const longToken = `eyJhbGciOiJSUzI1NiJ9.${longPayload}.c2lnbmF0dXJl`;
+    expect(longToken.length).toBeGreaterThan(4096);
+
+    const summary = describeErrorForLog(
+      new Error(`id token rejected: ${longToken}`),
+    );
+
+    expect(summary).toBe('Error: id token rejected: [redacted-jwt]');
+  });
+
+  it('describes a jose error by its class name', () => {
+    expect(
+      describeErrorForLog(
+        new joseErrors.JWTExpired('"exp" claim timestamp check failed', {}),
+      ),
+    ).toBe('JWTExpired: "exp" claim timestamp check failed');
+  });
+
+  it.each([
+    ['undefined', undefined, 'unknown error'],
+    ['null', null, 'unknown error'],
+    ['a thrown string', `raw ${ID_TOKEN}`, 'non-error string'],
+    ['an object without name or message', { jwt: ID_TOKEN }, 'Error'],
+  ])('summarizes %s without its contents', (_label, value, expected) => {
+    expect(describeErrorForLog(value)).toBe(expected);
+  });
+});
+
+describe('redactStackForLog', () => {
+  it('keeps the stack frames and redacts tokens in its first line', () => {
+    const error = new Error(
+      `rejected ${ID_TOKEN} with Bearer opaque-token-123`,
+    );
+
+    const stack = redactStackForLog(error);
+
+    expect(stack).toMatch(
+      /^Error: rejected \[redacted-jwt\] with Bearer \[redacted\]\n\s+at .+:\d+:\d+/,
+    );
+    expect(stack).not.toContain('opaque-token-123');
+  });
+
+  it('never reads properties other than the stack', () => {
+    const error = new oidcErrors.RPError({
+      message: 'unexpected JWT alg received',
+      jwt: ID_TOKEN,
+    });
+
+    expect(redactStackForLog(error)).not.toContain(ID_TOKEN);
+  });
+
+  it.each([
+    ['undefined', undefined],
+    ['a thrown string', `raw ${ID_TOKEN}`],
+    ['a plain object with a stack', { stack: ID_TOKEN }],
+  ])('returns undefined for %s', (_label, value) => {
+    expect(redactStackForLog(value)).toBeUndefined();
+  });
+});

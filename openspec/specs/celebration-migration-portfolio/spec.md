@@ -100,7 +100,12 @@ Pool membership is recorded under "New Year pools follow the code".
 #### Scenario: ReindeerTakeoff
 - **WHEN** the `reindeer-takeoff` row is read
 - **THEN** it records the interactions to preserve. The ribbon, drawn in the composition, catches a word from the textarea value or placeholder. An inert copy of that word, with a cover over the original pixels, is lifted and returned, and the textarea is never touched. When no word can be measured safely, the ribbon catches a drawn ice catch instead
-- **AND** its reopen condition is met: batch 1 reached go on 2026-11-22, and `interaction-copy-track-v1` covers a copied word on the composition's clock through its `composer-word` role. The row stays `retain` until a later batch's own change decides it
+- **AND** it records that batch 2 (`migrate-reindeer-takeoff-copy-track`) reached no-go on 2026-12-07 on its start-page reachability row, measured on the production start page in `libs/celebrations/src/stories/ConversationInputHostPage.tsx`:
+  - the secret phrase is consumed only on the start page, where the greeting sits 36 px above the composer;
+  - the `interaction-copy-track-v1` `rim` stage rejects a cast band that crosses the greeting, while the compiled scene draws over it;
+  - on phones (360 and 390 px), 28–54 px of rim lie before the greeting, so neither the `rim-word` nor the `rim` section qualifies at any scale, and the external scene would show its poster where the compiled scene plays;
+  - on desktop the room is 241 px in LTR, so the cast fits only at about two thirds of the compiled scale, and 99 px in RTL with a draft in Latin script, too little for the word
+- **AND** it reopens when a released copy-track rule set lets a `composer-word` section play on the start page with the greeting, or the start page leaves the cast room above the composer. The change that releases either reassesses this row with its own evidence. The compiled ReindeerTakeoff stays the only implementation
 
 #### Scenario: No page button in ReindeerTakeoff
 - **WHEN** the `reindeer-takeoff` row is compared with the code, `new-year-reindeer-takeoff` and the `NewYearScene.ReindeerTakeoff` documentation

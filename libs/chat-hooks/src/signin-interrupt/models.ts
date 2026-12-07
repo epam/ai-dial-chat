@@ -18,6 +18,10 @@ export interface SigninRowInfo {
   displayName: string;
   /** Resource version shown next to the name, when known. */
   displayVersion?: string;
+  /** Resource icon URL, when known. */
+  iconUrl?: string;
+  /** Identity provider shown on OAuth rows, derived from the authorization endpoint. */
+  oauthProviderName?: string;
   /** Authentication mechanism, or `undefined` while metadata is missing. */
   authenticationType?: ExternalServiceAuthType;
   /** Credentials level the login targets. */
@@ -36,6 +40,8 @@ export interface SigninInterruptRow {
   status: SigninInterruptRowStatus;
   /** Shorthand for `status === SigninInterruptRowStatus.Processing`. */
   isProcessing: boolean;
+  /** Whether the in-flight action is a login (the row's own or a Log in all step), not a decline or a report retry. */
+  isLoggingIn: boolean;
   /** Recoverable failure of the last attempt, if any. */
   error?: SigninInterruptRowError;
   /** API key typed into the row; `''` until the user types. */
@@ -82,4 +88,10 @@ export interface SigninInterruptAnnouncement {
   kind: SigninInterruptAnnouncementKind;
   /** Display name of the resolved resource; `''` when it is no longer known. */
   name: string;
+}
+
+/** A request resolved since the sign-in dialog opened. */
+export interface SigninInterruptResolvedRow extends SigninInterruptAnnouncement {
+  /** Stable key within the dialog session. */
+  id: string;
 }

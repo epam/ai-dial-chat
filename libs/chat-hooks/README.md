@@ -4096,7 +4096,13 @@ popup opens inside the click. A failed attempt leaves the event pending with a
 `AdminConsentRequired`, `OfflineUnavailable`); a cancelled login returns the row to
 `SigninInterruptRowStatus.Idle` without one. `announcement`
 (`SigninInterruptAnnouncementKind.LoginSucceeded` / `Declined` plus the resource name)
-carries the latest resolution for a status region. `offlineUsageConsent` defaults to
+carries the latest resolution for a status region. `resolvedRows`
+(`SigninInterruptResolvedRow`: the announcement's `kind` and `name` plus a session
+`id`) lists the requests resolved since the dialog opened, one per resolved event —
+a login that also resolves sibling events adds one row for each — and clears once
+nothing is pending. A row's `isLoggingIn` is `true` while its own login or a Log in
+all step runs, and `false` while it is declined or its report is retried, so a
+host can show an OAuth waiting state only for a login. `offlineUsageConsent` defaults to
 `true`; `isOfflineUsageConsentShown` is `true` while any row uses an API key or OAuth.
 Every success report is awaited per event id. With `channelId`, every report is bound to
 the channel current when its login started (`reportEvent` then receives it as the third
@@ -4122,9 +4128,17 @@ The hook never constructs a client and holds no copy: the host passes its config
 fetch, login and report operations and the locales, and maps errors and announcements
 to its own strings. `SigninInterruptDialog` from `@epam/ai-dial-catalog` renders the
 rows. Available from the root and `./external-services`, together with `SigninRowInfo`,
-`SigninInterruptRow`, `SigninInterruptAnnouncement`, `UseSigninInterruptOptions`,
-`UseSigninInterruptResult` and the row helpers `resolveToolsetSigninRowInfo`,
-`resolveExternalServiceSigninRowInfo` and `getSigninEventResourceKey`.
+`SigninInterruptRow`, `SigninInterruptAnnouncement`, `SigninInterruptResolvedRow`,
+`UseSigninInterruptOptions`, `UseSigninInterruptResult` and the row helpers
+`resolveToolsetSigninRowInfo`, `resolveExternalServiceSigninRowInfo`,
+`getSigninEventResourceKey` and `resolveOAuthProviderName`. `SigninRowInfo`
+carries the resource's `iconUrl` (toolsets only) and an `oauthProviderName` that
+`resolveOAuthProviderName` derives from the authorization endpoint's host: a
+brand for the few domains that do not spell it (`login.microsoftonline.com` →
+`Microsoft`, `github.com` → `GitHub`), otherwise the capitalized registrable
+domain label (`mcp.notion.com` and `login.notion.co.uk` → `Notion`), the bare host
+for a single-label host, a bare public suffix or an IP address, and `undefined`
+for a missing or invalid URL.
 
 ```tsx
 import {
