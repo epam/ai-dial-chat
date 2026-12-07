@@ -2373,32 +2373,61 @@ Its keyboard and Browse behavior is exercised by the packed scheduler consumer.
 ### SigninInterruptDialog
 
 `SigninInterruptDialog` is the non-dismissible popup a host shows while a running
-application or toolset waits for the user to sign in mid-flow. Rows are
-separated by spacing, not rules, and tint on hover or focus. Each
-`SigninInterruptDialogRow` is one line — the resource name, its version in
-secondary text, a Cancel action that calls `onDecline` and a Log in action (labelled Retry
-while `errorMessage` is set), or the no-credentials label when
-`requiresNoCredentials` is set — with an optional password-type API key field,
-an always-mounted assertive region for `errorMessage` and an optional DIAL-native
-hint below it. A processing row is `aria-busy`, its controls are disabled and
-its login action shows a spinner. While more than one row is listed, the heading
-shows the row count and the footer holds `Decline all` (calling `onDeclineAll`)
-at its start and `Log in to <name>` at its end; `Log in to <name>` calls `onLogin`
-with the first row that is idle, needs credentials and can submit (omitted when
-there is none). With a single row there is no footer. The dialog never shows a
-close icon; each row's Cancel takes its place. The
-offline-use consent checkbox renders
-only when `isOfflineUsageConsentShown` is set, and
-`statusMessage` is announced in a visually hidden polite region. An empty `rows`
-list renders nothing.
+application or toolset waits for the user to sign in mid-flow. It has no close
+icon and ignores Escape and outside clicks; declining is the way out. An empty
+`rows` list renders nothing.
 
-The component holds no state and knows no DIAL Core data: the host resolves the
-rows, translates errors and the status message, and supplies the callbacks.
-`useSigninInterrupt` from `@epam/ai-dial-chat-hooks` produces everything it needs
-from pending client-channel events.
+**One request.** With a single row, no `resolvedRows` and no `run`, the dialog
+is tailored to the row's `authenticationType` (`ToolsetAuthenticationType`):
+
+- The heading is `connectTitle(name)` for an API-key or no-credential request and
+  `signInTitle(name)` for an OAuth request, followed by a why-line
+  (`apiKeyDescription` / `oauthDescription(provider)`).
+- A resource card shows the icon (`iconUrl`, initials without it), name,
+  `displayVersion` and an outlined badge: `apiKeyBadge`, or
+  `oauthBadge(oauthProviderName)`.
+- An API-key request shows a `PasswordInput` with a reveal toggle in its own
+  `<form>`; Enter submits only while the primary action is enabled. An OAuth
+  request lists `whatHappensNext` with the `oauthScopes` it asks for, and while
+  `isLoggingIn` and `isProcessing` are both set it shows a waiting panel naming
+  the provider window instead.
+- A privacy note (`apiKeyPrivacy` / `oauthPrivacy`) and, with
+  `isOfflineUsageConsentShown`, the offline-use consent checkbox follow.
+- The footer holds a ghost `skip` that calls `onDecline` and the primary action:
+  `saveAndContinue` for an API key, `signInWith(provider)` (or `signIn`) for
+  OAuth, `retry` while `errorMessage` or `isPopupBlocked` is set, and
+  `retryReport` on an `isReportRetry` row when `onRetryReport` is passed. A row
+  with `requiresNoCredentials` shows `noCredentialsRequired` and no actions.
+
+**Several requests.** Otherwise the heading is `multipleTitle(total)`, where
+`total` counts `rows` and `resolvedRows`, followed by `multipleDescription` and a
+progress bar with `progress(done, total)`. Each `SigninInterruptDialogResolvedRow`
+is listed first with `connected` or `skipped` (`SigninInterruptResolution`). Each
+pending row is a card with its name, version, badge (or `noCredentialsRequired`),
+its field, a compact waiting line while it logs in through OAuth, a ghost
+`skipRow` and its primary action (`connect` for an API key). While more than one
+row is pending the footer holds `skipRest` (calling `onDeclineAll`) at its start.
+
+In both layouts a blocked OAuth window (`isPopupBlocked`) is a warning section
+message (`popupBlockedTitle`, `popupBlockedHint`) and any other `errorMessage` is
+shown inline, both in an always-mounted assertive region; a row with
+`showDialNativeHint` adds `dialNativeHint`. A processing row is `aria-busy`, its controls are disabled and
+its primary action shows a spinner named `processing`. `statusMessage` is
+announced in a visually hidden polite region. When a second request turns the
+single layout into the list while the user types a key, the listed field takes
+the focus and caret back.
+
+The component keeps no React state and knows no DIAL Core data: the host
+resolves the rows, translates errors and the status message, and supplies the
+callbacks. `useSigninInterrupt` from `@epam/ai-dial-chat-hooks` produces
+everything it needs from pending client-channel events.
 
 ```tsx
-import { SigninInterruptDialog } from '@epam/ai-dial-catalog';
+import {
+  SigninInterruptDialog,
+  SigninInterruptResolution,
+  ToolsetAuthenticationType,
+} from '@epam/ai-dial-catalog';
 
 <SigninInterruptDialog
   rows={[
@@ -2406,12 +2435,34 @@ import { SigninInterruptDialog } from '@epam/ai-dial-catalog';
       id: 'evt-1',
       displayName: 'Notion',
       displayVersion: '1.0',
+      authenticationType: ToolsetAuthenticationType.ApiKey,
       apiKey,
       isProcessing: false,
       canSubmitLogin: apiKey.trim().length > 0,
       requiresApiKey: true,
       requiresNoCredentials: false,
       showDialNativeHint: false,
+    },
+    {
+      id: 'evt-2',
+      displayName: 'Jira',
+      authenticationType: ToolsetAuthenticationType.OAuth,
+      oauthProviderName: 'Atlassian',
+      oauthScopes: ['read:jira-work'],
+      apiKey: '',
+      isProcessing: isJiraLoggingIn,
+      isLoggingIn: isJiraLoggingIn,
+      canSubmitLogin: true,
+      requiresApiKey: false,
+      requiresNoCredentials: false,
+      showDialNativeHint: false,
+    },
+  ]}
+  resolvedRows={[
+    {
+      id: '1',
+      displayName: 'Confluence',
+      resolution: SigninInterruptResolution.Connected,
     },
   ]}
   statusMessage={statusMessage}
@@ -2425,25 +2476,24 @@ import { SigninInterruptDialog } from '@epam/ai-dial-catalog';
 />;
 ```
 
-**Log in all.** When the host passes `onLogInAll`, the footer offers
-`Log in all` instead of `Log in to <name>` while `canLogInAll` is set and more
-than one row is listed; `onLogInAll` must open the run's window synchronously.
-While `run` (`SigninInterruptDialogRun`: `isPaused`, `name`, `position`,
-`total`) is set, the dialog shows the run's progress above the rows with `Stop`
-(`onStopRun`), plus `Continue with <name>` (`onContinueRun`) while the run is
-paused; the footer shows only `Decline all`, the polite region announces the
-progress instead of `statusMessage`, and the offline-use consent is locked.
-Focus moves to Stop when a run starts, to Continue when it pauses, and to the
-first actionable row control when it ends. A row with `isLoginDisabled` keeps
-its Decline action but disables Log in; a row with `isReportRetry` reads
-`retryReport` and calls `onRetryReport` instead of logging in again.
-`apiKeyFocusRequest` (`SigninInterruptDialogFocusRequest`: `rowId`,
-`requestId`) moves focus to that row's API key field whenever `requestId`
-changes. Without `onLogInAll` the dialog behaves as before.
+**Log in all.** When the host passes `onLogInAll`, the list footer offers
+`logInAll` at its end while `canLogInAll` is set; `onLogInAll` must open the
+run's window synchronously. While `run` (`SigninInterruptDialogRun`: `isPaused`,
+`name`, `position`, `total`) is set, the dialog uses the list layout and shows
+the run's progress above the rows with `stopQueue` (`onStopRun`), plus
+`continueWith(name)` (`onContinueRun`) while the run is paused; `logInAll` is
+hidden, the polite region announces the progress instead of `statusMessage`,
+and the offline-use consent is locked. Focus moves to Stop when a run starts,
+to Continue when it pauses, and to the first actionable row control when it
+ends. A row with `isLoginDisabled` keeps its skip action but disables its
+primary action. `apiKeyFocusRequest` (`SigninInterruptDialogFocusRequest`:
+`rowId`, `requestId`) moves focus to that row's API key field whenever
+`requestId` changes.
 
 ```tsx
 <SigninInterruptDialog
   rows={rows}
+  resolvedRows={resolvedRows}
   offlineUsageConsent={offlineUsageConsent}
   onOfflineUsageConsentChange={setOfflineUsageConsent}
   onApiKeyChange={changeApiKey}
@@ -2467,21 +2517,39 @@ changes. Without `onLogInAll` the dialog behaves as before.
 />
 ```
 
-`labels` (`SigninInterruptDialogLabels`) overrides `title`, `description`,
-`declineAll`, `logInTo` (a function of the row name, defaulting to
-`` (name) => `Log in to ${name}` ``), `cancel` (the per-row action), `logIn`, `retry`, `apiKeyLabel`, `apiKeyPlaceholder`, `dialNativeHint`,
-`noCredentialsRequired`, `offlineUsageConsent`, `offlineUsageConsentHint`,
-`logInAll`, `queueProgress` (a function of the name, position and total,
-defaulting to `` (name, position, total) => `Signing in to ${name} (${position} of ${total})` ``),
+`labels` (`SigninInterruptDialogLabels`) overrides every string named above:
+`connectTitle`, `signInTitle` and `multipleTitle` (functions of the name or the
+count), `apiKeyDescription`, `oauthDescription`, `multipleDescription`,
+`progress` (a function of the done count and the total, defaulting to
+`` (done, total) => `${done} of ${total} done` ``), `apiKeyBadge`, `oauthBadge`,
+`apiKeyLabel`, `apiKeyPlaceholder`, `showApiKey`, `hideApiKey`,
+`whatHappensNext`, `oauthStepOpen`, `oauthStepAllow`, `oauthStepAllowAccount`,
+`oauthStepReturn`, `waitingTitle`, `waitingHint`, `popupBlockedTitle`,
+`popupBlockedHint`, `apiKeyPrivacy`, `oauthPrivacy`, `saveAndContinue`,
+`connect`, `signIn`, `signInWith`, `processing`, `skip`, `skipRow`, `skipRest`,
+`retry`, `connected`, `skipped`, `dialNativeHint`, `noCredentialsRequired`,
+`offlineUsageConsent`, `offlineUsageConsentHint`, `logInAll`, `queueProgress`
+(a function of the name, position and total, defaulting to
+`` (name, position, total) => `Signing in to ${name} (${position} of ${total})` ``),
 `continueWith` (a function of the name, defaulting to
-`` (name) => `Continue with ${name}` ``), `stopQueue` and `retryReport`;
-each defaults to its English text. `colors` (`SigninInterruptDialogColors`) sets
+`` (name) => `Continue with ${name}` ``), `stopQueue` and `retryReport`. The
+provider-dependent labels take the provider as an optional argument and fall
+back to generic text without it; each label defaults to its English text.
+`colors` (`SigninInterruptDialogColors`) sets
 `rowHoverBackground` (`--bg-control-neutral-hover-muted`), `nameText`
 (`--text-primary`), `errorText` (`--text-error`), `hintText` and `descriptionText`
-(both `--text-secondary`) as `--cat-signin-*` custom properties inside the popup.
+(both `--text-secondary`), `cardBorder` (`--stroke-tertiary`), `cardBackground`
+(`--bg-layer-base`), `successText` (`--text-success`), `waitingBackground`
+(`--bg-layer-sunken`), `progressTrackBackground` (`--stroke-tertiary`) and
+`progressBarBackground` (`--text-success`) as `--cat-signin-*` custom properties
+inside the popup.
 Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
-(`'dial-body-semi-text'`), `errorClassName` (`'dial-small-text'`) and
-`hintClassName` (`'dial-small-text'`, also used for the version).
+(`'dial-body-semi-text'`), `errorClassName` (`'dial-small-text'`),
+`hintClassName` (`'dial-small-text'`, also used for the version),
+`stepsHeadingClassName` (`'dial-small-semi-text'`, the What happens next
+heading), `waitingTitleClassName` (`'dial-body-semi-text'`, the waiting panel
+heading), `privacyClassName` (`'dial-tiny-text'`, the privacy note) and
+`progressClassName` (`'dial-tiny-text'`, the done count of the list).
 
 ## Responsive menus and details
 

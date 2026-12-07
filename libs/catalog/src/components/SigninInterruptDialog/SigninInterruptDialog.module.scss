@@ -25,3 +25,34 @@
 .hint {
   color: var(--cat-signin-hint-text, var(--text-secondary, #57647a));
 }
+
+/* Resource card, listed requests and resolved requests. */
+.card {
+  border-color: var(--cat-signin-card-border, var(--stroke-tertiary, #e0e6f0));
+  background: var(--cat-signin-card-background, var(--bg-layer-base, #f5f7fa));
+}
+
+.success {
+  color: var(--cat-signin-success-text, var(--text-success, #007274));
+}
+
+.waiting {
+  background: var(
+    --cat-signin-waiting-background,
+    var(--bg-layer-sunken, #eef1f7)
+  );
+}
+
+.progressTrack {
+  background: var(
+    --cat-signin-progress-track-background,
+    var(--stroke-tertiary, #e0e6f0)
+  );
+}
+
+.progressBar {
+  background: var(
+    --cat-signin-progress-bar-background,
+    var(--text-success, #007274)
+  );
+}

@@ -1,3 +1,4 @@
+import { ToolsetAuthenticationType } from '@epam/ai-dial-catalog';
 import type {
   DialToolsetDto,
   ToolsetBodyDto,
@@ -6,6 +7,7 @@ import type {
 import { ResponseError } from '@epam/ai-dial-chat-api-client';
 import {
   composeLocalePayload,
+  ExternalServiceAuthType,
   decomposeLocalizedFields,
   getToolsetRedirectUri as resolveOAuthRedirectUri,
   resolveToolsetCredentialsLevel,
@@ -280,4 +282,25 @@ export const getToolsetOAuthBatchWindowMessageKey = (
   return batchWindow.progress
     ? ToolsetSigninI18nKeys.CallbackQueueProgress
     : ToolsetSigninI18nKeys.CallbackQueueWaiting;
+};
+
+/**
+ * Maps a sign-in request's authentication type to the dialog's: a DIAL-native
+ * service connects through a provider window, like OAuth; `undefined` while
+ * the type is unknown.
+ */
+export const toSigninDialogAuthType = (
+  authenticationType: ExternalServiceAuthType | undefined,
+): ToolsetAuthenticationType | undefined => {
+  switch (authenticationType) {
+    case ExternalServiceAuthType.ApiKey:
+      return ToolsetAuthenticationType.ApiKey;
+    case ExternalServiceAuthType.OAuth:
+    case ExternalServiceAuthType.DialNative:
+      return ToolsetAuthenticationType.OAuth;
+    case ExternalServiceAuthType.None:
+      return ToolsetAuthenticationType.None;
+    default:
+      return undefined;
+  }
 };
