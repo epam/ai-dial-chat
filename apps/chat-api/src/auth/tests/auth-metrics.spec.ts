@@ -318,6 +318,37 @@ describe('auth and session metrics', () => {
       expect(point?.value).toBe(1);
     });
 
+    it('does not count a login whose callbackUrl is rejected', async () => {
+      const authorizationUrl = vi.fn().mockReturnValue('https://idp/auth');
+      const encrypt = vi.fn().mockResolvedValue('tx-token');
+      const controller = buildController({
+        registry: {
+          getProvider: vi.fn().mockReturnValue({
+            client: { authorizationUrl },
+            config: { id: AuthProviderId.Okta, scope: 'openid' },
+          }),
+        } as unknown as Partial<ProviderRegistryService>,
+        session: { encrypt },
+      });
+      const res = responseStub();
+
+      await expect(
+        controller.login(
+          { providerId: AuthProviderId.Okta },
+          { callbackUrl: 'https://evil.example.com' },
+          res,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(encrypt).not.toHaveBeenCalled();
+      expect(res.redirect).not.toHaveBeenCalled();
+      expect(
+        await pointFor('dial.chat.auth.login.started', {
+          'dial.chat.auth.provider': AuthProviderId.Okta,
+        }),
+      ).toBeUndefined();
+    });
+
     it('does not count a login for an unconfigured provider', async () => {
       const controller = buildController({
         registry: {
