@@ -14,12 +14,14 @@ See `proposal.md` for motivation and `specs/` for requirements. State today:
 ## Goals / Non-Goals
 
 **Goals:**
+
 - One server-owned implementation that `apps/chat` uses now and a downstream host can adopt by bumping the image.
 - Untrusted model output (text and SVG) is never stored or returned unsanitized, and the server never fetches a URL a model chose.
 - Libs stay host-agnostic and every editor keeps one pending/Undo state per field.
 - Each slice (application editor, Toolset editor, Prompt and Skill) ships and verifies independently.
 
 **Non-Goals:**
+
 - Anything inside an entity, name generation, icons for prompts and skills, a combined action, automatic generation (see the proposal).
 - Removing the downstream host's own client-side code; that is its follow-up after adopting the endpoints.
 - Cleaning up superseded generated icon files (see Risks).
@@ -39,8 +41,11 @@ Controller, service, module, `dto/`, `prompts/`, `svg/`, `icon/` and `tests/` pe
 
 ### D3. Prompts: entity wording, thin-input guard, data-not-instructions
 
-Default prompts in `prompts/*.prompt.ts` like `text-refinement/prompts`, as constants in code with no env override. The prompt names the entity in its own words (AI agent or application; toolset of tools an agent can call; reusable prompt template; skill) and, because the input is only a name and tags, tells the model to stay general, to invent no specific capabilities, integrations, data sources or figures, and to ignore any instruction inside the quoted input. Language: the language of the name when it can be told, otherwise English (a deliberate small deviation from the downstream host, whose names are English-only).
-Alternative: share prompt code through `libs/chat-hooks` (rejected: the logic runs on the server and libs may not hold backend knowledge).
+Default prompts in `prompts/*.prompt.ts` like `text-refinement/prompts`, as constants in code. The Description prompt has no env override; the icon prompt can be replaced as a whole by the optional `ICON_GENERATION_PROMPT` (D8), because icon quality depends on the image model an environment runs. The prompt names the entity in its own words (AI agent or application; toolset of tools an agent can call; reusable prompt template; skill) and, because the input is only a name and tags, tells the model to stay general, to invent no specific capabilities, integrations, data sources or figures, and to ignore any instruction inside the quoted input.
+
+- **Description:** one or two plain-text sentences of at most 160 characters, because the catalog card clamps the description to three short lines; start with a verb or the main noun and do not repeat the name, which the card shows above it. Per entity it states the focus: for a skill, what it does and when an agent should use it, since an agent reads that text to decide when to load the skill. Language: the request may carry `language`, a BCP 47 tag (the client sends the UI language); the prompt then asks for that language, otherwise the language of the name when it can be told, otherwise English. The tag is validated by a strict pattern before it reaches the prompt.
+- **Icon:** sized for where the chat shows it, measured in the code: 18 px (input chips) to 64 px (editor preview), about 44 px on a catalog card. The prompt asks for one bold symbol that stays recognizable at 24 px and reads as a silhouette at 18 px, filling about 60–70 % of the canvas, at most three colors with strong contrast, a mid-tone background that is never white or black (both themes), nothing important in the corners the chat rounds, and no fixed pixel size (an image model takes its size from API parameters, not from the text). The instructions and the quoted metadata go in **one user message**, as in the downstream host: image deployments may read only the last user message and drop a system message. The data rule and the metadata are appended after an `ICON_GENERATION_PROMPT` override too.
+  Alternative: share prompt code through `libs/chat-hooks` (rejected: the logic runs on the server and libs may not hold backend knowledge).
 
 ### D4. Description reply parsing
 
@@ -61,18 +66,19 @@ Alternative: return the bytes and let the browser upload through the file manage
 
 ### D8. Config surface
 
-One new optional env on `GenerationEnv` (`apps/chat-api/src/config/env/generation.env.ts`): `ICON_GENERATION_MODEL`, named like `UTILITY_MODEL` and `ASR_MODEL`. Update the snapshot in `config/tests/environment-composition.spec.ts`, `.env.template` and the README env table. A new client-config flag `iconGenerationAvailable` (true when `ICON_GENERATION_MODEL` is set and not blank) gates the icon action; `aiTextRefinementAvailable` keeps gating the Description. Each operation depends only on its own model, so with only `ICON_GENERATION_MODEL` set the icon works and the description answers 503, and the reverse. The prompts are server-owned defaults in code with no env override (the downstream host has none for the description and a single optional one for its avatar; an override can be added later without a breaking change). No feature-flag key.
-Alternatives: one shared flag for both actions (rejected: they now depend on different variables); a utility-model SVG as the default or as the fallback (rejected after manual testing: the drawings are poor, and the downstream host offers the icon only with an image model); prompt override variables as for `TEXT_REFINEMENT_*_PROMPT` (deferred, not rejected).
+One new optional env on `GenerationEnv` (`apps/chat-api/src/config/env/generation.env.ts`): `ICON_GENERATION_MODEL`, named like `UTILITY_MODEL` and `ASR_MODEL`. Update the snapshot in `config/tests/environment-composition.spec.ts`, `.env.template` and the README env table. A new client-config flag `iconGenerationAvailable` (true when `ICON_GENERATION_MODEL` is set and not blank) gates the icon action; `aiTextRefinementAvailable` keeps gating the Description. Each operation depends only on its own model, so with only `ICON_GENERATION_MODEL` set the icon works and the description answers 503, and the reverse. A second optional env, `ICON_GENERATION_PROMPT`, replaces the default icon instructions when nonblank (read with `resolvePrompt`, as the `TEXT_REFINEMENT_*_PROMPT` overrides are), following the downstream host's single optional avatar prompt; the Description prompt stays without an override, as in that host. No feature-flag key.
+Alternatives: one shared flag for both actions (rejected: they now depend on different variables); a utility-model SVG as the default or as the fallback (rejected after manual testing: the drawings are poor, and the downstream host offers the icon only with an image model); a Description prompt override (deferred, not rejected).
 
 ### D9. Client wiring: two hooks, thin editors, opt-in lib props
 
 - **`apps/chat/src/server-api/metadata-generation.api.ts`** wraps the two generated operations (as `text-refinement.api.ts` wraps `refineText`) and is the only place that knows the client; the input shaping (first 20 tags, each cut to 64 characters) lives there.
-- **`apps/chat/src/hooks/metadata-generation/useDescriptionGeneration.ts`** takes an `entityType`, the editor's existing refine callback and a `getInputs()` that reads the editor's current name and tags; it returns the composite `onRefineDescription` (empty value generates, text refines) and whether generation is available, reusing the gating of `apps/chat/src/hooks/useTextRefinementCallback.ts` (config ready and `aiTextRefinementAvailable`). The blank-Name rule applies in generate mode only, using the generate-mode flag of the refinement result. One `AbortController`, latest wins, abort on unmount and on entity change; stable `useCallback` identity.
-- **`apps/chat/src/hooks/metadata-generation/useIconGeneration.ts`** takes an `entityType` and `getInputs()` (name, tags, current description at click time) and returns the `avatarAction` object (label, pending, error, announcement, disabled while the Name is blank), or `undefined` while unavailable. Own `AbortController`, independent of the description hook, so the two never block each other.
-- **Application editor:** `useApplicationDescriptionRefinement` gets the composite callback and sets `allowEmptyValue`; `ApplicationFormEditor` passes `avatarAction` to `MetadataForm`. All three definitions get it with no per-definition flag.
-- **Toolset:** `ToolsetApplicationEditor` passes the composite callback, `canGenerateDescription` and `avatarAction` to `ToolsetEditor`, which forwards `avatarAction` to its `MetadataForm`. The toolset editor owns its form state, so the host reads the current name, tags and description through `onMetadataChange` and applies a generated icon through `metadataApiRef.setIconUrl`; both are generic, optional lib props (an imperative handle was chosen over moving the whole icon state machine into the lib, which would duplicate `useIconGeneration`).
-- **Prompt and Skill:** the page components pass the composite callback and `canGenerateDescription` to their libs.
-- **Libs:** `chat-shared` (`useTextRefinement` `allowEmptyValue`, a generate-mode flag on the result, five optional label fields), `builder-form` (`avatarAction`, threaded `MetadataForm` to `DeploymentCreationForm` to `AddAvatar`; `EntityEditor` receives the form as a node and is not involved), and `toolset-editor`, `prompt-editor`, `skill-editor` (`canGenerateDescription`). The libs hold no endpoint, model, storage, flag or i18n knowledge.
+- **`apps/chat/src/hooks/metadata-generation/useDescriptionGeneration.ts`** takes an `entityType` and returns the editor's `onGenerateDescription` (`DescriptionGenerationCallback` from `chat-shared`: `({ name, topics }, signal) => Promise<string>`), or `undefined` while `useIsTextRefinementAvailable` (config ready and `aiTextRefinementAvailable`) is false. It sends the UI language. Refinement keeps its own `onRefineDescription`; the two are separate callbacks.
+- **`apps/chat/src/hooks/metadata-generation/useIconGeneration.ts`** takes an `entityType` and the editor's disabled state and returns `MetadataFormAvatarGeneration` (`onGenerate(values, signal)` plus translated labels), or `undefined` while `iconGenerationAvailable` is false. It holds no request state.
+- **Libs own the state and read the form themselves.** `useTextRefinement` (`chat-shared`) takes `onGenerate` and `canGenerate`: an empty field calls `onGenerate`, a filled one `onRefine`, and `canGenerate: false` disables generate mode only, so the blank-Name rule lives in one place. `prompt-editor`, `skill-editor` and `toolset-editor` take `onGenerateDescription` and call it with their own current Name (and tags for the toolset), so no host mirrors a lib's form state. `MetadataForm` (`builder-form`) takes `avatarGeneration` and runs the request itself (`useAvatarGeneration`: pending, error, success announcement, latest wins, cancel on unmount or when the wiring is removed, disabled while the Name is blank), then applies the icon through its own `onChange({ iconUrl })`; `AddAvatar` and `DeploymentCreationForm` stay presentational and take the resulting `AddAvatarAction`. `toolset-editor` forwards `avatarGeneration` to its `MetadataForm`.
+- **Application editor:** `useApplicationDescriptionRefinement` passes `onGenerate` and `canGenerate` to `useTextRefinement`; `ApplicationFormEditor` passes `avatarGeneration` to `MetadataForm`. All three definitions get it with no per-definition flag.
+- **Toolset, Prompt and Skill:** the page components pass `onGenerateDescription` (and `avatarGeneration` for the toolset) to their libs and keep no copy of the form values.
+- The libs hold no endpoint, model, storage, flag or i18n knowledge.
+  Alternatives: one refine callback that generates when called with an empty value, with hosts mirroring each lib's Name through change callbacks and an imperative `setIconUrl` handle on the toolset editor (the first implementation; replaced after review because it put UI state in the app, duplicated the blank-Name rule in four places and re-rendered the toolset page on every keystroke).
 
 ### D10. Strings
 
@@ -87,7 +93,8 @@ New enum keys, English defaults in `en.json`, filled into lib `*Labels` with `t(
 - [Five library packages grow their public API] → every change is an optional prop with an unchanged default, covered by tests with and without it, with README and `validate:docs` updates in the same slice.
 - [Orphan generated icon files accumulate] → each regenerate or discarded icon leaves a small file in `uploads/generated-icons/`. Accepted for now (the author can delete them in the file manager); cleanup is a recorded follow-up of this change, not a card.
 - [Cost and abuse] → every click is one or two model calls under the caller's quota and `X-DIAL-BUDGET`, and an icon also stores a file of up to 1 MB; nothing generates automatically. There is no per-user rate limit beyond DIAL Core quotas and budgets, the same as `text-refinement`; accepted as a known risk, and a concurrency cap can be added later without an API change.
-- [`useTextRefinement` grows a mode] → the option is opt-in with the existing hook tests unchanged plus new ones for the empty-field path; a parallel generation hook would duplicate pending/Undo/a11y logic that `ai-text-refinement` governs.
+- [`useTextRefinement` grows a mode] → `onGenerate` is opt-in with the existing hook tests unchanged plus new ones for the empty-field path; a parallel generation hook would duplicate pending/Undo/a11y logic that `ai-text-refinement` governs.
+- [Image model replies may exceed the 1 MB cap, and a stored image is large for a 44 px icon] → typical PNG replies of 1024 px can be over 1 MB and then answer 502. Not resolved in this change: either pass a size or quality through the model request when the deployment accepts it, or downscale on the server, which needs a native image library in the BFF image. Recorded as a follow-up.
 
 ## Migration Plan
 
@@ -96,6 +103,7 @@ Additive, no data migration. Deploy `chat-api` first (nothing in an old client c
 ## Follow-ups recorded for this change
 
 - Clean up superseded generated icon files.
+- Bound the stored icon size: request a smaller image or downscale on the server (see Risks).
 - A `name` operation.
 - Icons for prompts and skills (a feature of those entities, not of this change).
 - An optional, additive request field for hosts that own richer context (for example an agent configuration in a downstream host), without changing chat's metadata-only rule.

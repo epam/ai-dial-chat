@@ -1,4 +1,5 @@
 import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
+import { MetadataGenerationIconEntityType } from '@epam/ai-dial-chat-api-client';
 import { CatalogEntityType, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ConfirmationPopup,
@@ -31,7 +32,6 @@ import { useAppConfig } from '../../context/AppConfigContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useApplicationAvatarPicker } from '../../hooks/application-editor/useApplicationAvatarPicker';
 import { useApplicationDescriptionRefinement } from '../../hooks/application-editor/useApplicationDescriptionRefinement';
-import { useApplicationIconGeneration } from '../../hooks/application-editor/useApplicationIconGeneration';
 import { useApplicationMetadataForm } from '../../hooks/application-editor/useApplicationMetadataForm';
 import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
 import { useApplicationPersist } from '../../hooks/application-editor/useApplicationPersist';
@@ -41,6 +41,7 @@ import { useApplicationSetupState } from '../../hooks/application-editor/useAppl
 import { useApplicationSubmit } from '../../hooks/application-editor/useApplicationSubmit';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
+import { useIconGeneration } from '../../hooks/metadata-generation/useIconGeneration';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import type {
   ApplicationEditorContext,
@@ -161,7 +162,10 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
       descriptionLabel: metadataFormLabels.description.label,
     });
 
-  const avatarAction = useApplicationIconGeneration({ metadata, isSaving });
+  const avatarGeneration = useIconGeneration(
+    MetadataGenerationIconEntityType.Application,
+    isSaving,
+  );
 
   const {
     metadataErrors,
@@ -335,7 +339,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
                 ResourceSavePanelI18nKeys.VersionReadOnlyTooltip,
               )}
               avatarPicker={avatarPicker}
-              avatarAction={avatarAction}
+              avatarGeneration={avatarGeneration}
               availableLocaleOptions={localeOptions}
               formatLocaleLabel={getLocaleDisplayName}
               renderDescription={renderRefinableDescription}

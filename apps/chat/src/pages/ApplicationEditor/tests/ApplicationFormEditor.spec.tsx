@@ -688,6 +688,7 @@ describe('ApplicationFormEditor', () => {
         'application',
         'Travel Helper',
         [],
+        'en',
         expect.any(AbortSignal),
       );
       expect(mockCreate).not.toHaveBeenCalled();
@@ -777,6 +778,7 @@ describe('ApplicationFormEditor', () => {
           'application',
           'اسم',
           [],
+          'en',
           expect.any(AbortSignal),
         );
         expect(

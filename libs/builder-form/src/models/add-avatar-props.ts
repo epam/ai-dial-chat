@@ -1,4 +1,4 @@
-import type { MetadataFormAvatarAction } from './metadata-form-props';
+import type { AddAvatarAction } from './avatar-generation';
 
 /** CSS custom property overrides for `AddAvatar`. */
 export interface AddAvatarColors {
@@ -32,8 +32,8 @@ export interface AddAvatarProps {
   captionText?: string;
   /** Called when the "Add avatar" button is clicked. The host opens its own file picker/manager and, once a file is chosen, passes its URL back in as `avatarUrl`. */
   onAddAvatarClick: () => void;
-  /** Extra host-owned action rendered beside the "Add avatar" button; see `MetadataFormAvatarAction`. */
-  action?: MetadataFormAvatarAction;
+  /** Extra action rendered beside the "Add avatar" button, such as "Generate icon"; see `AddAvatarAction`. */
+  action?: AddAvatarAction;
   /** Typography class of the format/size caption. Defaults to `'dial-tiny-text'`. */
   captionClassName?: string;
   /** Style overrides applied via CSS custom properties. */

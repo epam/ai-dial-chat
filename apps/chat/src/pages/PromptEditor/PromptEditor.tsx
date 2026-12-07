@@ -38,7 +38,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -371,31 +370,12 @@ const PromptEditorPage: FC = () => {
     [allowNextNavigation, navigate, refetchPrompts, returnUrl],
   );
 
-  const onRefine = useTextRefinementCallback(
+  const onRefineDescription = useTextRefinementCallback(
     TextRefinementPurpose.PromptDescription,
   );
-  /* The library owns the form, so the host follows the Name it reports through `onFieldChange`. */
-  const nameRef = useRef('');
-  useEffect(() => {
-    nameRef.current = loadedValues?.name ?? '';
-  }, [loadedValues]);
-  const handleTrackedFieldChange = useCallback(
-    (field: keyof PromptEditorValues, value: string) => {
-      if (field === 'name') nameRef.current = value;
-      handleFieldChange(field, value);
-    },
-    [handleFieldChange],
+  const onGenerateDescription = useDescriptionGeneration(
+    MetadataGenerationEntityType.Prompt,
   );
-  const getInputs = useCallback(
-    () => ({ name: nameRef.current, topics: [] }),
-    [],
-  );
-  const { onRefineDescription, isGenerationAvailable } =
-    useDescriptionGeneration({
-      entityType: MetadataGenerationEntityType.Prompt,
-      onRefine,
-      getInputs,
-    });
   const onRefineInstructions = useTextRefinementCallback(
     TextRefinementPurpose.PromptInstructions,
   );
@@ -447,13 +427,13 @@ const PromptEditorPage: FC = () => {
           currentTheme === ThemeId.Dark ? EditorThemes.dark : EditorThemes.light
         }
         onSubmit={handleSubmit}
-        onFieldChange={handleTrackedFieldChange}
+        onFieldChange={handleFieldChange}
         onBack={handleBack}
         onCancel={handleCancel}
         onDirtyChange={setIsDirty}
         onRetry={handleRetry}
         onRefineDescription={onRefineDescription}
-        canGenerateDescription={isGenerationAvailable}
+        onGenerateDescription={onGenerateDescription}
         onRefineInstructions={onRefineInstructions}
       />
       {saveRequest && (

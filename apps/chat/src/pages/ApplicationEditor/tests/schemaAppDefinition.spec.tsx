@@ -240,6 +240,7 @@ describe('ApplicationEditorPage — schema app', () => {
       'application',
       'Schema app',
       [],
+      'en',
       expect.any(AbortSignal),
     );
   });

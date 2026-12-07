@@ -8,16 +8,13 @@ import {
   ToolsetCredentialsLevel,
   WithLogin,
 } from '@epam/ai-dial-chat-hooks';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createRef, useState } from 'react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TOOLSET_EDITOR_CLASS } from '../../../constants/public-class-names';
 import { ToolsetTransportType } from '../../../constants/toolsets';
-import type {
-  ToolsetEditorMetadataApi,
-  ToolsetEditorProps,
-} from '../../../models/toolset-editor-props';
+import type { ToolsetEditorProps } from '../../../models/toolset-editor-props';
 import type {
   ToolsetAuthActions,
   ToolsetAuthFormData,
@@ -76,7 +73,7 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
       onChange,
       renderDescription,
       avatarPicker,
-      avatarAction,
+      avatarGeneration,
       labels,
       isVersionReadOnly,
       versionReadOnlyTooltip,
@@ -95,9 +92,19 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
         )}
         <span>{`metadata-name-${values.name}`}</span>
         <span>{`metadata-icon-${values.iconUrl}`}</span>
-        {avatarAction && (
-          <button type="button" onClick={avatarAction.onClick}>
-            {avatarAction.label}
+        {avatarGeneration && (
+          <button
+            type="button"
+            onClick={async () =>
+              onChange({
+                iconUrl: await avatarGeneration.onGenerate(
+                  values,
+                  new AbortController().signal,
+                ),
+              })
+            }
+          >
+            generate-icon
           </button>
         )}
         <span>{`name-label-${labels?.form?.name.label}`}</span>
@@ -1324,22 +1331,24 @@ describe('ToolsetEditor — public class names', () => {
     const descriptionBox = () =>
       screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' });
 
-    it('offers Generate with AI on an empty Description and passes the empty value to the host', async () => {
-      const onRefineDescription = vi.fn(async () => 'Generated');
+    it('offers Generate with AI on an empty Description and passes the current Name and tags to the host', async () => {
+      const onRefineDescription = vi.fn();
+      const onGenerateDescription = vi.fn(async () => 'Generated');
       renderEditor({
         initialForm: emptyForm,
         onRefineDescription,
-        canGenerateDescription: true,
+        onGenerateDescription,
       });
 
       await user.click(
         screen.getByRole('button', { name: 'Generate with AI' }),
       );
 
-      expect(onRefineDescription).toHaveBeenCalledWith(
-        '',
+      expect(onGenerateDescription).toHaveBeenCalledWith(
+        { name: 'My toolset', topics: [] },
         expect.any(AbortSignal),
       );
+      expect(onRefineDescription).not.toHaveBeenCalled();
       await waitFor(() => expect(descriptionBox().value).toBe('Generated'));
       expect(
         screen.getByRole('button', { name: 'Restore original' }),
@@ -1350,7 +1359,7 @@ describe('ToolsetEditor — public class names', () => {
       renderEditor({
         initialForm: emptyForm,
         onRefineDescription: vi.fn(),
-        canGenerateDescription: true,
+        onGenerateDescription: vi.fn(),
         labels: { refinement: { generateWithAiLabel: 'Draft with AI' } },
       });
 
@@ -1379,7 +1388,7 @@ describe('ToolsetEditor — public class names', () => {
       renderEditor({
         initialForm: emptyForm,
         onRefineDescription: vi.fn(),
-        canGenerateDescription: true,
+        onGenerateDescription: vi.fn(),
       });
 
       await user.click(screen.getByRole('button', { name: 'clear-name' }));
@@ -1405,7 +1414,7 @@ describe('ToolsetEditor — public class names', () => {
           endpoint: 'https://example.com/mcp',
         }),
         onRefineDescription: vi.fn(),
-        canGenerateDescription: true,
+        onGenerateDescription: vi.fn(),
       });
 
       await user.click(screen.getByRole('button', { name: 'clear-name' }));
@@ -1417,62 +1426,43 @@ describe('ToolsetEditor — public class names', () => {
       ).toBe(false);
     });
 
-    it('has no effect without a host callback', () => {
-      renderEditor({ initialForm: emptyForm, canGenerateDescription: true });
+    it('offers Generate with AI with a generation callback alone', () => {
+      renderEditor({ initialForm: emptyForm, onGenerateDescription: vi.fn() });
 
       expect(
-        screen.queryByRole('button', { name: 'Generate with AI' }),
-      ).toBeNull();
+        screen.getByRole('button', { name: 'Generate with AI' }),
+      ).toBeTruthy();
     });
   });
 
-  describe('avatar action and metadata access', () => {
+  describe('avatar generation', () => {
     const user = userEvent.setup({ delay: null });
 
-    it('forwards the avatar action to the metadata form', async () => {
-      const onClick = vi.fn();
-      renderEditor({ avatarAction: { label: 'Generate icon', onClick } });
-
-      await user.click(screen.getByRole('button', { name: 'Generate icon' }));
-
-      expect(onClick).toHaveBeenCalledOnce();
-    });
-
-    it('renders no avatar action when none is passed', () => {
-      renderEditor();
-
-      expect(
-        screen.queryByRole('button', { name: 'Generate icon' }),
-      ).toBeNull();
-    });
-
-    it('reports the current metadata values to the host after every change', async () => {
-      const onMetadataChange = vi.fn();
-      renderEditor({ onMetadataChange });
-      expect(onMetadataChange).toHaveBeenLastCalledWith(
-        expect.objectContaining({ name: 'My toolset' }),
-      );
-
-      await user.click(screen.getByRole('button', { name: 'rename' }));
-
-      expect(onMetadataChange).toHaveBeenLastCalledWith(
-        expect.objectContaining({ name: 'Renamed' }),
-      );
-    });
-
-    it('lets the host set the icon like a picked file, which makes the form changed', async () => {
+    it('forwards the generation wiring to the metadata form, which applies the icon like a picked file', async () => {
       const onDirtyChange = vi.fn();
-      const ref = createRef<ToolsetEditorMetadataApi>();
-      renderEditor({ metadataApiRef: ref, onDirtyChange });
+      const onGenerate = vi.fn(async () => 'files/b/generated/icon.svg');
+      renderEditor({ avatarGeneration: { onGenerate }, onDirtyChange });
       onDirtyChange.mockClear();
 
-      act(() => ref.current?.setIconUrl('files/b/generated/icon.svg'));
+      await user.click(screen.getByRole('button', { name: 'generate-icon' }));
 
+      expect(onGenerate).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'My toolset' }),
+        expect.any(AbortSignal),
+      );
       expect(
-        screen.getByText('metadata-icon-files/b/generated/icon.svg'),
+        await screen.findByText('metadata-icon-files/b/generated/icon.svg'),
       ).toBeTruthy();
       expect(onDirtyChange).toHaveBeenLastCalledWith(true);
       expect(onPersist).not.toHaveBeenCalled();
+    });
+
+    it('renders no generation action when none is passed', () => {
+      renderEditor();
+
+      expect(
+        screen.queryByRole('button', { name: 'generate-icon' }),
+      ).toBeNull();
     });
   });
 });

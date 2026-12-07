@@ -1,5 +1,6 @@
 import type { AttachResult } from '@epam/ai-dial-chat-shared';
 import type { ComponentType, ReactNode } from 'react';
+import type { MetadataFormAvatarGeneration } from './avatar-generation';
 import type {
   AvatarPickerFileManagerModalProps,
   AvatarPickerModalLabels,
@@ -39,28 +40,6 @@ export interface MetadataFormAvatarPicker {
   maxFileSizeBytes: number;
 }
 
-/**
- * One extra host-owned action beside the Avatar control, such as "Generate
- * icon". The library calls `onClick` only; the host owns the request, applies
- * the resulting icon through `onChange`, and supplies every label.
- */
-export interface MetadataFormAvatarAction {
-  /** Visible text of the action button. */
-  label: string;
-  /** Called when the action is activated. */
-  onClick: () => void;
-  /** Shows a spinner and `pendingLabel`, disables the action and marks the avatar preview busy. Defaults to `false`. */
-  isPending?: boolean;
-  /** Button text while `isPending`. Defaults to `label`. */
-  pendingLabel?: string;
-  /** Disables the action. Defaults to `false`. */
-  isDisabled?: boolean;
-  /** Error text rendered beside the field and referenced by the action's `aria-describedby`. */
-  errorMessage?: string;
-  /** Text announced through a live region that is mounted before it changes, such as a success message. */
-  statusAnnouncement?: string;
-}
-
 /** Props of `MetadataForm`. */
 export interface MetadataFormProps {
   /** Current metadata values. The component holds no field state of its own. */
@@ -75,8 +54,8 @@ export interface MetadataFormProps {
   onVersionBlur?: () => void;
   /** Avatar picker wiring. The Avatar field renders only when this is set and `fields` includes `Avatar`. */
   avatarPicker?: MetadataFormAvatarPicker;
-  /** Extra action beside the Avatar control. Renders only when the Avatar field renders; see `MetadataFormAvatarAction`. */
-  avatarAction?: MetadataFormAvatarAction;
+  /** "Generate icon" beside the Avatar control. Renders only when the Avatar field renders; see `MetadataFormAvatarGeneration`. */
+  avatarGeneration?: MetadataFormAvatarGeneration;
   /** Locale options offered by the "Add locale" popup. Defaults to an empty list. */
   availableLocaleOptions?: DeploymentCreationFormLocaleOption[];
   /** Labels a stored locale code that is not in `availableLocaleOptions`. Defaults to `code.toUpperCase()`. */

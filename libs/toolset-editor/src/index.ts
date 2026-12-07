@@ -3,7 +3,6 @@ export type {
   ToolsetEditorColors,
   ToolsetEditorLabels,
   ToolsetEditorLayoutLabels,
-  ToolsetEditorMetadataApi,
   ToolsetEditorProps,
   ToolsetEditorTypography,
   ToolsetEditorValidationLabels,

@@ -298,20 +298,25 @@ describe('description generation', () => {
       name: 'Generate with AI',
     });
 
-  it('offers Generate with AI on an empty Description and calls the host with the empty value', async () => {
-    const refine = vi.fn().mockResolvedValue('Generated');
+  it('offers Generate with AI on an empty Description and calls the host with the current Name', async () => {
+    const refine = vi.fn();
+    const generateDescription = vi.fn().mockResolvedValue('Generated');
     render(
       <Harness
         initialValues={emptyValues}
         onRefineDescription={refine}
-        canGenerateDescription
+        onGenerateDescription={generateDescription}
       />,
     );
     await screen.findByRole('textbox', { name: 'Instructions' });
 
     await userEvent.click(generate());
 
-    expect(refine).toHaveBeenCalledWith('', expect.any(AbortSignal));
+    expect(generateDescription).toHaveBeenCalledWith(
+      { name: initialValues.name, topics: [] },
+      expect.any(AbortSignal),
+    );
+    expect(refine).not.toHaveBeenCalled();
     await waitFor(() => expect(field().value).toBe('Generated'));
     expect(restore().disabled).toBe(false);
   });
@@ -333,7 +338,7 @@ describe('description generation', () => {
       <Harness
         initialValues={emptyValues}
         onRefineDescription={vi.fn()}
-        canGenerateDescription
+        onGenerateDescription={vi.fn()}
       />,
     );
     await screen.findByRole('textbox', { name: 'Instructions' });
@@ -349,7 +354,9 @@ describe('description generation', () => {
   });
 
   it('keeps Refine with AI enabled for a filled Description with a blank Name', async () => {
-    render(<Harness onRefineDescription={vi.fn()} canGenerateDescription />);
+    render(
+      <Harness onRefineDescription={vi.fn()} onGenerateDescription={vi.fn()} />,
+    );
     await screen.findByRole('textbox', { name: 'Instructions' });
 
     fireEvent.change(
@@ -366,7 +373,7 @@ describe('description generation', () => {
       <Harness
         onRefineDescription={vi.fn()}
         onRefineInstructions={refineInstructions}
-        canGenerateDescription
+        onGenerateDescription={vi.fn()}
       />,
     );
     await screen.findByRole('textbox', { name: 'Instructions' });

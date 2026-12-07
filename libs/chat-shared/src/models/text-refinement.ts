@@ -29,3 +29,17 @@ export interface TextRefinementLabels {
   /** Announcement after a generation succeeds. Defaults to 'Text generated'. */
   generateSuccessAriaLabel?: string;
 }
+
+/** The editor's current, possibly unsaved, metadata a Description is generated from. */
+export interface DescriptionGenerationInputs {
+  /** Name as typed in the editor. */
+  name: string;
+  /** Tags as typed in the editor; empty for entities without tags. */
+  topics: string[];
+}
+
+/** Host callback that writes a Description for an empty field from the editor's current metadata. */
+export type DescriptionGenerationCallback = (
+  inputs: DescriptionGenerationInputs,
+  signal: AbortSignal,
+) => Promise<string>;

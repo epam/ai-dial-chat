@@ -1,10 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { MetadataFormAvatarAction } from '../../../models/metadata-form-props';
+import type { AddAvatarAction } from '../../../models/avatar-generation';
 import { AddAvatar } from '../AddAvatar';
 
-const renderAvatar = (action?: MetadataFormAvatarAction, avatarUrl?: string) =>
+const renderAvatar = (action?: AddAvatarAction, avatarUrl?: string) =>
   render(
     <AddAvatar
       label="Avatar"

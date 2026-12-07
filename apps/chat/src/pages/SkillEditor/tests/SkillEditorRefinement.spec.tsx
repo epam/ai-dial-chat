@@ -36,7 +36,10 @@ vi.mock('../../../hooks/unsaved-changes/useBuilderLeaveGuard', () => ({
   useBuilderLeaveGuard: () => ({ allowNextNavigation: vi.fn() }),
 }));
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key }),
+  useTranslation: () => ({
+    t: (key: string) => key,
+    i18n: { language: 'en' },
+  }),
 }));
 vi.mock('../../../context/AppConfigContext', async () => {
   const { useCatalogCreationState } =
@@ -152,7 +155,7 @@ describe('skill refinement host integration', () => {
       async (edit) => {
         await loadForm(edit);
 
-        expect(form.canGenerateDescription).toBe(true);
+        expect(form.onGenerateDescription).toBeTypeOf('function');
         expect(form.labels?.generateWithAiLabel).toBe(
           'textRefinement.generateAction',
         );
@@ -171,35 +174,27 @@ describe('skill refinement host integration', () => {
       },
     );
 
-    it('generates from the Name the editor last reported, with no tags, for an empty value', async () => {
+    it('generates from the Name the form passes, with no tags, in the UI language', async () => {
       await loadForm();
-      act(() =>
-        form.onValuesChange?.({
-          name: 'Typed skill',
-          description: '',
-          instructions: '',
-        }),
-      );
       const abort = signal();
 
       await act(async () => {
-        await expect(form.onRefineDescription?.('', abort)).resolves.toBe(
-          'Generated',
-        );
+        await expect(
+          form.onGenerateDescription?.(
+            { name: 'Typed skill', topics: [] },
+            abort,
+          ),
+        ).resolves.toBe('Generated');
       });
 
-      expect(generate).toHaveBeenCalledWith('skill', 'Typed skill', [], abort);
+      expect(generate).toHaveBeenCalledWith(
+        'skill',
+        'Typed skill',
+        [],
+        'en',
+        abort,
+      );
       expect(refine).not.toHaveBeenCalled();
-    });
-
-    it('starts from the stored Name on the edit form', async () => {
-      await loadForm(true);
-
-      await act(async () => {
-        await form.onRefineDescription?.('', signal());
-      });
-
-      expect(generate.mock.calls[0][1]).toBe('skill');
     });
 
     it('refines text with the existing skill-description purpose', async () => {
@@ -237,7 +232,7 @@ describe('skill refinement host integration', () => {
       available = false;
       await loadForm();
 
-      expect(form.canGenerateDescription).toBeFalsy();
+      expect(form.onGenerateDescription).toBeUndefined();
       expect(form.onRefineDescription).toBeUndefined();
     });
 
@@ -245,10 +240,13 @@ describe('skill refinement host integration', () => {
       await loadForm();
 
       await act(async () => {
-        await form.onRefineDescription?.('', signal());
+        await form.onGenerateDescription?.(
+          { name: 'skill', topics: [] },
+          signal(),
+        );
       });
 
-      expect('avatarAction' in form).toBe(false);
+      expect('avatarGeneration' in form).toBe(false);
       expect(createSkillMock).not.toHaveBeenCalled();
       expect(updateSkillMock).not.toHaveBeenCalled();
     });
@@ -257,16 +255,12 @@ describe('skill refinement host integration', () => {
       document.documentElement.dir = 'rtl';
       try {
         await loadForm();
-        act(() =>
-          form.onValuesChange?.({
-            name: 'مهارة',
-            description: '',
-            instructions: '',
-          }),
-        );
 
         await act(async () => {
-          await form.onRefineDescription?.('', signal());
+          await form.onGenerateDescription?.(
+            { name: 'مهارة', topics: [] },
+            signal(),
+          );
         });
 
         expect(generate.mock.calls[0][1]).toBe('مهارة');

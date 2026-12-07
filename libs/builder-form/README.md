@@ -201,18 +201,18 @@ import { AddAvatar } from '@epam/ai-dial-builder-form';
 
 **Props**
 
-| Prop               | Type                       | Required | Default                        | Description                                                                                                                                     |
-| ------------------ | -------------------------- | -------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `label`            | `string`                   | ✓        | —                              | Field label rendered above the preview box and button.                                                                                          |
-| `avatarUrl`        | `string`                   |          | —                              | URL of the currently selected avatar image. When set, it fills the 64x64 preview box instead of the placeholder icon.                           |
-| `avatarAlt`        | `string`                   |          | `''`                           | Alt text for the avatar image.                                                                                                                  |
-| `addAvatarLabel`   | `string`                   |          | `'Add avatar'`                 | Label for the "Add avatar" button.                                                                                                              |
-| `captionText`      | `string`                   |          | `'PNG, JPG or SVG (max 1 MB)'` | Caption describing the accepted formats and max size.                                                                                           |
-| `onAddAvatarClick` | `() => void`               | ✓        | —                              | Called when the "Add avatar" button is clicked. The host opens its own file picker/manager and passes the resulting URL back in as `avatarUrl`. |
-| `action`           | `MetadataFormAvatarAction` |          | —                              | Extra host-owned action beside the "Add avatar" button, such as "Generate icon"; see [`MetadataForm`](#metadataform).                           |
-| `captionClassName` | `string`                   |          | `'dial-tiny-text'`             | Typography class of the format/size caption.                                                                                                    |
-| `styles`           | `AddAvatarStyles`          |          | —                              | CSS custom property overrides.                                                                                                                  |
-| `className`        | `string`                   |          | —                              | Additional CSS class applied to the root element.                                                                                               |
+| Prop               | Type              | Required | Default                        | Description                                                                                                                                     |
+| ------------------ | ----------------- | -------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`            | `string`          | ✓        | —                              | Field label rendered above the preview box and button.                                                                                          |
+| `avatarUrl`        | `string`          |          | —                              | URL of the currently selected avatar image. When set, it fills the 64x64 preview box instead of the placeholder icon.                           |
+| `avatarAlt`        | `string`          |          | `''`                           | Alt text for the avatar image.                                                                                                                  |
+| `addAvatarLabel`   | `string`          |          | `'Add avatar'`                 | Label for the "Add avatar" button.                                                                                                              |
+| `captionText`      | `string`          |          | `'PNG, JPG or SVG (max 1 MB)'` | Caption describing the accepted formats and max size.                                                                                           |
+| `onAddAvatarClick` | `() => void`      | ✓        | —                              | Called when the "Add avatar" button is clicked. The host opens its own file picker/manager and passes the resulting URL back in as `avatarUrl`. |
+| `action`           | `AddAvatarAction` |          | —                              | Extra action beside the "Add avatar" button, such as "Generate icon"; `MetadataForm` builds it from `avatarGeneration`.                         |
+| `captionClassName` | `string`          |          | `'dial-tiny-text'`             | Typography class of the format/size caption.                                                                                                    |
+| `styles`           | `AddAvatarStyles` |          | —                              | CSS custom property overrides.                                                                                                                  |
+| `className`        | `string`          |          | —                              | Additional CSS class applied to the root element.                                                                                               |
 
 ### AvatarPickerModal
 
@@ -313,17 +313,20 @@ import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
 
 `fields` (a list of `MetadataField`) narrows the rendered fields; the order never changes. The Avatar field renders only when `avatarPicker` is supplied. Every value in it is host-resolved: the storage `bucket`, the host's `FileManagerModal`, `resolveIconUrl` for the preview, and `resolveAttachedIconUrl`, which turns the picked file into the icon value to store (return `undefined` to leave the icon unchanged). The lib never builds storage paths itself.
 
-`avatarAction` (type `MetadataFormAvatarAction`) adds one host-owned action beside "Add avatar", for example "Generate icon". It renders only when the Avatar field renders, and the lib only calls `onClick`: the host owns the request, applies the resulting icon through `onChange({ iconUrl })` exactly as a picked file would be, decides when the action is available, and supplies every label. Omit it and the Avatar field renders as before.
+`avatarGeneration` (type `MetadataFormAvatarGeneration`) adds a "Generate icon" action beside "Add avatar". It renders only when the Avatar field renders. On click the form calls the host's `onGenerate(values, signal)` (an `IconGenerationCallback`) with its current values and applies the returned icon reference through `onChange({ iconUrl })`, exactly as a picked file would be. The form owns the request state: a spinner and `aria-busy` preview while pending, an error linked to the button by `aria-describedby` after a failure (the icon is left unchanged), a success announcement in an always-mounted live region, cancellation on unmount or when `avatarGeneration` is removed, and a disabled button while the Name is blank or `isDisabled` is set. The host owns the transport and availability. Omit it and the Avatar field renders as before.
 
-| `MetadataFormAvatarAction` field | Type         | Description                                                                                                        |
-| -------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `label`                          | `string`     | Visible button text.                                                                                               |
-| `onClick`                        | `() => void` | Called when the action is activated.                                                                               |
-| `isPending`                      | `boolean`    | Shows a spinner and `pendingLabel`, disables the action and marks the avatar preview `aria-busy`. Default `false`. |
-| `pendingLabel`                   | `string`     | Button text while pending. Defaults to `label`.                                                                    |
-| `isDisabled`                     | `boolean`    | Disables the action. Default `false`.                                                                              |
-| `errorMessage`                   | `string`     | Error text beside the field, referenced by the action's `aria-describedby`.                                        |
-| `statusAnnouncement`             | `string`     | Text announced through a live region that is mounted before it changes.                                            |
+| `MetadataFormAvatarGeneration` field | Type                                 | Description                                                                |
+| ------------------------------------ | ------------------------------------ | -------------------------------------------------------------------------- |
+| `onGenerate`                         | `IconGenerationCallback`             | Resolves with the icon reference to store in `iconUrl`; reject on failure. |
+| `isDisabled`                         | `boolean`                            | Disables the action, for example while saving. Default `false`.            |
+| `labels`                             | `MetadataFormAvatarGenerationLabels` | Copy overrides, each with an English default (see below).                  |
+
+| `MetadataFormAvatarGenerationLabels` field | Default                                            |
+| ------------------------------------------ | -------------------------------------------------- |
+| `generateLabel`                            | `'Generate icon'`                                  |
+| `generatingLabel`                          | `'Generating icon'`                                |
+| `errorLabel`                               | `'Could not generate the icon. Please try again.'` |
+| `successAriaLabel`                         | `'Icon generated'`                                 |
 
 ```tsx
 import { MetadataForm } from '@epam/ai-dial-builder-form';
@@ -333,17 +336,14 @@ import { MetadataForm } from '@epam/ai-dial-builder-form';
   errors={errors}
   onChange={handleChange}
   avatarPicker={avatarPicker}
-  avatarAction={{
-    label: 'Generate icon',
-    pendingLabel: 'Generating icon',
-    onClick: handleGenerateIcon,
-    isPending,
-    isDisabled: !values.name.trim(),
-    errorMessage: error,
-    statusAnnouncement: announcement,
+  avatarGeneration={{
+    onGenerate: (current, signal) => generateIcon(current, signal),
+    isDisabled: isSaving,
   }}
 />;
 ```
+
+`AddAvatar` and `DeploymentCreationForm` stay presentational: they take the resulting `AddAvatarAction` (`label`, `onClick`, `isPending`, `pendingLabel`, `isDisabled`, `errorMessage`, `statusAnnouncement`) through `action` / `avatarAction`.
 
 ```tsx
 import { MetadataField, MetadataForm } from '@epam/ai-dial-builder-form';

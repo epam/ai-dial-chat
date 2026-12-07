@@ -3,10 +3,14 @@ import { act, render, renderHook, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextRefinementI18nKeys } from '../../../constants/translation-keys';
 import { generateDescription } from '../../../server-api/metadata-generation.api';
-import { useTextRefinementCallback } from '../../useTextRefinementCallback';
+import {
+  useIsTextRefinementAvailable,
+  useTextRefinementCallback,
+} from '../../useTextRefinementCallback';
 import { useApplicationDescriptionRefinement } from '../useApplicationDescriptionRefinement';
 
 vi.mock('../../useTextRefinementCallback', () => ({
+  useIsTextRefinementAvailable: vi.fn(),
   useTextRefinementCallback: vi.fn(),
 }));
 vi.mock('../../../server-api/metadata-generation.api', () => ({
@@ -56,11 +60,13 @@ describe('useApplicationDescriptionRefinement', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useTextRefinementCallback).mockReturnValue(mockRefine);
+    vi.mocked(useIsTextRefinementAvailable).mockReturnValue(true);
     mockRefine.mockResolvedValue('Refined');
   });
 
   it('gives no render function while refinement is unavailable', () => {
     vi.mocked(useTextRefinementCallback).mockReturnValue(undefined);
+    vi.mocked(useIsTextRefinementAvailable).mockReturnValue(false);
 
     const { result } = renderRefinement();
 
@@ -122,6 +128,7 @@ describe('useApplicationDescriptionRefinement', () => {
         'application',
         'Travel Helper',
         ['travel'],
+        'en',
         expect.any(AbortSignal),
       );
       expect(mockRefine).not.toHaveBeenCalled();
@@ -140,7 +147,7 @@ describe('useApplicationDescriptionRefinement', () => {
       ]);
     });
 
-    it('reads the name typed after the last render without renewing the callback', async () => {
+    it('generates from the name of the latest render without renewing the action', async () => {
       const { result, rerender } = renderRefinement();
       rerender({ description: '', name: 'First' });
       const before = result.current.descriptionRefinement.refine;
@@ -153,14 +160,15 @@ describe('useApplicationDescriptionRefinement', () => {
         'application',
         'Second',
         [],
+        'en',
         expect.any(AbortSignal),
       );
     });
 
-    it('can act on an empty Description, and a blank Name leaves only Generate disabled', () => {
+    it('is in generate mode on an empty Description, and a blank Name disables Generate', () => {
       const { result, rerender } = renderRefinement();
       rerender({ description: '', name: '' });
-      expect(result.current.descriptionRefinement.canRefine).toBe(true);
+      expect(result.current.descriptionRefinement.canRefine).toBe(false);
       expect(result.current.descriptionRefinement.isGenerateMode).toBe(true);
 
       render(
@@ -201,6 +209,7 @@ describe('useApplicationDescriptionRefinement', () => {
 
     it('does not generate while refinement is unavailable', async () => {
       vi.mocked(useTextRefinementCallback).mockReturnValue(undefined);
+      vi.mocked(useIsTextRefinementAvailable).mockReturnValue(false);
       const { result, rerender } = renderRefinement();
       rerender({ description: '' });
 

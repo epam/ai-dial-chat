@@ -230,6 +230,7 @@ describe('ApplicationEditorPage — custom app', () => {
       'application',
       'My app',
       [],
+      'en',
       expect.any(AbortSignal),
     );
     await waitFor(() =>

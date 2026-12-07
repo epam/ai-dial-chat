@@ -6,6 +6,9 @@ export type TextRefinementCallback = (
   signal: AbortSignal,
 ) => Promise<string>;
 
+/** Asynchronous callback that writes text for an empty field, supplied by the consuming host. */
+export type TextGenerationCallback = (signal: AbortSignal) => Promise<string>;
+
 /** Field-local refinement feedback state. */
 export enum TextRefinementState {
   Idle = 'idle',
@@ -29,10 +32,16 @@ export interface UseTextRefinementOptions {
   /** Draft identity; changing it resets state even when text is equal. */
   resetKey?: unknown;
   /**
-   * Lets an empty or whitespace-only value be sent to `onRefine`, which may
-   * ignore it, so a host can generate text for an empty field. Defaults to false.
+   * Host callback that writes text for an empty field. When set, an empty or
+   * whitespace-only field is in generate mode and its action calls this
+   * instead of `onRefine`. Omission keeps the field refine-only.
    */
-  allowEmptyValue?: boolean;
+  onGenerate?: TextGenerationCallback;
+  /**
+   * Whether generating is possible right now, for example `false` while the
+   * Name it is generated from is blank. Affects generate mode only. Defaults to true.
+   */
+  canGenerate?: boolean;
 }
 
 /** Controls and feedback for a single field. */
@@ -41,12 +50,12 @@ export interface TextRefinementResult {
   state: TextRefinementState;
   /** Whether this field has a request in progress. */
   isPending: boolean;
-  /** Whether the current value can be refined, or generated when `allowEmptyValue` is on. */
+  /** Whether the action can run: refining a nonblank value, or generating in generate mode while `canGenerate` holds. */
   canRefine: boolean;
   /**
-   * Whether the field is in generate mode: `allowEmptyValue` is on and the
-   * Undo baseline, or the value when there is none, is empty. Absent means
-   * false (refine mode).
+   * Whether the field is in generate mode: `onGenerate` is set and the Undo
+   * baseline, or the value when there is none, is empty. Absent means false
+   * (refine mode).
    */
   isGenerateMode?: boolean;
   /** Whether the latest request started in generate mode; selects the generate or refine copy for its feedback. Absent means false (refine mode). */
@@ -116,6 +125,7 @@ export const useTextRefinement = (
     if (
       current.resetKey !== options.resetKey ||
       (previous.onRefine && !options.onRefine) ||
+      (previous.onGenerate && !options.onGenerate) ||
       (!previous.disabled && options.disabled) ||
       (changed && !acknowledged)
     ) {
@@ -130,35 +140,34 @@ export const useTextRefinement = (
   const refine = useCallback(async () => {
     const input = latest.current;
     const current = lifecycle.current;
+    const original = input.value;
+    // After a result, regenerating rewrites the author's draft, not the previous result.
+    const source = current.baseline ?? original;
+    const { onGenerate, onRefine } = input;
+    const isGenerate = Boolean(onGenerate) && !source.trim();
     if (
       !mounted.current ||
-      !input.onRefine ||
       input.disabled ||
-      (!input.value.trim() && !input.allowEmptyValue) ||
       current.controller ||
       current.expected !== undefined
     )
       return;
+    if (isGenerate ? input.canGenerate === false : !onRefine || !source.trim())
+      return;
     const controller = new AbortController();
     current.controller = controller;
     const generation = ++current.generation;
-    const original = input.value;
-    // After a result, regenerating rewrites the author's draft, not the previous result.
-    const source = current.baseline ?? original;
     const isCurrent = () =>
       mounted.current &&
       generation === current.generation &&
       !controller.signal.aborted &&
       latest.current.value === original;
-    setIsGenerateRequest(
-      Boolean(
-        input.allowEmptyValue &&
-        !(current.baseline === undefined ? original : current.baseline).trim(),
-      ),
-    );
+    setIsGenerateRequest(isGenerate);
     setState(TextRefinementState.Pending);
     try {
-      const text = await input.onRefine(source, controller.signal);
+      const text = isGenerate
+        ? await onGenerate?.(controller.signal)
+        : await onRefine?.(source, controller.signal);
       if (!isCurrent()) return;
       if (typeof text !== 'string' || !text.trim())
         throw new Error('Empty refinement');
@@ -207,19 +216,20 @@ export const useTextRefinement = (
     latest.current.onChange(original);
   }, []);
 
+  const isGenerateMode = Boolean(
+    options.onGenerate && (canUndo ? baselineBlank : !options.value.trim()),
+  );
+  const canRunAction = isGenerateMode
+    ? options.canGenerate !== false
+    : Boolean(options.onRefine && options.value.trim());
   return {
     state,
     isPending: state === TextRefinementState.Pending,
-    canRefine: Boolean(
-      options.onRefine &&
+    canRefine:
+      canRunAction &&
       !options.disabled &&
-      (options.value.trim() || options.allowEmptyValue) &&
       state !== TextRefinementState.Pending,
-    ),
-    isGenerateMode: Boolean(
-      options.allowEmptyValue &&
-      (canUndo ? baselineBlank : !options.value.trim()),
-    ),
+    isGenerateMode,
     isGenerateRequest,
     canUndo,
     refine,

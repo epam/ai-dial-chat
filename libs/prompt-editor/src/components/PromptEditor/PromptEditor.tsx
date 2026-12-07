@@ -116,7 +116,7 @@ export const PromptEditor: FC<PromptEditorProps> = ({
   onDirtyChange,
   onRetry,
   onRefineDescription,
-  canGenerateDescription = false,
+  onGenerateDescription,
   onRefineInstructions,
   labels,
   markdownEditorTheme,
@@ -227,7 +227,11 @@ export const PromptEditor: FC<PromptEditorProps> = ({
     value: values.description,
     onChange: (description) => setField('description', description),
     onRefine: onRefineDescription,
-    allowEmptyValue: canGenerateDescription,
+    onGenerate: onGenerateDescription
+      ? (signal) =>
+          onGenerateDescription({ name: values.name, topics: [] }, signal)
+      : undefined,
+    canGenerate: Boolean(values.name.trim()),
     disabled: isSaving,
     resetKey: initialValues,
   });
@@ -241,24 +245,21 @@ export const PromptEditor: FC<PromptEditorProps> = ({
   /* One refinement per form: while either field refines, both actions and Save are disabled. */
   const isRefining =
     descriptionRefinement.isPending || contentRefinement.isPending;
-  const fieldDescriptionRefinement =
-    descriptionRefinement.isGenerateMode === true && !values.name.trim()
-      ? { ...descriptionRefinement, canRefine: false }
-      : descriptionRefinement;
-  const renderRefinableDescription = onRefineDescription
-    ? (textarea: ReactNode, fieldId: string) => (
-        <TextRefinementField
-          isEnabled
-          fieldId={fieldId}
-          label={labels?.descriptionLabel ?? 'Description'}
-          labels={labels}
-          refinement={fieldDescriptionRefinement}
-          disabled={isRefining || isSaving}
-        >
-          {textarea}
-        </TextRefinementField>
-      )
-    : undefined;
+  const renderRefinableDescription =
+    onRefineDescription || onGenerateDescription
+      ? (textarea: ReactNode, fieldId: string) => (
+          <TextRefinementField
+            isEnabled
+            fieldId={fieldId}
+            label={labels?.descriptionLabel ?? 'Description'}
+            labels={labels}
+            refinement={descriptionRefinement}
+            disabled={isRefining || isSaving}
+          >
+            {textarea}
+          </TextRefinementField>
+        )
+      : undefined;
 
   const isDirty =
     values.name !== seededValues.name ||

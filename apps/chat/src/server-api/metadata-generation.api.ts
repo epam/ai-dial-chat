@@ -6,7 +6,7 @@ import { metadataGenerationApi } from './api-client';
 
 const MAX_TOPICS = 20;
 const MAX_TOPIC_CODE_POINTS = 64;
-const MAX_ICON_DESCRIPTION_CODE_POINTS = 2000;
+const MAX_ICON_PROMPT_DESCRIPTION_CODE_POINTS = 500;
 
 const shapeTopics = (topics: readonly string[]): string[] =>
   topics
@@ -19,12 +19,14 @@ const shapeTopics = (topics: readonly string[]): string[] =>
  * @param entityType - kind of entity being described
  * @param name - entity name as typed in the editor
  * @param topics - tags as typed in the editor
+ * @param language - BCP 47 tag of the UI language to write in
  * @param signal - cancels the request
  */
 export const generateDescription = async (
   entityType: MetadataGenerationEntityType,
   name: string,
   topics: readonly string[],
+  language: string | undefined,
   signal: AbortSignal,
 ): Promise<string> => {
   const response = await metadataGenerationApi.generateDescription(
@@ -33,6 +35,7 @@ export const generateDescription = async (
         entityType,
         name,
         topics: shapeTopics(topics),
+        ...(language ? { language } : {}),
       },
     },
     { signal },
@@ -43,8 +46,8 @@ export const generateDescription = async (
 /**
  * Generates an icon from unsaved editor metadata. The server writes the file
  * and returns its reference; the caller applies it to the form. The
- * description is sent only when present, cut to the 2000 code points the
- * backend accepts, and tags are shaped as for the Description.
+ * description is sent only when present, cut to the 500 code points the
+ * prompt quotes, and tags are shaped as for the Description.
  * @param entityType - kind of entity the icon is for
  * @param name - entity name as typed in the editor
  * @param description - description as typed in the editor, if any
@@ -66,7 +69,7 @@ export const generateIcon = async (
         ...(description?.trim()
           ? {
               description: [...description]
-                .slice(0, MAX_ICON_DESCRIPTION_CODE_POINTS)
+                .slice(0, MAX_ICON_PROMPT_DESCRIPTION_CODE_POINTS)
                 .join(''),
             }
           : {}),

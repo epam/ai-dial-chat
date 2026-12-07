@@ -544,22 +544,24 @@ describe('PromptEditor', () => {
     const nameInput = () =>
       screen.getByRole<HTMLInputElement>('textbox', { name: /Name/ });
 
-    it('offers Generate with AI on an empty Description and calls the host with the empty value', async () => {
-      const onRefineDescription = vi.fn().mockResolvedValue('Generated');
+    it('offers Generate with AI on an empty Description and calls the host with the current Name', async () => {
+      const onRefineDescription = vi.fn();
+      const onGenerateDescription = vi.fn().mockResolvedValue('Generated');
       renderEditor({
         initialValues: emptyDescription,
         onRefineDescription,
-        canGenerateDescription: true,
+        onGenerateDescription,
       });
 
       await user.click(
         await screen.findByRole('button', { name: 'Generate with AI' }),
       );
 
-      expect(onRefineDescription).toHaveBeenCalledWith(
-        '',
+      expect(onGenerateDescription).toHaveBeenCalledWith(
+        { name: 'summarize', topics: [] },
         expect.any(AbortSignal),
       );
+      expect(onRefineDescription).not.toHaveBeenCalled();
       await waitFor(() => expect(description().value).toBe('Generated'));
       expect(
         screen.getByRole('button', { name: 'Restore original' }),
@@ -588,7 +590,7 @@ describe('PromptEditor', () => {
       renderEditor({
         initialValues: emptyDescription,
         onRefineDescription: vi.fn(),
-        canGenerateDescription: true,
+        onGenerateDescription: vi.fn(),
       });
       await screen.findByRole('button', { name: 'Generate with AI' });
 
@@ -611,7 +613,7 @@ describe('PromptEditor', () => {
       renderEditor({
         initialValues: filledValues,
         onRefineDescription: vi.fn(),
-        canGenerateDescription: true,
+        onGenerateDescription: vi.fn(),
       });
       await screen.findByRole('button', { name: 'Refine with AI' });
 
@@ -630,7 +632,7 @@ describe('PromptEditor', () => {
         initialValues: filledValues,
         onRefineInstructions,
         onRefineDescription: vi.fn(),
-        canGenerateDescription: true,
+        onGenerateDescription: vi.fn(),
       });
 
       const buttons = await screen.findAllByRole('button', {
@@ -644,16 +646,15 @@ describe('PromptEditor', () => {
       );
     });
 
-    it('has no effect without a host callback', async () => {
+    it('offers Generate with AI with a generation callback alone', async () => {
       renderEditor({
         initialValues: emptyDescription,
-        canGenerateDescription: true,
+        onGenerateDescription: vi.fn(),
       });
-      await screen.findByRole('textbox', { name: /Name/ });
 
       expect(
-        screen.queryByRole('button', { name: 'Generate with AI' }),
-      ).toBeNull();
+        await screen.findByRole('button', { name: 'Generate with AI' }),
+      ).toBeTruthy();
     });
   });
 

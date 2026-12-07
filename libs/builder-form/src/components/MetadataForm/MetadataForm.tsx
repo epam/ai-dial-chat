@@ -4,6 +4,7 @@ import {
   DEFAULT_AVATAR_PICKER_LABELS,
   DEFAULT_METADATA_FORM_LABELS,
 } from '../../constants/metadata-form';
+import { useAvatarGeneration } from '../../hooks/useAvatarGeneration';
 import {
   ALL_METADATA_FIELDS,
   MetadataField,
@@ -20,7 +21,7 @@ const MetadataFormComponent: FC<MetadataFormProps> = ({
   onNameBlur,
   onVersionBlur,
   avatarPicker,
-  avatarAction,
+  avatarGeneration,
   availableLocaleOptions,
   formatLocaleLabel,
   fields = ALL_METADATA_FIELDS,
@@ -36,6 +37,11 @@ const MetadataFormComponent: FC<MetadataFormProps> = ({
   labels,
 }) => {
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
+  const avatarAction = useAvatarGeneration({
+    generation: avatarGeneration,
+    values,
+    onChange,
+  });
 
   // Without host wiring the avatar button could not open anything, so drop the field.
   const renderedFields = useMemo(

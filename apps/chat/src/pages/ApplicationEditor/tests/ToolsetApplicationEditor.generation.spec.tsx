@@ -176,6 +176,7 @@ describe('ToolsetApplicationEditor generation', () => {
         'toolset',
         'GitHub Tools',
         [],
+        'en',
         expect.any(AbortSignal),
       );
       expect(mockRefineText).not.toHaveBeenCalled();

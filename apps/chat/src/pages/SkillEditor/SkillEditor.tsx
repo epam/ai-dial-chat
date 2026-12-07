@@ -55,7 +55,6 @@ import {
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -141,8 +140,11 @@ const SKILL_NOTIFICATIONS =
 
 const SkillEditorPage: FC = () => {
   const { t } = useTranslation();
-  const onRefine = useTextRefinementCallback(
+  const onRefineDescription = useTextRefinementCallback(
     TextRefinementPurpose.SkillDescription,
+  );
+  const onGenerateDescription = useDescriptionGeneration(
+    MetadataGenerationEntityType.Skill,
   );
   const onRefineInstructions = useTextRefinementCallback(
     TextRefinementPurpose.SkillInstructions,
@@ -428,26 +430,6 @@ const SkillEditorPage: FC = () => {
     onSaveRequest: isSavePanelFlow ? handleSaveRequest : undefined,
   });
 
-  /* The library owns the form, so the host follows the Name it reports through `onValuesChange`. */
-  const nameRef = useRef('');
-  const handleTrackedValuesChange = useCallback(
-    (values: Parameters<typeof handleValuesChange>[0]) => {
-      nameRef.current = values.name;
-      handleValuesChange(values);
-    },
-    [handleValuesChange],
-  );
-  const getInputs = useCallback(
-    () => ({ name: nameRef.current, topics: [] }),
-    [],
-  );
-  const { onRefineDescription, isGenerationAvailable } =
-    useDescriptionGeneration({
-      entityType: MetadataGenerationEntityType.Skill,
-      onRefine,
-      getInputs,
-    });
-
   /*
    * A skill stored with two frontmatter blocks (created before the editor
    * refused them) seeds an Instructions body that still opens with a fence.
@@ -457,12 +439,12 @@ const SkillEditorPage: FC = () => {
    */
   useEffect(() => {
     if (loadState !== SkillEditorLoadState.Loaded || !loadedValues) return;
-    handleTrackedValuesChange({
+    handleValuesChange({
       name: loadedValues.name ?? '',
       description: loadedValues.description ?? '',
       instructions: loadedValues.instructions ?? '',
     });
-  }, [loadState, loadedValues, handleTrackedValuesChange]);
+  }, [loadState, loadedValues, handleValuesChange]);
 
   // Reset selection and close any open preview when switching between
   // resources (create <-> edit, or editing a different skill).
@@ -673,7 +655,7 @@ const SkillEditorPage: FC = () => {
         <SkillEditorForm
           key={`${bucket}/${skillPath ?? NEW_SKILL_CANVAS_SCOPE}`}
           onRefineDescription={onRefineDescription}
-          canGenerateDescription={isGenerationAvailable}
+          onGenerateDescription={onGenerateDescription}
           onRefineInstructions={onRefineInstructions}
           initialValues={loadedValues}
           files={files}
@@ -693,7 +675,7 @@ const SkillEditorPage: FC = () => {
           onReloadLatest={handleReloadLatestClick}
           isNameReadOnly={isEditMode}
           onDirtyChange={setIsDirty}
-          onValuesChange={handleTrackedValuesChange}
+          onValuesChange={handleValuesChange}
           fileActions={fileActions}
           supportingFileContent={
             <SkillFilePreview state={previewState} onRetry={retryPreview} />

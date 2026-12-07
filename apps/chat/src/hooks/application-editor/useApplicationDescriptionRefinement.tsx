@@ -8,7 +8,7 @@ import {
   type TextRefinementResult,
   useTextRefinement,
 } from '@epam/ai-dial-chat-shared';
-import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useDescriptionGeneration } from '../metadata-generation/useDescriptionGeneration';
 import { useTextRefinementCallback } from '../useTextRefinementCallback';
 import { useTextRefinementLabels } from '../useTextRefinementLabels';
@@ -51,47 +51,34 @@ export const useApplicationDescriptionRefinement = ({
   const onRefine = useTextRefinementCallback(
     TextRefinementPurpose.ApplicationDescription,
   );
-  const valuesRef = useRef(metadata.values);
-  useLayoutEffect(() => {
-    valuesRef.current = metadata.values;
-  });
-  const getInputs = useCallback(
-    () => ({
-      name: valuesRef.current.name,
-      topics: valuesRef.current.topics,
-    }),
-    [],
+  const onGenerateDescription = useDescriptionGeneration(
+    MetadataGenerationEntityType.Application,
   );
-  const { onRefineDescription, isGenerationAvailable } =
-    useDescriptionGeneration({
-      entityType: MetadataGenerationEntityType.Application,
-      onRefine,
-      getInputs,
-    });
   const refinementLabels = useTextRefinementLabels();
   const { setValues: setMetadataValues } = metadata;
   const descriptionRefinement = useTextRefinement({
     value: metadata.values.description,
     onChange: (description) => setMetadataValues({ description }),
-    onRefine: onRefineDescription,
-    allowEmptyValue: isGenerationAvailable,
+    onRefine,
+    onGenerate: onGenerateDescription
+      ? (signal) =>
+          onGenerateDescription(
+            { name: metadata.values.name, topics: metadata.values.topics },
+            signal,
+          )
+      : undefined,
+    canGenerate: Boolean(metadata.values.name.trim()),
     disabled: isSaving,
     resetKey: appId,
   });
-  const isGenerateBlocked =
-    descriptionRefinement.isGenerateMode === true &&
-    !metadata.values.name.trim();
-  const fieldRefinement = isGenerateBlocked
-    ? { ...descriptionRefinement, canRefine: false }
-    : descriptionRefinement;
-  const renderRefinableDescription = onRefineDescription
+  const renderRefinableDescription = onRefine
     ? (textarea: ReactNode, fieldId: string) => (
         <TextRefinementField
           isEnabled
           fieldId={fieldId}
           label={descriptionLabel}
           labels={refinementLabels}
-          refinement={fieldRefinement}
+          refinement={descriptionRefinement}
           disabled={descriptionRefinement.isPending || isSaving}
         >
           {textarea}

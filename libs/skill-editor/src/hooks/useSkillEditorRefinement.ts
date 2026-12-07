@@ -1,5 +1,6 @@
 import {
   useTextRefinement,
+  type TextGenerationCallback,
   type TextRefinementCallback,
   type TextRefinementResult,
 } from '@epam/ai-dial-chat-shared';
@@ -19,8 +20,8 @@ export interface UseSkillEditorRefinementOptions {
   initialValues: SkillEditorProps['initialValues'];
   /** Host Description rewrite; omission disables its refinement. */
   onRefineDescription: SkillEditorProps['onRefineDescription'];
-  /** Lets the Description refinement run on an empty Description; see `SkillEditorProps.canGenerateDescription`. */
-  canGenerateDescription?: boolean;
+  /** Host Description generation for an empty Description; omission keeps the field refine-only. */
+  onGenerateDescription?: SkillEditorProps['onGenerateDescription'];
   /** Host Instructions rewrite; omission disables its refinement. */
   onRefineInstructions: SkillEditorProps['onRefineInstructions'];
   /** Whether the host is saving. */
@@ -59,7 +60,7 @@ export const useSkillEditorRefinement = ({
   updateValues,
   initialValues,
   onRefineDescription,
-  canGenerateDescription = false,
+  onGenerateDescription,
   onRefineInstructions,
   isSubmitting,
   isLoading,
@@ -69,27 +70,38 @@ export const useSkillEditorRefinement = ({
   onBack,
 }: UseSkillEditorRefinementOptions): UseSkillEditorRefinementResult => {
   const refinementLock = useRef<AbortSignal | undefined>(undefined);
+  const runGuarded = async (
+    signal: AbortSignal,
+    run: () => Promise<string>,
+  ): Promise<string> => {
+    if (refinementLock.current && !refinementLock.current.aborted)
+      throw new DOMException('Busy', 'AbortError');
+    refinementLock.current = signal;
+    try {
+      return await run();
+    } finally {
+      if (refinementLock.current === signal) refinementLock.current = undefined;
+    }
+  };
   const guardRefinement = (
     callback?: TextRefinementCallback,
   ): TextRefinementCallback | undefined =>
     callback
-      ? async (value, signal) => {
-          if (refinementLock.current && !refinementLock.current.aborted)
-            throw new DOMException('Busy', 'AbortError');
-          refinementLock.current = signal;
-          try {
-            return await callback(value, signal);
-          } finally {
-            if (refinementLock.current === signal)
-              refinementLock.current = undefined;
-          }
-        }
+      ? (value, signal) => runGuarded(signal, () => callback(value, signal))
+      : undefined;
+  const generateDescription: TextGenerationCallback | undefined =
+    onGenerateDescription
+      ? (signal) =>
+          runGuarded(signal, () =>
+            onGenerateDescription({ name: values.name, topics: [] }, signal),
+          )
       : undefined;
   const descriptionRefinement = useTextRefinement({
     value: values.description,
     onChange: (description) => updateValues({ description }),
     onRefine: guardRefinement(onRefineDescription),
-    allowEmptyValue: canGenerateDescription,
+    onGenerate: generateDescription,
+    canGenerate: Boolean(values.name.trim()),
     disabled: isSubmitting || isLoading || hasLoadError,
     resetKey: initialValues,
   });

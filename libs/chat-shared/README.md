@@ -76,11 +76,11 @@ for declaration checking as well as the file-manager entry.
 
 ## Text refinement lifecycle
 
-`useTextRefinement({ value, onChange, onRefine?, disabled?, resetKey?, allowEmptyValue? })` owns one field's request, feedback, and session-local Undo baseline. `onRefine` is a host-supplied `(value: string, signal: AbortSignal) => Promise<string>` callback; transport and purpose selection stay in the host. `disabled` defaults to false. Change `resetKey` on draft identity changes even if text is equal. `allowEmptyValue` (default false) opts in to generating text for an empty field: an empty or whitespace-only value no longer disables the action, `onRefine` is called with the current value (which the host may ignore), and a non-blank result replaces the empty field. With the default an empty field is never sent.
+`useTextRefinement({ value, onChange, onRefine?, disabled?, resetKey?, onGenerate?, canGenerate? })` owns one field's request, feedback, and session-local Undo baseline. `onRefine` is a host-supplied `(value: string, signal: AbortSignal) => Promise<string>` callback; transport and purpose selection stay in the host. `disabled` defaults to false. Change `resetKey` on draft identity changes even if text is equal. `onGenerate` is an optional `TextGenerationCallback` (`(signal: AbortSignal) => Promise<string>`) that writes text for an empty field: while it is set, an empty or whitespace-only field is in generate mode, the action calls `onGenerate` instead of `onRefine`, and a non-blank result replaces the empty field. `canGenerate` (default true) disables the action in generate mode only, for example while the Name the text is generated from is blank. Without `onGenerate` an empty field is never sent.
 
-The result exposes `state` (`TextRefinementState`), `isPending`, `canRefine`, `isGenerateMode`, `isGenerateRequest`, `canUndo`, `refine()`, `undo()`, and `reset()`. `isGenerateMode` and `isGenerateRequest` are optional on `TextRefinementResult` (the hook always returns them); an absent value means false, that is refine mode, so a host that builds its own result object keeps compiling and renders the refine copy. `isGenerateMode` is true when `allowEmptyValue` is on and the field, or the Undo baseline once a result exists, is empty; hosts use it for rules that apply to generating only. `isGenerateRequest` is true when the latest request started in generate mode and selects the generate copy for that request's feedback. Public types are `TextRefinementCallback`, `UseTextRefinementOptions`, and `TextRefinementResult`. The host must acknowledge changes through its controlled `value`, and coordinate multiple fields so only one request runs per form and submission is blocked while pending.
+The result exposes `state` (`TextRefinementState`), `isPending`, `canRefine`, `isGenerateMode`, `isGenerateRequest`, `canUndo`, `refine()`, `undo()`, and `reset()`. `isGenerateMode` and `isGenerateRequest` are optional on `TextRefinementResult` (the hook always returns them); an absent value means false, that is refine mode, so a host that builds its own result object keeps compiling and renders the refine copy. `isGenerateMode` is true when `onGenerate` is set and the field, or the Undo baseline once a result exists, is empty. `isGenerateRequest` is true when the latest request started in generate mode and selects the generate copy for that request's feedback. Public types are `TextRefinementCallback`, `TextGenerationCallback`, `UseTextRefinementOptions`, and `TextRefinementResult`. The host must acknowledge changes through its controlled `value`, and coordinate multiple fields so only one request runs per form and submission is blocked while pending.
 
-Successful changes retain the original baseline across repeated refinements, and `refine()` while a baseline exists (Regenerate) sends that baseline to `onRefine`, so each result is a fresh variant of the author's draft. Undo restores it exactly; manual/external value changes, reset, callback removal, disabling, and unmount invalidate the session state. Identical output does not write a value. With an empty baseline, Undo restores the empty value and Regenerate calls `onRefine` with the empty value again. Errors and blank output preserve text and any existing baseline; cancellation is silent. Late results cannot overwrite a replaced draft, even if the callback ignores cancellation. No baseline persists after leaving the editing session.
+Successful changes retain the original baseline across repeated refinements, and `refine()` while a baseline exists (Regenerate) sends that baseline to `onRefine`, so each result is a fresh variant of the author's draft. Undo restores it exactly; manual/external value changes, reset, callback removal, disabling, and unmount invalidate the session state. Identical output does not write a value. With an empty baseline, Undo restores the empty value and Regenerate calls `onGenerate` again. Errors and blank output preserve text and any existing baseline; cancellation is silent. Late results cannot overwrite a replaced draft, even if the callback ignores cancellation. No baseline persists after leaving the editing session.
 
 ```tsx
 import { useState } from 'react';
@@ -1213,16 +1213,26 @@ import { useState } from 'react';
 import {
   TextRefinementField,
   useTextRefinement,
+  type TextGenerationCallback,
   type TextRefinementCallback,
 } from '@epam/ai-dial-chat-shared';
 
-function DescriptionField({ onRefine }: { onRefine?: TextRefinementCallback }) {
+function DescriptionField({
+  name,
+  onRefine,
+  onGenerate,
+}: {
+  name: string;
+  onRefine?: TextRefinementCallback;
+  onGenerate?: TextGenerationCallback;
+}) {
   const [value, setValue] = useState('');
   const refinement = useTextRefinement({
     value,
     onChange: setValue,
     onRefine,
-    allowEmptyValue: true,
+    onGenerate,
+    canGenerate: Boolean(name.trim()),
   });
   return (
     <TextRefinementField

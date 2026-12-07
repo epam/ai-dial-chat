@@ -237,6 +237,7 @@ describe('ApplicationEditorPage — quick app', () => {
         'application',
         'Quick app',
         [],
+        'en',
         expect.any(AbortSignal),
       );
     });

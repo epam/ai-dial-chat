@@ -32,6 +32,7 @@ describe('Metadata generation adapter', () => {
         MetadataGenerationEntityType.Application,
         'Travel Helper',
         ['travel'],
+        undefined,
         signal,
       ),
     ).resolves.toBe(' Helps with travel. ');
@@ -41,11 +42,23 @@ describe('Metadata generation adapter', () => {
     );
   });
 
-  it('sends only the entity type, name and tags', async () => {
+  it('sends the UI language when there is one', async () => {
+    await generateDescription(
+      MetadataGenerationEntityType.Application,
+      'Name',
+      [],
+      'ar',
+      new AbortController().signal,
+    );
+    expect(sentBody().language).toBe('ar');
+  });
+
+  it('sends only the entity type, name and tags without a language', async () => {
     await generateDescription(
       MetadataGenerationEntityType.Toolset,
       ' Name ',
       ['a'],
+      undefined,
       new AbortController().signal,
     );
     expect(sentBody()).toEqual({
@@ -61,6 +74,7 @@ describe('Metadata generation adapter', () => {
       MetadataGenerationEntityType.Skill,
       'Name',
       tags,
+      undefined,
       new AbortController().signal,
     );
     expect(sentBody().topics).toEqual(tags.slice(0, 20));
@@ -71,6 +85,7 @@ describe('Metadata generation adapter', () => {
       MetadataGenerationEntityType.Prompt,
       'Name',
       ['a'.repeat(65)],
+      undefined,
       new AbortController().signal,
     );
     expect(sentBody().topics).toEqual(['a'.repeat(64)]);
@@ -81,6 +96,7 @@ describe('Metadata generation adapter', () => {
       MetadataGenerationEntityType.Prompt,
       'Name',
       ['😀'.repeat(70)],
+      undefined,
       new AbortController().signal,
     );
     expect(sentBody().topics).toEqual(['😀'.repeat(64)]);
@@ -91,6 +107,7 @@ describe('Metadata generation adapter', () => {
       MetadataGenerationEntityType.Application,
       'Name',
       [],
+      undefined,
       new AbortController().signal,
     );
     expect(sentBody().topics).toEqual([]);
@@ -106,6 +123,7 @@ describe('Metadata generation adapter', () => {
         MetadataGenerationEntityType.Application,
         'Name',
         [],
+        undefined,
         new AbortController().signal,
       ),
     ).rejects.toBe(error);
@@ -175,16 +193,16 @@ describe('Metadata generation adapter: icon', () => {
     },
   );
 
-  it('cuts the description to 2000 code points', async () => {
+  it('cuts the description to the 500 code points the prompt quotes', async () => {
     await generateIcon(
       MetadataGenerationIconEntityType.Application,
       'Name',
-      '😀'.repeat(2500),
+      '😀'.repeat(800),
       [],
       signal(),
     );
 
-    expect(sentIconBody().description).toBe('😀'.repeat(2000));
+    expect(sentIconBody().description).toBe('😀'.repeat(500));
   });
 
   it('shapes tags as for the description', async () => {

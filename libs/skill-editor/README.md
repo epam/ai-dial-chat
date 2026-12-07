@@ -355,13 +355,13 @@ Write host overrides with CSS logical properties (`margin-inline-start`,
 
 The form accepts optional `onRefineDescription` and `onRefineInstructions` callbacks, each `(value: string, signal: AbortSignal) => Promise<string>`. Each callback independently opts its field into refinement; omit it to hide the action. The host owns transport, availability, purpose selection, and translations. Success and Restore original call `onValuesChange` and participate in dirty tracking. Changing `initialValues` identity cancels requests and resets Undo, even for equal text.
 
-`canGenerateDescription` (default `false`) lets the Description action work on an empty Description: it then reads `generateWithAiLabel` ("Generate with AI") from the refinement labels and calls `onRefineDescription` with the empty value, which the host may ignore, so one callback decides between generating and refining. In that mode the action is disabled while the Name is blank; Refine on a filled Description is not. It has no effect without `onRefineDescription`, never touches Instructions refinement, and the library holds no endpoint, model, translation or feature-flag knowledge.
+`onGenerateDescription` (a `DescriptionGenerationCallback` from `@epam/ai-dial-chat-shared`) writes a Description for an empty field: the action then reads `generateWithAiLabel` ("Generate with AI") from the refinement labels and calls it with `{ name, topics: [] }` from the current form; a filled Description is still refined by `onRefineDescription`. The generate action is disabled while the Name is blank; Refine on a filled Description is not. It shares the one-request-at-a-time lock with refinement, never touches Instructions refinement, and the library holds no endpoint, model, translation or feature-flag knowledge.
 
 ```tsx
 <SkillEditor
   {...editorProps}
-  onRefineDescription={generateOrRefineDescription}
-  canGenerateDescription
+  onRefineDescription={refineDescription}
+  onGenerateDescription={({ name }, signal) => generateDescription(name, signal)}
 />
 ```
 

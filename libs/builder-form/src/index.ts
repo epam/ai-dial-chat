@@ -27,6 +27,12 @@ export type {
   ResizableLeftColumn,
 } from './models/editor-layout-props';
 export type {
+  AddAvatarAction,
+  IconGenerationCallback,
+  MetadataFormAvatarGeneration,
+  MetadataFormAvatarGenerationLabels,
+} from './models/avatar-generation';
+export type {
   AddAvatarProps,
   AddAvatarColors,
   AddAvatarStyles,
@@ -47,7 +53,6 @@ export type {
   EntityEditorStyles,
 } from './models/entity-editor-props';
 export type {
-  MetadataFormAvatarAction,
   MetadataFormAvatarPicker,
   MetadataFormLabels,
   MetadataFormProps,

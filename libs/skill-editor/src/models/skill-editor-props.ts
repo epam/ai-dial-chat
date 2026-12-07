@@ -1,4 +1,7 @@
-import type { TextRefinementLabels } from '@epam/ai-dial-chat-shared';
+import type {
+  DescriptionGenerationCallback,
+  TextRefinementLabels,
+} from '@epam/ai-dial-chat-shared';
 import type { EditorThemes } from '@epam/ai-dial-ui-kit';
 import type { ReactNode } from 'react';
 import type { SkillFileNodeKind } from '../types/skill-file-node-kind';
@@ -379,13 +382,11 @@ export interface SkillEditorProps {
   /** Optional Description rewrite callback; omission hides its action. */
   onRefineDescription?: (value: string, signal: AbortSignal) => Promise<string>;
   /**
-   * Lets the Description action work on an empty Description: it then shows the
-   * generate wording from the refinement labels and calls `onRefineDescription`
-   * with the empty value, which the host may ignore. The action is disabled
-   * while the Name is blank in that mode only. Has no effect without
-   * `onRefineDescription`. Defaults to `false`.
+   * Optional Description generation callback. When set, an empty Description
+   * shows the generate wording from the refinement labels and calls it with
+   * the current Name; the action is disabled while the Name is blank.
    */
-  canGenerateDescription?: boolean;
+  onGenerateDescription?: DescriptionGenerationCallback;
   /** Optional Instructions rewrite callback; omission hides its action. */
   onRefineInstructions?: (
     value: string,

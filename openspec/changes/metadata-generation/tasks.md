@@ -76,11 +76,17 @@ Slicing strategy: **vertical slices, delivered in three independent stages insid
 - [x] 9.4 RTL and accessibility check for both surfaces. Verification: the specs in 9.3 assert the live-region text and an RTL render case passes.
 - [x] 9.5 Stage C complete: run `npm run verify:changed`.
 
+## 9a. Review fixes (after the manual check)
+
+- [x] 9a.1 Icon prompt: send the instructions and the quoted metadata in one user message, size the rules for 18–64 px, drop the fixed pixel size, and add the optional `ICON_GENERATION_PROMPT` override. Verification: `apps/chat-api/src/metadata-generation/tests/icon-prompt.spec.ts` and `metadata-generation.icon.spec.ts` pass.
+- [x] 9a.2 Description prompt: at most 160 characters, no repeated name, per-entity focus (a skill says when to use it), and an optional validated `language` in the request; regenerate the client. Verification: `description-prompt.spec.ts`, `generate-description.dto.spec.ts` and `npm run openapi:check` pass.
+- [x] 9a.3 Move the state into the libs: `useTextRefinement` takes `onGenerate` and `canGenerate`; `prompt-editor`, `skill-editor` and `toolset-editor` take `onGenerateDescription`; `MetadataForm` takes `avatarGeneration` and owns the request (`useAvatarGeneration`); remove `allowEmptyValue`, `canGenerateDescription`, `avatarAction` on `MetadataForm`, `onMetadataChange`, `metadataApiRef` and the app-side state machine and form mirrors. Verification: the libs' and the app's affected specs and every project's typecheck pass.
+
 ## 10. Documentation and close-out
 
 Checkpoint: the author verifies the feature manually after group 9 and before this group starts.
 
 - [ ] 10.1 Update `docs/architecture.md` (new backend domain, the controller base path, the new env variable) and the routes table of `apps/chat-api/README.md`; mention the feature in the editor sections of `apps/chat/README.md` if they list editor capabilities. Verification: `npm run validate:docs` passes.
 - [ ] 10.2 Run `npm run validate:specs` and `npm run spec:impact` for this change's specs; allowlist nothing unless a cited path is intentionally outside the repo. Verification: both report no failure.
-- [ ] 10.3 Confirm `design.md` "Follow-ups recorded for this change" matches what the work surfaced (icon cleanup, a `name` operation, icons for prompts and skills, a richer-context request field for hosts that own it, a downstream host dropping its client-side copy) and add any new one there, without changing code. Verification: `design.md` lists each one.
+- [ ] 10.3 Confirm `design.md` "Follow-ups recorded for this change" matches what the work surfaced (icon cleanup, bounding the stored icon size, a `name` operation, icons for prompts and skills, a richer-context request field for hosts that own it, a downstream host dropping its client-side copy) and add any new one there, without changing code. Verification: `design.md` lists each one.
 - [ ] 10.4 Run the five-axis review (`code-review-and-quality` skill) with the lib-placement and reuse checks, fix findings, then run `npm run verify:full` once and `npm run build:quiet` because the BFF bundle and five libs changed. Verification: both commands exit 0.

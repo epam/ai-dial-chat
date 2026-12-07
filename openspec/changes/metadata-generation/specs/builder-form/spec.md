@@ -2,28 +2,43 @@
 
 ## ADDED Requirements
 
-### Requirement: MetadataForm exposes a host-supplied avatar action
+### Requirement: MetadataForm generates an icon through a host callback
 
-`MetadataFormProps` SHALL accept an optional `avatarAction` (type `MetadataFormAvatarAction`, exported from the package) describing one extra action beside the Avatar control: `{ label: string; onClick: () => void; isPending?: boolean; pendingLabel?: string; isDisabled?: boolean; errorMessage?: string; statusAnnouncement?: string }`. When set, the Avatar field SHALL render, beside the existing "Add avatar" control and without changing its behavior, a kit button with `label` and a sparkle icon (a spinner and `pendingLabel` while `isPending`), disabled while `isDisabled` or `isPending`. `errorMessage` SHALL render beside the field as kit error text associated with the control, and `statusAnnouncement` SHALL be announced through a kit live region that is mounted before its text. When the prop is omitted nothing changes. The library SHALL call `onClick` only; the host owns the request, the resulting icon value (applied through `onChange`), every label and the availability decision, and the library SHALL contain no endpoint, model, storage, i18n or feature-flag knowledge. The action SHALL use logical (RTL-safe) spacing and the kit `stroke` constant on its icon.
+`MetadataFormProps` SHALL accept an optional `avatarGeneration` (type `MetadataFormAvatarGeneration`, exported from the package): `{ onGenerate: IconGenerationCallback; isDisabled?: boolean; labels?: MetadataFormAvatarGenerationLabels }`, where `IconGenerationCallback` is `(values: DeploymentCreationFormValues, signal: AbortSignal) => Promise<string>` and resolves with the icon reference to store. When set, the Avatar field SHALL render, beside the existing "Add avatar" control and without changing its behavior, a kit button with a sparkle icon. Activating it SHALL call `onGenerate` with the form's current values and apply the resolved reference through the form's own `onChange({ iconUrl })`, exactly as a picked file is applied, so nothing is saved until the author saves. The form SHALL own the request state: a spinner, the pending label and `aria-busy` on the avatar preview while pending; after a failure an error text referenced by the button's `aria-describedby` and an unchanged icon; after a success an announcement through a kit live region that is mounted before its text. A new request SHALL supersede a running one, and unmounting the form or removing `avatarGeneration` SHALL cancel it and drop its result. The button SHALL be disabled while the Name is blank, while `isDisabled` is set, and while a request runs. Labels default to 'Generate icon', 'Generating icon', 'Could not generate the icon. Please try again.' and 'Icon generated'. When the prop is omitted nothing changes. The library SHALL contain no endpoint, model, storage, i18n or feature-flag knowledge, and the action SHALL use logical (RTL-safe) spacing and the kit `stroke` constant on its icon.
 
-The prop is passed down from `MetadataForm` through `DeploymentCreationForm` to the avatar control, and it renders only when the Avatar field itself renders (that is, when `avatarPicker` is set and `fields` includes `Avatar`). While `isPending` the avatar preview carries `aria-busy`.
+`AddAvatar` (`action`) and `DeploymentCreationForm` (`avatarAction`) stay presentational and take the resulting `AddAvatarAction` (`label`, `onClick`, `isPending`, `pendingLabel`, `isDisabled`, `errorMessage`, `statusAnnouncement`). The action renders only when the Avatar field itself renders (that is, when `avatarPicker` is set and `fields` includes `Avatar`).
 
-#### Scenario: Action renders beside the avatar
-- **WHEN** the host passes `avatarAction` with `label` "Generate icon"
-- **THEN** the Avatar field shows the "Add avatar" control and a "Generate icon" button, and activating it calls `onClick` once
+#### Scenario: Generated icon is applied
+
+- **WHEN** the host passes `avatarGeneration` and the author activates "Generate icon"
+- **THEN** `onGenerate` receives the current values, and the resolved reference is applied through `onChange({ iconUrl })` with the success announced
 
 #### Scenario: Pending
-- **WHEN** `isPending` is true with `pendingLabel` "Generating icon"
-- **THEN** the button shows a spinner and the pending label and cannot be activated, while the avatar picker stays usable
 
-#### Scenario: Error is associated with the control
-- **WHEN** `errorMessage` is set
-- **THEN** the message renders as error text and is referenced by the action's `aria-describedby`
+- **WHEN** a request is running
+- **THEN** the button shows a spinner and "Generating icon" and cannot be activated, while the avatar picker stays usable
+
+#### Scenario: Failure keeps the icon
+
+- **WHEN** `onGenerate` rejects
+- **THEN** the icon is unchanged and the error text renders, referenced by the button's `aria-describedby`
+
+#### Scenario: Blank Name
+
+- **WHEN** the Name is blank
+- **THEN** the button is disabled
+
+#### Scenario: Cancelled on unmount
+
+- **WHEN** the form unmounts or the host removes `avatarGeneration` while a request runs
+- **THEN** the request's signal is aborted and its result is not applied
 
 #### Scenario: No Avatar field
-- **WHEN** `avatarAction` is passed but `avatarPicker` is not set, or `fields` excludes `Avatar`
+
+- **WHEN** `avatarGeneration` is passed but `avatarPicker` is not set, or `fields` excludes `Avatar`
 - **THEN** no action renders
 
 #### Scenario: Omitted
-- **WHEN** `avatarAction` is not passed
+
+- **WHEN** `avatarGeneration` is not passed
 - **THEN** the Avatar field renders exactly as before
