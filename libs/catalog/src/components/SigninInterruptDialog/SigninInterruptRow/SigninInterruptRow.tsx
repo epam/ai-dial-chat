@@ -1,58 +1,53 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
-  DIAL_ICON_SIZE,
+  Badge,
+  BadgeVariant,
   ElementSize,
-  Input,
-  LiveRegion,
-  LiveRegionPoliteness,
-  NeutralButton,
+  GhostButton,
   PrimaryButton,
   Spinner,
 } from '@epam/ai-dial-ui-kit';
-import { IconAlertCircleFilled } from '@tabler/icons-react';
 import type { FC, Ref } from 'react';
 import type {
-  SigninInterruptDialogLabels,
   SigninInterruptDialogProps,
   SigninInterruptDialogRow,
 } from '../../../models/signin-interrupt-dialog';
-import { ApiKeyForm } from '../../ApiKeyForm/ApiKeyForm';
+import {
+  getSigninPrimaryLabel,
+  getSigninRowBadge,
+  isSigninPrimaryDisabled,
+  type ResolvedSigninInterruptLabels,
+} from '../../../utils/signin-interrupt';
 import styles from '../SigninInterruptDialog.module.scss';
+import { SigninRequestBody } from '../SigninRequestBody/SigninRequestBody';
 
 interface SigninInterruptRowProps extends Pick<
   SigninInterruptDialogProps,
-  'onApiKeyChange' | 'onLogin' | 'onDecline' | 'onRetryReport'
+  'onApiKeyChange' | 'onDecline' | 'onRetryReport'
 > {
   /** Host-resolved presentation of this request. */
   row: SigninInterruptDialogRow;
-  /** Resolved copy forwarded from `SigninInterruptDialog`. */
-  labels: Required<
-    Pick<
-      SigninInterruptDialogLabels,
-      | 'cancel'
-      | 'logIn'
-      | 'retry'
-      | 'apiKeyLabel'
-      | 'apiKeyPlaceholder'
-      | 'dialNativeHint'
-      | 'noCredentialsRequired'
-      | 'retryReport'
-    >
-  >;
+  /** Resolved dialog copy. */
+  labels: ResolvedSigninInterruptLabels;
+  /** Whether the user started this request's OAuth login, so it waits for the window. */
+  isWaiting: boolean;
+  /** Called with the row id on its primary action. */
+  onLogin: (rowId: string) => void;
   /** Ref to the API key input, for focus requests. */
   apiKeyInputRef?: Ref<HTMLInputElement>;
   /** Typography class of the row name. */
   nameClassName: string;
   /** Typography class of the row error. */
   errorClassName: string;
-  /** Typography class of the version, the hint and the no-credentials label. */
+  /** Typography class of the version, hints and the no-credentials label. */
   hintClassName: string;
 }
 
-/** One pending sign-in request: a single line with name, Cancel and login actions, plus an optional API key field, error and hint below it. */
+/** One listed request: name, version and auth badge, its auth-specific body, and Skip / primary actions. */
 export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
   row,
   labels,
+  isWaiting,
   nameClassName,
   errorClassName,
   hintClassName,
@@ -63,20 +58,13 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
   apiKeyInputRef,
 }) => {
   const { id, isProcessing } = row;
-  const isReportRetry = row.isReportRetry === true && onRetryReport != null;
-  let loginLabel = labels.logIn;
-  if (isReportRetry) loginLabel = labels.retryReport;
-  else if (row.errorMessage) loginLabel = labels.retry;
-  const handleLogin = () => {
-    if (isReportRetry) onRetryReport(id);
+  const canRetryReport = onRetryReport != null;
+  const primaryLabel = getSigninPrimaryLabel(row, labels, true, canRetryReport);
+  const isPrimaryDisabled = isSigninPrimaryDisabled(row, canRetryReport);
+  const badge = getSigninRowBadge(row, labels);
+  const handlePrimary = () => {
+    if (row.isReportRetry && onRetryReport) onRetryReport(id);
     else onLogin(id);
-  };
-  const isLoginBlocked =
-    isProcessing ||
-    row.isLoginDisabled === true ||
-    (!isReportRetry && !row.canSubmitLogin);
-  const handleApiKeySubmit = () => {
-    if (!isLoginBlocked) handleLogin();
   };
 
   return (
@@ -85,11 +73,12 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
       aria-label={row.displayName}
       aria-busy={isProcessing}
       className={mergeClasses(
-        'flex flex-col gap-2 rounded-lg px-3 py-2',
+        'flex flex-col gap-2 rounded-xl border p-3',
+        styles.card,
         styles.row,
       )}
     >
-      <div className="flex min-h-8 min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
           <span
             className={mergeClasses('truncate', nameClassName, styles.name)}
@@ -111,76 +100,51 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
             {labels.noCredentialsRequired}
           </span>
         ) : (
-          <>
-            <NeutralButton
+          badge && (
+            <Badge
+              className="shrink-0"
+              variant={BadgeVariant.Outlined}
+              label={badge}
+            />
+          )
+        )}
+      </div>
+
+      {!row.requiresNoCredentials && (
+        <>
+          <SigninRequestBody
+            row={row}
+            labels={labels}
+            isCompact
+            isWaiting={isWaiting}
+            canSubmit={!isPrimaryDisabled}
+            onSubmit={handlePrimary}
+            onApiKeyChange={onApiKeyChange}
+            apiKeyInputRef={apiKeyInputRef}
+            errorClassName={errorClassName}
+            hintClassName={hintClassName}
+          />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <GhostButton
               size={ElementSize.Small}
-              label={labels.cancel}
+              label={labels.skipRow}
               disabled={isProcessing}
               onClick={() => onDecline(id)}
             />
             <PrimaryButton
               size={ElementSize.Small}
-              label={isProcessing ? undefined : loginLabel}
-              aria-label={isProcessing ? loginLabel : undefined}
+              label={isProcessing ? undefined : primaryLabel}
+              aria-label={isProcessing ? labels.processing : undefined}
               iconBefore={
                 isProcessing ? (
-                  <Spinner size={16} ariaLabel={loginLabel} />
+                  <Spinner size={16} ariaLabel={labels.processing} />
                 ) : undefined
               }
-              disabled={isLoginBlocked}
-              onClick={handleLogin}
+              disabled={isPrimaryDisabled}
+              onClick={handlePrimary}
             />
-          </>
-        )}
-      </div>
-
-      {row.requiresApiKey && (
-        <ApiKeyForm onSubmit={handleApiKeySubmit}>
-          <Input
-            id={`signin-interrupt-api-key-${id}`}
-            type="password"
-            autoComplete="new-password"
-            value={row.apiKey}
-            placeholder={labels.apiKeyPlaceholder}
-            labelProps={{ label: labels.apiKeyLabel }}
-            inputRef={apiKeyInputRef}
-            disabled={isProcessing}
-            onChange={(value) => onApiKeyChange(id, value ?? '')}
-          />
-        </ApiKeyForm>
-      )}
-
-      {/* Always mounted so an error that appears later is announced. */}
-      <LiveRegion
-        politeness={LiveRegionPoliteness.Assertive}
-        className={mergeClasses(
-          'flex items-start gap-1.5 wrap-break-word empty:hidden',
-          errorClassName,
-          styles.error,
-        )}
-      >
-        {row.errorMessage && (
-          <>
-            <IconAlertCircleFilled
-              className="mt-0.5 shrink-0"
-              size={DIAL_ICON_SIZE.SM}
-              aria-hidden
-            />
-            <span>{row.errorMessage}</span>
-          </>
-        )}
-      </LiveRegion>
-
-      {row.showDialNativeHint && (
-        <p
-          className={mergeClasses(
-            'wrap-break-word',
-            hintClassName,
-            styles.hint,
-          )}
-        >
-          {labels.dialNativeHint}
-        </p>
+          </div>
+        </>
       )}
     </div>
   );
