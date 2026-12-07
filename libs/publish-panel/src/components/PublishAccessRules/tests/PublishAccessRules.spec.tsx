@@ -1,6 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PublicationRule,
   PublicationRuleFunction,
@@ -192,9 +197,18 @@ describe('PublishAccessRules', () => {
     ).toBe(true);
   });
 
-  it('shows a non-blocking loading indicator without disabling Add rule', () => {
-    renderRules({ isLoading: true });
-    expect(screen.getByText('Loading existing rules…')).toBeTruthy();
+  it('draws the rules list as a skeleton while loading, without a spinner or disabling Add rule', () => {
+    renderRules({ isLoading: true, folderName: 'Published models' });
+
+    expect(
+      // eslint-disable-next-line testing-library/no-node-access -- the busy container has no role of its own
+      document.querySelector('[aria-busy="true"]'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('img', { name: /loading/i })).toBeNull();
+    expect(screen.queryByText('Loading existing rules…')).toBeNull();
+    expect(
+      screen.getByRole('group', { name: 'Allow access if all match' }),
+    ).toBeTruthy();
     expect(isDisabled(screen.getByRole('button', { name: 'Add rule' }))).toBe(
       false,
     );
@@ -320,5 +334,103 @@ describe('PublishAccessRules', () => {
     );
 
     expect(addRuleButton.matches(':focus')).toBe(true);
+  });
+});
+
+describe('PublishAccessRules — loading existing rules', () => {
+  const LOADING_TEXT = 'Loading existing rules…';
+  const getBusyRegion = () =>
+    // eslint-disable-next-line testing-library/no-node-access -- the busy container has no role of its own
+    document.querySelector('[aria-busy="true"]');
+  const getAnnouncements = () =>
+    screen.getAllByRole('status').map((region) => region.textContent);
+  const renderLoading = (
+    props: Partial<Parameters<typeof PublishAccessRules>[0]> = {},
+  ) => (
+    <PublishAccessRules
+      rules={[]}
+      onRulesChange={vi.fn()}
+      sourceOptions={['title']}
+      folderName="Published models"
+      isLoading
+      {...props}
+    />
+  );
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('announces the load once the skeleton is drawn and nothing for rules that arrive within the show delay', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(renderLoading());
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS - 1);
+    });
+    expect(getAnnouncements()).not.toContain(LOADING_TEXT);
+
+    rerender(renderLoading({ isLoading: false, rules: [existingRule] }));
+
+    expect(getBusyRegion()).toBeNull();
+    expect(getAnnouncements()).not.toContain(LOADING_TEXT);
+    expect(screen.getByText(/Internal Tools/)).toBeTruthy();
+  });
+
+  it('keeps a drawn skeleton for its minimum time, then crossfades the rules in and announces them', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(renderLoading());
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+    expect(getAnnouncements()).toContain(LOADING_TEXT);
+
+    rerender(renderLoading({ isLoading: false, rules: [existingRule] }));
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1);
+    });
+
+    expect(screen.queryByText(/Internal Tools/)).toBeNull();
+    expect(getAnnouncements()).not.toContain(
+      'Existing rules loaded for the selected folder.',
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    /* The crossfade: the rules are in while the leaving skeleton still lies over them. */
+    expect(screen.getByText(/Internal Tools/)).toBeTruthy();
+    expect(getBusyRegion()).toBeTruthy();
+    expect(getAnnouncements()).toContain(
+      'Existing rules loaded for the selected folder.',
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+    });
+
+    expect(getBusyRegion()).toBeNull();
+  });
+
+  it('keeps the load error back until a drawn skeleton has met its minimum time', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(renderLoading());
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    rerender(renderLoading({ isLoading: false, hasLoadError: true }));
+
+    expect(
+      screen.queryByText(/Couldn't load existing rules for this folder/),
+    ).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+    });
+
+    expect(
+      screen.getByText(/Couldn't load existing rules for this folder/),
+    ).toBeTruthy();
   });
 });

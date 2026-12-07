@@ -8,10 +8,16 @@ import {
   LinkButton,
   LiveRegion,
   LiveRegionPoliteness,
+  SKELETON_BAR_CLASS_NAME,
+  SKELETON_BAR_HEIGHT,
+  SKELETON_SHORT_BAR_WIDTH,
   Skeleton,
+  SkeletonShimmer,
+  SkeletonTone,
   SkeletonVariant,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
-import { useEffect, useId, useState, type FC } from 'react';
+import { useId, type FC } from 'react';
 import {
   VersionHistoryStatus,
   type VersionHistoryLabels,
@@ -61,9 +67,19 @@ export const VersionHistorySection: FC<VersionHistorySectionProps> = ({
   styles: stylesProp = {},
 }) => {
   const headingId = useId();
-  /* A region mounted together with its text is read late or not at all, so a section that opens already loading names the state one commit after it mounts. */
-  const [isMounted, setIsMounted] = useState(false);
-  useEffect(() => setIsMounted(true), []);
+  /*
+   * One timing for the whole section: every status slot shows a static
+   * placeholder (no shimmer per row) and the section announces the load once.
+   * The rows themselves are not loading, only their statuses.
+   */
+  const {
+    showSkeleton,
+    showPlaceholder,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading && !hasError, { crossfade: true });
+  const isErrorShown = hasError && showContent;
   const text = { ...DEFAULT_LABELS, ...labels };
   const { colors } = stylesProp;
   const cssVars = {
@@ -71,7 +87,6 @@ export const VersionHistorySection: FC<VersionHistorySectionProps> = ({
       '--pp-vh-heading-text': colors?.headingText,
       '--pp-vh-version-text': colors?.versionText,
       '--pp-vh-date-text': colors?.dateText,
-      '--pp-vh-skeleton': colors?.skeleton,
       '--pp-vh-meta-text': colors?.metaText,
       '--pp-vh-row-border': colors?.rowBorder,
     }),
@@ -92,11 +107,16 @@ export const VersionHistorySection: FC<VersionHistorySectionProps> = ({
       </h2>
 
       <LiveRegion visuallyHidden politeness={LiveRegionPoliteness.Polite}>
-        {isMounted && isLoading && !hasError ? text.loadingLabel : ''}
+        {showSkeleton ? text.loadingLabel : ''}
       </LiveRegion>
       <LiveRegion politeness={LiveRegionPoliteness.Assertive}>
-        {hasError && (
-          <div className="flex flex-wrap items-center gap-2">
+        {isErrorShown && (
+          <div
+            className={mergeClasses(
+              'flex flex-wrap items-center gap-2',
+              contentClassName,
+            )}
+          >
             <ErrorText text={text.errorLabel} />
             {onRetry && (
               <LinkButton
@@ -117,8 +137,6 @@ export const VersionHistorySection: FC<VersionHistorySectionProps> = ({
         <ul>
           {rows.map((row) => {
             const statusLabel = getStatusLabel(row, text);
-            const isStatusPending =
-              row.status == null && isLoading && !hasError;
             return (
               <li
                 key={row.id}
@@ -133,17 +151,31 @@ export const VersionHistorySection: FC<VersionHistorySectionProps> = ({
                       styles.version,
                     )}
                   />
-                  {statusLabel && <Badge label={statusLabel} />}
-                  {isStatusPending && (
-                    <span aria-hidden className="shrink-0">
-                      <Skeleton
-                        variant={SkeletonVariant.Text}
-                        width="84px"
-                        height="24px"
-                        color={styles.skeletonColor}
-                      />
-                    </span>
-                  )}
+                  {/* The status slot holds the placeholder and the badge; padding-free, so the leaving placeholder lies over the badge. */}
+                  <div className="relative flex shrink-0 items-center">
+                    {showPlaceholder && (
+                      <SkeletonShimmer
+                        active={false}
+                        className={mergeClasses(
+                          'flex items-center',
+                          placeholderClassName,
+                        )}
+                      >
+                        <Skeleton
+                          variant={SkeletonVariant.Text}
+                          tone={SkeletonTone.Sunken}
+                          width={SKELETON_SHORT_BAR_WIDTH}
+                          height={SKELETON_BAR_HEIGHT}
+                          className={SKELETON_BAR_CLASS_NAME}
+                        />
+                      </SkeletonShimmer>
+                    )}
+                    {showContent && statusLabel && (
+                      <div className={contentClassName}>
+                        <Badge label={statusLabel} />
+                      </div>
+                    )}
+                  </div>
                   {row.modifiedAt && (
                     <span
                       className={mergeClasses(

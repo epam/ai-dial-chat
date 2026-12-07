@@ -86,7 +86,15 @@ Opening a panel that shows the section SHALL load the statuses from the version 
 
 ### Requirement: Loading, empty, error and retry states
 
-The section SHALL have a loading state for the statuses, an empty state (the group has no saved version in the listing), an error state when the statuses request fails, and a **Retry** action in the error state. A statuses failure SHALL NOT hide the version rows. While statuses load, each row whose status is missing SHALL show a placeholder of the badge's size in the status slot, so the layout does not move when the badge arrives, and the loading message SHALL be announced through a visually hidden kit `LiveRegion` without being drawn. Error messages SHALL be announced through the kit `LiveRegion`, mounted before its text. A failure of the statuses request SHALL NOT disable Save or Publish.
+The section SHALL have a loading state for the statuses, an empty state (the group has no saved version in the listing), an error state when the statuses request fails, and a **Retry** action in the error state. A statuses failure SHALL NOT hide the version rows. While statuses load, the section SHALL follow the `loading-skeletons` capability with one `useSkeletonTiming(isLoading && !hasError, { crossfade: true })` for the whole section: each status slot (`libs/publish-panel/src/components/VersionHistorySection/VersionHistorySection.tsx`) SHALL hold a static placeholder — a `SkeletonShimmer` with `active={false}` around one kit `Skeleton` bar of `SKELETON_SHORT_BAR_WIDTH` × `SKELETON_BAR_HEIGHT` in `SkeletonTone.Sunken`, no shimmer per row — so the layout does not move when the badge arrives, and the badges SHALL crossfade in once a drawn placeholder has met its minimum time. The loading message SHALL be announced once, for the section, through a visually hidden kit `LiveRegion` mounted with the section and set only while the placeholders are drawn (`showSkeleton`), without being drawn. The section SHALL expose no placeholder colour (`VersionHistoryColors` has no `skeleton` field). Error messages SHALL be announced through the kit `LiveRegion`, mounted before its text. A failure of the statuses request SHALL NOT disable Save or Publish.
+
+#### Scenario: Statuses load slowly
+- **WHEN** the statuses take longer than `SKELETON_DELAY_MS`
+- **THEN** every status slot shows a static placeholder, the loading message is announced once, and the badges replace the placeholders once loading ends and the placeholders have shown for `SKELETON_MIN_DURATION_MS`
+
+#### Scenario: Statuses load fast
+- **WHEN** the statuses arrive within `SKELETON_DELAY_MS`
+- **THEN** no placeholder is drawn and nothing is announced
 
 #### Scenario: Statuses request fails
 - **WHEN** the statuses request fails
