@@ -144,13 +144,15 @@ loading → (error is host-level: notification + empty data) → empty → conte
 content branches rendered only once `showContent` is true:
 
 - `UsageLimitCardGroup`: `showPlaceholder` → skeleton; `showContent && cards.length === 0` → `null`;
-  otherwise the grid with `contentClassName` (the grid `div` stays mounted across refreshes).
+  otherwise the grid with `contentClassName`. Skeleton and grid are siblings in one unpadded
+  `relative` slot; `crossfade: cards.length > 0`, because with no cards there is nothing to fade over.
 - `SpendingBudgetsSection`: hooks run before the early return; `showContent && budgets.length === 0
   && emptyStateLabel == null` → `null`; the section shell renders otherwise. The heading,
   description and notice render when `emptyStateLabel != null` (the section is certain to exist) or
   once `showContent`; otherwise only the skeleton shows while loading (D5). The list slot shows the
   skeleton on `showPlaceholder`, then the empty text or groups inside one wrapper with
-  `contentClassName`.
+  `contentClassName`, both in one unpadded `relative` slot; `crossfade` is on whenever the
+  section stays rendered (`budgets.length > 0 || emptyStateLabel != null`).
 
 ## Risks / Trade-offs
 

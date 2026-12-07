@@ -185,8 +185,9 @@ Pass `isLoading` (default `false`) while the host is still fetching the cards. A
 show delay the group draws three placeholder cards in the same grid, with the cards' padding,
 background and typography line heights, under one `SkeletonShimmer`, and announces
 `labels.loadingLabel` (default `'Loading cost limits'`). A load that ends within the delay draws
-nothing. Once loading ends the cards fade in — or, for an empty `cards`, the group renders nothing —
-after the skeleton's minimum display time. The library never decides that data is loading.
+nothing. Once the skeleton has met its minimum display time the cards fade in while the skeleton
+fades out over them; for an empty `cards` the skeleton goes at once and the group renders nothing.
+The library never decides that data is loading.
 
 ```tsx
 <UsageLimitCardGroup
@@ -309,7 +310,9 @@ heading, description and notice appear with the budgets. The budget list is repl
 budget (title bar, coverage bar and three placeholder cards) announced as `labels.loadingLabel`
 (default `'Loading spending budgets'`). The empty-state text, the budgets, and the
 render-nothing outcome for an empty list without `emptyStateLabel` wait until the skeleton has met
-its minimum display time. `cardLabels.loadingLabel` is not announced here.
+its minimum display time; the empty text or the budgets then fade in while the skeleton fades out
+over them, and when the section renders nothing the skeleton goes at once. `cardLabels.loadingLabel`
+is not announced here.
 
 ```tsx
 <SpendingBudgetsSection

@@ -17,55 +17,63 @@ export const UsageLimitCardGroup: FC<UsageLimitCardGroupProps> = ({
   styles: stylesProp,
   isLoading = false,
 }) => {
+  const hasCards = cards.length > 0;
   const {
     showPlaceholder,
     showSkeleton,
     placeholderClassName,
     showContent,
     contentClassName,
-  } = useSkeletonTiming(isLoading);
+  } = useSkeletonTiming(isLoading, {
+    /* With no cards once loaded there is nothing to fade over, so the skeleton goes at once. */
+    crossfade: hasCards,
+  });
+  const showCards = showContent && hasCards;
 
-  if (showPlaceholder) {
-    return (
-      /* The shimmer clips its overflow; the equal negative margin and padding
-         leave room for the cards' shadow without changing the layout. */
-      <SkeletonShimmer
-        label={
-          showSkeleton
-            ? (labels.loadingLabel ?? DEFAULT_COST_LIMITS_LOADING_LABEL)
-            : undefined
-        }
-        className={mergeClasses('-m-3 p-3', placeholderClassName)}
-      >
-        <UsageLimitCardSkeleton
-          count={SKELETON_CARD_COUNT}
-          styles={stylesProp}
-        />
-      </SkeletonShimmer>
-    );
-  }
-
-  if (!showContent || cards.length === 0) {
+  if (!showPlaceholder && !showCards) {
     return null;
   }
 
   return (
-    <div
-      className={mergeClasses(
-        'grid grid-cols-1 gap-4 desktop:grid-cols-[repeat(var(--uld-card-count),minmax(0,1fr))]',
-        USAGE_DASHBOARD_CLASS.cardGroup,
-        contentClassName,
+    /* One slot for the skeleton and the cards, so the leaving skeleton fades
+       out over them; it is `relative` and has no padding of its own. */
+    <div className="relative">
+      {showPlaceholder && (
+        /* The shimmer clips its overflow; the equal negative margin and padding
+           leave room for the cards' shadow without changing the layout. */
+        <SkeletonShimmer
+          label={
+            showSkeleton
+              ? (labels.loadingLabel ?? DEFAULT_COST_LIMITS_LOADING_LABEL)
+              : undefined
+          }
+          className={mergeClasses('-m-3 p-3', placeholderClassName)}
+        >
+          <UsageLimitCardSkeleton
+            count={SKELETON_CARD_COUNT}
+            styles={stylesProp}
+          />
+        </SkeletonShimmer>
       )}
-      style={{ '--uld-card-count': cards.length } as CSSProperties}
-    >
-      {cards.map((card) => (
-        <UsageLimitCard
-          key={card.title}
-          data={card}
-          labels={labels}
-          styles={stylesProp}
-        />
-      ))}
+      {showCards && (
+        <div
+          className={mergeClasses(
+            'grid grid-cols-1 gap-4 desktop:grid-cols-[repeat(var(--uld-card-count),minmax(0,1fr))]',
+            USAGE_DASHBOARD_CLASS.cardGroup,
+            contentClassName,
+          )}
+          style={{ '--uld-card-count': cards.length } as CSSProperties}
+        >
+          {cards.map((card) => (
+            <UsageLimitCard
+              key={card.title}
+              data={card}
+              labels={labels}
+              styles={stylesProp}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 };

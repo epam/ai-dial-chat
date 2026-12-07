@@ -17,13 +17,17 @@ No skeleton component is exported from `src/index.ts`.
   the real card's padding, radius, shadow and background. Each box holds a title bar, an amount
   bar, a caption bar and a reset bar, each inside a wrapper carrying the matching typography class
   of the real card so a line has the real text's height. Once `showContent` is true the real grid
-  renders with `contentClassName`; an empty `cards` array still renders nothing.
+  renders with `contentClassName`; an empty `cards` array still renders nothing. The skeleton and
+  the grid share one unpadded `relative` slot and the hook gets `crossfade: cards.length > 0`, so
+  the leaving skeleton fades out over the cards and goes at once when there are none.
 - **`SpendingBudgetsSection`** SHALL render one `SkeletonShimmer` in place of the budget list while
   loading: a budget title bar, a coverage bar and three card boxes. It SHALL keep the `section`, its
   heading, description and notice real while loading only when `labels.emptyStateLabel` is set; without
   it the section may be removed for an empty list, so only the skeleton is drawn until `showContent`. The empty-state text, the budget groups, and the
   "renders nothing" outcome for an empty list without `emptyStateLabel` SHALL wait for
-  `showContent`.
+  `showContent`. The skeleton and the list share one unpadded `relative` slot and the hook gets
+  `crossfade` whenever the section stays rendered (budgets loaded or `emptyStateLabel` set), so
+  the leaving skeleton fades out over the empty text or the budgets.
 - **`ModelLimitsSection`** SHALL pass `loading={isLoading}`,
   `loadingAppearance={GridLoadingAppearance.Skeleton}` and `loadingLabel` to the kit `Grid`, which
   owns the table skeleton's timing, empty-state suppression and announcement. The section heading

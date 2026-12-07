@@ -890,6 +890,7 @@ describe('UsageTab', () => {
     it('never draws the budgets heading or notice when shadow mode loads into no charged budget', () => {
       vi.useFakeTimers();
       configureMode(SpendingLimitsMode.Shadow);
+
       type UsageDataResult = ReturnType<typeof useUsageData>;
 
       /* State-backed so the memoized tab re-renders when the result changes. */

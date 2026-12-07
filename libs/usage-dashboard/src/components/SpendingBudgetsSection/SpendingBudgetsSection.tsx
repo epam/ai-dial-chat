@@ -88,13 +88,21 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
   isLoading = false,
 }) => {
   const headingId = useId();
+  /* Without an empty-state label the section disappears for an empty list, so
+     whether it exists is unknown until the budgets load. The heading,
+     description and notice would announce budgets the user may not have, so
+     only the skeleton is drawn until then. */
+  const isSectionCertain = labels.emptyStateLabel != null;
   const {
     showPlaceholder,
     showSkeleton,
     placeholderClassName,
     showContent,
     contentClassName,
-  } = useSkeletonTiming(isLoading);
+  } = useSkeletonTiming(isLoading, {
+    /* With the section gone once loaded there is nothing to fade over, so the skeleton goes at once. */
+    crossfade: budgets.length > 0 || isSectionCertain,
+  });
   const { colors, typography, cards: cardStyles } = stylesProp ?? {};
   const {
     headingClassName = 'dial-h3-text',
@@ -103,11 +111,6 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
     coverageClassName = 'dial-small-text',
   } = typography ?? {};
 
-  /* Without an empty-state label the section disappears for an empty list, so
-     whether it exists is unknown until the budgets load. The heading,
-     description and notice would announce budgets the user may not have, so
-     only the skeleton is drawn until then. */
-  const isSectionCertain = labels.emptyStateLabel != null;
   const showIntro = isSectionCertain || showContent;
 
   if (showContent && budgets.length === 0 && !isSectionCertain) {
@@ -161,73 +164,79 @@ export const SpendingBudgetsSection: FC<SpendingBudgetsSectionProps> = ({
           )}
         </>
       )}
-      {showPlaceholder && (
-        /* One placeholder budget, laid out like `BudgetGroup`. The equal
+      {/* One slot for the skeleton and the budgets, so the leaving skeleton
+          fades out over them; it is `relative` and has no padding of its own. */}
+      <div className="relative">
+        {showPlaceholder && (
+          /* One placeholder budget, laid out like `BudgetGroup`. The equal
            negative margin and padding leave room for the cards' shadow inside
            the clipping shimmer without changing the layout. */
-        <SkeletonShimmer
-          label={
-            showSkeleton
-              ? (labels.loadingLabel ?? DEFAULT_BUDGETS_LOADING_LABEL)
-              : undefined
-          }
-          className={mergeClasses(
-            '-m-3 flex flex-col gap-3 p-3',
-            placeholderClassName,
-          )}
-        >
-          <div className="flex flex-col gap-0.5">
-            <UsageSkeletonLine className={titleClassName}>
-              <Skeleton
-                variant={SkeletonVariant.Text}
-                width={SKELETON_BAR_WIDTHS[0]}
-                height={SKELETON_BAR_HEIGHT}
-                tone={SkeletonTone.Sunken}
-                className={SKELETON_BAR_CLASS_NAME}
-              />
-            </UsageSkeletonLine>
-            <UsageSkeletonLine className={coverageClassName}>
-              <Skeleton
-                variant={SkeletonVariant.Text}
-                width={SKELETON_BAR_WIDTHS[1]}
-                height={SKELETON_BAR_HEIGHT}
-                tone={SkeletonTone.Base}
-                className={SKELETON_BAR_CLASS_NAME}
-              />
-            </UsageSkeletonLine>
+          <SkeletonShimmer
+            label={
+              showSkeleton
+                ? (labels.loadingLabel ?? DEFAULT_BUDGETS_LOADING_LABEL)
+                : undefined
+            }
+            className={mergeClasses(
+              '-m-3 flex flex-col gap-3 p-3',
+              placeholderClassName,
+            )}
+          >
+            <div className="flex flex-col gap-0.5">
+              <UsageSkeletonLine className={titleClassName}>
+                <Skeleton
+                  variant={SkeletonVariant.Text}
+                  width={SKELETON_BAR_WIDTHS[0]}
+                  height={SKELETON_BAR_HEIGHT}
+                  tone={SkeletonTone.Sunken}
+                  className={SKELETON_BAR_CLASS_NAME}
+                />
+              </UsageSkeletonLine>
+              <UsageSkeletonLine className={coverageClassName}>
+                <Skeleton
+                  variant={SkeletonVariant.Text}
+                  width={SKELETON_BAR_WIDTHS[1]}
+                  height={SKELETON_BAR_HEIGHT}
+                  tone={SkeletonTone.Base}
+                  className={SKELETON_BAR_CLASS_NAME}
+                />
+              </UsageSkeletonLine>
+            </div>
+            <UsageLimitCardSkeleton
+              count={SKELETON_CARD_COUNT}
+              styles={cardStyles}
+            />
+          </SkeletonShimmer>
+        )}
+        {showContent && (
+          <div
+            className={mergeClasses('flex flex-col gap-4', contentClassName)}
+          >
+            {budgets.length === 0 ? (
+              <p
+                className={mergeClasses(
+                  'm-0',
+                  descriptionClassName,
+                  styles.description,
+                )}
+              >
+                {labels.emptyStateLabel}
+              </p>
+            ) : (
+              budgets.map((budget) => (
+                <BudgetGroup
+                  key={budget.id}
+                  budget={budget}
+                  titleClassName={titleClassName}
+                  coverageClassName={coverageClassName}
+                  cardLabels={cardLabels}
+                  cardStyles={cardStyles}
+                />
+              ))
+            )}
           </div>
-          <UsageLimitCardSkeleton
-            count={SKELETON_CARD_COUNT}
-            styles={cardStyles}
-          />
-        </SkeletonShimmer>
-      )}
-      {showContent && (
-        <div className={mergeClasses('flex flex-col gap-4', contentClassName)}>
-          {budgets.length === 0 ? (
-            <p
-              className={mergeClasses(
-                'm-0',
-                descriptionClassName,
-                styles.description,
-              )}
-            >
-              {labels.emptyStateLabel}
-            </p>
-          ) : (
-            budgets.map((budget) => (
-              <BudgetGroup
-                key={budget.id}
-                budget={budget}
-                titleClassName={titleClassName}
-                coverageClassName={coverageClassName}
-                cardLabels={cardLabels}
-                cardStyles={cardStyles}
-              />
-            ))
-          )}
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 };

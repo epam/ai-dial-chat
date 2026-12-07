@@ -87,17 +87,30 @@ const monthly: UsageLimitCardData = {
   progressAriaLabel: '$41.00 of $120.00, 34% used',
 };
 
+/*
+ * Walking up to an unlabeled container is the only way to assert a class on it:
+ * the element has no role or text of its own, and querying *by* the class would
+ * still pass with the class on the wrong node.
+ */
+const closestWithClass = (from: Element, className: string): Element | null =>
+  // eslint-disable-next-line testing-library/no-node-access -- see above
+  from.closest(`.${className}`);
+
 describe('UsageLimitCardGroup', () => {
   it('renders one independent box per card, in order', () => {
-    const { container } = render(
+    render(
       <UsageLimitCardGroup cards={[daily, weekly, monthly]} labels={labels} />,
     );
 
     expect(screen.getByText('Today')).toBeTruthy();
     expect(screen.getByText('This week')).toBeTruthy();
     expect(screen.getByText('This month')).toBeTruthy();
-    // eslint-disable-next-line testing-library/no-node-access
-    expect(container.firstElementChild?.children).toHaveLength(3);
+    const grid = closestWithClass(
+      screen.getByText('Today'),
+      USAGE_DASHBOARD_CLASS.cardGroup,
+    );
+    // eslint-disable-next-line testing-library/no-node-access -- each card is its own box directly in the grid
+    expect(grid?.children).toHaveLength(3);
   });
 
   it('renders a single full-width card when only one is provided', () => {
@@ -119,25 +132,18 @@ describe('UsageLimitCardGroup', () => {
   });
 
   it('uses the mobile-first grid classes with a card-count-driven desktop column count', () => {
-    const { container } = render(
+    render(
       <UsageLimitCardGroup cards={[daily, weekly, monthly]} labels={labels} />,
     );
 
-    // eslint-disable-next-line testing-library/no-node-access
-    const root = container.firstChild as HTMLElement;
+    const root = closestWithClass(
+      screen.getByText('Today'),
+      USAGE_DASHBOARD_CLASS.cardGroup,
+    ) as HTMLElement;
     expect(root.className).toContain('grid-cols-1');
     expect(root.style.getPropertyValue('--uld-card-count')).toBe('3');
   });
 });
-
-/*
- * Walking up to an unlabeled container is the only way to assert a class on it:
- * the element has no role or text of its own, and querying *by* the class would
- * still pass with the class on the wrong node.
- */
-const closestWithClass = (from: Element, className: string): Element | null =>
-  // eslint-disable-next-line testing-library/no-node-access -- see above
-  from.closest(`.${className}`);
 
 describe('UsageLimitCardGroup — public class names', () => {
   it('stamps the grid the cards are laid out in', () => {
@@ -179,6 +185,7 @@ describe('UsageLimitCardGroup — loading skeleton', () => {
           />,
         ),
       loadingLabel: LOADING_LABEL,
+      crossfade: true,
       querySettled: queryFirstCard,
     });
   });
@@ -231,6 +238,7 @@ describe('UsageLimitCardGroup — loading skeleton', () => {
       settle: () =>
         rerenderGroup(<UsageLimitCardGroup cards={[daily]} labels={labels} />),
       loadingLabel: 'Loading cost limits',
+      crossfade: true,
       querySettled: queryFirstCard,
     });
   });

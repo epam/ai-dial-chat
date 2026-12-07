@@ -250,6 +250,7 @@ describe('SpendingBudgetsSection — loading skeleton', () => {
           />,
         ),
       loadingLabel: LOADING_LABEL,
+      crossfade: true,
       querySettled: queryFirstBudget,
     });
   });
@@ -274,6 +275,7 @@ describe('SpendingBudgetsSection — loading skeleton', () => {
           />,
         ),
       loadingLabel: LOADING_LABEL,
+      crossfade: true,
       querySettled: () => screen.queryByText('No budget is assigned'),
     });
   });
