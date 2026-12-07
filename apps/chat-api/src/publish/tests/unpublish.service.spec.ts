@@ -746,6 +746,7 @@ describe('PublishService.unpublish — approval outcome', () => {
       user: TEST_USER,
       folderPath: 'Organization/Data Science',
       publicationUrl: PUBLICATION.url,
+      publicationStatus: undefined,
       publishedCopy: {
         type: 'toolsets',
         location: {
@@ -755,6 +756,20 @@ describe('PublishService.unpublish — approval outcome', () => {
       },
       context: `toolset "${TOOLSET_ID}"`,
     });
+  });
+
+  it('passes the status of the publication Core returned', async () => {
+    const t = setup(UnpublishOutcome.Removed, {
+      ...PUBLICATION,
+      status: 'APPROVED',
+    });
+
+    await t.service.unpublish(buildUnpublishRequest({ version: '1.2.0' }));
+
+    expect(
+      t.unpublishApproval.completeUnpublication.mock.calls[0][0]
+        .publicationStatus,
+    ).toBe('APPROVED');
   });
 
   it('passes no url when Core returned no parseable body', async () => {

@@ -72,6 +72,7 @@ const input = (
   user: USER,
   folderPath: 'Delivery/Teams/Agents',
   publicationUrl: PUBLICATION_URL,
+  publicationStatus: 'PENDING',
   publishedCopy: COPY,
   context: 'toolset "tool"',
   ...overrides,
@@ -175,6 +176,43 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
     });
   });
 
+  describe('a publication Core already approved', () => {
+    it('is removed without an approval call or a read, even for a non-approver', async () => {
+      const t = makeService();
+
+      await expect(
+        t.service.completeUnpublication(
+          input({ publicationStatus: 'APPROVED' }),
+        ),
+      ).resolves.toBe(UnpublishOutcome.Removed);
+      expect(t.approvePublication).not.toHaveBeenCalled();
+      expect(t.getToolsetMetadata).not.toHaveBeenCalled();
+      expect(t.orgUnitsService.canApprovePublications).not.toHaveBeenCalled();
+    });
+
+    it('is removed without a url too, for an approver', async () => {
+      const t = makeService();
+      t.adminRoleService.isAdmin.mockReturnValue(true);
+
+      await expect(
+        t.service.completeUnpublication(
+          input({ publicationStatus: 'APPROVED', publicationUrl: undefined }),
+        ),
+      ).resolves.toBe(UnpublishOutcome.Removed);
+      expect(t.getToolsetMetadata).not.toHaveBeenCalled();
+    });
+
+    it('still approves a publication that is pending', async () => {
+      const t = makeService();
+      t.adminRoleService.isAdmin.mockReturnValue(true);
+      t.approvePublication.mockResolvedValue(approvedResponse());
+
+      await t.service.completeUnpublication(input());
+
+      expect(t.approvePublication).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('Core answers', () => {
     const adminService = () => {
       const t = makeService();
@@ -216,8 +254,25 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
   });
 
   describe('no publication body', () => {
-    it('is removed when the copy is gone, for any caller, without approving', async () => {
+    const approverService = () => {
       const t = makeService();
+      t.adminRoleService.isAdmin.mockReturnValue(true);
+      return t;
+    };
+
+    it('is requested with no read for a non-approver, whatever the copy looks like', async () => {
+      const t = makeService();
+      t.getToolsetMetadata.mockResolvedValue(metadataResponse(404));
+
+      await expect(
+        t.service.completeUnpublication(input({ publicationUrl: undefined })),
+      ).resolves.toBe(UnpublishOutcome.Requested);
+      expect(t.getToolsetMetadata).not.toHaveBeenCalled();
+      expect(t.approvePublication).not.toHaveBeenCalled();
+    });
+
+    it('is removed when the copy is gone, for an approver, without approving', async () => {
+      const t = approverService();
       t.getToolsetMetadata.mockResolvedValue(metadataResponse(404));
 
       await expect(
@@ -227,7 +282,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
     });
 
     it('is requested when the copy is still there', async () => {
-      const t = makeService();
+      const t = approverService();
       t.getToolsetMetadata.mockResolvedValue(metadataResponse(200));
 
       await expect(
@@ -236,7 +291,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
     });
 
     it('is requested with a warning when the read fails, never removed', async () => {
-      const t = makeService();
+      const t = approverService();
       t.getToolsetMetadata.mockResolvedValue(metadataResponse(500));
 
       await expect(
@@ -246,7 +301,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
     });
 
     it('is requested with a warning when the read throws', async () => {
-      const t = makeService();
+      const t = approverService();
       t.getToolsetMetadata.mockRejectedValue(new Error('timeout'));
 
       await expect(
@@ -256,7 +311,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
     });
 
     it('is requested without a read for a type with no readable resource', async () => {
-      const t = makeService();
+      const t = approverService();
 
       await expect(
         t.service.completeUnpublication(

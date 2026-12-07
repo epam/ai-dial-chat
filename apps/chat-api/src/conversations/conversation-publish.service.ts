@@ -357,6 +357,7 @@ export class ConversationPublishService {
       user,
       folderPath,
       publicationUrl: publication?.url,
+      publicationStatus: publication?.status,
       publishedCopy: undefined,
       context: `conversation "${sourceUrl}"`,
     });

@@ -16,7 +16,7 @@ With one published folder the sub-view SHALL use the direct message and status w
 
 The rule is the client half of the BFF's approver rule (`catalog-unpublish-api`, "An approver's unpublish is approved in the same call"). It SHALL live in one pure function, `canUnpublishDirectly`, in `libs/chat-hooks/src/org-units/`, which takes `{ isAdmin, isOrgUnitsEnabled, orgUnits, folderPaths }`. It answers `true` when `isAdmin`; or when `isOrgUnitsEnabled`, the rights are `Ready`, and every folder passes "full admin access or `canApprovePublicationsAt`". `useOrgUnits` (`libs/chat-hooks/src/org-units/useOrgUnits/useOrgUnits.ts`) SHALL expose `canApprovePublicationsAt(publicPath)`, built on the existing function of `libs/chat-shared/src/utils/org-unit.ts` and answering `false` until the rights are loaded.
 
-`apps/chat` SHALL provide `useUnpublishDirectCheck({ isActive, shouldRefreshOnOpen })` (`apps/chat/src/hooks/publish/useUnpublishDirectCheck.ts`). It reads `useFeatureFlag('orgUnitsEnabled')`, `useOrgUnitsContext()` and the session's `isAdmin`. While `isActive` is `true`, it loads the rights the way `useFolderGuards` does: `ensureUnits()` on activation, and, when `shouldRefreshOnOpen` is set, `refreshUnits()` on activation if the rights are already loaded. It returns a memoised `isDirect(folderPaths)`. `CatalogView` passes `isUnpublishDirect` built from it. `libs/catalog` reports no "details opened" event, so `CatalogView` turns the check on the first time the panel asks for the publish history of an item that `isUnpublishVisible` accepts. The panel asks as soon as it shows such an item. From then on the check stays active for the view (outside selector mode). `shouldRefreshOnOpen` is off, so the rights load once and opening items does not re-read them. This only chooses the copy: the BFF decides independently, and a `requested` outcome is still reported as a request.
+`apps/chat` SHALL provide `useUnpublishDirectCheck({ isActive, shouldRefreshOnOpen })` (`apps/chat/src/hooks/publish/useUnpublishDirectCheck.ts`). It reads `useFeatureFlag('orgUnitsEnabled')`, `useOrgUnitsContext()` and the session's `isAdmin`. While `isActive` is `true`, it loads the rights the way `useFolderGuards` does: `ensureUnits()` on activation, and, when `shouldRefreshOnOpen` is set, `refreshUnits()` on activation if the rights are already loaded. It returns a memoised `isDirect(folderPaths)`. `CatalogView` passes `isUnpublishDirect` built from it. `libs/catalog` reports no "details opened" event, so `CatalogView` turns the check on when the panel's publish history resolves with at least one folder for an item that `isUnpublishVisible` accepts. The panel asks as soon as it shows such an item; the history result is passed through unchanged. An empty history, a rejected item and selector mode leave the check off. From then on the check stays active for the view (outside selector mode). `shouldRefreshOnOpen` is off, so the rights load once and opening items does not re-read them. This only chooses the copy: the BFF decides independently, and a `requested` outcome is still reported as a request.
 
 New `en.json` keys, with `CatalogI18nKeys` / `PublishI18nKeys` members:
 
@@ -42,8 +42,13 @@ Direction: the copy is plain text in the existing sub-view; no new layout or ico
 
 #### Scenario: Rights load when the panel opens
 - **GIVEN** `features.orgUnitsEnabled` is on, the rights have not loaded, and the caller is not an administrator
-- **WHEN** the details panel opens on a public copy
+- **WHEN** the details panel opens on a public copy and its publish history resolves with a folder
 - **THEN** `ensureUnits()` is called, the request copy is shown until the rights are `Ready`, and the direct copy is shown afterwards if the caller approves in the item's folder
+
+#### Scenario: A non-owner opening a public copy loads no rights
+- **GIVEN** `features.orgUnitsEnabled` is on and the caller is neither an administrator nor the publisher, so the history resolves empty
+- **WHEN** the details panel opens on a public copy
+- **THEN** no org-unit request is made
 
 #### Scenario: The flag is off
 - **GIVEN** `features.orgUnitsEnabled` is off and the caller is not an administrator, though their Core role approves publications in the folder's unit

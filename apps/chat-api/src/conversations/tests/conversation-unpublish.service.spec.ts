@@ -160,6 +160,7 @@ describe('ConversationPublishService.unpublish', () => {
     it('hands the whole user, the folder and the new publication url to the approval step, with no copy to read', async () => {
       const t = await setup(UnpublishOutcome.Removed, {
         url: PUBLICATION_URL,
+        status: 'PENDING',
         createdAt: 1_700_000_000_000,
       });
 
@@ -167,6 +168,7 @@ describe('ConversationPublishService.unpublish', () => {
         user: TEST_USER,
         folderPath: 'Organization/Shared chats',
         publicationUrl: PUBLICATION_URL,
+        publicationStatus: 'PENDING',
         publishedCopy: undefined,
         context: `conversation "${SOURCE_URL}"`,
       });

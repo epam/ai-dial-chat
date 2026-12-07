@@ -18,13 +18,14 @@ Approval SHALL call Core's `approvePublication` through `DialClientService` with
 
 | Situation | `outcome` | Log |
 | --- | --- | --- |
-| Caller is not an approver | `requested` | none (as today) |
+| `createPublication` returned a publication whose `status` is already `APPROVED` | `removed`, with no `approvePublication` call and no read, whoever the caller is | `debug` |
+| Caller is not an approver | `requested`, with no `approvePublication` call and no read of the published copy | none (as today) |
 | `approvePublication` returns a publication with `status: "APPROVED"` | `removed` | `debug` |
 | `approvePublication` returns another status, an error status (403 when Core disagrees with the chat about admin rights, 4xx, 5xx), or throws | `requested` | `warn` naming the entity and the status; never a token, request body or claims |
-| `createPublication` returned no parseable body (no url to approve), and a read of the published copy (`targetUrl`) succeeds and finds nothing | `removed` | none |
-| `createPublication` returned no parseable body, and the copy is found, the read fails, or the type has no readable resource (`model`) | `requested` | `warn` only when the read fails |
+| Caller is an approver, and `createPublication` returned no parseable body (no url to approve), and a read of the published copy (`targetUrl`) succeeds and finds nothing | `removed` | none |
+| Caller is an approver, and `createPublication` returned no parseable body, and the copy is found, the read fails, or the type has no readable resource (`model`) | `requested` | `warn` only when the read fails |
 
-A failed approval or a failed read SHALL NOT fail the unpublish: the endpoint still answers 200 with the `PENDING` request, exactly as before this change. The existence check applies to every caller, because without a body nothing else tells whether Core approved the publication on its own. A failed read SHALL count as "still there", never as "removed".
+A failed approval or a failed read SHALL NOT fail the unpublish: the endpoint still answers 200 with the `PENDING` request, exactly as before this change. A publication that is already `APPROVED` in the response needs no approval, so it is reported as `removed` without a second call. The existence read applies only to an approver: without a body nothing else tells whether Core approved the publication on its own, but for anyone else a 404 on their own token may mean "cannot see" rather than "gone", so they get `requested` without a read. A failed read SHALL count as "still there", never as "removed".
 
 The response (`UnpublishResultDto`) SHALL gain one required field, `outcome`, typed by the string enum `UnpublishOutcome` with members `Requested = 'requested'` and `Removed = 'removed'` and exported as an OpenAPI enum schema. All existing fields stay as they are.
 
@@ -89,27 +90,39 @@ Generated-client impact: `unpublishCatalogEntity` keeps its operationId, request
 - **WHEN** the `approvePublication` call throws a network error
 - **THEN** the endpoint answers 200 with `outcome: "requested"` and logs a warning
 
+#### Scenario: Core already approved the publication
+
+- **GIVEN** `createPublication` returns a publication with `status: "APPROVED"`
+- **WHEN** the outcome is decided, for an approver or not
+- **THEN** the response carries `outcome: "removed"`, and neither `approvePublication` nor a read of the copy is attempted
+
+#### Scenario: No body and a non-approver
+
+- **GIVEN** `createPublication` succeeds with no parseable body and the caller is not an approver
+- **WHEN** the outcome is decided
+- **THEN** no read of the published copy is attempted and the response carries `outcome: "requested"`
+
 #### Scenario: No body and the copy is gone
 
-- **GIVEN** `createPublication` succeeds with no parseable body
+- **GIVEN** `createPublication` succeeds with no parseable body and the caller is an approver
 - **WHEN** the published copy no longer exists
 - **THEN** the response carries `outcome: "removed"` and `approvePublication` is not called
 
 #### Scenario: No body and the copy is still there
 
-- **GIVEN** `createPublication` succeeds with no parseable body
+- **GIVEN** `createPublication` succeeds with no parseable body and the caller is an approver
 - **WHEN** the published copy still exists
 - **THEN** the response carries `outcome: "requested"`
 
 #### Scenario: No body and the read fails
 
-- **GIVEN** `createPublication` succeeds with no parseable body
+- **GIVEN** `createPublication` succeeds with no parseable body and the caller is an approver
 - **WHEN** the read of the published copy fails with a 5xx or a network error
 - **THEN** the response carries `outcome: "requested"` and a warning is logged
 
 #### Scenario: No body for a model
 
-- **GIVEN** `createPublication` succeeds with no parseable body for a `model`
+- **GIVEN** `createPublication` succeeds with no parseable body for a `model`, and the caller is an approver
 - **WHEN** the outcome is decided
 - **THEN** no read is attempted and the response carries `outcome: "requested"`
 

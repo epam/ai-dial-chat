@@ -32,6 +32,8 @@ export interface CompleteUnpublicationInput {
   folderPath: string;
   /** Url of the publication `createPublication` returned, when its body could be read. */
   publicationUrl: string | undefined;
+  /** Status of the publication `createPublication` returned; `APPROVED` means Core already approved it. */
+  publicationStatus: string | undefined;
   /** The published copy to look for when there is no url; `undefined` for a type with no readable resource. */
   publishedCopy: PublishedCopy | undefined;
   /** What is being unpublished, for log lines. */
@@ -58,21 +60,35 @@ export class UnpublishApprovalService {
   ) {}
 
   /**
-   * Decides the outcome of an unpublish whose request was just filed: approves
-   * it when the caller may approve and Core returned a url, otherwise (no url)
-   * checks whether the copy is gone. Never throws for an approval or existence
+   * Decides the outcome of an unpublish whose request was just filed. A
+   * publication Core already approved is `removed` with no call. Otherwise an
+   * approver gets the request approved, or, with no publication body, the
+   * published copy is read to see whether it is gone. A non-approver is always
+   * `requested`, and never triggers a read: a 404 on their token may mean
+   * "cannot see" rather than "gone". Never throws for an approval or existence
    * failure.
    * @param input - the caller, folder, filed publication and published copy
    */
   async completeUnpublication(
     input: CompleteUnpublicationInput,
   ): Promise<UnpublishOutcome> {
-    const { user, folderPath, publicationUrl, publishedCopy, context } = input;
-    if (publicationUrl == null) {
-      return this.readOutcomeFromCopy(user, publishedCopy, context);
+    const {
+      user,
+      folderPath,
+      publicationUrl,
+      publicationStatus,
+      publishedCopy,
+      context,
+    } = input;
+    if (publicationStatus === APPROVED_STATUS) {
+      this.logger.debug(`Core already approved the unpublish of ${context}`);
+      return UnpublishOutcome.Removed;
     }
     if (!(await this.canApprove(user, folderPath))) {
       return UnpublishOutcome.Requested;
+    }
+    if (publicationUrl == null) {
+      return this.readOutcomeFromCopy(user, publishedCopy, context);
     }
     return this.approve(user, publicationUrl, context);
   }
@@ -123,7 +139,7 @@ export class UnpublishApprovalService {
     return UnpublishOutcome.Requested;
   }
 
-  /** With no publication body nothing says whether Core approved on its own, so the copy itself is read; a failed read counts as "still there". */
+  /** With no publication body nothing says whether Core approved on its own, so an approver's copy is read; a failed read counts as "still there". */
   private async readOutcomeFromCopy(
     user: SessionUser,
     publishedCopy: PublishedCopy | undefined,

@@ -533,15 +533,20 @@ const CatalogView: FC<Props> = ({
   /*
    * The catalog lib reports no "details opened" event, but the details panel
    * asks for an item's publish history as soon as it shows one that
-   * `isUnpublishVisible` accepts. That request is the signal to load the
-   * org-unit rights the unpublish copy is chosen from, once and not per item.
+   * `isUnpublishVisible` accepts. A history with at least one folder for such
+   * an item is the signal that an Unpublish can be offered, so only then are
+   * the org-unit rights the unpublish copy is chosen from loaded, once and not
+   * per item. The history itself is passed through unchanged.
    */
   const [hasUnpublishableItemOpened, setHasUnpublishableItemOpened] =
     useState(false);
   const getPublishHistoryAndLoadRights = useCallback(
-    (item: CatalogItem) => {
-      if (isUnpublishVisible(item)) setHasUnpublishableItemOpened(true);
-      return getPublishHistory(item);
+    async (item: CatalogItem) => {
+      const history = await getPublishHistory(item);
+      if (history.length > 0 && isUnpublishVisible(item)) {
+        setHasUnpublishableItemOpened(true);
+      }
+      return history;
     },
     [getPublishHistory, isUnpublishVisible],
   );

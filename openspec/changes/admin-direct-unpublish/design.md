@@ -36,7 +36,8 @@ completeUnpublication(input: {
   user: SessionUser;
   folderPath: string;
   publicationUrl: string | undefined;
-  publishedCopy: DialResourceLocation | undefined;
+  publicationStatus: string | undefined;
+  publishedCopy: PublishedCopy | undefined; // { type: DialResourceType; location: DialResourceLocation }
   context: string;
 }): Promise<UnpublishOutcome>
 ```
@@ -61,9 +62,10 @@ The chat admin check runs first and needs no Core call. The flag and the cached 
 
 ### D3. Outcome from Core, never assumed
 
+- **Already approved:** the publication `createPublication` returned has `status === 'APPROVED'` → `Removed`, with no `approvePublication` call and no read, whoever the caller is. Core did the approval itself, so there is nothing left to do.
+- **Not an approver:** `Requested`, with no extra Core call and no read of the published copy: a 404 on a non-approver's own token may mean "cannot see" rather than "gone".
 - **Approver, with a publication url:** call `approvePublication({ url })`. `status === 'APPROVED'` → `Removed`. Anything else → `Requested` plus a `warn` carrying the entity context and the HTTP status only: an error status (403 when Core and the chat disagree about the caller), another status, or a thrown error.
-- **No url** (Core answered 200 with no parseable body, which `toPublishResult` already handles for publish): read the published copy with `dialResourceExists`. Not found → `Removed`. Found → `Requested`. A thrown read → `Requested`. This applies to every caller, because a missing body is the only case where Core may have approved on its own. A model or a conversation has no `DialResourceType`, so it answers `Requested` without a read. `existsQuietly` is not used: it turns a failed read into "not found", which would report a removal nobody saw.
-- **Not an approver:** `Requested`, with no extra Core call.
+- **Approver, no url** (Core answered 200 with no parseable body, which `toPublishResult` already handles for publish): read the published copy with `dialResourceExists`. Not found → `Removed`. Found → `Requested`. A thrown read → `Requested`. A missing body is the only case where Core may have approved on its own. A model or a conversation has no `DialResourceType`, so it answers `Requested` without a read. `existsQuietly` is not used: it turns a failed read into "not found", which would report a removal nobody saw.
 
 ### D4. `outcome` as an additive response field
 
@@ -83,7 +85,7 @@ The chat admin check runs first and needs no Core call. The flag and the cached 
 - `libs/chat-hooks` exports a pure `canUnpublishDirectly({ isAdmin, isOrgUnitsEnabled, orgUnits, folderPaths })` in `libs/chat-hooks/src/org-units/`: `true` when `isAdmin`, or when the flag is on, the rights are `Ready`, and every folder passes `hasAdminAccess || canApprovePublicationsAt`. `useOrgUnits` exposes `canApprovePublicationsAt(publicPath)` for it. This is the client half of D2, and it is pure so tests pin it next to the server mirror.
 - `apps/chat/src/hooks/publish/useUnpublishDirectCheck.ts` (new) reads `useFeatureFlag('orgUnitsEnabled')`, `useOrgUnitsContext()` and the session's `isAdmin`. Like `useFolderGuards`, it takes `isActive` and `shouldRefreshOnOpen`. It calls `ensureUnits()` when active, and `refreshUnits()` on activation when `shouldRefreshOnOpen` is set and the rights are already loaded. It returns `isDirect(folderPaths)`. Until the rights load, a non-admin gets the request copy. The conversation and project dialogs set `shouldRefreshOnOpen`, because they open only for an unpublish. The catalog does not: it is active whenever a details panel shows a public copy, and refreshing on every panel open would add a request per item opened.
 - `useUnpublishConfirmationLabels` takes an optional `directKeys` set and an `isDirect` flag, and picks the set; both call sites (`ConversationPanelOverlays.tsx`, `ProjectViewPage.tsx`) pass the dialog's current folders through `useUnpublishDirectCheck`. `libs/publish-panel` does not change.
-- `libs/catalog` gets `isUnpublishDirect(item, folderPath)` plus three labels, threaded through `Catalog.tsx` and `DetailsPanel.tsx`. `onUnpublish` may resolve with `UnpublishOutcome`, and `Removed` closes the panel. `CatalogView` passes `isUnpublishDirect` from `useUnpublishDirectCheck`. Because the lib has no "details opened" event, the check turns on the first time the panel asks for the publish history of an item `isUnpublishVisible` accepts, and it stays on. Adding a lib event only for this was rejected as API the change does not otherwise need.
+- `libs/catalog` gets `isUnpublishDirect(item, folderPath)` plus three labels, threaded through `Catalog.tsx` and `DetailsPanel.tsx`. `onUnpublish` may resolve with `UnpublishOutcome`, and `Removed` closes the panel. `CatalogView` passes `isUnpublishDirect` from `useUnpublishDirectCheck`. Because the lib has no "details opened" event, the check turns on the first time the panel's publish history resolves with at least one folder for an item `isUnpublishVisible` accepts, and it stays on. An empty history, an item the rule rejects, and selector mode never turn it on, so a non-owner opening items costs no org-unit request. Adding a lib event only for this was rejected as API the change does not otherwise need.
 
 No lib learns an endpoint, the admin source, the flag or a Core detail; each receives a resolved boolean or callback.
 

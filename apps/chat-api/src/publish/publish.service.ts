@@ -616,6 +616,7 @@ export class PublishService {
       user,
       folderPath: request.folderPath,
       publicationUrl: result.data?.url,
+      publicationStatus: result.data?.status,
       publishedCopy: this.toPublishedCopy(entityType, target.targetUrl),
       context: `${entityType} "${entityId}"`,
     });
@@ -669,6 +670,7 @@ export class PublishService {
         await this.modelsService.invalidateListCache(user.sub);
         break;
       default:
+        /* Prompts, skills and projects keep no list cache. */
         break;
     }
   }
