@@ -146,6 +146,9 @@ const MessageEditMode: FC<MessageEditModeProps> = ({
               attachmentClickLabel,
               attachmentDownloadLabel,
               attachmentOpenInNewTabLabel: t(AttachmentsI18nKeys.OpenInNewTab),
+              attachmentImageLoadingLabel: t(
+                AttachmentsI18nKeys.ImageLoadingLabel,
+              ),
             }}
             onAttachmentClick={handleAttachmentClick}
             onDownloadAll={handleDownloadAll}

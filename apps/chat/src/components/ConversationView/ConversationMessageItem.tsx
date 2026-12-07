@@ -760,6 +760,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
           attachmentClickLabel,
           attachmentDownloadLabel,
           attachmentOpenInNewTabLabel: t(AttachmentsI18nKeys.OpenInNewTab),
+          attachmentImageLoadingLabel: t(AttachmentsI18nKeys.ImageLoadingLabel),
           startersAriaLabel: quickReplyButtonsAriaLabel,
           thinkingLabel,
           codeBlockCopyLabel: t(ButtonsI18nKeys.Copy),
