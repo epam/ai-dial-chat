@@ -33,10 +33,24 @@ vi.mock('../../../context/ConversationsContext', () => ({
 vi.mock('../../../context/auth/UserContext', () => ({
   useUser: () => ({ user: { bucket: 'a1b2c3' } }),
 }));
+/* Every `ConversationPage` instance the page mounts, so a remount is observable. */
+const conversationPageMounts = vi.hoisted(() => ({ count: 0 }));
+
 /* The page under test hosts the conversation; the conversation page itself is covered elsewhere. */
 vi.mock('../../Conversation/Conversation', () => ({
-  ConversationPage: ({ conversationId }: { conversationId?: string }) => {
+  ConversationPage: ({
+    conversationId,
+    isHostLoading,
+  }: {
+    conversationId?: string;
+    isHostLoading?: boolean;
+  }) => {
     const source = useConversationDataSource();
+    useState(() => {
+      conversationPageMounts.count += 1;
+      return null;
+    });
+    if (isHostLoading) return <p>waiting for the project</p>;
     return (
       <p>
         {`conversation ${conversationId} read-only:${String(source.isReadOnly(conversationId ?? ''))} duplicate:${String(source.canDuplicate)} exit:${source.getExitRoute()}`}
@@ -98,6 +112,7 @@ const renderAt = (
 describe('ProjectChatPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    conversationPageMounts.count = 0;
     vi.mocked(useIsMobile).mockReturnValue(false);
     document.documentElement.dir = 'ltr';
     useAppConfigMock.mockReturnValue({ status: 'ready', config: {} });
@@ -199,7 +214,34 @@ describe('ProjectChatPage', () => {
       project: { id: 'projects/a1b2c3/other', name: 'Other', canEdit: true },
     });
 
+    expect(screen.getByText('waiting for the project')).toBeTruthy();
     expect(screen.queryByText(/^conversation /)).toBeNull();
+  });
+
+  it('leaves the loading state to the conversation page while the project loads, and keeps that page when it arrives', async () => {
+    let resolveProject: (value: ReturnType<typeof project>) => void = () =>
+      undefined;
+    vi.mocked(getProject).mockReturnValue(
+      new Promise((resolve) => {
+        resolveProject = resolve;
+      }),
+    );
+
+    renderAt();
+
+    expect(screen.getByText('waiting for the project')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Q4 launch' })).toBeNull();
+
+    resolveProject(project(true));
+
+    expect(
+      await screen.findByText(
+        'conversation projects/a1b2c3/q4/conversations/x read-only:false duplicate:false exit:/projects/view/a1b2c3/q4',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Q4 launch' })).toBeTruthy();
+    expect(conversationPageMounts.count).toBe(1);
   });
 
   it('renders the breadcrumb in the layout top bar on desktop', async () => {

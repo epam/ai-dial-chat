@@ -64,7 +64,7 @@ export const usePendingComposerInput = ({
    * The overlay content is a one-shot hand-off, spent once ConversationView has
    * rendered with it. This page is not remounted between conversations, so
    * without this a later view remount (opening an uncached conversation shows
-   * the spinner) would seed the stale text again and save it as that
+   * the loading skeleton) would seed the stale text again and save it as that
    * conversation's draft.
    */
   useEffect(() => {

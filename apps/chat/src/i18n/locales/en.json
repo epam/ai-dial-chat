@@ -52,6 +52,7 @@
     "deleteMessageDescription": "Are you sure that you want to delete the message?",
     "starterConfirmTitle": "Confirm action",
     "conversationMessages": "Conversation messages",
+    "loadingConversation": "Loading conversation",
     "scrollToBottom": "Scroll to bottom",
     "messageInput": "Message input",
     "welcomeScreen": "Welcome screen",

@@ -6,7 +6,6 @@ import {
   DIAL_KIT_ICON_STROKE,
   LiveRegionPoliteness,
   PrimaryButton,
-  Spinner,
   StateScreen,
 } from '@epam/ai-dial-ui-kit';
 import { IconAlertTriangle } from '@tabler/icons-react';
@@ -26,10 +25,7 @@ import {
   getProjectViewRoute,
   parseProjectConversationRouteParams,
 } from '../../constants/routes';
-import {
-  BasicI18nKeys,
-  ProjectsI18nKeys,
-} from '../../constants/translation-keys';
+import { ProjectsI18nKeys } from '../../constants/translation-keys';
 import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useChatLayoutHeaderSlot } from '../../context/ChatLayoutHeaderSlotContext';
 import { ConversationDataSourceContext } from '../../context/ConversationDataSourceContext';
@@ -150,17 +146,9 @@ const ProjectChatPage: FC = () => {
     );
   }
 
-  if (!summary) {
-    return (
-      <div className="flex size-full items-center justify-center">
-        <Spinner ariaLabel={t(BasicI18nKeys.Loading)} />
-      </div>
-    );
-  }
-
   /* On desktop the breadcrumb takes the layout's top bar, beside the sources toggle, instead of a second bar. */
   const isHeaderInLayout = headerSlot != null && !isMobile;
-  const header = (
+  const header = summary && (
     <ProjectChatHeader
       projectName={summary.name}
       projectHref={getProjectViewRoute(summary.id)}
@@ -179,10 +167,19 @@ const ProjectChatPage: FC = () => {
 
   return (
     <div className="flex size-full min-h-0 flex-col">
-      {isHeaderInLayout ? createPortal(header, headerSlot) : header}
+      {header && isHeaderInLayout ? createPortal(header, headerSlot) : header}
       <div className="min-h-0 flex-1">
         <ConversationDataSourceContext.Provider value={dataSource}>
-          <ConversationPage conversationId={route.conversationId} />
+          {/*
+           * Mounted while the project still loads, so one loading skeleton
+           * covers the project and then the conversation. A page mounted only
+           * after the project would start its show delay over and blank the
+           * skeleton in between.
+           */}
+          <ConversationPage
+            conversationId={route.conversationId}
+            isHostLoading={!summary}
+          />
         </ConversationDataSourceContext.Provider>
       </div>
     </div>
