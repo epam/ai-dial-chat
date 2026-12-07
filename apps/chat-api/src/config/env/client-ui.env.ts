@@ -133,6 +133,10 @@ export class ClientUiEnv {
   DEV_QUICKAPPS_EDITOR_URL?: string;
 
   @IsOptional()
+  @IsUrl({ require_tld: false })
+  DEV_DIAL_LOOP_EDITOR_URL?: string;
+
+  @IsOptional()
   @Transform(({ value }) => {
     if (value == null || value === '') return [];
     return String(value)

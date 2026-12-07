@@ -3,7 +3,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Cache } from 'cache-manager';
 import { mapDialHttpStatus } from '../common/dial/dial-error.mapper';
-import { isQuickAppSchema } from '../common/utils/application-schema';
+import {
+  isDialLoopSchema,
+  isQuickAppSchema,
+} from '../common/utils/application-schema';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import type { EnvironmentVariables } from '../config/environment.config';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
@@ -50,18 +53,27 @@ export class ApplicationSchemasService {
           'DEV_QUICKAPPS_EDITOR_URL',
           { infer: true },
         );
+        const devDialLoopEditorUrl = this.configService.get(
+          'DEV_DIAL_LOOP_EDITOR_URL',
+          { infer: true },
+        );
         return {
           schemas: items.map((rawItem): ApplicationSchemaSummaryDto => {
             const id = rawItem['$id'] as string | undefined;
             const isQuickApp = isQuickAppSchema(id);
+            const isDialLoop = isDialLoopSchema(id);
+            let devEditorUrl: string | undefined;
+            if (isQuickApp) {
+              devEditorUrl = devQuickAppsEditorUrl;
+            } else if (isDialLoop) {
+              devEditorUrl = devDialLoopEditorUrl;
+            }
             return {
               id,
               displayName: rawItem['dial:applicationTypeDisplayName'],
               viewerUrl: rawItem['dial:applicationTypeViewerUrl'],
               editorUrl:
-                isQuickApp && devQuickAppsEditorUrl
-                  ? devQuickAppsEditorUrl
-                  : rawItem['dial:applicationTypeEditorUrl'],
+                devEditorUrl ?? rawItem['dial:applicationTypeEditorUrl'],
               schemaEndpoint: rawItem['dial:applicationTypeSchemaEndpoint'],
               iconUrl: rawItem['dial:applicationTypeIconUrl'],
             };
