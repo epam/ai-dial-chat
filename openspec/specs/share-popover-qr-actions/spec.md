@@ -8,7 +8,7 @@ Lets a user take the share link's QR code out of `SharePopover`'s QR view: copy 
 
 ### Requirement: QR view shows Copy and Download actions
 
-When `SharePopover` is in the QR view with a resolved share URL (not loading, no error), it SHALL render a centred action row directly below the QR code and above the expiry note, containing a **Copy** button and a **Download** button, in that order. Each button SHALL be the UI kit's `GhostButton` with a visible text label and a leading Tabler icon (`IconCopy`, `IconDownload`) rendered with `stroke={DIAL_KIT_ICON_STROKE}` and `aria-hidden`. The action row SHALL NOT render in the link view, while loading, or when an error is shown. State is local to the lib's internal `QrActions` component; no host context or hook owns it. The feature is not gated behind `ENABLED_FEATURES`.
+When `SharePopover` is in the QR view with a resolved share URL (not loading, no error), it SHALL render a centred action row directly below the QR code and above the expiry note, containing a **Copy** button and a **Download** button, in that order. Each button SHALL be the UI kit's `GhostButton` with a visible text label and a leading Tabler icon (`IconCopy`, `IconDownload`) rendered with `stroke={DIAL_KIT_ICON_STROKE}` and `aria-hidden`. The action row SHALL NOT render in the link view or when an error is shown. While the link is loading the QR view SHALL keep the action row, with both buttons disabled, below the QR code's skeleton, so the actions do not appear and move the layout when the link arrives. State is local to the lib's internal `QrActions` component; no host context or hook owns it. The feature is not gated behind `ENABLED_FEATURES`.
 
 #### Scenario: Actions appear in the QR view
 
@@ -16,9 +16,14 @@ When `SharePopover` is in the QR view with a resolved share URL (not loading, no
 - **THEN** a "Copy" button and a "Download" button are rendered below the QR code image
 - **AND** the expiry note, when supplied, renders below the action row
 
+#### Scenario: Actions disabled while the link loads
+
+- **WHEN** the popover is in the QR view and `isLoading` is true
+- **THEN** the QR "Copy" and "Download" buttons are rendered and disabled, and no QR code image is rendered
+
 #### Scenario: Actions absent outside the QR view
 
-- **WHEN** the popover is in the link view, or `isLoading` is true, or `error` is set
+- **WHEN** the popover is in the link view, or `error` is set
 - **THEN** neither the QR "Copy" nor the "Download" button is rendered
 
 ### Requirement: Copy puts the QR image on the clipboard

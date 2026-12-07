@@ -50,6 +50,24 @@ import { SharePopover, ShareLinkAccess } from '@epam/ai-dial-share';
 />;
 ```
 
+#### Loading state
+
+While `isLoading` is `true` only the link is a skeleton: the URL in the link
+view and the QR code in the QR view, both drawn with the kit's
+`SkeletonShimmer` and timed by `useSkeletonTiming`. The header, the access
+control, the notes and the actions stay rendered, so the user can change the
+access level while a link is created; Copy and the QR actions are disabled
+until the link is there, and the trigger shows the level the user picked until
+the host passes the new `access`. A link that arrives within the kit's show
+delay draws no skeleton. Once a skeleton is drawn, `labels.loadingLabel`
+(default `'Creating share link…'`) is announced through a status region the
+popover keeps mounted, and the link, its expiry note or the error crossfade in
+once loading ends.
+
+The skeleton takes its colours from the kit's `SkeletonTone`. The former
+`styles.colors.skeletonColor` field (the `--shp-skeleton-color` custom
+property) has been removed; a host that set it can drop it.
+
 #### QR view actions
 
 The QR body shows **Copy** and **Download** buttons under the code:
