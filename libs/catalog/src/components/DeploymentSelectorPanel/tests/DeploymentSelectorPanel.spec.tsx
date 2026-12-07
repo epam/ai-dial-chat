@@ -2,6 +2,7 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -681,7 +682,7 @@ describe('DeploymentSelectorPanel — loading', () => {
       screen.queryByText('Star a model or agent to pin it here.'),
     ).toBeNull();
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
-    expect(screen.getByText('Loading…')).toBe(region);
+    expect(screen.getByText('Loading models…')).toBe(region);
   });
 
   it('keeps the search field and the catalog button usable during the delay', () => {
@@ -718,7 +719,7 @@ describe('DeploymentSelectorPanel — loading', () => {
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
     rerender(<DeploymentSelectorPanel {...options} favorites={[model]} />);
 
-    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.queryByText('Loading models…')).toBeNull();
     expect(screen.getByRole('menuitemradio', { name: /model-1/ })).toBeTruthy();
   });
 
@@ -737,10 +738,38 @@ describe('DeploymentSelectorPanel — loading', () => {
 
     act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
     expect(screen.queryByRole('menuitemradio', { name: /model-1/ })).toBeNull();
-    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(screen.getByText('Loading models…')).toBeTruthy();
     act(() => vi.advanceTimersByTime(1));
     expect(screen.getByRole('menuitemradio', { name: /model-1/ })).toBeTruthy();
-    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.queryByText('Loading models…')).toBeNull();
+  });
+
+  it('crossfades: the leaving skeleton stays over the arrived rows for the reveal, then goes', () => {
+    /* The kit shimmer marks the skeleton `aria-busy`; it has no role or text of its own. */
+    const getBusyRegion = () =>
+      // eslint-disable-next-line testing-library/no-node-access
+      document.querySelector('[aria-busy="true"]');
+    const model = makeItem('model-1', CatalogEntityType.Model);
+    const options = {
+      onSelect: vi.fn(),
+      onToggleFavorite: vi.fn(),
+      onClose: vi.fn(),
+    };
+    const { rerender } = render(
+      <DeploymentSelectorPanel {...options} favorites={[]} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<DeploymentSelectorPanel {...options} favorites={[model]} />);
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+    expect(screen.getByRole('menuitemradio', { name: /model-1/ })).toBeTruthy();
+    expect(getBusyRegion()).toBeTruthy();
+    expect(screen.queryByText('Loading models…')).toBeNull();
+
+    act(() => vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS));
+
+    expect(getBusyRegion()).toBeNull();
+    expect(screen.getByRole('menuitemradio', { name: /model-1/ })).toBeTruthy();
   });
 
   it('does not show the empty hint during the minimum skeleton duration', () => {
@@ -768,7 +797,7 @@ describe('DeploymentSelectorPanel — loading', () => {
     renderPanel([makeItem('model-1', CatalogEntityType.Model)]);
 
     expect(screen.getByText('model-1')).toBeTruthy();
-    expect(screen.queryByText('Loading…')).toBeNull();
+    expect(screen.queryByText('Loading models…')).toBeNull();
   });
 
   it('scrolls the selected row into view once the rows replace the skeleton', () => {

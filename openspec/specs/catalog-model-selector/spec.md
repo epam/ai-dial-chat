@@ -175,9 +175,9 @@ Both surfaces that render a conversation input — `ConversationView` and `NewCo
 
 ### Requirement: Picker data loading uses the kit timing
 
-`DeploymentSelectorPanel` (`libs/catalog/src/components/DeploymentSelectorPanel/DeploymentSelectorPanel.tsx`) SHALL drive its data-loading placeholder through `useSkeletonTiming` with the kit defaults. It SHALL mount `DeploymentListSkeleton` invisibly during the delay, keep a visible skeleton for the minimum duration, and defer deployment rows and empty hints until `showContent` is true. Search, non-deployment `extraOptions` and the Catalog footer button SHALL remain rendered and usable.
+`DeploymentSelectorPanel` (`libs/catalog/src/components/DeploymentSelectorPanel/DeploymentSelectorPanel.tsx`) SHALL drive its data-loading placeholder through `useSkeletonTiming` with the kit defaults and the `crossfade` option. It SHALL mount `DeploymentListSkeleton` invisibly during the delay, keep a visible skeleton for the minimum duration, and defer deployment rows and empty hints until `showContent` is true. The skeleton and the rows SHALL share one padding-free `relative` slot below the `extraOptions` rows, so when the content arrives the leaving skeleton fades out exactly over the rows fading in. Search, non-deployment `extraOptions` and the Catalog footer button SHALL remain rendered and usable.
 
-An always-mounted panel `LiveRegion` SHALL announce `labels.loadingLabel` only while `showSkeleton` is true. The shared skeleton SHALL receive an empty loading label so it does not duplicate that announcement. The zero-delay exception for a chunk-loading `Suspense` fallback SHALL NOT override the mounted panel's data-loading timing.
+An always-mounted panel `LiveRegion` SHALL announce `labels.loadingLabel` (default `'Loading models…'`; the app passes the `deploymentSelector.loading` translation key, the same text as the chunk-loading fallback and the field trigger) only while `showSkeleton` is true. The shared skeleton SHALL receive an empty loading label so it does not duplicate that announcement. The zero-delay exception for a chunk-loading `Suspense` fallback SHALL NOT override the mounted panel's data-loading timing.
 
 #### Scenario: A fast picker data response
 
@@ -189,6 +189,11 @@ An always-mounted panel `LiveRegion` SHALL announce `labels.loadingLabel` only w
 - **WHEN** loading finishes after the skeleton becomes visible
 - **THEN** rows or the empty hint stay hidden until the minimum skeleton duration ends
 - **AND** the loading message is added to the same live region that was mounted before the delay
+
+#### Scenario: Picker rows crossfade with the skeleton
+
+- **WHEN** the minimum skeleton duration ends with rows loaded
+- **THEN** the rows are rendered while the skeleton stays over them for the kit's reveal duration, and the skeleton is removed after it
 
 ### Requirement: Only conversational favorites populate the selector
 

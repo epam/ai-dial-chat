@@ -171,9 +171,11 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
   every section, such as "Default agent" modes.
 - `isLoading` — replaces only the deployment rows with a timed skeleton. The
   kit's default delay and minimum duration apply; search, extra options and the
-  Catalog button stay real. `labels.loadingLabel` is announced by a persistent
-  panel live region only once the skeleton is visible. Empty hints and loaded
-  rows wait until the placeholder is gone.
+  Catalog button stay real. `labels.loadingLabel` (default `'Loading models…'`)
+  is announced by a persistent panel live region only once the skeleton is
+  visible. Empty hints and loaded rows wait until the skeleton has met its
+  minimum duration, then fade in while the skeleton fades out over them (the
+  kit's crossfade).
 - `labels` (`DeploymentSelectorPanelLabels`) — every string, English defaults.
 - `colors` (`DeploymentSelectorPanelColors`) — `surface`, `sectionHeading`,
   `emptyHint`, `footerBorder`, `starFilled`, set as `--ds-*` custom properties.
