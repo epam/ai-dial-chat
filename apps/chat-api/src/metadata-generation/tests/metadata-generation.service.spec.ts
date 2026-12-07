@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BucketService } from '../../auth/bucket/bucket.service';
 import { DialClientService } from '../../dial/dial-client.service';
 import { MetadataGenerationEntityType } from '../dto/metadata-generation-entity-type.enum';
 import { MetadataGenerationService } from '../metadata-generation.service';
@@ -30,6 +31,7 @@ describe('MetadataGenerationService.generateDescription', () => {
     const module = await Test.createTestingModule({
       providers: [
         MetadataGenerationService,
+        { provide: BucketService, useValue: { getUserBucket: vi.fn() } },
         {
           provide: ConfigService,
           useValue: { get: (key: string) => configValues[key] },

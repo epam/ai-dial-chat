@@ -7,6 +7,7 @@ import type { Request } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
+import { BucketService } from '../../auth/bucket/bucket.service';
 import { CsrfGuard } from '../../auth/csrf/csrf.guard';
 import { SessionGuard } from '../../auth/session/session.guard';
 import { AUTH_STRATEGIES } from '../../auth/strategies/auth-strategies.token';
@@ -51,6 +52,7 @@ describe('POST /metadata-generation/description (integration)', () => {
       controllers: [MetadataGenerationController],
       providers: [
         MetadataGenerationService,
+        { provide: BucketService, useValue: { getUserBucket: vi.fn() } },
         {
           provide: ConfigService,
           useValue: {

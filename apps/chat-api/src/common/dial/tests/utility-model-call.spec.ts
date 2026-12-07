@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   assertUpstreamCompletion,
   readFirstChoice,
+  readFirstChoiceMessage,
 } from '../utility-model-call';
 
 const result = (status: number, error?: unknown) => ({
@@ -82,5 +83,25 @@ describe('readFirstChoice', () => {
       finishReason: undefined,
       content: undefined,
     });
+  });
+});
+
+describe('readFirstChoiceMessage', () => {
+  it('returns the message of the first choice', () => {
+    const message = { content: 'x', custom_content: { attachments: [] } };
+    expect(
+      readFirstChoiceMessage({ choices: [{ message }, { message: {} }] }),
+    ).toBe(message);
+  });
+
+  it.each([
+    ['null', null],
+    ['a string', 'x'],
+    ['no choices', {}],
+    ['an empty list', { choices: [] }],
+    ['a choice that is not an object', { choices: ['x'] }],
+    ['a choice without a message', { choices: [{}] }],
+  ])('returns undefined for %s', (_label, body) => {
+    expect(readFirstChoiceMessage(body)).toBeUndefined();
   });
 });

@@ -79,3 +79,20 @@ export const readFirstChoice = (
     content: choice?.message?.content,
   };
 };
+
+/**
+ * Returns the first choice's `message` object of a chat completion body, for
+ * callers that read more than its text, such as image attachments. The value is
+ * untrusted and must be shape-checked by the caller.
+ * @param data - parsed completion body
+ */
+export const readFirstChoiceMessage = (data: unknown): unknown => {
+  const choices =
+    typeof data === 'object' && data !== null && 'choices' in data
+      ? data.choices
+      : undefined;
+  const choice = Array.isArray(choices) ? choices[0] : undefined;
+  return typeof choice === 'object' && choice !== null
+    ? (choice as { message?: unknown }).message
+    : undefined;
+};

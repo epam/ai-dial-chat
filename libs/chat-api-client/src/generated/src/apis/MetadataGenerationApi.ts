@@ -15,11 +15,18 @@
 import * as runtime from '../runtime';
 import type {
   GenerateDescriptionRequestDto,
+  GenerateIconRequestDto,
   GeneratedDescriptionDto,
+  GeneratedIconDto,
 } from '../models/index';
 
 export interface GenerateDescriptionRequest {
   generateDescriptionRequestDto: GenerateDescriptionRequestDto;
+  xDIALBUDGET?: string;
+}
+
+export interface GenerateIconRequest {
+  generateIconRequestDto: GenerateIconRequestDto;
   xDIALBUDGET?: string;
 }
 
@@ -88,6 +95,73 @@ export class MetadataGenerationApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<GeneratedDescriptionDto> {
     const response = await this.generateDescriptionRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Generates an icon from the entity name, description and tags sent in the body and writes it as a new file in the caller bucket. Uses the image model when configured, with an SVG from the utility model as fallback. Changes no entity and caches nothing.
+   * Generate an icon from entity metadata
+   */
+  async generateIconRaw(
+    requestParameters: GenerateIconRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<GeneratedIconDto>> {
+    if (requestParameters['generateIconRequestDto'] == null) {
+      throw new runtime.RequiredError(
+        'generateIconRequestDto',
+        'Required parameter "generateIconRequestDto" was null or undefined when calling generateIcon().',
+      );
+    }
+
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    headerParameters['Content-Type'] = 'application/json';
+
+    if (requestParameters['xDIALBUDGET'] != null) {
+      headerParameters['X-DIAL-BUDGET'] = String(
+        requestParameters['xDIALBUDGET'],
+      );
+    }
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/metadata-generation/icon`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'POST',
+        headers: headerParameters,
+        query: queryParameters,
+        body: requestParameters['generateIconRequestDto'],
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<GeneratedIconDto>(response);
+  }
+
+  /**
+   * Generates an icon from the entity name, description and tags sent in the body and writes it as a new file in the caller bucket. Uses the image model when configured, with an SVG from the utility model as fallback. Changes no entity and caches nothing.
+   * Generate an icon from entity metadata
+   */
+  async generateIcon(
+    requestParameters: GenerateIconRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<GeneratedIconDto> {
+    const response = await this.generateIconRaw(
       requestParameters,
       initOverrides,
     );

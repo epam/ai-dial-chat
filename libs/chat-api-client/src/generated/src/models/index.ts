@@ -6401,6 +6401,38 @@ export interface GenerateDescriptionRequestDto {
 /**
  *
  * @export
+ * @interface GenerateIconRequestDto
+ */
+export interface GenerateIconRequestDto {
+  /**
+   * Kind of entity the icon is for; prompts and skills have no icon
+   * @type {MetadataGenerationIconEntityType}
+   * @memberof GenerateIconRequestDto
+   */
+  entityType: MetadataGenerationIconEntityType;
+  /**
+   * Nonblank entity name as typed in the editor, at most 256 Unicode code points
+   * @type {string}
+   * @memberof GenerateIconRequestDto
+   */
+  name: string;
+  /**
+   * Description as typed in the editor, at most 2000 Unicode code points
+   * @type {string}
+   * @memberof GenerateIconRequestDto
+   */
+  description?: string;
+  /**
+   * Tags as typed in the editor: at most 20 items of at most 64 Unicode code points each
+   * @type {Array<string>}
+   * @memberof GenerateIconRequestDto
+   */
+  topics?: Array<string>;
+}
+
+/**
+ *
+ * @export
  * @interface GenerateTitleResponseDto
  */
 export interface GenerateTitleResponseDto {
@@ -6423,6 +6455,19 @@ export interface GeneratedDescriptionDto {
    * @memberof GeneratedDescriptionDto
    */
   description: string;
+}
+/**
+ *
+ * @export
+ * @interface GeneratedIconDto
+ */
+export interface GeneratedIconDto {
+  /**
+   * DIAL file reference of the newly written icon in the caller bucket, in the form an entity icon field stores
+   * @type {string}
+   * @memberof GeneratedIconDto
+   */
+  iconUrl: string;
 }
 /**
  *
@@ -7067,6 +7112,17 @@ export const MetadataGenerationEntityType = {
 } as const;
 export type MetadataGenerationEntityType =
   (typeof MetadataGenerationEntityType)[keyof typeof MetadataGenerationEntityType];
+
+/**
+ * Kind of entity the icon is for; prompts and skills have no icon
+ * @export
+ */
+export const MetadataGenerationIconEntityType = {
+  Application: 'application',
+  Toolset: 'toolset',
+} as const;
+export type MetadataGenerationIconEntityType =
+  (typeof MetadataGenerationIconEntityType)[keyof typeof MetadataGenerationIconEntityType];
 
 /**
  *

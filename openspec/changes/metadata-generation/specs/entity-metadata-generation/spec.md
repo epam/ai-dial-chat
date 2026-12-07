@@ -162,6 +162,8 @@ The image-model call SHALL have its own deadline of 60 seconds and the SVG route
 
 Every SVG SHALL be sanitized by an allowlist and then verified before any byte is written or returned; markup that fails verification is unusable and is never repaired. Only static graphic elements and their presentation attributes SHALL be kept: shapes, paths, groups, definitions, gradients, clip paths and masks. Removed without exception: `<script>`, `<foreignObject>`, `<iframe>`, `<text>` and other text elements, SMIL animation elements (`<set>`, `<animate>`, `<animateMotion>`, `<animateTransform>`, `<discard>`), `<style>` elements, `<image>` and `<use>` with an external reference, every `on*` attribute, and every `href` or `xlink:href` that is not a same-document `#fragment` (relative and protocol-relative values included). In every attribute, including `style` (which is also dropped when it contains `@import`) and presentation attributes such as `fill`, `stroke`, `filter`, `clip-path`, `mask` and `marker-*`, a value containing `url(` SHALL be kept only when each `url(` is a same-document `#id` reference; otherwise the attribute is removed.
 
+A model reply that wraps the SVG in a code fence or a sentence SHALL be read by cutting from the first `<svg` to the last `</svg>`; everything outside the cut (prose, a code fence, a DOCTYPE or comments before the root) is discarded and never stored, and the cut document SHALL then pass sanitizing and verification.
+
 Verification after sanitizing: the serialized document SHALL start with the `<svg` root element and end with its closing tag, contain no text content and nothing outside the root (no DOCTYPE, entity declaration, processing instruction, CDATA section or stray text), have the SVG namespace on the root (checked explicitly), and contain at least one drawable element. The result SHALL be at most 1 MB.
 
 #### Scenario: Active content is stripped
@@ -177,8 +179,12 @@ Verification after sanitizing: the serialized document SHALL start with the `<sv
 - **THEN** it is unusable and nothing is stored
 
 #### Scenario: Structure that is not a plain SVG
-- **WHEN** the reply holds a DOCTYPE with an entity declaration, a CDATA section containing markup, or text before or after the `<svg>` root
+- **WHEN** the cut document holds a CDATA section containing markup, text inside the root, a second or nested `<svg>` root, or a wrong or missing SVG namespace
 - **THEN** it is unusable and nothing is stored, rather than being repaired
+
+#### Scenario: SVG wrapped in a code fence
+- **WHEN** the reply is a sentence followed by a fenced SVG document
+- **THEN** only the SVG document is sanitized and stored, and the sentence and the fence are discarded
 
 #### Scenario: External reference in a presentation attribute
 - **WHEN** a shape has `fill="url(https://example.com/x)"` or `style="fill:url(https://example.com/x)"`
