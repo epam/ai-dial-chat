@@ -1915,6 +1915,12 @@ export interface ClientConfigDto {
    */
   aiTextRefinementAvailable?: boolean;
   /**
+   * Whether an icon generation model is configured. Independent of the text refinement model. Missing means unavailable.
+   * @type {boolean}
+   * @memberof ClientConfigDto
+   */
+  iconGenerationAvailable?: boolean;
+  /**
    * Maximum files per skill, including the root SKILL.md.
    * @type {number}
    * @memberof ClientConfigDto

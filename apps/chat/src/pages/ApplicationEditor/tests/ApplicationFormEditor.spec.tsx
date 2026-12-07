@@ -77,7 +77,7 @@ const {
   mockGenerateDescription: vi.fn(),
   mockGenerateIcon: vi.fn(),
   mockRefineText: vi.fn(),
-  refinementConfig: { available: false },
+  refinementConfig: { available: false, iconAvailable: false },
 }));
 
 /* The deployments list as a store, so an update re-renders the editor the way the real context does. */
@@ -110,6 +110,7 @@ vi.mock('../../../context/AppConfigContext', async () => {
       config: {
         additionalContentLocales: [],
         aiTextRefinementAvailable: refinementConfig.available,
+        iconGenerationAvailable: refinementConfig.iconAvailable,
       },
       ...useCatalogCreationState(),
     }),
@@ -346,6 +347,7 @@ describe('ApplicationFormEditor', () => {
     vi.clearAllMocks();
     resetCatalogCreationState();
     refinementConfig.available = false;
+    refinementConfig.iconAvailable = false;
     setDeploymentItems([]);
     vi.mocked(useNotification).mockReturnValue(
       createNotificationContextValue(mockShowNotification),
@@ -797,6 +799,7 @@ describe('ApplicationFormEditor', () => {
 
     beforeEach(() => {
       refinementConfig.available = true;
+      refinementConfig.iconAvailable = true;
       mockGenerateIcon.mockResolvedValue(
         'files/b/uploads/generated-icons/x/icon.svg',
       );
@@ -833,11 +836,29 @@ describe('ApplicationFormEditor', () => {
       expect(iconButton()?.disabled).toBe(false);
     });
 
-    it('never offers the action while AI text refinement is unavailable', () => {
+    it('never offers the action while icon generation is unavailable, and the Description actions stay', async () => {
+      refinementConfig.iconAvailable = false;
+      renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'A');
+
+      expect(iconButton()).toBeNull();
+      expect(
+        screen.getByRole('button', {
+          name: TextRefinementI18nKeys.GenerateAction,
+        }),
+      ).toBeTruthy();
+    });
+
+    it('offers the action with only icon generation available, and no Description action', () => {
       refinementConfig.available = false;
       renderEditor(buildDefinition());
 
-      expect(iconButton()).toBeNull();
+      expect(iconButton()).not.toBeNull();
+      expect(
+        screen.queryByRole('button', {
+          name: TextRefinementI18nKeys.GenerateAction,
+        }),
+      ).toBeNull();
     });
 
     it('disables the action while the Name is blank', async () => {

@@ -13096,7 +13096,7 @@
     },
     "/api/v1/metadata-generation/icon": {
       "post": {
-        "description": "Generates an icon from the entity name, description and tags sent in the body and writes it as a new file in the caller bucket. Uses the image model when configured, with an SVG from the utility model as fallback. Changes no entity and caches nothing.",
+        "description": "Generates an icon from the entity name, description and tags sent in the body with the configured icon generation model, and writes it as a new file in the caller bucket. Uses no other model. Changes no entity and caches nothing.",
         "operationId": "generateIcon",
         "parameters": [
           {
@@ -13146,10 +13146,10 @@
             "description": "DIAL Core quota or rate limit exceeded"
           },
           "502": {
-            "description": "Upstream or storage failure, or no usable icon from any route"
+            "description": "Upstream or storage failure, or no usable image or SVG in the reply"
           },
           "503": {
-            "description": "Utility model unconfigured, network unavailable or 90-second deadline exceeded"
+            "description": "Icon generation model unconfigured, network unavailable or 60-second deadline exceeded"
           }
         },
         "summary": "Generate an icon from entity metadata",
@@ -14166,6 +14166,11 @@
           "aiTextRefinementAvailable": {
             "type": "boolean",
             "description": "Whether a text refinement model is configured. Missing means unavailable.",
+            "example": false
+          },
+          "iconGenerationAvailable": {
+            "type": "boolean",
+            "description": "Whether an icon generation model is configured. Independent of the text refinement model. Missing means unavailable.",
             "example": false
           },
           "skillUploadMaxFiles": {

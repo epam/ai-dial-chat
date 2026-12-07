@@ -30,6 +30,7 @@ const {
   mockAppConfig: {
     dialCoreExternalUrl: 'https://dial-core.example.com',
     aiTextRefinementAvailable: true,
+    iconGenerationAvailable: true,
     additionalContentLocales: [] as string[],
   },
 }));
@@ -131,6 +132,7 @@ describe('ToolsetApplicationEditor generation', () => {
     resetCatalogCreationState();
     sessionStorage.clear();
     mockAppConfig.aiTextRefinementAvailable = true;
+    mockAppConfig.iconGenerationAvailable = true;
     mockGenerateDescription.mockResolvedValue('Generated description');
     mockGenerateIcon.mockResolvedValue(
       'files/b/uploads/generated-icons/x/icon.svg',
@@ -287,11 +289,24 @@ describe('ToolsetApplicationEditor generation', () => {
       expect(iconButton()?.disabled).toBe(false);
     });
 
-    it('is not offered while AI text refinement is unavailable', async () => {
-      mockAppConfig.aiTextRefinementAvailable = false;
+    it('is not offered while icon generation is unavailable, and the Description action stays', async () => {
+      mockAppConfig.iconGenerationAvailable = false;
       await openCreateForm();
 
       expect(iconButton()).toBeNull();
+      expect(
+        descriptionAction(TextRefinementI18nKeys.GenerateAction),
+      ).not.toBeNull();
+    });
+
+    it('is offered with only icon generation available, and no Description action', async () => {
+      mockAppConfig.aiTextRefinementAvailable = false;
+      await openCreateForm();
+
+      expect(iconButton()).not.toBeNull();
+      expect(
+        descriptionAction(TextRefinementI18nKeys.GenerateAction),
+      ).toBeNull();
     });
 
     it('shows an inline error on failure and lets the author retry', async () => {

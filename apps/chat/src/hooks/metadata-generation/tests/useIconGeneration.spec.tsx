@@ -3,14 +3,14 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorI18nKeys } from '../../../constants/translation-keys';
 import { generateIcon } from '../../../server-api/metadata-generation.api';
-import { useIsTextRefinementAvailable } from '../../useTextRefinementCallback';
+import { useIsIconGenerationAvailable } from '../../useTextRefinementCallback';
 import { useIconGeneration } from '../useIconGeneration';
 
 vi.mock('../../../server-api/metadata-generation.api', () => ({
   generateIcon: vi.fn(),
 }));
 vi.mock('../../useTextRefinementCallback', () => ({
-  useIsTextRefinementAvailable: vi.fn(),
+  useIsIconGenerationAvailable: vi.fn(),
 }));
 
 const deferred = <T,>() => {
@@ -35,7 +35,7 @@ describe('useIconGeneration', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(useIsTextRefinementAvailable).mockReturnValue(true);
+    vi.mocked(useIsIconGenerationAvailable).mockReturnValue(true);
     getInputs.mockReturnValue({
       name: 'Travel Helper',
       description: 'Helps with travel.',
@@ -61,8 +61,8 @@ describe('useIconGeneration', () => {
       { initialProps: {} as Props },
     );
 
-  it('is unavailable while AI text capability is off', () => {
-    vi.mocked(useIsTextRefinementAvailable).mockReturnValue(false);
+  it('is unavailable while icon generation is unavailable', () => {
+    vi.mocked(useIsIconGenerationAvailable).mockReturnValue(false);
 
     expect(setup().result.current).toBeUndefined();
   });

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EditorI18nKeys } from '../../constants/translation-keys';
 import { generateIcon } from '../../server-api/metadata-generation.api';
-import { useIsTextRefinementAvailable } from '../useTextRefinementCallback';
+import { useIsIconGenerationAvailable } from '../useTextRefinementCallback';
 
 /** The editor's current, possibly unsaved, metadata that an icon is generated from. */
 export interface IconGenerationInputs {
@@ -35,7 +35,7 @@ enum IconGenerationState {
 
 /**
  * Builds the "Generate icon" action that `MetadataForm` renders beside the
- * avatar, or `undefined` while AI text capability is unavailable. It keeps its
+ * avatar, or `undefined` while icon generation is unavailable. It keeps its
  * own request, pending and error state, apart from the Description's, so
  * either generation can run while the other is pending or failed. A new
  * request supersedes the previous one, and leaving the editor or changing the
@@ -50,7 +50,7 @@ export const useIconGeneration = ({
   isDisabled,
 }: Params): MetadataFormAvatarAction | undefined => {
   const { t } = useTranslation();
-  const isAvailable = useIsTextRefinementAvailable();
+  const isAvailable = useIsIconGenerationAvailable();
   const [state, setState] = useState(IconGenerationState.Idle);
   const controllerRef = useRef<AbortController | undefined>(undefined);
   const onGeneratedRef = useRef(onGenerated);

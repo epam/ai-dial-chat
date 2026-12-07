@@ -95,7 +95,7 @@ export class MetadataGenerationController {
   @ApiOperation({
     summary: 'Generate an icon from entity metadata',
     description:
-      'Generates an icon from the entity name, description and tags sent in the body and writes it as a new file in the caller bucket. Uses the image model when configured, with an SVG from the utility model as fallback. Changes no entity and caches nothing.',
+      'Generates an icon from the entity name, description and tags sent in the body with the configured icon generation model, and writes it as a new file in the caller bucket. Uses no other model. Changes no entity and caches nothing.',
   })
   @ApiBudgetHeader()
   @ApiResponse({
@@ -120,12 +120,12 @@ export class MetadataGenerationController {
   @ApiResponse({
     status: 502,
     description:
-      'Upstream or storage failure, or no usable icon from any route',
+      'Upstream or storage failure, or no usable image or SVG in the reply',
   })
   @ApiResponse({
     status: 503,
     description:
-      'Utility model unconfigured, network unavailable or 90-second deadline exceeded',
+      'Icon generation model unconfigured, network unavailable or 60-second deadline exceeded',
   })
   async generateIcon(
     @Body() dto: GenerateIconRequestDto,

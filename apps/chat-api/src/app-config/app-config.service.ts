@@ -158,6 +158,11 @@ export class AppConfigService {
         aiTextRefinementAvailable: Boolean(
           this.configService.get('UTILITY_MODEL', { infer: true })?.trim(),
         ),
+        iconGenerationAvailable: Boolean(
+          this.configService
+            .get('ICON_GENERATION_MODEL', { infer: true })
+            ?.trim(),
+        ),
         appVersion,
         ...config,
         projectContextMaxFiles: this.configService.get(

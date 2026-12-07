@@ -665,7 +665,7 @@ apps/chat-api/src/
 ├── usage-history/          # Caller's own usage history and budget-paid spend totals from DIAL Analytics (ADAS) via the shared Analytics SDK client, optional (ANALYTICS_URL)
 ├── user-budgets/           # Spending budgets the caller holds and the caller's default budget, proxied from DIAL Core through the SDK (`/api/v1/user/budgets`)
 ├── text-refinement/        # Bounded draft rewriting with caller credentials
-├── metadata-generation/    # Generates an entity Description and icon from its name, tags and description with the utility or image model and caller credentials; reads no stored entity, writes only a new icon file to the caller bucket (SVG sanitizer in `svg/`)
+├── metadata-generation/    # Generates an entity Description and icon from its name, tags and description with the utility model (Description) or the image model (icon) and caller credentials; reads no stored entity, writes only a new icon file to the caller bucket (SVG sanitizer in `svg/`)
 ├── transcription/          # Speech-to-text proxy for voice input
 ├── rate/                   # Message like/dislike
 ├── user-config/            # Per-user preferences

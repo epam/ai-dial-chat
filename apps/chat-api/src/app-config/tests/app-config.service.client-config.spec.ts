@@ -101,6 +101,29 @@ describe('AppConfigService', () => {
           expect(JSON.stringify(result)).not.toContain('icon-model');
         },
       );
+
+      it.each([
+        [undefined, undefined, false, false],
+        ['refinement-model', undefined, true, false],
+        [undefined, 'icon-model', false, true],
+        ['refinement-model', 'icon-model', true, true],
+        ['refinement-model', '', true, false],
+        ['refinement-model', '  ', true, false],
+      ])(
+        'exposes each availability flag on its own model: UTILITY_MODEL %j, ICON_GENERATION_MODEL %j',
+        async (model, iconModel, expectedText, expectedIcon) => {
+          vi.stubEnv('UTILITY_MODEL', model ?? '');
+          vi.stubEnv('ICON_GENERATION_MODEL', iconModel ?? '');
+          const { service } = makeService(async () => undefined, model);
+
+          const result = await service.getClientConfig(ctx);
+
+          expect(result.config.aiTextRefinementAvailable).toBe(expectedText);
+          expect(result.config.iconGenerationAvailable).toBe(expectedIcon);
+          expect(JSON.stringify(result)).not.toContain('icon-model');
+          expect(JSON.stringify(result)).not.toContain('refinement-model');
+        },
+      );
     });
 
     describe('themesBaseUrl', () => {

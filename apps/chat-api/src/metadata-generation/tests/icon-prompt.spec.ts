@@ -2,14 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { MetadataGenerationIconEntityType } from '../dto/metadata-generation-icon-entity-type.enum';
 import {
   buildIconImagePrompt,
-  buildIconSvgPrompt,
   buildIconUserMessage,
 } from '../prompts/icon-generation.prompt';
 
-const builders = [
-  ['image prompt', buildIconImagePrompt],
-  ['SVG prompt', buildIconSvgPrompt],
-] as const;
+const builders = [['image prompt', buildIconImagePrompt]] as const;
 
 describe('icon generation prompts', () => {
   describe.each(builders)('the %s', (_label, build) => {
@@ -191,15 +187,17 @@ describe('icon generation prompts', () => {
     );
   });
 
-  it('asks the SVG route for a bare 512 viewBox document in the SVG namespace', () => {
-    const prompt = buildIconSvgPrompt(MetadataGenerationIconEntityType.Toolset);
+  it('asks for a bare 512 viewBox SVG document in the SVG namespace when no image can be returned', () => {
+    const prompt = buildIconImagePrompt(
+      MetadataGenerationIconEntityType.Toolset,
+    );
     expect(prompt).toContain('viewBox of "0 0 512 512"');
     expect(prompt).toContain('xmlns="http://www.w3.org/2000/svg"');
     expect(prompt).toContain('only the SVG document');
   });
 
-  it('asks the SVG route for a full-canvas opaque rect as the first visible element', () => {
-    const prompt = buildIconSvgPrompt(
+  it('asks, for the SVG answer, for a full-canvas opaque rect as the first visible element', () => {
+    const prompt = buildIconImagePrompt(
       MetadataGenerationIconEntityType.Application,
     );
     expect(prompt).toContain('first visible element must be a full-canvas');
@@ -208,7 +206,7 @@ describe('icon generation prompts', () => {
   });
 
   it('forbids opacity, gradients, filters, masks, embedded images, external references, scripts and text in the SVG', () => {
-    const prompt = buildIconSvgPrompt(
+    const prompt = buildIconImagePrompt(
       MetadataGenerationIconEntityType.Application,
     );
     for (const feature of [
@@ -225,8 +223,8 @@ describe('icon generation prompts', () => {
     expect(prompt).toContain('only from basic shapes and paths');
   });
 
-  it('asks the SVG route for the SVG only, with no commentary and no code fence', () => {
-    const prompt = buildIconSvgPrompt(
+  it('asks for the SVG only, with no commentary and no code fence', () => {
+    const prompt = buildIconImagePrompt(
       MetadataGenerationIconEntityType.Application,
     );
     expect(prompt).toContain('Reply with only the SVG document');
@@ -234,16 +232,23 @@ describe('icon generation prompts', () => {
   });
 
   it('keeps per-entity wording different between prompts of one builder', () => {
-    for (const build of [buildIconImagePrompt, buildIconSvgPrompt])
-      expect(build(MetadataGenerationIconEntityType.Application)).not.toBe(
-        build(MetadataGenerationIconEntityType.Toolset),
-      );
+    expect(
+      buildIconImagePrompt(MetadataGenerationIconEntityType.Application),
+    ).not.toBe(buildIconImagePrompt(MetadataGenerationIconEntityType.Toolset));
   });
 
-  it('keeps the SVG-only instruction out of the image prompt', () => {
-    expect(
-      buildIconImagePrompt(MetadataGenerationIconEntityType.Toolset),
-    ).not.toContain('viewBox');
+  it('asks for a standalone SVG only as the last instruction, when the model cannot return an image', () => {
+    const prompt = buildIconImagePrompt(
+      MetadataGenerationIconEntityType.Toolset,
+    );
+    const fallback = prompt.indexOf('If you cannot return an image');
+    expect(fallback).toBeGreaterThan(
+      prompt.indexOf('Output only the final image'),
+    );
+    expect(prompt.slice(fallback)).toContain('standalone SVG document');
+    expect(prompt.slice(fallback)).toContain(
+      'Reply with only the SVG document',
+    );
   });
 
   describe('the user message', () => {

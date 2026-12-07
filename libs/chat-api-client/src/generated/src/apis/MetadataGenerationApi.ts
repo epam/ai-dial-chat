@@ -102,7 +102,7 @@ export class MetadataGenerationApi extends runtime.BaseAPI {
   }
 
   /**
-   * Generates an icon from the entity name, description and tags sent in the body and writes it as a new file in the caller bucket. Uses the image model when configured, with an SVG from the utility model as fallback. Changes no entity and caches nothing.
+   * Generates an icon from the entity name, description and tags sent in the body with the configured icon generation model, and writes it as a new file in the caller bucket. Uses no other model. Changes no entity and caches nothing.
    * Generate an icon from entity metadata
    */
   async generateIconRaw(
@@ -154,7 +154,7 @@ export class MetadataGenerationApi extends runtime.BaseAPI {
   }
 
   /**
-   * Generates an icon from the entity name, description and tags sent in the body and writes it as a new file in the caller bucket. Uses the image model when configured, with an SVG from the utility model as fallback. Changes no entity and caches nothing.
+   * Generates an icon from the entity name, description and tags sent in the body with the configured icon generation model, and writes it as a new file in the caller bucket. Uses no other model. Changes no entity and caches nothing.
    * Generate an icon from entity metadata
    */
   async generateIcon(

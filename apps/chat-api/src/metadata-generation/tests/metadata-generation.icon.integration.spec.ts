@@ -37,7 +37,11 @@ describe('POST /metadata-generation/icon (integration)', () => {
   const uploadFile = vi.fn();
 
   beforeEach(async () => {
-    configValues = { UTILITY_MODEL: 'utility', CORS_ORIGIN: ORIGIN };
+    configValues = {
+      UTILITY_MODEL: 'utility',
+      ICON_GENERATION_MODEL: 'image',
+      CORS_ORIGIN: ORIGIN,
+    };
     send.mockReset().mockResolvedValue(reply(SVG));
     uploadFile.mockReset().mockResolvedValue({ response: new Response() });
     const cookieStrategy = {
@@ -150,24 +154,25 @@ describe('POST /metadata-generation/icon (integration)', () => {
   );
 
   it.each([undefined, ''])(
-    'answers 503 and writes nothing when no model is configured (%j)',
+    'answers 503 and writes nothing when ICON_GENERATION_MODEL is %j, even with UTILITY_MODEL set',
     async (value) => {
-      configValues.UTILITY_MODEL = value;
+      configValues.ICON_GENERATION_MODEL = value;
       await post().send(BODY).expect(503);
+      expect(send).not.toHaveBeenCalled();
       expect(uploadFile).not.toHaveBeenCalled();
     },
   );
 
-  it('answers 503 when only the icon model is configured', async () => {
+  it('works with only the icon model configured and calls only that model', async () => {
     configValues = { ICON_GENERATION_MODEL: 'image', CORS_ORIGIN: ORIGIN };
-    await post().send(BODY).expect(503);
-    expect(send).not.toHaveBeenCalled();
-    expect(uploadFile).not.toHaveBeenCalled();
+    await post().send(BODY).expect(200);
+    expect(send.mock.calls.map(([model]) => model)).toEqual(['image']);
   });
 
-  it('answers 502 and writes nothing when no route gives a usable icon', async () => {
+  it('answers 502, writes nothing and calls the model once when the reply is unusable', async () => {
     send.mockResolvedValue(reply('no image today'));
     const res = await post().send(BODY).expect(502);
+    expect(send).toHaveBeenCalledOnce();
     expect(res.headers['cache-control']).not.toMatch(/max-age|public/);
     expect(uploadFile).not.toHaveBeenCalled();
   });
