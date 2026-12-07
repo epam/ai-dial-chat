@@ -20,6 +20,7 @@ import {
   CatalogI18nKeys,
   CustomAppI18nKeys,
   EditorI18nKeys,
+  TextRefinementI18nKeys,
 } from '../../../constants/translation-keys';
 import { useNotification } from '../../../context/NotificationContext';
 import {
@@ -57,6 +58,9 @@ const {
   mockShowNotification,
   mockRefetchDeployments,
   mockNotifyOperationSuccess,
+  mockGenerateDescription,
+  mockRefineText,
+  refinementConfig,
 } = vi.hoisted(() => ({
   mockCreate: vi.fn(),
   mockUpdate: vi.fn(),
@@ -68,6 +72,9 @@ const {
   mockShowNotification: vi.fn(),
   mockRefetchDeployments: vi.fn(),
   mockNotifyOperationSuccess: vi.fn(),
+  mockGenerateDescription: vi.fn(),
+  mockRefineText: vi.fn(),
+  refinementConfig: { available: false },
 }));
 
 /* The deployments list as a store, so an update re-renders the editor the way the real context does. */
@@ -97,11 +104,20 @@ vi.mock('../../../context/AppConfigContext', async () => {
   return {
     useAppConfig: () => ({
       status: 'ready',
-      config: { additionalContentLocales: [] },
+      config: {
+        additionalContentLocales: [],
+        aiTextRefinementAvailable: refinementConfig.available,
+      },
       ...useCatalogCreationState(),
     }),
   };
 });
+vi.mock('../../../server-api/metadata-generation.api', () => ({
+  generateDescription: mockGenerateDescription,
+}));
+vi.mock('../../../server-api/text-refinement.api', () => ({
+  refineText: mockRefineText,
+}));
 vi.mock('../../../context/NotificationContext');
 vi.mock('../../../context/auth/UserContext', () => ({
   useUser: () => ({ user: { bucket: 'b' } }),
@@ -325,6 +341,7 @@ describe('ApplicationFormEditor', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetCatalogCreationState();
+    refinementConfig.available = false;
     setDeploymentItems([]);
     vi.mocked(useNotification).mockReturnValue(
       createNotificationContextValue(mockShowNotification),
@@ -634,5 +651,136 @@ describe('ApplicationFormEditor', () => {
       }),
     );
     expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  describe('Description generation', () => {
+    const getDescription = () =>
+      screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: new RegExp(EditorI18nKeys.DescriptionLabel),
+      });
+    const generateButton = () =>
+      screen.queryByRole<HTMLButtonElement>('button', {
+        name: TextRefinementI18nKeys.GenerateAction,
+      });
+
+    beforeEach(() => {
+      refinementConfig.available = true;
+      mockGenerateDescription.mockResolvedValue('Generated description');
+      mockRefineText.mockResolvedValue('Refined description');
+    });
+
+    it('generates into the empty Description of the create form from the typed name and tags without saving', async () => {
+      renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'Travel Helper');
+
+      await user.click(generateButton() as HTMLButtonElement);
+
+      await waitFor(() =>
+        expect(getDescription().value).toBe('Generated description'),
+      );
+      expect(mockGenerateDescription).toHaveBeenCalledWith(
+        'application',
+        'Travel Helper',
+        [],
+        expect.any(AbortSignal),
+      );
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(mockUpdate).not.toHaveBeenCalled();
+      expect(mockRefineText).not.toHaveBeenCalled();
+    });
+
+    it('marks the form as changed so leaving asks first', async () => {
+      const { router } = renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'Travel Helper');
+      await user.click(generateButton() as HTMLButtonElement);
+      await waitFor(() =>
+        expect(getDescription().value).toBe('Generated description'),
+      );
+
+      await user.click(getAction(ButtonsI18nKeys.Cancel));
+
+      expect(router.state.location.pathname).toBe('/editor');
+      expect(screen.queryByText('Catalog')).toBeNull();
+    });
+
+    it('returns the empty field with Restore original', async () => {
+      renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'Travel Helper');
+      await user.click(generateButton() as HTMLButtonElement);
+      await waitFor(() =>
+        expect(getDescription().value).toBe('Generated description'),
+      );
+
+      await user.click(
+        screen.getByRole('button', { name: TextRefinementI18nKeys.Undo }),
+      );
+
+      expect(getDescription().value).toBe('');
+    });
+
+    it('disables Generate while the Name is blank and enables it once a Name is typed', async () => {
+      renderEditor(buildDefinition());
+
+      expect(generateButton()?.disabled).toBe(true);
+      await user.type(getNameInput(), 'A');
+      expect(generateButton()?.disabled).toBe(false);
+    });
+
+    it('refines a filled Description with the application-description purpose even with a blank Name', async () => {
+      renderEditor(buildDefinition());
+      await user.type(getDescription(), 'My draft');
+
+      const refine = screen.getByRole<HTMLButtonElement>('button', {
+        name: TextRefinementI18nKeys.Action,
+      });
+      expect(refine.disabled).toBe(false);
+      await user.click(refine);
+
+      await waitFor(() =>
+        expect(getDescription().value).toBe('Refined description'),
+      );
+      expect(mockRefineText).toHaveBeenCalledWith(
+        'application-description',
+        'My draft',
+        expect.any(AbortSignal),
+      );
+      expect(mockGenerateDescription).not.toHaveBeenCalled();
+    });
+
+    it('offers no action when AI text refinement is unavailable', () => {
+      refinementConfig.available = false;
+      renderEditor(buildDefinition());
+
+      expect(generateButton()).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: TextRefinementI18nKeys.Action }),
+      ).toBeNull();
+    });
+
+    it('mirrors correctly in a right-to-left page', async () => {
+      document.documentElement.dir = 'rtl';
+      try {
+        renderEditor(buildDefinition());
+        await user.type(getNameInput(), 'اسم');
+        await user.click(generateButton() as HTMLButtonElement);
+
+        await waitFor(() =>
+          expect(getDescription().value).toBe('Generated description'),
+        );
+        expect(mockGenerateDescription).toHaveBeenCalledWith(
+          'application',
+          'اسم',
+          [],
+          expect.any(AbortSignal),
+        );
+        expect(
+          within(screen.getByRole('group', { name: /description/i })).getByRole(
+            'status',
+          ).textContent,
+        ).toBe(TextRefinementI18nKeys.GenerateSuccess);
+      } finally {
+        document.documentElement.removeAttribute('dir');
+      }
+    });
   });
 });

@@ -16,6 +16,7 @@ import {
   CatalogI18nKeys,
   EditorI18nKeys,
   UnsavedChangesI18nKeys,
+  TextRefinementI18nKeys,
 } from '../../../constants/translation-keys';
 import * as DeploymentsContextModule from '../../../context/DeploymentsContext';
 import { useNotification } from '../../../context/NotificationContext';
@@ -52,13 +53,23 @@ const captureIframeProps = vi.fn<(props: IframeStubProps) => void>();
 const getIframeProps = () => captureIframeProps.mock.lastCall?.[0];
 const mockTriggerSave = vi.fn<(general?: TriggerSaveGeneralPayload) => void>();
 
+const { refinementConfig, mockGenerateDescription } = vi.hoisted(() => ({
+  refinementConfig: {
+    aiTextRefinementAvailable: false,
+    additionalContentLocales: [] as string[],
+  },
+  mockGenerateDescription: vi.fn(),
+}));
+vi.mock('../../../server-api/metadata-generation.api', () => ({
+  generateDescription: mockGenerateDescription,
+}));
 vi.mock('../../../context/AppConfigContext', async () => {
   const { useCatalogCreationState } =
     await import('../../../context/tests/catalog-creation-state');
   return {
     useAppConfig: () => ({
       status: 'ready',
-      config: { additionalContentLocales: [] },
+      config: refinementConfig,
       ...useCatalogCreationState(),
     }),
   };
@@ -185,6 +196,7 @@ describe('ApplicationEditorPage — quick app', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetCatalogCreationState();
+    refinementConfig.aiTextRefinementAvailable = false;
     mockRefetchDeployments.mockResolvedValue(undefined);
     vi.mocked(createApplication).mockResolvedValue({ id: APP_ID } as never);
     vi.mocked(updateApplication).mockResolvedValue({ id: APP_ID } as never);
@@ -200,6 +212,35 @@ describe('ApplicationEditorPage — quick app', () => {
   });
 
   describe('create mode', () => {
+    it('offers no generation while AI text refinement is unavailable', () => {
+      renderPage(createSearch);
+      expect(
+        screen.queryByRole('button', {
+          name: TextRefinementI18nKeys.GenerateAction,
+        }),
+      ).toBeNull();
+    });
+
+    it('generates the Description from the typed name', async () => {
+      refinementConfig.aiTextRefinementAvailable = true;
+      mockGenerateDescription.mockResolvedValue('Generated description');
+      renderPage(createSearch);
+
+      await user.type(getNameInput(), 'Quick app');
+      await user.click(
+        screen.getByRole('button', {
+          name: TextRefinementI18nKeys.GenerateAction,
+        }),
+      );
+
+      expect(mockGenerateDescription).toHaveBeenCalledWith(
+        'application',
+        'Quick app',
+        [],
+        expect.any(AbortSignal),
+      );
+    });
+
     it('shows the Metadata fields and a pending Setup, with no Preview', () => {
       renderPage(createSearch);
 

@@ -16,6 +16,7 @@ import {
   CatalogI18nKeys,
   EditorI18nKeys,
   UnsavedChangesI18nKeys,
+  TextRefinementI18nKeys,
 } from '../../../constants/translation-keys';
 import * as DeploymentsContextModule from '../../../context/DeploymentsContext';
 import { useNotification } from '../../../context/NotificationContext';
@@ -43,13 +44,23 @@ const { mockNotifyOperationSuccess } = vi.hoisted(() => ({
   mockNotifyOperationSuccess: vi.fn(),
 }));
 
+const { refinementConfig, mockGenerateDescription } = vi.hoisted(() => ({
+  refinementConfig: {
+    aiTextRefinementAvailable: false,
+    additionalContentLocales: [] as string[],
+  },
+  mockGenerateDescription: vi.fn(),
+}));
+vi.mock('../../../server-api/metadata-generation.api', () => ({
+  generateDescription: mockGenerateDescription,
+}));
 vi.mock('../../../context/AppConfigContext', async () => {
   const { useCatalogCreationState } =
     await import('../../../context/tests/catalog-creation-state');
   return {
     useAppConfig: () => ({
       status: 'ready',
-      config: { additionalContentLocales: [] },
+      config: refinementConfig,
       ...useCatalogCreationState(),
     }),
   };
@@ -184,6 +195,7 @@ describe('ApplicationEditorPage — schema app', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetCatalogCreationState();
+    refinementConfig.aiTextRefinementAvailable = false;
     vi.mocked(getApplicationSchema).mockResolvedValue(FULL_SCHEMA);
     vi.mocked(createApplication).mockResolvedValue({ id: APP_ID } as never);
     vi.mocked(updateApplication).mockResolvedValue({ id: APP_ID } as never);
@@ -196,6 +208,40 @@ describe('ApplicationEditorPage — schema app', () => {
       isLoading: false,
       refetchDeployments: vi.fn().mockResolvedValue(undefined),
     } as unknown as ReturnType<typeof DeploymentsContextModule.useDeployments>);
+  });
+
+  it('offers no generation while AI text refinement is unavailable', async () => {
+    renderPage(createSearch);
+
+    await screen.findAllByLabelText(EditorI18nKeys.NameLabel, { exact: false });
+    expect(
+      screen.queryByRole('button', {
+        name: TextRefinementI18nKeys.GenerateAction,
+      }),
+    ).toBeNull();
+  });
+
+  it('generates the Description from the typed name', async () => {
+    refinementConfig.aiTextRefinementAvailable = true;
+    mockGenerateDescription.mockResolvedValue('Generated description');
+    renderPage(createSearch);
+
+    await user.type(
+      await screen.findByLabelText(EditorI18nKeys.NameLabel, { exact: false }),
+      'Schema app',
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: TextRefinementI18nKeys.GenerateAction,
+      }),
+    );
+
+    expect(mockGenerateDescription).toHaveBeenCalledWith(
+      'application',
+      'Schema app',
+      [],
+      expect.any(AbortSignal),
+    );
   });
 
   it('renders the form built from the schema instead of an embedded editor', async () => {
