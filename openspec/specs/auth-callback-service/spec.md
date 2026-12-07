@@ -153,7 +153,7 @@ The 400 answer to an IdP `error` SHALL NOT contain `error_description` or any ot
 
 ### Requirement: Each service has a unit spec
 
-`AuthCallbackService` and `AuthLogoutService` SHALL each have a unit spec under `apps/chat-api/src/auth/callback/tests/` and `apps/chat-api/src/auth/logout/tests/`, and the controller-level behaviour above SHALL be covered in `apps/chat-api/src/auth/auth.controller.spec.ts`.
+`AuthCallbackService` and `AuthLogoutService` SHALL each have a unit spec under `apps/chat-api/src/auth/callback/tests/` and `apps/chat-api/src/auth/logout/tests/`, and the controller-level behaviour above SHALL be covered in the `auth.controller.*.spec.ts` files under `apps/chat-api/src/auth/tests/`.
 
 #### Scenario: Both services are tested directly
 
