@@ -2,6 +2,22 @@ import { renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useScheduledTaskTimezone } from '../useScheduledTaskTimezone';
 
+/* Worker threads share the process time zone, so stubbing `TZ` inside a spec
+ * does not move it; the viewer's zone is stubbed at its source instead. */
+const mocks = vi.hoisted(() => ({
+  browserTimezone: undefined as string | undefined,
+}));
+
+vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@epam/ai-dial-chat-hooks/utils')>();
+  return {
+    ...actual,
+    getBrowserTimezone: () =>
+      mocks.browserTimezone ?? actual.getBrowserTimezone(),
+  };
+});
+
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: Record<string, unknown>) =>
@@ -12,7 +28,7 @@ vi.mock('react-i18next', () => ({
 
 describe('useScheduledTaskTimezone', () => {
   afterEach(() => {
-    vi.unstubAllEnvs();
+    mocks.browserTimezone = undefined;
   });
 
   it('lists the zones sorted by offset, UTC included', () => {
@@ -28,7 +44,7 @@ describe('useScheduledTaskTimezone', () => {
   });
 
   it('starts a new task in the viewer zone', () => {
-    vi.stubEnv('TZ', 'Europe/Warsaw');
+    mocks.browserTimezone = 'Europe/Warsaw';
 
     const { result } = renderHook(() => useScheduledTaskTimezone());
 
@@ -37,7 +53,7 @@ describe('useScheduledTaskTimezone', () => {
   });
 
   it('shows a legacy browser zone under its current name', () => {
-    vi.stubEnv('TZ', 'Asia/Calcutta');
+    mocks.browserTimezone = 'Asia/Calcutta';
 
     const { result } = renderHook(() => useScheduledTaskTimezone());
 
