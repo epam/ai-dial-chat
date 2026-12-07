@@ -41,14 +41,14 @@ Slicing: contract-first on the backend (the `outcome` field and the approval ste
   Tests in `libs/catalog/src/components/Details/tests/DetailsPanel.unpublish.spec.tsx`: `Removed` closes; `undefined` keeps the panel open; direct copy for one folder; request copy when one of several folders is not direct; the prop reaches the panel through `Catalog`. Architecture guard: the lib still has no endpoint, admin, flag or org-unit knowledge. Verification: `npm run test:file -- libs/catalog/src/components/Details/tests/DetailsPanel.unpublish.spec.tsx`
 - [x] 3.2 Add the `en.json` keys `catalog.details.unpublish.confirmMessageDirect` and `catalog.details.unpublish.selectFolderMessageDirect` with members in `apps/chat/src/constants/i18n-keys/catalog.ts`. Verification: covered by 3.3
 - [x] 3.3 In `useCatalogPublishing` (`apps/chat/src/hooks/useCatalogPublishing/useCatalogPublishing.ts`), make `handleUnpublish` read `outcome` through the generated enum. On `removed` it raises the "Unpublished" notification, calls the item type's `refetch*`, and returns the lib `UnpublishOutcome`. Update the comment above `handleUnpublish`. In `apps/chat/src/components/CatalogView/CatalogView.tsx`, pass the refetchers, `isUnpublishDirect` from `useUnpublishDirectCheck` (turned on when the publish history resolves with a folder for an item `isUnpublishVisible` accepts, without `shouldRefreshOnOpen`), and the direct labels. Tests in `apps/chat/src/hooks/useCatalogPublishing/tests/useCatalogPublishing.spec.ts`: removed → notification + refetch + `Removed`; requested and missing outcome → today's notification. Verification: `npm run test:file -- apps/chat/src/hooks/useCatalogPublishing/tests/useCatalogPublishing.spec.ts`
-- [ ] 3.4 RTL check of the touched lib files: no physical-direction class was added (`.claude/rules/rtl.md`). Run `npm run validate:lib-duplicates`, `npm run validate:docs` and `npm run verify:changed` for the slice. Verification: the commands pass
+- [x] 3.4 RTL check of the touched lib files: no physical-direction class was added (`.claude/rules/rtl.md`). Run `npm run validate:lib-duplicates`, `npm run validate:docs` and `npm run verify:changed` for the slice. Verification: the commands pass
 
 ## 4. Conversation slice
 
 - [x] 4.1 Add `conversationUnpublish.confirmMessageDirect` and `conversationUnpublish.selectFolderMessageDirect` to `en.json` and `apps/chat/src/constants/i18n-keys/conversation-unpublish.ts`. Verification: covered by 4.3
 - [x] 4.2 In `apps/chat/src/hooks/conversation-panel/useConversationSharingDialogs.ts`, on `outcome: removed` raise the "Unpublished" notification and call `refreshConversations()` once; on `requested`, or when `outcome` is missing, keep today's behaviour. Verification: covered by 4.3
 - [x] 4.3 In `apps/chat/src/components/ConversationPanel/ConversationPanelOverlays.tsx`, use `useUnpublishDirectCheck` (active while the unpublish dialog is open, with `shouldRefreshOnOpen`) and the dialog's current folders to pass the direct labels through `useUnpublishConfirmationLabels`. Tests in `apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.unpublish.spec.tsx`: admin copy; non-approver copy; removed → refresh; requested → no refresh. Verification: `npm run test:file -- apps/chat/src/components/ConversationPanel/tests/ConversationPanelView.unpublish.spec.tsx`
-- [ ] 4.4 Run `npm run verify:changed` for the slice. Verification: the command passes
+- [x] 4.4 Run `npm run verify:changed` for the slice. Verification: the command passes
 
 ## 5. Project slice
 
@@ -59,7 +59,7 @@ Slicing: contract-first on the backend (the `outcome` field and the approval ste
 ## 6. Integration
 
 - [x] 6.1 Check the READMEs touched by the slices (`libs/chat-hooks/README.md`, `libs/catalog/README.md`, and `libs/publish-panel/README.md` if it describes unpublish as always pending), then run `npm run validate:specs`, `npm run validate:docs` and `openspec validate admin-direct-unpublish --strict`. Verification: all pass
-- [ ] 6.2 Close the change with one `npm run verify:full`. Verification: it passes
+- [x] 6.2 Close the change with one `npm run verify:full`. Verification: it passes
 
 ## 7. Review fixes
 

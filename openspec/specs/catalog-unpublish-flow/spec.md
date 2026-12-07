@@ -1,8 +1,10 @@
 # catalog-unpublish-flow Specification
 
 ## Purpose
-TBD - created by archiving change add-unpublish-my-resources. Update Purpose after archive.
+How the catalog details panel offers Unpublish for a published catalog entity, confirms the folder, and reports the result: a removal request awaiting an administrator, or a removal approved in the same call for an approver.
+
 ## Requirements
+
 ### Requirement: The catalog details Manage menu offers Unpublish
 
 `libs/catalog`'s details header (`Details/Header/Header.tsx`) SHALL render an `Unpublish` entry in the Manage dropdown, occupying `Publish`'s position. It uses `IconWorldOff` (`@tabler/icons-react`) at `DIAL_ICON_SIZE.SM` with `aria-hidden`, and its label comes from `texts.unpublishLabel`, defaulting to the lib's English `'Unpublish'`.
@@ -127,7 +129,11 @@ Every one of these SHALL be reachable from `index.ts` through the exported `Item
 
 While `onUnpublish` is in flight the sub-view SHALL show the shared confirming state — confirm and back disabled, the loading status text announced through the existing `role="status"` region — reusing the panel's single `isConfirming` flag rather than adding per-action state.
 
-On resolve, the confirmation closes and the panel returns to the details content. The panel SHALL NOT close, SHALL NOT remove the item from view, and SHALL NOT mutate its cached publish history: the removal is pending approval, so the folder is still published (see `catalog-publish-api`). This puts `Unpublish` with `Logout`/`RevokeAccess` rather than with `Delete`/`Unshare` in `CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW`.
+`onUnpublish` MAY resolve with an `UnpublishOutcome` (`libs/catalog`, string enum with members `Requested = 'requested'` and `Removed = 'removed'`, exported from the package root). Its signature becomes `(item, folderPath: string[]) => Promise<UnpublishOutcome | void> | UnpublishOutcome | void`; a host that resolves with nothing keeps today's behaviour.
+
+On resolve with nothing or `UnpublishOutcome.Requested`, the confirmation closes and the panel returns to the details content. The panel SHALL NOT close, SHALL NOT remove the item from view, and SHALL NOT mutate its cached publish history: the removal is pending approval, so the folder is still published (see `catalog-publish-api`). `Unpublish` therefore stays out of `CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW`.
+
+On resolve with `UnpublishOutcome.Removed`, the published copy no longer exists, so the confirmation closes and the panel closes as it does after `Delete` (`onClose`). The lib learns the outcome only from this return value; it never decides it.
 
 On reject, the confirmation closes the same way and the item stays visible. Success and failure feedback are both the host's responsibility — the lib raises no notification and renders no error text, matching how `onDelete`/`onRevokeShare` already behave.
 
@@ -136,12 +142,20 @@ On reject, the confirmation closes the same way and the item stays visible. Succ
 - **THEN** the confirm and back controls are disabled and the loading status text is exposed to assistive tech
 
 #### Scenario: Success returns to details with the panel open
-- **WHEN** `onUnpublish` resolves
+- **WHEN** `onUnpublish` resolves with `UnpublishOutcome.Requested` or with nothing
 - **THEN** the confirmation closes, the details content is shown again, the panel stays open, and the folder still appears in publish history
 
 #### Scenario: Failure is not reported by the lib
 - **WHEN** `onUnpublish` rejects
 - **THEN** the confirmation closes, the item remains visible, and the lib renders no error message
+
+#### Scenario: A removal closes the panel
+- **WHEN** `onUnpublish` resolves with `UnpublishOutcome.Removed`
+- **THEN** the confirmation closes and `onClose` is called
+
+#### Scenario: A host that returns nothing keeps the panel open
+- **WHEN** `onUnpublish` resolves with `undefined`
+- **THEN** the panel stays open on the details content, as for `UnpublishOutcome.Requested`
 
 ### Requirement: The app wires Unpublish to the BFF endpoint and its notification
 
@@ -155,20 +169,22 @@ On reject, the confirmation closes the same way and the item stays visible. Succ
 
 The backend rejects a non-owner, non-admin request with 403 regardless (see `catalog-unpublish-api`); the UI gate only keeps an action the caller cannot complete off the menu.
 
-On success it SHALL raise exactly one notification through `useOperationNotification`'s `notifyOperationSuccess` with `EntityOperation.UnpublishRequested`, the entity resolved by `resolveCatalogItemEntity(item.type, deployment, schemas)`, and `{ name, folder, type }` where `folder` is `getPublishFolderLabel(folderPath, t)` (the leaf segment, or the translated Organization label for the root) and `type` is the schema display name — the same interpolation shape the publish success notification uses.
+On success with `outcome: "requested"`, or with no `outcome` in the response, it SHALL raise exactly one notification through `useOperationNotification`'s `notifyOperationSuccess` with `EntityOperation.UnpublishRequested`, the entity resolved by `resolveCatalogItemEntity(item.type, deployment, schemas)`, and `{ name, folder, type }` where `folder` is `getPublishFolderLabel(folderPath, t)` (the leaf segment, or the translated Organization label for the root) and `type` is the schema display name — the same interpolation shape the publish success notification uses — and resolve with `UnpublishOutcome.Requested`.
+
+On success with `outcome: "removed"` it SHALL instead raise exactly one success notification with title `t(PublishI18nKeys.UnpublishedTitle)` ("Unpublished") and message `t(PublishI18nKeys.UnpublishedMessage, { name, folder })` ("\"{{name}}\" was unpublished from \"{{folder}}\"."), refetch the list of the item's type with the same `refetch*` function the Delete path uses, and resolve with `UnpublishOutcome.Removed` so the panel closes.
 
 On failure it SHALL reuse `usePublishErrorNotification` (passed in as `showPublishError`, called with `EntityOperation.UnpublishRequested`), which already maps status, message, trace id, and the offline case, and SHALL rethrow so the panel's rejection path runs; no new error copy is introduced, including for the new ownership 403.
 
 All strings SHALL come from `t()` with keys declared in `apps/chat/src/constants/translation-keys.ts`; no raw key literal and no English string may appear in the wiring. `libs/catalog` SHALL learn nothing about the endpoint, the entity-type enum, the generated client, or how ownership is decided — it receives only the callbacks and the labels.
 
-`isUnpublishVisible` and `getPublishHistory` SHALL stay `useCallback`-memoised, so the panel's per-item guard is not defeated by a new function identity on every render. `getPublishHistory` lists `isAdmin` as its one dependency, so a change in admin status re-derives it; `isUnpublishVisible` reads no state and has none.
+`isUnpublishVisible` and `getPublishHistory` SHALL stay `useCallback`-memoised, so the panel's per-item guard is not defeated by a new function identity on every render. `getPublishHistory` lists `isAdmin` as its one dependency, so a change in admin status re-derives it; `isUnpublishVisible` reads no state and has none. `isUnpublishDirect` (see "Approvers see direct unpublish copy") is memoised the same way on `isAdmin`, the flag and the org-unit rights.
 
 #### Scenario: Confirming issues the request
 - **WHEN** the user confirms unpublish for a toolset published to `Organization/Data Science`
 - **THEN** `unpublishCatalogEntity` is called with the toolset's entity type and id, `folderPath: 'Organization/Data Science'`, and the item's version
 
 #### Scenario: Success raises the request-pending notification
-- **WHEN** the request resolves
+- **WHEN** the request resolves with `outcome: "requested"`
 - **THEN** one success notification is raised via `notifyOperationSuccess(..., EntityOperation.UnpublishRequested, { name, folder, type })`
 
 #### Scenario: Failure reuses the shared publish error notification
@@ -197,3 +213,66 @@ All strings SHALL come from `t()` with keys declared in `apps/chat/src/constants
 #### Scenario: A personal item never offers Unpublish
 - **WHEN** `isUnpublishVisible` is evaluated for an item whose id is in the caller's own bucket
 - **THEN** it returns `false`
+
+#### Scenario: A removal raises the unpublished notification and refetches
+- **GIVEN** the BFF answers with `outcome: "removed"` for a toolset
+- **WHEN** the request resolves
+- **THEN** one "Unpublished" notification is raised, `UnpublishRequested` is not, the toolset list is refetched, and `handleUnpublish` resolves with `UnpublishOutcome.Removed`
+
+#### Scenario: A response without outcome is a request
+- **GIVEN** the BFF answers without `outcome`
+- **WHEN** the request resolves
+- **THEN** the "unpublish requested" notification is raised and nothing is refetched
+
+### Requirement: Approvers see direct unpublish copy
+
+`libs/catalog` SHALL accept an optional `isUnpublishDirect?: (item: CatalogItem, folderPath: string[]) => boolean` on the details panel props, next to `isUnpublishVisible`, and three labels with English defaults:
+
+| Label | Default |
+| --- | --- |
+| `unpublishConfirmMessageDirect` | `(name, folder) => \`Unpublish ${name} from "${folder}"? It is removed for everyone right away.\`` (name emphasized) |
+| `unpublishSelectFolderMessageDirect` | `(name) => \`Choose which folder to unpublish ${name} from.\`` (name emphasized) |
+| `unpublishingDirectStatusLabel` | `'Unpublishing…'` |
+
+With one published folder the sub-view SHALL use the direct message and status when `isUnpublishDirect(item, folder)` is `true`. With several folders it SHALL use the direct select-folder message only when the callback is `true` for every folder, and the direct status when it is `true` for the chosen folder. Without the callback, or when it answers `false`, the current copy is used. `Catalog` and `DetailsPanel` SHALL forward `isUnpublishDirect` and the three labels to the details confirmation, as they forward `isUnpublishVisible`. The lib learns nothing about admin status, org units, feature flags or endpoints.
+
+The rule is the client half of the BFF's approver rule (`catalog-unpublish-api`, "An approver's unpublish is approved in the same call"). It SHALL live in one pure function, `canUnpublishDirectly`, in `libs/chat-hooks/src/org-units/`, which takes `{ isAdmin, isOrgUnitsEnabled, orgUnits, folderPaths }`. It answers `true` when `isAdmin`; or when `isOrgUnitsEnabled`, the rights are `Ready`, and every folder passes `canApprovePublicationsAt`, which already counts full admin access. `useOrgUnits` (`libs/chat-hooks/src/org-units/useOrgUnits/useOrgUnits.ts`) SHALL expose `canApprovePublicationsAt(publicPath)`, built on the existing function of `libs/chat-shared/src/utils/org-unit.ts` and answering `false` until the rights are loaded.
+
+`apps/chat` SHALL provide `useUnpublishDirectCheck({ isActive, shouldRefreshOnOpen })` (`apps/chat/src/hooks/publish/useUnpublishDirectCheck.ts`). It reads `useFeatureFlag('orgUnitsEnabled')`, `useOrgUnitsContext()` and the session's `isAdmin`. While `isActive` is `true`, it loads the rights the way `useFolderGuards` does: `ensureUnits()` on activation, and, when `shouldRefreshOnOpen` is set, `refreshUnits()` on activation if the rights are already loaded. It returns a memoised `isDirect(folderPaths)`. `CatalogView` passes `isUnpublishDirect` built from it. `libs/catalog` reports no "details opened" event, so `CatalogView` turns the check on when the panel's publish history resolves with at least one folder for an item that `isUnpublishVisible` accepts. The panel asks as soon as it shows such an item; the history result is passed through unchanged. An empty history, a rejected item and selector mode leave the check off. From then on the check stays active for the view (outside selector mode). `shouldRefreshOnOpen` is off, so the rights load once and opening items does not re-read them. This only chooses the copy: the BFF decides independently, and a `requested` outcome is still reported as a request.
+
+New `en.json` keys, with `CatalogI18nKeys` / `PublishI18nKeys` members:
+
+| Key | English |
+| --- | --- |
+| `catalog.details.unpublish.confirmMessageDirect` | Unpublish <bold>{{name}}</bold> from "{{folder}}"? It is removed for everyone right away. |
+| `catalog.details.unpublish.selectFolderMessageDirect` | Choose which folder to unpublish <bold>{{name}}</bold> from. |
+| `publish.unpublishingStatus` | Unpublishing… |
+| `publish.unpublishedTitle` | Unpublished |
+| `publish.unpublishedMessage` | "{{name}}" was unpublished from "{{folder}}". |
+
+Direction: the copy is plain text in the existing sub-view; no new layout or icon, so RTL needs nothing beyond what the sub-view already does. Accessibility: the status label is announced through the existing `role="status"` region. Not gated by a new feature flag.
+
+#### Scenario: Administrator sees the direct copy
+- **GIVEN** `isAdmin` is `true` and the item is published to one folder
+- **WHEN** they open the unpublish confirmation
+- **THEN** the message reads "It is removed for everyone right away." and does not mention admin approval
+
+#### Scenario: Unit approver sees the direct copy only for their unit
+- **GIVEN** a non-admin who approves publications in the unit owning `Delivery`, and an item published to `Delivery/Agents` and `Finance/Reports`
+- **WHEN** they open the unpublish confirmation
+- **THEN** the select-folder message keeps "The request is submitted for admin approval."
+
+#### Scenario: Rights load when the panel opens
+- **GIVEN** `features.orgUnitsEnabled` is on, the rights have not loaded, and the caller is not an administrator
+- **WHEN** the details panel opens on a public copy and its publish history resolves with a folder
+- **THEN** `ensureUnits()` is called, the request copy is shown until the rights are `Ready`, and the direct copy is shown afterwards if the caller approves in the item's folder
+
+#### Scenario: A non-owner opening a public copy loads no rights
+- **GIVEN** `features.orgUnitsEnabled` is on and the caller is neither an administrator nor the publisher, so the history resolves empty
+- **WHEN** the details panel opens on a public copy
+- **THEN** no org-unit request is made
+
+#### Scenario: The flag is off
+- **GIVEN** `features.orgUnitsEnabled` is off and the caller is not an administrator, though their Core role approves publications in the folder's unit
+- **WHEN** the confirmation opens
+- **THEN** no rights are loaded and the request copy is shown
