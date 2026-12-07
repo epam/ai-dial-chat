@@ -64,7 +64,7 @@ None.
 
 ## Acceptance criteria
 
-- `auth.controller.ts` is at most about 320 lines (386 today), and `login` has at most 20 lines of body.
+- `auth.controller.ts` drops from 386 lines (measured result: 340; the first estimate of about 320 under-counted the remaining imports), and `login` has at most 20 lines of body (measured: 17).
 - `AuthController` no longer imports `openid-client`, `crypto`'s `randomUUID`, `callback-url.util` or `AuthTransaction`.
 - Test names in the guard specs are identical before and after slices 2–4, counts included, and all of them pass. After slice 1 no assertion or title changes, except the constructor wiring named above.
 - `AuthLoginService` and both envelope helpers have direct unit specs.

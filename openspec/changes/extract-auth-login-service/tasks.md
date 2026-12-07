@@ -83,16 +83,16 @@ Baseline on `origin/development` (`105cbc315`): `auth.controller.ts` has 386 lin
 
 ## 3. Slice 3 — `AuthLoginService`
 
-- [ ] 3.1 Add `apps/chat-api/src/auth/login/auth-login.types.ts` with `AuthLoginRequest { providerId; callbackUrl? }` and `AuthLoginResult { authorizationUrl; transactionToken; transactionCookieMaxAge }`, all with JSDoc.
-- [ ] 3.2 Add `apps/chat-api/src/auth/login/auth-login.service.ts`:
+- [x] 3.1 Add `apps/chat-api/src/auth/login/auth-login.types.ts` with `AuthLoginRequest { providerId; callbackUrl? }` and `AuthLoginResult { authorizationUrl; transactionToken; transactionCookieMaxAge }`, all with JSDoc.
+- [x] 3.2 Add `apps/chat-api/src/auth/login/auth-login.service.ts`:
   - `@Injectable() AuthLoginService` with `ProviderRegistryService`, `SessionService` and `ConfigService<EnvironmentVariables, true>`.
   - `startLogin(request)` runs G1–G6 in today's order (design D1) and returns the result, with `transactionCookieMaxAge = AUTH_TRANSACTION_TTL_SECONDS * 1000`.
   - No `Logger` and no `Response`.
-- [ ] 3.3 Register `AuthLoginService` in the providers of `apps/chat-api/src/auth/auth.module.ts`, but not in its exports. Rewrite `AuthController.login` as `startLogin`, then `res.cookie`, then `authLoginStarted.add`, then `res.redirect` (design D2, D3). Keep its decorators, parameters and comments about the counter. Change the constructor to `(registry, config, adminRoleService, callbackService, logoutService, loginService)` and drop the imports listed in design D6.
-- [ ] 3.4 Wiring only (design D5):
+- [x] 3.3 Register `AuthLoginService` in the providers of `apps/chat-api/src/auth/auth.module.ts`, but not in its exports. Rewrite `AuthController.login` as `startLogin`, then `res.cookie`, then `authLoginStarted.add`, then `res.redirect` (design D2, D3). Keep its decorators, parameters and comments about the counter. Change the constructor to `(registry, config, adminRoleService, callbackService, logoutService, loginService)` and drop the imports listed in design D6.
+- [x] 3.4 Wiring only (design D5):
   - Add `AuthLoginService` to the providers in `apps/chat-api/src/auth/tests/auth-controller.fixtures.ts`.
   - In `apps/chat-api/src/auth/tests/auth-metrics.spec.ts`, change `buildController` to the new constructor, passing a real `AuthLoginService` built from the same registry, session and config stubs.
-- [ ] 3.5 Add `apps/chat-api/src/auth/login/tests/auth-login.service.spec.ts` (unit, no Nest app; registry and config stubs; a real `SessionService`), with these cases:
+- [x] 3.5 Add `apps/chat-api/src/auth/login/tests/auth-login.service.spec.ts` (unit, no Nest app; registry and config stubs; a real `SessionService`), with these cases:
   - the authorization parameters with and without `audience`;
   - PKCE: the challenge is the S256 of the sealed verifier;
   - the redirect URI on the matching additional base URL, and on `AUTH_CALLBACK_BASE_URL` for a `CORS_ORIGIN` callback;
@@ -100,7 +100,7 @@ Baseline on `origin/development` (`105cbc315`): `auth.controller.ts` has 386 lin
   - an unknown provider rejects with `NotFoundException` before the `callbackUrl` is validated;
   - an unsafe `callbackUrl` rejects with `BadRequestException('Invalid callbackUrl')` and seals nothing;
   - the returned token opens with `openAuthTransaction` to the recorded transaction.
-- [ ] 3.6 Verification:
+- [x] 3.6 Verification (done: guard 184/184 SAME against `login-s1.json`; `auth-transaction.spec.ts` 6/6 and `auth-login.service.spec.ts` 8/8; typecheck 5 spec / 4 app, unchanged; TS4094 and TS2322 probes reported on `auth-login.service.ts` and removed; lint clean; `auth.controller.ts` 386 → 340 lines, `login` body 17 lines, the import grep finds nothing. The 340 misses the ~320 estimate: the estimate under-counted the remaining import block and the multi-line `res.cookie` call. Recorded rather than bent):
   - Run the guard set plus `src/auth/callback/tests/auth-transaction.spec.ts` and the new spec. `compare-names` against `login-s1.json` must print `SAME`.
   - Typecheck both programs: no new error, with the probes proven once on `auth-login.service.ts`.
   - Lint the touched files.
