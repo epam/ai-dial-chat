@@ -908,6 +908,7 @@ describe('UsageHistoryService', () => {
       });
       expect(executed(analytics)).toEqual([]);
       expect(logged()).toContain('no budget columns');
+      expect(logged()).toContain('`sensitive` clearance');
     });
 
     it.each([
@@ -1067,7 +1068,7 @@ describe('UsageHistoryService', () => {
         expect(warnSpy()).toHaveBeenCalledOnce();
         const warning = JSON.stringify(warnSpy().mock.calls);
         expect(warning).toContain('root_deployment');
-        expect(warning).toContain('ADAS 0.25');
+        expect(warning).toContain('ADAS 0.24');
         expect(warning).toContain(`ANALYTICS_BUDGET_BREAKDOWN=${mode}`);
         expect(errorSpy()).not.toHaveBeenCalled();
         expect(logged()).not.toContain(TOKEN);

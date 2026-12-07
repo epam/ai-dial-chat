@@ -170,9 +170,9 @@
     "proxy-from-env": "^2.1.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.0",
-    "sanitize-html": "^2.18.1",
+    "sanitize-html": "^2.18.2",
     "tslib": "^2.9.1",
-    "undici": "^6.29.1",
+    "undici": "^6.29.2",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
@@ -194,7 +194,7 @@
       "glob": "^14.0.2"
     },
     "readdir-glob": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     }
   }
 }

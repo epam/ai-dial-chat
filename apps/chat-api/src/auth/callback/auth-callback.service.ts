@@ -9,6 +9,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { decodeJwt } from 'jose';
 import type { Client, IdTokenClaims, TokenSet } from 'openid-client';
+import {
+  describeErrorForLog,
+  sanitizeLogText,
+} from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { BucketService } from '../bucket/bucket.service';
 import { getTransactionCookieName } from '../cookies/cookie-options';
@@ -74,6 +78,20 @@ export const ALLOWED_SESSION_CLAIM_KEYS: ReadonlySet<string> = new Set([
   'zoneinfo',
   'job_title',
 ]);
+
+const IDP_ERROR_CODE_MAX_LENGTH = 64;
+/* RFC 6749 error codes are short ASCII tokens such as `access_denied`. */
+const IDP_ERROR_CODE_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
+
+/**
+ * The 400 message for an IdP `error` callback. Only an `error` that looks
+ * like an OAuth error code is echoed; `error_description` and any other
+ * IdP-supplied text never reach the response.
+ */
+export const buildIdpErrorMessage = (error: string): string =>
+  IDP_ERROR_CODE_PATTERN.test(error)
+    ? `Authentication failed: ${error}`
+    : 'Authentication failed';
 
 interface CodeExchange {
   tokenSet: TokenSet;
@@ -155,12 +173,15 @@ export class AuthCallbackService {
     query: AuthCallbackQueryDto,
   ): void {
     if (query.error) {
+      /* Both values are IdP-controlled query text: neutralised before logging. */
+      const description =
+        query.error_description === undefined
+          ? 'no description'
+          : sanitizeLogText(query.error_description);
       this.logger.warn(
-        `IdP returned error for provider=${providerId}: ${query.error} - ${query.error_description ?? 'no description'}`,
+        `IdP returned error for provider=${providerId}: ${sanitizeLogText(query.error, IDP_ERROR_CODE_MAX_LENGTH)} - ${description}`,
       );
-      throw new BadRequestException(
-        `Authentication failed: ${query.error_description ?? query.error}`,
-      );
+      throw new BadRequestException(buildIdpErrorMessage(query.error));
     }
 
     if (!query.code || !query.state) {
@@ -217,7 +238,7 @@ export class AuthCallbackService {
      */
     if (query.iss && query.iss !== providerConfig.issuer) {
       this.logger.warn(
-        `Issuer mismatch on callback: expected ${providerConfig.issuer}, got ${query.iss}`,
+        `Issuer mismatch on callback: expected ${providerConfig.issuer}, got ${sanitizeLogText(query.iss)}`,
       );
       throw new BadRequestException('Issuer mismatch');
     }
@@ -264,7 +285,7 @@ export class AuthCallbackService {
         code_verifier: txData.codeVerifier,
       });
     } catch (err) {
-      this.logger.error('Token exchange failed', err);
+      this.logger.error(`Token exchange failed: ${describeErrorForLog(err)}`);
       throw new BadGatewayException('Token exchange failed');
     }
 
@@ -369,8 +390,7 @@ export class AuthCallbackService {
       ({ bucket } = await this.bucketService.getUserBucket(accessToken));
     } catch (err) {
       this.logger.warn(
-        'Bucket fetch failed during callback — will retry on first authenticated request',
-        err,
+        `Bucket fetch failed during callback — will retry on first authenticated request: ${describeErrorForLog(err)}`,
       );
     }
     return bucket;

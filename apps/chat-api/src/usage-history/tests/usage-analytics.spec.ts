@@ -13,6 +13,7 @@ import {
   discoverSessionSchema,
   discoverUsageSchema,
   FORBIDDEN_HINT,
+  missingTotalsColumns,
   OWN_ROWS_HINT,
   reportQueryFailure,
   reportSchemaFailure,
@@ -206,6 +207,45 @@ describe('usage analytics', () => {
           'deployment_price',
         ],
       });
+    });
+  });
+
+  describe('missingTotalsColumns', () => {
+    const schemaOf = (names: readonly string[]) =>
+      ({ fields: names.map((name) => ({ name })) }) as never;
+
+    it('reports nothing missing when the schema lists every budget column and the price', () => {
+      expect(
+        missingTotalsColumns(
+          schemaOf([
+            'budget_cost_object',
+            'budget_policy',
+            'budget_outcome',
+            'deployment_price',
+          ]),
+        ),
+      ).toEqual([]);
+    });
+
+    it('needs neither budget_policy nor budget_cost_object', () => {
+      expect(
+        missingTotalsColumns(schemaOf(['budget_outcome', 'deployment_price'])),
+      ).toEqual([]);
+    });
+
+    it('names deployment_price when the schema hides it', () => {
+      expect(
+        missingTotalsColumns(
+          schemaOf(['budget_cost_object', 'budget_policy', 'budget_outcome']),
+        ),
+      ).toEqual(['deployment_price']);
+    });
+
+    it('names both columns when the field list is malformed', () => {
+      expect(missingTotalsColumns({ fields: 'oops' } as never)).toEqual([
+        'budget_outcome',
+        'deployment_price',
+      ]);
     });
   });
 

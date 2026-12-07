@@ -169,7 +169,7 @@ export class IntegrationsEnv {
   /*
    * How a usage history narrowed to a budget groups its spend: `model` (by
    * the model that served each call), `root` (by the `root_deployment` the
-   * user called; needs DIAL Analytics 0.25) or `root_nested` (`root` with the
+   * user called; needs DIAL Analytics 0.24) or `root_nested` (`root` with the
    * models that served each root). An empty value reads as unset. Server-only
    * (see openspec/changes/archive/2026-12-01-add-usage-history-root-breakdown/design.md D2).
    */

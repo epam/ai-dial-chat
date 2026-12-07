@@ -160,7 +160,7 @@
     "@uiw/react-markdown-preview": "^5.2.1",
     "@uiw/react-md-editor": "^4.2.2",
     "cache-manager": "^7.2.9",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "express": "^5.3.0",
     "fflate": "^0.8.3",
     "helmet": "^8.3.0",
@@ -215,7 +215,7 @@
     "shell-quote": "1.11.0",
     "axios": "1.20.0",
     "basic-ftp": "6.2.6",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "follow-redirects": "1.16.2",
     "multer": "2.5.0",
     "pdfjs-dist": "$pdfjs-dist",
@@ -226,20 +226,21 @@
       "glob": "^14.0.6"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "test-exclude": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "@swc/cli": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "readdir-glob": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "jsdom": {
       "parse5": "^8.1.1"
-    }
+    },
+    "minimatch@11.0.8": "11.0.10"
   },
   "workspaces": [
     "packages/*",

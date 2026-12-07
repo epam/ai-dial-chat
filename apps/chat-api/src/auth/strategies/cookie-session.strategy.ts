@@ -6,6 +6,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response } from 'express';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { AuthSource } from '../auth-source.enum';
 import { BucketService } from '../bucket/bucket.service';
@@ -113,7 +117,11 @@ export class CookieSessionStrategy implements AuthStrategy {
         if (err instanceof UnauthorizedException) {
           throw err;
         }
-        this.logger.error('Unexpected error during token refresh', err);
+        /* An unknown failure: keep its redacted stack so it can be located. */
+        this.logger.error(
+          `Unexpected error during token refresh: ${describeErrorForLog(err)}`,
+          redactStackForLog(err),
+        );
         throw new UnauthorizedException();
       }
     }
@@ -139,7 +147,9 @@ export class CookieSessionStrategy implements AuthStrategy {
         }
       } catch (err) {
         if (err instanceof UnauthorizedException) throw err;
-        this.logger.error('Lazy bucket resolution failed', err);
+        this.logger.error(
+          `Lazy bucket resolution failed: ${describeErrorForLog(err)}`,
+        );
         throw new ServiceUnavailableException(
           'Unable to resolve user bucket — DIAL Core unavailable',
         );

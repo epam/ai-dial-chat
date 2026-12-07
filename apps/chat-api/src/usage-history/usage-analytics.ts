@@ -21,6 +21,7 @@ import {
   SESSION_MCP_FIELDS,
   SESSION_TOKEN_FIELDS,
   TOKEN_FIELDS,
+  TOTALS_FIELDS,
   toStructuredQuery,
   USAGE_LOG_ENTITY,
   type UsageQuery,
@@ -46,8 +47,19 @@ export const FORBIDDEN_HINT =
 
 export const OWN_ROWS_HINT =
   'every usage query filters on `user_hash = caller.user_hash`, so ADAS rejects it when it is ' +
-  'older than 0.24 (no query caller values, ai-dial-analytics#86) or when a column policy hides ' +
-  '`user_hash` from the caller; no query is sent without the filter';
+  'older than 0.23.3 (no query caller values, ai-dial-analytics#86, #94) or when a column policy ' +
+  'hides `user_hash` or another column the query reads from the caller; no query is sent ' +
+  'without the filter';
+
+/*
+ * Appended to the `budget_unsupported` warn of the routes that filter on
+ * `budget_policy`, which ADAS marks sensitive (Postgres V59): a caller without
+ * the clearance does not see it.
+ */
+export const BUDGET_COLUMNS_HINT =
+  'ADAS 0.23.3 or later stores them, and `budget_policy` is sensitive: the `*` grant on ' +
+  'dial_usage_log needs the `sensitive` clearance, with a `columns` allowlist that keeps it to ' +
+  "`budget_policy` (see the chat-api README, 'Columns each feature reads')";
 
 /** An identifier for logs: never the token, a body or a row value. */
 export const describeError = (error: unknown): string => {
@@ -88,6 +100,12 @@ const schemaFieldNames = (schema: QueryEntitySchemaDto): Set<string> => {
   return names;
 };
 
+/* The fields of `fields` that `names` does not list, in their order. */
+const missingFrom = (
+  names: ReadonlySet<string>,
+  fields: readonly string[],
+): string[] => fields.filter((name) => !names.has(name));
+
 /** Which optional usage-log columns the caller's schema lists. */
 export const discoverUsageSchema = (
   schema: QueryEntitySchemaDto,
@@ -97,7 +115,7 @@ export const discoverUsageSchema = (
     exposed: names.has(CLIENT_TYPE_FIELD),
     budgetColumns: BUDGET_FIELDS.every((name) => names.has(name)),
     rootColumn: names.has(ROOT_DEPLOYMENT_FIELD),
-    missingTokenColumns: TOKEN_FIELDS.filter((name) => !names.has(name)),
+    missingTokenColumns: missingFrom(names, TOKEN_FIELDS),
   };
 };
 
@@ -124,14 +142,20 @@ export const discoverSessionSchema = (
 ): SessionSchemaDiscovery => {
   const names = schemaFieldNames(schema);
   return {
-    missingSessionColumns: SESSION_FIELDS.filter((name) => !names.has(name)),
+    missingSessionColumns: missingFrom(names, SESSION_FIELDS),
     budgetColumns: BUDGET_FIELDS.every((name) => names.has(name)),
-    missingTokenColumns: SESSION_TOKEN_FIELDS.filter(
-      (name) => !names.has(name),
-    ),
-    missingMcpColumns: SESSION_MCP_FIELDS.filter((name) => !names.has(name)),
+    missingTokenColumns: missingFrom(names, SESSION_TOKEN_FIELDS),
+    missingMcpColumns: missingFrom(names, SESSION_MCP_FIELDS),
   };
 };
+
+/**
+ * The columns of the totals query (TOTALS_FIELDS) the caller's schema does not
+ * list; empty when it lists them all. See
+ * openspec/changes/archive/2026-12-04-document-usage-analytics-access/design.md (D4).
+ */
+export const missingTotalsColumns = (schema: QueryEntitySchemaDto): string[] =>
+  missingFrom(schemaFieldNames(schema), TOTALS_FIELDS);
 
 /** The caller's schema of the usage log; throws the shared mapping of any failure. */
 export const readUsageSchema = async (

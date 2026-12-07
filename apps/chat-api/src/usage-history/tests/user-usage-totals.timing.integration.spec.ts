@@ -50,6 +50,7 @@ const slowAdas = (recorded: RecordedRequest): Promise<FakeResponse> => {
           { name: 'budget_cost_object' },
           { name: 'budget_policy' },
           { name: 'budget_outcome' },
+          { name: 'deployment_price' },
         ],
       },
     });

@@ -36,9 +36,15 @@ const SCHEMA_WITH_BUDGETS: FakeResponse = {
       { name: 'budget_cost_object' },
       { name: 'budget_policy' },
       { name: 'budget_outcome' },
+      { name: 'deployment_price' },
     ],
   },
 };
+
+const schemaOf = (names: readonly string[]): FakeResponse => ({
+  status: 200,
+  body: { fields: names.map((name) => ({ name })) },
+});
 
 const totalsRow = (spend: unknown, requests: unknown): FakeResponse => ({
   status: 200,
@@ -303,6 +309,46 @@ describe('UsageTotalsService', () => {
       expect(JSON.stringify(logs.warn.mock.calls)).toContain(
         'ai-dial-core#2308',
       );
+    });
+
+    it('answers without budget_policy and budget_cost_object, which the totals never read', async () => {
+      analytics.setHandler(
+        adas({ schema: schemaOf(['budget_outcome', 'deployment_price']) }),
+      );
+
+      await expect(totals()).resolves.toMatchObject({ available: true });
+      const filters = executed(analytics).map((request) =>
+        JSON.stringify((request.body as { filter: unknown }).filter),
+      );
+      expect(filters).toHaveLength(2);
+      for (const filter of filters) {
+        expect(filter).toContain(OWN_ROWS);
+      }
+      expect(logs.warn).not.toHaveBeenCalled();
+    });
+
+    it('answers budget_unsupported and names deployment_price when the schema hides the price', async () => {
+      analytics.setHandler(
+        adas({
+          schema: schemaOf([
+            'budget_cost_object',
+            'budget_policy',
+            'budget_outcome',
+          ]),
+        }),
+      );
+
+      await expect(totals()).resolves.toEqual({
+        available: false,
+        reason: 'budget_unsupported',
+      });
+      expect(executed(analytics)).toHaveLength(0);
+      expect(logs.warn).toHaveBeenCalledOnce();
+      const line = JSON.stringify(logs.warn.mock.calls);
+      expect(line).toContain(
+        'does not list deployment_price: an ADAS older than 0.23.3',
+      );
+      expect(line).not.toContain(TOKEN);
     });
 
     it.each<[string, FakeResponse, string]>([

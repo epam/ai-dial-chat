@@ -416,7 +416,7 @@ setting is read at Core startup, so restart DIAL Core after changing it.
 | `SCHEDULER_SERVICE_TIMEOUT_MS`               | `10000`                            | Timeout for DIAL Scheduler proxy requests (milliseconds)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `ANALYTICS_URL`                              | —                                  | Base URL of DIAL Analytics (ADAS), for example an in-cluster `http://ai-dial-analytics:8080`. Read only by `GET /api/v1/user/usage/history`, `GET /api/v1/user/usage/totals` and `GET /api/v1/user/usage/sessions`, which forward the caller's own session token to ADAS. Unset turns the routes off: each answers `{ "available": false, "reason": "not_configured" }` and makes no outbound call. An empty value fails boot validation. Server-side only, never exposed to the browser. See [Usage history (DIAL Analytics)](#usage-history-dial-analytics) for the ADAS prerequisites.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `ANALYTICS_TIMEOUT_MS`                       | `10000`                            | Timeout of each DIAL Analytics call made for one usage-history, usage-totals or usage-sessions request, in milliseconds (minimum `1000`). Calls are never retried. Server-side only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `ANALYTICS_BUDGET_BREAKDOWN`                 | `model`                            | How `GET /api/v1/user/usage/history` groups a history narrowed to a budget (`costObject` + `policy`): `model` names the model that served each paid call; `root` names the deployment or route the user called (`root_deployment`), with an `unattributed` entry for paid calls whose rows have no root; `root_nested` is `root` plus `servedBy`, the models behind each named root. The user's whole history ignores it. `root` and `root_nested` need DIAL Analytics 0.25 and DIAL Core with ai-dial-core#2419; on an older DIAL Analytics a budget history answers `unavailable`. An empty value reads as unset; any other value fails boot validation. Server-side only. See [Usage history (DIAL Analytics)](#usage-history-dial-analytics) for when to switch.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `ANALYTICS_BUDGET_BREAKDOWN`                 | `model`                            | How `GET /api/v1/user/usage/history` groups a history narrowed to a budget (`costObject` + `policy`): `model` names the model that served each paid call; `root` names the deployment or route the user called (`root_deployment`), with an `unattributed` entry for paid calls whose rows have no root; `root_nested` is `root` plus `servedBy`, the models behind each named root. The user's whole history ignores it. `root` and `root_nested` need DIAL Analytics 0.24 and DIAL Core with ai-dial-core#2419; on an older DIAL Analytics a budget history answers `unavailable`. An empty value reads as unset; any other value fails boot validation. Server-side only. See [Usage history (DIAL Analytics)](#usage-history-dial-analytics) for when to switch.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `WELCOME_SCREEN_DESCRIPTION`                 | —                                  | Operator-authored plain-text copy shown below the greeting heading on the new-chat start screen. Never interpreted as markup. Unset or blank hides it. Also managed through Config Studio as `welcomeScreen.description` (1–1,000 characters); this variable, when set and not blank, wins, so remove it to let the published text apply ([details](../../docs/managed-config-schema.md#welcome-text-file-manager-and-usage-limits)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `FOOTER_HTML_MESSAGE`                        | —                                  | Operator-authored HTML shown in the footer of the chat input area (desktop) and mobile user panel. Supports `%%VERSION%%` token replaced server-side with the resolved chat version (`CHAT_VERSION` when set, otherwise the workspace root `package.json` version). Sanitized server-side (allowlist: `a span strong u em br p`). Unset or empty hides the footer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `CHAT_VERSION`                               | root `package.json` version        | Version string shown in the footer's corner version label, substituted for the `%%VERSION%%` footer token, and reported as `version` by `GET /api/health`. Set from CI/CD to surface the deployed build. Blank or unset falls back to the workspace root `package.json` version — the only manifest the release pipeline stamps — so a version label is always shown. Exposed to clients as `config.appVersion`; not role-gated.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -1671,11 +1671,11 @@ calls are grouped. The user's whole history ignores it, and every budget respons
   model named `other` is folded. Below the limit every model is listed and no `other` is added.
 
 Without `root_deployment` in the caller's ADAS schema of `dial_usage_log`, a budget history in `root` or `root_nested`
-answers `unavailable` and runs no usage query. One `warn` line names the column, ADAS 0.25 and the mode. The route never falls
+answers `unavailable` and runs no usage query. One `warn` line names the column, ADAS 0.24 and the mode. The route never falls
 back to `model`.
 
 **Switching to a root breakdown.** Rows written before DIAL Core recorded the root have none, and ADAS reads `NULL`
-for rows it ingested before 0.25 until they are re-ingested. A deployment that switches early therefore shows a month
+for rows it ingested before 0.24 until they are re-ingested. A deployment that switches early therefore shows a month
 that is mostly `unattributed`, for up to a month. Keep `model` until DIAL Core with #2419 has written rows for a full
 month window, then set the variable and restart chat-api. To go back, unset it or set `model` and restart.
 
@@ -1683,12 +1683,12 @@ The route answers `200` whenever the request is valid (`400` for a missing or un
 `costObject` and `policy`, an empty or over-long one, or a repeated parameter; `401` without a session). When ADAS
 cannot answer, the body is `{ "available": false, "reason": "<reason>" }`:
 
-| `reason`             | When                                                                                                                                                                                                                                                                                                                                                                        |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `not_configured`     | `ANALYTICS_URL` is unset. No outbound call is made.                                                                                                                                                                                                                                                                                                                         |
-| `forbidden`          | ADAS answered `401`/`403`/`404` to a usage query or to the schema read (the token is refused, or the caller cannot read `dial_usage_log`: ADAS answers the schema read `404` without a `get` grant), or `400` to the first usage queries: an ADAS older than 0.24 without query caller values, or a column policy that hides `user_hash` from the caller. Logged at `warn`. |
-| `unavailable`        | Timeout, network error, ADAS `5xx`, or any other unexpected ADAS response. Logged at `error`. Also a budget in a root breakdown whose caller's ADAS schema of `dial_usage_log` has no `root_deployment`: no usage query is run, and the cause is logged at `warn`.                                                                                                          |
-| `budget_unsupported` | A budget was requested, but the caller's ADAS schema of `dial_usage_log` has no budget columns. No usage query is run. Logged at `warn`.                                                                                                                                                                                                                                    |
+| `reason`             | When                                                                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not_configured`     | `ANALYTICS_URL` is unset. No outbound call is made.                                                                                                                                                                                                                                                                                                                           |
+| `forbidden`          | ADAS answered `401`/`403`/`404` to a usage query or to the schema read (the token is refused, or the caller cannot read `dial_usage_log`: ADAS answers the schema read `404` without a `get` grant), or `400` to the first usage queries: an ADAS older than 0.23.3 without query caller values, or a column policy that hides `user_hash` from the caller. Logged at `warn`. |
+| `unavailable`        | Timeout, network error, ADAS `5xx`, or any other unexpected ADAS response. Logged at `error`. Also a budget in a root breakdown whose caller's ADAS schema of `dial_usage_log` has no `root_deployment`: no usage query is run, and the cause is logged at `warn`.                                                                                                            |
+| `budget_unsupported` | A budget was requested, but the caller's ADAS schema of `dial_usage_log` has no budget columns: an ADAS without them, or a `*` grant without the `sensitive` clearance, which hides `budget_policy`. For the totals route: the schema lacks `budget_outcome` or `deployment_price`. No usage query is run. Logged at `warn`.                                                  |
 
 **Spend totals.** `GET /api/v1/user/usage/totals?period=today|week|month` is a light companion route for a page
 that needs two numbers: what the caller's budgets paid in the current UTC day, ISO week or month (`current`, from its
@@ -1710,8 +1710,10 @@ charged. Money is exact in transit and rounded once to 6 decimals per window.
 One call costs one schema read and then two single-row aggregate queries sent together (`POST /v1/queries/execute`,
 each with the own-rows filter), three ADAS requests in two steps, against up to six for one whole-history request and
 eight for a `root_nested` budget history. The response is `Cache-Control: private, no-store`. Its unavailable reasons
-are those of the table above: `not_configured`, `budget_unsupported` when the caller's schema has no budget columns,
-`forbidden` and `unavailable`. If either window fails, the whole answer is unavailable; it is never partial.
+are those of the table above: `not_configured`, `budget_unsupported` when the caller's schema lacks `budget_outcome` or
+`deployment_price`, `forbidden` and `unavailable`. If either window fails, the whole answer is unavailable; it is never
+partial. The route reads no other budget column, so it does not need `budget_policy`, which ADAS marks sensitive: it
+answers on a deployment whose `*` grant has no `sensitive` clearance.
 
 **Sessions.** `GET /api/v1/user/usage/sessions?period=today|week|month` lists the caller's own sessions of the current
 UTC day, ISO week or month, with the optional `costObject` and `policy` of the history route. A session is a chat
@@ -1771,42 +1773,138 @@ unread, so it is never logged or returned.
 
 **ADAS prerequisites** (configured in ADAS, not in chat-api):
 
-1. ADAS 0.24 or later, a build with query caller values (ai-dial-analytics#86). An older ADAS answers every usage
-   query with `400`, so every user, administrator or not, gets `forbidden`.
+1. ADAS 0.23.3 or later, the first release with query caller values (epam/ai-dial-analytics#94, the 0.23 backport of
+   epam/ai-dial-analytics#86). ADAS 0.23.2 and older answer every usage query with `400`, so every user, administrator
+   or not, gets `forbidden`.
 2. `SECURITY_MODE=oidc`, with `providers.<name>` entries for the same identity providers chat-api signs users in
    with: `issuer` and `jwk-set-uri` (JWT) or `user-info-endpoint` (opaque), and `audiences` that accept chat-api's
    access tokens.
 3. `providers.<name>.logging-key` and `logging-salt` (and `obfuscate-user-email`) equal to DIAL Core's
    `loggingKey`/`loggingSalt` for that provider. Symptom of a mismatch: every user sees `available: true` with zero
    usage.
-4. A grant on `dial_usage_log` for `*`: `{"privileges": ["get", "read"], "rows": {"where": "user_hash = caller.user_hash"}}`.
-   The route needs `read`; its own queries do not depend on the `rows` policy, but it is still the least-privilege
+4. A grant on `dial_usage_log` for `*`. Without budget features (the whole history, `byClient`, `tokens`, the totals
+   route and sessions without a budget):
+
+   ```json
+   {
+     "privileges": ["get", "read"],
+     "rows": { "where": "user_hash = caller.user_hash()" }
+   }
+   ```
+
+   The routes need `read`; their own queries do not depend on the `rows` policy, but it is still the least-privilege
    grant: it keeps every other ADAS read of a regular user confined to their own rows. Never grant `read` to `*`
-   without `rows`: that gives every caller every row.
+   without `rows`: that gives every caller every row. ADAS also accepts the older spelling `caller.user_hash` without
+   the parentheses.
+
+   With budget features (a budget's history or sessions page), add the `sensitive` clearance and a `columns`
+   allowlist ([Columns each feature reads](#columns-each-feature-reads)):
+
+   ```json
+   {
+     "privileges": ["get", "read", "sensitive"],
+     "rows": { "where": "user_hash = caller.user_hash()" },
+     "columns": [
+       "user_hash",
+       "request_time",
+       "…the columns of the features you enable…"
+     ]
+   }
+   ```
+
+   ADAS marks `budget_policy` sensitive (its Postgres migration `V59`), and a caller without the clearance does not
+   see it. Without `sensitive`, every budget history and every budget sessions page answers `budget_unsupported`;
+   the totals route does not need it. With the own-rows `rows`, `sensitive` exposes only the caller's own values, but
+   it clears every sensitive column of the table and its enrichments: `budget_assignment` on the table, and all five
+   columns of the `dial_usage_log_payload` enrichment, `request_body`, `response_body`, `assembled_response` (the
+   model's answer), `jwt_claims` and `request_tags` (request headers). The allowlist keeps the
+   clearance to `budget_policy`, because a sensitive column needs both the allowlist entry and the clearance. If ADAS
+   sets `SYNC_SENSITIVE_COLUMNS`, it must include `budget_policy`; otherwise ingest stores `NULL` there and a budget's
+   history counts nothing.
+
 5. `user_hash` visible to every caller: no column policy may hide it. ADAS answers a query over a hidden column as
-   over a column the table does not have (`400`), so every user would get `forbidden`.
+   over a column the table does not have (`400`), so every user would get `forbidden`. The same holds for every
+   column a route requires; see [Columns each feature reads](#columns-each-feature-reads).
 6. For `byClient`: the recommended catalog's `usage_client_identity` enrichment, with its `usage-client-identity-live`
    pipeline armed.
 7. Network access from chat-api to `ANALYTICS_URL` (honours `HTTP(S)_PROXY`/`NO_PROXY`).
-8. For `ANALYTICS_BUDGET_BREAKDOWN=root` (or `root_nested`): ADAS 0.25, with ClickHouse `V19` and Postgres `V60`
-   applied together (and the `root_deployment` entry copied into a custom `SYNC_MAPPING_FILE`), and DIAL Core with
-   epam/ai-dial-core#2419 (0.51 once its backport ships). A catalog that lists the column while ClickHouse lacks it
-   fails the ranking query.
-9. For `tokens`: `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens`, `event_kind` and
-   `deployment_price` visible to the caller. They are in the default catalog. A `*` grant whose `columns` allowlist leaves any of them out gets no
-   `tokens`, and each history request logs one `warn` naming the missing columns, until they are added.
+8. For `ANALYTICS_BUDGET_BREAKDOWN=root` (or `root_nested`): ADAS 0.24 (`0.24.0-rc.1` or later; 0.24.0 has no stable
+   release as of 2026-12-04), with ClickHouse `V19` and Postgres `V60` applied together (and the `root_deployment`
+   entry copied into a custom `SYNC_MAPPING_FILE`), and DIAL Core with epam/ai-dial-core#2419 (0.51 once its backport
+   ships). A catalog that lists the column while ClickHouse lacks it fails the ranking query.
+9. For `tokens`: its columns visible to the caller. They are in the default catalog. A `*` grant whose `columns`
+   allowlist leaves any of them out gets no `tokens`, and each history request logs one `warn` naming the missing
+   columns, until they are added.
 10. For `GET /api/v1/user/usage/sessions`: the recommended catalog's `usage_client_identity` enrichment, with its
-    `usage-client-identity-live` pipeline armed, so the caller's schema of `dial_usage_log` lists
-    `usage_client_identity.client_session_id`, `usage_client_identity.client_session_source` and
-    `usage_client_identity.client_type`. The enrichment follows the `dial_usage_log` grants, so no new grant is
-    needed. With a `columns` allowlist on the `*` grant, it must also list `trace_id` and `deployment_price`. Without
-    any of them the route answers `sessions_unsupported` and logs one `warn` naming the missing columns. For the
-    per-session `promptTokens` and `cachedPromptTokens` such an allowlist must also list `prompt_tokens`,
-    `cached_prompt_tokens` and `event_kind`, and for `mcpCalls`, `event_kind` and `mcp_method`.
+    `usage-client-identity-live` pipeline armed, so the caller's schema of `dial_usage_log` lists its session columns.
+    The enrichment follows the `dial_usage_log` grants, so no new grant is needed. A `columns` allowlist on the `*`
+    grant must list the sessions route's columns. Without any of them the route answers `sessions_unsupported` and
+    logs one `warn` naming the missing columns. The per-session `promptTokens` and `cachedPromptTokens` and
+    `mcpCalls` need their own columns too.
 
 ADAS with `SECURITY_MODE=none` fails every authorization check open and resolves no user hash, so every user gets
 `available: true` with zero usage, the same symptom as a `logging-*` mismatch. Use it only to exercise query mapping.
 Verify the token, own-rows and row-policy path against an `oidc` ADAS.
+
+#### Columns each feature reads
+
+The `dial_usage_log` columns the usage routes read, for a deployment that narrows the `*` grant with a `columns`
+allowlist. Each row is what that feature adds; list the union of the rows for the features you enable. "Every usage
+query" applies to all of them.
+`apps/chat-api/src/usage-history/tests/usage-analytics-columns.spec.ts` checks this table against the queries.
+
+| Feature                                       | Columns                                                                                                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every usage query                             | `user_hash`, `request_time`                                                                                                                                   |
+| Whole history (`daily`, `byModel`, `totals`)  | `parent_deployment`, `total_price`, `deployment`                                                                                                              |
+| `byClient`                                    | `usage_client_identity.client_type`                                                                                                                           |
+| `tokens`                                      | `prompt_tokens`, `cached_prompt_tokens`, `cache_creation_tokens`, `event_kind`, `deployment_price`                                                            |
+| Budget history, `model`                       | `budget_cost_object`, `budget_policy`, `budget_outcome`, `deployment_price`, `deployment`                                                                     |
+| Budget history, `root`                        | `budget_cost_object`, `budget_policy`, `budget_outcome`, `deployment_price`, `root_deployment`                                                                |
+| Budget history, `root_nested`                 | `budget_cost_object`, `budget_policy`, `budget_outcome`, `deployment_price`, `root_deployment`, `deployment`                                                  |
+| Totals route                                  | `budget_outcome`, `deployment_price`                                                                                                                          |
+| Sessions route                                | `usage_client_identity.client_session_id`, `usage_client_identity.client_session_source`, `usage_client_identity.client_type`, `trace_id`, `deployment_price` |
+| Sessions `promptTokens`, `cachedPromptTokens` | `prompt_tokens`, `cached_prompt_tokens`, `event_kind`                                                                                                         |
+| Sessions `mcpCalls`                           | `event_kind`, `mcp_method`                                                                                                                                    |
+| Sessions with a budget                        | `budget_cost_object`, `budget_policy`, `budget_outcome`                                                                                                       |
+
+- **A missing column.** A required column of the history that is missing makes it unavailable: `forbidden`,
+  `budget_unsupported` for a budget column, or `unavailable` for `root_deployment` in a root mode. The totals route
+  answers `budget_unsupported`. A missing session column answers `sessions_unsupported`, and a missing budget column
+  on a budget's sessions page `budget_unsupported`. A missing column of an optional field (`byClient`, `tokens`, the
+  session token sums, `mcpCalls`) drops that field, with one `warn`.
+- **Version and catalog.** ADAS refuses (`422`) an allowlist that names a column it does not store. List
+  `root_deployment` only on ADAS 0.24 or later, and the `usage_client_identity.*` columns only once the recommended
+  catalog's enrichment is imported.
+- **Other roles.** A caller who also reads through a role with a row policy (an analyst group, say) sees only the
+  columns on this list: ADAS shows a column when a role without a row policy allows it, or when every role the caller
+  reads through allows it. Add that role's columns here too, or leave `*` without `columns`. Administrators whose
+  global read has no row policy are not affected.
+- **Every feature.** The union of the table, on ADAS 0.24 with the enrichment imported:
+
+  ```json
+  [
+    "user_hash",
+    "request_time",
+    "parent_deployment",
+    "total_price",
+    "deployment",
+    "deployment_price",
+    "root_deployment",
+    "budget_cost_object",
+    "budget_policy",
+    "budget_outcome",
+    "prompt_tokens",
+    "cached_prompt_tokens",
+    "cache_creation_tokens",
+    "event_kind",
+    "trace_id",
+    "mcp_method",
+    "usage_client_identity.client_type",
+    "usage_client_identity.client_session_id",
+    "usage_client_identity.client_session_source"
+  ]
+  ```
 
 ## Project Structure
 
@@ -2217,6 +2315,8 @@ processors, no additional listening port, and no outbound network calls for tele
   standard NestJS `ConsoleLogger`. Console output and `LOG_LEVEL` gating are unchanged; when
   enabled, the same call is additionally exported through the OpenTelemetry Logs API with a
   mapped severity and, when a trace is active, correlated `trace_id`/`span_id`.
+  Every argument reaches `ConsoleLogger` unchanged; the exported record takes its `logger.name`
+  only from a trailing string context and never exports other arguments such as error objects.
   OpenTelemetry SDK-internal diagnostics are never routed back through this bridge.
 - **Metrics**: `MetricsInterceptor` records handler observations on
   `http.server.request.duration`, attributed by method, matched route template, and status.
