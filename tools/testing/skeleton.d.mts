@@ -16,6 +16,8 @@ export interface DrawnSkeletonLifecycleOptions<
 > extends SkeletonLifecycleOptions<TRendered> {
   /** Whether the skeleton is mounted (invisible) during the show delay, via `showPlaceholder`. Defaults to `true`. */
   isMountedDuringDelay?: boolean;
+  /** Whether the component passes `crossfade: true` to `useSkeletonTiming`, so the leaving skeleton stays busy over the settled state for the kit's `SKELETON_REVEAL_DURATION_MS`. Defaults to `false`. */
+  crossfade?: boolean;
 }
 
 /** Advances the fake clock by `ms` inside `act`. */
@@ -35,7 +37,7 @@ export declare const queryBusyRegion: (
 /** Returns every `role="status"` region on screen. */
 export declare const getStatusRegions: () => HTMLElement[];
 
-/** Asserts a load that outlasts the show delay: silent delay, announcement by a pre-mounted region, settled state held for the minimum display time, `aria-busy` cleared. */
+/** Asserts a load that outlasts the show delay: silent delay, announcement by a pre-mounted region, settled state held for the minimum display time, `aria-busy` cleared (after the reveal when `crossfade` is set). */
 export declare const expectDrawnSkeletonLifecycle: <TRendered>(
   options: DrawnSkeletonLifecycleOptions<TRendered>,
 ) => void;

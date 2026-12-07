@@ -154,6 +154,14 @@ owns the timing (option 1).
   design says otherwise.
 - Put `contentClassName` on a wrapper that stays mounted, never on rows that
   remount (menus that reopen, filtered lists, tab panels).
+- Crossfade wherever the structure allows: pass `{ crossfade: true }` to
+  `useSkeletonTiming`. Render the skeleton on `showPlaceholder` (with
+  `placeholderClassName`) and the content on `showContent` as sibling
+  conditionals — not a ternary, not content gated on `!showPlaceholder` —
+  inside one `relative` slot with no padding of its own, because for
+  `SKELETON_REVEAL_DURATION_MS` both are true and the leaving skeleton is laid
+  over the content with `absolute inset-0`. Skip it only for a `Suspense`
+  fallback and for skeleton items of a kit dropdown or menu.
 
 **App** (`apps/chat`):
 
@@ -204,6 +212,11 @@ Required scenarios for every skeleton:
 | a load that ends inside the delay announces nothing                                                              | `expectFastLoadWithoutSkeleton` — only proves absence, so always pair it with a drawn test using the same label |
 | the reveal fade lands on the settled wrapper, once                                                               | `getSkeletonRevealClassName()`, then find the settled element's ancestor carrying that class                    |
 | the default English label is announced when the host passes none                                                 | `expectDrawnSkeletonLifecycle` without `labels`                                                                 |
+
+A component that crossfades keeps the leaving skeleton busy over the settled
+state for the kit's `SKELETON_REVEAL_DURATION_MS`: pass `crossfade: true` to
+`expectDrawnSkeletonLifecycle`, which then checks that `aria-busy` stays
+through the reveal and is cleared after it.
 
 `ConversationList.spec.tsx` (`libs/conversation-panel`) uses all of them.
 

@@ -15,8 +15,12 @@ import { expect, vi } from 'vitest';
 
 /* Read from the real kit, so a spec that mocks `@epam/ai-dial-ui-kit` without
    these exports still gets the delays the component actually uses. */
-const { SKELETON_DELAY_MS, SKELETON_MIN_DURATION_MS, useSkeletonTiming } =
-  await vi.importActual('@epam/ai-dial-ui-kit');
+const {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
+  useSkeletonTiming,
+} = await vi.importActual('@epam/ai-dial-ui-kit');
 
 const assertFakeTimers = (helper) => {
   if (!vi.isFakeTimers()) {
@@ -53,6 +57,7 @@ export const expectDrawnSkeletonLifecycle = ({
   loadingLabel,
   querySettled,
   isMountedDuringDelay = true,
+  crossfade = false,
 }) => {
   assertFakeTimers('expectDrawnSkeletonLifecycle');
   const rendered = renderLoading();
@@ -84,6 +89,12 @@ export const expectDrawnSkeletonLifecycle = ({
 
   expect(querySettled()).toBeTruthy();
   expect(findAnnouncingRegion(loadingLabel)).toBeNull();
+  if (crossfade) {
+    /* With `crossfade` the leaving skeleton stays over the settled state for
+       the reveal, still busy, and only then goes. */
+    expect(queryBusyRegion()).toBeTruthy();
+    advanceSkeletonTime(SKELETON_REVEAL_DURATION_MS);
+  }
   expect(queryBusyRegion()).toBeNull();
 };
 

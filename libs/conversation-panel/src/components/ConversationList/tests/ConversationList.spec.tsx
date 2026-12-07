@@ -34,16 +34,6 @@ const renderedRange = vi.hoisted(() => ({
 /* Records one entry per ConversationRow body render (its title renders once). */
 const rowRenderLog = vi.hoisted((): string[] => []);
 
-/* The kit's own timing constants: the mocked module below carries only what the component renders. */
-const {
-  SKELETON_DELAY_MS,
-  SKELETON_MIN_DURATION_MS,
-  SKELETON_REVEAL_DURATION_MS,
-  useSkeletonTiming,
-} = await vi.importActual<typeof import('@epam/ai-dial-ui-kit')>(
-  '@epam/ai-dial-ui-kit',
-);
-
 vi.mock('@epam/ai-dial-ui-kit', async () => ({
   /* The real live region: a hand-rolled stub would hide its always-mounted markup. */
   ...(await vi
@@ -879,6 +869,7 @@ describe('ConversationList', () => {
         settle: ({ rerender }) =>
           rerender(<ConversationList {...BASE_PROPS} conversations={[]} />),
         loadingLabel: LOADING_LABEL,
+        crossfade: true,
         querySettled: queryEmptyState,
       });
       expect(screen.getByRole('status').textContent).toBe(EMPTY_LABEL);
@@ -899,6 +890,7 @@ describe('ConversationList', () => {
         settle: ({ rerender }) =>
           rerender(<ConversationList {...BASE_PROPS} conversations={items} />),
         loadingLabel: LOADING_LABEL,
+        crossfade: true,
         querySettled: queryFirstRow,
       });
     });
@@ -921,29 +913,6 @@ describe('ConversationList', () => {
         querySettled: queryFirstRow,
       });
       expect(screen.getByRole('status').textContent).toBe('');
-    });
-
-    it('crossfades: the rows arrive under the leaving skeleton, which goes after the reveal', () => {
-      vi.useFakeTimers();
-      const { rerender } = render(
-        <ConversationList {...BASE_PROPS} conversations={[]} isLoading />,
-      );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
-      rerender(<ConversationList {...BASE_PROPS} conversations={items} />);
-
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
-      });
-      expect(screen.getByRole('button', { name: 'First chat' })).toBeTruthy();
-      expect(getBusyRegion()).toBeTruthy();
-
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
-      });
-      expect(getBusyRegion()).toBeNull();
-      expect(screen.getByRole('button', { name: 'First chat' })).toBeTruthy();
     });
 
     it('fades the state that replaces the skeleton in, whether it is the list or an empty state', () => {
