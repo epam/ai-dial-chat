@@ -171,10 +171,8 @@ interface GenerationEntry {
    */
   maxDurationTimer: NodeJS.Timeout;
   /**
-   * Armed once, when the entry enters `Finalizing`; bounds subscriber/resource
-   * release, never ownership. Its presence marks that the bound was already
-   * armed, so a repeated `beginFinalizing` is ignored. See
-   * `requestFinalizationBound`.
+   * Armed when the entry enters `Finalizing`; bounds subscriber/resource
+   * release, never ownership. See `requestFinalizationBound`.
    */
   finalizeTimer?: NodeJS.Timeout;
   /**
@@ -703,15 +701,22 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * this point is recorded but never adds, replaces, or cancels the write.
    * Arms the finalization bound so a never-settling save still releases
    * subscribers and resources. The bound runs from the first call: a repeated
-   * call dispatches no second write, so it neither re-arms nor extends it.
-   * Once the entry's resources are released — by shutdown, the finalization
-   * bound or an abandoned preparation — there is nothing left to bound, so the
-   * call changes nothing: no timer that no release would clear, and no move
-   * from `Settling` back to `Finalizing`.
+   * call finds the entry already `Finalizing` and dispatches no second write,
+   * so it neither re-arms nor extends it. Once the entry's resources are
+   * released — by shutdown, the finalization bound or an abandoned
+   * preparation — there is nothing left to bound, so the call changes
+   * nothing: no timer that no release would clear, and no move from
+   * `Settling` back to `Finalizing`.
    */
   beginFinalizing(lease: GenerationLease): void {
     const entry = this.resolveByLease(lease);
-    if (!entry || entry.resourcesReleased || entry.finalizeTimer) return;
+    if (
+      !entry ||
+      entry.resourcesReleased ||
+      entry.lifecycleState === GenerationLifecycleState.Finalizing
+    ) {
+      return;
+    }
     entry.lifecycleState = GenerationLifecycleState.Finalizing;
     entry.metrics.setState(toGaugeState(entry.lifecycleState));
     this.requestFinalizationBound(entry);

@@ -278,7 +278,7 @@ Upstream termination SHALL be bounded: every cancellation entry point SHALL abor
 
 Subscriber and resource release SHALL be bounded: if a generation's terminal write has not settled within a configured finalization bound measured from the moment that write was dispatched, the entry SHALL deliver its terminal event to every subscriber, remove all listeners, clear its timer, and release its runtime generation tracking — so no attach subscriber or SSE response is held open by an unsettled write.
 
-`beginFinalizing(lease)` records that dispatch and arms the bound once per entry. A repeated call on the same lease SHALL be ignored: it SHALL NOT arm a second timer, SHALL NOT restart or extend the bound, and SHALL NOT leave a timer pending after settlement, because a worker makes one terminal write and the bound runs from its dispatch. A call on an entry whose subscriber resources were already released — by shutdown, the finalization bound or an abandoned preparation — SHALL change nothing: it SHALL NOT arm the bound, because no later release would clear that timer, and SHALL NOT change the lifecycle state or the gauge, so a `Settling` entry never moves back to `Finalizing`.
+`beginFinalizing(lease)` records that dispatch: it moves the entry to `Finalizing` and arms the bound. A call on an entry that is already `Finalizing` — a repeated call on the same lease — SHALL be ignored, and that check SHALL key on the lifecycle state, not on whether a timer handle is present: it SHALL NOT arm a second timer, SHALL NOT restart or extend the bound, and SHALL NOT leave a timer pending after settlement, because a worker makes one terminal write and the bound runs from its dispatch. A call on an entry whose subscriber resources were already released — by shutdown, the finalization bound or an abandoned preparation — SHALL change nothing: it SHALL NOT arm the bound, because no later release would clear that timer, and SHALL NOT change the lifecycle state or the gauge, so a `Settling` entry never moves back to `Finalizing`.
 
 That bound SHALL also cover subscribers that would arrive after it: once an entry's subscriber resources have been released — by the finalization bound or by any other path that releases them while the key is retained — `attach(ownerKey, path)` SHALL return no attachment for that entry, exactly as for an absent entry, so no listener can be added to an emitter that will never deliver another terminal event and no later settlement is relied on to release one. The check SHALL key on the entry's resources-released guard, not on a particular lifecycle state, and SHALL be evaluated in the same synchronous step that would otherwise hand out the attachment. An entry whose resources have not yet been released — including one in `Finalizing` — SHALL keep returning its attachment unchanged.
 
@@ -329,7 +329,7 @@ Recovery SHALL be: the write settling — resolving or rejecting — releases th
 
 #### Scenario: A repeated beginFinalizing keeps the first bound
 
-- **GIVEN** a generation's lease called `beginFinalizing`
+- **GIVEN** a generation's lease called `beginFinalizing`, so its entry is `Finalizing`
 - **WHEN** `beginFinalizing` is called again on the same lease before the bound elapses
 - **THEN** exactly one finalization timer stays pending, the entry is retained when the bound measured from the first call elapses, and settling the lease leaves no finalization timer pending
 
