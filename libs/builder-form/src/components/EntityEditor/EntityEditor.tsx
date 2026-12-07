@@ -4,18 +4,39 @@ import {
   PrimaryButton,
   LiveRegion,
   LiveRegionPoliteness,
+  SkeletonShimmer,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
-import { memo, type FC } from 'react';
+import { memo, type FC, type ReactNode } from 'react';
 import { BUILDER_FORM_CLASS } from '../../constants/public-class-names';
 import type { EntityEditorProps } from '../../models/entity-editor-props';
 import { EditorLayout } from '../EditorLayout/EditorLayout';
 import { EditorSection } from '../EditorSection/EditorSection';
+import { FormFieldSkeleton } from '../FormFieldSkeleton/FormFieldSkeleton';
+import { MetadataFormSkeleton } from '../MetadataFormSkeleton/MetadataFormSkeleton';
 
 const SECTION_CLASS_NAME = 'border-0 p-4 desktop:p-8';
 const UNPADDED_SECTION_CLASS_NAME = 'border-0';
 /* On desktop the Setup section fills the column, so full-height content (an embedded editor) can stretch. */
 const SETUP_SECTION_CLASS_NAME = 'desktop:flex-1';
 const ALERT_CLASS_NAME = 'px-4 pt-4 desktop:px-6 desktop:pt-6';
+/*
+ * The slot holding a section's skeleton and content, and the layer for each.
+ * They lay their children out as the section itself does — a column with the
+ * section's own gap, filling the rest of it — so content renders exactly as
+ * it would as the section's direct children. The slot is `relative` and
+ * unpadded so the crossfading skeleton lies over the content box.
+ */
+const SLOT_CLASS_NAME = 'relative flex flex-1 flex-col gap-[inherit]';
+const LAYER_CLASS_NAME = 'flex flex-1 flex-col gap-[inherit]';
+
+const DEFAULT_SETUP_SKELETON = (
+  <div className="flex flex-col gap-4">
+    <FormFieldSkeleton />
+    <FormFieldSkeleton />
+    <FormFieldSkeleton />
+  </div>
+);
 
 /** Standard entity editor: header with Cancel and a primary action, a Metadata column and a Setup column. */
 const EntityEditorComponent: FC<EntityEditorProps> = ({
@@ -26,6 +47,9 @@ const EntityEditorComponent: FC<EntityEditorProps> = ({
   submitLabel,
   isSubmitting = false,
   isSubmitDisabled = false,
+  isLoading = false,
+  metadataSkeleton = <MetadataFormSkeleton />,
+  setupSkeleton = DEFAULT_SETUP_SKELETON,
   extraActions,
   hideStandardActions = false,
   metadata,
@@ -45,6 +69,15 @@ const EntityEditorComponent: FC<EntityEditorProps> = ({
   styles,
   dir,
 }) => {
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading, { crossfade: true });
+  const loadingLabel = labels?.loadingLabel ?? 'Loading';
+
   /* Always mounted so a message arriving later is announced: a live region
      rendered together with its text is not read reliably. Empty, it takes no space. */
   const alertRegion = (
@@ -56,6 +89,33 @@ const EntityEditorComponent: FC<EntityEditorProps> = ({
     </LiveRegion>
   );
   const hasSetup = setup != null;
+
+  /*
+   * The skeleton and the content are siblings in one slot, so the leaving
+   * skeleton fades out over the content as it fades in. One announcement for
+   * the whole load: only the Metadata skeleton carries the label.
+   */
+  const renderSlot = (
+    content: ReactNode,
+    skeleton: ReactNode,
+    isAnnounced: boolean,
+  ) => (
+    <div className={SLOT_CLASS_NAME}>
+      {showPlaceholder && (
+        <SkeletonShimmer
+          label={isAnnounced && showSkeleton ? loadingLabel : undefined}
+          className={mergeClasses(LAYER_CLASS_NAME, placeholderClassName)}
+        >
+          {skeleton}
+        </SkeletonShimmer>
+      )}
+      {showContent && (
+        <div className={mergeClasses(LAYER_CLASS_NAME, contentClassName)}>
+          {content}
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <EditorLayout
@@ -98,7 +158,7 @@ const EntityEditorComponent: FC<EntityEditorProps> = ({
               />
               <PrimaryButton
                 label={submitLabel}
-                disabled={isSubmitting || isSubmitDisabled}
+                disabled={isSubmitting || isSubmitDisabled || !showContent}
                 onClick={onSubmit}
               />
             </>
@@ -121,7 +181,7 @@ const EntityEditorComponent: FC<EntityEditorProps> = ({
               BUILDER_FORM_CLASS.metadataSection,
             )}
           >
-            {metadata}
+            {renderSlot(metadata, metadataSkeleton, true)}
           </EditorSection>
           {metadataFooter}
         </>
@@ -146,7 +206,7 @@ const EntityEditorComponent: FC<EntityEditorProps> = ({
                 BUILDER_FORM_CLASS.setupSection,
               )}
             >
-              {setup}
+              {renderSlot(setup, setupSkeleton, false)}
             </EditorSection>
           </>
         ) : undefined

@@ -4,7 +4,7 @@
 Specifies `libs/builder-form`'s host-agnostic builder/editor form building blocks: the `BuilderFormContainer` page shell, the `EditorLayout`/`EditorSection` two-column editor layout, the `AddAvatar`/`AvatarPickerModal` avatar controls, and the `DeploymentCreationForm`/`DeploymentLocalesField` shared General-step field set with its validation — public package surface, host-isolation boundary (no i18n/routing/API knowledge), responsive layout behaviour, RTL/accessibility support, and the host/library division of responsibility shared by the scheduled-task, prompt, skill, toolset, Quick App, and Custom App editors.
 ## Requirements
 ### Requirement: Public package surface
-`libs/builder-form/src/index.ts` SHALL export `BuilderFormContainer`, `EditorLayout`, `EditorSection`, `AddAvatar`, `AvatarPickerModal`, `DeploymentCreationForm`, `DeploymentLocalesField`, `EntityEditor`, `MetadataForm`, `useMetadataForm`, `MetadataField`, `validateDeploymentCreationFields` with its patterns (`NAME_PATTERN`, `VERSION_PATTERN`, `STORED_VERSION_PATTERN`), `DeploymentCreationFieldErrorCode`, the `BUILDER_FORM_CLASS` public class-name map, `DEFAULT_METADATA_FORM_LABELS`, and every TypeScript type reachable through their props: `BuilderFormContainerProps`, `BuilderFormContainerStyles`, `BuilderFormContainerColors`, `BuilderFormActionsLabels`, `BuilderFormHeaderLabels`, `BuilderFormHeaderStyles`, `BuilderFormHeaderColors`, `BuilderFormHeaderTypography`, `EditorLayoutProps`, `EditorLayoutLabels`, `EditorLayoutStyles`, `EditorLayoutColors`, `EditorSectionProps`, `EditorSectionStyles`, `EditorSectionColors`, `AddAvatarProps`, `AddAvatarColors`, `AddAvatarStyles`, `AvatarPickerModalProps`, `AvatarPickerModalLabels`, `AvatarPickerFileManagerModalProps`, `DeploymentCreationFormProps`, `DeploymentCreationFormValues`, `DeploymentCreationFormLabels`, `DeploymentCreationFormFieldLabels`, `DeploymentCreationFormIconLabels`, `DeploymentCreationFormFieldErrors`, `DeploymentCreationFormLocaleEntry`, `DeploymentCreationFormLocaleOption`, `DeploymentCreationFormLocaleLabels`, `DeploymentCreationFormStyles`, `DeploymentCreationFormErrorCodes`, `DeploymentCreationFormValidationOptions`, `DeploymentLocalesFieldProps`, `EntityEditorProps`, `EntityEditorLabels`, `EntityEditorStyles`, `MetadataFormProps`, `MetadataFormLabels`, `MetadataFormAvatarPicker`, `UseMetadataFormOptions`, `UseMetadataFormResult`. Internal-only helpers (the header and body components inside `BuilderFormContainer`) SHALL NOT be exported from the barrel. The package `libs/builder-form/package.json` SHALL declare `name: "@epam/ai-dial-builder-form"` with `description`, `license: "Apache-2.0"`, an `exports` map with `./package.json`, `./styles.css` (`./dist/index.css`), and `.` (source/types/import/default), peer dependencies on `react`, `@epam/ai-dial-ui-kit`, and `@epam/ai-dial-chat-shared`, and `@tabler/icons-react` as a regular dependency.
+`libs/builder-form/src/index.ts` SHALL export `BuilderFormContainer`, `EditorLayout`, `EditorSection`, `AddAvatar`, `AvatarPickerModal`, `DeploymentCreationForm`, `DeploymentLocalesField`, `EntityEditor`, `MetadataForm`, `MetadataFormSkeleton`, `FormFieldSkeleton`, `FormControlSkeletonFallback`, `useMetadataForm`, `MetadataField`, `FormFieldSkeletonControl`, `validateDeploymentCreationFields` with its patterns (`NAME_PATTERN`, `VERSION_PATTERN`, `STORED_VERSION_PATTERN`), `DeploymentCreationFieldErrorCode`, the `BUILDER_FORM_CLASS` public class-name map, `DEFAULT_METADATA_FORM_LABELS`, and every TypeScript type reachable through their props: `BuilderFormContainerProps`, `BuilderFormContainerStyles`, `BuilderFormContainerColors`, `BuilderFormActionsLabels`, `BuilderFormHeaderLabels`, `BuilderFormHeaderStyles`, `BuilderFormHeaderColors`, `BuilderFormHeaderTypography`, `EditorLayoutProps`, `EditorLayoutLabels`, `EditorLayoutStyles`, `EditorLayoutColors`, `EditorSectionProps`, `EditorSectionStyles`, `EditorSectionColors`, `AddAvatarProps`, `AddAvatarColors`, `AddAvatarStyles`, `AvatarPickerModalProps`, `AvatarPickerModalLabels`, `AvatarPickerFileManagerModalProps`, `DeploymentCreationFormProps`, `DeploymentCreationFormValues`, `DeploymentCreationFormLabels`, `DeploymentCreationFormFieldLabels`, `DeploymentCreationFormIconLabels`, `DeploymentCreationFormFieldErrors`, `DeploymentCreationFormLocaleEntry`, `DeploymentCreationFormLocaleOption`, `DeploymentCreationFormLocaleLabels`, `DeploymentCreationFormStyles`, `DeploymentCreationFormErrorCodes`, `DeploymentCreationFormValidationOptions`, `DeploymentLocalesFieldProps`, `EntityEditorProps`, `EntityEditorLabels`, `EntityEditorStyles`, `MetadataFormProps`, `MetadataFormLabels`, `MetadataFormAvatarPicker`, `MetadataFormSkeletonProps`, `FormFieldSkeletonProps`, `FormControlSkeletonFallbackProps`, `UseMetadataFormOptions`, `UseMetadataFormResult`. Internal-only helpers (the header and body components inside `BuilderFormContainer`) SHALL NOT be exported from the barrel. The package `libs/builder-form/package.json` SHALL declare `name: "@epam/ai-dial-builder-form"` with `description`, `license: "Apache-2.0"`, an `exports` map with `./package.json`, `./styles.css` (`./dist/index.css`), and `.` (source/types/import/default), peer dependencies on `react`, `@epam/ai-dial-ui-kit`, and `@epam/ai-dial-chat-shared`, and `@tabler/icons-react` as a regular dependency.
 
 #### Scenario: Consumer imports the library's public surface
 - **WHEN** a consumer writes `import { EditorLayout, EditorSection, EditorLayoutProps, EditorLayoutLabels } from '@epam/ai-dial-builder-form'`
@@ -499,7 +499,7 @@ BuilderFormHeader and its containing public shell SHALL accept and forward optio
   2. A `NeutralButton` Cancel (`labels.cancelLabel`, default `'Cancel'`) calling `onCancel`.
   3. A `PrimaryButton` (`submitLabel`) calling `onSubmit`.
 - When `hideStandardActions` is `true`, Cancel and the primary button SHALL NOT render, and only `extraActions` remain.
-- The primary button and Cancel SHALL be disabled while `isSubmitting`. The primary button SHALL additionally be disabled while `isSubmitDisabled`.
+- The primary button and Cancel SHALL be disabled while `isSubmitting`. The primary button SHALL additionally be disabled while `isSubmitDisabled`, and while the entity loads (see "EntityEditor — loading skeleton").
 - `isSubmitting` SHALL be forwarded to `EditorLayout.isSaving`.
 
 **Left column (`leftContent`)**
@@ -522,7 +522,7 @@ Mobile behaviour (sections stacked, Metadata first, actions in the bottom bar) i
 
 `metadataSectionClassName` and `setupSectionClassName` SHALL be added to the respective section roots, so an embedding editor keeps its own public classes.
 
-`EntityEditor` SHALL hold no state and SHALL NOT import i18n, routing or any host API. Every string has an English default and is overridable through props.
+`EntityEditor` SHALL hold no state beyond the skeleton timing of `useSkeletonTiming` and SHALL NOT import i18n, routing or any host API. Every string has an English default and is overridable through props.
 
 #### Scenario: Screenshot layout at desktop width
 - **WHEN** `EntityEditor` renders with `title="Create toolset"`, `submitLabel="Create"`, a `metadata` node and a `setup` node at desktop width
@@ -541,6 +541,30 @@ Mobile behaviour (sections stacked, Metadata first, actions in the bottom bar) i
 #### Scenario: Submit disabled only by external state
 - **WHEN** `isSubmitDisabled` is `false` and `isSubmitting` is `false`
 - **THEN** the primary button is enabled, whatever validation state the host holds
+
+### Requirement: EntityEditor — loading skeleton
+
+`EntityEditor` SHALL accept `isLoading` (default `false`), `metadataSkeleton`, `setupSkeleton` and `labels.loadingLabel` (default `'Loading'`), and follow the `loading-skeletons` capability while the edited entity loads:
+
+- Timing comes from `useSkeletonTiming(isLoading, { crossfade: true })` of `@epam/ai-dial-ui-kit`. Inside the Metadata and the Setup section, one slot holds the skeleton and the content as siblings: a `SkeletonShimmer` rendered on `showPlaceholder` with `placeholderClassName`, and a content layer rendered on `showContent` with `contentClassName`. The slot is `relative`, unpadded and laid out like the section itself (a column with the section's gap that fills the rest of it), so content renders as it would as the section's direct children and the leaving skeleton fades out over it.
+- `metadata` and `setup` SHALL render only on `showContent`; an error state a host passes as content therefore appears only once the skeleton is gone.
+- The Metadata section draws `metadataSkeleton` (default `<MetadataFormSkeleton />`), the Setup section `setupSkeleton` (default three `FormFieldSkeleton` inputs). The header, the section titles, Back, Cancel, `extraActions`, `alert`, `metadataFooter` and `asideData` stay real and usable; the primary button SHALL be disabled until `showContent`.
+- Only the Metadata shimmer carries `labels.loadingLabel`, and only while `showSkeleton`, so one load is announced once and a fast load is not announced.
+
+`MetadataFormSkeleton` (`fields`, default every `MetadataField`) draws placeholders shaped like `MetadataForm`'s fields: label bars and input-shaped bars with the same rows, gaps and column ratios. `FormFieldSkeleton` draws one field — a label bar (`hasLabel`, default `true`) above a control bar sized for `FormFieldSkeletonControl.Input` (40 px), `Textarea` (120 px) or `Editor` (the height `MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME` gives a markdown editor). Bars use `Skeleton`, `SkeletonTone`, `SKELETON_BAR_HEIGHT`, `SKELETON_SHORT_BAR_WIDTH` and `SKELETON_BAR_CLASS_NAME`; the control heights are the kit controls' own, and neither component draws a shimmer. `FormControlSkeletonFallback` (`control`, default `Editor`; `loadingLabel`, default `'Loading editor'`) is a `Suspense` fallback for a lazily loaded control: one `SkeletonShimmer` around a label-less `FormFieldSkeleton`, timed by `useSkeletonTiming(true)`, whose minimum display time cannot apply because the fallback unmounts when its chunk resolves.
+
+#### Scenario: Header stays live while the entity loads
+- **WHEN** `EntityEditor` renders with `isLoading`
+- **THEN** the title, the section titles, Back and Cancel are rendered and usable, both sections are `aria-busy`, `metadata` and `setup` are absent, and the primary button is disabled
+
+#### Scenario: The load is announced once after the delay
+- **WHEN** loading lasts `SKELETON_DELAY_MS`
+- **THEN** `labels.loadingLabel` appears in one status region that was mounted before it
+
+#### Scenario: Content follows the minimum display time
+- **GIVEN** the skeleton has been drawn
+- **WHEN** `isLoading` turns `false`
+- **THEN** `metadata` and `setup` appear only once `SKELETON_MIN_DURATION_MS` has passed, the announcement is cleared and the primary button is enabled
 
 ### Requirement: MetadataForm — shared Metadata field set with field visibility
 

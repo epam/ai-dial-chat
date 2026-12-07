@@ -21,6 +21,8 @@ export interface EntityEditorLabels extends Pick<
   backAriaLabel?: string;
   /** SR-only text announced while submitting. Defaults to `'Saving'`. */
   savingStatusLabel?: string;
+  /** Announced once the loading skeleton is drawn; name what loads, e.g. `'Loading toolset'`. Defaults to `'Loading'`. */
+  loadingLabel?: string;
 }
 
 /** Style overrides for `EntityEditor`. */
@@ -47,11 +49,22 @@ export interface EntityEditorProps {
   isSubmitting?: boolean;
   /** Disables the primary button for a host-owned readiness reason, never for validation. Defaults to `false`. */
   isSubmitDisabled?: boolean;
+  /**
+   * Draws a skeleton in place of `metadata` and `setup` while the edited
+   * entity loads. The header, section titles, Back, Cancel and `extraActions`
+   * stay live; the primary button stays disabled until the content is shown.
+   * Defaults to `false`.
+   */
+  isLoading?: boolean;
+  /** Placeholders drawn in the Metadata section while loading, built from kit `Skeleton` primitives with no shimmer of their own. Defaults to `<MetadataFormSkeleton />`. */
+  metadataSkeleton?: ReactNode;
+  /** Placeholders drawn in the Setup section while loading. Defaults to three `FormFieldSkeleton` inputs. */
+  setupSkeleton?: ReactNode;
   /** Header actions rendered before Cancel, e.g. a Preview toggle. */
   extraActions?: ReactNode;
   /** Hides Cancel and the primary button so only `extraActions` remain. Defaults to `false`. */
   hideStandardActions?: boolean;
-  /** Content of the Metadata section in the left column. */
+  /** Content of the Metadata section in the left column, rendered once loading is over. */
   metadata: ReactNode;
   /**
    * Heading of the Metadata section; overrides `labels.metadataTitle`.
@@ -60,7 +73,7 @@ export interface EntityEditorProps {
   metadataTitle?: string | null;
   /** Extra left-column content rendered below the Metadata section. */
   metadataFooter?: ReactNode;
-  /** Content of the Setup section in the right column. When absent, the left column fills the width. */
+  /** Content of the Setup section in the right column, rendered once loading is over. When absent, the left column fills the width. */
   setup?: ReactNode;
   /**
    * Heading of the Setup section; overrides `labels.setupTitle`.
