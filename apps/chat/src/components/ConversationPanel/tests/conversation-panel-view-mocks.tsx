@@ -40,6 +40,8 @@ export const visibleIdsCallbacks: Array<(ids: string[]) => void> = [];
 export const panelPropsLog: Array<{
   conversations?: unknown;
   getActions?: unknown;
+  isLoading?: boolean;
+  loadingLabel?: string;
 }> = [];
 export const getShareRecipientsCount = vi.fn();
 /* A stable value, like the provider's state-backed `items`. */
@@ -72,7 +74,11 @@ export const mockConversationPanel = async (
         listClassName: className,
         headerActions,
         onVisibleConversationIdsChange,
+        isLoading,
+        labels,
       }: {
+        isLoading?: boolean;
+        labels?: { loadingLabel?: string };
         onVisibleConversationIdsChange?: (ids: string[]) => void;
         headerActions?: ReactNode;
         listClassName?: string;
@@ -97,7 +103,12 @@ export const mockConversationPanel = async (
         ) => void;
       }) => {
         panelRenderCount.current += 1;
-        panelPropsLog.push({ conversations: panelConversations, getActions });
+        panelPropsLog.push({
+          conversations: panelConversations,
+          getActions,
+          isLoading,
+          loadingLabel: labels?.loadingLabel,
+        });
         if (
           onVisibleConversationIdsChange &&
           !visibleIdsCallbacks.includes(onVisibleConversationIdsChange)
@@ -419,10 +430,14 @@ export const mockConversationPublishApi = () => ({
   }),
 });
 
+/* Whether the mocked pinned-project adapter reports its first load as pending. */
+export const pinnedProjectsPanelState = { isLoading: false };
+
 /* The pinned-project tree has its own adapter spec; here it stays empty. */
 export const mockUsePinnedProjectsPanel = () => ({
   usePinnedProjectsPanel: () => ({
     pinnedProjects: undefined,
+    isLoading: pinnedProjectsPanelState.isLoading,
     activeConversationId: undefined,
     actionOverlay: {},
   }),

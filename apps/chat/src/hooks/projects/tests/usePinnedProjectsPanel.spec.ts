@@ -293,6 +293,40 @@ describe('usePinnedProjectsPanel', () => {
     });
   });
 
+  describe('loading', () => {
+    it('reports loading until the pinned trees have first loaded', async () => {
+      const { result } = renderPanel();
+
+      expect(result.current.isLoading).toBe(true);
+      await loadedProjects(result);
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    it('does not report loading again for a project pinned after the first load', async () => {
+      const { result, rerender } = renderPanel();
+      await loadedProjects(result);
+      mocks.client.getProject.mockReturnValue(new Promise(() => undefined));
+
+      mocks.pinnedProjectIds = [P, 'projects/bucket/sales'];
+      rerender();
+
+      expect(mocks.client.getProject).toHaveBeenCalledWith(
+        'projects/bucket/sales',
+        expect.anything(),
+      );
+      expect(result.current.isLoading).toBe(false);
+    });
+
+    it('reports no loading without pins or with projects off', () => {
+      mocks.pinnedProjectIds = [];
+      expect(renderPanel().result.current.isLoading).toBe(false);
+
+      mocks.pinnedProjectIds = [P];
+      mocks.isEnabled = false;
+      expect(renderPanel().result.current.isLoading).toBe(false);
+    });
+  });
+
   describe('read state', () => {
     it('clears the dot of a chat read on the project page', async () => {
       const { result } = renderPanel();

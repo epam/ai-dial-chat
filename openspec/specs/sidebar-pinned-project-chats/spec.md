@@ -218,6 +218,10 @@ Navigation goes through a new `onOpenRoute(path)` prop of `ConversationPanelView
 
 The adapter subscribes to the viewed-write listener of `projects-client.ts` (see the `project-conversation-read-state` capability) and calls `markViewed(id)` for every id it reports. A chat read on `ProjectChatPage` or in the project view's Chats list therefore loses its dot in the tree without a reload.
 
+**Loading**
+
+The adapter SHALL return `isLoading`: the hook's `isLoading` until it has first turned `false`, and `false` from then on. `ConversationPanelView` adds it to the list's `isLoading`, so the conversation list keeps its skeleton until the pinned trees have loaded with it instead of the trees popping in above revealed rows (see the `conversation-history-panel` capability). A project pinned later does not set it again: it loads into a list the user is already reading, and hiding the whole list behind a skeleton for one new tree would be worse than the tree appearing. With projects off, or no pins, `isLoading` is `false`. The Pinned section has no loading state of its own; this reuses the list's one skeleton, one shimmer and one announcement.
+
 **Memoisation**
 
 - The adapter SHALL return a `useMemo`'d `pinnedProjects` object whose identity changes only when its rows, the active project or a callback change.
@@ -257,6 +261,18 @@ The adapter subscribes to the viewed-write listener of `projects-client.ts` (see
 
 - **WHEN** `projectsEnabled` is off
 - **THEN** no project row renders and no `getProject`, listing or watch request is sent
+
+#### Scenario: The first load of the trees holds the list's skeleton
+
+- **GIVEN** a pinned project whose tree is still loading when the sidebar mounts
+- **WHEN** the conversations have loaded
+- **THEN** the list keeps its skeleton until the tree has loaded too
+
+#### Scenario: A project pinned later does not hide the list
+
+- **GIVEN** the trees have loaded once
+- **WHEN** another project is pinned and its tree is still loading
+- **THEN** the adapter's `isLoading` stays `false` and the list stays visible
 
 ### Requirement: The project row's menu offers the caller's project actions
 

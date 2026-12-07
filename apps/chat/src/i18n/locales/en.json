@@ -534,6 +534,7 @@
   },
   "conversationPanel": {
     "updatingTitles": "Updating conversation names…",
+    "loading": "Loading conversations",
     "chatsAndTasks": "Chats and tasks",
     "seeAll": "See all",
     "seeAllProjectChats": "See all chats in {{name}}",

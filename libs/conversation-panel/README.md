@@ -106,6 +106,15 @@ actions and the active-row scroll behave identically. Search text and the
 filter arrive as controlled props, so the host decides where those controls
 live.
 
+`isLoading` replaces the list body with one shimmering block of skeleton rows,
+timed by the kit's `useSkeletonTiming`: nothing is drawn for a load shorter than
+the kit's delay, a drawn skeleton stays its minimum time, and the list (or the
+empty or no-results state) then fades in while the skeleton fades out over it.
+The list's live region announces `labels.loadingLabel` (default:
+"Loading conversations") only while the skeleton is drawn. A host whose list
+also waits for other data, such as pinned project trees, includes that wait in
+`isLoading`.
+
 `isUpdatingTitles` keeps the loaded rows interactive while the host fills in
 missing names. An empty text search shows `labels.updatingTitlesLabel` (default:
 "Updating conversation names") until this flag clears, instead of reporting

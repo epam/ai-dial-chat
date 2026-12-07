@@ -246,8 +246,9 @@ export const ConversationList: FC<ConversationListProps> = memo(
       showPlaceholder,
       showSkeleton,
       placeholderClassName,
+      showContent,
       contentClassName,
-    } = useSkeletonTiming(isLoading ?? false);
+    } = useSkeletonTiming(isLoading ?? false, { crossfade: true });
 
     const cssVars = buildCssVars({
       '--cp-item-hover': colors?.itemHover,
@@ -727,7 +728,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
      * rows under an unchanged range (filtering, collapsing, new titles) is
      * reported too; the callback ref keeps `handleRowsRendered` stable.
      */
-    const isListShown = !showPlaceholder && !isListEmpty;
+    const isListShown = showContent && !isListEmpty;
     const visibleRangeRef = useRef<{
       startIndex: number;
       stopIndex: number;
@@ -770,7 +771,7 @@ export const ConversationList: FC<ConversationListProps> = memo(
        * delay, the loading text from the moment the skeleton is drawn until it
        * is gone. A fast load is never announced, and an empty or no-results
        * message is not read while the skeleton still covers it. */
-      if (showPlaceholder) return showSkeleton ? loadingLabel : '';
+      if (!showContent) return showSkeleton ? loadingLabel : '';
       if (isUpdatingTitles) return updatingTitlesLabel;
       if (isEmpty) return emptyLabel;
       if (isNoResults) return currentNoResultsLabel;
@@ -808,22 +809,24 @@ export const ConversationList: FC<ConversationListProps> = memo(
 
     /* Loading, then the skeleton's minimum display time, defers the empty,
      * no-results and list states: an unloaded list is unknown, not empty. The
-     * state that replaces the skeleton fades in as one block. */
-    const renderBody = () => {
-      if (showPlaceholder) {
-        return (
+     * state that replaces the skeleton fades in as one block while the
+     * skeleton fades out over it, so the slot is `relative` and carries no
+     * padding of its own (the root's padding stays outside it). */
+    const renderBody = () => (
+      <div className="relative h-full">
+        {showPlaceholder && (
           <SkeletonListRows
             rowCount={SKELETON_ROW_COUNT}
             className={mergeClasses('px-2 py-3', placeholderClassName)}
           />
-        );
-      }
-      return (
-        <div className={mergeClasses('h-full', contentClassName)}>
-          {renderContent()}
-        </div>
-      );
-    };
+        )}
+        {showContent && (
+          <div className={mergeClasses('h-full', contentClassName)}>
+            {renderContent()}
+          </div>
+        )}
+      </div>
+    );
 
     return (
       <div

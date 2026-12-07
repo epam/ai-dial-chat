@@ -136,15 +136,23 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
     },
     [setPinnedProject, replacePinnedProjectId],
   );
-  const { projects, markViewed, refresh } = usePinnedProjectChats(
-    projectsClient,
-    pinnedProjectIds,
-    {
-      enabled: isEnabled,
-      onProjectDeleted: handleProjectDeleted,
-      activeConversationId,
-    },
-  );
+  const {
+    projects,
+    isLoading: isTreesLoading,
+    markViewed,
+    refresh,
+  } = usePinnedProjectChats(projectsClient, pinnedProjectIds, {
+    enabled: isEnabled,
+    onProjectDeleted: handleProjectDeleted,
+    activeConversationId,
+  });
+
+  /* Only the first load of the trees holds the list's skeleton. A project
+     pinned later loads into a list the user is already reading, so the hook's
+     `isLoading` turning true again for it must not hide the whole list. */
+  const [haveTreesLoaded, setHaveTreesLoaded] = useState(false);
+  if (!haveTreesLoaded && !isTreesLoading) setHaveTreesLoaded(true);
+  const isFirstTreesLoad = isTreesLoading && !haveTreesLoaded;
 
   /* A chat read on a project page loses its dot here too. */
   useEffect(() => {
@@ -394,6 +402,8 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
   return {
     /** The Pinned section's project trees, or `undefined` with projects off. */
     pinnedProjects,
+    /** True until the pinned projects' trees have first loaded; a project pinned afterwards does not set it again. */
+    isLoading: isFirstTreesLoad,
     /** The project chat the current route opens, for the list's active row. */
     activeConversationId,
     /** State and callbacks of the overlays the ⋮ actions open. */
