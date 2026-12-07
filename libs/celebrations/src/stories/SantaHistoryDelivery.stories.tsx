@@ -64,7 +64,6 @@ const SantaHistoryPlayer: FC<SantaHistoryPlayerProps> = ({
   );
   const dark = colorScheme === CelebrationColorScheme.Dark;
   const theme = {
-    '--bg-layer-1': dark ? '#171c29' : '#f4f5f8',
     '--bg-layer-base': dark ? '#171c29' : '#f4f5f8',
     '--text-primary': dark ? '#edf0f7' : '#161b2d',
     '--stroke-primary': dark ? '#66748e' : '#bdc5d3',

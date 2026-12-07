@@ -25,7 +25,7 @@ const renderCopyTarget = () => {
     <div
       role="group"
       aria-label="Message"
-      className="bg-layer-2"
+      className="bg-layer-raised"
       style={{ background: 'rgb(238, 241, 247)' }}
       onCopy={copySelectionWithoutStyles}
     >

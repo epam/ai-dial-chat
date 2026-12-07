@@ -63,7 +63,7 @@ export const ConversationInputHostPage: FC<ConversationInputHostPageProps> = ({
   draft,
   children,
 }) => (
-  <div className="bg-layer-1 flex h-dvh min-w-0 flex-col overflow-hidden text-primary">
+  <div className="flex h-dvh min-w-0 flex-col overflow-hidden bg-layer-base text-primary">
     <main
       role="region"
       aria-label="Welcome screen"

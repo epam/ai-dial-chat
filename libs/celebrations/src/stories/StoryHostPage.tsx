@@ -75,7 +75,7 @@ export const StoryHostPage: FC<StoryHostPageProps> = ({
     </ul>
   );
   return (
-    <div className="bg-layer-1 flex h-dvh min-w-0 overflow-hidden text-primary">
+    <div className="flex h-dvh min-w-0 overflow-hidden bg-layer-base text-primary">
       <nav
         aria-label="Conversation history"
         className="story-history hidden w-1/3 max-w-60 shrink-0 overflow-y-auto border-e border-primary p-3 desktop:block"

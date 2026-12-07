@@ -73,7 +73,7 @@ const open = async (scene, width, record = false, reduced = false) => {
       document.addEventListener('DOMContentLoaded', () => {
         const style = document.createElement('style');
         style.textContent =
-          '.bg-layer-1 { background: #181b25 !important; color: #edf0f7 !important; }';
+          '.bg-layer-base { background: #181b25 !important; color: #edf0f7 !important; }';
         document.head.append(style);
       });
   }, width === 1920);
