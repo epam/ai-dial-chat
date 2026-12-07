@@ -37,7 +37,7 @@ Core principle: the chat application is assembled from a set of **independently 
 | **Vite 8**         | Frontend bundler                                                                                      |
 | **Vitest 4**       | Test runner (frontend + backend unit tests)                                                           |
 | **Tailwind CSS 4** | Utility CSS; one CSS-first theme in `tools/tailwind/theme.css` (see Styling)                          |
-| **ESLint 9**       | Flat config (`eslint.config.mjs`) + Prettier 3                                                        |
+| **ESLint 9**       | Flat config (`eslint.config.mjs`); Prettier 3 formats and checks on its own (`format:check`)          |
 | **Storybook 10**   | Lib-local component catalogue (`libs/celebrations/.storybook`, React/Vite); built in CI, not deployed |
 | **Knip 6**         | Advisory dead-code analysis (`knip.ts`, `npm run knip`); not run in CI                                |
 
@@ -111,6 +111,32 @@ format`, `npm run lint --fix` and `npm run test` only — none of those
   target with an echo that exits `0` when a project tsconfig sets
   `"noEmit": true`, so no project tsconfig may set it. `apps/chat` was checked
   by nothing until its `tsconfig.spec.json` dropped `noEmit`.
+
+### Unit tests in CI
+
+Every Vitest config runs specs in the `threads` pool: worker threads start
+faster than the default child processes. Threads share the process time
+zone, so a spec that needs a particular viewer zone mocks the function that
+reads it (`getBrowserTimezone`) rather than stubbing `TZ`.
+
+The PR workflow does not run `npm run test` (`nx run-many -t test --all`); it
+turns off the reusable workflow's `code_checks` job and splits the tests the
+way `tools/test-partition.mjs` does:
+
+- Projects whose `test` target has no `dependsOn` run as one Vitest run from
+  the root `vitest.config.mts` (`npm run test:ci`), in the four `unit_tests`
+  shards (`--shard=<n>/4 --maxWorkers=4`).
+- Projects whose `test` target depends on a build or a pack
+  (`libs/attachment-canvas`, whose package-boundary specs read `dist`, and the
+  consumer fixtures under `tools/`) run through Nx in `unit_tests_nx`
+  (`npm run test:ci:nx`).
+- The `Unit tests` job passes only when both did, or when the PR is docs-only.
+- Guard: `npm run test:partition:test` (`tools/test-partition.spec.mjs`) runs
+  in `unit_tests_nx` and fails, naming the project, when the root config's
+  `VITEST_PROJECTS` and the Nx graph disagree, so a new project cannot drop
+  out of CI unnoticed. Add a new project's Vitest config to that list.
+- **Open:** making `Unit tests` a required status check is a branch-protection
+  setting administered outside this repository.
 
 ## Architecture Layers
 

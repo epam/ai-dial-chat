@@ -100,6 +100,10 @@ export default defineConfig(() => ({
         import.meta.dirname,
         '../scheduled-tasks/src/index.ts',
       ),
+      '@epam/ai-dial-settings-panel': path.resolve(
+        import.meta.dirname,
+        '../settings-panel/src/index.ts',
+      ),
       '@epam/ai-dial-share': path.resolve(
         import.meta.dirname,
         '../share/src/index.ts',
@@ -157,6 +161,7 @@ export default defineConfig(() => ({
     watch: false,
     globals: true,
     environment: 'jsdom',
+    pool: 'threads',
     setupFiles: ['./src/test-setup.ts'],
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     reporters: ['default'],

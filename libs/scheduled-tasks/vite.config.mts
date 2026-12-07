@@ -52,6 +52,7 @@ export default defineConfig(({ command }) => ({
     watch: false,
     globals: true,
     environment: 'jsdom',
+    pool: 'threads',
     /*
      * Resolve workspace peers from source for tests only: their published
      * bundles import `.scss` modules that are not emitted to `dist`, which

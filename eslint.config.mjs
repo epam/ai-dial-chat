@@ -1,7 +1,6 @@
 import nx from '@nx/eslint-plugin';
 import stylistic from '@stylistic/eslint-plugin';
 import vitest from '@vitest/eslint-plugin';
-import prettier from 'eslint-plugin-prettier';
 import prettierConfig from 'eslint-config-prettier';
 import importPlugin from 'eslint-plugin-import';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
@@ -139,7 +138,6 @@ export default [
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx'],
     plugins: {
       '@stylistic': stylistic,
-      prettier,
       import: importPlugin,
       'jsx-a11y': jsxA11y,
       'react-hooks': reactHooks,
@@ -170,8 +168,13 @@ export default [
       },
     },
     rules: {
-      // Prettier rules
-      'prettier/prettier': 'error',
+      /*
+       * Formatting is Prettier's job alone: `npm run format:check` checks it
+       * in CI and `npm run lint` writes it. Running Prettier as an ESLint rule
+       * took ~40% of lint time and checked the same files twice.
+       * `eslint-config-prettier` (last in this array) turns off the ESLint
+       * rules that would fight it.
+       */
 
       // Layout rules Prettier leaves alone
       'one-var': ['error', 'never'],

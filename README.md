@@ -340,6 +340,8 @@ nx graph
 | `npm run build:api`     | Build NestJS API                                    |
 | `npm run build:all`     | Build all projects                                  |
 | `npm run test`          | Run all tests                                       |
+| `npm run test:ci`       | Run the CI unit tests in one Vitest run (shardable) |
+| `npm run test:ci:nx`    | Run the tests that need a build, through Nx         |
 | `npm run lint`          | Lint all projects with `--fix`, then format         |
 | `npm run lint:check`    | Lint and check formatting without writing (CI mode) |
 | `npm run lint:fix`      | Fix linting issues only                             |
@@ -540,7 +542,10 @@ npm run lint:affected
 
 ### Formatting
 
-Code formatting is handled by Prettier:
+Code formatting is handled by Prettier alone; ESLint does not check it, so
+`npm run lint:fix` and `npm run lint:affected` leave formatting as it is.
+`npm run lint` and `npm run lint:check` run Prettier after ESLint, and CI
+checks formatting in the `Validate agent configuration` job:
 
 ```bash
 # Format all files

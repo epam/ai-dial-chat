@@ -47,6 +47,7 @@ export default defineConfig(() => ({
     watch: false,
     globals: true,
     environment: 'jsdom',
+    pool: 'threads',
     /*
      * Resolve chat-shared from source for tests only: its published bundle
      * imports `.scss` modules that are not emitted to `dist`, which vitest
