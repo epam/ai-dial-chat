@@ -66,6 +66,8 @@ node .claude/skills/loading-skeleton/scan.mjs --base origin/development
 node .claude/skills/loading-skeleton/scan.mjs --json
 ```
 
+The scanner's own tests run on every PR (`npm run loading-skeleton:scan:test`, in the `Validate agent configuration` job); change `scan.spec.mjs` with the scanner.
+
 | Signal                     | Usually means                                            | Not a candidate when                                                                                         |
 | -------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `spinner-for-loading`      | a `Spinner` stands in for server data                    | it shows action progress (submit, upload, refresh button), a whole-route/auth load, or an iframe/viewer boot |
