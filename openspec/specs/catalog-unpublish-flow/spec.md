@@ -226,15 +226,16 @@ All strings SHALL come from `t()` with keys declared in `apps/chat/src/constants
 
 ### Requirement: Approvers see direct unpublish copy
 
-`libs/catalog` SHALL accept an optional `isUnpublishDirect?: (item: CatalogItem, folderPath: string[]) => boolean` on the details panel props, next to `isUnpublishVisible`, and three labels with English defaults:
+`libs/catalog` SHALL accept an optional `isUnpublishDirect?: (item: CatalogItem, folderPath: string[]) => boolean` on the details panel props, next to `isUnpublishVisible`, and four labels with English defaults:
 
 | Label | Default |
 | --- | --- |
 | `unpublishConfirmMessageDirect` | `(name, folder) => \`Unpublish ${name} from "${folder}"? It is removed for everyone right away.\`` (name emphasized) |
 | `unpublishSelectFolderMessageDirect` | `(name) => \`Choose which folder to unpublish ${name} from.\`` (name emphasized) |
+| `unpublishSelectFolderMessageMixed` | `(name) => \`Choose which folder to unpublish ${name} from. Removal from a folder you approve takes effect right away; other folders get an admin approval request.\`` (name emphasized) |
 | `unpublishingDirectStatusLabel` | `'Unpublishing…'` |
 
-With one published folder the sub-view SHALL use the direct message and status when `isUnpublishDirect(item, folder)` is `true`. With several folders it SHALL use the direct select-folder message only when the callback is `true` for every folder, and the direct status when it is `true` for the chosen folder. Without the callback, or when it answers `false`, the current copy is used. `Catalog` and `DetailsPanel` SHALL forward `isUnpublishDirect` and the three labels to the details confirmation, as they forward `isUnpublishVisible`. The lib learns nothing about admin status, org units, feature flags or endpoints.
+With one published folder the sub-view SHALL use the direct message and status when `isUnpublishDirect(item, folder)` is `true`. With several folders it SHALL use the direct select-folder message when the callback is `true` for every folder, the mixed select-folder message when it is `true` for some but not all of them, and the direct status when it is `true` for the chosen folder. The mixed message exists because the BFF approves per chosen folder: promising a request for every folder would hide that picking an approved folder removes the copy for everyone at once. Without the callback, or when it answers `false` for every folder, the current copy is used. `Catalog` and `DetailsPanel` SHALL forward `isUnpublishDirect` and the four labels to the details confirmation, as they forward `isUnpublishVisible`. The lib learns nothing about admin status, org units, feature flags or endpoints.
 
 The rule is the client half of the BFF's approver rule (`catalog-unpublish-api`, "An approver's unpublish is approved in the same call"). It SHALL live in one pure function, `canUnpublishDirectly`, in `libs/chat-hooks/src/org-units/`, which takes `{ isAdmin, isOrgUnitsEnabled, orgUnits, folderPaths }`. It answers `true` when `isAdmin`; or when `isOrgUnitsEnabled`, the rights are `Ready`, and every folder passes `canApprovePublicationsAt`, which already counts full admin access. `useOrgUnits` (`libs/chat-hooks/src/org-units/useOrgUnits/useOrgUnits.ts`) SHALL expose `canApprovePublicationsAt(publicPath)`, built on the existing function of `libs/chat-shared/src/utils/org-unit.ts` and answering `false` until the rights are loaded.
 
@@ -246,6 +247,7 @@ New `en.json` keys, with `CatalogI18nKeys` / `PublishI18nKeys` members:
 | --- | --- |
 | `catalog.details.unpublish.confirmMessageDirect` | Unpublish <bold>{{name}}</bold> from "{{folder}}"? It is removed for everyone right away. |
 | `catalog.details.unpublish.selectFolderMessageDirect` | Choose which folder to unpublish <bold>{{name}}</bold> from. |
+| `catalog.details.unpublish.selectFolderMessageMixed` | Choose which folder to unpublish <bold>{{name}}</bold> from. Removal from a folder you approve takes effect right away; other folders get an admin approval request. |
 | `publish.unpublishingStatus` | Unpublishing… |
 | `publish.unpublishedTitle` | Unpublished |
 | `publish.unpublishedMessage` | "{{name}}" was unpublished from "{{folder}}". |
@@ -257,10 +259,11 @@ Direction: the copy is plain text in the existing sub-view; no new layout or ico
 - **WHEN** they open the unpublish confirmation
 - **THEN** the message reads "It is removed for everyone right away." and does not mention admin approval
 
-#### Scenario: Unit approver sees the direct copy only for their unit
+#### Scenario: Unit approver sees the mixed copy when only some folders are theirs
 - **GIVEN** a non-admin who approves publications in the unit owning `Delivery`, and an item published to `Delivery/Agents` and `Finance/Reports`
 - **WHEN** they open the unpublish confirmation
-- **THEN** the select-folder message keeps "The request is submitted for admin approval."
+- **THEN** the select-folder message says removal from a folder they approve takes effect right away and other folders get an admin approval request
+- **AND** the in-flight status reads "Unpublishing…" after choosing `Delivery/Agents` and "Requesting unpublish" after choosing `Finance/Reports`
 
 #### Scenario: Rights load when the panel opens
 - **GIVEN** `features.orgUnitsEnabled` is on, the rights have not loaded, and the caller is not an administrator

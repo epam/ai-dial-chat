@@ -1534,8 +1534,12 @@ segment array `onUnpublish` receives. The direct copy comes from
 `texts.unpublishConfirmMessageDirect(name, folder)` (default: Unpublish **name**
 from "folder"? It is removed for everyone right away.) and
 `texts.unpublishSelectFolderMessageDirect(name)` (default: Choose which folder
-to unpublish **name** from.). Without the callback, or on `false`, the request
-copy is used. The lib knows nothing about who may remove a copy: the host
+to unpublish **name** from.). When `true` for some, but not all, of several
+folders, the select-folder copy comes from
+`texts.unpublishSelectFolderMessageMixed(name)` (default: Choose which folder to
+unpublish **name** from. Removal from a folder you approve takes effect right
+away; other folders get an admin approval request.). Without the callback, or on
+`false` for every folder, the request copy is used. The lib knows nothing about who may remove a copy: the host
 passes the resolved answer.
 
 `onPublish(item, folderPath, author, publishCredentials)` receives the

@@ -1,5 +1,11 @@
 import { ConfirmationPopupVariant } from '@epam/ai-dial-ui-kit';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import type {
   ConfirmationContent,
   PublishedFolder,
@@ -296,6 +302,8 @@ export const useDetailsConfirmation = ({
           isSingleFolder && isFolderDirect(publishedFolders[0]);
         const isEveryFolderDirect =
           publishedFolders.length > 1 && publishedFolders.every(isFolderDirect);
+        const isSomeFolderDirect =
+          !isEveryFolderDirect && publishedFolders.some(isFolderDirect);
         const chosenFolder = resolveUnpublishFolder(
           publishedFolders,
           selectedUnpublishFolder,
@@ -317,21 +325,36 @@ export const useDetailsConfirmation = ({
               The request is submitted for admin approval.
             </>
           ));
-        const multiFolderMessage =
-          (isEveryFolderDirect
-            ? texts?.unpublishSelectFolderMessageDirect
-            : texts?.unpublishSelectFolderMessage)?.(item.name) ??
-          (isEveryFolderDirect ? (
+        let multiFolderMessage: ReactNode;
+        if (isEveryFolderDirect) {
+          multiFolderMessage = texts?.unpublishSelectFolderMessageDirect?.(
+            item.name,
+          ) ?? (
             <>
               Choose which folder to unpublish <strong>{item.name}</strong>{' '}
               from.
             </>
-          ) : (
+          );
+        } else if (isSomeFolderDirect) {
+          multiFolderMessage = texts?.unpublishSelectFolderMessageMixed?.(
+            item.name,
+          ) ?? (
+            <>
+              Choose which folder to unpublish <strong>{item.name}</strong>{' '}
+              from. Removal from a folder you approve takes effect right away;
+              other folders get an admin approval request.
+            </>
+          );
+        } else {
+          multiFolderMessage = texts?.unpublishSelectFolderMessage?.(
+            item.name,
+          ) ?? (
             <>
               Choose which folder to unpublish <strong>{item.name}</strong>{' '}
               from. The request is submitted for admin approval.
             </>
-          ));
+          );
+        }
         return {
           title: texts?.unpublishConfirmTitle ?? unpublishLabel,
           message: isSingleFolder ? singleFolderMessage : multiFolderMessage,

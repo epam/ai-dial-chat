@@ -1232,6 +1232,13 @@ const CatalogView: FC<Props> = ({
               components={CONFIRMATION_BOLD_COMPONENTS}
             />
           ),
+          unpublishSelectFolderMessageMixed: (name) => (
+            <Trans
+              i18nKey={CatalogI18nKeys.DetailsUnpublishSelectFolderMessageMixed}
+              values={{ name }}
+              components={CONFIRMATION_BOLD_COMPONENTS}
+            />
+          ),
           unpublishingDirectStatusLabel: t(PublishI18nKeys.UnpublishingStatus),
           unpublishFolderGroupAriaLabel: t(
             CatalogI18nKeys.DetailsUnpublishFolderGroupAriaLabel,

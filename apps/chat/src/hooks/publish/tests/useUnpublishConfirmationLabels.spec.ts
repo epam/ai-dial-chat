@@ -4,7 +4,10 @@ import {
   ConversationUnpublishI18nKeys,
   PublishI18nKeys,
 } from '../../../constants/translation-keys';
-import { useUnpublishConfirmationLabels } from '../useUnpublishConfirmationLabels';
+import {
+  UnpublishMessageCopy,
+  useUnpublishConfirmationLabels,
+} from '../useUnpublishConfirmationLabels';
 
 vi.mock('react-i18next', () => {
   const t = (key: string) => key;
@@ -23,10 +26,12 @@ const requestKeys = {
 const directKeys = {
   confirmMessage: ConversationUnpublishI18nKeys.ConfirmTitle,
   selectFolderMessage: ConversationUnpublishI18nKeys.FolderGroupAriaLabel,
+  selectFolderMessageMixed: PublishI18nKeys.UnpublishSelectFolderMessageMixed,
 };
 
 const renderLabels = (options: {
-  isDirect?: boolean;
+  messageCopy?: UnpublishMessageCopy;
+  isChosenDirect?: boolean;
   withDirectKeys?: boolean;
 }) =>
   renderHook(
@@ -34,14 +39,19 @@ const renderLabels = (options: {
       useUnpublishConfirmationLabels({
         ...requestKeys,
         directKeys: props.withDirectKeys ? directKeys : undefined,
-        isDirect: props.isDirect,
+        messageCopy: props.messageCopy,
+        isChosenDirect: props.isChosenDirect,
       }),
     { initialProps: options },
   );
 
 describe('useUnpublishConfirmationLabels', () => {
   it('keeps the request copy and status when the unpublish is not direct', () => {
-    const { result } = renderLabels({ isDirect: false, withDirectKeys: true });
+    const { result } = renderLabels({
+      messageCopy: UnpublishMessageCopy.Request,
+      isChosenDirect: false,
+      withDirectKeys: true,
+    });
 
     expect(result.current.loadingStatusLabel).toBe(
       ConversationUnpublishI18nKeys.RequestingStatus,
@@ -55,15 +65,25 @@ describe('useUnpublishConfirmationLabels', () => {
   });
 
   it('keeps the request copy when direct but no direct keys are given', () => {
-    const { result } = renderLabels({ isDirect: true });
+    const { result } = renderLabels({
+      messageCopy: UnpublishMessageCopy.Direct,
+      isChosenDirect: true,
+    });
 
     expect(result.current.loadingStatusLabel).toBe(
       ConversationUnpublishI18nKeys.RequestingStatus,
     );
+    expect(result.current.selectFolderMessage?.('n')).toBe(
+      ConversationUnpublishI18nKeys.SelectFolderMessage,
+    );
   });
 
   it('uses the shared unpublishing status when direct with direct keys', () => {
-    const { result } = renderLabels({ isDirect: true, withDirectKeys: true });
+    const { result } = renderLabels({
+      messageCopy: UnpublishMessageCopy.Direct,
+      isChosenDirect: true,
+      withDirectKeys: true,
+    });
 
     expect(result.current.loadingStatusLabel).toBe(
       PublishI18nKeys.UnpublishingStatus,
@@ -76,14 +96,45 @@ describe('useUnpublishConfirmationLabels', () => {
     );
   });
 
-  it('returns the same labels object while the copy choice does not change', () => {
-    const { result, rerender } = renderLabels({
-      isDirect: true,
+  it('uses the mixed select-folder message and keeps the request single-folder message for mixed copy', () => {
+    const { result } = renderLabels({
+      messageCopy: UnpublishMessageCopy.Mixed,
       withDirectKeys: true,
     });
+
+    expect(result.current.selectFolderMessage?.('n')).toBe(
+      PublishI18nKeys.UnpublishSelectFolderMessageMixed,
+    );
+    expect(result.current.confirmMessage?.('n', 'f')).toBe(
+      ConversationUnpublishI18nKeys.ConfirmMessage,
+    );
+    expect(result.current.loadingStatusLabel).toBe(
+      ConversationUnpublishI18nKeys.RequestingStatus,
+    );
+  });
+
+  it('follows the chosen folder for the status independently of the message', () => {
+    const { result } = renderLabels({
+      messageCopy: UnpublishMessageCopy.Mixed,
+      isChosenDirect: true,
+      withDirectKeys: true,
+    });
+
+    expect(result.current.loadingStatusLabel).toBe(
+      PublishI18nKeys.UnpublishingStatus,
+    );
+  });
+
+  it('returns the same labels object while the copy choice does not change', () => {
+    const options = {
+      messageCopy: UnpublishMessageCopy.Direct,
+      isChosenDirect: true,
+      withDirectKeys: true,
+    };
+    const { result, rerender } = renderLabels(options);
     const first = result.current;
 
-    rerender({ isDirect: true, withDirectKeys: true });
+    rerender({ ...options });
 
     expect(result.current).toBe(first);
   });

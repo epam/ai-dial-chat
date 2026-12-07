@@ -8,6 +8,7 @@ export enum PublishI18nKeys {
   UnpublishNetworkErrorMessage = 'publish.unpublishNetworkErrorMessage',
   UnpublishConfirmMessageDirect = 'publish.unpublishConfirmMessageDirect',
   UnpublishSelectFolderMessageDirect = 'publish.unpublishSelectFolderMessageDirect',
+  UnpublishSelectFolderMessageMixed = 'publish.unpublishSelectFolderMessageMixed',
   UnpublishingStatus = 'publish.unpublishingStatus',
   UnpublishedTitle = 'publish.unpublishedTitle',
   UnpublishedMessage = 'publish.unpublishedMessage',

@@ -448,7 +448,7 @@ describe('DetailsPanel — Unpublish', () => {
       expect(screen.queryByText(REQUEST_COPY)).toBeNull();
     });
 
-    it('keeps the request copy when one of several folders is not direct', async () => {
+    it('uses the mixed select-folder copy when only some of several folders are direct', async () => {
       renderPanel({
         getPublishHistory: vi
           .fn()
@@ -458,6 +458,44 @@ describe('DetailsPanel — Unpublish', () => {
           ]),
         onUnpublish: vi.fn(),
         isUnpublishDirect: (_item, folderPath) => folderPath[1] === 'Delivery',
+      });
+
+      await openUnpublishConfirmation();
+
+      expect(
+        screen.getByText(/takes effect right away; other folders get/),
+      ).toBeTruthy();
+      expect(screen.queryByText(REQUEST_COPY)).toBeNull();
+    });
+
+    it('prefers a host-supplied mixed select-folder message', async () => {
+      renderPanel({
+        getPublishHistory: vi
+          .fn()
+          .mockResolvedValue([
+            historyEntry(['Organization', 'Delivery']),
+            historyEntry(['Organization', 'Finance']),
+          ]),
+        onUnpublish: vi.fn(),
+        isUnpublishDirect: (_item, folderPath) => folderPath[1] === 'Delivery',
+        texts: { unpublishSelectFolderMessageMixed: (name) => `mixed ${name}` },
+      });
+
+      await openUnpublishConfirmation();
+
+      expect(screen.getByText(`mixed ${item.name}`)).toBeTruthy();
+    });
+
+    it('keeps the request copy when none of several folders is direct', async () => {
+      renderPanel({
+        getPublishHistory: vi
+          .fn()
+          .mockResolvedValue([
+            historyEntry(['Organization', 'Delivery']),
+            historyEntry(['Organization', 'Finance']),
+          ]),
+        onUnpublish: vi.fn(),
+        isUnpublishDirect: () => false,
       });
 
       await openUnpublishConfirmation();

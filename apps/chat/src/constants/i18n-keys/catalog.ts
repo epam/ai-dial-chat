@@ -197,6 +197,7 @@ export enum CatalogI18nKeys {
   DetailsUnpublishSelectFolderMessage = 'catalog.details.unpublish.selectFolderMessage',
   DetailsUnpublishConfirmMessageDirect = 'catalog.details.unpublish.confirmMessageDirect',
   DetailsUnpublishSelectFolderMessageDirect = 'catalog.details.unpublish.selectFolderMessageDirect',
+  DetailsUnpublishSelectFolderMessageMixed = 'catalog.details.unpublish.selectFolderMessageMixed',
   DetailsUnpublishFolderGroupAriaLabel = 'catalog.details.unpublish.folderGroupAriaLabel',
   DetailsUnpublishConsequenceEveryoneLosesAccess = 'catalog.details.unpublish.consequenceEveryoneLosesAccess',
   DetailsUnpublishConsequenceKeepsYourCopy = 'catalog.details.unpublish.consequenceKeepsYourCopy',

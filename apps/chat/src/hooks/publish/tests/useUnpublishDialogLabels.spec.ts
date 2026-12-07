@@ -35,7 +35,11 @@ describe('useUnpublishDialogLabels', () => {
     isDirectFor.mockReturnValue(false);
 
     const { result } = renderHook(() =>
-      useUnpublishDialogLabels(keys, { isOpen: true, folders: ['Data'] }),
+      useUnpublishDialogLabels(keys, {
+        isOpen: true,
+        folders: ['Data'],
+        selectedFolder: null,
+      }),
     );
 
     expect(result.current.confirmMessage?.('n', 'f')).toBe(
@@ -50,7 +54,11 @@ describe('useUnpublishDialogLabels', () => {
     isDirectFor.mockReturnValue(true);
 
     const { result } = renderHook(() =>
-      useUnpublishDialogLabels(keys, { isOpen: true, folders: ['Data'] }),
+      useUnpublishDialogLabels(keys, {
+        isOpen: true,
+        folders: ['Data'],
+        selectedFolder: null,
+      }),
     );
 
     expect(result.current.confirmMessage?.('n', 'f')).toBe(
@@ -71,6 +79,7 @@ describe('useUnpublishDialogLabels', () => {
       useUnpublishDialogLabels(keys, {
         isOpen: false,
         folders: ['Data', 'Ops'],
+        selectedFolder: null,
       }),
     );
 
@@ -78,6 +87,56 @@ describe('useUnpublishDialogLabels', () => {
       isActive: false,
       shouldRefreshOnOpen: true,
     });
-    expect(isDirectFor).toHaveBeenCalledWith(['Data', 'Ops']);
+    expect(isDirectFor).toHaveBeenCalledWith(['Data']);
+    expect(isDirectFor).toHaveBeenCalledWith(['Ops']);
+  });
+
+  it('uses the mixed message when only some folders are direct, and the status of the chosen folder', () => {
+    isDirectFor.mockImplementation(
+      (folders: string[]) => folders[0] === 'Data',
+    );
+
+    const { result, rerender } = renderHook(
+      (selectedFolder: string | null) =>
+        useUnpublishDialogLabels(keys, {
+          isOpen: true,
+          folders: ['Data', 'Ops'],
+          selectedFolder,
+        }),
+      { initialProps: null as string | null },
+    );
+
+    expect(result.current.selectFolderMessage?.('n')).toBe(
+      PublishI18nKeys.UnpublishSelectFolderMessageMixed,
+    );
+    expect(result.current.loadingStatusLabel).toBe(
+      ConversationUnpublishI18nKeys.RequestingStatus,
+    );
+
+    rerender('Data');
+    expect(result.current.loadingStatusLabel).toBe(
+      PublishI18nKeys.UnpublishingStatus,
+    );
+
+    rerender('Ops');
+    expect(result.current.loadingStatusLabel).toBe(
+      ConversationUnpublishI18nKeys.RequestingStatus,
+    );
+  });
+
+  it('keeps the request message when no folder is direct', () => {
+    isDirectFor.mockReturnValue(false);
+
+    const { result } = renderHook(() =>
+      useUnpublishDialogLabels(keys, {
+        isOpen: true,
+        folders: ['Data', 'Ops'],
+        selectedFolder: 'Data',
+      }),
+    );
+
+    expect(result.current.selectFolderMessage?.('n')).toBe(
+      ConversationUnpublishI18nKeys.SelectFolderMessage,
+    );
   });
 });

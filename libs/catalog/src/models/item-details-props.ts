@@ -369,6 +369,12 @@ export interface ItemDetailsTexts {
    * `(name) => \`Choose which folder to unpublish ${name} from.\`` (with the name emphasized).
    */
   unpublishSelectFolderMessageDirect?: (name: string) => ReactNode;
+  /**
+   * Returns the folder-picking copy for an item published to several folders
+   * when `isUnpublishDirect` answers `true` for some, but not all, of them.
+   * Default: `(name) => \`Choose which folder to unpublish ${name} from. Removal from a folder you approve takes effect right away; other folders get an admin approval request.\`` (with the name emphasized).
+   */
+  unpublishSelectFolderMessageMixed?: (name: string) => ReactNode;
   /** Status text announced while an unpublish that `isUnpublishDirect` marks as direct is in flight. Default: `'Unpublishing…'`. */
   unpublishingDirectStatusLabel?: string;
   /** Accessible name of the published-folder radio group shown when the item is published to more than one folder. Default: `'Published folders'`. */

@@ -274,9 +274,9 @@ All app strings SHALL come from `t()` with keys declared in `apps/chat/src/const
 
 ### Requirement: Project approvers see direct unpublish copy
 
-`ProjectViewPage` (`apps/chat/src/pages/ProjectViewPage/ProjectViewPage.tsx`) SHALL pass `UnpublishConfirmationDialog` the direct labels when the caller may approve in every folder the dialog lists. It uses the same `useUnpublishDialogLabels` as the conversation flow, which activates `useUnpublishDirectCheck` while the dialog is open with `shouldRefreshOnOpen: true`. Otherwise it passes today's labels.
+`ProjectViewPage` (`apps/chat/src/pages/ProjectViewPage/ProjectViewPage.tsx`) SHALL pass `UnpublishConfirmationDialog` the direct labels when the caller may approve in every folder the dialog lists, and the mixed select-folder message when only in some of several. It uses the same `useUnpublishDialogLabels` as the conversation flow, which activates `useUnpublishDirectCheck` while the dialog is open with `shouldRefreshOnOpen: true`. Otherwise it passes today's labels.
 
-The direct copy and status are the shared `publish.unpublishConfirmMessageDirect`, `publish.unpublishSelectFolderMessageDirect` and `publish.unpublishingStatus` keys (see `conversation-unpublish-flow`); the project flow adds none of its own.
+The direct copy and status are the shared `publish.unpublishConfirmMessageDirect`, `publish.unpublishSelectFolderMessageDirect`, `publish.unpublishSelectFolderMessageMixed` and `publish.unpublishingStatus` keys (see `conversation-unpublish-flow`); the project flow adds none of its own.
 
 Direction, accessibility and gating are unchanged: the same dialog, the same polite status region, the same feature flag.
 
