@@ -1638,7 +1638,8 @@
     "schemaForm": {
       "loadFailed": "Failed to load the application settings. Please try again.",
       "requiredMissing": "Fill in all required settings.",
-      "empty": "This application type has no settings to configure."
+      "empty": "This application type has no settings to configure.",
+      "loadingLabel": "Loading application settings"
     }
   },
   "toolsetEditor": {
@@ -1848,7 +1849,7 @@
       "description": "Some fields are invalid or required fields are missing. Changes in those fields will not be saved. Exit and save only valid information?"
     },
     "savingOverlay": "Saving in progress…",
-    "loadingOverlay": "Loading…",
+    "loadingOverlay": "Loading custom app…",
     "error": {
       "createFailed": "Failed to create custom app. Please try again.",
       "saveFailed": "Failed to save custom app. Please try again.",

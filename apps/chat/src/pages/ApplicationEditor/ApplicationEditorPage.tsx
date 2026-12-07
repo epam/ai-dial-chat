@@ -1,4 +1,4 @@
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import { memo } from 'react';
 import { useSearchParams } from 'react-router';
 import RequireCatalogCreation from '../../components/RequireCatalogCreation/RequireCatalogCreation';
@@ -10,6 +10,7 @@ import {
   resolveApplicationCreationCheck,
   resolveSchemaEditorKind,
 } from '../../utils/application-editor';
+import ApplicationEditorLoading from './ApplicationEditorLoading';
 import ApplicationFormEditor from './ApplicationFormEditor';
 import { APPLICATION_EDITOR_DEFINITIONS } from './definitions';
 
@@ -28,8 +29,10 @@ const ApplicationEditorPage: FC<Props> = ({ kind }) => {
     : kind;
   const definition = APPLICATION_EDITOR_DEFINITIONS[resolvedKind];
 
-  // Waits for the schema list, so a schema-form app does not flash the embedded-editor layout first.
-  if (isSchemaRoute && isLoading && schemas.length === 0) return null;
+  /* Waits for the schema list, so a schema-form app does not flash the
+     embedded-editor layout first; meanwhile the editor header shows over skeletons. */
+  const isSchemaListLoading =
+    isSchemaRoute && isLoading && schemas.length === 0;
 
   // Guards an unknown kind at runtime, e.g. a stale route.
   if (!definition) return null;
@@ -43,6 +46,27 @@ const ApplicationEditorPage: FC<Props> = ({ kind }) => {
   /* An id is what puts every editor in edit mode; without one it creates. */
   const isCreateMode = !searchParams.get(definition.idQueryParam);
 
+  let content: ReactNode;
+  if (isApplicationEditorPageDefinition(definition)) {
+    content = definition.renderPage();
+  } else if (isSchemaListLoading) {
+    content = (
+      <ApplicationEditorLoading
+        definition={definition}
+        isEditMode={!isCreateMode}
+      />
+    );
+  } else {
+    content = (
+      // Keyed by kind so switching kinds on one mount starts a fresh form.
+      <ApplicationFormEditor
+        key={resolvedKind}
+        definition={definition}
+        creationCheck={creationCheck}
+      />
+    );
+  }
+
   return (
     <RequireCatalogCreation
       // A new kind or schema is a new create session, checked afresh.
@@ -50,16 +74,7 @@ const ApplicationEditorPage: FC<Props> = ({ kind }) => {
       isCreateMode={isCreateMode}
       {...creationCheck}
     >
-      {isApplicationEditorPageDefinition(definition) ? (
-        definition.renderPage()
-      ) : (
-        // Keyed by kind so switching kinds on one mount starts a fresh form.
-        <ApplicationFormEditor
-          key={resolvedKind}
-          definition={definition}
-          creationCheck={creationCheck}
-        />
-      )}
+      {content}
     </RequireCatalogCreation>
   );
 };

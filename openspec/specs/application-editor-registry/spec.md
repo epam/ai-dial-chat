@@ -70,7 +70,8 @@ For every kind that does not use `renderPage`, `ApplicationFormEditor` SHALL own
 - **Mode.** Create mode is the default. Edit mode applies when the definition's `idQueryParam` is present (`EditorQuery.Id` for custom apps, `AppsEditorQuery.AppId` for quick and schema apps).
 - **Return URL.** `returnUrl` is always `ROUTES.Catalog`; a `returnUrl` query param is not read.
 - **Edited deployment.** Resolved through `useEditedApplication`, which re-resolves the match in `useDeployments().items` on every list update until one is found and keeps the first match per id; it reports `isResolving` only while the list is still loading, so once the list finishes loading without a match the form keeps its defaults. The metadata is reseeded once per deployment id. A kind that loads its setup separately (`loadSetup`) SHALL raise an error notification (`messageKeys.loadFailed`) and navigate to `returnUrl` with `replace: true` when that load fails.
-- **Loading and saving overlay.** While the edited deployment or the setup is loading, or while saving, the editor body is marked `inert` behind an absolutely positioned backdrop overlay with a `Spinner` and the `messageKeys.loadingOverlay` / `messageKeys.savingOverlay` label; an always-mounted `role="status"` `aria-live="polite"` region announces the same label.
+- **Loading skeleton.** While the edited deployment or the setup is loading, `EntityEditor` gets `isLoading` (see `builder-form` "EntityEditor — loading skeleton"): the Metadata and Setup sections show skeletons, the Setup is mounted only once loading is over, the header, Back, Cancel and Preview stay in place (Save and Preview are disabled), nothing is `inert`, and the skeleton announces `messageKeys.loadingOverlay` once drawn. There is no loading overlay or spinner.
+- **Saving overlay.** While saving, the editor body is marked `inert` behind an absolutely positioned backdrop overlay with a `Spinner` and the `messageKeys.savingOverlay` label; an always-mounted `role="status"` `aria-live="polite"` region announces the same label. A Setup reports its readiness (`onReadyChange`) in a layout effect, so Save never shows enabled between the Setup mounting and its first report.
 - **Metadata state.** Held via `useMetadataForm` from `@epam/ai-dial-builder-form`, seeded from the deployment in edit mode.
 - **Avatar picking.** Wired via `useApplicationAvatarPicker`: `bucket`, `FileManagerModal`, `resolveIconUrl`, `AVATAR_ALLOWED_MIME_TYPES` and `AVATAR_MAX_FILE_SIZE_BYTES`, with the picker label object built once in that hook.
 - **Metadata labels.** Built via `useMetadataLabels` from `EditorI18nKeys`.
@@ -96,7 +97,7 @@ The primary button SHALL be labelled `buttons.create` in create mode and `button
 
 #### Scenario: Edit id missing from the settled deployments list
 - **WHEN** the page opens in edit mode with an id that is absent from the deployments list once it finishes loading
-- **THEN** the page stops showing the resolving overlay and renders the form with its default metadata
+- **THEN** the page stops showing the loading skeleton and renders the form with its default metadata
 
 #### Scenario: Failed setup load returns to the catalog
 - **WHEN** the kind's `loadSetup` rejects in edit mode
@@ -169,7 +170,7 @@ When the schema has no `displayName`, `type` SHALL fall back to `appsEditor.defa
 
 Accessibility and RTL:
 
-- The saving and loading overlay SHALL be announced through a `role="status"` `aria-live="polite"` region, the visual overlay itself is `aria-hidden`, and the content behind it SHALL be `inert`.
+- The saving overlay SHALL be announced through a `role="status"` `aria-live="polite"` region, the visual overlay itself is `aria-hidden`, and the content behind it SHALL be `inert`. Loading SHALL NOT make anything `inert`; the loading skeleton is `aria-busy` and announced by its own status region.
 - The setup-pending placeholder is plain text inside the Setup section.
 - No physical-direction Tailwind classes SHALL be introduced.
 
@@ -178,6 +179,10 @@ The feature is not gated by `ENABLED_FEATURES`. Catalog entry gating (`OverlayFe
 #### Scenario: Saving overlay hides content from assistive tech
 - **WHEN** a submit is in flight
 - **THEN** the editor body carries the `inert` attribute and a polite live region announces the saving label
+
+#### Scenario: Loading keeps the editor usable
+- **WHEN** an edited application's deployment or setup is still loading
+- **THEN** the Metadata and Setup sections are `aria-busy` skeletons, Back and Cancel work, Save is disabled, no spinner is shown and the editor body is not `inert`
 
 ### Requirement: Create-mode metadata defaults are uniform across kinds
 Every form-based kind registered in `APPLICATION_EDITOR_DEFINITIONS` (`CustomApp`, `QuickApp`, `SchemaApp`) SHALL declare `defaultMetadata` with `name: ''` and `version: DEFAULT_DEPLOYMENT_VERSION` (from `@epam/ai-dial-builder-form`), with `iconUrl`, `description` empty and `topics`, `otherLocales` empty arrays. The Custom App value is `DEFAULT_CUSTOM_APP_GENERAL_FORM` in `apps/chat/src/constants/custom-apps.ts`; the two schema kinds share `SCHEMA_APP_DEFAULT_METADATA` in `apps/chat/src/pages/ApplicationEditor/definitions/schemaDefinitionHelpers.ts`. No kind SHALL pre-fill a generated or translated default name. Edit mode is unaffected: it continues to seed values from the loaded deployment through `deploymentToMetadata`.

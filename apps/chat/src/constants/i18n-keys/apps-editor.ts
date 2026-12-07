@@ -28,4 +28,5 @@ export enum AppsEditorI18nKeys {
   SchemaFormLoadFailed = 'appsEditor.schemaForm.loadFailed',
   SchemaFormRequiredMissing = 'appsEditor.schemaForm.requiredMissing',
   SchemaFormEmpty = 'appsEditor.schemaForm.empty',
+  SchemaFormLoadingLabel = 'appsEditor.schemaForm.loadingLabel',
 }

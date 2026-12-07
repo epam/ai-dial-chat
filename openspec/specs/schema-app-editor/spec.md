@@ -13,7 +13,7 @@ The apps editor kind for applications of a runner schema without an embedded edi
 - a known schema **without** `editorUrl` → `ApplicationEditorKind.SchemaApp` (`'schema-app'`), whose definition is `schemaAppDefinition`;
 - a schema **with** `editorUrl`, or a schema not (yet) in the list → `ApplicationEditorKind.QuickApp`, the embedded-editor flow unchanged: metadata first, then the "Create the application to configure its setup" pending step, then the iframe.
 
-While `useDeployments().isLoading` is true and `schemas` is empty, the page SHALL render nothing, so an editor-less schema does not flash the embedded-editor layout first. `ApplicationFormEditor` SHALL be keyed by the resolved kind, so a change of kind remounts a fresh form. Other routes' kinds are not resolved.
+While `useDeployments().isLoading` is true and `schemas` is empty, the page SHALL NOT render `ApplicationFormEditor`, so an editor-less schema does not flash the embedded-editor layout first. In edit mode it SHALL render `ApplicationEditorLoading` (`apps/chat/src/pages/ApplicationEditor/ApplicationEditorLoading.tsx`) instead: the editor header with Back and Cancel over `EntityEditor`'s loading skeleton, announcing `messageKeys.loadingOverlay`. In create mode the creation check is pending for that time, so `RequireCatalogCreation` shows its own pending state. `ApplicationFormEditor` SHALL be keyed by the resolved kind, so a change of kind remounts a fresh form. Other routes' kinds are not resolved.
 
 `SchemaApp` SHALL be registered in `APPLICATION_EDITOR_DEFINITIONS` (`apps/chat/src/pages/ApplicationEditor/definitions/index.ts`).
 
@@ -32,10 +32,10 @@ While `useDeployments().isLoading` is true and `schemas` is empty, the page SHAL
 - **WHEN** the editor-less schema declares no properties
 - **THEN** the schema-app editor still opens, and the form reports that there are no configurable properties
 
-#### Scenario: Nothing renders before the schema list arrives
+#### Scenario: A skeleton stands in before the schema list arrives
 
-- **WHEN** the schema list is still loading and empty
-- **THEN** `ApplicationEditorPage` renders nothing until it can resolve the kind
+- **WHEN** an existing app is opened while the schema list is still loading and empty
+- **THEN** `ApplicationEditorPage` shows the editor header, with working Back and Cancel, over form skeletons, and loads no schema until it can resolve the kind
 
 ### Requirement: The schema-app Setup renders the schema with SchemaRenderer
 
@@ -47,7 +47,7 @@ Its states SHALL be:
 
 | State | Rendering |
 |---|---|
-| schema loading, or edit mode before the saved properties arrive | a centred `Spinner` labelled `appsEditor.settingsStep.loadingLabel` |
+| schema loading | a `SkeletonShimmer` of three `FormFieldSkeleton` fields in the Setup slot, timed by `useSkeletonTiming` with a crossfade and announcing `appsEditor.schemaForm.loadingLabel` ("Loading application settings") once drawn; the error, empty and form states appear only after it. The saved properties of an edited app load behind the page's own skeleton, before the Setup mounts, so the two waits are never shown at once |
 | schema load failed | `ErrorMessageNotification` with `appsEditor.schemaForm.loadFailed` |
 | ready, but no top-level property is shown (none declared, or every one `isHidden` directly or through its `$defs` reference — `hasVisibleSchemaProperties`) | `NoDataContent` with `appsEditor.schemaForm.empty` instead of the renderer |
 | ready, create mode | the renderer without `defaultValue`, so it fills in the schema's defaults |
@@ -83,7 +83,7 @@ The component SHALL report `onReadyChange(false)` until the form is shown and th
 #### Scenario: Edit waits for the saved properties
 
 - **WHEN** an existing app is opened before its details have loaded
-- **THEN** the Setup shows a spinner, and the form mounts afterwards pre-filled with the saved values
+- **THEN** the Metadata and Setup sections show the page's loading skeleton, and the form mounts afterwards pre-filled with the saved values
 
 ### Requirement: A schema app is created in one request with its properties
 

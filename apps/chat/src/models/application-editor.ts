@@ -133,7 +133,9 @@ export interface ApplicationEditorMessageKeys {
   createFailed: ApplicationEditorI18nKey;
   saveFailed: ApplicationEditorI18nKey;
   loadFailed: ApplicationEditorI18nKey;
+  /** Announced, with the saving overlay shown, while a save is in flight. */
   savingOverlay: ApplicationEditorI18nKey;
+  /** Announced once the loading skeleton of an edited application is drawn; named for the overlay it replaced. */
   loadingOverlay: ApplicationEditorI18nKey;
   /** Header Preview button label; set only by kinds that support a preview. */
   preview?: ApplicationEditorI18nKey;

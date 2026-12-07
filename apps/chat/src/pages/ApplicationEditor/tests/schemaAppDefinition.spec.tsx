@@ -5,11 +5,12 @@ import {
   ResourceSaveOutcome,
   type ResourceSaveResult,
 } from '@epam/ai-dial-chat-hooks';
+import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AppsEditorI18nKeys,
   ButtonsI18nKeys,
@@ -230,10 +231,10 @@ describe('ApplicationEditorPage — schema app', () => {
     renderPage(createSearch);
 
     expect(
-      screen.getByRole('img', {
+      screen.queryByRole('img', {
         name: AppsEditorI18nKeys.SettingsStepLoadingLabel,
       }),
-    ).toBeTruthy();
+    ).toBeNull();
     expect(getAction(ButtonsI18nKeys.Create).disabled).toBe(true);
 
     resolveSchema(FULL_SCHEMA);
@@ -243,17 +244,72 @@ describe('ApplicationEditorPage — schema app', () => {
     );
   });
 
-  it('renders nothing while the schema list is still loading', () => {
-    vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue({
-      schemas: [],
-      items: [],
-      isLoading: true,
-      refetchDeployments: vi.fn().mockResolvedValue(undefined),
-    } as unknown as ReturnType<typeof DeploymentsContextModule.useDeployments>);
-    const { container } = renderPage(createSearch);
+  describe('while the schema list is still loading', () => {
+    beforeEach(() => {
+      vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue({
+        schemas: [],
+        items: [],
+        isLoading: true,
+        refetchDeployments: vi.fn().mockResolvedValue(undefined),
+      } as unknown as ReturnType<
+        typeof DeploymentsContextModule.useDeployments
+      >);
+    });
 
-    expect(container.innerHTML).toBe('');
-    expect(getApplicationSchema).not.toHaveBeenCalled();
+    it('waits behind the creation check in create mode, loading no schema', () => {
+      renderPage(createSearch);
+
+      expect(
+        screen.getByRole('img', { name: CatalogI18nKeys.CreationLoading }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      expect(getApplicationSchema).not.toHaveBeenCalled();
+    });
+
+    it('shows the editor header over form skeletons in edit mode', async () => {
+      renderPage(editSearch);
+
+      expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+      /* The kit shimmer marks each loading region `aria-busy`; it has no role or text of its own. */
+      // eslint-disable-next-line testing-library/no-node-access -- see above
+      expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(2);
+      expect(screen.queryByLabelText(EditorI18nKeys.NameLabel)).toBeNull();
+      expect(getApplicationSchema).not.toHaveBeenCalled();
+
+      await user.click(getAction(ButtonsI18nKeys.Cancel));
+
+      expect(await screen.findByText('Catalog')).toBeTruthy();
+    });
+  });
+
+  describe('while the schema loads', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    /* Restored here rather than in a `finally`: a test that times out never reaches its own cleanup. */
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('draws a settings skeleton, announced after the delay', () => {
+      vi.mocked(getApplicationSchema).mockReturnValue(
+        new Promise(() => undefined),
+      );
+      renderPage(createSearch);
+      const regions = screen.getAllByRole('status');
+
+      expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+      expect(
+        screen.queryByText(AppsEditorI18nKeys.SchemaFormLoadingLabel),
+      ).toBeNull();
+
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+
+      expect(regions).toContain(
+        screen.getByText(AppsEditorI18nKeys.SchemaFormLoadingLabel),
+      );
+    });
   });
 
   it('creates the app in one request through the Save panel carrying the form values as applicationProperties', async () => {

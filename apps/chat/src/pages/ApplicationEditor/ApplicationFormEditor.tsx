@@ -124,6 +124,8 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     handleSetupInitialize,
     handleSetupFieldBlur,
   } = useApplicationSetupState({ definition, appId, isEditMode, deployment });
+  /* The edited deployment or its setup is still loading: the form slots show a skeleton. */
+  const isLoading = isLoadingSetup || isResolving;
 
   const [isSaving, setIsSaving] = useState(false);
   const setupRef = useRef<ApplicationSetupHandle>(null);
@@ -262,19 +264,13 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
             aria-hidden
           />
         }
-        disabled={!isSetupReady}
+        disabled={!isSetupReady || isLoading}
         onClick={() => void handlePreviewStart()}
       />
     ) : undefined;
 
   const metadataFieldState = definition.getMetadataFieldState?.(isEditMode);
-  const isLoading = isLoadingSetup || isResolving;
-  const isBusy = isSaving || isLoading;
-  const overlayLabel = t(
-    isSaving
-      ? definition.messageKeys.savingOverlay
-      : definition.messageKeys.loadingOverlay,
-  );
+  const savingLabel = t(definition.messageKeys.savingOverlay);
   const title =
     definition.getTitle?.(context, isEditMode) ??
     t(
@@ -291,8 +287,9 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
           isPreviewing ? 'hidden' : 'flex',
         )}
         hidden={isPreviewing}
-        inert={isBusy || isPreviewing}
+        inert={isSaving || isPreviewing}
       >
+        {/* While loading, the header, Back and Cancel stay usable; only the form slots are skeletons. */}
         <EntityEditor
           title={title}
           onBack={handleCancel}
@@ -301,6 +298,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
           submitLabel={t(
             isEditMode ? ButtonsI18nKeys.Save : ButtonsI18nKeys.Create,
           )}
+          isLoading={isLoading}
           isSubmitting={isSaving}
           isSubmitDisabled={!isSetupReady || descriptionRefinement.isPending}
           extraActions={extraActions}
@@ -308,6 +306,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
           labels={{
             backAriaLabel: t(EditorI18nKeys.BackAriaLabel),
             savingStatusLabel: t(ButtonsI18nKeys.Saving),
+            loadingLabel: t(definition.messageKeys.loadingOverlay),
             metadataTitle: t(EditorI18nKeys.MetadataSectionTitle),
             setupTitle: t(EditorI18nKeys.SetupSectionTitle),
             resizeHandleLabel: t(EditorI18nKeys.ResizeHandleAriaLabel),
@@ -368,7 +367,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
             isPreviewing ? 'flex' : 'hidden',
           )}
           hidden={!isPreviewing}
-          inert={isBusy || !isPreviewing}
+          inert={isSaving || !isPreviewing}
         >
           <Preview
             key={previewResetKey}
@@ -381,12 +380,12 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
       )}
       {/* Always mounted so screen readers announce the label when it is filled in. */}
       <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-        {isBusy ? overlayLabel : ''}
+        {isSaving ? savingLabel : ''}
       </LiveRegion>
-      {isBusy && (
-        /* The LiveRegion above announces the state, so the overlay is visual only. */
+      {isSaving && (
+        /* A save is an action in progress, so it keeps a spinner; the LiveRegion above announces it, so the overlay is visual only. */
         <div className="absolute inset-0 bg-backdrop" aria-hidden="true">
-          <Spinner fullWidth ariaLabel={overlayLabel} />
+          <Spinner fullWidth ariaLabel={savingLabel} />
         </div>
       )}
       {saveAdapter && definition.savePanel && (

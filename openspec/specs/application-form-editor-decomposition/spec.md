@@ -36,7 +36,7 @@ A spec that names a member of `ApplicationFormEditor`, such as `switchToCreatedA
 
 The hooks SHALL NOT create a React context, SHALL NOT change `ApplicationEditorFormDefinition` or `ApplicationSetupProps` (`apps/chat/src/models/application-editor.ts`), and SHALL NOT change any lib. No hook moves to `libs/chat-hooks`: each one reads the app's editor definition, `t`, routing, app contexts or `server-api`.
 
-The split SHALL NOT change props, the DOM, i18n keys, notifications, navigation, API calls and their arguments, effect timing or memo behaviour. It introduces no endpoint, cache, feature gate, telemetry, user-visible string or direction-dependent UI. RTL impact: none. Accessibility impact: none; the always-mounted busy `LiveRegion`, the `inert` wrappers and the Preview focus return are unchanged.
+The split SHALL NOT change props, the DOM, i18n keys, notifications, navigation, API calls and their arguments, effect timing or memo behaviour. It introduces no endpoint, cache, feature gate, telemetry, user-visible string or direction-dependent UI. RTL impact: none. Accessibility impact: none; the always-mounted busy `LiveRegion`, the `inert` wrappers and the Preview focus return are unchanged. (Later, the loading overlay gave way to `EntityEditor`'s loading skeleton: the busy region announces only the saving label and only a save makes the editor `inert` — see `application-editor-registry`.)
 
 #### Scenario: The component becomes a composer
 
@@ -80,7 +80,7 @@ Before any code moves, a new characterization spec `apps/chat/src/pages/Applicat
 - a Setup change clears the patched field's error only;
 - field-blur validation uses the value from the same event cycle;
 - `loadSetup` runs once per edited id;
-- the busy `status` region announces the loading and saving labels from one node while the editor is `inert`;
+- the busy `status` region announces the saving label while the editor is `inert`, and loading draws skeletons in the form slots with the editor still usable;
 - a failed edit-mode update falls back to the `saveFailed` message with the trace id;
 - a metadata-first create without an id raises the thrown error's own message, not the `createFailed` fallback, and stays in create mode;
 - after a metadata-first create, leaving does not prompt and the next Save opens the Save panel;

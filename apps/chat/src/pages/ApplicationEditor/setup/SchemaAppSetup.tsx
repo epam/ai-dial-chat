@@ -1,3 +1,5 @@
+import { FormFieldSkeleton } from '@epam/ai-dial-builder-form';
+import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ErrorMessageNotification,
   ErrorText,
@@ -5,11 +7,20 @@ import {
   NoDataContent,
   SchemaRenderer,
   SchemaRendererVariant,
-  Spinner,
+  SkeletonShimmer,
   LiveRegionPoliteness,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
-import type { FC } from 'react';
-import { memo, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import type { FC, ReactNode } from 'react';
+import {
+  memo,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { AppsEditorI18nKeys } from '../../../constants/translation-keys';
@@ -86,10 +97,22 @@ const SchemaAppSetup: FC<Props> = ({
   const isFormReady =
     schema !== undefined && !(isEditMode && value.properties === undefined);
 
+  /* The schema is the server data here; the page's own skeleton has already covered the saved properties. */
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(!hasLoadError && !isFormReady, { crossfade: true });
+
   /* Until the schema's required list is in the setup, validation would let a
-     save through with required fields empty, so the page's Create/Save waits. */
-  const isReady = isFormReady && (!schema?.required || isRequiredSynced);
-  useEffect(() => {
+     save through with required fields empty, so the page's Create/Save waits —
+     and it waits for the form to replace the skeleton, too. */
+  const isReady =
+    isFormReady && showContent && (!schema?.required || isRequiredSynced);
+  /* Reported before paint: the Setup mounts only once the page has loaded, and Save must not show enabled in between. */
+  useLayoutEffect(() => {
     onReadyChange(isReady);
   }, [isReady, onReadyChange]);
 
@@ -117,43 +140,59 @@ const SchemaAppSetup: FC<Props> = ({
     [handleInitialize],
   );
 
+  /* Error, empty and form wait for the skeleton: until the schema is in, its settings are unknown, not empty. */
+  let content: ReactNode = null;
   if (hasLoadError) {
-    return (
+    content = (
       <ErrorMessageNotification
         message={t(AppsEditorI18nKeys.SchemaFormLoadFailed)}
       />
     );
-  }
-
-  if (!isFormReady) {
-    return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner ariaLabel={t(AppsEditorI18nKeys.SettingsStepLoadingLabel)} />
-      </div>
+  } else if (isFormReady && !hasVisibleSchemaProperties(schema)) {
+    content = <NoDataContent title={t(AppsEditorI18nKeys.SchemaFormEmpty)} />;
+  } else if (isFormReady) {
+    content = (
+      <>
+        <ErrorText
+          announce={LiveRegionPoliteness.Assertive}
+          id={propertiesErrorId}
+          text={errors.properties}
+          className="mb-2 block"
+        />
+        <SchemaRenderer
+          schema={schema}
+          variant={SchemaRendererVariant.Flat}
+          defaultValue={defaultValue}
+          // After a blocked save every missing required field is marked, not only the touched ones.
+          skipUntouched={!errors.properties}
+          onChange={handlePropertiesChange}
+          onDefaultValues={handleDefaultValues}
+        />
+      </>
     );
   }
 
-  if (!hasVisibleSchemaProperties(schema)) {
-    return <NoDataContent title={t(AppsEditorI18nKeys.SchemaFormEmpty)} />;
-  }
-
   return (
-    <div className="flex flex-col">
-      <ErrorText
-        announce={LiveRegionPoliteness.Assertive}
-        id={propertiesErrorId}
-        text={errors.properties}
-        className="mb-2 block"
-      />
-      <SchemaRenderer
-        schema={schema}
-        variant={SchemaRendererVariant.Flat}
-        defaultValue={defaultValue}
-        // After a blocked save every missing required field is marked, not only the touched ones.
-        skipUntouched={!errors.properties}
-        onChange={handlePropertiesChange}
-        onDefaultValues={handleDefaultValues}
-      />
+    <div className="relative flex flex-col">
+      {showPlaceholder && (
+        <SkeletonShimmer
+          label={
+            showSkeleton
+              ? t(AppsEditorI18nKeys.SchemaFormLoadingLabel)
+              : undefined
+          }
+          className={mergeClasses('flex flex-col gap-4', placeholderClassName)}
+        >
+          <FormFieldSkeleton />
+          <FormFieldSkeleton />
+          <FormFieldSkeleton />
+        </SkeletonShimmer>
+      )}
+      {showContent && (
+        <div className={mergeClasses('flex flex-col', contentClassName)}>
+          {content}
+        </div>
+      )}
     </div>
   );
 };
