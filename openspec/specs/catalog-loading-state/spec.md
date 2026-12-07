@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how `@epam/ai-dial-catalog`'s `Catalog` shows loading: the page chrome stays rendered, a card-grid skeleton covers only the browse results, and the Favorites strip shows a skeleton of its own while favorites load.
+Defines how `@epam/ai-dial-catalog`'s `Catalog` shows loading: the page chrome stays rendered, a card-grid skeleton covers only the browse results, and the Favorites strip shows a skeleton of its own while favorites load; the catalog dialogs show the same results skeleton while the catalog chunk loads.
 
 ## Requirements
 
@@ -203,3 +203,12 @@ The skeleton of a structured tab SHALL be one `SkeletonShimmer` of at least thre
 
 - **WHEN** the panel renders with `isDetailsLoading` on the About tab
 - **THEN** the About content is shown and no skeleton is rendered
+
+### Requirement: The catalog dialogs show the results skeleton while the catalog chunk loads
+
+`CatalogModal` (`apps/chat/src/components/DeploymentSelector/CatalogModal.tsx`) and `PromptCatalogModal` (`apps/chat/src/components/PromptSelector/PromptCatalogModal.tsx`) lazy-load `CatalogView` inside a `Popup` that is already open. The `Suspense` boundary around `CatalogView` SHALL fall back to `CatalogViewSkeleton` (`apps/chat/src/components/CatalogView/CatalogViewSkeleton.tsx`), so the open dialog never shows a blank body. It renders the catalog's exported `CardGridSkeleton`, one `SkeletonShimmer` around every placeholder card, with the results padding, takes its timing from `useSkeletonTiming(true, { delay: 0 })` and announces the `catalog.loading` translation key only while `showSkeleton` is true, so the chunk wait matches the catalog's own results skeleton. As a `Suspense` fallback it unmounts as soon as the chunk resolves, so the minimum display duration cannot apply; the component states that trade-off. The outer boundary that lazy-loads a dialog itself keeps `fallback={null}`, because nothing is on screen until the dialog mounts.
+
+#### Scenario: A catalog dialog opens before its chunk has loaded
+
+- **WHEN** a catalog dialog opens while the `CatalogView` chunk is still loading
+- **THEN** the dialog body shows the card-grid skeleton at once as one busy region, and the catalog replaces it when the chunk resolves

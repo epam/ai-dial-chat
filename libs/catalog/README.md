@@ -752,6 +752,34 @@ Set `isFullWidth` when the grid is rendered without the 1180 px content cap. It
 only sharpens the column-count guess used for the first paint; the measured
 container width always wins afterwards.
 
+### CardGridSkeleton
+
+The card-shaped placeholder `Catalog` and `CardGrid` draw while the results
+load: rows of `CardShell` cards under one `SkeletonShimmer`, with as many
+columns as the loaded grid would measure. Export it for a loading state the
+catalog cannot draw itself, such as the `Suspense` fallback of a dialog that
+lazy-loads a catalog, so the chunk wait and the data wait read as one
+skeleton. The caller owns the timing and the padding through `className`, and
+passes `loadingLabel` only while the skeleton is visible; omit it when the
+host already announces loading.
+
+```tsx
+import { CardGridSkeleton } from '@epam/ai-dial-catalog';
+import { useSkeletonTiming } from '@epam/ai-dial-ui-kit';
+
+const { showSkeleton, placeholderClassName } = useSkeletonTiming(true, {
+  delay: 0,
+});
+
+<CardGridSkeleton
+  loadingLabel={showSkeleton ? 'Loading catalog' : undefined}
+  className={`px-4 py-6 ${placeholderClassName}`}
+/>;
+```
+
+`columnCount` skips the measurement when the caller already knows the columns;
+`isFullWidth` and `cardHeight` match the grid it stands in for.
+
 ### Card
 
 Single catalog item card, exported for hosts composing their own grid or list.

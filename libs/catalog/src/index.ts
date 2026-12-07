@@ -106,6 +106,8 @@ export type {
 } from './models/details-slots';
 
 export { CardGrid } from './components/CardGrid/CardGrid';
+export { CardGridSkeleton } from './components/CardGrid/CardGridSkeleton';
+export type { CardGridSkeletonProps } from './components/CardGrid/CardGridSkeleton';
 export { CardRowRenderer } from './components/CardGrid/CardRowRenderer';
 export type { CardRowRendererProps } from './components/CardGrid/CardRowRenderer';
 export type { CardRowData } from './models/card-row-data';

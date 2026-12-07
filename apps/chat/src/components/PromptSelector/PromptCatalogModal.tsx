@@ -3,6 +3,7 @@ import { Popup, PopupSize } from '@epam/ai-dial-ui-kit';
 import { Suspense, lazy, memo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PromptSelectorI18nKeys } from '../../constants/translation-keys';
+import CatalogViewSkeleton from '../CatalogView/CatalogViewSkeleton';
 
 const CatalogView = lazy(async () => {
   const module = await import('../CatalogView/CatalogView');
@@ -37,7 +38,8 @@ const PromptCatalogModal: FC<Props> = ({ isOpen, onClose, onSelect }) => {
       onClose={onClose}
     >
       <div className="h-[min(80vh,840px)] overflow-auto mobile:h-full">
-        <Suspense fallback={null}>
+        {/* The dialog is already open while the catalog chunk loads, so the fallback is the catalog's own results skeleton. */}
+        <Suspense fallback={<CatalogViewSkeleton />}>
           {isOpen && (
             <CatalogView
               isSelectorMode
