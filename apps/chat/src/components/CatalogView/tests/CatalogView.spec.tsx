@@ -241,7 +241,10 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
     onPublishOpenChange?: (isOpen: boolean, item: CatalogItem) => void;
     ruleSourceOptions?: string[];
     onFetchExistingRules?: (folderPath: string[]) => Promise<unknown[]>;
-    detailsTexts?: { apiKeyHeaderHint?: (header: string) => string };
+    detailsTexts?: {
+      apiKeyHeaderHint?: (header: string) => string;
+      detailsLoadingAriaLabel?: string;
+    };
     detailsLimitsFooterNote?: ReactNode;
     publishLabels?: {
       credentialsLabel?: string;
@@ -319,6 +322,9 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
         </output>
         <output aria-label="Loading announcement">
           {titles?.loadingLabel ?? ''}
+        </output>
+        <output aria-label="Details loading announcement">
+          {detailsTexts?.detailsLoadingAriaLabel ?? ''}
         </output>
         <output aria-label="Is full width">
           {String(Boolean(isFullWidth))}
@@ -1714,6 +1720,14 @@ describe('CatalogView', () => {
       expect(screen.getByLabelText('Loading announcement').textContent).toBe(
         CatalogI18nKeys.Loading,
       );
+    });
+
+    it('names the details in their loading announcement', () => {
+      render(<CatalogView />);
+
+      expect(
+        screen.getByLabelText('Details loading announcement').textContent,
+      ).toBe(CatalogI18nKeys.DetailsLoading);
     });
 
     it('offers both a favourite and an unshare control for a prompt', () => {

@@ -17,6 +17,7 @@ import { DetailsTabSkeleton } from './DetailsTabSkeleton';
 import type { useDetailsContentFile } from './hooks/useDetailsContentFile';
 import { AboutTab } from './TabsContent/About';
 import { ContentTab } from './TabsContent/Content';
+import { ContentPreviewSkeleton } from './TabsContent/ContentPreviewSkeleton';
 import { LimitsTab } from './TabsContent/Limits/Limits';
 import { Overview } from './TabsContent/Overview';
 import { Pricing } from './TabsContent/Pricing';
@@ -101,19 +102,20 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
     isDetailsLoading &&
       activeTab !== CatalogDetailsTab.About &&
       activeTab !== CatalogDetailsTab.Content,
+    { crossfade: true },
   );
   const contentLoading = useSkeletonTiming(
     isDetailsLoading &&
       activeTab === CatalogDetailsTab.Content &&
       promptContent == null,
+    { crossfade: true },
   );
-  const bodyLoading =
-    activeTab === CatalogDetailsTab.Content
-      ? contentLoading
-      : structuredLoading;
-  /* About comes from the list item and never waits for fetched details. */
-  const isDetailsBodyLoading =
-    activeTab !== CatalogDetailsTab.About && bodyLoading.showPlaceholder;
+  const isContentTab = activeTab === CatalogDetailsTab.Content;
+  const bodyLoading = isContentTab ? contentLoading : structuredLoading;
+  /* About comes from the list item and never waits for fetched details, not even for another tab's skeleton to finish. */
+  const isAboutTab = activeTab === CatalogDetailsTab.About;
+  const isBodyPlaceholderShown = !isAboutTab && bodyLoading.showPlaceholder;
+  const isBodyContentShown = isAboutTab || bodyLoading.showContent;
 
   const emptyTabLabel = texts?.emptyTabLabel ?? 'No data';
   /*
@@ -157,117 +159,126 @@ export const DetailsTabs: FC<DetailsTabsProps> = ({
         />
         {/* Mounted before the placeholder; announce only while a fetched body skeleton is visible. */}
         <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-          {isDetailsBodyLoading && bodyLoading.showSkeleton
+          {!isAboutTab && bodyLoading.showSkeleton
             ? (texts?.detailsLoadingAriaLabel ?? 'Loading details')
             : ''}
         </LiveRegion>
       </div>
 
+      {/* The body slot holds the skeleton and the tab body. It is `relative`
+          and unpadded, so the leaving skeleton is laid exactly over the body
+          it crossfades into; each carries its own padding. */}
       <div
         className={mergeClasses(
-          'min-h-0 min-w-0 flex-1',
-          activeTab === CatalogDetailsTab.Content
-            ? 'overflow-hidden'
-            : 'overflow-y-auto',
-          /* The Content tab pads its own sections so its divider spans the full width. */
-          activeTab !== CatalogDetailsTab.Overview &&
-            activeTab !== CatalogDetailsTab.Content &&
-            'px-6',
-          activeTab !== CatalogDetailsTab.About &&
-            !isDetailsBodyLoading &&
-            bodyLoading.contentClassName,
+          'relative min-h-0 min-w-0 flex-1',
+          isContentTab ? 'overflow-hidden' : 'overflow-y-auto',
         )}
       >
-        {activeTab === CatalogDetailsTab.About && isAboutEmpty
-          ? emptyTabState
-          : null}
-        {activeTab === CatalogDetailsTab.About && !isAboutEmpty && (
-          <AboutTab
-            content={item.description}
-            topics={item.topics}
-            footer={renderAboutFooter != null ? aboutFooter : undefined}
-            detailsStyles={detailsStyles}
-            markdownLabels={markdownLabels}
-          />
-        )}
-        {!isDetailsBodyLoading && activeTab === CatalogDetailsTab.Content && (
-          <ContentTab
-            content={promptContent?.content ?? ''}
-            filePreview={resolveContentFilePreview()}
-            filePreviewContent={renderedContentFilePreview}
-            renderFileTree={renderContentFileTree}
-            description={promptContent?.description ?? item.description}
-            files={promptContent?.files}
-            selectedFileId={selectedFileId}
-            onSelectFile={(fileId) => void handleSelectContentFile(fileId)}
-            isFileLoading={isContentFileLoading}
-            expandedFolderIds={expandedFolderIds}
-            onToggleFolder={handleToggleFolder}
-            isFileSelectorOpen={isFileSelectorOpen}
-            onFileSelectorOpenChange={setIsFileSelectorOpen}
-            fileSelectorAriaLabel={texts?.contentFileSelectorAriaLabel}
-            fileCountLabel={texts?.contentFileCountLabel}
-            fileLoadingLabel={texts?.contentFileLoadingLabel}
-            fileUnsupportedLabel={texts?.contentFileUnsupportedLabel}
-            detailsStyles={detailsStyles}
-            markdownLabels={markdownLabels}
-          />
-        )}
-        {isDetailsBodyLoading && (
-          <DetailsTabSkeleton className={bodyLoading.placeholderClassName} />
-        )}
-        {!isDetailsBodyLoading &&
-        activeTab === CatalogDetailsTab.Overview &&
-        isOverviewEmpty
-          ? emptyTabState
-          : null}
-        {!isDetailsBodyLoading &&
-          activeTab === CatalogDetailsTab.Overview &&
-          !isOverviewEmpty && (
-            <Overview
-              sections={item.details?.overview?.sections}
-              sectionClassName={overviewSectionClassName}
-              labelClassName={overviewLabelClassName}
-              valueClassName={overviewValueClassName}
-              valueTrueClassName={overviewValueTrueClassName}
-              yesLabel={overviewYesLabel}
-              noLabel={overviewNoLabel}
+        {isBodyPlaceholderShown &&
+          (isContentTab ? (
+            <ContentPreviewSkeleton
+              className={mergeClasses(
+                'px-6 pb-6',
+                bodyLoading.placeholderClassName,
+              )}
             />
-          )}
-        {!isDetailsBodyLoading && activeTab === CatalogDetailsTab.Pricing && (
-          <Pricing
-            pricing={item.details?.pricing}
-            pricesSectionLabel={texts?.pricingPricesSectionLabel}
-            characterPricesSectionLabel={
-              texts?.pricingCharacterPricesSectionLabel
-            }
-            limitsSectionLabel={texts?.pricingLimitsSectionLabel}
-          />
-        )}
-        {!isDetailsBodyLoading && activeTab === CatalogDetailsTab.Limits && (
-          <LimitsTab
-            limits={item.details?.limits}
-            footerNote={limitsFooterNote}
-          />
-        )}
-        {!isDetailsBodyLoading &&
-          activeTab === CatalogDetailsTab.Api &&
-          hasConnectableApi(item.details?.api) && (
-            <ApiDetails
-              api={item.details?.api}
-              resourceSectionLabel={texts?.apiResourceSectionLabel}
-              snippetSectionLabel={texts?.apiSnippetSectionLabel}
-              modelIdLabel={texts?.apiModelIdLabel}
-              endpointLabel={texts?.apiEndpointLabel}
-              endpointSectionLabel={texts?.apiEndpointSectionLabel}
-              requestExampleLabel={texts?.apiRequestExampleLabel}
-              responseSchemaLabel={texts?.apiResponseSchemaLabel}
-              copyAriaLabel={texts?.copyCodeAriaLabel}
-              copiedStatusLabel={texts?.copiedCodeStatusLabel}
-            />
-          )}
-        {!isDetailsBodyLoading && activeTab === CatalogDetailsTab.Tools && (
-          <Tools tools={item.details?.tools} labels={toolsLabels} />
+          ) : (
+            <DetailsTabSkeleton className={bodyLoading.placeholderClassName} />
+          ))}
+        {isBodyContentShown && (
+          /* Full slot height, so an empty tab centres its message and Content scrolls inside the slot. */
+          <div
+            className={mergeClasses(
+              'h-full',
+              /* Overview and Content pad their own sections so their dividers span the full width. */
+              activeTab !== CatalogDetailsTab.Overview &&
+                !isContentTab &&
+                'px-6',
+              !isAboutTab && bodyLoading.contentClassName,
+            )}
+          >
+            {isAboutTab && isAboutEmpty ? emptyTabState : null}
+            {isAboutTab && !isAboutEmpty && (
+              <AboutTab
+                content={item.description}
+                topics={item.topics}
+                footer={renderAboutFooter != null ? aboutFooter : undefined}
+                detailsStyles={detailsStyles}
+                markdownLabels={markdownLabels}
+              />
+            )}
+            {isContentTab && (
+              <ContentTab
+                content={promptContent?.content ?? ''}
+                filePreview={resolveContentFilePreview()}
+                filePreviewContent={renderedContentFilePreview}
+                renderFileTree={renderContentFileTree}
+                description={promptContent?.description ?? item.description}
+                files={promptContent?.files}
+                selectedFileId={selectedFileId}
+                onSelectFile={(fileId) => void handleSelectContentFile(fileId)}
+                isFileLoading={isContentFileLoading}
+                expandedFolderIds={expandedFolderIds}
+                onToggleFolder={handleToggleFolder}
+                isFileSelectorOpen={isFileSelectorOpen}
+                onFileSelectorOpenChange={setIsFileSelectorOpen}
+                fileSelectorAriaLabel={texts?.contentFileSelectorAriaLabel}
+                fileCountLabel={texts?.contentFileCountLabel}
+                fileLoadingLabel={texts?.contentFileLoadingLabel}
+                fileUnsupportedLabel={texts?.contentFileUnsupportedLabel}
+                detailsStyles={detailsStyles}
+                markdownLabels={markdownLabels}
+              />
+            )}
+            {activeTab === CatalogDetailsTab.Overview && isOverviewEmpty
+              ? emptyTabState
+              : null}
+            {activeTab === CatalogDetailsTab.Overview && !isOverviewEmpty && (
+              <Overview
+                sections={item.details?.overview?.sections}
+                sectionClassName={overviewSectionClassName}
+                labelClassName={overviewLabelClassName}
+                valueClassName={overviewValueClassName}
+                valueTrueClassName={overviewValueTrueClassName}
+                yesLabel={overviewYesLabel}
+                noLabel={overviewNoLabel}
+              />
+            )}
+            {activeTab === CatalogDetailsTab.Pricing && (
+              <Pricing
+                pricing={item.details?.pricing}
+                pricesSectionLabel={texts?.pricingPricesSectionLabel}
+                characterPricesSectionLabel={
+                  texts?.pricingCharacterPricesSectionLabel
+                }
+                limitsSectionLabel={texts?.pricingLimitsSectionLabel}
+              />
+            )}
+            {activeTab === CatalogDetailsTab.Limits && (
+              <LimitsTab
+                limits={item.details?.limits}
+                footerNote={limitsFooterNote}
+              />
+            )}
+            {activeTab === CatalogDetailsTab.Api &&
+              hasConnectableApi(item.details?.api) && (
+                <ApiDetails
+                  api={item.details?.api}
+                  resourceSectionLabel={texts?.apiResourceSectionLabel}
+                  snippetSectionLabel={texts?.apiSnippetSectionLabel}
+                  modelIdLabel={texts?.apiModelIdLabel}
+                  endpointLabel={texts?.apiEndpointLabel}
+                  endpointSectionLabel={texts?.apiEndpointSectionLabel}
+                  requestExampleLabel={texts?.apiRequestExampleLabel}
+                  responseSchemaLabel={texts?.apiResponseSchemaLabel}
+                  copyAriaLabel={texts?.copyCodeAriaLabel}
+                  copiedStatusLabel={texts?.copiedCodeStatusLabel}
+                />
+              )}
+            {activeTab === CatalogDetailsTab.Tools && (
+              <Tools tools={item.details?.tools} labels={toolsLabels} />
+            )}
+          </div>
         )}
       </div>
     </>

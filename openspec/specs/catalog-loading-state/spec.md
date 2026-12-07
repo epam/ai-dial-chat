@@ -131,20 +131,25 @@ With favorites to show, the skeleton SHALL crossfade into the strip: both sit in
 - **WHEN** `CatalogView` renders in selector mode for models and agents while prompts load
 - **THEN** prompt loading does not set `isLoading`
 
-### Requirement: Content reveal preserves the preview slot
+### Requirement: Content preview crossfades inside its sized slot
 
-`ContentTab` (`libs/catalog/src/components/Details/TabsContent/Content.tsx`) SHALL apply the timing reveal class to its existing preview slot and render the resolved preview directly inside it. It SHALL NOT introduce an auto-height wrapper between the slot and the renderer. Viewport-based host previews SHALL retain the slot's full-height sizing basis, and Markdown blocks SHALL retain the direct-child vertical rhythm defined by `libs/catalog/src/components/Details/TabsContent/Content.module.scss`.
+`ContentTab` (`libs/catalog/src/components/Details/TabsContent/Content.tsx`) SHALL crossfade its file preview (`useSkeletonTiming` with `crossfade`): the `ContentPreviewSkeleton` and a preview wrapper are sibling conditionals inside one preview slot that is `relative`, has no padding of its own and keeps the region role and label. The skeleton and the wrapper each carry the horizontal padding, and the reveal class sits on the wrapper, never on the slot. The wrapper carries the Markdown body classes, so Markdown blocks keep the direct-child vertical rhythm defined by `libs/catalog/src/components/Details/TabsContent/Content.module.scss` (`.body > div > * + *`). The slot is a one-column grid: with a host preview it keeps its `min-h-full` sizing basis, its single row fills that height and stretches the wrapper, so a viewport-based host viewer still gets a full tab-height surface with a definite height.
 
 #### Scenario: Markdown block spacing survives reveal
 
 - **WHEN** a prompt or skill body contains a heading followed by paragraphs
-- **THEN** those blocks still match the preview slot's direct-child spacing selector after loading
+- **THEN** those blocks still match the preview wrapper's direct-child spacing selector after loading
 
 #### Scenario: A host viewer fills the allocated slot
 
 - **WHEN** a host supplies a full-height preview through `filePreviewContent`
-- **THEN** it remains directly inside the sized preview slot before and after a loading reveal
-- **AND** the reveal class does not add an intervening auto-height block
+- **THEN** its wrapper is stretched across the `min-h-full` preview slot before and after a loading reveal
+- **AND** the reveal class sits on the wrapper, not on the slot
+
+#### Scenario: A picked file crossfades in
+
+- **WHEN** a picked file loads after its skeleton was visible and the minimum display duration ends
+- **THEN** the preview is rendered while the skeleton fades out over it for `SKELETON_REVEAL_DURATION_MS`
 
 ### Requirement: The details panel shows a skeleton while details are fetched
 
@@ -152,7 +157,7 @@ While `DetailsPanelProps.isDetailsLoading` is `true`, `DetailsTabs` (`libs/catal
 
 Content that is already present before a details refresh SHALL remain readable. `Catalog` SHALL pass `isDetailsLoading` only while no fetched details are held for the open item, so the post-login and post-logout re-fetches keep the shown tabs readable instead of masking them on every attempt. Content timing SHALL be independent of the other fetched tabs, so switching from a loading Overview to cached Content does not mask it. Newly fetched instructions SHALL wait for any visible Content skeleton's minimum duration. Switching items SHALL reset the timers so a previous item's placeholder cannot delay already-loaded prompt content.
 
-The skeleton SHALL be one `SkeletonShimmer` of at least three label/value bar groups built from the kit's `SKELETON_*` constants and `SkeletonTone`. The loading text SHALL be announced only by the tab row's always-mounted `LiveRegion` (`texts.detailsLoadingAriaLabel`) while the body skeleton is visible, so the skeleton carries no label of its own. `DetailsColors.skeleton` SHALL NOT exist, since skeleton colour comes from kit tones.
+The skeleton of a structured tab SHALL be one `SkeletonShimmer` of at least three label/value bar groups (`DetailsTabSkeleton`), and the Content tab waiting for its instructions SHALL use the text-line `ContentPreviewSkeleton`, both built from the kit's `SKELETON_*` constants and `SkeletonTone`. The body SHALL crossfade from the skeleton (`useSkeletonTiming` with `crossfade`): the skeleton and a body wrapper are sibling conditionals inside one body slot that is `relative` and has no padding of its own, so the skeleton's own padding is not doubled; the wrapper carries the tab's padding and the reveal class. The loading text SHALL be announced only by the tab row's always-mounted `LiveRegion` (`texts.detailsLoadingAriaLabel`, default `'Loading details'`) while the body skeleton is visible, so the skeleton carries no label of its own. `CatalogView` and `SkillDetailsPanelContainer` (`apps/chat/src/components/SkillSelector/SkillDetailsPanelContainer.tsx`) SHALL fill it with the `catalog.details.loading` translation key. `DetailsColors.skeleton` SHALL NOT exist, since skeleton colour comes from kit tones.
 
 #### Scenario: A fetched tab shows the skeleton while loading
 
@@ -183,6 +188,16 @@ The skeleton SHALL be one `SkeletonShimmer` of at least three label/value bar gr
 
 - **WHEN** details for the open item have been fetched and the user logs in or out from the panel
 - **THEN** `Catalog` keeps passing `isDetailsLoading` as `false` while it re-fetches, and the fetched tab content stays rendered
+
+#### Scenario: The details body crossfades in
+
+- **WHEN** fetched details arrive after the body skeleton was visible and its minimum display duration ends
+- **THEN** the tab body is rendered while the skeleton fades out over it for `SKELETON_REVEAL_DURATION_MS`
+
+#### Scenario: Instructions wait behind text lines
+
+- **WHEN** a skill's Content tab waits for its instructions
+- **THEN** the body shows the text-line `ContentPreviewSkeleton`, not label/value groups
 
 #### Scenario: About is not masked
 

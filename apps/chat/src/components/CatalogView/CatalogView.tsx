@@ -992,6 +992,7 @@ const CatalogView: FC<Props> = ({
           tabContentLabel: t(CatalogI18nKeys.DetailsTabContent),
           tabLimitsLabel: t(CatalogI18nKeys.DetailsTabLimits),
           emptyTabLabel: t(BasicI18nKeys.Empty),
+          detailsLoadingAriaLabel: t(CatalogI18nKeys.DetailsLoading),
           contentFileSelectorAriaLabel: t(
             CatalogI18nKeys.DetailsContentFileSelectorAriaLabel,
           ),

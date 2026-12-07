@@ -298,6 +298,7 @@
         "allowedTools": "Allowed tools",
         "bundledResources": "Bundled resources"
       },
+      "loading": "Loading details",
       "contentFileSelectorAriaLabel": "Select file",
       "contentFileCount": "{{count}} files",
       "contentFileLoading": "Loading file",

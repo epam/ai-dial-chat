@@ -713,8 +713,11 @@ and Content that was already available before the details refresh is not
 masked. `Catalog` sets `isDetailsLoading` only for a fetch with nothing fetched
 yet, so the re-fetches after a login or logout keep the shown tabs readable.
 A visible body skeleton completes its minimum duration before new
-content or empty states appear. Loading is announced only while that body
-skeleton is visible; switching to another item resets its timing.
+content or empty states appear, then crossfades into them. A structured tab
+waits behind label and value bars, the Content tab behind text lines. Loading
+is announced, through `texts.detailsLoadingAriaLabel` (default
+`'Loading details'`), only while that body skeleton is visible; switching to
+another item resets its timing.
 
 ### CardGrid
 
@@ -1918,10 +1921,12 @@ For hosts that already own a complete file-preview surface,
 It takes precedence over both loading callbacks. The catalog still owns the
 tree and selection, and exposes only the opaque id plus the tree node's
 basename; fetching, MIME handling, state, and rendering remain host-owned.
-The resolved renderer stays a direct child of the existing preview slot: the
-reveal animation is applied to that slot, not an extra auto-height wrapper.
-This preserves full-height host viewers and the direct-child Markdown spacing
-rules used by ordinary prompt and skill bodies.
+The resolved renderer sits in a preview wrapper that carries the reveal, so a
+picked file's skeleton can crossfade into it inside the preview slot. The slot
+is a one-column grid that keeps its full tab height for a host preview and
+stretches the wrapper across it, so a full-height host viewer still gets a
+definite height; ordinary prompt and skill bodies keep their direct-child
+Markdown spacing.
 
 ```tsx
 <DetailsPanel

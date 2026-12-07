@@ -149,6 +149,23 @@ describe('SkillDetailsPanelContainer', () => {
     expect(screen.getByText('jane.doe@example.com')).toBeTruthy();
   });
 
+  it('announces the details loading with its translated label once the skeleton is drawn', async () => {
+    vi.mocked(downloadSkillFile).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(getSkillMetadata).mockReturnValue(new Promise(() => undefined));
+    render(
+      <SkillDetailsPanelContainer
+        skillId={SPARSE_SHARED_SKILL.url}
+        onClose={vi.fn()}
+      />,
+      { wrapper: AttachmentCanvasProvider },
+    );
+
+    const announcement = await screen.findByText(
+      CatalogI18nKeys.DetailsLoading,
+    );
+    expect(announcement.getAttribute('role')).toBe('status');
+  });
+
   it.each([false, true])(
     'closes an attachment preview when View Details opens (loading: %s)',
     async (loading) => {

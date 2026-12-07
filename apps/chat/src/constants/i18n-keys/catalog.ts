@@ -57,6 +57,7 @@ export enum CatalogI18nKeys {
   DetailsSkillWhenToUse = 'catalog.details.skill.whenToUse',
   DetailsSkillAllowedTools = 'catalog.details.skill.allowedTools',
   DetailsSkillBundledResources = 'catalog.details.skill.bundledResources',
+  DetailsLoading = 'catalog.details.loading',
   DetailsContentFileSelectorAriaLabel = 'catalog.details.contentFileSelectorAriaLabel',
   DetailsContentFileCount = 'catalog.details.contentFileCount',
   DetailsContentFileLoading = 'catalog.details.contentFileLoading',
