@@ -58,10 +58,10 @@ Slicing strategy: **vertical slices, delivered in three independent stages insid
 
 ## 8. Toolset editor (Stage B: Description and icon)
 
-- [ ] 8.1 Add `canGenerateDescription` and `avatarAction` to `ToolsetEditorProps` in `libs/toolset-editor/src/models/toolset-editor-props.ts` and wire them in `libs/toolset-editor/src/components/ToolsetEditor/ToolsetEditor.tsx` (`allowEmptyValue` for the Description refinement; `avatarAction` forwarded to its `MetadataForm`), defaults unchanged. Verification: `npm run test:file -- libs/toolset-editor/src/components/ToolsetEditor/tests/ToolsetEditor.spec.tsx` (extended) covers the empty Description with the prop on and off, the forwarded avatar action, and neither prop.
-- [ ] 8.2 Architecture guard and docs for `libs/toolset-editor`: confirm no endpoint, model, `server-api`, env, i18n or feature-flag knowledge entered the lib; update `libs/toolset-editor/README.md`. Verification: `npm run validate:docs` and the lib's lint pass.
-- [ ] 8.3 Wire the host in `apps/chat/src/pages/ApplicationEditor/toolset/ToolsetApplicationEditor.tsx`: the composite description callback from `useDescriptionGeneration` with entity type `toolset`, `canGenerateDescription`, and `avatarAction` from `useIconGeneration`, reading the toolset form's current name, tags and description. Verification: a new `apps/chat/src/pages/ApplicationEditor/tests/ToolsetApplicationEditor.generation.spec.tsx` (run with `npm run test:file -- apps/chat/src/pages/ApplicationEditor/tests/ToolsetApplicationEditor.generation.spec.tsx`) covers both actions on create and edit, the blank-name disable, availability off, independence, and that nothing is saved by a generation.
-- [ ] 8.4 RTL and accessibility check for the Toolset surface. Verification: the spec in 8.3 asserts the live-region text and an RTL render case passes.
+- [x] 8.1 Add `canGenerateDescription`, `avatarAction`, `onMetadataChange` and `metadataApiRef` to `ToolsetEditorProps` in `libs/toolset-editor/src/models/toolset-editor-props.ts` and wire them in `libs/toolset-editor/src/components/ToolsetEditor/ToolsetEditor.tsx` (`allowEmptyValue` for the Description refinement; `avatarAction` forwarded to its `MetadataForm`), defaults unchanged. Verification: `npm run test:file -- libs/toolset-editor/src/components/ToolsetEditor/tests/ToolsetEditor.spec.tsx` (extended) covers the empty Description with the prop on and off, the forwarded avatar action, and neither prop.
+- [x] 8.2 Architecture guard and docs for `libs/toolset-editor`: confirm no endpoint, model, `server-api`, env, i18n or feature-flag knowledge entered the lib; update `libs/toolset-editor/README.md`. Verification: `npm run validate:docs` and the lib's lint pass.
+- [x] 8.3 Wire the host in `apps/chat/src/pages/ApplicationEditor/toolset/ToolsetApplicationEditor.tsx`: the composite description callback from `useDescriptionGeneration` with entity type `toolset`, `canGenerateDescription`, and `avatarAction` from `useIconGeneration`, reading the toolset form's current name, tags and description. Verification: a new `apps/chat/src/pages/ApplicationEditor/tests/ToolsetApplicationEditor.generation.spec.tsx` (run with `npm run test:file -- apps/chat/src/pages/ApplicationEditor/tests/ToolsetApplicationEditor.generation.spec.tsx`) covers both actions on create and edit, the blank-name disable, availability off, independence, and that nothing is saved by a generation.
+- [x] 8.4 RTL and accessibility check for the Toolset surface. Verification: the spec in 8.3 asserts the live-region text and an RTL render case passes.
 - [ ] 8.5 Stage B complete: run `npm run verify:changed`.
 
 ## 9. Prompt and Skill editors (Stage C: Description only, droppable)
@@ -73,6 +73,8 @@ Slicing strategy: **vertical slices, delivered in three independent stages insid
 - [ ] 9.5 Stage C complete: run `npm run verify:changed`.
 
 ## 10. Documentation and close-out
+
+Checkpoint: the author verifies the feature manually after group 9 and before this group starts.
 
 - [ ] 10.1 Update `docs/architecture.md` (new backend domain, the controller base path, the new env variable) and the routes table of `apps/chat-api/README.md`; mention the feature in the editor sections of `apps/chat/README.md` if they list editor capabilities. Verification: `npm run validate:docs` passes.
 - [ ] 10.2 Run `npm run validate:specs` and `npm run spec:impact` for this change's specs; allowlist nothing unless a cited path is intentionally outside the repo. Verification: both report no failure.

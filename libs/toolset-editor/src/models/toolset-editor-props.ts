@@ -1,5 +1,7 @@
 import type {
   DeploymentCreationFormLocaleOption,
+  DeploymentCreationFormValues,
+  MetadataFormAvatarAction,
   MetadataFormAvatarPicker,
 } from '@epam/ai-dial-builder-form';
 import type { ToolsetCredentialsLevel } from '@epam/ai-dial-chat-hooks';
@@ -7,6 +9,7 @@ import type {
   TextRefinementCallback,
   TextRefinementLabels,
 } from '@epam/ai-dial-chat-shared';
+import type { Ref } from 'react';
 import type { GeneralFormLabels } from './general-form-labels';
 import type {
   SettingsFormColors,
@@ -107,6 +110,12 @@ export interface ToolsetEditorTypography {
   settings?: SettingsFormTypography;
 }
 
+/** Imperative access a host can use to change the editor's Metadata, for host-driven results such as a generated icon. */
+export interface ToolsetEditorMetadataApi {
+  /** Replaces the icon the way a file picked in the avatar picker does: the form becomes changed and nothing is saved until the author saves. */
+  setIconUrl: (iconUrl: string) => void;
+}
+
 /** Props of the composed Toolset editor. */
 export interface ToolsetEditorProps {
   /**
@@ -189,6 +198,20 @@ export interface ToolsetEditorProps {
   formatLocaleLabel?: (code: string) => string;
   /** Optional Description rewrite callback; omission hides the Refine with AI action. */
   onRefineDescription?: TextRefinementCallback;
+  /**
+   * Lets the Description action work on an empty Description: it then shows the
+   * generate wording from `labels.refinement` and calls `onRefineDescription`
+   * with the empty value, which the host may ignore. The action is disabled
+   * while the Name is blank in that mode only. Has no effect without
+   * `onRefineDescription`. Defaults to `false`.
+   */
+  canGenerateDescription?: boolean;
+  /** Extra host-owned action beside the Avatar control, forwarded unchanged to the editor's `MetadataForm`. */
+  avatarAction?: MetadataFormAvatarAction;
+  /** Called with the current Metadata values on mount and after every change, so the host can read what the author has typed, saved or not. */
+  onMetadataChange?: (values: DeploymentCreationFormValues) => void;
+  /** Receives a handle to change Metadata from the host; see `ToolsetEditorMetadataApi`. */
+  metadataApiRef?: Ref<ToolsetEditorMetadataApi>;
   /** Pre-translated labels; each group falls back to English defaults. */
   labels?: ToolsetEditorLabels;
   /** Renders the Version field read-only, e.g. while editing, where the host changes versions another way. Defaults to `false`. */

@@ -17,7 +17,15 @@ import {
   useTextRefinement,
 } from '@epam/ai-dial-chat-shared';
 import type { FC, ReactNode } from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { TOOLSET_EDITOR_CLASS } from '../../constants/public-class-names';
 import { DEFAULT_TOOLSET_METADATA_LABELS } from '../../constants/toolsets';
 import type { ToolsetEditorProps } from '../../models/toolset-editor-props';
@@ -91,6 +99,10 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
   availableLocaleOptions,
   formatLocaleLabel,
   onRefineDescription,
+  canGenerateDescription = false,
+  avatarAction,
+  onMetadataChange,
+  metadataApiRef,
   labels,
   colors,
   typography,
@@ -429,9 +441,30 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
     value: metadataValues.description,
     onChange: (description) => handleChange({ description }),
     onRefine: onRefineDescription,
+    allowEmptyValue: canGenerateDescription,
     disabled: isSaving,
     resetKey: seed.key,
   });
+  const isGenerateBlocked =
+    descriptionRefinement.isGenerateMode === true &&
+    !metadataValues.name.trim();
+  const fieldRefinement = isGenerateBlocked
+    ? { ...descriptionRefinement, canRefine: false }
+    : descriptionRefinement;
+
+  const onMetadataChangeRef = useRef(onMetadataChange);
+  useLayoutEffect(() => {
+    onMetadataChangeRef.current = onMetadataChange;
+  });
+  useLayoutEffect(() => {
+    onMetadataChangeRef.current?.(metadataValues);
+  }, [metadataValues]);
+  useImperativeHandle(
+    metadataApiRef,
+    () => ({ setIconUrl: (iconUrl: string) => handleChange({ iconUrl }) }),
+    [handleChange],
+  );
+
   const renderRefinableDescription = onRefineDescription
     ? (textarea: ReactNode, fieldId: string) => (
         <TextRefinementField
@@ -439,7 +472,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
           fieldId={fieldId}
           label={labels?.general?.form?.description.label ?? 'Description'}
           labels={labels?.refinement}
-          refinement={descriptionRefinement}
+          refinement={fieldRefinement}
           disabled={descriptionRefinement.isPending || isSaving}
         >
           {textarea}
@@ -547,6 +580,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
           errors={visibleErrors}
           onChange={handleChange}
           avatarPicker={avatarPicker}
+          avatarAction={avatarAction}
           availableLocaleOptions={availableLocaleOptions}
           formatLocaleLabel={formatLocaleLabel}
           renderDescription={renderRefinableDescription}

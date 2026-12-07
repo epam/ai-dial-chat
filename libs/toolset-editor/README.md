@@ -249,6 +249,30 @@ The host owns transport, availability, and translations, passing the copy
 through `labels.refinement` (`TextRefinementLabels` from
 `@epam/ai-dial-chat-shared`). Save is disabled while a request is pending.
 
+`canGenerateDescription` (default `false`) lets that action work on an empty Description: it then reads `labels.refinement.generateWithAiLabel` ("Generate with AI") and calls `onRefineDescription` with the empty value, which the host may ignore, so one callback decides between generating and refining. In that mode the action is disabled while the Name is blank; Refine on a filled Description is not. It has no effect without `onRefineDescription`.
+
+`avatarAction` (`MetadataFormAvatarAction` from `@epam/ai-dial-builder-form`) is forwarded unchanged to the editor's `MetadataForm`, which shows it beside the avatar control. A host that generates an icon needs to read what the author typed and to apply the result: `onMetadataChange(values)` is called with the current Metadata values on mount and after every change, and `metadataApiRef` receives `{ setIconUrl(iconUrl) }`, which changes the icon the way a picked file does, so the form becomes changed and nothing is saved until the author saves. All three props are optional, and without them the editor behaves as before. The library holds no endpoint, model, translation or feature-flag knowledge: the host owns the requests, the labels and whether to pass them.
+
+```tsx
+import { useRef, useState } from 'react';
+import type { ToolsetEditorMetadataApi } from '@epam/ai-dial-toolset-editor';
+
+const metadataApiRef = useRef<ToolsetEditorMetadataApi>(null);
+
+<ToolsetEditor
+  {...editorProps}
+  onRefineDescription={generateOrRefineDescription}
+  canGenerateDescription
+  avatarAction={{
+    label: 'Generate icon',
+    onClick: () =>
+      generateIcon().then((url) => metadataApiRef.current?.setIconUrl(url)),
+  }}
+  onMetadataChange={setMetadata}
+  metadataApiRef={metadataApiRef}
+/>;
+```
+
 `isVersionReadOnly` (default `false`) renders the Version field read-only —
 for a host that changes versions another way while editing, such as a save
 panel's "Save as new version". `labels.versionReadOnlyTooltip` replaces the

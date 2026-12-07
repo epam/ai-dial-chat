@@ -1,5 +1,8 @@
+import type { DeploymentCreationFormValues } from '@epam/ai-dial-builder-form';
 import {
   CatalogCreationType,
+  MetadataGenerationEntityType,
+  MetadataGenerationIconEntityType,
   TextRefinementPurpose,
 } from '@epam/ai-dial-chat-api-client';
 import type {
@@ -29,6 +32,7 @@ import type {
   ToolsetAuthActions,
   ToolsetAuthFormData,
   ToolsetEditorLabels,
+  ToolsetEditorMetadataApi,
   ToolsetFormData,
 } from '@epam/ai-dial-toolset-editor';
 import {
@@ -44,6 +48,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -68,6 +73,8 @@ import { useApplicationAvatarPicker } from '../../../hooks/application-editor/us
 import { useMetadataLabels } from '../../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationBlockedMessage } from '../../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../../hooks/catalog/useCatalogCreationDecision';
+import { useDescriptionGeneration } from '../../../hooks/metadata-generation/useDescriptionGeneration';
+import { useIconGeneration } from '../../../hooks/metadata-generation/useIconGeneration';
 import { useToolsetEditorOAuthLogin } from '../../../hooks/toolsets/useToolsetEditorOAuthLogin';
 import { useBuilderLeaveGuard } from '../../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../../hooks/useOperationNotification';
@@ -438,10 +445,49 @@ const ToolsetApplicationEditor: FC = () => {
     () => buildAdditionalLocaleOptions(config.additionalContentLocales),
     [config.additionalContentLocales],
   );
-  const onRefineDescription = useTextRefinementCallback(
+  const onRefine = useTextRefinementCallback(
     TextRefinementPurpose.ToolsetDescription,
   );
   const refinementLabels = useTextRefinementLabels();
+
+  /* The library owns the form, so the editor reports what the author typed and takes the generated icon back through its handle. */
+  const [metadata, setMetadata] = useState<DeploymentCreationFormValues>();
+  const metadataRef = useRef(metadata);
+  useLayoutEffect(() => {
+    metadataRef.current = metadata;
+  });
+  const metadataApiRef = useRef<ToolsetEditorMetadataApi>(null);
+  const getDescriptionInputs = useCallback(
+    () => ({
+      name: metadataRef.current?.name ?? '',
+      topics: metadataRef.current?.topics ?? [],
+    }),
+    [],
+  );
+  const getIconInputs = useCallback(
+    () => ({
+      name: metadataRef.current?.name ?? '',
+      description: metadataRef.current?.description,
+      topics: metadataRef.current?.topics ?? [],
+    }),
+    [],
+  );
+  const handleIconGenerated = useCallback((iconUrl: string) => {
+    metadataApiRef.current?.setIconUrl(iconUrl);
+  }, []);
+  const { onRefineDescription, isGenerationAvailable } =
+    useDescriptionGeneration({
+      entityType: MetadataGenerationEntityType.Toolset,
+      onRefine,
+      getInputs: getDescriptionInputs,
+    });
+  const avatarAction = useIconGeneration({
+    entityType: MetadataGenerationIconEntityType.Toolset,
+    getInputs: getIconInputs,
+    onGenerated: handleIconGenerated,
+    isNameBlank: !(metadata?.name ?? '').trim(),
+    isDisabled: isSavePanelOpen,
+  });
 
   const labels = useMemo<ToolsetEditorLabels>(
     () => ({
@@ -593,6 +639,10 @@ const ToolsetApplicationEditor: FC = () => {
         availableLocaleOptions={localeOptions}
         formatLocaleLabel={getLocaleDisplayName}
         onRefineDescription={onRefineDescription}
+        canGenerateDescription={isGenerationAvailable}
+        avatarAction={avatarAction}
+        onMetadataChange={setMetadata}
+        metadataApiRef={metadataApiRef}
         labels={labels}
         isVersionReadOnly={isEditMode}
       />
