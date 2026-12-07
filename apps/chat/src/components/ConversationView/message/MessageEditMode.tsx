@@ -166,6 +166,7 @@ const MessageEditMode: FC<MessageEditModeProps> = ({
           removeLabel={t(AttachmentsI18nKeys.RemoveLabel)}
           retryLabel={t(AttachmentsI18nKeys.RetryLabel)}
           uploadingLabel={t(AttachmentsI18nKeys.UploadingLabel)}
+          imageLoadingLabel={t(AttachmentsI18nKeys.ImageLoadingLabel)}
           expandLabel={t(AttachmentsI18nKeys.ExpandPastedText)}
           clickLabel={attachmentClickLabel}
           saveLabel={saveLabel}

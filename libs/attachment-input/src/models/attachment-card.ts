@@ -53,7 +53,7 @@ export interface AttachmentCardColors {
   nameText?: string;
   /** Type/meta text color. */
   typeText?: string;
-  /** Image placeholder icon color while the preview loads. Defaults to `--text-secondary`. */
+  /** Icon color of an image tile whose preview failed to load. Defaults to `--text-secondary`. */
   placeholderIcon?: string;
   /** Corner action button background, overriding the default of matching the tile's current background (not applied in the error state). */
   hoverIconBackground?: string;
@@ -91,7 +91,7 @@ export interface AttachmentCardLabels extends AttachmentTypeLabels {
   clickLabel?: string;
   /** Accessible name of the card root when it is interactive via `onExpand` (pasted-text cards; takes precedence over `clickLabel`). Defaults to `'Expand pasted text'`. */
   expandLabel?: string;
-  /** Accessible label for the loading spinner shown while the attachment is uploading. Defaults to `'Loading attachment'`. */
+  /** Announced once an image tile's preview skeleton is drawn (a preview that loads within the kit's show delay announces nothing). Defaults to `'Loading image'`. */
   loadingLabel?: string;
   /** Accessible label for the file card's in-progress upload progress bar. Defaults to `'Uploading'`. */
   uploadingLabel?: string;

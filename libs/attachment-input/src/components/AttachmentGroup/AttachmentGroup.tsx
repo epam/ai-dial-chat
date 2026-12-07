@@ -44,6 +44,7 @@ export const AttachmentGroup: FC<AttachmentGroupProps> = ({
     retryLabel = 'Retry upload',
     downloadAllLabel = 'Download all',
     openInNewTabLabel,
+    loadingLabel,
     getHeaderLabel = (count: number) => pluralize(count, 'attachment'),
     promptLabel,
     pastedLabel,
@@ -175,6 +176,7 @@ export const AttachmentGroup: FC<AttachmentGroupProps> = ({
                 pastedLabel,
                 imageLabel,
                 openInNewTabLabel,
+                loadingLabel,
               }}
               isSelected={attachment.id === selectedAttachmentId}
             />

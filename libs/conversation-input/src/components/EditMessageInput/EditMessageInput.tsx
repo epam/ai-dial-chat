@@ -42,6 +42,7 @@ export const EditMessageInput: FC<EditMessageInputProps> = ({
   removeLabel,
   retryLabel,
   uploadingLabel,
+  imageLoadingLabel,
   expandLabel,
   clickLabel,
   addMenuTitle = 'Add',
@@ -179,6 +180,7 @@ export const EditMessageInput: FC<EditMessageInputProps> = ({
         removeLabel={removeLabel}
         retryLabel={retryLabel}
         uploadingLabel={uploadingLabel}
+        imageLoadingLabel={imageLoadingLabel}
         expandLabel={expandLabel}
         clickLabel={clickLabel}
         className="max-w-full"

@@ -1,5 +1,12 @@
 import { AttachmentType, RequestStatus } from '@epam/ai-dial-chat-shared';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SendOnEnter } from '../../../models/Input';
 import { EditMessageInput } from '../EditMessageInput';
@@ -280,6 +287,44 @@ describe('EditMessageInput — attachment click label', () => {
     expect(
       screen.queryByRole('button', { name: 'Download attachment' }),
     ).toBeNull();
+  });
+});
+
+describe('EditMessageInput — image preview loading label', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('forwards imageLoadingLabel to a kept image tile whose preview is still loading', () => {
+    vi.useFakeTimers();
+    render(
+      <EditMessageInput
+        onCancel={vi.fn()}
+        onSave={vi.fn()}
+        initialAttachments={[
+          {
+            id: 'photo',
+            name: 'photo.png',
+            contentType: 'image/png',
+            type: AttachmentType.Image,
+            status: RequestStatus.Idle,
+            url: 'files/photo.png',
+          },
+        ]}
+        imageLoadingLabel="Изображение загружается"
+      />,
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    expect(
+      screen
+        .getAllByRole('status')
+        .map((region) => region.textContent)
+        .includes('Изображение загружается'),
+    ).toBe(true);
   });
 });
 

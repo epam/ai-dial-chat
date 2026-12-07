@@ -56,9 +56,20 @@ import { AttachmentCard } from '@epam/ai-dial-attachment-input';
     openInNewTabLabel: 'Open in new tab',
     downloadLabel: 'Download attachment',
     uploadingLabel: 'Uploading',
+    loadingLabel: 'Loading image',
   }}
 />;
 ```
+
+An image tile is its own load: while its preview loads the tile shows one kit
+`SkeletonShimmer` timed by `useSkeletonTiming`, so a cached or fast preview
+never flashes it, and a drawn one crossfades into the image. Once the skeleton
+is drawn, `labels.loadingLabel` (default `'Loading image'`) is announced. While
+the file uploads, the upload spinner is the one moving indicator and the
+skeleton holds still. A preview that fails to load shows a crossed-out photo
+icon (coloured by `styles.colors.placeholderIcon`) instead of the skeleton.
+`AttachmentTray` and `AttachmentGroup` forward `labels.loadingLabel` to their
+tiles.
 
 ### AttachmentTray
 
