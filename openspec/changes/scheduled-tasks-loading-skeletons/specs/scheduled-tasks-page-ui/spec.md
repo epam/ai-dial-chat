@@ -9,7 +9,7 @@
 - `isLoading` is `false`, `error` is unset, and `items` is empty because the source list itself is empty (no `searchQuery` in effect) → the content region renders the shared `PanelEmptyState` component (from `@epam/ai-dial-chat-shared`) with `labels.emptyStateLabel`.
 - `isLoading` is `false`, `error` is unset, `items` is empty, and a non-empty `searchQuery` is in effect → the content region renders a distinct "no results" state (not `PanelEmptyState`, not the card grid) using `labels.noResultsLabel`. Because search is server-driven, this state reflects the server returning zero matches, not a client-side filter reducing a non-empty array to zero.
 - `isLoading` is `false`, `error` is unset, and `items` is non-empty → the content region renders a single flat `ScheduledTaskCardGrid` of `ScheduledTaskCard`s, **in the order they were received** (no client-side reordering by `sortKey` — sort order is now applied server-side, see the "Server-driven search and sort over the full remote dataset" requirement). There is no grouping/sectioning of any kind — no section heading, no count badge — regardless of task ownership. When `isLoadingMore` is `true`, exactly `skeletonCount` `ScheduledTaskCardSkeleton` elements render as **trailing children inside that same `ScheduledTaskCardGrid`** (via its `trailingSkeletonCount` prop) — not in a separate grid container — so they continue filling the current CSS grid row (via `grid-auto-flow`) instead of unconditionally starting a new row and leaving a gap in a partially-filled last row. These trailing cards are drawn static: one `SkeletonShimmer` box cannot cover only the trailing cells of the grid without also sweeping over the loaded cards, and filling the current row is kept. The page's status region announces `labels.loadingMoreLabel` meanwhile.
-- A scroll sentinel is rendered at the end of the content region's scrollable area; when it becomes visible and `hasMore && !isLoadingMore && !isLoading`, `onLoadMore` is invoked (if provided).
+- A scroll sentinel is rendered at the end of the content region's scrollable area; when it becomes visible and `hasMore && !isLoadingMore && !isLoading`, `onLoadMore` is invoked (if provided). The sentinel mounts with the card grid, which a drawn first-load skeleton holds back for its minimum display time after `isLoading` has turned `false`, so the visibility check SHALL also run when the sentinel mounts, not only when a loading flag changes.
 
 `ScheduledTaskCardSkeleton` (`libs/scheduled-tasks/src/components/ScheduledTaskCardSkeleton/ScheduledTaskCardSkeleton.tsx`) SHALL mirror a card: a title bar whose width cycles through `SKELETON_BAR_WIDTHS` by its `index`, a two-line description (a full bar, then the kit's middle width) and a `SKELETON_SHORT_BAR_WIDTH` status bar in the card's 28px status row, built from `Skeleton` with `SkeletonTone`, `SKELETON_BAR_HEIGHT` and `SKELETON_BAR_CLASS_NAME` and static on its own. It SHALL expose no colour prop: the former `skeletonColor` fields (`ScheduledTaskCardSkeletonColors`, `ScheduledTaskCardSkeletonStyles`, `ScheduledTaskCardGrid`'s `skeletonStyles`, `ScheduledTasksColors.skeletonColor`) are removed.
 
@@ -66,6 +66,11 @@ The component MUST NOT import from `apps/chat`, `server-api`, any generated API 
 
 - **WHEN** the scroll sentinel at the end of the content region becomes visible, `hasMore={true}`, `isLoadingMore={false}`, and `isLoading={false}`
 - **THEN** `onLoadMore` is called
+
+#### Scenario: A first page that outlasts the skeleton delay still loads the next page
+
+- **WHEN** the first page arrives after the placeholder cards were drawn, `hasMore={true}`, and the sentinel is visible once the cards replace the skeleton
+- **THEN** `onLoadMore` is called once, as soon as the sentinel mounts
 
 #### Scenario: Scroll sentinel does not trigger onLoadMore while a load is already in flight or no more pages exist
 

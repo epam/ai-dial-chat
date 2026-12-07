@@ -74,7 +74,7 @@ export interface ScheduledTaskHistorySectionProps {
   items: ScheduledTaskRunItem[];
   /** When `true` and `items` is empty, shows `skeletonCount` placeholder rows instead of `labels.historyEmptyLabel`. Defaults to `false`. */
   isLoading?: boolean;
-  /** When `true`, `skeletonCount` placeholder rows render below the loaded rows while the next page is fetched. Defaults to `false`. */
+  /** When `true`, `skeletonCount` placeholder rows render below the loaded rows while the next page is fetched, timed by the kit's `useSkeletonTiming` (none drawn for a page that arrives within its delay). Defaults to `false`. */
   isLoadingMore?: boolean;
   /** Number of placeholder rows shown during `isLoading`/`isLoadingMore`. Defaults to `6`. */
   skeletonCount?: number;

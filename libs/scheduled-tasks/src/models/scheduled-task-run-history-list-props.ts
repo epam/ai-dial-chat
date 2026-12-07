@@ -87,7 +87,7 @@ export interface ScheduledTaskRunHistoryListProps {
   items: ScheduledTaskRunItem[];
   /** When `true` and `items` is empty, shows `skeletonCount` placeholder rows under one shimmer instead of `labels.emptyLabel`, timed by the kit's `useSkeletonTiming` (shown only after its delay, then kept for its minimum display time). Defaults to `false`. */
   isLoading?: boolean;
-  /** When `true`, `skeletonCount` placeholder rows render below the loaded rows. Defaults to `false`. */
+  /** When `true`, `skeletonCount` placeholder rows render below the loaded rows, timed by their own `useSkeletonTiming`: a page that arrives within the kit's delay draws none (the rows hold their space invisibly), and drawn rows stay for its minimum display time. Defaults to `false`. */
   isLoadingMore?: boolean;
   /** Number of placeholder rows shown during `isLoading`/`isLoadingMore`. Defaults to `6`. */
   skeletonCount?: number;

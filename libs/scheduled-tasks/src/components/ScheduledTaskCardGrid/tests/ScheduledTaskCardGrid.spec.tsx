@@ -20,7 +20,6 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
     <article {...rest}>{children}</article>
   ),
   DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },
-  Skeleton: () => <div data-skeleton />,
   Dropdown: ({ children }: { children: ReactNode }) => <>{children}</>,
   IconButton: ({
     icon,

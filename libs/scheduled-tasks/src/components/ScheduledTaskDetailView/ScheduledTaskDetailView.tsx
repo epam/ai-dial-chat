@@ -157,6 +157,13 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
     showContent,
     contentClassName,
   } = useSkeletonTiming(isLoading, { crossfade: true });
+  /* The page-level error, like the content, waits until a drawn skeleton is gone. */
+  const isErrorShown = showContent && Boolean(error);
+  const getTaskStatusMessage = (): string => {
+    if (showSkeleton) return loadingLabel;
+    return isErrorShown ? labels.errorLabel : '';
+  };
+  const taskStatusMessage = getTaskStatusMessage();
   /* While the task loads, header actions render disabled rather than absent. */
   const isHeaderDisabled = isDeleting || isLoading;
   const isActiveSwitchShown =
@@ -581,21 +588,25 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
         </LiveRegion>
       )}
 
-      {/* Mounted in every state, so the skeleton is announced once it is drawn. */}
+      {/* Mounted in every state, so the drawn skeleton and then a failed load are each announced. */}
       <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-        {showSkeleton ? loadingLabel : ''}
+        {taskStatusMessage}
       </LiveRegion>
 
-      {showContent && error && (
+      {isErrorShown && (
         <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          <p className={mergeClasses(fieldValueClassName, styles.subtitleText)}>
+          {/* The status region above reads the error, so the visible copy is hidden from assistive technology. */}
+          <p
+            aria-hidden
+            className={mergeClasses(fieldValueClassName, styles.subtitleText)}
+          >
             {labels.errorLabel}
           </p>
           <GhostButton label={labels.retryLabel} onClick={onRetry} />
         </div>
       )}
 
-      {!(showContent && error) &&
+      {!isErrorShown &&
         (isMobile ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             {/* Pinned to the top of the scroller so the section switch stays

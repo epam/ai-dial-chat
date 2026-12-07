@@ -1,21 +1,32 @@
 import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
+  SKELETON_BAR_HEIGHT,
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
-  SKELETON_REVEAL_DURATION_MS,
+  Skeleton,
+  SkeletonTone,
+  SkeletonVariant,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
-import { act, render, screen, within } from '@testing-library/react';
+import { render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advanceSkeletonTime,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+  queryBusyRegion,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import type { ScheduledTaskRunHistoryListLabels } from '../../../models/scheduled-task-run-history-list-props';
 import type { ScheduledTaskRunItem } from '../../../models/scheduled-task-run-item';
 import { ScheduledTaskRunStatus } from '../../../types/scheduled-task-run-status';
 import { ScheduledTaskRunHistoryList } from '../ScheduledTaskRunHistoryList';
 
 vi.mock('@epam/ai-dial-ui-kit', async () => ({
-  /* The real skeleton primitives and timing, so the delay, minimum display
-   * time and shimmer status region are the kit's own. */
+  /* The real skeleton primitives and timing, so the bars, delay, minimum
+   * display time and shimmer status region are the kit's own. */
   ...(await vi
     .importActual<typeof import('@epam/ai-dial-ui-kit')>('@epam/ai-dial-ui-kit')
     .then(
@@ -27,6 +38,7 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         SKELETON_BAR_HEIGHT,
         SKELETON_BAR_WIDTHS,
         SKELETON_SHORT_BAR_WIDTH,
+        Skeleton,
         SkeletonShimmer,
         SkeletonTone,
         SkeletonVariant,
@@ -39,6 +51,7 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         SKELETON_BAR_HEIGHT,
         SKELETON_BAR_WIDTHS,
         SKELETON_SHORT_BAR_WIDTH,
+        Skeleton,
         SkeletonShimmer,
         SkeletonTone,
         SkeletonVariant,
@@ -88,9 +101,6 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
   ),
   DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },
   Spinner: () => <div role="progressbar" />,
-  Skeleton: (props: Record<string, unknown>) => (
-    <div data-skeleton {...props} />
-  ),
   GhostButton: ({
     label,
     onClick,
@@ -144,6 +154,33 @@ const buildRun = (
 /* The kit shimmer marks a loading region `aria-busy`; it has no role or text of its own. */
 const getBusyRegions = () => document.querySelectorAll('[aria-busy="true"]'); // eslint-disable-line testing-library/no-node-access
 
+/* A placeholder row has no role or text; each starts with one status-icon circle, sized to the icon by an inline style. */
+const countPlaceholderRows = (region: Element | null) =>
+  // eslint-disable-next-line testing-library/no-node-access -- see above
+  region?.querySelectorAll(`[style*="width: ${DIAL_ICON_SIZE.SM}px"]`).length ??
+  0;
+
+/*
+ * The kit paints a tone with a class of its own. Read that class from a kit
+ * bar, as the one a toned bar has and an untoned bar lacks, so the spec names
+ * no kit utility.
+ */
+const getToneClassName = (tone: SkeletonTone): string => {
+  const { container, unmount } = render(
+    <>
+      <Skeleton variant={SkeletonVariant.Text} tone={tone} active={false} />
+      <Skeleton variant={SkeletonVariant.Text} active={false} />
+    </>,
+  );
+  // eslint-disable-next-line testing-library/no-node-access -- the reference bars have no role or text
+  const [toned, untoned] = Array.from(container.children);
+  const toneClassName = Array.from(toned.classList).find(
+    (className) => !untoned.classList.contains(className),
+  );
+  unmount();
+  return toneClassName ?? '';
+};
+
 describe('ScheduledTaskRunHistoryList', () => {
   it('renders a row per item with its timestamp and status icon', () => {
     render(
@@ -187,15 +224,51 @@ describe('ScheduledTaskRunHistoryList', () => {
     ).toBeTruthy();
   });
 
-  it('shows skeleton rows during initial loading', () => {
-    const { container } = render(
+  it('shows skeletonCount placeholder rows under one busy shimmer during initial loading', () => {
+    const { rerender } = render(
       <ScheduledTaskRunHistoryList items={[]} isLoading labels={labels} />,
     );
 
-    expect(
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- skeleton rows are plain divs with no accessible role/text; only their data-skeleton CSS hook distinguishes them
-      container.querySelectorAll('[data-skeleton]').length,
-    ).toBeGreaterThan(0);
+    expect(getBusyRegions()).toHaveLength(1);
+    expect(countPlaceholderRows(queryBusyRegion())).toBe(6);
+
+    rerender(
+      <ScheduledTaskRunHistoryList
+        items={[]}
+        isLoading
+        skeletonCount={3}
+        labels={labels}
+      />,
+    );
+    expect(countPlaceholderRows(queryBusyRegion())).toBe(3);
+  });
+
+  it('alternates the placeholder timestamp bars between the dark and light tones', () => {
+    const sunkenClassName = getToneClassName(SkeletonTone.Sunken);
+    const baseClassName = getToneClassName(SkeletonTone.Base);
+    render(
+      <ScheduledTaskRunHistoryList items={[]} isLoading labels={labels} />,
+    );
+
+    const toneOf = (bar: Element) => {
+      if (bar.classList.contains(sunkenClassName)) return SkeletonTone.Sunken;
+      if (bar.classList.contains(baseClassName)) return SkeletonTone.Base;
+      return undefined;
+    };
+    const bars = Array.from(
+      // eslint-disable-next-line testing-library/no-node-access -- placeholder bars have no role or text; each carries the kit bar height as an inline style
+      queryBusyRegion()?.querySelectorAll(
+        `[style*="height: ${SKELETON_BAR_HEIGHT}px"]`,
+      ) ?? [],
+    );
+    expect(bars.map(toneOf)).toEqual([
+      SkeletonTone.Sunken,
+      SkeletonTone.Base,
+      SkeletonTone.Sunken,
+      SkeletonTone.Base,
+      SkeletonTone.Sunken,
+      SkeletonTone.Base,
+    ]);
   });
 
   describe('ScheduledTaskRunHistoryList — first-page skeleton timing', () => {
@@ -203,85 +276,108 @@ describe('ScheduledTaskRunHistoryList', () => {
       vi.useRealTimers();
     });
 
-    it('announces loadingLabel only once the skeleton is drawn', () => {
+    const queryList = () => screen.queryByRole('list', { name: 'History' });
+
+    it('announces loadingLabel once drawn and crossfades into the runs after its minimum time', () => {
       vi.useFakeTimers();
-      render(
-        <ScheduledTaskRunHistoryList
-          items={[]}
-          isLoading
-          labels={{ ...labels, loadingLabel: 'Loading runs' }}
-        />,
-      );
-      expect(screen.queryByText('Loading runs')).toBeNull();
+      const customLabels = { ...labels, loadingLabel: 'Loading runs' };
 
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () =>
+          render(
+            <ScheduledTaskRunHistoryList
+              items={[]}
+              isLoading
+              labels={customLabels}
+            />,
+          ),
+        settle: ({ rerender }) =>
+          rerender(
+            <ScheduledTaskRunHistoryList
+              items={[buildRun()]}
+              labels={customLabels}
+            />,
+          ),
+        loadingLabel: 'Loading runs',
+        crossfade: true,
+        querySettled: queryList,
       });
-
-      expect(screen.getByText('Loading runs').getAttribute('role')).toBe(
-        'status',
-      );
     });
 
-    it('defaults the announcement to Loading run history', () => {
+    it('announces the default Loading run history and holds the empty state until its minimum time', () => {
       vi.useFakeTimers();
-      render(
-        <ScheduledTaskRunHistoryList items={[]} isLoading labels={labels} />,
-      );
 
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () =>
+          render(
+            <ScheduledTaskRunHistoryList
+              items={[]}
+              isLoading
+              labels={labels}
+            />,
+          ),
+        settle: ({ rerender }) =>
+          rerender(<ScheduledTaskRunHistoryList items={[]} labels={labels} />),
+        loadingLabel: 'Loading run history',
+        crossfade: true,
+        querySettled: () => screen.queryByText('No runs yet'),
       });
-
-      expect(screen.getByText('Loading run history')).toBeTruthy();
     });
 
-    it('waits for a drawn skeleton before showing the empty state', () => {
+    it('holds the error behind a drawn skeleton, then announces it', () => {
       vi.useFakeTimers();
-      const { rerender } = render(
-        <ScheduledTaskRunHistoryList items={[]} isLoading labels={labels} />,
-      );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () =>
+          render(
+            <ScheduledTaskRunHistoryList
+              items={[]}
+              isLoading
+              labels={labels}
+            />,
+          ),
+        settle: ({ rerender }) =>
+          rerender(
+            <ScheduledTaskRunHistoryList
+              items={[]}
+              error={new Error('failed')}
+              onRetry={vi.fn()}
+              labels={labels}
+            />,
+          ),
+        loadingLabel: 'Loading run history',
+        crossfade: true,
+        querySettled: () => screen.queryByRole('button', { name: 'Retry' }),
       });
-
-      rerender(<ScheduledTaskRunHistoryList items={[]} labels={labels} />);
-      expect(screen.queryByText('No runs yet')).toBeNull();
-
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
-      });
-
-      expect(screen.getByText('No runs yet')).toBeTruthy();
+      expect(
+        screen
+          .getAllByRole('status')
+          .some((region) => region.textContent === 'Failed to load history'),
+      ).toBe(true);
     });
 
-    it('crossfades the first-page skeleton into the loaded rows', () => {
+    it('draws and announces nothing for a first page that arrives within the show delay', () => {
       vi.useFakeTimers();
-      const { rerender } = render(
-        <ScheduledTaskRunHistoryList items={[]} isLoading labels={labels} />,
-      );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
-      expect(getBusyRegions()).toHaveLength(1);
 
-      rerender(
-        <ScheduledTaskRunHistoryList items={[buildRun()]} labels={labels} />,
-      );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () =>
+          render(
+            <ScheduledTaskRunHistoryList
+              items={[]}
+              isLoading
+              labels={labels}
+            />,
+          ),
+        settle: ({ rerender }) =>
+          rerender(
+            <ScheduledTaskRunHistoryList
+              items={[buildRun()]}
+              labels={labels}
+            />,
+          ),
+        loadingLabel: 'Loading run history',
+        querySettled: queryList,
       });
-
-      /* Both are mounted while the skeleton fades out over the rows. */
-      expect(screen.getByRole('list', { name: 'History' })).toBeTruthy();
-      expect(getBusyRegions()).toHaveLength(1);
-      expect(screen.queryByText('Loading run history')).toBeNull();
-
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
-      });
-      expect(getBusyRegions()).toHaveLength(0);
-      expect(screen.getByRole('list', { name: 'History' })).toBeTruthy();
     });
 
     it('shows no first-page skeleton while a refresh runs over loaded rows', () => {
@@ -293,11 +389,9 @@ describe('ScheduledTaskRunHistoryList', () => {
           labels={labels}
         />,
       );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
+      advancePastSkeletonDelay();
 
-      expect(screen.getByRole('list', { name: 'History' })).toBeTruthy();
+      expect(queryList()).toBeTruthy();
       expect(screen.queryByText('Loading run history')).toBeNull();
     });
   });
@@ -968,23 +1062,114 @@ describe('ScheduledTaskRunHistoryList', () => {
     expect(screen.getByText('Show more')).toBeTruthy();
   });
 
-  it('appends loading-more skeletons below the loaded rows', () => {
-    const { container } = render(
-      <ScheduledTaskRunHistoryList
-        items={[buildRun({ id: 'run_1' })]}
-        isLoadingMore
-        labels={labels}
-      />,
-    );
+  describe('ScheduledTaskRunHistoryList — load-more skeleton timing', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(1);
-    /* One hidden list item holds every placeholder row under one shimmer. */
-    expect(screen.getAllByRole('listitem', { hidden: true })).toHaveLength(2);
-    expect(getBusyRegions()).toHaveLength(1);
-    expect(
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- skeleton rows are plain divs with no accessible role/text; only their data-skeleton CSS hook distinguishes them
-      container.querySelectorAll('[data-skeleton]').length,
-    ).toBeGreaterThan(0);
+    const firstRun = buildRun({ id: 'run_1' });
+    const nextRun = buildRun({
+      id: 'run_2',
+      timestampLabel: 'Jul 10 at 9:46 AM (154s)',
+    });
+
+    /* The class the kit's timing gives a placeholder during its show delay (mounted, not drawn), read from the kit. */
+    const getUndrawnPlaceholderClassName = () => {
+      const { result, unmount } = renderHook(() => useSkeletonTiming(true));
+      const { placeholderClassName } = result.current;
+      unmount();
+      return placeholderClassName;
+    };
+
+    /* The load-more rows sit in the list's one hidden item, under one shimmer. */
+    const queryLoadMoreShimmer = () =>
+      screen
+        .queryAllByRole('listitem', { hidden: true })
+        .find((item) => item.getAttribute('aria-hidden') === 'true')
+        // eslint-disable-next-line testing-library/no-node-access -- the shimmer is decorative and has no role or text
+        ?.querySelector('[aria-busy="true"]') ?? null;
+
+    it('appends skeletonCount placeholder rows below the loaded rows, as one hidden list item under one shimmer', () => {
+      render(
+        <ScheduledTaskRunHistoryList
+          items={[firstRun]}
+          isLoadingMore
+          labels={labels}
+        />,
+      );
+
+      expect(screen.getAllByRole('listitem')).toHaveLength(1);
+      expect(screen.getAllByRole('listitem', { hidden: true })).toHaveLength(2);
+      expect(getBusyRegions()).toHaveLength(1);
+      expect(countPlaceholderRows(queryLoadMoreShimmer())).toBe(6);
+    });
+
+    it('draws no load-more rows for a page that arrives within the show delay', () => {
+      vi.useFakeTimers();
+      const undrawnClassName = getUndrawnPlaceholderClassName();
+      const { rerender } = render(
+        <ScheduledTaskRunHistoryList
+          items={[firstRun]}
+          isLoadingMore
+          labels={labels}
+        />,
+      );
+
+      /* Mounted from the start, so the rows hold their space, but not drawn. */
+      expect(queryLoadMoreShimmer()?.classList.contains(undrawnClassName)).toBe(
+        true,
+      );
+      advanceSkeletonTime(Math.floor(SKELETON_DELAY_MS / 2));
+      expect(queryLoadMoreShimmer()?.classList.contains(undrawnClassName)).toBe(
+        true,
+      );
+
+      rerender(
+        <ScheduledTaskRunHistoryList
+          items={[firstRun, nextRun]}
+          labels={labels}
+        />,
+      );
+      advanceSkeletonTime(SKELETON_DELAY_MS + SKELETON_MIN_DURATION_MS);
+
+      expect(queryLoadMoreShimmer()).toBeNull();
+      expect(queryBusyRegion()).toBeNull();
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
+
+    it('draws the load-more rows once the page outlasts the show delay and keeps them for the minimum time', () => {
+      vi.useFakeTimers();
+      const undrawnClassName = getUndrawnPlaceholderClassName();
+      const { rerender } = render(
+        <ScheduledTaskRunHistoryList
+          items={[firstRun]}
+          isLoadingMore
+          labels={labels}
+        />,
+      );
+      advancePastSkeletonDelay();
+
+      expect(queryLoadMoreShimmer()?.classList.contains(undrawnClassName)).toBe(
+        false,
+      );
+
+      rerender(
+        <ScheduledTaskRunHistoryList
+          items={[firstRun, nextRun]}
+          labels={labels}
+        />,
+      );
+      advanceSkeletonTime(SKELETON_MIN_DURATION_MS - 1);
+
+      /* The new run is appended at once; the drawn rows below it wait out their minimum time. */
+      expect(screen.getByText('Jul 10 at 9:46 AM (154s)')).toBeTruthy();
+      expect(queryLoadMoreShimmer()).toBeTruthy();
+
+      advanceSkeletonTime(1);
+
+      expect(queryLoadMoreShimmer()).toBeNull();
+      expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    });
   });
 
   it('keeps already-loaded rows visible and shows an inline retry notice when a loadMore fails', async () => {

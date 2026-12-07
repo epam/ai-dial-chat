@@ -119,6 +119,15 @@ export const ScheduledTaskRunHistoryList: FC<
     showContent,
     contentClassName,
   } = useSkeletonTiming(isLoading && items.length === 0, { crossfade: true });
+  /*
+   * A load-more has its own timing, so a page that arrives within the kit's
+   * delay draws no rows. Nothing replaces these rows — the new runs append
+   * above them — so there is no crossfade: they go once their time is up.
+   */
+  const {
+    showPlaceholder: showLoadMorePlaceholder,
+    placeholderClassName: loadMorePlaceholderClassName,
+  } = useSkeletonTiming(isLoadingMore);
 
   const rowIdPrefix = useId();
   const [expandedRunIds, setExpandedRunIds] = useState<ReadonlySet<string>>(
@@ -355,7 +364,11 @@ export const ScheduledTaskRunHistoryList: FC<
     );
   };
 
-  /* Mirrors a run row's start: the status icon, then the timestamp. The end slot holds no loaded data. */
+  /*
+   * Mirrors a run row's start: the status icon, then the timestamp. The end
+   * slot holds no loaded data. Consecutive timestamp bars alternate the dark
+   * and light tones, so the rows read like text.
+   */
   const renderSkeletonRowContent = (index: number) => (
     <span className="flex min-w-0 flex-1 items-center gap-1">
       <Skeleton
@@ -369,7 +382,7 @@ export const ScheduledTaskRunHistoryList: FC<
         variant={SkeletonVariant.Text}
         width={SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length]}
         height={SKELETON_BAR_HEIGHT}
-        tone={SkeletonTone.Sunken}
+        tone={index % 2 === 0 ? SkeletonTone.Sunken : SkeletonTone.Base}
         className={mergeClasses(SKELETON_BAR_CLASS_NAME, 'min-w-0')}
       />
     </span>
@@ -388,11 +401,17 @@ export const ScheduledTaskRunHistoryList: FC<
    * Load-more rows sit inside the run list, below the loaded rows, as one
    * hidden list item holding one shimmer, so the region has one motion source
    * and the list keeps `listitem` children. The section footer announces the
-   * load, so the shimmer takes no label.
+   * load, so the shimmer takes no label. They are mounted from the start of
+   * the load, invisible during the kit's delay, so the rows hold their space.
    */
   const renderLoadMoreSkeletons = (count: number) => (
     <li aria-hidden="true">
-      <SkeletonShimmer className="flex flex-col gap-0.5">
+      <SkeletonShimmer
+        className={mergeClasses(
+          'flex flex-col gap-0.5',
+          loadMorePlaceholderClassName,
+        )}
+      >
         {renderSkeletonRows(count)}
       </SkeletonShimmer>
     </li>
@@ -445,7 +464,7 @@ export const ScheduledTaskRunHistoryList: FC<
         className={mergeClasses('flex flex-col gap-0.5', contentClassName)}
       >
         {items.map(renderRow)}
-        {isLoadingMore && renderLoadMoreSkeletons(skeletonCount)}
+        {showLoadMorePlaceholder && renderLoadMoreSkeletons(skeletonCount)}
         {error ? (
           <li className="flex flex-col items-start gap-3 px-5 py-2">
             <p className={mergeClasses(subtitleClassName, styles.subtitleText)}>

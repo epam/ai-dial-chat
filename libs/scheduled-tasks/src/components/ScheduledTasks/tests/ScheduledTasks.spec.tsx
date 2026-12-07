@@ -1,12 +1,16 @@
-import {
-  SKELETON_DELAY_MS,
-  SKELETON_MIN_DURATION_MS,
-  SKELETON_REVEAL_DURATION_MS,
-} from '@epam/ai-dial-ui-kit';
+import { SKELETON_REVEAL_DURATION_MS } from '@epam/ai-dial-ui-kit';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  advanceSkeletonTime,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+  getSkeletonRevealClassName,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import { SCHEDULED_TASKS_CLASS } from '../../../constants/public-class-names';
 import type { ScheduledTaskItem } from '../../../models/scheduled-task-item';
 import { ScheduledTasksProps } from '../../../models/scheduled-tasks-props';
@@ -81,10 +85,6 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
   Spinner: ({ ariaLabel }: { ariaLabel?: string }) => (
     <div role="progressbar" aria-label={ariaLabel} />
   ),
-  Skeleton: ({ color }: { color?: string }) => (
-    <div data-skeleton data-color={color} />
-  ),
-  SkeletonVariant: { Default: 'default', Rectangular: 'rectangular' },
   /* ButtonDropdown is deliberately NOT mocked: the sort menu's checked-state
      semantics are the thing under test, and a stub would assert nothing. */
   IconButton: ({
@@ -165,22 +165,22 @@ const baseLabels: ScheduledTasksProps['labels'] = {
 
 let onCreateClickMock: (() => void) | undefined = vi.fn();
 
-const renderScheduledTasks = (overrides?: Partial<ScheduledTasksProps>) =>
-  render(
-    <ScheduledTasks
-      labels={baseLabels}
-      onCreateClick={onCreateClickMock}
-      searchQuery=""
-      onSearchQueryChange={vi.fn()}
-      sortKey={ScheduledTasksSortKey.FirstToRun}
-      onSortChange={vi.fn()}
-      items={[]}
-      {...overrides}
-    />,
-  );
+/* The element itself, so a skeleton test can `rerender` it with loading finished. */
+const buildScheduledTasks = (overrides?: Partial<ScheduledTasksProps>) => (
+  <ScheduledTasks
+    labels={baseLabels}
+    onCreateClick={onCreateClickMock}
+    searchQuery=""
+    onSearchQueryChange={vi.fn()}
+    sortKey={ScheduledTasksSortKey.FirstToRun}
+    onSortChange={vi.fn()}
+    items={[]}
+    {...overrides}
+  />
+);
 
-/* The kit shimmer marks a loading region `aria-busy`; it has no role or text of its own. */
-const getBusyRegions = () => document.querySelectorAll('[aria-busy="true"]'); // eslint-disable-line testing-library/no-node-access
+const renderScheduledTasks = (overrides?: Partial<ScheduledTasksProps>) =>
+  render(buildScheduledTasks(overrides));
 
 describe('ScheduledTasks', () => {
   beforeEach(() => {
@@ -222,6 +222,15 @@ describe('ScheduledTasks', () => {
       vi.useRealTimers();
     });
 
+    /* The lib's English default, announced when the host passes no `loadingAriaLabel`. */
+    const LOADING_LABEL = 'Loading scheduled tasks';
+    const EMPTY_DESCRIPTION = 'Tasks will appear here';
+    const emptyLabels: ScheduledTasksProps['labels'] = {
+      ...baseLabels,
+      emptyStateDescription: EMPTY_DESCRIPTION,
+    };
+    const queryLoadedCard = () => screen.queryByText('Competitor Updates');
+
     const countPlaceholderCards = () =>
       screen
         .queryAllByRole('article', { hidden: true })
@@ -236,87 +245,70 @@ describe('ScheduledTasks', () => {
       expect(screen.getByRole('search')).toBeTruthy();
     });
 
-    it('announces the loading label only once the skeleton is drawn', () => {
+    it('announces the default label once drawn and crossfades into the loaded cards after its minimum time', () => {
       vi.useFakeTimers();
-      renderScheduledTasks({ isLoading: true, items: [] });
 
-      const regionsBeforeDelay = screen.getAllByRole('status');
-      expect(screen.queryByText('Loading scheduled tasks')).toBeNull();
-
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => renderScheduledTasks({ isLoading: true }),
+        settle: ({ rerender }) =>
+          rerender(buildScheduledTasks({ items: [buildItem()] })),
+        loadingLabel: LOADING_LABEL,
+        crossfade: true,
+        querySettled: queryLoadedCard,
       });
+      expect(countPlaceholderCards()).toBe(0);
+    });
 
-      expect(regionsBeforeDelay).toContain(
-        screen.getByText('Loading scheduled tasks'),
+    it('holds the empty state behind a drawn skeleton until its minimum time', () => {
+      vi.useFakeTimers();
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () =>
+          renderScheduledTasks({ isLoading: true, labels: emptyLabels }),
+        settle: ({ rerender }) =>
+          rerender(buildScheduledTasks({ labels: emptyLabels })),
+        loadingLabel: LOADING_LABEL,
+        crossfade: true,
+        querySettled: () => screen.queryByText(EMPTY_DESCRIPTION),
+      });
+      expect(screen.getByRole('status').textContent).toBe(
+        baseLabels.emptyStateLabel,
       );
     });
 
-    it('waits for a drawn skeleton before showing the empty state', () => {
+    it('holds the error behind a drawn skeleton and announces the host loading label', () => {
       vi.useFakeTimers();
-      const { rerender } = renderScheduledTasks({ isLoading: true, items: [] });
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
+      const labels = { ...baseLabels, loadingAriaLabel: 'Fetching tasks' };
 
-      rerender(
-        <ScheduledTasks
-          labels={baseLabels}
-          searchQuery=""
-          onSearchQueryChange={vi.fn()}
-          sortKey={ScheduledTasksSortKey.FirstToRun}
-          onSortChange={vi.fn()}
-          items={[]}
-        />,
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => renderScheduledTasks({ isLoading: true, labels }),
+        settle: ({ rerender }) =>
+          rerender(buildScheduledTasks({ labels, error: new Error('boom') })),
+        loadingLabel: 'Fetching tasks',
+        crossfade: true,
+        querySettled: () => screen.queryByRole('button', { name: 'Retry' }),
+      });
+      expect(screen.getByRole('status').textContent).toBe(
+        baseLabels.errorLabel,
       );
-      expect(screen.queryByText(baseLabels.emptyStateLabel)).toBeNull();
+    });
 
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+    it('draws and announces nothing for a first page that arrives within the show delay', () => {
+      vi.useFakeTimers();
+      const revealClassName = getSkeletonRevealClassName();
+
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () => renderScheduledTasks({ isLoading: true }),
+        settle: ({ rerender }) =>
+          rerender(buildScheduledTasks({ items: [buildItem()] })),
+        loadingLabel: LOADING_LABEL,
+        querySettled: queryLoadedCard,
       });
-
+      /* No skeleton was seen, so the cards replace the invisible placeholders without a reveal fade. */
       expect(
-        screen.getAllByText(baseLabels.emptyStateLabel).length,
-      ).toBeGreaterThan(0);
-
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
-      });
-      expect(countPlaceholderCards()).toBe(0);
-    });
-
-    it('crossfades the placeholder cards into the loaded cards', () => {
-      vi.useFakeTimers();
-      const { rerender } = renderScheduledTasks({ isLoading: true, items: [] });
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
-      expect(getBusyRegions()).toHaveLength(1);
-
-      rerender(
-        <ScheduledTasks
-          labels={baseLabels}
-          searchQuery=""
-          onSearchQueryChange={vi.fn()}
-          sortKey={ScheduledTasksSortKey.FirstToRun}
-          onSortChange={vi.fn()}
-          items={[buildItem()]}
-        />,
-      );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
-      });
-
-      /* Both are mounted while the placeholder cards fade out over the loaded ones. */
-      expect(screen.getByText('Competitor Updates')).toBeTruthy();
-      expect(getBusyRegions()).toHaveLength(1);
-      expect(screen.queryByText('Loading scheduled tasks')).toBeNull();
-
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
-      });
-      expect(getBusyRegions()).toHaveLength(0);
-      expect(countPlaceholderCards()).toBe(0);
+        // eslint-disable-next-line testing-library/no-node-access -- the reveal fade is a CSS class with no accessible equivalent
+        queryLoadedCard()?.closest(`[class*="${revealClassName}"]`),
+      ).toBeNull();
     });
   });
 
@@ -573,6 +565,7 @@ describe('ScheduledTasks', () => {
 
     afterEach(() => {
       vi.restoreAllMocks();
+      vi.useRealTimers();
     });
 
     it('calls onLoadMore when the sentinel intersects the scroll container and hasMore is true', () => {
@@ -619,6 +612,35 @@ describe('ScheduledTasks', () => {
       });
 
       expect(onLoadMore).not.toHaveBeenCalled();
+      restoreStyle();
+    });
+
+    it('requests the next page once the sentinel mounts after a drawn first-load skeleton', () => {
+      vi.useFakeTimers();
+      const restoreStyle = mockScrollableAncestor();
+      mockIntersecting(true);
+      const onLoadMore = vi.fn();
+      const { rerender } = renderScheduledTasks({
+        isLoading: true,
+        hasMore: true,
+        onLoadMore,
+      });
+      advancePastSkeletonDelay();
+
+      rerender(
+        buildScheduledTasks({
+          items: [buildItem()],
+          hasMore: true,
+          onLoadMore,
+        }),
+      );
+      /* The drawn skeleton is held for its minimum time, so the sentinel is not mounted yet. */
+      expect(onLoadMore).not.toHaveBeenCalled();
+
+      advancePastSkeletonMinDuration();
+      advanceSkeletonTime(SKELETON_REVEAL_DURATION_MS);
+
+      expect(onLoadMore).toHaveBeenCalledOnce();
       restoreStyle();
     });
 

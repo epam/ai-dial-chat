@@ -257,7 +257,9 @@ supplied render disabled, and the Active switch renders disabled and off while
 `useSkeletonTiming` (delay, minimum display time, reveal fade), and the
 page-level error waits for a drawn skeleton to finish. An always-mounted status
 region announces `labels.loadingAriaLabel` (default `'Loading scheduled task'`)
-once the skeleton is drawn. After the task arrives, `isModelLoading` and
+once the skeleton is drawn, and `labels.errorLabel` once the page-level error is
+shown; the visible error message is hidden from assistive technology, so it is
+read once. After the task arrives, `isModelLoading` and
 `isSkillsLoading` keep the model/agent and skill fields' labels and show a
 placeholder value bar while the host resolves their display names, each
 announcing its own label: `labels.modelLoadingLabel` (default
@@ -519,7 +521,11 @@ kit's `useSkeletonTiming`, and announces `labels.loadingLabel` (default
 `'Loading run history'`) once they are drawn; the empty and error states wait
 until the skeleton is gone, and the skeleton crossfades into the runs. A
 load-more appends placeholder rows below the loaded ones instead, as one hidden
-list item under one shimmer.
+list item under one shimmer, timed by their own `useSkeletonTiming`: a page that
+arrives within the kit's delay draws none (the rows hold their space
+invisibly), and drawn rows stay for the kit's minimum display time while the new
+runs append above them. Consecutive placeholder rows alternate the kit's dark
+and light tones.
 
 ```tsx
 import {

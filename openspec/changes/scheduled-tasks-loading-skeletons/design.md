@@ -17,6 +17,14 @@ deployments list can therefore show the field skeleton after the task skeleton �
 within the kit rules. Folding model and skills into the task skeleton was rejected because a cold
 catalog would hold the whole page.
 
+A History load-more is a source of its own too: its placeholder rows take a second
+`useSkeletonTiming(isLoadingMore)` in `ScheduledTaskRunHistoryList`, mounted invisibly from the
+"Show more" click and drawn only after the kit's delay. Once drawn they keep the kit's minimum
+display time, so the newly loaded runs append above them for the rest of it; holding the new runs
+back would need the list to track which items a page added, for no gain over the short overlap.
+Nothing replaces the rows, so they leave without a crossfade. The footer's "Loading more…"
+announcement stays immediate: it answers the button press, like the button's disabled state.
+
 ### D2. Skeleton compositions are internal
 
 `ScheduledTaskTitleSkeleton`, `ScheduledTaskFieldsSkeleton` and `ScheduledTaskFieldValueSkeleton`
@@ -35,7 +43,9 @@ A failed load renders none.
 
 ### D4. Announcements
 
-- Task: an always-mounted `LiveRegion` in the view, text set only while `showSkeleton`.
+- Task: an always-mounted `LiveRegion` in the view, text set only while `showSkeleton`, then to
+  `labels.errorLabel` once the page-level error is shown; the visible error `<p>` is `aria-hidden`,
+  as in `ScheduledTaskRunHistoryList`, so the failure is heard once.
 - Model / skills: the field shimmer's own status region, each with its own label, so two fields
   resolving in parallel are not announced as the same generic "Loading".
 - Runs: the list shimmer's status region with `loadingLabel`.
@@ -72,6 +82,10 @@ instead of a fixed 240px; a loaded title sizes the slot to its text again.
 
 Order is loading → error → empty → content in every surface; error, empty and no-results states
 render only once `useSkeletonTiming` reports `showContent`.
+
+Because the loaded list waits for `showContent`, so does the list page's scroll sentinel. It is a
+callback ref kept in state, so the infinite-scroll effect runs again when it mounts — after a
+drawn skeleton, `isLoading` has already turned `false` by then and no other dependency changes.
 
 ## Host boundary
 

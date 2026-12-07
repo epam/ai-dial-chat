@@ -105,7 +105,25 @@ flag; loading state and strings arrive as props. Relative imports are extensionl
 - [x] 6.6 Tests: crossfade overlap on the list, the detail view, the model value and the run list;
       one shimmer for load-more rows; card skeleton tones; app labels.
 
-## 7. Follow-ups (out of scope)
+## 7. Review fixes
 
-- [ ] 7.1 Check in a browser at both breakpoints that the desktop title placeholder is vertically
+- [x] 7.1 `ScheduledTasks`: keep the scroll sentinel in a callback ref held in state, so the
+      infinite-scroll effect runs when the sentinel mounts after a drawn first-load skeleton;
+      regression test in the "scroll sentinel" describe of `ScheduledTasks.spec.tsx`.
+- [x] 7.2 `ScheduledTaskDetailView`: the task status region announces `labels.errorLabel` once the
+      page-level error is shown, and the visible message is `aria-hidden`; tests for a drawn and a
+      fast failure, each in the region mounted before it.
+- [x] 7.3 `ScheduledTaskRunHistoryList`: alternate the skeleton rows' timestamp bar between
+      `SkeletonTone.Sunken` and `SkeletonTone.Base`.
+- [x] 7.4 `ScheduledTaskRunHistoryList`: time the load-more rows with their own
+      `useSkeletonTiming(isLoadingMore)`, mounted on `showPlaceholder` with `placeholderClassName`;
+      tests for a fast and a slow load-more.
+- [x] 7.5 Specs use the shared helpers in `tools/testing/skeleton.mjs`
+      (`expectDrawnSkeletonLifecycle`, `expectFastLoadWithoutSkeleton`,
+      `getSkeletonRevealClassName`) for the list, the detail view, the run history and the model
+      field, and the real kit `Skeleton` instead of a stub.
+
+## 8. Follow-ups (out of scope)
+
+- [ ] 8.1 Check in a browser at both breakpoints that the desktop title placeholder is vertically
       aligned and no slot changes height when content arrives.

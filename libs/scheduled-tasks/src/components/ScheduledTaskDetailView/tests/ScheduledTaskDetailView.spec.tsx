@@ -1,14 +1,21 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
-  SKELETON_DELAY_MS,
-  SKELETON_MIN_DURATION_MS,
+  DIAL_ICON_SIZE,
   SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  advanceSkeletonTime,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+  getSkeletonRevealClassName,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import type {
   ScheduledTaskDetailViewLabels,
   ScheduledTaskDetailViewProps,
@@ -37,8 +44,8 @@ vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => {
 });
 
 vi.mock('@epam/ai-dial-ui-kit', async () => ({
-  /* The real skeleton primitives and timing, so the delay, minimum display
-   * time and shimmer status region are the kit's own. */
+  /* The real skeleton primitives and timing, so the bars, delay, minimum
+   * display time and shimmer status region are the kit's own. */
   ...(await vi
     .importActual<typeof import('@epam/ai-dial-ui-kit')>('@epam/ai-dial-ui-kit')
     .then(
@@ -50,6 +57,7 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         SKELETON_BAR_HEIGHT,
         SKELETON_BAR_WIDTHS,
         SKELETON_SHORT_BAR_WIDTH,
+        Skeleton,
         SkeletonShimmer,
         SkeletonTone,
         SkeletonVariant,
@@ -62,6 +70,7 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         SKELETON_BAR_HEIGHT,
         SKELETON_BAR_WIDTHS,
         SKELETON_SHORT_BAR_WIDTH,
+        Skeleton,
         SkeletonShimmer,
         SkeletonTone,
         SkeletonVariant,
@@ -147,9 +156,6 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
     text: ReactNode;
     className?: string;
   }) => <span className={className}>{text}</span>,
-  Skeleton: (props: Record<string, unknown>) => (
-    <div data-skeleton {...props} />
-  ),
   LinkButton: ({ label, onClick }: { label: string; onClick?: () => void }) => (
     <button onClick={onClick}>{label}</button>
   ),
@@ -320,6 +326,12 @@ const buildRun = (
 
 /* The kit shimmer marks a loading region `aria-busy`; it has no role or text of its own. */
 const getBusyRegions = () => document.querySelectorAll('[aria-busy="true"]'); // eslint-disable-line testing-library/no-node-access
+
+/* A run placeholder row has no role or text; each starts with one status-icon circle, sized to the icon by an inline style. */
+const countPlaceholderRows = (region: Element | null) =>
+  // eslint-disable-next-line testing-library/no-node-access -- see above
+  region?.querySelectorAll(`[style*="width: ${DIAL_ICON_SIZE.SM}px"]`).length ??
+  0;
 
 describe('ScheduledTaskDetailView — library isolation', () => {
   it('contains no imports of host apps, generated API clients, routing, feature-flag, auth, env, or analytics modules', () => {
@@ -614,6 +626,9 @@ describe('ScheduledTaskDetailView', () => {
       useIsMobileMock.mockReturnValue(false);
     });
 
+    /* The lib's English default, announced when the host passes no `loadingAriaLabel`. */
+    const LOADING_LABEL = 'Loading scheduled task';
+
     const renderLoading = (props?: Partial<ScheduledTaskDetailViewProps>) =>
       render(
         <ScheduledTaskDetailView
@@ -629,6 +644,28 @@ describe('ScheduledTaskDetailView', () => {
           {...props}
         />,
       );
+    const buildLoaded = (props?: Partial<ScheduledTaskDetailViewProps>) => (
+      <ScheduledTaskDetailView
+        labels={labels}
+        onBack={vi.fn()}
+        displayName="Daily summary"
+        description="Summarize my inbox"
+        runs={[]}
+        {...props}
+      />
+    );
+    const buildFailed = () => (
+      <ScheduledTaskDetailView
+        labels={labels}
+        onBack={vi.fn()}
+        displayName=""
+        error={new Error('Failed')}
+        onRetry={vi.fn()}
+        runs={[]}
+      />
+    );
+    const queryDescription = () => screen.queryByText('Summarize my inbox');
+    const queryRetry = () => screen.queryByRole('button', { name: 'Retry' });
 
     it('replaces the title and fields with placeholders while keeping the section titles', () => {
       renderLoading();
@@ -643,20 +680,49 @@ describe('ScheduledTaskDetailView', () => {
       expect(screen.queryByRole('progressbar')).toBeNull();
     });
 
-    it('announces loading only once the skeleton is drawn, through a region mounted from the start', () => {
+    it('announces the default label once drawn and crossfades into the content after its minimum time', () => {
       vi.useFakeTimers();
-      renderLoading({
-        labels: { ...labels, loadingAriaLabel: 'Loading task' },
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => renderLoading(),
+        settle: ({ rerender }) => rerender(buildLoaded()),
+        loadingLabel: LOADING_LABEL,
+        crossfade: true,
+        querySettled: queryDescription,
       });
+      expect(
+        screen.getAllByRole('heading', { level: 1, name: 'Daily summary' }),
+      ).toHaveLength(2);
+    });
 
-      const regionsBeforeDelay = screen.getAllByRole('status');
-      expect(screen.queryByText('Loading task')).toBeNull();
+    it('announces the host loading label through a region mounted from the start', () => {
+      vi.useFakeTimers();
+      const hostLabels = { ...labels, loadingAriaLabel: 'Loading task' };
 
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => renderLoading({ labels: hostLabels }),
+        settle: ({ rerender }) => rerender(buildLoaded({ labels: hostLabels })),
+        loadingLabel: 'Loading task',
+        crossfade: true,
+        querySettled: queryDescription,
       });
+    });
 
-      expect(regionsBeforeDelay).toContain(screen.getByText('Loading task'));
+    it('draws and announces nothing for a task that arrives within the show delay', () => {
+      vi.useFakeTimers();
+      const revealClassName = getSkeletonRevealClassName();
+
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () => renderLoading(),
+        settle: ({ rerender }) => rerender(buildLoaded()),
+        loadingLabel: LOADING_LABEL,
+        querySettled: queryDescription,
+      });
+      /* No skeleton was seen, so the content replaces the invisible placeholders without a reveal fade. */
+      expect(
+        // eslint-disable-next-line testing-library/no-node-access -- the reveal fade is a CSS class with no accessible equivalent
+        document.body.querySelector(`[class*="${revealClassName}"]`),
+      ).toBeNull();
     });
 
     it('renders the header actions disabled, and the Active switch disabled and off, while loading', () => {
@@ -681,34 +747,6 @@ describe('ScheduledTaskDetailView', () => {
       expect(activeSwitch.getAttribute('aria-checked')).toBe('false');
     });
 
-    it('shows the content only after a drawn skeleton has met its minimum display time', () => {
-      vi.useFakeTimers();
-      const { rerender } = renderLoading();
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
-
-      rerender(
-        <ScheduledTaskDetailView
-          labels={labels}
-          onBack={vi.fn()}
-          displayName="Daily summary"
-          description="Summarize my inbox"
-          runs={[]}
-        />,
-      );
-      expect(screen.queryByText('Summarize my inbox')).toBeNull();
-
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
-      });
-
-      expect(screen.getByText('Summarize my inbox')).toBeTruthy();
-      expect(
-        screen.getAllByRole('heading', { level: 1, name: 'Daily summary' }),
-      ).toHaveLength(2);
-    });
-
     it('keeps the tab row usable on mobile while the task loads', async () => {
       useIsMobileMock.mockReturnValue(true);
       renderLoading();
@@ -725,58 +763,37 @@ describe('ScheduledTaskDetailView', () => {
 
     it('does not fade History back in when the task arrives while the History tab is open', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
+      const revealClassName = getSkeletonRevealClassName();
       const user = userEvent.setup({ delay: null });
       useIsMobileMock.mockReturnValue(true);
       const run = buildRun();
       const { rerender } = renderLoading({ runs: [run] });
       await user.click(screen.getByRole('tab', { name: 'History' }));
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
+      advancePastSkeletonDelay();
 
-      rerender(
-        <ScheduledTaskDetailView
-          labels={labels}
-          onBack={vi.fn()}
-          displayName="Daily summary"
-          runs={[run]}
-        />,
-      );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
-      });
+      rerender(buildLoaded({ runs: [run] }));
+      advancePastSkeletonMinDuration();
 
       const history = screen.getByRole('list', { name: 'History' });
       /* The title fades in with the task; the History panel, already on screen, does not. */
       expect(
         // eslint-disable-next-line testing-library/no-node-access -- the reveal fade is a CSS class with no accessible equivalent
-        history.closest('[class*="animate-skeleton-reveal"]'),
+        history.closest(`[class*="${revealClassName}"]`),
       ).toBeNull();
     });
 
     it('fades in the task sections, not the History column, once a drawn skeleton ends', () => {
       vi.useFakeTimers();
+      const revealClassName = getSkeletonRevealClassName();
       const { container, rerender } = renderLoading({ runs: [buildRun()] });
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
+      advancePastSkeletonDelay();
 
-      rerender(
-        <ScheduledTaskDetailView
-          labels={labels}
-          onBack={vi.fn()}
-          displayName="Daily summary"
-          description="Summarize my inbox"
-          runs={[buildRun()]}
-        />,
-      );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
-      });
+      rerender(buildLoaded({ runs: [buildRun()] }));
+      advancePastSkeletonMinDuration();
 
       // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the reveal fade is a CSS class with no accessible equivalent
       const fading = container.querySelectorAll(
-        '[class*="animate-skeleton-reveal"]',
+        `[class*="${revealClassName}"]`,
       );
       /* The two title copies and the Details and Configuration content. */
       expect(fading).toHaveLength(4);
@@ -790,24 +807,12 @@ describe('ScheduledTaskDetailView', () => {
     it('crossfades the title and task sections, the leaving skeleton over the content', () => {
       vi.useFakeTimers();
       const { rerender } = renderLoading();
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
+      advancePastSkeletonDelay();
       /* The title copies and the Details and Configuration fields. */
       expect(getBusyRegions()).toHaveLength(4);
 
-      rerender(
-        <ScheduledTaskDetailView
-          labels={labels}
-          onBack={vi.fn()}
-          displayName="Daily summary"
-          description="Summarize my inbox"
-          runs={[]}
-        />,
-      );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
-      });
+      rerender(buildLoaded());
+      advancePastSkeletonMinDuration();
 
       /* Both are mounted while the skeletons fade out over the content. */
       expect(screen.getByText('Summarize my inbox')).toBeTruthy();
@@ -816,40 +821,58 @@ describe('ScheduledTaskDetailView', () => {
       ).toHaveLength(2);
       expect(getBusyRegions()).toHaveLength(4);
 
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
-      });
+      advanceSkeletonTime(SKELETON_REVEAL_DURATION_MS);
       expect(getBusyRegions()).toHaveLength(0);
       expect(screen.getByText('Summarize my inbox')).toBeTruthy();
     });
 
-    it('waits for a drawn skeleton before showing the page-level error', () => {
+    it('holds the page-level error behind a drawn skeleton until its minimum time', () => {
+      vi.useFakeTimers();
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => renderLoading(),
+        settle: ({ rerender }) => rerender(buildFailed()),
+        loadingLabel: LOADING_LABEL,
+        crossfade: true,
+        querySettled: queryRetry,
+      });
+    });
+
+    it('announces a failed load in the status region that announced the skeleton', () => {
       vi.useFakeTimers();
       const { rerender } = renderLoading();
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
+      advancePastSkeletonDelay();
+      const region = screen
+        .getAllByRole('status')
+        .find((status) => status.textContent === LOADING_LABEL);
+      expect(region).toBeTruthy();
 
-      rerender(
-        <ScheduledTaskDetailView
-          labels={labels}
-          onBack={vi.fn()}
-          displayName=""
-          error={new Error('Failed')}
-          runs={[]}
-        />,
-      );
+      rerender(buildFailed());
+      advancePastSkeletonMinDuration();
+
+      expect(screen.getAllByRole('status')).toContain(region);
+      expect(region?.textContent).toBe(labels.errorLabel);
+      /* The visible copy is hidden from assistive technology, so the error is read once. */
       expect(
-        screen.queryByText('Failed to load the scheduled task'),
-      ).toBeNull();
+        screen
+          .getByText(labels.errorLabel, { selector: 'p' })
+          .getAttribute('aria-hidden'),
+      ).toBe('true');
+    });
 
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+    it('announces a load that fails within the show delay through a region mounted from the start', () => {
+      vi.useFakeTimers();
+
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () => renderLoading(),
+        settle: ({ rerender }) => rerender(buildFailed()),
+        loadingLabel: LOADING_LABEL,
+        querySettled: queryRetry,
       });
-
+      /* The helper has checked that no status region mounted with the error. */
       expect(
-        screen.getByText('Failed to load the scheduled task'),
-      ).toBeTruthy();
+        screen.getAllByRole('status').map((status) => status.textContent),
+      ).toContain(labels.errorLabel);
     });
   });
 
@@ -858,47 +881,51 @@ describe('ScheduledTaskDetailView', () => {
       vi.useRealTimers();
     });
 
-    it('keeps the model label and announces a placeholder value while isModelLoading', () => {
+    const buildModelView = (props?: Partial<ScheduledTaskDetailViewProps>) => (
+      <ScheduledTaskDetailView
+        labels={labels}
+        onBack={vi.fn()}
+        displayName="Daily summary"
+        runs={[]}
+        {...props}
+      />
+    );
+    const queryModelName = () => screen.queryByText('GPT-4o');
+
+    it('keeps the model label and announces its own label, not the task one, while isModelLoading', () => {
       vi.useFakeTimers();
-      const { rerender } = render(
-        <ScheduledTaskDetailView
-          labels={labels}
-          onBack={vi.fn()}
-          displayName="Daily summary"
-          isModelLoading
-          runs={[]}
-        />,
-      );
+      render(buildModelView({ isModelLoading: true }));
 
       expect(screen.getByText('Model or Agent')).toBeTruthy();
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
+      advancePastSkeletonDelay();
+
       expect(screen.getByText('Loading model or agent')).toBeTruthy();
       expect(screen.queryByText('Loading scheduled task')).toBeNull();
+    });
 
-      rerender(
-        <ScheduledTaskDetailView
-          labels={labels}
-          onBack={vi.fn()}
-          displayName="Daily summary"
-          modelLabel="GPT-4o"
-          runs={[]}
-        />,
-      );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
-      });
+    it('holds the model name behind a drawn placeholder value, then crossfades it in', () => {
+      vi.useFakeTimers();
 
-      expect(screen.getByText('GPT-4o')).toBeTruthy();
-      expect(screen.queryByText('Loading model or agent')).toBeNull();
-      /* The value placeholder fades out over the name, then leaves. */
-      expect(getBusyRegions()).toHaveLength(1);
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => render(buildModelView({ isModelLoading: true })),
+        settle: ({ rerender }) =>
+          rerender(buildModelView({ modelLabel: 'GPT-4o' })),
+        loadingLabel: 'Loading model or agent',
+        crossfade: true,
+        querySettled: queryModelName,
       });
-      expect(getBusyRegions()).toHaveLength(0);
-      expect(screen.getByText('GPT-4o')).toBeTruthy();
+    });
+
+    it('draws and announces no model placeholder when the name resolves within the show delay', () => {
+      vi.useFakeTimers();
+
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () => render(buildModelView({ isModelLoading: true })),
+        settle: ({ rerender }) =>
+          rerender(buildModelView({ modelLabel: 'GPT-4o' })),
+        loadingLabel: 'Loading model or agent',
+        querySettled: queryModelName,
+      });
     });
 
     it('announces the model and skill placeholders with their own labels', () => {
@@ -918,9 +945,7 @@ describe('ScheduledTaskDetailView', () => {
           runs={[]}
         />,
       );
-      act(() => {
-        vi.advanceTimersByTime(SKELETON_DELAY_MS);
-      });
+      advancePastSkeletonDelay();
 
       expect(screen.getByText('Resolving model').getAttribute('role')).toBe(
         'status',
@@ -958,7 +983,17 @@ describe('ScheduledTaskDetailView', () => {
       />,
     );
 
-    expect(screen.getByText('Failed to load the scheduled task')).toBeTruthy();
+    expect(
+      screen.getByText('Failed to load the scheduled task', { selector: 'p' }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('status')
+        .some(
+          (region) =>
+            region.textContent === 'Failed to load the scheduled task',
+        ),
+    ).toBe(true);
     expect(screen.queryByText('Details')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledOnce();
@@ -1099,9 +1134,7 @@ describe('ScheduledTaskDetailView', () => {
         runsIsLoading
       />,
     );
-    act(() => {
-      vi.advanceTimersByTime(SKELETON_DELAY_MS);
-    });
+    advancePastSkeletonDelay();
 
     expect(screen.getByText('Loading runs').getAttribute('role')).toBe(
       'status',
@@ -1168,7 +1201,7 @@ describe('ScheduledTaskDetailView', () => {
   });
 
   it('shows 6 trailing skeleton rows during load-more, below the loaded runs', () => {
-    const { container } = render(
+    render(
       <ScheduledTaskDetailView
         labels={labels}
         onBack={vi.fn()}
@@ -1179,10 +1212,10 @@ describe('ScheduledTaskDetailView', () => {
       />,
     );
 
-    expect(
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- skeleton rows/bars are plain aria-hidden elements with no accessible role/text
-      container.querySelectorAll('li[aria-hidden="true"] [data-skeleton]'),
-    ).toHaveLength(12);
+    const loadMoreItem = screen
+      .getAllByRole('listitem', { hidden: true })
+      .find((item) => item.getAttribute('aria-hidden') === 'true');
+    expect(countPlaceholderRows(loadMoreItem ?? null)).toBe(6);
     expect(
       screen.getByLabelText('Succeeded today at 9:01 AM (99s)'),
     ).toBeTruthy();

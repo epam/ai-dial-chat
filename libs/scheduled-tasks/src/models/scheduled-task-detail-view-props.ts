@@ -19,7 +19,7 @@ export interface ScheduledTaskDetailViewLabels extends ScheduledTaskInstructions
   deleteButtonLabel: string;
   /** Label of the read-only indicator shown next to the title when `isDeleted` is `true`. */
   deletedStateLabel: string;
-  /** Message shown alongside the page-level retry action when `error` is set. */
+  /** Message shown alongside the page-level retry action when `error` is set, and announced by the view's status region once the error is shown. */
   errorLabel: string;
   /** Announced while the task skeleton is shown (`isLoading`). Defaults to `'Loading scheduled task'`. */
   loadingAriaLabel?: string;
@@ -209,7 +209,7 @@ export interface ScheduledTaskDetailViewProps {
   runs: ScheduledTaskRunItem[];
   /** When `true` and `runs` is empty, the History panel shows `runsSkeletonCount` skeleton rows under one shimmer, timed by the kit's `useSkeletonTiming`, instead of `historyEmptyLabel`. Defaults to `false`. */
   runsIsLoading?: boolean;
-  /** When `true`, `runsSkeletonCount` placeholder rows render below the loaded runs while the next page is fetched. Defaults to `false`. */
+  /** When `true`, `runsSkeletonCount` placeholder rows render below the loaded runs while the next page is fetched, timed by the kit's `useSkeletonTiming` (none drawn for a page that arrives within its delay). Defaults to `false`. */
   runsIsLoadingMore?: boolean;
   /** Number of placeholder rows shown during initial load and load-more. Defaults to `6`. */
   runsSkeletonCount?: number;

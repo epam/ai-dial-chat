@@ -181,10 +181,15 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     labels,
   );
 
-  const sentinelRef = useRef<HTMLDivElement>(null);
+  /*
+   * A callback ref kept in state, so the effect below runs again when the
+   * sentinel mounts. It mounts with the loaded content, which a drawn
+   * first-load skeleton holds back for its minimum display time — after
+   * `isLoading` has already turned false, so no other dependency changes then.
+   */
+  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const sentinel = sentinelRef.current;
     if (!sentinel || !onLoadMore) return;
 
     const scrollRoot = findScrollParent(sentinel.parentElement);
@@ -207,12 +212,13 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     return () => scrollRoot.removeEventListener('scroll', checkVisibility);
     /*
      * `items.length` is intentionally not a dependency here: whenever a page
-     * finishes loading and `items` grows, `isLoadingMore` (or `isLoading` for
-     * the first page) flips in the same render, which already re-runs this
-     * effect and re-checks the newly taller layout. Listing `items.length`
-     * too would only force a redundant teardown/re-attach of the listener.
+     * finishes loading and `items` grows, `isLoadingMore` (or, for the first
+     * page, `isLoading` or the sentinel mounting once the skeleton is gone)
+     * changes, which already re-runs this effect and re-checks the newly
+     * taller layout. Listing `items.length` too would only force a redundant
+     * teardown/re-attach of the listener.
      */
-  }, [hasMore, isLoadingMore, isLoading, loadMoreError, onLoadMore]);
+  }, [sentinel, hasMore, isLoadingMore, isLoading, loadMoreError, onLoadMore]);
 
   const renderContent = () => {
     if (error) {
@@ -269,7 +275,7 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
           />
         )}
 
-        <div ref={sentinelRef} aria-hidden className="h-px w-full" />
+        <div ref={setSentinel} aria-hidden className="h-px w-full" />
       </div>
     );
   };
