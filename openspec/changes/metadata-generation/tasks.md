@@ -4,9 +4,9 @@ Slicing strategy: **vertical slices, delivered in three independent stages insid
 
 ## 1. Configuration (BFF)
 
-- [ ] 1.1 Add the optional `ICON_GENERATION_MODEL` to `GenerationEnv` in `apps/chat-api/src/config/env/generation.env.ts` and to the snapshot in `apps/chat-api/src/config/tests/environment-composition.spec.ts`. It is the only new variable of this change. Verification: `npm run test:file -- apps/chat-api/src/config/tests/environment-composition.spec.ts`.
-- [ ] 1.2 Pin the availability rule with tests in the existing specs under `apps/chat-api/src/app-config/tests/`: `aiTextRefinementAvailable` stays true exactly when `UTILITY_MODEL` is set and not blank, and setting only `ICON_GENERATION_MODEL` does not make it true. No DTO or mapper change and no new flag. Verification: `npm run test:file --` on the spec files in that folder that cover the client config mapper and service.
-- [ ] 1.3 Document `ICON_GENERATION_MODEL` in `apps/chat-api/.env.template` and the env table of `apps/chat-api/README.md` (optional; unset means the icon is an SVG from `UTILITY_MODEL`; set means a raster icon with the SVG fallback; it never replaces `UTILITY_MODEL`, and with `UTILITY_MODEL` unset no generation is offered). Verification: `npm run validate:docs` passes.
+- [x] 1.1 Add the optional `ICON_GENERATION_MODEL` to `GenerationEnv` in `apps/chat-api/src/config/env/generation.env.ts` and to the snapshot in `apps/chat-api/src/config/tests/environment-composition.spec.ts`. It is the only new variable of this change. Verification: `npm run test:file -- apps/chat-api/src/config/tests/environment-composition.spec.ts`.
+- [x] 1.2 Pin the availability rule with tests in the existing specs under `apps/chat-api/src/app-config/tests/`: `aiTextRefinementAvailable` stays true exactly when `UTILITY_MODEL` is set and not blank, and setting only `ICON_GENERATION_MODEL` does not make it true. No DTO or mapper change and no new flag. Verification: `npm run test:file --` on the spec files in that folder that cover the client config mapper and service.
+- [x] 1.3 Document `ICON_GENERATION_MODEL` in `apps/chat-api/.env.template` and the env table of `apps/chat-api/README.md` (optional; unset means the icon is an SVG from `UTILITY_MODEL`; set means a raster icon with the SVG fallback; it never replaces `UTILITY_MODEL`, and with `UTILITY_MODEL` unset no generation is offered). Verification: `npm run validate:docs` passes.
 
 ## 2. Description operation (BFF)
 
