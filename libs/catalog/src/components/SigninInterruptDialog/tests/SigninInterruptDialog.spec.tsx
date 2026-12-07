@@ -415,7 +415,15 @@ describe('SigninInterruptDialog', () => {
         skip: 'Überspringen',
       },
       nameClassName: 'host-name',
-      colors: { nameText: 'red' },
+      colors: {
+        nameText: 'red',
+        cardBorder: 'navy',
+        cardBackground: 'ivory',
+        successText: 'green',
+        waitingBackground: 'beige',
+        progressTrackBackground: 'silver',
+        progressBarBackground: 'teal',
+      },
     });
 
     expect(
@@ -424,11 +432,74 @@ describe('SigninInterruptDialog', () => {
     expect(screen.getByRole('button', { name: 'Speichern' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Überspringen' })).toBeTruthy();
     expect(screen.getByText('My Toolset').className).toContain('host-name');
+    const { style } = screen.getByRole('group', { name: 'My Toolset' });
+    expect(style.getPropertyValue('--cat-signin-name-text')).toBe('red');
+    expect(style.getPropertyValue('--cat-signin-card-border')).toBe('navy');
+    expect(style.getPropertyValue('--cat-signin-card-background')).toBe(
+      'ivory',
+    );
+    expect(style.getPropertyValue('--cat-signin-success-text')).toBe('green');
+    expect(style.getPropertyValue('--cat-signin-waiting-background')).toBe(
+      'beige',
+    );
     expect(
-      screen
-        .getByRole('group', { name: 'My Toolset' })
-        .style.getPropertyValue('--cat-signin-name-text'),
-    ).toBe('red');
+      style.getPropertyValue('--cat-signin-progress-track-background'),
+    ).toBe('silver');
+    expect(style.getPropertyValue('--cat-signin-progress-bar-background')).toBe(
+      'teal',
+    );
+  });
+
+  it('applies host typography classes to the OAuth steps, privacy note, waiting heading and progress', async () => {
+    const user = userEvent.setup();
+    const typography = {
+      stepsHeadingClassName: 'host-steps',
+      waitingTitleClassName: 'host-waiting',
+      privacyClassName: 'host-privacy',
+      progressClassName: 'host-progress',
+    };
+    const { rerender } = renderDialog({ rows: [oauthRow()], ...typography });
+
+    expect(
+      screen.getByRole('heading', { name: 'What happens next' }).className,
+    ).toContain('host-steps');
+    /* The note's text sits in a span next to the lock icon; the class is on the paragraph around both. */
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          /Your sign-in is kept for your account only/.test(
+            element.textContent ?? '',
+          ),
+      ).className,
+    ).toContain('host-privacy');
+
+    await user.click(
+      screen.getByRole('button', { name: 'Sign in with Microsoft' }),
+    );
+    rerender(
+      <SigninInterruptDialog
+        {...baseProps({
+          rows: [oauthRow({ isProcessing: true })],
+          ...typography,
+        })}
+      />,
+    );
+    expect(
+      screen.getByText('Finish signing in in the Microsoft window').className,
+    ).toContain('host-waiting');
+
+    rerender(
+      <SigninInterruptDialog
+        {...baseProps({
+          rows: [oauthRow(), apiKeyRow({ id: 'evt-2', displayName: 'Jira' })],
+          ...typography,
+        })}
+      />,
+    );
+    expect(screen.getByText('0 of 2 done').className).toContain(
+      'host-progress',
+    );
   });
 
   describe('Log in all', () => {

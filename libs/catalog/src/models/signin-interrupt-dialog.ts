@@ -177,6 +177,18 @@ export interface SigninInterruptDialogColors {
   hintText?: string;
   /** Text under the heading. Defaults to `--text-secondary`. */
   descriptionText?: string;
+  /** Border of the resource card and of listed and resolved requests. Defaults to `--stroke-tertiary`. */
+  cardBorder?: string;
+  /** Background of the resource card and of listed and resolved requests. Defaults to `--bg-layer-base`. */
+  cardBackground?: string;
+  /** Connected outcome text and icon of a resolved request. Defaults to `--text-success`. */
+  successText?: string;
+  /** Background of the waiting panel of a single OAuth request. Defaults to `--bg-layer-sunken`. */
+  waitingBackground?: string;
+  /** Track of the progress bar while several requests are listed. Defaults to `--stroke-tertiary`. */
+  progressTrackBackground?: string;
+  /** Filled part of the progress bar while several requests are listed. Defaults to `--text-success`. */
+  progressBarBackground?: string;
 }
 
 /** Props of `SigninInterruptDialog`. */
@@ -227,4 +239,12 @@ export interface SigninInterruptDialogProps {
   errorClassName?: string;
   /** Typography class of the row version, the DIAL-native hint and the no-credentials label. Defaults to `'dial-small-text'`. */
   hintClassName?: string;
+  /** Typography class of the What happens next heading of a single OAuth request. Defaults to `'dial-small-semi-text'`. */
+  stepsHeadingClassName?: string;
+  /** Typography class of the waiting panel heading of a single OAuth request. Defaults to `'dial-body-semi-text'`. */
+  waitingTitleClassName?: string;
+  /** Typography class of the privacy note of a single request. Defaults to `'dial-tiny-text'`. */
+  privacyClassName?: string;
+  /** Typography class of the done count while several requests are listed. Defaults to `'dial-tiny-text'`. */
+  progressClassName?: string;
 }

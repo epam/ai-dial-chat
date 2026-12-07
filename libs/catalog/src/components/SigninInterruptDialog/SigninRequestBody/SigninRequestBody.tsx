@@ -44,6 +44,10 @@ interface SigninRequestBodyProps extends Pick<
   errorClassName: string;
   /** Typography class of hints, steps and the waiting text. */
   hintClassName: string;
+  /** Typography class of the What happens next heading; rendered only outside compact mode. */
+  stepsHeadingClassName?: string;
+  /** Typography class of the waiting panel heading outside compact mode; a compact body uses `hintClassName`. */
+  waitingTitleClassName?: string;
 }
 
 /** Auth-specific body of a request: API key field, OAuth steps or waiting panel, errors and hints. */
@@ -58,6 +62,8 @@ export const SigninRequestBody: FC<SigninRequestBodyProps> = ({
   onApiKeyChange,
   errorClassName,
   hintClassName,
+  stepsHeadingClassName,
+  waitingTitleClassName,
 }) => {
   const { id } = row;
   const isOAuth = isOAuthSigninRow(row);
@@ -102,7 +108,7 @@ export const SigninRequestBody: FC<SigninRequestBodyProps> = ({
 
       {isOAuth && !isCompact && !isWaiting && (
         <section className="flex flex-col gap-2">
-          <h3 className={mergeClasses('dial-small-semi-text', styles.name)}>
+          <h3 className={mergeClasses(stepsHeadingClassName, styles.name)}>
             {labels.whatHappensNext}
           </h3>
           <ol
@@ -149,7 +155,7 @@ export const SigninRequestBody: FC<SigninRequestBodyProps> = ({
           <span className="flex flex-col gap-1">
             <span
               className={mergeClasses(
-                isCompact ? hintClassName : 'dial-body-semi-text',
+                isCompact ? hintClassName : waitingTitleClassName,
                 styles.name,
               )}
             >

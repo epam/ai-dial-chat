@@ -2478,10 +2478,18 @@ defaulting to `` (name, position, total) => `Signing in to ${name} (${position} 
 each defaults to its English text. `colors` (`SigninInterruptDialogColors`) sets
 `rowHoverBackground` (`--bg-control-neutral-hover-muted`), `nameText`
 (`--text-primary`), `errorText` (`--text-error`), `hintText` and `descriptionText`
-(both `--text-secondary`) as `--cat-signin-*` custom properties inside the popup.
+(both `--text-secondary`), `cardBorder` (`--stroke-tertiary`), `cardBackground`
+(`--bg-layer-base`), `successText` (`--text-success`), `waitingBackground`
+(`--bg-layer-sunken`), `progressTrackBackground` (`--stroke-tertiary`) and
+`progressBarBackground` (`--text-success`) as `--cat-signin-*` custom properties
+inside the popup.
 Typography props: `descriptionClassName` (`'dial-small-text'`), `nameClassName`
-(`'dial-body-semi-text'`), `errorClassName` (`'dial-small-text'`) and
-`hintClassName` (`'dial-small-text'`, also used for the version).
+(`'dial-body-semi-text'`), `errorClassName` (`'dial-small-text'`),
+`hintClassName` (`'dial-small-text'`, also used for the version),
+`stepsHeadingClassName` (`'dial-small-semi-text'`, the What happens next
+heading), `waitingTitleClassName` (`'dial-body-semi-text'`, the waiting panel
+heading), `privacyClassName` (`'dial-tiny-text'`, the privacy note) and
+`progressClassName` (`'dial-tiny-text'`, the done count of the list).
 
 ## Responsive menus and details
 

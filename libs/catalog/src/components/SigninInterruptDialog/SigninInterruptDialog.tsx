@@ -70,6 +70,10 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
   nameClassName = 'dial-body-semi-text',
   errorClassName = 'dial-small-text',
   hintClassName = 'dial-small-text',
+  stepsHeadingClassName = 'dial-small-semi-text',
+  waitingTitleClassName = 'dial-body-semi-text',
+  privacyClassName = 'dial-tiny-text',
+  progressClassName = 'dial-tiny-text',
 }) => {
   const runPanelRef = useRef<HTMLDivElement>(null);
   const rowsRef = useRef<HTMLDivElement>(null);
@@ -139,6 +143,12 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
     '--cat-signin-name-text': colors?.nameText,
     '--cat-signin-error-text': colors?.errorText,
     '--cat-signin-hint-text': colors?.hintText,
+    '--cat-signin-card-border': colors?.cardBorder,
+    '--cat-signin-card-background': colors?.cardBackground,
+    '--cat-signin-success-text': colors?.successText,
+    '--cat-signin-waiting-background': colors?.waitingBackground,
+    '--cat-signin-progress-track-background': colors?.progressTrackBackground,
+    '--cat-signin-progress-bar-background': colors?.progressBarBackground,
   });
 
   const liveRegion = (
@@ -244,11 +254,13 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
                 apiKeyInputRef={setApiKeyInput(row.id)}
                 errorClassName={errorClassName}
                 hintClassName={hintClassName}
+                stepsHeadingClassName={stepsHeadingClassName}
+                waitingTitleClassName={waitingTitleClassName}
               />
               <p
                 className={mergeClasses(
                   'flex items-start gap-2',
-                  'dial-tiny-text',
+                  privacyClassName,
                   styles.hint,
                 )}
               >
@@ -328,7 +340,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
             <span
               className={mergeClasses(
                 'shrink-0',
-                'dial-tiny-text',
+                progressClassName,
                 styles.hint,
               )}
             >
