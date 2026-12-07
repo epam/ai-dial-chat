@@ -119,20 +119,27 @@ faster than the default child processes. Threads share the process time
 zone, so a spec that needs a particular viewer zone mocks the function that
 reads it (`getBrowserTimezone`) rather than stubbing `TZ`.
 
-The PR workflow does not run `npm run test` (`nx run-many -t test --all`); it
-turns off the reusable workflow's `code_checks` job and splits the tests the
-way `tools/test-partition.mjs` does:
+Neither the PR workflow nor the Release Workflow runs `npm run test`
+(`nx run-many -t test --all`). Both turn off the `code_checks` job of
+epam/ai-dial-ci and call `.github/workflows/unit-tests.yml`, which splits the
+tests the way `tools/test-partition.mjs` does:
 
 - Projects whose `test` target has no `dependsOn` run as one Vitest run from
-  the root `vitest.config.mts` (`npm run test:ci`), in the four `unit_tests`
-  shards (`--shard=<n>/4 --maxWorkers=4`).
+  the root `vitest.config.mts` (`npm run test:ci`), in four shards
+  (`--shard=<n>/4 --maxWorkers=4`).
 - Projects whose `test` target depends on a build or a pack
   (`libs/attachment-canvas`, whose package-boundary specs read `dist`, and the
-  consumer fixtures under `tools/`) run through Nx in `unit_tests_nx`
+  consumer fixtures under `tools/`) run through Nx in a fifth job
   (`npm run test:ci:nx`).
-- The `Unit tests` job passes only when both did, or when the PR is docs-only.
+- In a PR, the `Unit tests` job passes only when both did, or when the PR is
+  docs-only. In a release, the `release` job (main image build, npm publish,
+  tag) waits for both; the `bff` and `mcp-app-sandbox` image jobs do not,
+  as they never waited for `code_checks` either.
+- Both workflows also turn off `format_checks` and `style_checks`: those run
+  `prettier --write` and `lint --fix`, which rewrite files instead of
+  failing. PRs check formatting and lint without rewriting.
 - Guard: `npm run test:partition:test` (`tools/test-partition.spec.mjs`) runs
-  in `unit_tests_nx` and fails, naming the project, when the root config's
+  in the Nx job and fails, naming the project, when the root config's
   `VITEST_PROJECTS` and the Nx graph disagree, so a new project cannot drop
   out of CI unnoticed. Add a new project's Vitest config to that list.
 - **Open:** making `Unit tests` a required status check is a branch-protection

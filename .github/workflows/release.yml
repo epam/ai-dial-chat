@@ -21,12 +21,31 @@ permissions:
   security-events: write
 
 jobs:
+  # The unit tests, sharded (`.github/workflows/unit-tests.yml`, shared with
+  # pr.yml). `release` waits for them, so a failing test still stops the image
+  # and the npm packages from being published.
+  unit_tests:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/unit-tests.yml
+
   release:
+    needs: unit_tests
     uses: epam/ai-dial-ci/.github/workflows/node_release.yml@6.0.1
     with:
       promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
       node-version: 24
       maximize-build-space: true
+      # node_test.yml runs `npm run format` (prettier --write) and `npm run lint`
+      # (nx lint --fix, then prettier --write again): both rewrite files on the
+      # runner instead of failing, so neither can catch a violation. PRs check
+      # both without rewriting (pr.yml `typecheck` and `validate_agent_docs`).
+      format-checks-enabled: false
+      style-checks-enabled: false
+      # code_checks runs `npm run test` on one runner (~12 minutes), and the
+      # image build and publish wait for it. `unit_tests` above runs the same
+      # tests split across runners.
+      code-checks-enabled: false
       trivy-severity: "CRITICAL,HIGH,MEDIUM,LOW"
       trivy-severity-for-sarif: "CRITICAL,HIGH,MEDIUM,LOW"
       draft-stable-releases: true
