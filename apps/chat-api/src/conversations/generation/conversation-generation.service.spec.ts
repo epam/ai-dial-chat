@@ -135,6 +135,12 @@ describe('ConversationGenerationService', () => {
 
     it.each([
       [
+        'abort',
+        (generations: ConversationGenerationService) => {
+          expect(generations.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(true);
+        },
+      ],
+      [
         'abortByGeneration',
         (generations: ConversationGenerationService) => {
           expect(generations.abortByGeneration(PATH, GENERATION_ID)).toBe(true);
@@ -149,6 +155,38 @@ describe('ConversationGenerationService', () => {
           generations.requestUserStop(lease);
         },
       ],
+    ])(
+      'records a user stop when %s runs during the flush window',
+      async (_label, stop) => {
+        vi.useFakeTimers();
+        const warn = vi
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+        try {
+          const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
+          const destroyed = service.onModuleDestroy();
+          await vi.advanceTimersByTimeAsync(0);
+
+          stop(service, lease);
+
+          expect(service.getCancellation(lease)).toEqual({
+            requested: true,
+            reason: GenerationCancelReason.UserStop,
+          });
+          expect(service.getStatus(OWNER_KEY, PATH)).toBe(
+            GenerationStatus.Stopped,
+          );
+          expect(warn).not.toHaveBeenCalled();
+          service.error(lease);
+          await vi.advanceTimersByTimeAsync(FOREGROUND_SHUTDOWN_FLUSH_MS);
+          await destroyed;
+        } finally {
+          warn.mockRestore();
+        }
+      },
+    );
+
+    it.each([
       [
         'cancel with LockLost',
         (
@@ -219,8 +257,11 @@ describe('ConversationGenerationService', () => {
         expect(await readState('active')).toBe(0);
         expect(await readState('cancel_requested')).toBe(1);
 
-        /* An acknowledged Stop in the window changes no gauge state. */
+        /* A user Stop in the window replaces the reason but no gauge state. */
         expect(tracked.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(true);
+        expect(tracked.getCancellation(lease)?.reason).toBe(
+          GenerationCancelReason.UserStop,
+        );
         expect(await readState('active')).toBe(0);
         expect(await readState('cancel_requested')).toBe(1);
 
@@ -1861,11 +1902,12 @@ describe('registry timing and bookkeeping characterization', () => {
 
   /*
    * Design Open Question OQ3, resolved: shutdown moves an `Active` entry to
-   * `CancelRequested`, and a Stop inside the flush window is acknowledged
-   * (`true`, so the endpoint still answers 204) without overwriting the
-   * shutdown reason, so the persisted non-user abort stays.
+   * `CancelRequested`, so no other cancellation can overwrite its reason, but a
+   * user Stop inside the flush window still wins: it returns `true` (the
+   * endpoint answers 204) and replaces the shutdown reason, so the worker
+   * persists a user stop. A second Stop is refused, as outside shutdown.
    */
-  it('acknowledges a user Stop during the shutdown flush window and keeps the shutdown reason', async () => {
+  it('lets a user Stop during the shutdown flush window replace the shutdown reason', async () => {
     const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
 
     const destroyed = service.onModuleDestroy();
@@ -1875,13 +1917,18 @@ describe('registry timing and bookkeeping characterization', () => {
       reason: GenerationCancelReason.Shutdown,
     });
 
+    expect(service.abort(OWNER_KEY, PATH, 'another-generation')).toBe(false);
+    expect(service.getCancellation(lease)?.reason).toBe(
+      GenerationCancelReason.Shutdown,
+    );
+
     expect(service.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(true);
     expect(service.getCancellation(lease)).toEqual({
       requested: true,
-      reason: GenerationCancelReason.Shutdown,
+      reason: GenerationCancelReason.UserStop,
     });
-    expect(service.getStatus(OWNER_KEY, PATH)).toBe(GenerationStatus.Active);
-    expect(service.abort(OWNER_KEY, PATH, 'another-generation')).toBe(false);
+    expect(service.getStatus(OWNER_KEY, PATH)).toBe(GenerationStatus.Stopped);
+    expect(service.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(false);
 
     service.error(lease);
     await destroyed;
@@ -1905,7 +1952,9 @@ describe('registry timing and bookkeeping characterization', () => {
 
       expect(service.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(false);
       expect(service.abortByGeneration(PATH, GENERATION_ID)).toBe(false);
+      service.requestUserStop(expired);
       expect(service.abort(OTHER_OWNER_KEY, PATH, 'gen-2')).toBe(false);
+      service.requestUserStop(lockLost);
       expect(service.getCancellation(expired)?.reason).toBe(
         GenerationCancelReason.MaxDuration,
       );
@@ -1919,6 +1968,24 @@ describe('registry timing and bookkeeping characterization', () => {
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it('refuses a Stop during the shutdown flush window for an entry that was already finalizing', async () => {
+    const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
+    service.beginFinalizing(lease);
+
+    const destroyed = service.onModuleDestroy();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(service.abort(OWNER_KEY, PATH, GENERATION_ID)).toBe(false);
+    expect(service.abortByGeneration(PATH, GENERATION_ID)).toBe(false);
+    service.requestUserStop(lease);
+    expect(service.getCancellation(lease)?.reason).toBe(
+      GenerationCancelReason.Shutdown,
+    );
+
+    service.complete(lease);
+    await destroyed;
   });
 
   it('keeps an already-recorded user-stop or max-duration reason through shutdown', async () => {

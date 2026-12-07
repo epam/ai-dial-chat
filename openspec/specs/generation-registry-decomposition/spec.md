@@ -96,7 +96,7 @@ The scheduler SHALL call the global `setTimeout` and `clearTimeout` at the momen
 The service SHALL apply these orders:
 
 - **`register`:** stale sweep, conflict check, identity minting, entry construction with its tracker, arming of the max-duration timer, and finally insertion.
-- **Cancellation:** reason, `CancelRequested`, gauge state, abort. Every cancellation entry point (`abort`, `abortByGeneration`, `cancel`, `requestUserStop`, the stale sweep, the max-duration callback, and shutdown for an `Active` entry) SHALL use one private `requestCancellation` that applies these steps in this order. The stale and max-duration warnings SHALL be logged before it runs.
+- **Cancellation:** reason, `CancelRequested`, gauge state, abort. Every cancellation entry point (`abort`, `abortByGeneration`, `cancel`, `requestUserStop`, the stale sweep, the max-duration callback, and shutdown for an `Active` entry) SHALL use one private `requestCancellation` that applies these steps in this order. The stale and max-duration warnings SHALL be logged before it runs. A user Stop (`abort`, `abortByGeneration`, `requestUserStop`) on an entry that shutdown already cancelled is not a second cancellation: it only replaces the shutdown reason with user-stop, with no state, gauge or abort step (`generation-registry`).
 - **Resource release:** the guard, the timers, terminal delivery to each raw listener, then `removeAllListeners`.
 - **Key release:** removal from the store, `Released`, `metrics.finish()`, then resolving `settled`.
 - **Settlement:** resource release before key release.

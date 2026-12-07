@@ -332,10 +332,11 @@ export class ConversationGenerationService implements OnModuleDestroy {
      * about a write still in flight.
      *
      * An `Active` entry is cancelled like any other, so it leaves the
-     * cancellable state: a Stop, lost lock or stale sweep during the flush
-     * window cannot overwrite the shutdown reason and change what the worker
-     * persists. An entry already cancelling or finalizing keeps its state and
-     * any reason it already has.
+     * cancellable state: a lost lock, stale sweep or max-duration timer during
+     * the flush window cannot overwrite the shutdown reason. Only a user Stop
+     * still can, because the user asked for that stop and the worker should
+     * persist it as one (see `stopByUser`). An entry already cancelling or
+     * finalizing keeps its state and any reason it already has.
      */
     const pending: Promise<void>[] = [];
     for (const entry of this.leases.snapshot()) {
@@ -593,55 +594,61 @@ export class ConversationGenerationService implements OnModuleDestroy {
     );
   }
 
-  /*
-   * Shutdown moved this entry out of `Active` itself. A Stop that lands in the
-   * flush window is acknowledged — the generation is already ending — without
-   * changing its state, reason or gauge, so the shutdown abort is what persists.
+  /**
+   * Records a user Stop on `entry`, for every Stop entry point. An `Active`
+   * entry is cancelled as a user stop. An entry shutdown cancelled
+   * (`CancelRequested` with the shutdown reason) is already aborted and counted
+   * as cancelling, so only its reason becomes a user stop: the user asked for
+   * this stop, and the worker persists it as one (`generation-registry`). Any
+   * other entry — cancelling for another reason, finalizing or retained — is
+   * left unchanged.
+   * @returns whether the Stop was recorded
    */
-  private isCancelledByShutdown(entry: GenerationEntry): boolean {
-    return (
-      entry.lifecycleState === GenerationLifecycleState.CancelRequested &&
-      entry.cancelReason === GenerationCancelReason.Shutdown
-    );
+  private stopByUser(entry: GenerationEntry): boolean {
+    if (entry.lifecycleState === GenerationLifecycleState.Active) {
+      this.requestCancellation(entry, GenerationCancelReason.UserStop);
+      return true;
+    }
+    if (
+      entry.lifecycleState !== GenerationLifecycleState.CancelRequested ||
+      entry.cancelReason !== GenerationCancelReason.Shutdown
+    ) {
+      return false;
+    }
+    entry.cancelReason = GenerationCancelReason.UserStop;
+    return true;
   }
 
   /**
-   * Public, client-addressed Stop. Returns `true` for an active entry, which it
-   * cancels as a user stop, and for an entry shutdown already cancelled, which it
-   * leaves unchanged; `false` otherwise.
+   * Public, client-addressed Stop. Returns `true` when it records a user stop:
+   * on an active entry, and on one shutdown cancelled (see `stopByUser`);
+   * `false` otherwise.
    */
   abort(ownerKey: string, path: string, generationId: string): boolean {
     const key = this.buildKey(ownerKey, path);
     const entry = this.leases.findByKey(key);
     if (!entry || entry.generationId !== generationId) return false;
-    if (this.isCancelledByShutdown(entry)) return true;
-    if (entry.lifecycleState !== GenerationLifecycleState.Active) return false;
-    this.requestCancellation(entry, GenerationCancelReason.UserStop);
-    return true;
+    return this.stopByUser(entry);
   }
 
   /**
-   * Aborts the active foreground entry for the conversation resource `resourcePath`
-   * carrying `generationId`, whatever principal owns it, as a user stop. Called only
-   * after a Stop was stored on that generation's marker with the stopping caller's own
-   * token, which is the authorization (`generation-registry`). Leaves `register`,
-   * `abort` and `attach` principal-scoped. Like `abort`, it also returns `true`,
-   * changing nothing, for an entry shutdown already cancelled.
+   * Stops the foreground entry for the conversation resource `resourcePath`
+   * carrying `generationId`, whatever principal owns it, as a user stop, exactly
+   * as `abort` would. Called only after a Stop was stored on that generation's
+   * marker with the stopping caller's own token, which is the authorization
+   * (`generation-registry`). Leaves `register`, `abort` and `attach`
+   * principal-scoped.
    * @param resourcePath - bucket-qualified conversation path, as passed to `register`
    * @param generationId - client-supplied generation id
    */
   abortByGeneration(resourcePath: string, generationId: string): boolean {
     for (const entry of this.leases.entries()) {
       if (
-        entry.resourcePath !== resourcePath ||
-        entry.generationId !== generationId ||
-        entry.isBackground
+        entry.resourcePath === resourcePath &&
+        entry.generationId === generationId &&
+        !entry.isBackground &&
+        this.stopByUser(entry)
       ) {
-        continue;
-      }
-      if (this.isCancelledByShutdown(entry)) return true;
-      if (entry.lifecycleState === GenerationLifecycleState.Active) {
-        this.requestCancellation(entry, GenerationCancelReason.UserStop);
         return true;
       }
     }
@@ -650,11 +657,12 @@ export class ConversationGenerationService implements OnModuleDestroy {
 
   /**
    * Lease-scoped user stop, for a Stop the worker found stored on its marker. A no-op
-   * unless the lease's entry is still active.
+   * unless `stopByUser` records it.
    * @param lease - the generation's lease
    */
   requestUserStop(lease: GenerationLease): void {
-    this.cancel(lease, GenerationCancelReason.UserStop);
+    const entry = this.resolveByLease(lease);
+    if (entry) this.stopByUser(entry);
   }
 
   /**
