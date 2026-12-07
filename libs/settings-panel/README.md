@@ -114,9 +114,12 @@ entirely by the host — an empty `null` renders an empty cell with no layout sh
 While the host is still resolving the services, pass `isLoading`. The table and its header row
 stay; the row group shows `skeletonRowCount` placeholder rows (default `1`: avatar circle, name
 bar, two description bars, empty action cell) under one kit `SkeletonShimmer` timed by
-`useSkeletonTiming`, so a fast load draws nothing. Once the skeleton is drawn its status region
-announces `labels.loadingLabel` (default `'Loading extensions'`). `rows` render again when loading
-ends. Do not render a separate spinner for the same load.
+`useSkeletonTiming`, so a fast load draws nothing. The name bars cycle the kit's
+`SKELETON_BAR_WIDTHS` and alternate dark and light row by row. Once the skeleton is drawn its
+status region announces `labels.loadingLabel` (default `'Loading extensions'`). When loading
+ends, `rows` fade in on one wrapper while the skeleton fades out over them (the kit's
+crossfade), so rows added later do not replay the fade. Do not render a separate spinner for the
+same load.
 
 ```tsx
 <ExtensionsSection

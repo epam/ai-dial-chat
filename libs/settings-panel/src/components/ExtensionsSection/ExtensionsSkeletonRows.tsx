@@ -49,15 +49,16 @@ export const ExtensionsSkeletonRows: FC<ExtensionsSkeletonRowsProps> = ({
             tone={SkeletonTone.Sunken}
             className="shrink-0"
           />
+          {/* Name widths cycle the kit scale and the rows alternate dark and light, so several rows read like text. */}
           <Skeleton
             variant={SkeletonVariant.Text}
-            width={SKELETON_BAR_WIDTHS[0]}
+            width={SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length]}
             height={SKELETON_BAR_HEIGHT}
-            tone={SkeletonTone.Sunken}
+            tone={index % 2 === 0 ? SkeletonTone.Sunken : SkeletonTone.Base}
             className={mergeClasses(SKELETON_BAR_CLASS_NAME, 'min-w-0')}
           />
         </div>
-        {/* A description is a full-width line, then the kit scale's middle width; only indexes 0–2 exist from ui-kit 0.17.5. */}
+        {/* A description is a full-width line, then the kit scale's middle width (index 1 of the three it has). */}
         <div className="flex min-w-0 flex-col gap-2">
           <Skeleton
             variant={SkeletonVariant.Text}
