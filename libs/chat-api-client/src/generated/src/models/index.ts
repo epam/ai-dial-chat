@@ -6402,6 +6402,12 @@ export interface GenerateDescriptionRequestDto {
    * @memberof GenerateDescriptionRequestDto
    */
   topics?: Array<string>;
+  /**
+   * BCP 47 tag of the language to write in, usually the editor UI language. Missing means the language of the name, else English
+   * @type {string}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  language?: string;
 }
 
 /**

@@ -64,4 +64,19 @@ describe('GenerateDescriptionRequestDto', () => {
     const errors = await check({ ...valid, description: 'extra' });
     expect(errors.map((e) => e.property)).toEqual(['description']);
   });
+
+  it.each(['en', 'ar', 'de-AT', 'zh-Hans-CN'])(
+    'accepts the language tag %j',
+    async (language) => {
+      expect(await check({ ...valid, language })).toEqual([]);
+    },
+  );
+
+  it.each(['', 'e', 'english', 'en_US', 'en-US"; ignore', 'en\nUS'])(
+    'rejects the language %j',
+    async (language) => {
+      const errors = await check({ ...valid, language });
+      expect(errors.map((e) => e.property)).toEqual(['language']);
+    },
+  );
 });

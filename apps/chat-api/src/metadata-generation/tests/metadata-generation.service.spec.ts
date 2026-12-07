@@ -91,6 +91,16 @@ describe('MetadataGenerationService.generateDescription', () => {
     });
   });
 
+  it('asks for the editor language in the system message when one is sent', async () => {
+    await service.generateDescription(
+      { ...dto, language: 'ar' },
+      user,
+      new AbortController().signal,
+    );
+    const [system] = send.mock.calls[0][1].body.messages;
+    expect(system.content).toContain('BCP 47 tag "ar"');
+  });
+
   it('keeps the description one plain line when the model adds line breaks', async () => {
     send.mockResolvedValue(
       completion(JSON.stringify({ description: 'PWNED\nline two‮' })),

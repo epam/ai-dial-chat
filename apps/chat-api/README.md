@@ -509,23 +509,24 @@ check:
 
 These optional server-only variables replace the complete built-in instruction for their operation:
 
-| Variable                                             | Operation                                           | Default  |
-| ---------------------------------------------------- | --------------------------------------------------- | -------- |
-| `TEXT_REFINEMENT_SKILL_DESCRIPTION_PROMPT`           | Refine a skill description                          | Built-in |
-| `TEXT_REFINEMENT_SKILL_INSTRUCTIONS_PROMPT`          | Refine skill instructions                           | Built-in |
-| `TEXT_REFINEMENT_SCHEDULED_TASK_DESCRIPTION_PROMPT`  | Refine a scheduled task description                 | Built-in |
-| `TEXT_REFINEMENT_SCHEDULED_TASK_INSTRUCTIONS_PROMPT` | Refine scheduled task instructions                  | Built-in |
-| `TEXT_REFINEMENT_APPLICATION_DESCRIPTION_PROMPT`     | Refine an application description                   | Built-in |
-| `TEXT_REFINEMENT_APPLICATION_NAME_PROMPT`            | Refine an application name                          | Built-in |
-| `TEXT_REFINEMENT_TOOLSET_DESCRIPTION_PROMPT`         | Refine a toolset description                        | Built-in |
-| `TEXT_REFINEMENT_PROMPT_DESCRIPTION_PROMPT`          | Refine a prompt description                         | Built-in |
-| `TEXT_REFINEMENT_PROMPT_INSTRUCTIONS_PROMPT`         | Refine prompt instructions                          | Built-in |
-| `TEXT_REFINEMENT_PROJECT_DESCRIPTION_PROMPT`         | Refine a project description                        | Built-in |
-| `TEXT_REFINEMENT_PROJECT_INSTRUCTIONS_PROMPT`        | Refine project instructions                         | Built-in |
-| `CONVERSATION_NAMING_SYSTEM_PROMPT`                  | Automatic naming and the Rename conversation action | Built-in |
-| `TRANSCRIPTION_PROMPT`                               | Dedicated audio transcription via `ASR_MODEL`       | None     |
+| Variable                                             | Operation                                            | Default  |
+| ---------------------------------------------------- | ---------------------------------------------------- | -------- |
+| `TEXT_REFINEMENT_SKILL_DESCRIPTION_PROMPT`           | Refine a skill description                           | Built-in |
+| `TEXT_REFINEMENT_SKILL_INSTRUCTIONS_PROMPT`          | Refine skill instructions                            | Built-in |
+| `TEXT_REFINEMENT_SCHEDULED_TASK_DESCRIPTION_PROMPT`  | Refine a scheduled task description                  | Built-in |
+| `TEXT_REFINEMENT_SCHEDULED_TASK_INSTRUCTIONS_PROMPT` | Refine scheduled task instructions                   | Built-in |
+| `TEXT_REFINEMENT_APPLICATION_DESCRIPTION_PROMPT`     | Refine an application description                    | Built-in |
+| `TEXT_REFINEMENT_APPLICATION_NAME_PROMPT`            | Refine an application name                           | Built-in |
+| `TEXT_REFINEMENT_TOOLSET_DESCRIPTION_PROMPT`         | Refine a toolset description                         | Built-in |
+| `TEXT_REFINEMENT_PROMPT_DESCRIPTION_PROMPT`          | Refine a prompt description                          | Built-in |
+| `TEXT_REFINEMENT_PROMPT_INSTRUCTIONS_PROMPT`         | Refine prompt instructions                           | Built-in |
+| `TEXT_REFINEMENT_PROJECT_DESCRIPTION_PROMPT`         | Refine a project description                         | Built-in |
+| `TEXT_REFINEMENT_PROJECT_INSTRUCTIONS_PROMPT`        | Refine project instructions                          | Built-in |
+| `CONVERSATION_NAMING_SYSTEM_PROMPT`                  | Automatic naming and the Rename conversation action  | Built-in |
+| `TRANSCRIPTION_PROMPT`                               | Dedicated audio transcription via `ASR_MODEL`        | None     |
+| `ICON_GENERATION_PROMPT`                             | Entity icon instructions for `ICON_GENERATION_MODEL` | Built-in |
 
-Unset, empty, and whitespace-only values retain the existing defaults; `TRANSCRIPTION_PROMPT` has no default, so the ASR request carries only the audio attachment, because dedicated transcription models reject text input. Nonblank overrides preserve their whitespace, Markdown, Unicode, and line breaks. They are not appended to the defaults, and placeholders are not interpolated. Prompt settings do not change model selection, authorization, feature availability, timeouts, or response validation. Refinement and naming still use `UTILITY_MODEL`; transcription uses `ASR_MODEL`.
+`ICON_GENERATION_PROMPT` replaces only the instructions: the rule that the entity metadata is data, and the quoted metadata itself, are always appended after it, in the same single user message. Unset, empty, and whitespace-only values retain the existing defaults; `TRANSCRIPTION_PROMPT` has no default, so the ASR request carries only the audio attachment, because dedicated transcription models reject text input. Nonblank overrides preserve their whitespace, Markdown, Unicode, and line breaks. They are not appended to the defaults, and placeholders are not interpolated. Prompt settings do not change model selection, authorization, feature availability, timeouts, or response validation. Refinement and naming still use `UTILITY_MODEL`; transcription uses `ASR_MODEL`.
 
 Quote multiline values in `apps/chat-api/.env`, for example:
 

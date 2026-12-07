@@ -16,6 +16,7 @@ import {
   readFirstChoiceMessage,
 } from '../common/dial/utility-model-call';
 import { runWithDeadline } from '../common/utils/request-abort';
+import { resolvePrompt } from '../common/utils/resolve-prompt';
 import { EnvironmentVariables } from '../config/environment.config';
 import { DialClientService } from '../dial/dial-client.service';
 import { readDescriptionReply } from './description/read-description-reply';
@@ -38,7 +39,8 @@ import {
 } from './prompts/description-generation.prompt';
 import {
   buildIconImagePrompt,
-  buildIconUserMessage,
+  buildIconMessage,
+  buildIconMetadata,
 } from './prompts/icon-generation.prompt';
 import { extractSvgDocument, sanitizeSvg } from './svg/sanitize-svg';
 
@@ -59,7 +61,7 @@ export class MetadataGenerationService {
   /**
    * Generates a Description from the request metadata only, using the utility
    * model with the caller's credentials. Reads no stored entity.
-   * @param dto - entity type, name and tags from the editor
+   * @param dto - entity type, name, tags and optional language from the editor
    * @param user - authenticated session user
    * @param signal - aborts when the client disconnects
    * @param budget - validated `X-DIAL-BUDGET` value, forwarded unchanged
@@ -85,7 +87,10 @@ export class MetadataGenerationService {
             messages: [
               {
                 role: 'system',
-                content: buildDescriptionSystemPrompt(dto.entityType),
+                content: buildDescriptionSystemPrompt(
+                  dto.entityType,
+                  dto.language,
+                ),
               },
               {
                 role: 'user',
@@ -119,6 +124,8 @@ export class MetadataGenerationService {
   /**
    * Generates an icon from the request metadata only, with one call to the
    * image model named by `ICON_GENERATION_MODEL` (60 s) and no other model. The
+   * instructions and the quoted metadata go in one user message, and a nonblank
+   * `ICON_GENERATION_PROMPT` replaces the default instructions. The
    * reply's image attachment is used when there is one, else a standalone SVG
    * from its text after sanitizing; the file is written to the caller's bucket.
    * @param dto - entity type, name, description and tags from the editor
@@ -138,6 +145,13 @@ export class MetadataGenerationService {
       ?.trim();
     if (!imageModel) throw new ServiceUnavailableException(UNAVAILABLE_MESSAGE);
     const token = user.at;
+    const message = buildIconMessage(
+      resolvePrompt(
+        this.config.get('ICON_GENERATION_PROMPT', { infer: true }),
+        buildIconImagePrompt(dto.entityType),
+      ),
+      buildIconMetadata(dto.name, dto.description, dto.topics),
+    );
 
     try {
       return await runWithDeadline(
@@ -147,20 +161,7 @@ export class MetadataGenerationService {
         async (deadline) => {
           const result = await callUtilityModel(this.dialClient, {
             model: imageModel,
-            messages: [
-              {
-                role: 'system',
-                content: buildIconImagePrompt(dto.entityType),
-              },
-              {
-                role: 'user',
-                content: buildIconUserMessage(
-                  dto.name,
-                  dto.description,
-                  dto.topics,
-                ),
-              },
-            ],
+            messages: [{ role: 'user', content: message }],
             token,
             budget,
             signal: deadline,

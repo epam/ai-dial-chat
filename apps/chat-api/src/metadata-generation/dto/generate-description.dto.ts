@@ -6,6 +6,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  MaxLength,
 } from 'class-validator';
 import { MaxCodePoints } from '../../common/validators/max-code-points.validator';
 import { MetadataGenerationEntityType } from './metadata-generation-entity-type.enum';
@@ -13,6 +14,7 @@ import { MetadataGenerationEntityType } from './metadata-generation-entity-type.
 export const DESCRIPTION_NAME_MAX_CODE_POINTS = 256;
 export const TOPICS_MAX_ITEMS = 20;
 export const TOPIC_MAX_CODE_POINTS = 64;
+export const LANGUAGE_TAG_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/;
 
 export class GenerateDescriptionRequestDto {
   @ApiProperty({
@@ -50,6 +52,20 @@ export class GenerateDescriptionRequestDto {
   @IsString({ each: true })
   @MaxCodePoints(TOPIC_MAX_CODE_POINTS, { each: true })
   topics?: string[];
+
+  @ApiPropertyOptional({
+    type: String,
+    maxLength: 35,
+    pattern: LANGUAGE_TAG_PATTERN.source,
+    description:
+      'BCP 47 tag of the language to write in, usually the editor UI language. Missing means the language of the name, else English',
+    example: 'en',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(35)
+  @Matches(LANGUAGE_TAG_PATTERN, { message: 'language must be a BCP 47 tag' })
+  language?: string;
 }
 
 export class GeneratedDescriptionDto {

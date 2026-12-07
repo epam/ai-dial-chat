@@ -23837,6 +23837,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "language": {
+            "type": "string",
+            "maxLength": 35,
+            "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$",
+            "description": "BCP 47 tag of the language to write in, usually the editor UI language. Missing means the language of the name, else English",
+            "example": "en"
           }
         },
         "required": ["entityType", "name"]

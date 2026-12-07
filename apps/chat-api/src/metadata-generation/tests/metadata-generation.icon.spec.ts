@@ -118,16 +118,38 @@ describe('MetadataGenerationService.generateIcon', () => {
       });
     });
 
-    it('sends the quoted metadata as the user message and the avatar prompt as the system message', async () => {
+    it('sends the avatar prompt and the quoted metadata in one user message', async () => {
       await generate();
 
-      const [system, quoted] = send.mock.calls[0][1].body.messages;
-      expect(system.content).toContain('avatar illustration');
-      expect(JSON.parse(quoted.content)).toEqual({
-        name: 'GitHub Tools',
-        description: 'Search repositories.',
-        topics: ['git'],
-      });
+      const { messages } = send.mock.calls[0][1].body;
+      expect(messages).toHaveLength(1);
+      expect(messages[0].role).toBe('user');
+      expect(messages[0].content).toContain('avatar illustration');
+      expect(messages[0].content).toContain(
+        JSON.stringify({
+          name: 'GitHub Tools',
+          description: 'Search repositories.',
+          topics: ['git'],
+        }),
+      );
+    });
+
+    it('replaces the default instructions with a nonblank ICON_GENERATION_PROMPT and keeps the metadata', async () => {
+      configValues.ICON_GENERATION_PROMPT = 'Draw a friendly robot.';
+      await generate();
+
+      const [{ content }] = send.mock.calls[0][1].body.messages;
+      expect(content.startsWith('Draw a friendly robot.')).toBe(true);
+      expect(content).not.toContain('avatar illustration');
+      expect(content).toContain('"name":"GitHub Tools"');
+    });
+
+    it('keeps the default instructions when ICON_GENERATION_PROMPT is blank', async () => {
+      configValues.ICON_GENERATION_PROMPT = '   ';
+      await generate();
+
+      const [{ content }] = send.mock.calls[0][1].body.messages;
+      expect(content).toContain('avatar illustration');
     });
 
     it('downloads a file reference with the caller token', async () => {
@@ -340,9 +362,15 @@ describe('MetadataGenerationService.generateIcon', () => {
         new AbortController().signal,
       );
 
-      const [system, quoted] = send.mock.calls[0][1].body.messages;
-      expect(system.content).not.toContain('PWNED');
-      expect(JSON.parse(quoted.content).name).toContain('PWNED');
+      const [{ content }] = send.mock.calls[0][1].body.messages;
+      const metadata = content.slice(
+        content.indexOf('Entity metadata:\n') + 'Entity metadata:\n'.length,
+        content.lastIndexOf('\nEnd of entity metadata.'),
+      );
+      expect(
+        content.slice(0, content.indexOf('Entity metadata:')),
+      ).not.toContain('PWNED');
+      expect(JSON.parse(metadata).name).toContain('PWNED');
     });
 
     it('looks up the bucket when the session holds none', async () => {
