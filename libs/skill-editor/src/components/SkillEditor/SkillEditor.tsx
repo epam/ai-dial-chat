@@ -34,7 +34,7 @@ import {
  */
 import '@uiw/react-markdown-preview/markdown.css';
 import '@uiw/react-md-editor/markdown-editor.css';
-import { FC, useId, useState } from 'react';
+import { FC, useEffect, useId, useState } from 'react';
 import { SKILL_EDITOR_CLASS } from '../../constants/public-class-names';
 import { useSkillEditorRefinement } from '../../hooks/useSkillEditorRefinement';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
@@ -55,7 +55,10 @@ import { SkillFilesPaneSkeleton } from '../SkillFilesPaneSkeleton/SkillFilesPane
 import { SkillFilesSummary } from '../SkillFilesSummary/SkillFilesSummary';
 import { SkillFileUploadDialog } from '../SkillFileUploadDialog/SkillFileUploadDialog';
 import { SkillFolderPreview } from '../SkillFolderPreview/SkillFolderPreview';
-import { SkillInstructionsField } from '../SkillInstructionsField/SkillInstructionsField';
+import {
+  preloadSkillInstructionsEditor,
+  SkillInstructionsField,
+} from '../SkillInstructionsField/SkillInstructionsField';
 import styles from './SkillEditor.module.scss';
 
 const METADATA_FIELDS = [MetadataField.Name, MetadataField.Description];
@@ -153,6 +156,11 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     onCancel,
     onBack,
   });
+
+  /* The instructions editor chunk loads alongside the skill, so the two waits overlap instead of following each other. */
+  useEffect(() => {
+    if (isLoading) void preloadSkillInstructionsEditor();
+  }, [isLoading]);
 
   const {
     selectedPath,

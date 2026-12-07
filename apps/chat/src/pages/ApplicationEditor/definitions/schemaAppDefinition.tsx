@@ -1,5 +1,8 @@
 import { type DeploymentCreationFormValues } from '@epam/ai-dial-builder-form';
-import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
+import {
+  CatalogCreationType,
+  type DeploymentItemDto,
+} from '@epam/ai-dial-chat-api-client';
 import type { TFunction } from 'i18next';
 import { AppsEditorI18nKeys } from '../../../constants/translation-keys';
 import type {
@@ -25,6 +28,7 @@ import {
   resolveSchemaNotificationTarget,
   toFolderPathField,
 } from '../../../utils/application-editor';
+import { prefetchApplicationSchema } from '../setup/application-schema-request';
 import SchemaAppSetup from '../setup/SchemaAppSetup';
 import {
   SCHEMA_APP_DEFAULT_METADATA,
@@ -38,8 +42,17 @@ import {
 
 const EMPTY_SETUP: SchemaApplicationSetup = { requiredProperties: [] };
 
-const loadSetup = async (appId: string): Promise<SchemaApplicationSetup> => {
-  const dto = await getDeploymentDetails(appId);
+/* The Setup mounts only once this load and the page's skeleton are done, so
+   the schema it renders is requested here, alongside the details, and the
+   Setup takes the settled request over instead of starting its own. */
+const loadSetup = async (
+  appId: string,
+  deployment: DeploymentItemDto | undefined,
+): Promise<SchemaApplicationSetup> => {
+  const [dto] = await Promise.all([
+    getDeploymentDetails(appId),
+    prefetchApplicationSchema(deployment?.applicationTypeSchemaId),
+  ]);
   return {
     properties: dto.applicationDetails?.applicationProperties ?? {},
     requiredProperties: [],

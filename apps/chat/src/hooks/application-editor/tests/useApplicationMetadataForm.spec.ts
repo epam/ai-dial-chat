@@ -86,6 +86,28 @@ describe('useApplicationMetadataForm', () => {
     expect(result.current.metadata.values.name).toBe('Typed');
   });
 
+  it('reseeds with the defaults of the kind a pending schema list resolves to', () => {
+    const resolvedDefaults = { ...DEFAULT_METADATA, version: '2.0.0' };
+    const { result, rerender } = renderHook(
+      ({
+        defaultMetadata,
+      }: {
+        defaultMetadata: DeploymentCreationFormValues;
+      }) =>
+        useApplicationMetadataForm({
+          appId: '',
+          isEditMode: false,
+          defaultMetadata,
+          metadataValidation: {},
+        }),
+      { initialProps: { defaultMetadata: DEFAULT_METADATA } },
+    );
+
+    rerender({ defaultMetadata: resolvedDefaults });
+
+    expect(result.current.metadata.values).toEqual(resolvedDefaults);
+  });
+
   it('applies the stored-version rule only in edit mode', () => {
     const { result, rerender } = renderMetadataForm();
     act(() => result.current.metadata.setValues({ version: LEGACY_VERSION }));

@@ -1,4 +1,8 @@
-import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
+import {
+  EntityEditor,
+  MetadataForm,
+  MetadataFormSkeleton,
+} from '@epam/ai-dial-builder-form';
 import { CatalogEntityType, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ConfirmationPopup,
@@ -66,12 +70,24 @@ interface Props {
   definition: ApplicationEditorFormDefinition<ApplicationSetupValues>;
   /** What creating a new application is checked against, re-read right before each create. */
   creationCheck: CatalogCreationCheck;
+  /**
+   * Whether the schema list that decides the route's kind is still loading,
+   * so `definition` is provisional: the editor shows its header over the
+   * loading skeleton and starts none of the kind's loads. The page then hands
+   * this same mount the resolved definition, so one skeleton covers both
+   * loads. Defaults to `false`.
+   */
+  isKindPending?: boolean;
 }
 
 /* Matches the fixed Metadata column width the editor had before it became resizable. */
 const DEFAULT_METADATA_COLUMN_WIDTH = 400;
 
-const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
+const ApplicationFormEditor: FC<Props> = ({
+  definition,
+  creationCheck,
+  isKindPending = false,
+}) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -123,12 +139,31 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     handleSetupChange,
     handleSetupInitialize,
     handleSetupFieldBlur,
-  } = useApplicationSetupState({ definition, appId, isEditMode, deployment });
-  /* The edited deployment or its setup is still loading: the form slots show a skeleton. */
-  const isLoading = isLoadingSetup || isResolving;
+  } = useApplicationSetupState({
+    definition,
+    appId,
+    isEditMode,
+    deployment,
+    isKindPending,
+  });
+  /* The kind, the edited deployment or its setup is still loading: the form slots show a skeleton. */
+  const isLoading = isKindPending || isLoadingSetup || isResolving;
 
   const [isSaving, setIsSaving] = useState(false);
   const setupRef = useRef<ApplicationSetupHandle>(null);
+  /*
+   * Whether the mounted Setup can start a preview. The Setup mounts only once
+   * the skeleton has had its minimum time, after `isLoading` is already
+   * `false`, so Preview waits for the Setup's handle rather than the load.
+   */
+  const [canSetupStartPreview, setCanSetupStartPreview] = useState(false);
+  const handleSetupRef = useCallback(
+    (handle: ApplicationSetupHandle | null) => {
+      setupRef.current = handle;
+      setCanSetupStartPreview(Boolean(handle?.startPreview));
+    },
+    [],
+  );
 
   const { avatarPicker, avatarPickerLabels } = useApplicationAvatarPicker();
   /* View preference only: it is not persisted, so every editor open starts at the default. */
@@ -152,6 +187,12 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   const localeOptions = useMemo(
     () => buildAdditionalLocaleOptions(additionalContentLocales),
     [additionalContentLocales],
+  );
+  /* Without offered locales `MetadataForm` renders no Locales row, so its skeleton draws none either. */
+  const hasLocaleOptions = localeOptions.length > 0;
+  const metadataSkeleton = useMemo(
+    () => <MetadataFormSkeleton hasLocales={hasLocaleOptions} />,
+    [hasLocaleOptions],
   );
 
   const { descriptionRefinement, renderRefinableDescription } =
@@ -264,7 +305,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
             aria-hidden
           />
         }
-        disabled={!isSetupReady || isLoading}
+        disabled={!canSetupStartPreview || !isSetupReady}
         onClick={() => void handlePreviewStart()}
       />
     ) : undefined;
@@ -299,6 +340,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
             isEditMode ? ButtonsI18nKeys.Save : ButtonsI18nKeys.Create,
           )}
           isLoading={isLoading}
+          metadataSkeleton={metadataSkeleton}
           isSubmitting={isSaving}
           isSubmitDisabled={!isSetupReady || descriptionRefinement.isPending}
           extraActions={extraActions}
@@ -340,7 +382,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
           }
           setup={
             <Setup
-              ref={setupRef}
+              ref={handleSetupRef}
               value={setup}
               errors={setupErrors}
               onChange={handleSetupChange}

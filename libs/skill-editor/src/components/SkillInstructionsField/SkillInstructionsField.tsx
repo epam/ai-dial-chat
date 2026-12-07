@@ -28,6 +28,15 @@ const LazyMarkdown = lazy(async () => {
   return { default: MarkdownEditor as MarkdownEditorComponent };
 });
 
+/** Starts fetching the instructions editor chunk ahead of the field; a failure is left to the field's own lazy load to report. */
+export const preloadSkillInstructionsEditor = async () => {
+  try {
+    await LazyMarkdownEditor();
+  } catch {
+    // `LazyMarkdown` retries the import and surfaces the failure when it renders.
+  }
+};
+
 /** The skill's Instructions field: a lazily loaded Markdown editor with its label, refinement actions and error. */
 export const SkillInstructionsField: FC<SkillInstructionsFieldProps> = ({
   fieldId: instructionsId,

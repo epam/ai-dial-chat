@@ -551,7 +551,7 @@ Mobile behaviour (sections stacked, Metadata first, actions in the bottom bar) i
 - The Metadata section draws `metadataSkeleton` (default `<MetadataFormSkeleton />`), the Setup section `setupSkeleton` (default three `FormFieldSkeleton` inputs). The header, the section titles, Back, Cancel, `extraActions`, `alert`, `metadataFooter` and `asideData` stay real and usable; the primary button SHALL be disabled until `showContent`.
 - Only the Metadata shimmer carries `labels.loadingLabel`, and only while `showSkeleton`, so one load is announced once and a fast load is not announced.
 
-`MetadataFormSkeleton` (`fields`, default every `MetadataField`) draws placeholders shaped like `MetadataForm`'s fields: label bars and input-shaped bars with the same rows, gaps and column ratios. `FormFieldSkeleton` draws one field — a label bar (`hasLabel`, default `true`) above a control bar sized for `FormFieldSkeletonControl.Input` (40 px), `Textarea` (120 px) or `Editor` (the height `MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME` gives a markdown editor). Bars use `Skeleton`, `SkeletonTone`, `SKELETON_BAR_HEIGHT`, `SKELETON_SHORT_BAR_WIDTH` and `SKELETON_BAR_CLASS_NAME`; the control heights are the kit controls' own, and neither component draws a shimmer. `FormControlSkeletonFallback` (`control`, default `Editor`; `loadingLabel`, default `'Loading editor'`) is a `Suspense` fallback for a lazily loaded control: one `SkeletonShimmer` around a label-less `FormFieldSkeleton`, timed by `useSkeletonTiming(true)`, whose minimum display time cannot apply because the fallback unmounts when its chunk resolves.
+`MetadataFormSkeleton` (`fields`, default every `MetadataField`) draws placeholders shaped like `MetadataForm`'s fields: label bars and input-shaped bars with the same rows, gaps and column ratios. Its `hasLocales` (default `true`) SHALL drop only the Locales row when `false`; a host whose `availableLocaleOptions` is empty passes `false`, because `DeploymentLocalesField` then renders nothing for an entity without saved locales. `FormFieldSkeleton` draws one field — a label bar (`hasLabel`, default `true`) above a control bar sized for `FormFieldSkeletonControl.Input` (40 px), `Textarea` (120 px) or `Editor` (the height `MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME` gives a markdown editor). Bars use `Skeleton`, `SkeletonTone`, `SKELETON_BAR_HEIGHT`, `SKELETON_SHORT_BAR_WIDTH` and `SKELETON_BAR_CLASS_NAME`; the control heights are the kit controls' own, and neither component draws a shimmer. `FormControlSkeletonFallback` (`control`, default `Editor`; `loadingLabel`, default `'Loading editor'`) is a `Suspense` fallback for a lazily loaded control: one `SkeletonShimmer` around a label-less `FormFieldSkeleton`, timed by `useSkeletonTiming(true)`, whose minimum display time cannot apply because the fallback unmounts when its chunk resolves.
 
 #### Scenario: Header stays live while the entity loads
 - **WHEN** `EntityEditor` renders with `isLoading`
@@ -565,6 +565,10 @@ Mobile behaviour (sections stacked, Metadata first, actions in the bottom bar) i
 - **GIVEN** the skeleton has been drawn
 - **WHEN** `isLoading` turns `false`
 - **THEN** `metadata` and `setup` appear only once `SKELETON_MIN_DURATION_MS` has passed, the announcement is cleared and the primary button is enabled
+
+#### Scenario: No Locales row is drawn for a deployment without locales
+- **WHEN** a host with an empty `availableLocaleOptions` passes `<MetadataFormSkeleton hasLocales={false} />` as `metadataSkeleton`
+- **THEN** the skeleton draws every default row except Locales, the same rows `MetadataForm` then renders
 
 ### Requirement: MetadataForm — shared Metadata field set with field visibility
 

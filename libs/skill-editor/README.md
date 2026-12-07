@@ -155,9 +155,10 @@ Back and Cancel stay usable, Create is disabled, and `labels.loadingAriaLabel`
 (default `'Loading skill'`) is announced once the skeleton is drawn. A fast
 load draws nothing; a drawn skeleton stays its minimum time before the form
 fades in. `hasLoadError` puts the load error with its Retry in the Setup
-section, also only after the skeleton. While the Instructions editor's chunk
-loads, its area shows a skeleton announced with
-`labels.instructionsLoadingAriaLabel` (default
+section, also only after the skeleton. The Instructions editor's chunk is
+requested as soon as `isLoading` is set, so it loads alongside the skill;
+while it is still loading once the form shows, its area shows a skeleton
+announced with `labels.instructionsLoadingAriaLabel` (default
 `'Loading instructions editor'`).
 
 ### Folder preview

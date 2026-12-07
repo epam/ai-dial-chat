@@ -24,6 +24,14 @@ export interface FormFieldSkeletonProps {
 export interface MetadataFormSkeletonProps {
   /** Fields to draw, in `MetadataForm`'s fixed order; pass the list `MetadataForm` renders. Defaults to every field. */
   fields?: readonly MetadataField[];
+  /**
+   * Whether to draw the Locales row when `fields` includes it. Pass `false`
+   * when the host offers no additional locales (an empty
+   * `availableLocaleOptions`): `MetadataForm` then renders no Locales control
+   * for an entity without saved locales, and the fields would move up when
+   * the skeleton gives way to them. Defaults to `true`.
+   */
+  hasLocales?: boolean;
 }
 
 /** Props of `FormControlSkeletonFallback`. */

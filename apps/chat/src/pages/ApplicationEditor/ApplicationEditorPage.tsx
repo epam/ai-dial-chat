@@ -1,5 +1,5 @@
 import type { FC, ReactNode } from 'react';
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import RequireCatalogCreation from '../../components/RequireCatalogCreation/RequireCatalogCreation';
 import { useDeployments } from '../../context/DeploymentsContext';
@@ -10,12 +10,20 @@ import {
   resolveApplicationCreationCheck,
   resolveSchemaEditorKind,
 } from '../../utils/application-editor';
-import ApplicationEditorLoading from './ApplicationEditorLoading';
 import ApplicationFormEditor from './ApplicationFormEditor';
 import { APPLICATION_EDITOR_DEFINITIONS } from './definitions';
 
 interface Props {
   kind: ApplicationEditorKind;
+}
+
+/** An open editor session, and the key that remounts the editor for a new one. */
+interface EditorSession {
+  /** The route kind and schema the session was opened for. */
+  target: string;
+  /** The kind it edits; `undefined` while the schema list that decides it is still loading. */
+  kind: ApplicationEditorKind | undefined;
+  key: number;
 }
 
 const ApplicationEditorPage: FC<Props> = ({ kind }) => {
@@ -27,12 +35,39 @@ const ApplicationEditorPage: FC<Props> = ({ kind }) => {
   const resolvedKind = isSchemaRoute
     ? resolveSchemaEditorKind(schemas, schemaId)
     : kind;
-  const definition = APPLICATION_EDITOR_DEFINITIONS[resolvedKind];
 
   /* Waits for the schema list, so a schema-form app does not flash the
      embedded-editor layout first; meanwhile the editor header shows over skeletons. */
   const isSchemaListLoading =
     isSchemaRoute && isLoading && schemas.length === 0;
+
+  /*
+   * While the schema list loads, the session has no kind yet and the editor
+   * shows a provisional one over its loading skeleton. The kind the list
+   * resolves to takes over that same mount, so the header, its focus and the
+   * skeleton carry on. Another route kind or schema, or a later change of
+   * kind, is a new session.
+   */
+  const target = `${kind}:${schemaId ?? ''}`;
+  const [session, setSession] = useState<EditorSession>(() => ({
+    target,
+    kind: isSchemaListLoading ? undefined : resolvedKind,
+    key: 0,
+  }));
+  const isNewTarget = session.target !== target;
+  if (isNewTarget || (!isSchemaListLoading && session.kind !== resolvedKind)) {
+    setSession({
+      target,
+      kind: isSchemaListLoading ? undefined : resolvedKind,
+      key:
+        isNewTarget || session.kind !== undefined
+          ? session.key + 1
+          : session.key,
+    });
+  }
+  const isKindPending = session.kind === undefined;
+  const definition =
+    APPLICATION_EDITOR_DEFINITIONS[session.kind ?? resolvedKind];
 
   // Guards an unknown kind at runtime, e.g. a stale route.
   if (!definition) return null;
@@ -49,28 +84,20 @@ const ApplicationEditorPage: FC<Props> = ({ kind }) => {
   let content: ReactNode;
   if (isApplicationEditorPageDefinition(definition)) {
     content = definition.renderPage();
-  } else if (isSchemaListLoading) {
-    content = (
-      <ApplicationEditorLoading
-        definition={definition}
-        isEditMode={!isCreateMode}
-      />
-    );
   } else {
     content = (
-      // Keyed by kind so switching kinds on one mount starts a fresh form.
       <ApplicationFormEditor
-        key={resolvedKind}
         definition={definition}
         creationCheck={creationCheck}
+        isKindPending={isKindPending}
       />
     );
   }
 
   return (
     <RequireCatalogCreation
-      // A new kind or schema is a new create session, checked afresh.
-      key={`${resolvedKind}:${schemaId ?? ''}`}
+      // A new session starts a fresh form, its creation checked afresh.
+      key={session.key}
       isCreateMode={isCreateMode}
       {...creationCheck}
     >

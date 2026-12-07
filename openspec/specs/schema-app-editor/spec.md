@@ -13,7 +13,7 @@ The apps editor kind for applications of a runner schema without an embedded edi
 - a known schema **without** `editorUrl` → `ApplicationEditorKind.SchemaApp` (`'schema-app'`), whose definition is `schemaAppDefinition`;
 - a schema **with** `editorUrl`, or a schema not (yet) in the list → `ApplicationEditorKind.QuickApp`, the embedded-editor flow unchanged: metadata first, then the "Create the application to configure its setup" pending step, then the iframe.
 
-While `useDeployments().isLoading` is true and `schemas` is empty, the page SHALL NOT render `ApplicationFormEditor`, so an editor-less schema does not flash the embedded-editor layout first. In edit mode it SHALL render `ApplicationEditorLoading` (`apps/chat/src/pages/ApplicationEditor/ApplicationEditorLoading.tsx`) instead: the editor header with Back and Cancel over `EntityEditor`'s loading skeleton, announcing `messageKeys.loadingOverlay`. In create mode the creation check is pending for that time, so `RequireCatalogCreation` shows its own pending state. `ApplicationFormEditor` SHALL be keyed by the resolved kind, so a change of kind remounts a fresh form. Other routes' kinds are not resolved.
+While `useDeployments().isLoading` is true and `schemas` is empty, the kind is pending, so an editor-less schema does not flash the embedded-editor layout first. In edit mode the page SHALL render `ApplicationFormEditor` with `isKindPending` and the provisional definition: the editor header with Back and Cancel over `EntityEditor`'s loading skeleton, announcing `messageKeys.loadingOverlay`, with none of the kind's loads started and no Setup mounted. When the list arrives, the resolved definition SHALL take over that same mount — the editor is not remounted, its Setup state and Metadata defaults re-seed for the resolved kind, and its own loads start — so one skeleton, announced once, covers the schema list and the edited app's setup, the header (and focus on Back or Cancel) stays, and nothing blank shows in between. In create mode the creation check is pending for that time, so `RequireCatalogCreation` shows its own pending state. Once the list has resolved, a change of kind, route kind or schema is a new editor session: `RequireCatalogCreation`, and the form under it, are remounted and the creation is checked afresh. Other routes' kinds are not resolved.
 
 `SchemaApp` SHALL be registered in `APPLICATION_EDITOR_DEFINITIONS` (`apps/chat/src/pages/ApplicationEditor/definitions/index.ts`).
 
@@ -37,9 +37,16 @@ While `useDeployments().isLoading` is true and `schemas` is empty, the page SHAL
 - **WHEN** an existing app is opened while the schema list is still loading and empty
 - **THEN** `ApplicationEditorPage` shows the editor header, with working Back and Cancel, over form skeletons, and loads no schema until it can resolve the kind
 
+#### Scenario: One skeleton from the schema list to the form
+- **GIVEN** an existing schema-form app was opened while the schema list was loading, and the skeleton has been drawn
+- **WHEN** the schema list arrives while the app's details are still loading
+- **THEN** the same header and Back button stay, the skeleton stays drawn with its one announcement, and the form replaces it once the details are in and the skeleton has had its minimum time — no second skeleton or announcement follows
+
 ### Requirement: The schema-app Setup renders the schema with SchemaRenderer
 
 `SchemaAppSetup` (`apps/chat/src/pages/ApplicationEditor/setup/SchemaAppSetup.tsx`) SHALL load the full JSON schema for `AppsEditorQuery.Schema` through `getApplicationSchema(schemaId)` (`apps/chat/src/server-api/application-schemas.ts`) in a `useEffect` with a cancelled flag, and render it with the kit's 2.0 `SchemaRenderer` (`variant={SchemaRendererVariant.Flat}`), which replaced the former 1.0 `DialSchemaRenderer`. Its `onChange` and `onDefaultValues` SHALL both write the whole value into the setup's `properties`. An empty schema id fails without a request.
+
+The edited app's Setup mounts only once the page's skeleton is gone, so the schema SHALL NOT wait for it: the schema app definition's `loadSetup` requests the schema of the edited deployment (`applicationTypeSchemaId`) alongside `getDeploymentDetails` and settles once both have (`prefetchApplicationSchema`, `apps/chat/src/pages/ApplicationEditor/setup/application-schema-request.ts`), and an edit-mode `SchemaAppSetup` takes that request over (`takePrefetchedApplicationSchema`) instead of starting its own. The request is held in one slot that every edited schema app's `loadSetup` replaces and the Setup clears, so a session never reads another session's schema; create mode, or a schema the deployment does not name, requests the schema when the Setup mounts. A failed prefetched request is not a failed `loadSetup`: the Setup shows its own load error.
 
 `skipUntouched` SHALL be on while no submit is blocked and off while a missing required property blocks it (`skipUntouched={!errors.properties}`), so after a blocked Create/Save every missing required field is marked invalid, not only the touched ones (WCAG 3.3.1).
 
@@ -47,7 +54,7 @@ Its states SHALL be:
 
 | State | Rendering |
 |---|---|
-| schema loading | a `SkeletonShimmer` of three `FormFieldSkeleton` fields in the Setup slot, timed by `useSkeletonTiming` with a crossfade and announcing `appsEditor.schemaForm.loadingLabel` ("Loading application settings") once drawn; the error, empty and form states appear only after it. The saved properties of an edited app load behind the page's own skeleton, before the Setup mounts, so the two waits are never shown at once |
+| schema loading | a `SkeletonShimmer` of three `FormFieldSkeleton` fields in the Setup slot, timed by `useSkeletonTiming` with a crossfade and announcing `appsEditor.schemaForm.loadingLabel` ("Loading application settings") once drawn; the error, empty and form states appear only after it. The saved properties and, in parallel, the schema of an edited app load behind the page's own skeleton, before the Setup mounts, so the Setup's own skeleton is normally not drawn for an edited app |
 | schema load failed | `ErrorMessageNotification` with `appsEditor.schemaForm.loadFailed` |
 | ready, but no top-level property is shown (none declared, or every one `isHidden` directly or through its `$defs` reference — `hasVisibleSchemaProperties`) | `NoDataContent` with `appsEditor.schemaForm.empty` instead of the renderer |
 | ready, create mode | the renderer without `defaultValue`, so it fills in the schema's defaults |
@@ -84,6 +91,11 @@ The component SHALL report `onReadyChange(false)` until the form is shown and th
 
 - **WHEN** an existing app is opened before its details have loaded
 - **THEN** the Metadata and Setup sections show the page's loading skeleton, and the form mounts afterwards pre-filled with the saved values
+
+#### Scenario: Edit requests the schema alongside the saved properties
+
+- **WHEN** an existing app whose deployment names its schema is opened and its details are still loading
+- **THEN** the schema is already requested, and the form that replaces the skeleton renders from that one request
 
 ### Requirement: A schema app is created in one request with its properties
 

@@ -28,12 +28,15 @@ import type {
   ApplicationSetupProps,
   SchemaApplicationSetup,
 } from '../../../models/application-editor';
-import { getApplicationSchema } from '../../../server-api/application-schemas';
 import { AppsEditorQuery } from '../../../types/apps-editor';
 import {
   getSchemaTopLevelDefaults,
   hasVisibleSchemaProperties,
 } from '../../../utils/application-editor';
+import {
+  requestApplicationSchema,
+  takePrefetchedApplicationSchema,
+} from './application-schema-request';
 
 type Props = ApplicationSetupProps<SchemaApplicationSetup>;
 
@@ -62,10 +65,10 @@ const SchemaAppSetup: FC<Props> = ({
       }
       setHasLoadError(false);
       try {
-        // The DTO is the schema document the BFF returns verbatim; a failed request rejects and is handled below.
-        const loaded = (await getApplicationSchema(
-          schemaId,
-        )) as unknown as JsonSchema;
+        // An edited app's `loadSetup` already requested the schema; a failed request rejects and is handled below.
+        const loaded = await (isEditMode
+          ? takePrefetchedApplicationSchema(schemaId)
+          : requestApplicationSchema(schemaId));
         if (!isCancelled) setSchema(loaded);
       } catch {
         if (!isCancelled) setHasLoadError(true);
@@ -75,7 +78,7 @@ const SchemaAppSetup: FC<Props> = ({
     return () => {
       isCancelled = true;
     };
-  }, [schemaId]);
+  }, [isEditMode, schemaId]);
 
   /* Loading an edited app replaces the whole setup, so the schema's required
      list is re-applied whenever it differs from the one in the setup. It is a

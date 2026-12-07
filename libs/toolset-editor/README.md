@@ -143,10 +143,15 @@ const ToolsetEditorPage = () => {
 
 `initialForm` re-seeds the editor whenever its object identity changes, so a
 host that loads asynchronously should memoize it and produce a new object only
-once the data has arrived.
+once the data has arrived. The re-seed — values, baseline, errors, dirty fields
+and draft id — happens in the render that receives the new object, so the
+loaded form never renders against the placeholder's Setup and a load never
+reports `onDirtyChange(true)`.
 
 While `isLoading`, the Metadata and Setup sections show a skeleton (the shared
-`EntityEditor` loading state of `@epam/ai-dial-builder-form`): the title, Back
+`EntityEditor` loading state of `@epam/ai-dial-builder-form`; the Metadata
+skeleton draws a Locales row only when `availableLocaleOptions` is not empty,
+as `MetadataForm` does for an entity without saved locales): the title, Back
 and Cancel stay usable, Save is disabled, and `labels.layout.loadingLabel`
 (default `'Loading toolset'`) is announced once the skeleton is drawn. Pass a
 stable placeholder `initialForm` meanwhile and the loaded form, a new identity,

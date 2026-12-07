@@ -307,9 +307,15 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
   ),
 }));
 
+/* Counts requests for the instructions editor chunk. */
+const { mockLoadMarkdownEditorChunk } = vi.hoisted(() => ({
+  mockLoadMarkdownEditorChunk: vi.fn(),
+}));
+
 vi.mock('@epam/ai-dial-ui-kit/editors', () => ({
-  LazyMarkdownEditor: () =>
-    Promise.resolve({
+  LazyMarkdownEditor: () => {
+    mockLoadMarkdownEditorChunk();
+    return Promise.resolve({
       MarkdownEditor: ({
         id,
         value,
@@ -326,7 +332,8 @@ vi.mock('@epam/ai-dial-ui-kit/editors', () => ({
           onChange={(e) => onChange(e.target.value)}
         />
       ),
-    }),
+    });
+  },
 }));
 
 vi.mock('@tabler/icons-react', () => ({
@@ -754,6 +761,14 @@ describe('SkillEditor — loading skeleton', () => {
 
     expect(onBack).toHaveBeenCalledOnce();
     expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('requests the instructions editor chunk while the skill loads, before the field renders', () => {
+    mockLoadMarkdownEditorChunk.mockClear();
+    renderEditor({ isLoading: true });
+
+    expect(screen.queryByRole('textbox', { name: 'Instructions' })).toBeNull();
+    expect(mockLoadMarkdownEditorChunk).toHaveBeenCalled();
   });
 
   it('announces the load once, after the delay, from a region mounted before', () => {

@@ -5,7 +5,10 @@ import {
   ResourceSaveOutcome,
   type ResourceSaveResult,
 } from '@epam/ai-dial-chat-hooks';
-import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -132,18 +135,21 @@ const APP_ID = 'applications/bucket/classifier';
 /* The kit renderer's own required-field message. */
 const LABELS_REQUIRED = '"Labels" is required';
 
+/* A factory, so `rerenderRoutes` re-renders the page after a mock's return value changed. */
 const renderPage = (search: string) =>
   renderWithLeaveGuard(
-    <Routes>
-      <Route
-        path={ROUTES.AppsEditor}
-        element={
-          <ApplicationEditorPage kind={ApplicationEditorKind.QuickApp} />
-        }
-      />
-      <Route path={ROUTES.Catalog} element={<div>Catalog</div>} />
-      <Route path={ROUTES.FileManager} element={<div>Files</div>} />
-    </Routes>,
+    () => (
+      <Routes>
+        <Route
+          path={ROUTES.AppsEditor}
+          element={
+            <ApplicationEditorPage kind={ApplicationEditorKind.QuickApp} />
+          }
+        />
+        <Route path={ROUTES.Catalog} element={<div>Catalog</div>} />
+        <Route path={ROUTES.FileManager} element={<div>Files</div>} />
+      </Routes>
+    ),
     [`${ROUTES.AppsEditor}?${search}`],
   );
 
@@ -279,6 +285,93 @@ describe('ApplicationEditorPage — schema app', () => {
       await user.click(getAction(ButtonsI18nKeys.Cancel));
 
       expect(await screen.findByText('Catalog')).toBeTruthy();
+    });
+
+    describe('when the list arrives', () => {
+      /* The kit shimmer marks each loading region `aria-busy`; it has no role or text of its own. */
+      const getBusyRegions = () =>
+        // eslint-disable-next-line testing-library/no-node-access -- see above
+        document.querySelectorAll('[aria-busy="true"]');
+      const getBackButton = () =>
+        screen.getByRole('button', { name: EditorI18nKeys.BackAriaLabel });
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      /* Restored here rather than in a `finally`: a test that times out never reaches its own cleanup. */
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('keeps one editor, header and skeleton until the edited app has loaded', async () => {
+        let resolveDetails: (dto: unknown) => void = () => undefined;
+        vi.mocked(getDeploymentDetails).mockReturnValue(
+          new Promise((resolve) => {
+            resolveDetails = resolve;
+          }) as never,
+        );
+        const { rerenderRoutes } = renderPage(editSearch);
+        const backButton = getBackButton();
+        const heading = screen.getByRole('heading', { level: 1 });
+        const regions = screen.getAllByRole('status');
+
+        act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+        const announcement = screen.getByText(
+          AppsEditorI18nKeys.SettingsStepLoadingLabel,
+        );
+        expect(regions).toContain(announcement);
+
+        vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue({
+          schemas: [SUMMARY],
+          items: [{ id: APP_ID, applicationTypeSchemaId: SCHEMA_ID }],
+          isLoading: false,
+          refetchDeployments: vi.fn().mockResolvedValue(undefined),
+        } as unknown as ReturnType<
+          typeof DeploymentsContextModule.useDeployments
+        >);
+        rerenderRoutes();
+
+        /* The same editor carries on: no remount, no blank gap, the same announcement. */
+        expect(getBackButton()).toBe(backButton);
+        expect(screen.getByRole('heading', { level: 1 })).toBe(heading);
+        expect(getBusyRegions()).toHaveLength(2);
+        expect(
+          screen.getAllByText(AppsEditorI18nKeys.SettingsStepLoadingLabel),
+        ).toEqual([announcement]);
+        expect(getDeploymentDetails).toHaveBeenCalledWith(APP_ID);
+        expect(getApplicationSchema).toHaveBeenCalledWith(SCHEMA_ID);
+
+        await act(async () =>
+          resolveDetails({
+            applicationDetails: { applicationProperties: { labels: 'a,b' } },
+          }),
+        );
+        expect(screen.queryByRole('textbox', { name: /^Labels/ })).toBeNull();
+        expect(getBusyRegions()).toHaveLength(2);
+
+        await act(async () => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+        await act(async () => undefined);
+
+        expect(
+          (
+            screen.getByRole('textbox', {
+              name: /^Labels/,
+            }) as HTMLInputElement
+          ).value,
+        ).toBe('a,b');
+        expect(
+          screen.queryByText(AppsEditorI18nKeys.SettingsStepLoadingLabel),
+        ).toBeNull();
+        expect(getBackButton()).toBe(backButton);
+
+        /* The schema came with the page's load, so the Setup draws no second skeleton. */
+        act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+        expect(
+          screen.queryByText(AppsEditorI18nKeys.SchemaFormLoadingLabel),
+        ).toBeNull();
+        expect(getApplicationSchema).toHaveBeenCalledOnce();
+      });
     });
   });
 
@@ -448,6 +541,28 @@ describe('ApplicationEditorPage — schema app', () => {
       vi.mocked(getDeploymentDetails).mockResolvedValue({
         applicationDetails: { applicationProperties: { labels: 'a,b' } },
       } as never);
+    });
+
+    it('requests the schema while the saved properties still load, and renders the form from that request', async () => {
+      let resolveDetails: (dto: unknown) => void = () => undefined;
+      vi.mocked(getDeploymentDetails).mockReturnValue(
+        new Promise((resolve) => {
+          resolveDetails = resolve;
+        }) as never,
+      );
+      renderPage(editSearch);
+
+      expect(getApplicationSchema).toHaveBeenCalledWith(SCHEMA_ID);
+      expect(screen.queryByRole('textbox', { name: /^Labels/ })).toBeNull();
+
+      await act(async () =>
+        resolveDetails({
+          applicationDetails: { applicationProperties: { labels: 'a,b' } },
+        }),
+      );
+
+      expect((await findLabelsInput()).value).toBe('a,b');
+      expect(getApplicationSchema).toHaveBeenCalledOnce();
     });
 
     it("prefills an edited app's saved properties and saves them back", async () => {

@@ -475,6 +475,31 @@ describe('ApplicationFormEditor', () => {
       ).toBeNull();
       expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
     });
+
+    it('keeps Save and Preview disabled until the Setup replaces the drawn skeleton', async () => {
+      const load = deferred<FakeSetup>();
+      mockLoadSetup.mockReturnValue(load.promise);
+      setDeploymentItems([DEPLOYMENT]);
+      renderEditor(
+        buildDefinition({ ...PREVIEW_OVERRIDES, loadSetup: mockLoadSetup }),
+        EDIT_SEARCH,
+      );
+      expect(getAction(BasicI18nKeys.Preview).disabled).toBe(true);
+
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      await act(async () => load.resolve(VALID_SETUP));
+
+      /* Loaded, but the drawn skeleton holds its minimum time and the Setup is not mounted yet. */
+      expect(screen.queryByLabelText('fake-endpoint')).toBeNull();
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(true);
+      expect(getAction(BasicI18nKeys.Preview).disabled).toBe(true);
+
+      act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+      expect(getEndpointInput().value).toBe(VALID_SETUP.endpoint);
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
+      expect(getAction(BasicI18nKeys.Preview).disabled).toBe(false);
+    });
   });
 
   it('falls back to the save-failed message with the trace id when an update fails without an API message', async () => {

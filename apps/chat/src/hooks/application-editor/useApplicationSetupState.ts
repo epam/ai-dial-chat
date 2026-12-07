@@ -30,6 +30,12 @@ interface Params {
   isEditMode: boolean;
   /** The edited deployment, handed to `loadSetup` as it is when the load starts. */
   deployment: DeploymentItemDto | undefined;
+  /**
+   * Whether `definition` is provisional: the schema list that decides the
+   * route's kind is still loading. `loadSetup` waits until it is `false`.
+   * Defaults to `false`.
+   */
+  isKindPending?: boolean;
 }
 
 /** The Setup values of an application editor, their errors and their unsaved-changes state. */
@@ -67,16 +73,19 @@ export interface ApplicationSetupState {
  * baseline for the unsaved-changes guard, the field errors, the readiness
  * flags the Setup reports, and the one-shot `loadSetup` of an edited
  * application. The load runs once per edited id and never again when the
- * deployments list updates, so it cannot overwrite in-progress edits. A
- * latest-values ref lets a blur in the same event cycle as a change validate
- * the new value. It is the only writer of the Setup errors: blur and submit
- * validation both live here.
+ * deployments list updates, so it cannot overwrite in-progress edits; while
+ * the kind is pending it does not start. A new `definition` on the same
+ * mount — the kind a pending schema list resolved to — re-seeds every value
+ * below for it. A latest-values ref lets a blur in the same event cycle as a
+ * change validate the new value. It is the only writer of the Setup errors:
+ * blur and submit validation both live here.
  */
 export const useApplicationSetupState = ({
   definition,
   appId,
   isEditMode,
   deployment,
+  isKindPending = false,
 }: Params): ApplicationSetupState => {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -100,6 +109,28 @@ export const useApplicationSetupState = ({
   );
   const [isSetupReady, setIsSetupReady] = useState(true);
   const [isEmbeddedEditorLoaded, setIsEmbeddedEditorLoaded] = useState(false);
+  /* Unsaved edits a Setup tracks outside `setup`: the Quick App iframe's. */
+  const [isSetupEditorDirty, setIsSetupEditorDirty] = useState(false);
+
+  /*
+   * The definition the state above was seeded for. `ApplicationEditorPage`
+   * hands the same mount a new one only when a pending schema list resolves
+   * the provisional kind; the form is still a skeleton then, so nothing has
+   * been edited, and every value is re-seeded in this render. The ref is
+   * reset here too, so a Setup mounting in the same commit merges into it.
+   */
+  const [seededDefinition, setSeededDefinition] = useState(definition);
+  if (seededDefinition !== definition) {
+    setSeededDefinition(definition);
+    latestSetupRef.current = definition.defaultSetup;
+    setSetup(definition.defaultSetup);
+    setSetupBaseline(definition.defaultSetup);
+    setSetupErrors({});
+    setIsLoadingSetup(isEditMode && Boolean(definition.loadSetup));
+    setIsSetupReady(true);
+    setIsEmbeddedEditorLoaded(false);
+    setIsSetupEditorDirty(false);
+  }
 
   // Read once by the load below, which must not re-run when the deployment list updates.
   const deploymentRef = useRef(deployment);
@@ -109,7 +140,7 @@ export const useApplicationSetupState = ({
 
   useEffect(() => {
     const { loadSetup } = definition;
-    if (!appId || !loadSetup) return;
+    if (isKindPending || !appId || !loadSetup) return;
     let cancelled = false;
 
     const load = async () => {
@@ -138,7 +169,7 @@ export const useApplicationSetupState = ({
     };
     // one-shot load per edited id — re-fetching on other changes would overwrite in-progress edits
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [appId, definition]);
+  }, [appId, definition, isKindPending]);
 
   const handleSetupChange = useCallback(
     (patch: Partial<ApplicationSetupValues>) => {
@@ -162,8 +193,6 @@ export const useApplicationSetupState = ({
     [handleSetupChange],
   );
 
-  /* Unsaved edits a Setup tracks outside `setup`: the Quick App iframe's. */
-  const [isSetupEditorDirty, setIsSetupEditorDirty] = useState(false);
   const isSetupDirty = useMemo(
     () => !areSetupValuesEqual(setup, setupBaseline),
     [setup, setupBaseline],

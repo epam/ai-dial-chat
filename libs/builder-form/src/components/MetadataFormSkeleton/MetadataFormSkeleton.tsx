@@ -22,8 +22,10 @@ const AVATAR_PREVIEW_SIZE = 64;
 /** Placeholders shaped like `MetadataForm`'s fields, drawn inside a `SkeletonShimmer`. */
 export const MetadataFormSkeleton: FC<MetadataFormSkeletonProps> = ({
   fields = ALL_METADATA_FIELDS,
+  hasLocales = true,
 }) => {
-  const shows = (field: MetadataField) => fields.includes(field);
+  const shows = (field: MetadataField) =>
+    fields.includes(field) && (hasLocales || field !== MetadataField.Locales);
   const showsName = shows(MetadataField.Name);
   const showsVersion = shows(MetadataField.Version);
 

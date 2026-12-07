@@ -345,7 +345,7 @@ import {
 
 Placeholders for `EntityEditor`'s `metadataSkeleton` and `setupSkeleton`, built from the kit's `Skeleton` primitives. They draw no shimmer of their own: `EntityEditor` wraps each section's placeholders in one `SkeletonShimmer`, which hides them from assistive technology.
 
-- `MetadataFormSkeleton` mirrors `MetadataForm`: a label bar and an input-shaped bar per field, with the same rows, gaps and Name/Version ratio. Pass `fields` the list `MetadataForm` renders (default: every field).
+- `MetadataFormSkeleton` mirrors `MetadataForm`: a label bar and an input-shaped bar per field, with the same rows, gaps and Name/Version ratio. Pass `fields` the list `MetadataForm` renders (default: every field). `hasLocales` (default `true`) draws the Locales row; pass `false` when `availableLocaleOptions` is empty, because `MetadataForm` then renders no Locales control for an entity without saved locales and the fields would move up when the skeleton gives way: `metadataSkeleton={<MetadataFormSkeleton hasLocales={localeOptions.length > 0} />}`.
 - `FormFieldSkeleton` is one field: a label bar (`hasLabel`, default `true`) above a control bar whose height matches the kit control named by `control` — `FormFieldSkeletonControl.Input` (40px, the default), `Textarea` (120px) or `Editor` (the height `MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME` gives a markdown editor). `className` places it, e.g. as a flex item.
 - `FormControlSkeletonFallback` is a `Suspense` fallback for a lazily loaded control under a real label: one shimmer around a label-less `FormFieldSkeleton` (`control`, default `Editor`), announcing `loadingLabel` (default `'Loading editor'`) once drawn. It unmounts as soon as the chunk resolves, so the skeleton's minimum display time does not apply.
 
