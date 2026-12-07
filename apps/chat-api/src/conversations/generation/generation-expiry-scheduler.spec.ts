@@ -4,6 +4,7 @@ import {
   GenerationExpiryScheduler,
   STALE_ENTRY_FLOOR_MS,
   STALE_GRACE_MS,
+  type GenerationTimerSlots,
 } from './generation-expiry-scheduler';
 
 const MAX_DURATION_MS = 1000;
@@ -16,6 +17,11 @@ const makeScheduler = (): GenerationExpiryScheduler =>
     finalizeTimeoutMs: FINALIZE_TIMEOUT_MS,
     shutdownFlushMs: SHUTDOWN_FLUSH_MS,
   });
+
+/* The scheduler reads only the two slots and the released flag of an entry. */
+const makeSlots = (resourcesReleased = false): GenerationTimerSlots => ({
+  resourcesReleased,
+});
 
 describe('GenerationExpiryScheduler', () => {
   afterEach(() => {
@@ -46,15 +52,21 @@ describe('GenerationExpiryScheduler', () => {
   });
 
   describe('timers', () => {
-    it.each([
+    const ARMS = [
       ['armMaxDuration', MAX_DURATION_MS],
       ['armFinalizationBound', FINALIZE_TIMEOUT_MS],
-    ] as const)(
+    ] as const;
+    const SLOT_OF = {
+      armMaxDuration: 'maxDurationTimer',
+      armFinalizationBound: 'finalizeTimer',
+    } as const;
+
+    it.each(ARMS)(
       '%s fires at its configured delay and not a millisecond earlier',
       (method, delayMs) => {
         vi.useFakeTimers();
         const onElapsed = vi.fn();
-        makeScheduler()[method](onElapsed);
+        makeScheduler()[method](makeSlots(), onElapsed);
 
         vi.advanceTimersByTime(delayMs - 1);
         expect(onElapsed).not.toHaveBeenCalled();
@@ -64,29 +76,68 @@ describe('GenerationExpiryScheduler', () => {
       },
     );
 
-    it('clearTimers clears both handles', () => {
+    it.each(ARMS)(
+      '%s replaces the handle already in its slot, so only the latest timer fires',
+      (method, delayMs) => {
+        vi.useFakeTimers();
+        const scheduler = makeScheduler();
+        const slots = makeSlots();
+        const first = vi.fn();
+        const second = vi.fn();
+
+        scheduler[method](slots, first);
+        const firstHandle = slots[SLOT_OF[method]];
+        scheduler[method](slots, second);
+
+        expect(vi.getTimerCount()).toBe(1);
+        expect(slots[SLOT_OF[method]]).not.toBe(firstHandle);
+        vi.advanceTimersByTime(delayMs);
+        expect(first).not.toHaveBeenCalled();
+        expect(second).toHaveBeenCalledOnce();
+      },
+    );
+
+    it.each(ARMS)(
+      '%s arms nothing once the resources are released',
+      (method, delayMs) => {
+        vi.useFakeTimers();
+        const slots = makeSlots(true);
+        const onElapsed = vi.fn();
+
+        makeScheduler()[method](slots, onElapsed);
+
+        expect(vi.getTimerCount()).toBe(0);
+        expect(slots[SLOT_OF[method]]).toBeUndefined();
+        vi.advanceTimersByTime(delayMs);
+        expect(onElapsed).not.toHaveBeenCalled();
+      },
+    );
+
+    it('clearTimers clears both handles and empties both slots', () => {
       vi.useFakeTimers();
       const scheduler = makeScheduler();
+      const slots = makeSlots();
       const onElapsed = vi.fn();
-      const timers = {
-        maxDurationTimer: scheduler.armMaxDuration(onElapsed),
-        finalizeTimer: scheduler.armFinalizationBound(onElapsed),
-      };
+      scheduler.armMaxDuration(slots, onElapsed);
+      scheduler.armFinalizationBound(slots, onElapsed);
       expect(vi.getTimerCount()).toBe(2);
 
-      scheduler.clearTimers(timers);
+      scheduler.clearTimers(slots);
 
       expect(vi.getTimerCount()).toBe(0);
+      expect(slots.maxDurationTimer).toBeUndefined();
+      expect(slots.finalizeTimer).toBeUndefined();
       vi.advanceTimersByTime(MAX_DURATION_MS);
       expect(onElapsed).not.toHaveBeenCalled();
     });
 
-    it('clearTimers tolerates a missing finalization handle', () => {
+    it('clearTimers tolerates an empty finalization slot', () => {
       vi.useFakeTimers();
       const scheduler = makeScheduler();
-      const maxDurationTimer = scheduler.armMaxDuration(vi.fn());
+      const slots = makeSlots();
+      scheduler.armMaxDuration(slots, vi.fn());
 
-      expect(() => scheduler.clearTimers({ maxDurationTimer })).not.toThrow();
+      expect(() => scheduler.clearTimers(slots)).not.toThrow();
       expect(vi.getTimerCount()).toBe(0);
     });
 
@@ -95,7 +146,7 @@ describe('GenerationExpiryScheduler', () => {
       vi.useFakeTimers();
       const onElapsed = vi.fn();
 
-      scheduler.armMaxDuration(onElapsed);
+      scheduler.armMaxDuration(makeSlots(), onElapsed);
       expect(vi.getTimerCount()).toBe(1);
       vi.advanceTimersByTime(MAX_DURATION_MS);
 
@@ -104,13 +155,14 @@ describe('GenerationExpiryScheduler', () => {
 
     it('keeps every armed timer referenced under real timers', () => {
       const scheduler = makeScheduler();
-      const maxDurationTimer = scheduler.armMaxDuration(vi.fn());
-      const finalizeTimer = scheduler.armFinalizationBound(vi.fn());
+      const slots = makeSlots();
+      scheduler.armMaxDuration(slots, vi.fn());
+      scheduler.armFinalizationBound(slots, vi.fn());
       try {
-        expect(maxDurationTimer.hasRef()).toBe(true);
-        expect(finalizeTimer.hasRef()).toBe(true);
+        expect(slots.maxDurationTimer?.hasRef()).toBe(true);
+        expect(slots.finalizeTimer?.hasRef()).toBe(true);
       } finally {
-        scheduler.clearTimers({ maxDurationTimer, finalizeTimer });
+        scheduler.clearTimers(slots);
       }
     });
   });

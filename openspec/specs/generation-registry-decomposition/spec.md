@@ -55,12 +55,27 @@ Iteration SHALL use the registry map's insertion order. `ConversationGenerationS
 
 - the maximum generation duration, the finalization bound and the shutdown flush bound, as the service resolves them;
 - the stale threshold derived from them as `max(30 minutes, MAX_GENERATION_DURATION_MS) + 1 minute`;
-- arming the max-duration timer and the finalization-bound timer, which run callbacks the service passes in;
+- each entry's two timer slots, the max-duration slot and the finalization-bound slot, and every write to them;
+- arming the max-duration timer and the finalization-bound timer into those slots, which run callbacks the service passes in;
 - clearing an entry's timers;
 - computing the stale cutoff from one `Date.now()` read per sweep;
 - racing the pending foreground settlements against the shutdown flush bound, then clearing that bound's timer.
 
-The scheduler SHALL call the global `setTimeout` and `clearTimeout` at the moment of each operation and SHALL NOT capture them at construction, so fake timers installed after the service is constructed still govern every timer. It SHALL NOT log and SHALL NOT change an entry's lifecycle state, cancellation reason, subscribers or runtime tracking.
+The scheduler SHALL work on a narrow slot interface that holds the two handles and the entry's resources-released flag, not on the service's `GenerationEntry`. Each slot SHALL hold at most one handle. Arming a slot SHALL first clear the handle already in it, so a re-armed timer never leaves an earlier one running, and SHALL arm nothing once the entry's resources are released, so no timer outlives the release that should have cleared it. Clearing SHALL clear both handles and empty both slots. The service SHALL NOT assign or clear a timer handle itself.
+
+The scheduler SHALL call the global `setTimeout` and `clearTimeout` at the moment of each operation and SHALL NOT capture them at construction, so fake timers installed after the service is constructed still govern every timer. It SHALL NOT log and SHALL NOT change an entry's lifecycle state, cancellation reason, subscribers or runtime tracking; it reads the resources-released flag but never writes it.
+
+#### Scenario: Re-arming a slot replaces its timer
+
+- **GIVEN** a timer is pending in an entry's finalization-bound slot
+- **WHEN** the scheduler arms that slot again
+- **THEN** exactly one timer is pending for the slot, and only the latest callback runs when its delay elapses
+
+#### Scenario: A released entry's slots are never armed again
+
+- **GIVEN** an entry's resources were released, which cleared both slots
+- **WHEN** the scheduler is asked to arm either slot
+- **THEN** no timer is armed and the slot stays empty
 
 #### Scenario: The max-duration callback resolves its target when it fires
 

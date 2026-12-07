@@ -167,12 +167,13 @@ interface GenerationEntry {
    * `MAX_GENERATION_DURATION_MS`. Cleared by settlement, so a normal-speed
    * generation never triggers it. Resolves its target by `operationId`, so a
    * timer armed for one generation can never abort a later one on the same
-   * key.
+   * key. Written only by `GenerationExpiryScheduler`.
    */
-  maxDurationTimer: NodeJS.Timeout;
+  maxDurationTimer?: NodeJS.Timeout;
   /**
    * Armed when the entry enters `Finalizing`; bounds subscriber/resource
-   * release, never ownership. See `requestFinalizationBound`.
+   * release, never ownership. See `requestFinalizationBound`. Written only by
+   * `GenerationExpiryScheduler`.
    */
   finalizeTimer?: NodeJS.Timeout;
   /**
@@ -381,13 +382,12 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * Bounds subscriber/resource release when a dispatched terminal write never
    * settles. Ownership is deliberately not bounded: the key is retained so
    * `register` keeps rejecting the same principal+path
-   * (`generation-registry`, D7).
+   * (`generation-registry`, D7). The scheduler clears the bound when the
+   * entry's resources are released and never arms it afterwards, so it never
+   * fires for a released entry.
    */
   private requestFinalizationBound(entry: GenerationEntry): void {
-    entry.finalizeTimer = this.expiry.armFinalizationBound(() => {
-      if (entry.resourcesReleased) return;
-      this.retainUnsettled(entry);
-    });
+    this.expiry.armFinalizationBound(entry, () => this.retainUnsettled(entry));
   }
 
   /**
@@ -454,13 +454,12 @@ export class ConversationGenerationService implements OnModuleDestroy {
       startedAt: Date.now(),
       assembledMessage: createPlaceholderMessage(),
       emitter,
-      maxDurationTimer: undefined as unknown as NodeJS.Timeout,
       resourcesReleased: false,
       isBackground: false,
       metrics: trackGeneration(GenerationGaugeState.Active),
       logLabel: `path=${path} owner=${digestOwnerKey(ownerKey)}`,
     };
-    entry.maxDurationTimer = this.expiry.armMaxDuration(() =>
+    this.expiry.armMaxDuration(entry, () =>
       this.expireAtMaxDuration(operationId),
     );
 
@@ -705,8 +704,8 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * so it neither re-arms nor extends it. Once the entry's resources are
    * released — by shutdown, the finalization bound or an abandoned
    * preparation — there is nothing left to bound, so the call changes
-   * nothing: no timer that no release would clear, and no move from
-   * `Settling` back to `Finalizing`.
+   * nothing: no move from `Settling` back to `Finalizing` and no gauge update.
+   * The scheduler would arm no bound for a released entry either.
    */
   beginFinalizing(lease: GenerationLease): void {
     const entry = this.resolveByLease(lease);
