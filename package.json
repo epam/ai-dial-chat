@@ -226,20 +226,21 @@
       "glob": "^14.0.6"
     },
     "@typescript-eslint/typescript-estree": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "test-exclude": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "@swc/cli": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "readdir-glob": {
-      "minimatch": "^11.0.8"
+      "minimatch": "^11.0.10"
     },
     "jsdom": {
       "parse5": "^8.1.1"
-    }
+    },
+    "minimatch@11.0.8": "11.0.10"
   },
   "workspaces": [
     "packages/*",
