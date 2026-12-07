@@ -1645,6 +1645,7 @@
   "toolsetEditor": {
     "createTitle": "Create toolset",
     "editTitle": "Edit toolset",
+    "loadingLabel": "Loading toolset",
     "general": {
       "namePlaceholder": "Enter name",
       "descriptionPlaceholder": "Describe what this toolset does",

@@ -73,6 +73,8 @@ export interface ToolsetEditorLayoutLabels {
   saveLabel?: string;
   /** Label of the save action in create mode. Defaults to `'Create'`. */
   createLabel?: string;
+  /** Announced once the skeleton shown while `isLoading` is drawn. Defaults to `'Loading toolset'`. */
+  loadingLabel?: string;
 }
 
 /**
@@ -115,6 +117,14 @@ export interface ToolsetEditorProps {
    * identity changes, so the host must memoize it per loaded entity.
    */
   initialForm: ToolsetFormData;
+  /**
+   * Whether the host is still loading the toolset. The Metadata and Setup
+   * sections then show a skeleton while the title, Back and Cancel stay
+   * usable and Save is disabled; pass a stable placeholder `initialForm`
+   * meanwhile and the loaded one, a new identity, once it arrives.
+   * Defaults to `false`.
+   */
+  isLoading?: boolean;
   /** Toolset id from the host route; empty in create mode. */
   toolsetId: string;
   /**

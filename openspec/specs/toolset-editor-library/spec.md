@@ -52,7 +52,13 @@ This is the first `libs/*` (besides the `chat-hooks` exception) dependency on `@
 - **THEN** none are found; every chat-hooks import is from `@epam/ai-dial-chat-hooks`
 
 ### Requirement: Form state ownership and re-seeding
-`ToolsetEditor` SHALL own the form state (`ToolsetFormData`, including the nested `auth` block), the field-error state, and the dirty-field set as internal state, seeded from the `initialForm` prop and re-seeded — resetting form values, errors, dirty fields, and the draft toolset id — whenever `initialForm`'s identity changes, mirroring `libs/skill-editor`'s `initialValues` pattern. The host loads the entity (route id, DTO-to-form mapping, redirect-on-missing, loading fallback) and passes the loaded form; the lib derives edit mode from the `toolsetId` prop (empty string = create mode) and owns the draft id created by the first persist during a create session.
+`ToolsetEditor` SHALL own the form state (`ToolsetFormData`, including the nested `auth` block), the field-error state, and the dirty-field set as internal state, seeded from the `initialForm` prop and re-seeded — resetting form values, errors, dirty fields, and the draft toolset id — whenever `initialForm`'s identity changes, mirroring `libs/skill-editor`'s `initialValues` pattern. The host loads the entity (route id, DTO-to-form mapping, redirect-on-missing) and passes the loaded form; the lib derives edit mode from the `toolsetId` prop (empty string = create mode) and owns the draft id created by the first persist during a create session.
+
+While the host loads, it SHALL render `ToolsetEditor` with `isLoading` and a stable placeholder `initialForm` (`apps/chat` passes a memoized `getDefaultToolsetForm()`), not a route-level spinner, and pass the loaded form, a new identity, when it arrives. `ToolsetEditor` forwards `isLoading` to `EntityEditor` (see `builder-form` "EntityEditor — loading skeleton" and the `loading-skeletons` capability): the Metadata section draws `MetadataFormSkeleton` and the Setup section three `FormFieldSkeleton` inputs, the title, Back and Cancel stay usable, Save is disabled, and `labels.layout.loadingLabel` (default `'Loading toolset'`; `apps/chat` fills `toolsetEditor.loadingLabel`) is announced once the skeleton is drawn. The form, seeded from the loaded `initialForm`, replaces the skeleton once its minimum display time has passed.
+
+#### Scenario: Title and Cancel stay while the toolset loads
+- **WHEN** the host renders `ToolsetEditor` with `isLoading`
+- **THEN** the title, Back and Cancel are rendered and call `onBack`, both sections are `aria-busy` skeletons, Save is disabled and no field is rendered
 
 #### Scenario: Editing a field updates local state
 - **WHEN** a user types into any Metadata or Setup field

@@ -72,6 +72,7 @@ const getDirtyFieldsFromPatch = (patch: object): ToolsetDirtyFields => {
 /** Host-agnostic composed editor for authoring a DIAL MCP toolset: metadata form, Setup section, validation, and save/persist orchestration via injected callbacks. */
 export const ToolsetEditor: FC<ToolsetEditorProps> = ({
   initialForm,
+  isLoading = false,
   toolsetId,
   onPersist,
   onPostSaveLogin,
@@ -530,6 +531,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
           ? (labels?.layout?.saveLabel ?? 'Save')
           : (labels?.layout?.createLabel ?? 'Create')
       }
+      isLoading={isLoading}
       isSubmitting={isSaving}
       isSubmitDisabled={isSaveDisabled || descriptionRefinement.isPending}
       metadataSectionClassName={TOOLSET_EDITOR_CLASS.metadataSection}
@@ -540,6 +542,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
         metadataTitle: labels?.layout?.metadataSectionTitle ?? 'Metadata',
         setupTitle: labels?.layout?.setupSectionTitle ?? 'Setup',
         cancelLabel: labels?.layout?.cancelLabel ?? 'Cancel',
+        loadingLabel: labels?.layout?.loadingLabel ?? 'Loading toolset',
       }}
       metadata={
         <MetadataForm
