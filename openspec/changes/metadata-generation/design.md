@@ -94,7 +94,7 @@ New enum keys, English defaults in `en.json`, filled into lib `*Labels` with `t(
 - [Orphan generated icon files accumulate] → each regenerate or discarded icon leaves a small file in `uploads/generated-icons/`. Accepted for now (the author can delete them in the file manager); cleanup is a recorded follow-up of this change, not a card.
 - [Cost and abuse] → every click is one or two model calls under the caller's quota and `X-DIAL-BUDGET`, and an icon also stores a file of up to 1 MB; nothing generates automatically. There is no per-user rate limit beyond DIAL Core quotas and budgets, the same as `text-refinement`; accepted as a known risk, and a concurrency cap can be added later without an API change.
 - [`useTextRefinement` grows a mode] → `onGenerate` is opt-in with the existing hook tests unchanged plus new ones for the empty-field path; a parallel generation hook would duplicate pending/Undo/a11y logic that `ai-text-refinement` governs.
-- [Image model replies may exceed the 1 MB cap, and a stored image is large for a 44 px icon] → typical PNG replies of 1024 px can be over 1 MB and then answer 502. Not resolved in this change: either pass a size or quality through the model request when the deployment accepts it, or downscale on the server, which needs a native image library in the BFF image. Recorded as a follow-up.
+- [Image model replies may exceed the 1 MB cap, and a stored image is large for a 44 px icon] → checked in a local run with the image model used for manual testing: seven of seven calls returned a JPEG as a DIAL file reference of 41–64 KB, so the cap is far from reached and the stored file is small. The cap stays as a safety bound. A deployment that returns large PNGs would answer 502; then pass a size or quality through the model request, or downscale on the server (a native image library in the BFF image).
 
 ## Migration Plan
 
@@ -103,7 +103,7 @@ Additive, no data migration. Deploy `chat-api` first (nothing in an old client c
 ## Follow-ups recorded for this change
 
 - Clean up superseded generated icon files.
-- Bound the stored icon size: request a smaller image or downscale on the server (see Risks).
+- Bound the stored icon size only if a deployment returns images near the 1 MB cap (see Risks).
 - A `name` operation.
 - Icons for prompts and skills (a feature of those entities, not of this change).
 - An optional, additive request field for hosts that own richer context (for example an agent configuration in a downstream host), without changing chat's metadata-only rule.
