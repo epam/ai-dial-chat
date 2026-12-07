@@ -11,7 +11,10 @@ import {
   Highlight,
   MenuItemMark,
   Search,
+  SKELETON_BAR_CLASS_NAME,
+  SKELETON_BAR_HEIGHT,
   SKELETON_REVEAL_DURATION_MS,
+  SKELETON_SHORT_BAR_WIDTH,
   Skeleton,
   SkeletonListRows,
   SkeletonTone,
@@ -63,6 +66,8 @@ export interface UseModelSelectorResult {
   unavailableTooltip: string | undefined;
   /** Display name of the currently selected deployment, or `undefined` when none is selected or loading. */
   selectedLabel: string | undefined;
+  /** Short bar standing in for the selected name while the deployments load, timed with the trigger icon's skeleton; `undefined` otherwise. */
+  selectedLabelPlaceholder: ReactNode;
   /** Display version of the currently selected deployment, or `undefined` when none is selected, loading, or the deployment has no version. */
   selectedVersion: string | undefined;
   /** Loading text for a status region that is always mounted beside the dropdown: set while the skeleton is drawn, empty otherwise, so a fast load is never announced. */
@@ -145,6 +150,29 @@ export const useModelSelector = ({
         )
       ),
     [showPlaceholder, placeholderClassName, selectedItem],
+  );
+
+  /* Holds the chip's name slot while the deployments load, so the chip keeps a
+     name-sized width instead of growing from an empty label when the name
+     arrives. The kit bar height equals the line height of the default
+     `dial-small-text` name class. */
+  const selectedLabelPlaceholder: ReactNode = useMemo(
+    () =>
+      showPlaceholder ? (
+        <Skeleton
+          variant={SkeletonVariant.Text}
+          width={SKELETON_SHORT_BAR_WIDTH}
+          height={SKELETON_BAR_HEIGHT}
+          tone={SkeletonTone.Sunken}
+          className={mergeClasses(
+            SKELETON_BAR_CLASS_NAME,
+            'max-w-full',
+            placeholderClassName,
+          )}
+          aria-hidden
+        />
+      ) : undefined,
+    [showPlaceholder, placeholderClassName],
   );
 
   const selectedLabel = selectedItem?.displayName ?? selectedItem?.id;
@@ -298,6 +326,7 @@ export const useModelSelector = ({
     selectorAriaLabel,
     unavailableTooltip,
     selectedLabel,
+    selectedLabelPlaceholder,
     selectedVersion,
     loadingAnnouncement: showSkeleton
       ? (modelSelectorLabels?.loading ?? '')

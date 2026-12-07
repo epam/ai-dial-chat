@@ -83,6 +83,7 @@ export const ModelSelectorControl: FC<Props> = ({
     selectorAriaLabel,
     unavailableTooltip,
     selectedLabel,
+    selectedLabelPlaceholder,
     selectedVersion,
     loadingAnnouncement,
     menuItems,
@@ -137,9 +138,19 @@ export const ModelSelectorControl: FC<Props> = ({
     </span>
   );
 
+  /* Mounted with the trigger, so the loading text lands in a region that
+     already exists. While the picker is open its panel announces its own
+     loading, so this one stays quiet rather than repeating it. */
+  const triggerLiveRegion = (
+    <LiveRegion visuallyHidden>
+      {isModelSheetOpen ? '' : loadingAnnouncement}
+    </LiveRegion>
+  );
+
   if (isMobile) {
     return (
       <>
+        {triggerLiveRegion}
         <GhostIconButton
           tooltipProps={{ tooltip: unavailableTooltip ?? selectedLabel }}
           icon={
@@ -205,80 +216,83 @@ export const ModelSelectorControl: FC<Props> = ({
       : selectedLabel;
 
     return (
-      <Dropdown
-        placement="top-end"
-        matchReferenceWidth={false}
-        open={isModelSheetOpen}
-        onOpenChange={setIsModelSheetOpen}
-        trigger={[]}
-        outsideClosable
-        /* The host panel holds a search field, its own menu of rows and a
-           footer button, so the overlay is a dialog rather than a menu. */
-        overlayRole={DropdownOverlayRole.Dialog}
-        overlayAriaLabel={modelSelectorLabels?.ariaLabel ?? 'Select model'}
-        renderOverlay={() =>
-          modelPickerOverlay(() => setIsModelSheetOpen(false))
-        }
-        listClassName={mergeClasses(
-          'w-[368px]!',
-          styles.modelOverlayPanel,
-          menuStyles?.className,
-          CONVERSATION_INPUT_CLASS.modelMenu,
-        )}
-        listStyle={buildCssVars({
-          '--ci-model-overlay-bg': menuStyles?.colors?.overlayBackground,
-        })}
-      >
-        {/* No `variant`: the `--ci-model-selector-*` properties keep the
-            colours. The geometry classes replace the kit's 40px height and
-            padding, and `!border-0` drops its transparent border so the chip
-            stays the size it was. */}
-        <Button
-          aria-label={selectorAriaLabel}
-          aria-disabled={isBlocked || undefined}
-          tooltipProps={{ tooltip: unavailableTooltip ?? chipTooltip }}
-          className={mergeClasses(
-            'h-auto min-w-0 gap-1.5 rounded-full! border-0! px-0 py-1.5 ps-1.5 pe-2',
-            styles.modelSelectorButton,
-            disabledIconClassName,
-            isBlocked && styles.modelSelectorButtonDisabled,
-            CONVERSATION_INPUT_CLASS.modelSelectorButton,
+      <>
+        {triggerLiveRegion}
+        <Dropdown
+          placement="top-end"
+          matchReferenceWidth={false}
+          open={isModelSheetOpen}
+          onOpenChange={setIsModelSheetOpen}
+          trigger={[]}
+          outsideClosable
+          /* The host panel holds a search field, its own menu of rows and a
+             footer button, so the overlay is a dialog rather than a menu. */
+          overlayRole={DropdownOverlayRole.Dialog}
+          overlayAriaLabel={modelSelectorLabels?.ariaLabel ?? 'Select model'}
+          renderOverlay={() =>
+            modelPickerOverlay(() => setIsModelSheetOpen(false))
+          }
+          listClassName={mergeClasses(
+            'w-[368px]!',
+            styles.modelOverlayPanel,
+            menuStyles?.className,
+            CONVERSATION_INPUT_CLASS.modelMenu,
           )}
-          onClick={() => {
-            if (!isBlocked) {
-              if (onPickerToggle) onPickerToggle();
-              else setIsModelSheetOpen(!isModelSheetOpen);
-            }
-          }}
-          iconBefore={iconNode}
-          iconAfter={caretIcon}
-          textClassName="min-w-0"
-          label={
-            <span className="flex max-w-[180px] min-w-0 items-baseline gap-1">
-              <span
-                className={mergeClasses(
-                  'max-w-[180px] shrink-0 truncate',
-                  nameClassName,
-                  styles.modelSelectorName,
-                )}
-              >
-                {selectedLabel}
-              </span>
-              {selectedVersion && (
+          listStyle={buildCssVars({
+            '--ci-model-overlay-bg': menuStyles?.colors?.overlayBackground,
+          })}
+        >
+          {/* No `variant`: the `--ci-model-selector-*` properties keep the
+              colours. The geometry classes replace the kit's 40px height and
+              padding, and `!border-0` drops its transparent border so the chip
+              stays the size it was. */}
+          <Button
+            aria-label={selectorAriaLabel}
+            aria-disabled={isBlocked || undefined}
+            tooltipProps={{ tooltip: unavailableTooltip ?? chipTooltip }}
+            className={mergeClasses(
+              'h-auto min-w-0 gap-1.5 rounded-full! border-0! px-0 py-1.5 ps-1.5 pe-2',
+              styles.modelSelectorButton,
+              disabledIconClassName,
+              isBlocked && styles.modelSelectorButtonDisabled,
+              CONVERSATION_INPUT_CLASS.modelSelectorButton,
+            )}
+            onClick={() => {
+              if (!isBlocked) {
+                if (onPickerToggle) onPickerToggle();
+                else setIsModelSheetOpen(!isModelSheetOpen);
+              }
+            }}
+            iconBefore={iconNode}
+            iconAfter={caretIcon}
+            textClassName="min-w-0"
+            label={
+              <span className="flex max-w-[180px] min-w-0 items-baseline gap-1">
                 <span
                   className={mergeClasses(
-                    'min-w-0 truncate',
-                    versionClassName,
-                    styles.modelSelectorVersion,
+                    'max-w-[180px] shrink-0 truncate',
+                    nameClassName,
+                    styles.modelSelectorName,
                   )}
                 >
-                  {selectedVersion}
+                  {selectedLabelPlaceholder ?? selectedLabel}
                 </span>
-              )}
-            </span>
-          }
-        />
-      </Dropdown>
+                {!selectedLabelPlaceholder && selectedVersion && (
+                  <span
+                    className={mergeClasses(
+                      'min-w-0 truncate',
+                      versionClassName,
+                      styles.modelSelectorVersion,
+                    )}
+                  >
+                    {selectedVersion}
+                  </span>
+                )}
+              </span>
+            }
+          />
+        </Dropdown>
+      </>
     );
   }
 

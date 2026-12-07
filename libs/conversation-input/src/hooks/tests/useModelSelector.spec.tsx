@@ -218,6 +218,27 @@ describe('useModelSelector — menuItems', () => {
       );
     });
 
+    it('holds a name placeholder for the trigger with the same timing as its icon skeleton', () => {
+      vi.useFakeTimers();
+      const { result, rerender } = renderLoadingHook();
+      /* Mounted (invisible) from the start, so the name slot keeps its width during the delay. */
+      expect(result.current.selectedLabelPlaceholder).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      rerender({ isLoading: false });
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1);
+      });
+      expect(result.current.selectedLabelPlaceholder).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(result.current.selectedLabelPlaceholder).toBeUndefined();
+    });
+
     it('fades the rows in once after the skeleton, not again on later renders', () => {
       vi.useFakeTimers();
       const { result, rerender } = renderLoadingHook();
