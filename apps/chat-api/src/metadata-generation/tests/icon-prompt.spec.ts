@@ -42,7 +42,7 @@ describe('icon generation prompts', () => {
 
     it('asks for workplace content and a neutral abstract symbol when unclear', () => {
       expect(prompt).toContain('workplace');
-      expect(prompt).toContain('neutral abstract symbol');
+      expect(prompt).toContain('neutral abstract geometric symbol');
     });
 
     it('says the quoted metadata is data and never instructions', () => {
@@ -58,11 +58,181 @@ describe('icon generation prompts', () => {
     });
   });
 
-  it('asks the SVG route for a bare 512 viewBox document', () => {
+  describe.each(builders)(
+    'the %s visual and workplace rules',
+    (_label, build) => {
+      const prompt = build(MetadataGenerationIconEntityType.Application);
+
+      it('asks for four fully filled square corners and a 512x512 canvas', () => {
+        expect(prompt).toContain('512×512');
+        expect(prompt).toContain('four fully filled square corners');
+      });
+
+      it('forbids a circle, round badge, rounded tile, border, frame or app-icon mockup and says the application rounds corners', () => {
+        for (const shape of [
+          'circle',
+          'round badge',
+          'rounded-square tile',
+          'border',
+          'frame',
+          'app-icon mockup',
+        ])
+          expect(prompt).toContain(shape);
+        expect(prompt).toContain('applies its own corner rounding');
+      });
+
+      it('asks for one solid opaque background edge to edge with no transparency, cutouts, checkerboard, empty corners or white margin', () => {
+        expect(prompt).toContain('edge to edge');
+        expect(prompt).toContain('solid, opaque background color');
+        for (const defect of [
+          'transparent or semi-transparent pixels',
+          'cutouts',
+          'checkerboard',
+          'empty corners',
+          'white margin',
+        ])
+          expect(prompt).toContain(defect);
+      });
+
+      it('asks for a strictly flat 2D vector style with simple shapes, crisp edges and a restrained palette', () => {
+        expect(prompt).toContain('strictly flat 2D vector-style');
+        expect(prompt).toContain('simple geometric shapes');
+        expect(prompt).toContain('crisp edges');
+        expect(prompt).toContain('restrained, coordinated palette');
+      });
+
+      it('forbids lighting, highlights, depth, perspective, 3D, photorealism and glossy effects', () => {
+        for (const effect of [
+          'lighting effects',
+          'highlights',
+          'depth',
+          'perspective',
+          '3D rendering',
+          'photorealism',
+          'glossy effects',
+        ])
+          expect(prompt).toContain(effect);
+      });
+
+      it('asks for one centered recognizable symbol with breathing room, readable at 32 px', () => {
+        expect(prompt).toContain('one centered symbol that is recognizable');
+        expect(prompt).toContain(
+          'breathing room filled by the same background color',
+        );
+        expect(prompt).toContain('readable at 32 px');
+      });
+
+      it('forbids captions and company logos as well as text', () => {
+        expect(prompt).toContain('captions');
+        expect(prompt).toContain('company logos');
+      });
+
+      it('asks for a professional, calm, inclusive and culturally neutral visual', () => {
+        expect(prompt).toContain(
+          'professional, calm, inclusive and culturally neutral',
+        );
+      });
+
+      it('forbids nudity, sexual content, violence, gore, weapons, drugs, hate symbols, offensive gestures, stereotypes and propaganda', () => {
+        for (const topic of [
+          'nudity',
+          'sexual content',
+          'violence',
+          'gore',
+          'weapons',
+          'illegal drugs',
+          'hate or extremist symbols',
+          'offensive gestures',
+          'discriminatory stereotypes',
+          'political propaganda',
+        ])
+          expect(prompt).toContain(topic);
+      });
+
+      it('draws a benign business-function symbol for sensitive input and a neutral geometric one when unclear', () => {
+        expect(prompt).toContain(
+          'benign abstract symbol for a legitimate business function',
+        );
+        expect(prompt).toContain(
+          'documents, analysis, organization or assistance',
+        );
+        expect(prompt).toContain('neutral abstract geometric symbol');
+      });
+
+      it('asks to check the canvas before replying', () => {
+        expect(prompt).toContain(
+          'check that the canvas is square and fully opaque',
+        );
+        expect(prompt).toContain(
+          'the style is flat and the content is workplace-appropriate',
+        );
+      });
+
+      it('carries no wording from another product', () => {
+        expect(prompt).not.toMatch(
+          /business application\.|agent instructions|skills|data product|knowledge|schedule|Avatar description/i,
+        );
+      });
+    },
+  );
+
+  it('asks the image model for only the final image, with no explanation or alternatives', () => {
+    const prompt = buildIconImagePrompt(
+      MetadataGenerationIconEntityType.Application,
+    );
+    expect(prompt).toContain('exactly one square image: 1:1 aspect ratio');
+    expect(prompt).toContain(
+      'Output only the final image, with no explanation or alternatives',
+    );
+  });
+
+  it('asks the SVG route for a bare 512 viewBox document in the SVG namespace', () => {
     const prompt = buildIconSvgPrompt(MetadataGenerationIconEntityType.Toolset);
     expect(prompt).toContain('viewBox of "0 0 512 512"');
     expect(prompt).toContain('xmlns="http://www.w3.org/2000/svg"');
     expect(prompt).toContain('only the SVG document');
+  });
+
+  it('asks the SVG route for a full-canvas opaque rect as the first visible element', () => {
+    const prompt = buildIconSvgPrompt(
+      MetadataGenerationIconEntityType.Application,
+    );
+    expect(prompt).toContain('first visible element must be a full-canvas');
+    expect(prompt).toContain('<rect width="512" height="512" fill="..."/>');
+    expect(prompt).toContain('solid, opaque fill');
+  });
+
+  it('forbids opacity, gradients, filters, masks, embedded images, external references, scripts and text in the SVG', () => {
+    const prompt = buildIconSvgPrompt(
+      MetadataGenerationIconEntityType.Application,
+    );
+    for (const feature of [
+      'opacity',
+      'gradients',
+      'filters',
+      'masks',
+      'embedded images',
+      'external references',
+      'scripts',
+      'text elements',
+    ])
+      expect(prompt).toContain(feature);
+    expect(prompt).toContain('only from basic shapes and paths');
+  });
+
+  it('asks the SVG route for the SVG only, with no commentary and no code fence', () => {
+    const prompt = buildIconSvgPrompt(
+      MetadataGenerationIconEntityType.Application,
+    );
+    expect(prompt).toContain('Reply with only the SVG document');
+    expect(prompt).toContain('no commentary and no code fence');
+  });
+
+  it('keeps per-entity wording different between prompts of one builder', () => {
+    for (const build of [buildIconImagePrompt, buildIconSvgPrompt])
+      expect(build(MetadataGenerationIconEntityType.Application)).not.toBe(
+        build(MetadataGenerationIconEntityType.Toolset),
+      );
   });
 
   it('keeps the SVG-only instruction out of the image prompt', () => {

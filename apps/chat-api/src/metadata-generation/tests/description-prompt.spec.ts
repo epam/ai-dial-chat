@@ -54,4 +54,28 @@ describe('description generation prompt', () => {
       topics: [],
     });
   });
+
+  it('asks for plain text of at most 300 characters', () => {
+    const prompt = buildDescriptionSystemPrompt(
+      MetadataGenerationEntityType.Application,
+    );
+    expect(prompt).toContain('plain-text sentences');
+    expect(prompt).toContain('at most 300 characters');
+    expect(prompt).not.toContain('about 300 characters');
+  });
+
+  it('forbids markdown and commentary around the JSON reply', () => {
+    const prompt = buildDescriptionSystemPrompt(
+      MetadataGenerationEntityType.Skill,
+    );
+    expect(prompt).toContain('no markdown');
+    expect(prompt).toContain('No markdown and no commentary.');
+  });
+
+  it('carries no wording from another product', () => {
+    for (const type of Object.values(MetadataGenerationEntityType))
+      expect(buildDescriptionSystemPrompt(type)).not.toMatch(
+        /agent instructions|data product|knowledge source|schedule|2 to 5 words/i,
+      );
+  });
 });
