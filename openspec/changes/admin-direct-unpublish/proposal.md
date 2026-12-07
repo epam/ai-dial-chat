@@ -19,6 +19,7 @@ When the caller may approve publications into the folder, chat-api files the `DE
 2. **How.** After `createPublication` succeeds, chat-api calls `approvePublication({ url })` with the new publication's url. DIAL Core stays the authority: if approval fails (for example 403, when the chat's `adminRoles` and Core's admin setting disagree), the error is logged and the request stays `PENDING`. This is exactly today's result, so the fix never makes things worse.
 3. **Result.** Both unpublish responses get an `outcome` field: `removed` or `requested`. `removed` means Core approved the publication (by this call, or already in its answer), or an approver's request got no body back and a successful read shows the published copy no longer exists. Every other case is `requested`, including a failed read. On `removed`, chat-api also clears the caller's list cache for that type, as share management does after a visibility change.
 4. **UI.** For a caller who may approve in every folder the item is published in, the confirmation drops the "submitted for admin approval" sentence. After success, the notification follows `outcome`. A removed copy also leaves the view: the catalog details panel closes and the type's list is refetched; the conversation list is refreshed; the project page leaves the deleted public copy, as it does after Delete.
+5. **Approvers unpublish any copy in their unit.** A unit approver who is not a chat administrator can publish directly into their unit folder (#9952), but a direct write records no publication, so `canUnpublish` could not find "their" copy and offered no Unpublish. `PublishService.canUnpublish` therefore gets one more check: an approver of the folder (`UnpublishApprovalService.canApprove`, the same rule as point 1) may unpublish **any** public copy in that folder, not only one they published. **Note:** this is deliberately wider than "own". DIAL Core already gives these callers the right (creating a `DELETE` needs read on the target; approving it needs the unit's approval right), and "own" cannot be verified for a direct write. Narrowing it later is one condition in `canUnpublish`.
 
 ## What Changes
 
@@ -45,17 +46,22 @@ None.
 ## Non-goals
 
 - **Dependencies published with an application.** An application's first-level private dependencies are published into `.{name__version}.deps/` next to it ([#9905](https://github.com/epam/ai-dial-chat/issues/9905), `getPublishedDependencyTargetUrl` in `apps/chat-api/src/publish/publish-target.util.ts`). Unpublish removes the application and its files (`buildPublishedFolderDeleteResources`) but leaves those dependencies, for requests and direct unpublish alike. Removing them is a possible separate follow-up PR that would add one `DELETE` per resource found under that folder, as the file removal does. It would also stop a republish of the same version from reusing a stale dependency copy.
-- **Items written directly into an org unit** ([#9952](https://github.com/epam/ai-dial-chat/issues/9952), Save panel). They have no publication record and therefore no Unpublish; they are removed with Delete.
+- **Items written directly into an org unit** ([#9952](https://github.com/epam/ai-dial-chat/issues/9952), Save panel). They have no publication record, so "own" cannot be checked for them. They get Unpublish through the approver rule (see Solution, point 5): chat administrators, Core administrators while `features.orgUnitsEnabled` is on, and unit approvers. Delete still removes the source item.
 - **Direct publish for administrators outside org units.** Publish keeps filing a request; only unpublish changes.
 - **The Admin Panel**, the approval UI, and any DIAL Core change.
 - **Favourites** that point at a removed public copy are left as they are.
-- **Who sees Unpublish.** `canUnpublish` stays "chat administrator or the copy's publisher". An org-unit approver unpublishes directly only what they published. A DIAL Core administrator without a chat `adminRoles` role still sees no Unpublish on someone else's copy.
+- **Who sees Unpublish, beyond approvers.** Everyone else keeps "chat administrator, owner of the resource, or the copy's publisher". A user who is none of these and approves nowhere sees no Unpublish.
 - **Other users' list caches.** They keep listing a removed copy until their cache TTL expires, as after a revoked share.
 
 ## Acceptance criteria
 
 - An administrator (a provider `adminRoles` role in the chat, and full admin access in DIAL Core) unpublishes an application, a toolset, a prompt, a skill, a model and a project, and also a conversation they published. Each published copy disappears without any action in the Admin Panel, and the notification says it was unpublished. This holds with `features.orgUnitsEnabled` both on and off.
 - With the chat setting `features.orgUnitsEnabled` on, a user whose org-unit role grants `read` and `write` on `publications` unpublishes an item they published, through a publication, into a folder of that unit. The item is removed in the same way. In a folder of another unit, or with `features.orgUnitsEnabled` off, they get a request and the request copy.
+- **Approvers in their unit.** With `features.orgUnitsEnabled` on, a non-admin user with `read` and `write` on `publications` in unit U:
+  1. publishes a toolset directly into a folder of U (Save panel / Publish, direct write) and opens the toolset's public copy in the Catalog: **Unpublish** is offered;
+  2. confirms: the dialog does not say "submitted for admin approval", the copy disappears and the notification says "Unpublished";
+  3. opens a public copy that **another user** published into a folder of U: **Unpublish** is offered there too, and works the same way;
+  4. opens a public copy in a folder of **another unit**, or any copy with `features.orgUnitsEnabled` off: no Unpublish, unless they published that copy.
 - A publisher with no approval rights still gets "Unpublish requested" and a `PENDING` publication in the Admin Panel, exactly as today.
 - When the chat counts the caller as an administrator but DIAL Core refuses the approval, the request stays pending, the notification says "Unpublish requested", and the chat-api log has a warning without a token.
 - For an approver, the confirmation does not say "The request is submitted for admin approval". For everyone else it still does.

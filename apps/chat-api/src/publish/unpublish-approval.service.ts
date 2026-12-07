@@ -93,11 +93,16 @@ export class UnpublishApprovalService {
     return this.approve(user, publicationUrl, context);
   }
 
-  /** The chat admin rule, plus Core admin and unit approver while `features.orgUnitsEnabled` is on for the caller. */
-  private async canApprove(
-    user: SessionUser,
-    folderPath: string,
-  ): Promise<boolean> {
+  /**
+   * Whether the caller may approve publications into `folderPath`: the chat
+   * admin rule, or, only while `features.orgUnitsEnabled` is on for the caller,
+   * Core admin access or the `publications` read and write rights of the org
+   * unit owning the folder. The one source of the approver rule, shared by the
+   * approval step and the unpublish access check.
+   * @param user - the caller
+   * @param folderPath - plain folder relative to the public bucket
+   */
+  async canApprove(user: SessionUser, folderPath: string): Promise<boolean> {
     if (this.adminRoleService.isAdmin(user)) return true;
     const isOrgUnitsEnabled = await this.featureFlags.isEnabled(
       FeatureKey.OrgUnitsEnabled,

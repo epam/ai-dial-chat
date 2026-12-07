@@ -64,6 +64,7 @@ const makeService = () => {
   const adminRoleService = { isAdmin: vi.fn().mockReturnValue(false) };
   const filesListingService = { expandFolderContents: vi.fn() };
   const unpublishApproval = {
+    canApprove: vi.fn().mockResolvedValue(false),
     completeUnpublication: vi
       .fn()
       .mockResolvedValue(UnpublishOutcome.Requested),
@@ -455,6 +456,45 @@ describe('PublishService.unpublish — who may ask', () => {
     );
     expect(createPublication).not.toHaveBeenCalled();
     expect(cacheManager.del).not.toHaveBeenCalled();
+  });
+
+  it('lets an approver of the copy’s folder unpublish a direct-written copy and reports it removed', async () => {
+    const t = makeService();
+    t.unpublishApproval.canApprove.mockResolvedValue(true);
+    t.unpublishApproval.completeUnpublication.mockResolvedValue(
+      UnpublishOutcome.Removed,
+    );
+    /* A direct write recorded no publication, so the caller's list holds nothing for the copy. */
+    vi.spyOn(t.dialClient.client, 'getPublications').mockResolvedValue(
+      okResponse([]),
+    );
+    const createPublication = vi
+      .spyOn(t.dialClient.client, 'createPublication')
+      .mockResolvedValue(
+        okResponse({
+          url: 'publications/public/Team/p1',
+          createdAt: 1_800_000_000_000,
+        }),
+      );
+
+    const result = await t.service.unpublish(
+      buildUnpublishRequest({
+        entityId: COPY_ID,
+        folderPath: 'Team',
+        version: '1.0.0',
+      }),
+    );
+
+    expect(t.unpublishApproval.canApprove).toHaveBeenCalledWith(
+      TEST_USER,
+      'Team',
+    );
+    expect(createPublication).toHaveBeenCalledOnce();
+    expect(createPublicationBody(t.dialClient).resources).toEqual([
+      expect.objectContaining({ action: 'DELETE', targetUrl: COPY_ID }),
+    ]);
+    expect(t.unpublishApproval.completeUnpublication).toHaveBeenCalledOnce();
+    expect(result.outcome).toBe(UnpublishOutcome.Removed);
   });
 
   it('submits the removal for the publisher of the public copy', async () => {

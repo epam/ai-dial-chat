@@ -1,11 +1,15 @@
-import { BadGatewayException } from '@nestjs/common';
+import { BadGatewayException, Logger } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
 import type { AdminRoleService } from '../../auth/admin-role.service';
 import type { SessionUser } from '../../auth/session/session.types';
+import type { UserRolesService } from '../../auth/user-roles.service';
 import type { DialClientService } from '../../dial/dial-client.service';
+import { OrgUnitsService } from '../../org-units/org-units.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublicationReaderService } from '../publication-reader.service';
 import { PublishService } from '../publish.service';
+import { UnpublishApprovalService } from '../unpublish-approval.service';
 
 const COPY_ID = 'applications/public/Org/my-app__1.0.0';
 
@@ -69,13 +73,80 @@ const makeService = ({ isAdmin = false } = {}) => {
     {} as never,
     {} as never,
     new PublicationReaderService(dialClient, cacheManager as never),
-    {} as never,
+    { canApprove: vi.fn().mockResolvedValue(false) } as never,
     {} as never,
     {} as never,
     {} as never,
     {} as never,
   );
   return { service, dialClient, cacheManager };
+};
+
+const unit = (folder: string, permissions: Record<string, string[]>) => ({
+  id: folder,
+  name: folder,
+  path: `public/${folder}`,
+  folder: `public/${folder}/`,
+  permissions,
+});
+const APPROVER_PERMISSIONS = { publications: ['read', 'write'] };
+
+/**
+ * The real approver rule over a real `OrgUnitsService` fed with `units`, so the
+ * unit boundaries are decided by the shipped code, not by a stub.
+ */
+const makeServiceWithRights = ({
+  units,
+  hasAdminAccess = false,
+  isOrgUnitsEnabled = true,
+  listFails = false,
+}: {
+  units: ReturnType<typeof unit>[];
+  hasAdminAccess?: boolean;
+  isOrgUnitsEnabled?: boolean;
+  listFails?: boolean;
+}) => {
+  const getUserRoleAssignments = vi.fn(async () =>
+    listFails
+      ? errResponse(500)
+      : okResponse({
+          adminAccess: hasAdminAccess ? 'FULL' : 'NONE',
+          items: units,
+        }),
+  );
+  const dialClient = {
+    client: {
+      getPublications: vi.fn().mockResolvedValue(okResponse([])),
+      getPublication: vi.fn(),
+      getUserRoleAssignments,
+    },
+  } as unknown as DialClientService;
+  const cacheManager = makeCacheManager();
+  const orgUnits = new OrgUnitsService(dialClient, cacheManager as never);
+  const adminRoleService = { isAdmin: vi.fn().mockReturnValue(false) };
+  const approval = new UnpublishApprovalService(
+    dialClient,
+    adminRoleService as unknown as AdminRoleService,
+    orgUnits,
+    {
+      isEnabled: vi.fn().mockResolvedValue(isOrgUnitsEnabled),
+    } as unknown as FeatureFlagsService,
+    { getRoles: vi.fn().mockReturnValue([]) } as unknown as UserRolesService,
+  );
+  const service = new PublishService(
+    dialClient,
+    cacheManager as never,
+    adminRoleService as unknown as AdminRoleService,
+    {} as never,
+    {} as never,
+    new PublicationReaderService(dialClient, cacheManager as never),
+    approval,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  return { service, dialClient, cacheManager, getUserRoleAssignments };
 };
 
 describe('PublishService.canUnpublish', () => {
@@ -250,5 +321,137 @@ describe('PublishService.canUnpublish', () => {
         'gemini-pro-vision',
       ),
     ).resolves.toBe(false);
+  });
+});
+
+describe('PublishService.canUnpublish — approver of the copy’s folder', () => {
+  const TEAM_COPY = 'toolsets/public/Delivery/Teams/tool__1.0.0';
+  const canUnpublish = (
+    service: PublishService,
+    entityId = TEAM_COPY,
+    entityType = CatalogEntityType.Toolset,
+  ) => service.canUnpublish(makeUser(), entityType, entityId);
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('allows an approver of the owning unit for a copy with no publication of theirs', async () => {
+    const { service, dialClient } = makeServiceWithRights({
+      units: [unit('Delivery', APPROVER_PERMISSIONS)],
+    });
+
+    await expect(canUnpublish(service)).resolves.toBe(true);
+    expect(dialClient.client.getPublications).not.toHaveBeenCalled();
+  });
+
+  it('decodes the folder segments before deciding', async () => {
+    const { service } = makeServiceWithRights({
+      units: [unit('Data Science', APPROVER_PERMISSIONS)],
+    });
+
+    await expect(
+      canUnpublish(service, 'toolsets/public/Data%20Science/tool__1.0.0'),
+    ).resolves.toBe(true);
+  });
+
+  it('refuses while the org-units flag is off', async () => {
+    const { service, getUserRoleAssignments } = makeServiceWithRights({
+      units: [unit('Delivery', APPROVER_PERMISSIONS)],
+      isOrgUnitsEnabled: false,
+    });
+
+    await expect(canUnpublish(service)).resolves.toBe(false);
+    expect(getUserRoleAssignments).not.toHaveBeenCalled();
+  });
+
+  it('refuses an approver of another unit', async () => {
+    const { service } = makeServiceWithRights({
+      units: [unit('Finance', APPROVER_PERMISSIONS)],
+    });
+
+    await expect(canUnpublish(service)).resolves.toBe(false);
+  });
+
+  it('refuses read-only or write-only rights on publications', async () => {
+    const readOnly = makeServiceWithRights({
+      units: [unit('Delivery', { publications: ['read'] })],
+    });
+    const writeOnly = makeServiceWithRights({
+      units: [unit('Delivery', { publications: ['write'] })],
+    });
+
+    await expect(canUnpublish(readOnly.service)).resolves.toBe(false);
+    await expect(canUnpublish(writeOnly.service)).resolves.toBe(false);
+  });
+
+  it('does not let a parent unit cover a child unit with its own policy', async () => {
+    const { service } = makeServiceWithRights({
+      units: [
+        unit('Delivery', APPROVER_PERMISSIONS),
+        unit('Delivery/Teams', { publications: ['read'] }),
+      ],
+    });
+
+    await expect(canUnpublish(service)).resolves.toBe(false);
+    await expect(
+      canUnpublish(service, 'toolsets/public/Delivery/Other/tool__1.0.0'),
+    ).resolves.toBe(true);
+  });
+
+  it('allows Core admin access while the flag is on', async () => {
+    const { service } = makeServiceWithRights({
+      units: [],
+      hasAdminAccess: true,
+    });
+
+    await expect(canUnpublish(service)).resolves.toBe(true);
+  });
+
+  it('falls through to the publisher lookup when the rights cannot be read', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+    const { service, dialClient } = makeServiceWithRights({
+      units: [],
+      listFails: true,
+    });
+    vi.mocked(dialClient.client.getPublications).mockResolvedValue(
+      okResponse([approvedAdd(TEAM_COPY.replace('Delivery/Teams', 'Org'), {})]),
+    );
+
+    await expect(canUnpublish(service)).resolves.toBe(false);
+    expect(dialClient.client.getPublications).toHaveBeenCalledOnce();
+  });
+
+  it('writes nothing to the unpublish-access cache for an approver', async () => {
+    const { service, cacheManager } = makeServiceWithRights({
+      units: [unit('Delivery', APPROVER_PERMISSIONS)],
+    });
+
+    await canUnpublish(service);
+
+    const keys = cacheManager.set.mock.calls.map(([key]) => key);
+    expect(keys.some((key) => key.startsWith('unpublish-access:'))).toBe(false);
+  });
+
+  it('is not served a cached refusal once the caller approves', async () => {
+    const { service, cacheManager } = makeServiceWithRights({
+      units: [unit('Delivery', APPROVER_PERMISSIONS)],
+    });
+    await cacheManager.set(`unpublish-access:bucket-123:toolset:${TEAM_COPY}`, {
+      canUnpublish: false,
+    });
+
+    await expect(canUnpublish(service)).resolves.toBe(true);
+  });
+
+  it('leaves a non-public id to the owner and publisher rules', async () => {
+    const { service, getUserRoleAssignments } = makeServiceWithRights({
+      units: [unit('Delivery', APPROVER_PERMISSIONS)],
+    });
+
+    await expect(
+      canUnpublish(service, 'toolsets/bucket-other/tool__1.0.0'),
+    ).resolves.toBe(false);
+    expect(getUserRoleAssignments).not.toHaveBeenCalled();
   });
 });

@@ -322,3 +322,34 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
     });
   });
 });
+
+describe('UnpublishApprovalService.canApprove', () => {
+  it('is true for a chat admin without reading the flag', async () => {
+    const t = makeService();
+    t.adminRoleService.isAdmin.mockReturnValue(true);
+
+    await expect(t.service.canApprove(USER, 'Delivery')).resolves.toBe(true);
+    expect(t.featureFlags.isEnabled).not.toHaveBeenCalled();
+  });
+
+  it('asks the org-unit rights for the folder while the flag is on', async () => {
+    const t = makeService();
+    t.orgUnitsService.canApprovePublications.mockResolvedValue(true);
+
+    await expect(t.service.canApprove(USER, 'Delivery')).resolves.toBe(true);
+    expect(t.orgUnitsService.canApprovePublications).toHaveBeenCalledWith(
+      USER.sub,
+      USER.at,
+      'Delivery',
+    );
+  });
+
+  it('is false while the flag is off, without reading the rights', async () => {
+    const t = makeService();
+    t.featureFlags.isEnabled.mockResolvedValue(false);
+    t.orgUnitsService.canApprovePublications.mockResolvedValue(true);
+
+    await expect(t.service.canApprove(USER, 'Delivery')).resolves.toBe(false);
+    expect(t.orgUnitsService.canApprovePublications).not.toHaveBeenCalled();
+  });
+});

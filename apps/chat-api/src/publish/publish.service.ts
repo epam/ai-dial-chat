@@ -851,14 +851,19 @@ export class PublishService {
 
   /**
    * Whether the caller may request removal of `entityId`: an administrator
-   * (`AdminRoleService`), the owner of a resource in their own bucket, or the
+   * (`AdminRoleService`), the owner of a resource in their own bucket, an
+   * approver of the folder a public copy sits in (any copy there, not only
+   * their own: a direct write into an org unit records no publication, so
+   * "own" cannot be checked, and DIAL Core already grants these rights), or the
    * publisher of a public copy — the bucket holding the live `ADD` publication
    * that created it (`publishesCopy`). Names (`displayAuthor`, `author`) never
    * count: they are free text.
    *
    * Only the publisher lookup is cached, per caller and entity, for 60 s;
    * ownership changes when an administrator approves a publication in Core,
-   * which this service is not told about, so the TTL bounds staleness.
+   * which this service is not told about, so the TTL bounds staleness. The
+   * approver answer is never cached here: it rests on the org-unit listing,
+   * which is cached for 60 s itself.
    *
    * Fails closed: an unreadable publication list throws instead of answering.
    *
@@ -874,6 +879,9 @@ export class PublishService {
     }
     /* An unresolved (empty) bucket owns nothing, so a bare id cannot match it. */
     if (user.bucket && getResourceBucket(entityId) === user.bucket) {
+      return true;
+    }
+    if (await this.isApproverOfCopyFolder(user, entityId)) {
       return true;
     }
 
@@ -912,5 +920,24 @@ export class PublishService {
     };
     await this.cacheManager.set(cacheKey, access, UNPUBLISH_ACCESS_TTL_MS);
     return access.canUnpublish;
+  }
+
+  /**
+   * Whether `entityId` is a public copy in a folder the caller may approve
+   * publications into. A non-public id answers `false`.
+   */
+  private isApproverOfCopyFolder(
+    user: SessionUser,
+    entityId: string,
+  ): Promise<boolean> {
+    if (getResourceBucket(entityId) !== PUBLIC_URL_PREFIX) {
+      return Promise.resolve(false);
+    }
+    const folderPath = entityId
+      .split('/')
+      .slice(2, -1)
+      .map(safeDecodeURIComponent)
+      .join('/');
+    return this.unpublishApproval.canApprove(user, folderPath);
   }
 }

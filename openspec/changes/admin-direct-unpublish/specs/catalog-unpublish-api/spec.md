@@ -221,3 +221,106 @@ The controller's 403 `@ApiResponse` description SHALL read `Caller is neither an
 #### Scenario: A rejected request leaves the history cache intact
 - **WHEN** the local access check rejects the request
 - **THEN** `publish-history:{bucket}:{entityType}:{entityId}` is not deleted
+
+### Requirement: Unpublish access is limited to administrators and the copy's publisher
+
+`apps/chat-api` SHALL decide whether the caller may request removal of a catalog entity with one rule, `PublishService.canUnpublish(user, entityType, entityId)` in `apps/chat-api/src/publish/publish.service.ts`, used by both the unpublish endpoint and the access endpoint below. The caller may unpublish when **any** of these holds, checked in this order (later checks are skipped once one passes):
+
+1. **Administrator** — the caller is an administrator by exactly the rule `GET /api/v1/auth/me` reports as `isAdmin`: the provider's configured `adminRoles` intersect the session's roles claim. That rule SHALL live in one provider, `AdminRoleService.isAdmin(user)` in `apps/chat-api/src/auth/admin-role.service.ts`, exported from `AuthModule`; `AuthController.getCurrentUser` SHALL call it instead of its own private copy, so the two answers cannot drift. A provider with no `adminRoles`, or an unknown `providerId`, yields `false`.
+2. **Own resource** — `entityId` lives in the caller's own session bucket (`getResourceBucket(entityId) === bucket`). The bucket comes from the session only, never from the request.
+3. **Approver of the copy's folder** — the entity is a public copy (`{type}/public/{folder…}/{name}`, its second segment is `public`) and the caller may approve publications into the copy's decoded folder path, by exactly the approver rule of "An approver's unpublish is approved in the same call": `AdminRoleService.isAdmin`, or, only while `features.orgUnitsEnabled` is on for the caller, Core `hasAdminAccess` or `read` and `write` on `publications` in the org unit that owns the folder. That rule SHALL live in one public method, `UnpublishApprovalService.canApprove(user, folderPath)`, used by both this check and the approval step, so who may approve and who may unpublish cannot drift. This check SHALL answer for **any** public copy in such a folder, not only the caller's own. A direct write into an org unit (#9952) records no publication and no author, so "own" cannot be checked for it, and DIAL Core already grants these callers the right: creating a `DELETE` needs read on the target, and approving it needs the unit's approval right. Narrowing it later is one more condition in `canUnpublish`. A rights listing that cannot be read, or org units off in Core, answers `false` here and the check falls through to the next one. A non-public id skips this check.
+4. **Publisher of the public copy** — the caller's own publications (`getPublications` with `getPublicationsListScope(bucket)`, each `APPROVED` candidate re-read with `getPublication`, the same resolution publish history performs) contain a publishing (`ADD`/default-action) resource whose `targetUrl` equals `entityId` after percent-decoding, and no `APPROVED` `DELETE` for the same folder and `targetUrl` created at or after it cancels it (the cancellation rule `resolvePublicationsForSource` already applies). The matching helper SHALL live in `apps/chat-api/src/publish/publication.util.ts` as `publishesCopy(publications, copyUrl)`.
+
+Ownership SHALL NOT be inferred from `displayAuthor`, `author`, or any other name field: `displayAuthor` is free text the publisher chooses (see `catalog-publish-api`). Group/team ownership is not modelled — DIAL Core records one publishing bucket per publication.
+
+The decision SHALL be cached under `unpublish-access:{bucket}:{entityType}:{entityId}` for 60 seconds (only the publisher check is cached; the admin, own-resource and approver checks are always evaluated, and an approver answer is never written to or served from that cache: it rests on the org-unit listing, which `OrgUnitsService` already caches for 60 seconds per caller, so a cached refusal never hides a right the caller has since been given). There is no event-driven invalidation: an approval that changes ownership happens in DIAL Core's Admin Panel, which `chat-api` is not told about, so the TTL bounds staleness. The key carries the bucket, so one caller's answer is never served to another.
+
+Failure is closed: when the publication list cannot be read (Core error, network error), the check SHALL throw the mapped exception (`mapDialHttpStatus` / `BadGatewayException`) rather than answer `true` or `false`, and no cache entry is written. An individual publication that cannot be re-read is dropped, as publish history already does; if that leaves no match the answer is `false`.
+
+#### Scenario: Administrator may unpublish any copy
+- **GIVEN** the session's roles claim contains one of the provider's `adminRoles`
+- **WHEN** access is checked for any public copy
+- **THEN** the answer is `true` and no `getPublications` call is made
+
+#### Scenario: A unit approver may unpublish any copy in their unit
+- **GIVEN** `features.orgUnitsEnabled` is on and the caller's role in the unit owning `Delivery` grants `read` and `write` on `publications`
+- **WHEN** access is checked for `toolsets/public/Delivery/Teams/tool__1.0.0`, which the caller did not publish and no publication of theirs targets
+- **THEN** the answer is `true`, `getPublications` is not called, and nothing is written to the `unpublish-access` cache
+
+#### Scenario: The approver rule is off while the flag is off
+- **GIVEN** `features.orgUnitsEnabled` is off for the caller, whose Core role would approve in the folder's unit
+- **WHEN** access is checked for a public copy there
+- **THEN** the org-unit listing is not read and the check falls through to the publisher lookup
+
+#### Scenario: Approval rights in another unit do not count
+- **GIVEN** the caller approves publications only in the unit owning `Finance`
+- **WHEN** access is checked for a public copy in `Delivery/Teams`
+- **THEN** the approver check answers `false` and the publisher lookup decides
+
+#### Scenario: A parent unit does not cover a child unit with its own policy
+- **GIVEN** the caller approves in the unit owning `Delivery`, and `Delivery/Teams` is a unit of its own that grants them only `read` on `publications`
+- **WHEN** access is checked for a public copy in `Delivery/Teams`
+- **THEN** the approver check answers `false`, while a copy in `Delivery/Other` answers `true`
+
+#### Scenario: Core admin access approves while the flag is on
+- **GIVEN** `features.orgUnitsEnabled` is on and Core reports full admin access for the caller
+- **WHEN** access is checked for any public copy
+- **THEN** the answer is `true`
+
+#### Scenario: The rights cannot be read
+- **GIVEN** the org-unit listing fails
+- **WHEN** access is checked for a public copy
+- **THEN** the approver check answers `false` and the publisher lookup decides
+
+#### Scenario: Publisher may unpublish their own public copy
+- **GIVEN** the caller's bucket holds an `APPROVED` publication whose `ADD` resource has `targetUrl: "applications/public/Org/my-app__1.0.0"`
+- **WHEN** access is checked for `entityId: "applications/public/Org/my-app__1.0.0"`
+- **THEN** the answer is `true`
+
+#### Scenario: Another user's public copy is refused
+- **GIVEN** the caller is not an administrator and none of their publications targets the copy
+- **WHEN** access is checked for a public copy someone else published
+- **THEN** the answer is `false`
+
+#### Scenario: Percent-encoding does not defeat the match
+- **GIVEN** the `ADD` resource's `targetUrl` is `applications/public/New%20Folder/my-app__1.0.0`
+- **WHEN** access is checked for `applications/public/New Folder/my-app__1.0.0`
+- **THEN** the answer is `true`
+
+#### Scenario: An approved removal ends ownership of that copy
+- **GIVEN** the caller's `ADD` of the copy is followed by an `APPROVED` `DELETE` of the same folder and `targetUrl`, with no later `ADD`
+- **WHEN** access is checked for that copy
+- **THEN** the answer is `false`
+
+#### Scenario: A pending publish confers no ownership
+- **GIVEN** the caller's only publication targeting the copy is `PENDING`
+- **WHEN** access is checked
+- **THEN** the answer is `false`
+
+#### Scenario: A cached refusal does not hide an approver right
+- **GIVEN** a `canUnpublish: false` answer is cached for the caller and the copy, and the caller now approves in the copy's folder
+- **WHEN** access is checked
+- **THEN** the answer is `true`
+
+#### Scenario: Own-bucket entity needs no lookup
+- **WHEN** access is checked for `toolsets/{caller-bucket}/tool-abc__1.0.0`
+- **THEN** the answer is `true` and no `getPublications` call is made
+
+#### Scenario: Display author is ignored
+- **GIVEN** a publication of the copy from another bucket whose `displayAuthor` equals the caller's display name
+- **WHEN** access is checked
+- **THEN** the answer is `false`
+
+#### Scenario: The publication list cannot be read
+- **WHEN** `getPublications` fails with a 5xx
+- **THEN** the check throws `BadGatewayException`, nothing is cached, and no `createPublication` call follows
+
+#### Scenario: The answer is cached per caller
+- **WHEN** the same caller checks the same entity twice within 60 seconds
+- **THEN** `getPublications` is called once
+- **WHEN** a different caller checks the same entity
+- **THEN** their own lookup runs
+
+#### Scenario: auth/me and the unpublish check agree on admin status
+- **WHEN** a session is evaluated by `GET /api/v1/auth/me` and by the unpublish check
+- **THEN** both read `AdminRoleService.isAdmin` and return the same administrator answer

@@ -23,7 +23,7 @@ See proposal.md - Why / Problem. Facts the design rests on:
 
 **Non-Goals:**
 - No new endpoint, no new cache, no client-side approval call.
-- No change to who sees Unpublish (`canUnpublish`, `isUnpublishVisible`): an org-unit approver unpublishes directly only what they published.
+- `isUnpublishVisible` and the client rule are unchanged. `canUnpublish` gains one check (D8) so an approver sees Unpublish on a copy in their unit folder.
 
 ## Decisions
 
@@ -99,6 +99,14 @@ No lib learns an endpoint, the admin source, the flag or a Core detail; each rec
 
 There is one generic notification instead of ten per-entity ones, following #9952's single `SavedToFolder` message for its direct path.
 
+### D8. Approvers may unpublish any copy in their unit
+
+`PublishService.canUnpublish` adds a check between "own bucket" and the cached publisher lookup. For a public id (`{type}/public/{folder…}/{name}`) it takes the copy's decoded folder path and answers `true` when `UnpublishApprovalService.canApprove(user, folder)` does. `canApprove` (made public, was private) is the D2 rule and now the single source of who may approve and who may unpublish. The answer is not written to `unpublish-access:*`: it rests on the org-unit listing, which `OrgUnitsService` caches for 60 s, and it is evaluated before the cache read, so an earlier cached refusal never hides a new right. A rights listing that cannot be read answers `false` there and the check falls through. The client is unchanged: `resolveUnpublishableFolders` and `useCatalogPublishing` already synthesise the copy's folder when `unpublish-access` answers `true`.
+
+- *Why "any copy", not "own":* a direct write (#9952) creates no publication and records no author, so ownership of such a copy cannot be proven. It is also the right DIAL Core already grants: creating a `DELETE` needs read on the target (`AccessService.hasPublicAccess`), and approving it needs the unit's approval right (`OrgUnitApprovals.mayDecide`). Narrowing it later is one more condition in `canUnpublish`.
+- *Rejected: only copies they published.* Cannot be verified for direct writes, so the approver who wrote the copy would still have no Unpublish, which is the bug this decision fixes.
+- *Rejected: a name heuristic* (copy name, `displayAuthor`, folder owner name). Names are free text and not an identity (see `catalog-publish-api`).
+
 ## Risks / Trade-offs
 
 - [The chat `adminRoles` and Core admin disagree] → approval returns 403, a warning is logged, and the user gets "Unpublish requested". The confirmation said "removed right away", but the notification tells the truth.
@@ -106,7 +114,7 @@ There is one generic notification instead of ten per-entity ones, following #995
 - [Approval succeeds but the response cannot be parsed] → `Requested` is reported although the copy is gone; the next history read shows the real state. Accepted: we never claim a removal we did not see.
 - [Other users' list caches] → they still list the removed copy until their TTL expires, the same as after a share is revoked.
 - [Approving also approves the application's file `DELETE` resources] → intended; they are part of the same publication (#9905).
-- [A Core admin without a chat admin role] → still has no Unpublish, because `canUnpublish` is unchanged. Recorded in proposal.md Non-goals.
+- [A Core admin without a chat admin role] → sees Unpublish on any public copy while `features.orgUnitsEnabled` is on (D8), and not otherwise.
 - [Dependencies in `.{name__version}.deps/` stay published] → unchanged from today; recorded as a follow-up in proposal.md Non-goals.
 
 ## Migration Plan
