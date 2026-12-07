@@ -15,8 +15,12 @@ import { FC, Ref } from 'react';
 import { CARD_HEIGHT, SKELETON_ROW_COUNT } from '../../constants/virtual-grid';
 import { useScrollVirtualizer } from '../../utils/use-scroll-virtualizer';
 
-/** Widths of the two description lines: a full-width line, then a shorter one from the kit scale. */
-const DESCRIPTION_LINE_WIDTHS = ['100%', SKELETON_BAR_WIDTHS[3]];
+/*
+ * Widths of the two description lines: a full-width line, then the kit
+ * scale's middle width. Only indexes 0–2 exist from ui-kit 0.17.5, whose
+ * scale is 40% / 70% / 100%.
+ */
+const DESCRIPTION_LINE_WIDTHS = ['100%', SKELETON_BAR_WIDTHS[1]];
 
 /** Props for CardGridSkeleton. */
 export interface CardGridSkeletonProps {
