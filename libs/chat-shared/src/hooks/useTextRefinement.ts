@@ -28,6 +28,11 @@ export interface UseTextRefinementOptions {
   disabled?: boolean;
   /** Draft identity; changing it resets state even when text is equal. */
   resetKey?: unknown;
+  /**
+   * Lets an empty or whitespace-only value be sent to `onRefine`, which may
+   * ignore it, so a host can generate text for an empty field. Defaults to false.
+   */
+  allowEmptyValue?: boolean;
 }
 
 /** Controls and feedback for a single field. */
@@ -36,8 +41,16 @@ export interface TextRefinementResult {
   state: TextRefinementState;
   /** Whether this field has a request in progress. */
   isPending: boolean;
-  /** Whether the current value can be refined. */
+  /** Whether the current value can be refined, or generated when `allowEmptyValue` is on. */
   canRefine: boolean;
+  /**
+   * Whether the field is in generate mode: `allowEmptyValue` is on and the
+   * Undo baseline, or the value when there is none, is empty. Absent means
+   * false (refine mode).
+   */
+  isGenerateMode?: boolean;
+  /** Whether the latest request started in generate mode; selects the generate or refine copy for its feedback. Absent means false (refine mode). */
+  isGenerateRequest?: boolean;
   /** Whether an original baseline can be restored. */
   canUndo: boolean;
   /** Refines the latest committed value, or the Undo baseline when one exists; duplicate activation is ignored. */
@@ -54,6 +67,8 @@ export const useTextRefinement = (
 ): TextRefinementResult => {
   const [state, setState] = useState(TextRefinementState.Idle);
   const [canUndo, setCanUndo] = useState(false);
+  const [baselineBlank, setBaselineBlank] = useState(false);
+  const [isGenerateRequest, setIsGenerateRequest] = useState(false);
   const latest = useRef(options);
   const mounted = useRef(false);
   const lifecycle = useRef({
@@ -79,6 +94,8 @@ export const useTextRefinement = (
     if (mounted.current) {
       setState(TextRefinementState.Idle);
       setCanUndo(false);
+      setBaselineBlank(false);
+      setIsGenerateRequest(false);
     }
   }, [invalidate]);
 
@@ -117,7 +134,7 @@ export const useTextRefinement = (
       !mounted.current ||
       !input.onRefine ||
       input.disabled ||
-      !input.value.trim() ||
+      (!input.value.trim() && !input.allowEmptyValue) ||
       current.controller ||
       current.expected !== undefined
     )
@@ -133,6 +150,12 @@ export const useTextRefinement = (
       generation === current.generation &&
       !controller.signal.aborted &&
       latest.current.value === original;
+    setIsGenerateRequest(
+      Boolean(
+        input.allowEmptyValue &&
+        !(current.baseline === undefined ? original : current.baseline).trim(),
+      ),
+    );
     setState(TextRefinementState.Pending);
     try {
       const text = await input.onRefine(source, controller.signal);
@@ -146,6 +169,7 @@ export const useTextRefinement = (
       current.baseline ??= original;
       current.expected = text;
       setCanUndo(true);
+      setBaselineBlank(!current.baseline.trim());
       setState(TextRefinementState.Success);
       latest.current.onChange(text);
     } catch (error) {
@@ -178,6 +202,7 @@ export const useTextRefinement = (
     current.baseline = undefined;
     current.expected = original;
     setCanUndo(false);
+    setBaselineBlank(false);
     setState(TextRefinementState.Restored);
     latest.current.onChange(original);
   }, []);
@@ -188,9 +213,14 @@ export const useTextRefinement = (
     canRefine: Boolean(
       options.onRefine &&
       !options.disabled &&
-      options.value.trim() &&
+      (options.value.trim() || options.allowEmptyValue) &&
       state !== TextRefinementState.Pending,
     ),
+    isGenerateMode: Boolean(
+      options.allowEmptyValue &&
+      (canUndo ? baselineBlank : !options.value.trim()),
+    ),
+    isGenerateRequest,
     canUndo,
     refine,
     undo,

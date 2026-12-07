@@ -98,8 +98,15 @@ export const TextRefinementField: FC<TextRefinementFieldProps> = ({
   }
   const error = refinement.state === TextRefinementState.Error;
   const hasResult = refinement.canUndo;
-  let actionLabel = labels?.refineWithAiLabel ?? 'Refine with AI';
-  if (isPending) actionLabel = labels?.refineRefiningLabel ?? 'Refining';
+  const isGenerateMode = refinement.isGenerateMode ?? false;
+  const isGenerateRequest = refinement.isGenerateRequest ?? false;
+  let actionLabel = isGenerateMode
+    ? (labels?.generateWithAiLabel ?? 'Generate with AI')
+    : (labels?.refineWithAiLabel ?? 'Refine with AI');
+  if (isPending)
+    actionLabel = isGenerateRequest
+      ? (labels?.generateGeneratingLabel ?? 'Generating')
+      : (labels?.refineRefiningLabel ?? 'Refining');
   else if (hasResult)
     actionLabel = labels?.refineRegenerateLabel ?? 'Regenerate';
   /* The action row already shows these states; only announce them. */
@@ -109,16 +116,25 @@ export const TextRefinementField: FC<TextRefinementFieldProps> = ({
     refinement.state === TextRefinementState.Restored;
   const message = {
     [TextRefinementState.Idle]: '',
-    [TextRefinementState.Pending]:
-      labels?.refinePendingAriaLabel ?? 'Refining text',
-    [TextRefinementState.Success]:
-      labels?.refineSuccessAriaLabel ?? 'Text refined',
+    [TextRefinementState.Pending]: isGenerateRequest
+      ? (labels?.generatePendingAriaLabel ?? 'Generating text')
+      : (labels?.refinePendingAriaLabel ?? 'Refining text'),
+    [TextRefinementState.Success]: isGenerateRequest
+      ? (labels?.generateSuccessAriaLabel ?? 'Text generated')
+      : (labels?.refineSuccessAriaLabel ?? 'Text refined'),
     [TextRefinementState.Restored]:
       labels?.refineUndoAriaLabel ?? 'Original text restored.',
     [TextRefinementState.Unchanged]:
       labels?.refineUnchangedAriaLabel ?? 'No changes were needed.',
     [TextRefinementState.Error]: '',
   }[refinement.state];
+  const generateError =
+    labels?.generateErrorLabel ??
+    'Could not generate this text. Please try again.';
+  const refineError =
+    labels?.refineErrorLabel ?? 'Could not refine this text. Please try again.';
+  let errorMessage = '';
+  if (error) errorMessage = isGenerateRequest ? generateError : refineError;
   return (
     <div
       className="flex min-w-0 flex-col gap-1"
@@ -209,12 +225,7 @@ export const TextRefinementField: FC<TextRefinementFieldProps> = ({
         id={fieldId + '-refinement-error'}
         announce={LiveRegionPoliteness.Assertive}
         className={mergeClasses(feedbackClassName, errorClassName)}
-        text={
-          error
-            ? (labels?.refineErrorLabel ??
-              'Could not refine this text. Please try again.')
-            : ''
-        }
+        text={errorMessage}
       />
     </div>
   );

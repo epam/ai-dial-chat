@@ -18,4 +18,14 @@ export interface TextRefinementLabels {
   refineUndoAriaLabel?: string;
   /** Refinement copy. Defaults to 'No changes were needed.'. */
   refineUnchangedAriaLabel?: string;
+  /** Generate copy for an empty field. Defaults to 'Generate with AI'. */
+  generateWithAiLabel?: string;
+  /** Label of the action while a generation is pending. Defaults to 'Generating'. */
+  generateGeneratingLabel?: string;
+  /** Error copy after a failed generation. Defaults to 'Could not generate this text. Please try again.'. */
+  generateErrorLabel?: string;
+  /** Announcement while a generation is pending. Defaults to 'Generating text'. */
+  generatePendingAriaLabel?: string;
+  /** Announcement after a generation succeeds. Defaults to 'Text generated'. */
+  generateSuccessAriaLabel?: string;
 }
