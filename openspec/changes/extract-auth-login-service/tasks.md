@@ -62,20 +62,20 @@ Baseline on `origin/development` (`105cbc315`): `auth.controller.ts` has 386 lin
 
 ## 2. Slice 2 — transaction envelope helpers
 
-- [ ] 2.1 In `apps/chat-api/src/auth/callback/auth-transaction.ts`, add `AUTH_TRANSACTION_TTL_SECONDS = 600` and the two helpers (design D4):
+- [x] 2.1 In `apps/chat-api/src/auth/callback/auth-transaction.ts`, add `AUTH_TRANSACTION_TTL_SECONDS = 600` and the two helpers (design D4):
   - `sealAuthTransaction(session: Pick<SessionService, 'encrypt'>, transaction: AuthTransaction): Promise<string>`, with the envelope of design G6 and one `now`;
   - `openAuthTransaction(session: Pick<SessionService, 'decrypt'>, token: string): Promise<AuthTransaction>`, with the decrypt, expiry and parse block moved verbatim from `AuthCallbackService.readTransaction`, including its two `BadRequestException` messages.
 
   Both helpers are arrow-function exports with JSDoc.
-- [ ] 2.2 In `apps/chat-api/src/auth/callback/auth-callback.service.ts`, make `readTransaction` keep the missing-cookie, `state` and provider checks, and call `openAuthTransaction` in between. In `apps/chat-api/src/auth/auth.controller.ts`, make `login` call `sealAuthTransaction(this.session, txPayload)` and use `AUTH_TRANSACTION_TTL_SECONDS * 1000` for the cookie `maxAge`. Nothing else changes.
-- [ ] 2.3 Add `apps/chat-api/src/auth/callback/tests/auth-transaction.spec.ts`, using a real `SessionService` built as in `auth-controller.fixtures.ts`, with these cases:
+- [x] 2.2 In `apps/chat-api/src/auth/callback/auth-callback.service.ts`, make `readTransaction` keep the missing-cookie, `state` and provider checks, and call `openAuthTransaction` in between. In `apps/chat-api/src/auth/auth.controller.ts`, make `login` call `sealAuthTransaction(this.session, txPayload)` and use `AUTH_TRANSACTION_TTL_SECONDS * 1000` for the cookie `maxAge`. Nothing else changes.
+- [x] 2.3 Add `apps/chat-api/src/auth/callback/tests/auth-transaction.spec.ts`, using a real `SessionService` built as in `auth-controller.fixtures.ts`, with these cases:
   - a seal/open round trip;
   - the envelope shape and TTL;
   - a past `at_exp` gives `Transaction expired`;
   - a non-integer `at_exp` gives `Transaction expired`;
   - a token that does not decrypt gives `Invalid transaction cookie`;
   - an `at` that is not JSON gives `Invalid transaction cookie`.
-- [ ] 2.4 Verification:
+- [x] 2.4 Verification (done: guard 184/184 SAME against `login-s1.json`; `auth-transaction.spec.ts` 6/6; typecheck 5 spec / 4 app, unchanged; TS4094 and TS2322 probes reported on `auth-transaction.ts` and removed; lint clean):
   - Run the guard set plus the new spec. `compare-names` against `login-s1.json` must print `SAME`.
   - Typecheck both programs: no new error, and the probes from the standard checks are proven once on `auth-transaction.ts`.
   - Lint the touched files.

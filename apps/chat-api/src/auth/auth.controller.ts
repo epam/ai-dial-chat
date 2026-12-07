@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'crypto';
+import { createHash } from 'crypto';
 import {
   BadGatewayException,
   Controller,
@@ -41,7 +41,11 @@ import {
 } from './auth-metrics';
 import { AuthSource } from './auth-source.enum';
 import { AuthCallbackService } from './callback/auth-callback.service';
-import type { AuthTransaction } from './callback/auth-transaction';
+import {
+  AUTH_TRANSACTION_TTL_SECONDS,
+  sealAuthTransaction,
+  type AuthTransaction,
+} from './callback/auth-transaction';
 import {
   clearCookieValue,
   getCookieOptions,
@@ -180,24 +184,11 @@ export class AuthController {
       callbackUrl,
       redirectUri,
     };
-    const txToken = await this.session.encrypt({
-      v: 2,
-      sid: randomUUID(),
-      providerId: params.providerId,
-      sub: '',
-      at: JSON.stringify(txPayload),
-      rt: '',
-      at_exp: Math.floor(Date.now() / 1000) + 600,
-      session_exp: Math.floor(Date.now() / 1000) + 600,
-      iat: Math.floor(Date.now() / 1000),
-      csrf: randomUUID(),
-      claims: {},
-      bucket: '',
-    });
+    const txToken = await sealAuthTransaction(this.session, txPayload);
 
     res.cookie(getTransactionCookieName(this.config), txToken, {
       ...getCookieOptions(this.config),
-      maxAge: 600 * 1000,
+      maxAge: AUTH_TRANSACTION_TTL_SECONDS * 1000,
     });
     /*
      * Counted only once the redirect is actually issued, so this is "the BFF started a
