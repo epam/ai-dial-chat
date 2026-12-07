@@ -85,7 +85,8 @@ export class CsrfGuard implements CanActivate {
       ? refererHeader[0]
       : refererHeader;
 
-    const candidate = origin ?? (referer ? new URL(referer).origin : undefined);
+    /* An unparsable Referer is an untrusted origin (403), not a server error. */
+    const candidate = origin ?? parseOrigin(referer);
     if (!candidate || !allowedOrigins.has(candidate)) {
       throw new ForbiddenException('Origin check failed');
     }

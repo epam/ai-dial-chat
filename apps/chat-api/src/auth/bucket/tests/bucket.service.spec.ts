@@ -1,5 +1,5 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DialClientService } from '../../../dial/dial-client.service';
 import { BucketService } from '../bucket.service';
 
@@ -21,6 +21,26 @@ describe('BucketService', () => {
   beforeEach(() => {
     getUserBucket = vi.fn();
     service = makeService(getUserBucket);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('logs a thrown getUserBucket failure as a one-line summary, never the error object', async () => {
+    const errorSpy = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const failure = Object.assign(new Error('socket hang up'), {
+      request: { headers: { authorization: `Bearer ${TOKEN}` } },
+    });
+    getUserBucket.mockRejectedValue(failure);
+
+    await expect(service.getUserBucket(TOKEN)).rejects.toThrow();
+
+    expect(errorSpy.mock.calls[0]).toEqual([
+      'DIAL Core rejected getUserBucket: Error: socket hang up',
+    ]);
   });
 
   it('returns the bucket on success', async () => {
