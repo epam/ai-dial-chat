@@ -36,6 +36,7 @@ export const DeploymentCreationForm: FC<DeploymentCreationFormProps> = ({
   onVersionBlur,
   iconPreviewUrl,
   onAddAvatarClick,
+  avatarAction,
   labels,
   styles,
   availableLocaleOptions = [],
@@ -144,6 +145,7 @@ export const DeploymentCreationForm: FC<DeploymentCreationFormProps> = ({
           addAvatarLabel={labels.iconUrl.addAvatarLabel}
           captionText={labels.iconUrl.captionText}
           onAddAvatarClick={onAddAvatarClick}
+          action={avatarAction}
           className={styles?.field}
         />
       )}

@@ -1,3 +1,5 @@
+import type { MetadataFormAvatarAction } from './metadata-form-props';
+
 /** CSS custom property overrides for `AddAvatar`. */
 export interface AddAvatarColors {
   /** Background color of the 64x64 preview box shown when no avatar is set. Defaults to `--bg-layer-raised`. */
@@ -30,6 +32,8 @@ export interface AddAvatarProps {
   captionText?: string;
   /** Called when the "Add avatar" button is clicked. The host opens its own file picker/manager and, once a file is chosen, passes its URL back in as `avatarUrl`. */
   onAddAvatarClick: () => void;
+  /** Extra host-owned action rendered beside the "Add avatar" button; see `MetadataFormAvatarAction`. */
+  action?: MetadataFormAvatarAction;
   /** Typography class of the format/size caption. Defaults to `'dial-tiny-text'`. */
   captionClassName?: string;
   /** Style overrides applied via CSS custom properties. */

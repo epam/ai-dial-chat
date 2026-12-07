@@ -4,6 +4,7 @@ import type {
 } from '@epam/ai-dial-chat-shared';
 import type { ReactNode } from 'react';
 import type { MetadataField } from './metadata-field';
+import type { MetadataFormAvatarAction } from './metadata-form-props';
 
 /** One additional (non-primary) locale's name/description translation, edited via the "Add locale" popup. */
 export type DeploymentCreationFormLocaleEntry = LocalizedTextEntry;
@@ -143,6 +144,8 @@ export interface DeploymentCreationFormProps {
   iconPreviewUrl?: string;
   /** Called when the "Add avatar" button is clicked. The host opens its own file picker/manager and reports the result via `onChange({ iconUrl })`. */
   onAddAvatarClick: () => void;
+  /** Extra host-owned action beside the avatar control; rendered only when the Avatar field renders. */
+  avatarAction?: MetadataFormAvatarAction;
   /** Pre-translated labels/placeholders for every field. */
   labels: DeploymentCreationFormLabels;
   /** Optional per-slot class name overrides. */

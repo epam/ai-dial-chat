@@ -47,6 +47,7 @@ export type {
   EntityEditorStyles,
 } from './models/entity-editor-props';
 export type {
+  MetadataFormAvatarAction,
   MetadataFormAvatarPicker,
   MetadataFormLabels,
   MetadataFormProps,

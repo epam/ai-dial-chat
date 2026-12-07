@@ -291,4 +291,110 @@ describe('MetadataForm', () => {
     expect(screen.getByRole('button', { name: 'Refine' })).toBeTruthy();
     expect(screen.queryByLabelText('Description')).toBeNull();
   });
+
+  describe('avatar action', () => {
+    it('renders the host action beside Add avatar and reports the click', async () => {
+      const onClick = vi.fn();
+      renderForm({ avatarAction: { label: 'Generate icon', onClick } });
+
+      expect(screen.getByRole('button', { name: 'Add avatar' })).toBeTruthy();
+      await user.click(screen.getByRole('button', { name: 'Generate icon' }));
+      expect(onClick).toHaveBeenCalledOnce();
+    });
+
+    it('shows the pending state with a busy preview and a usable avatar picker', () => {
+      const { container } = renderForm({
+        avatarAction: {
+          label: 'Generate icon',
+          pendingLabel: 'Generating icon',
+          isPending: true,
+          onClick: vi.fn(),
+        },
+      });
+
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Generating icon',
+        }).disabled,
+      ).toBe(true);
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Add avatar' })
+          .disabled,
+      ).toBe(false);
+      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the preview box has no role
+      expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+    });
+
+    it('associates the error text with the action', () => {
+      renderForm({
+        avatarAction: {
+          label: 'Generate icon',
+          errorMessage: 'Could not generate the icon.',
+          onClick: vi.fn(),
+        },
+      });
+
+      expect(
+        screen
+          .getByRole('button', { name: 'Generate icon' })
+          .getAttribute('aria-describedby'),
+      ).toBe(screen.getByText('Could not generate the icon.').id);
+    });
+
+    it('announces the status in a live region', () => {
+      renderForm({
+        avatarAction: {
+          label: 'Generate icon',
+          statusAnnouncement: 'Icon generated',
+          onClick: vi.fn(),
+        },
+      });
+
+      expect(screen.getByRole('status').textContent).toBe('Icon generated');
+    });
+
+    it('renders no action without an avatar picker', () => {
+      renderForm({
+        avatarPicker: undefined,
+        avatarAction: { label: 'Generate icon', onClick: vi.fn() },
+      });
+
+      expect(
+        screen.queryByRole('button', { name: 'Generate icon' }),
+      ).toBeNull();
+    });
+
+    it('renders no action when the fields exclude Avatar', () => {
+      renderForm({
+        fields: [MetadataField.Name, MetadataField.Description],
+        avatarAction: { label: 'Generate icon', onClick: vi.fn() },
+      });
+
+      expect(
+        screen.queryByRole('button', { name: 'Generate icon' }),
+      ).toBeNull();
+    });
+
+    it('renders the Avatar field as before when the action is omitted', () => {
+      renderForm();
+
+      expect(
+        screen.getAllByRole('button', { name: /avatar|icon/i }),
+      ).toHaveLength(1);
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('uses logical spacing and wraps the action under the preview', () => {
+      renderForm({
+        avatarAction: { label: 'Generate icon', onClick: vi.fn() },
+      });
+
+      const row =
+        // eslint-disable-next-line testing-library/no-node-access -- layout classes have no role
+        screen.getByRole('button', { name: 'Generate icon' }).parentElement;
+      expect(row?.className).toContain('flex-wrap');
+      expect(row?.className).toContain('gap-x-3');
+      expect(row?.outerHTML).not.toMatch(/\b(?:ml|mr|pl|pr)-\d/);
+    });
+  });
 });

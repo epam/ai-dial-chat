@@ -20,6 +20,7 @@ const MetadataFormComponent: FC<MetadataFormProps> = ({
   onNameBlur,
   onVersionBlur,
   avatarPicker,
+  avatarAction,
   availableLocaleOptions,
   formatLocaleLabel,
   fields = ALL_METADATA_FIELDS,
@@ -83,6 +84,7 @@ const MetadataFormComponent: FC<MetadataFormProps> = ({
         onVersionBlur={onVersionBlur}
         iconPreviewUrl={iconPreviewUrl}
         onAddAvatarClick={handleAvatarPickerOpen}
+        avatarAction={avatarAction}
         labels={labels?.form ?? DEFAULT_METADATA_FORM_LABELS}
         availableLocaleOptions={availableLocaleOptions}
         formatLocaleLabel={formatLocaleLabel}

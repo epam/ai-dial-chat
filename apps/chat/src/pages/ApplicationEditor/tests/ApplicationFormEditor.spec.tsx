@@ -21,6 +21,7 @@ import {
   CustomAppI18nKeys,
   EditorI18nKeys,
   TextRefinementI18nKeys,
+  UnsavedChangesI18nKeys,
 } from '../../../constants/translation-keys';
 import { useNotification } from '../../../context/NotificationContext';
 import {
@@ -59,6 +60,7 @@ const {
   mockRefetchDeployments,
   mockNotifyOperationSuccess,
   mockGenerateDescription,
+  mockGenerateIcon,
   mockRefineText,
   refinementConfig,
 } = vi.hoisted(() => ({
@@ -73,6 +75,7 @@ const {
   mockRefetchDeployments: vi.fn(),
   mockNotifyOperationSuccess: vi.fn(),
   mockGenerateDescription: vi.fn(),
+  mockGenerateIcon: vi.fn(),
   mockRefineText: vi.fn(),
   refinementConfig: { available: false },
 }));
@@ -114,6 +117,7 @@ vi.mock('../../../context/AppConfigContext', async () => {
 });
 vi.mock('../../../server-api/metadata-generation.api', () => ({
   generateDescription: mockGenerateDescription,
+  generateIcon: mockGenerateIcon,
 }));
 vi.mock('../../../server-api/text-refinement.api', () => ({
   refineText: mockRefineText,
@@ -778,6 +782,228 @@ describe('ApplicationFormEditor', () => {
             'status',
           ).textContent,
         ).toBe(TextRefinementI18nKeys.GenerateSuccess);
+      } finally {
+        document.documentElement.removeAttribute('dir');
+      }
+    });
+  });
+
+  describe('Icon generation', () => {
+    const iconButton = () =>
+      screen.queryByRole<HTMLButtonElement>('button', {
+        name: EditorI18nKeys.GenerateIconButtonLabel,
+      });
+    const clickIcon = async () => user.click(iconButton() as HTMLButtonElement);
+
+    beforeEach(() => {
+      refinementConfig.available = true;
+      mockGenerateIcon.mockResolvedValue(
+        'files/b/uploads/generated-icons/x/icon.svg',
+      );
+      mockGenerateDescription.mockResolvedValue('Generated description');
+    });
+
+    it('offers the action on the create form and generates from the typed values', async () => {
+      renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'Travel Helper');
+
+      await clickIcon();
+
+      expect(
+        await screen.findByText(EditorI18nKeys.GenerateIconSuccess),
+      ).toBeTruthy();
+      expect(mockGenerateIcon).toHaveBeenCalledWith(
+        'application',
+        'Travel Helper',
+        '',
+        [],
+        expect.any(AbortSignal),
+      );
+    });
+
+    it('offers the action on the edit form', async () => {
+      setDeploymentItems([DEPLOYMENT]);
+      mockLoadSetup.mockResolvedValue(VALID_SETUP);
+      renderEditor(buildDefinition({ loadSetup: mockLoadSetup }), EDIT_SEARCH);
+
+      await waitFor(() =>
+        expect((getNameInput() as HTMLInputElement).value).toBe('My app'),
+      );
+
+      expect(iconButton()?.disabled).toBe(false);
+    });
+
+    it('never offers the action while AI text refinement is unavailable', () => {
+      refinementConfig.available = false;
+      renderEditor(buildDefinition());
+
+      expect(iconButton()).toBeNull();
+    });
+
+    it('disables the action while the Name is blank', async () => {
+      renderEditor(buildDefinition());
+
+      expect(iconButton()?.disabled).toBe(true);
+      await user.type(getNameInput(), 'A');
+      expect(iconButton()?.disabled).toBe(false);
+    });
+
+    it('sends the current Description with the icon request', async () => {
+      renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'Travel Helper');
+      await user.type(
+        screen.getByRole('textbox', {
+          name: new RegExp(EditorI18nKeys.DescriptionLabel),
+        }),
+        'Helps with travel.',
+      );
+
+      await clickIcon();
+
+      await waitFor(() => expect(mockGenerateIcon).toHaveBeenCalled());
+      expect(mockGenerateIcon.mock.calls[0][2]).toBe('Helps with travel.');
+    });
+
+    it('marks the form as changed without sending a save request', async () => {
+      const { router } = renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'Travel Helper');
+      await clickIcon();
+      await screen.findByText(EditorI18nKeys.GenerateIconSuccess);
+
+      await user.click(getAction(ButtonsI18nKeys.Cancel));
+
+      expect(router.state.location.pathname).toBe('/editor');
+      expect(
+        screen.getByRole('dialog', { name: UnsavedChangesI18nKeys.Title }),
+      ).toBeTruthy();
+      expect(mockCreate).not.toHaveBeenCalled();
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it('saves nothing when the author leaves without saving', async () => {
+      setDeploymentItems([DEPLOYMENT]);
+      mockLoadSetup.mockResolvedValue(VALID_SETUP);
+      renderEditor(buildDefinition({ loadSetup: mockLoadSetup }), EDIT_SEARCH);
+      await waitFor(() =>
+        expect((getNameInput() as HTMLInputElement).value).toBe('My app'),
+      );
+      await clickIcon();
+      await screen.findByText(EditorI18nKeys.GenerateIconSuccess);
+
+      await user.click(getAction(ButtonsI18nKeys.Cancel));
+      await user.click(
+        screen.getByRole('button', {
+          name: UnsavedChangesI18nKeys.ConfirmLabel,
+        }),
+      );
+
+      expect(await screen.findByText('Catalog')).toBeTruthy();
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it('shows an inline error on failure and lets the author retry', async () => {
+      mockGenerateIcon.mockRejectedValueOnce(new Error('unavailable'));
+      renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'Travel Helper');
+
+      await clickIcon();
+
+      const error = await screen.findByText(EditorI18nKeys.GenerateIconError);
+      expect(iconButton()?.getAttribute('aria-describedby')).toBe(error.id);
+      expect(iconButton()?.disabled).toBe(false);
+
+      await clickIcon();
+
+      await screen.findByText(EditorI18nKeys.GenerateIconSuccess);
+      expect(screen.queryByText(EditorI18nKeys.GenerateIconError)).toBeNull();
+    });
+
+    it('keeps Generate with AI working after an icon failure', async () => {
+      mockGenerateIcon.mockRejectedValue(new Error('unavailable'));
+      renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'Travel Helper');
+      await clickIcon();
+      await screen.findByText(EditorI18nKeys.GenerateIconError);
+
+      await user.click(
+        screen.getByRole('button', {
+          name: TextRefinementI18nKeys.GenerateAction,
+        }),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole<HTMLTextAreaElement>('textbox', {
+            name: new RegExp(EditorI18nKeys.DescriptionLabel),
+          }).value,
+        ).toBe('Generated description'),
+      );
+    });
+
+    it('generates an icon while a Description generation is pending, and the reverse', async () => {
+      const description = deferred<string>();
+      mockGenerateDescription.mockReturnValue(description.promise);
+      renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'Travel Helper');
+
+      await user.click(
+        screen.getByRole('button', {
+          name: TextRefinementI18nKeys.GenerateAction,
+        }),
+      );
+      expect(
+        screen.getByRole('button', { name: TextRefinementI18nKeys.Generating }),
+      ).toBeTruthy();
+
+      await clickIcon();
+
+      await screen.findByText(EditorI18nKeys.GenerateIconSuccess);
+      expect(
+        screen.getByRole('button', { name: TextRefinementI18nKeys.Generating }),
+      ).toBeTruthy();
+      await act(async () => description.resolve('Late description'));
+    });
+
+    it('shows Generating icon and a disabled action while pending, with Description generation still usable', async () => {
+      const icon = deferred<string>();
+      mockGenerateIcon.mockReturnValue(icon.promise);
+      renderEditor(buildDefinition());
+      await user.type(getNameInput(), 'Travel Helper');
+
+      await clickIcon();
+
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: EditorI18nKeys.GenerateIconPending,
+        }).disabled,
+      ).toBe(true);
+      await user.click(
+        screen.getByRole('button', {
+          name: TextRefinementI18nKeys.GenerateAction,
+        }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole<HTMLTextAreaElement>('textbox', {
+            name: new RegExp(EditorI18nKeys.DescriptionLabel),
+          }).value,
+        ).toBe('Generated description'),
+      );
+      await act(async () => icon.resolve('files/b/icon.svg'));
+    });
+
+    it('wraps the action beside the avatar with logical spacing in a right-to-left page', async () => {
+      document.documentElement.dir = 'rtl';
+      try {
+        renderEditor(buildDefinition());
+        await user.type(getNameInput(), 'اسم');
+
+        // eslint-disable-next-line testing-library/no-node-access -- layout classes have no role
+        const row = iconButton()?.parentElement;
+        expect(row?.className).toContain('flex-wrap');
+        expect(row?.outerHTML).not.toMatch(/\b(?:ml|mr|pl|pr)-\d/);
+        await clickIcon();
+        await screen.findByText(EditorI18nKeys.GenerateIconSuccess);
       } finally {
         document.documentElement.removeAttribute('dir');
       }

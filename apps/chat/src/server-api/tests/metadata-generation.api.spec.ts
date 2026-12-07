@@ -1,10 +1,16 @@
-import { MetadataGenerationEntityType } from '@epam/ai-dial-chat-api-client';
+import {
+  MetadataGenerationEntityType,
+  MetadataGenerationIconEntityType,
+} from '@epam/ai-dial-chat-api-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { metadataGenerationApi } from '../api-client';
-import { generateDescription } from '../metadata-generation.api';
+import { generateDescription, generateIcon } from '../metadata-generation.api';
 
 vi.mock('../api-client', () => ({
-  metadataGenerationApi: { generateDescription: vi.fn() },
+  metadataGenerationApi: {
+    generateDescription: vi.fn(),
+    generateIcon: vi.fn(),
+  },
 }));
 
 const sentBody = () =>
@@ -101,6 +107,113 @@ describe('Metadata generation adapter', () => {
         'Name',
         [],
         new AbortController().signal,
+      ),
+    ).rejects.toBe(error);
+  });
+});
+
+describe('Metadata generation adapter: icon', () => {
+  const sentIconBody = () =>
+    vi.mocked(metadataGenerationApi.generateIcon).mock.calls[0][0]
+      .generateIconRequestDto;
+  const signal = () => new AbortController().signal;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(metadataGenerationApi.generateIcon).mockResolvedValue({
+      iconUrl: 'files/b/uploads/generated-icons/x/icon.svg',
+    });
+  });
+
+  it('returns the icon reference and passes the signal', async () => {
+    const abort = signal();
+
+    await expect(
+      generateIcon(
+        MetadataGenerationIconEntityType.Application,
+        'Travel Helper',
+        'Helps with travel.',
+        ['travel'],
+        abort,
+      ),
+    ).resolves.toBe('files/b/uploads/generated-icons/x/icon.svg');
+    expect(metadataGenerationApi.generateIcon).toHaveBeenCalledWith(
+      expect.anything(),
+      { signal: abort },
+    );
+  });
+
+  it('sends the entity type, name, description and tags and nothing else', async () => {
+    await generateIcon(
+      MetadataGenerationIconEntityType.Toolset,
+      'Name',
+      'About it',
+      ['a'],
+      signal(),
+    );
+
+    expect(sentIconBody()).toEqual({
+      entityType: 'toolset',
+      name: 'Name',
+      description: 'About it',
+      topics: ['a'],
+    });
+  });
+
+  it.each([undefined, '', '   \n'])(
+    'leaves the description out when it is %j',
+    async (description) => {
+      await generateIcon(
+        MetadataGenerationIconEntityType.Application,
+        'Name',
+        description,
+        [],
+        signal(),
+      );
+
+      expect('description' in sentIconBody()).toBe(false);
+    },
+  );
+
+  it('cuts the description to 2000 code points', async () => {
+    await generateIcon(
+      MetadataGenerationIconEntityType.Application,
+      'Name',
+      '😀'.repeat(2500),
+      [],
+      signal(),
+    );
+
+    expect(sentIconBody().description).toBe('😀'.repeat(2000));
+  });
+
+  it('shapes tags as for the description', async () => {
+    const tags = Array.from({ length: 21 }, (_, i) => `tag-${i}`);
+    tags[0] = '😀'.repeat(70);
+
+    await generateIcon(
+      MetadataGenerationIconEntityType.Application,
+      'Name',
+      undefined,
+      tags,
+      signal(),
+    );
+
+    expect(sentIconBody().topics).toHaveLength(20);
+    expect(sentIconBody().topics?.[0]).toBe('😀'.repeat(64));
+  });
+
+  it('propagates errors to the caller', async () => {
+    const error = new Error('Unavailable');
+    vi.mocked(metadataGenerationApi.generateIcon).mockRejectedValue(error);
+
+    await expect(
+      generateIcon(
+        MetadataGenerationIconEntityType.Application,
+        'Name',
+        undefined,
+        [],
+        signal(),
       ),
     ).rejects.toBe(error);
   });

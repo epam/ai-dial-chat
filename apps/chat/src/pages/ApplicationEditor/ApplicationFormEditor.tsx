@@ -31,6 +31,7 @@ import { useAppConfig } from '../../context/AppConfigContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useApplicationAvatarPicker } from '../../hooks/application-editor/useApplicationAvatarPicker';
 import { useApplicationDescriptionRefinement } from '../../hooks/application-editor/useApplicationDescriptionRefinement';
+import { useApplicationIconGeneration } from '../../hooks/application-editor/useApplicationIconGeneration';
 import { useApplicationMetadataForm } from '../../hooks/application-editor/useApplicationMetadataForm';
 import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
 import { useApplicationPersist } from '../../hooks/application-editor/useApplicationPersist';
@@ -159,6 +160,8 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
       appId,
       descriptionLabel: metadataFormLabels.description.label,
     });
+
+  const avatarAction = useApplicationIconGeneration({ metadata, isSaving });
 
   const {
     metadataErrors,
@@ -332,6 +335,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
                 ResourceSavePanelI18nKeys.VersionReadOnlyTooltip,
               )}
               avatarPicker={avatarPicker}
+              avatarAction={avatarAction}
               availableLocaleOptions={localeOptions}
               formatLocaleLabel={getLocaleDisplayName}
               renderDescription={renderRefinableDescription}
