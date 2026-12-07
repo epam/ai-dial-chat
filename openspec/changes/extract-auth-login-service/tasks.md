@@ -109,17 +109,18 @@ Baseline on `origin/development` (`105cbc315`): `auth.controller.ts` has 386 lin
 
 ## 4. Slice 4 — docs and close-out
 
-- [ ] 4.1 In `docs/auth/auth-bff-encrypted-cookie.md` §6 (design D7):
+- [x] 4.1 In `docs/auth/auth-bff-encrypted-cookie.md` §6 (design D7):
   - add `login/` with `auth-login.service.ts` and `auth-login.types.ts` to the module tree, and the envelope helpers to the `auth-transaction.ts` comment;
   - make the `auth.controller.ts` comment say "HTTP writes only for login/callback/logout";
   - in the "Public endpoints" table, use `/api/v1/...` paths, remove `POST /auth/refresh` and add `GET /api/v1/auth/me/picture`.
-- [ ] 4.2 Run `npm run validate:docs`, `npm run validate:specs` and `openspec validate extract-auth-login-service --strict` from `C:\tmp\authlogin`. None of them runs `nx`.
-- [ ] 4.3 Final verification:
+  - (Added during apply.) The table was titled "Public endpoints" but listed `/auth/me`, and the sentence under it said every `/auth/*` route skips the session guard. The table is now "Auth endpoints" with an Access column, and the sentence says that every route not marked `@Public()` needs a session and that there is no refresh endpoint.
+- [x] 4.2 (done: all three pass) Run `npm run validate:docs`, `npm run validate:specs` and `openspec validate extract-auth-login-service --strict` from `C:\tmp\authlogin`. None of them runs `nx`.
+- [x] 4.3 Final verification (done: `src/auth` 107 files, 459/459 passing with no flaky failure; typecheck unchanged since slice 3, 5 spec / 4 app; lint clean on every `.ts` file in the branch diff; the diff lists only the files named here):
   - Run the whole `apps/chat-api/src/auth/` folder once (`src/auth`) and record the counts here. Failures are allowed only for the known flaky `refresh.service.spec` timing case, confirmed on base.
   - Typecheck both programs and lint every file touched by the branch.
   - Confirm `git diff origin/development --stat` lists only the files named in this task list.
-- [ ] 4.4 Commit: `docs(auth): list the versioned auth endpoints and the login service`.
+- [x] 4.4 Commit: `docs(auth): list the versioned auth endpoints and the login service`.
 
 ## 5. Follow-ups (out of scope, recorded only)
 
-- [ ] 5.1 Record in the local `refactoring-backend.md` B14 entry that `login` is extracted and that `getCurrentUserPicture` still holds provider/UserInfo logic. That is a candidate for `AuthProfileService` if the controller grows again.
+- [x] 5.1 Record in the local `refactoring-backend.md` B14 entry that `login` is extracted and that `getCurrentUserPicture` still holds provider/UserInfo logic. That is a candidate for `AuthProfileService` if the controller grows again.
