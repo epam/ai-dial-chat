@@ -147,6 +147,19 @@ once the data has arrived. The root `SKILL.md` node is synthesised internally
 and is always present, first, and selected by default — it never appears in
 the `files` prop and never exposes a rename/move/delete affordance.
 
+While `isLoading`, the Files section and the Setup section each show a
+skeleton in place of their content — the file tree, and `SKILL.md`'s Name,
+Description and Instructions — so the two-column layout holds (the shared
+`EntityEditor` loading state of `@epam/ai-dial-builder-form`). The title,
+Back and Cancel stay usable, Create is disabled, and `labels.loadingAriaLabel`
+(default `'Loading skill'`) is announced once the skeleton is drawn. A fast
+load draws nothing; a drawn skeleton stays its minimum time before the form
+fades in. `hasLoadError` puts the load error with its Retry in the Setup
+section, also only after the skeleton. While the Instructions editor's chunk
+loads, its area shows a skeleton announced with
+`labels.instructionsLoadingAriaLabel` (default
+`'Loading instructions editor'`).
+
 ### Folder preview
 
 Selecting a folder fills the main pane with a breadcrumb trail

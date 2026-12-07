@@ -24,7 +24,7 @@ export interface SkillInstructionsFieldProps {
   isRefinementEnabled: boolean;
   /** Disables the refinement actions. */
   disabled: boolean;
-  /** Host labels: `instructionsLabel` (default `'Instructions'`), `instructionsPlaceholder` (default `'Write the skill instructions in Markdown'`), `instructionsLoadingAriaLabel` (default `'Loading'`) and the refinement labels. */
+  /** Host labels: `instructionsLabel` (default `'Instructions'`), `instructionsPlaceholder` (default `'Write the skill instructions in Markdown'`), `instructionsLoadingAriaLabel` (default `'Loading instructions editor'`) and the refinement labels. */
   labels: SkillEditorLabels;
   /** Host error under the editor; nothing renders while it is `undefined`. */
   error: string | undefined;

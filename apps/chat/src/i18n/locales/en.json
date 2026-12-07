@@ -1895,7 +1895,7 @@
     "instructionsPlaceholder": "Write the skill instructions in Markdown",
     "loadError": "Couldn't load this skill. Please try again.",
     "loadingAriaLabel": "Loading skill",
-    "instructionsLoadingAriaLabel": "Loading",
+    "instructionsLoadingAriaLabel": "Loading instructions editor",
     "supportingFileNote": "This supporting file is included in the skill package as-is. Remove it from the Files panel to replace its content.",
     "folderPreview": {
       "rootLabel": "Skill",

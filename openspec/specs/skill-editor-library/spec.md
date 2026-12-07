@@ -188,6 +188,17 @@ All visible text SHALL come from `labels` with English defaults, row border and 
 ### Requirement: Loading, saving, and inline error presentation
 `SkillEditor` SHALL accept `isLoading`, `isSubmitting`, and `submitError` props and SHALL render, respectively, a loading state in place of the form, disabled Cancel/Create actions with a saving indicator while submitting, and an inline error region (`role="alert"`) reflecting `submitError` without redirecting or clearing user input.
 
+The loading state follows the `loading-skeletons` capability through `EntityEditor`'s `isLoading` (see `builder-form` "EntityEditor — loading skeleton"). One `EntityEditor` tree serves loading, load error and form, so the skeleton keeps its timing as the load settles, and both columns keep their place: the Files section draws a skeleton of the file pane (the "Editing file" summary card below desktop, the Files heading and four tree rows of `SkeletonListRow` on desktop) and the Setup section, under its real `SKILL.md` title, draws `MetadataFormSkeleton` for Name and Description and an `Editor`-sized `FormFieldSkeleton` for Instructions. The title, Back and Cancel stay usable and Create is disabled. `labels.loadingAriaLabel` (default `'Loading skill'`) is announced once the skeleton is drawn. File drops are not accepted until the skill has loaded. A failed load (`hasLoadError`) shows the error with Retry in the Setup section, only once the skeleton is gone, and leaves the Files section empty. The Instructions editor's chunk fallback is a `FormControlSkeletonFallback` announcing `labels.instructionsLoadingAriaLabel` (default `'Loading instructions editor'`), not a spinner.
+
+#### Scenario: The layout holds while the skill loads
+- **WHEN** `isLoading` is `true`
+- **THEN** the Files section and the Setup section are both `aria-busy` skeletons, the title, Back and Cancel are usable, Create is disabled and no field or tree is rendered
+
+#### Scenario: The load error follows the skeleton
+- **GIVEN** the skeleton has been drawn
+- **WHEN** `hasLoadError` becomes `true`
+- **THEN** the error and its Retry appear in the Setup section only once `SKELETON_MIN_DURATION_MS` has passed
+
 #### Scenario: Submitting disables both actions
 - **WHEN** `isSubmitting` is `true`
 - **THEN** both the Cancel and Create actions are disabled and a saving indicator is visible

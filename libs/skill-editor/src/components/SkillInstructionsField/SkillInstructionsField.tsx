@@ -1,3 +1,4 @@
+import { FormControlSkeletonFallback } from '@epam/ai-dial-builder-form';
 import {
   MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME,
   MARKDOWN_EDITOR_MAX_HEIGHT_CLASS_NAME,
@@ -5,7 +6,7 @@ import {
   mergeClasses,
   TextRefinementField,
 } from '@epam/ai-dial-chat-shared';
-import { EditorThemes, ErrorText, Label, Spinner } from '@epam/ai-dial-ui-kit';
+import { EditorThemes, ErrorText, Label } from '@epam/ai-dial-ui-kit';
 import { LazyMarkdownEditor } from '@epam/ai-dial-ui-kit/editors';
 import { ComponentType, FC, Suspense, lazy } from 'react';
 import type { SkillInstructionsFieldProps } from '../../models/skill-instructions-field-props';
@@ -73,7 +74,11 @@ export const SkillInstructionsField: FC<SkillInstructionsFieldProps> = ({
       >
         <Suspense
           fallback={
-            <Spinner ariaLabel={t.instructionsLoadingAriaLabel ?? 'Loading'} />
+            <FormControlSkeletonFallback
+              loadingLabel={
+                t.instructionsLoadingAriaLabel ?? 'Loading instructions editor'
+              }
+            />
           }
         >
           <LazyMarkdown
