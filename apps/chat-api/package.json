@@ -172,7 +172,7 @@
     "rxjs": "^7.8.0",
     "sanitize-html": "^2.18.1",
     "tslib": "^2.9.1",
-    "undici": "^6.29.1",
+    "undici": "^6.29.2",
     "yauzl": "^3.4.0"
   },
   "devDependencies": {
