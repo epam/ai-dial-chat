@@ -58,7 +58,7 @@ Baseline on `origin/development` (`105cbc315`): `auth.controller.ts` has 386 lin
   - Run the guard set. Expect the baseline count of `auth.controller.login.spec.ts` + 7 and of `auth-metrics.spec.ts` + 1, with everything else unchanged and all passing. Save the report as `<scratch>/login-s1.json`, the reference for every later slice.
   - Lint the spec.
   - `git diff --stat` shows only the login spec and the metrics spec.
-- [ ] 1.5 Commit: `test(chat-api): characterize the auth login side effects`.
+- [x] 1.5 Commit: `test(chat-api): characterize the auth login side effects`.
 
 ## 2. Slice 2 — transaction envelope helpers
 
@@ -79,7 +79,7 @@ Baseline on `origin/development` (`105cbc315`): `auth.controller.ts` has 386 lin
   - Run the guard set plus the new spec. `compare-names` against `login-s1.json` must print `SAME`.
   - Typecheck both programs: no new error, and the probes from the standard checks are proven once on `auth-transaction.ts`.
   - Lint the touched files.
-- [ ] 2.5 Commit: `chore(chat-api): seal and open the auth transaction cookie in one place`.
+- [x] 2.5 Commit: `chore(chat-api): seal and open the auth transaction cookie in one place`.
 
 ## 3. Slice 3 — `AuthLoginService`
 
@@ -105,7 +105,7 @@ Baseline on `origin/development` (`105cbc315`): `auth.controller.ts` has 386 lin
   - Typecheck both programs: no new error, with the probes proven once on `auth-login.service.ts`.
   - Lint the touched files.
   - Confirm `auth.controller.ts` has at most about 320 lines, `login` has at most 20 lines of body, and `rg "openid-client|randomUUID|callback-url.util|AuthTransaction" apps/chat-api/src/auth/auth.controller.ts` finds nothing.
-- [ ] 3.7 Commit: `chore(chat-api): extract the auth login flow from AuthController`.
+- [x] 3.7 Commit: `chore(chat-api): extract the auth login flow from AuthController`.
 
 ## 4. Slice 4 — docs and close-out
 
