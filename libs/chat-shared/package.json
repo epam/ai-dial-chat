@@ -44,7 +44,7 @@
     "ag-grid-community": "^35.3.0",
     "@tabler/icons-react": "^3.50.0",
     "classnames": "2.5.1",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "katex": "^0.19.1",
     "react-markdown": "^10.1.0",
     "react-syntax-highlighter": "^16.1.2",
