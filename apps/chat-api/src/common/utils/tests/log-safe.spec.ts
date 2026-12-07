@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describeErrorForLog,
   LOG_TEXT_MAX_LENGTH,
+  readErrorLogFields,
   redactStackForLog,
   sanitizeLogText,
 } from '../log-safe';
@@ -141,5 +142,43 @@ describe('redactStackForLog', () => {
     ['a plain object with a stack', { stack: ID_TOKEN }],
   ])('returns undefined for %s', (_label, value) => {
     expect(redactStackForLog(value)).toBeUndefined();
+  });
+});
+
+describe('readErrorLogFields', () => {
+  it('reads the name, redacted message and redacted stack of an Error', () => {
+    const error = new Error(
+      `rejected ${ID_TOKEN}\r\nwith Bearer opaque-token-123`,
+    );
+
+    const fields = readErrorLogFields(error);
+
+    expect(fields?.type).toBe('Error');
+    expect(fields?.message).toBe(
+      'rejected [redacted-jwt] with Bearer [redacted]',
+    );
+    expect(fields?.stacktrace).toBe(redactStackForLog(error));
+    expect(JSON.stringify(fields)).not.toContain('opaque-token-123');
+  });
+
+  it('never reads the jwt an RPError copies onto itself', () => {
+    const fields = readErrorLogFields(
+      new oidcErrors.RPError({
+        message: 'unexpected JWT alg received',
+        jwt: ID_TOKEN,
+      }),
+    );
+
+    expect(fields?.type).toBe('RPError');
+    expect(fields?.message).toBe('unexpected JWT alg received');
+    expect(JSON.stringify(fields)).not.toContain(ID_TOKEN);
+  });
+
+  it.each([
+    ['undefined', undefined],
+    ['a thrown string', `raw ${ID_TOKEN}`],
+    ['a plain object shaped like an error', { name: 'Error', message: 'x' }],
+  ])('returns undefined for %s', (_label, value) => {
+    expect(readErrorLogFields(value)).toBeUndefined();
   });
 });

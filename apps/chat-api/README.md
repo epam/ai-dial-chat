@@ -2316,7 +2316,9 @@ processors, no additional listening port, and no outbound network calls for tele
   enabled, the same call is additionally exported through the OpenTelemetry Logs API with a
   mapped severity and, when a trace is active, correlated `trace_id`/`span_id`.
   Every argument reaches `ConsoleLogger` unchanged; the exported record takes its `logger.name`
-  only from a trailing string context and never exports other arguments such as error objects.
+  only from a trailing string context. An `Error` argument becomes `exception.type`,
+  `exception.message` and `exception.stacktrace`, with JWTs and `Bearer` credentials redacted;
+  no other property of the error, and no other argument such as a plain object, is exported.
   OpenTelemetry SDK-internal diagnostics are never routed back through this bridge.
 - **Metrics**: `MetricsInterceptor` records handler observations on
   `http.server.request.duration`, attributed by method, matched route template, and status.

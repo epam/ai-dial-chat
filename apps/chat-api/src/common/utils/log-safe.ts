@@ -69,6 +69,17 @@ const readString = (record: Record<string, unknown>, key: string) => {
   return typeof value === 'string' ? value : undefined;
 };
 
+const readErrorName = (record: Record<string, unknown>): string =>
+  sanitizeLogText(readString(record, 'name') ?? 'Error', 64);
+
+/* The error's `message`, JWT/`Bearer` values redacted, as one safe line. */
+const readErrorMessage = (record: Record<string, unknown>): string =>
+  sanitizeLogText(
+    redactSecrets(
+      (readString(record, 'message') ?? '').slice(0, ERROR_TEXT_READ_LIMIT),
+    ),
+  );
+
 const readStatus = (record: Record<string, unknown>): number | undefined => {
   if (typeof record.status === 'number') return record.status;
   /* `openid-client` keeps the HTTP response as a non-enumerable `response`. */
@@ -95,12 +106,8 @@ export const describeErrorForLog = (error: unknown): string => {
   if (typeof error !== 'object') return `non-error ${typeof error}`;
 
   const record = error as Record<string, unknown>;
-  const name = sanitizeLogText(readString(record, 'name') ?? 'Error', 64);
-  const rawMessage = (readString(record, 'message') ?? '').slice(
-    0,
-    ERROR_TEXT_READ_LIMIT,
-  );
-  const message = sanitizeLogText(redactSecrets(rawMessage));
+  const name = readErrorName(record);
+  const message = readErrorMessage(record);
 
   const details: string[] = [];
   const code = readString(record, 'error');
@@ -124,4 +131,30 @@ export const redactStackForLog = (error: unknown): string | undefined => {
     return undefined;
   }
   return redactSecrets(error.stack.slice(0, ERROR_TEXT_READ_LIMIT));
+};
+
+/** The OpenTelemetry `exception.*` fields of an exported log record. */
+export interface ErrorLogFields {
+  type: string;
+  message: string;
+  stacktrace: string | undefined;
+}
+
+/**
+ * The `exception.*` fields for a thrown `Error`: its `name` and redacted
+ * `message` as {@link describeErrorForLog} reads them, and its stack as
+ * {@link redactStackForLog} gives it. No other property is read, so a token an
+ * error copies onto itself (an `RPError`'s `jwt`) is never exported. Anything
+ * that is not an `Error` gives `undefined`.
+ */
+export const readErrorLogFields = (
+  error: unknown,
+): ErrorLogFields | undefined => {
+  if (!(error instanceof Error)) return undefined;
+  const record = error as unknown as Record<string, unknown>;
+  return {
+    type: readErrorName(record),
+    message: readErrorMessage(record),
+    stacktrace: redactStackForLog(error),
+  };
 };
