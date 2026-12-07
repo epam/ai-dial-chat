@@ -3,7 +3,6 @@
 ## Purpose
 
 Endpoints for deleting selected conversations and for clearing the entire user bucket, with typed partial-failure results.
-
 ## Requirements
 
 ---
@@ -352,3 +351,4 @@ Unit tests in `apps/chat-api/src/conversations/lifecycle/tests/conversation-life
 - **GIVEN** DIAL Core returns 5xx for `"conversations/b/id-1"`
 - **WHEN** `deleteConversations` is called
 - **THEN** `userConfigService.updatePin` is NOT called for that ID
+

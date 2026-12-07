@@ -3,9 +3,7 @@
 ## Purpose
 
 Backend decomposition of the monolithic `ShareService` (`apps/chat-api/src/share/share.service.ts`) into focused injectable services plus a thin facade, mirroring the earlier `ConversationService`, `FilesService`, and `DeploymentsService`/`ToolsetsService` splits, so invitation issuance/acceptance and post-grant share management each live in their own testable service while the observable REST contract and cache-invalidation behavior stay unchanged.
-
 ## Requirements
-
 ### Requirement: Share domain service ownership map
 The share domain SHALL be decomposed into two focused injectable services plus a facade, each owning a disjoint set of responsibilities.
 
@@ -64,3 +62,25 @@ The project route path is a module constant next to `CATALOG_SHARE_INVITATION_RO
 
 - **WHEN** a share link is created for `skills/a1b2c3/helper`
 - **THEN** the link's path is `/catalog/shared/{invitationId}`
+
+### Requirement: Share invitation service specs are organized per concern
+
+The cases of `ShareInvitationService` SHALL live in per-concern spec files in `apps/chat-api/src/share/invitation/tests/`:
+
+| File | Describe blocks |
+| --- | --- |
+| `share-invitation.create-link.spec.ts` | `createShareLink`, `createShareLink — invitation expiry` |
+| `share-invitation.attached-prompts.spec.ts` | `createShareLink — application attached prompts` |
+| `share-invitation.accept.spec.ts` | `acceptInvitation` |
+
+Each file SHALL wrap its blocks in `describe('ShareInvitationService', …)` with the outer `beforeEach`, so full test names are unchanged.
+
+`share-invitation.fixtures.ts` SHALL hold the service factory and the response helpers. Every function it exports SHALL declare its return type.
+
+Splitting SHALL NOT drop, rename or weaken a case. The three files together execute 58 tests.
+
+#### Scenario: Case count and names survive the split
+
+- **WHEN** the three `share-invitation.*.spec.ts` files run with the JSON reporter
+- **THEN** they execute 58 tests, all passing, and the sorted list of full test names equals the one recorded from the former single `share-invitation.service.spec.ts`
+

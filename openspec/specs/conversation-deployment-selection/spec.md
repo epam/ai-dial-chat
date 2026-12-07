@@ -3,9 +3,7 @@
 ## Purpose
 
 Choosing the deployment a conversation runs on at creation time, and restoring the user's default deployment on the New Chat screen.
-
 ## Requirements
-
 ### Requirement: CreateConversationDto accepts deploymentId
 
 `apps/chat-api/src/conversations/dto/create-conversation.dto.ts` SHALL include a required `deploymentId` field:
@@ -310,8 +308,6 @@ A unit test in `apps/chat/src/server-api/` SHALL verify that `createConversation
 - **WHEN** `createConversation('Hello', 'dep-1', attachments, configValue, formValue)` is called
 - **THEN** the generated `conversationsApi.createConversation` is invoked with `{ createConversationDto: { firstMessage: 'Hello', deploymentId: 'dep-1', custom_content: { attachments, configuration_value: configValue, form_value: formValue } } }`
 
----
-
 ### Requirement: New Chat screen restores the user's default deployment on mount
 
 `apps/chat/src/pages/ConversationRoute/ConversationRoute.tsx` SHALL re-resolve its default
@@ -509,3 +505,4 @@ A stored conversation or message may address a deployment by its DIAL Core `refe
 
 - **WHEN** `restoreSelectedItemId` receives a value that matches no loaded deployment's `id` or `reference`
 - **THEN** it is stored unchanged
+
