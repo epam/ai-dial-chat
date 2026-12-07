@@ -291,6 +291,9 @@ const DialFileManagerPage: FC = () => {
       ),
       metadataSizeLabel: t(DialFileManagerI18nKeys.MetadataSizeLabel),
       metadataAuthorLabel: t(DialFileManagerI18nKeys.MetadataAuthorLabel),
+      metadataLoadingLabel: t(DialFileManagerI18nKeys.MetadataLoading),
+      filesLoadingLabel: t(DialFileManagerI18nKeys.FilesLoading),
+      foldersLoadingLabel: t(DialFileManagerI18nKeys.FoldersLoading),
       sort: {
         label: t(ButtonsI18nKeys.Sort),
         fieldLabels: {
