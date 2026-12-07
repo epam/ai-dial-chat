@@ -1154,17 +1154,17 @@ A citation whose Office source has no resolvable selector at all (a legacy annot
 
 ### Requirement: PDF and code content surfaces provide accessible loading, error, and retry states
 
-The `PdfContent` and `CodeContent` dynamic-import and runtime-preparation paths SHALL each provide a loading state announced through a polite live region that is mounted before its text — for a PDF, the canvas body's skeleton described in "The canvas body draws one kit skeleton while its content loads"; for code, `LazyContentBoundary`'s always-mounted region beside the plain-text fallback — and a local failure state exposed as `role="alert"` distinct from the unrelated `AttachmentContentType.Error` content-fetch failure state. A failure SHALL NOT strand a permanent loading indicator and SHALL NOT propagate to replace the entire canvas or application shell. The failure state SHALL offer a keyboard-accessible, labeled retry control with an approximately 44×44 CSS-pixel touch target on mobile that re-attempts the failed dynamic import or runtime preparation — including re-issuing the underlying module fetch rather than reusing an already-rejected import.
+The `PdfContent` and `CodeContent` dynamic-import and runtime-preparation paths SHALL each provide a loading state announced through a polite live region that is mounted before its text — for a PDF, the canvas body's skeleton described in "The canvas body draws one kit skeleton while its content loads"; for code, `LazyContentBoundary`'s always-mounted region beside the plain-text fallback — and a local failure state, distinct from the unrelated `AttachmentContentType.Error` content-fetch failure state, whose message is announced through that same polite region (for a PDF, the canvas body's region; see "The canvas body draws one kit skeleton while its content loads"). The drawn failure message is `aria-hidden`, so the region is its only announcement; neither path uses `role="alert"`. A failure SHALL NOT strand a permanent loading indicator and SHALL NOT propagate to replace the entire canvas or application shell. The failure state SHALL offer a keyboard-accessible, labeled retry control with an approximately 44×44 CSS-pixel touch target on mobile that re-attempts the failed dynamic import or runtime preparation — including re-issuing the underlying module fetch rather than reusing an already-rejected import.
 
 #### Scenario: PDF dynamic import failure shows a retryable error
 
 - **WHEN** the dynamic import backing the PDF preview feature rejects
-- **THEN** the canvas shows a `role="alert"` message with a labeled retry control instead of an indefinite spinner or an uncaught error reaching an ancestor error boundary
+- **THEN** the canvas body's status region announces `pdfContentErrorLabel` as the import fails, and the canvas shows that message with a labeled retry control once the skeleton leaves, instead of an indefinite spinner or an uncaught error reaching an ancestor error boundary
 
 #### Scenario: Code syntax-highlighting failure shows a retryable error
 
 - **WHEN** the dynamic import backing syntax highlighting rejects for a non-plaintext language
-- **THEN** the code panel shows a `role="alert"` message with a labeled retry control, without discarding the already-available plain-text content
+- **THEN** the code panel shows a message, announced through `LazyContentBoundary`'s status region, with a labeled retry control, without discarding the already-available plain-text content
 
 #### Scenario: Retry re-attempts the failed import
 
@@ -1182,9 +1182,9 @@ The `PdfContent` and `CodeContent` dynamic-import and runtime-preparation paths 
 
 `AttachmentCanvasBody` (`libs/attachment-canvas/src/components/AttachmentCanvasBody/AttachmentCanvasBody.tsx`) SHALL follow the `loading-skeletons` capability while `isLoading` is `true`, for every content type: it SHALL draw one kit `SkeletonShimmer` (`CanvasLoadingSkeleton`) timed by `useSkeletonTiming(…, { crossfade: true })`, never a spinner, in the shape `loadingContentType` names — a PDF page (`PdfLoadingSkeleton`, bar widths from `SKELETON_BAR_WIDTHS`) for `AttachmentContentType.Pdf`, a block filling the body for `Image`, `Visualizer` and `GroupedVisualizer`, and lines of text for any other or an unknown type. `getLoadingContentType` SHALL report `Pdf` for PDFs and `Visualizer` for a custom-visualizer MIME type. The skeleton and the content SHALL share one padding-free `relative` slot, so the content crossfades in under the leaving skeleton.
 
-For a PDF, one skeleton and one timing SHALL span the content request, the viewer's dynamic import and the host's `configurePdfWorker` step: the viewer is mounted, hidden, under the skeleton, `LazyContentBoundary` is told the pending state is external (`hasExternalPendingState`) and reports an import failure (`onError`), and `PdfContent` reports its runtime preparation through `onPendingChange`, so the shimmer does not restart between stages and a failure shows its retry state. The viewer library's own document loader, drawn after these stages, is outside this skeleton.
+For a PDF, one skeleton and one timing SHALL span the content request, the viewer's dynamic import and the host's `configurePdfWorker` step: the viewer is mounted, hidden, under the skeleton, `LazyContentBoundary` is told the status is external (`hasExternalStatus`: it draws nothing while the import is pending, renders no live region and reports an import failure through `onError`), and `PdfContent` reports its runtime preparation through `onPendingChange` and a failed one through `onPreparationError`, announcing nothing itself, so the shimmer does not restart between stages and a failure shows its retry state. The viewer library's own document loader, drawn after these stages, is outside this skeleton.
 
-The body SHALL announce `labels.pdfContentLoadingLabel` (default `'Loading PDF'`) for a PDF and `labels.loadingLabel` (default `'Loading preview'`) otherwise, through a visually hidden kit `LiveRegion` mounted with the body and set only while the skeleton is drawn (`showSkeleton`). `apps/chat` SHALL fill `loadingLabel` with `t(AttachmentCanvasI18nKeys.PreviewLoadingLabel)` in the canvas panel and in skill file previews, and `pdfContentLoadingLabel` with `t(AttachmentCanvasI18nKeys.PdfContentLoadingLabel)`.
+The body SHALL announce `labels.pdfContentLoadingLabel` (default `'Loading PDF'`) for a PDF and `labels.loadingLabel` (default `'Loading preview'`) otherwise, through a visually hidden kit `LiveRegion` mounted with the body, outside the wrapper that hides a pending viewer, and set only while the skeleton is drawn (`showSkeleton`). The skeleton SHALL keep the shape, and so the label, it was drawn with until it is gone (`showPlaceholder` is false): its shape follows `loadingContentType` while a request runs and is computed afresh only when no skeleton is shown, so the minimum display time, the PDF viewer's stages and the crossfade after a request do not reshape it or announce a second label when `content` names another type (an image after a request of unknown type, or the error a failed PDF request became). A failed PDF viewer import or `configurePdfWorker` step SHALL be announced as it fails, with `labels.pdfContentErrorLabel` (default `'Failed to load content'`), through the same region, which keeps that text while the failure stands and clears it when a retry starts; no region inside the hidden wrapper SHALL carry it, so the failure is announced once and not read again when the retry state shows. `apps/chat` SHALL fill `loadingLabel` with `t(AttachmentCanvasI18nKeys.PreviewLoadingLabel)` in the canvas panel and in skill file previews, and `pdfContentLoadingLabel` with `t(AttachmentCanvasI18nKeys.PdfContentLoadingLabel)`.
 
 #### Scenario: A fast load draws no skeleton
 
@@ -1201,6 +1201,18 @@ The body SHALL announce `labels.pdfContentLoadingLabel` (default `'Loading PDF'`
 
 - **WHEN** the canvas loads text content of an unknown type
 - **THEN** it draws text-line placeholders, announces `loadingLabel` once they are drawn, and shows no spinner
+
+#### Scenario: A held skeleton keeps its shape and label
+
+- **GIVEN** the PDF skeleton has been drawn and announced `pdfContentLoadingLabel` while the content request runs
+- **WHEN** the request fails, so `content` becomes a load error while the skeleton is held for `SKELETON_MIN_DURATION_MS` and its crossfade
+- **THEN** the same PDF skeleton stays until it is gone, and the region never switches to `loadingLabel`
+
+#### Scenario: A failed PDF viewer is announced from the body's region
+
+- **GIVEN** the PDF skeleton is drawn while the viewer is mounted, hidden, under it
+- **WHEN** the viewer's import or the host's `configurePdfWorker` step fails
+- **THEN** the body's region, mounted before the failure and outside the hidden wrapper, announces `pdfContentErrorLabel` at once, and once the skeleton leaves the retry state shows with no second status region carrying the message
 
 ### Requirement: Citation highlight ids identify the annotation, not its position in the clicked group
 

@@ -45,12 +45,16 @@ export interface LazyContentBoundaryProps {
    */
   pendingContent?: ReactNode;
   /**
-   * Whether the caller draws and announces the pending state itself (the
-   * canvas body's PDF skeleton spans this import and later stages), so the
-   * boundary renders and announces nothing while the import is pending.
-   * Defaults to `false`.
+   * Whether the caller draws the pending state and announces both the
+   * pending import and its failure. The canvas body's PDF skeleton spans this
+   * import and later stages while the viewer is mounted under a hidden
+   * wrapper, where a region would enter the accessibility tree together with
+   * its text, so the body announces from a region it keeps mounted outside.
+   * The boundary then renders nothing while the import is pending and no
+   * live region of its own; a failed import still renders the retry state
+   * and calls `onError`. Defaults to `false`.
    */
-  hasExternalPendingState?: boolean;
+  hasExternalStatus?: boolean;
   /** Called when the lazy import fails, before its retry state renders. */
   onError?: () => void;
   /**
@@ -184,14 +188,15 @@ class LazyContentErrorCatcher extends Component<
 
 /**
  * Wraps a `lazy()`-loaded component with a pending state and a retryable
- * failure state, both announced through an always-mounted `LiveRegion`.
+ * failure state, both announced through an always-mounted `LiveRegion` —
+ * the boundary's own, or the caller's with `hasExternalStatus`.
  */
 export const LazyContentBoundary: FC<LazyContentBoundaryProps> = ({
   children,
   retryKey,
   onRetry,
   pendingContent,
-  hasExternalPendingState = false,
+  hasExternalStatus = false,
   onError,
   errorContent,
   errorLabelClassName,
@@ -214,8 +219,10 @@ export const LazyContentBoundary: FC<LazyContentBoundaryProps> = ({
 
   return (
     <>
-      {/* Mounted while the import is pending or rendered, so the pending text and a later failure are announced. */}
-      <LiveRegion visuallyHidden>{announcement}</LiveRegion>
+      {/* Mounted while the import is pending or rendered, so the pending text and a later failure are announced; absent when the caller announces both. */}
+      {!hasExternalStatus && (
+        <LiveRegion visuallyHidden>{announcement}</LiveRegion>
+      )}
       <LazyContentErrorCatcher
         retryKey={retryKey}
         onError={() => {
@@ -234,7 +241,7 @@ export const LazyContentBoundary: FC<LazyContentBoundaryProps> = ({
       >
         <Suspense
           fallback={
-            hasExternalPendingState ? null : (
+            hasExternalStatus ? null : (
               <LazyContentPending
                 pendingContent={pendingContent}
                 onPendingChange={setIsPending}

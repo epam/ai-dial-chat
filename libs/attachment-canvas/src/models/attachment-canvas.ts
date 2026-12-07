@@ -487,7 +487,7 @@ export interface AttachmentCanvasLabels {
   pdfPageNumberLabel?: string;
   /** Announced once the PDF skeleton is drawn; one skeleton spans the content request, the viewer's dynamic import and the host's runtime preparation. Defaults to `'Loading PDF'`. */
   pdfContentLoadingLabel?: string;
-  /** Message shown when the PDF viewer's dynamic import fails to load. Defaults to `'Failed to load content'`. */
+  /** Message shown and announced when the PDF viewer's dynamic import or its worker preparation fails. Defaults to `'Failed to load content'`. */
   pdfContentErrorLabel?: string;
   /** Label and accessible name for the retry control shown alongside `pdfContentErrorLabel`. Defaults to `'Retry'`. */
   pdfContentRetryLabel?: string;

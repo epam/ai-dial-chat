@@ -545,12 +545,13 @@ describe('PdfContent', () => {
       expect(onPendingChange).toHaveBeenLastCalledWith(false);
     });
 
-    it('reports a failed preparation as no longer pending, so the host shows the retry state', async () => {
+    it('reports a failed preparation as no longer pending and as failed, so the host shows the retry state and announces it', async () => {
       const IsolatedPdfContent = await importIsolatedPdfContent();
       const configurePdfWorker = vi
         .fn()
         .mockRejectedValueOnce(new Error('worker setup failed'));
       const onPendingChange = vi.fn();
+      const onPreparationError = vi.fn();
 
       render(
         <IsolatedPdfContent
@@ -558,13 +559,17 @@ describe('PdfContent', () => {
           highlights={[]}
           configurePdfWorker={configurePdfWorker}
           onPendingChange={onPendingChange}
+          onPreparationError={onPreparationError}
         />,
       );
+      expect(onPreparationError).not.toHaveBeenCalled();
+
       await act(async () => {
         await Promise.resolve();
       });
 
       expect(onPendingChange).toHaveBeenLastCalledWith(false);
+      expect(onPreparationError).toHaveBeenCalledOnce();
       expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
     });
 
@@ -631,18 +636,20 @@ describe('PdfContent', () => {
       expect(documentPreviewState.props).toBeDefined();
     });
 
-    it('shows a retryable error and re-invokes configurePdfWorker after a rejection', async () => {
+    it('shows a retryable error, announced by its host alone, and re-invokes configurePdfWorker after a rejection', async () => {
       const IsolatedPdfContent = await importIsolatedPdfContent();
       const configurePdfWorker = vi
         .fn()
         .mockRejectedValueOnce(new Error('worker setup failed'))
         .mockResolvedValueOnce(undefined);
+      const onPendingChange = vi.fn();
 
       render(
         <IsolatedPdfContent
           url="doc.pdf"
           highlights={[]}
           configurePdfWorker={configurePdfWorker}
+          onPendingChange={onPendingChange}
           labels={{
             errorLabel: 'Worker setup failed',
             retryLabel: 'Retry worker setup',
@@ -653,17 +660,19 @@ describe('PdfContent', () => {
       await act(async () => {
         await Promise.resolve();
       });
+      expect(screen.getByText('Worker setup failed')).toBeTruthy();
+      /* It renders under the host's hidden wrapper, so a region of its own would be read late, or twice once it shows. */
+      expect(screen.queryAllByRole('status')).toHaveLength(0);
       expect(
-        screen
-          .getAllByRole('status')
-          .some((region) => region.textContent === 'Worker setup failed'),
-      ).toBe(true);
+        screen.queryByText('Worker setup failed', { ignore: '[aria-hidden]' }),
+      ).toBeNull();
       expect(configurePdfWorker).toHaveBeenCalledOnce();
       expect(documentPreviewState.props).toBeUndefined();
 
       fireEvent.click(
         screen.getByRole('button', { name: 'Retry worker setup' }),
       );
+      expect(onPendingChange).toHaveBeenLastCalledWith(true);
 
       await act(async () => {
         await Promise.resolve();

@@ -71,15 +71,26 @@ interface PdfContentMockProps {
   selectedPageNumber?: number;
   onLoadError?: (url: string) => void;
   onPendingChange?: (isPending: boolean) => void;
+  onPreparationError?: () => void;
 }
 
-/* `isPreparing` stands for a host runtime still being prepared: the viewer reports it until a test settles it. */
-const pdfMounts = vi.hoisted(() => ({ onMount: vi.fn(), isPreparing: false }));
+/*
+ * `isPreparing` stands for a host runtime still being prepared: the viewer
+ * reports it until a test settles it. `failsToLoad` makes the viewer throw
+ * while rendering, which `LazyContentBoundary` catches exactly as it catches
+ * a rejected dynamic import.
+ */
+const pdfMounts = vi.hoisted(() => ({
+  onMount: vi.fn(),
+  isPreparing: false,
+  failsToLoad: false,
+}));
 
 vi.mock('../../PdfContent/PdfContent', async () => {
   const { useEffect } = await import('react');
   return {
     PdfContent: vi.fn(({ url, onPendingChange }: PdfContentMockProps) => {
+      if (pdfMounts.failsToLoad) throw new Error('PDF viewer chunk failed');
       useEffect(() => {
         pdfMounts.onMount();
       }, []);
@@ -666,6 +677,7 @@ describe('AttachmentCanvasBody — loading skeleton', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     pdfMounts.isPreparing = false;
+    pdfMounts.failsToLoad = false;
   });
 
   afterEach(() => {
@@ -774,5 +786,150 @@ describe('AttachmentCanvasBody — loading skeleton', () => {
     expect(getBusyRegion()).toBeNull();
     expect(getAnnouncements()).not.toContain('Chargement du PDF…');
     expect(screen.getByRole('region', { name: 'pdf-content' })).toBeTruthy();
+  });
+
+  it('keeps the kind and label it was drawn with while it is held after the request ends', () => {
+    const { rerender } = renderBody(PLAIN, { labels });
+    const region = screen.getByRole('status');
+    rerender(
+      <AttachmentCanvasBody
+        content={PLAIN}
+        isLoading
+        loadingContentType={AttachmentContentType.Pdf}
+        labels={labels}
+      />,
+    );
+    advance(SKELETON_DELAY_MS);
+    const skeleton = getBusyRegion();
+    expect(region.textContent).toBe('Chargement du PDF…');
+
+    /* The request failed: the content is the load error, which would take text lines and `loadingLabel`. */
+    rerender(
+      <AttachmentCanvasBody
+        content={{
+          type: AttachmentContentType.Error,
+          errorType: AttachmentErrorType.LoadFailed,
+        }}
+        labels={labels}
+      />,
+    );
+    advance(SKELETON_MIN_DURATION_MS - 1);
+
+    expect(getBusyRegion()).toBe(skeleton);
+    expect(region.textContent).toBe('Chargement du PDF…');
+
+    advance(1);
+
+    /* The crossfade still lays the same PDF page over the error, and announces nothing new. */
+    expect(screen.getByText('Failed to load file')).toBeTruthy();
+    expect(getBusyRegion()).toBe(skeleton);
+    expect(getAnnouncements()).not.toContain('Loading another file');
+
+    advance(SKELETON_REVEAL_DURATION_MS);
+
+    expect(getBusyRegion()).toBeNull();
+  });
+
+  describe('a failed PDF viewer', () => {
+    const failureLabels = {
+      ...labels,
+      pdfContentErrorLabel: 'Impossible de charger le PDF',
+    };
+    /*
+     * The body hides the pending viewer with `invisible` (visibility:
+     * hidden), which takes it out of the accessibility tree; jsdom loads no
+     * styles, so the class is the only trace of it.
+     */
+    const isInHiddenWrapper = (element: Element) =>
+      // eslint-disable-next-line testing-library/no-node-access -- see above
+      element.closest('.invisible') != null;
+    /* The shimmer keeps an empty status region of its own while it is drawn. */
+    const getRegionsWithText = (text: string) =>
+      screen
+        .getAllByRole('status')
+        .filter((statusRegion) => statusRegion.textContent === text);
+
+    it('announces a failed viewer import from the body region, mounted outside the hidden viewer before the failure, and only there', async () => {
+      /* React reports the error the boundary catches. */
+      const consoleError = vi
+        .spyOn(console, 'error')
+        .mockImplementation(() => undefined);
+      pdfMounts.failsToLoad = true;
+      const { rerender } = renderBody(PLAIN, { labels: failureLabels });
+      const region = screen.getByRole('status');
+      rerender(
+        <AttachmentCanvasBody
+          content={PLAIN}
+          isLoading
+          loadingContentType={AttachmentContentType.Pdf}
+          labels={failureLabels}
+        />,
+      );
+      advance(SKELETON_DELAY_MS);
+      expect(region.textContent).toBe('Chargement du PDF…');
+
+      rerender(<AttachmentCanvasBody content={PDF} labels={failureLabels} />);
+      await settleLazyImports();
+
+      /* Announced as it fails, while the retry state still waits under the skeleton. */
+      expect(getBusyRegion()).toBeTruthy();
+      expect(region.textContent).toBe('Impossible de charger le PDF');
+      expect(isInHiddenWrapper(region)).toBe(false);
+      expect(getRegionsWithText('Impossible de charger le PDF')).toEqual([
+        region,
+      ]);
+
+      advance(SKELETON_MIN_DURATION_MS);
+      advance(SKELETON_REVEAL_DURATION_MS);
+
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      expect(isInHiddenWrapper(retry)).toBe(false);
+      /* Once the retry state shows, its message is not a second announcer. */
+      expect(screen.getAllByRole('status')).toEqual([region]);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(region.textContent).toBe('Impossible de charger le PDF');
+      consoleError.mockRestore();
+    });
+
+    it('announces a failed runtime preparation from the body region, mounted outside the hidden viewer before the failure, and clears it on retry', async () => {
+      pdfMounts.isPreparing = true;
+      const { rerender } = renderBody(PLAIN, { labels: failureLabels });
+      const region = screen.getByRole('status');
+      rerender(<AttachmentCanvasBody content={PDF} labels={failureLabels} />);
+      await settleLazyImports();
+      advance(SKELETON_DELAY_MS);
+
+      const viewer = screen.getByRole('region', { name: 'pdf-content' });
+      expect(isInHiddenWrapper(viewer)).toBe(true);
+      expect(isInHiddenWrapper(region)).toBe(false);
+      expect(region.textContent).toBe('Chargement du PDF…');
+
+      const viewerProps = vi.mocked(PdfContent).mock.lastCall?.[0];
+      act(() => {
+        viewerProps?.onPendingChange?.(false);
+        viewerProps?.onPreparationError?.();
+      });
+
+      expect(region.textContent).toBe('Impossible de charger le PDF');
+      expect(getRegionsWithText('Impossible de charger le PDF')).toEqual([
+        region,
+      ]);
+
+      advance(SKELETON_MIN_DURATION_MS);
+      advance(SKELETON_REVEAL_DURATION_MS);
+
+      expect(isInHiddenWrapper(viewer)).toBe(false);
+      expect(screen.getAllByRole('status')).toEqual([region]);
+      expect(region.textContent).toBe('Impossible de charger le PDF');
+
+      /* A retried preparation reports itself pending again. */
+      act(() => viewerProps?.onPendingChange?.(true));
+
+      expect(region.textContent).toBe('');
+
+      advance(SKELETON_DELAY_MS);
+
+      expect(region.textContent).toBe('Chargement du PDF…');
+    });
   });
 });

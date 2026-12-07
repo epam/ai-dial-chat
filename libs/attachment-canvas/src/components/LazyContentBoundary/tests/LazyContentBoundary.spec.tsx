@@ -6,7 +6,7 @@ import { LazyContentBoundary } from '../LazyContentBoundary';
 
 interface TestHarnessProps {
   factory: () => Promise<{ default: FC }>;
-  hasExternalPendingState?: boolean;
+  hasExternalStatus?: boolean;
   onError?: () => void;
 }
 
@@ -19,7 +19,7 @@ interface TestHarnessProps {
  */
 const TestHarness: FC<TestHarnessProps> = ({
   factory,
-  hasExternalPendingState,
+  hasExternalStatus,
   onError,
 }) => {
   const [retryKey, setRetryKey] = useState(0);
@@ -30,7 +30,7 @@ const TestHarness: FC<TestHarnessProps> = ({
     <LazyContentBoundary
       retryKey={retryKey}
       onRetry={handleRetry}
-      hasExternalPendingState={hasExternalPendingState}
+      hasExternalStatus={hasExternalStatus}
       onError={onError}
       labels={{
         loadingLabel: 'Loading…',
@@ -83,23 +83,23 @@ describe('LazyContentBoundary', () => {
     expect(factory).toHaveBeenCalledTimes(2);
   });
 
-  it('draws and announces nothing while pending when the caller owns that state, and reports a failed import', async () => {
+  it('draws and announces nothing when the caller owns the status, and reports a failed import for the caller to announce', async () => {
     const onError = vi.fn();
     const factory = vi.fn(() => Promise.reject(new Error('boom')));
     render(
-      <TestHarness
-        factory={factory}
-        hasExternalPendingState
-        onError={onError}
-      />,
+      <TestHarness factory={factory} hasExternalStatus onError={onError} />,
     );
 
-    expect(screen.getByRole('status').textContent).toBe('');
+    expect(screen.queryByRole('status')).toBeNull();
 
     await screen.findByRole('button', { name: 'Retry' });
     expect(onError).toHaveBeenCalledOnce();
-    expect(screen.getByRole('status').textContent).toBe(
-      'Failed to load content',
-    );
+    /* The caller's region carries the failure; the drawn message is not read a second time. */
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Failed to load content')).toBeTruthy();
+    expect(
+      screen.queryByText('Failed to load content', { ignore: '[aria-hidden]' }),
+    ).toBeNull();
   });
 });
