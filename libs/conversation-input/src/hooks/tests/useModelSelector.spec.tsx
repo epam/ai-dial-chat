@@ -3,12 +3,12 @@ import {
   DropdownItemType,
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
 import { act, renderHook } from '@testing-library/react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONVERSATION_INPUT_CLASS } from '../../constants/public-class-names';
-import { SKELETON_REVEAL_DURATION_MS } from '../../constants/skeleton';
 import { useModelSelector } from '../useModelSelector';
 
 /* The kit's reveal class, which the hook must drop once the reveal has played. */

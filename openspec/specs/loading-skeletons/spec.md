@@ -42,7 +42,7 @@ One `SkeletonShimmer` SHALL wrap each loading region, in the same slot as the re
 
 Bar widths SHALL vary from row to row and SHALL be fixed, not random: they cycle through `SKELETON_BAR_WIDTHS` by row index. Consecutive rows SHALL alternate dark (`SkeletonTone.Sunken`) and light (`SkeletonTone.Base`) bars, so the result reads like real text; `SkeletonListRows` does both. Within one item the title or name uses `SkeletonTone.Sunken` and its subtitle or description uses `SkeletonTone.Base`.
 
-The design's width rhythm is about 40% / 70% / 100%. The kit's `SKELETON_BAR_WIDTHS` does not follow it today, and that disagreement is open: the fix belongs in `@epam/ai-dial-ui-kit`, and a surface keeps using the constant rather than hardcoding the design widths.
+`SKELETON_BAR_WIDTHS` is the design's rhythm of 40% / 70% / 100% (from `@epam/ai-dial-ui-kit` 0.17.5). A surface cycles it or reads only an index it has, and never hardcodes the design widths.
 
 #### Scenario: Rows cycle widths deterministically
 
@@ -95,11 +95,11 @@ Every skeleton SHALL take its timing from `useSkeletonTiming` with the kit defau
 
 - the skeleton is drawn only when loading outlasts `SKELETON_DELAY_MS`, inside the design's 300–500 ms; during the delay the area keeps its space and draws nothing (`placeholderClassName` is `invisible`);
 - once drawn it stays at least `SKELETON_MIN_DURATION_MS`, the design's 500 ms floor;
-- when the content is ready the shimmer stops and the content fades in through `contentClassName`, within the design's 150–200 ms, whether the content is a list, an empty state or a no-results state. The design asks for a crossfade; the kit removes the skeleton at once and fades in only the content. That disagreement is open, the fix belongs in the kit, and no surface adds a fade-out of its own;
+- when the content is ready the shimmer stops and the content fades in through `contentClassName`, within the design's 150–200 ms, whether the content is a list, an empty state or a no-results state. The design asks for a crossfade: with the `crossfade` option of `useSkeletonTiming` the skeleton fades out over the content during the same reveal, and the element that holds both is `relative`. The compliant surfaces listed below do not pass it yet, so on them the skeleton is removed at once and only the content fades in. No surface adds a fade-out of its own;
 - the empty, no-results and error states wait until the skeleton is gone, because content that has not loaded is unknown, not empty. A failed load replaces the skeleton with the surface's error state, with the same fade-in;
 - with `prefers-reduced-motion: reduce` the shimmer does not run and the fade-in is off.
 
-The skeleton markup SHALL be mounted for the whole load (`showPlaceholder`) and hidden with `placeholderClassName`, not mounted only once drawn (`showSkeleton`), when its container is sized by its content. A fade-in class SHALL be applied to a wrapper that stays mounted, or be dropped once it has played, so that remounting rows (a menu that reopens, a search filter) does not replay it.
+The skeleton markup SHALL be mounted for the whole load (`showPlaceholder`) and hidden with `placeholderClassName`, not mounted only once drawn (`showSkeleton`), when its container is sized by its content. A fade-in class SHALL be applied to a wrapper that stays mounted, or be dropped once it has played (after the kit's `SKELETON_REVEAL_DURATION_MS`), so that remounting rows (a menu that reopens, a search filter) does not replay it.
 
 A skeleton used as a `Suspense` fallback unmounts as soon as the chunk resolves, so `SKELETON_MIN_DURATION_MS` cannot apply; the component that renders it states that trade-off in a comment (`apps/chat/src/components/DeploymentSelector/DeploymentSelectorSkeleton.tsx`).
 

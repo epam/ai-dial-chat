@@ -11,6 +11,7 @@ import {
   Highlight,
   MenuItemMark,
   Search,
+  SKELETON_REVEAL_DURATION_MS,
   Skeleton,
   SkeletonListRows,
   SkeletonTone,
@@ -25,10 +26,7 @@ import {
   useState,
 } from 'react';
 import { CONVERSATION_INPUT_CLASS } from '../constants/public-class-names';
-import {
-  MODEL_SELECTOR_SKELETON_ROW_COUNT,
-  SKELETON_REVEAL_DURATION_MS,
-} from '../constants/skeleton';
+import { MODEL_SELECTOR_SKELETON_ROW_COUNT } from '../constants/skeleton';
 import type { ModelMenuStyles, ModelSelectorLabels } from '../models/Input';
 import {
   buildDeploymentIcon,
@@ -102,10 +100,9 @@ export const useModelSelector = ({
   } = useSkeletonTiming(isLoading);
 
   /* The kit keeps `contentClassName` set until the next load, but the menu
-     remounts its items on every open and on every search filter, so the 180 ms
-     fade would replay each time. It is dropped once it has played. This is the
-     one skeleton timer kept by hand, because the kit has no API for it (see the
-     reveal exception in `.claude/rules/loading-skeleton.md`). */
+     remounts its items on every open and on every search filter, so the fade
+     would replay each time. It is dropped once it has played, after the kit's
+     `SKELETON_REVEAL_DURATION_MS` (see `.claude/rules/loading-skeleton.md`). */
   const [hasRevealPlayed, setHasRevealPlayed] = useState(false);
   useEffect(() => {
     if (!contentClassName) {
