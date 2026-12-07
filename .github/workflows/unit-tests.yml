@@ -1,0 +1,58 @@
+name: Unit tests
+
+# The unit tests, split in two by `tools/test-partition.mjs`. Called by the PR
+# Workflow and the Release Workflow in place of the `code_checks` job of
+# epam/ai-dial-ci, which runs `npm run test` (`nx run-many -t test --all`) on
+# one runner in 12-15 minutes.
+# - `shards`: every project whose `test` target needs no build, listed in the
+#   root `vitest.config.mts`, as one Vitest run in four shards. Vitest splits
+#   the spec files between shards; each shard pins one worker per vCPU of the
+#   4-vCPU runner (the default, CPUs - 1, leaves one idle).
+# - `nx`: projects whose `test` target depends on a build or a pack
+#   (attachment-canvas's package-boundary specs, the consumer fixtures), run
+#   through Nx so those tasks run first.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  shards:
+    name: Unit tests (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm run test:ci -- --shard=${{ matrix.shard }}/4 --maxWorkers=4
+
+  nx:
+    name: Unit tests that need a build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        id: install
+        run: npm ci
+      # Fails when a project with a Vitest `test` target is in neither job.
+      - name: Guard the test partition
+        run: npm run test:partition:test
+      - name: Run tests through Nx
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:ci:nx
