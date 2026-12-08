@@ -1000,10 +1000,17 @@ describe('PromptEditor', () => {
       await editContent();
 
       expect((save() as HTMLButtonElement).disabled).toBe(true);
-      await user.click(save());
-
       expect(updatePrompt).not.toHaveBeenCalled();
       expect(mockSavePanelProps).not.toHaveBeenCalled();
+    });
+
+    it('renders the Name read-only while the write right is not held, so nothing typed can be locked in later', async () => {
+      mockUnitRights.isEnabled = true;
+      mockUnitRights.canEdit.mockReturnValue(false);
+      render(<PromptEditor />);
+      await editContent();
+
+      expect(nameField().disabled).toBe(true);
     });
 
     it('refreshes the unit rights when the editor opens', async () => {

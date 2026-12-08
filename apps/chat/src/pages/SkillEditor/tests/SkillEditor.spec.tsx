@@ -1847,6 +1847,28 @@ describe('SkillEditor page — public skill inside an org unit', () => {
     expect(mockUnitRights.refresh).toHaveBeenCalled();
   });
 
+  /* The page is memoized, so a typed character is what makes it read the rights again. */
+  it('refuses Save with the generic save error and writes nothing once the right is lost after the form opened', async () => {
+    allowEdit();
+    render(<SkillEditor />);
+    const description = await screen.findByDisplayValue('Explains docs');
+    mockUnitRights.canEdit.mockReturnValue(false);
+    await user.type(description, '!');
+    expect(
+      screen.queryByRole('region', { name: 'skillEditor.bucketMissingTitle' }),
+    ).toBeNull();
+
+    await user.click(getSaveButton());
+
+    expect(showNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variant: 'error',
+        message: 'skillEditor.error.save',
+      }),
+    );
+    expect(updateSkill).not.toHaveBeenCalled();
+  });
+
   it('does not refresh the unit rights for a skill outside the public bucket', async () => {
     mockSearchParams = new URLSearchParams({ id: 'team-a/docs-helper' });
     render(<SkillEditor />);

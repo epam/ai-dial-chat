@@ -193,6 +193,24 @@ const SkillEditorPage: FC = () => {
     refresh: refreshUnitRights,
     status: unitRightsStatus,
   } = useCanEditUnitEntity();
+  const publicSkillUrl = useMemo(() => {
+    if (!isEditMode) return undefined;
+    try {
+      const parsed = parseSkillResourceUrl(decodeURIComponent(rawId));
+      return parsed?.bucket === PUBLIC_BUCKET
+        ? `skills/${parsed.bucket}/${parsed.path}`
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [isEditMode, rawId]);
+  const isPublicSkillLink = publicSkillUrl != null;
+  /*
+   * A public skill opens only for a user who may write its org unit, decided
+   * once per link when the rights first allow it: a later refresh that answers
+   * false must not replace a form with unsaved edits, so it only blocks Save.
+   */
+  const [openedPublicRawId, setOpenedPublicRawId] = useState<string>();
   const skillResource = useMemo(() => {
     if (!isEditMode) {
       return personalBucket
@@ -204,17 +222,14 @@ const SkillEditorPage: FC = () => {
       const parsed = parseSkillResourceUrl(decoded);
       if (parsed != null) {
         /*
-         * A public skill opens only for a user who may write its org unit,
-         * which `canEdit` answers false for while the edit feature is off or
-         * the rights are not loaded, so today's refusal stands in those cases.
+         * `canEdit` answers false while the edit feature is off or the rights
+         * are not loaded, so today's refusal stands in those cases.
          */
-        if (parsed.bucket !== PUBLIC_BUCKET) return parsed;
-        return canEditUnitEntity(
-          `skills/${parsed.bucket}/${parsed.path}`,
-          CatalogEntityType.Skill,
-        )
-          ? parsed
-          : null;
+        if (publicSkillUrl == null) return parsed;
+        const canOpen =
+          openedPublicRawId === rawId ||
+          canEditUnitEntity(publicSkillUrl, CatalogEntityType.Skill);
+        return canOpen ? parsed : null;
       }
       return personalBucket && isValidSkillRelativePath(decoded)
         ? { bucket: personalBucket, path: decoded }
@@ -222,18 +237,22 @@ const SkillEditorPage: FC = () => {
     } catch {
       return null;
     }
-  }, [canEditUnitEntity, isEditMode, personalBucket, rawId]);
-  const isPublicSkillLink = useMemo(() => {
-    if (!isEditMode) return false;
-    try {
-      return (
-        parseSkillResourceUrl(decodeURIComponent(rawId))?.bucket ===
-        PUBLIC_BUCKET
-      );
-    } catch {
-      return false;
-    }
-  }, [isEditMode, rawId]);
+  }, [
+    canEditUnitEntity,
+    isEditMode,
+    openedPublicRawId,
+    personalBucket,
+    publicSkillUrl,
+    rawId,
+  ]);
+  const isPublicSkillOpen = isPublicSkillLink && skillResource != null;
+  useEffect(() => {
+    if (isPublicSkillOpen) setOpenedPublicRawId(rawId ?? undefined);
+  }, [isPublicSkillOpen, rawId]);
+  const isSkillSaveBlocked =
+    isUnitEditEnabled &&
+    isPublicSkillLink &&
+    !canEditUnitEntity(publicSkillUrl, CatalogEntityType.Skill);
   useEffect(() => {
     if (isPublicSkillLink) refreshUnitRights();
   }, [isPublicSkillLink, refreshUnitRights]);
@@ -498,6 +517,10 @@ const SkillEditorPage: FC = () => {
    * longer grants; nothing is created then. */
   const handleFormSubmit = useCallback(
     (values: SkillEditorValues) => {
+      if (isSkillSaveBlocked) {
+        showErrorNotification({ message: t(SkillEditorI18nKeys.ErrorSave) });
+        return;
+      }
       const creationBlockedMessage = isEditMode
         ? undefined
         : getCreationBlockedMessage();
@@ -511,7 +534,9 @@ const SkillEditorPage: FC = () => {
       getCreationBlockedMessage,
       handleSubmit,
       isEditMode,
+      isSkillSaveBlocked,
       showErrorNotification,
+      t,
     ],
   );
 

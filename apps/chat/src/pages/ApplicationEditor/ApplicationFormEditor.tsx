@@ -259,6 +259,12 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     handlePreviewStart,
   } = useApplicationPreview({ setupRef, metadata, setIsSaving });
 
+  /* Preview saves the Setup first, so it is a write path like Save and follows the same gate. */
+  const handlePreview = () => {
+    if (isSaveBlocked) return;
+    void handlePreviewStart();
+  };
+
   const { Setup, Preview, confirmation } = definition;
   const previewKey = definition.messageKeys.preview;
   const hasPreview =
@@ -278,8 +284,8 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
             aria-hidden
           />
         }
-        disabled={!isSetupReady}
-        onClick={() => void handlePreviewStart()}
+        disabled={!isSetupReady || isSaveBlocked}
+        onClick={handlePreview}
       />
     ) : undefined;
 
@@ -345,9 +351,11 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
               onChange={metadata.setValues}
               onNameBlur={handleNameBlur}
               onVersionBlur={handleVersionBlur}
-              isNameReadOnly={isUnitEdit}
+              isNameReadOnly={isUnitEdit || isSaveBlocked}
               isVersionReadOnly={
-                metadataFieldState?.isVersionReadOnly || isUnitEdit
+                metadataFieldState?.isVersionReadOnly ||
+                isUnitEdit ||
+                isSaveBlocked
               }
               versionReadOnlyTooltip={t(
                 ResourceSavePanelI18nKeys.VersionReadOnlyTooltip,

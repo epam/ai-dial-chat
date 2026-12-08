@@ -426,7 +426,7 @@ const PromptEditorPage: FC = () => {
         isLoading={isLoading}
         hasLoadError={loadError != null}
         isSaving={isSaving}
-        isNameReadOnly={isUnitEdit}
+        isNameReadOnly={isUnitEdit || isSaveBlocked}
         isSaveDisabled={isSaveBlocked}
         errors={formErrors}
         descriptionMaxLength={PROMPT_DESCRIPTION_MAX_LENGTH}

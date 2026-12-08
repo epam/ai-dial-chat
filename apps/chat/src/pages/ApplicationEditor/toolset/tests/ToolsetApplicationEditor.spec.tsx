@@ -153,6 +153,18 @@ vi.mock('@epam/ai-dial-toolset-editor', async (importOriginal) => {
         >
           Save
         </button>
+        <button
+          type="button"
+          onClick={() =>
+            props.onPersist(
+              props.initialForm,
+              props.toolsetId ?? '',
+              actual.ToolsetPersistReason.LogIn,
+            )
+          }
+        >
+          Log In
+        </button>
       </div>
     ),
   };
@@ -177,6 +189,7 @@ const toolsetDto = (id: string, overrides = {}) => ({
 const nameField = () => screen.getByLabelText('Name') as HTMLInputElement;
 const versionField = () => screen.getByLabelText('Version') as HTMLInputElement;
 const save = () => screen.getByRole('button', { name: 'Save' });
+const logIn = () => screen.getByRole('button', { name: 'Log In' });
 
 describe('ToolsetApplicationEditor — public toolset inside an org unit', () => {
   const user = userEvent.setup({ delay: null });
@@ -307,10 +320,57 @@ describe('ToolsetApplicationEditor — public toolset inside an org unit', () =>
     await screen.findByDisplayValue('search');
 
     expect((save() as HTMLButtonElement).disabled).toBe(true);
-    await user.click(save());
-
     expect(updateToolset).not.toHaveBeenCalled();
     expect(mockSavePanelProps).not.toHaveBeenCalled();
+  });
+
+  it('renders the Name read-only while the write right is not held, so nothing typed can be locked in later', async () => {
+    mockUnitRights.isEnabled = true;
+    mockUnitRights.canEdit.mockReturnValue(false);
+    render(<ToolsetApplicationEditor />);
+    await screen.findByDisplayValue('search');
+
+    expect(nameField().disabled).toBe(true);
+  });
+
+  it('answers Log In with the update-failed notification and writes nothing when the feature is on but there is no write right', async () => {
+    mockUnitRights.isEnabled = true;
+    mockUnitRights.canEdit.mockReturnValue(false);
+    render(<ToolsetApplicationEditor />);
+    await screen.findByDisplayValue('search');
+
+    await user.click(logIn());
+
+    expect(showNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variant: 'error',
+        message: 'toolsetEditor.error.updateFailed',
+      }),
+    );
+    expect(updateToolset).not.toHaveBeenCalled();
+  });
+
+  it('lets Log In persist the toolset in place when the write right is held', async () => {
+    allowEdit();
+    render(<ToolsetApplicationEditor />);
+    await screen.findByDisplayValue('search');
+
+    await user.click(logIn());
+
+    await waitFor(() =>
+      expect(updateToolset).toHaveBeenCalledWith(PUBLIC_ID, expect.anything()),
+    );
+  });
+
+  it('lets Log In reach the update with the edit feature off, as before', async () => {
+    render(<ToolsetApplicationEditor />);
+    await screen.findByDisplayValue('search');
+
+    await user.click(logIn());
+
+    await waitFor(() =>
+      expect(updateToolset).toHaveBeenCalledWith(PUBLIC_ID, expect.anything()),
+    );
   });
 
   it('does not refresh the unit rights for a toolset outside the public bucket', async () => {

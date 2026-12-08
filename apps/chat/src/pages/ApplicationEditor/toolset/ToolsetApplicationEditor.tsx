@@ -212,7 +212,15 @@ const ToolsetApplicationEditor: FC = () => {
       toolsetId: string,
       reason: ToolsetPersistReason,
     ): Promise<string | null> => {
-      if (isSaveBlocked) return null;
+      if (isSaveBlocked) {
+        /* Log In persists the form first, so it is refused like Save; say so instead of leaving a dead button. */
+        if (reason === ToolsetPersistReason.LogIn) {
+          showErrorNotification({
+            message: t(ToolsetEditorI18nKeys.ErrorUpdateFailed),
+          });
+        }
+        return null;
+      }
       const creationBlockedMessage = toolsetId
         ? undefined
         : getCreationBlockedMessage();
@@ -605,7 +613,7 @@ const ToolsetApplicationEditor: FC = () => {
         onRefineDescription={onRefineDescription}
         labels={labels}
         isVersionReadOnly={isEditMode}
-        isNameReadOnly={isUnitEdit}
+        isNameReadOnly={isUnitEdit || isSaveBlocked}
         isSaveDisabled={isSaveBlocked}
       />
       {saveRequest && (

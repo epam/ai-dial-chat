@@ -817,10 +817,50 @@ describe('ApplicationFormEditor', () => {
       await openEditor();
 
       expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(true);
-      await user.click(getAction(ButtonsI18nKeys.Save));
-
       expect(mockUpdate).not.toHaveBeenCalled();
       expect(mockSavePanelProps).not.toHaveBeenCalled();
+    });
+
+    it('renders the Name and Version read-only while the write right is not held, so nothing typed can be locked in later', async () => {
+      mockUnitRights.isEnabled = true;
+      mockUnitRights.canEdit.mockReturnValue(false);
+      await openEditor();
+
+      expect((getNameInput() as HTMLInputElement).disabled).toBe(true);
+      expect(getVersionInput().readOnly).toBe(true);
+    });
+
+    describe('Preview, which saves the Setup first and so follows the Save gate', () => {
+      const openPreviewEditor = () => openEditor(PREVIEW_OVERRIDES);
+
+      it('starts the preview through the Setup when the write right is held', async () => {
+        allowEdit();
+        await openPreviewEditor();
+
+        expect(getAction(BasicI18nKeys.Preview).disabled).toBe(false);
+        await user.click(getAction(BasicI18nKeys.Preview));
+
+        await waitFor(() => expect(mockStartPreview).toHaveBeenCalledOnce());
+      });
+
+      it('is disabled and never reaches the Setup when the feature is on but there is no write right', async () => {
+        mockUnitRights.isEnabled = true;
+        mockUnitRights.canEdit.mockReturnValue(false);
+        await openPreviewEditor();
+
+        expect(getAction(BasicI18nKeys.Preview).disabled).toBe(true);
+        expect(mockStartPreview).not.toHaveBeenCalled();
+        expect(mockUpdate).not.toHaveBeenCalled();
+      });
+
+      it('keeps today’s behaviour while the feature is off', async () => {
+        await openPreviewEditor();
+
+        expect(getAction(BasicI18nKeys.Preview).disabled).toBe(false);
+        await user.click(getAction(BasicI18nKeys.Preview));
+
+        await waitFor(() => expect(mockStartPreview).toHaveBeenCalledOnce());
+      });
     });
 
     it('does not refresh the unit rights for an application outside the public bucket', async () => {

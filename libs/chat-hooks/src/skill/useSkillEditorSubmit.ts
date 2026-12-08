@@ -93,7 +93,7 @@ export interface SkillEditorSubmitMessages {
   instructionsFrontmatter: string;
   /** Shown when the normalized skill name fails DIAL's naming rules. */
   nameInvalid: string;
-  /** Shown when the skill name already exists (409), or defensively on an unreachable create-mode 412. */
+  /** Shown when the skill name already exists (409 in create mode; edit mode never renames, so a 409 there takes the generic save error), or defensively on an unreachable create-mode 412. */
   nameConflict: string;
   /** Shown when the submitted package exceeds the server's size limit (413). */
   archiveTooLarge: string;
