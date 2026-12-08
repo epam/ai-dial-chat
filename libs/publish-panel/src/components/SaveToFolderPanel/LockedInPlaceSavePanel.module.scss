@@ -1,0 +1,16 @@
+.summaryRow {
+  border-color: var(--stf-summary-border, var(--stroke-tertiary, #e0e6f0));
+  background: var(--stf-summary-bg, var(--bg-layer-sunken, #eaedf0));
+}
+
+.footer {
+  border-color: var(--stf-footer-border, var(--stroke-tertiary, #e0e6f0));
+}
+
+.title {
+  color: var(--stf-heading-text, var(--text-primary, #161b2d));
+}
+
+.destination {
+  color: var(--stf-note-text, var(--text-secondary, #57647a));
+}

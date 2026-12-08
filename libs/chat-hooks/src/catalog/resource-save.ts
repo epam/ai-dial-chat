@@ -68,6 +68,8 @@ export interface ResourceSaveChoice {
   isDirectWrite?: boolean;
   /** Access rules sent with the publish request for an Organization destination; omit to send none, so the folder keeps its stored rules. */
   rules?: PublicationRule[];
+  /** Whether the save ends right after the adapter's `saveInPlace`: no move, no new version, no direct write into an org-unit folder and no publication request, whatever the destination and `versionMode` say. Ignored for a create adapter. Defaults to `false`. */
+  isInPlace?: boolean;
 }
 
 /** Sends the publish request for a saved resource. */
@@ -93,6 +95,8 @@ export interface ResourceSaveResult {
   isPublished: boolean;
   /** Whether the resource was written directly into an org-unit folder; `false` or absent when it was not. */
   isWrittenToOrgUnit?: boolean;
+  /** Whether the resource was only overwritten at its own URL (`ResourceSaveChoice.isInPlace`), which a host reports as an edit rather than a save into a folder or a publication; `false` or absent otherwise. */
+  isEdited?: boolean;
   /** The error of the step that failed after the save, if any. */
   error?: unknown;
 }
@@ -130,7 +134,8 @@ export const createPublishSavedResource =
  * chosen Personal folder, or save it in place or as a new version and then
  * move it into a different Personal folder; for an Organization folder, save
  * where it lives and publish, or write it into the org-unit folder directly
- * when the choice says so and the adapter can. Rejects only when the first step fails; a failure
+ * when the choice says so and the adapter can; a choice marked `isInPlace` stops
+ * after the adapter's `saveInPlace`. Rejects only when the first step fails; a failure
  * after the save resolves with the matching partial outcome, because the
  * save itself already happened.
  */
@@ -139,6 +144,18 @@ export const runResourceSave = async (
   choice: ResourceSaveChoice,
   publish: PublishSavedResource,
 ): Promise<ResourceSaveResult> => {
+  if (choice.isInPlace === true && !isResourceCreateAdapter(adapter)) {
+    const { id } = await adapter.saveInPlace();
+    return {
+      outcome: ResourceSaveOutcome.Saved,
+      savedId: id,
+      isCreated: false,
+      isNewVersion: false,
+      isPublished: false,
+      isWrittenToOrgUnit: false,
+      isEdited: true,
+    };
+  }
   const isNewVersion =
     adapter.isVersioned && choice.versionMode === SaveVersionMode.New;
   const isOrganization =

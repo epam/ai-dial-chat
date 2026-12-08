@@ -37,6 +37,8 @@ export interface SaveToFolderPanelLabels {
   searchPlaceholder?: string;
   /** Accessible name of the search clear button. Defaults to `'Clear search'`. */
   clearSearchAriaLabel?: string;
+  /** Plain visible statement of the locked in-place mode, referenced from Save by `aria-describedby`; not a live region. Defaults to `'The change applies at once to everyone who uses this.'`. */
+  appliesAtOnceLabel?: string;
   /** Message shown when a folder search matches nothing; `{query}` is replaced. */
   folderEmptyStateLabel?: string;
   /** Label of the trailing folder-creation button. Defaults to `'Create new folder'`. */
@@ -67,8 +69,14 @@ export interface SaveToFolderPanelLabels {
 export interface SaveToFolderPanelColors {
   /** Section heading text color. Defaults to `--text-primary`. */
   headingText?: string;
-  /** Text color of `dependenciesNote` and `destinationNote`. Defaults to `--text-secondary`. */
+  /** Text color of `dependenciesNote`, `destinationNote` and, in the locked in-place mode, the destination path and `appliesAtOnceLabel`. Defaults to `--text-secondary`. */
   noteText?: string;
+  /** Border color of the summary row in the locked in-place mode. Defaults to `--stroke-tertiary`. */
+  summaryBorder?: string;
+  /** Background color of the summary row in the locked in-place mode. Defaults to `--bg-layer-sunken`. */
+  summaryBackground?: string;
+  /** Top border color of the footer in the locked in-place mode. Defaults to `--stroke-tertiary`. */
+  footerBorder?: string;
 }
 
 /** Style overrides for the body of the save-to-folder panel. */
@@ -161,6 +169,10 @@ export interface StandaloneSaveToFolderPanelProps {
   ) => Promise<void>;
   /** Called with the rejection when `onCreateFolder` fails, after the panel has announced `panelLabels.createFolderFailedMessage`; the new folder is not selected. */
   onCreateFolderError?: (error: unknown) => void;
+  /**
+   * Locked in-place mode: the panel shows the entity's own folder (`destination`, named with its root label) with no Change action and no folder view, and renders no Version, Dependencies, Versions history, destination-note or access-rules section; it shows `panelLabels.appliesAtOnceLabel` as plain text that Save references through `aria-describedby`. The drawer, entity summary, error announcement and the Cancel and Save footer stay. `roots`, `onDestinationChange` and `onCreateFolder` are still required but unused. The host decides when the mode applies. Defaults to `false`.
+   */
+  isLockedInPlace?: boolean;
   /** Version choice; omit for an unversioned resource. */
   version?: SaveToFolderVersionProps;
   /** Access rules for a destination under a root with `hasAccessRules`; omit to hide the section. */

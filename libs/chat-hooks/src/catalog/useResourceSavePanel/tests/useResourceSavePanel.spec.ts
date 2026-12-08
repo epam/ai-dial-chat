@@ -1440,3 +1440,105 @@ describe('useResourceSavePanel — access rules', () => {
     expect(result.current.panelProps.isSubmitDisabled).toBe(false);
   });
 });
+
+describe('useResourceSavePanel — locked in-place mode', () => {
+  const UNIT_FOLDER = ['Acme', 'Teams'];
+  const UNIT = { rootKey: SaveDestinationRoot.Organization, path: UNIT_FOLDER };
+  const checkPublishTarget = vi.fn().mockResolvedValue({ taken: false });
+  const getPublishRules = vi.fn().mockResolvedValue([]);
+  const loadDependencies = vi.fn().mockResolvedValue([DEPENDENCY]);
+  const renderLocked = (overrides: Partial<UseResourceSavePanelParams> = {}) =>
+    renderPanel({
+      adapter: makeAdapter({
+        saveIntoOrgUnit: vi.fn().mockResolvedValue({ id: ID }),
+      }),
+      lockedInPlaceFolderPath: UNIT_FOLDER,
+      canSaveDirectlyTo: () => true,
+      publishClient: {
+        publishCatalogEntity: vi.fn().mockResolvedValue({}),
+        checkPublishTarget,
+        getPublishRules,
+      },
+      areAccessRulesEnabled: true,
+      getDisabledReason: () => 'Not here',
+      getTargetTakenReason: () => 'Taken',
+      loadDependencies,
+      ...overrides,
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('starts at the Organization root with the entity folder', () => {
+    const { result } = renderLocked({ currentFolderPath: ['Mine'] });
+
+    expect(result.current.panelProps.destination).toEqual(UNIT);
+  });
+
+  it('offers no version choice and no new-version value', () => {
+    const { result } = renderLocked();
+
+    expect(result.current.panelProps.version).toBeUndefined();
+    expect(result.current.panelProps.isSubmitDisabled).toBe(false);
+  });
+
+  it('reads no target, rules, dependencies or reason, and shows no note', async () => {
+    const { result } = renderLocked({
+      iconNote: 'Icon',
+      dependenciesNote: 'x',
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(checkPublishTarget).not.toHaveBeenCalled();
+    expect(getPublishRules).not.toHaveBeenCalled();
+    expect(loadDependencies).not.toHaveBeenCalled();
+    expect(result.current.panelProps.getDisabledReason).toBeUndefined();
+    expect(result.current.panelProps.accessRules).toBeUndefined();
+    expect(result.current.panelProps.dependencies).toEqual([]);
+    expect(result.current.panelProps.dependenciesNote).toBeUndefined();
+    expect(result.current.panelProps.destinationNote).toBeUndefined();
+  });
+
+  it('writes in place only and reports an edit, calling neither saveIntoOrgUnit nor publish', async () => {
+    const { result, params } = renderLocked();
+
+    await act(() => result.current.submit());
+
+    const adapter = params.adapter as ResourceEditSaveAdapter;
+    expect(adapter.saveInPlace).toHaveBeenCalledOnce();
+    expect(adapter.saveIntoOrgUnit).not.toHaveBeenCalled();
+    expect(params.publishClient.publishCatalogEntity).not.toHaveBeenCalled();
+    expect(params.onSaved).toHaveBeenCalledWith(
+      expect.objectContaining({ isEdited: true }),
+      expect.objectContaining({ isInPlace: true, destination: UNIT }),
+    );
+  });
+
+  it('keeps the panel open with the error when the write fails', async () => {
+    const adapter = makeAdapter({
+      saveInPlace: vi.fn().mockRejectedValue(new Error('boom')),
+    });
+    const { result, params } = renderLocked({ adapter });
+
+    await act(() => result.current.submit());
+
+    expect(params.onSaved).not.toHaveBeenCalled();
+    expect(result.current.panelProps.submitError).toBe('boom');
+    expect(result.current.panelProps.isSubmitting).toBe(false);
+  });
+
+  it('leaves the other modes unchanged: no in-place field and Personal start', async () => {
+    const { result, params } = renderPanel();
+
+    expect(result.current.panelProps.destination).toEqual(PERSONAL);
+    await act(() => result.current.submit());
+
+    expect(params.onSaved).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: ResourceSaveOutcome.Saved }),
+      expect.not.objectContaining({ isInPlace: true }),
+    );
+  });
+});

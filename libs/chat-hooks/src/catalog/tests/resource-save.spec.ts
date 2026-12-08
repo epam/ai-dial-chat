@@ -618,3 +618,102 @@ describe('createPublishSavedResource', () => {
     });
   });
 });
+
+describe('runResourceSave — in place', () => {
+  const publish = vi.fn();
+  const UNIT = {
+    rootKey: SaveDestinationRoot.Organization,
+    path: ['Acme', 'Teams'],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    publish.mockResolvedValue(undefined);
+  });
+
+  it('stops after saveInPlace, writing into no unit folder and publishing nothing, and reports an edit', async () => {
+    const adapter = makeAdapter({
+      saveIntoOrgUnit: vi.fn().mockResolvedValue({ id: ID }),
+    });
+
+    const result = await runResourceSave(
+      adapter,
+      choice({ destination: UNIT, isDirectWrite: true, isInPlace: true }),
+      publish,
+    );
+
+    expect(adapter.saveInPlace).toHaveBeenCalledOnce();
+    expect(adapter.saveIntoOrgUnit).not.toHaveBeenCalled();
+    expect(adapter.saveAsNewVersion).not.toHaveBeenCalled();
+    expect(adapter.move).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      outcome: ResourceSaveOutcome.Saved,
+      savedId: ID,
+      isCreated: false,
+      isNewVersion: false,
+      isPublished: false,
+      isWrittenToOrgUnit: false,
+      isEdited: true,
+    });
+  });
+
+  it('publishes nothing for an Organization destination that is not a direct write', async () => {
+    const adapter = makeAdapter();
+
+    await runResourceSave(
+      adapter,
+      choice({ destination: UNIT, isInPlace: true }),
+      publish,
+    );
+
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('keeps the stored version even when the choice asks for a new one', async () => {
+    const adapter = makeAdapter();
+
+    const result = await runResourceSave(
+      adapter,
+      choice({
+        destination: UNIT,
+        isInPlace: true,
+        versionMode: SaveVersionMode.New,
+        newVersion: '2.0.0',
+      }),
+      publish,
+    );
+
+    expect(adapter.saveAsNewVersion).not.toHaveBeenCalled();
+    expect(result.isNewVersion).toBe(false);
+  });
+
+  it('rejects when saveInPlace fails, so the panel stays open', async () => {
+    const adapter = makeAdapter({
+      saveInPlace: vi.fn().mockRejectedValue(new Error('403')),
+    });
+
+    await expect(
+      runResourceSave(
+        adapter,
+        choice({ destination: UNIT, isInPlace: true }),
+        publish,
+      ),
+    ).rejects.toThrow('403');
+  });
+
+  it('leaves a save without the in-place field unchanged and not reported as an edit', async () => {
+    const adapter = makeAdapter({
+      saveIntoOrgUnit: vi.fn().mockResolvedValue({ id: ID }),
+    });
+
+    const result = await runResourceSave(
+      adapter,
+      choice({ destination: UNIT, isDirectWrite: true }),
+      publish,
+    );
+
+    expect(adapter.saveIntoOrgUnit).toHaveBeenCalledWith(ID, ['Acme', 'Teams']);
+    expect(result.isEdited).toBeUndefined();
+  });
+});
