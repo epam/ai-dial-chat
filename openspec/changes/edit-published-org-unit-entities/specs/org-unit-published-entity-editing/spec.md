@@ -99,7 +99,7 @@ An in-place save SHALL NOT copy, rewrite, check or block the private dependencie
 - **THEN** the save succeeds as for any other field, and nothing is copied into the unit
 
 ### Requirement: No new strings or layout
-This capability adds no user-visible string, no component and no layout: the edit notification and error handling already exist, so no i18n key, RTL or accessibility change is needed beyond what the reused editors already provide.
+This capability SHALL add no user-visible string, no component and no layout: the edit notification and error handling already exist, so no i18n key, RTL or accessibility change is needed beyond what the reused editors already provide.
 
 #### Scenario: Existing editors only
 - **WHEN** an editor of a published unit entity saves
