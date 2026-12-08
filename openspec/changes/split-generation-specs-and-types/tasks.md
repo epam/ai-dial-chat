@@ -105,12 +105,12 @@ After its own slice, no slice edits an assertion, a test title, a mock value or 
 
 ## 5. Slice 5 — split the Responses adapter spec
 
-- [ ] 5.1 Create `<gen>/tests/responses-adapter.fixtures.ts` with `makeMockRes`, `textToStream` and the `makeAdapter` body (lines 59–64) as an exported `makeAdapter`, each with an explicit return type.
-- [ ] 5.2 Create `responses.adapter.{request,input-items,relay}.spec.ts` from the "Responses adapter spec map".
+- [x] 5.1 (done; written by hand, because `makeAdapter` was a closure inside the describe. The bodies are unchanged, and the return types are `MockRes`, `ReadableStream<Uint8Array>` and `{ adapter, mockDialClient }`) Create `<gen>/tests/responses-adapter.fixtures.ts` with `makeMockRes`, `textToStream` and the `makeAdapter` body (lines 59–64) as an exported `makeAdapter`, each with an explicit return type.
+- [x] 5.2 Create `responses.adapter.{request,input-items,relay}.spec.ts` from the "Responses adapter spec map".
   - Nested blocks reopen `describe('ResponsesAdapter')`.
   - The relay file also takes the `generation.types — Responses terminal-state types` describe.
-- [ ] 5.3 Delete the original spec.
-- [ ] 5.4 Verification:
+- [x] 5.3 Delete the original spec.
+- [x] 5.4 Verification (done: 68 SAME; 58 `it`; alone 25/7/36; typecheck 5/4 unchanged, probes reported on the fixtures module; lint clean; sizes request 328, input-items 197, relay 683):
   - `SAME` against `gen-base-adapter.json`.
   - 58 `it` occurrences.
   - Each file passes alone.
