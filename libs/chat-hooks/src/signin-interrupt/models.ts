@@ -42,6 +42,8 @@ export interface SigninInterruptRow {
   isProcessing: boolean;
   /** Whether the in-flight action is a login (the row's own or a Log in all step), not a decline or a report retry. */
   isLoggingIn: boolean;
+  /** Whether the row's own OAuth login is waiting for its window, so `decline` closes the window and stops it. */
+  canStopLogin: boolean;
   /** Recoverable failure of the last attempt, if any. */
   error?: SigninInterruptRowError;
   /** API key typed into the row; `''` until the user types. */

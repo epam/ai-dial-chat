@@ -201,6 +201,7 @@ const SigninInterruptDialog: FC = () => {
         apiKey: row.apiKey,
         isProcessing: row.isProcessing,
         isLoggingIn: row.isLoggingIn,
+        canStopLogin: row.canStopLogin,
         canSubmitLogin: row.canSubmitLogin,
         requiresApiKey: row.requiresApiKey,
         requiresNoCredentials: row.requiresNoCredentials,
