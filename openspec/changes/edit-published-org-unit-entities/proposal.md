@@ -7,11 +7,12 @@ Chat shows no Edit button for an entity published into a DIAL Core org unit, so 
 ## What Changes
 
 - A new feature flag, `features.orgUnitEditPublishedEnabled`, off by default. It has an effect only while `features.orgUnitsEnabled` is on and the org-unit rights are `Ready`.
-- For an application, toolset, prompt or skill stored in a public folder inside an org unit, Chat shows **Edit** when the user holds `write` on the type's namespace in the nearest unit above it (rights from `useOrgUnitsContext()`, as the save panel already does for folders). DIAL Core stays the authority: a 403 keeps its current handling.
-- Save opens the **Save panel** in a locked mode: the destination is the entity's own folder (shown, not changeable), the version is read-only, and the panel's button runs the adapter's existing `saveInPlace`: a `PUT` to the entity's own URL with the `If-Match` ETag read when the editor opened. No publication request is created and no `publications` right is needed.
+- For an application, toolset, prompt or skill stored in a public folder inside an org unit, Chat shows **Edit** when the user holds `write` on the type's namespace in the nearest unit above it (`canSaveDirectlyAt` and `hasAdminAccess` from `useOrgUnitsContext()`, the rule the save panel already uses for folders). Every entry to an editor, a direct link included, applies the same check. DIAL Core stays the authority: a 403 keeps its current handling.
+- Save opens the **Save panel** in a locked mode: the destination is the entity's own folder (shown, not changeable), the version is read-only, and the panel's button runs the adapter's `saveInPlace`: a write to the entity's own URL. Name and version are read-only in the editor form. No publication request is created and no `publications` right is needed. **Concurrent edits:** DIAL Core supports `If-Match` on these writes, but Chat's BFF and client carry an ETag only for skills, so for applications, toolsets and prompts the last writer wins (follow-up: carry the ETag through the BFF). Skills keep their required `If-Match`.
 - The panel's "target already exists" pre-check (`resourceSavePanel.targetTaken`) is skipped when the destination is the entity's own path, and only then.
-- Limits DIAL Core applies to a non-admin write are shown to the editor instead of failing silently (see design): platform fields stay as stored, the admin approval of declared `resource_dependencies` is dropped on a real change, and code-app deploy stays admin-only.
-- **Known limitation, follow-up:** private dependencies added to an application during the edit are not copied into the unit (see Non-goals).
+- Limits DIAL Core applies to a non-admin write are shown to the editor (see design): an application's `interceptors` are read-only (a change is answered 403); `forward_auth_token`, `app_identity`, `allow_user_external_services` and `analytics_secured` keep their stored values, as do a toolset's `forward_auth_token` and `analytics_secured`; the admin approval of declared `resource_dependencies` is dropped on a real change; code-app deploy stays admin-only.
+- Applications with an embedded editor (Quick App, DIAL Loop) are not editable in this slice.
+- **Known limitations, follow-ups:** private dependencies and a newly uploaded icon of an application are not copied into the unit (they stay in the editor's own bucket); no stale-edit detection for applications, toolsets and prompts. Both go into the PR description.
 - **Not breaking.** With the flag off nothing changes.
 
 Alternatives considered: (a) keep the "publish a new version" flow only (baseline: no work, but every fix needs a request and a new version); (b) route the edit through the Save panel's copy-to-unit path (rejected: `copy-to-org-unit` never overwrites and answers 409 for an existing target); (c) in-place `PUT` through a locked-destination Save panel (chosen: one call, Core enforces rights, the user sees where the change lands); (d) in-place `PUT` with no panel, as for a shared resource (rejected: the user gets no view of the destination and of the limits below).
@@ -22,15 +23,14 @@ Alternatives considered: (a) keep the "publish a new version" flow only (baselin
 - `org-unit-published-entity-editing`: who sees Edit on an entity published into an org unit, how it saves in place, and which Core limits the editor is told about.
 
 ### Modified Capabilities
-
-None. Existing specs (`resource-save-panel`, `org-units-folder-permissions`) are not changed in behaviour while the flag is off; the self-target exception is stated in the new capability.
+- `resource-save-panel`: a locked in-place mode (fixed destination, read-only version, no dependency list, no switch to a publication request, `targetTaken` skipped for the entity's own path). Behaviour for every other mode is unchanged.
 
 ## Impact
 
-- `libs/chat-hooks/src/catalog/map-prompt-to-catalog-item.ts`, `map-skill-to-catalog-item.ts`, `map-deployment-to-catalog-item.ts`: `isEditable` is decided by an optional resolved value passed by the host (lib isolation: the lib never reads the flag or the org-unit rights itself).
-- `apps/chat/src/context/OrgUnitsContext.tsx` and a new hook in `apps/chat/src/hooks/`: resolve "may edit this public entity" from the owning unit; `apps/chat/src/components/CatalogView/CatalogView.tsx` passes it down.
+- `libs/chat-hooks/src/catalog/map-prompt-to-catalog-item.ts`, `map-skill-to-catalog-item.ts`, `map-deployment-to-catalog-item.ts`: `isEditable` is decided by an optional resolved value passed by the host (lib isolation: the lib never reads the flag or the org-unit rights itself); READMEs of `libs/chat-hooks` and `libs/publish-panel` list the new parameters.
+- A new hook in `apps/chat/src/hooks/` over `useOrgUnitsContext()` (`ensureUnits()` on mount, `refreshUnits()` when an editor opens) resolves "may edit this public entity"; `apps/chat/src/components/CatalogView/CatalogView.tsx` and each editor use it.
 - Editors: `apps/chat/src/pages/PromptEditor/PromptEditor.tsx`, `ApplicationEditor/`, `SkillEditor/` open the locked Save panel for a writable unit entity; `apps/chat/src/components/ResourceSavePanelContainer/ResourceSavePanelContainer.tsx` and `libs/publish-panel` (`StandaloneSaveToFolderPanel`) get the locked mode, driven by props.
-- `apps/chat-api/src/app-config/config-registry/config-registry.constants.ts` (new flag, client-visible, local-only), `docs/managed-config-schema.md`, `docs/architecture.md`.
+- `apps/chat-api` config: registry entry with its `envVar`, `config/env/feature-flags.env.ts`, `config/tests/environment-composition.spec.ts`, `.env.template`, `apps/chat-api/README.md`; `docs/managed-config-schema.md`, `docs/architecture.md`.
 - `apps/chat-api` update endpoints (`apps/chat-api/src/prompts/prompt.controller.ts` `updatePrompt` and the toolset, skill and application equivalents) must accept a public id; verify first, change only if one refuses it.
 - DIAL Core: no change.
 - i18n: new strings (`orgUnitEdit.*`, listed in the spec). RTL: logical classes only.
@@ -41,12 +41,14 @@ None. Existing specs (`resource-save-panel`, `org-units-folder-permissions`) are
 - Conversations and projects (separate stores and flows; a follow-up slice).
 - Any change to DIAL Core, to unit roles, or to who may publish.
 - Renaming, changing the version or moving the entity (use publish or copy).
-- Copying or blocking new private dependencies of an application edited in a unit (follow-up: reuse the dependency copy of `copy-to-org-unit`; it widens scope and checks). The limitation goes into the PR description.
+- Copying or blocking new private dependencies or a new icon of an application edited in a unit (follow-up: reuse the dependency copy of `copy-to-org-unit`).
+- Carrying `If-Match` through the BFF for applications, toolsets and prompts (follow-up PRs).
+- Applications with an embedded editor (Quick App, DIAL Loop).
 
 ## Acceptance criteria
 
 - Flag off, or `orgUnitsEnabled` off, or rights not `Ready`: no Edit on any published entity, as today.
 - Flag on and `write` on the namespace in the owning unit: Edit shows for an application, toolset, prompt and skill there; a user with only `read`, or in another unit, sees none.
-- Save opens the panel with the destination locked to the entity's own folder; confirming overwrites the stored entity with unchanged name, version and folder and answers success; a concurrent change gives the stale-edit message.
+- Save opens the panel with the destination locked to the entity's own folder; confirming overwrites the stored entity with unchanged name, version and folder and answers success; for a skill a concurrent change gives the stale-edit message.
 - No publication request is created and no `publications` right is checked.
 - The limits in design are visible to the editor; Core's 403 is shown, not swallowed.
