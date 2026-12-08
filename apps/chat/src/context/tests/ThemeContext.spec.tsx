@@ -661,6 +661,32 @@ describe('ThemeContext', () => {
       });
     });
 
+    it('exposes the welcome icon from the catalog chatWelcomeIcon', async () => {
+      mockGet.mockResolvedValue({
+        ...mockThemeConfig,
+        images: { ...mockThemeConfig.images, chatWelcomeIcon: 'welcome.svg' },
+      });
+
+      const { result } = renderHook(() => useTheme(), {
+        wrapper: ThemeProvider,
+      });
+
+      await waitFor(() => {
+        expect(result.current.currentThemeWelcomeIcon).toBe('welcome.svg');
+      });
+    });
+
+    it('reports no welcome icon when the catalog has no chatWelcomeIcon', async () => {
+      const { result } = renderHook(() => useTheme(), {
+        wrapper: ThemeProvider,
+      });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.currentThemeWelcomeIcon).toBeUndefined();
+    });
+
     it('reports no favicon when the catalog has no chatFavicon', async () => {
       mockGet.mockResolvedValue({
         ...mockThemeConfig,

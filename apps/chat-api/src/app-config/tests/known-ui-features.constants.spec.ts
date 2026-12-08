@@ -13,8 +13,8 @@ import {
  * them in the same change as any `OverlayFeature` addition, removal, or rename.
  */
 describe('KNOWN_UI_FEATURES', () => {
-  it('has exactly 57 members, one per OverlayFeature key', () => {
-    expect(KNOWN_UI_FEATURES.size).toBe(58);
+  it('has exactly 59 members, one per OverlayFeature key', () => {
+    expect(KNOWN_UI_FEATURES.size).toBe(59);
   });
 
   it.each([

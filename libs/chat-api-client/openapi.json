@@ -21111,6 +21111,11 @@
             "description": "Favicon file name. From `chat-favicon`.",
             "example": "chat-favicon.png"
           },
+          "chatWelcomeIcon": {
+            "type": "string",
+            "description": "Icon file name shown above the greeting on the empty-chat screen. From `chat-welcome-icon`.",
+            "example": "chat-welcome-icon.svg"
+          },
           "defaultAddon": {
             "type": "string",
             "description": "Fallback add-on icon file name. From `default-addon`.",
