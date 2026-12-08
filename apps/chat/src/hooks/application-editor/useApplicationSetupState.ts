@@ -122,6 +122,12 @@ export const useApplicationSetupState = ({
   const [seededDefinition, setSeededDefinition] = useState(definition);
   if (seededDefinition !== definition) {
     setSeededDefinition(definition);
+    /*
+     * Reset in this render, not in an effect: a Setup mounting in the same
+     * commit merges into the ref from its own effect, which runs before any
+     * effect of this hook and would be overwritten by a deferred reset.
+     */
+    // eslint-disable-next-line react-hooks/refs
     latestSetupRef.current = definition.defaultSetup;
     setSetup(definition.defaultSetup);
     setSetupBaseline(definition.defaultSetup);
