@@ -426,6 +426,12 @@ export const ENV_KEY_CASES: readonly EnvKeyCase[] = [
     nonDefault: 'true',
   },
   {
+    key: 'features.orgUnitEditPublishedEnabled',
+    variable: 'ORG_UNIT_EDIT_PUBLISHED_ENABLED',
+    typedDefault: 'false',
+    nonDefault: 'true',
+  },
+  {
     key: 'uiFeatures.enabledUiFeatures',
     variable: 'ENABLED_UI_FEATURES',
     typedDefault: '',

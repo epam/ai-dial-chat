@@ -869,6 +869,22 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     management: localOnlyKey(LocalOnlyReason.Capability),
   },
   {
+    key: 'features.orgUnitEditPublishedEnabled',
+    type: 'feature',
+    valueType: 'boolean',
+    visibility: 'client',
+    defaultValue: false,
+    critical: false,
+    description:
+      'Whether a user with write access in a DIAL Core org unit can edit and ' +
+      're-save, in place, an application, toolset, prompt or skill already ' +
+      'published into that unit. Takes effect only with features.orgUnitsEnabled. ' +
+      'Off by default.',
+    owner: 'chat-team',
+    envVar: 'ORG_UNIT_EDIT_PUBLISHED_ENABLED',
+    management: localOnlyKey(LocalOnlyReason.Capability),
+  },
+  {
     key: 'uiFeatures.enabledUiFeatures',
     type: 'config',
     valueType: 'json',
