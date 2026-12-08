@@ -13,6 +13,7 @@ import {
 } from '@nestjs/common';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SVG_CONTENT_SECURITY_POLICY } from '../../common/utils/svg-content-security-policy';
 import { createHtmlPreviewCspHeader } from '../../config/csp';
 import {
   HTML_PREVIEW_FRAME_DOCUMENT,
@@ -210,6 +211,66 @@ describe('FilesController — download', () => {
 
     expect(res.headers['content-security-policy']).toBe(
       createHtmlPreviewCspHeader([]),
+    );
+  });
+
+  it.each([
+    'image/svg+xml',
+    'Image/SVG+XML; charset=utf-8',
+    'application/xhtml+xml',
+    'text/xml',
+    'application/xml; charset=utf-8',
+  ])(
+    'overwrites the response CSP with the sandboxing XML policy for %s',
+    async (contentType) => {
+      const body = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+      service.downloadFile.mockResolvedValue({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode(body));
+            controller.close();
+          },
+        }),
+        headers: {
+          'content-type': contentType,
+          'content-length': String(body.length),
+          'content-security-policy-report-only': "default-src 'self'",
+        },
+      });
+
+      const res = await request(app.getHttpServer())
+        .get('/api/v1/files/download')
+        .query({ bucket: 'my-bucket', path: 'folder/icon.svg' })
+        .expect(200);
+
+      expect(res.headers['content-security-policy']).toBe(
+        SVG_CONTENT_SECURITY_POLICY,
+      );
+      expect(res.headers['content-security-policy']).toContain('sandbox');
+      expect(
+        res.headers['content-security-policy-report-only'],
+      ).toBeUndefined();
+      expect(res.headers['content-type']).toBe(contentType);
+    },
+  );
+
+  it('leaves the forwarded CSP alone for a non-XML type that merely contains xml', async () => {
+    await app.close();
+    app = await buildApp(service, { useHelmet: true });
+    service.downloadFile.mockResolvedValue({
+      stream: new ReadableStream({
+        start: (controller) => controller.close(),
+      }),
+      headers: { 'content-type': 'application/vnd.ms-excel.xml-data' },
+    });
+
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/files/download')
+      .query({ bucket: 'my-bucket', path: 'folder/data.bin' })
+      .expect(200);
+
+    expect(res.headers['content-security-policy']).toBe(
+      await getShellCspHeader(),
     );
   });
 

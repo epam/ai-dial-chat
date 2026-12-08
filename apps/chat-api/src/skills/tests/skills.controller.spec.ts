@@ -467,6 +467,24 @@ describe('SkillsController (integration)', () => {
       );
     });
 
+    it('serves an SVG skill file under the sandboxing SVG policy', async () => {
+      service.downloadSkillFile.mockResolvedValue({
+        stream: makeFileStream(),
+        headers: { 'content-type': 'image/svg+xml' },
+        abortOnDisconnect: vi.fn(),
+      });
+
+      const res = await request(app.getHttpServer())
+        .get(
+          '/api/v1/skills/files/download?bucket=my-bucket&path=team-a/docs-helper&filePath=logo.svg',
+        )
+        .expect(200);
+
+      expect(res.headers['content-security-policy']).toBe(
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      );
+    });
+
     it('returns 404 when the service throws NotFoundException', async () => {
       service.downloadSkillFile.mockRejectedValue(new NotFoundException());
       await request(app.getHttpServer())

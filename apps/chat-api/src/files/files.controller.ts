@@ -30,6 +30,10 @@ import {
   isHtmlContentType,
 } from '../common/utils/html-preview-headers';
 import { pipeWebBody } from '../common/utils/stream';
+import {
+  applyXmlSandboxHeaders,
+  isActiveXmlContentType,
+} from '../common/utils/svg-content-security-policy';
 import { createHtmlPreviewCspHeader } from '../config/csp';
 import type { EnvironmentVariables } from '../config/environment.config';
 import { ArchiveUploadInterceptor } from './archive-upload.interceptor';
@@ -734,6 +738,13 @@ export class FilesController {
         res,
         this.configService.get('ALLOWED_IFRAME_ORIGINS', { infer: true }) ?? [],
       );
+    }
+
+    /* An SVG or XHTML file is an active document: without its own `sandbox`
+     * policy a script inside an uploaded one runs on the chat origin when the
+     * link is opened. */
+    if (isActiveXmlContentType(headers['content-type'])) {
+      applyXmlSandboxHeaders(res);
     }
 
     await pipeWebBody(stream, res);
