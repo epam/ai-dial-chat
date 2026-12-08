@@ -54,6 +54,12 @@ export interface NavigationPanelStyles {
   typography?: NavigationPanelTypography;
   /** Extra class name(s) merged onto the `<nav>` element. */
   className?: string;
+  /**
+   * Extra class name(s) merged onto the scrollable list of destinations, after
+   * its own `p-2`; a host axis utility such as `px-[7px]` overrides it on that
+   * axis only.
+   */
+  itemsClassName?: string;
   /** CSS custom properties applied to the `<nav>` element. */
   cssVars?: CSSProperties;
 }
