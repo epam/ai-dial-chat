@@ -253,12 +253,15 @@ export type {
   ApplicationCredentialsTypography,
 } from './models/application-credentials';
 
+export { SigninInterruptResolution } from './types/signin-interrupt';
+export { ToolsetAuthenticationType } from './types/toolset-auth';
 export { SigninInterruptDialog } from './components/SigninInterruptDialog/SigninInterruptDialog';
 export type {
   SigninInterruptDialogColors,
   SigninInterruptDialogFocusRequest,
   SigninInterruptDialogLabels,
   SigninInterruptDialogProps,
+  SigninInterruptDialogResolvedRow,
   SigninInterruptDialogRow,
   SigninInterruptDialogRun,
 } from './models/signin-interrupt-dialog';

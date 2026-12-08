@@ -110,6 +110,7 @@ export default defineConfig(({ command }) => ({
     watch: false,
     globals: true,
     environment: 'jsdom',
+    pool: 'threads',
     /*
      * Resolve workspace peers from source for tests only: their published
      * bundles import `.scss` modules that are not emitted to `dist`, which
@@ -203,6 +204,8 @@ export default defineConfig(({ command }) => ({
         '../visualizer-connector/src/index.ts',
       ),
     },
+    /* Specs format dates in UTC; threads cannot change the zone per spec. */
+    globalSetup: ['../../tools/vite/vitest-utc-global-setup.mjs'],
     setupFiles: ['./src/test-setup.ts'],
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     reporters: ['default'],

@@ -666,4 +666,175 @@ describe('Penguin star Lottie lifecycle', () => {
     sibling.remove();
     view.unmount();
   });
+
+  describe('page changes while the control is borrowed', () => {
+    let offsetParent: HTMLDivElement;
+    afterEach(() => {
+      offsetParent.remove();
+    });
+    /* jsdom has no layout: model what a browser reports for the borrowed
+       selector, whose client rect follows its own WAAPI transform while its
+       offset metrics keep the layout box. */
+    const withBorrowedLayout = () => {
+      const borrowed = withModelSelector();
+      const { selector, animate, cancel } = borrowed;
+      const rect = new DOMRect(740, 380, 80, 40);
+      const transformed = new DOMRect(700, 300, 40, 20);
+      vi.spyOn(selector, 'getBoundingClientRect').mockImplementation(() =>
+        animate.mock.calls.length > cancel.mock.calls.length
+          ? transformed
+          : rect,
+      );
+      offsetParent = document.createElement('div');
+      document.body.append(offsetParent);
+      let parentRect = new DOMRect(400, 350, 560, 100);
+      const parentReads = vi
+        .spyOn(offsetParent, 'getBoundingClientRect')
+        .mockImplementation(() => parentRect);
+      const layout: {
+        offsetParent: Element | null;
+        offsetLeft: number;
+        offsetTop: number;
+        offsetWidth: number;
+        offsetHeight: number;
+      } = {
+        offsetParent,
+        offsetLeft: 340,
+        offsetTop: 30,
+        offsetWidth: 80,
+        offsetHeight: 40,
+      };
+      const offsetReads = vi.fn();
+      for (const key of Object.keys(layout) as (keyof typeof layout)[])
+        Object.defineProperty(selector, key, {
+          configurable: true,
+          get: () => {
+            offsetReads();
+            return layout[key];
+          },
+        });
+      return {
+        ...borrowed,
+        layout,
+        offsetReads,
+        parentReads,
+        moveParent: (next: DOMRect) => {
+          parentRect = next;
+        },
+      };
+    };
+    const borrow = () =>
+      act(() => {
+        animations[0].currentFrame = 5.2 * 60;
+        animations[0].callbacks.get('enterFrame')?.();
+      });
+    const changeElsewhere = async () => {
+      const node = document.createElement('div');
+      document.body.append(node);
+      await flush();
+      node.remove();
+      await flush();
+    };
+
+    it('keeps playing when an unrelated node changes after the borrow', async () => {
+      const { animate, cancel } = withBorrowedLayout();
+      const view = render(<NewYearPenguinStar />);
+      await flush();
+      borrow();
+      expect(animate).toHaveBeenCalledOnce();
+      await changeElsewhere();
+      expect(animations[0].destroy).not.toHaveBeenCalled();
+      expect(cancel).not.toHaveBeenCalled();
+      act(() => animations[0].callbacks.get('complete')?.());
+      expect(cancel).toHaveBeenCalledOnce();
+      expectReleased();
+      view.unmount();
+    });
+
+    it('keeps playing when an ancestor resizes without moving the borrowed control', async () => {
+      const { cancel } = withBorrowedLayout();
+      const view = render(<NewYearPenguinStar />);
+      await flush();
+      borrow();
+      act(() => onResize());
+      expect(animations[0].destroy).not.toHaveBeenCalled();
+      expect(cancel).not.toHaveBeenCalled();
+      act(() => animations[0].callbacks.get('complete')?.());
+      expect(cancel).toHaveBeenCalledOnce();
+      expectReleased();
+      view.unmount();
+    });
+
+    it('stops when a page change moves the borrowed control in the layout', async () => {
+      const { cancel, layout } = withBorrowedLayout();
+      const view = render(<NewYearPenguinStar />);
+      await flush();
+      borrow();
+      layout.offsetTop += 2;
+      await changeElsewhere();
+      expect(cancel).toHaveBeenCalledOnce();
+      expectReleased();
+      view.unmount();
+    });
+
+    it('stops when the borrowed control moves with its offset parent', async () => {
+      const { cancel, moveParent } = withBorrowedLayout();
+      const view = render(<NewYearPenguinStar />);
+      await flush();
+      borrow();
+      moveParent(new DOMRect(402, 350, 560, 100));
+      act(() => onResize());
+      expect(cancel).toHaveBeenCalledOnce();
+      expectReleased();
+      view.unmount();
+    });
+
+    it('stops when the borrowed control gets a different offset parent', async () => {
+      const { cancel, layout } = withBorrowedLayout();
+      const view = render(<NewYearPenguinStar />);
+      await flush();
+      borrow();
+      layout.offsetParent = document.body;
+      await changeElsewhere();
+      expect(cancel).toHaveBeenCalledOnce();
+      expectReleased();
+      view.unmount();
+    });
+
+    it('stops and releases the scene when the borrowed control is removed', async () => {
+      const { cancel, selector } = withBorrowedLayout();
+      const view = render(<NewYearPenguinStar />);
+      await flush();
+      borrow();
+      selector.remove();
+      await flush();
+      expect(cancel).toHaveBeenCalledOnce();
+      expectReleased();
+      view.unmount();
+    });
+
+    it('reads no layout on frames after the borrow', async () => {
+      const { selector, offsetReads, parentReads } = withBorrowedLayout();
+      const view = render(<NewYearPenguinStar />);
+      await flush();
+      borrow();
+      const rectReads = vi.mocked(selector.getBoundingClientRect).mock.calls
+        .length;
+      const offsets = offsetReads.mock.calls.length;
+      const parents = parentReads.mock.calls.length;
+      act(() => {
+        for (let frame = 5.3 * 60; frame < 9 * 60; frame += 6) {
+          animations[0].currentFrame = frame;
+          animations[0].callbacks.get('enterFrame')?.();
+        }
+      });
+      expect(vi.mocked(selector.getBoundingClientRect).mock.calls.length).toBe(
+        rectReads,
+      );
+      expect(offsetReads.mock.calls.length).toBe(offsets);
+      expect(parentReads.mock.calls.length).toBe(parents);
+      expect(animations[0].destroy).not.toHaveBeenCalled();
+      view.unmount();
+    });
+  });
 });

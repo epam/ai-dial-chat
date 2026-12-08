@@ -321,6 +321,21 @@ describe('PromptController (integration)', () => {
       );
     });
 
+    it('accepts a prompt id in the public bucket and keeps that bucket for the update', async () => {
+      await request(app.getHttpServer())
+        .put('/api/v1/prompts?id=prompts%2Fpublic%2Fteam%2Fmy-prompt')
+        .send({ content: 'Updated content' })
+        .expect(200);
+
+      expect(service.updatePrompt).toHaveBeenCalledWith(
+        TEST_USER.at,
+        'public',
+        'team/my-prompt',
+        { content: 'Updated content' },
+        TEST_USER.bucket,
+      );
+    });
+
     it('returns 404 when the service throws NotFoundException', async () => {
       service.updatePrompt.mockRejectedValue(new NotFoundException());
       await request(app.getHttpServer())

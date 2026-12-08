@@ -74,7 +74,7 @@ export const DEPLOYMENT_FIELD = 'deployment';
 /**
  * The deployment or route the client called in the request that started the
  * chain, on every row of that request (ai-dial-core#2419); a nullable column
- * from DIAL Analytics 0.25 (ai-dial-analytics#107).
+ * from DIAL Analytics 0.24 (ai-dial-analytics#107).
  */
 export const ROOT_DEPLOYMENT_FIELD = 'root_deployment';
 
@@ -614,6 +614,16 @@ const PAID_SCOPE: readonly UsageComparison[] = [
   equals(BUDGET_OUTCOME_FIELD, PAID_OUTCOME),
   isNotNull(DEPLOYMENT_PRICE_FIELD),
 ];
+
+/*
+ * The columns T1 reads beyond the window and own-rows columns, and so the only
+ * ones the totals route requires: not `budget_policy`, which ADAS marks
+ * sensitive, nor `budget_cost_object`, which T1 never names.
+ */
+export const TOTALS_FIELDS = [
+  BUDGET_OUTCOME_FIELD,
+  DEPLOYMENT_PRICE_FIELD,
+] as const;
 
 /**
  * T1: spend and requests of every priced call any budget paid for in the

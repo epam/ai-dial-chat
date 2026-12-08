@@ -66,6 +66,8 @@ export interface MapSkillToCatalogItemOptions {
   source: SkillSource;
   /** Favorited resource ids from the user config, keyed by skill resource URL. */
   favoriteIds: ReadonlySet<string>;
+  /** The host's answer for a skill of the `Public` source: `true` makes it editable. The lib reads no flag, unit or URL, so the host resolves the right. Omitted, a public skill is never editable. */
+  canEditPublicSkill?: (skill: SkillMetadataItemDto) => boolean;
 }
 
 /**
@@ -76,7 +78,12 @@ export interface MapSkillToCatalogItemOptions {
  */
 export const mapSkillToCatalogItem = (
   skill: SkillMetadataItemDto,
-  { folderLabels, source, favoriteIds }: MapSkillToCatalogItemOptions,
+  {
+    folderLabels,
+    source,
+    favoriteIds,
+    canEditPublicSkill,
+  }: MapSkillToCatalogItemOptions,
 ): CatalogItem => {
   const isFavorite = favoriteIds.has(skill.url);
   const isPublic = source === SkillSource.Public;
@@ -106,7 +113,9 @@ export const mapSkillToCatalogItem = (
     /* Only the personal namespace can confer ownership; public/shared metadata is untrusted. */
     isMyApp: isPersonal && (skill.isMy ?? true),
     sharedWithMe: skill.sharedWithMe ?? source === SkillSource.SharedWithMe,
-    isEditable: !isPublic && (skill.canEdit ?? isPersonal),
+    isEditable: isPublic
+      ? canEditPublicSkill?.(skill) === true
+      : (skill.canEdit ?? isPersonal),
     folder: resolveSkillFolder(skill, source, folderLabels),
   };
 };

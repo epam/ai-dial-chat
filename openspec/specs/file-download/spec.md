@@ -9,7 +9,7 @@ Downloading a file from DIAL Core through the BFF, with query DTO validation, a 
 ### Requirement: Download file from DIAL Core via BFF
 The system SHALL expose `GET /api/v1/files/download` accepting `bucket` and `path` query parameters, validate all inputs, proxy the request to DIAL Core `GET /v1/files/{bucket}/{path}` under the authenticated user's session, and stream the binary response back to the browser.
 
-The handler SHALL forward an explicit allowlist of safe response headers from the DIAL Core response: `content-type`, `content-disposition`, `content-length`. All other DIAL Core headers SHALL be stripped. The allowlist is `SAFE_DOWNLOAD_HEADERS` in `apps/chat-api/src/files/download/files-download.service.ts`. When the forwarded `content-type` starts with `text/html` (HTML previews load this route via `src=`), the handler SHALL additionally set its own `Content-Security-Policy` from `createHtmlPreviewCspHeader(ALLOWED_IFRAME_ORIGINS)`, remove any `Content-Security-Policy-Report-Only`, and rewrite a leading `attachment` in `Content-Disposition` to `inline`. The endpoint SHALL not buffer the response body — it SHALL pipe the DIAL Core `fetch` response body stream directly to the NestJS `Response` object.
+The handler SHALL forward an explicit allowlist of safe response headers from the DIAL Core response: `content-type`, `content-disposition`, `content-length`. All other DIAL Core headers SHALL be stripped. The allowlist is `SAFE_DOWNLOAD_HEADERS` in `apps/chat-api/src/files/download/files-download.service.ts`. When the forwarded `content-type` starts with `text/html` (HTML previews load this route via `src=`), the handler SHALL additionally set its own `Content-Security-Policy` from `createHtmlPreviewCspHeader(ALLOWED_IFRAME_ORIGINS)`, remove any `Content-Security-Policy-Report-Only`, and rewrite a leading `attachment` in `Content-Disposition` to `inline`. When the forwarded `content-type` is an XML document type that runs script (`image/svg+xml`, `application/xhtml+xml`, any other `+xml` subtype, `text/xml`, `application/xml`; matched case-insensitively, ignoring parameters), the handler SHALL instead set `Content-Security-Policy` to `SVG_CONTENT_SECURITY_POLICY` (`apps/chat-api/src/common/utils/svg-content-security-policy.ts`, which carries the `sandbox` directive) and remove any `Content-Security-Policy-Report-Only`, so a script inside an uploaded SVG never runs on the chat origin; rendering through `<img>` is unaffected. The project file/output download route (`ProjectsController.streamDownload`) and `GET /api/v1/skills/files/download` apply the same XML rule. The endpoint SHALL not buffer the response body — it SHALL pipe the DIAL Core `fetch` response body stream directly to the NestJS `Response` object.
 
 - **HTTP method**: `GET`
 - **Route**: `/api/v1/files/download` (query-param shape chosen over path params; see design.md Decision 3)
@@ -35,6 +35,10 @@ The handler SHALL forward an explicit allowlist of safe response headers from th
 #### Scenario: Downloaded file headers forwarded correctly
 - **WHEN** DIAL Core responds with `Content-Type: application/pdf`, `Content-Disposition: attachment; filename="report.pdf"`, and `Content-Length: 204800`
 - **THEN** the BFF response includes exactly those three headers and no additional DIAL Core headers (for a non-HTML `Content-Type`)
+
+#### Scenario: SVG and other active XML downloads are sandboxed
+- **WHEN** DIAL Core responds with `Content-Type: image/svg+xml` (or `application/xhtml+xml`, `text/xml`, `application/xml`)
+- **THEN** the BFF response carries `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox`, no `Content-Security-Policy-Report-Only`, and the forwarded `Content-Type` unchanged
 
 #### Scenario: Unauthenticated download attempt
 - **WHEN** the request carries no valid session cookie

@@ -444,7 +444,7 @@ subfolder inside each concern folder, or a sibling `*.spec.ts` file).
 ```
 apps/chat-api/src/auth/
 ├── auth.module.ts                      # wires controllers + services; SessionGuard + CsrfGuard as APP_GUARDs
-├── auth.controller.ts                  # /api/v1/auth/* endpoints; HTTP writes only for callback/logout
+├── auth.controller.ts                  # /api/v1/auth/* endpoints; HTTP writes only for login/callback/logout
 ├── auth-source.enum.ts                 # AuthSource: Header | Cookie — which strategy authenticated the request
 ├── strategies/
 │   ├── auth-strategy.interface.ts      # AuthStrategy: supports()/authenticate()/authenticateOptional()
@@ -453,7 +453,7 @@ apps/chat-api/src/auth/
 │   └── cookie-session.strategy.ts      # today's cookie decrypt → refresh → lazy bucket resolution, unchanged
 ├── callback/
 │   ├── auth-callback.service.ts        # OIDC callback: transaction checks, code exchange, session build
-│   └── auth-transaction.ts             # AuthTransaction: the login transaction stored in the tx cookie
+│   └── auth-transaction.ts             # AuthTransaction + sealAuthTransaction/openAuthTransaction: the tx cookie envelope (10 min)
 ├── cookies/
 │   └── cookie-options.ts               # cookie names, chunking, read/write helpers
 ├── csrf/
@@ -464,6 +464,9 @@ apps/chat-api/src/auth/
 │   └── login-query.dto.ts              # callbackUrl for app return after login
 ├── keys/
 │   └── keys.service.ts                 # active + previous keys from env (hex, validated on init)
+├── login/
+│   ├── auth-login.service.ts           # OIDC login start: PKCE/state/nonce, callbackUrl check, redirect URI, sealed transaction
+│   └── auth-login.types.ts             # AuthLoginRequest / AuthLoginResult
 ├── logout/
 │   └── auth-logout.service.ts          # CSRF origin check, best-effort revocation, RP-initiated logout
 ├── providers/
@@ -482,18 +485,18 @@ apps/chat-api/src/auth/
     └── callback-url.util.ts            # validates and normalizes callbackUrl
 ```
 
-Public endpoints:
+Auth endpoints (`AuthController`):
 
-| Method | Path                                            | Purpose                                                                        |
-| ------ | ----------------------------------------------- | ------------------------------------------------------------------------------ |
-| GET    | `/auth/providers`                               | List of available providers for the UI                                         |
-| GET    | `/auth/login/:providerId?callbackUrl=<app-url>` | Start login (sets `tx` cookie with validated app return URL, redirects to IdP) |
-| GET    | `/auth/callback/:providerId`                    | Exchange code, set session cookie, redirect to validated `callbackUrl`         |
-| GET    | `/auth/me`                                      | Return current user profile (no tokens)                                        |
-| POST   | `/auth/logout`                                  | Revoke + clear cookie + federated logout                                       |
-| POST   | `/auth/refresh`                                 | Optional explicit refresh (also done implicitly)                               |
+| Method | Path                                                   | Access  | Purpose                                                                        |
+| ------ | ------------------------------------------------------ | ------- | ------------------------------------------------------------------------------ |
+| GET    | `/api/v1/auth/providers`                               | public  | List of available providers for the UI                                         |
+| GET    | `/api/v1/auth/login/:providerId?callbackUrl=<app-url>` | public  | Start login (sets `tx` cookie with validated app return URL, redirects to IdP) |
+| GET    | `/api/v1/auth/callback/:providerId`                    | public  | Exchange code, set session cookie, redirect to validated `callbackUrl`         |
+| POST   | `/api/v1/auth/logout`                                  | public  | Revoke + clear cookie + federated logout                                       |
+| GET    | `/api/v1/auth/me`                                      | session | Return current user profile (no tokens)                                        |
+| GET    | `/api/v1/auth/me/picture`                              | session | Inline (`data:`) profile picture re-read from UserInfo; 404 when none          |
 
-The session guard is applied globally to `/api/*` routes; everything except `/auth/*` requires a valid decrypted cookie or a valid header bearer token (§6.1).
+There is no refresh endpoint: `CookieSessionStrategy` refreshes an expired access token while it authenticates the request. The session guard is applied globally to `/api/*` routes; every route not marked `@Public()` requires a valid decrypted cookie or a valid header bearer token (§6.1).
 
 ---
 
@@ -559,19 +562,21 @@ Key properties:
 Testing instructions for the currently implemented slices live in
 [`testing-current-auth-implementation.md`](./testing-current-auth-implementation.md).
 
-| Risk                         | Mitigation                                                                                                                                                                                                                                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| XSS reads tokens             | `HttpOnly` cookie + AEAD encryption; tokens never in JS                                                                                                                                                                                                                                                       |
-| CSRF on mutating endpoints   | Double-submit CSRF token + default `SameSite=Lax` + `Origin/Sec-Fetch-Site` checks; overlay `SameSite=None` still requires CSRF validation. Exempt only for header-authenticated requests (§6.1) — a header token is never sent ambiently by a browser, so there is no forged-request risk to mitigate there. |
-| Header-token trust widening  | `AUTH_HEADER_TOKEN_ENABLED` off by default; enabling it requires an explicit `AUTH_HEADER_TOKEN_ALLOWED_ISSUERS` allowlist (boot fails otherwise); tokens verified locally against provider JWKS, never trusted unverified (§6.1)                                                                             |
-| Refresh token replay         | Refresh token rotation; `sid`/`jti` in payload; reject reused token                                                                                                                                                                                                                                           |
-| Cookie tampering             | AES-GCM authenticated tag; decryption fails on any byte change                                                                                                                                                                                                                                                |
-| Key compromise               | Key rotation with `kid` header; previous keys for grace period                                                                                                                                                                                                                                                |
-| Session fixation             | New `sid` generated on every login                                                                                                                                                                                                                                                                            |
-| Open redirect on callback    | Strict IdP `redirect_uri` allow-list plus BFF-side `callbackUrl` validation against allowed application origins                                                                                                                                                                                               |
-| Token in URL fragment        | Not used — Authorization Code only, never implicit                                                                                                                                                                                                                                                            |
-| Cookie size overflow (Entra) | Split encrypted session value across numbered cookie chunks                                                                                                                                                                                                                                                   |
-| Multi-tab refresh race       | Per-pod in-memory mutex on `sid`; idempotent refresh; cross-pod collisions absorbed via `at_exp` check (§5.2.1) plus a frontend self-heal probe                                                                                                                                                               |
+| Risk                         | Mitigation                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| XSS reads tokens             | `HttpOnly` cookie + AEAD encryption; tokens never in JS                                                                                                                                                                                                                                                                                      |
+| CSRF on mutating endpoints   | Double-submit CSRF token + default `SameSite=Lax` + `Origin/Sec-Fetch-Site` checks; overlay `SameSite=None` still requires CSRF validation. Exempt only for header-authenticated requests (§6.1) — a header token is never sent ambiently by a browser, so there is no forged-request risk to mitigate there.                                |
+| Header-token trust widening  | `AUTH_HEADER_TOKEN_ENABLED` off by default; enabling it requires an explicit `AUTH_HEADER_TOKEN_ALLOWED_ISSUERS` allowlist (boot fails otherwise); tokens verified locally against provider JWKS, never trusted unverified (§6.1)                                                                                                            |
+| Refresh token replay         | Refresh token rotation; `sid`/`jti` in payload; reject reused token                                                                                                                                                                                                                                                                          |
+| Cookie tampering             | AES-GCM authenticated tag; decryption fails on any byte change                                                                                                                                                                                                                                                                               |
+| Key compromise               | Key rotation with `kid` header; previous keys for grace period                                                                                                                                                                                                                                                                               |
+| Session fixation             | New `sid` generated on every login                                                                                                                                                                                                                                                                                                           |
+| Open redirect on callback    | Strict IdP `redirect_uri` allow-list plus BFF-side `callbackUrl` validation against allowed application origins                                                                                                                                                                                                                              |
+| Token in URL fragment        | Not used — Authorization Code only, never implicit                                                                                                                                                                                                                                                                                           |
+| Tokens in server logs        | Errors are logged only as the one-line `describeErrorForLog` summary (`apps/chat-api/src/common/utils/log-safe.ts`): name, sanitized message, OP `error` code, HTTP status; the unexpected-refresh error also logs its stack through `redactStackForLog`. Never the error object: an `openid-client` `RPError` carries the ID token as `jwt` |
+| IdP text in logs / response  | IdP `error`, `error_description` and `iss` pass through `sanitizeLogText` before logging (control and line-separator characters become a space, length capped). The 400 answer echoes only an OAuth-style `error` code, never `error_description`                                                                                            |
+| Cookie size overflow (Entra) | Split encrypted session value across numbered cookie chunks                                                                                                                                                                                                                                                                                  |
+| Multi-tab refresh race       | Per-pod in-memory mutex on `sid`; idempotent refresh; cross-pod collisions absorbed via `at_exp` check (§5.2.1) plus a frontend self-heal probe                                                                                                                                                                                              |
 
 Mandatory transport: HTTPS everywhere, HSTS, `Secure` cookies, strict CSP (`script-src 'self'`).
 

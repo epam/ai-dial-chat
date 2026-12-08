@@ -1,7 +1,13 @@
 import { Controller, Get, VersioningType } from '@nestjs/common';
-import type { OpenAPIObject } from '@nestjs/swagger';
+import {
+  ApiOkResponse,
+  type OpenAPIObject,
+  type SchemaObject,
+} from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it } from 'vitest';
+import { OnboardingHintDto } from '../../app-config/dto/onboarding-hint.dto';
+import { OnboardingHintTarget } from '../../app-config/types/onboarding-hint-target';
 import { Public } from '../../common/decorators/public.decorator';
 import {
   applyPublicOperationSecurity,
@@ -31,9 +37,18 @@ class MixedController {
   }
 }
 
+@Controller({ path: 'hints', version: '1' })
+class HintController {
+  @Get()
+  @ApiOkResponse({ type: OnboardingHintDto })
+  getHint() {
+    return null;
+  }
+}
+
 const buildDocument = async (): Promise<OpenAPIObject> => {
   const moduleRef = await Test.createTestingModule({
-    controllers: [OpenController, MixedController],
+    controllers: [OpenController, MixedController, HintController],
   }).compile();
   const app = moduleRef.createNestApplication();
   app.setGlobalPrefix('api');
@@ -91,5 +106,30 @@ describe('createOpenApiDocument security', () => {
     applyPublicOperationSecurity(document);
 
     expect(document.paths['/x']?.get).toEqual({ responses: {} });
+  });
+});
+
+describe('createOpenApiDocument onboarding hint target', () => {
+  it('declares the hint target as a plain string', async () => {
+    const document = await buildDocument();
+
+    const hint = document.components?.schemas?.['OnboardingHintDto'] as
+      SchemaObject | undefined;
+    const target = hint?.properties?.['target'] as SchemaObject | undefined;
+
+    expect(target?.type).toBe('string');
+    expect(target).not.toHaveProperty('enum');
+    expect(target).not.toHaveProperty('$ref');
+  });
+
+  it('keeps OnboardingHintTarget as a named enum with every built-in value in order', async () => {
+    const document = await buildDocument();
+
+    expect(document.components?.schemas?.['OnboardingHintTarget']).toEqual(
+      expect.objectContaining({
+        type: 'string',
+        enum: Object.values(OnboardingHintTarget),
+      }),
+    );
   });
 });

@@ -247,6 +247,22 @@ describe('ModelsService', () => {
       expect(result).toEqual(mockModel);
     });
 
+    it('forwards catalog_properties.customRoutes exactly as Core sends them', async () => {
+      /* Models Garden reads raw routes here and validates them itself; only the catalog and details routes filter them. */
+      const customRoutes = [
+        { name: 'R', method: 'post', path: '/v1/x', extra: 'kept' },
+        { name: 'Evil', method: 'GET', path: '//evil.example' },
+      ];
+      const { service } = makeService();
+      vi.spyOn(service['dialClient'].client, 'getModel').mockResolvedValue(
+        okResponse({ ...mockModel, catalog_properties: { customRoutes } }),
+      );
+
+      const result = await service.getModel('user1', 'token-abc', 'gpt-4o');
+
+      expect(result.catalog_properties).toEqual({ customRoutes });
+    });
+
     it('returns cached model without calling upstream on cache hit', async () => {
       const { dialClient } = makeDeps();
       const cacheManager = {

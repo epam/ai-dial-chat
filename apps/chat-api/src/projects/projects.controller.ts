@@ -45,6 +45,10 @@ import {
   writeSseChunk,
 } from '../common/utils/sse';
 import { pipeWebBody } from '../common/utils/stream';
+import {
+  applyXmlSandboxHeaders,
+  isActiveXmlContentType,
+} from '../common/utils/svg-content-security-policy';
 import type { EnvironmentVariables } from '../config/environment.config';
 import { SSE_KEEPALIVE_INTERVAL_MS } from '../conversations/streaming/conversation-completions.responder';
 import {
@@ -677,6 +681,9 @@ export class ProjectsController {
         res,
         this.configService.get('ALLOWED_IFRAME_ORIGINS', { infer: true }) ?? [],
       );
+    }
+    if (isActiveXmlContentType(headers['content-type'])) {
+      applyXmlSandboxHeaders(res);
     }
     res.on('close', () => {
       if (!res.writableEnded) abortOnDisconnect();

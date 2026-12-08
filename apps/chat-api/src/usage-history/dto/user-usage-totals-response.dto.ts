@@ -62,7 +62,8 @@ export class UserUsageTotalsResponseDto {
       "`forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage " +
       'log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network ' +
       'error, server error or an unexpected response, for either window. `budget_unsupported`: ' +
-      "the caller's DIAL Analytics schema of the usage log has no budget columns.",
+      "the caller's DIAL Analytics schema of the usage log lacks `budget_outcome` or " +
+      '`deployment_price`.',
   })
   reason?: UsageHistoryUnavailableReason;
 

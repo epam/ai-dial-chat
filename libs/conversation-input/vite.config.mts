@@ -56,6 +56,7 @@ export default defineConfig(() => ({
     watch: false,
     globals: true,
     environment: 'jsdom',
+    pool: 'threads',
     /*
      * Resolve the sibling packages from source for tests only. chat-shared's
      * published bundle imports `.scss` modules that are not emitted to

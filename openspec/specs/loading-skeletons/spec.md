@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The rules every loading placeholder in the app follows, so loading feels the same everywhere: what a skeleton replaces, how it looks, when it appears, and how it is announced. The rules come from issue #9927 and are built into `@epam/ai-dial-ui-kit` through `Skeleton`, `SkeletonShimmer`, `useSkeletonTiming` and the `SKELETON_*` constants. Surface-specific behaviour stays in that surface's own spec (`conversation-history-panel`, `catalog-model-selector`, `conversation-panel-icon-loading-state`).
+The rules every loading placeholder in the app follows, so loading feels the same everywhere: what a skeleton replaces, how it looks, when it appears, and how it is announced. The rules come from issue #9927 and the design's "Lazy loader behaviour" and "Animation behaviour" pages, and are built into `@epam/ai-dial-ui-kit` through `Skeleton`, `SkeletonShimmer`, `useSkeletonTiming` and the `SKELETON_*` constants. Surface-specific behaviour stays in that surface's own spec (`conversation-history-panel`, `catalog-model-selector`, `conversation-panel-icon-loading-state`).
 
 ## Requirements
 
@@ -30,29 +30,62 @@ A skeleton SHALL be composed from `Skeleton`, `SkeletonShimmer`, `SkeletonTone`,
 
 ### Requirement: Anatomy and content patterns
 
-One `SkeletonShimmer` SHALL wrap each loading region, in the same slot as the real content, so a region has one motion source and not one per row. Two parts of one screen that load separately each get their own shimmer. Inside it:
+One `SkeletonShimmer` SHALL wrap each loading region, in the same slot as the real content, so a region has one motion source and not one per row. Two parts of one screen that load separately each get their own shimmer. Only the loading region animates: the header, inputs and footer around it stay static and interactive, so the surface never looks frozen. Inside the region:
 
 - a circle stands for an image, avatar or icon: `SKELETON_CIRCLE_SIZE_LIST` (24 px) in lists, `SKELETON_CIRCLE_SIZE_CARD` (48 px) in cards;
 - a bar stands for text: `SKELETON_BAR_HEIGHT` (20 px) high with `SKELETON_BAR_CLASS_NAME`;
-- a list item with an icon is a circle plus a bar, a list item without an icon is a bar, a card title is a long bar, a description or subtitle is a shorter bar under the title in `SkeletonTone.Base`, a paragraph is two bars with the second shorter, and short text (a version, a tag) is a bar of `SKELETON_SHORT_BAR_WIDTH`.
+- a list item with an icon is a circle plus a bar, with a shorter bar under it when the real item has a subtitle; a list item without an icon is bars only;
+- a title is a long bar, and a subtitle or description under it is a shorter, lighter bar in `SkeletonTone.Base`;
+- long text that stands on its own (a name, a description) is a full-width bar, and a description gets two lines;
+- a paragraph is two bars 8 px apart, the second about 75–80% as wide as the first;
+- short text (a version, a tag) is a bar of `SKELETON_SHORT_BAR_WIDTH`, inside the design's 100–150 px.
 
-Bar widths SHALL cycle through `SKELETON_BAR_WIDTHS` by row index and SHALL NOT be random. Titles and names use `SkeletonTone.Sunken`, descriptions and subtitles use `SkeletonTone.Base`.
+Bar widths SHALL vary from row to row and SHALL be fixed, not random: they cycle through `SKELETON_BAR_WIDTHS` by row index. Consecutive rows SHALL alternate dark (`SkeletonTone.Sunken`) and light (`SkeletonTone.Base`) bars, so the result reads like real text; `SkeletonListRows` does both. Within one item the title or name uses `SkeletonTone.Sunken` and its subtitle or description uses `SkeletonTone.Base`.
+
+The design's width rhythm is about 40% / 70% / 100%. The kit's `SKELETON_BAR_WIDTHS` does not follow it today, and that disagreement is open: the fix belongs in `@epam/ai-dial-ui-kit`, and a surface keeps using the constant rather than hardcoding the design widths.
 
 #### Scenario: Rows cycle widths deterministically
 
 - **WHEN** a list skeleton renders more rows than there are entries in `SKELETON_BAR_WIDTHS`
 - **THEN** row `n` uses `SKELETON_BAR_WIDTHS[n % SKELETON_BAR_WIDTHS.length]`, and two renders give the same widths
 
+#### Scenario: Rows alternate dark and light
+
+- **WHEN** a list skeleton renders two consecutive rows
+- **THEN** one row's text bar is `SkeletonTone.Sunken` and the other's is `SkeletonTone.Base`
+
+#### Scenario: Only the loading region moves
+
+- **WHEN** a popup's list is loading
+- **THEN** only the list shimmers, and the popup's header, input and footer are static and respond to input
+
 ---
 
 ### Requirement: A skeleton has the size of the real content
 
-A skeleton SHALL have the same structure and size as the content it replaces, so nothing moves when the content appears. It SHALL be sized by its rows in normal flow and SHALL NOT take a fixed height on its container, so a popup or dropdown keeps its height while loading. When the number of real items is unknown, the skeleton SHALL render enough rows to fill the surface's usual height. A spinner SHALL NOT be shown beside a skeleton in the same area.
+A skeleton SHALL have the same structure and size as the content it replaces, so the container height stays fixed and nothing moves when the content appears. That height SHALL come from the skeleton's rows in normal flow, or from a slot that already has a size (a popup with a set height); the skeleton SHALL NOT add a pixel height of its own to its container, so a content-sized popup or dropdown keeps its height at every viewport width. When the number of real items is unknown, the skeleton SHALL render enough rows to fill the surface's usual height.
 
 #### Scenario: A dropdown keeps its height during the delay
 
 - **WHEN** a content-sized dropdown opens while its data is loading and the show delay has not passed
 - **THEN** the skeleton rows are mounted but invisible and the dropdown is not zero-height
+
+#### Scenario: The height does not change when the content arrives
+
+- **GIVEN** a popup's list skeleton is drawn
+- **WHEN** the list content replaces it
+- **THEN** the popup keeps the same height
+
+---
+
+### Requirement: One primary loading indicator
+
+A load SHALL have one primary indicator. A spinner and a shimmer SHALL NOT both run at full strength for the same load: when both are shown, one is the main indicator and the other stays quiet or static, such as a small spinner in the input beside a "Scanning…" caption while the list below shimmers. A full-size spinner SHALL NOT sit over a skeleton or replace part of it.
+
+#### Scenario: A secondary spinner stays quiet
+
+- **WHEN** a popup checks a URL and its list shows a skeleton
+- **THEN** the list shimmer is the main indicator, and any spinner is a small one in the input beside its caption, not a full-size spinner over the list
 
 ---
 
@@ -60,9 +93,9 @@ A skeleton SHALL have the same structure and size as the content it replaces, so
 
 Every skeleton SHALL take its timing from `useSkeletonTiming` with the kit defaults and SHALL NOT override them. The one exception is the fallback of a `Suspense` boundary inside an already-open popup, dropdown or overlay, which SHALL pass `{ delay: 0 }` as the kit guide requires, because a blank open surface for `SKELETON_DELAY_MS` reads as broken:
 
-- the skeleton is drawn only when loading outlasts `SKELETON_DELAY_MS`; during the delay the area keeps its space and draws nothing (`placeholderClassName` is `invisible`);
-- once drawn it stays at least `SKELETON_MIN_DURATION_MS`;
-- when the content is ready the shimmer stops and the content fades in through `contentClassName`, whether the content is a list, an empty state or a no-results state;
+- the skeleton is drawn only when loading outlasts `SKELETON_DELAY_MS`, inside the design's 300–500 ms; during the delay the area keeps its space and draws nothing (`placeholderClassName` is `invisible`);
+- once drawn it stays at least `SKELETON_MIN_DURATION_MS`, the design's 500 ms floor;
+- when the content is ready the shimmer stops and the content fades in through `contentClassName`, within the design's 150–200 ms, whether the content is a list, an empty state or a no-results state. The design asks for a crossfade; the kit removes the skeleton at once and fades in only the content. That disagreement is open, the fix belongs in the kit, and no surface adds a fade-out of its own;
 - the empty, no-results and error states wait until the skeleton is gone, because content that has not loaded is unknown, not empty. A failed load replaces the skeleton with the surface's error state, with the same fade-in;
 - with `prefers-reduced-motion: reduce` the shimmer does not run and the fade-in is off.
 

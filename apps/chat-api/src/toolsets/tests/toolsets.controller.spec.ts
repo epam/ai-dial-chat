@@ -452,6 +452,20 @@ describe('ToolsetsController — write operations (integration)', () => {
       );
     });
 
+    it('accepts a full id in the public bucket and passes it on unchanged', async () => {
+      await request(app.getHttpServer())
+        .patch('/api/v1/toolsets/toolsets%2Fpublic%2Ffolder%2Fmy__0.0.1')
+        .send(validBody)
+        .expect(200);
+
+      expect(service.updateToolset).toHaveBeenCalledWith(
+        TEST_USER.sub,
+        TEST_USER.at,
+        'toolsets/public/folder/my__0.0.1',
+        expect.objectContaining({ name: 'My toolset' }),
+      );
+    });
+
     it('returns 400 for a toolset name with invalid characters', async () => {
       await request(app.getHttpServer())
         .patch('/api/v1/toolsets/bad;name')

@@ -380,6 +380,15 @@ four optional camelCase string fields `vendor`, `license`, `knowledgeCutoffDate`
 be omitted. When no recognized string value remains, `catalogProperties` MUST be omitted from
 that branch rather than returned as an empty object.
 
+The model branch is the one exception: `modelDetails.catalogProperties` additionally carries
+the model-only `customRoutes` list defined by the `model-custom-routes` capability, and is
+omitted only when no recognized string value and no valid custom route remain. Custom routes
+are Connect data, not Specification data: the mapper SHALL carry them into the model entity
+details for the Connect builder (see `catalog-connect-action`) and SHALL NOT render them as
+Overview rows. Whether a model has a Specification section SHALL depend on the four string
+values and the other specification fields, never on `customRoutes`, so a model whose only
+catalog property is `customRoutes` gets no empty Specification section.
+
 This was an additive response change. Removing `provider` from `ModelCatalogPropertiesDto` is not
 additive: clients that read `catalogProperties.provider` lose it on every branch. OpenAPI `operationId: getDeploymentDetails`, its path
 parameter, authentication, status codes, rate limit, and the normal (non-`Raw`) generated
@@ -501,6 +510,12 @@ memoisation is required.
 - **WHEN** DIAL Core returns an application or toolset whose response has no `catalog_properties`, or one where none of the four keys are present as strings (a `provider`-only object counts as none)
 - **THEN** `applicationDetails.catalogProperties` / `toolsetDetails.catalogProperties` is omitted rather than returned as an empty object
 - **AND** the Overview tab renders no Specification rows for vendor/license/knowledge cutoff date/parameters
+
+#### Scenario: Custom routes alone do not create a Specification section
+
+- **WHEN** DIAL Core returns a model whose only catalog property is a valid `customRoutes` list and which has no limits, owner, provider, dates, creation time or input attachment types
+- **THEN** `modelDetails.catalogProperties` carries `customRoutes`
+- **AND** the model's Overview renders no Specification section and no row for the routes
 
 #### Scenario: Existing clients remain compatible
 

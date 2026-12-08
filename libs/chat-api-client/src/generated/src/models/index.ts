@@ -7210,11 +7210,11 @@ export interface ModelCatalogEntryDto {
    */
   interfaces?: Array<string>;
   /**
-   * Known model catalog properties allow-listed from DIAL Core catalog_properties
-   * @type {ModelCatalogPropertiesDto}
+   * Known model catalog properties allow-listed from DIAL Core catalog_properties, with validated custom routes
+   * @type {ModelCatalogPropertiesWithRoutesDto}
    * @memberof ModelCatalogEntryDto
    */
-  catalogProperties?: ModelCatalogPropertiesDto;
+  catalogProperties?: ModelCatalogPropertiesWithRoutesDto;
   /**
    * Normalized supported API names from DIAL Core declarations, with legacy OpenAI fallback when metadata is unavailable; no interface defaults or headers
    * @type {Array<string>}
@@ -7266,6 +7266,109 @@ export interface ModelCatalogPropertiesDto {
    */
   parameters?: string;
 }
+/**
+ *
+ * @export
+ * @interface ModelCatalogPropertiesWithRoutesDto
+ */
+export interface ModelCatalogPropertiesWithRoutesDto {
+  /**
+   * Model vendor for catalog display
+   * @type {string}
+   * @memberof ModelCatalogPropertiesWithRoutesDto
+   */
+  vendor?: string;
+  /**
+   * Model license for catalog display
+   * @type {string}
+   * @memberof ModelCatalogPropertiesWithRoutesDto
+   */
+  license?: string;
+  /**
+   * Model knowledge cutoff date for catalog display
+   * @type {string}
+   * @memberof ModelCatalogPropertiesWithRoutesDto
+   */
+  knowledgeCutoffDate?: string;
+  /**
+   * Model parameter count for catalog display
+   * @type {string}
+   * @memberof ModelCatalogPropertiesWithRoutesDto
+   */
+  parameters?: string;
+  /**
+   * Validated custom routes from DIAL Core catalog_properties.customRoutes
+   * @type {Array<ModelCustomRouteDto>}
+   * @memberof ModelCatalogPropertiesWithRoutesDto
+   */
+  customRoutes?: Array<ModelCustomRouteDto>;
+}
+/**
+ *
+ * @export
+ * @interface ModelCustomRouteDto
+ */
+export interface ModelCustomRouteDto {
+  /**
+   *
+   * @type {ModelCustomRouteDtoName}
+   * @memberof ModelCustomRouteDto
+   */
+  name: ModelCustomRouteDtoName;
+  /**
+   * HTTP method, or WEBSOCKET for a WebSocket connection
+   * @type {ModelCustomRouteMethod}
+   * @memberof ModelCustomRouteDto
+   */
+  method: ModelCustomRouteMethod;
+  /**
+   * Path relative to the DIAL Core external URL; may carry a query
+   * @type {string}
+   * @memberof ModelCustomRouteDto
+   */
+  path: string;
+  /**
+   *
+   * @type {ModelCustomRouteDtoDescription}
+   * @memberof ModelCustomRouteDto
+   */
+  description?: ModelCustomRouteDtoDescription;
+  /**
+   * Example JSON request body, for POST, PUT and PATCH routes
+   * @type {{ [key: string]: unknown }}
+   * @memberof ModelCustomRouteDto
+   */
+  requestExample?: { [key: string]: unknown };
+}
+
+/**
+ * @type ModelCustomRouteDtoDescription
+ * Route description: a string, or a map of locale code to translated text
+ * @export
+ */
+export type ModelCustomRouteDtoDescription = string | { [key: string]: string };
+/**
+ * @type ModelCustomRouteDtoName
+ * Route name: a string, or a map of locale code to translated name
+ * @export
+ */
+export type ModelCustomRouteDtoName = string | { [key: string]: string };
+
+/**
+ * HTTP method, or WEBSOCKET for a WebSocket connection
+ * @export
+ */
+export const ModelCustomRouteMethod = {
+  Get: 'GET',
+  Post: 'POST',
+  Put: 'PUT',
+  Patch: 'PATCH',
+  Delete: 'DELETE',
+  Websocket: 'WEBSOCKET',
+} as const;
+export type ModelCustomRouteMethod =
+  (typeof ModelCustomRouteMethod)[keyof typeof ModelCustomRouteMethod];
+
 /**
  *
  * @export
@@ -7327,11 +7430,11 @@ export interface ModelDetailsDto {
    */
   features?: DeploymentFeaturesDetailsDto;
   /**
-   * Known model catalog properties allow-listed from DIAL Core catalog_properties
-   * @type {ModelCatalogPropertiesDto}
+   * Known model catalog properties allow-listed from DIAL Core catalog_properties, with validated custom routes
+   * @type {ModelCatalogPropertiesWithRoutesDto}
    * @memberof ModelDetailsDto
    */
-  catalogProperties?: ModelCatalogPropertiesDto;
+  catalogProperties?: ModelCatalogPropertiesWithRoutesDto;
   /**
    * Owner of the deployment as reported by DIAL Core
    * @type {string}
@@ -7676,11 +7779,11 @@ export interface OnboardingHintDto {
    */
   id: string;
   /**
-   * The UI element the hint points at. A closed list; the client resolves it and skips the hint when that element is not on screen.
-   * @type {OnboardingHintTarget}
+   * The UI element the hint points at: a built-in anchor (an OnboardingHintTarget value) or an extra target the deployment accepts through ONBOARDING_HINT_EXTRA_TARGETS. A hint whose target is in neither list is dropped server-side. The client resolves the target and skips the hint while that element is not on screen; a client that cannot resolve a target never shows its hint.
+   * @type {string}
    * @memberof OnboardingHintDto
    */
-  target: OnboardingHintTarget;
+  target: string;
   /**
    * Hint heading. Plain text; never interpreted as markup. Entries without one are dropped server-side.
    * @type {string}
@@ -7719,7 +7822,7 @@ export type OnboardingHintPage =
   (typeof OnboardingHintPage)[keyof typeof OnboardingHintPage];
 
 /**
- * The UI element the hint points at. A closed list; the client resolves it and skips the hint when that element is not on screen.
+ * The built-in UI elements an onboarding hint can point at. A deployment can accept extra target names through ONBOARDING_HINT_EXTRA_TARGETS, so OnboardingHintDto.target is a plain string.
  * @export
  */
 export const OnboardingHintTarget = {
@@ -11875,7 +11978,7 @@ export interface UsageHistoryTotalsDto {
 }
 
 /**
- * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.25). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
+ * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.24). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
  * @export
  */
 export const UsageHistoryUnavailableReason = {
@@ -12478,7 +12581,7 @@ export interface UserUsageHistoryResponseDto {
    */
   available: boolean;
   /**
-   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.25). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
+   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter (no query caller values, or `user_hash` hidden from the caller). `unavailable`: timeout, network error, server error, or, with `budget` and a root breakdown, a caller schema of the usage log without `root_deployment` (needs DIAL Analytics 0.24). `budget_unsupported`: `costObject` and `policy` were given, but the caller's DIAL Analytics schema of the usage log has no budget columns.
    * @type {UsageHistoryUnavailableReason}
    * @memberof UserUsageHistoryResponseDto
    */
@@ -12620,7 +12723,7 @@ export interface UserUsageTotalsResponseDto {
    */
   available: boolean;
   /**
-   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response, for either window. `budget_unsupported`: the caller's DIAL Analytics schema of the usage log has no budget columns.
+   * Present only when `available` is `false`. `not_configured`: ANALYTICS_URL is unset. `forbidden`: DIAL Analytics refused the caller's token, the caller cannot read the usage log, or DIAL Analytics cannot run the own-rows filter. `unavailable`: timeout, network error, server error or an unexpected response, for either window. `budget_unsupported`: the caller's DIAL Analytics schema of the usage log lacks `budget_outcome` or `deployment_price`.
    * @type {UsageHistoryUnavailableReason}
    * @memberof UserUsageTotalsResponseDto
    */

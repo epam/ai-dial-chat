@@ -7,6 +7,7 @@ export default defineConfig({
     watch: false,
     globals: true,
     environment: 'node',
+    pool: 'threads',
     include: ['{src,tests}/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}'],
     reporters: ['default'],
     /* Keeps a developer's local `.env` from starting the real SDK inside test workers. */

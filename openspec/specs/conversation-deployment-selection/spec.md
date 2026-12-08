@@ -3,9 +3,7 @@
 ## Purpose
 
 Choosing the deployment a conversation runs on at creation time, and restoring the user's default deployment on the New Chat screen.
-
 ## Requirements
-
 ### Requirement: CreateConversationDto accepts deploymentId
 
 `apps/chat-api/src/conversations/dto/create-conversation.dto.ts` SHALL include a required `deploymentId` field:
@@ -283,7 +281,7 @@ State ownership: `ConversationRoute` owns the derived starter list, intro text, 
 4. 400 when `deploymentId` exceeds 256 characters.
 5. 400 when `deploymentId` contains disallowed characters (e.g. `"bad id!"`, malformed percent encoding).
 
-`apps/chat-api/src/conversations/lifecycle/tests/conversation-lifecycle.service.spec.ts` SHALL cover:
+`apps/chat-api/src/conversations/lifecycle/tests/conversation-lifecycle.create.spec.ts` SHALL cover:
 
 1. `createConversation` returns a `ConversationResponseDto` with `model.id` equal to the passed `deploymentId`.
 2. `assistantModelId` equals `deploymentId`.
@@ -309,8 +307,6 @@ A unit test in `apps/chat/src/server-api/` SHALL verify that `createConversation
 
 - **WHEN** `createConversation('Hello', 'dep-1', attachments, configValue, formValue)` is called
 - **THEN** the generated `conversationsApi.createConversation` is invoked with `{ createConversationDto: { firstMessage: 'Hello', deploymentId: 'dep-1', custom_content: { attachments, configuration_value: configValue, form_value: formValue } } }`
-
----
 
 ### Requirement: New Chat screen restores the user's default deployment on mount
 
@@ -509,3 +505,4 @@ A stored conversation or message may address a deployment by its DIAL Core `refe
 
 - **WHEN** `restoreSelectedItemId` receives a value that matches no loaded deployment's `id` or `reference`
 - **THEN** it is stored unchanged
+

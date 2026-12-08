@@ -3,7 +3,6 @@
 ## Purpose
 
 Endpoints for deleting selected conversations and for clearing the entire user bucket, with typed partial-failure results.
-
 ## Requirements
 
 ---
@@ -312,7 +311,7 @@ Tests follow the existing pattern: mock `ConversationService` via `{ provide: Co
 
 ### Requirement: ConversationLifecycleService unit tests cover deletion logic
 
-Unit tests in `apps/chat-api/src/conversations/lifecycle/tests/conversation-lifecycle.service.spec.ts` SHALL cover the service deletion methods:
+Unit tests in `apps/chat-api/src/conversations/lifecycle/tests/conversation-lifecycle.delete.spec.ts` SHALL cover the service deletion methods:
 
 - `deleteConversations`: deduplication; ownership rejection (FORBIDDEN); DIAL Core 404 → alreadyAbsent; DIAL Core success → deleted; DIAL Core 5xx → UPSTREAM_ERROR in failed; mixed outcomes; fire-and-forget pin cleanup called for deleted IDs only
 - `deleteAllConversations`: empty bucket returns zero counts immediately; non-empty bucket delegates to `deleteConversations` with the listed ids; metadata listing error throws BadGatewayException
@@ -352,3 +351,4 @@ Unit tests in `apps/chat-api/src/conversations/lifecycle/tests/conversation-life
 - **GIVEN** DIAL Core returns 5xx for `"conversations/b/id-1"`
 - **WHEN** `deleteConversations` is called
 - **THEN** `userConfigService.updatePin` is NOT called for that ID
+

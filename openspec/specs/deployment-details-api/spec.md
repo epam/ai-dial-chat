@@ -136,7 +136,7 @@ This closes a race observed as an unstable toolset login/logout indicator: a det
 
 `DeploymentDetailsDto` SHALL be a strongly typed Swagger DTO, structurally aligned with `libs/chat-hooks/src/catalog/entity-details.ts`'s `ModelEntityDetails` / `AgentEntityDetails` / `ToolsetEntityDetails` split so the frontend mapping step is a field-by-field transcription. It excludes most fields already returned by the list endpoint's `DeploymentItemDto` (`description`, `iconUrl`, `displayVersion`, `interfaces`, `topics`, `updatedAt`) — those are supplied to the UI via the already-loaded `CatalogItem`, not duplicated here. The exception is `applicationDetails.displayName`, which the code does return.
 
-`ModelCatalogPropertiesDto` (`catalogProperties`) is `{ vendor?, license?, knowledgeCutoffDate?, parameters? }`, read as strings from DIAL Core's `catalog_properties` by `mapCatalogProperties` (`deployments/utils/deployment-mapper.util.ts`) and omitted when none of the four is present. `catalog_properties.provider` is not read for any entity type. A model's provider is `modelDetails.provider` (below). Applications and toolsets have no provider field, because DIAL Core added the top-level `provider` to models only.
+`ModelCatalogPropertiesDto` (`catalogProperties`) is `{ vendor?, license?, knowledgeCutoffDate?, parameters? }`, read as strings from DIAL Core's `catalog_properties` by `mapCatalogProperties` (`deployments/utils/deployment-mapper.util.ts`) and omitted when none of the four is present. The model branch instead uses `ModelCatalogPropertiesWithRoutesDto`, which extends it with `customRoutes?: ModelCustomRouteDto[]` normalized as the `model-custom-routes` capability defines; the model branch's `catalogProperties` is omitted only when none of the four strings is present and no valid custom route remains. `ModelCustomRouteDto` is `{ name: LocalizedText; method: ModelCustomRouteMethod; path: string; description?: LocalizedText; requestExample?: Record<string, unknown> }`, where `LocalizedText` is a string or a locale-to-string map (`oneOf` in Swagger) and `ModelCustomRouteMethod` is a string enum (`enumName: 'ModelCustomRouteMethod'`) of `GET`, `POST`, `PUT`, `PATCH`, `DELETE` and `WEBSOCKET`. Applications and toolsets keep `ModelCatalogPropertiesDto` and never carry `customRoutes`. `catalog_properties.provider` is not read for any entity type. A model's provider is `modelDetails.provider` (below). Applications and toolsets have no provider field, because DIAL Core added the top-level `provider` to models only.
 
 - `id: string` — the requested deployment id
 - `type: 'model' | 'application' | 'toolset'` — resolved discriminator
@@ -150,7 +150,7 @@ This closes a race observed as an unstable toolset login/logout indicator: a det
   - `limits?: { maxTotalTokens?: number; maxPromptTokens?: number; maxCompletionTokens?: number }`
   - `pricing?: Record<string, string | ModelPricingRateDto>` — `unit` names the billing unit; scalar prices and recursive conditional pricing trees from DIAL Core are forwarded verbatim. `ModelPricingRateDto` is `{ rate?: string; test?: object; ifTrue?: string | ModelPricingRateDto; ifFalse?: string | ModelPricingRateDto }`: a branch is either a per-unit price string or a nested tree, and the OpenAPI schema SHALL declare both (`oneOf`), so the generated client types the branches as `ModelPricingRateDtoIfTrue` / `ModelPricingRateDtoIfFalse` (`ModelPricingRateDto | string`)
   - `features?: DeploymentFeaturesDetailsDto` (see below)
-  - `catalogProperties?: ModelCatalogPropertiesDto`
+  - `catalogProperties?: ModelCatalogPropertiesWithRoutesDto`
   - `owner?: string`
   - `inputAttachmentTypes?: string[]`
   - `defaultMaxTokens?: number` — from `defaults.max_tokens`
@@ -201,7 +201,7 @@ This closes a race observed as an unstable toolset login/logout indicator: a det
   - `createdAt?: number`
 - `DeploymentFeaturesDetailsDto` — shared feature-flag shape reused by all three detail types (DIAL Core's runtime `features` payload extends one common schema): `rate`, `mcp`, `tokenize`, `truncatePrompt`, `hasConfigurationSchema` (named to avoid an OpenAPI-generator collision with the generated client's own `Configuration` runtime class — the raw field is `configuration`), `systemPrompt`, `tools`, `seed`, `urlAttachments`, `folderAttachments`, `allowResume`, `accessibleByPerRequestKey`, `contentParts`, `temperature`, `cache`, `autoCaching`, `parallelToolCalls`, `assistantAttachmentsInRequest`, `chatCompletion`, `responsesApi`, `anthropicMessages`, `skillsSupported` (from DIAL Core's `skills_supported`, PR #1976 — whether the deployment accepts custom skills), `maxTokensSupported`, `maxCompletionTokensSupported`, `customTemperatureSupported`, `reasoningEfforts?: string[]` — all read defensively off the raw untyped payload (`mapDeploymentFeatures` in `deployments/utils/deployment-mapper.util.ts`) since the SDK's typed `DeploymentFeatures` shape declares fewer flags than DIAL Core actually returns. `skillsSupported` follows the same defensive boolean rule as its neighbors: absent or non-boolean source values map to `undefined`, never throw.
 
-The three model fields `provider`, `deprecationDate` and `endOfService` SHALL be read from the typed `ModelData` of `@epam/ai-dial-typescript-sdk` (`0.3.0-dev.3` or later), with no cast and no defensive `getString` read. Each SHALL be absent from the JSON body when Core omits it. Regenerating `@epam/ai-dial-chat-api-client` SHALL add the three optional properties to `ModelDetailsDto` and remove `provider` from `ModelCatalogPropertiesDto`. `operationId: getDeploymentDetails` and `DeploymentsApi.getDeploymentDetails({ deployment })` do not change. The response still uses the user-scoped details cache (`deployments:details:<userSub>:<deployment>`, 60-second TTL), with unchanged invalidation.
+The three model fields `provider`, `deprecationDate` and `endOfService` SHALL be read from the typed `ModelData` of `@epam/ai-dial-typescript-sdk` (`0.3.0-dev.3` or later), with no cast and no defensive `getString` read. Each SHALL be absent from the JSON body when Core omits it. Regenerating `@epam/ai-dial-chat-api-client` SHALL add the three optional properties to `ModelDetailsDto` and remove `provider` from `ModelCatalogPropertiesDto`. Regenerating it for model custom routes SHALL add `ModelCustomRouteDto`, `ModelCustomRouteMethod` and `ModelCatalogPropertiesWithRoutesDto`, and type `ModelDetailsDto.catalogProperties` with the latter, a structural superset of the former type; `ApplicationDetailsDto` and `ToolsetDetailsDto` are unchanged. `operationId: getDeploymentDetails` and `DeploymentsApi.getDeploymentDetails({ deployment })` do not change. The response still uses the user-scoped details cache (`deployments:details:<userSub>:<deployment>`, 60-second TTL), with unchanged invalidation.
 
 For model/application details, `anthropicMessages` SHALL be derived from declared-interface metadata rather than a legacy features flag. `chatCompletion`/`responsesApi` SHALL come only from Core's explicit boolean `chat_completion`/`responses_api` flags; a missing or malformed flag SHALL stay omitted and SHALL NOT be derived from an `openaiChatCompletions`/`openaiResponses` declaration, because `GenerationApiSelector` routes completions on `responsesApi`. `anthropicMessages` SHALL be added to the features object mapped from Core's `features`; a payload without a features object SHALL keep omitting `features`, as Core's model and application payloads always carry one. Toolset feature semantics SHALL remain unchanged. The additional generated property is optional `anthropicMessages`?: boolean; `getDeploymentDetails` and its normal generated method remain unchanged.
 
@@ -231,6 +231,17 @@ No `any` types are allowed in the success response shape.
 
 - **WHEN** DIAL Core returns a model with no top-level `provider` and `catalog_properties: { "provider": "Legacy" }`
 - **THEN** `modelDetails` has neither `provider` nor `catalogProperties`
+
+#### Scenario: Model custom routes are forwarded in catalogProperties
+
+- **WHEN** DIAL Core returns a model with `catalog_properties: { "customRoutes": [{ "name": "Realtime", "method": "WEBSOCKET", "path": "/openai/realtime?deployment=gpt-4o", "key": "sk-secret" }] }` and no other catalog property
+- **THEN** `modelDetails.catalogProperties` is `{ "customRoutes": [{ "name": "Realtime", "method": "WEBSOCKET", "path": "/openai/realtime?deployment=gpt-4o" }] }`
+- **AND** the response body does not contain `sk-secret`
+
+#### Scenario: Applications and toolsets never carry customRoutes
+
+- **WHEN** DIAL Core returns an application or a toolset with `catalog_properties: { "vendor": "OpenAI", "customRoutes": [{ "name": "R", "method": "GET", "path": "/v1/r" }] }`
+- **THEN** its branch's `catalogProperties` is `{ "vendor": "OpenAI" }`
 
 #### Scenario: Model details omit application/toolset fields
 

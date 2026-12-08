@@ -139,6 +139,10 @@ jobs:
       # non-mutating lint and validate_agent_docs a non-mutating prettier check.
       format-checks-enabled: false
       style-checks-enabled: false
+      # code_checks runs `npm run test` (`nx run-many -t test --all`) on one
+      # runner, ~15 minutes. The repository-owned `unit_tests` job below runs
+      # the same tests split across runners.
+      code-checks-enabled: false
       # ORT analyzes the dependency tree only, so its result cannot change
       # unless a manifest did; `!= 'false'` keeps it on if `changes` failed.
       ort-enabled: ${{ needs.changes.outputs.deps != 'false' }}
@@ -146,10 +150,38 @@ jobs:
       trivy-severity-for-sarif: 'CRITICAL,HIGH,MEDIUM,LOW'
     secrets: inherit
 
+  # The unit tests, sharded (`.github/workflows/unit-tests.yml`, shared with
+  # release.yml). `Unit tests` sums them up as one check, for branch
+  # protection, and passes for a docs-only PR.
+  unit_tests:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    uses: ./.github/workflows/unit-tests.yml
+
+  unit_tests_result:
+    name: Unit tests
+    needs: [changes, unit_tests]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check the unit test jobs
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          RESULT: ${{ needs.unit_tests.result }}
+        run: |
+          if [ "$CODE" = 'false' ]; then
+            echo "Docs-only PR: unit tests skipped."
+            exit 0
+          fi
+          echo "Unit tests: $RESULT."
+          [ "$RESULT" = 'success' ]
+
   # Repository-owned: run_tests delegates to epam/ai-dial-ci/.github/workflows/node_pr.yml,
-  # whose remaining code_checks job is `npm run test` (Vitest, which strips types
-  # without checking them) — it neither lints nor typechecks. Scope: every project
-  # with a `lint`/`typecheck` target. Typecheck runs even when lint fails, so a
+  # whose code_checks job is turned off above; the unit tests run in the
+  # `unit_tests` job above. Vitest strips types without checking them, so
+  # neither lints nor typechecks. Scope: every project with a
+  # `lint`/`typecheck` target. Typecheck runs even when lint fails, so a
   # single PR run reports both.
   typecheck:
     name: Workspace lint and typecheck (all projects)

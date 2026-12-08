@@ -1146,7 +1146,9 @@ describe('Conversation', () => {
         wrapper: ConversationDataSourceProvider,
       });
       await screen.findByText('conversation-view');
-      expect(watch).toHaveBeenCalledOnce();
+      /* The watch starts in a passive effect, which can run after the view is
+       * already in the DOM; on a busy CI runner the assertion would beat it. */
+      await waitFor(() => expect(watch).toHaveBeenCalledOnce());
 
       const finishLoad = await switchRouteWithPendingLoad(rerender, OTHER_ID);
 
@@ -1202,6 +1204,9 @@ describe('Conversation', () => {
         wrapper: ConversationDataSourceProvider,
       });
       await screen.findByText('conversation-view');
+      await waitFor(() =>
+        expect(notifyConversationLoaded).toHaveBeenCalledOnce(),
+      );
       rerender(<ConversationPage />);
 
       expect(notifyConversationLoaded).toHaveBeenCalledOnce();
@@ -1219,7 +1224,11 @@ describe('Conversation', () => {
         wrapper: ConversationDataSourceProvider,
       });
       await screen.findByText('conversation-view');
-      expect(notifyConversationLoaded).toHaveBeenCalledOnce();
+      /* The notice fires from an effect once the load settles, which can be a
+       * commit after the view first renders. */
+      await waitFor(() =>
+        expect(notifyConversationLoaded).toHaveBeenCalledOnce(),
+      );
 
       const finishLoad = await switchRouteWithPendingLoad(rerender, OTHER_ID);
 

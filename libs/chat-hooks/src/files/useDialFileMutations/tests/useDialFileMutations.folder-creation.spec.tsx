@@ -34,6 +34,29 @@ describe('useDialFileMutations', () => {
       ).toBeNull();
     });
 
+    it('returns a sameAsParent error for a name equal to a non-root parent folder', () => {
+      const { result } = renderMutations();
+      const docsFolder: DialFile = {
+        ...parentFolder,
+        id: 'docs',
+        name: 'docs',
+        path: '/My files/docs',
+        parentPath: '/My files',
+      };
+
+      expect(result.current.onCreateFolderValidate('Docs', docsFolder)).toEqual(
+        { reason: FileNameValidationErrorReason.SameAsParent },
+      );
+    });
+
+    it('accepts a root-level folder named like the root label', () => {
+      const { result } = renderMutations();
+
+      expect(
+        result.current.onCreateFolderValidate('My files', parentFolder),
+      ).toBeNull();
+    });
+
     it('returns a forbiddenSymbols error for a folder name containing colon', () => {
       const { result } = renderMutations({
         forbiddenSymbolsRegExp: /[:]/,

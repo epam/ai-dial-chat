@@ -7,10 +7,7 @@ import {
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  ButtonsI18nKeys,
-  ToolsetSigninI18nKeys,
-} from '../../../constants/translation-keys';
+import { ToolsetSigninI18nKeys } from '../../../constants/translation-keys';
 import { useFeatureFlag } from '../../../context/AppConfigContext';
 import { useClientChannel } from '../../../context/ClientChannelContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
@@ -186,7 +183,7 @@ describe('SigninInterruptDialog', () => {
     render(<SigninInterruptDialog />);
 
     const loginButton = screen.getByRole('button', {
-      name: ButtonsI18nKeys.LogIn,
+      name: ToolsetSigninI18nKeys.SaveAndContinue,
     });
     expect(loginButton.hasAttribute('disabled')).toBe(true);
 
@@ -242,7 +239,7 @@ describe('SigninInterruptDialog', () => {
 
     render(<SigninInterruptDialog />);
     await user.click(
-      screen.getByRole('button', { name: ButtonsI18nKeys.Cancel }),
+      screen.getByRole('button', { name: ToolsetSigninI18nKeys.Skip }),
     );
 
     await waitFor(() =>
@@ -335,7 +332,9 @@ describe('SigninInterruptDialog', () => {
         { target: { value: 'secret-key' } },
       );
       await user.click(
-        screen.getByRole('button', { name: ButtonsI18nKeys.LogIn }),
+        screen.getByRole('button', {
+          name: ToolsetSigninI18nKeys.SaveAndContinue,
+        }),
       );
 
       await waitFor(() =>
@@ -400,7 +399,7 @@ describe('SigninInterruptDialog', () => {
           screen.getByText(ToolsetSigninI18nKeys.DialNativeHint),
         ).toBeTruthy();
         fireEvent.click(
-          screen.getByRole('button', { name: ButtonsI18nKeys.LogIn }),
+          screen.getByRole('button', { name: ToolsetSigninI18nKeys.SignIn }),
         );
         expect(await screen.findByText(message)).toBeTruthy();
         expect(screen.getByRole('alert')).toBeTruthy();
@@ -439,7 +438,7 @@ describe('SigninInterruptDialog', () => {
       );
     });
 
-    it('declines both a toolset and an external-service row via Decline all', async () => {
+    it('declines both a toolset and an external-service row via Skip the rest', async () => {
       const user = userEvent.setup();
       const reportEvent = vi.fn().mockResolvedValue(undefined);
       mockGetExternalService.mockResolvedValue(apiKeyAppDetails);
@@ -464,7 +463,7 @@ describe('SigninInterruptDialog', () => {
 
       render(<SigninInterruptDialog />);
       await user.click(
-        screen.getByRole('button', { name: ToolsetSigninI18nKeys.DeclineAll }),
+        screen.getByRole('button', { name: ToolsetSigninI18nKeys.SkipRest }),
       );
 
       await waitFor(() =>
@@ -544,11 +543,6 @@ describe('SigninInterruptDialog', () => {
       const { reportEvent, session, createBatchSession, login } = setUp();
 
       render(<SigninInterruptDialog />);
-      expect(
-        screen.queryByRole('button', {
-          name: ToolsetSigninI18nKeys.LogInTo,
-        }),
-      ).toBeNull();
       await user.click(
         screen.getByRole('button', { name: ToolsetSigninI18nKeys.LogInAll }),
       );
@@ -573,7 +567,7 @@ describe('SigninInterruptDialog', () => {
       );
     });
 
-    it('keeps the next-row footer action when the deployment has no Log in all', () => {
+    it('keeps per-row sign-in actions when the deployment has no Log in all', () => {
       setUp({ isLoginAllEnabled: false });
 
       render(<SigninInterruptDialog />);
@@ -582,8 +576,10 @@ describe('SigninInterruptDialog', () => {
         screen.queryByRole('button', { name: ToolsetSigninI18nKeys.LogInAll }),
       ).toBeNull();
       expect(
-        screen.getByRole('button', { name: ToolsetSigninI18nKeys.LogInTo }),
-      ).toBeTruthy();
+        screen.getAllByRole('button', {
+          name: ToolsetSigninI18nKeys.SignInWith,
+        }),
+      ).toHaveLength(2);
     });
 
     it('does not count an external service as a second target', () => {

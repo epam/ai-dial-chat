@@ -228,10 +228,21 @@ export const useCatalogEditNavigation = ({
         return;
       }
 
+      const ownSchemaId = deployment?.applicationTypeSchemaId;
+      const ownRunnerSchemaId = runnerSchemas.find(
+        (schema) => schema.id === ownSchemaId,
+      )?.id;
+      /* An application whose own schema is known to be another one than Quick App (it is just missing from the list) must not land in the Quick App editor. */
+      if (
+        ownRunnerSchemaId == null &&
+        ownSchemaId &&
+        !isQuickAppSchema({ id: ownSchemaId })
+      ) {
+        return;
+      }
       const schemaId =
-        runnerSchemas.find(
-          (schema) => schema.id === deployment?.applicationTypeSchemaId,
-        )?.id ?? runnerSchemas.find((schema) => isQuickAppSchema(schema))?.id;
+        ownRunnerSchemaId ??
+        runnerSchemas.find((schema) => isQuickAppSchema(schema))?.id;
       if (!schemaId) return;
       onNavigate(urls.buildQuickAppEditUrl(schemaId, item.id));
     },

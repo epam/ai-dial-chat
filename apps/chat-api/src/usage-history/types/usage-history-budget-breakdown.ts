@@ -7,7 +7,7 @@ export enum UsageHistoryBudgetBreakdown {
   Model = 'model',
   /**
    * By the deployment or route the user called (`root_deployment`, DIAL Core
-   * with ai-dial-core#2419 and DIAL Analytics 0.25); rows without one form `unattributed`.
+   * with ai-dial-core#2419 and DIAL Analytics 0.24); rows without one form `unattributed`.
    */
   Root = 'root',
   /** As `root`, with the models that served each named root (`servedBy`). */

@@ -27,6 +27,22 @@ import { UnsavedChangesProvider } from '../../../context/UnsavedChangesContext';
 import { renderWithLeaveGuard } from '../../../hooks/unsaved-changes/tests/render-with-leave-guard';
 import ScheduledTaskCreatePage from '../ScheduledTaskCreatePage';
 
+/* Worker threads share the process time zone, so stubbing `TZ` inside a spec
+ * does not move it; the viewer's zone is stubbed at its source instead. */
+const timezoneMocks = vi.hoisted(() => ({
+  browserTimezone: undefined as string | undefined,
+}));
+
+vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@epam/ai-dial-chat-hooks/utils')>();
+  return {
+    ...actual,
+    getBrowserTimezone: () =>
+      timezoneMocks.browserTimezone ?? actual.getBrowserTimezone(),
+  };
+});
+
 vi.mock(
   '../../../components/ScheduledTaskSkillField/ScheduledTaskSkillField',
   () => ({
@@ -631,7 +647,7 @@ describe('ScheduledTaskCreatePage', () => {
   });
 
   it('sends the entered time unshifted, in the browser zone by default', async () => {
-    vi.stubEnv('TZ', 'Europe/Warsaw');
+    timezoneMocks.browserTimezone = 'Europe/Warsaw';
     createScheduledTaskMock.mockResolvedValue({ id: 'sched_1' });
     renderAtRoute('/scheduled-tasks/new');
 
@@ -647,7 +663,7 @@ describe('ScheduledTaskCreatePage', () => {
     const body = createScheduledTaskMock.mock.calls[0][0];
     expect(body.trigger.cron.fields).toEqual({ hour: '8', minute: '45' });
     expect(body.timezone).toBe('Europe/Warsaw');
-    vi.unstubAllEnvs();
+    timezoneMocks.browserTimezone = undefined;
   });
 
   it('navigates to the list route on Cancel', async () => {

@@ -14,7 +14,10 @@ import {
   type NotificationVariant,
 } from '@epam/ai-dial-ui-kit';
 import type { TFunction } from 'i18next';
-import { DialFileManagerI18nKeys } from '../../constants/translation-keys';
+import {
+  ConversationPublishI18nKeys,
+  DialFileManagerI18nKeys,
+} from '../../constants/translation-keys';
 import type { useOperationNotification } from '../../hooks/useOperationNotification';
 import {
   EntityOperation,
@@ -368,7 +371,8 @@ interface ValidationErrorKeys {
 const VALIDATION_ERROR_KEYS: Record<
   Exclude<
     FileNameValidationErrorReason,
-    FileNameValidationErrorReason.ForbiddenSymbols
+    | FileNameValidationErrorReason.ForbiddenSymbols
+    | FileNameValidationErrorReason.SameAsParent
   >,
   ValidationErrorKeys
 > = {
@@ -412,6 +416,10 @@ export const buildValidationErrorMessage = (
         : DialFileManagerI18nKeys.FolderNameInvalidChars,
       { notAllowedSymbols: error.symbols ?? NOT_ALLOWED_SYMBOLS },
     );
+  }
+  /* The wording names the folder rule, so creation and rename share it. */
+  if (error.reason === FileNameValidationErrorReason.SameAsParent) {
+    return t(ConversationPublishI18nKeys.SameAsParentFolderNameError);
   }
   const keys = VALIDATION_ERROR_KEYS[error.reason];
   return t(isRename ? keys.rename : keys.create);

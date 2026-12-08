@@ -21,22 +21,95 @@ permissions:
   security-events: write
 
 jobs:
+  # The unit tests, sharded (`.github/workflows/unit-tests.yml`, shared with
+  # pr.yml). `main_image` and `release` wait for them, so a failing test still
+  # stops the ai-dial-chat image and the npm packages from being published.
+  unit_tests:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/unit-tests.yml
+
+  # The ORT license scan of node_test.yml, called here so that it runs in
+  # parallel with the unit tests and the image builds: inside node_release.yml
+  # it sat between the tests and the image build. `release` waits for it.
+  ort:
+    permissions:
+      contents: read
+    uses: epam/ai-dial-ci/.github/workflows/node_test.yml@6.0.1
+    with:
+      node-version: 24
+      format-checks-enabled: false
+      style-checks-enabled: false
+      code-checks-enabled: false
+      # node_test.yml defaults to the `latest` ORT and the `main` config; these
+      # are node_release.yml@6.0.1's defaults, which the release ran with until
+      # now. Keep them in step with node_release.yml when bumping epam/ai-dial-ci.
+      ort-version: "92.5.0"
+      ort-config-repository: ${{ vars.ORT_CONFIG_VCS_URL || 'https://github.com/epam/ai-dial-ort-config.git' }}
+      ort-config-revision: ${{ vars.ORT_CONFIG_VCS_REVISION || '92.5.0' }}
+
+  # The ai-dial-chat image, built here instead of by node_release.yml (its
+  # `docker` job is turned off below) so that the build waits for the unit tests
+  # only, not for ORT as well. Same images, tags, version stamp, build space and
+  # Trivy severities as node_release.yml used. Kept out of the `release_images`
+  # matrix below because only this image waits for the unit tests.
+  main_image:
+    name: Build & push ai-dial-chat image
+    needs: [calculate_version, unit_tests]
+    permissions:
+      contents: read
+      security-events: write # upload Trivy SARIF
+    uses: epam/ai-dial-ci/.github/workflows/docker.yml@6.0.1
+    with:
+      push: true
+      meta-images: |
+        ghcr.io/${{ github.repository }}
+        docker.io/${{ github.repository }}
+      meta-tags: |
+        type=raw,value=${{ startsWith(github.ref, 'refs/heads/release-') && needs.calculate_version.outputs.next-version || 'development' }}
+        type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/heads/release-') && needs.calculate_version.outputs.is-latest == 'true' }}
+      pre-build-script: npm version "${{ needs.calculate_version.outputs.next-version }}" --no-git-tag-version --allow-same-version
+      maximize-build-space: true
+      trivy-severity: "CRITICAL,HIGH,MEDIUM,LOW"
+      trivy-severity-for-sarif: "CRITICAL,HIGH,MEDIUM,LOW"
+      runs-on: '["ubuntu-24.04"]'
+    secrets:
+      registry-auths: |
+        - registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.ACTIONS_BOT_TOKEN }}
+        - registry: docker.io
+          username: ${{ secrets.DOCKERHUB_LOGIN }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  # npm publish, then the git tag and GitHub release. Waits for the unit tests,
+  # ORT and the ai-dial-chat image, as it did when all three ran inside
+  # node_release.yml; the `bff` and `mcp-app-sandbox` images are not waited for.
   release:
+    needs: [unit_tests, ort, main_image]
     uses: epam/ai-dial-ci/.github/workflows/node_release.yml@6.0.1
     with:
       promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
       node-version: 24
-      maximize-build-space: true
-      trivy-severity: "CRITICAL,HIGH,MEDIUM,LOW"
-      trivy-severity-for-sarif: "CRITICAL,HIGH,MEDIUM,LOW"
+      # node_test.yml runs `npm run format` (prettier --write) and `npm run lint`
+      # (nx lint --fix, then prettier --write again): both rewrite files on the
+      # runner instead of failing, so neither can catch a violation. PRs check
+      # both without rewriting (pr.yml `typecheck` and `validate_agent_docs`).
+      format-checks-enabled: false
+      style-checks-enabled: false
+      # code_checks runs `npm run test` on one runner (~12 minutes). `unit_tests`
+      # above runs the same tests split across runners.
+      code-checks-enabled: false
+      # Run by the `ort` and `main_image` jobs above.
+      ort-enabled: false
+      docker-build-enabled: false
       draft-stable-releases: true
-      dockerhub-enabled: true
       publish-enabled: true
     secrets: inherit
 
   # node_release.yml calculates the version inside its own jobs and does not expose it,
-  # so the sibling image jobs below calculate it here, once for both. The action checks
-  # the repository out itself (full history and tags).
+  # so the image jobs here calculate it once for all three. The action checks the
+  # repository out itself (full history and tags).
   calculate_version:
     name: Calculate version
     runs-on: ubuntu-24.04
@@ -52,20 +125,19 @@ jobs:
         with:
           promote: ${{ github.event_name == 'workflow_dispatch' && inputs.promote }}
 
-  # Builds & pushes the extra images alongside (not inside) the `release` job above, in
-  # parallel with it, with the tags taken from `calculate_version`, since node_release.yml
-  # only builds one image per call:
+  # Builds & pushes the extra images, in parallel with everything else (they wait
+  # for neither the unit tests nor ORT), with the tags taken from `calculate_version`:
   # - mcp-app-sandbox (apps/mcp-app-sandbox/Dockerfile)
   # - bff (apps/chat-api/Dockerfile: the root image minus the React SPA and overlay sandbox
-  #   bundles, for deployments that host the frontend elsewhere). Only this one stamps the
+  #   bundles, for deployments that host the frontend elsewhere). Of these two, only this stamps the
   #   root package.json with the computed version first (`stamp-version` ->
-  #   `pre-build-script`, as node_release.yml does for the main image), so /api/health
+  #   `pre-build-script`, as `main_image` does), so /api/health
   #   reports the same `version` (and version-derived `buildId`) as ai-dial-chat from the
   #   same run.
   # `fail-fast: false` keeps one failed image from cancelling the other. `meta-images` also
   # names the digest artifacts and the Trivy SARIF category, so every image needs a
   # different first entry. Registry logins come from `registry-auths` (GHCR through
-  # ACTIONS_BOT_TOKEN, as in node_release.yml; no `packages: write` needed).
+  # ACTIONS_BOT_TOKEN, as node_release.yml did; no `packages: write` needed).
   release_images:
     name: Build & push ${{ matrix.image.name }} image
     needs: calculate_version

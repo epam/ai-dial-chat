@@ -95,6 +95,65 @@ describe('createApiConfiguration', () => {
     );
   });
 
+  it('deserializes model custom routes through the normal deployment details method', async () => {
+    const catalogProperties = {
+      vendor: 'OpenAI',
+      customRoutes: [
+        {
+          name: { en: 'OpenRouter', de: 'OpenRouter (DE)' },
+          method: 'POST',
+          path: '/v1/chat/completions',
+          requestExample: { model: 'gpt-4o' },
+        },
+        { name: 'Realtime', method: 'WEBSOCKET', path: '/openai/realtime' },
+      ],
+    };
+    global.fetch = vi.fn<typeof fetch>().mockResolvedValue(
+      makeResponse(200, {
+        id: 'gpt-4o',
+        type: 'model',
+        modelDetails: { catalogProperties },
+      }),
+    );
+
+    const result = await new DeploymentsApi(
+      createApiConfiguration(),
+    ).getDeploymentDetails({ deployment: 'gpt-4o' });
+
+    expect(result.modelDetails?.catalogProperties).toEqual(catalogProperties);
+  });
+
+  it.each(['list', 'detail'] as const)(
+    'keeps model custom routes through the normal catalog %s method',
+    async (kind) => {
+      const entry = {
+        id: 'gpt-4o',
+        object: 'model',
+        catalog_properties: {
+          customRoutes: [
+            { name: 'Realtime', method: 'WEBSOCKET', path: '/openai/realtime' },
+          ],
+        },
+      };
+      global.fetch = vi
+        .fn<typeof fetch>()
+        .mockResolvedValue(
+          makeResponse(200, kind === 'list' ? { data: [entry] } : entry),
+        );
+      const api = new ModelsApi(createApiConfiguration());
+
+      const result =
+        kind === 'list'
+          ? (await api.listModelCatalog()).data[0]
+          : await api.getModelCatalogEntry({ modelName: 'gpt-4o' });
+
+      /* Normal methods keep the wire's snake_case `catalog_properties`. */
+      expect(result).toMatchObject({
+        catalog_properties: entry.catalog_properties,
+      });
+    },
+  );
+
   it('accepts legacy catalog metadata without supported-interface fields', async () => {
     global.fetch = vi
       .fn<typeof fetch>()

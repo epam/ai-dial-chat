@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { RESERVED_MARKER_NAME } from '../../dial-file-manager.model';
 import { FileNameValidationErrorReason } from '../../dial-file-manager.types';
 import {
+  getItemParentFolderName,
   getNewFolderNameError,
+  getParentFolderName,
   getRenameNameError,
 } from '../file-name-validation';
 
@@ -69,6 +71,119 @@ describe('file-name-validation', () => {
         reason: FileNameValidationErrorReason.DuplicateName,
         existingName: 'Reports',
       });
+    });
+
+    it('reports a name equal to its parent folder, ignoring case and surrounding spaces', () => {
+      expect(getNewFolderNameError('  DOCS ', [], undefined, 'docs')).toEqual({
+        reason: FileNameValidationErrorReason.SameAsParent,
+      });
+    });
+
+    it('reports a sibling duplicate before the parent name', () => {
+      expect(
+        getNewFolderNameError(
+          'docs',
+          [makeFile({ name: 'docs' })],
+          undefined,
+          'docs',
+        ),
+      ).toEqual({
+        reason: FileNameValidationErrorReason.DuplicateName,
+        existingName: 'docs',
+      });
+    });
+
+    it('accepts a name that differs from its parent folder', () => {
+      expect(
+        getNewFolderNameError('reports', [], undefined, 'docs'),
+      ).toBeNull();
+    });
+  });
+
+  describe('getParentFolderName', () => {
+    const folder = (overrides: Partial<DialFile>): DialFile =>
+      makeFile({ nodeType: DialFileNodeType.FOLDER, ...overrides });
+
+    it('returns the name of a folder below the root', () => {
+      expect(
+        getParentFolderName(
+          folder({ name: 'docs', path: '/My files/docs' }),
+          'My files',
+        ),
+      ).toBe('docs');
+    });
+
+    it('returns undefined for the listing root in virtual form, with or without a trailing slash', () => {
+      expect(
+        getParentFolderName(
+          folder({ name: 'My files', path: '/My files' }),
+          'My files',
+        ),
+      ).toBeUndefined();
+      expect(
+        getParentFolderName(
+          folder({ name: 'My files', path: '/My files/' }),
+          'My files',
+        ),
+      ).toBeUndefined();
+    });
+
+    it('returns undefined for the root in API form and for a missing path', () => {
+      expect(
+        getParentFolderName(folder({ name: 'My files', path: '' }), 'My files'),
+      ).toBeUndefined();
+      expect(
+        getParentFolderName(
+          folder({ name: '', path: undefined as unknown as string }),
+          'My files',
+        ),
+      ).toBeUndefined();
+    });
+
+    it('returns the name of a real folder that is called like the root', () => {
+      expect(
+        getParentFolderName(
+          folder({ name: 'My files', path: 'My files/' }),
+          'My files',
+        ),
+      ).toBe('My files');
+      expect(
+        getParentFolderName(
+          folder({ name: 'My files', path: '/My files/My files' }),
+          'My files',
+        ),
+      ).toBe('My files');
+    });
+  });
+
+  describe('getItemParentFolderName', () => {
+    const itemAt = (path: string): DialFile => makeFile({ path });
+
+    it('returns the name of the folder holding a nested item', () => {
+      expect(
+        getItemParentFolderName(itemAt('/My files/reports/draft'), 'My files'),
+      ).toBe('reports');
+    });
+
+    it('ignores a trailing slash on a folder item', () => {
+      expect(
+        getItemParentFolderName(itemAt('/My files/reports/draft/'), 'My files'),
+      ).toBe('reports');
+    });
+
+    it('returns undefined for an item directly in the listing root', () => {
+      expect(
+        getItemParentFolderName(itemAt('/My files/reports'), 'My files'),
+      ).toBeUndefined();
+      expect(
+        getItemParentFolderName(itemAt('reports'), 'My files'),
+      ).toBeUndefined();
+    });
+
+    it('returns the name of a real folder that is called like the root', () => {
+      expect(
+        getItemParentFolderName(itemAt('/My files/My files/draft'), 'My files'),
+      ).toBe('My files');
     });
   });
 
@@ -148,6 +263,69 @@ describe('file-name-validation', () => {
       expect(
         getRenameNameError('REPORT.pdf', item, [item], undefined),
       ).toBeNull();
+    });
+
+    describe('folder named like its parent', () => {
+      const folder = makeFile({
+        name: 'draft',
+        path: '/My files/reports/draft',
+        nodeType: DialFileNodeType.FOLDER,
+      });
+
+      it('reports a new name equal to the parent folder, ignoring case and surrounding spaces', () => {
+        expect(
+          getRenameNameError('  REPORTS ', folder, [], undefined, 'reports'),
+        ).toEqual({ reason: FileNameValidationErrorReason.SameAsParent });
+      });
+
+      it('reports a sibling duplicate before the parent name', () => {
+        const sibling = makeFile({
+          name: 'reports',
+          path: '/My files/reports/reports',
+        });
+
+        expect(
+          getRenameNameError(
+            'reports',
+            folder,
+            [sibling],
+            undefined,
+            'reports',
+          ),
+        ).toEqual({
+          reason: FileNameValidationErrorReason.DuplicateName,
+          existingName: 'reports',
+        });
+      });
+
+      it('accepts a name that differs from the parent folder', () => {
+        expect(
+          getRenameNameError('final', folder, [], undefined, 'reports'),
+        ).toBeNull();
+      });
+
+      it('accepts any name in the listing root, which has no parent folder', () => {
+        expect(getRenameNameError('reports', folder, [], undefined)).toBeNull();
+      });
+
+      it('keeps the unchanged name of a folder that already shares its parent name', () => {
+        const nested = { ...folder, name: 'reports' };
+
+        expect(
+          getRenameNameError('reports', nested, [], undefined, 'reports'),
+        ).toBeNull();
+      });
+
+      it('does not apply to a file', () => {
+        const file = makeFile({
+          name: 'draft',
+          path: '/My files/reports/draft',
+        });
+
+        expect(
+          getRenameNameError('reports', file, [], undefined, 'reports'),
+        ).toBeNull();
+      });
     });
   });
 });

@@ -151,6 +151,48 @@ describe('useCatalogEditNavigation', () => {
       );
     });
 
+    it('opens the prompt editor with a public prompt id when Edit is activated', () => {
+      const { result, onNavigate } = renderEditNavigation();
+      const item = makeCatalogItem({
+        id: 'prompts/public/Delivery/Teams/summarize',
+        type: CatalogEntityType.Prompt,
+      });
+
+      result.current.handleEdit(item);
+
+      expect(onNavigate).toHaveBeenCalledWith(
+        'edit:prompt:prompts/public/Delivery/Teams/summarize',
+      );
+    });
+
+    it('opens the toolset editor with a public toolset id when Edit is activated', () => {
+      const { result, onNavigate } = renderEditNavigation();
+      const item = makeCatalogItem({
+        id: 'toolsets/public/Delivery/Teams/search__1.0.0',
+        type: CatalogEntityType.Toolset,
+      });
+
+      result.current.handleEdit(item);
+
+      expect(onNavigate).toHaveBeenCalledWith(
+        'edit:toolset:toolsets/public/Delivery/Teams/search__1.0.0',
+      );
+    });
+
+    it('opens the skill editor with a public skill resource id', () => {
+      const { result, onNavigate } = renderEditNavigation();
+      const item = makeCatalogItem({
+        id: 'skills/public/Delivery/Teams/analysis',
+        type: CatalogEntityType.Skill,
+      });
+
+      result.current.handleEdit(item);
+
+      expect(onNavigate).toHaveBeenCalledWith(
+        'edit:skill:skills/public/Delivery/Teams/analysis',
+      );
+    });
+
     it('opens the skill editor with the skill resource id', () => {
       const { result, onNavigate } = renderEditNavigation();
       const item = makeCatalogItem({
@@ -232,6 +274,82 @@ describe('useCatalogEditNavigation', () => {
 
       expect(onNavigate).toHaveBeenCalledWith(
         'edit:quick-app:mind-map-schema:applications/b/Mind Map__1.0',
+      );
+    });
+
+    it('finds a unit application by its public id in the deployments and opens the editor of its own schema', () => {
+      const publicId = 'applications/public/Delivery/Teams/Loop__1.0.0';
+      const deployments: DeploymentItemDto[] = [
+        {
+          id: publicId,
+          displayName: 'Loop',
+          type: 'application',
+          isMy: false,
+          applicationTypeSchemaId: 'loop-schema',
+        } as DeploymentItemDto,
+      ];
+      const { result, onNavigate } = renderEditNavigation({
+        deployments,
+        schemas: [quickAppSchema, { id: 'loop-schema' }],
+      });
+
+      result.current.handleEdit(
+        makeCatalogItem({ id: publicId, type: CatalogEntityType.Agent }),
+      );
+
+      expect(onNavigate).toHaveBeenCalledWith(
+        `edit:quick-app:loop-schema:${publicId}`,
+      );
+    });
+
+    it('does not open the Quick App editor for an application whose own non-Quick-App schema is missing from the list', () => {
+      const publicId = 'applications/public/Delivery/Teams/Loop__1.0.0';
+      const deployments: DeploymentItemDto[] = [
+        {
+          id: publicId,
+          displayName: 'Loop',
+          type: 'application',
+          isMy: false,
+          applicationTypeSchemaId: 'https://example.com/schemas/dial-loop',
+        } as DeploymentItemDto,
+      ];
+      const { result, onNavigate } = renderEditNavigation({
+        deployments,
+        schemas: [quickAppSchema],
+      });
+
+      result.current.handleEdit(
+        makeCatalogItem({ id: publicId, type: CatalogEntityType.Agent }),
+      );
+
+      expect(onNavigate).not.toHaveBeenCalled();
+    });
+
+    it('still falls back to the Quick App editor when the missing schema is itself a Quick App schema', () => {
+      const deployments: DeploymentItemDto[] = [
+        {
+          id: 'applications/b/Quick One__1.0',
+          displayName: 'Quick One',
+          type: 'application',
+          isMy: true,
+          applicationTypeSchemaId:
+            'https://example.com/schemas/other-quickapps2',
+        } as DeploymentItemDto,
+      ];
+      const { result, onNavigate } = renderEditNavigation({
+        deployments,
+        schemas: [quickAppSchema],
+      });
+
+      result.current.handleEdit(
+        makeCatalogItem({
+          id: 'applications/b/Quick One__1.0',
+          type: CatalogEntityType.Agent,
+        }),
+      );
+
+      expect(onNavigate).toHaveBeenCalledWith(
+        'edit:quick-app:foo-quickapps2:applications/b/Quick One__1.0',
       );
     });
 

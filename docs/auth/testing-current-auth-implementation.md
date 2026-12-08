@@ -16,9 +16,10 @@ npm exec nx test chat-api -- src/auth
 That includes the cookie-session path (`strategies/tests/cookie-session.strategy.spec.ts`,
 `session/tests/session.guard.spec.ts`, `session/tests/optional-session.guard.spec.ts`), the
 header bearer-token path (`strategies/tests/header-token.strategy.spec.ts`), CSRF exemption
-(`csrf/csrf.guard.spec.ts`), the integration tests in `auth.controller.spec.ts`, and the
-unit specs of the callback and logout flows (`callback/tests/auth-callback.service.spec.ts`,
-`logout/tests/auth-logout.service.spec.ts`).
+(`csrf/csrf.guard.spec.ts`), the integration tests in `tests/auth.controller.*.spec.ts`, and the
+unit specs of the login, callback and logout flows (`login/tests/auth-login.service.spec.ts`,
+`callback/tests/auth-callback.service.spec.ts`, `logout/tests/auth-logout.service.spec.ts`) and
+of the transaction cookie envelope (`callback/tests/auth-transaction.spec.ts`).
 
 Run the whole API test target when you want the broader regression check:
 
@@ -131,7 +132,8 @@ request (`POST`/`PATCH`/`PUT`/`DELETE`) on a non-`@Public()` route. It rejects t
 with `403 Forbidden` (`{ "code": "CSRF_INVALID", ... }` when the token check fails) unless
 **both** of these hold:
 
-1. The `Origin` header (or, if absent, `Referer`'s origin) matches `CORS_ORIGIN`.
+1. The `Origin` header (or, if absent, `Referer`'s origin) matches `CORS_ORIGIN`. A `Referer`
+   that is not a valid URL counts as an untrusted origin (`403 Origin check failed`).
 2. The `X-CSRF-Token` request header exactly matches the CSRF secret bound to the caller's
    session.
 

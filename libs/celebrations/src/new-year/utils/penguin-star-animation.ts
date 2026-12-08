@@ -9,6 +9,31 @@ import {
 } from './penguin-star-composition';
 import { borrowPenguinStarElement } from './penguin-star-selector';
 
+const BOX_KEYS = ['left', 'top', 'width', 'height'] as const;
+
+type Box = Record<(typeof BOX_KEYS)[number], number>;
+
+/* The borrowed control's box without its own transform: offset metrics come
+   from layout, and only the offset parent's client rect is read. */
+interface LayoutBox extends Box {
+  parent: Element | null;
+}
+
+const measureLayoutBox = (element: HTMLElement): LayoutBox => {
+  const parent = element.offsetParent;
+  const origin = parent?.getBoundingClientRect();
+  return {
+    parent,
+    left: (origin?.left ?? 0) + element.offsetLeft,
+    top: (origin?.top ?? 0) + element.offsetTop,
+    width: element.offsetWidth,
+    height: element.offsetHeight,
+  };
+};
+
+const differs = (current: Box, baseline: Box) =>
+  BOX_KEYS.some((key) => Math.abs(current[key] - baseline[key]) > 0.5);
+
 /** Play the scene and release its resources on completion or interruption. */
 export const animatePenguinStar = (
   plan: PenguinStarComposition,
@@ -25,6 +50,7 @@ export const animatePenguinStar = (
   let playing = false;
   let borrowed = false;
   let restoreBorrowed: (() => void) | undefined;
+  let borrowedLayout: LayoutBox | undefined;
   const sources = [
     plan.targets.source,
     plan.targets.heading,
@@ -62,12 +88,16 @@ export const animatePenguinStar = (
       return;
     borrowed = true;
     const target = plan.targets.borrowed;
-    if (target?.element.isConnected)
+    if (target?.element.isConnected) {
+      /* Taken before the transform starts; until now the client rect was
+         compared, so no earlier move goes unnoticed. */
+      borrowedLayout = measureLayoutBox(target.element);
       restoreBorrowed = borrowPenguinStarElement(
         target.element,
         target.rect,
         plan.capturePoint,
       );
+    }
   };
   const ready = () => {
     if (stopped || playing || !animation?.isLoaded) return;
@@ -83,13 +113,16 @@ export const animatePenguinStar = (
   };
   const moved = () => {
     if (stopped) return;
+    const layout = borrowedLayout;
     if (
       sources.some(({ element, rect }) => {
         if (!element.isConnected) return true;
-        const current = element.getBoundingClientRect();
-        return (['left', 'top', 'width', 'height'] as const).some(
-          (key) => Math.abs(current[key] - rect[key]) > 0.5,
-        );
+        /* The borrowed control's client rect follows its own animation. */
+        if (layout && element === plan.targets.borrowed?.element) {
+          const current = measureLayoutBox(element);
+          return current.parent !== layout.parent || differs(current, layout);
+        }
+        return differs(element.getBoundingClientRect(), rect);
       })
     )
       stop();

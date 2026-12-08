@@ -12,12 +12,11 @@ export class OnboardingHintDto {
 
   @ApiProperty({
     description:
-      'The UI element the hint points at. A closed list; the client resolves it and skips the hint when that element is not on screen.',
-    enum: OnboardingHintTarget,
-    enumName: 'OnboardingHintTarget',
+      'The UI element the hint points at: a built-in anchor (an OnboardingHintTarget value) or an extra target the deployment accepts through ONBOARDING_HINT_EXTRA_TARGETS. A hint whose target is in neither list is dropped server-side. The client resolves the target and skips the hint while that element is not on screen; a client that cannot resolve a target never shows its hint.',
+    type: String,
     example: OnboardingHintTarget.NewChat,
   })
-  target!: OnboardingHintTarget;
+  target!: string;
 
   @ApiProperty({
     description:

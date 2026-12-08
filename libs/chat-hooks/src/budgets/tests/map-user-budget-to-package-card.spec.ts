@@ -1,6 +1,6 @@
 import type { UserBudgetDto } from '@epam/ai-dial-chat-api-client';
 import { PackageStatus } from '@epam/ai-dial-settings-panel';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   mapUserBudgetToPackageCard,
   PackageCardState,
@@ -22,12 +22,9 @@ const month = (used: number, total: number, resetsAt?: string) => ({
   month: { used, total, resetsAt },
 });
 
+/* The viewer's time zone decides the reset date; the project's Vitest
+ * globalSetup pins it to UTC. */
 describe('mapUserBudgetToPackageCard', () => {
-  beforeAll(() => {
-    /* The viewer's time zone decides the reset date; fix it to UTC. */
-    process.env.TZ = 'UTC';
-  });
-
   it('maps a finite month window', () => {
     const card = map({
       displayName: 'Personal',

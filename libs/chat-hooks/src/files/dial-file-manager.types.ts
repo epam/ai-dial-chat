@@ -110,6 +110,7 @@ export enum FileNameValidationErrorReason {
   ReservedName = 'reservedName',
   TooLong = 'tooLong',
   DuplicateName = 'duplicateName',
+  SameAsParent = 'sameAsParent',
 }
 
 /**
@@ -128,7 +129,8 @@ export type FileNameValidationError =
   | {
       reason: FileNameValidationErrorReason.DuplicateName;
       existingName: string;
-    };
+    }
+  | { reason: FileNameValidationErrorReason.SameAsParent };
 
 /**
  * Kind of mutation `useDialFileMutations` just completed successfully, for

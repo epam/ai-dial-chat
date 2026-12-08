@@ -2,6 +2,11 @@ import { ConsoleLogger, type LogLevel } from '@nestjs/common';
 import { context, type Attributes } from '@opentelemetry/api';
 import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 import packageJson from '../../package.json';
+import {
+  type ErrorLogFields,
+  readErrorLogFields,
+  readStackLogFields,
+} from '../common/utils/log-safe';
 
 type NestLogMethod = 'verbose' | 'debug' | 'log' | 'warn' | 'error' | 'fatal';
 
@@ -18,6 +23,76 @@ const SEVERITY_BY_METHOD: Record<
 };
 
 const getOtelLogger = () => logs.getLogger('chat-api', packageJson.version);
+
+/* `ConsoleLogger.isStackFormat`: a first line, then an indented `at file:line:col` frame. */
+const STACK_FORMAT = /^(.)+\n\s+at .+:\d+:\d+/;
+
+interface ContextAndStack {
+  context: string | undefined;
+  stack: string | undefined;
+}
+
+/**
+ * The context `ConsoleLogger` prints for `method(message, ...optionalParams)`:
+ * the last optional parameter, and only when it is a string. Anything else —
+ * an error object, a plain object — is printed as a message, never used as
+ * the context.
+ */
+const readLogContext = (
+  optionalParams: readonly unknown[],
+): string | undefined => {
+  const last = optionalParams[optionalParams.length - 1];
+  return typeof last === 'string' ? last : undefined;
+};
+
+/**
+ * The context and stack `ConsoleLogger.error` derives from its optional
+ * parameters. A single parameter is a stack only when it looks like one,
+ * otherwise a string is the context. With more, a trailing string is the
+ * context and a string before it the stack. A non-string is never either.
+ */
+const readErrorContextAndStack = (
+  optionalParams: readonly unknown[],
+): ContextAndStack => {
+  if (optionalParams.length === 1) {
+    const [only] = optionalParams;
+    if (typeof only !== 'string') {
+      return { context: undefined, stack: undefined };
+    }
+    if (STACK_FORMAT.test(only)) return { context: undefined, stack: only };
+    return { context: only, stack: undefined };
+  }
+  const context = readLogContext(optionalParams);
+  const rest =
+    context === undefined ? optionalParams : optionalParams.slice(0, -1);
+  const last = rest[rest.length - 1];
+  return { context, stack: typeof last === 'string' ? last : undefined };
+};
+
+const readContextAndStack = (
+  method: NestLogMethod,
+  optionalParams: readonly unknown[],
+): ContextAndStack => {
+  if (method === 'error') return readErrorContextAndStack(optionalParams);
+  return { context: readLogContext(optionalParams), stack: undefined };
+};
+
+/*
+ * The `exception.*` fields of the exported record, in one shape whichever way
+ * the error arrives: from the string stack `ConsoleLogger.error` reads
+ * (`readStackLogFields`), or else from the first `Error` among the optional
+ * parameters (`readErrorLogFields`). Both give the type and message of the
+ * error itself and a redacted stack, never another property of it.
+ */
+const readExceptionFields = (
+  stack: string | undefined,
+  optionalParams: readonly unknown[],
+): ErrorLogFields | undefined => {
+  if (stack) return readStackLogFields(stack);
+  return readErrorLogFields(
+    optionalParams.find((param) => param instanceof Error),
+  );
+};
 
 /*
  * Bridges NestJS `Logger`/`ConsoleLogger` output into the OpenTelemetry Logs API. Console output
@@ -36,34 +111,46 @@ export class NestOtelLogger extends ConsoleLogger {
   /*
    * `structuredParams: false` keeps the NestJS 11 console format: a plain object passed after the
    * message is printed as its own entry instead of being merged into the message line (the v12
-   * default). The OTel record is built from the message alone either way.
+   * default). The exported OTel record does not depend on this option.
    */
   constructor(logLevels: LogLevel[]) {
     super({ logLevels, structuredParams: false });
   }
 
+  /*
+   * The OTel record carries the message, the string context and the
+   * exception fields (`readExceptionFields`). Other optional parameters, and
+   * every property of an error but its name, message and stack, reach only the
+   * console, exactly as `ConsoleLogger` prints them.
+   */
   private emitLogRecord(
     method: NestLogMethod,
     message: unknown,
-    stack: string | undefined,
-    contextOverride: string | undefined,
+    optionalParams: readonly unknown[],
   ): void {
     if (!this.isLevelEnabled(method)) return;
 
     const severity = SEVERITY_BY_METHOD[method];
+    const body = typeof message === 'string' ? message : String(message);
+    const { context: contextArg, stack } = readContextAndStack(
+      method,
+      optionalParams,
+    );
     const attributes: Attributes = {
-      'logger.name': contextOverride ?? this.context ?? '',
+      'logger.name': contextArg ?? this.context ?? '',
     };
 
-    if (stack) {
-      attributes['exception.type'] = 'Error';
-      attributes['exception.message'] =
-        typeof message === 'string' ? message : String(message);
-      attributes['exception.stacktrace'] = stack;
+    const exception = readExceptionFields(stack, optionalParams);
+    if (exception) {
+      attributes['exception.type'] = exception.type;
+      attributes['exception.message'] = exception.message;
+      if (exception.stacktrace) {
+        attributes['exception.stacktrace'] = exception.stacktrace;
+      }
     }
 
     getOtelLogger().emit({
-      body: typeof message === 'string' ? message : String(message),
+      body,
       severityNumber: severity.number,
       severityText: severity.text,
       attributes,
@@ -71,33 +158,39 @@ export class NestOtelLogger extends ConsoleLogger {
     });
   }
 
-  override log(message: unknown, contextArg?: string): void {
-    super.log(message, contextArg);
-    this.emitLogRecord('log', message, undefined, contextArg);
+  /*
+   * Every optional parameter is passed on to `ConsoleLogger` unchanged, so the
+   * console line is exactly what Nest prints without this bridge: `Logger`
+   * appends its context last, and `logger.warn('failed', err)` arrives here as
+   * `('failed', err, 'MyService')`.
+   */
+  override log(message: unknown, ...optionalParams: unknown[]): void {
+    super.log(message, ...optionalParams);
+    this.emitLogRecord('log', message, optionalParams);
   }
 
-  override warn(message: unknown, contextArg?: string): void {
-    super.warn(message, contextArg);
-    this.emitLogRecord('warn', message, undefined, contextArg);
+  override warn(message: unknown, ...optionalParams: unknown[]): void {
+    super.warn(message, ...optionalParams);
+    this.emitLogRecord('warn', message, optionalParams);
   }
 
-  override debug(message: unknown, contextArg?: string): void {
-    super.debug(message, contextArg);
-    this.emitLogRecord('debug', message, undefined, contextArg);
+  override debug(message: unknown, ...optionalParams: unknown[]): void {
+    super.debug(message, ...optionalParams);
+    this.emitLogRecord('debug', message, optionalParams);
   }
 
-  override verbose(message: unknown, contextArg?: string): void {
-    super.verbose(message, contextArg);
-    this.emitLogRecord('verbose', message, undefined, contextArg);
+  override verbose(message: unknown, ...optionalParams: unknown[]): void {
+    super.verbose(message, ...optionalParams);
+    this.emitLogRecord('verbose', message, optionalParams);
   }
 
-  override fatal(message: unknown, contextArg?: string): void {
-    super.fatal(message, contextArg);
-    this.emitLogRecord('fatal', message, undefined, contextArg);
+  override fatal(message: unknown, ...optionalParams: unknown[]): void {
+    super.fatal(message, ...optionalParams);
+    this.emitLogRecord('fatal', message, optionalParams);
   }
 
-  override error(message: unknown, stack?: string, contextArg?: string): void {
-    super.error(message, stack, contextArg);
-    this.emitLogRecord('error', message, stack, contextArg);
+  override error(message: unknown, ...optionalParams: unknown[]): void {
+    super.error(message, ...optionalParams);
+    this.emitLogRecord('error', message, optionalParams);
   }
 }

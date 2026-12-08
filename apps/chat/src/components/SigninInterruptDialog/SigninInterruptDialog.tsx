@@ -1,9 +1,11 @@
 import {
   type SigninInterruptDialogFocusRequest,
   type SigninInterruptDialogLabels,
+  type SigninInterruptDialogResolvedRow,
   type SigninInterruptDialogRow,
   type SigninInterruptDialogRun,
   SigninInterruptDialog as SigninInterruptDialogView,
+  SigninInterruptResolution,
 } from '@epam/ai-dial-catalog';
 import {
   type SigninInterruptAnnouncement,
@@ -29,6 +31,7 @@ import { useUiFeature } from '../../hooks/useUiFeature';
 import { getExternalService } from '../../server-api/external-services';
 import { getToolset } from '../../server-api/toolsets';
 import { PRIMARY_LOCALE } from '../../utils/locale';
+import { toSigninDialogAuthType } from '../../utils/toolsets';
 
 const getRowErrorKey = (
   error: SigninInterruptRowError,
@@ -82,6 +85,7 @@ const SigninInterruptDialog: FC = () => {
   const {
     rows,
     announcement,
+    resolvedRows,
     offlineUsageConsent,
     setOfflineUsageConsent,
     isOfflineUsageConsentShown,
@@ -114,15 +118,60 @@ const SigninInterruptDialog: FC = () => {
 
   const labels = useMemo(
     (): SigninInterruptDialogLabels => ({
-      title: t(ToolsetSigninI18nKeys.DialogTitle),
-      description: t(ToolsetSigninI18nKeys.DialogDescription),
-      declineAll: t(ToolsetSigninI18nKeys.DeclineAll),
-      cancel: t(ButtonsI18nKeys.Cancel),
-      logInTo: (name: string) => t(ToolsetSigninI18nKeys.LogInTo, { name }),
-      logIn: t(ButtonsI18nKeys.LogIn),
-      retry: t(ButtonsI18nKeys.Retry),
+      connectTitle: (name: string) =>
+        t(ToolsetSigninI18nKeys.ConnectTitle, { name }),
+      signInTitle: (name: string) =>
+        t(ToolsetSigninI18nKeys.SignInTitle, { name }),
+      multipleTitle: (count: number) =>
+        t(ToolsetSigninI18nKeys.MultipleTitle, { count }),
+      apiKeyDescription: t(ToolsetSigninI18nKeys.ApiKeyDescription),
+      oauthDescription: (provider?: string) =>
+        provider
+          ? t(ToolsetSigninI18nKeys.OauthDescription, { provider })
+          : t(ToolsetSigninI18nKeys.OauthDescriptionGeneric),
+      multipleDescription: t(ToolsetSigninI18nKeys.MultipleDescription),
+      progress: (done: number, total: number) =>
+        t(ToolsetSigninI18nKeys.Progress, { done, total }),
+      apiKeyBadge: t(ToolsetSigninI18nKeys.ApiKeyLabel),
+      oauthBadge: (provider?: string) =>
+        provider
+          ? t(ToolsetSigninI18nKeys.OauthBadge, { provider })
+          : t(ToolsetSigninI18nKeys.OauthBadgeGeneric),
       apiKeyLabel: t(ToolsetSigninI18nKeys.ApiKeyLabel),
       apiKeyPlaceholder: t(ToolsetSigninI18nKeys.ApiKeyPlaceholder),
+      showApiKey: t(ToolsetSigninI18nKeys.ShowApiKey),
+      hideApiKey: t(ToolsetSigninI18nKeys.HideApiKey),
+      whatHappensNext: t(ToolsetSigninI18nKeys.WhatHappensNext),
+      oauthStepOpen: (provider?: string) =>
+        provider
+          ? t(ToolsetSigninI18nKeys.OauthStepOpen, { provider })
+          : t(ToolsetSigninI18nKeys.OauthStepOpenGeneric),
+      oauthStepAllow: (name: string) =>
+        t(ToolsetSigninI18nKeys.OauthStepAllow, { name }),
+      oauthStepAllowAccount: (name: string) =>
+        t(ToolsetSigninI18nKeys.OauthStepAllowAccount, { name }),
+      oauthStepReturn: t(ToolsetSigninI18nKeys.OauthStepReturn),
+      waitingTitle: (provider?: string) =>
+        provider
+          ? t(ToolsetSigninI18nKeys.WaitingTitle, { provider })
+          : t(ToolsetSigninI18nKeys.WaitingTitleGeneric),
+      waitingHint: t(ToolsetSigninI18nKeys.WaitingHint),
+      popupBlockedTitle: t(ToolsetSigninI18nKeys.PopupBlockedTitle),
+      popupBlockedHint: t(ToolsetSigninI18nKeys.PopupBlockedHint),
+      apiKeyPrivacy: t(ToolsetSigninI18nKeys.ApiKeyPrivacy),
+      oauthPrivacy: t(ToolsetSigninI18nKeys.OauthPrivacy),
+      saveAndContinue: t(ToolsetSigninI18nKeys.SaveAndContinue),
+      connect: t(ButtonsI18nKeys.Connect),
+      signIn: t(ToolsetSigninI18nKeys.SignIn),
+      signInWith: (provider: string) =>
+        t(ToolsetSigninI18nKeys.SignInWith, { provider }),
+      processing: t(ToolsetSigninI18nKeys.Processing),
+      skip: t(ToolsetSigninI18nKeys.Skip),
+      skipRow: t(ToolsetSigninI18nKeys.SkipRow),
+      skipRest: t(ToolsetSigninI18nKeys.SkipRest),
+      retry: t(ButtonsI18nKeys.Retry),
+      connected: t(ToolsetSigninI18nKeys.Connected),
+      skipped: t(ToolsetSigninI18nKeys.Skipped),
       dialNativeHint: t(ToolsetSigninI18nKeys.DialNativeHint),
       noCredentialsRequired: t(ToolsetSigninI18nKeys.NoCredentialsRequired),
       offlineUsageConsent: t(ToolsetSigninI18nKeys.OfflineUsageConsent),
@@ -144,8 +193,14 @@ const SigninInterruptDialog: FC = () => {
         id: row.event.id,
         displayName: row.info.displayName,
         displayVersion: row.info.displayVersion,
+        iconUrl: row.info.iconUrl,
+        authenticationType: toSigninDialogAuthType(row.info.authenticationType),
+        oauthProviderName: row.info.oauthProviderName,
+        oauthScopes: row.info.oauthSettings?.scopes,
+        isPopupBlocked: row.error === SigninInterruptRowError.PopupBlocked,
         apiKey: row.apiKey,
         isProcessing: row.isProcessing,
+        isLoggingIn: row.isLoggingIn,
         canSubmitLogin: row.canSubmitLogin,
         requiresApiKey: row.requiresApiKey,
         requiresNoCredentials: row.requiresNoCredentials,
@@ -155,6 +210,19 @@ const SigninInterruptDialog: FC = () => {
         isReportRetry: row.isReportRetry,
       })),
     [rows, t],
+  );
+
+  const dialogResolvedRows = useMemo(
+    (): SigninInterruptDialogResolvedRow[] =>
+      resolvedRows.map((resolved) => ({
+        id: resolved.id,
+        displayName: resolved.name,
+        resolution:
+          resolved.kind === SigninInterruptAnnouncementKind.Declined
+            ? SigninInterruptResolution.Skipped
+            : SigninInterruptResolution.Connected,
+      })),
+    [resolvedRows],
   );
 
   const dialogRun = useMemo(
@@ -184,6 +252,7 @@ const SigninInterruptDialog: FC = () => {
   return (
     <SigninInterruptDialogView
       rows={dialogRows}
+      resolvedRows={dialogResolvedRows}
       statusMessage={
         announcement
           ? t(getAnnouncementKey(announcement), { name: announcement.name })

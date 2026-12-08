@@ -1,0 +1,702 @@
+import {
+  BadGatewayException,
+  ForbiddenException,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConversationErrorCode } from '../../../conversations/types/conversation-error-code.enum';
+import type { DialClientService } from '../../../dial/dial-client.service';
+import { ShareAccess } from '../../dto/create-share-link.dto';
+import {
+  DAY_MS,
+  errResponse,
+  makeService,
+  okResponse,
+} from './share-invitation.fixtures';
+
+describe('ShareInvitationService', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  describe('createShareLink', () => {
+    it('maps a successful DIAL Core response to ShareLinkResponseDto', async () => {
+      const { service } = makeService();
+      vi.spyOn(
+        (service['dialClient'] as DialClientService).client,
+        'shareResource',
+      ).mockResolvedValue(
+        okResponse({ invitationLink: '/v1/invitations/abc123' }),
+      );
+
+      const result = await service.createShareLink('token-abc', 'my-bucket', {
+        itemId: 'gpt-4o',
+        access: [ShareAccess.View],
+      });
+
+      expect(result).toEqual({
+        url: 'https://example.com/catalog/shared/abc123',
+        expiresInDays: 3,
+        expiresInHours: 72,
+        access: [ShareAccess.View],
+      });
+    });
+
+    it('builds the frontend invitation URL from an absolute DIAL Core link', async () => {
+      const { service } = makeService();
+      vi.spyOn(
+        (service['dialClient'] as DialClientService).client,
+        'shareResource',
+      ).mockResolvedValue(
+        okResponse({ invitationLink: 'https://dial-core/invite/abc' }),
+      );
+
+      const result = await service.createShareLink('token-abc', 'my-bucket', {
+        itemId: 'gpt-4o',
+        access: [ShareAccess.View],
+      });
+
+      expect(result.url).toBe('https://example.com/catalog/shared/abc');
+    });
+
+    it('forwards the Authorization header and requested permissions to DIAL Core', async () => {
+      const { service } = makeService();
+      const spy = vi
+        .spyOn(
+          (service['dialClient'] as DialClientService).client,
+          'shareResource',
+        )
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/abc' }));
+
+      await service.createShareLink('my-token', 'my-bucket', {
+        itemId: 'my-app-id',
+        access: [ShareAccess.View, ShareAccess.Edit],
+      });
+
+      expect(spy).toHaveBeenCalledWith({
+        headers: { Authorization: 'Bearer my-token' },
+        body: {
+          invitationType: 'LINK',
+          resources: [{ url: 'my-app-id', permissions: ['READ', 'WRITE'] }],
+        },
+      });
+    });
+
+    /*
+     * Regression: `itemId` is a resource's public id, kept unencoded and
+     * human-readable end to end (see `buildPromptId`), but DIAL Core's own
+     * `shareResource` expects a percent-encoded resource url — sending the
+     * raw id straight through used to 400 for any name containing a space.
+     */
+    it('percent-encodes a resource id containing spaces before sending it to DIAL Core', async () => {
+      const { service } = makeService();
+      const spy = vi
+        .spyOn(
+          (service['dialClient'] as DialClientService).client,
+          'shareResource',
+        )
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/abc' }));
+
+      await service.createShareLink('my-token', 'my-bucket', {
+        itemId: 'prompts/owner-bucket/Work/AI/tone of voice',
+        access: [ShareAccess.View],
+      });
+
+      expect(spy).toHaveBeenCalledWith({
+        headers: { Authorization: 'Bearer my-token' },
+        body: {
+          invitationType: 'LINK',
+          resources: [
+            {
+              url: 'prompts/owner-bucket/Work/AI/tone%20of%20voice',
+              permissions: ['READ'],
+            },
+          ],
+        },
+      });
+    });
+
+    it('routes conversation itemIds to the conversation accept-invitation path', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(
+        (service['dialClient'] as DialClientService).client,
+        'shareResource',
+      ).mockResolvedValue(
+        okResponse({ invitationLink: '/v1/invitations/conv-abc' }),
+      );
+
+      const result = await service.createShareLink('token-abc', 'my-bucket', {
+        itemId: 'conversations/bucket/my-chat.json',
+        access: [ShareAccess.View],
+      });
+
+      expect(result.url).toBe(
+        'https://example.com/conversations/shared/conv-abc',
+      );
+      expect(dialClient.client.getConversation).toHaveBeenCalledWith(
+        'bucket',
+        'my-chat.json',
+        { headers: { Authorization: 'Bearer token-abc' } },
+      );
+    });
+
+    it('shares a conversation whose model id contains a colon with the canonical id unchanged', async () => {
+      const { service, dialClient } = makeService();
+      const shareSpy = vi
+        .spyOn(dialClient.client, 'shareResource')
+        .mockResolvedValue(
+          okResponse({ invitationLink: '/v1/invitations/conv-abc' }),
+        );
+      const itemId =
+        'conversations/owner-bucket/anthropic.claude-haiku-4-5-20251001-v1:0__hi__ace3d220-6bf9-4774-afe7-9d641a3de401';
+
+      const result = await service.createShareLink('token-abc', 'my-bucket', {
+        itemId,
+        access: [ShareAccess.View],
+      });
+
+      expect(dialClient.client.getConversation).toHaveBeenCalledWith(
+        'owner-bucket',
+        'anthropic.claude-haiku-4-5-20251001-v1%3A0__hi__ace3d220-6bf9-4774-afe7-9d641a3de401',
+        { headers: { Authorization: 'Bearer token-abc' } },
+      );
+      expect(shareSpy).toHaveBeenCalledWith({
+        headers: { Authorization: 'Bearer token-abc' },
+        body: {
+          invitationType: 'LINK',
+          resources: [{ url: itemId, permissions: ['READ'] }],
+        },
+      });
+      expect(result.url).toBe(
+        'https://example.com/conversations/shared/conv-abc',
+      );
+    });
+
+    it('shares unique DIAL file attachments referenced by a conversation', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'getConversation').mockResolvedValue(
+        okResponse({
+          messages: [
+            {
+              custom_content: {
+                attachments: [
+                  { url: 'files/owner-bucket/report.pdf' },
+                  { url: 'https://example.com/public.pdf' },
+                  { data: 'aW5saW5l' },
+                ],
+                annotations: [
+                  {
+                    body: {
+                      source: {
+                        attachment: {
+                          url: 'files/owner-bucket/citation.pdf',
+                        },
+                      },
+                    },
+                  },
+                ],
+              },
+            },
+            {
+              custom_content: {
+                attachments: [
+                  { url: 'files/owner-bucket/report.pdf' },
+                  {
+                    reference_url: 'files/owner-bucket/source.pdf#page=2',
+                  },
+                ],
+                stages: [
+                  {
+                    attachments: [{ url: 'files/owner-bucket/generated.csv' }],
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      );
+      const shareSpy = vi
+        .spyOn(dialClient.client, 'shareResource')
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+
+      await service.createShareLink('token-abc', 'session-bucket', {
+        itemId: 'conversations/owner-bucket/Planning/My%20conversation.json',
+        access: [ShareAccess.View, ShareAccess.Edit],
+      });
+
+      expect(dialClient.client.getConversation).toHaveBeenCalledWith(
+        'owner-bucket',
+        'Planning/My%20conversation.json',
+        { headers: { Authorization: 'Bearer token-abc' } },
+      );
+      expect(shareSpy).toHaveBeenCalledWith({
+        headers: { Authorization: 'Bearer token-abc' },
+        body: {
+          invitationType: 'LINK',
+          resources: [
+            {
+              url: 'conversations/owner-bucket/Planning/My%20conversation.json',
+              permissions: ['READ', 'WRITE'],
+            },
+            {
+              url: 'files/owner-bucket/report.pdf',
+              permissions: ['READ', 'WRITE'],
+            },
+            {
+              url: 'files/owner-bucket/citation.pdf',
+              permissions: ['READ', 'WRITE'],
+            },
+            {
+              url: 'files/owner-bucket/source.pdf',
+              permissions: ['READ', 'WRITE'],
+            },
+            {
+              url: 'files/owner-bucket/generated.csv',
+              permissions: ['READ', 'WRITE'],
+            },
+          ],
+        },
+      });
+    });
+
+    it('excludes a related file left in a different bucket than the conversation', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'getConversation').mockResolvedValue(
+        okResponse({
+          messages: [
+            {
+              custom_content: {
+                attachments: [
+                  { url: 'files/owner-bucket/report.pdf' },
+                  { url: 'files/original-owner-bucket/shared-in.pdf' },
+                ],
+              },
+            },
+          ],
+        }),
+      );
+      const shareSpy = vi
+        .spyOn(dialClient.client, 'shareResource')
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+
+      await service.createShareLink('token-abc', 'session-bucket', {
+        itemId: 'conversations/owner-bucket/my-chat.json',
+        access: [ShareAccess.View],
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith({
+        headers: { Authorization: 'Bearer token-abc' },
+        body: {
+          invitationType: 'LINK',
+          resources: [
+            {
+              url: 'conversations/owner-bucket/my-chat.json',
+              permissions: ['READ'],
+            },
+            {
+              url: 'files/owner-bucket/report.pdf',
+              permissions: ['READ'],
+            },
+          ],
+        },
+      });
+    });
+
+    it('excludes a related file in the public/organization bucket', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'getConversation').mockResolvedValue(
+        okResponse({
+          messages: [
+            {
+              custom_content: {
+                attachments: [
+                  { url: 'files/owner-bucket/report.pdf' },
+                  { url: 'files/public/template.pdf' },
+                ],
+              },
+            },
+          ],
+        }),
+      );
+      const shareSpy = vi
+        .spyOn(dialClient.client, 'shareResource')
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/conv' }));
+
+      await service.createShareLink('token-abc', 'session-bucket', {
+        itemId: 'conversations/owner-bucket/my-chat.json',
+        access: [ShareAccess.View],
+      });
+
+      expect(shareSpy).toHaveBeenCalledWith({
+        headers: { Authorization: 'Bearer token-abc' },
+        body: {
+          invitationType: 'LINK',
+          resources: [
+            {
+              url: 'conversations/owner-bucket/my-chat.json',
+              permissions: ['READ'],
+            },
+            {
+              url: 'files/owner-bucket/report.pdf',
+              permissions: ['READ'],
+            },
+          ],
+        },
+      });
+    });
+
+    it('does not share partial resources when the conversation lookup rejects', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'getConversation').mockRejectedValue(
+        new TypeError('fetch failed'),
+      );
+      const shareSpy = vi.spyOn(dialClient.client, 'shareResource');
+
+      await expect(
+        service.createShareLink('token-abc', 'session-bucket', {
+          itemId: 'conversations/owner-bucket/my-chat.json',
+          access: [ShareAccess.View],
+        }),
+      ).rejects.toThrow(ServiceUnavailableException);
+      expect(shareSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not share partial resources when the conversation lookup returns an upstream error', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'getConversation').mockResolvedValue(
+        errResponse(404),
+      );
+      const shareSpy = vi.spyOn(dialClient.client, 'shareResource');
+
+      await expect(
+        service.createShareLink('token-abc', 'session-bucket', {
+          itemId: 'conversations/owner-bucket/my-chat.json',
+          access: [ShareAccess.View],
+        }),
+      ).rejects.toThrow(NotFoundException);
+      expect(shareSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not share partial resources when the conversation lookup returns no data', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'getConversation').mockResolvedValue(
+        okResponse(null),
+      );
+      const shareSpy = vi.spyOn(dialClient.client, 'shareResource');
+
+      await expect(
+        service.createShareLink('token-abc', 'session-bucket', {
+          itemId: 'conversations/owner-bucket/my-chat.json',
+          access: [ShareAccess.View],
+        }),
+      ).rejects.toThrow(BadGatewayException);
+      expect(shareSpy).not.toHaveBeenCalled();
+    });
+
+    it('refuses to share a conversation whose current model is hidden', async () => {
+      const { service, dialClient, deploymentsService } = makeService();
+      vi.spyOn(dialClient.client, 'getConversation').mockResolvedValue(
+        okResponse({
+          model: { id: 'gpt-4o' },
+          assistantModelId: 'nova-lite',
+          messages: [],
+        }),
+      );
+      vi.mocked(deploymentsService.resolveDeploymentItem).mockResolvedValue({
+        id: 'nova-lite',
+        isHidden: true,
+      } as never);
+      const shareSpy = vi.spyOn(dialClient.client, 'shareResource');
+
+      const error = await service
+        .createShareLink('token-abc', 'session-bucket', {
+          itemId: 'conversations/owner-bucket/my-chat.json',
+          access: [ShareAccess.View],
+        })
+        .catch((err: unknown) => err);
+
+      expect(deploymentsService.resolveDeploymentItem).toHaveBeenCalledWith(
+        'nova-lite',
+        'token-abc',
+        'session-bucket',
+      );
+      expect(error).toBeInstanceOf(ForbiddenException);
+      expect((error as ForbiddenException).getResponse()).toMatchObject({
+        code: ConversationErrorCode.ModelHidden,
+      });
+      expect(shareSpy).not.toHaveBeenCalled();
+    });
+
+    it('does not load related resources for a non-conversation item', async () => {
+      const { service, dialClient } = makeService();
+      vi.spyOn(dialClient.client, 'shareResource').mockResolvedValue(
+        okResponse({ invitationLink: '/invite/app' }),
+      );
+
+      await service.createShareLink('token-abc', 'my-bucket', {
+        itemId: 'applications/my-bucket/my-app',
+        access: [ShareAccess.View],
+      });
+
+      expect(dialClient.client.getConversation).not.toHaveBeenCalled();
+    });
+
+    it('creates a share link for a skills/{bucket}/{path} itemId', async () => {
+      const { service } = makeService();
+      const spy = vi
+        .spyOn(
+          (service['dialClient'] as DialClientService).client,
+          'shareResource',
+        )
+        .mockResolvedValue(
+          okResponse({ invitationLink: '/v1/invitations/skill-abc' }),
+        );
+
+      const result = await service.createShareLink('token-abc', 'my-bucket', {
+        itemId: 'skills/owner-bucket/team-a/docs-helper',
+        access: [ShareAccess.View],
+      });
+
+      expect(spy).toHaveBeenCalledWith({
+        headers: { Authorization: 'Bearer token-abc' },
+        body: {
+          invitationType: 'LINK',
+          resources: [
+            {
+              url: 'skills/owner-bucket/team-a/docs-helper',
+              permissions: ['READ'],
+            },
+          ],
+        },
+      });
+      expect(result.url).toBe('https://example.com/catalog/shared/skill-abc');
+    });
+
+    it('creates a share link for a full prompts/{bucket}/{path} itemId, unmodified', async () => {
+      const { service, dialClient } = makeService();
+      const spy = vi
+        .spyOn(
+          (service['dialClient'] as DialClientService).client,
+          'shareResource',
+        )
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/p1' }));
+
+      const result = await service.createShareLink('token-abc', 'my-bucket', {
+        itemId: 'prompts/my-bucket/Work/AI/summarize',
+        access: [ShareAccess.View],
+      });
+
+      expect(spy).toHaveBeenCalledWith({
+        headers: { Authorization: 'Bearer token-abc' },
+        body: {
+          invitationType: 'LINK',
+          resources: [
+            {
+              url: 'prompts/my-bucket/Work/AI/summarize',
+              permissions: ['READ'],
+            },
+          ],
+        },
+      });
+      /* Prompts live in the catalog, so they use the catalog accept route. */
+      expect(result.url).toBe('https://example.com/catalog/shared/p1');
+      expect(dialClient.client.getConversation).not.toHaveBeenCalled();
+    });
+
+    it('leaves any itemId untouched, with no per-kind qualification', async () => {
+      const { service } = makeService();
+      const spy = vi
+        .spyOn(
+          (service['dialClient'] as DialClientService).client,
+          'shareResource',
+        )
+        .mockResolvedValue(okResponse({ invitationLink: '/invite/abc' }));
+
+      await service.createShareLink('token-abc', 'my-bucket', {
+        itemId: 'applications/other-bucket/my-app',
+        access: [ShareAccess.View],
+      });
+
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({
+            resources: [
+              {
+                url: 'applications/other-bucket/my-app',
+                permissions: ['READ'],
+              },
+            ],
+          }),
+        }),
+      );
+    });
+
+    it('throws BadGatewayException when DIAL Core returns an empty invitation link', async () => {
+      const { service } = makeService();
+      vi.spyOn(
+        (service['dialClient'] as DialClientService).client,
+        'shareResource',
+      ).mockResolvedValue(okResponse({}));
+
+      await expect(
+        service.createShareLink('token', 'my-bucket', {
+          itemId: 'gpt-4o',
+          access: [ShareAccess.View],
+        }),
+      ).rejects.toThrow(BadGatewayException);
+    });
+
+    it('throws BadGatewayException on upstream 502', async () => {
+      const { service } = makeService();
+      vi.spyOn(
+        (service['dialClient'] as DialClientService).client,
+        'shareResource',
+      ).mockResolvedValue(errResponse(502));
+
+      await expect(
+        service.createShareLink('token', 'my-bucket', {
+          itemId: 'gpt-4o',
+          access: [ShareAccess.View],
+        }),
+      ).rejects.toThrow(BadGatewayException);
+    });
+
+    it('throws ServiceUnavailableException on network error', async () => {
+      const { service } = makeService();
+      vi.spyOn(
+        (service['dialClient'] as DialClientService).client,
+        'shareResource',
+      ).mockRejectedValue(new TypeError('fetch failed'));
+
+      await expect(
+        service.createShareLink('token', 'my-bucket', {
+          itemId: 'gpt-4o',
+          access: [ShareAccess.View],
+        }),
+      ).rejects.toThrow(ServiceUnavailableException);
+    });
+  });
+
+  describe('createShareLink — invitation expiry', () => {
+    const NOW = 1_790_000_000_000;
+
+    const setup = () => {
+      const ctx = makeService();
+      vi.spyOn(Date, 'now').mockReturnValue(NOW);
+      vi.spyOn(ctx.dialClient.client, 'shareResource').mockResolvedValue(
+        okResponse({ invitationLink: '/v1/invitations/abc123' }),
+      );
+      const warn = vi
+        .spyOn(ctx.service['logger'], 'warn')
+        .mockImplementation(() => undefined);
+      const share = () =>
+        ctx.service.createShareLink('token-abc', 'my-bucket', {
+          itemId: 'gpt-4o',
+          access: [ShareAccess.View],
+        });
+      return { ...ctx, warn, share };
+    };
+
+    it("derives expiresInDays and expiresInHours from the invitation's expireAt", async () => {
+      const { dialClient, share } = setup();
+      vi.mocked(dialClient.client.getInvitation).mockResolvedValue(
+        okResponse({ createdAt: NOW, expireAt: NOW + 7 * DAY_MS }),
+      );
+
+      await expect(share()).resolves.toEqual({
+        url: 'https://example.com/catalog/shared/abc123',
+        expiresInDays: 7,
+        expiresInHours: 168,
+        access: [ShareAccess.View],
+      });
+    });
+
+    it('never sends accept when peeking the created invitation', async () => {
+      const { dialClient, share } = setup();
+
+      await share();
+
+      expect(dialClient.client.getInvitation).toHaveBeenCalledOnce();
+      expect(dialClient.client.getInvitation).toHaveBeenCalledWith('abc123', {
+        headers: { Authorization: 'Bearer token-abc' },
+      });
+    });
+
+    it('returns the link without an expiry when the peek rejects', async () => {
+      const { dialClient, share, warn } = setup();
+      vi.mocked(dialClient.client.getInvitation).mockRejectedValue(
+        new TypeError('fetch failed'),
+      );
+
+      const result = await share();
+
+      expect(result).toEqual({
+        url: 'https://example.com/catalog/shared/abc123',
+        access: [ShareAccess.View],
+      });
+      expect(result).not.toHaveProperty('expiresInDays');
+      expect(result).not.toHaveProperty('expiresInHours');
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('invitationId=abc123'),
+        expect.anything(),
+      );
+    });
+
+    it('returns the link without an expiry when the peek returns an upstream error', async () => {
+      const { dialClient, share, warn } = setup();
+      vi.mocked(dialClient.client.getInvitation).mockResolvedValue(
+        errResponse(404),
+      );
+
+      const result = await share();
+
+      expect(result).not.toHaveProperty('expiresInDays');
+      expect(result).not.toHaveProperty('expiresInHours');
+      expect(result.url).toBe('https://example.com/catalog/shared/abc123');
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('status 404'));
+    });
+
+    it('returns the link without an expiry when expireAt is missing', async () => {
+      const { dialClient, share, warn } = setup();
+      vi.mocked(dialClient.client.getInvitation).mockResolvedValue(
+        okResponse({ id: 'abc123', createdAt: NOW }),
+      );
+
+      const result = await share();
+
+      expect(result).not.toHaveProperty('expiresInDays');
+      expect(result).not.toHaveProperty('expiresInHours');
+      expect(warn).toHaveBeenCalledOnce();
+    });
+
+    it('returns the link without an expiry when expireAt is already past', async () => {
+      const { dialClient, share } = setup();
+      vi.mocked(dialClient.client.getInvitation).mockResolvedValue(
+        okResponse({ createdAt: NOW - 4 * DAY_MS, expireAt: NOW - DAY_MS }),
+      );
+
+      await expect(share()).resolves.not.toHaveProperty('expiresInDays');
+    });
+
+    it('does not peek when shareResource fails', async () => {
+      const { dialClient, share } = setup();
+      vi.mocked(dialClient.client.shareResource).mockResolvedValue(
+        errResponse(502),
+      );
+
+      await expect(share()).rejects.toThrow(BadGatewayException);
+      expect(dialClient.client.getInvitation).not.toHaveBeenCalled();
+    });
+
+    it('does not peek when DIAL Core returns an invalid invitation link', async () => {
+      const { dialClient, share } = setup();
+      vi.mocked(dialClient.client.shareResource).mockResolvedValue(
+        okResponse({ invitationLink: '/' }),
+      );
+
+      await expect(share()).rejects.toThrow(BadGatewayException);
+      expect(dialClient.client.getInvitation).not.toHaveBeenCalled();
+    });
+  });
+});

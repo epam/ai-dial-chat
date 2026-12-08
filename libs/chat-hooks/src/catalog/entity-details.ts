@@ -1,3 +1,5 @@
+import type { LocalizedText } from '../shared/locale';
+
 /** Toolset authentication mechanism as reported by DIAL Core. */
 export enum AuthenticationType {
   None = 'NONE',
@@ -74,12 +76,36 @@ export interface ModelApiDetails {
   modelId?: string;
 }
 
+/** How a model's custom route is called: an HTTP method, or a WebSocket connection. */
+export enum DeploymentCustomRouteMethod {
+  Get = 'GET',
+  Post = 'POST',
+  Put = 'PUT',
+  Patch = 'PATCH',
+  Delete = 'DELETE',
+  WebSocket = 'WEBSOCKET',
+}
+
+/** An extra DIAL Core path a model can be called through, declared in its catalog properties. */
+export interface ModelCustomRoute {
+  /** Route name, as a plain string or a locale-to-text map. */
+  name: LocalizedText;
+  /** HTTP method, or `WEBSOCKET` for a WebSocket connection. */
+  method: DeploymentCustomRouteMethod;
+  /** Path relative to the DIAL Core external URL; may carry a query. */
+  path: string;
+  /** Example JSON request body of a `POST`, `PUT` or `PATCH` route. */
+  requestExample?: Record<string, unknown>;
+}
+
 /** Full details payload for a model-type deployment. */
 export interface ModelEntityDetails {
   capabilities?: ModelCapabilities;
   specification?: ModelSpecification;
   pricing?: ModelPricing;
   api?: ModelApiDetails;
+  /** Extra DIAL Core paths the model can be called through, in declared order. */
+  customRoutes?: ModelCustomRoute[];
 }
 
 // ---- Agent entity ----

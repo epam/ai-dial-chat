@@ -186,6 +186,51 @@ level, and SHALL include the active `trace_id`/`span_id` when emitted within a s
 - **THEN** the exported log record's attributes include the exception type, message, and
   stack trace as structured fields
 
+### Requirement: Logger context follows ConsoleLogger semantics
+`NestOtelLogger` (`apps/chat-api/src/telemetry/nestjs-otel-logger.ts`) SHALL pass every optional
+parameter of every level to `ConsoleLogger` unchanged, so the console line is the one Nest prints
+without the bridge. For the exported record it SHALL take the context only from a trailing string
+parameter (the one Nest's `Logger` appends), and for `error` the stack only from a string
+parameter in the position `ConsoleLogger.error` reads it from. A non-string parameter, such as an
+error object passed as `logger.warn(message, err)`, SHALL never become the context or the stack.
+The exception fields SHALL have one shape whichever way the error arrives: a string stack fills them
+through `readStackLogFields` (`apps/chat-api/src/common/utils/log-safe.ts`), which takes the type
+and message from the header before the first frame, and otherwise the first `Error` among the
+parameters fills them through `readErrorLogFields`, which takes its `name`, its `message` and its
+stack. Both redact JWTs and `Bearer` credentials, keep line breaks, read at most 4096 characters
+and give the same fields for `err.stack` as for `err`; the 200-character cap of a log line does not
+apply to them. The exported record SHALL carry only the message, that string context and those
+exception fields — never another property of the error and never another parameter.
+
+#### Scenario: Error object before the context
+- **WHEN** a `Logger('AuthLogoutService')` instance calls `warn('Token revocation failed', err)`
+- **THEN** the console line carries `[AuthLogoutService]`, the exported record's `logger.name`
+  is `AuthLogoutService`, and its exception type, message and stack trace are those of `err`
+
+#### Scenario: Error object exported without its token
+- **WHEN** `error(message, err, context)` is called with an error object that carries a token in
+  a property of its own, or in its message
+- **THEN** the exported record's attributes are `logger.name` and the exception type, message and
+  stack trace, the token appears in none of them, and no other property of the error is exported
+
+#### Scenario: Stack string and error object export one shape
+- **WHEN** `error(message, err.stack, context)` and `error(message, err, context)` are called with
+  the same `TypeError` whose message carries a token
+- **THEN** both records carry the same `exception.type` (`TypeError`), `exception.message` and
+  `exception.stacktrace`, with the token redacted in all three
+
+#### Scenario: Plain object never exported
+- **WHEN** `warn(message, { ... }, context)` is called with a plain object
+- **THEN** the exported record's attributes are only `logger.name`
+
+#### Scenario: Static call without a context
+- **WHEN** a static `Logger.log(message)` is called with the bridge installed
+- **THEN** the console prints one entry, with no `undefined` entry after it
+
+#### Scenario: Console output identical to ConsoleLogger
+- **WHEN** any level is called with a message, object parameters and a trailing context
+- **THEN** the console output equals what `ConsoleLogger` writes for the same arguments
+
 ### Requirement: Request duration and count metric
 The application SHALL record an HTTP server request duration histogram, in seconds, attributed by
 HTTP method, normalized route template, and response status code, replacing the monitoring TODOs
