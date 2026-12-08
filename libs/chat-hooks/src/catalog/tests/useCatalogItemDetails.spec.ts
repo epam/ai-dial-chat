@@ -491,6 +491,133 @@ describe('useCatalogItemDetails', () => {
       ).toBe('Messages traduits');
     });
 
+    describe('custom routes', () => {
+      const routeDto = (
+        modelDetails: DeploymentDetailsDto['modelDetails'],
+        type: DeploymentDetailsDto['type'] = 'model',
+      ): DeploymentDetailsDto =>
+        type === 'model'
+          ? { id: 'gpt-4o', type, modelDetails }
+          : { id: 'gpt-4o', type, applicationDetails: {} };
+
+      const openRouter = {
+        name: { en: 'OpenRouter', de: 'OpenRouter (DE)' },
+        method: 'POST',
+        path: '/v1/chat/completions',
+      } as const;
+
+      it('gives a model with only custom routes Connect endpoints labelled in the active locale', async () => {
+        const api = makeApi({
+          getDeploymentDetails: vi.fn().mockResolvedValue(
+            routeDto({
+              catalogProperties: { customRoutes: [openRouter] },
+            }),
+          ),
+        });
+        const { result } = renderHook(() =>
+          useCatalogItemDetails(makeOptions(api, { activeLocale: 'de-AT' })),
+        );
+
+        const details = await result.current.onFetchDetails(
+          makeItem(CatalogEntityType.Model, 'gpt-4o'),
+        );
+
+        expect(details?.api?.endpoints).toEqual([
+          expect.objectContaining({
+            label: 'OpenRouter (DE)',
+            url: 'https://dial.example.com/v1/chat/completions',
+          }),
+        ]);
+      });
+
+      it.each([
+        [{ activeLocale: 'fr', primaryLocale: 'de' }, 'OpenRouter (DE)'],
+        [{}, 'OpenRouter'],
+      ])(
+        'falls back to the host primary locale, then the first name, for %j',
+        async (locales, label) => {
+          const api = makeApi({
+            getDeploymentDetails: vi.fn().mockResolvedValue(
+              routeDto({
+                features: { chatCompletion: true },
+                catalogProperties: { customRoutes: [openRouter] },
+              }),
+            ),
+          });
+          const { result } = renderHook(() =>
+            useCatalogItemDetails(makeOptions(api, locales)),
+          );
+
+          const details = await result.current.onFetchDetails(
+            makeItem(CatalogEntityType.Model, 'gpt-4o'),
+          );
+
+          expect(
+            details?.api?.endpoints?.map((endpoint) => endpoint.label),
+          ).toEqual(['Chat Completions', label]);
+        },
+      );
+
+      it('passes no custom routes for an agent, even when its payload carries some', async () => {
+        /* The BFF never sends routes for an application; this proves the hook would not use them either. */
+        const agentDto = {
+          id: 'applications/app',
+          type: 'application',
+          applicationDetails: {
+            catalogProperties: { customRoutes: [openRouter] },
+          },
+        } as DeploymentDetailsDto;
+        const api = makeApi({
+          getDeploymentDetails: vi.fn().mockResolvedValue(agentDto),
+        });
+        const { result } = renderHook(() =>
+          useCatalogItemDetails(makeOptions(api)),
+        );
+
+        const details = await result.current.onFetchDetails(
+          makeItem(CatalogEntityType.Agent, 'applications/app'),
+        );
+
+        expect(details?.api?.endpoints ?? []).toEqual([]);
+      });
+
+      it('keeps the MCP endpoint override for an MCP-capable application', async () => {
+        const api = makeApi({
+          getDeploymentDetails: vi
+            .fn()
+            .mockResolvedValue(routeDto(undefined, 'application')),
+        });
+        const { result } = renderHook(() =>
+          useCatalogItemDetails(makeOptions(api)),
+        );
+
+        const details = await result.current.onFetchDetails(
+          makeItem(CatalogEntityType.Agent, 'applications/app', {
+            supportsMcp: true,
+          }),
+        );
+
+        expect(details?.api?.resource?.endpointUrl).toBe(
+          'https://dial.example.com/v1/deployments/applications/app/mcp',
+        );
+        expect(details?.api?.endpoints ?? []).toEqual([]);
+      });
+
+      it('recreates onFetchDetails when the active locale changes', () => {
+        const api = makeApi();
+        const { result, rerender } = renderHook(
+          ({ activeLocale }: { activeLocale: string }) =>
+            useCatalogItemDetails(makeOptions(api, { activeLocale })),
+          { initialProps: { activeLocale: 'en' } },
+        );
+        const callback = result.current.onFetchDetails;
+
+        rerender({ activeLocale: 'de' });
+
+        expect(result.current.onFetchDetails).not.toBe(callback);
+      });
+    });
+
     it('calls getDeploymentDetails and getDeploymentLimits', async () => {
       const api = makeApi({
         getDeploymentDetails: vi.fn().mockResolvedValue(MODEL_DTO),

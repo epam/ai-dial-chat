@@ -5,10 +5,13 @@ import {
   ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IS_PUBLIC_KEY } from '../../../common/decorators/public.decorator';
+import type { EnvironmentVariables } from '../../../config/environment.config';
+import type { DialClientService } from '../../../dial/dial-client.service';
 import { ModelCatalogController } from '../../catalog/model-catalog.controller';
 import { ModelCatalogService } from '../../catalog/model-catalog.service';
 import type {
@@ -209,6 +212,84 @@ describe('ModelCatalogController (integration)', () => {
       await request(app.getHttpServer())
         .get('/api/v1/model-catalog/gpt-4o')
         .expect(503);
+    });
+  });
+
+  describe('custom routes through the real catalog service', () => {
+    let realApp: INestApplication;
+
+    beforeEach(async () => {
+      const getModels = vi.fn().mockResolvedValue({
+        data: {
+          data: [
+            {
+              id: 'gpt-4o',
+              object: 'model',
+              catalog_properties: {
+                customRoutes: [
+                  {
+                    name: { en: 'OpenRouter', de: 'OpenRouter (DE)' },
+                    method: 'post',
+                    path: '/v1/chat/completions',
+                    upstreams: [{ key: 'sk-secret' }],
+                  },
+                  {
+                    name: 'Realtime',
+                    method: 'WEBSOCKET',
+                    path: '/openai/realtime?deployment=gpt-4o',
+                  },
+                  { name: 'Evil', method: 'GET', path: '//evil.example' },
+                ],
+              },
+            },
+          ],
+        },
+        response: { ok: true, status: 200 },
+      });
+      const realService = new ModelCatalogService(
+        { client: { getModels } } as unknown as DialClientService,
+        {
+          get: vi.fn((key: string) =>
+            key === 'MODEL_CATALOG_API_KEY' ? 'catalog-key' : undefined,
+          ),
+        } as unknown as ConfigService<EnvironmentVariables>,
+      );
+      realApp = await buildApp(realService);
+    });
+
+    afterEach(async () => {
+      await realApp.close();
+    });
+
+    it('returns the same validated routes in list and detail, with the private cache header', async () => {
+      const list = await request(realApp.getHttpServer())
+        .get('/api/v1/model-catalog')
+        .expect(200);
+      const detail = await request(realApp.getHttpServer())
+        .get('/api/v1/model-catalog/gpt-4o')
+        .expect(200);
+
+      const expected = {
+        customRoutes: [
+          {
+            name: { en: 'OpenRouter', de: 'OpenRouter (DE)' },
+            method: 'POST',
+            path: '/v1/chat/completions',
+          },
+          {
+            name: 'Realtime',
+            method: 'WEBSOCKET',
+            path: '/openai/realtime?deployment=gpt-4o',
+          },
+        ],
+      };
+      expect(list.body.data[0].catalog_properties).toEqual(expected);
+      expect(detail.body.catalog_properties).toEqual(expected);
+      expect(list.text).not.toContain('sk-secret');
+      expect(detail.text).not.toContain('sk-secret');
+      expect(list.text).not.toContain('evil.example');
+      expect(list.headers['cache-control']).toBe('private, max-age=300');
+      expect(detail.headers['cache-control']).toBe('private, max-age=300');
     });
   });
 });

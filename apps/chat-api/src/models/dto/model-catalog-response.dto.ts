@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, PickType } from '@nestjs/swagger';
-import { ModelCatalogPropertiesDto } from '../../deployments/dto/deployment-details.dto';
+import { ModelCatalogPropertiesWithRoutesDto } from '../../deployments/dto/deployment-details.dto';
 import { DialModelDto } from '../../openapi/openapi-response.dto';
 
 /**
@@ -43,11 +43,11 @@ export class ModelCatalogEntryDto extends PickType(
   MODEL_CATALOG_ENTRY_FIELDS,
 ) {
   @ApiPropertyOptional({
-    type: () => ModelCatalogPropertiesDto,
+    type: () => ModelCatalogPropertiesWithRoutesDto,
     description:
-      'Known model catalog properties allow-listed from DIAL Core catalog_properties',
+      'Known model catalog properties allow-listed from DIAL Core catalog_properties, with validated custom routes',
   })
-  catalog_properties?: ModelCatalogPropertiesDto;
+  catalog_properties?: ModelCatalogPropertiesWithRoutesDto;
 
   @ApiPropertyOptional({
     type: [String],
