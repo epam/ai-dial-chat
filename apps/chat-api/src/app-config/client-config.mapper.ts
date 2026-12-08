@@ -66,13 +66,16 @@ export type MappedClientConfig = Required<
 /**
  * What a mapping entry receives: the registry key's value after
  * `value ?? definition.defaultValue`, the version already resolved for this
- * request (for `%%VERSION%%` in the footer), and the service's warning callback
- * for the normalizers.
+ * request (for `%%VERSION%%` in the footer), the service's warning callback
+ * for the normalizers, and the startup-normalized extra onboarding hint
+ * targets (server-only, never part of the response).
  */
 export interface ClientConfigMappingInput {
   resolved: unknown;
   appVersion: string;
   warn: (message: string) => void;
+  /** `ONBOARDING_HINT_EXTRA_TARGETS`: hint targets accepted beyond the built-in ones. */
+  onboardingHintExtraTargets: ReadonlySet<string>;
 }
 
 export interface ClientConfigMapping {
@@ -315,8 +318,10 @@ export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
     ],
     [
       'onboarding.hints',
-      defineMapping('onboardingHints', ({ resolved, warn }) =>
-        normalizeOnboardingHints(resolved, warn),
+      defineMapping(
+        'onboardingHints',
+        ({ resolved, warn, onboardingHintExtraTargets }) =>
+          normalizeOnboardingHints(resolved, warn, onboardingHintExtraTargets),
       ),
     ],
     [
