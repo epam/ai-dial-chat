@@ -1499,6 +1499,90 @@ describe('CatalogView', () => {
       expect(onSelect).toHaveBeenCalledWith('gpt-4o');
     });
 
+    describe('public application of an org unit', () => {
+      const formAppId = 'applications/public/Delivery/form__1.0.0';
+      const embeddedAppId = 'applications/public/Delivery/quick__1.0.0';
+
+      const mockApplications = () =>
+        vi.mocked(useDeployments).mockReturnValue({
+          ...vi.mocked(useDeployments)(),
+          items: [
+            {
+              id: formAppId,
+              displayName: 'Form app',
+              type: 'application',
+              isMy: false,
+              applicationTypeSchemaId: 'schema-form',
+            },
+            {
+              id: embeddedAppId,
+              displayName: 'Quick app',
+              type: 'application',
+              isMy: false,
+              applicationTypeSchemaId: 'schema-embedded',
+            },
+          ],
+          schemas: [
+            { id: 'schema-form', displayName: 'Loop' },
+            {
+              id: 'schema-embedded',
+              displayName: 'Quick',
+              editorUrl: 'https://editor.example.com',
+            },
+          ],
+        } as unknown as ReturnType<typeof useDeployments>);
+
+      it('offers Edit for a form application when the unit right is held, and none for an embedded-editor application', async () => {
+        mockApplications();
+        mockCanEditUnitEntity.mockReturnValue(true);
+
+        render(<CatalogView />);
+
+        expect(
+          screen.getByRole('button', { name: `edit ${formAppId}` }),
+        ).toBeTruthy();
+        expect(
+          screen.queryByRole('button', { name: `edit ${embeddedAppId}` }),
+        ).toBeNull();
+        expect(mockCanEditUnitEntity).toHaveBeenCalledWith(
+          formAppId,
+          CatalogEntityType.Agent,
+        );
+        expect(mockCanEditUnitEntity).not.toHaveBeenCalledWith(
+          embeddedAppId,
+          expect.anything(),
+        );
+      });
+
+      it('offers no Edit on either application without the right (the feature off)', () => {
+        mockApplications();
+        mockCanEditUnitEntity.mockReturnValue(false);
+
+        render(<CatalogView />);
+
+        expect(
+          screen.queryByRole('button', { name: `edit ${formAppId}` }),
+        ).toBeNull();
+        expect(
+          screen.queryByRole('button', { name: `edit ${embeddedAppId}` }),
+        ).toBeNull();
+      });
+
+      it('opens the editor of the application itself on Edit', async () => {
+        mockApplications();
+        mockCanEditUnitEntity.mockReturnValue(true);
+
+        render(<CatalogView />);
+        await user.click(
+          screen.getByRole('button', { name: `edit ${formAppId}` }),
+        );
+
+        expect(mockNavigate).toHaveBeenCalledWith(
+          expect.stringContaining(encodeURIComponent(formAppId)),
+        );
+      });
+    });
+
     it('offers Edit for a public toolset only while the unit right is held, and opens the toolset editor on it', async () => {
       const toolsetId = 'toolsets/public/Delivery/search__1.0.0';
       vi.mocked(useDeployments).mockReturnValue({

@@ -1,11 +1,5 @@
-import {
-  getOrgUnitNamespace,
-  getPublicCatalogEntityFolderPath,
-  isPublicCatalogEntityId,
-  OrgUnitsStatus,
-  toPublishEntityType,
-} from '@epam/ai-dial-chat-hooks';
-import { CatalogEntityType, OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
+import { canEditOrgUnitEntity } from '@epam/ai-dial-chat-hooks';
+import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useFeatureFlag } from '../context/AppConfigContext';
 import { useOrgUnitsContext } from '../context/OrgUnitsContext';
@@ -51,21 +45,15 @@ export const useCanEditUnitEntity = (): UseCanEditUnitEntityResult => {
   }, [isActive, ensureUnits]);
 
   const canEdit = useCallback(
-    (entityUrl: string, entityType: CatalogEntityType): boolean => {
-      if (!isActive || status !== OrgUnitsStatus.Ready) return false;
-      if (!isPublicCatalogEntityId(entityUrl)) return false;
-      const publishType = toPublishEntityType(entityType);
-      const namespace =
-        publishType == null ? undefined : getOrgUnitNamespace(publishType);
-      if (namespace == null) return false;
-      if (namespace === OrgUnitNamespace.Toolsets && hasAdminAccess) {
-        return false;
-      }
-      return canSaveDirectlyAt(
-        getPublicCatalogEntityFolderPath(entityUrl).join('/'),
-        namespace,
-      );
-    },
+    (entityUrl: string, entityType: CatalogEntityType): boolean =>
+      isActive &&
+      canEditOrgUnitEntity({
+        entityUrl,
+        entityType,
+        status,
+        canSaveDirectlyAt,
+        hasAdminAccess,
+      }),
     [isActive, status, hasAdminAccess, canSaveDirectlyAt],
   );
 

@@ -9,6 +9,7 @@ import {
 } from '@epam/ai-dial-catalog';
 import {
   CatalogCreationType,
+  type DeploymentItemDto,
   type DialToolsetDto,
   type PromptResponseDto,
   type SkillMetadataItemDto,
@@ -327,6 +328,17 @@ const CatalogView: FC<Props> = ({
     [canEditUnitEntity],
   );
 
+  /* An application with an embedded editor (its schema has an `editorUrl`) is out of this slice. */
+  const canEditPublicApplication = useCallback(
+    (deployment: DeploymentItemDto) => {
+      const schema = schemas.find(
+        (candidate) => candidate.id === deployment.applicationTypeSchemaId,
+      );
+      if (schema?.editorUrl) return false;
+      return canEditUnitEntity(deployment.id, CatalogEntityType.Agent);
+    },
+    [canEditUnitEntity, schemas],
+  );
   const canEditPublicToolset = useCallback(
     (toolset: DialToolsetDto) =>
       canEditUnitEntity(toolset.id, CatalogEntityType.Toolset),
@@ -375,6 +387,7 @@ const CatalogView: FC<Props> = ({
     canEditPublicPrompt,
     canEditPublicSkill,
     canEditPublicToolset,
+    canEditPublicApplication,
     skills,
     sharedSkills,
     publicSkills,

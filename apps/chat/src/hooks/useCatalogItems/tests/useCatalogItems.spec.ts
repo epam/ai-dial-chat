@@ -154,6 +154,32 @@ describe('useCatalogItems', () => {
       ).toEqual(['gpt-4o:MODEL', 'toolsets/b/search__0.0.1:TOOLSET']);
     });
 
+    it('makes a public application editable only when the host answer says so', () => {
+      const deployments = [
+        {
+          id: 'applications/public/Delivery/agent__1.0.0',
+          displayName: 'Agent',
+          type: 'application',
+          isMy: false,
+          applicationTypeSchemaId: 'schema-form',
+        },
+      ] as DeploymentItemDto[];
+      const canEditPublicApplication = vi.fn(() => true);
+
+      const { result: allowed } = renderHook(() =>
+        useCatalogItems(makeParams({ deployments, canEditPublicApplication })),
+      );
+      const { result: withoutAnswer } = renderHook(() =>
+        useCatalogItems(makeParams({ deployments })),
+      );
+
+      expect(allowed.current.visibleCatalogItems[0]?.isEditable).toBe(true);
+      expect(canEditPublicApplication).toHaveBeenCalledWith(deployments[0]);
+      expect(withoutAnswer.current.visibleCatalogItems[0]?.isEditable).toBe(
+        false,
+      );
+    });
+
     it('makes a public toolset editable only when the host answer says so', () => {
       const toolsets = [
         {

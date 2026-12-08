@@ -1208,6 +1208,27 @@ const isUsableDestination =
   canSaveAt('Acme/Reports', OrgUnitNamespace.Applications);
 ```
 
+`canEditOrgUnitEntity({ entityUrl, entityType, status, canSaveDirectlyAt, hasAdminAccess })` decides whether an application, toolset, prompt or skill published into an org unit may be edited in place. It is `true` only when `status` is `OrgUnitsStatus.Ready`, `entityUrl` (a full `{type}/public/{folder…}/{name}` resource URL) lies in the `public` bucket, `entityType` (a `CatalogEntityType`) maps to an org-unit namespace, and `canSaveDirectlyAt(folder, namespace)` holds for the decoded folder of the entity. A DIAL admin never gets Edit on a toolset: a toolset update carries no `forward_auth_token`, which DIAL Core resets for an admin's public write. The function reads no flag, context or endpoint, so a host resolves its own feature flag and passes in the `useOrgUnits` answers.
+
+```ts
+import { canEditOrgUnitEntity } from '@epam/ai-dial-chat-hooks';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
+
+const { status, canSaveDirectlyAt, hasAdminAccess } = useOrgUnits({
+  listOrgUnits,
+});
+
+const canEdit =
+  isHostFlagOn &&
+  canEditOrgUnitEntity({
+    entityUrl: 'prompts/public/Delivery/Teams/summarize',
+    entityType: CatalogEntityType.Prompt,
+    status,
+    canSaveDirectlyAt,
+    hasAdminAccess,
+  });
+```
+
 `getOrgUnitNamespace(entityType)` maps a `CatalogPublishEntityType`
 (`application`, `toolset`, `prompt`, `skill`, `project`) to the
 `OrgUnitNamespace` a unit grants rights on (`undefined` for `model`; a
@@ -4990,6 +5011,8 @@ For application deployments, `resolveDeploymentFolder` gives ownership flags pri
 `mapDeploymentToCatalogItem` also sets `catalogTabs` from the deployment's DIAL Core `interfaces`, keeping `type: Agent` for every application: an application exposing `chat` or `custom_ui` is listed under Agents, one exposing `mcp` under Toolsets, one exposing both under both. Models, deployments without `interfaces`, and applications exposing none of these get no `catalogTabs` (their tab is their `type`). Pass `isToolsetTabEnabled: false` (default `true`) when the host shows no Toolsets tab; Toolsets is then dropped, and an MCP-only application stays under Agents.
 
 `mapDeploymentToCatalogItem` sets `supportsChat` through `supportsChatInterface(deployment)`, which is `true` when the deployment offers the `chat` interface or declares no `interfaces`. A host that must apply the same rule outside the catalog (e.g. validating a deep-linked deployment) calls `supportsChatInterface` directly.
+
+An application whose id is in the `public` bucket becomes editable, on top of the owner and schema rules, when `mapDeploymentToCatalogItem` is given the optional `canEditPublicApplication(deployment)` predicate and it returns `true`; the lib reads no flag, unit or URL itself, and without the predicate nothing changes. A host that decides the right itself must keep out the applications its own editor cannot edit (for example one with an embedded editor).
 
 `mapToolsetToCatalogItem` applies the same label priority when `folderLabels` are supplied: Personal for owned toolsets, Shared for shared toolsets, and Public for configured toolsets with plain IDs. Toolset resource paths retain their nested folders. When labels are omitted, no root label is added. A toolset whose id is in the `public` bucket becomes editable, on top of `isMy` and `canEdit`, when the host passes the optional `canEditPublicToolset(toolset)` predicate and it returns `true`; the lib reads no flag, unit or URL itself, and without the predicate nothing changes.
 

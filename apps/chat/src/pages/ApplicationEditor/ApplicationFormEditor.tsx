@@ -1,4 +1,5 @@
 import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
+import { isPublicCatalogEntityId } from '@epam/ai-dial-chat-hooks';
 import { CatalogEntityType, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ConfirmationPopup,
@@ -16,6 +17,7 @@ import {
   memo,
   Suspense,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -41,6 +43,7 @@ import { useApplicationSubmit } from '../../hooks/application-editor/useApplicat
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
+import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
 import type {
   ApplicationEditorContext,
   ApplicationEditorFormDefinition,
@@ -86,6 +89,31 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     () => ({ searchParams, schemas, t }),
     [searchParams, schemas, t],
   );
+  const {
+    canEdit: canEditUnitEntity,
+    isEnabled: isUnitEditEnabled,
+    refresh: refreshUnitRights,
+  } = useCanEditUnitEntity();
+  /*
+   * A public application is edited in place only inside an org unit the user
+   * may write to, and only when it has no embedded editor (its form state
+   * lives in the iframe). While the edit feature is off nothing changes: Save
+   * is offered and Core decides. While it is on, a public application without
+   * that right gets no Save, which covers a direct link and rights that are
+   * not loaded yet.
+   */
+  const isPublicApplication = isEditMode && isPublicCatalogEntityId(appId);
+  const isEmbeddedSetup =
+    definition.isSetupEmbedded?.(context, appId || undefined) ?? false;
+  const isUnitEdit =
+    isUnitEditEnabled &&
+    isPublicApplication &&
+    !isEmbeddedSetup &&
+    canEditUnitEntity(appId, CatalogEntityType.Agent);
+  const isSaveBlocked = isUnitEditEnabled && isPublicApplication && !isUnitEdit;
+  useEffect(() => {
+    if (isPublicApplication) refreshUnitRights();
+  }, [isPublicApplication, refreshUnitRights]);
   const { entity: notifiableEntity, type: notificationType } = useMemo(
     () =>
       definition.getNotificationTarget?.(context) ?? {
@@ -192,6 +220,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     rebaselineSetup,
     setConflictedIdentity,
     allowNextNavigation,
+    isNameReadOnly: isUnitEdit,
   });
 
   const {
@@ -222,17 +251,25 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     allowNextNavigation,
   });
 
-  const { handleSubmit, isConfirmOpen, handleConfirm, handleConfirmClose } =
-    useApplicationSubmit({
-      definition,
-      metadata,
-      setup,
-      validateSetupForSubmit,
-      isSavePanelFlow,
-      isCreationBlocked,
-      openSavePanel,
-      persist,
-    });
+  const {
+    handleSubmit: submitApplication,
+    isConfirmOpen,
+    handleConfirm,
+    handleConfirmClose,
+  } = useApplicationSubmit({
+    definition,
+    metadata,
+    setup,
+    validateSetupForSubmit,
+    isSavePanelFlow,
+    isCreationBlocked,
+    openSavePanel,
+    persist,
+  });
+  const handleSubmit = () => {
+    if (isSaveBlocked) return;
+    submitApplication();
+  };
 
   const {
     isPreviewing,
@@ -302,7 +339,9 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
             isEditMode ? ButtonsI18nKeys.Save : ButtonsI18nKeys.Create,
           )}
           isSubmitting={isSaving}
-          isSubmitDisabled={!isSetupReady || descriptionRefinement.isPending}
+          isSubmitDisabled={
+            !isSetupReady || descriptionRefinement.isPending || isSaveBlocked
+          }
           extraActions={extraActions}
           resizableLeftColumn={resizableMetadata}
           labels={{
@@ -327,7 +366,10 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
               onChange={metadata.setValues}
               onNameBlur={handleNameBlur}
               onVersionBlur={handleVersionBlur}
-              isVersionReadOnly={metadataFieldState?.isVersionReadOnly}
+              isNameReadOnly={isUnitEdit}
+              isVersionReadOnly={
+                metadataFieldState?.isVersionReadOnly || isUnitEdit
+              }
               versionReadOnlyTooltip={t(
                 ResourceSavePanelI18nKeys.VersionReadOnlyTooltip,
               )}

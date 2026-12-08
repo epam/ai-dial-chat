@@ -47,6 +47,63 @@ describe('mapDeploymentToCatalogItem', () => {
       ...overrides,
     });
 
+  describe('public application editing', () => {
+    const publicApp: DeploymentItemDto = {
+      id: 'applications/public/Delivery/Teams/agent__1.0.0',
+      displayName: 'Agent',
+      type: 'application',
+      isMy: false,
+      applicationTypeSchemaId: 'schemas/loop',
+    };
+
+    it('makes a public application editable when the host says so, passing it the deployment', () => {
+      const canEditPublicApplication = vi.fn().mockReturnValue(true);
+
+      const result = mapItem(publicApp, { canEditPublicApplication });
+
+      expect(result.isEditable).toBe(true);
+      expect(canEditPublicApplication).toHaveBeenCalledWith(publicApp);
+      expect(result.isMyApp).toBe(false);
+    });
+
+    it('keeps a public application read-only when the host says no or passes nothing', () => {
+      expect(
+        mapItem(publicApp, { canEditPublicApplication: () => false })
+          .isEditable,
+      ).toBe(false);
+      expect(mapItem(publicApp).isEditable).toBe(false);
+    });
+
+    it('keeps the owner and schema rules when the host says no', () => {
+      expect(
+        mapItem(
+          { ...publicApp, canEdit: true },
+          {
+            editableSchemaIds: ['schemas/loop'],
+            canEditPublicApplication: () => false,
+          },
+        ).isEditable,
+      ).toBe(true);
+    });
+
+    it('never asks the host about an application outside the public bucket or a model', () => {
+      const canEditPublicApplication = vi.fn().mockReturnValue(true);
+
+      const own = mapItem(
+        { ...baseDeployment, isMy: false },
+        { canEditPublicApplication },
+      );
+      const model = mapItem(
+        { id: 'applications/public/x', type: 'model', displayName: 'x' },
+        { canEditPublicApplication },
+      );
+
+      expect(own.isEditable).toBe(false);
+      expect(model.isEditable).toBe(false);
+      expect(canEditPublicApplication).not.toHaveBeenCalled();
+    });
+  });
+
   it('marks a deployment editable when it is the user’s own app built from the given schema', () => {
     const result = mapItem(baseDeployment, {
       editableSchemaIds: ['schemas/quickapps2'],
