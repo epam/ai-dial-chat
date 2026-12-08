@@ -39,12 +39,12 @@ For an application, toolset, prompt or skill stored in the public bucket inside 
 - **WHEN** a user opens the editor URL of a public prompt while the flag is off
 - **THEN** the editor offers no Save, as before this change
 
-### Requirement: Saving opens the Save panel with a locked destination
-Save of an edited unit entity SHALL open the Save panel (`StandaloneSaveToFolderPanel`, wired by `apps/chat/src/components/ResourceSavePanelContainer/ResourceSavePanelContainer.tsx`) in a locked in-place mode defined by the `resource-save-panel` delta of this change. Confirming SHALL run the adapter's `saveInPlace`: one write to the entity's own URL, keeping name, version and folder. It SHALL NOT create a publication request, SHALL NOT call `copy-to-org-unit`, and SHALL NOT require any right on `publications`. The panel states that the change applies at once to everyone who uses the entity (`orgUnitEdit.appliesAtOnce`). A skill's write carries the ETag read when the editor opened (`If-Match`) and a stale ETag shows the existing stale-edit message. For an application, toolset or prompt the write carries no ETag, so the last writer wins. A Core 403 or 409 SHALL show the existing error and keep the panel open with nothing stored.
+### Requirement: Saving writes the entity in place
+Save in the editor of an edited unit entity SHALL write the entity at its own URL, keeping name, version and folder, with no Save panel, as a resource shared with the user is saved today. It SHALL NOT create a publication request, SHALL NOT call `copy-to-org-unit`, and SHALL NOT require any right on `publications`. A skill's write carries the ETag read when the editor opened (`If-Match`) and a stale ETag shows the existing stale-edit message. For an application, toolset or prompt the write carries no ETag, so the last writer wins. On success the list is refreshed and the notification reports an edit (`EntityOperation.Edited`). A Core 403 or 409 SHALL show the existing error and change nothing.
 
 #### Scenario: Overwrite with the same name, version and folder
-- **WHEN** an editor changes the description of a published prompt, presses Save and confirms in the panel
-- **THEN** the panel showed the entity's own folder locked and the version read-only, the stored prompt has the new description at the same URL, no request exists, and the notification reports the entity as edited (`EntityOperation.Edited`)
+- **WHEN** an editor changes the description of a published prompt and presses Save
+- **THEN** no panel opens, the stored prompt has the new description at the same URL, no request exists, and the notification reports the entity as edited (`EntityOperation.Edited`)
 
 #### Scenario: Stale skill edit
 - **WHEN** another user saved the same skill after the editor opened it
@@ -56,7 +56,7 @@ Save of an edited unit entity SHALL open the Save panel (`StandaloneSaveToFolder
 
 #### Scenario: Right lost meanwhile
 - **WHEN** Core answers 403 on the save
-- **THEN** the panel stays open with Core's reason and nothing is stored
+- **THEN** the editor shows Core's reason through the existing error handling and nothing is stored
 
 ### Requirement: Name and version are read-only
 In every editor form of a unit entity the name, and the version where the form has one, SHALL be read-only, so a save can neither rename nor re-version the published entity (a rename writes a new resource and deletes the old one).
@@ -98,9 +98,9 @@ An in-place save SHALL NOT copy, rewrite, check or block the private dependencie
 - **WHEN** an editor points a published application at a toolset in their own bucket and saves
 - **THEN** the save succeeds as for any other field, and nothing is copied into the unit
 
-### Requirement: Accessibility, RTL and strings
-The `appliesAtOnce` text lives in the Save panel, comes to the lib as a `*Labels` prop, is plain text visible from the moment the panel opens and is referenced from the panel's confirm button by `aria-describedby` inside the lib; it is not a live region. The outcome of a save (error, 403, 409, stale skill edit) SHALL be announced through the kit `LiveRegion` mounted before its text. Layout uses logical Tailwind classes; no direction-specific icon is added, so no mirroring is needed. The one string is the `en.json` key `orgUnitEdit.appliesAtOnce`, declared in a new module under `apps/chat/src/constants/i18n-keys/`.
+### Requirement: No new strings or layout
+This capability adds no user-visible string, no component and no layout: the edit notification and error handling already exist, so no i18n key, RTL or accessibility change is needed beyond what the reused editors already provide.
 
-#### Scenario: Notice is reachable
-- **WHEN** keyboard focus reaches the panel's confirm button
-- **THEN** the applies-at-once text is read as its description
+#### Scenario: Existing editors only
+- **WHEN** an editor of a published unit entity saves
+- **THEN** only existing notifications and editor controls are involved
