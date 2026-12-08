@@ -31,7 +31,6 @@ import type { FileManagerDestinationPanelLabels } from '../labels';
 
 /* The panel shows the one section the items come from, so it has one root; the key is not shown anywhere. */
 const ROOT_KEY = 'files';
-/* The placeholder file the folder-creation request carries, as the file manager's own panel sends it. */
 /* English fallback of `createFolderFailedMessage`, like the package's own defaults for the other panel text. */
 const DEFAULT_CREATE_FOLDER_FAILED_MESSAGE =
   'Failed to create the folder. Please try again.';
@@ -197,6 +196,7 @@ export const FileManagerDestinationPanel: FC<
     async (_rootKey: string, parentPath: string[], name: string) => {
       setCreateFolderError(undefined);
       const folderPath = `${toDestinationPath(rootPath, parentPath)}/${name}`;
+      /* The request carries the empty-folder marker file, as the file manager's own panel sends it. */
       const isCreated = await onCreateFolder(
         {
           fileContent: new File([], HIDDEN_FILE, {

@@ -88,7 +88,7 @@ Because `chat-api` does not import the browser-facing `@epam/ai-dial-chat-shared
 
 ### Requirement: Domain services write SSE through a port, not an Express response
 
-A chat-api domain service SHALL NOT take an Express `Request` or `Response`. A service that streams server-sent events SHALL write through the `SseSink` port of `apps/chat-api/src/common/utils/sse.ts`. The port's operations are:
+A chat-api domain service SHALL NOT take an Express `Request` or `Response`. A domain service that streams server-sent events SHALL write through the `SseSink` port of `apps/chat-api/src/common/utils/sse.ts`. Three transport edges are not domain services and keep their Express types: `ResponsesAdapter.relay` (`apps/chat-api/src/conversations/generation/responses.adapter.ts`), which relays Responses SSE to the response; `ConversationCompletionsResponder` (`apps/chat-api/src/conversations/streaming/conversation-completions.responder.ts`), which owns the completion request and response; and `SessionService.decryptFromRequest` (`apps/chat-api/src/auth/session/session.service.ts`), which reads the session cookie. The port's operations are:
 
 - start the stream;
 - write one chunk, reporting whether it was written and whether the writer must wait for drain;
@@ -140,8 +140,9 @@ A cast that only widens, such as `as string | undefined` on a value that really 
 
 #### Scenario: Only the SDK-gap helpers cast to string
 
-- **WHEN** `apps/chat-api/src` is searched for `as string` outside specs, `tests/` folders and fixtures
+- **WHEN** `apps/chat-api/src`, outside specs, `tests/` folders and fixtures, is searched for a type assertion to the `string` keyword (`TSAsExpression[typeAnnotation.type='TSStringKeyword']`)
 - **THEN** the only matches are inside `toDialDescription` and `toUploadBody`
+- **AND** the `as string | undefined` cast in `readTextResponseData` is a union type, outside that selector
 
 #### Scenario: A checked value needs no cast
 

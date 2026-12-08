@@ -94,6 +94,18 @@
       "units": [{ "folder": "public/Q1%202026/" }],
       "path": "Q1 2026",
       "owner": "public/Q1%202026/"
+    },
+    {
+      "name": "does not guess missing parents: a unit reached only by path owns its own folders",
+      "units": [{ "folder": "public/Acme/US%20Risk/" }],
+      "path": "Acme/US Risk/Plans",
+      "owner": "public/Acme/US%20Risk/"
+    },
+    {
+      "name": "does not guess missing parents: a folder beside that unit has no owner",
+      "units": [{ "folder": "public/Acme/US%20Risk/" }],
+      "path": "Acme/Other",
+      "owner": null
     }
   ],
   "canWriteAt": [
@@ -182,6 +194,32 @@
       "isAdmin": true,
       "path": "Plain/Folder",
       "namespace": "applications",
+      "expected": true
+    },
+    {
+      "name": "denies a non-admin outside every unit",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "applications": ["read", "write"] }
+        }
+      ],
+      "isAdmin": false,
+      "path": "Plain/Folder",
+      "namespace": "applications",
+      "expected": false
+    },
+    {
+      "name": "writes with write alone, without read",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "skills": ["write"] }
+        }
+      ],
+      "isAdmin": false,
+      "path": "Acme",
+      "namespace": "skills",
       "expected": true
     }
   ],

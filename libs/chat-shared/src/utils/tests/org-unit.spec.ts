@@ -37,32 +37,17 @@ const access = (units: OrgUnit[], hasAdminAccess = false): OrgUnitAccess => ({
   units,
 });
 
-describe('findOwningOrgUnit', () => {
-  const acme = unit('public/Acme/', PERMISSIONS_RW);
-  const risk = unit('public/Acme/US%20Risk/', { applications: ['read'] });
-  const units = [acme, risk, unit('public/Risk/')];
-
-  it('matches an encoded Core folder against a decoded path', () => {
-    expect(findOwningOrgUnit(units, 'Acme/US Risk/Plans')).toBe(risk);
-  });
-
-  it('does not guess missing parents: a unit reached only by path owns its own folders', () => {
-    const lone = unit('public/Acme/US%20Risk/', PERMISSIONS_RW);
-    expect(findOwningOrgUnit([lone], 'Acme/US Risk/Plans')).toBe(lone);
-    expect(findOwningOrgUnit([lone], 'Acme/Other')).toBeUndefined();
-  });
-});
-
-describe('canWriteAt and canReadAt', () => {
+/* `canWriteAt` and `findOwningOrgUnit` cases both implementations share live in `org-unit-rights.cases.json`. */
+describe('canReadAt', () => {
   const acme = unit('public/Acme/', PERMISSIONS_RW);
   const risk = unit('public/Acme/US%20Risk/', { applications: ['read'] });
 
   it('answers from the nearest unit: read without write', () => {
     const data = access([acme, risk]);
-    const path = 'Acme/US Risk/Reports';
 
-    expect(canReadAt(data, path, OrgUnitNamespace.Applications)).toBe(true);
-    expect(canWriteAt(data, path, OrgUnitNamespace.Applications)).toBe(false);
+    expect(
+      canReadAt(data, 'Acme/US Risk/Reports', OrgUnitNamespace.Applications),
+    ).toBe(true);
   });
 
   it('returns false for an empty action list or absent permissions', () => {
@@ -80,16 +65,12 @@ describe('canWriteAt and canReadAt', () => {
   it('does not imply read from write', () => {
     const data = access([unit('public/Acme/', { skills: ['write'] })]);
 
-    expect(canWriteAt(data, 'Acme', OrgUnitNamespace.Skills)).toBe(true);
     expect(canReadAt(data, 'Acme', OrgUnitNamespace.Skills)).toBe(false);
   });
 
   it('denies a non-admin outside every unit', () => {
     const data = access([acme]);
 
-    expect(
-      canWriteAt(data, 'Plain/Folder', OrgUnitNamespace.Applications),
-    ).toBe(false);
     expect(canReadAt(data, 'Plain/Folder', OrgUnitNamespace.Applications)).toBe(
       false,
     );
