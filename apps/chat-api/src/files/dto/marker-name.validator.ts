@@ -1,6 +1,6 @@
 import { registerDecorator, type ValidationOptions } from 'class-validator';
 import { StringUtils } from '../../common/utils/string-utils';
-import { MARKER_NAME } from '../files.constants';
+import { HIDDEN_FILE } from '../../constants/dial.constants';
 
 /**
  * Rejects a name equal to the reserved folder marker. A resource created or
@@ -19,10 +19,10 @@ export const IsNotReservedMarkerName = (
       options: validationOptions,
       validator: {
         validate(value: unknown) {
-          return value !== MARKER_NAME;
+          return value !== HIDDEN_FILE;
         },
         defaultMessage() {
-          return `name must not be the reserved marker name "${MARKER_NAME}"`;
+          return `name must not be the reserved marker name "${HIDDEN_FILE}"`;
         },
       },
     });
@@ -57,10 +57,10 @@ export const IsNotReservedMarkerPath = (
       validator: {
         validate(value: unknown) {
           if (typeof value !== 'string') return false;
-          return getLastPathSegment(value) !== MARKER_NAME;
+          return getLastPathSegment(value) !== HIDDEN_FILE;
         },
         defaultMessage() {
-          return `destinationPath must not end with the reserved marker name "${MARKER_NAME}"`;
+          return `destinationPath must not end with the reserved marker name "${HIDDEN_FILE}"`;
         },
       },
     });

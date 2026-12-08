@@ -9,13 +9,14 @@ import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import { HIDDEN_FILE } from '../../constants/dial.constants';
 import { DialClientService } from '../../dial/dial-client.service';
 import {
   buildDialFileUrl,
   encodeDialFilePath,
 } from '../dial-resource-path.util';
 import type { CreateFolderResponseDto } from '../dto/create-folder.dto';
-import { FOLDER_NODE_TYPE, MARKER_NAME } from '../files.constants';
+import { FOLDER_NODE_TYPE } from '../files.constants';
 import { markerMetadataMatches } from '../marker-metadata';
 import { FilesUploadService } from '../upload/files-upload.service';
 
@@ -43,7 +44,7 @@ export class FilesFolderService {
       parentPath !== '' && !parentPath.endsWith('/')
         ? `${parentPath}/`
         : parentPath;
-    const markerPath = `${normalizedParent}${name}/${MARKER_NAME}`;
+    const markerPath = `${normalizedParent}${name}/${HIDDEN_FILE}`;
     const folderResponse = this.buildCreateFolderResponse(
       bucket,
       normalizedParent,
@@ -102,7 +103,7 @@ export class FilesFolderService {
         {
           buffer: Buffer.alloc(0),
           mimetype: 'application/octet-stream',
-          originalname: MARKER_NAME,
+          originalname: HIDDEN_FILE,
         },
         at,
       );

@@ -17,6 +17,7 @@ import {
 } from '@epam/ai-dial-ui-kit';
 import { IconFolderShare } from '@tabler/icons-react';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { HIDDEN_FILE } from '../../constants/dial';
 import {
   findFolder,
   findSectionRoot,
@@ -31,7 +32,6 @@ import type { FileManagerDestinationPanelLabels } from '../labels';
 /* The panel shows the one section the items come from, so it has one root; the key is not shown anywhere. */
 const ROOT_KEY = 'files';
 /* The placeholder file the folder-creation request carries, as the file manager's own panel sends it. */
-const FOLDER_PLACEHOLDER_NAME = '.dial_folder';
 /* English fallback of `createFolderFailedMessage`, like the package's own defaults for the other panel text. */
 const DEFAULT_CREATE_FOLDER_FAILED_MESSAGE =
   'Failed to create the folder. Please try again.';
@@ -199,13 +199,13 @@ export const FileManagerDestinationPanel: FC<
       const folderPath = `${toDestinationPath(rootPath, parentPath)}/${name}`;
       const isCreated = await onCreateFolder(
         {
-          fileContent: new File([], FOLDER_PLACEHOLDER_NAME, {
+          fileContent: new File([], HIDDEN_FILE, {
             type: 'text/plain',
           }),
-          name: FOLDER_PLACEHOLDER_NAME,
+          name: HIDDEN_FILE,
         },
         folderPath,
-        `${folderPath}/${FOLDER_PLACEHOLDER_NAME}`,
+        `${folderPath}/${HIDDEN_FILE}`,
       );
       /* The controller resolves `false` instead of rejecting; reject so the panel neither selects the missing folder nor skips `onCreateFolderError`. */
       if (!isCreated) throw new Error(`Folder "${name}" was not created`);
