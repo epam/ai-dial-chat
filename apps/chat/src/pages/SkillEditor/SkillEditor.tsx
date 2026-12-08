@@ -6,6 +6,7 @@ import {
 import {
   createSkillFolderLister,
   isValidSkillRelativePath,
+  OrgUnitsStatus,
   parseSkillResourceUrl,
   SkillEditorLoadState,
   SkillEditorSubmitPhase,
@@ -59,6 +60,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import RequireCatalogCreation from '../../components/RequireCatalogCreation/RequireCatalogCreation';
+import RouteFallback from '../../components/RouteFallback/RouteFallback';
 import { SkillFilePreview } from '../../components/SkillFilePreview/SkillFilePreview';
 import SkillFileSystemModal from '../../components/SkillFileSystemModal/SkillFileSystemModal';
 import {
@@ -185,8 +187,12 @@ const SkillEditorPage: FC = () => {
     }),
     [isCreationAllowed],
   );
-  const { canEdit: canEditUnitEntity, refresh: refreshUnitRights } =
-    useCanEditUnitEntity();
+  const {
+    canEdit: canEditUnitEntity,
+    isEnabled: isUnitEditEnabled,
+    refresh: refreshUnitRights,
+    status: unitRightsStatus,
+  } = useCanEditUnitEntity();
   const skillResource = useMemo(() => {
     if (!isEditMode) {
       return personalBucket
@@ -231,6 +237,12 @@ const SkillEditorPage: FC = () => {
   useEffect(() => {
     if (isPublicSkillLink) refreshUnitRights();
   }, [isPublicSkillLink, refreshUnitRights]);
+  /* Until the unit rights are known a public skill link is neither refused nor opened. */
+  const isUnitRightsPending =
+    isUnitEditEnabled &&
+    isPublicSkillLink &&
+    (unitRightsStatus === OrgUnitsStatus.Idle ||
+      unitRightsStatus === OrgUnitsStatus.Loading);
   const bucket = skillResource?.bucket;
   const skillPath = skillResource?.path;
   const getCreateReturnUrl = useCallback(
@@ -636,6 +648,10 @@ const SkillEditorPage: FC = () => {
       createFolderConfirmLabel: t(ButtonsI18nKeys.Create),
     };
   }, [t, isEditMode, loadState, refinementLabels, maxFileBytes]);
+
+  if (isUnitRightsPending) {
+    return <RouteFallback />;
+  }
 
   if (!bucket) {
     return (

@@ -1,6 +1,7 @@
 import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
 import {
   isResourceCreateAdapter,
+  OrgUnitsStatus,
   type ResourceSaveAdapter,
   ResourceSaveOutcome,
   type ResourceSaveResult,
@@ -95,6 +96,7 @@ const mockUnitRights = {
   canEdit: vi.fn((_url: string, _type: string) => false),
   isEnabled: false,
   refresh: vi.fn(),
+  status: 'idle' as string,
 };
 vi.mock('../../../hooks/useCanEditUnitEntity', () => ({
   useCanEditUnitEntity: () => mockUnitRights,
@@ -1725,6 +1727,7 @@ describe('SkillEditor page — public skill inside an org unit', () => {
     vi.mocked(downloadSkillFile).mockReset();
     vi.mocked(listSkillFiles).mockReset();
     mockUnitRights.isEnabled = false;
+    mockUnitRights.status = OrgUnitsStatus.Idle;
     mockUnitRights.canEdit.mockReturnValue(false);
     mockSearchParams = new URLSearchParams({ id: PUBLIC_ID });
     vi.mocked(useUser).mockReturnValue({
@@ -1751,6 +1754,7 @@ describe('SkillEditor page — public skill inside an org unit', () => {
 
   const allowEdit = () => {
     mockUnitRights.isEnabled = true;
+    mockUnitRights.status = OrgUnitsStatus.Ready;
     mockUnitRights.canEdit.mockReturnValue(true);
   };
 
@@ -1764,8 +1768,59 @@ describe('SkillEditor page — public skill inside an org unit', () => {
     expect(updateSkill).not.toHaveBeenCalled();
   });
 
+  it('shows a loading state, not the refusal, while the unit rights load, and no editor or request', () => {
+    for (const status of [OrgUnitsStatus.Idle, OrgUnitsStatus.Loading]) {
+      mockUnitRights.isEnabled = true;
+      mockUnitRights.status = status;
+
+      const { unmount } = render(<SkillEditor />);
+
+      expect(screen.getByRole('img', { name: 'basic.loading' })).toBeTruthy();
+      expect(
+        screen.queryByRole('region', {
+          name: 'skillEditor.bucketMissingTitle',
+        }),
+      ).toBeNull();
+      expect(downloadSkill).not.toHaveBeenCalled();
+      unmount();
+    }
+  });
+
+  it('opens the editor once the unit rights are Ready with the right', async () => {
+    mockUnitRights.isEnabled = true;
+    mockUnitRights.status = OrgUnitsStatus.Loading;
+    mockUnitRights.canEdit.mockReturnValue(true);
+    const { rerender } = render(<SkillEditor />);
+    expect(screen.queryByDisplayValue('docs-helper')).toBeNull();
+
+    mockUnitRights.status = OrgUnitsStatus.Ready;
+    rerender(<SkillEditor />);
+
+    expect(await screen.findByDisplayValue('docs-helper')).toBeTruthy();
+  });
+
+  it.each([
+    OrgUnitsStatus.Ready,
+    OrgUnitsStatus.Error,
+    OrgUnitsStatus.Disabled,
+  ])(
+    'keeps today’s refusal when the unit rights end %s without the right',
+    (status) => {
+      mockUnitRights.isEnabled = true;
+      mockUnitRights.status = status;
+
+      render(<SkillEditor />);
+
+      expect(
+        screen.getByRole('region', { name: 'skillEditor.bucketMissingTitle' }),
+      ).toBeTruthy();
+      expect(downloadSkill).not.toHaveBeenCalled();
+    },
+  );
+
   it('offers no editor, hence no Save, with the feature on but no write right', () => {
     mockUnitRights.isEnabled = true;
+    mockUnitRights.status = OrgUnitsStatus.Ready;
     mockUnitRights.canEdit.mockReturnValue(false);
 
     render(<SkillEditor />);

@@ -1,3 +1,4 @@
+import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks';
 import { CatalogEntityType, type OrgUnit } from '@epam/ai-dial-chat-shared';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { FC, ReactNode } from 'react';
@@ -276,6 +277,21 @@ describe('useCanEditUnitEntity', () => {
       wrapper: Wrapper,
     });
     expect(noUnits.current.isEnabled).toBe(false);
+  });
+
+  it('reports the units load status', async () => {
+    vi.mocked(listOrgUnits).mockReturnValue(new Promise(() => undefined));
+    const { result: loading } = renderHook(() => useCanEditUnitEntity(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(listOrgUnits).toHaveBeenCalled());
+    expect(loading.current.status).toBe(OrgUnitsStatus.Loading);
+
+    mockUnits([makeUnit('Delivery', EDITOR_RIGHTS)]);
+    const { result: ready } = await renderReady();
+    await waitFor(() =>
+      expect(ready.current.status).toBe(OrgUnitsStatus.Ready),
+    );
   });
 
   it('starts one units read on mount', async () => {

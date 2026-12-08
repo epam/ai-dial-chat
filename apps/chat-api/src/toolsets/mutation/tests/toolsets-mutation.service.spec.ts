@@ -476,6 +476,10 @@ describe('ToolsetsMutationService', () => {
 
     it('writes a public toolset to the same public URL without If-Match', async () => {
       const { service } = makeWriteService();
+      vi.spyOn(
+        (service['dialClient'] as DialClientService).client,
+        'getCustomToolSet',
+      ).mockResolvedValue(okResponse({}));
       const saveSpy = vi
         .spyOn(
           (service['dialClient'] as DialClientService).client,
@@ -501,7 +505,10 @@ describe('ToolsetsMutationService', () => {
     });
 
     describe('forward_auth_token', () => {
-      const writeWithStored = async (storedResponse: unknown) => {
+      const writeWithStored = async (
+        storedResponse: unknown,
+        toolsetId = id,
+      ) => {
         const { service } = makeWriteService();
         const client = (service['dialClient'] as DialClientService).client;
         const readSpy = vi
@@ -517,11 +524,12 @@ describe('ToolsetsMutationService', () => {
         const result = await service.updateToolset(
           'user1',
           'token',
-          id,
+          toolsetId,
           baseBody,
         );
         return { result, readSpy, saveSpy, warnSpy };
       };
+      const PUBLIC_ID = 'toolsets/public/Delivery/My%20toolset__0.0.1';
       const sentBody = (saveSpy: { mock: { calls: unknown[][] } }) =>
         (saveSpy.mock.calls[0][2] as { body: Record<string, unknown> }).body;
 
@@ -556,7 +564,7 @@ describe('ToolsetsMutationService', () => {
         expect(sentBody(saveSpy)).not.toHaveProperty('forward_auth_token');
       });
 
-      it('goes on without the field when the stored read answers an error', async () => {
+      it('goes on without the field when the stored read of a private toolset answers an error', async () => {
         const { result, saveSpy, warnSpy } = await writeWithStored(() =>
           Promise.resolve(errResponse(403)),
         );
@@ -570,7 +578,7 @@ describe('ToolsetsMutationService', () => {
         expect(sentBody(saveSpy)).not.toHaveProperty('forward_auth_token');
       });
 
-      it('goes on without the field when the stored read throws', async () => {
+      it('goes on without the field when the stored read of a private toolset throws', async () => {
         const { result, saveSpy, warnSpy } = await writeWithStored(() =>
           Promise.reject(new TypeError('fetch failed')),
         );
@@ -580,6 +588,71 @@ describe('ToolsetsMutationService', () => {
 
         expect(result).toEqual({ id });
         expect(sentBody(saveSpy)).not.toHaveProperty('forward_auth_token');
+      });
+
+      describe('for a toolset in the public bucket', () => {
+        const refuseUpdate = async (storedResponse: unknown) => {
+          const { service } = makeWriteService();
+          const client = (service['dialClient'] as DialClientService).client;
+          vi.spyOn(client, 'getCustomToolSet').mockImplementation(
+            storedResponse as never,
+          );
+          const saveSpy = vi
+            .spyOn(client, 'saveToolSet')
+            .mockResolvedValue(mutationSdkOk);
+          const error = await service
+            .updateToolset('user1', 'token', PUBLIC_ID, baseBody)
+            .catch((e: unknown) => e);
+          return { error, saveSpy };
+        };
+
+        it('reads the stored toolset at the public bucket and sends the value back', async () => {
+          const { result, readSpy, saveSpy } = await writeWithStored(
+            () => Promise.resolve(okResponse({ forward_auth_token: true })),
+            PUBLIC_ID,
+          );
+
+          expect(result).toEqual({ id: PUBLIC_ID });
+          expect(readSpy.mock.calls[0][0]).toBe('public');
+          expect(sentBody(saveSpy).forward_auth_token).toBe(true);
+        });
+
+        it('refuses the update and sends nothing when the stored read answers an error', async () => {
+          const { error, saveSpy } = await refuseUpdate(() =>
+            Promise.resolve(errResponse(500, { message: 'secret detail' })),
+          );
+
+          expect(error).toBeInstanceOf(BadGatewayException);
+          expect((error as Error).message).not.toMatch(/token|secret/i);
+          expect(saveSpy).not.toHaveBeenCalled();
+        });
+
+        it('refuses the update with the mapped status when the stored read answers 403', async () => {
+          const { error, saveSpy } = await refuseUpdate(() =>
+            Promise.resolve(errResponse(403)),
+          );
+
+          expect(error).toBeInstanceOf(ForbiddenException);
+          expect(saveSpy).not.toHaveBeenCalled();
+        });
+
+        it('refuses the update and sends nothing when the stored read returns no data', async () => {
+          const { error, saveSpy } = await refuseUpdate(() =>
+            Promise.resolve({ data: undefined, response: {} } as never),
+          );
+
+          expect(error).toBeInstanceOf(BadGatewayException);
+          expect(saveSpy).not.toHaveBeenCalled();
+        });
+
+        it('refuses the update and sends nothing when the stored read throws', async () => {
+          const { error, saveSpy } = await refuseUpdate(() =>
+            Promise.reject(new TypeError('fetch failed')),
+          );
+
+          expect(error).toBeInstanceOf(ServiceUnavailableException);
+          expect(saveSpy).not.toHaveBeenCalled();
+        });
       });
 
       it('still reports the failure when DIAL Core rejects the write itself', async () => {

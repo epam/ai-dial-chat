@@ -1,4 +1,7 @@
-import { canEditOrgUnitEntity } from '@epam/ai-dial-chat-hooks';
+import {
+  canEditOrgUnitEntity,
+  type OrgUnitsStatus,
+} from '@epam/ai-dial-chat-hooks';
 import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { useCallback, useEffect, useMemo } from 'react';
 import { useFeatureFlag } from '../context/AppConfigContext';
@@ -14,6 +17,8 @@ export interface UseCanEditUnitEntityResult {
   canEdit: (entityUrl: string, entityType: CatalogEntityType) => boolean;
   /** Whether the edit feature applies at all: the new flag and `orgUnitsEnabled` are both on. While `false`, `canEdit` is always `false` and a host keeps today's behaviour. */
   isEnabled: boolean;
+  /** Load status of the org units, so a host can show a loading state while the rights are unknown (`Idle` or `Loading`). */
+  status: OrgUnitsStatus;
   /** Reads the units again; call it when an editor opens so a role change shows without a reload. */
   refresh: () => void;
 }
@@ -55,7 +60,7 @@ export const useCanEditUnitEntity = (): UseCanEditUnitEntityResult => {
   }, [isActive, refreshUnits]);
 
   return useMemo(
-    () => ({ canEdit, isEnabled: isActive, refresh }),
-    [canEdit, isActive, refresh],
+    () => ({ canEdit, isEnabled: isActive, refresh, status }),
+    [canEdit, isActive, refresh, status],
   );
 };

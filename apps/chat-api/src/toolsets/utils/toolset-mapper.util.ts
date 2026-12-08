@@ -353,13 +353,6 @@ export const getStringArray = (
 export const isVisibleToolset = (toolset: RawDialToolset): boolean =>
   Boolean(toolset.id) && !toolset.id.includes(HIDDEN_FILE);
 
-/*
- * Resolves whichever raw auth settings container the source endpoint used
- * (`authSettings` for the custom toolset resource, `auth_settings` for the
- * OpenAI-compatible toolset) without yet converting its nested fields —
- * used by the pre-mapping merge step, which needs to combine partial raw
- * dicts from two sources before the single final camelCase conversion.
- */
 /**
  * The stored `forward_auth_token` of a toolset as DIAL Core returned it, or
  * `undefined` when the field is absent. A DIAL admin's write to the public
@@ -373,6 +366,13 @@ export const getStoredForwardAuthToken = (
   return typeof value === 'boolean' ? value : undefined;
 };
 
+/*
+ * Resolves whichever raw auth settings container the source endpoint used
+ * (`authSettings` for the custom toolset resource, `auth_settings` for the
+ * OpenAI-compatible toolset) without yet converting its nested fields —
+ * used by the pre-mapping merge step, which needs to combine partial raw
+ * dicts from two sources before the single final camelCase conversion.
+ */
 export const getRawAuthSettings = (
   toolset?: RawDialToolset,
 ): RawAuthSettings | undefined => {

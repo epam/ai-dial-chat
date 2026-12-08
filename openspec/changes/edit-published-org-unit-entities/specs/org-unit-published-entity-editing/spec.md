@@ -92,11 +92,15 @@ An application whose application-type schema (`applicationTypeSchemaId` of the d
 - **THEN** the user sees the embedded editor's error and the stored application is unchanged
 
 ### Requirement: Fields owned by Core are not touched by Chat
-Chat SHALL NOT show or change an application's `interceptors`, `forward_auth_token`, `app_identity`, `allow_user_external_services` and `analytics_secured`, nor a toolset's `forward_auth_token` and `analytics_secured`; its editors have no such fields. An application update writes the stored values back unchanged (the BFF merges the update into the stored body). A toolset update builds its body from the editor's fields and SHALL carry the stored `forward_auth_token` of the toolset back unchanged (read from DIAL Core before the write), because for a DIAL admin's write to the public bucket DIAL Core takes the value from the body and would otherwise reset it, while for a non-admin it inherits the stored value; the stored `analytics_secured` is likewise kept. DIAL Core answers 403 to a changed application `interceptors` list, which Chat never sends. Chat offers no deploy, undeploy or redeploy action.
+Chat SHALL NOT show or change an application's `interceptors`, `forward_auth_token`, `app_identity`, `allow_user_external_services` and `analytics_secured`, nor a toolset's `forward_auth_token` and `analytics_secured`; its editors have no such fields. An application update writes the stored values back unchanged (the BFF merges the update into the stored body). A toolset update builds its body from the editor's fields and SHALL carry the stored `forward_auth_token` of the toolset back unchanged (read from DIAL Core before the write, and refused with a typed error, without sending the write, when that read fails for a toolset in the public bucket), because for a DIAL admin's write to the public bucket DIAL Core takes the value from the body and would otherwise reset it, while for a non-admin it inherits the stored value; the stored `analytics_secured` is likewise kept. DIAL Core answers 403 to a changed application `interceptors` list, which Chat never sends. Chat offers no deploy, undeploy or redeploy action.
 
 #### Scenario: Values survive an edit
 - **WHEN** a non-admin edits the description of a published application that has `interceptors` and `app_identity`
 - **THEN** the stored application keeps both values unchanged
+
+#### Scenario: The stored toolset cannot be read
+- **WHEN** a user saves a published toolset and the read of the stored toolset fails
+- **THEN** the save is refused with an error and nothing is written, so DIAL Core never stores the toolset without its `forward_auth_token`; for a toolset outside the public bucket a failed read only logs a warning and the save goes on without the field
 
 #### Scenario: Toolset edit by a non-admin
 - **WHEN** a non-admin editor of the unit edits the description of a published toolset that has `forward_auth_token`

@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  ConflictException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import {
   extractDialErrorMessage,
   handleDialFetchError,
@@ -29,6 +34,7 @@ import {
   type ResourceIdentityCandidate,
 } from '../../common/utils/resource-identity';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
+import { PUBLIC_BUCKET } from '../../constants/dial.constants';
 import { DialClientService } from '../../dial/dial-client.service';
 import { ResourceIdentityService } from '../../resource-identity/resource-identity.service';
 import { ToolsetAuthType } from '../dto/toolset-body.dto';
@@ -121,9 +127,12 @@ export class ToolsetsMutationService {
 
   /**
    * Reads the stored toolset for an update, so what Chat has no field for
-   * (hidden OAuth settings, `forward_auth_token`) is sent back. A failed read
-   * is not an error of the update: it goes on without those values, as it did
-   * before the read was made for every update.
+   * (hidden OAuth settings, `forward_auth_token`) is sent back. For a toolset
+   * in the public bucket a failed read fails the update: DIAL Core stores the
+   * body's `forward_auth_token` for a DIAL admin's public write, so writing
+   * without it would silently turn token forwarding off. For any other toolset
+   * a failed read only logs a warning and the update goes on without those
+   * values.
    * @param authHeaders - bearer headers of the caller
    * @param resource - bucket and path of the toolset
    * @param toolsetName - toolset id, for the log
@@ -133,25 +142,42 @@ export class ToolsetsMutationService {
     resource: DialToolsetResource,
     toolsetName: string,
   ): Promise<RawDialToolset | undefined> {
+    const isPublic = resource.bucket === PUBLIC_BUCKET;
+    let result: Awaited<
+      ReturnType<DialClientService['client']['getCustomToolSet']>
+    >;
     try {
-      const result = await this.dialClient.client.getCustomToolSet(
+      result = await this.dialClient.client.getCustomToolSet(
         resource.bucket,
         resource.path,
         { headers: authHeaders },
       );
-      if (result?.error || result?.data == null) {
-        this.logger.warn(
-          `Could not read stored toolset "${toolsetName}" to carry its values (status: ${result?.response?.status}); updating without them`,
-        );
-        return undefined;
-      }
-      return result.data as unknown as RawDialToolset;
     } catch (err) {
+      if (isPublic) throw err;
       this.logger.warn(
         `Could not read stored toolset "${toolsetName}" to carry its values (${err instanceof Error ? err.message : 'unknown error'}); updating without them`,
       );
       return undefined;
     }
+    if (result?.error || result?.data == null) {
+      if (isPublic) {
+        if (result?.error) {
+          return mapDialHttpStatus(
+            result.response.status,
+            `read stored toolset "${toolsetName}"`,
+            this.logger,
+          );
+        }
+        throw new BadGatewayException(
+          'Could not read the stored toolset, so it was not updated',
+        );
+      }
+      this.logger.warn(
+        `Could not read stored toolset "${toolsetName}" to carry its values (status: ${result?.response?.status}); updating without them`,
+      );
+      return undefined;
+    }
+    return result.data as unknown as RawDialToolset;
   }
 
   async createToolset(
