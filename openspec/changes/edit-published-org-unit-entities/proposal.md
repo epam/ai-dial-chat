@@ -16,7 +16,7 @@ Chat shows no Edit button for an entity published into a DIAL Core org unit, so 
 - **Known limitations, follow-ups:** private dependencies and a newly uploaded icon of an application are not copied into the unit (they stay in the editor's own bucket); no stale-edit detection for applications, toolsets and prompts; an edit that changes more than display fields of an application with approved `resource_dependencies` drops that approval in Core, with no warning in Chat. All go into the PR description.
 - **Not breaking.** With the flag off nothing changes.
 
-Alternatives considered: (a) keep the "publish a new version" flow only (baseline: no work, but every fix needs a request and a new version); (b) route the edit through `copy-to-org-unit` (rejected: it never overwrites and answers 409 for an existing target); (c) a Save panel in a locked in-place mode (built, then dropped: it could only show the entity's own folder, offered no choice, and needed changes in `useResourceSavePanel`, `runResourceSave`, `libs/publish-panel` and two existing specs for no behaviour the user could use); (d) in-place write with no panel, as for a shared resource (chosen: one call, Core enforces rights, the smallest change).
+Alternatives considered: (a) keep the "publish a new version" flow only (baseline: no work, but every fix needs a request and a new version); (b) route the edit through `copy-to-org-unit` (rejected: it never overwrites and answers 409 for an existing target); (c) a Save panel in a locked in-place mode (built, then dropped: a read-only panel showed a destination the user could not choose, which would only confuse them, and it needed changes in `useResourceSavePanel`, `runResourceSave`, `libs/publish-panel` and two existing specs; an editable panel with move and new version inside the unit is a follow-up); (d) in-place write with no panel, as for a shared resource (chosen: one call, Core enforces rights, the smallest change).
 
 ## Capabilities
 
@@ -24,14 +24,14 @@ Alternatives considered: (a) keep the "publish a new version" flow only (baselin
 - `org-unit-published-entity-editing`: who sees Edit on an entity published into an org unit, how it saves in place, and the Core-owned fields Chat deliberately leaves alone.
 
 ### Modified Capabilities
-
-None. No existing requirement changes while the flag is off; with it on, an editor of a published unit entity takes the in-place save path that a shared resource already has.
+- `resource-save-panel`: the requirement "Save opens the Save panel in every in-scope editor" gains one exception: an entity published into an org unit that the user may write to saves in place, like a resource shared with the user, instead of opening the panel. No other requirement of the panel changes.
 
 ## Impact
 
 - `libs/chat-hooks/src/catalog/map-prompt-to-catalog-item.ts`, `map-skill-to-catalog-item.ts`, `map-deployment-to-catalog-item.ts`: `isEditable` is decided by an optional resolved value passed by the host (lib isolation: the lib never reads the flag or the org-unit rights itself); the `libs/chat-hooks` README lists the new mapper parameter.
 - A new hook in `apps/chat/src/hooks/` over `useOrgUnitsContext()` (`ensureUnits()` on mount, `refreshUnits()` when an editor opens) resolves "may edit this public entity"; `apps/chat/src/components/CatalogView/CatalogView.tsx` and each editor use it.
 - Editors: `apps/chat/src/pages/PromptEditor/PromptEditor.tsx`, `ApplicationEditor/`, `SkillEditor/` take the existing in-place branch for a writable unit entity and gate Save by the rights hook.
+- Feature libs that render these editors gain optional props for a read-only name and version and a disabled Save: `libs/prompt-editor` (`isNameReadOnly`, `isSaveDisabled`), and, as each type is implemented, `libs/toolset-editor`, `libs/skill-editor` and `libs/builder-form`. Each lib's README is updated with its props, and the lib stays free of flags, units and endpoints.
 - `apps/chat-api` config: registry entry with its `envVar`, `config/env/feature-flags.env.ts`, `config/tests/environment-composition.spec.ts`, `.env.template`, `apps/chat-api/README.md`; `docs/managed-config-schema.md`, `docs/architecture.md`.
 - `apps/chat-api` update endpoints (`apps/chat-api/src/prompts/prompt.controller.ts` `updatePrompt` and the toolset, skill and application equivalents) must accept a public id; verify first, change only if one refuses it.
 - DIAL Core: no change.

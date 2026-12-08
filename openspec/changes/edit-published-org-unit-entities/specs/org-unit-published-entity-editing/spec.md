@@ -40,7 +40,7 @@ For an application, toolset, prompt or skill stored in the public bucket inside 
 - **THEN** the editor offers no Save, as before this change
 
 ### Requirement: Saving writes the entity in place
-Save in the editor of an edited unit entity SHALL write the entity at its own URL, keeping name, version and folder, with no Save panel, as a resource shared with the user is saved today. It SHALL NOT create a publication request, SHALL NOT call `copy-to-org-unit`, and SHALL NOT require any right on `publications`. A skill's write carries the ETag read when the editor opened (`If-Match`) and a stale ETag shows the existing stale-edit message. For an application, toolset or prompt the write carries no ETag, so the last writer wins. On success the list is refreshed and the notification reports an edit (`EntityOperation.Edited`). A Core 403 or 409 SHALL show the existing error and change nothing.
+Save in the editor of an edited unit entity SHALL write the entity at its own URL, keeping name, version and folder, with no Save panel, as a resource shared with the user is saved today. It SHALL NOT create a publication request, SHALL NOT call `copy-to-org-unit`, and SHALL NOT require any right on `publications`. A skill's write carries the ETag read when the editor opened (`If-Match`) and a stale ETag shows the existing stale-edit message. For an application, toolset or prompt the write carries no ETag, so the last writer wins. On success the list is refreshed and the notification reports an edit (`EntityOperation.Edited`). A Core 403 or 409 SHALL show the editor's existing save error and change nothing; because the name is read-only, a name-conflict (409) cannot arise from an unchanged name and SHALL NOT be shown on the read-only name field.
 
 #### Scenario: Overwrite with the same name, version and folder
 - **WHEN** an editor changes the description of a published prompt and presses Save
@@ -56,7 +56,7 @@ Save in the editor of an edited unit entity SHALL write the entity at its own UR
 
 #### Scenario: Right lost meanwhile
 - **WHEN** Core answers 403 on the save
-- **THEN** the editor shows Core's reason through the existing error handling and nothing is stored
+- **THEN** the editor shows the existing save error and nothing is stored
 
 ### Requirement: Name and version are read-only
 In every editor form of a unit entity the name, and the version where the form has one, SHALL be read-only, so a save can neither rename nor re-version the published entity (a rename writes a new resource and deletes the old one).
