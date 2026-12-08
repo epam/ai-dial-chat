@@ -92,10 +92,10 @@ After its own slice, no slice edits an assertion, a test title, a mock value or 
 
 ## 4. Slice 4 — split the background spec
 
-- [ ] 4.1 Create `<gen>/tests/background-generation.fixtures.ts` with lines 36–251 exported verbatim, each exported function with an explicit return type.
-- [ ] 4.2 Create the four `background-generation.<concern>.spec.ts` files from the "Background spec map".
-- [ ] 4.3 Delete the original spec.
-- [ ] 4.4 Verification:
+- [x] 4.1 (done; the return types are `BackgroundStore`, `MockCore`, `BackgroundHarness`, `BackgroundStartParams` and inline types. The store mocks are typed with precise `Mock<…>` signatures, because `ReturnType<typeof vi.fn>` is `Mock<Procedure | Constructable>` in vitest 4 and its `getMockImplementation()` is not callable, TS2349) Create `<gen>/tests/background-generation.fixtures.ts` with lines 36–251 exported verbatim, each exported function with an explicit return type.
+- [x] 4.2 Create the four `background-generation.<concern>.spec.ts` files from the "Background spec map".
+- [x] 4.3 Delete the original spec.
+- [x] 4.4 Verification (done: 56 SAME; 54 `it`; alone 22/14/17/3; typecheck 5/4 unchanged, probes reported on the fixtures module; lint clean; sizes 105–418 lines):
   - `SAME` against `gen-base-background.json`.
   - 54 `it` occurrences.
   - Each file passes alone.
