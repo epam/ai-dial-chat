@@ -5,6 +5,7 @@ import packageJson from '../../package.json';
 import {
   type ErrorLogFields,
   readErrorLogFields,
+  readStackLogFields,
 } from '../common/utils/log-safe';
 
 type NestLogMethod = 'verbose' | 'debug' | 'log' | 'warn' | 'error' | 'fatal';
@@ -77,17 +78,17 @@ const readContextAndStack = (
 };
 
 /*
- * The `exception.*` fields of the exported record: the string stack
- * `ConsoleLogger.error` reads, with the log message as the exception message,
- * or else the first `Error` among the optional parameters — its name, redacted
- * message and redacted stack only (`readErrorLogFields`).
+ * The `exception.*` fields of the exported record, in one shape whichever way
+ * the error arrives: from the string stack `ConsoleLogger.error` reads
+ * (`readStackLogFields`), or else from the first `Error` among the optional
+ * parameters (`readErrorLogFields`). Both give the type and message of the
+ * error itself and a redacted stack, never another property of it.
  */
 const readExceptionFields = (
-  body: string,
   stack: string | undefined,
   optionalParams: readonly unknown[],
 ): ErrorLogFields | undefined => {
-  if (stack) return { type: 'Error', message: body, stacktrace: stack };
+  if (stack) return readStackLogFields(stack);
   return readErrorLogFields(
     optionalParams.find((param) => param instanceof Error),
   );
@@ -139,7 +140,7 @@ export class NestOtelLogger extends ConsoleLogger {
       'logger.name': contextArg ?? this.context ?? '',
     };
 
-    const exception = readExceptionFields(body, stack, optionalParams);
+    const exception = readExceptionFields(stack, optionalParams);
     if (exception) {
       attributes['exception.type'] = exception.type;
       attributes['exception.message'] = exception.message;

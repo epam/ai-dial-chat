@@ -5,6 +5,7 @@ import {
   describeErrorForLog,
   LOG_TEXT_MAX_LENGTH,
   readErrorLogFields,
+  readStackLogFields,
   redactStackForLog,
   sanitizeLogText,
 } from '../log-safe';
@@ -155,10 +156,16 @@ describe('readErrorLogFields', () => {
 
     expect(fields?.type).toBe('Error');
     expect(fields?.message).toBe(
-      'rejected [redacted-jwt] with Bearer [redacted]',
+      'rejected [redacted-jwt]\r\nwith Bearer [redacted]',
     );
     expect(fields?.stacktrace).toBe(redactStackForLog(error));
     expect(JSON.stringify(fields)).not.toContain('opaque-token-123');
+  });
+
+  it('keeps a message longer than the 200-character log-line cap', () => {
+    const message = 'x'.repeat(500);
+
+    expect(readErrorLogFields(new Error(message))?.message).toBe(message);
   });
 
   it('never reads the jwt an RPError copies onto itself', () => {
@@ -180,5 +187,51 @@ describe('readErrorLogFields', () => {
     ['a plain object shaped like an error', { name: 'Error', message: 'x' }],
   ])('returns undefined for %s', (_label, value) => {
     expect(readErrorLogFields(value)).toBeUndefined();
+  });
+});
+
+describe('readStackLogFields', () => {
+  it.each([
+    ['a plain error', new TypeError('fetch failed')],
+    ['an error with a multi-line message', new Error('first\nsecond')],
+    ['an error without a message', new RangeError()],
+    [
+      'an error carrying a token in its message',
+      new Error(`rejected ${ID_TOKEN} with Bearer opaque-token-123`),
+    ],
+  ])(
+    'gives for the stack of %s what readErrorLogFields gives for the error',
+    (_label, error) => {
+      expect(readStackLogFields(error.stack as string)).toEqual(
+        readErrorLogFields(error),
+      );
+    },
+  );
+
+  it('reads the type and message of a Node error with a code', () => {
+    expect(
+      readStackLogFields(
+        'TypeError [ERR_INVALID_URL]: Invalid URL\n    at new URL (node:internal/url:1:1)',
+      ),
+    ).toMatchObject({ type: 'TypeError', message: 'Invalid URL' });
+  });
+
+  it('redacts a JWT and a bearer credential in every field', () => {
+    const fields = readStackLogFields(
+      `Error: rejected ${ID_TOKEN}\n    at Bearer opaque-token-123 (x.ts:1:1)`,
+    );
+
+    expect(fields.message).toBe('rejected [redacted-jwt]');
+    expect(fields.stacktrace).toBe(
+      'Error: rejected [redacted-jwt]\n    at Bearer [redacted] (x.ts:1:1)',
+    );
+  });
+
+  it('keeps a string that is not a stack as the message of an Error', () => {
+    expect(readStackLogFields('upstream said no')).toEqual({
+      type: 'Error',
+      message: 'upstream said no',
+      stacktrace: 'upstream said no',
+    });
   });
 });

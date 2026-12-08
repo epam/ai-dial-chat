@@ -140,12 +140,18 @@ export interface ErrorLogFields {
   stacktrace: string | undefined;
 }
 
+/*
+ * An exported attribute is a structured field, not a log line: it keeps its
+ * line breaks and up to ERROR_TEXT_READ_LIMIT characters, like the stack.
+ */
+const redactAttributeText = (value: string): string =>
+  redactSecrets(value.slice(0, ERROR_TEXT_READ_LIMIT));
+
 /**
- * The `exception.*` fields for a thrown `Error`: its `name` and redacted
- * `message` as {@link describeErrorForLog} reads them, and its stack as
- * {@link redactStackForLog} gives it. No other property is read, so a token an
- * error copies onto itself (an `RPError`'s `jwt`) is never exported. Anything
- * that is not an `Error` gives `undefined`.
+ * The `exception.*` fields for a thrown `Error`: its `name`, its redacted
+ * `message` and its stack as {@link redactStackForLog} gives it. No other
+ * property is read, so a token an error copies onto itself (an `RPError`'s
+ * `jwt`) is never exported. Anything that is not an `Error` gives `undefined`.
  */
 export const readErrorLogFields = (
   error: unknown,
@@ -154,7 +160,35 @@ export const readErrorLogFields = (
   const record = error as unknown as Record<string, unknown>;
   return {
     type: readErrorName(record),
-    message: readErrorMessage(record),
+    message: redactAttributeText(readString(record, 'message') ?? ''),
     stacktrace: redactStackForLog(error),
+  };
+};
+
+/*
+ * The header V8 writes before the first frame: `<Name>`, `<Name>: <message>`
+ * or Node's `<Name> [<CODE>]: <message>`; the message may span lines.
+ */
+const STACK_HEADER =
+  /^([A-Za-z_$][\w$]*)(?: \[[^\]\n]*\])?(?::[ \n]?([\s\S]*))?$/;
+const FIRST_FRAME = /\n\s+at /;
+
+/**
+ * The `exception.*` fields for a stack passed as a string
+ * (`Logger.error(message, err.stack)`): its type and message from the header
+ * before the first frame, and the stack itself, with JWTs and `Bearer`
+ * credentials redacted in all three. For `err.stack` this gives what
+ * {@link readErrorLogFields} gives for `err`; a header that is not
+ * `<Name>: <message>` becomes the message of an `Error`.
+ */
+export const readStackLogFields = (stack: string): ErrorLogFields => {
+  const stacktrace = redactAttributeText(stack);
+  const [header] = stacktrace.split(FIRST_FRAME);
+  const match = STACK_HEADER.exec(header);
+  if (!match) return { type: 'Error', message: header, stacktrace };
+  return {
+    type: sanitizeLogText(match[1], 64),
+    message: match[2] ?? '',
+    stacktrace,
   };
 };

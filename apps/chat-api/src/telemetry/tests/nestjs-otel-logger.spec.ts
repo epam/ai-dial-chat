@@ -156,18 +156,49 @@ describe('NestOtelLogger', () => {
     expect(record.spanContext).toBeUndefined();
   });
 
-  it('populates exception attributes for an error(message, stack) call', () => {
+  it('populates exception attributes for an error(message, stack) call from the stack itself', () => {
     silenceConsole();
     const logger = new NestOtelLogger(['log', 'error', 'warn']);
 
-    logger.error('something failed', 'Error: boom\n    at somewhere.ts:1:1');
+    logger.error(
+      'something failed',
+      'TypeError: boom\n    at somewhere.ts:1:1',
+    );
 
     const [record] = logExporter.getFinishedLogRecords();
-    expect(record.attributes['exception.type']).toBe('Error');
-    expect(record.attributes['exception.message']).toBe('something failed');
+    expect(record.attributes['exception.type']).toBe('TypeError');
+    expect(record.attributes['exception.message']).toBe('boom');
     expect(record.attributes['exception.stacktrace']).toBe(
-      'Error: boom\n    at somewhere.ts:1:1',
+      'TypeError: boom\n    at somewhere.ts:1:1',
     );
+  });
+
+  it('exports one exception shape for an error passed as its stack or as the object', () => {
+    silenceConsole();
+    const logger = new NestOtelLogger(['log', 'error', 'warn']);
+    const error = new TypeError(`rejected ${ID_TOKEN}`);
+
+    logger.error('Token exchange failed', error.stack, 'AuthCallbackService');
+    logger.error('Token exchange failed', error, 'AuthCallbackService');
+
+    const [fromStack, fromObject] = logExporter.getFinishedLogRecords();
+    expect(fromStack.attributes).toEqual(fromObject.attributes);
+    expect(fromStack.attributes['exception.type']).toBe('TypeError');
+    expect(fromStack.attributes['exception.message']).toBe(
+      'rejected [redacted-jwt]',
+    );
+    expect(JSON.stringify(fromStack.attributes)).not.toContain(ID_TOKEN);
+  });
+
+  it('exports the full message of an error, beyond the 200-character log-line cap and across lines', () => {
+    silenceConsole();
+    const logger = new NestOtelLogger(['log', 'error', 'warn']);
+    const message = `${'x'.repeat(500)}\nsecond line`;
+
+    logger.warn('upstream failed', new Error(message), 'Svc');
+
+    const [record] = logExporter.getFinishedLogRecords();
+    expect(record.attributes['exception.message']).toBe(message);
   });
 
   it('sets logger.name from the Nest logger context', () => {
