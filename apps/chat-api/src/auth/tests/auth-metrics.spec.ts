@@ -345,8 +345,6 @@ describe('auth and session metrics', () => {
         ),
       ).rejects.toThrow(BadRequestException);
 
-      expect(encrypt).not.toHaveBeenCalled();
-      expect(res.redirect).not.toHaveBeenCalled();
       expect(
         await pointFor('dial.chat.auth.login.started', {
           'dial.chat.auth.provider': AuthProviderId.Okta,

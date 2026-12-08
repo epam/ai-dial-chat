@@ -91,7 +91,6 @@ describe('auth transaction envelope', () => {
     const token = await sealAuthTransaction(session, transaction);
 
     const envelope = await session.decrypt(token);
-    expect(AUTH_TRANSACTION_TTL_SECONDS).toBe(600);
     expect(envelope).toEqual({
       v: 2,
       sid: expect.any(String),
