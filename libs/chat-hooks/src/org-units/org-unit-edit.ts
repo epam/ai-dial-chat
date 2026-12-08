@@ -47,3 +47,47 @@ export const canEditOrgUnitEntity = ({
     namespace,
   );
 };
+
+/** Inputs of {@link resolveUnitEditGate}. */
+export interface ResolveUnitEditGateParams {
+  /** Whether the host's edit feature applies at all (its own flag and the org-units flag). */
+  isEnabled: boolean;
+  /** Whether the editor opened an existing entity rather than a new one. */
+  isEditMode: boolean;
+  /** Full resource URL of the entity being edited; ignored outside edit mode. */
+  entityUrl: string;
+  /** The rights answer for the entity, such as `canEditOrgUnitEntity` bound to the host's units; asked only while the feature applies and the entity is public. */
+  canEdit: () => boolean;
+}
+
+/** What an editor needs to gate Save for an entity published into an org unit. */
+export interface UnitEditGate {
+  /** Whether the edited entity is stored in the `public` bucket. */
+  isPublic: boolean;
+  /** Whether the entity is edited in place as a unit entity: the feature applies, it is public and the right is held. The editor then keeps the name and version read-only. */
+  isUnitEdit: boolean;
+  /** Whether the editor offers no Save: the feature applies and the entity is public but the right is not held (or not known yet). `false` while the feature is off, so behaviour stays as before. */
+  isSaveBlocked: boolean;
+}
+
+/**
+ * The editor-side decision for an entity that may be published into an org
+ * unit. While the feature is off every field is `false` except `isPublic`,
+ * so an editor behaves as before; while it is on, a public entity is either
+ * edited as a unit entity or gets no Save. Reads no flag, context or endpoint.
+ * @param params - the feature switch, the entity and the rights answer
+ */
+export const resolveUnitEditGate = ({
+  isEnabled,
+  isEditMode,
+  entityUrl,
+  canEdit,
+}: ResolveUnitEditGateParams): UnitEditGate => {
+  const isPublic = isEditMode && isPublicCatalogEntityId(entityUrl);
+  const isUnitEdit = isEnabled && isPublic && canEdit();
+  return {
+    isPublic,
+    isUnitEdit,
+    isSaveBlocked: isEnabled && isPublic && !isUnitEdit,
+  };
+};

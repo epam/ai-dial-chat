@@ -11,7 +11,6 @@ import {
   createToolsetCreateAdapter,
   createToolsetSaveAdapter,
   getApiErrorDetails,
-  isPublicCatalogEntityId,
   parseResourceFolderPath,
   resolveToolsetCredentialsLevel,
   ToolsetAuthTypes,
@@ -71,10 +70,10 @@ import { useCatalogCreationBlockedMessage } from '../../../hooks/catalog/useCata
 import { useCatalogCreationDecision } from '../../../hooks/catalog/useCatalogCreationDecision';
 import { useToolsetEditorOAuthLogin } from '../../../hooks/toolsets/useToolsetEditorOAuthLogin';
 import { useBuilderLeaveGuard } from '../../../hooks/unsaved-changes/useBuilderLeaveGuard';
-import { useCanEditUnitEntity } from '../../../hooks/useCanEditUnitEntity';
 import { useOperationNotification } from '../../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../../hooks/useTextRefinementCallback';
 import { useTextRefinementLabels } from '../../../hooks/useTextRefinementLabels';
+import { useUnitEntityEditGate } from '../../../hooks/useUnitEntityEditGate';
 import { toolsetsApi } from '../../../server-api/api-client';
 import { mcpAppsApiClient } from '../../../server-api/mcp-apps';
 import { publishApiClient } from '../../../server-api/publish.api';
@@ -154,27 +153,12 @@ const ToolsetApplicationEditor: FC = () => {
     useCatalogCreationBlockedMessage(creationDecision);
   const returnUrl = ROUTES.Catalog;
 
-  const {
-    canEdit: canEditUnitEntity,
-    isEnabled: isUnitEditEnabled,
-    refresh: refreshUnitRights,
-  } = useCanEditUnitEntity();
-  /*
-   * A public toolset is edited in place only inside an org unit the user may
-   * write to, a DIAL admin included. While the edit feature is off nothing
-   * changes: Save is offered
-   * and Core decides. While it is on, a public toolset without that right gets
-   * no Save, which covers a direct link and rights that are not loaded yet.
-   */
-  const isPublicToolset = isEditMode && isPublicCatalogEntityId(routeToolsetId);
-  const isUnitEdit =
-    isUnitEditEnabled &&
-    isPublicToolset &&
-    canEditUnitEntity(routeToolsetId, CatalogEntityType.Toolset);
-  const isSaveBlocked = isUnitEditEnabled && isPublicToolset && !isUnitEdit;
-  useEffect(() => {
-    if (isPublicToolset) refreshUnitRights();
-  }, [isPublicToolset, refreshUnitRights]);
+  /* A public toolset is edited in place only inside an org unit the user may write to; see `useUnitEntityEditGate`. */
+  const { isUnitEdit, isSaveBlocked } = useUnitEntityEditGate(
+    routeToolsetId,
+    CatalogEntityType.Toolset,
+    isEditMode,
+  );
 
   const [initialForm, setInitialForm] = useState<ToolsetFormData | undefined>(
     undefined,

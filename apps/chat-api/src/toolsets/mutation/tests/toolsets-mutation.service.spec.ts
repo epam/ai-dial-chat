@@ -510,6 +510,9 @@ describe('ToolsetsMutationService', () => {
         const saveSpy = vi
           .spyOn(client, 'saveToolSet')
           .mockResolvedValue(mutationSdkOk);
+        const warnSpy = vi
+          .spyOn(service['logger'], 'warn')
+          .mockImplementation(() => undefined);
 
         const result = await service.updateToolset(
           'user1',
@@ -517,7 +520,7 @@ describe('ToolsetsMutationService', () => {
           id,
           baseBody,
         );
-        return { result, readSpy, saveSpy };
+        return { result, readSpy, saveSpy, warnSpy };
       };
       const sentBody = (saveSpy: { mock: { calls: unknown[][] } }) =>
         (saveSpy.mock.calls[0][2] as { body: Record<string, unknown> }).body;
@@ -544,17 +547,23 @@ describe('ToolsetsMutationService', () => {
       );
 
       it('leaves the field out when the stored toolset has none', async () => {
-        const { saveSpy } = await writeWithStored(() =>
+        const { saveSpy, warnSpy } = await writeWithStored(() =>
           Promise.resolve(okResponse({ displayName: 'My toolset' })),
         );
+
+        expect(warnSpy).not.toHaveBeenCalled();
 
         expect(sentBody(saveSpy)).not.toHaveProperty('forward_auth_token');
       });
 
       it('goes on without the field when the stored read answers an error', async () => {
-        const { result, saveSpy } = await writeWithStored(() =>
+        const { result, saveSpy, warnSpy } = await writeWithStored(() =>
           Promise.resolve(errResponse(403)),
         );
+
+        expect(warnSpy).toHaveBeenCalledOnce();
+        expect(warnSpy.mock.calls[0][0]).toContain(id);
+        expect(warnSpy.mock.calls[0][0]).not.toMatch(/token|body/i);
 
         expect(result).toEqual({ id });
         expect(saveSpy).toHaveBeenCalledOnce();
@@ -562,9 +571,12 @@ describe('ToolsetsMutationService', () => {
       });
 
       it('goes on without the field when the stored read throws', async () => {
-        const { result, saveSpy } = await writeWithStored(() =>
+        const { result, saveSpy, warnSpy } = await writeWithStored(() =>
           Promise.reject(new TypeError('fetch failed')),
         );
+
+        expect(warnSpy).toHaveBeenCalledOnce();
+        expect(warnSpy.mock.calls[0][0]).toContain('fetch failed');
 
         expect(result).toEqual({ id });
         expect(sentBody(saveSpy)).not.toHaveProperty('forward_auth_token');

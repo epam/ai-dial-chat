@@ -7,7 +7,6 @@ import {
   createPromptFolderLister,
   createPromptSaveAdapter,
   getApiErrorDetails,
-  isPublicCatalogEntityId,
   PROMPT_CONTENT_MAX_LENGTH,
   PROMPT_DESCRIPTION_MAX_LENGTH,
   PROMPT_FIELD_VALIDATORS,
@@ -54,11 +53,11 @@ import { useTheme } from '../../context/ThemeContext';
 import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
-import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { useTextRefinementLabels } from '../../hooks/useTextRefinementLabels';
 import { useUiFeature } from '../../hooks/useUiFeature';
+import { useUnitEntityEditGate } from '../../hooks/useUnitEntityEditGate';
 import { promptsApi } from '../../server-api/api-client';
 import { getPrompt, updatePrompt } from '../../server-api/prompts.api';
 import { publishApiClient } from '../../server-api/publish.api';
@@ -103,23 +102,12 @@ const PromptEditorPage: FC = () => {
   const getCreationBlockedMessage =
     useCatalogCreationBlockedMessage(creationDecision);
 
-  const {
-    canEdit: canEditUnitEntity,
-    isEnabled: isUnitEditEnabled,
-    refresh: refreshUnitRights,
-  } = useCanEditUnitEntity();
-  /*
-   * A public prompt is edited in place only inside an org unit the user may
-   * write to. While the edit feature is off nothing changes: Save is offered
-   * and Core decides. While it is on, a public prompt without that right gets
-   * no Save, which covers a direct link and rights that are not loaded yet.
-   */
-  const isPublicPrompt = promptId != null && isPublicCatalogEntityId(promptId);
-  const isUnitEdit =
-    isUnitEditEnabled &&
-    isPublicPrompt &&
-    canEditUnitEntity(promptId, CatalogEntityType.Prompt);
-  const isSaveBlocked = isUnitEditEnabled && isPublicPrompt && !isUnitEdit;
+  /* A public prompt is edited in place only inside an org unit the user may write to; see `useUnitEntityEditGate`. */
+  const { isUnitEdit, isSaveBlocked } = useUnitEntityEditGate(
+    promptId ?? '',
+    CatalogEntityType.Prompt,
+    isEditMode,
+  );
 
   const [loadedValues, setLoadedValues] = useState<PromptEditorValues>();
   const [errors, setErrors] = useState<PromptFieldErrors>({});
@@ -143,10 +131,6 @@ const PromptEditorPage: FC = () => {
       navigate(ROUTES.Catalog, { replace: true });
     }
   }, [isPromptsEnabled, navigate]);
-
-  useEffect(() => {
-    if (isPublicPrompt) refreshUnitRights();
-  }, [isPublicPrompt, refreshUnitRights]);
 
   /*
    * Loads the prompt being edited. A failure surfaces an explicit error state

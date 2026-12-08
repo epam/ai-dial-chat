@@ -1,5 +1,4 @@
 import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
-import { isPublicCatalogEntityId } from '@epam/ai-dial-chat-hooks';
 import { CatalogEntityType, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ConfirmationPopup,
@@ -17,7 +16,6 @@ import {
   memo,
   Suspense,
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
@@ -43,7 +41,7 @@ import { useApplicationSubmit } from '../../hooks/application-editor/useApplicat
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
-import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
+import { useUnitEntityEditGate } from '../../hooks/useUnitEntityEditGate';
 import type {
   ApplicationEditorContext,
   ApplicationEditorFormDefinition,
@@ -89,29 +87,12 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     () => ({ searchParams, schemas, t }),
     [searchParams, schemas, t],
   );
-  const {
-    canEdit: canEditUnitEntity,
-    isEnabled: isUnitEditEnabled,
-    refresh: refreshUnitRights,
-  } = useCanEditUnitEntity();
-  /*
-   * A public application is edited in place only inside an org unit the user
-   * may write to. An application with an embedded editor is no exception: its
-   * write is made by the embedded editor through the same update endpoint,
-   * with the name and version this form hands it. While the edit feature is
-   * off nothing changes: Save is offered and Core decides. While it is on, a
-   * public application without that right gets no Save, which covers a direct
-   * link and rights that are not loaded yet.
-   */
-  const isPublicApplication = isEditMode && isPublicCatalogEntityId(appId);
-  const isUnitEdit =
-    isUnitEditEnabled &&
-    isPublicApplication &&
-    canEditUnitEntity(appId, CatalogEntityType.Agent);
-  const isSaveBlocked = isUnitEditEnabled && isPublicApplication && !isUnitEdit;
-  useEffect(() => {
-    if (isPublicApplication) refreshUnitRights();
-  }, [isPublicApplication, refreshUnitRights]);
+  /* A public application is edited in place only inside an org unit the user may write to, an embedded-editor one included; see `useUnitEntityEditGate`. */
+  const { isUnitEdit, isSaveBlocked } = useUnitEntityEditGate(
+    appId,
+    CatalogEntityType.Agent,
+    isEditMode,
+  );
   const { entity: notifiableEntity, type: notificationType } = useMemo(
     () =>
       definition.getNotificationTarget?.(context) ?? {

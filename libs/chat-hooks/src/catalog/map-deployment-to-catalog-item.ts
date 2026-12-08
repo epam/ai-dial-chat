@@ -271,6 +271,18 @@ export const mapDeploymentToCatalogItem = (
     isToolsetTabEnabled,
   );
 
+  const hasEditableSchema =
+    (editableSchemaIds.length > 0 &&
+      editableSchemaIds.includes(deployment.applicationTypeSchemaId ?? '')) ||
+    (isCustomAppsEditable &&
+      !deployment.applicationTypeSchemaId &&
+      normalizedType === 'application');
+  const hasOwnerRight = !!deployment.isMy || !!deployment.canEdit;
+  const hasPublicRight =
+    normalizedType === 'application' &&
+    isPublicCatalogEntityId(deployment.id) &&
+    canEditPublicApplication?.(deployment) === true;
+
   return {
     id: deployment.id,
     type: TYPE_MAP[normalizedType] ?? CatalogEntityType.Model,
@@ -294,18 +306,7 @@ export const mapDeploymentToCatalogItem = (
     isStarred: favoriteIds.has(deployment.id),
     isMyApp: deployment.isMy ?? false,
     sharedWithMe: deployment.sharedWithMe ?? false,
-    isEditable:
-      ((!!deployment.isMy || !!deployment.canEdit) &&
-        ((editableSchemaIds.length > 0 &&
-          editableSchemaIds.includes(
-            deployment.applicationTypeSchemaId ?? '',
-          )) ||
-          (isCustomAppsEditable &&
-            !deployment.applicationTypeSchemaId &&
-            normalizedType === 'application'))) ||
-      (normalizedType === 'application' &&
-        isPublicCatalogEntityId(deployment.id) &&
-        canEditPublicApplication?.(deployment) === true),
+    isEditable: hasEditableSchema && (hasOwnerRight || hasPublicRight),
     folder: resolveDeploymentFolder(deployment, folderLabels),
     details:
       entityDetails != null

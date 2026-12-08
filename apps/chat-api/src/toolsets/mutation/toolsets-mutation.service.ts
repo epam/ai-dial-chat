@@ -140,15 +140,15 @@ export class ToolsetsMutationService {
         { headers: authHeaders },
       );
       if (result?.error || result?.data == null) {
-        this.logger.debug(
-          `Skipped carrying stored values of "${toolsetName}" (status: ${result?.response?.status})`,
+        this.logger.warn(
+          `Could not read stored toolset "${toolsetName}" to carry its values (status: ${result?.response?.status}); updating without them`,
         );
         return undefined;
       }
       return result.data as unknown as RawDialToolset;
     } catch (err) {
-      this.logger.debug(
-        `Skipped carrying stored values of "${toolsetName}": ${String(err)}`,
+      this.logger.warn(
+        `Could not read stored toolset "${toolsetName}" to carry its values (${err instanceof Error ? err.message : 'unknown error'}); updating without them`,
       );
       return undefined;
     }

@@ -3,6 +3,7 @@ import {
   DEFAULT_CATALOG_FOLDER_ROOTS,
 } from '@epam/ai-dial-catalog';
 import type {
+  ApplicationSchemaSummaryDto,
   DeploymentItemDto,
   DialToolsetDto,
   PromptResponseDto,
@@ -164,13 +165,16 @@ describe('useCatalogItems', () => {
           applicationTypeSchemaId: 'schema-form',
         },
       ] as DeploymentItemDto[];
+      const schemas = [{ id: 'schema-form' }] as ApplicationSchemaSummaryDto[];
       const canEditPublicApplication = vi.fn(() => true);
 
       const { result: allowed } = renderHook(() =>
-        useCatalogItems(makeParams({ deployments, canEditPublicApplication })),
+        useCatalogItems(
+          makeParams({ deployments, schemas, canEditPublicApplication }),
+        ),
       );
       const { result: withoutAnswer } = renderHook(() =>
-        useCatalogItems(makeParams({ deployments })),
+        useCatalogItems(makeParams({ deployments, schemas })),
       );
 
       expect(allowed.current.visibleCatalogItems[0]?.isEditable).toBe(true);

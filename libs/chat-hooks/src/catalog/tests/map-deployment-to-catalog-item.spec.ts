@@ -48,40 +48,76 @@ describe('mapDeploymentToCatalogItem', () => {
     });
 
   describe('public application editing', () => {
-    const publicApp: DeploymentItemDto = {
+    const SCHEMA_IDS = ['schemas/loop', 'schemas/quickapps2', 'schemas/form'];
+    const publicApp = (
+      applicationTypeSchemaId: string | undefined,
+    ): DeploymentItemDto => ({
       id: 'applications/public/Delivery/Teams/agent__1.0.0',
       displayName: 'Agent',
       type: 'application',
       isMy: false,
-      applicationTypeSchemaId: 'schemas/loop',
-    };
-
-    it('makes a public application editable when the host says so, passing it the deployment', () => {
-      const canEditPublicApplication = vi.fn().mockReturnValue(true);
-
-      const result = mapItem(publicApp, { canEditPublicApplication });
-
-      expect(result.isEditable).toBe(true);
-      expect(canEditPublicApplication).toHaveBeenCalledWith(publicApp);
-      expect(result.isMyApp).toBe(false);
+      applicationTypeSchemaId,
     });
+    const yes = () => true;
+    const no = () => false;
 
-    it('keeps a public application read-only when the host says no or passes nothing', () => {
+    it.each(SCHEMA_IDS)(
+      'makes a public application of the %s schema editable only when the host says so, passing it the deployment',
+      (schemaId) => {
+        const deployment = publicApp(schemaId);
+        const canEditPublicApplication = vi.fn().mockReturnValue(true);
+
+        const allowed = mapItem(deployment, {
+          editableSchemaIds: SCHEMA_IDS,
+          canEditPublicApplication,
+        });
+        const refused = mapItem(deployment, {
+          editableSchemaIds: SCHEMA_IDS,
+          canEditPublicApplication: no,
+        });
+        const unasked = mapItem(deployment, { editableSchemaIds: SCHEMA_IDS });
+
+        expect(allowed.isEditable).toBe(true);
+        expect(canEditPublicApplication).toHaveBeenCalledWith(deployment);
+        expect(allowed.isMyApp).toBe(false);
+        expect(refused.isEditable).toBe(false);
+        expect(unasked.isEditable).toBe(false);
+      },
+    );
+
+    it('keeps the schema rule: a public application whose schema is not editable has no Edit even when the host says yes', () => {
       expect(
-        mapItem(publicApp, { canEditPublicApplication: () => false })
+        mapItem(publicApp('schemas/other'), {
+          editableSchemaIds: SCHEMA_IDS,
+          canEditPublicApplication: yes,
+        }).isEditable,
+      ).toBe(false);
+      expect(
+        mapItem(publicApp('schemas/loop'), { canEditPublicApplication: yes })
           .isEditable,
       ).toBe(false);
-      expect(mapItem(publicApp).isEditable).toBe(false);
+    });
+
+    it('gives a public custom application Edit only while custom applications are editable', () => {
+      expect(
+        mapItem(publicApp(undefined), {
+          isCustomAppsEditable: false,
+          canEditPublicApplication: yes,
+        }).isEditable,
+      ).toBe(false);
+      expect(
+        mapItem(publicApp(undefined), {
+          isCustomAppsEditable: true,
+          canEditPublicApplication: yes,
+        }).isEditable,
+      ).toBe(true);
     });
 
     it('keeps the owner and schema rules when the host says no', () => {
       expect(
         mapItem(
-          { ...publicApp, canEdit: true },
-          {
-            editableSchemaIds: ['schemas/loop'],
-            canEditPublicApplication: () => false,
-          },
+          { ...publicApp('schemas/loop'), canEdit: true },
+          { editableSchemaIds: SCHEMA_IDS, canEditPublicApplication: no },
         ).isEditable,
       ).toBe(true);
     });
@@ -91,11 +127,11 @@ describe('mapDeploymentToCatalogItem', () => {
 
       const own = mapItem(
         { ...baseDeployment, isMy: false },
-        { canEditPublicApplication },
+        { editableSchemaIds: SCHEMA_IDS, canEditPublicApplication },
       );
       const model = mapItem(
         { id: 'applications/public/x', type: 'model', displayName: 'x' },
-        { canEditPublicApplication },
+        { editableSchemaIds: SCHEMA_IDS, canEditPublicApplication },
       );
 
       expect(own.isEditable).toBe(false);
