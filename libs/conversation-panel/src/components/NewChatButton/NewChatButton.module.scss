@@ -6,10 +6,6 @@
    * colour at the same specificity, so the doubled class makes this package's
    * `--cp-new-chat-focus-outline` win whichever stylesheet loads last.
    */
-  &:disabled {
-    cursor: not-allowed;
-  }
-
   &#{&}:focus-visible {
     outline: 1px solid
       var(--cp-new-chat-focus-outline, var(--stroke-focus, #161b2d));

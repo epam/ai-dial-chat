@@ -36,7 +36,7 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
     activeConversationId,
     labels,
     onNewChat,
-    isNewChatDisabled = false,
+    hasNewChatButton = true,
     styles: panelStyles,
     className,
     isOverlay = false,
@@ -204,14 +204,15 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
         }}
         rightActions={headerActions}
       >
-        <NewChatButton
-          label={newChatLabel}
-          onClick={onNewChat}
-          isDisabled={isNewChatDisabled}
-          labelClassName={typography?.newChatLabelClassName}
-          colors={newChatButtonColors}
-          className={newChatButtonClassName}
-        />
+        {hasNewChatButton && (
+          <NewChatButton
+            label={newChatLabel}
+            onClick={onNewChat}
+            labelClassName={typography?.newChatLabelClassName}
+            colors={newChatButtonColors}
+            className={newChatButtonClassName}
+          />
+        )}
 
         <div
           role="search"

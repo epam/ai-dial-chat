@@ -185,13 +185,11 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
     className,
     'aria-current': ariaCurrent,
     'aria-label': ariaLabel,
-    disabled,
   }: {
     onClick?: React.MouseEventHandler;
     label?: React.ReactNode;
     href?: string;
     className?: string;
-    disabled?: boolean;
     'aria-current'?: React.AriaAttributes['aria-current'];
     'aria-label'?: string;
   }) =>
@@ -208,7 +206,6 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
     ) : (
       <button
         onClick={onClick}
-        disabled={disabled}
         className={className}
         aria-current={ariaCurrent}
         aria-label={ariaLabel}
@@ -513,20 +510,22 @@ describe('ConversationPanel', () => {
     expect(onNewChat).toHaveBeenCalledTimes(1);
   });
 
-  it('disables the New chat button when isNewChatDisabled is set', () => {
-    const onNewChat = vi.fn();
+  it('renders the New chat button by default', () => {
+    render(<ConversationPanel {...BASE_PROPS} conversations={items} />);
+    expect(screen.getByRole('button', { name: /New chat/ })).toBeTruthy();
+  });
+
+  it('leaves the New chat button out when hasNewChatButton is false', () => {
     render(
       <ConversationPanel
         {...BASE_PROPS}
         conversations={items}
-        onNewChat={onNewChat}
-        isNewChatDisabled
+        hasNewChatButton={false}
       />,
     );
-    const button = screen.getByRole('button', { name: /New chat/ });
-    fireEvent.click(button);
-    expect(button.hasAttribute('disabled')).toBe(true);
-    expect(onNewChat).not.toHaveBeenCalled();
+    expect(screen.queryByText('New chat')).toBeNull();
+    expect(screen.queryByRole('button', { name: /New chat/ })).toBeNull();
+    expect(screen.getByRole('search')).toBeTruthy();
   });
 
   it('renders the filter tabs by default', () => {
