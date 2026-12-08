@@ -23,21 +23,15 @@ export interface UseCanEditUnitEntityResult {
  * in place. The decision is made in the host so the catalog libraries stay
  * free of flags, units and endpoints; they receive only the resolved answer.
  * DIAL Core still refuses a write it does not allow, so a stale answer is
- * harmless. A DIAL admin gets no Edit on a toolset: a toolset update carries
- * no `forward_auth_token`, which Core resets for an admin's public write.
+ * harmless.
  * Starts the units read on mount (`ensureUnits`) because the first answer is
  * needed as soon as a catalog page or an editor opens.
  */
 export const useCanEditUnitEntity = (): UseCanEditUnitEntityResult => {
   const isEditPublishedEnabled = useFeatureFlag('orgUnitEditPublishedEnabled');
   const isOrgUnitsEnabled = useFeatureFlag('orgUnitsEnabled');
-  const {
-    status,
-    ensureUnits,
-    refreshUnits,
-    canSaveDirectlyAt,
-    hasAdminAccess,
-  } = useOrgUnitsContext();
+  const { status, ensureUnits, refreshUnits, canSaveDirectlyAt } =
+    useOrgUnitsContext();
   const isActive = isEditPublishedEnabled && isOrgUnitsEnabled;
 
   useEffect(() => {
@@ -52,9 +46,8 @@ export const useCanEditUnitEntity = (): UseCanEditUnitEntityResult => {
         entityType,
         status,
         canSaveDirectlyAt,
-        hasAdminAccess,
       }),
-    [isActive, status, hasAdminAccess, canSaveDirectlyAt],
+    [isActive, status, canSaveDirectlyAt],
   );
 
   const refresh = useCallback(() => {

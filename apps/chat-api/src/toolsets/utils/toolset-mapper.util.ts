@@ -88,6 +88,8 @@ export interface RawDialToolset {
   allowedTools?: string[];
   auth_settings?: RawAuthSettings;
   authSettings?: RawAuthSettings;
+  forward_auth_token?: boolean;
+  forwardAuthToken?: boolean;
 }
 
 export type DialToolsetSaveBody = {
@@ -101,6 +103,7 @@ export type DialToolsetSaveBody = {
   iconUrl?: string;
   descriptionKeywords?: string[];
   reference?: string;
+  forward_auth_token?: boolean;
 };
 
 /*
@@ -217,6 +220,7 @@ export const toDialToolsetBody = (
   body: ToolsetBodyDto,
   version: string,
   existingAuthSettings?: RawAuthSettings,
+  forwardAuthToken?: boolean,
 ): DialToolsetSaveBody => {
   const authSettings = preserveHiddenAuthSettings(
     toDialAuthSettings(body.authSettings),
@@ -240,6 +244,9 @@ export const toDialToolsetBody = (
   if (body.iconUrl != null) dialBody.iconUrl = body.iconUrl;
   if (body.topics != null) dialBody.descriptionKeywords = body.topics;
   if (body.reference != null) dialBody.reference = body.reference;
+  if (forwardAuthToken != null) {
+    dialBody.forward_auth_token = forwardAuthToken;
+  }
   return dialBody;
 };
 
@@ -353,6 +360,19 @@ export const isVisibleToolset = (toolset: RawDialToolset): boolean =>
  * used by the pre-mapping merge step, which needs to combine partial raw
  * dicts from two sources before the single final camelCase conversion.
  */
+/**
+ * The stored `forward_auth_token` of a toolset as DIAL Core returned it, or
+ * `undefined` when the field is absent. A DIAL admin's write to the public
+ * bucket stores the body's value, so an update sends the stored one back.
+ * @param toolset - the stored toolset read from DIAL Core
+ */
+export const getStoredForwardAuthToken = (
+  toolset?: RawDialToolset,
+): boolean | undefined => {
+  const value = toolset?.forward_auth_token ?? toolset?.forwardAuthToken;
+  return typeof value === 'boolean' ? value : undefined;
+};
+
 export const getRawAuthSettings = (
   toolset?: RawDialToolset,
 ): RawAuthSettings | undefined => {

@@ -52,7 +52,6 @@ const decide = ({
     entityUrl,
     entityType,
     status,
-    hasAdminAccess,
     canSaveDirectlyAt: (publicPath, namespace) =>
       status === OrgUnitsStatus.Ready &&
       canWriteIntoOrgUnitAt({ hasAdminAccess, units }, publicPath, namespace),
@@ -100,13 +99,29 @@ describe('canEditOrgUnitEntity', () => {
     ).toBe(true);
   });
 
-  it('is false for a DIAL admin on a toolset, and true for a non-admin editor of it', () => {
+  it('is true for a toolset of the owning unit for a non-admin editor and for a DIAL admin', () => {
     const params = {
       entityUrl: TOOLSET_URL,
       entityType: CatalogEntityType.Toolset,
     };
-    expect(decide({ ...params, hasAdminAccess: true })).toBe(false);
     expect(decide(params)).toBe(true);
+    expect(
+      decide({
+        ...params,
+        units: [makeUnit('Delivery', {})],
+        hasAdminAccess: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('is false for a toolset of a unit where a non-admin holds only read', () => {
+    expect(
+      decide({
+        entityUrl: TOOLSET_URL,
+        entityType: CatalogEntityType.Toolset,
+        units: [makeUnit('Delivery', { toolsets: ['read'] })],
+      }),
+    ).toBe(false);
   });
 
   it('is false for an entity outside the public bucket', () => {

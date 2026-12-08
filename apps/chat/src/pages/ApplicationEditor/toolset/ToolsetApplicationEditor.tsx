@@ -161,8 +161,8 @@ const ToolsetApplicationEditor: FC = () => {
   } = useCanEditUnitEntity();
   /*
    * A public toolset is edited in place only inside an org unit the user may
-   * write to, and never by a DIAL admin (`canEdit` answers false for one on a
-   * toolset). While the edit feature is off nothing changes: Save is offered
+   * write to, a DIAL admin included. While the edit feature is off nothing
+   * changes: Save is offered
    * and Core decides. While it is on, a public toolset without that right gets
    * no Save, which covers a direct link and rights that are not loaded yet.
    */

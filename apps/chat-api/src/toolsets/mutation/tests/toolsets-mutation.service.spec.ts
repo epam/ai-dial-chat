@@ -500,20 +500,88 @@ describe('ToolsetsMutationService', () => {
       expect(options.headers).not.toHaveProperty('If-None-Match');
     });
 
-    it('sends no forward_auth_token, so Core does not receive the stored value', async () => {
-      const { service } = makeWriteService();
-      const saveSpy = vi
-        .spyOn(
-          (service['dialClient'] as DialClientService).client,
-          'saveToolSet',
-        )
-        .mockResolvedValue(mutationSdkOk);
+    describe('forward_auth_token', () => {
+      const writeWithStored = async (storedResponse: unknown) => {
+        const { service } = makeWriteService();
+        const client = (service['dialClient'] as DialClientService).client;
+        const readSpy = vi
+          .spyOn(client, 'getCustomToolSet')
+          .mockImplementation(storedResponse as never);
+        const saveSpy = vi
+          .spyOn(client, 'saveToolSet')
+          .mockResolvedValue(mutationSdkOk);
 
-      await service.updateToolset('user1', 'token', id, baseBody);
+        const result = await service.updateToolset(
+          'user1',
+          'token',
+          id,
+          baseBody,
+        );
+        return { result, readSpy, saveSpy };
+      };
+      const sentBody = (saveSpy: { mock: { calls: unknown[][] } }) =>
+        (saveSpy.mock.calls[0][2] as { body: Record<string, unknown> }).body;
 
-      const [, , options] = saveSpy.mock.calls[0];
-      expect(options.body).not.toHaveProperty('forward_auth_token');
-      expect(options.body).not.toHaveProperty('forwardAuthToken');
+      it.each([true, false])(
+        'sends the stored value %s back, read at the toolset own bucket and path',
+        async (stored) => {
+          const { result, readSpy, saveSpy } = await writeWithStored(() =>
+            Promise.resolve(okResponse({ forward_auth_token: stored })),
+          );
+
+          expect(result).toEqual({ id });
+          expect(readSpy).toHaveBeenCalledWith(
+            'test-bucket',
+            'My%20toolset__0.0.1',
+            expect.objectContaining({
+              headers: expect.objectContaining({
+                Authorization: 'Bearer token',
+              }),
+            }),
+          );
+          expect(sentBody(saveSpy).forward_auth_token).toBe(stored);
+        },
+      );
+
+      it('leaves the field out when the stored toolset has none', async () => {
+        const { saveSpy } = await writeWithStored(() =>
+          Promise.resolve(okResponse({ displayName: 'My toolset' })),
+        );
+
+        expect(sentBody(saveSpy)).not.toHaveProperty('forward_auth_token');
+      });
+
+      it('goes on without the field when the stored read answers an error', async () => {
+        const { result, saveSpy } = await writeWithStored(() =>
+          Promise.resolve(errResponse(403)),
+        );
+
+        expect(result).toEqual({ id });
+        expect(saveSpy).toHaveBeenCalledOnce();
+        expect(sentBody(saveSpy)).not.toHaveProperty('forward_auth_token');
+      });
+
+      it('goes on without the field when the stored read throws', async () => {
+        const { result, saveSpy } = await writeWithStored(() =>
+          Promise.reject(new TypeError('fetch failed')),
+        );
+
+        expect(result).toEqual({ id });
+        expect(sentBody(saveSpy)).not.toHaveProperty('forward_auth_token');
+      });
+
+      it('still reports the failure when DIAL Core rejects the write itself', async () => {
+        const { service } = makeWriteService();
+        const client = (service['dialClient'] as DialClientService).client;
+        vi.spyOn(client, 'getCustomToolSet').mockResolvedValue(
+          okResponse({ forward_auth_token: true }),
+        );
+        vi.spyOn(client, 'saveToolSet').mockResolvedValue(errResponse(403));
+
+        await expect(
+          service.updateToolset('user1', 'token', id, baseBody),
+        ).rejects.toThrow(ForbiddenException);
+      });
     });
 
     describe('duplicate identity', () => {

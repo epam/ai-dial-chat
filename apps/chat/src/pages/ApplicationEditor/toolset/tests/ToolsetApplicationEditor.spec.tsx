@@ -300,7 +300,7 @@ describe('ToolsetApplicationEditor — public toolset inside an org unit', () =>
     expect(mockSavePanelProps).not.toHaveBeenCalled();
   });
 
-  it('offers no Save with the feature on but no write right (a DIAL admin included), and writes nothing', async () => {
+  it('offers no Save with the feature on but no write right, and writes nothing', async () => {
     mockUnitRights.isEnabled = true;
     mockUnitRights.canEdit.mockReturnValue(false);
     render(<ToolsetApplicationEditor />);

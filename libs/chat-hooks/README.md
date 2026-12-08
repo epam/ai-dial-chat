@@ -1208,15 +1208,13 @@ const isUsableDestination =
   canSaveAt('Acme/Reports', OrgUnitNamespace.Applications);
 ```
 
-`canEditOrgUnitEntity({ entityUrl, entityType, status, canSaveDirectlyAt, hasAdminAccess })` decides whether an application, toolset, prompt or skill published into an org unit may be edited in place. It is `true` only when `status` is `OrgUnitsStatus.Ready`, `entityUrl` (a full `{type}/public/{folder…}/{name}` resource URL) lies in the `public` bucket, `entityType` (a `CatalogEntityType`) maps to an org-unit namespace, and `canSaveDirectlyAt(folder, namespace)` holds for the decoded folder of the entity. A DIAL admin never gets Edit on a toolset: a toolset update carries no `forward_auth_token`, which DIAL Core resets for an admin's public write. The function reads no flag, context or endpoint, so a host resolves its own feature flag and passes in the `useOrgUnits` answers.
+`canEditOrgUnitEntity({ entityUrl, entityType, status, canSaveDirectlyAt })` decides whether an application, toolset, prompt or skill published into an org unit may be edited in place. It is `true` only when `status` is `OrgUnitsStatus.Ready`, `entityUrl` (a full `{type}/public/{folder…}/{name}` resource URL) lies in the `public` bucket, `entityType` (a `CatalogEntityType`) maps to an org-unit namespace, and `canSaveDirectlyAt(folder, namespace)` holds for the decoded folder of the entity. A DIAL admin holds every right in `canSaveDirectlyAt`, so the same rule serves an admin and a unit editor; the BFF's `updateToolset` reads the stored toolset and sends its `forward_auth_token` back, because DIAL Core takes the body's value for a DIAL admin's write to the public bucket and would otherwise reset it. The function reads no flag, context or endpoint, so a host resolves its own feature flag and passes in the `useOrgUnits` answers.
 
 ```ts
 import { canEditOrgUnitEntity } from '@epam/ai-dial-chat-hooks';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 
-const { status, canSaveDirectlyAt, hasAdminAccess } = useOrgUnits({
-  listOrgUnits,
-});
+const { status, canSaveDirectlyAt } = useOrgUnits({ listOrgUnits });
 
 const canEdit =
   isHostFlagOn &&
@@ -1225,7 +1223,6 @@ const canEdit =
     entityType: CatalogEntityType.Prompt,
     status,
     canSaveDirectlyAt,
-    hasAdminAccess,
   });
 ```
 
@@ -1233,7 +1230,7 @@ const canEdit =
 
 Another host built on these libraries turns on the edit of an application, toolset, prompt or skill that is already published into an org unit with the pieces below. The libraries decide nothing on their own: the host resolves its own feature flag, reads the units and passes the answers in.
 
-1. **Read the units.** Call `useOrgUnits` and `ensureUnits()` (and `refreshUnits()` when an editor opens) only while the host's own flag is on, and pass `status`, `canSaveDirectlyAt` and `hasAdminAccess` to `canEditOrgUnitEntity`. Its answer is `true` only while the status is `Ready`, so a host shows no Edit and no Save until the rights are known.
+1. **Read the units.** Call `useOrgUnits` and `ensureUnits()` (and `refreshUnits()` when an editor opens) only while the host's own flag is on, and pass `status` and `canSaveDirectlyAt` to `canEditOrgUnitEntity`. Its answer is `true` only while the status is `Ready`, so a host shows no Edit and no Save until the rights are known.
 2. **Feed the catalog mapper.** Each mapper takes an optional predicate that makes a public-bucket entity editable and is never asked about another source: `canEditPublicPrompt(prompt)` on `mapPromptToCatalogItem`, `canEditPublicSkill(skill)` on `mapSkillToCatalogItem`, `canEditPublicToolset(toolset)` on `mapToolsetToCatalogItem` and `canEditPublicApplication(deployment)` on `mapDeploymentToCatalogItem`. Without a predicate nothing changes. A host that replaces `isEditable` after the lib mapper (its own wizard, say) gets no Edit from these predicates and must add the right to its own formula.
 3. **Exclude embedded editors.** `canEditOrgUnitEntity` knows only the entity type and the unit, so the host itself excludes an application whose application-type schema has an `editorUrl` (an embedded iframe editor): its form state lives in the iframe and its Save is not the in-place update below.
 4. **Keep name and version read-only.** An in-place save keeps the stored name, version and folder; renaming would write a new entity and delete the old one. A host's own editor therefore renders the Name and Version read-only for a unit entity (the feature libs' `isNameReadOnly` props and `MetadataForm`'s `isVersionReadOnly`), and shows no name-conflict error on the read-only field.
@@ -1249,9 +1246,7 @@ import {
 } from '@epam/ai-dial-chat-hooks';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 
-const { status, canSaveDirectlyAt, hasAdminAccess } = useOrgUnits({
-  listOrgUnits,
-});
+const { status, canSaveDirectlyAt } = useOrgUnits({ listOrgUnits });
 
 const mayEdit = (entityUrl: string, entityType: CatalogEntityType) =>
   isHostFlagOn &&
@@ -1260,7 +1255,6 @@ const mayEdit = (entityUrl: string, entityType: CatalogEntityType) =>
     entityType,
     status,
     canSaveDirectlyAt,
-    hasAdminAccess,
   });
 
 const item = mapPromptToCatalogItem(promptDto, {

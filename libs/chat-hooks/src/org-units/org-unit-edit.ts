@@ -1,4 +1,4 @@
-import { CatalogEntityType, OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
+import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
   getPublicCatalogEntityFolderPath,
   isPublicCatalogEntityId,
@@ -18,16 +18,14 @@ export interface CanEditOrgUnitEntityParams {
   status: OrgUnitsStatus;
   /** Strict direct-write check from `useOrgUnits`. */
   canSaveDirectlyAt: OrgUnitRightCheck;
-  /** Whether the user is a DIAL admin, from `useOrgUnits`. */
-  hasAdminAccess: boolean;
 }
 
 /**
  * Whether the user may edit, in place, an application, toolset, prompt or skill
  * published into an org unit: the units are `Ready`, the URL lies in the public
  * bucket, and the user holds `write` on the type's namespace in the owning unit.
- * A DIAL admin never gets Edit on a toolset, because a toolset update carries no
- * `forward_auth_token`, which DIAL Core resets for an admin's public write.
+ * A DIAL admin holds every right in `canSaveDirectlyAt`, so the same rule
+ * serves an admin and a unit editor.
  * Reads no flag, context or endpoint: the host resolves its feature flag and
  * passes the units' answers in.
  * @param params - the entity and the answers of `useOrgUnits`
@@ -37,7 +35,6 @@ export const canEditOrgUnitEntity = ({
   entityType,
   status,
   canSaveDirectlyAt,
-  hasAdminAccess,
 }: CanEditOrgUnitEntityParams): boolean => {
   if (status !== OrgUnitsStatus.Ready) return false;
   if (!isPublicCatalogEntityId(entityUrl)) return false;
@@ -45,7 +42,6 @@ export const canEditOrgUnitEntity = ({
   const namespace =
     publishType == null ? undefined : getOrgUnitNamespace(publishType);
   if (namespace == null) return false;
-  if (namespace === OrgUnitNamespace.Toolsets && hasAdminAccess) return false;
   return canSaveDirectlyAt(
     getPublicCatalogEntityFolderPath(entityUrl).join('/'),
     namespace,
