@@ -67,13 +67,13 @@ After slice 1 no slice edits an assertion, test title, mock value or request in 
 
 ## 3. Slice 3: title-stream sink (design D2)
 
-- [ ] 3.1 Add `SseSink` and `createSseSink(res)` to `apps/chat-api/src/common/utils/sse.ts`, built only from the existing helpers.
-- [ ] 3.2 Change `ConversationTitleStreamService.streamTitles` to take `sink: SseSink`, mapping each `res` use one-for-one, and drop the `express` import.
+- [x] 3.1 Add `SseSink` and `createSseSink(res)` to `apps/chat-api/src/common/utils/sse.ts`, built only from the existing helpers.
+- [x] 3.2 (done; the `ConversationService` binding needed no change, because `.bind` carries the new signature) Change `ConversationTitleStreamService.streamTitles` to take `sink: SseSink`, mapping each `res` use one-for-one, and drop the `express` import.
   - Change `ConversationTitlesController` to pass `createSseSink(res)`.
   - Change the `ConversationService` binding's type.
-- [ ] 3.3 In `conversation-title-stream.service.spec.ts`, wrap each fake response passed to `streamTitles` in `createSseSink(…)`. Nothing else changes.
-- [ ] 3.4 Add `apps/chat-api/src/common/utils/tests/sse-sink.spec.ts`. It covers the five operations on a fake response, including `finish(true)` destroying and `finish(false)` ending only when not already ended.
-- [ ] 3.5 Verification:
+- [x] 3.3 (done: two call sites, `run` and the gauge test) In `conversation-title-stream.service.spec.ts`, wrap each fake response passed to `streamTitles` in `createSseSink(…)`. Nothing else changes.
+- [x] 3.4 Add `apps/chat-api/src/common/utils/tests/sse-sink.spec.ts`. It covers the five operations on a fake response, including `finish(true)` destroying and `finish(false)` ending only when not already ended.
+- [x] 3.5 Verification (done: guard 1383/1383 SAME, including the title-stream service and route specs; `sse-sink.spec.ts` 5/5; typecheck 5/4 unchanged, probes reported on `sse.ts`; lint clean; the service imports nothing from `express`):
   - the guard list gives `SAME`, with the title-stream service and route specs passing;
   - the new spec passes;
   - typecheck with probes;
