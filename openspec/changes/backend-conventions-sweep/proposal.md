@@ -45,7 +45,7 @@ Refactoring item B17 collects four places where `apps/chat-api` breaks its own c
   - the localized application `description` (2).
 
   Each gap gets one named helper that holds the cast and a comment naming the gap.
-- **Guard:** a `no-restricted-syntax` rule in `apps/chat-api/eslint.config.mjs` rejects `as string` in non-test chat-api code, except inside the three helpers (design D6).
+- **Guard, deferred:** a `no-restricted-syntax` rule against `as string` must join the rule entry that open PR #10193 adds. Two entries for the same files would silently override each other. It therefore ships as a follow-up PR once #10193 merges (design D6).
 
 **Not in scope:**
 
@@ -98,7 +98,7 @@ None.
 
 - `git grep "'.dial_folder'"` finds exactly two definitions, one per side, and the parity spec passes.
 - No file under `apps/chat-api/src` outside `common/utils/sse.ts` and its tests imports Express `Response` for SSE into a service.
-- The lint guard is active: a temporary `as string` in a non-test file fails `eslint`, and the three helpers pass.
+- Outside specs, tests and fixtures, `as string` appears only in the two SDK-gap helpers that cast to `string`. The lint guard follows in its own PR after #10193 (design D6).
 - Both org-unit specs run every row of the shared table and pass.
 - The guard specs, the title-stream specs, the org-unit specs, and the specs of every file with a removed cast pass. Their test names are unchanged, except in the two org-unit specs, where the replaced mirrored cases are listed in tasks.
 - Typecheck shows no new error, with declaration errors reported. ESLint is clean on every touched file.

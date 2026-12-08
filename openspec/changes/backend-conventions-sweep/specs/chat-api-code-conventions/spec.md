@@ -68,14 +68,14 @@ Three gaps in the DIAL SDK types are the only exceptions. Each SHALL hold its ca
 - `toUploadBody` for a multipart `FormData` upload body;
 - `toDialDescription` for a localized application description.
 
-A `no-restricted-syntax` rule in `apps/chat-api/eslint.config.mjs` SHALL reject `as string` in that code. It SHALL sit in the same rule entry as the logger guard, so that neither guard overrides the other. Only the three helpers SHALL disable it, each with a reason.
+A cast that only widens, such as `as string | undefined` on a value that really can be `undefined`, is not an `as string` assertion.
 
-#### Scenario: A new cast fails lint
+#### Scenario: Only the SDK-gap helpers cast to string
 
-- **WHEN** a chat-api service adds `const id = value as string;`
-- **THEN** `eslint` reports `no-restricted-syntax` with a message naming this requirement
+- **WHEN** `apps/chat-api/src` is searched for `as string` outside specs, `tests/` folders and fixtures
+- **THEN** the only matches are inside `toDialDescription` and `toUploadBody`
 
-#### Scenario: The SDK-gap helpers pass lint
+#### Scenario: A checked value needs no cast
 
-- **WHEN** `eslint` runs on the three helpers
-- **THEN** it reports nothing for their single documented casts
+- **WHEN** the celebration manifest normalizer has checked a field with `requireThat(isMatching(…))`
+- **THEN** the code after the check uses the field as a `string` without a cast, because `requireThat` is an assertion function

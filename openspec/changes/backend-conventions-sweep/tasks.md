@@ -113,25 +113,29 @@ After slice 1 no slice edits an assertion, test title, mock value or request in 
 
 ## 6. Slice 6: lint guard (design D6)
 
-- [ ] 6.1 Check whether #10193 has merged. If it has, rebase onto `origin/development` and continue. If it has not, skip 6.2–6.4 and record the guard as a follow-up PR in section 8.
-- [ ] 6.2 Add the selector `TSAsExpression[typeAnnotation.type='TSStringKeyword']` to the existing `no-restricted-syntax` entry in `apps/chat-api/eslint.config.mjs`, with a message naming the `chat-api-code-conventions` requirement. Add an `eslint-disable-next-line no-restricted-syntax -- <gap>` to each helper.
-- [ ] 6.3 Verification:
+- [x] 6.1 (done: #10193 is still open with changes requested, so 6.2–6.4 are deferred to 8.1; the delta spec and proposal no longer claim the guard) Check whether #10193 has merged. If it has, rebase onto `origin/development` and continue. If it has not, skip 6.2–6.4 and record the guard as a follow-up PR in section 8.
+- [x] 6.2 (not applicable in this PR, per 6.1) Add the selector `TSAsExpression[typeAnnotation.type='TSStringKeyword']` to the existing `no-restricted-syntax` entry in `apps/chat-api/eslint.config.mjs`, with a message naming the `chat-api-code-conventions` requirement. Add an `eslint-disable-next-line no-restricted-syntax -- <gap>` to each helper.
+- [x] 6.3 (not applicable in this PR, per 6.1) Verification:
   - ESLint over all of `apps/chat-api/src` is clean;
   - a temporary `as string` in a service is reported, then removed;
   - the logger-guard spec from #10193 still passes.
-- [ ] 6.4 Commit: `chore(chat-api): lint against as string outside the SDK-gap helpers`.
+- [x] 6.4 (not applicable in this PR, per 6.1) Commit: `chore(chat-api): lint against as string outside the SDK-gap helpers`.
 
 ## 7. Slice 7: close-out
 
-- [ ] 7.1 Run `npm run validate:docs`, `npm run validate:specs` and `openspec validate backend-conventions-sweep --strict`.
-- [ ] 7.2 Final verification:
+- [x] 7.1 (done: all three pass) Run `npm run validate:docs`, `npm run validate:specs` and `openspec validate backend-conventions-sweep --strict`.
+- [x] 7.2 Final verification (done: the chat-api guard plus the controller and schema specs, the parity spec and the sink spec — 64 files, 1522/1522; chat-shared 75/75; typecheck chat-api 5/4 and chat-shared 0/0, unchanged from baseline; ESLint clean on every changed file):
   - the whole guard list and the lib spec once;
   - typecheck for chat-api and the lib;
   - lint every changed file.
 
   Record the counts.
-- [ ] 7.3 Update the local `refactoring-backend.md` B17 entry.
+- [x] 7.3 Update the local `refactoring-backend.md` B17 entry.
 
 ## 8. Follow-ups (recorded only)
 
-- [ ] 8.1 Record any part deferred by 6.1, and any `as string` the guard surfaced outside the original 42.
+- [x] 8.1 Done:
+  - **Follow-up PR after #10193 merges:** add `TSAsExpression[typeAnnotation.type='TSStringKeyword']` to its `no-restricted-syntax` entry in `apps/chat-api/eslint.config.mjs`, put `eslint-disable-next-line no-restricted-syntax -- <SDK gap>` on `toDialDescription` and `toUploadBody`, and add the lint requirement back to `chat-api-code-conventions`.
+  - **Not in scope:** `canonical-json.ts` keeps a correct `as string | undefined` widening.
+
+  Record any part deferred by 6.1, and any `as string` the guard surfaced outside the original 42.
