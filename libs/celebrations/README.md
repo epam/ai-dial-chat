@@ -503,7 +503,10 @@ its reversible visual transform is cancelled when playback stops.
 
 Typing, pointer/focus interaction, scrolling, viewport or target changes,
 hidden tabs, navigation, scene replacement and motion-preference changes stop
-the scene and release its player, listeners, observers and timers. The gift
+the scene and release its player, listeners, observers and timers. A change
+elsewhere on the page that does not remove, change or move the composer,
+greeting, starter prompts or borrowed control leaves the scene playing; the
+borrowed control is judged by its layout position, not by its own animation. The gift
 picks the penguin, the snowman, the fireworks elf or the cat; the secret phrase picks the elves or reindeer.
 Hosts can override `penguinStarToastMessage` through existing labels. The scene
 budgets 140 generated SVG artwork nodes, 32 animated properties, 80 keyframes
