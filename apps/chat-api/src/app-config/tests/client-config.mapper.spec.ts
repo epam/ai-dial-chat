@@ -43,6 +43,7 @@ const makeInput = (
   resolved: undefined,
   appVersion: '1.2.3',
   warn: vi.fn(),
+  onboardingHintExtraTargets: new Set(),
   ...overrides,
 });
 

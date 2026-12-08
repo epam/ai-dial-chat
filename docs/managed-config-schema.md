@@ -160,6 +160,12 @@ Its managed value mirrors `normalizeOnboardingHints`
   so the artifact test fails until `MANAGED_CONFIG_SCHEMA_VERSION` gets a
   MINOR bump, and Config Studio editors can use the anchor only once that
   version is uploaded. Until then only `ONBOARDING_HINTS` can point at it.
+- **Extra targets are environment-only.** `ONBOARDING_HINT_EXTRA_TARGETS`
+  lets a deployment accept target names beyond the built-in anchors, for a
+  custom chat application that resolves its own elements. The managed
+  `target` enum stays the built-in anchors, since the schema is the same for
+  every deployment, so a hint that uses an extra target is set in
+  `ONBOARDING_HINTS`, which wins over a published tour.
 - **`pages` is environment-only for now.** `ONBOARDING_HINTS` entries can
   carry `pages` (an `OnboardingHintPage` list) to limit a hint to those
   pages. Schema 1.0.0 predates the member and rejects it, so a published

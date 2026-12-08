@@ -147,3 +147,102 @@ describe('normalizeOnboardingHints', () => {
     );
   });
 });
+
+describe('normalizeOnboardingHints — extra targets', () => {
+  const extraTargets = new Set(['models', 'models-search']);
+
+  it('keeps a hint whose target is an extra target, unchanged', () => {
+    const warn = vi.fn();
+    expect(
+      normalizeOnboardingHints(
+        [{ id: 'tour-models', target: 'models', title: 'Available models' }],
+        warn,
+        extraTargets,
+      ),
+    ).toEqual([
+      {
+        id: 'tour-models',
+        target: 'models',
+        title: 'Available models',
+        description: null,
+        pages: [],
+      },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('still keeps built-in targets alongside the extra ones', () => {
+    const result = normalizeOnboardingHints(
+      [
+        { id: 'a', target: OnboardingHintTarget.NewChat, title: 'A' },
+        { id: 'b', target: 'models-search', title: 'B' },
+      ],
+      vi.fn(),
+      extraTargets,
+    );
+    expect(result.map((hint) => hint.target)).toEqual([
+      OnboardingHintTarget.NewChat,
+      'models-search',
+    ]);
+  });
+
+  it('drops a misspelled target with a warning naming the hint and the extra targets', () => {
+    const warn = vi.fn();
+    const result = normalizeOnboardingHints(
+      [{ id: 'tour-models', target: 'modles', title: 'Available models' }],
+      warn,
+      extraTargets,
+    );
+    expect(result).toEqual([]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0][0]).toContain(
+      'Ignoring onboarding hint "tour-models": target must be one of new-chat,',
+    );
+    expect(warn.mock.calls[0][0]).toMatch(/, models, models-search$/);
+  });
+
+  it('drops an extra target when the deployment accepts none', () => {
+    const warn = vi.fn();
+    expect(
+      normalizeOnboardingHints(
+        [{ id: 'tour-models', target: 'models', title: 'Available models' }],
+        warn,
+      ),
+    ).toEqual([]);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('lists a built-in target repeated in the extra targets once', () => {
+    const warn = vi.fn();
+    normalizeOnboardingHints(
+      [{ id: 'a', target: 'nope', title: 'A' }],
+      warn,
+      new Set(['new-chat']),
+    );
+    expect(warn.mock.calls[0][0].match(/\bnew-chat\b/g)).toHaveLength(1);
+  });
+
+  it('keeps the id, title and pages rules with extra targets', () => {
+    const warn = vi.fn();
+    const result = normalizeOnboardingHints(
+      [
+        { id: 'bad id', target: 'models', title: 'A' },
+        { id: 'blank', target: 'models', title: '   ' },
+        { id: 'ok', target: 'models', title: 'B', pages: ['catalog', 'nope'] },
+        { id: 'ok', target: 'models', title: 'C' },
+      ],
+      warn,
+      extraTargets,
+    );
+    expect(result).toEqual([
+      {
+        id: 'ok',
+        target: 'models',
+        title: 'B',
+        description: null,
+        pages: [OnboardingHintPage.Catalog],
+      },
+    ]);
+    expect(warn).toHaveBeenCalledTimes(4);
+  });
+});

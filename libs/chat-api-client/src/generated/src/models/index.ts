@@ -7676,11 +7676,11 @@ export interface OnboardingHintDto {
    */
   id: string;
   /**
-   * The UI element the hint points at. A closed list; the client resolves it and skips the hint when that element is not on screen.
-   * @type {OnboardingHintTarget}
+   * The UI element the hint points at: a built-in anchor (an OnboardingHintTarget value) or an extra target the deployment accepts through ONBOARDING_HINT_EXTRA_TARGETS. A hint whose target is in neither list is dropped server-side. The client resolves the target and skips the hint while that element is not on screen; a client that cannot resolve a target never shows its hint.
+   * @type {string}
    * @memberof OnboardingHintDto
    */
-  target: OnboardingHintTarget;
+  target: string;
   /**
    * Hint heading. Plain text; never interpreted as markup. Entries without one are dropped server-side.
    * @type {string}
@@ -7719,7 +7719,7 @@ export type OnboardingHintPage =
   (typeof OnboardingHintPage)[keyof typeof OnboardingHintPage];
 
 /**
- * The UI element the hint points at. A closed list; the client resolves it and skips the hint when that element is not on screen.
+ * The built-in UI elements an onboarding hint can point at. A deployment can accept extra target names through ONBOARDING_HINT_EXTRA_TARGETS, so OnboardingHintDto.target is a plain string.
  * @export
  */
 export const OnboardingHintTarget = {

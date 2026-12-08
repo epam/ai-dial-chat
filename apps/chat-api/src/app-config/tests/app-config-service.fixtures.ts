@@ -36,6 +36,7 @@ export const makeService = (
   catalogCreationRoles?: CatalogCreationRolesConfig,
   servedAppIds?: string[],
   modelCatalogApiKey?: string,
+  onboardingHintExtraTargets?: string[],
 ): AppConfigServiceHarness => {
   const compositeProvider = {
     resolve: vi.fn(resolveImpl),
@@ -56,6 +57,7 @@ export const makeService = (
         CATALOG_CREATION_ROLES: catalogCreationRoles,
         CLIENT_CONFIG_APP_IDS: servedAppIds,
         MODEL_CATALOG_API_KEY: modelCatalogApiKey,
+        ONBOARDING_HINT_EXTRA_TARGETS: onboardingHintExtraTargets,
       }),
       createInertManagedRuntime(),
     ),
