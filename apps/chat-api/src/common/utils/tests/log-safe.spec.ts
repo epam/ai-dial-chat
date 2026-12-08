@@ -98,6 +98,54 @@ describe('describeErrorForLog', () => {
     expect(summary).toBe('Error: id token rejected: [redacted-jwt]');
   });
 
+  it.each([
+    [
+      'a code and a message',
+      { code: 'ECONNREFUSED', message: 'connect ECONNREFUSED 10.0.0.1:443' },
+      'TypeError: fetch failed [cause=ECONNREFUSED: connect ECONNREFUSED 10.0.0.1:443]',
+    ],
+    [
+      'a code only, as an AggregateError of every address',
+      { code: 'ENOTFOUND', message: '' },
+      'TypeError: fetch failed [cause=ENOTFOUND]',
+    ],
+    [
+      'a message only',
+      { message: 'unable to verify the first certificate' },
+      'TypeError: fetch failed [cause=unable to verify the first certificate]',
+    ],
+  ])(
+    'keeps the cause of a fetch failure with %s',
+    (_label, cause, expected) => {
+      expect(
+        describeErrorForLog(new TypeError('fetch failed', { cause })),
+      ).toBe(expected);
+    },
+  );
+
+  it('reads only the code and redacted message of a cause', () => {
+    const summary = describeErrorForLog(
+      new TypeError('fetch failed', {
+        cause: {
+          code: 'UND_ERR_CONNECT_TIMEOUT',
+          message: `Connect Timeout Error\r\nBearer opaque-token-123`,
+          headers: { authorization: `Bearer ${ID_TOKEN}` },
+        },
+      }),
+    );
+
+    expect(summary).toBe(
+      'TypeError: fetch failed [cause=UND_ERR_CONNECT_TIMEOUT: Connect Timeout Error Bearer [redacted]]',
+    );
+    expect(summary).not.toContain(ID_TOKEN);
+  });
+
+  it('ignores a cause that is not an object', () => {
+    expect(
+      describeErrorForLog(new Error('boom', { cause: `raw ${ID_TOKEN}` })),
+    ).toBe('Error: boom');
+  });
+
   it('describes a jose error by its class name', () => {
     expect(
       describeErrorForLog(

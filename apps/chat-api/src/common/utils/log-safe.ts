@@ -89,16 +89,33 @@ const readStatus = (record: Record<string, unknown>): number | undefined => {
     : undefined;
 };
 
+/*
+ * The string `code` and redacted `message` of an object `cause`, as
+ * `<code>: <message>`. undici keeps the reason of `TypeError: fetch failed`
+ * there (`ECONNREFUSED`, `ENOTFOUND`, `UND_ERR_CONNECT_TIMEOUT`, TLS codes).
+ */
+const readCause = (record: Record<string, unknown>): string | undefined => {
+  const { cause } = record;
+  if (cause == null || typeof cause !== 'object') return undefined;
+  const causeRecord = cause as Record<string, unknown>;
+  const rawCode = readString(causeRecord, 'code');
+  const code = rawCode ? sanitizeLogText(rawCode, 64) : '';
+  const message = redactLogText(readString(causeRecord, 'message') ?? '');
+  if (code && message) return `${code}: ${message}`;
+  return code || message || undefined;
+};
+
 /**
  * A one-line, secret-free summary of a thrown value, for a log message:
- * `<name>: <message> [error=<code>, status=<n>]`.
+ * `<name>: <message> [error=<code>, status=<n>, cause=<code>: <message>]`.
  *
  * Only the error's `name`, its `message`, a string `error` code (as an
- * `openid-client` `OPError` carries) and a numeric HTTP status are read; every
- * other property — such as the `jwt` an `RPError` copies onto itself — is
- * never touched. JWT-shaped substrings and `Bearer` credentials in the message
- * are redacted, and every part goes through {@link sanitizeLogText}. Pass the
- * result inside the message string, never the error object itself.
+ * `openid-client` `OPError` carries), a numeric HTTP status and the string
+ * `code` and `message` of an object `cause` are read; every other property —
+ * such as the `jwt` an `RPError` copies onto itself — is never touched.
+ * JWT-shaped substrings and `Bearer` credentials in the messages are redacted,
+ * and every part goes through {@link sanitizeLogText}. Pass the result inside
+ * the message string, never the error object itself.
  */
 export const describeErrorForLog = (error: unknown): string => {
   if (error == null) return 'unknown error';
@@ -114,6 +131,8 @@ export const describeErrorForLog = (error: unknown): string => {
   if (code) details.push(`error=${sanitizeLogText(code, 64)}`);
   const status = readStatus(record);
   if (status !== undefined) details.push(`status=${status}`);
+  const cause = readCause(record);
+  if (cause) details.push(`cause=${cause}`);
 
   const summary = message ? `${name}: ${message}` : name;
   return details.length > 0 ? `${summary} [${details.join(', ')}]` : summary;
