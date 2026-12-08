@@ -25,7 +25,7 @@ When the host opens the Save panel for an entity that lies in the public bucket 
 
 ### Requirement: Save opens the Save panel in every in-scope editor
 
-This requirement does not apply while the Save panel runs in the locked in-place mode of the requirement "A locked in-place mode for an entity already published into an org unit"; in every other mode it holds as written.
+In the locked in-place mode of the requirement "A locked in-place mode for an entity already published into an org unit" this requirement holds as written (validation first, Cancel persists nothing) with one exception: the panel also opens for an entity the user does not own but may write in its org unit, and the "shared resource saves in place" rule does not apply to it.
 
 The primary Save (or Create) action of these editors SHALL open the Save panel instead of persisting immediately:
 
@@ -68,7 +68,7 @@ State ownership: each editor owns `isOpen` and the adapter it built when the pan
 
 ### Requirement: Save panel main view
 
-This requirement does not apply while the Save panel runs in the locked in-place mode of the requirement "A locked in-place mode for an entity already published into an org unit"; in every other mode it holds as written.
+In the locked in-place mode of the requirement "A locked in-place mode for an entity already published into an org unit" the panel keeps its drawer, modal behaviour, `h1`, entity summary and Cancel and Save footer, and renders no Change action, no Version section, no Dependencies section and no Versions history section; the Save to folder section shows the entity's own folder without a Change action.
 
 The panel SHALL be `StandaloneSaveToFolderPanel` from `@epam/ai-dial-publish-panel`, an end-edge `SideDrawer` that behaves as a modal dialog. Its title is an `h1` reading "Save {resource type}". The main view SHALL render, in order:
 
@@ -131,7 +131,7 @@ RTL: logical properties only. Accessibility: the note and the notice are plain t
 
 ### Requirement: Save sequencing by destination and version
 
-This requirement does not apply while the Save panel runs in the locked in-place mode of the requirement "A locked in-place mode for an entity already published into an org unit"; in every other mode it holds as written.
+In the locked in-place mode of the requirement "A locked in-place mode for an entity already published into an org unit" only the in-place write applies and no later step runs; after success the list is refreshed and the user is taken where this requirement says, controls are disabled and Save shows its loading state while saving, and a failure keeps the panel open with the assertive announcement, all as written. The success notification reports an edit (`EntityOperation.Edited`), not a save into a folder.
 
 On the panel's Save, `runResourceSave` (`libs/chat-hooks/src/catalog/resource-save.ts`) SHALL run these steps through the resource's `ResourceSaveAdapter` (`libs/chat-hooks/src/catalog/resource-save.ts`):
 

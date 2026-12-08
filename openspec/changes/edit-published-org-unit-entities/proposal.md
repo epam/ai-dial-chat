@@ -10,17 +10,18 @@ Chat shows no Edit button for an entity published into a DIAL Core org unit, so 
 - For an application, toolset, prompt or skill stored in a public folder inside an org unit, Chat shows **Edit** when the user holds `write` on the type's namespace in the nearest unit above it (`canSaveDirectlyAt` and `hasAdminAccess` from `useOrgUnitsContext()`, the rule the save panel already uses for folders). Every entry to an editor, a direct link included, applies the same check. DIAL Core stays the authority: a 403 keeps its current handling.
 - Save opens the **Save panel** in a locked mode: the destination is the entity's own folder (shown, not changeable), the version is read-only, and the panel's button runs the adapter's `saveInPlace`: a write to the entity's own URL. Name and version are read-only in the editor form. No publication request is created and no `publications` right is needed. **Concurrent edits:** DIAL Core supports `If-Match` on these writes, but Chat's BFF and client carry an ETag only for skills, so for applications, toolsets and prompts the last writer wins (follow-up: carry the ETag through the BFF). Skills keep their required `If-Match`.
 - The panel's "target already exists" pre-check (`resourceSavePanel.targetTaken`) is skipped when the destination is the entity's own path, and only then.
+- A DIAL admin gets no Edit on a published toolset in this slice, because the BFF's toolset update does not carry `forward_auth_token` and Core would reset it for an admin write (non-admin editors are unaffected).
 - Chat does not show or change an application's `interceptors`, `forward_auth_token`, `app_identity`, `allow_user_external_services` or `analytics_secured`, nor a toolset's `forward_auth_token` and `analytics_secured`: its editors have no such fields and the BFF writes the stored values back. Core keeps them for a non-admin writer anyway. Code-app deploy, undeploy and logs are admin-only in Core and Chat has no such actions.
-- Applications with an embedded editor (Quick App, DIAL Loop; the editor kind's `isSetupEmbedded`) are not editable in this slice, from the catalog or by direct link.
+- Applications with an embedded editor (the application-type schema has an `editorUrl`: DIAL Loop and Quick Apps with an embedded editor) are not editable in this slice, from the catalog or by direct link.
 - **Known limitations, follow-ups:** private dependencies and a newly uploaded icon of an application are not copied into the unit (they stay in the editor's own bucket); no stale-edit detection for applications, toolsets and prompts; an edit that changes more than display fields of an application with approved `resource_dependencies` drops that approval in Core, with no warning in Chat. All go into the PR description.
 - **Not breaking.** With the flag off nothing changes.
 
-Alternatives considered: (a) keep the "publish a new version" flow only (baseline: no work, but every fix needs a request and a new version); (b) route the edit through the Save panel's copy-to-unit path (rejected: `copy-to-org-unit` never overwrites and answers 409 for an existing target); (c) in-place `PUT` through a locked-destination Save panel (chosen: one call, Core enforces rights, the user sees where the change lands); (d) in-place `PUT` with no panel, as for a shared resource (rejected: the user gets no view of the destination and of the limits below).
+Alternatives considered: (a) keep the "publish a new version" flow only (baseline: no work, but every fix needs a request and a new version); (b) route the edit through the Save panel's copy-to-unit path (rejected: `copy-to-org-unit` never overwrites and answers 409 for an existing target); (c) in-place `PUT` through a locked-destination Save panel (chosen: one call, Core enforces rights, the user sees where the change lands); (d) in-place `PUT` with no panel, as for a shared resource (rejected: the flow should match saving an own entity, show the unit folder being written to, and carry the applies-at-once text).
 
 ## Capabilities
 
 ### New Capabilities
-- `org-unit-published-entity-editing`: who sees Edit on an entity published into an org unit, how it saves in place, and which Core limits the editor is told about.
+- `org-unit-published-entity-editing`: who sees Edit on an entity published into an org unit, how it saves in place, and the Core-owned fields Chat deliberately leaves alone.
 
 ### Modified Capabilities
 - `org-units-folder-permissions`: "A unit writer saves directly into a unit folder" does not apply to the locked in-place mode.
@@ -30,7 +31,7 @@ Alternatives considered: (a) keep the "publish a new version" flow only (baselin
 
 - `libs/chat-hooks/src/catalog/map-prompt-to-catalog-item.ts`, `map-skill-to-catalog-item.ts`, `map-deployment-to-catalog-item.ts`: `isEditable` is decided by an optional resolved value passed by the host (lib isolation: the lib never reads the flag or the org-unit rights itself); READMEs of `libs/chat-hooks` and `libs/publish-panel` list the new parameters.
 - A new hook in `apps/chat/src/hooks/` over `useOrgUnitsContext()` (`ensureUnits()` on mount, `refreshUnits()` when an editor opens) resolves "may edit this public entity"; `apps/chat/src/components/CatalogView/CatalogView.tsx` and each editor use it.
-- `libs/chat-hooks/src/catalog/resource-save.ts` (`runResourceSave` and `ResourceSaveChoice`): an in-place choice that runs `saveInPlace` and nothing after it; README of `libs/chat-hooks`.
+- `libs/chat-hooks/src/catalog/useResourceSavePanel/useResourceSavePanel.ts` and `resource-save.ts` (`runResourceSave`, `ResourceSaveChoice`): a locked in-place option (initial destination, no target check, in-place choice) that runs `saveInPlace` and nothing after it; README of `libs/chat-hooks`.
 - Editors: `apps/chat/src/pages/PromptEditor/PromptEditor.tsx`, `ApplicationEditor/`, `SkillEditor/` open the locked Save panel for a writable unit entity; `apps/chat/src/components/ResourceSavePanelContainer/ResourceSavePanelContainer.tsx` and `libs/publish-panel` (`StandaloneSaveToFolderPanel`) get the locked mode, driven by props.
 - `apps/chat-api` config: registry entry with its `envVar`, `config/env/feature-flags.env.ts`, `config/tests/environment-composition.spec.ts`, `.env.template`, `apps/chat-api/README.md`; `docs/managed-config-schema.md`, `docs/architecture.md`.
 - `apps/chat-api` update endpoints (`apps/chat-api/src/prompts/prompt.controller.ts` `updatePrompt` and the toolset, skill and application equivalents) must accept a public id; verify first, change only if one refuses it.
@@ -45,7 +46,7 @@ Alternatives considered: (a) keep the "publish a new version" flow only (baselin
 - Renaming, changing the version or moving the entity (use publish or copy).
 - Copying or blocking new private dependencies or a new icon of an application edited in a unit (follow-up: reuse the dependency copy of `copy-to-org-unit`).
 - Carrying `If-Match` through the BFF for applications, toolsets and prompts (follow-up PRs).
-- Applications with an embedded editor (Quick App, DIAL Loop).
+- Applications whose application-type schema has an `editorUrl` (embedded editors, DIAL Loop).
 - Showing or editing platform fields, interceptors or deploy actions, and warning about the approval drop.
 
 ## Acceptance criteria

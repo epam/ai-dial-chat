@@ -66,7 +66,7 @@ In every editor form of a unit entity the name, and the version where the form h
 - **THEN** the name field is read-only and a save keeps the stored name
 
 ### Requirement: Applications with an embedded editor are not editable
-An application whose editor kind renders an embedded editor (Quick App, DIAL Loop: the kind's `isSetupEmbedded` in `apps/chat/src/models/application-editor.ts` is true) SHALL NOT be editable in this slice, because the embedded editor performs the write and Chat controls neither its ETag nor its fields. The host computes this from the editor kind and passes the resolved value to the catalog mapper; the same check refuses Save when `ApplicationFormEditor` is opened for such an application by a direct link.
+An application whose application-type schema (`applicationTypeSchemaId` of the deployment) has an `editorUrl` renders an embedded editor, as `isSetupEmbedded` in `apps/chat/src/pages/ApplicationEditor/definitions/quickAppDefinition.tsx` decides, and SHALL NOT be editable in this slice, because the embedded editor performs the write and Chat controls neither its ETag nor its fields. A Quick App whose schema has no `editorUrl` is not embedded. `CatalogView` computes this from the deployments and schemas it holds and passes the resolved value to the catalog mapper; `ApplicationFormEditor` refuses Save for such an application opened by a direct link through the editor definition's `isSetupEmbedded`.
 
 #### Scenario: Quick App
 - **WHEN** an editor of the unit opens a published Quick App
@@ -77,11 +77,19 @@ An application whose editor kind renders an embedded editor (Quick App, DIAL Loo
 - **THEN** the editor offers no Save
 
 ### Requirement: Fields owned by Core are not touched by Chat
-Chat SHALL NOT show or change an application's `interceptors`, `forward_auth_token`, `app_identity`, `allow_user_external_services` and `analytics_secured`, nor a toolset's `forward_auth_token` and `analytics_secured`; its editors have no such fields, and its update writes the stored values back unchanged (the BFF merges the update into the stored body). DIAL Core keeps the platform fields for a non-admin writer and answers 403 to a changed `interceptors` list, so an in-place save through Chat never changes them. Chat offers no deploy, undeploy or redeploy action.
+Chat SHALL NOT show or change an application's `interceptors`, `forward_auth_token`, `app_identity`, `allow_user_external_services` and `analytics_secured`, nor a toolset's `forward_auth_token` and `analytics_secured`; its editors have no such fields. An application update writes the stored values back unchanged (the BFF merges the update into the stored body). A toolset update builds its body from the editor's fields only (`toDialToolsetBody` in `apps/chat-api/src/toolsets/utils/toolset-mapper.util.ts`) and carries no `forward_auth_token`; for a non-admin writer DIAL Core inherits the stored value and `analytics_secured`, but for a DIAL admin writing to the public bucket it would reset `forward_auth_token`. So a DIAL admin SHALL NOT be offered Edit on a published toolset in this slice (the admin panel remains their tool); a non-admin editor is. DIAL Core answers 403 to a changed application `interceptors` list, which Chat never sends. Chat offers no deploy, undeploy or redeploy action.
 
 #### Scenario: Values survive an edit
 - **WHEN** a non-admin edits the description of a published application that has `interceptors` and `app_identity`
 - **THEN** the stored application keeps both values unchanged
+
+#### Scenario: Toolset edit by a non-admin
+- **WHEN** a non-admin editor of the unit edits the description of a published toolset that has `forward_auth_token`
+- **THEN** the stored toolset keeps `forward_auth_token`
+
+#### Scenario: Toolset and a DIAL admin
+- **WHEN** a DIAL admin opens a published toolset in the catalog
+- **THEN** no Edit is shown
 
 ### Requirement: New private dependencies and a new icon are not copied (known limitation)
 An in-place save SHALL NOT copy, rewrite, check or block the private dependencies or a newly uploaded icon of an application (the icon picker uploads to the user's own bucket), and SHALL NOT warn that an edit may drop the approval of declared `resource_dependencies`, which DIAL Core drops when more than display fields change. A reference to a resource of the editor's own bucket added during the edit stays as written and is unreachable for other members of the unit. The limitation is documented in the PR description and in `docs/architecture.md`; copying them is a follow-up.
