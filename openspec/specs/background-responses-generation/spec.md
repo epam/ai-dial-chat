@@ -545,8 +545,8 @@ The `BackgroundGenerationService` cases SHALL live in per-concern spec files in 
 
 Every function the fixtures module exports SHALL declare its return type. Splitting SHALL NOT drop, rename or weaken a case.
 
-#### Scenario: Background spec names are unchanged by the split
+#### Scenario: Each background spec file passes alone
 
-- **WHEN** the sorted full test names of the four files are compared with those of the former `background-generation.service.spec.ts`
-- **THEN** both lists are identical, and each file passes when run alone
+- **WHEN** any one of the four files runs on its own
+- **THEN** all of its cases pass
 

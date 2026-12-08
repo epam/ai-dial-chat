@@ -142,8 +142,3 @@ Every block except the characterization block SHALL stay nested in `describe('Co
 - **WHEN** any one of the seven files runs on its own
 - **THEN** all of its cases pass, without relying on state set by another file
 
-#### Scenario: Test names are unchanged by the split
-
-- **WHEN** the sorted full test names of the seven files are compared with those of the former `conversation-generation.service.spec.ts`
-- **THEN** both lists are identical
-

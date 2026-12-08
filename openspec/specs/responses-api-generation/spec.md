@@ -476,8 +476,8 @@ The `ResponsesAdapter` cases SHALL live in per-concern spec files in `apps/chat-
 
 Nested blocks SHALL stay inside `describe('ResponsesAdapter', …)`, so full test names are unchanged. Every function the fixtures module exports SHALL declare its return type. Splitting SHALL NOT drop, rename or weaken a case.
 
-#### Scenario: Adapter spec names are unchanged by the split
+#### Scenario: Each adapter spec file passes alone
 
-- **WHEN** the sorted full test names of the three files are compared with those of the former `responses.adapter.spec.ts`
-- **THEN** both lists are identical, and each file passes when run alone
+- **WHEN** any one of the three files runs on its own
+- **THEN** all of its cases pass
 

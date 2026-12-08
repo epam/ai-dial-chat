@@ -13,6 +13,7 @@ import {
 import {
   BackgroundGenerationService,
   BackgroundStartResult,
+  type BackgroundStartParams,
 } from '../background-generation.service';
 import {
   ConversationGenerationService,
@@ -71,23 +72,6 @@ export interface BackgroundHarness {
   dialClient: DialClientService;
   generationService: ConversationGenerationService;
   core: MockCore;
-}
-
-/** The `startAndRelay` arguments `params` builds, plus any overrides. */
-export interface BackgroundStartParams {
-  [key: string]: unknown;
-  lease: { abortController: AbortController; operationId: number };
-  conversationPath: string;
-  token: string;
-  bucket: string;
-  generationId: string;
-  mode: CompletionMode;
-  message: string;
-  messageIndex: undefined;
-  model: string;
-  customContent: undefined;
-  temperatureSupported: boolean;
-  onReadyToStream: ReturnType<typeof vi.fn>;
 }
 
 /** In-memory conversation store with DIAL-Core-like ETag semantics. */
