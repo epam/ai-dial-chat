@@ -1,5 +1,5 @@
 import type { DialToolsetDto } from '@epam/ai-dial-chat-api-client';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -260,6 +260,8 @@ describe('ToolsetApplicationEditor generation', () => {
       const { router } = await openEditForm();
       await user.click(iconButton() as HTMLElement);
       await screen.findByText(EditorI18nKeys.GenerateIconSuccess);
+      /* The changed flag reaches the leave guard through an effect one render later; flush it before leaving. */
+      await act(async () => undefined);
 
       await user.click(
         screen.getAllByRole('button', { name: ButtonsI18nKeys.Cancel })[0],

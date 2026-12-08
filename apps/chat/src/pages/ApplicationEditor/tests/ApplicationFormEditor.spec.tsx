@@ -912,6 +912,8 @@ describe('ApplicationFormEditor', () => {
       );
       await clickIcon();
       await screen.findByText(EditorI18nKeys.GenerateIconSuccess);
+      /* The changed flag reaches the leave guard through an effect one render later; flush it before leaving. */
+      await act(async () => undefined);
 
       await user.click(getAction(ButtonsI18nKeys.Cancel));
       await user.click(
