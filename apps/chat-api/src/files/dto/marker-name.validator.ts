@@ -15,7 +15,7 @@ export const IsNotReservedMarkerName = (
       name: 'isNotReservedMarkerName',
       target: (object as { constructor: new (...args: unknown[]) => unknown })
         .constructor,
-      propertyName: propertyName as string,
+      propertyName: String(propertyName),
       options: validationOptions,
       validator: {
         validate(value: unknown) {
@@ -52,7 +52,7 @@ export const IsNotReservedMarkerPath = (
       name: 'isNotReservedMarkerPath',
       target: (object as { constructor: new (...args: unknown[]) => unknown })
         .constructor,
-      propertyName: propertyName as string,
+      propertyName: String(propertyName),
       options: validationOptions,
       validator: {
         validate(value: unknown) {

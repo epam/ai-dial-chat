@@ -2,6 +2,7 @@ import { isQuickAppSchema } from '../../common/utils/application-schema';
 import {
   composeLocalizedFields,
   toLocalizedValue,
+  toDialDescription,
 } from '../../common/utils/compose-localized-fields';
 import type { CreateApplicationBodyDto } from '../dto/create-application.dto';
 import type { UpdateApplicationBodyDto } from '../dto/update-application.dto';
@@ -138,7 +139,7 @@ export const buildCreatedApplicationBody = (
   if (Object.keys(remainingProperties).length > 0)
     dialBody.application_properties = remainingProperties;
   if (description != null)
-    dialBody.description = description as unknown as string;
+    dialBody.description = toDialDescription(description);
   if (body.iconUrl != null) dialBody.iconUrl = body.iconUrl;
   if (body.topics != null && body.topics.length > 0)
     dialBody.descriptionKeywords = body.topics;
@@ -210,7 +211,7 @@ export const mergeUpdatedApplicationBody = (
     displayName: toLocalizedValue(displayName),
   };
   if (description != null)
-    mergedBody.description = description as unknown as string;
+    mergedBody.description = toDialDescription(description);
   /*
    * An empty `iconUrl` is an explicit clear: the key is dropped from the
    * merged body so the fully replaced resource no longer carries an icon.

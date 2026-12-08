@@ -97,14 +97,19 @@ After slice 1 no slice edits an assertion, test title, mock value or request in 
 
 ## 5. Slice 5: `as string` (design D4–D5)
 
-- [ ] 5.1 Narrow the 36 casts of design D4, file by file, with no new runtime check.
-- [ ] 5.2 Add the three SDK-gap helpers of design D5, route the six casts through them, and give each helper its comment.
-- [ ] 5.3 Verification:
+- [x] 5.1 Narrow the 36 casts of design D4, file by file, with no new runtime check.
+  - Done. The normalizer's `requireThat` is now `asserts condition` and `hasEnglishLabel` is a type predicate. Map lookups on a not-yet-string key gained `typeof x === 'string' &&`, which gives the same `false`/`undefined` as before. `readPlacement` checks `isRecord` and the template in two `requireThat` calls with the same message.
+  - `findPendingBackgroundMessage` returns `PendingBackgroundMessage` through a predicate loop with the same first-match semantics.
+  - Responses image URLs come from `toImageUrl`. Its undefined filter cannot drop a valid attachment.
+  - Also removed (found during apply; the audit listed them, but the design's grep filtered them out): 8 redundant `as string | undefined` casts, the `If-Match` header in `skills.controller` (5) and `projects.controller` (2) and the schema `$id` in `application-schemas.service`. Their declared types already are `string | undefined`.
+  - `canonical-json.ts` keeps its `as string | undefined`, because it is a true widening: `JSON.stringify(undefined)` is `undefined`.
+- [x] 5.2 (done; `toDialDescription` lives next to `toLocalizedValue` in `common/utils/compose-localized-fields.ts`, not in `applications/utils/`. `toUploadBody` is in `dial/upload-body.ts` and `readTextResponseData` in `toolsets/utils/text-response-data.util.ts`, typed `string | undefined`. The `eslint-disable` comments wait for slice 6) Add the three SDK-gap helpers of design D5, route the six casts through them, and give each helper its comment.
+- [x] 5.3 Verification (done: `as string` remains only in `toDialDescription` and `toUploadBody`; guard 1394/1394 SAME; the specs of the controllers and schemas service 204/204; typecheck 5/4 unchanged, probes reported on `upload-body.ts`; lint clean):
   - `git grep -n "as string\b" -- 'apps/chat-api/src/*.ts' ':!*.spec.ts' ':!**/tests/**' ':!*.fixtures.ts'` shows only the three helpers, ignoring `as string[]` and prose;
   - the guard list gives `SAME`;
   - typecheck;
   - lint.
-- [ ] 5.4 Commit: `chore(chat-api): replace as string casts with narrowing and three SDK-gap helpers`.
+- [x] 5.4 Commit: `chore(chat-api): replace as string casts with narrowing and three SDK-gap helpers`.
 
 ## 6. Slice 6: lint guard (design D6)
 

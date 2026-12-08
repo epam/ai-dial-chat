@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { handleDialSdkError } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import { DialClientService } from '../dial/dial-client.service';
+import { toUploadBody } from '../dial/upload-body';
 import {
   CURRENT_CONFIG_VERSION,
   UserConfig,
@@ -197,13 +198,9 @@ export class UserConfigService {
         const legacyIds = (parsed as unknown[])
           .map((entry) => {
             if (typeof entry === 'string') return entry;
-            if (
-              entry != null &&
-              typeof entry === 'object' &&
-              'id' in entry &&
-              typeof (entry as Record<string, unknown>)['id'] === 'string'
-            ) {
-              return (entry as Record<string, unknown>)['id'] as string;
+            if (entry != null && typeof entry === 'object' && 'id' in entry) {
+              const { id } = entry;
+              if (typeof id === 'string') return id;
             }
             return null;
           })
@@ -258,11 +255,17 @@ export class UserConfigService {
            * FormData ensures fetch emits Content-Type: multipart/form-data;boundary=…
            * A plain Buffer causes openapi-fetch to send a boundary-less header, which DIAL Core rejects.
            */
-          body: (() => {
-            const fd = new FormData();
-            fd.append('file', new Blob([JSON.stringify(config)]), CONFIG_PATH);
-            return fd;
-          })() as unknown as string,
+          body: toUploadBody(
+            (() => {
+              const fd = new FormData();
+              fd.append(
+                'file',
+                new Blob([JSON.stringify(config)]),
+                CONFIG_PATH,
+              );
+              return fd;
+            })(),
+          ),
         },
       )) as { error?: unknown; response: Response };
 
