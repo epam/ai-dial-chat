@@ -232,8 +232,7 @@ exception fields — never another property of the error and never another param
 - **THEN** the console output equals what `ConsoleLogger` writes for the same arguments
 
 ### Requirement: chat-api logs failures as one safe string
-Every `Logger` call in `apps/chat-api/src` that reports a thrown error, a DIAL SDK error result or an
-upstream error body SHALL describe it only through `apps/chat-api/src/common/utils/log-safe.ts`: its
+Every `Logger` call in `apps/chat-api/src` that reports a thrown error, a DIAL SDK error result or an upstream error body SHALL describe it only through `apps/chat-api/src/common/utils/log-safe.ts`: its
 message is its fixed text, `: `, and a summary — `describeErrorForLog` for a thrown value,
 `describeUpstreamErrorBodyForLog` for an upstream error body, or `describeUpstreamFailureForLog`
 when the value may be either — and its only other argument is the stack `redactStackForLog(err)`
