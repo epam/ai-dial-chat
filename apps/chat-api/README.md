@@ -1258,30 +1258,47 @@ route definition, while a model without `catalog_schema_id` is not validated at
 all:
 
 ```json
-"customRoutes": {
-  "type": "array",
-  "title": "Custom routes",
-  "maxItems": 20,
-  "items": {
-    "type": "object",
-    "additionalProperties": false,
-    "required": ["name", "method", "path"],
-    "properties": {
-      "name": { "$ref": "#/$defs/LocalizedText" },
-      "method": {
-        "type": "string",
-        "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "WEBSOCKET"]
-      },
-      "path": {
-        "type": "string",
-        "maxLength": 2048,
-        "pattern": "^/(?![/\\\\])[^\\s#\\\\]*$"
-      },
-      "description": { "$ref": "#/$defs/LocalizedText" },
-      "requestExample": { "type": "object" }
+{
+  "$defs": {
+    "LocalizedText": {
+      "anyOf": [
+        { "type": "string", "minLength": 1 },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z]{2}(-[A-Z]{2})?$" },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        }
+      ]
     }
   },
-  "dial:meta": { "dial:tab": "API", "dial:section": "Custom routes" }
+  "properties": {
+    "customRoutes": {
+      "type": "array",
+      "title": "Custom routes",
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "method", "path"],
+        "properties": {
+          "name": { "$ref": "#/$defs/LocalizedText" },
+          "method": {
+            "type": "string",
+            "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "WEBSOCKET"]
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 2048,
+            "pattern": "^/(?![/\\\\])[^\\s#\\\\]*$"
+          },
+          "description": { "$ref": "#/$defs/LocalizedText" },
+          "requestExample": { "type": "object" }
+        }
+      },
+      "dial:meta": { "dial:tab": "API", "dial:section": "Custom routes" }
+    }
+  }
 }
 ```
 
