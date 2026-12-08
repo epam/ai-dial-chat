@@ -452,7 +452,7 @@ describe('ConversationPanelView', () => {
       await openUnpublishPopup(['Organization/Shared chats']);
 
       expect(screen.getByText(DIRECT_COPY)).toBeTruthy();
-      expect(mockOrgUnitsState.ensureUnits).toHaveBeenCalled();
+      expect(mockOrgUnitsState.refreshUnits).toHaveBeenCalled();
     });
 
     it('keeps the request copy while the org-units flag is off', async () => {
@@ -461,7 +461,7 @@ describe('ConversationPanelView', () => {
       await openUnpublishPopup(['Organization/Shared chats']);
 
       expect(screen.getByText(REQUEST_COPY)).toBeTruthy();
-      expect(mockOrgUnitsState.ensureUnits).not.toHaveBeenCalled();
+      expect(mockOrgUnitsState.refreshUnits).not.toHaveBeenCalled();
     });
 
     it('raises the Unpublished notification and refreshes the list once for a removal', async () => {

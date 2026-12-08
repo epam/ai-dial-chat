@@ -776,7 +776,7 @@ describe('ProjectViewPage', () => {
       expect(
         within(dialog).getByText(PublishI18nKeys.UnpublishConfirmMessageDirect),
       ).toBeTruthy();
-      expect(orgUnits.ensureUnits).toHaveBeenCalled();
+      expect(orgUnits.refreshUnits).toHaveBeenCalled();
     });
 
     it('leaves for the projects list after a removal', async () => {

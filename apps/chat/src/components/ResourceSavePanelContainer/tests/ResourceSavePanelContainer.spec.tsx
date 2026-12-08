@@ -136,14 +136,14 @@ const lastPanelProps = () =>
     labels: { title: string };
   };
 
-const ensureUnits = vi.fn();
+const refreshUnits = vi.fn();
 const canSaveDirectlyAt = vi.fn();
 
 const mockOrgUnits = (status: OrgUnitsStatus, hasAdminAccess = false) =>
   vi.mocked(useOrgUnitsContext).mockReturnValue({
     status,
-    ensureUnits,
-    refreshUnits: vi.fn(),
+    ensureUnits: vi.fn(),
+    refreshUnits,
     isPublicFolderVisible: vi.fn(() => true),
     canCreatePublicFolderIn: vi.fn(() => true),
     canSaveAt: vi.fn(),
@@ -275,11 +275,11 @@ describe('ResourceSavePanelContainer', () => {
     it('asks the org units to load while the panel is open, and not while it is closed', () => {
       vi.mocked(useFeatureFlag).mockReturnValue(true);
       renderContainer({ isOpen: false });
-      expect(ensureUnits).not.toHaveBeenCalled();
+      expect(refreshUnits).not.toHaveBeenCalled();
 
       renderContainer({ isOpen: true });
 
-      expect(ensureUnits).toHaveBeenCalled();
+      expect(refreshUnits).toHaveBeenCalled();
     });
   });
 
