@@ -6,7 +6,7 @@ Authors fill in an entity's icon and description by hand (issue #10166, raised f
 
 The team decided that chat may generate only from metadata the chat itself holds. An agent's instructions, skills and toolsets live in the embedded Quick App editor and are not available to chat, so they are not used. What chat does hold in every editor's metadata form is the name, the tags and the description. That is enough to offer both generations, on the create form as well, and it is the same metadata for every entity that has such a form.
 
-A downstream host application already generates both in its own Agent Builder, client-side, because it runs our unchanged `chat-api` image and cannot extend it. A server-side capability here lets it drop that copy at its next image bump.
+A downstream host application already generates both in its own agent editor, client-side, because it runs our unchanged `chat-api` image and cannot extend it. A server-side capability here lets it drop that copy at its next image bump.
 
 ## What Changes
 
@@ -67,7 +67,7 @@ Additive and not breaking. New endpoints, two new optional env vars, one new opt
 - Existing allowlist HTML sanitizing dependency in the BFF: `apps/chat-api/src/app-config/html-sanitizer.ts` (`sanitize-html`).
 - Editors: `apps/chat/src/pages/ApplicationEditor/ApplicationFormEditor.tsx` with `apps/chat/src/hooks/application-editor/useApplicationDescriptionRefinement.tsx`; `apps/chat/src/pages/ApplicationEditor/toolset/ToolsetApplicationEditor.tsx`; `apps/chat/src/pages/PromptEditor/PromptEditor.tsx`; `apps/chat/src/pages/SkillEditor/SkillEditor.tsx`. Libraries: `libs/builder-form/src/models/metadata-form-props.ts` (`renderDescription`; no avatar slot today), `libs/chat-shared/src/hooks/useTextRefinement.ts` (refuses empty text), `libs/toolset-editor/src/components/ToolsetEditor/ToolsetEditor.tsx`, `libs/prompt-editor/src/components/PromptEditor/PromptEditor.tsx`, `libs/skill-editor/src/components/SkillEditor/SkillEditor.tsx`.
 - Fields per editor: the application and toolset editors render Avatar, Name, Version, Description, Locales and Tags; the Prompt and Skill editors render only Name and Description (`METADATA_FIELDS` in their lib components).
-- Precedent in a downstream host application (a separate, private repository): its Agent Builder generates the details and the avatar client-side. It also feeds instructions, skills and toolsets to the model; this change deliberately does not.
+- Precedent in a downstream host application (a separate, private repository): its own agent editor generates the details and the avatar client-side. It also feeds instructions, skills and toolsets to the model; this change deliberately does not.
 
 ## Scope and boundary notes
 
