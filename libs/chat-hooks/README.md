@@ -1229,6 +1229,49 @@ const canEdit =
   });
 ```
 
+#### Letting another host edit a published org-unit entity
+
+Another host built on these libraries turns on the edit of an application, toolset, prompt or skill that is already published into an org unit with the pieces below. The libraries decide nothing on their own: the host resolves its own feature flag, reads the units and passes the answers in.
+
+1. **Read the units.** Call `useOrgUnits` and `ensureUnits()` (and `refreshUnits()` when an editor opens) only while the host's own flag is on, and pass `status`, `canSaveDirectlyAt` and `hasAdminAccess` to `canEditOrgUnitEntity`. Its answer is `true` only while the status is `Ready`, so a host shows no Edit and no Save until the rights are known.
+2. **Feed the catalog mapper.** Each mapper takes an optional predicate that makes a public-bucket entity editable and is never asked about another source: `canEditPublicPrompt(prompt)` on `mapPromptToCatalogItem`, `canEditPublicSkill(skill)` on `mapSkillToCatalogItem`, `canEditPublicToolset(toolset)` on `mapToolsetToCatalogItem` and `canEditPublicApplication(deployment)` on `mapDeploymentToCatalogItem`. Without a predicate nothing changes. A host that replaces `isEditable` after the lib mapper (its own wizard, say) gets no Edit from these predicates and must add the right to its own formula.
+3. **Exclude embedded editors.** `canEditOrgUnitEntity` knows only the entity type and the unit, so the host itself excludes an application whose application-type schema has an `editorUrl` (an embedded iframe editor): its form state lives in the iframe and its Save is not the in-place update below.
+4. **Keep name and version read-only.** An in-place save keeps the stored name, version and folder; renaming would write a new entity and delete the old one. A host's own editor therefore renders the Name and Version read-only for a unit entity (the feature libs' `isNameReadOnly` props and `MetadataForm`'s `isVersionReadOnly`), and shows no name-conflict error on the read-only field.
+5. **Save in place, with no panel.** A unit entity saves through the same update operation as an entity shared with the user, at its own URL: the reference BFF's `updatePrompt`, `updateToolset`, `updateApplication` and `updateSkill` already accept a full id in the `public` bucket and write it there, with no publication request and no copy into the unit. A skill's write needs the `If-Match` ETag read when the editor opened. For the other types the last writer wins.
+6. **Gate Save, not only Edit.** Every entry to an editor, a direct link included, applies the same answer: with the flag on and no right, the host offers no Save.
+
+```ts
+import {
+  canEditOrgUnitEntity,
+  mapPromptToCatalogItem,
+  PromptSource,
+  useOrgUnits,
+} from '@epam/ai-dial-chat-hooks';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
+
+const { status, canSaveDirectlyAt, hasAdminAccess } = useOrgUnits({
+  listOrgUnits,
+});
+
+const mayEdit = (entityUrl: string, entityType: CatalogEntityType) =>
+  isHostFlagOn &&
+  canEditOrgUnitEntity({
+    entityUrl,
+    entityType,
+    status,
+    canSaveDirectlyAt,
+    hasAdminAccess,
+  });
+
+const item = mapPromptToCatalogItem(promptDto, {
+  folderLabels,
+  overviewLabels,
+  source: PromptSource.Public,
+  favoriteIds: new Set(),
+  canEditPublicPrompt: (prompt) => mayEdit(prompt.id, CatalogEntityType.Prompt),
+});
+```
+
 `getOrgUnitNamespace(entityType)` maps a `CatalogPublishEntityType`
 (`application`, `toolset`, `prompt`, `skill`, `project`) to the
 `OrgUnitNamespace` a unit grants rights on (`undefined` for `model`; a
