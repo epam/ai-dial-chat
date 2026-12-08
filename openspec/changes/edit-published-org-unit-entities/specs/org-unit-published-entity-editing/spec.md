@@ -39,6 +39,13 @@ For an application, toolset, prompt or skill stored in the public bucket inside 
 - **WHEN** a user opens the editor URL of a public prompt while the flag is off
 - **THEN** the editor offers no Save, as before this change
 
+### Requirement: The rights decision is a library function
+The decision whether an entity published into an org unit may be edited SHALL be a pure function exported by `libs/chat-hooks`, taking the entity URL, the catalog entity type, the units status, the `canSaveDirectlyAt` check and `hasAdminAccess`, and applying the rules of "Edit is offered by the owning unit's write right" including that a DIAL admin gets no Edit on a toolset. The function SHALL read no flag, context or endpoint; each host resolves the flag and the rights and passes them in.
+
+#### Scenario: Another host reuses the decision
+- **WHEN** a host built on these libraries calls the function with a prompt URL inside a unit where the user holds `write` on prompts
+- **THEN** it returns `true`, and it returns `false` for the same URL when the units are not ready
+
 ### Requirement: Saving writes the entity in place
 Save in the editor of an edited unit entity SHALL write the entity at its own URL, keeping name, version and folder, with no Save panel, as a resource shared with the user is saved today. It SHALL NOT create a publication request, SHALL NOT call `copy-to-org-unit`, and SHALL NOT require any right on `publications`. A skill's write carries the ETag read when the editor opened (`If-Match`) and a stale ETag shows the existing stale-edit message. For an application, toolset or prompt the write carries no ETag, so the last writer wins. On success the list is refreshed and the notification reports an edit (`EntityOperation.Edited`). A Core 403 or 409 SHALL show the editor's existing save error and change nothing; because the name is read-only, a name-conflict (409) cannot arise from an unchanged name and SHALL NOT be shown on the read-only name field.
 
