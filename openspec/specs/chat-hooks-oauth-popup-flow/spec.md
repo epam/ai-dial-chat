@@ -157,11 +157,15 @@ user-triggered. Before navigating it to the provider, the flow SHALL write the r
 `waitForToolsetOAuthResult` SHALL resolve success, failure, or cancellation by listening on three
 redundant channels: a same-origin `BroadcastChannel` named for the flow id, a poll of the popup's
 same-origin URL for the completion marker, and a focus listener on the initiating window. A closed
-popup SHALL be treated as cancelled **only** via the focus check, never from the poll alone, because
-cross-origin navigation can make a retained window reference report closed while the popup is open. A
+popup SHALL be treated as cancelled **only** once the initiating window has regained focus, never
+from the poll alone, because cross-origin navigation can make a retained window reference report
+closed while the popup is open. Because a popup's close can reach the initiating window after that
+focus event, the poll SHALL also resolve cancellation when the popup reads closed within 2 seconds
+after a focus while the initiating document still has focus. A
 consumed result SHALL be acknowledged over the channel, and the channel SHALL remain open past the
 current tick so that acknowledgement is delivered. A caller-configurable timeout SHALL close the
-popup and resolve cancellation. All listeners, intervals, and timeouts SHALL be torn down exactly
+popup and resolve cancellation, and so SHALL aborting the caller's optional `signal`, at once when
+it has already aborted. All listeners, intervals, and timeouts SHALL be torn down exactly
 once, on first settle.
 
 #### Scenario: Result over the broadcast channel
@@ -193,6 +197,19 @@ once, on first settle.
 
 - **WHEN** the initiating window regains focus, no result marker is present, and the popup is closed
 - **THEN** the flow resolves cancelled
+
+#### Scenario: Popup closes just after the opener regains focus
+
+- **WHEN** the popup still reads open on the focus event and reads closed on a poll within 2 seconds
+  while the initiating document keeps focus
+- **THEN** the flow resolves cancelled; a popup that reads closed later, or while the initiating
+  document has lost focus again, does not
+
+#### Scenario: Caller stops the wait
+
+- **WHEN** the caller aborts the `signal` it passed, or passes one that has already aborted
+- **THEN** the popup is closed, the flow resolves cancelled, and a later abort after the flow has
+  settled closes nothing
 
 #### Scenario: Result wins over cancellation
 

@@ -124,6 +124,12 @@ export interface ExternalServiceLoginParams {
    * before awaiting anything, so the browser still treats it as user-triggered.
    */
   popup?: Window;
+  /**
+   * Stops an OAuth login: its popup is closed and the login resolves
+   * `Cancelled` without re-reading the service. Ignored for API-key and
+   * DIAL-native logins.
+   */
+  signal?: AbortSignal;
 }
 
 /*
@@ -257,6 +263,7 @@ export const useExternalServiceLogin = ({
         forceStale,
         offlineUsageConsent,
         popup: reservedPopup,
+        signal,
       } = params;
       /*
        * The shared OAuth popup/BroadcastChannel utilities (`utils/toolsets.ts`)
@@ -286,6 +293,10 @@ export const useExternalServiceLogin = ({
           ExternalServiceAuthType.OAuth,
         );
       }
+      if (signal?.aborted) {
+        popup.close();
+        return { type: ExternalServiceLoginOutcomeType.Cancelled };
+      }
 
       try {
         const initiation = navigateToolsetOAuthPopup(
@@ -309,6 +320,7 @@ export const useExternalServiceLogin = ({
             toolsetId: correlationId,
             credentialsLevel: toolsetLevel,
             callbackPath: callbackPath,
+            signal,
           },
         );
 
@@ -317,6 +329,10 @@ export const useExternalServiceLogin = ({
         }
         if (result.type === ToolsetOAuthResultType.Failure) {
           return { type: ExternalServiceLoginOutcomeType.Failure };
+        }
+        /* The caller stopped the login and does not wait for its status. */
+        if (signal?.aborted) {
+          return { type: ExternalServiceLoginOutcomeType.Cancelled };
         }
 
         /*

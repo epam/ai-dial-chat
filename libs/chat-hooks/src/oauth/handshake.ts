@@ -36,6 +36,12 @@ export const getToolsetOAuthChannelName = (flowId: string): string =>
 
 const DEFAULT_OAUTH_RESULT_TIMEOUT_MS = 5 * 60 * 1000;
 const DEFAULT_OAUTH_POPUP_POLL_INTERVAL_MS = 500;
+/*
+ * A popup that closes as the initiating window regains focus can still read
+ * `closed === false` on that focus event: the close reaches this window
+ * asynchronously. The poll keeps checking it for this long after the focus.
+ */
+const OAUTH_FOCUS_CLOSE_GRACE_MS = 2000;
 
 const getOAuthFailureReason = (
   value: string | null,
@@ -75,13 +81,15 @@ export interface WaitForToolsetOAuthResultOptions {
   callbackPath: string;
   timeoutMs?: number;
   pollIntervalMs?: number;
+  /** Stops the wait: the popup is closed and the flow resolves cancelled. */
+  signal?: AbortSignal;
 }
 
 /**
  * Waits for the OAuth callback popup to report a result over BroadcastChannel
  * or through the completion marker in its same-origin URL. A cross-origin
  * provider can make the retained WindowProxy look closed even while the popup
- * remains open, so cancellation is confirmed only when the initiating window
+ * remains open, so cancellation is confirmed only once the initiating window
  * regains focus. Reported results are acknowledged so the callback can close
  * itself even when the retained WindowProxy was severed.
  */
@@ -94,11 +102,14 @@ export const waitForToolsetOAuthResult = (
     callbackPath,
     timeoutMs = DEFAULT_OAUTH_RESULT_TIMEOUT_MS,
     pollIntervalMs = DEFAULT_OAUTH_POPUP_POLL_INTERVAL_MS,
+    signal,
   }: WaitForToolsetOAuthResultOptions,
 ): Promise<ToolsetOAuthResult> =>
   new Promise((resolve) => {
     let channel: BroadcastChannel | undefined;
     let isSettled = false;
+    /* Until when a closed popup still counts as cancelled after the last opener focus. */
+    let focusCloseCheckDeadline = 0;
 
     /*
      * Deferred by a macrotask so an acknowledgement posted immediately before
@@ -120,19 +131,29 @@ export const waitForToolsetOAuthResult = (
       clearInterval(pollId);
       clearTimeout(timeoutId);
       window.removeEventListener('focus', handleOpenerFocus);
+      signal?.removeEventListener('abort', handleAbort);
       closeChannelWhenFlushed();
       resolve(outcome);
+    };
+
+    const closePopup = () => {
+      try {
+        popup.close();
+      } catch {
+        // Popup cleanup is best-effort.
+      }
+    };
+
+    const handleAbort = () => {
+      closePopup();
+      finish({ type: ToolsetOAuthResultType.Cancelled });
     };
 
     const finishReportedResult = (result: ToolsetOAuthChannelMessage) => {
       channel?.postMessage({
         type: ToolsetOAuthChannelControlType.ResultAcknowledged,
       });
-      try {
-        popup.close();
-      } catch {
-        // The result is already consumed; popup cleanup is best-effort.
-      }
+      closePopup();
       finish(result);
     };
 
@@ -180,7 +201,9 @@ export const waitForToolsetOAuthResult = (
       }
       if (popup.closed) {
         finish({ type: ToolsetOAuthResultType.Cancelled });
+        return;
       }
+      focusCloseCheckDeadline = Date.now() + OAUTH_FOCUS_CLOSE_GRACE_MS;
     };
 
     try {
@@ -200,12 +223,25 @@ export const waitForToolsetOAuthResult = (
         finishReportedResult(reportedResult);
         return;
       }
+      if (
+        Date.now() < focusCloseCheckDeadline &&
+        document.hasFocus() &&
+        popup.closed
+      ) {
+        finish({ type: ToolsetOAuthResultType.Cancelled });
+      }
     }, pollIntervalMs);
 
     const timeoutId = setTimeout(() => {
       popup.close();
       finish({ type: ToolsetOAuthResultType.Cancelled });
     }, timeoutMs);
+
+    if (signal?.aborted) {
+      handleAbort();
+      return;
+    }
+    signal?.addEventListener('abort', handleAbort, { once: true });
 
     const reportedResult = readResultFromPopupUrl();
     if (reportedResult != null) finishReportedResult(reportedResult);

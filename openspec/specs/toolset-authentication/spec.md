@@ -250,8 +250,9 @@ flow's `BroadcastChannel` open long enough for that acknowledgement to be delive
 earlier than the next macrotask after posting — closing the channel in the same tick as the post
 discards the acknowledgement, which strands a callback popup whose `WindowProxy` was severed, the
 one case the acknowledgement exists to cover. A popup SHALL be treated
-as manually cancelled only after focus returns to the opener and the popup reference remains
-closed, or after the pending flow timeout. Therefore, a completed login cannot be mistaken for
+as manually cancelled only after focus returns to the opener and the popup reference reads closed
+(on that focus, or within 2 seconds after it while the opener keeps focus), when the initiating
+surface stops the flow, or after the pending flow timeout. Therefore, a completed login cannot be mistaken for
 manual cancellation and the handoff requires no delay timer. The popup result URL SHALL NOT
 contain the OAuth authorization code or credentials. The environment SHALL serve Chat with
 `Cross-Origin-Opener-Policy: same-origin-allow-popups`, not Helmet's `same-origin` default, so

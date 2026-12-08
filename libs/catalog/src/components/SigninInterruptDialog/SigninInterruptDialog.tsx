@@ -28,6 +28,7 @@ import {
   getSigninRowTitle,
   isOAuthSigninRow,
   isSigninPrimaryDisabled,
+  isSigninSkipDisabled,
   isSigninWaitingForWindow,
   resolveSigninInterruptLabels,
 } from '../../utils/signin-interrupt';
@@ -208,7 +209,7 @@ export const SigninInterruptDialog: FC<SigninInterruptDialogProps> = ({
             label: labels.skip,
             variant: ButtonVariant.Primary,
             appearance: ButtonAppearance.Ghost,
-            disabled: row.isProcessing,
+            disabled: isSigninSkipDisabled(row),
             onClick: () => onDecline(row.id),
           },
           {

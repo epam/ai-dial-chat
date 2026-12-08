@@ -4102,7 +4102,12 @@ carries the latest resolution for a status region. `resolvedRows`
 a login that also resolves sibling events adds one row for each — and clears once
 nothing is pending. A row's `isLoggingIn` is `true` while its own login or a Log in
 all step runs, and `false` while it is declined or its report is retried, so a
-host can show an OAuth waiting state only for a login. `offlineUsageConsent` defaults to
+host can show an OAuth waiting state only for a login. A row's `canStopLogin` is
+`true` while its own OAuth login (toolset or external service) waits for its
+window — never for an API-key or DIAL-native login or a Log in all step, and no
+longer once the login has resolved. `decline` on such a row aborts the login,
+which closes the window, drops its outcome and reports only `denied`; unmounting
+the hook aborts every waiting login too. `offlineUsageConsent` defaults to
 `true`; `isOfflineUsageConsentShown` is `true` while any row uses an API key or OAuth.
 Every success report is awaited per event id. With `channelId`, every report is bound to
 the channel current when its login started (`reportEvent` then receives it as the third
@@ -4370,7 +4375,7 @@ const deferred = navigateToolsetOAuthPopup(
 
 `getToolsetOAuthChannelName` names the same-origin `BroadcastChannel` an OAuth flow's opener and its callback popup share. `waitForToolsetOAuthResult` resolves success, failure, or cancellation over three redundant channels: that `BroadcastChannel`, a poll of the popup's same-origin URL for the completion marker, and a focus listener on the initiating window.
 
-Two subtleties it exists to handle. A closed popup is treated as cancelled **only** via the focus check, never from the poll alone — cross-origin navigation can make a retained window reference report `closed` while the popup is in fact open. And the flow channel stays open past the settling tick so the consumption acknowledgement is actually delivered, which is what lets a callback popup whose `WindowProxy` was severed close itself.
+Two subtleties it exists to handle. A closed popup is treated as cancelled **only** once the initiating window regains focus, never from the poll alone — cross-origin navigation can make a retained window reference report `closed` while the popup is in fact open. Because a popup's close can reach the initiating window after that focus event, the poll keeps checking `closed` for 2 seconds after each focus while the initiating document still has focus. And the flow channel stays open past the settling tick so the consumption acknowledgement is actually delivered, which is what lets a callback popup whose `WindowProxy` was severed close itself.
 
 **Options**:
 
@@ -4381,6 +4386,7 @@ Two subtleties it exists to handle. A closed popup is treated as cancelled **onl
 | `callbackPath`     | `string`                  | The route this flow's popup was opened against; a same-origin popup URL on any other path is ignored. |
 | `timeoutMs`        | `number`                  | Defaults to 5 minutes, after which the popup is closed and the flow resolves cancelled.               |
 | `pollIntervalMs`   | `number`                  | Defaults to `500`.                                                                                    |
+| `signal`           | `AbortSignal`             | Optional. Aborting it closes the popup and resolves the flow cancelled.                               |
 
 ```ts
 import {
@@ -4446,7 +4452,7 @@ For OAuth, a reported cancellation is re-checked against the backend through `ge
 | `getToolset`               | `(toolsetId: string) => Promise<DialToolsetDto>`                      | Re-reads a toolset to verify a reported cancellation.                                                                                                                                                                                                                   |
 | `shouldFetchOAuthSettings` | `boolean`                                                             | Optional, default `false`. An OAuth login opens the popup first, then reads the toolset's current OAuth settings with `getToolset` instead of using `params.oauthSettings`; a popup closed meanwhile resolves cancelled, a toolset no longer on OAuth resolves failure. |
 
-**Returns**: `{ login: (params: ToolsetLoginParams) => Promise<ToolsetLoginOutcome>; createBatchSession: (options?) => ToolsetOAuthBatchSession }` — both are `useCallback`-stable while the injected callbacks are unchanged. With `params.batchSession`, an OAuth login opens no popup of its own: it applies the `forceStale` logout, then runs as one step of that run, and a lost window that the backend does not show as signed in resolves `ToolsetLoginOutcomeType.WindowLost`. `createBatchSession` creates such a run on this hook's `callbackPath`.
+**Returns**: `{ login: (params: ToolsetLoginParams) => Promise<ToolsetLoginOutcome>; createBatchSession: (options?) => ToolsetOAuthBatchSession }` — both are `useCallback`-stable while the injected callbacks are unchanged. With `params.batchSession`, an OAuth login opens no popup of its own: it applies the `forceStale` logout, then runs as one step of that run, and a lost window that the backend does not show as signed in resolves `ToolsetLoginOutcomeType.WindowLost`. `createBatchSession` creates such a run on this hook's `callbackPath`. Aborting `params.signal` stops an OAuth login that has its own popup: the popup closes and the login resolves `Cancelled` without re-reading the toolset. API-key logins and logins in a `batchSession` ignore it.
 
 ```tsx
 import {
@@ -7568,7 +7574,10 @@ is an alias of `ToolsetOAuthSettings`, `resource` included, so the authorize URL
 carries the service's RFC 8707 resource indicator. A reserved popup is reused, stale
 logout is best-effort, API keys are trimmed, ambiguous cancellation is checked against
 fresh service status and DIAL-native login verifies administrator consent again after
-successful offline login. Offline timeout maps explicitly to failure.
+successful offline login. Offline timeout maps explicitly to failure. Aborting
+`ExternalServiceLoginParams.signal` stops an OAuth login: the popup closes and the
+login resolves `Cancelled` without re-reading the service. API-key and DIAL-native
+logins ignore it.
 
 The parent callback already dispatches ExternalService, OfflineCredentials and Toolset
 separately. Downstream adoption must add the missing ExternalService callback exchange

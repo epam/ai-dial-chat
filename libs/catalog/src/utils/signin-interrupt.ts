@@ -140,6 +140,10 @@ export const isSigninPrimaryDisabled = (
   row.isLoginDisabled === true ||
   (!(row.isReportRetry && canRetryReport) && !row.canSubmitLogin);
 
+/** Whether a request's Skip action is disabled: something is in flight that cannot be stopped. */
+export const isSigninSkipDisabled = (row: SigninInterruptDialogRow): boolean =>
+  row.isProcessing && row.canStopLogin !== true;
+
 /** Whether a request shows the OAuth waiting panel: its OAuth login, not a decline or a report retry, is in flight. */
 export const isSigninWaitingForWindow = (
   row: SigninInterruptDialogRow,
