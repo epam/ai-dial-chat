@@ -87,7 +87,7 @@ A component's props interface must never be an inline anonymous type. Its name i
 
 ## Event handler naming
 
-@.cursor/rules/react-event-handler-naming.mdc
+@.claude/rules/react-event-handler-naming.md
 
 ## Boolean naming
 
