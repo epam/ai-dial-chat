@@ -7210,11 +7210,11 @@ export interface ModelCatalogEntryDto {
    */
   interfaces?: Array<string>;
   /**
-   * Known model catalog properties allow-listed from DIAL Core catalog_properties
-   * @type {ModelCatalogPropertiesDto}
+   * Known model catalog properties allow-listed from DIAL Core catalog_properties, with validated custom routes
+   * @type {ModelCatalogPropertiesWithRoutesDto}
    * @memberof ModelCatalogEntryDto
    */
-  catalogProperties?: ModelCatalogPropertiesDto;
+  catalogProperties?: ModelCatalogPropertiesWithRoutesDto;
   /**
    * Normalized supported API names from DIAL Core declarations, with legacy OpenAI fallback when metadata is unavailable; no interface defaults or headers
    * @type {Array<string>}
@@ -7266,6 +7266,109 @@ export interface ModelCatalogPropertiesDto {
    */
   parameters?: string;
 }
+/**
+ *
+ * @export
+ * @interface ModelCatalogPropertiesWithRoutesDto
+ */
+export interface ModelCatalogPropertiesWithRoutesDto {
+  /**
+   * Model vendor for catalog display
+   * @type {string}
+   * @memberof ModelCatalogPropertiesWithRoutesDto
+   */
+  vendor?: string;
+  /**
+   * Model license for catalog display
+   * @type {string}
+   * @memberof ModelCatalogPropertiesWithRoutesDto
+   */
+  license?: string;
+  /**
+   * Model knowledge cutoff date for catalog display
+   * @type {string}
+   * @memberof ModelCatalogPropertiesWithRoutesDto
+   */
+  knowledgeCutoffDate?: string;
+  /**
+   * Model parameter count for catalog display
+   * @type {string}
+   * @memberof ModelCatalogPropertiesWithRoutesDto
+   */
+  parameters?: string;
+  /**
+   * Validated custom routes from DIAL Core catalog_properties.customRoutes
+   * @type {Array<ModelCustomRouteDto>}
+   * @memberof ModelCatalogPropertiesWithRoutesDto
+   */
+  customRoutes?: Array<ModelCustomRouteDto>;
+}
+/**
+ *
+ * @export
+ * @interface ModelCustomRouteDto
+ */
+export interface ModelCustomRouteDto {
+  /**
+   *
+   * @type {ModelCustomRouteDtoName}
+   * @memberof ModelCustomRouteDto
+   */
+  name: ModelCustomRouteDtoName;
+  /**
+   * HTTP method, or WEBSOCKET for a WebSocket connection
+   * @type {ModelCustomRouteMethod}
+   * @memberof ModelCustomRouteDto
+   */
+  method: ModelCustomRouteMethod;
+  /**
+   * Path relative to the DIAL Core external URL; may carry a query
+   * @type {string}
+   * @memberof ModelCustomRouteDto
+   */
+  path: string;
+  /**
+   *
+   * @type {ModelCustomRouteDtoDescription}
+   * @memberof ModelCustomRouteDto
+   */
+  description?: ModelCustomRouteDtoDescription;
+  /**
+   * Example JSON request body, for POST, PUT and PATCH routes
+   * @type {{ [key: string]: unknown }}
+   * @memberof ModelCustomRouteDto
+   */
+  requestExample?: { [key: string]: unknown };
+}
+
+/**
+ * @type ModelCustomRouteDtoDescription
+ * Route description: a string, or a map of locale code to translated text
+ * @export
+ */
+export type ModelCustomRouteDtoDescription = string | { [key: string]: string };
+/**
+ * @type ModelCustomRouteDtoName
+ * Route name: a string, or a map of locale code to translated name
+ * @export
+ */
+export type ModelCustomRouteDtoName = string | { [key: string]: string };
+
+/**
+ * HTTP method, or WEBSOCKET for a WebSocket connection
+ * @export
+ */
+export const ModelCustomRouteMethod = {
+  Get: 'GET',
+  Post: 'POST',
+  Put: 'PUT',
+  Patch: 'PATCH',
+  Delete: 'DELETE',
+  Websocket: 'WEBSOCKET',
+} as const;
+export type ModelCustomRouteMethod =
+  (typeof ModelCustomRouteMethod)[keyof typeof ModelCustomRouteMethod];
+
 /**
  *
  * @export
@@ -7327,11 +7430,11 @@ export interface ModelDetailsDto {
    */
   features?: DeploymentFeaturesDetailsDto;
   /**
-   * Known model catalog properties allow-listed from DIAL Core catalog_properties
-   * @type {ModelCatalogPropertiesDto}
+   * Known model catalog properties allow-listed from DIAL Core catalog_properties, with validated custom routes
+   * @type {ModelCatalogPropertiesWithRoutesDto}
    * @memberof ModelDetailsDto
    */
-  catalogProperties?: ModelCatalogPropertiesDto;
+  catalogProperties?: ModelCatalogPropertiesWithRoutesDto;
   /**
    * Owner of the deployment as reported by DIAL Core
    * @type {string}

@@ -4835,7 +4835,7 @@ normalizeDeploymentId('applications/bucket/My%20App__1.0');
 
 ### buildChatCompletionsUrl / buildResponsesUrl / buildAnthropicMessagesUrl / buildDeploymentConnectApi
 
-Builds the "Connect" tab's independently gated Chat Completions, Responses and Anthropic Messages entries for a model or application deployment. The host supplies the external Core base; the helper reads no configuration, credentials or provider information. Messages-only support produces one endpoint and keeps Connect available; no supported generation API returns `undefined`.
+Builds the "Connect" tab's independently gated Chat Completions, Responses and Anthropic Messages entries for a model or application deployment. The host supplies the external Core base; the helper reads no configuration, credentials or provider information. Messages-only support produces one endpoint and keeps Connect available; no supported generation API and no custom route returns `undefined`.
 
 ```ts
 import { buildDeploymentConnectApi } from '@epam/ai-dial-chat-hooks';
@@ -4850,6 +4850,45 @@ const api = buildDeploymentConnectApi(baseUrl, deploymentId, {
 `buildAnthropicMessagesUrl(baseUrl)` appends `/anthropic/v1/messages`, trims the existing trailing slash, and preserves base-relative behavior when the host supplies an empty base. Its cURL example contains the selected deployment ID, `max_tokens: 128`, user `messages`, `Content-Type: application/json`, a caller-owned DIAL `Api-Key` placeholder and `anthropic-version: 2023-06-01`. All three cURL examples JSON-serialise the body and shell-quote every argument, so an ID with quotes, apostrophes or `$(...)` stays one inert argument; Core supplies upstream authentication/routing. This does not route Chat conversations through the Messages protocol.
 
 The optional fourth argument is `Partial<DeploymentConnectLabels>`: `chatCompletions`, `responses` and `anthropicMessages`, with the defaults "Chat Completions", "Responses" and "Anthropic Messages". `DEFAULT_DEPLOYMENT_CONNECT_LABELS` exports these English defaults. Hosts pass translated values; existing three-argument calls stay compatible.
+
+### DeploymentCustomRoute / DeploymentCustomRouteMethod / ModelCustomRoute
+
+A model can declare extra DIAL Core paths it is called through in `catalog_properties.customRoutes`. The details mapper carries them as `ModelEntityDetails.customRoutes` (`ModelCustomRoute[]`: `name` as `LocalizedText`, `method`, `path`, optional `requestExample`). The optional fifth argument of `buildDeploymentConnectApi` takes them with their names already resolved, as `DeploymentCustomRoute[]`, and appends one entry per route after the built-in ones, in the given order:
+
+```ts
+import {
+  buildDeploymentConnectApi,
+  DeploymentCustomRouteMethod,
+  type DeploymentCustomRoute,
+} from '@epam/ai-dial-chat-hooks';
+
+const customRoutes: DeploymentCustomRoute[] = [
+  {
+    label: 'OpenRouter',
+    method: DeploymentCustomRouteMethod.Post,
+    path: '/v1/chat/completions',
+    requestExample: {
+      model: 'gpt-4o',
+      messages: [{ role: 'user', content: 'Hello' }],
+    },
+  },
+  {
+    label: 'Realtime',
+    method: DeploymentCustomRouteMethod.WebSocket,
+    path: '/openai/realtime?deployment=gpt-4o',
+  },
+];
+
+const api = buildDeploymentConnectApi(
+  baseUrl,
+  deploymentId,
+  { hasChatCompletion: true },
+  undefined,
+  customRoutes,
+);
+```
+
+Each entry's URL is the path appended to the trimmed base; for `WEBSOCKET` an `http:`/`https:` base becomes `ws:`/`wss:`, and an empty base leaves the path base-relative. An HTTP route gets one cURL example with its method and the DIAL `Api-Key` placeholder, plus `Content-Type: application/json` and the JSON-serialised `requestExample` for a `POST`, `PUT` or `PATCH` route that has one. A `WEBSOCKET` route gets the URL only, with no snippet. A route whose method is unknown or whose path could leave the Core host (over 2048 characters, no single leading `/`, `//`, `\`, `#`, whitespace or a `.`/`..` segment) is skipped. Routes that share a URL (GET and POST on one path) are both listed. With custom routes the result is defined even when no generation API is supported.
 
 ### McpResourceKind / resolveMcpResourceKind / buildConnectApi / buildToolsetMcpUrl / buildApplicationMcpUrl
 
@@ -5424,6 +5463,8 @@ const { onFetchDetails, onLoadContentFile, onLoadSkillDetailsFile } =
     deploymentLimitsLabels, // DeploymentLimitsLabels
     entityDetailsLabels, // optional Partial<EntityDetailsLabels>, memoised
     deploymentConnectLabels, // optional Partial<DeploymentConnectLabels>, memoised
+    activeLocale, // optional string, resolves model custom route names
+    primaryLocale, // optional string, their fallback content locale
   });
 
 // Fetch full details for a catalog item (returns undefined on failure)
@@ -5452,6 +5493,8 @@ const { bytes, mimeType } = await onLoadSkillDetailsFile(fileId);
 | `promptOverviewLabels`    | `PromptOverviewLabels`             | Labels for prompt overview sections.                         |
 | `deploymentLimitsLabels`  | `DeploymentLimitsLabels`           | Labels for the deployment limits table.                      |
 | `deploymentConnectLabels` | `Partial<DeploymentConnectLabels>` | Optional translated generation API names; English defaults.  |
+| `activeLocale`            | `string`                           | Optional display locale for custom route names.              |
+| `primaryLocale`           | `string`                           | Optional fallback locale for them; else their first name.    |
 
 **Returns** (`UseCatalogItemDetailsResult`):
 

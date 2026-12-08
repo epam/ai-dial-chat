@@ -25,6 +25,7 @@ import {
   getSkillMetadata,
   listSkillFiles,
 } from '../../../server-api/skills.api';
+import { PRIMARY_LOCALE } from '../../../utils/locale';
 import { useCatalogItems } from '../useCatalogItems';
 
 vi.mock('../../../server-api/deployments', () => ({
@@ -573,6 +574,95 @@ describe('useCatalogItems', () => {
         CatalogI18nKeys.DetailsApiChatCompletions,
         CatalogI18nKeys.DetailsApiResponses,
         CatalogI18nKeys.DetailsApiAnthropicMessages,
+      ]);
+    });
+
+    it('falls back to the primary locale for a route name missing in the active language', async () => {
+      vi.mocked(getDeploymentLimits).mockResolvedValue({});
+      vi.mocked(getDeploymentDetails).mockResolvedValue({
+        id: 'routed',
+        type: 'model',
+        modelDetails: {
+          catalogProperties: {
+            customRoutes: [
+              {
+                /* Without the primary-locale fallback, the first entry would win. */
+                name: { qq: 'First entry', [PRIMARY_LOCALE]: 'Realtime' },
+                method: 'GET',
+                path: '/v1/realtime',
+              },
+            ],
+          },
+        },
+      });
+      const { result } = renderHook(() =>
+        useCatalogItems(
+          makeParams({
+            language: 'xx',
+            deployments: [
+              {
+                id: 'routed',
+                displayName: 'Routed',
+                type: 'model',
+              } as DeploymentItemDto,
+            ],
+          }),
+        ),
+      );
+
+      const details = await result.current.onFetchDetails(
+        requireItem(
+          result.current.catalogItems.find((item) => item.id === 'routed'),
+        ),
+      );
+
+      expect(details?.api?.endpoints?.[0]?.label).toBe('Realtime');
+    });
+
+    it('labels model custom routes in the active language', async () => {
+      vi.mocked(getDeploymentLimits).mockResolvedValue({});
+      vi.mocked(getDeploymentDetails).mockResolvedValue({
+        id: 'routed',
+        type: 'model',
+        modelDetails: {
+          catalogProperties: {
+            customRoutes: [
+              {
+                name: { en: 'Realtime', de: 'Echtzeit' },
+                method: 'WEBSOCKET',
+                path: '/openai/realtime?deployment=routed',
+              },
+            ],
+          },
+        },
+      });
+      const { result } = renderHook(() =>
+        useCatalogItems(
+          makeParams({
+            language: 'de',
+            deployments: [
+              {
+                id: 'routed',
+                displayName: 'Routed',
+                type: 'model',
+              } as DeploymentItemDto,
+            ],
+          }),
+        ),
+      );
+
+      const details = await result.current.onFetchDetails(
+        requireItem(
+          result.current.catalogItems.find((item) => item.id === 'routed'),
+        ),
+      );
+
+      expect(details?.api?.endpoints).toEqual([
+        {
+          label: 'Echtzeit',
+          url: 'wss://dial.example.com/openai/realtime?deployment=routed',
+          snippets: [],
+        },
       ]);
     });
 

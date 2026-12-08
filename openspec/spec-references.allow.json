@@ -44,6 +44,11 @@
       "reference": "chat.sendDisabledTooltip",
       "spec": "conversation-input-send-tooltip",
       "reason": "Translation key owned by a downstream host app, cited as an example of a host-supplied string; not an apps/chat key."
+    },
+    {
+      "reference": "catalogSchemas",
+      "spec": "model-custom-routes",
+      "reason": "DIAL Core configuration key that holds the deployment's catalog schemas, not an identifier in this repo."
     }
   ]
 }

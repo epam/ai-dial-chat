@@ -15597,7 +15597,77 @@
           }
         }
       },
-      "ModelCatalogPropertiesDto": {
+      "ModelCustomRouteMethod": {
+        "type": "string",
+        "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "WEBSOCKET"],
+        "description": "HTTP method, or WEBSOCKET for a WebSocket connection"
+      },
+      "ModelCustomRouteDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Route name: a string, or a map of locale code to translated name",
+            "example": {
+              "en": "OpenRouter-compatible"
+            }
+          },
+          "method": {
+            "description": "HTTP method, or WEBSOCKET for a WebSocket connection",
+            "example": "POST",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModelCustomRouteMethod"
+              }
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the DIAL Core external URL; may carry a query",
+            "example": "/v1/chat/completions"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Route description: a string, or a map of locale code to translated text"
+          },
+          "requestExample": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Example JSON request body, for POST, PUT and PATCH routes",
+            "example": {
+              "model": "gpt-4o",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Hello"
+                }
+              ]
+            }
+          }
+        },
+        "required": ["name", "method", "path"]
+      },
+      "ModelCatalogPropertiesWithRoutesDto": {
         "type": "object",
         "properties": {
           "vendor": {
@@ -15617,6 +15687,13 @@
             "type": "string",
             "description": "Model parameter count for catalog display",
             "example": "100B"
+          },
+          "customRoutes": {
+            "description": "Validated custom routes from DIAL Core catalog_properties.customRoutes",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelCustomRouteDto"
+            }
           }
         }
       },
@@ -15678,10 +15755,10 @@
             "$ref": "#/components/schemas/DeploymentFeaturesDetailsDto"
           },
           "catalogProperties": {
-            "description": "Known model catalog properties allow-listed from DIAL Core catalog_properties",
+            "description": "Known model catalog properties allow-listed from DIAL Core catalog_properties, with validated custom routes",
             "allOf": [
               {
-                "$ref": "#/components/schemas/ModelCatalogPropertiesDto"
+                "$ref": "#/components/schemas/ModelCatalogPropertiesWithRoutesDto"
               }
             ]
           },
@@ -15703,6 +15780,29 @@
           "createdAt": {
             "type": "number",
             "description": "Timestamp of creation time from DIAL Core (e.g. 1714768496000)"
+          }
+        }
+      },
+      "ModelCatalogPropertiesDto": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "type": "string",
+            "description": "Model vendor for catalog display"
+          },
+          "license": {
+            "type": "string",
+            "description": "Model license for catalog display"
+          },
+          "knowledgeCutoffDate": {
+            "type": "string",
+            "description": "Model knowledge cutoff date for catalog display",
+            "example": "2026-08-17"
+          },
+          "parameters": {
+            "type": "string",
+            "description": "Model parameter count for catalog display",
+            "example": "100B"
           }
         }
       },
@@ -17509,10 +17609,10 @@
             }
           },
           "catalog_properties": {
-            "description": "Known model catalog properties allow-listed from DIAL Core catalog_properties",
+            "description": "Known model catalog properties allow-listed from DIAL Core catalog_properties, with validated custom routes",
             "allOf": [
               {
-                "$ref": "#/components/schemas/ModelCatalogPropertiesDto"
+                "$ref": "#/components/schemas/ModelCatalogPropertiesWithRoutesDto"
               }
             ]
           },
