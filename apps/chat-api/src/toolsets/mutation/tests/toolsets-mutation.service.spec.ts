@@ -474,6 +474,48 @@ describe('ToolsetsMutationService', () => {
       );
     });
 
+    it('writes a public toolset to the same public URL without If-Match', async () => {
+      const { service } = makeWriteService();
+      const saveSpy = vi
+        .spyOn(
+          (service['dialClient'] as DialClientService).client,
+          'saveToolSet',
+        )
+        .mockResolvedValue(mutationSdkOk);
+      const publicId = 'toolsets/public/team/My%20toolset__0.0.1';
+
+      const result = await service.updateToolset(
+        'user1',
+        'token',
+        publicId,
+        baseBody,
+      );
+
+      expect(result).toEqual({ id: publicId });
+      expect(saveSpy).toHaveBeenCalledOnce();
+      const [bucket, path, options] = saveSpy.mock.calls[0];
+      expect(bucket).toBe('public');
+      expect(path).toBe('team/My%20toolset__0.0.1');
+      expect(options.headers).not.toHaveProperty('If-Match');
+      expect(options.headers).not.toHaveProperty('If-None-Match');
+    });
+
+    it('sends no forward_auth_token, so Core does not receive the stored value', async () => {
+      const { service } = makeWriteService();
+      const saveSpy = vi
+        .spyOn(
+          (service['dialClient'] as DialClientService).client,
+          'saveToolSet',
+        )
+        .mockResolvedValue(mutationSdkOk);
+
+      await service.updateToolset('user1', 'token', id, baseBody);
+
+      const [, , options] = saveSpy.mock.calls[0];
+      expect(options.body).not.toHaveProperty('forward_auth_token');
+      expect(options.body).not.toHaveProperty('forwardAuthToken');
+    });
+
     describe('duplicate identity', () => {
       const stored = {
         id,
