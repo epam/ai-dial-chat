@@ -102,6 +102,14 @@ const fakeDefinition = defineApplicationEditor<FakeSetup>({
   update: mockUpdate,
 });
 
+vi.mock('../../../hooks/useCanEditUnitEntity', () => {
+  const rights = {
+    canEdit: () => false,
+    isEnabled: false,
+    refresh: () => undefined,
+  };
+  return { useCanEditUnitEntity: () => rights };
+});
 vi.mock('../../../context/AppConfigContext', async () => {
   const { useCatalogCreationState } =
     await import('../../../context/tests/catalog-creation-state');

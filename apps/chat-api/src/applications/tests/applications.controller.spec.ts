@@ -286,6 +286,20 @@ describe('ApplicationsController (integration)', () => {
       );
     });
 
+    it('accepts a full id in the public bucket and passes it on unchanged', async () => {
+      await request(app.getHttpServer())
+        .patch('/api/v1/applications/applications%2Fpublic%2Fteam%2Fmy__1.0.0')
+        .send(validBody)
+        .expect(200);
+
+      expect(service.updateApplication).toHaveBeenCalledWith(
+        TEST_USER.sub,
+        TEST_USER.at,
+        'applications/public/team/my__1.0.0',
+        validBody,
+      );
+    });
+
     it('returns 409 with the name-taken code when a rename takes another identity', async () => {
       service.updateApplication.mockRejectedValue(
         buildResourceNameConflict(

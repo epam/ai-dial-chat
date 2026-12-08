@@ -1,6 +1,6 @@
 import type { PromptResponseDto } from '@epam/ai-dial-chat-api-client';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { PromptSource } from '../../prompt/prompt-resource';
 import type { DeploymentFolderLabels } from '../map-deployment-to-catalog-item';
 import {
@@ -140,6 +140,61 @@ describe('mapPromptToCatalogItem', () => {
     expect(item.sharedWithMe).toBe(false);
     expect(item.isEditable).toBe(false);
     expect(item.folder[0]).toBe('Organization');
+  });
+
+  describe('public prompt editing', () => {
+    const publicOptions = {
+      folderLabels,
+      overviewLabels,
+      source: PromptSource.Public,
+      favoriteIds: NO_FAVORITES,
+    };
+
+    it('makes a public prompt editable when the host says so, passing it the prompt', () => {
+      const prompt = makePrompt({ id: 'prompts/public/Delivery/summarize' });
+      const canEditPublicPrompt = vi.fn().mockReturnValue(true);
+
+      const item = mapPromptToCatalogItem(prompt, {
+        ...publicOptions,
+        canEditPublicPrompt,
+      });
+
+      expect(item.isEditable).toBe(true);
+      expect(canEditPublicPrompt).toHaveBeenCalledWith(prompt);
+      expect(item.isMyApp).toBe(false);
+      expect(item.sharedWithMe).toBe(false);
+    });
+
+    it('keeps a public prompt read-only when the host says no, whatever canEdit says', () => {
+      const item = mapPromptToCatalogItem(makePrompt({ canEdit: true }), {
+        ...publicOptions,
+        canEditPublicPrompt: () => false,
+      });
+
+      expect(item.isEditable).toBe(false);
+    });
+
+    it('keeps a public prompt read-only when the host passes nothing', () => {
+      const item = mapPromptToCatalogItem(
+        makePrompt({ canEdit: true }),
+        publicOptions,
+      );
+
+      expect(item.isEditable).toBe(false);
+    });
+
+    it('never asks the host about a prompt of another source', () => {
+      const canEditPublicPrompt = vi.fn().mockReturnValue(true);
+
+      const item = mapPromptToCatalogItem(makePrompt({ canEdit: false }), {
+        ...publicOptions,
+        source: PromptSource.SharedWithMe,
+        canEditPublicPrompt,
+      });
+
+      expect(item.isEditable).toBe(false);
+      expect(canEditPublicPrompt).not.toHaveBeenCalled();
+    });
   });
 
   it('leaves a prompt unfavourited when its path is not in favoriteIds', () => {

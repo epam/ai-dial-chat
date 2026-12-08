@@ -3,6 +3,7 @@ import {
   DEFAULT_CATALOG_FOLDER_ROOTS,
 } from '@epam/ai-dial-catalog';
 import type {
+  ApplicationSchemaSummaryDto,
   DeploymentItemDto,
   DialToolsetDto,
   PromptResponseDto,
@@ -155,6 +156,59 @@ describe('useCatalogItems', () => {
       ).toEqual(['gpt-4o:MODEL', 'toolsets/b/search__0.0.1:TOOLSET']);
     });
 
+    it('makes a public application editable only when the host answer says so', () => {
+      const deployments = [
+        {
+          id: 'applications/public/Delivery/agent__1.0.0',
+          displayName: 'Agent',
+          type: 'application',
+          isMy: false,
+          applicationTypeSchemaId: 'schema-form',
+        },
+      ] as DeploymentItemDto[];
+      const schemas = [{ id: 'schema-form' }] as ApplicationSchemaSummaryDto[];
+      const canEditPublicApplication = vi.fn(() => true);
+
+      const { result: allowed } = renderHook(() =>
+        useCatalogItems(
+          makeParams({ deployments, schemas, canEditPublicApplication }),
+        ),
+      );
+      const { result: withoutAnswer } = renderHook(() =>
+        useCatalogItems(makeParams({ deployments, schemas })),
+      );
+
+      expect(allowed.current.visibleCatalogItems[0]?.isEditable).toBe(true);
+      expect(canEditPublicApplication).toHaveBeenCalledWith(deployments[0]);
+      expect(withoutAnswer.current.visibleCatalogItems[0]?.isEditable).toBe(
+        false,
+      );
+    });
+
+    it('makes a public toolset editable only when the host answer says so', () => {
+      const toolsets = [
+        {
+          id: 'toolsets/public/Delivery/search__0.0.1',
+          toolset: 'toolsets/public/Delivery/search__0.0.1',
+          displayName: 'Search',
+        },
+      ] as DialToolsetDto[];
+      const canEditPublicToolset = vi.fn(() => true);
+
+      const { result: allowed } = renderHook(() =>
+        useCatalogItems(makeParams({ toolsets, canEditPublicToolset })),
+      );
+      const { result: withoutAnswer } = renderHook(() =>
+        useCatalogItems(makeParams({ toolsets })),
+      );
+
+      expect(allowed.current.visibleCatalogItems[0]?.isEditable).toBe(true);
+      expect(canEditPublicToolset).toHaveBeenCalledWith(toolsets[0]);
+      expect(withoutAnswer.current.visibleCatalogItems[0]?.isEditable).toBe(
+        false,
+      );
+    });
+
     it('excludes toolset items when toolsets is disabled', () => {
       const toolsets = [
         {
@@ -208,6 +262,37 @@ describe('useCatalogItems', () => {
       const ids = result.current.visibleCatalogItems.map((item) => item.id);
       expect(ids).toContain('prompts/my-bucket/Work/AI/summarize');
       expect(ids).toContain('prompts/public/Public/translate');
+    });
+
+    it('makes a public prompt editable only when the host answer says so', () => {
+      const canEditPublicPrompt = vi.fn(
+        (prompt: { id: string }) => prompt.id === organisationPrompt.id,
+      );
+      const { result } = renderHook(() =>
+        useCatalogItems(
+          makeParams({
+            publicPrompts: [organisationPrompt],
+            canEditPublicPrompt,
+          }),
+        ),
+      );
+
+      const item = result.current.visibleCatalogItems.find(
+        (candidate) => candidate.id === organisationPrompt.id,
+      );
+      expect(item?.isEditable).toBe(true);
+      expect(canEditPublicPrompt).toHaveBeenCalledWith(organisationPrompt);
+    });
+
+    it('keeps a public prompt read-only without a host answer', () => {
+      const { result } = renderHook(() =>
+        useCatalogItems(makeParams({ publicPrompts: [organisationPrompt] })),
+      );
+
+      const item = result.current.visibleCatalogItems.find(
+        (candidate) => candidate.id === organisationPrompt.id,
+      );
+      expect(item?.isEditable).toBe(false);
     });
 
     it('adds no prompt items when the feature is disabled', () => {
