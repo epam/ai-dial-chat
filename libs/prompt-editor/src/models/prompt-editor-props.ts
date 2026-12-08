@@ -153,6 +153,10 @@ export interface PromptEditorProps {
   hasLoadError?: boolean;
   /** Whether a save is in flight; disables submission. Defaults to `false`. */
   isSaving?: boolean;
+  /** Renders the Name field disabled, so a save cannot rename the prompt. Defaults to `false`. */
+  isNameReadOnly?: boolean;
+  /** Disables the Save button, for a host that knows the user may not save this prompt. Defaults to `false`. */
+  isSaveDisabled?: boolean;
   /** Inline validation messages to render under the fields. */
   errors?: PromptEditorErrors;
   /** Description length limit, shown as a `length/limit` counter under it and used for the characters-remaining announcement; input is not capped. Defaults to `2000`. */

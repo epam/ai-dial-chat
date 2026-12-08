@@ -105,6 +105,8 @@ export const PromptEditor: FC<PromptEditorProps> = ({
   isLoading = false,
   hasLoadError = false,
   isSaving = false,
+  isNameReadOnly = false,
+  isSaveDisabled = false,
   errors,
   descriptionMaxLength = DEFAULT_DESCRIPTION_MAX_LENGTH,
   contentMaxLength = DEFAULT_CONTENT_MAX_LENGTH,
@@ -440,7 +442,7 @@ export const PromptEditor: FC<PromptEditorProps> = ({
         onBack={handleBack}
         onCancel={handleCancel}
         isSubmitting={isSaving}
-        isSubmitDisabled={isRefining}
+        isSubmitDisabled={isRefining || isSaveDisabled}
         metadataSectionClassName={mergeClasses(
           FORM_CLASS_NAME,
           PROMPT_EDITOR_CLASS.form,
@@ -452,6 +454,7 @@ export const PromptEditor: FC<PromptEditorProps> = ({
               errors={metadataErrors}
               onChange={handleMetadataChange}
               fields={METADATA_FIELDS}
+              isNameReadOnly={isNameReadOnly}
               renderDescription={renderRefinableDescription}
               labels={metadataLabels}
               descriptionCaption={

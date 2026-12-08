@@ -22,6 +22,7 @@ import {
   type EntityDetailsLabels,
   mapEntityDetailsToCatalogDetails,
 } from './map-entity-details-to-catalog';
+import { isPublicCatalogEntityId } from './publish';
 
 const AUTHENTICATION_TYPE_MAP: Record<
   DialToolsetAuthSettingsDto['authenticationType'],
@@ -200,6 +201,8 @@ export interface MapDeploymentToCatalogItemOptions {
   resolveIconUrl: (iconUrl: string | undefined) => string | undefined;
   /** Whether MCP applications may be listed under the Toolsets tab. Defaults to `true`. */
   isToolsetTabEnabled?: boolean;
+  /** The host's answer for an application stored in the `public` bucket: `true` makes it editable, on top of the owner and schema rules. The lib reads no flag, unit or URL, so the host resolves the right. Omitted, a public application is editable only as those rules say. */
+  canEditPublicApplication?: (deployment: DeploymentItemDto) => boolean;
 }
 
 const CONVERSATION_INTERFACES = ['chat', 'custom_ui'];
@@ -255,6 +258,7 @@ export const mapDeploymentToCatalogItem = (
     primaryLocale,
     resolveIconUrl,
     isToolsetTabEnabled = true,
+    canEditPublicApplication,
   }: MapDeploymentToCatalogItemOptions,
 ): CatalogItem => {
   const name =
@@ -266,6 +270,18 @@ export const mapDeploymentToCatalogItem = (
     normalizedType,
     isToolsetTabEnabled,
   );
+
+  const hasEditableSchema =
+    (editableSchemaIds.length > 0 &&
+      editableSchemaIds.includes(deployment.applicationTypeSchemaId ?? '')) ||
+    (isCustomAppsEditable &&
+      !deployment.applicationTypeSchemaId &&
+      normalizedType === 'application');
+  const hasOwnerRight = !!deployment.isMy || !!deployment.canEdit;
+  const hasPublicRight =
+    normalizedType === 'application' &&
+    isPublicCatalogEntityId(deployment.id) &&
+    canEditPublicApplication?.(deployment) === true;
 
   return {
     id: deployment.id,
@@ -290,13 +306,7 @@ export const mapDeploymentToCatalogItem = (
     isStarred: favoriteIds.has(deployment.id),
     isMyApp: deployment.isMy ?? false,
     sharedWithMe: deployment.sharedWithMe ?? false,
-    isEditable:
-      (!!deployment.isMy || !!deployment.canEdit) &&
-      ((editableSchemaIds.length > 0 &&
-        editableSchemaIds.includes(deployment.applicationTypeSchemaId ?? '')) ||
-        (isCustomAppsEditable &&
-          !deployment.applicationTypeSchemaId &&
-          normalizedType === 'application')),
+    isEditable: hasEditableSchema && (hasOwnerRight || hasPublicRight),
     folder: resolveDeploymentFolder(deployment, folderLabels),
     details:
       entityDetails != null
@@ -318,6 +328,8 @@ export interface MapToolsetToCatalogItemOptions {
   primaryLocale: string;
   /** Resolves a toolset's raw `iconUrl` to a displayable URL. Host-owned. */
   resolveIconUrl: (iconUrl: string | undefined) => string | undefined;
+  /** The host's answer for a toolset stored in the `public` bucket: `true` makes it editable, on top of `isMy` and `canEdit`. The lib reads no flag, unit or URL, so the host resolves the right. Omitted, a public toolset is editable only as `isMy` or `canEdit` say. */
+  canEditPublicToolset?: (toolset: DialToolsetDto) => boolean;
 }
 
 /** Maps a toolset listing row into the catalog UI's `CatalogItem` shape. */
@@ -330,6 +342,7 @@ export const mapToolsetToCatalogItem = (
     activeLocale,
     primaryLocale,
     resolveIconUrl,
+    canEditPublicToolset,
   }: MapToolsetToCatalogItemOptions,
 ): CatalogItem => {
   const name =
@@ -360,7 +373,10 @@ export const mapToolsetToCatalogItem = (
     isStarred: favoriteIds.has(toolset.id),
     isMyApp: toolset.isMy ?? false,
     sharedWithMe: toolset.sharedWithMe ?? false,
-    isEditable: !!(toolset.isMy || toolset.canEdit),
+    isEditable:
+      !!(toolset.isMy || toolset.canEdit) ||
+      (isPublicToolsetId(toolset.id) &&
+        canEditPublicToolset?.(toolset) === true),
     folder: resolveToolsetFolder(toolset, folderLabels),
     credentials: mapDeploymentToolsetCredentials(
       toolset.id,

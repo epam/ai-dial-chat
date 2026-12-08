@@ -1208,6 +1208,63 @@ const isUsableDestination =
   canSaveAt('Acme/Reports', OrgUnitNamespace.Applications);
 ```
 
+`canEditOrgUnitEntity({ entityUrl, entityType, status, canSaveDirectlyAt })` decides whether an application, toolset, prompt or skill published into an org unit may be edited in place. It is `true` only when `status` is `OrgUnitsStatus.Ready`, `entityUrl` (a full `{type}/public/{folder…}/{name}` resource URL) lies in the `public` bucket, `entityType` (a `CatalogEntityType`) maps to an org-unit namespace, and `canSaveDirectlyAt(folder, namespace)` holds for the decoded folder of the entity. A DIAL admin holds every right in `canSaveDirectlyAt`, so the same rule serves an admin and a unit editor; the BFF's `updateToolset` reads the stored toolset and sends its `forward_auth_token` back, because DIAL Core takes the body's value for a DIAL admin's write to the public bucket and would otherwise reset it. The function reads no flag, context or endpoint, so a host resolves its own feature flag and passes in the `useOrgUnits` answers.
+
+```ts
+import { canEditOrgUnitEntity } from '@epam/ai-dial-chat-hooks';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
+
+const { status, canSaveDirectlyAt } = useOrgUnits({ listOrgUnits });
+
+const canEdit =
+  isHostFlagOn &&
+  canEditOrgUnitEntity({
+    entityUrl: 'prompts/public/Delivery/Teams/summarize',
+    entityType: CatalogEntityType.Prompt,
+    status,
+    canSaveDirectlyAt,
+  });
+```
+
+#### Letting another host edit a published org-unit entity
+
+Another host built on these libraries turns on the edit of an application, toolset, prompt or skill that is already published into an org unit with the pieces below. The libraries decide nothing on their own: the host resolves its own feature flag, reads the units and passes the answers in.
+
+1. **Read the units.** Call `useOrgUnits` and `ensureUnits()` (and `refreshUnits()` when an editor opens) only while the host's own flag is on, and pass `status` and `canSaveDirectlyAt` to `canEditOrgUnitEntity`. Its answer is `true` only while the status is `Ready`, so a host shows no Edit and no Save until the rights are known.
+2. **Feed the catalog mapper.** Each mapper takes an optional predicate that makes a public-bucket entity editable and is never asked about another source: `canEditPublicPrompt(prompt)` on `mapPromptToCatalogItem`, `canEditPublicSkill(skill)` on `mapSkillToCatalogItem`, `canEditPublicToolset(toolset)` on `mapToolsetToCatalogItem` and `canEditPublicApplication(deployment)` on `mapDeploymentToCatalogItem`. Without a predicate nothing changes. A host that replaces `isEditable` after the lib mapper (its own wizard, say) gets no Edit from these predicates and must add the right to its own formula.
+3. **Keep the name read-only.** An in-place save keeps the stored name and folder; renaming would write a new entity and delete the old one. A host's own editor therefore renders the Name read-only for a unit entity (the feature libs' `isNameReadOnly` props) and shows no name-conflict error on the read-only field. A form that has a Version can lock it the same way (`MetadataForm`'s `isVersionReadOnly`); an embedded editor may offer its own version field, which the host does not control.
+4. **Save in place, with no panel.** A unit entity saves through the same update operation as an entity shared with the user, at its own URL: the reference BFF's `updatePrompt`, `updateToolset`, `updateApplication` and `updateSkill` already accept a full id in the `public` bucket and write it there, with no publication request and no copy into the unit. A skill's write needs the `If-Match` ETag read when the editor opened. For the other types the last writer wins.
+5. **Gate Save, not only Edit.** Every entry to an editor, a direct link included, applies the same answer. `resolveUnitEditGate({ isEnabled, isEditMode, entityUrl, canEdit })` turns the host's feature switch, the edited entity and the rights answer (`canEdit` is a function, asked only while the feature applies and the entity is public) into `{ isPublic, isUnitEdit, isSaveBlocked }`: with the feature on and no right the host offers no Save (`isSaveBlocked`), with the right it saves in place and keeps the name read-only (`isUnitEdit`), and with the feature off all of it is `false`, so an editor behaves as before. Both functions are exported from the root and `./utils`.
+
+```ts
+import {
+  canEditOrgUnitEntity,
+  mapPromptToCatalogItem,
+  PromptSource,
+  useOrgUnits,
+} from '@epam/ai-dial-chat-hooks';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
+
+const { status, canSaveDirectlyAt } = useOrgUnits({ listOrgUnits });
+
+const mayEdit = (entityUrl: string, entityType: CatalogEntityType) =>
+  isHostFlagOn &&
+  canEditOrgUnitEntity({
+    entityUrl,
+    entityType,
+    status,
+    canSaveDirectlyAt,
+  });
+
+const item = mapPromptToCatalogItem(promptDto, {
+  folderLabels,
+  overviewLabels,
+  source: PromptSource.Public,
+  favoriteIds: new Set(),
+  canEditPublicPrompt: (prompt) => mayEdit(prompt.id, CatalogEntityType.Prompt),
+});
+```
+
 `getOrgUnitNamespace(entityType)` maps a `CatalogPublishEntityType`
 (`application`, `toolset`, `prompt`, `skill`, `project`) to the
 `OrgUnitNamespace` a unit grants rights on (`undefined` for `model`; a
@@ -5030,7 +5087,9 @@ For application deployments, `resolveDeploymentFolder` gives ownership flags pri
 
 `mapDeploymentToCatalogItem` sets `supportsChat` through `supportsChatInterface(deployment)`, which is `true` when the deployment offers the `chat` interface or declares no `interfaces`. A host that must apply the same rule outside the catalog (e.g. validating a deep-linked deployment) calls `supportsChatInterface` directly.
 
-`mapToolsetToCatalogItem` applies the same label priority when `folderLabels` are supplied: Personal for owned toolsets, Shared for shared toolsets, and Public for configured toolsets with plain IDs. Toolset resource paths retain their nested folders. When labels are omitted, no root label is added.
+An application whose id is in the `public` bucket becomes editable, on top of the owner and schema rules, when `mapDeploymentToCatalogItem` is given the optional `canEditPublicApplication(deployment)` predicate and it returns `true`; the lib reads no flag, unit or URL itself, and without the predicate nothing changes.
+
+`mapToolsetToCatalogItem` applies the same label priority when `folderLabels` are supplied: Personal for owned toolsets, Shared for shared toolsets, and Public for configured toolsets with plain IDs. Toolset resource paths retain their nested folders. When labels are omitted, no root label is added. A toolset whose id is in the `public` bucket becomes editable, on top of `isMy` and `canEdit`, when the host passes the optional `canEditPublicToolset(toolset)` predicate and it returns `true`; the lib reads no flag, unit or URL itself, and without the predicate nothing changes.
 
 ```ts
 import {
@@ -5077,6 +5136,18 @@ const item = mapPromptToCatalogItem(promptDto, {
 });
 ```
 
+A prompt of the `Public` source is never editable unless the host passes the optional `canEditPublicPrompt(prompt)` predicate and it returns `true` (for example from the org-unit write right the host resolved); the lib reads no flag, unit or URL itself. Every other source keeps `prompt.canEdit ?? isPersonal`.
+
+```ts
+const publicItem = mapPromptToCatalogItem(promptDto, {
+  folderLabels,
+  overviewLabels,
+  source: PromptSource.Public,
+  favoriteIds: new Set(),
+  canEditPublicPrompt: (prompt) => hostMayEdit(prompt.id),
+});
+```
+
 ### mapSkillToCatalogItem / buildSkillOverview / buildSkillContentTree / resolveSkillManifestFileId / resolveSkillFileDownloadPath / readSkillFileBytes / readSkillFilePreviewBytes / readSkillManifest
 
 Maps a skill's DIAL Core metadata into a catalog `CatalogItem` — the item's `description` carries the listing entry's `description` (an empty string when the listing has none), so the catalog card and details header show it before any manifest fetch; the remaining functions build the Overview tab's Specification section, the Content tab's hierarchical file tree, resolve the manifest file's opaque listing id, resolve a file-listing id to its download path, and read a skill file/manifest response's bytes/text bounded by `SKILL_MANIFEST_MAX_BYTES`. `readSkillFilePreviewBytes` is the unbounded counterpart used for the supporting-file preview path, where a realistic binary (a PDF, an image) routinely exceeds that manifest-sized cap; it never returns `null`, so file size is not a failure class there.
@@ -5112,6 +5183,8 @@ const overview = buildSkillOverview(
   overviewLabels,
 );
 ```
+
+A skill of the `Public` source is never editable unless the host passes the optional `canEditPublicSkill(skill)` predicate and it returns `true` (for example from the org-unit write right the host resolved); the lib reads no flag, unit or URL itself. Every other source keeps `skill.canEdit ?? isPersonal`.
 
 ### toPublishEntityType / mapPublishHistoryEntryDto / mapPublishConversationResultDto / mapResourceDependencyDto
 
@@ -6277,7 +6350,7 @@ if (loadState === SkillEditorLoadState.Loading) {
 
 `phase` uses `SkillEditorSubmitPhase`: `Idle = 'idle'`, `Submitting = 'submitting'`, `Success = 'success'`, and `Failure = 'failure'`. Import the enum from `@epam/ai-dial-chat-hooks` or `@epam/ai-dial-chat-hooks/skill-editor` and compare with `phase === SkillEditorSubmitPhase.Submitting` to disable submission while saving. Dirty tracking remains separate from the submit lifecycle.
 
-Owns a Skill Editor's create/edit submission flow: field validation, building and (in edit mode) merging the `SKILL.md` manifest, calling `client.createSkill`/`client.updateSkill`, and mapping the resulting success/error/conflict outcomes to presentable state. Accepts an already-configured `client`, a `messages` object, and `onNavigate`/`onNotify` callbacks rather than importing routing, notification, or i18n modules itself. Pass `getCreateReturnUrl` when the host needs to select the created skill; it receives the normalized skill path and keeps host routing out of the hook. Pass `publishClient` (an object with `copyCatalogEntityToOrgUnit`) to give the Save-panel adapters a direct write into an org-unit folder; without it they offer none.
+Owns a Skill Editor's create/edit submission flow: field validation, building and (in edit mode) merging the `SKILL.md` manifest, calling `client.createSkill`/`client.updateSkill`, and mapping the resulting success/error/conflict outcomes to presentable state. Accepts an already-configured `client`, a `messages` object, and `onNavigate`/`onNotify` callbacks rather than importing routing, notification, or i18n modules itself. Pass `getCreateReturnUrl` when the host needs to select the created skill; it receives the normalized skill path and keeps host routing out of the hook. Pass `publishClient` (an object with `copyCatalogEntityToOrgUnit`) to give the Save-panel adapters a direct write into an org-unit folder; without it they offer none. Edit mode never renames the skill (its Name is read-only), so a `409` there is reported as a generic save failure (`messages.saveError`), not as a name conflict; `messages.nameConflict` is for create mode.
 
 `isSubmitErrorRetryable` is `true` only when `submitError` came from something a plain re-send can clear, such as an unavailable service; `retrySubmit` then re-sends the failed attempt's values, reusing the manifest and file blobs it already built. Pair the two to offer the action only where it can help — `onRetrySubmit={isSubmitErrorRetryable ? retrySubmit : undefined}` on `SkillEditor`.
 

@@ -59,6 +59,8 @@ interface Params {
   allowNextNavigation: ReturnType<
     typeof useBuilderLeaveGuard
   >['allowNextNavigation'];
+  /** Whether the Name is read-only, so a rejected save cannot be a name conflict and is never shown on that field. Defaults to `false`. */
+  isNameReadOnly?: boolean;
 }
 
 /** How an application editor persists outside the Save panel. */
@@ -95,6 +97,7 @@ export const useApplicationPersist = ({
   rebaselineSetup,
   setConflictedIdentity,
   allowNextNavigation,
+  isNameReadOnly = false,
 }: Params): ApplicationPersist => {
   const { t } = useTranslation();
   const getCreationBlockedMessage =
@@ -188,7 +191,10 @@ export const useApplicationPersist = ({
     } catch (error) {
       const { message, status, traceId } = await getApiErrorDetails(error);
       const duplicateKey = await getResourceNameConflictKey(error);
-      if (duplicateKey != null || (!isEditMode && status === 409)) {
+      if (
+        !isNameReadOnly &&
+        (duplicateKey != null || (!isEditMode && status === 409))
+      ) {
         /* Inline on Name, plus a notification: an all-at-once create may be
          * submitted from the Setup step, where the Name field is not visible.
          * A duplicate-identity code also applies to a rename in edit mode. */
@@ -225,6 +231,7 @@ export const useApplicationPersist = ({
     isCreationBlocked,
     isEditMode,
     isMetadataFirst,
+    isNameReadOnly,
     metadata.values,
     navigate,
     notifiableEntity,
