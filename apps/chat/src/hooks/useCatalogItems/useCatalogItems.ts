@@ -49,6 +49,7 @@ import {
   listSkillFiles,
 } from '../../server-api/skills.api';
 import { buildSkillOverviewLabels } from '../../utils/catalog';
+import { PRIMARY_LOCALE } from '../../utils/locale';
 import {
   buildDeploymentFolderLabels,
   buildEntityDetailsLabels,
@@ -255,6 +256,8 @@ export const useCatalogItems = ({
       deploymentLimitsLabels,
       entityDetailsLabels,
       deploymentConnectLabels,
+      activeLocale: language,
+      primaryLocale: PRIMARY_LOCALE,
     });
 
   const catalogItems = useMemo(() => {

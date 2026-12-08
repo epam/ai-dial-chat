@@ -1139,10 +1139,11 @@ is not configured, and expose `config.modelCatalogAvailable` on
   `catalog_schema_id` and any field Core adds later never reach the browser.
   Core's model `provider`, `deprecation_date` and `end_of_service` are copied as
   sent: free-form text and, per Core, `YYYY-MM-DD` dates, neither validated.
-  `catalog_properties` goes through the same allowlist as
-  `GET /api/v1/deployments/details` (`mapCatalogProperties`): only string
-  `vendor`, `license`, `knowledgeCutoffDate` and `parameters` are kept, and the
-  field is omitted when none remains. `catalog_properties.provider` is not part of
+  `catalog_properties` goes through the same allowlist as a model's
+  `GET /api/v1/deployments/details` (`mapModelCatalogProperties`): only string
+  `vendor`, `license`, `knowledgeCutoffDate` and `parameters`, plus validated
+  `customRoutes` (see [Model custom routes](#model-custom-routes)), are kept,
+  and the field is omitted when none remains. `catalog_properties.provider` is not part of
   the allowlist on any route, so set a model's provider in Core's top-level
   `provider` field instead. Entries without a string `id` are dropped. The BFF
   adds no per-user flag.
@@ -1207,6 +1208,84 @@ Replace the base, deployment ID and caller's DIAL API key. Do not use
 example: Core owns upstream authentication and routing. The entry is shown
 only when advertised, including Messages-only deployments; it is not a live
 health/access probe. Conversation generation still uses its existing protocols.
+
+### Model custom routes
+
+An administrator can list extra DIAL Core paths a model is called through
+(for example a global route that proxies `/v1/chat/completions` to OpenRouter,
+or a WebSocket route at `/openai/realtime`) in the model's
+`catalog_properties.customRoutes`. Core stores and serves the property without a
+code change; the BFF validates it and forwards it as display data:
+
+- `GET /api/v1/deployments/{deployment}/details` returns it as
+  `modelDetails.catalogProperties.customRoutes` (`ModelCatalogPropertiesWithRoutesDto`).
+  Applications and toolsets never carry it. `catalogProperties` is kept when the
+  routes are its only content.
+- Chat's catalog Connect tab lists each route after the built-in endpoints:
+  an HTTP route with a cURL example, a `WEBSOCKET` route as a `ws(s)://` URL only.
+
+Each entry is `{ name, method, path, description?, requestExample? }`
+(`ModelCustomRouteDto`). The BFF keeps an entry only when:
+
+- `name` is a non-empty string of up to 120 characters, or a locale map
+  (`en`, `en-GB`, …) of such strings; invalid map entries are dropped.
+- `method` is `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `WEBSOCKET`, in any
+  case; it is forwarded in upper case.
+- `path` starts with exactly one `/`, is at most 2048 characters, and has no
+  whitespace, control character, `\`, `#`, or `.`/`..` segment (percent-encoded
+  forms included) before its query. It is relative to the DIAL Core external
+  URL; absolute URLs are rejected, because every Connect example sends the
+  caller's DIAL key to it.
+
+An invalid `description` (same rule, up to 500 characters) or `requestExample`
+(a JSON object of at most 8192 serialized characters, kept only for `POST`,
+`PUT` and `PATCH`) is omitted, and the route is kept. Deployment details and
+both `/api/v1/model-catalog` routes forward no other field. At most the first 20
+valid routes are forwarded, and a repeated `method` + `path` keeps the first.
+`GET /api/v1/models` and `GET /api/v1/models/{modelName}` forward Core's
+`catalog_properties` unfiltered, so a consumer of those routes must apply the
+same rules.
+
+`catalog_properties` is viewer-visible data: Core returns it to everyone who can
+see the model, and the BFF does not treat it as secret anywhere (the raw model
+record in the deployment-details debug log includes it). Never put a secret in
+a path or example. Add this property to the model schema in Core's
+`catalogSchemas` (it reuses the schema's `$defs.LocalizedText`). Core validates
+`catalog_properties` only for a model whose `catalog_schema_id` names that
+schema; for such a model the strict item schema makes Core reject a pasted
+route definition, while a model without `catalog_schema_id` is not validated at
+all:
+
+```json
+"customRoutes": {
+  "type": "array",
+  "title": "Custom routes",
+  "maxItems": 20,
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["name", "method", "path"],
+    "properties": {
+      "name": { "$ref": "#/$defs/LocalizedText" },
+      "method": {
+        "type": "string",
+        "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "WEBSOCKET"]
+      },
+      "path": {
+        "type": "string",
+        "maxLength": 2048,
+        "pattern": "^/(?![/\\\\])[^\\s#\\\\]*$"
+      },
+      "description": { "$ref": "#/$defs/LocalizedText" },
+      "requestExample": { "type": "object" }
+    }
+  },
+  "dial:meta": { "dial:tab": "API", "dial:section": "Custom routes" }
+}
+```
+
+A declared route is not a permission check: Core still decides at request time
+whether the route exists and the caller may use it.
 
 ### Custom Core API operations
 
@@ -2317,7 +2396,11 @@ processors, no additional listening port, and no outbound network calls for tele
   enabled, the same call is additionally exported through the OpenTelemetry Logs API with a
   mapped severity and, when a trace is active, correlated `trace_id`/`span_id`.
   Every argument reaches `ConsoleLogger` unchanged; the exported record takes its `logger.name`
-  only from a trailing string context and never exports other arguments such as error objects.
+  only from a trailing string context. An `Error` argument, or a stack string passed to `error`,
+  becomes `exception.type`, `exception.message` and `exception.stacktrace` in one shape (the type
+  and message of the error itself, up to 4096 characters, line breaks kept), with JWTs and
+  `Bearer` credentials redacted; no other property of the error, and no other argument such as a
+  plain object, is exported.
   OpenTelemetry SDK-internal diagnostics are never routed back through this bridge.
 - **Metrics**: `MetricsInterceptor` records handler observations on
   `http.server.request.duration`, attributed by method, matched route template, and status.

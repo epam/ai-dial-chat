@@ -3,6 +3,7 @@ import type { ModelPricingRateDto } from '@epam/ai-dial-chat-api-client';
 import { describe, expect, it } from 'vitest';
 import {
   AuthenticationType,
+  DeploymentCustomRouteMethod,
   type ToolsetAuthStatusDetails,
   type ToolsetEntityDetails,
 } from '../entity-details';
@@ -100,6 +101,88 @@ describe('mapEntityDetailsToCatalogDetails', () => {
       });
 
       expect(result.api?.resource).toEqual({ modelId: 'gpt-4o' });
+    });
+
+    it('carries custom routes into the model entity details in declared order', () => {
+      const entity = mapDeploymentDetailsDtoToEntityDetails({
+        id: 'gpt-4o',
+        type: 'model',
+        modelDetails: {
+          catalogProperties: {
+            vendor: 'OpenAI',
+            customRoutes: [
+              {
+                name: { en: 'OpenRouter', de: 'OpenRouter (DE)' },
+                method: 'POST',
+                path: '/v1/chat/completions',
+                description: 'Not rendered by Chat',
+                requestExample: { model: 'gpt-4o' },
+              },
+              {
+                name: 'Realtime',
+                method: 'WEBSOCKET',
+                path: '/openai/realtime',
+              },
+            ],
+          },
+        },
+      });
+
+      expect(entity).toMatchObject({ type: 'MODEL' });
+      expect(entity.type === 'MODEL' && entity.data.customRoutes).toEqual([
+        {
+          name: { en: 'OpenRouter', de: 'OpenRouter (DE)' },
+          method: DeploymentCustomRouteMethod.Post,
+          path: '/v1/chat/completions',
+          requestExample: { model: 'gpt-4o' },
+        },
+        {
+          name: 'Realtime',
+          method: DeploymentCustomRouteMethod.WebSocket,
+          path: '/openai/realtime',
+        },
+      ]);
+    });
+
+    it('drops a custom route whose method the lib does not know', () => {
+      const entity = mapDeploymentDetailsDtoToEntityDetails({
+        id: 'gpt-4o',
+        type: 'model',
+        modelDetails: {
+          catalogProperties: {
+            customRoutes: [
+              {
+                name: 'Future',
+                method: 'CONNECT' as 'GET',
+                path: '/v1/tunnel',
+              },
+            ],
+          },
+        },
+      });
+
+      expect(entity.type === 'MODEL' && entity.data.customRoutes).toBe(
+        undefined,
+      );
+    });
+
+    it('renders no Specification section and no row for custom routes alone', () => {
+      const result = mapEntityDetailsToCatalogDetails(
+        mapDeploymentDetailsDtoToEntityDetails({
+          id: 'gpt-4o',
+          type: 'model',
+          modelDetails: {
+            catalogProperties: {
+              customRoutes: [
+                { name: 'Realtime', method: 'WEBSOCKET', path: '/x' },
+              ],
+            },
+          },
+        }),
+      );
+
+      expect(result.overview?.sections ?? []).toEqual([]);
+      expect(JSON.stringify(result.overview ?? {})).not.toContain('Realtime');
     });
 
     it('maps known catalog properties into Overview Specification rows', () => {

@@ -170,8 +170,9 @@ export const ApiDetails: FC<ApiDetailsProps> = ({
 
   const endpointItems = useMemo(
     () =>
+      /* Keyed by position: two endpoints may share a URL (GET and POST on one path). */
       endpoints.map((e, i) => ({
-        key: e.url,
+        key: String(i),
         label: e.label,
         onClick: () => setActiveEndpointIdx(i),
       })),
@@ -248,7 +249,7 @@ export const ApiDetails: FC<ApiDetailsProps> = ({
                     matchReferenceWidth={false}
                     placement="bottom-end"
                     size={ElementSize.Small}
-                    selectedKey={activeEndpoint.url}
+                    selectedKey={String(activeEndpointIdx)}
                   />
                 ) : undefined
               }

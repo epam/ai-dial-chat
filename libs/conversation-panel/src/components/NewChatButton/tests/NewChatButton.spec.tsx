@@ -22,6 +22,23 @@ describe('NewChatButton', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it('is enabled by default', () => {
+    renderButton();
+
+    expect(getButton().hasAttribute('disabled')).toBe(false);
+  });
+
+  it('is disabled and ignores clicks when isDisabled is set', async () => {
+    const user = userEvent.setup({ delay: null });
+    const onClick = vi.fn();
+    render(<NewChatButton label="New chat" onClick={onClick} isDisabled />);
+
+    await user.click(getButton());
+
+    expect(getButton().hasAttribute('disabled')).toBe(true);
+    expect(onClick).not.toHaveBeenCalled();
+  });
+
   it('keeps its own height and elevation when the host passes no class', () => {
     renderButton();
 

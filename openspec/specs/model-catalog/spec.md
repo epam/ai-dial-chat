@@ -56,10 +56,10 @@ The endpoint:
 - MUST proxy to `GET <DIAL_CORE_URL>/openai/models` through the `@epam/ai-dial-typescript-sdk` client's `getModels` (`DialClientService`), sending `Api-Key: <MODEL_CATALOG_API_KEY>` and never the session's bearer token
 - SHALL return `200 OK` with `{ "data": ModelCatalogEntryDto[] }` (`ModelCatalogListResponseDto` in `apps/chat-api/src/models/dto/model-catalog-response.dto.ts`). Each entry SHALL carry only the display fields listed in `MODEL_CATALOG_ENTRY_FIELDS`, copied from Core's entry, plus the separately projected `catalog_properties` and `supportedInterfaces` described below. Core's invocation settings (`defaults`, `responses_defaults`, `max_retry_attempts`, `tokenizer_model`), `catalog_schema_id`, and any raw Core field neither the copy list nor an explicit projection names SHALL be dropped, because the catalog shows models the caller cannot use. `ModelCatalogEntryDto` is a `PickType` of `DialModelDto` over the same list, so the Swagger schema and the runtime projection of the copied fields cannot drift. Core entries that are not objects or have no string `id` SHALL be dropped with a `warn` log. It SHALL NOT add per-user fields (for example an `accessible` flag), filter by the caller's roles, or merge in the caller's own model list
 - SHALL copy Core's top-level `provider`, `deprecation_date` and `end_of_service` as Core sends them. All three are members of `MODEL_CATALOG_ENTRY_FIELDS`, and each SHALL be absent from an entry whose Core model does not carry it. The BFF SHALL NOT parse, validate or default them: `provider` is free-form text and the two dates are documented by Core as `YYYY-MM-DD`, but Core does not validate them. They are display data, so they fit the catalog's display-only rule
-- SHALL reduce Core's `catalog_properties` with `mapCatalogProperties` (`apps/chat-api/src/deployments/utils/deployment-mapper.util.ts`), the allowlist that `deployment-details-api` already uses, and return the result as `catalog_properties` typed `ModelCatalogPropertiesDto` (`apps/chat-api/src/deployments/dto/deployment-details.dto.ts`). Only `vendor`, `license`, `knowledgeCutoffDate` and `parameters` with string values SHALL be kept. `catalog_properties.provider` is not part of the allowlist: the top-level `provider` is the model's provider. Unknown keys and non-string values SHALL be dropped. `catalog_properties` SHALL be omitted when Core sends none, sends a value that is not an object, or sends no recognised string key (a `provider`-only object counts as none). `catalog_properties` is not a member of `MODEL_CATALOG_ENTRY_FIELDS`. `ModelCatalogEntryDto` declares it on its own as `@ApiPropertyOptional({ type: () => ModelCatalogPropertiesDto })`
+- SHALL reduce Core's `catalog_properties` with `mapCatalogProperties` (`apps/chat-api/src/deployments/utils/deployment-mapper.util.ts`), the allowlist that `deployment-details-api` already uses, plus the model-only `customRoutes` normalization of the `model-custom-routes` capability, and return the result as `catalog_properties` typed `ModelCatalogPropertiesWithRoutesDto`, the model-only extension of `ModelCatalogPropertiesDto` (`apps/chat-api/src/deployments/dto/deployment-details.dto.ts`). Only `vendor`, `license`, `knowledgeCutoffDate` and `parameters` with string values, and `customRoutes` as that capability normalizes it, SHALL be kept. `catalog_properties.provider` is not part of the allowlist: the top-level `provider` is the model's provider. Unknown keys and non-string values of the four string keys SHALL be dropped. `catalog_properties` SHALL be omitted when Core sends none, sends a value that is not an object, or sends neither a recognised string key nor a valid custom route (a `provider`-only object counts as none). `catalog_properties` is not a member of `MODEL_CATALOG_ENTRY_FIELDS`. `ModelCatalogEntryDto` declares it on its own as `@ApiPropertyOptional({ type: () => ModelCatalogPropertiesWithRoutesDto })`
 - SHALL expose optional `supportedInterfaces: string[]` containing only normalized canonical supported API names, without copying `interface_configs`, its defaults or its default headers; this is a separately projected field on `ModelCatalogEntryDto`, not a member of the Core-field copy list
 - MUST set `Cache-Control: private, max-age=300` on a `200` response
-- SHALL have the OpenAPI `operationId` `listModelCatalog`. The generated SDK method is `ModelsApi.listModelCatalog()`, there is no request DTO, and the response DTO is `ModelCatalogListResponseDto`. Its generated `ModelCatalogEntryDto` SHALL include `provider?: string`, `deprecationDate?: string`, `endOfService?: string` and `catalogProperties?: ModelCatalogPropertiesDto`, plus `supportedInterfaces?: string[]`, whose catalog-properties type has no `provider` (the generated client camelCases property names; the wire names are `provider`, `deprecation_date`, `end_of_service` and `catalog_properties`; the new `supportedInterfaces` field has the same name on the wire and in the generated DTO; normal methods preserve the JSON object without case conversion)
+- SHALL have the OpenAPI `operationId` `listModelCatalog`. The generated SDK method is `ModelsApi.listModelCatalog()`, there is no request DTO, and the response DTO is `ModelCatalogListResponseDto`. Its generated `ModelCatalogEntryDto` SHALL include `provider?: string`, `deprecationDate?: string`, `endOfService?: string` and `catalogProperties?: ModelCatalogPropertiesWithRoutesDto`, plus `supportedInterfaces?: string[]`, whose catalog-properties type has no `provider` and has optional `customRoutes?: ModelCustomRouteDto[]` (the generated client camelCases property names; the wire names are `provider`, `deprecation_date`, `end_of_service` and `catalog_properties`; the new `supportedInterfaces` field has the same name on the wire and in the generated DTO; normal methods preserve the JSON object without case conversion)
 
 `DialModelDto` (`apps/chat-api/src/openapi/openapi-response.dto.ts`) SHALL declare `catalog_properties` as an optional free-form object (`type: 'object', additionalProperties: true`), and `provider`, `deprecation_date` and `end_of_service` as optional strings with `@ApiPropertyOptional` descriptions and examples (`'Azure'`, `'2026-12-31'`, `'2027-03-31'`), so `PickType` can name them and the `GET /api/v1/models` schema documents what that route already forwards. The runtime body of `GET /api/v1/models` SHALL NOT change: it keeps forwarding Core's model objects as sent, including any `catalog_properties.provider`.
 
@@ -84,7 +84,16 @@ Cookie: <session cookie>
       "end_of_service": "2027-03-31",
       "catalog_properties": {
         "vendor": "OpenAI",
-        "knowledgeCutoffDate": "2023-10-01"
+        "knowledgeCutoffDate": "2023-10-01",
+        "customRoutes": [
+          {
+            "name": { "en": "OpenRouter-compatible", "de": "OpenRouter-kompatibel" },
+            "method": "POST",
+            "path": "/v1/chat/completions",
+            "requestExample": { "model": "gpt-4o", "messages": [{ "role": "user", "content": "Hello" }] }
+          },
+          { "name": "Realtime", "method": "WEBSOCKET", "path": "/openai/realtime?deployment=gpt-4o" }
+        ]
       }
     }
   ]
@@ -115,6 +124,13 @@ Cookie: <session cookie>
 - **WHEN** a signed-in user calls `GET /api/v1/model-catalog`
 - **THEN** none of the three entries has a `catalog_properties` key
 
+#### Scenario: Custom routes are normalized into catalog_properties
+
+- **GIVEN** DIAL Core returns `gpt-4o` with `catalog_properties: { "internalNote": "x", "customRoutes": [{ "name": "OpenRouter", "method": "post", "path": "/v1/chat/completions", "upstreams": [{ "key": "sk-secret" }] }, { "name": "Evil", "method": "POST", "path": "https://evil.example/v1" }] }`
+- **WHEN** a signed-in user calls `GET /api/v1/model-catalog` or `GET /api/v1/model-catalog/gpt-4o`
+- **THEN** the `gpt-4o` entry carries `catalog_properties: { "customRoutes": [{ "name": "OpenRouter", "method": "POST", "path": "/v1/chat/completions" }] }`, with no `internalNote`, no `upstreams` and no absolute-URL route
+- **AND** no response body or log line contains `sk-secret`
+
 #### Scenario: Provider and lifecycle dates are copied as Core sends them
 
 - **GIVEN** DIAL Core returns `gpt-4o` with `provider: "Azure"`, `deprecation_date: "Q4 2026"` and `end_of_service: "2027-03-31"`, and `claude-opus` with none of the three
@@ -137,7 +153,7 @@ Cookie: <session cookie>
 
 - **GIVEN** `MODEL_CATALOG_API_KEY` is set
 - **WHEN** the same user calls `GET /api/v1/models`
-- **THEN** the BFF still proxies with the session's bearer token, uses cache key `models:list:<user.sub>` with a 30-second TTL, and returns only the models the user's roles allow, each with the `catalog_properties` Core sent, unfiltered, and with `provider`, `deprecation_date` and `end_of_service` when Core sent them
+- **THEN** the BFF still proxies with the session's bearer token, uses cache key `models:list:<user.sub>` with a 30-second TTL, and returns only the models the user's roles allow, each with the `catalog_properties` Core sent, unfiltered (including any raw, unvalidated `customRoutes`), and with `provider`, `deprecation_date` and `end_of_service` when Core sent them
 
 ---
 

@@ -1,4 +1,9 @@
-import { ConsoleLogger, type LogLevel } from '@nestjs/common';
+import {
+  ConsoleLogger,
+  Logger,
+  type LoggerService,
+  type LogLevel,
+} from '@nestjs/common';
 import { context, trace } from '@opentelemetry/api';
 import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 import { AsyncHooksContextManager } from '@opentelemetry/context-async-hooks';
@@ -17,6 +22,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -150,18 +156,49 @@ describe('NestOtelLogger', () => {
     expect(record.spanContext).toBeUndefined();
   });
 
-  it('populates exception attributes for an error(message, stack) call', () => {
+  it('populates exception attributes for an error(message, stack) call from the stack itself', () => {
     silenceConsole();
     const logger = new NestOtelLogger(['log', 'error', 'warn']);
 
-    logger.error('something failed', 'Error: boom\n    at somewhere.ts:1:1');
+    logger.error(
+      'something failed',
+      'TypeError: boom\n    at somewhere.ts:1:1',
+    );
 
     const [record] = logExporter.getFinishedLogRecords();
-    expect(record.attributes['exception.type']).toBe('Error');
-    expect(record.attributes['exception.message']).toBe('something failed');
+    expect(record.attributes['exception.type']).toBe('TypeError');
+    expect(record.attributes['exception.message']).toBe('boom');
     expect(record.attributes['exception.stacktrace']).toBe(
-      'Error: boom\n    at somewhere.ts:1:1',
+      'TypeError: boom\n    at somewhere.ts:1:1',
     );
+  });
+
+  it('exports one exception shape for an error passed as its stack or as the object', () => {
+    silenceConsole();
+    const logger = new NestOtelLogger(['log', 'error', 'warn']);
+    const error = new TypeError(`rejected ${ID_TOKEN}`);
+
+    logger.error('Token exchange failed', error.stack, 'AuthCallbackService');
+    logger.error('Token exchange failed', error, 'AuthCallbackService');
+
+    const [fromStack, fromObject] = logExporter.getFinishedLogRecords();
+    expect(fromStack.attributes).toEqual(fromObject.attributes);
+    expect(fromStack.attributes['exception.type']).toBe('TypeError');
+    expect(fromStack.attributes['exception.message']).toBe(
+      'rejected [redacted-jwt]',
+    );
+    expect(JSON.stringify(fromStack.attributes)).not.toContain(ID_TOKEN);
+  });
+
+  it('exports the full message of an error, beyond the 200-character log-line cap and across lines', () => {
+    silenceConsole();
+    const logger = new NestOtelLogger(['log', 'error', 'warn']);
+    const message = `${'x'.repeat(500)}\nsecond line`;
+
+    logger.warn('upstream failed', new Error(message), 'Svc');
+
+    const [record] = logExporter.getFinishedLogRecords();
+    expect(record.attributes['exception.message']).toBe(message);
   });
 
   it('sets logger.name from the Nest logger context', () => {
@@ -205,20 +242,22 @@ describe('NestOtelLogger', () => {
       return writes;
     };
 
-    it.each(['verbose', 'debug', 'log', 'warn', 'fatal'] as const)(
-      'keeps the trailing string as the context of %s(message, error, context)',
+    it.each(['verbose', 'debug', 'log', 'warn', 'error', 'fatal'] as const)(
+      'keeps the trailing string as the context of %s(message, error, context) and exports the error as exception fields',
       (method) => {
         const writes = captureWrites();
         const logger = new NestOtelLogger(ALL_LEVELS);
+        const error = new Error('boom');
 
-        logger[method](
-          'Token revocation failed',
-          new Error('boom'),
-          'AuthLogoutService',
-        );
+        logger[method]('Token revocation failed', error, 'AuthLogoutService');
 
         const [record] = logExporter.getFinishedLogRecords();
-        expect(record.attributes['logger.name']).toBe('AuthLogoutService');
+        expect(record.attributes).toEqual({
+          'logger.name': 'AuthLogoutService',
+          'exception.type': 'Error',
+          'exception.message': 'boom',
+          'exception.stacktrace': error.stack,
+        });
         expect(record.body).toBe('Token revocation failed');
         expect(writes[0]).toContain('[AuthLogoutService]');
       },
@@ -235,10 +274,20 @@ describe('NestOtelLogger', () => {
       expect(records.map((record) => record.attributes['logger.name'])).toEqual(
         ['', ''],
       );
-      expect(records[1].attributes['exception.stacktrace']).toBeUndefined();
+      expect(records[1].attributes['exception.message']).toBe('boom');
     });
 
-    it('exports neither the error object nor its ID token for error(message, error, context)', () => {
+    it('never exports a plain object parameter', () => {
+      captureWrites();
+      const logger = new NestOtelLogger(ALL_LEVELS);
+
+      logger.warn('upstream request failed', { idToken: ID_TOKEN }, 'Svc');
+
+      const [record] = logExporter.getFinishedLogRecords();
+      expect(record.attributes).toEqual({ 'logger.name': 'Svc' });
+    });
+
+    it('exports only the name, message and stack of an error object, never its ID token', () => {
       captureWrites();
       const logger = new NestOtelLogger(ALL_LEVELS);
 
@@ -249,11 +298,40 @@ describe('NestOtelLogger', () => {
       );
 
       const [record] = logExporter.getFinishedLogRecords();
-      expect(record.attributes).toEqual({
-        'logger.name': 'AuthCallbackService',
-      });
+      expect(Object.keys(record.attributes).sort()).toEqual([
+        'exception.message',
+        'exception.stacktrace',
+        'exception.type',
+        'logger.name',
+      ]);
+      expect(record.attributes['logger.name']).toBe('AuthCallbackService');
+      expect(record.attributes['exception.type']).toBe('RPError');
+      expect(record.attributes['exception.message']).toBe('bad signature');
       expect(record.body).toBe('Token exchange failed');
       expect(JSON.stringify(record.attributes)).not.toContain(ID_TOKEN);
+    });
+
+    it('redacts tokens in the message and stack of an exported error', () => {
+      captureWrites();
+      const logger = new NestOtelLogger(ALL_LEVELS);
+
+      logger.warn(
+        'Token refresh failed',
+        new Error(`rejected ${ID_TOKEN} with Bearer opaque-token-123`),
+        'Svc',
+      );
+
+      const [record] = logExporter.getFinishedLogRecords();
+      expect(record.attributes['exception.message']).toBe(
+        'rejected [redacted-jwt] with Bearer [redacted]',
+      );
+      expect(record.attributes['exception.stacktrace']).toMatch(
+        /^Error: rejected \[redacted-jwt\] with Bearer \[redacted\]\n\s+at /,
+      );
+      expect(JSON.stringify(record.attributes)).not.toContain(ID_TOKEN);
+      expect(JSON.stringify(record.attributes)).not.toContain(
+        'opaque-token-123',
+      );
     });
 
     it.each([
@@ -306,5 +384,47 @@ describe('NestOtelLogger', () => {
         }
       },
     );
+
+    describe('through Nest `Logger`, with the bridge installed by `Logger.overrideLogger`', () => {
+      const nestLoggerStatics = Logger as unknown as {
+        staticInstanceRef?: LoggerService;
+      };
+      let previousStaticLogger: LoggerService | undefined;
+
+      beforeEach(() => {
+        previousStaticLogger = nestLoggerStatics.staticInstanceRef;
+        Logger.overrideLogger(new NestOtelLogger(ALL_LEVELS));
+      });
+
+      afterEach(() => {
+        nestLoggerStatics.staticInstanceRef = previousStaticLogger;
+      });
+
+      it('keeps the context of a scoped Logger called with an extra error argument', () => {
+        const writes = captureWrites();
+
+        new Logger('UserConfigService').warn(
+          'Failed to persist migrated user config',
+          new Error('boom'),
+        );
+
+        const [record] = logExporter.getFinishedLogRecords();
+        expect(writes[0]).toContain('[UserConfigService]');
+        expect(writes[0]).toContain('Failed to persist migrated user config');
+        expect(record.attributes['logger.name']).toBe('UserConfigService');
+        expect(record.attributes['exception.message']).toBe('boom');
+      });
+
+      it('prints a static Logger.log(message) as one entry with no undefined', () => {
+        const writes = captureWrites();
+
+        Logger.log('Application is running on: http://localhost:3000');
+
+        const [record] = logExporter.getFinishedLogRecords();
+        expect(writes).toHaveLength(1);
+        expect(writes[0]).not.toContain('undefined');
+        expect(record.attributes).toEqual({ 'logger.name': '' });
+      });
+    });
   });
 });
