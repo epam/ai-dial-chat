@@ -613,14 +613,29 @@ const resolversFor = (
 export const getOnboardingAnchorTargets = (): OnboardingHintTarget[] =>
   Object.keys(resolversFor('')) as OnboardingHintTarget[];
 
+const isOnboardingAnchorTarget = (
+  resolvers: Record<OnboardingHintTarget, AnchorResolver>,
+  target: string,
+): target is OnboardingHintTarget => Object.hasOwn(resolvers, target);
+
 /**
  * Finds the on-screen element an onboarding hint points at, or `null` when it
  * is not rendered. Resolution goes through roles and translated accessible
  * names inside the host's landmarks, so the libs that render these elements
  * need no onboarding-specific attributes.
+ *
+ * A deployment can accept extra targets that only another host resolves, so
+ * a target this app has no resolver for — including an inherited object key
+ * such as `constructor` — resolves to `null`, like an element not on screen.
  */
 export const resolveOnboardingTarget = (
-  target: OnboardingHintTarget,
+  target: string,
   labels: OnboardingTargetLabels,
   mainContentId: string,
-): HTMLElement | null => resolversFor(mainContentId)[target]?.(labels) ?? null;
+): HTMLElement | null => {
+  const resolvers = resolversFor(mainContentId);
+  if (!isOnboardingAnchorTarget(resolvers, target)) {
+    return null;
+  }
+  return resolvers[target](labels);
+};

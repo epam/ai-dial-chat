@@ -16,13 +16,58 @@ import {
   parseContentLocaleList,
 } from '../content-locales';
 import { CHAT_APP_ID, canonicalAppId } from './app-ids';
-import { APP_ID_PATTERN, IFRAME_ORIGIN_PATTERN } from './env-patterns';
+import {
+  APP_ID_PATTERN,
+  IFRAME_ORIGIN_PATTERN,
+  ONBOARDING_HINT_TARGET_PATTERN,
+} from './env-patterns';
 
 /** The identifiers a deployment serves when `CLIENT_CONFIG_APP_IDS` is absent or blank. */
 export const DEFAULT_CLIENT_CONFIG_APP_IDS: readonly string[] = [CHAT_APP_ID];
 
 /** The most identifiers one deployment may serve. */
 export const MAX_CLIENT_CONFIG_APP_IDS = 16;
+
+/** The most extra onboarding hint targets one deployment may accept. */
+export const MAX_ONBOARDING_HINT_EXTRA_TARGETS = 100;
+
+/** The longest extra onboarding hint target name. */
+export const MAX_ONBOARDING_HINT_TARGET_LENGTH = 64;
+
+/*
+ * Parses `ONBOARDING_HINT_EXTRA_TARGETS`: unset or blank is `[]`; a JSON
+ * array has its string entries trimmed and de-duplicated, keeping the first
+ * position. Anything else — unparsable JSON, a non-array — is returned as-is
+ * so `@IsArray` rejects it and startup names the variable.
+ */
+const parseOnboardingHintExtraTargets = (value: unknown): unknown => {
+  if (value == null) {
+    return [];
+  }
+  if (Array.isArray(value)) {
+    return value;
+  }
+  const raw = String(value).trim();
+  if (raw.length === 0) {
+    return [];
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return raw;
+  }
+  if (!Array.isArray(parsed)) {
+    return raw;
+  }
+  return [
+    ...new Set(
+      parsed.map((entry: unknown) =>
+        typeof entry === 'string' ? entry.trim() : entry,
+      ),
+    ),
+  ];
+};
 
 /*
  * Splits a comma-separated list, trims each entry, and drops blank and
@@ -66,6 +111,36 @@ export class ClientUiEnv {
   @IsOptional()
   @IsString()
   ONBOARDING_HINTS?: string;
+
+  /*
+   * Target names `ONBOARDING_HINTS` accepts beyond the built-in
+   * `OnboardingHintTarget` values, for a custom chat application that
+   * resolves its own elements. Server-only; validated here so a malformed
+   * list fails startup instead of silently dropping the hints that use it.
+   */
+  @IsOptional()
+  @Transform(({ value }) => parseOnboardingHintExtraTargets(value))
+  @IsArray({
+    message:
+      'ONBOARDING_HINT_EXTRA_TARGETS must be a JSON array of target names, for example ["models","models-search"]',
+  })
+  @ArrayMaxSize(MAX_ONBOARDING_HINT_EXTRA_TARGETS, {
+    message: `ONBOARDING_HINT_EXTRA_TARGETS must list at most ${MAX_ONBOARDING_HINT_EXTRA_TARGETS} target names`,
+  })
+  @IsString({
+    each: true,
+    message: 'Each ONBOARDING_HINT_EXTRA_TARGETS entry must be a string',
+  })
+  @MaxLength(MAX_ONBOARDING_HINT_TARGET_LENGTH, {
+    each: true,
+    message: `Each ONBOARDING_HINT_EXTRA_TARGETS entry must be at most ${MAX_ONBOARDING_HINT_TARGET_LENGTH} characters`,
+  })
+  @Matches(ONBOARDING_HINT_TARGET_PATTERN, {
+    each: true,
+    message:
+      'Each ONBOARDING_HINT_EXTRA_TARGETS entry must be lowercase kebab-case (a-z and 0-9 words joined by single hyphens)',
+  })
+  ONBOARDING_HINT_EXTRA_TARGETS?: string[] = [];
 
   @IsOptional()
   @IsString()
