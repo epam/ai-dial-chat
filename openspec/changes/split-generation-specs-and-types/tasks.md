@@ -75,18 +75,18 @@ After its own slice, no slice edits an assertion, a test title, a mock value or 
 
 ## 3. Slice 3 — registry types
 
-- [ ] 3.1 Create `apps/chat-api/src/conversations/generation/generation-registry.types.ts` with lines 44–121 of `conversation-generation.service.ts`, verbatim, and the one import they need (`ConversationMessageDto`, `EventEmitter`).
-- [ ] 3.2 In `conversation-generation.service.ts`:
+- [x] 3.1 Create `apps/chat-api/src/conversations/generation/generation-registry.types.ts` with lines 44–121 of `conversation-generation.service.ts`, verbatim, and the one import they need (`ConversationMessageDto`, `EventEmitter`).
+- [x] 3.2 (done: neither collaborator uses the seven names, so neither changed) In `conversation-generation.service.ts`:
   - delete the block;
   - import the names the service uses from `./generation-registry.types`;
   - re-export all seven: values with `export { … } from`, types with `export type { … } from`.
 
   `GenerationLeaseStore` and `GenerationExpiryScheduler` may switch their imports of these names to the types file. No file outside `generation/` changes.
-- [ ] 3.3 Verification:
+- [x] 3.3 Verification (done: the seven registry files plus the eight other guard specs 371/371 SAME against `gen-base-types-guard.json`; typecheck 5/4 unchanged, probes reported on the types file; lint clean; service 787 → 730 lines, types file 81 — the ~715 estimate under-counted the 14-line import and the re-export block; the diff touches only `conversation-generation.service.ts` and the new file):
   - Run the slice 2 registry files plus the slice 1.3 guard list. `compare-names` against `gen-s2-registry.json` plus `gen-base-types-guard.json` must print `SAME`.
   - Typecheck both programs, with the probes proven on the types file.
   - Lint the touched files.
-  - Record the service's line count here (expected about 715).
+  - Record the service's line count here (expected about 715; measured 730).
   - `git diff --stat` lists no file outside `apps/chat-api/src/conversations/generation/`.
 - [ ] 3.4 Commit: `chore(chat-api): move the generation registry's public types into their own file`.
 
