@@ -36,6 +36,7 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
     activeConversationId,
     labels,
     onNewChat,
+    isNewChatDisabled = false,
     styles: panelStyles,
     className,
     isOverlay = false,
@@ -206,6 +207,7 @@ export const ConversationPanel: FC<ConversationPanelProps> = memo(
         <NewChatButton
           label={newChatLabel}
           onClick={onNewChat}
+          isDisabled={isNewChatDisabled}
           labelClassName={typography?.newChatLabelClassName}
           colors={newChatButtonColors}
           className={newChatButtonClassName}

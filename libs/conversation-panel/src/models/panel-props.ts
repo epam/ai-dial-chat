@@ -168,6 +168,11 @@ export interface ConversationPanelProps {
   labels: ConversationPanelLabels;
   /** Called when the New chat button is clicked. */
   onNewChat: () => void;
+  /**
+   * Disables the New chat button, e.g. while the active chat is already an
+   * empty new one. Defaults to `false`.
+   */
+  isNewChatDisabled?: boolean;
   /** Color and typography overrides applied as CSS custom properties. */
   styles?: ConversationPanelStyles;
   /** Extra class name(s) merged onto the panel root element. */
