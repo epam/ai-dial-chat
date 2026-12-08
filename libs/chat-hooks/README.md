@@ -5889,22 +5889,6 @@ Organization destination keeps the publish rows. The optional
 it returns a reason disables Save (`isSubmitDisabled`) and makes `submit` do
 nothing, and the main view shows the reason.
 
-A host that only overwrites an entity where it lives (an entity already
-published into an org unit that the user may write to) sets the optional
-`lockedInPlaceFolderPath` parameter of `useResourceSavePanel`, the entity's own
-folder. The hook then starts at the Organization root with that folder, keeps
-the version (`panelProps.version` is `undefined`, so no version choice or new
-version exists), reads no Personal folders, dependencies, access rules or
-existing target, offers no disabled-destination reason and no notes, and puts
-`isInPlace: true` into the `ResourceSaveChoice`. `runResourceSave` ends right
-after the adapter's `saveInPlace` for that field: it calls neither
-`saveIntoOrgUnit` nor `publish`, whatever the destination root and
-`versionMode` are, and the result has `isEdited: true` so the host can report
-an edit instead of a save into a folder. The lib knows nothing about units; the
-host decides which entities qualify and passes the folder. A create adapter
-ignores the option. Every other mode is unchanged and its result has no
-`isEdited`.
-
 The module also exports:
 
 - `SaveDestinationRoot` (`Personal`, `Organization`);

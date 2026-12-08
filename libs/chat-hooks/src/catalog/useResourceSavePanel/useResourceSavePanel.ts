@@ -75,10 +75,6 @@ export interface UseResourceSavePanelParams {
   versionPattern: RegExp;
   /** Lists one level of the resource type's Personal folders. */
   listPersonalFolders: (path: string) => Promise<ResourceFoldersResponseDto>;
-  /**
-   * The folder of an entity that is only overwritten where it lives (the host decides which entities qualify). When set, the panel is in a locked in-place mode: the initial destination is the Organization root with this folder, the version is kept and no version choice is offered, nothing is read for Personal folders, dependencies, access rules or an existing target, no destination is disabled, and the save runs `saveInPlace` only (`ResourceSaveChoice.isInPlace`), reporting `ResourceSaveResult.isEdited`. Omit it for every other save. Ignored for a create adapter.
-   */
-  lockedInPlaceFolderPath?: string[];
   /** The Organization folder tree state; omit when the user may not publish, which hides that root. */
   organizationFolders?: UsePublishFoldersResult;
   /** Publish operations used for an Organization destination. */
@@ -188,35 +184,25 @@ export const useResourceSavePanel = ({
   folderReferenceNote,
   iconNote,
   getTargetTakenReason,
-  lockedInPlaceFolderPath,
   areAccessRulesEnabled = false,
   ruleSourceOptions = EMPTY_RULE_SOURCE_OPTIONS,
   labels,
   onSaved,
 }: UseResourceSavePanelParams): UseResourceSavePanelResult => {
-  const isLocked =
-    lockedInPlaceFolderPath != null && !isResourceCreateAdapter(adapter);
   const personal = useResourceFolders({
     listFolders: listPersonalFolders,
-    isEnabled: isOpen && !isLocked,
+    isEnabled: isOpen,
   });
   const { checkPublishTarget, getPublishRules } = publishClient;
-  const isRulesActive =
-    !isLocked && areAccessRulesEnabled && getPublishRules != null;
+  const isRulesActive = areAccessRulesEnabled && getPublishRules != null;
   const publish = useMemo(
     () => createPublishSavedResource(publishClient),
     [publishClient],
   );
 
   const initialDestination = useMemo<FolderDestination>(
-    () =>
-      isLocked && lockedInPlaceFolderPath != null
-        ? {
-            rootKey: SaveDestinationRoot.Organization,
-            path: lockedInPlaceFolderPath,
-          }
-        : { rootKey: SaveDestinationRoot.Personal, path: currentFolderPath },
-    [currentFolderPath, isLocked, lockedInPlaceFolderPath],
+    () => ({ rootKey: SaveDestinationRoot.Personal, path: currentFolderPath }),
+    [currentFolderPath],
   );
   const [destination, setDestination] = useState(initialDestination);
   const [versionMode, setVersionMode] = useState(SaveVersionMode.Keep);
@@ -242,7 +228,6 @@ export const useResourceSavePanel = ({
   /* DIAL Core copies an application that refers to a folder of files only for a DIAL admin, so anyone else goes through a publication request. */
   const entityNamespace = getOrgUnitNamespace(adapter.publishEntityType);
   const hasFolderReference =
-    !isLocked &&
     hasAdminAccess != null &&
     entityNamespace != null &&
     hasBlockingFolderReference(entityNamespace, dependencies, hasAdminAccess);
@@ -338,7 +323,6 @@ export const useResourceSavePanel = ({
   /* Browsing the Organization tree also reads them, so a folder the dependencies cannot be copied into is disabled before it is committed. */
   const shouldListDependencies =
     isOpen &&
-    !isLocked &&
     loadDependencies != null &&
     (destination.rootKey === SaveDestinationRoot.Organization ||
       isPendingOrganization);
@@ -361,7 +345,7 @@ export const useResourceSavePanel = ({
   }, [shouldListDependencies]);
 
   const isNewVersion =
-    !isLocked && adapter.isVersioned && versionMode === SaveVersionMode.New;
+    adapter.isVersioned && versionMode === SaveVersionMode.New;
   const trimmedNewVersion = newVersion.trim();
 
   const versionError = useMemo(() => {
@@ -400,7 +384,6 @@ export const useResourceSavePanel = ({
     trimmedNewVersion !== currentVersion;
   const targetVersion = isNewVersion ? trimmedNewVersion : undefined;
   const canCheckTarget =
-    !isLocked &&
     getTargetTakenReason != null &&
     getFolderDisabledReason != null &&
     checkPublishTarget != null &&
@@ -450,7 +433,7 @@ export const useResourceSavePanel = ({
     [dependencies],
   );
   const getDestinationDisabledReason = useMemo(() => {
-    if (!getFolderDisabledReason || isLocked) return undefined;
+    if (!getFolderDisabledReason) return undefined;
     return (candidate: FolderDestination) => {
       const root = toSaveDestinationRoot(candidate.rootKey);
       if (!root) return undefined;
@@ -486,7 +469,6 @@ export const useResourceSavePanel = ({
     getMissingNamespacesReason,
     getTargetTakenReason,
     isDirectDestination,
-    isLocked,
     isTargetTaken,
     targetFolderKey,
     targetVersion,
@@ -509,7 +491,6 @@ export const useResourceSavePanel = ({
     isRulesDestination &&
     (rulesFolderKey !== destinationKey || isRulesLoading || hasRulesLoadError);
   const iconDestinationNote =
-    !isLocked &&
     iconNote != null &&
     isDirectWrite &&
     getMissingNamespaces?.(destination.path, [OrgUnitNamespace.Files]).length
@@ -545,7 +526,6 @@ export const useResourceSavePanel = ({
       newVersion: trimmedNewVersion,
       isDirectWrite,
       rules: isRulesDestination ? rules : undefined,
-      ...(isLocked ? { isInPlace: true } : {}),
     };
     try {
       const result = await runResourceSave(adapter, choice, publish);
@@ -572,7 +552,6 @@ export const useResourceSavePanel = ({
     destination,
     isNewVersion,
     isDirectWrite,
-    isLocked,
     isRulesDestination,
     isRulesPending,
     committedDisabledReason,
@@ -639,7 +618,7 @@ export const useResourceSavePanel = ({
   const { getVersionError } = labels;
   const version = useMemo<SaveToFolderVersionProps | undefined>(
     () =>
-      !isLocked && adapter.isVersioned && currentVersion != null
+      adapter.isVersioned && currentVersion != null
         ? {
             versionMode,
             onVersionModeChange: setVersionMode,
@@ -657,7 +636,6 @@ export const useResourceSavePanel = ({
       adapter.isVersioned,
       currentVersion,
       getVersionError,
-      isLocked,
       isNewVersionTouched,
       markNewVersionTouched,
       newVersion,
@@ -712,12 +690,12 @@ export const useResourceSavePanel = ({
       onPendingDestinationChange: setPendingDestination,
       foldersError: personal.hasError ? labels.foldersLoadError : undefined,
       onRetryFolders: personal.retry,
-      dependencies:
-        isOrganizationDestination && !isLocked
-          ? dependencies
-          : EMPTY_DEPENDENCIES,
-      dependenciesNote:
-        isOrganizationDestination && !isLocked ? dependenciesNote : undefined,
+      dependencies: isOrganizationDestination
+        ? dependencies
+        : EMPTY_DEPENDENCIES,
+      dependenciesNote: isOrganizationDestination
+        ? dependenciesNote
+        : undefined,
       destinationNote,
     },
     submit,

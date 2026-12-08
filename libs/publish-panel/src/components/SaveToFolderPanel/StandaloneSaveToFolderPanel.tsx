@@ -15,7 +15,6 @@ import { SaveVersionMode } from '../../types/save-to-folder';
 import { LazyPublishAccessRules } from '../PublishAccessRules/lazy-publish-access-rules';
 import { PublishDependenciesList } from '../PublishDependenciesList/PublishDependenciesList';
 import { VersionHistorySection } from '../VersionHistorySection/VersionHistorySection';
-import { LockedInPlaceSavePanel } from './LockedInPlaceSavePanel';
 import styles from './StandaloneSaveToFolderPanel.module.scss';
 
 /** End-edge slide-in panel for saving a resource to a chosen folder, with a summary view and a folder view. */
@@ -49,7 +48,6 @@ export const StandaloneSaveToFolderPanel: FC<
   versionHistory,
   isSubmitting = false,
   submitError,
-  isLockedInPlace = false,
   foldersError,
   onRetryFolders,
   panelLabels = {},
@@ -245,30 +243,6 @@ export const StandaloneSaveToFolderPanel: FC<
     },
     [accessRules, isSubmitting, roots],
   );
-
-  if (isLockedInPlace) {
-    return (
-      <LockedInPlaceSavePanel
-        isOpen={isOpen}
-        onClose={onClose}
-        onSubmit={onSubmit}
-        isSubmitDisabled={isSubmitDisabled}
-        returnFocusRef={returnFocusRef}
-        labels={labels}
-        titleClassName={titleClassName}
-        resource={resource}
-        roots={roots}
-        destination={destination}
-        isSubmitting={isSubmitting}
-        submitError={submitError}
-        panelLabels={panelLabels}
-        panelStyles={panelStyles}
-        headingClassName={headingClassName}
-        destinationClassName={destinationClassName}
-        noteClassName={noteClassName}
-      />
-    );
-  }
 
   return (
     <FolderDestinationPanel
