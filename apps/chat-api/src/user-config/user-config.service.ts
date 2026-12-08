@@ -4,6 +4,7 @@ import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
+  redactStackForLog,
 } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 import {
@@ -288,6 +289,7 @@ export class UserConfigService {
     } catch (err) {
       this.logger.error(
         `Failed to write user config: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       throw err;
     }

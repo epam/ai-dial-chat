@@ -16,7 +16,10 @@ import { FeatureGuard } from '../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../app-config/feature-flags/require-feature.decorator';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
-import { describeErrorForLog } from '../common/utils/log-safe';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../common/utils/log-safe';
 import {
   SSE_DRAIN_TIMEOUT_MS,
   startSseResponse,
@@ -170,6 +173,7 @@ export class ClientChannelController {
         if (!isClientAborted) {
           this.logger.error(
             `Error while relaying client-channel events to browser: ${describeErrorForLog(err)}`,
+            redactStackForLog(err),
           );
         }
       } finally {

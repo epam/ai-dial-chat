@@ -1,7 +1,11 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
-import { describeUpstreamFailureForLog } from '../../common/utils/log-safe';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
 import {
@@ -112,7 +116,8 @@ export class FilesBatchOperationsService {
       );
     } catch (err) {
       this.logger.error(
-        `Folder fan-out expandFolderContents exception: bucket=${bucket}, srcPrefix=${srcPrefix}, err=${err instanceof Error ? err.message : String(err)}`,
+        `Folder fan-out expandFolderContents exception: bucket=${bucket}, srcPrefix=${srcPrefix}, err=${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       return { success: false, error: expandFailedError };
     }
@@ -179,7 +184,7 @@ export class FilesBatchOperationsService {
       );
     } catch (err) {
       this.logger.warn(
-        `resourceExists probe failed: bucket=${bucket}, path=${path}, err=${err instanceof Error ? err.message : String(err)}`,
+        `resourceExists probe failed: bucket=${bucket}, path=${path}, err=${describeErrorForLog(err)}`,
       );
       return false;
     }
@@ -250,7 +255,8 @@ export class FilesBatchOperationsService {
       return { path: relPath, success: false, error: 'Delete failed' };
     } catch (err) {
       this.logger.error(
-        `deleteFileItem exception: bucket=${bucket}, relPath=${relPath}, err=${err instanceof Error ? err.message : String(err)}`,
+        `deleteFileItem exception: bucket=${bucket}, relPath=${relPath}, err=${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       return { path: relPath, success: false, error: 'Delete failed' };
     }
@@ -418,7 +424,8 @@ export class FilesBatchOperationsService {
       };
     } catch (err) {
       this.logger.error(
-        `${strategy.logName}FileItem exception: bucket=${bucket}, sourcePath=${sourcePath}, err=${err instanceof Error ? err.message : String(err)}`,
+        `${strategy.logName}FileItem exception: bucket=${bucket}, sourcePath=${sourcePath}, err=${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       return {
         sourcePath,

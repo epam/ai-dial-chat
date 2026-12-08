@@ -5,6 +5,7 @@ import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
+  redactStackForLog,
 } from '../../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -92,6 +93,7 @@ export class PromptsPersonalService {
     } catch (err) {
       this.logger.error(
         `DIAL Core listPrompts failed: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       return handleDialSdkError(err, 'prompts.listPrompts', this.logger);
     }

@@ -4,6 +4,7 @@ import {
   mapDialHttpStatus,
 } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { redactStackForLog } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 import type { PublishRuleDto } from './dto/publish-rule.dto';
 import {
@@ -48,7 +49,7 @@ export class PublishRulesService {
     } catch (err) {
       this.logger.error(
         `Unexpected error getting publish rules for "${folderPath}"`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       throw new BadGatewayException('Failed to reach DIAL Core');
     }

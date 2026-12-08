@@ -3,7 +3,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
-import { describeErrorForLog } from '../../common/utils/log-safe';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import { StringUtils } from '../../common/utils/string-utils';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import type { EnvironmentVariables } from '../../config/environment.config';
@@ -365,6 +368,7 @@ export class FilesListingService {
     } catch (err) {
       this.logger.error(
         `getFileMetadata failed for bucket=${bucket}, path=${path}: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       return handleDialSdkError(err, 'files.getFileMetadata', this.logger);
     }

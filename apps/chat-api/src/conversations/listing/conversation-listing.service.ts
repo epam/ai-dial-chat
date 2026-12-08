@@ -5,6 +5,7 @@ import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
+  redactStackForLog,
 } from '../../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { PUBLIC_BUCKET, HIDDEN_FILE } from '../../constants/dial.constants';
@@ -358,6 +359,7 @@ export class ConversationListingService {
     } catch (error) {
       this.logger.error(
         `DIAL Core listConversations failed: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       return handleDialSdkError(
         error,
@@ -401,6 +403,7 @@ export class ConversationListingService {
     } catch (error) {
       this.logger.error(
         `DIAL Core rejected getConversationMetadata: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       return handleDialSdkError(
         error,

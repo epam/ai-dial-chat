@@ -19,7 +19,10 @@ import {
   getBearerAuthHeaders,
 } from '../../common/utils/auth-header';
 import { buildBudgetHeaders } from '../../common/utils/header-value';
-import { describeUpstreamFailureForLog } from '../../common/utils/log-safe';
+import {
+  describeUpstreamFailureForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import { resolvePrompt } from '../../common/utils/resolve-prompt';
 import { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -79,7 +82,7 @@ export class ConversationNamingService {
     ).catch((error) => {
       this.logger.warn(
         `Unexpected error in LLM conversation naming for ${conversation.id}`,
-        (error as Error | undefined)?.stack,
+        redactStackForLog(error),
       );
     });
   }
@@ -317,7 +320,7 @@ export class ConversationNamingService {
     } catch (error) {
       this.logger.warn(
         `LLM conversation naming failed for ${conversation.id}`,
-        (error as Error | undefined)?.stack,
+        redactStackForLog(error),
       );
       return;
     }
@@ -352,7 +355,7 @@ export class ConversationNamingService {
     } catch (error) {
       this.logger.warn(
         `LLM display name update failed for conversation ${conversation.id}`,
-        (error as Error | undefined)?.stack,
+        redactStackForLog(error),
       );
     }
   }

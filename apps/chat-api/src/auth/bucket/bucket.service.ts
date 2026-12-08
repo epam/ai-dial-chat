@@ -4,6 +4,7 @@ import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
+  redactStackForLog,
 } from '../../common/utils/log-safe';
 import { DialClientService } from '../../dial/dial-client.service';
 
@@ -48,6 +49,7 @@ export class BucketService {
     } catch (error) {
       this.logger.error(
         `DIAL Core rejected getUserBucket: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       return handleDialSdkError(error, 'bucket.getUserBucket', this.logger);
     }

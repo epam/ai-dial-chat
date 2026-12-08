@@ -6,6 +6,7 @@ import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
+  redactStackForLog,
 } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DeploymentsService } from '../../deployments/deployments.service';
@@ -282,6 +283,7 @@ export class ConversationStreamingService {
     } catch (error) {
       this.logger.error(
         `DIAL Core subscribeToResources failed: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       return handleDialSdkError(
         error,

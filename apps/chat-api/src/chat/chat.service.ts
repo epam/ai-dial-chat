@@ -5,6 +5,7 @@ import { buildBudgetHeaders } from '../common/utils/header-value';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
+  redactStackForLog,
 } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 import { ChatCompletionDto } from './dto/chat-completion.dto';
@@ -53,6 +54,7 @@ export class ChatService {
     } catch (error) {
       this.logger.error(
         `DIAL Core sendCompletion failed: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       return handleDialSdkError(error, 'chat.sendCompletion', this.logger);
     }

@@ -1,5 +1,6 @@
 import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redactStackForLog } from '../../../common/utils/log-safe';
 import type { DialClientService } from '../../../dial/dial-client.service';
 import { BucketService } from '../bucket.service';
 
@@ -40,6 +41,7 @@ describe('BucketService', () => {
 
     expect(errorSpy.mock.calls[0]).toEqual([
       'DIAL Core rejected getUserBucket: Error: socket hang up',
+      redactStackForLog(failure),
     ]);
   });
 

@@ -6,6 +6,7 @@ import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
+  redactStackForLog,
 } from '../../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -192,6 +193,7 @@ export class ConversationPersistenceService implements ConversationPersistencePo
     } catch (error) {
       this.logger.error(
         `DIAL Core rejected getConversation: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       return handleDialSdkError(
         error,
@@ -311,6 +313,7 @@ export class ConversationPersistenceService implements ConversationPersistencePo
     } catch (error) {
       this.logger.error(
         `DIAL Core rejected saveConversation: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       return handleDialSdkError(
         error,

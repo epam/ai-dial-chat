@@ -14,6 +14,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
+import { redactStackForLog } from '../utils/log-safe';
 import {
   extractDialErrorMessage,
   handleDialFetchError,
@@ -293,6 +294,7 @@ describe('handleDialSdkError', () => {
     );
     expect(logger.error).toHaveBeenCalledExactlyOnceWith(
       'DIAL Core is unreachable during ctx: TypeError: fetch failed',
+      redactStackForLog(err),
     );
     expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain(
       'secret-token',
@@ -311,6 +313,7 @@ describe('handleDialSdkError', () => {
     );
     expect(logger.error).toHaveBeenCalledExactlyOnceWith(
       'Unexpected response from DIAL Core during ctx: message=weird, code=odd',
+      undefined,
     );
   });
 

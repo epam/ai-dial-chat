@@ -13,6 +13,7 @@ import {
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
+  redactStackForLog,
 } from '../common/utils/log-safe';
 import { resolvePrompt } from '../common/utils/resolve-prompt';
 import type { EnvironmentVariables } from '../config/environment.config';
@@ -112,6 +113,7 @@ export class TranscriptionService {
       }
       this.logger.error(
         `DIAL Core transcription failed: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       return handleDialSdkError(
         error,

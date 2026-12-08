@@ -21,6 +21,7 @@ import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import {
   describeErrorForLog,
   describeUpstreamErrorBodyForLog,
+  redactStackForLog,
 } from '../../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { EnvironmentVariables } from '../../config/environment.config';
@@ -126,7 +127,7 @@ export class ShareInvitationService {
     } catch (err) {
       this.logger.warn(
         `Failed to peek invitation expiry for invitationId=${invitationId}; omitting the expiry`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       return undefined;
     }
@@ -272,7 +273,7 @@ export class ShareInvitationService {
     } catch (err) {
       this.logger.warn(
         `Failed to load application resources before sharing resourceUrl=${resourceUrl}; sharing without related prompts`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       return [];
     }

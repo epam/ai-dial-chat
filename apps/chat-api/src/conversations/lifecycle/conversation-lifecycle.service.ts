@@ -13,6 +13,7 @@ import { generateUUID } from '../../common/utils/generate-uuid';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
+  redactStackForLog,
 } from '../../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { DeploymentsService } from '../../deployments/deployments.service';
@@ -120,6 +121,7 @@ export class ConversationLifecycleService {
     } catch (error) {
       this.logger.error(
         `DIAL Core rejected saveConversation: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       return handleDialSdkError(
         error,
@@ -169,6 +171,7 @@ export class ConversationLifecycleService {
     } catch (error) {
       this.logger.error(
         `DIAL Core rejected deleteConversation: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       handleDialSdkError(
         error,
@@ -191,6 +194,7 @@ export class ConversationLifecycleService {
     ).catch((err) =>
       this.logger.error(
         `Failed to clean up pin on delete: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       ),
     );
   }
@@ -234,6 +238,7 @@ export class ConversationLifecycleService {
       if (isRead) throw error;
       this.logger.error(
         `DIAL Core rejected getConversation (rename): ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       throw new NotFoundException('Conversation not found');
     }
@@ -589,6 +594,7 @@ export class ConversationLifecycleService {
           void this.pinConversation(id, false, token, bucket).catch((err) =>
             this.logger.error(
               `Failed to clean up pin on bulk delete: ${describeErrorForLog(err)}`,
+              redactStackForLog(err),
             ),
           );
         } else if (status === 404) {
@@ -605,7 +611,7 @@ export class ConversationLifecycleService {
       } else {
         this.logger.error(
           `deleteConversations[${i}] threw unexpectedly id=${id}`,
-          (result.reason as Error | undefined)?.stack,
+          redactStackForLog(result.reason),
         );
         failed.push({ id, code: 'UPSTREAM_ERROR' });
       }
@@ -638,7 +644,7 @@ export class ConversationLifecycleService {
         if (error != null || !data) {
           this.logger.error(
             'DIAL Core metadata listing failed during deleteAll',
-            (error as Error | undefined)?.stack,
+            redactStackForLog(error),
           );
           throw new BadGatewayException('DIAL Core metadata listing failed');
         }
@@ -662,7 +668,7 @@ export class ConversationLifecycleService {
       }
       this.logger.error(
         'DIAL Core metadata listing threw during deleteAll',
-        (err as Error | undefined)?.stack,
+        redactStackForLog(err),
       );
       if (
         err instanceof TypeError ||

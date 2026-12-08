@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { redactStackForLog } from '../../common/utils/log-safe';
 import {
   SSE_DRAIN_TIMEOUT_MS,
   SSE_KEEPALIVE_PAYLOAD,
@@ -434,7 +435,7 @@ export class ConversationTitleStreamService {
       isInterrupted = true;
       this.logger.error(
         'Conversation title stream failed',
-        error instanceof Error ? error.stack : undefined,
+        redactStackForLog(error),
       );
     } finally {
       clearTimeout(admissionTimer);

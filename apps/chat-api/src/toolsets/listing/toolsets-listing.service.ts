@@ -136,7 +136,7 @@ export class ToolsetsListingService {
       return await this.getOpenAiToolset(accessToken, toolsetName);
     } catch (err) {
       this.logger.debug(
-        `Skipped extended toolset details for "${toolsetName}": ${err instanceof Error ? err.message : String(err)}`,
+        `Skipped extended toolset details for "${toolsetName}": ${describeErrorForLog(err)}`,
       );
       return undefined;
     }

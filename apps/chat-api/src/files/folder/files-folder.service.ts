@@ -8,7 +8,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
-import { describeErrorForLog } from '../../common/utils/log-safe';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
 import {
@@ -118,6 +121,7 @@ export class FilesFolderService {
       }
       this.logger.error(
         `createFolder failed for ${bucket}/${normalizedParent}${name}: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       return handleDialSdkError(err, 'files.createFolder', this.logger);
     }

@@ -11,7 +11,10 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
-import { describeErrorForLog } from '../common/utils/log-safe';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../common/utils/log-safe';
 import {
   SSE_DRAIN_TIMEOUT_MS,
   SSE_KEEPALIVE_PAYLOAD,
@@ -131,6 +134,7 @@ export class ConversationWatchController {
         if (!isClientAborted) {
           this.logger.error(
             `Error while streaming watch events to client: ${describeErrorForLog(err)}`,
+            redactStackForLog(err),
           );
         }
       } finally {

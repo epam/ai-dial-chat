@@ -1,4 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import type { AppConfigEvalContext, ConfigProvider } from '../app-config.types';
 import { ManagedConfigProvider } from '../managed-runtime/managed-config.provider';
 import { CONFIG_DEFINITIONS } from './config-registry.constants';
@@ -52,11 +56,12 @@ export class CompositeConfigProvider {
       } catch (err) {
         if (isCritical) {
           this.logger.error(
-            `Provider ${providerName} threw for critical key "${key}": ${String(err)}`,
+            `Provider ${providerName} threw for critical key "${key}": ${describeErrorForLog(err)}`,
+            redactStackForLog(err),
           );
         } else {
           this.logger.warn(
-            `Provider ${providerName} threw for key "${key}": ${String(err)}`,
+            `Provider ${providerName} threw for key "${key}": ${describeErrorForLog(err)}`,
           );
         }
       }

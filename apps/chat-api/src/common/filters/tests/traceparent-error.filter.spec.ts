@@ -115,7 +115,7 @@ describe('TraceparentErrorFilter', () => {
     expect(body.traceparent).toMatch(/^00-[0-9a-f]{32}-[0-9a-f]{16}-0[01]$/);
   });
 
-  it('logs the stack trace for an unmapped exception (replacing Nest default filter behavior)', () => {
+  it('logs a summary and the stack trace for an unmapped exception (replacing Nest default filter behavior)', () => {
     const response = createResponse();
     const loggerSpy = vi
       .spyOn(Logger.prototype, 'error')
@@ -124,7 +124,32 @@ describe('TraceparentErrorFilter', () => {
     const error = new Error('boom');
     filter.catch(error, createHost(response));
 
-    expect(loggerSpy).toHaveBeenCalledWith(error.stack);
+    expect(loggerSpy).toHaveBeenCalledExactlyOnceWith(
+      'Unhandled exception: Error: boom',
+      error.stack,
+    );
+    loggerSpy.mockRestore();
+  });
+
+  it('redacts a token in the message and stack of an unmapped exception', () => {
+    const response = createResponse();
+    const loggerSpy = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
+    filter.catch(
+      new Error('rejected Authorization: Bearer secret-token'),
+      createHost(response),
+    );
+
+    const [message, stack] = loggerSpy.mock.calls[0] as [string, string];
+    expect(message).toBe(
+      'Unhandled exception: Error: rejected Authorization: Bearer [redacted]',
+    );
+    expect(stack).toMatch(
+      /^Error: rejected Authorization: Bearer \[redacted\]\n\s+at /,
+    );
+    expect(`${message}${stack}`).not.toContain('secret-token');
     loggerSpy.mockRestore();
   });
 

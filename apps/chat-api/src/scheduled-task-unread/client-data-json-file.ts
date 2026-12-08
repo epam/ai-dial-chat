@@ -4,6 +4,7 @@ import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import {
   describeErrorForLog,
   describeUpstreamFailureForLog,
+  redactStackForLog,
 } from '../common/utils/log-safe';
 import type { DialClientService } from '../dial/dial-client.service';
 
@@ -108,6 +109,7 @@ export class ClientDataJsonFile {
     } catch (err) {
       this.logger.error(
         `Failed to write ${this.label}: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       throw err;
     }

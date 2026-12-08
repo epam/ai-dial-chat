@@ -5,7 +5,10 @@ import {
   mapDialHttpStatus,
 } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
-import { describeUpstreamErrorBodyForLog } from '../common/utils/log-safe';
+import {
+  describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+} from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 import type { DefaultBudgetResponseDto } from './dto/default-budget-response.dto';
 import type { UserBudgetsResponseDto } from './dto/user-budgets-response.dto';
@@ -44,7 +47,7 @@ export class UserBudgetsService {
     } catch (err) {
       if (!(err instanceof HttpException)) {
         this.logger.debug(
-          `get user budgets threw before a response was received: ${err instanceof Error ? err.message : String(err)}`,
+          `get user budgets threw before a response was received: ${describeErrorForLog(err)}`,
         );
       }
       return handleDialFetchError(err, 'get user budgets', this.logger, 0);
@@ -89,7 +92,7 @@ export class UserBudgetsService {
     } catch (err) {
       if (!(err instanceof HttpException)) {
         this.logger.debug(
-          `put default budget threw before a response was received: ${err instanceof Error ? err.message : String(err)}`,
+          `put default budget threw before a response was received: ${describeErrorForLog(err)}`,
         );
       }
       return handleDialFetchError(err, 'put default budget', this.logger, 0);

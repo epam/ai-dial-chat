@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { redactStackForLog } from '../../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../../config/environment.config';
 import type { DialClientService } from '../../../dial/dial-client.service';
 import { FilesDownloadService } from '../../download/files-download.service';
@@ -184,6 +185,7 @@ describe('FilesDownloadService', () => {
 
       expect(errorSpy).toHaveBeenCalledWith(
         'Download failed for b/p: TypeError: ECONNREFUSED',
+        redactStackForLog(failure),
       );
       expect(errorSpy.mock.calls.flat()).not.toContain(failure);
       expect(JSON.stringify(errorSpy.mock.calls)).not.toContain('secret-token');
