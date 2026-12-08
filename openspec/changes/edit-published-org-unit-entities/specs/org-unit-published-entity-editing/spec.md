@@ -44,7 +44,7 @@ Save of an edited unit entity SHALL open the Save panel (`StandaloneSaveToFolder
 
 #### Scenario: Overwrite with the same name, version and folder
 - **WHEN** an editor changes the description of a published prompt, presses Save and confirms in the panel
-- **THEN** the panel showed the entity's own folder locked and the version read-only, the stored prompt has the new description at the same URL, no request exists, and the notification reports the entity as edited
+- **THEN** the panel showed the entity's own folder locked and the version read-only, the stored prompt has the new description at the same URL, no request exists, and the notification reports the entity as edited (`EntityOperation.Edited`)
 
 #### Scenario: Stale skill edit
 - **WHEN** another user saved the same skill after the editor opened it
@@ -66,44 +66,33 @@ In every editor form of a unit entity the name, and the version where the form h
 - **THEN** the name field is read-only and a save keeps the stored name
 
 ### Requirement: Applications with an embedded editor are not editable
-An application edited through an embedded editor (Quick App, DIAL Loop) SHALL NOT show Edit in this slice, because the embedded editor performs the write and Chat controls neither its ETag, nor its platform fields, nor its interceptors.
+An application whose editor kind renders an embedded editor (Quick App, DIAL Loop: the kind's `isSetupEmbedded` in `apps/chat/src/models/application-editor.ts` is true) SHALL NOT be editable in this slice, because the embedded editor performs the write and Chat controls neither its ETag nor its fields. The host computes this from the editor kind and passes the resolved value to the catalog mapper; the same check refuses Save when `ApplicationFormEditor` is opened for such an application by a direct link.
 
 #### Scenario: Quick App
 - **WHEN** an editor of the unit opens a published Quick App
 - **THEN** no Edit is shown
 
-### Requirement: Core's limits for non-admin writers are shown
-While editing a unit entity as a non-admin the editor SHALL show these limits as persistent text associated with Save through `aria-describedby`, because DIAL Core applies them:
-- an application's `interceptors` are read-only, since a change is answered 403;
-- an application's `forward_auth_token`, `app_identity`, `allow_user_external_services` and `analytics_secured`, and a toolset's `forward_auth_token` and `analytics_secured`, keep their stored values and are shown read-only with `orgUnitEdit.platformFieldsKept`;
-- when an application declares `resource_dependencies` and the edit changes more than unbound fields, the admin approval of those dependencies is dropped; the editor SHALL confirm first with `orgUnitEdit.confirmDropApproval`, moving focus into the confirmation and returning it to Save on close;
-- deploying, undeploying and reading logs of a code application stay admin-only, so those actions are not offered;
-- an application icon control is disabled without `write` on `files` in the same unit, with `orgUnitEdit.iconNeedsFilesWrite`.
+#### Scenario: Quick App by direct link
+- **WHEN** an editor opens the editor URL of a published Quick App
+- **THEN** the editor offers no Save
 
-An edit of one unbound field of an application that declares `resource_dependencies` SHALL NOT drop the approval merely because the BFF writes the whole body.
+### Requirement: Fields owned by Core are not touched by Chat
+Chat SHALL NOT show or change an application's `interceptors`, `forward_auth_token`, `app_identity`, `allow_user_external_services` and `analytics_secured`, nor a toolset's `forward_auth_token` and `analytics_secured`; its editors have no such fields, and its update writes the stored values back unchanged (the BFF merges the update into the stored body). DIAL Core keeps the platform fields for a non-admin writer and answers 403 to a changed `interceptors` list, so an in-place save through Chat never changes them. Chat offers no deploy, undeploy or redeploy action.
 
-#### Scenario: Approval dropped
-- **WHEN** a non-admin edits the instructions of an application that declares `resource_dependencies`
-- **THEN** the editor asks for confirmation naming the dependencies before saving
-
-#### Scenario: Platform fields and interceptors
-- **WHEN** a non-admin opens a published application
-- **THEN** the five platform fields are read-only with the notice
-
-#### Scenario: Code app
-- **WHEN** a non-admin edits a published code application
-- **THEN** no deploy, undeploy or logs action is offered
+#### Scenario: Values survive an edit
+- **WHEN** a non-admin edits the description of a published application that has `interceptors` and `app_identity`
+- **THEN** the stored application keeps both values unchanged
 
 ### Requirement: New private dependencies and a new icon are not copied (known limitation)
-An in-place save SHALL NOT copy, rewrite, check or block the private dependencies or a newly uploaded icon of an application. A reference to a resource of the editor's own bucket added during the edit stays as written and is unreachable for other members of the unit. The limitation is documented in the PR description and in `docs/architecture.md`; copying them is a follow-up.
+An in-place save SHALL NOT copy, rewrite, check or block the private dependencies or a newly uploaded icon of an application (the icon picker uploads to the user's own bucket), and SHALL NOT warn that an edit may drop the approval of declared `resource_dependencies`, which DIAL Core drops when more than display fields change. A reference to a resource of the editor's own bucket added during the edit stays as written and is unreachable for other members of the unit. The limitation is documented in the PR description and in `docs/architecture.md`; copying them is a follow-up.
 
 #### Scenario: Reference to a private toolset
 - **WHEN** an editor points a published application at a toolset in their own bucket and saves
 - **THEN** the save succeeds as for any other field, and nothing is copied into the unit
 
 ### Requirement: Accessibility, RTL and strings
-Notices visible from the moment the editor opens (`orgUnitEdit.platformFieldsKept`, `orgUnitEdit.appliesAtOnce`) SHALL be plain text referenced from Save by `aria-describedby`, not a live region. The outcome of a save (error, 403, 409, stale edit) SHALL be announced through the kit `LiveRegion` mounted before its text. The confirmation is keyboard-reachable, traps and restores focus, and does not rely on colour alone (WCAG 2.1 AAA target). Layout uses logical Tailwind classes; no direction-specific icon is added, so no mirroring is needed. Every string is an `en.json` key in the `orgUnitEdit.*` family declared in a new module under `apps/chat/src/constants/i18n-keys/`: `appliesAtOnce`, `platformFieldsKept`, `confirmDropApproval`, `iconNeedsFilesWrite`; library components receive them through `*Labels` props filled with `t()` in `apps/chat`.
+The `appliesAtOnce` text lives in the Save panel, comes to the lib as a `*Labels` prop, is plain text visible from the moment the panel opens and is referenced from the panel's confirm button by `aria-describedby` inside the lib; it is not a live region. The outcome of a save (error, 403, 409, stale skill edit) SHALL be announced through the kit `LiveRegion` mounted before its text. Layout uses logical Tailwind classes; no direction-specific icon is added, so no mirroring is needed. The one string is the `en.json` key `orgUnitEdit.appliesAtOnce`, declared in a new module under `apps/chat/src/constants/i18n-keys/`.
 
 #### Scenario: Notice is reachable
-- **WHEN** the editor of a published application opens and focus reaches Save
-- **THEN** the platform-fields and applies-at-once texts are read as its description
+- **WHEN** keyboard focus reaches the panel's confirm button
+- **THEN** the applies-at-once text is read as its description
