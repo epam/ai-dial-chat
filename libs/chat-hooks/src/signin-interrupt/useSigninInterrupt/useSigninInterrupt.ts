@@ -117,7 +117,7 @@ export interface UseSigninInterruptResult {
   changeApiKey: (eventId: string, value: string) => void;
   /** Starts a login for a row; synchronous up to the login call so an OAuth popup stays inside the click. */
   login: (eventId: string) => void;
-  /** Reports a row as `denied`. */
+  /** Reports a row as `denied`, first stopping its own waiting OAuth login. */
   decline: (eventId: string) => Promise<void>;
   /** Stops a Log in all run, then declines every pending event. */
   declineAll: () => void;
@@ -146,6 +146,8 @@ interface RowState {
   isLoginConfirmed?: boolean;
   /** Whether the in-flight action is a login, not a decline or a report retry. */
   isLoggingIn?: boolean;
+  /** Whether the row's own OAuth login is waiting, so a decline stops it. */
+  canStopLogin?: boolean;
 }
 
 const DEFAULT_ROW_STATE: RowState = {
@@ -257,6 +259,8 @@ export const useSigninInterrupt = ({
   const fetchingExternalServicesRef = useRef(new Set<string>());
   const autoResolvedRef = useRef(new Set<string>());
   const runRef = useRef<BulkRun | null>(null);
+  /* One controller per row's own in-flight OAuth login, so a decline can stop it. */
+  const loginAbortsRef = useRef(new Map<string, AbortController>());
 
   /*
    * A run outlives the render that started it, so it reads the latest props
@@ -556,9 +560,13 @@ export const useSigninInterrupt = ({
 
   const decline = useCallback(
     async (eventId: string) => {
+      /* Stops the row's own waiting login: its window closes and its outcome is dropped. */
+      loginAbortsRef.current.get(eventId)?.abort();
+      loginAbortsRef.current.delete(eventId);
       setRowState(eventId, {
         status: SigninInterruptRowStatus.Processing,
         isLoggingIn: false,
+        canStopLogin: false,
         error: undefined,
       });
       try {
@@ -624,12 +632,29 @@ export const useSigninInterrupt = ({
     [setRowState],
   );
 
+  /*
+   * Called once a row's own login resolves. Returns whether a decline stopped
+   * it, in which case the decline owns the row and the outcome is dropped.
+   */
+  const settleOwnLogin = useCallback(
+    (eventId: string, signal: AbortSignal): boolean => {
+      if (signal.aborted) return true;
+      if (loginAbortsRef.current.get(eventId)?.signal === signal) {
+        loginAbortsRef.current.delete(eventId);
+      }
+      setRowState(eventId, { canStopLogin: false });
+      return false;
+    },
+    [setRowState],
+  );
+
   const runToolsetLogin = useCallback(
     async (
       event: PendingToolsetSigninEvent,
       info: SigninRowInfo,
       apiKey: string,
       boundChannelId: string | null | undefined,
+      signal: AbortSignal,
     ): Promise<void> => {
       const outcome = await loginToolset({
         toolsetId: event.toolsetId,
@@ -640,7 +665,9 @@ export const useSigninInterrupt = ({
         oauthSettings: info.oauthSettings,
         forceStale: true,
         offlineUsageConsent,
+        signal,
       });
+      if (settleOwnLogin(event.id, signal)) return;
       switch (outcome.type) {
         case ToolsetLoginOutcomeType.Success:
           await refetchToolsets();
@@ -656,7 +683,14 @@ export const useSigninInterrupt = ({
           failRow(event.id);
       }
     },
-    [loginToolset, offlineUsageConsent, refetchToolsets, finishLogin, failRow],
+    [
+      loginToolset,
+      offlineUsageConsent,
+      settleOwnLogin,
+      refetchToolsets,
+      finishLogin,
+      failRow,
+    ],
   );
 
   const runExternalServiceLogin = useCallback(
@@ -665,6 +699,7 @@ export const useSigninInterrupt = ({
       info: SigninRowInfo,
       apiKey: string,
       boundChannelId: string | null | undefined,
+      signal: AbortSignal,
     ): Promise<void> => {
       const outcome = await loginExternalService({
         appId: event.appId,
@@ -677,7 +712,9 @@ export const useSigninInterrupt = ({
         oauthSettings: info.oauthSettings,
         forceStale: true,
         offlineUsageConsent,
+        signal,
       });
+      if (settleOwnLogin(event.id, signal)) return;
       switch (outcome.type) {
         case ExternalServiceLoginOutcomeType.Success:
           await finishLogin(event, info, boundChannelId);
@@ -698,7 +735,13 @@ export const useSigninInterrupt = ({
           failRow(event.id);
       }
     },
-    [loginExternalService, offlineUsageConsent, finishLogin, failRow],
+    [
+      loginExternalService,
+      offlineUsageConsent,
+      settleOwnLogin,
+      finishLogin,
+      failRow,
+    ],
   );
 
   const login = useCallback(
@@ -709,6 +752,11 @@ export const useSigninInterrupt = ({
       const info = getInfo(event);
       const { apiKey } = getRowState(eventId);
       const boundChannelId = latestRef.current.channelId;
+      /* Only an OAuth login stops on its signal; an API-key or DIAL-native one runs to its end. */
+      const canStopLogin =
+        info.authenticationType === ExternalServiceAuthType.OAuth;
+      const controller = new AbortController();
+      if (canStopLogin) loginAbortsRef.current.set(eventId, controller);
       /*
        * Must stay synchronous up to the login call for the OAuth popup-open
        * to remain inside the click's call stack — no `await` before it.
@@ -716,12 +764,25 @@ export const useSigninInterrupt = ({
       setRowState(eventId, {
         status: SigninInterruptRowStatus.Processing,
         isLoggingIn: true,
+        canStopLogin,
         error: undefined,
       });
       if (event.kind === PendingSigninEventKind.Toolset) {
-        void runToolsetLogin(event, info, apiKey, boundChannelId);
+        void runToolsetLogin(
+          event,
+          info,
+          apiKey,
+          boundChannelId,
+          controller.signal,
+        );
       } else {
-        void runExternalServiceLogin(event, info, apiKey, boundChannelId);
+        void runExternalServiceLogin(
+          event,
+          info,
+          apiKey,
+          boundChannelId,
+          controller.signal,
+        );
       }
     },
     [
@@ -1176,22 +1237,30 @@ export const useSigninInterrupt = ({
     }
   }, [isBulkLoginEnabled, channelId, endRun]);
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const loginAborts = loginAbortsRef.current;
+    return () => {
       const activeRun = runRef.current;
       runRef.current = null;
       activeRun?.session?.close();
-    },
-    [],
-  );
+      for (const controller of loginAborts.values()) controller.abort();
+      loginAborts.clear();
+    };
+  }, []);
 
   const isRunActive = run != null;
   const rows = useMemo(
     (): SigninInterruptRow[] =>
       pendingEvents.map((event) => {
         const info = getInfo(event);
-        const { status, error, apiKey, isLoginConfirmed, isLoggingIn } =
-          getRowState(event.id);
+        const {
+          status,
+          error,
+          apiKey,
+          isLoginConfirmed,
+          isLoggingIn,
+          canStopLogin,
+        } = getRowState(event.id);
         const requiresApiKey =
           info.authenticationType === ExternalServiceAuthType.ApiKey;
         const isProcessing = status === SigninInterruptRowStatus.Processing;
@@ -1201,6 +1270,7 @@ export const useSigninInterrupt = ({
           status,
           isProcessing,
           isLoggingIn: isProcessing && isLoggingIn === true,
+          canStopLogin: isProcessing && canStopLogin === true,
           error,
           apiKey,
           requiresApiKey,

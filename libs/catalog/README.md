@@ -2412,7 +2412,10 @@ In both layouts a blocked OAuth window (`isPopupBlocked`) is a warning section
 message (`popupBlockedTitle`, `popupBlockedHint`) and any other `errorMessage` is
 shown inline, both in an always-mounted assertive region; a row with
 `showDialNativeHint` adds `dialNativeHint`. A processing row is `aria-busy`, its controls are disabled and
-its primary action shows a spinner named `processing`. `statusMessage` is
+its primary action shows a spinner named `processing`. A processing row with
+`canStopLogin` keeps its skip action (`skip` / `skipRow`) enabled, so the user
+can leave a sign-in whose provider window never reports back; `onDecline` then
+has to stop that login. `statusMessage` is
 announced in a visually hidden polite region. When a second request turns the
 single layout into the list while the user types a key, the listed field takes
 the focus and caret back.
