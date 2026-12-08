@@ -1,12 +1,12 @@
 import { type OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import {
   buildFolderGuards,
   OrgUnitFolderGuardPurpose,
   type FolderGuards,
 } from '../org-unit-guards';
-import { OrgUnitsStatus } from '../types';
 import type { UseOrgUnitsResult } from '../useOrgUnits/useOrgUnits';
+import { useOrgUnitsActivation } from '../useOrgUnitsActivation/useOrgUnitsActivation';
 
 /** What {@link useFolderGuards} reads from `useOrgUnits`. */
 export type FolderGuardsOrgUnits = Pick<
@@ -53,28 +53,13 @@ export const useFolderGuards = ({
   shouldRefreshOnOpen = false,
   getReason,
 }: UseFolderGuardsParams): FolderGuards => {
-  const {
-    status,
-    ensureUnits,
-    refreshUnits,
-    canSaveAt,
-    canPublishAt,
-    canSaveDirectlyAt,
-  } = orgUnits;
-  const latestRef = useRef({ status, refreshUnits });
-  useEffect(() => {
-    latestRef.current = { status, refreshUnits };
-  }, [status, refreshUnits]);
-
-  useEffect(() => {
-    if (isActive && isEnabled) ensureUnits();
-  }, [isActive, isEnabled, ensureUnits]);
-
-  useEffect(() => {
-    if (!isActive || !isEnabled || !shouldRefreshOnOpen) return;
-    const { status: current, refreshUnits: refresh } = latestRef.current;
-    if (current === OrgUnitsStatus.Ready) refresh();
-  }, [isActive, isEnabled, shouldRefreshOnOpen]);
+  const { status, canSaveAt, canPublishAt, canSaveDirectlyAt } = orgUnits;
+  useOrgUnitsActivation({
+    isActive,
+    isEnabled,
+    orgUnits,
+    shouldRefreshOnOpen,
+  });
 
   return useMemo(
     () =>

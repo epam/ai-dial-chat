@@ -211,7 +211,7 @@ export const useCatalogPublishing = ({
    * instead is what made it reachable for a personal item that was never
    * published, while leaving the public copy with no way to remove it.
    *
-   * Who may ask — administrators and the copy's publisher ([#9180](https://github.com/epam/ai-dial-chat/issues/9180)) — is
+   * Who may ask — administrators, approvers of the copy's folder and the copy's publisher ([#9180](https://github.com/epam/ai-dial-chat/issues/9180)) — is
    * not decided here but in `getPublishHistory` below, which resolves no
    * folder for anyone else so the panel hides the entry. Folder write access
    * was the earlier rule and said nothing about who published the copy:

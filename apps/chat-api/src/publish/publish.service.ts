@@ -20,8 +20,6 @@ import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import {
   dialResourceExists,
   existsQuietly,
-  DialResourceType,
-  parseDialResourceUrl,
 } from '../common/utils/dial-resource-transfer';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
 import { getResourceIdentityFolder } from '../common/utils/resource-identity';
@@ -68,10 +66,7 @@ import {
   splitEntityNameAndVersion,
 } from './publish-target.util';
 import { buildPublishedFolderDeleteResources } from './published-folder-delete-resources';
-import {
-  UnpublishApprovalService,
-  type PublishedCopy,
-} from './unpublish-approval.service';
+import { UnpublishApprovalService } from './unpublish-approval.service';
 
 /*
  * This service does NOT inject SkillsLookupService. Skill publication uses the
@@ -90,16 +85,6 @@ const unpublishAccessCacheKey = (
 ) => `unpublish-access:${bucket}:${entityType}:${entityId}`;
 
 const UNPUBLISH_ACCESS_TTL_MS = 60 * 1000;
-
-/** Resource type that can read a published copy of each entity kind; a model has none. */
-const COPY_RESOURCE_TYPE: Partial<Record<CatalogEntityType, DialResourceType>> =
-  {
-    [CatalogEntityType.Application]: DialResourceType.Applications,
-    [CatalogEntityType.Toolset]: DialResourceType.Toolsets,
-    [CatalogEntityType.Prompt]: DialResourceType.Prompts,
-    [CatalogEntityType.Skill]: DialResourceType.Skills,
-    [CatalogEntityType.Project]: DialResourceType.Projects,
-  };
 
 /**
  * A publication request's title and version: `"{entity name} {version}"`,
@@ -610,21 +595,22 @@ export class PublishService {
       );
     }
 
-    /* No dependencies are removed with an entity, so only its own history and the bucket's publications are cleared. */
+    const outcome = await this.unpublishApproval.completeUnpublication({
+      user,
+      folderPath: request.folderPath,
+      publicationUrl: result.data?.url,
+      publicationStatus: result.data?.status,
+      publishedCopy: getPublishTargetLocation(target.targetUrl),
+      context: `${entityType} "${entityId}"`,
+    });
+
+    /* Cleared after the approval, so a read during its round-trip cannot re-cache the pre-approval state. No dependencies are removed with an entity, so only its own history and the bucket's publications are cleared. */
     await this.invalidatePublishCaches(
       entityType,
       entityId,
       user.bucket,
       undefined,
     );
-    const outcome = await this.unpublishApproval.completeUnpublication({
-      user,
-      folderPath: request.folderPath,
-      publicationUrl: result.data?.url,
-      publicationStatus: result.data?.status,
-      publishedCopy: this.toPublishedCopy(entityType, target.targetUrl),
-      context: `${entityType} "${entityId}"`,
-    });
     if (outcome === UnpublishOutcome.Removed) {
       await this.invalidateRemovalCaches(request);
     }
@@ -634,21 +620,6 @@ export class PublishService {
       result.data,
       outcome,
     );
-  }
-
-  /**
-   * The published copy the existence check reads, or `undefined` for a type with no readable resource.
-   * @param entityType - the entity kind
-   * @param targetUrl - the published copy's resource url
-   */
-  private toPublishedCopy(
-    entityType: CatalogEntityType,
-    targetUrl: string,
-  ): PublishedCopy | undefined {
-    const type = COPY_RESOURCE_TYPE[entityType];
-    if (type == null) return undefined;
-    const { bucket, path } = parseDialResourceUrl(targetUrl);
-    return { type, location: { bucket, path } };
   }
 
   /**
@@ -791,7 +762,8 @@ export class PublishService {
      * The Publish panel unpublishes through the published copy's own url, which
      * no publication names as a source, so `publishedTargetUrl` is unset there.
      * The copy's own folder is then the one to clear, and `canUnpublish` has
-     * already limited the caller to an administrator or that copy's publisher.
+     * already limited the caller to an administrator, an approver of that
+     * folder or that copy's publisher.
      * From the author's own url the folder is listed only when the caller's
      * publication confirms it: another author's application in the same folder
      * can share the name.

@@ -301,7 +301,7 @@ export class PublishController {
   @ApiResponse({
     status: 403,
     description:
-      'Caller is neither an administrator nor the publisher of this copy, or lacks write access to the target folder',
+      'Caller is neither an administrator, an approver of the folder of this copy nor its publisher, or lacks write access to the target folder',
   })
   @ApiResponse({
     status: 404,
@@ -339,8 +339,8 @@ export class PublishController {
     summary: 'Check whether the caller may request removal of a catalog entity',
     description:
       'Reports whether the session user may submit an unpublish request for this entity: true for an ' +
-      'administrator, for an entity in their own bucket, and for the publisher of a public copy (the bucket ' +
-      'holding the live publication that created it). It reveals only the caller’s own permission, never who ' +
+      'administrator, for an entity in their own bucket, for an approver of the folder a public copy sits in, and ' +
+      'for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who ' +
       'published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.',
   })
   @ApiDialCoreErrors()

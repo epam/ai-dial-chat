@@ -11033,7 +11033,7 @@ export interface TranscribeAudioDto {
  */
 export interface UnpublishAccessDto {
   /**
-   * Whether the caller may request removal of this entity: true for an administrator or the publisher of the copy
+   * Whether the caller may request removal of this entity: true for an administrator, an approver of the folder of the copy or its publisher
    * @type {boolean}
    * @memberof UnpublishAccessDto
    */

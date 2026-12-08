@@ -467,7 +467,7 @@ export class PublishApi extends runtime.BaseAPI {
   }
 
   /**
-   * Reports whether the session user may submit an unpublish request for this entity: true for an administrator, for an entity in their own bucket, and for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.
+   * Reports whether the session user may submit an unpublish request for this entity: true for an administrator, for an entity in their own bucket, for an approver of the folder a public copy sits in, and for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.
    * Check whether the caller may request removal of a catalog entity
    */
   async getCatalogUnpublishAccessRaw(
@@ -525,7 +525,7 @@ export class PublishApi extends runtime.BaseAPI {
   }
 
   /**
-   * Reports whether the session user may submit an unpublish request for this entity: true for an administrator, for an entity in their own bucket, and for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.
+   * Reports whether the session user may submit an unpublish request for this entity: true for an administrator, for an entity in their own bucket, for an approver of the folder a public copy sits in, and for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.
    * Check whether the caller may request removal of a catalog entity
    */
   async getCatalogUnpublishAccess(

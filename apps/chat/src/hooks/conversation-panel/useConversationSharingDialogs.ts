@@ -88,7 +88,7 @@ export const useConversationSharingDialogs = ({
     getRecipientsCount,
     invalidateRecipientsCount,
   } = useShareRecipientsCount(shareApi);
-  const { requestPublishHistory, getPublishHistory } =
+  const { requestPublishHistory, getPublishHistory, invalidatePublishHistory } =
     useConversationPublishHistory();
   const showPublishError = usePublishErrorNotification();
 
@@ -181,6 +181,8 @@ export const useConversationSharingDialogs = ({
 
       const folder = getPublishFolderLabel(folderPath, t);
       if (outcome === UnpublishOutcome.Removed) {
+        /* Core already removed the copy: drop the folder list so neither the row menu nor the Publish panel offers it again. */
+        invalidatePublishHistory(path);
         showSuccessNotification(getUnpublishedNotification(t, name, folder));
         try {
           await refreshConversations();
@@ -206,6 +208,7 @@ export const useConversationSharingDialogs = ({
       showSuccessNotification,
       notifyOperationSuccess,
       refreshConversations,
+      invalidatePublishHistory,
       t,
     ],
   );

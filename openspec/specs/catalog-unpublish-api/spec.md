@@ -79,7 +79,7 @@ Generated-client impact: OpenAPI `operationId: unpublishCatalogEntity`; request 
 
 Publishing an application writes its uploaded icon to `files/public/{folder}/{published name}/{icon}` (`getPublishedApplicationFilesFolderUrl`), and a republish of the same version is refused by DIAL Core while that file exists. For an `application` the service SHALL therefore list the files that exist in that folder with `FilesListingService.expandFolderContents` and add one `DELETE` resource, carrying only a `targetUrl`, for each, after the application's own `DELETE`. `{published name}` is the last segment of the application's `targetUrl`, so publish and unpublish address the same folder.
 
-The folder is listed in two cases: the entity id is the published copy itself (`applications/public/...`, which is what the Publish panel sends), because `canUnpublish` has then limited the caller to an administrator or that copy's publisher; or the entity id is the author's own and the caller's publication of it in that folder was found, because another author's application in the same folder can share the name. In every other case, and for every other entity type, the request is unchanged.
+The folder is listed in two cases: the entity id is the published copy itself (`applications/public/...`, which is what the Publish panel sends), because `canUnpublish` has then limited the caller to an administrator, an approver of that folder or that copy's publisher; or the entity id is the author's own and the caller's publication of it in that folder was found, because another author's application in the same folder can share the name. In every other case, and for every other entity type, the request is unchanged.
 
 Listing is best-effort: a folder that does not exist yields no extra resources, and any other listing failure is logged as a warning without a token and the application is removed without its files. A failure here SHALL NOT fail the unpublish.
 
@@ -165,7 +165,7 @@ The response SHALL NOT include any other field asserting removal (no `unpublishe
 
 ### Requirement: Unpublish authorization and error mapping match publish
 
-The caller SHALL be authenticated by the existing session guard. When `entityId` is a public copy (`{type}/public/{folder…}/{name}`), the request's `folderPath` SHALL equal the copy's own decoded folder (`getResourceIdentityFolder`), for every caller, evaluated first and before any DIAL Core call: access is granted from the folder in `entityId`, so the removal must target that same folder, or a right in one unit could file a `DELETE` into another unit's queue. Otherwise the service SHALL throw `BadRequestException` (`folderPath does not match the published copy's folder`) and SHALL NOT call `createPublication`. Ids that are not public copies carry no folder and are not checked. In addition, before any DIAL Core write, the service SHALL evaluate `PublishService.canUnpublish` (see "Unpublish access is limited to administrators and the copy's publisher") and, when it answers `false`, SHALL throw `ForbiddenException` with the generic message `You can only unpublish resources you published` and SHALL NOT call `createPublication`. The rejection is logged at `warn` naming the entity type and id only — no token, no request body, no claims.
+The caller SHALL be authenticated by the existing session guard. When `entityId` is a public copy (`{type}/public/{folder…}/{name}`), the request's `folderPath` SHALL equal the copy's own decoded folder (`getResourceIdentityFolder`), for every caller, evaluated first and before any DIAL Core call: access is granted from the folder in `entityId`, so the removal must target that same folder, or a right in one unit could file a `DELETE` into another unit's queue. Otherwise the service SHALL throw `BadRequestException` (`folderPath does not match the published copy's folder`) and SHALL NOT call `createPublication`. Ids that are not public copies carry no folder and are not checked. In addition, before any DIAL Core write, the service SHALL evaluate `PublishService.canUnpublish` (see "Unpublish access is limited to administrators, approvers of the copy's folder and the copy's publisher") and, when it answers `false`, SHALL throw `ForbiddenException` with the generic message `You can only unpublish resources you published` and SHALL NOT call `createPublication`. The rejection is logged at `warn` naming the entity type and id only — no token, no request body, no claims.
 
 This is a local check of *who may ask*, not a replacement for DIAL Core's own enforcement: Core still applies its folder write-access rules when `createPublication` runs, and approval stays Core's decision: chat-api approves only a caller it counts as an approver (see "An approver's unpublish is approved in the same call"), and anyone else's request still waits for an administrator in the Admin Panel. When the access check itself cannot complete (the publication list is unreadable), its mapped exception (`BadGatewayException` for a Core 5xx or a thrown SDK/network error) propagates and no publication is created.
 
@@ -182,7 +182,7 @@ Core failures of the `createPublication` call SHALL be mapped through the same h
 | Core 5xx | `BadGatewayException`, carrying Core's message |
 | thrown SDK/network error (including unreachable / timeout) | `BadGatewayException` |
 
-The controller's 400 `@ApiResponse` description SHALL also name a `folderPath` that is not the folder the published copy sits in. The controller's 403 `@ApiResponse` description SHALL read `Caller is neither an administrator nor the publisher of this copy, or lacks write access to the target folder`.
+The controller's 400 `@ApiResponse` description SHALL also name a `folderPath` that is not the folder the published copy sits in. The controller's 403 `@ApiResponse` description SHALL read `Caller is neither an administrator, an approver of the folder of this copy nor its publisher, or lacks write access to the target folder`.
 
 #### Scenario: Unauthenticated caller
 - **WHEN** a request arrives without a valid session cookie
@@ -241,7 +241,7 @@ On success the service SHALL synchronously delete the cache entry `publish-histo
 - **WHEN** the Core call fails
 - **THEN** the cache entry is not deleted, since nothing about the entity's publication state changed
 
-### Requirement: Unpublish access is limited to administrators and the copy's publisher
+### Requirement: Unpublish access is limited to administrators, approvers of the copy's folder and the copy's publisher
 
 `apps/chat-api` SHALL decide whether the caller may request removal of a catalog entity with one rule, `PublishService.canUnpublish(user, entityType, entityId)` in `apps/chat-api/src/publish/publish.service.ts`, used by both the unpublish endpoint and the access endpoint below. The caller may unpublish when **any** of these holds, checked in this order (later checks are skipped once one passes):
 

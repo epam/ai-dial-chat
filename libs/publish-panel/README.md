@@ -440,7 +440,7 @@ Copy comes from `labels` (`UnpublishConfirmationDialogLabels`). Each field has a
 - `cancelLabel`: `'Cancel'`
 - `rootFolderLabel`: `'Organization'`
 - `folderGroupAriaLabel`: `'Published folders'`
-- `loadingStatusLabel`: `'Requesting unpublish…'`
+- `loadingStatusLabel`: `'Unpublishing…'`
 - `confirmMessage(name, folder)`: `Unpublish "{name}" from "{folder}"?`
 - `selectFolderMessage(name)`: `Choose which folder to unpublish "{name}" from.`
 

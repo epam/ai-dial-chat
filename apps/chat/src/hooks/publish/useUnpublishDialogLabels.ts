@@ -1,18 +1,10 @@
 import type { UnpublishConfirmationDialogLabels } from '@epam/ai-dial-publish-panel';
-import { PublishI18nKeys } from '../../constants/translation-keys';
 import {
   UnpublishMessageCopy,
   useUnpublishConfirmationLabels,
   type UnpublishConfirmationKeys,
 } from './useUnpublishConfirmationLabels';
 import { useUnpublishDirectCheck } from './useUnpublishDirectCheck';
-
-/** The shared direct copy: the same wording on every surface that confirms through `UnpublishConfirmationDialog`. */
-const UNPUBLISH_DIRECT_KEYS = {
-  confirmMessage: PublishI18nKeys.UnpublishConfirmMessageDirect,
-  selectFolderMessage: PublishI18nKeys.UnpublishSelectFolderMessageDirect,
-  selectFolderMessageMixed: PublishI18nKeys.UnpublishSelectFolderMessageMixed,
-} as const;
 
 /** The part of an unpublish confirmation's state that decides its copy. */
 interface UnpublishDialogState {
@@ -65,7 +57,6 @@ export const useUnpublishDialogLabels = (
     dialog.folders.length === 1 ? dialog.folders[0] : dialog.selectedFolder;
   return useUnpublishConfirmationLabels({
     ...keys,
-    directKeys: UNPUBLISH_DIRECT_KEYS,
     messageCopy: resolveMessageCopy(
       dialog.folders.length,
       directFolders.length,

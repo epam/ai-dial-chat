@@ -95,11 +95,11 @@ describe('useUnpublishDirectCheck', () => {
     expect(refreshUnits).toHaveBeenCalledOnce();
   });
 
-  it('does not refresh rights that are not loaded yet', () => {
+  it('leaves the first load to refreshUnits while the rights are not loaded yet', () => {
     mockOrgUnits({ status: OrgUnitsStatus.Loading });
 
     renderCheck({ isActive: true, shouldRefreshOnOpen: true });
 
-    expect(refreshUnits).not.toHaveBeenCalled();
+    expect(refreshUnits).toHaveBeenCalledOnce();
   });
 });

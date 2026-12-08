@@ -35,20 +35,18 @@ export enum UnpublishMessageCopy {
   Mixed = 'mixed',
 }
 
-/** The message keys used instead of the request copy when some or all removals are approved in the same call. */
-interface UnpublishDirectKeys {
-  /** Single-folder message; interpolates `name` and `folder`. */
-  confirmMessage: TranslationKey;
+/** The shared direct and mixed copy: the same wording on every surface that confirms through `UnpublishConfirmationDialog`. */
+const DIRECT_KEYS = {
+  /** Single-folder message when the removal is direct; interpolates `name` and `folder`. */
+  confirmMessage: PublishI18nKeys.UnpublishConfirmMessageDirect,
   /** Pick-a-folder message when every folder is direct; interpolates `name`. */
-  selectFolderMessage: TranslationKey;
+  selectFolderMessage: PublishI18nKeys.UnpublishSelectFolderMessageDirect,
   /** Pick-a-folder message when only some folders are direct; interpolates `name`. */
-  selectFolderMessageMixed: TranslationKey;
-}
+  selectFolderMessageMixed: PublishI18nKeys.UnpublishSelectFolderMessageMixed,
+} as const;
 
-/** Keys of one unpublish surface plus the optional direct copy and which copy applies. */
+/** Keys of one unpublish surface plus which copy applies. */
 interface Options extends UnpublishConfirmationKeys {
-  /** Message keys for removals approved in the same call; ignored without them. */
-  directKeys?: UnpublishDirectKeys;
   /** Which message applies. Defaults to `UnpublishMessageCopy.Request`. */
   messageCopy?: UnpublishMessageCopy;
   /** Whether the removal from the chosen (or only) folder is approved in the same call; picks the in-flight status. Defaults to `false`. */
@@ -59,18 +57,16 @@ interface Options extends UnpublishConfirmationKeys {
  * Picks the pick-a-folder message key for the given copy.
  * @param copy - which message applies
  * @param requestKey - the surface's own request-copy key
- * @param directKeys - the direct and mixed keys
  */
 const pickSelectFolderMessage = (
   copy: UnpublishMessageCopy,
   requestKey: TranslationKey,
-  directKeys: UnpublishDirectKeys,
 ): TranslationKey => {
   switch (copy) {
     case UnpublishMessageCopy.Direct:
-      return directKeys.selectFolderMessage;
+      return DIRECT_KEYS.selectFolderMessage;
     case UnpublishMessageCopy.Mixed:
-      return directKeys.selectFolderMessageMixed;
+      return DIRECT_KEYS.selectFolderMessageMixed;
     default:
       return requestKey;
   }
@@ -83,20 +79,18 @@ export const useUnpublishConfirmationLabels = ({
   selectFolderMessage,
   folderGroupAriaLabel,
   requestingStatus,
-  directKeys,
   messageCopy = UnpublishMessageCopy.Request,
   isChosenDirect = false,
 }: Options): UnpublishConfirmationDialogLabels => {
   const { t } = useTranslation();
-  const isStatusDirect = isChosenDirect && directKeys != null;
   const activeConfirmMessage =
-    messageCopy === UnpublishMessageCopy.Direct && directKeys != null
-      ? directKeys.confirmMessage
+    messageCopy === UnpublishMessageCopy.Direct
+      ? DIRECT_KEYS.confirmMessage
       : confirmMessage;
-  const activeSelectFolderMessage =
-    directKeys != null
-      ? pickSelectFolderMessage(messageCopy, selectFolderMessage, directKeys)
-      : selectFolderMessage;
+  const activeSelectFolderMessage = pickSelectFolderMessage(
+    messageCopy,
+    selectFolderMessage,
+  );
 
   return useMemo(
     () => ({
@@ -106,7 +100,7 @@ export const useUnpublishConfirmationLabels = ({
       rootFolderLabel: t(BasicI18nKeys.Organization),
       folderGroupAriaLabel: t(folderGroupAriaLabel),
       loadingStatusLabel: t(
-        isStatusDirect ? PublishI18nKeys.UnpublishingStatus : requestingStatus,
+        isChosenDirect ? PublishI18nKeys.UnpublishingStatus : requestingStatus,
       ),
       confirmMessage: (name: string, folder: string) =>
         t(activeConfirmMessage, { name, folder }),
@@ -117,7 +111,7 @@ export const useUnpublishConfirmationLabels = ({
       activeConfirmMessage,
       activeSelectFolderMessage,
       folderGroupAriaLabel,
-      isStatusDirect,
+      isChosenDirect,
       requestingStatus,
       t,
       title,

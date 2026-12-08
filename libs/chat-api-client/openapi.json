@@ -9566,7 +9566,7 @@
             "description": "Not authenticated — valid session cookie required"
           },
           "403": {
-            "description": "Caller is neither an administrator nor the publisher of this copy, or lacks write access to the target folder"
+            "description": "Caller is neither an administrator, an approver of the folder of this copy nor its publisher, or lacks write access to the target folder"
           },
           "404": {
             "description": "DIAL Core reports the entity or target folder as unknown"
@@ -9596,7 +9596,7 @@
     },
     "/api/v1/catalog/{entityType}/{entityId}/unpublish-access": {
       "get": {
-        "description": "Reports whether the session user may submit an unpublish request for this entity: true for an administrator, for an entity in their own bucket, and for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.",
+        "description": "Reports whether the session user may submit an unpublish request for this entity: true for an administrator, for an entity in their own bucket, for an approver of the folder a public copy sits in, and for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.",
         "operationId": "getCatalogUnpublishAccess",
         "parameters": [
           {
@@ -22412,7 +22412,7 @@
         "properties": {
           "canUnpublish": {
             "type": "boolean",
-            "description": "Whether the caller may request removal of this entity: true for an administrator or the publisher of the copy",
+            "description": "Whether the caller may request removal of this entity: true for an administrator, an approver of the folder of the copy or its publisher",
             "example": true
           }
         },

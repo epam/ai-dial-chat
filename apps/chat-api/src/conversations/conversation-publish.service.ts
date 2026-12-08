@@ -350,8 +350,6 @@ export class ConversationPublishService {
       );
     }
 
-    await this.cacheManager.del(historyCacheKey(sourceUrl));
-
     const publication = result.data;
     const outcome = await this.unpublishApproval.completeUnpublication({
       user,
@@ -361,6 +359,8 @@ export class ConversationPublishService {
       publishedCopy: undefined,
       context: `conversation "${sourceUrl}"`,
     });
+    /* Cleared after the approval, so a read during its round-trip cannot re-cache the pre-approval history. */
+    await this.cacheManager.del(historyCacheKey(sourceUrl));
     this.logger.debug(
       `Unpublish of conversation "${sourceUrl}" from "${folderPath}" ended as ${outcome}`,
     );

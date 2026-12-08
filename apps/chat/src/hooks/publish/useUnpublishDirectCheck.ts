@@ -1,5 +1,8 @@
-import { canUnpublishDirectly, OrgUnitsStatus } from '@epam/ai-dial-chat-hooks';
-import { useCallback, useEffect, useRef } from 'react';
+import {
+  canUnpublishDirectly,
+  useOrgUnitsActivation,
+} from '@epam/ai-dial-chat-hooks';
+import { useCallback } from 'react';
 import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useUser } from '../../context/auth/UserContext';
 import { useOrgUnitsContext } from '../../context/OrgUnitsContext';
@@ -28,20 +31,12 @@ export const useUnpublishDirectCheck = ({
   const { status, ensureUnits, refreshUnits, canApprovePublicationsAt } =
     useOrgUnitsContext();
 
-  const latestRef = useRef({ status, refreshUnits });
-  useEffect(() => {
-    latestRef.current = { status, refreshUnits };
-  }, [status, refreshUnits]);
-
-  useEffect(() => {
-    if (isActive && isOrgUnitsEnabled) ensureUnits();
-  }, [isActive, isOrgUnitsEnabled, ensureUnits]);
-
-  useEffect(() => {
-    if (!isActive || !isOrgUnitsEnabled || !shouldRefreshOnOpen) return;
-    const { status: current, refreshUnits: refresh } = latestRef.current;
-    if (current === OrgUnitsStatus.Ready) refresh();
-  }, [isActive, isOrgUnitsEnabled, shouldRefreshOnOpen]);
+  useOrgUnitsActivation({
+    isActive,
+    isEnabled: isOrgUnitsEnabled,
+    orgUnits: { ensureUnits, refreshUnits },
+    shouldRefreshOnOpen,
+  });
 
   return useCallback(
     (folderPaths: readonly string[]) =>

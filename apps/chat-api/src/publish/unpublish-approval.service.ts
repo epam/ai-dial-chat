@@ -10,19 +10,12 @@ import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import {
   dialResourceExists,
   toDialResourceUrl,
-  type DialResourceLocation,
-  type DialResourceType,
 } from '../common/utils/dial-resource-transfer';
 import { DialClientService } from '../dial/dial-client.service';
 import { OrgUnitsService } from '../org-units/org-units.service';
 import { UnpublishOutcome } from './dto/unpublish-outcome.enum';
 import { PublicationStatus } from './publication.util';
-
-/** The published copy an unpublish removes, as `dialResourceExists` reads it. */
-export interface PublishedCopy {
-  type: DialResourceType;
-  location: DialResourceLocation;
-}
+import type { PublishTargetLocation } from './publish-target.util';
 
 /** One `DELETE` publication that was just filed and may be approved in the same call. */
 export interface CompleteUnpublicationInput {
@@ -35,7 +28,7 @@ export interface CompleteUnpublicationInput {
   /** Status of the publication `createPublication` returned; `APPROVED` means Core already approved it. */
   publicationStatus: components['schemas']['PublicationStatus'] | undefined;
   /** The published copy to look for when there is no url; `undefined` for a type with no readable resource. */
-  publishedCopy: PublishedCopy | undefined;
+  publishedCopy: PublishTargetLocation | undefined;
   /** What is being unpublished, for log lines. */
   context: string;
 }
@@ -162,7 +155,7 @@ export class UnpublishApprovalService {
    */
   private async readOutcomeFromCopy(
     user: SessionUser,
-    publishedCopy: PublishedCopy | undefined,
+    publishedCopy: PublishTargetLocation | undefined,
     context: string,
   ): Promise<UnpublishOutcome> {
     if (publishedCopy == null) return UnpublishOutcome.Requested;
