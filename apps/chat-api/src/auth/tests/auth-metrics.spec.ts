@@ -25,6 +25,7 @@ import { AuthSource } from '../auth-source.enum';
 import type { AuthController as AuthControllerClass } from '../auth.controller';
 import type { BucketService } from '../bucket/bucket.service';
 import { AuthCallbackService } from '../callback/auth-callback.service';
+import { AuthLoginService } from '../login/auth-login.service';
 import type { AuthLogoutService as AuthLogoutServiceClass } from '../logout/auth-logout.service';
 import type { ProviderRegistryService } from '../providers/provider-registry.service';
 import { AuthProviderId } from '../providers/provider.types';
@@ -151,7 +152,6 @@ describe('auth and session metrics', () => {
   ) =>
     new AuthController(
       (overrides.registry ?? {}) as ProviderRegistryService,
-      (overrides.session ?? {}) as SessionService,
       configStub,
       new AdminRoleService(
         new UserRolesService(
@@ -167,6 +167,11 @@ describe('auth and session metrics', () => {
         } as unknown as BucketService,
       ),
       new AuthLogoutService(
+        (overrides.registry ?? {}) as ProviderRegistryService,
+        (overrides.session ?? {}) as SessionService,
+        configStub,
+      ),
+      new AuthLoginService(
         (overrides.registry ?? {}) as ProviderRegistryService,
         (overrides.session ?? {}) as SessionService,
         configStub,
@@ -316,6 +321,35 @@ describe('auth and session metrics', () => {
         'dial.chat.auth.provider': PROVIDER,
       });
       expect(point?.value).toBe(1);
+    });
+
+    it('does not count a login whose callbackUrl is rejected', async () => {
+      const authorizationUrl = vi.fn().mockReturnValue('https://idp/auth');
+      const encrypt = vi.fn().mockResolvedValue('tx-token');
+      const controller = buildController({
+        registry: {
+          getProvider: vi.fn().mockReturnValue({
+            client: { authorizationUrl },
+            config: { id: AuthProviderId.Okta, scope: 'openid' },
+          }),
+        } as unknown as Partial<ProviderRegistryService>,
+        session: { encrypt },
+      });
+      const res = responseStub();
+
+      await expect(
+        controller.login(
+          { providerId: AuthProviderId.Okta },
+          { callbackUrl: 'https://evil.example.com' },
+          res,
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(
+        await pointFor('dial.chat.auth.login.started', {
+          'dial.chat.auth.provider': AuthProviderId.Okta,
+        }),
+      ).toBeUndefined();
     });
 
     it('does not count a login for an unconfigured provider', async () => {
