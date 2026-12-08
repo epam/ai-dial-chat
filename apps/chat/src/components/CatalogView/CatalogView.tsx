@@ -7,7 +7,10 @@ import {
   CredentialsLevel,
   ToolsetAuthenticationType,
 } from '@epam/ai-dial-catalog';
-import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
+import {
+  CatalogCreationType,
+  type PromptResponseDto,
+} from '@epam/ai-dial-chat-api-client';
 import {
   type CatalogEditNavigationLabels,
   type CatalogEditNavigationUrls,
@@ -68,6 +71,7 @@ import { usePublishErrorNotification } from '../../hooks/publish/usePublishError
 import { usePublishFolders } from '../../hooks/publish/usePublishFolders';
 import { useResourceVersionHistory } from '../../hooks/publish/useResourceVersionHistory';
 import { useSkillArchiveImport } from '../../hooks/skills/useSkillArchiveImport';
+import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
 import { useCatalogActiveTabPreference } from '../../hooks/useCatalogActiveTabPreference/useCatalogActiveTabPreference';
 import { useCatalogItemActions } from '../../hooks/useCatalogItemActions/useCatalogItemActions';
 import { useCatalogItems } from '../../hooks/useCatalogItems/useCatalogItems';
@@ -314,6 +318,13 @@ const CatalogView: FC<Props> = ({
     showErrorNotification({ message: t(CatalogI18nKeys.SkillsLoadError) });
   }, [skillsError, showErrorNotification, t]);
 
+  const { canEdit: canEditUnitEntity } = useCanEditUnitEntity();
+  const canEditPublicPrompt = useCallback(
+    (prompt: PromptResponseDto) =>
+      canEditUnitEntity(prompt.id, CatalogEntityType.Prompt),
+    [canEditUnitEntity],
+  );
+
   // Same for prompts: without it the Prompts tab silently disappears.
   useEffect(() => {
     if (!isPromptsEnabled || promptsError == null) return;
@@ -348,6 +359,7 @@ const CatalogView: FC<Props> = ({
     prompts,
     sharedPrompts,
     publicPrompts,
+    canEditPublicPrompt,
     skills,
     sharedSkills,
     publicSkills,

@@ -7,6 +7,7 @@ import {
   createPromptFolderLister,
   createPromptSaveAdapter,
   getApiErrorDetails,
+  isPublicCatalogEntityId,
   PROMPT_CONTENT_MAX_LENGTH,
   PROMPT_DESCRIPTION_MAX_LENGTH,
   PROMPT_FIELD_VALIDATORS,
@@ -53,6 +54,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
+import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { useTextRefinementLabels } from '../../hooks/useTextRefinementLabels';
@@ -101,6 +103,24 @@ const PromptEditorPage: FC = () => {
   const getCreationBlockedMessage =
     useCatalogCreationBlockedMessage(creationDecision);
 
+  const {
+    canEdit: canEditUnitEntity,
+    isEnabled: isUnitEditEnabled,
+    refresh: refreshUnitRights,
+  } = useCanEditUnitEntity();
+  /*
+   * A public prompt is edited in place only inside an org unit the user may
+   * write to. While the edit feature is off nothing changes: Save is offered
+   * and Core decides. While it is on, a public prompt without that right gets
+   * no Save, which covers a direct link and rights that are not loaded yet.
+   */
+  const isPublicPrompt = promptId != null && isPublicCatalogEntityId(promptId);
+  const isUnitEdit =
+    isUnitEditEnabled &&
+    isPublicPrompt &&
+    canEditUnitEntity(promptId, CatalogEntityType.Prompt);
+  const isSaveBlocked = isUnitEditEnabled && isPublicPrompt && !isUnitEdit;
+
   const [loadedValues, setLoadedValues] = useState<PromptEditorValues>();
   const [errors, setErrors] = useState<PromptFieldErrors>({});
   const [isLoading, setIsLoading] = useState(isEditMode);
@@ -123,6 +143,10 @@ const PromptEditorPage: FC = () => {
       navigate(ROUTES.Catalog, { replace: true });
     }
   }, [isPromptsEnabled, navigate]);
+
+  useEffect(() => {
+    if (isPublicPrompt) refreshUnitRights();
+  }, [isPublicPrompt, refreshUnitRights]);
 
   /*
    * Loads the prompt being edited. A failure surfaces an explicit error state
@@ -240,7 +264,7 @@ const PromptEditorPage: FC = () => {
 
   const handleSubmit = useCallback(
     async ({ name, description, content }: PromptEditorValues) => {
-      if (isSaving) return;
+      if (isSaving || isSaveBlocked) return;
 
       const nextErrors: PromptFieldErrors = {};
       const isNameUnchanged = isUnchangedPromptName(name, loadedValues?.name);
@@ -268,7 +292,8 @@ const PromptEditorPage: FC = () => {
 
       const trimmedName = name.trim();
       /* An unchanged stored name is left out of the update, so the BFF keeps it as is. */
-      const nameToSend = isNameUnchanged ? undefined : trimmedName;
+      const nameToSend =
+        isNameUnchanged || isUnitEdit ? undefined : trimmedName;
 
       /* A new prompt, or the user's own, saves through the panel; a shared one saves in place. */
       if (!isEditMode) {
@@ -326,7 +351,8 @@ const PromptEditorPage: FC = () => {
         navigate(returnUrl);
       } catch (err) {
         const { status, traceId } = await getApiErrorDetails(err);
-        if (status === 409) {
+        /* A unit prompt keeps its stored name, so a 409 cannot be a name conflict and must not land on the read-only field. */
+        if (status === 409 && !isUnitEdit) {
           setErrors({ name: PromptFieldError.Conflict });
           return;
         }
@@ -342,6 +368,8 @@ const PromptEditorPage: FC = () => {
       allowNextNavigation,
       getCreationBlockedMessage,
       isSaving,
+      isSaveBlocked,
+      isUnitEdit,
       isEditMode,
       loadedPrompt,
       loadedValues,
@@ -414,6 +442,8 @@ const PromptEditorPage: FC = () => {
         isLoading={isLoading}
         hasLoadError={loadError != null}
         isSaving={isSaving}
+        isNameReadOnly={isUnitEdit}
+        isSaveDisabled={isSaveBlocked}
         errors={formErrors}
         descriptionMaxLength={PROMPT_DESCRIPTION_MAX_LENGTH}
         contentMaxLength={PROMPT_CONTENT_MAX_LENGTH}

@@ -230,6 +230,25 @@ describe('useCanEditUnitEntity', () => {
     expect(listOrgUnits).toHaveBeenCalledTimes(2);
   });
 
+  it('reports whether the edit feature applies, from both flags', () => {
+    const { result: enabled } = renderHook(() => useCanEditUnitEntity(), {
+      wrapper: Wrapper,
+    });
+    expect(enabled.current.isEnabled).toBe(true);
+
+    setFlags({ isEditPublishedEnabled: false });
+    const { result: noEdit } = renderHook(() => useCanEditUnitEntity(), {
+      wrapper: Wrapper,
+    });
+    expect(noEdit.current.isEnabled).toBe(false);
+
+    setFlags({ isOrgUnitsEnabled: false });
+    const { result: noUnits } = renderHook(() => useCanEditUnitEntity(), {
+      wrapper: Wrapper,
+    });
+    expect(noUnits.current.isEnabled).toBe(false);
+  });
+
   it('starts one units read on mount', async () => {
     await renderReady();
 

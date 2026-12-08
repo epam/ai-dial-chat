@@ -151,6 +151,20 @@ describe('useCatalogEditNavigation', () => {
       );
     });
 
+    it('opens the prompt editor with a public prompt id when Edit is activated', () => {
+      const { result, onNavigate } = renderEditNavigation();
+      const item = makeCatalogItem({
+        id: 'prompts/public/Delivery/Teams/summarize',
+        type: CatalogEntityType.Prompt,
+      });
+
+      result.current.handleEdit(item);
+
+      expect(onNavigate).toHaveBeenCalledWith(
+        'edit:prompt:prompts/public/Delivery/Teams/summarize',
+      );
+    });
+
     it('opens the skill editor with the skill resource id', () => {
       const { result, onNavigate } = renderEditNavigation();
       const item = makeCatalogItem({

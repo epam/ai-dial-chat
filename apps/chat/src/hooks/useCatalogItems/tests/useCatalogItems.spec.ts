@@ -209,6 +209,37 @@ describe('useCatalogItems', () => {
       expect(ids).toContain('prompts/public/Public/translate');
     });
 
+    it('makes a public prompt editable only when the host answer says so', () => {
+      const canEditPublicPrompt = vi.fn(
+        (prompt: { id: string }) => prompt.id === organisationPrompt.id,
+      );
+      const { result } = renderHook(() =>
+        useCatalogItems(
+          makeParams({
+            publicPrompts: [organisationPrompt],
+            canEditPublicPrompt,
+          }),
+        ),
+      );
+
+      const item = result.current.visibleCatalogItems.find(
+        (candidate) => candidate.id === organisationPrompt.id,
+      );
+      expect(item?.isEditable).toBe(true);
+      expect(canEditPublicPrompt).toHaveBeenCalledWith(organisationPrompt);
+    });
+
+    it('keeps a public prompt read-only without a host answer', () => {
+      const { result } = renderHook(() =>
+        useCatalogItems(makeParams({ publicPrompts: [organisationPrompt] })),
+      );
+
+      const item = result.current.visibleCatalogItems.find(
+        (candidate) => candidate.id === organisationPrompt.id,
+      );
+      expect(item?.isEditable).toBe(false);
+    });
+
     it('adds no prompt items when the feature is disabled', () => {
       const { result } = renderHook(() =>
         useCatalogItems(

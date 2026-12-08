@@ -11,6 +11,7 @@ import {
   type ResourceSaveResult,
 } from '@epam/ai-dial-chat-hooks';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
@@ -51,6 +52,7 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
       onSubmit,
       submitLabel,
       isSubmitting,
+      isSubmitDisabled,
       metadata,
       setup,
       labels,
@@ -65,7 +67,11 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
         <button type="button" disabled={isSubmitting} onClick={onCancel}>
           {labels?.cancelLabel}
         </button>
-        <button type="button" disabled={isSubmitting} onClick={onSubmit}>
+        <button
+          type="button"
+          disabled={isSubmitting || isSubmitDisabled}
+          onClick={onSubmit}
+        >
           {submitLabel}
         </button>
         <div>{metadata}</div>
@@ -126,6 +132,15 @@ vi.mock('../../../context/PromptsContext', () => ({
 
 vi.mock('../../../context/NotificationContext', () => ({
   useNotification: vi.fn(),
+}));
+
+const mockUnitRights = {
+  canEdit: vi.fn((_url: string, _type: string) => false),
+  isEnabled: false,
+  refresh: vi.fn(),
+};
+vi.mock('../../../hooks/useCanEditUnitEntity', () => ({
+  useCanEditUnitEntity: () => mockUnitRights,
 }));
 
 vi.mock('../../../context/ThemeContext', () => ({
@@ -211,6 +226,8 @@ describe('PromptEditor', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUnitRights.isEnabled = false;
+    mockUnitRights.canEdit.mockReturnValue(false);
     resetCatalogCreationState();
     mockSearchParams = new URLSearchParams();
     vi.mocked(useUiFeature).mockImplementation(
@@ -842,6 +859,167 @@ describe('PromptEditor', () => {
       expect(mockAllowNextNavigation.mock.invocationCallOrder[0]).toBeLessThan(
         mockNavigate.mock.invocationCallOrder[0],
       );
+    });
+  });
+
+  describe('a public prompt inside an org unit', () => {
+    const PUBLIC_ID = 'prompts/public/Delivery/Teams/summarize';
+    const publicDto = {
+      ...promptDto,
+      id: PUBLIC_ID,
+      folderId: 'Delivery/Teams',
+      isMy: false,
+    };
+
+    beforeEach(() => {
+      mockSearchParams = new URLSearchParams({ id: PUBLIC_ID });
+      vi.mocked(getPrompt).mockResolvedValue(publicDto);
+    });
+
+    const editContent = async () => {
+      expect(await screen.findByDisplayValue('summarize')).toBeTruthy();
+      const contentField = await screen.findByPlaceholderText(
+        'promptEditor.contentPlaceholder',
+      );
+      await user.clear(contentField);
+      await user.click(contentField);
+      await user.paste('Summarize in three bullets:');
+    };
+    const save = () => screen.getByRole('button', { name: 'buttons.save' });
+    const nameField = () =>
+      screen.getByRole('textbox', {
+        name: /promptEditor.nameLabel/,
+      }) as HTMLInputElement;
+
+    describe('with the edit feature on and the write right', () => {
+      beforeEach(() => {
+        mockUnitRights.isEnabled = true;
+        mockUnitRights.canEdit.mockReturnValue(true);
+      });
+
+      it('overwrites the prompt at its own public id with no new name and opens no panel', async () => {
+        render(<PromptEditor />);
+        await editContent();
+
+        await user.click(save());
+
+        await waitFor(() =>
+          expect(updatePrompt).toHaveBeenCalledWith(PUBLIC_ID, {
+            name: undefined,
+            description: 'Summarize a document',
+            content: 'Summarize in three bullets:',
+          }),
+        );
+        expect(screen.queryByRole('dialog', { name: 'Save panel' })).toBeNull();
+        expect(mockSavePanelProps).not.toHaveBeenCalled();
+        expect(promptsApi.createPrompt).not.toHaveBeenCalled();
+      });
+
+      it('refetches the list, reports an edit and leaves for the catalog', async () => {
+        render(<PromptEditor />);
+        await editContent();
+
+        await user.click(save());
+
+        await waitFor(() =>
+          expect(mockNavigate).toHaveBeenCalledWith('/catalog'),
+        );
+        expect(refetchPrompts).toHaveBeenCalled();
+        expect(showNotification).toHaveBeenCalledWith({
+          variant: 'success',
+          title: 'entityNotifications.prompt.editedTitle',
+          message: 'entityNotifications.prompt.edited',
+        });
+        expect(mockAllowNextNavigation).toHaveBeenCalled();
+      });
+
+      it('renders the Name field read-only and Save enabled', async () => {
+        render(<PromptEditor />);
+        expect(await screen.findByDisplayValue('summarize')).toBeTruthy();
+
+        expect(nameField().disabled).toBe(true);
+        expect((save() as HTMLButtonElement).disabled).toBe(false);
+      });
+
+      it('asks the rights for the prompt id as a prompt', async () => {
+        render(<PromptEditor />);
+        await screen.findByDisplayValue('summarize');
+
+        expect(mockUnitRights.canEdit).toHaveBeenCalledWith(
+          PUBLIC_ID,
+          CatalogEntityType.Prompt,
+        );
+      });
+
+      it.each([403, 409, 500])(
+        'shows the generic save error, not a Name error, and stays when Core answers %s',
+        async (status) => {
+          vi.mocked(updatePrompt).mockRejectedValue(
+            Object.assign(new Error('Core refused'), { status }),
+          );
+          render(<PromptEditor />);
+          await editContent();
+
+          await user.click(save());
+
+          await waitFor(() =>
+            expect(showNotification).toHaveBeenCalledWith(
+              expect.objectContaining({ message: 'promptEditor.saveError' }),
+            ),
+          );
+          expect(
+            screen.queryByText('promptEditor.errorNameConflict'),
+          ).toBeNull();
+          expect(mockNavigate).not.toHaveBeenCalled();
+          expect(refetchPrompts).not.toHaveBeenCalled();
+        },
+      );
+    });
+
+    it('keeps today’s behaviour with the edit feature off: Save is offered and the in-place write is attempted', async () => {
+      render(<PromptEditor />);
+      await editContent();
+
+      expect((save() as HTMLButtonElement).disabled).toBe(false);
+      expect(nameField().disabled).toBe(false);
+      await user.click(save());
+
+      await waitFor(() =>
+        expect(updatePrompt).toHaveBeenCalledWith(
+          PUBLIC_ID,
+          expect.objectContaining({ content: 'Summarize in three bullets:' }),
+        ),
+      );
+      expect(mockSavePanelProps).not.toHaveBeenCalled();
+    });
+
+    it('offers no Save with the edit feature on but no write right, and writes nothing', async () => {
+      mockUnitRights.isEnabled = true;
+      mockUnitRights.canEdit.mockReturnValue(false);
+      render(<PromptEditor />);
+      await editContent();
+
+      expect((save() as HTMLButtonElement).disabled).toBe(true);
+      await user.click(save());
+
+      expect(updatePrompt).not.toHaveBeenCalled();
+      expect(mockSavePanelProps).not.toHaveBeenCalled();
+    });
+
+    it('refreshes the unit rights when the editor opens', async () => {
+      mockUnitRights.isEnabled = true;
+      render(<PromptEditor />);
+      await screen.findByDisplayValue('summarize');
+
+      expect(mockUnitRights.refresh).toHaveBeenCalled();
+    });
+
+    it('does not refresh the unit rights for a prompt outside the public bucket', async () => {
+      mockSearchParams = new URLSearchParams({ id: promptDto.id });
+      render(<PromptEditor />);
+      await screen.findByDisplayValue('summarize');
+
+      expect(mockUnitRights.refresh).not.toHaveBeenCalled();
     });
   });
 });

@@ -18,6 +18,8 @@ export interface UseCanEditUnitEntityResult {
    * @param entityType - catalog type of the entity
    */
   canEdit: (entityUrl: string, entityType: CatalogEntityType) => boolean;
+  /** Whether the edit feature applies at all: the new flag and `orgUnitsEnabled` are both on. While `false`, `canEdit` is always `false` and a host keeps today's behaviour. */
+  isEnabled: boolean;
   /** Reads the units again; call it when an editor opens so a role change shows without a reload. */
   refresh: () => void;
 }
@@ -71,5 +73,8 @@ export const useCanEditUnitEntity = (): UseCanEditUnitEntityResult => {
     if (isActive) refreshUnits();
   }, [isActive, refreshUnits]);
 
-  return useMemo(() => ({ canEdit, refresh }), [canEdit, refresh]);
+  return useMemo(
+    () => ({ canEdit, isEnabled: isActive, refresh }),
+    [canEdit, isActive, refresh],
+  );
 };

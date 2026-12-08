@@ -675,6 +675,14 @@ vi.mock('../../../hooks/publish/useResourceVersionHistory', () => ({
     resourceId === '' ? undefined : { rows: [], resourceId },
   ),
 }));
+const mockCanEditUnitEntity = vi.fn((_url: string, _type: string) => false);
+vi.mock('../../../hooks/useCanEditUnitEntity', () => ({
+  useCanEditUnitEntity: () => ({
+    canEdit: mockCanEditUnitEntity,
+    isEnabled: true,
+    refresh: vi.fn(),
+  }),
+}));
 vi.mock('../../../context/OrgUnitsContext', () => ({
   useOrgUnitsContext: vi.fn(() => ({})),
 }));
@@ -704,6 +712,8 @@ describe('CatalogView', () => {
   const user = userEvent.setup({ delay: null });
 
   beforeEach(() => {
+    mockCanEditUnitEntity.mockReset();
+    mockCanEditUnitEntity.mockReturnValue(false);
     vi.clearAllMocks();
     vi.mocked(useUiFeature).mockImplementation((feature) =>
       DEFAULT_ENABLED_UI_FEATURES.has(feature),
@@ -1695,6 +1705,30 @@ describe('CatalogView', () => {
 
       expect(mockNavigate).toHaveBeenCalledWith(
         '/prompt-editor?id=prompts%2Fowner-bucket%2FWork%2FAI%2Fsummarize',
+      );
+    });
+
+    it('offers Edit for a public prompt only while the unit right is held, and opens the prompt editor on it', async () => {
+      enablePrompts();
+      mockPrompts();
+      mockCanEditUnitEntity.mockReturnValue(false);
+
+      const { unmount } = render(<CatalogView />);
+      expect(
+        screen.queryByRole('button', { name: `edit ${organisationPrompt.id}` }),
+      ).toBeNull();
+      unmount();
+
+      mockCanEditUnitEntity.mockImplementation(
+        (url: string) => url === organisationPrompt.id,
+      );
+      render(<CatalogView />);
+      await user.click(
+        screen.getByRole('button', { name: `edit ${organisationPrompt.id}` }),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        '/prompt-editor?id=prompts%2Fpublic%2FPublic%2Ftranslate',
       );
     });
 
