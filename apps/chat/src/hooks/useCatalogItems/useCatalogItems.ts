@@ -63,6 +63,8 @@ interface UseCatalogItemsParams {
   t: TFunction;
   language: string;
   toolsets: DialToolsetDto[];
+  /** The host's answer for a public toolset: `true` makes it editable. Omitted, public toolsets keep `isMy`/`canEdit`. */
+  canEditPublicToolset?: (toolset: DialToolsetDto) => boolean;
   isAdmin: boolean;
   dialCoreExternalUrl: string | null;
   /** Base URL of the themes service, from the client config. */
@@ -124,6 +126,7 @@ export const useCatalogItems = ({
   t,
   language,
   toolsets,
+  canEditPublicToolset,
   isAdmin,
   dialCoreExternalUrl,
   themesBaseUrl,
@@ -273,6 +276,7 @@ export const useCatalogItems = ({
               t,
               activeLocale: language,
               themesBaseUrl,
+              canEditPublicToolset,
             }),
           )
         : []),
@@ -338,6 +342,7 @@ export const useCatalogItems = ({
     t,
     language,
     toolsets,
+    canEditPublicToolset,
     themesBaseUrl,
     runnerSchemaIds,
     isAdmin,

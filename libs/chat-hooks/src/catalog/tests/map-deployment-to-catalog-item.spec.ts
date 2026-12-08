@@ -7,7 +7,7 @@ import type {
   DialToolsetDto,
 } from '@epam/ai-dial-chat-api-client';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   mapDeploymentToCatalogItem,
   mapDeploymentToolsetCredentials,
@@ -449,6 +449,57 @@ describe('mapToolsetToCatalogItem', () => {
     });
 
     expect(result.isEditable).toBe(true);
+  });
+
+  describe('public toolset editing', () => {
+    const publicToolset: DialToolsetDto = {
+      id: 'toolsets/public/Delivery/search__1.0.0',
+      toolset: 'toolsets/public/Delivery/search__1.0.0',
+      isMy: false,
+    };
+
+    it('makes a public toolset editable when the host says so, passing it the toolset', () => {
+      const canEditPublicToolset = vi.fn().mockReturnValue(true);
+
+      const result = mapItem(publicToolset, { canEditPublicToolset });
+
+      expect(result.isEditable).toBe(true);
+      expect(canEditPublicToolset).toHaveBeenCalledWith(publicToolset);
+      expect(result.isMyApp).toBe(false);
+    });
+
+    it('keeps a public toolset read-only when the host says no or passes nothing', () => {
+      expect(
+        mapItem(publicToolset, { canEditPublicToolset: () => false })
+          .isEditable,
+      ).toBe(false);
+      expect(mapItem(publicToolset).isEditable).toBe(false);
+    });
+
+    it('keeps an editable public toolset editable when the host says no (isMy or canEdit still count)', () => {
+      expect(
+        mapItem(
+          { ...publicToolset, canEdit: true },
+          { canEditPublicToolset: () => false },
+        ).isEditable,
+      ).toBe(true);
+    });
+
+    it('never asks the host about a toolset outside the public bucket', () => {
+      const canEditPublicToolset = vi.fn().mockReturnValue(true);
+
+      const result = mapItem(
+        {
+          id: 'toolsets/my-bucket/search__1.0.0',
+          toolset: 'search',
+          isMy: false,
+        },
+        { canEditPublicToolset },
+      );
+
+      expect(result.isEditable).toBe(false);
+      expect(canEditPublicToolset).not.toHaveBeenCalled();
+    });
   });
 
   it('carries sharedWithMe through from the toolset DTO', () => {

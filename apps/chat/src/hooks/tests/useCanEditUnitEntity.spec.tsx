@@ -188,6 +188,30 @@ describe('useCanEditUnitEntity', () => {
     );
   });
 
+  it('offers a toolset Edit to a non-admin editor, and none to a viewer or an admin', async () => {
+    mockUnits([makeUnit('Delivery', EDITOR_RIGHTS)]);
+    const { result: editor } = await renderReady();
+    await waitFor(() =>
+      expect(
+        editor.current.canEdit(TOOLSET_URL, CatalogEntityType.Toolset),
+      ).toBe(true),
+    );
+
+    vi.clearAllMocks();
+    mockUnits([makeUnit('Delivery', { toolsets: ['read'] })]);
+    const { result: viewer } = await renderReady();
+    expect(viewer.current.canEdit(TOOLSET_URL, CatalogEntityType.Toolset)).toBe(
+      false,
+    );
+
+    vi.clearAllMocks();
+    mockUnits([makeUnit('Delivery', EDITOR_RIGHTS)], true);
+    const { result: admin } = await renderReady();
+    expect(admin.current.canEdit(TOOLSET_URL, CatalogEntityType.Toolset)).toBe(
+      false,
+    );
+  });
+
   it('offers a DIAL admin no Edit on a toolset inside a unit', async () => {
     mockUnits([makeUnit('Delivery', EDITOR_RIGHTS)], true);
     const { result } = await renderReady();

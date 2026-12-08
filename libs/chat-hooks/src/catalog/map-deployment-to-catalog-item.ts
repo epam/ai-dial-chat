@@ -318,6 +318,8 @@ export interface MapToolsetToCatalogItemOptions {
   primaryLocale: string;
   /** Resolves a toolset's raw `iconUrl` to a displayable URL. Host-owned. */
   resolveIconUrl: (iconUrl: string | undefined) => string | undefined;
+  /** The host's answer for a toolset stored in the `public` bucket: `true` makes it editable, on top of `isMy` and `canEdit`. The lib reads no flag, unit or URL, so the host resolves the right. Omitted, a public toolset is editable only as `isMy` or `canEdit` say. */
+  canEditPublicToolset?: (toolset: DialToolsetDto) => boolean;
 }
 
 /** Maps a toolset listing row into the catalog UI's `CatalogItem` shape. */
@@ -330,6 +332,7 @@ export const mapToolsetToCatalogItem = (
     activeLocale,
     primaryLocale,
     resolveIconUrl,
+    canEditPublicToolset,
   }: MapToolsetToCatalogItemOptions,
 ): CatalogItem => {
   const name =
@@ -360,7 +363,10 @@ export const mapToolsetToCatalogItem = (
     isStarred: favoriteIds.has(toolset.id),
     isMyApp: toolset.isMy ?? false,
     sharedWithMe: toolset.sharedWithMe ?? false,
-    isEditable: !!(toolset.isMy || toolset.canEdit),
+    isEditable:
+      !!(toolset.isMy || toolset.canEdit) ||
+      (isPublicToolsetId(toolset.id) &&
+        canEditPublicToolset?.(toolset) === true),
     folder: resolveToolsetFolder(toolset, folderLabels),
     credentials: mapDeploymentToolsetCredentials(
       toolset.id,

@@ -4991,7 +4991,7 @@ For application deployments, `resolveDeploymentFolder` gives ownership flags pri
 
 `mapDeploymentToCatalogItem` sets `supportsChat` through `supportsChatInterface(deployment)`, which is `true` when the deployment offers the `chat` interface or declares no `interfaces`. A host that must apply the same rule outside the catalog (e.g. validating a deep-linked deployment) calls `supportsChatInterface` directly.
 
-`mapToolsetToCatalogItem` applies the same label priority when `folderLabels` are supplied: Personal for owned toolsets, Shared for shared toolsets, and Public for configured toolsets with plain IDs. Toolset resource paths retain their nested folders. When labels are omitted, no root label is added.
+`mapToolsetToCatalogItem` applies the same label priority when `folderLabels` are supplied: Personal for owned toolsets, Shared for shared toolsets, and Public for configured toolsets with plain IDs. Toolset resource paths retain their nested folders. When labels are omitted, no root label is added. A toolset whose id is in the `public` bucket becomes editable, on top of `isMy` and `canEdit`, when the host passes the optional `canEditPublicToolset(toolset)` predicate and it returns `true`; the lib reads no flag, unit or URL itself, and without the predicate nothing changes.
 
 ```ts
 import {

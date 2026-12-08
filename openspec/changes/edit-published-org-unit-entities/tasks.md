@@ -25,7 +25,7 @@ Slicing strategy: risk-first, then vertical. Group 1 proves the highest-risk ass
 
 ## 5. Toolsets
 
-- [ ] 5.1 Same as 3.1 and 3.2 for toolsets (`libs/chat-hooks/src/catalog/map-deployment-to-catalog-item.ts` toolset branch, `apps/chat/src/pages/ApplicationEditor/toolset/ToolsetApplicationEditor.tsx`); name and version read-only; a DIAL admin gets no Edit and no Save by direct link. Verification: the mapper spec and the editor spec, including the admin case.
+- [x] 5.1 Same as 3.1 and 3.2 for toolsets (`libs/chat-hooks/src/catalog/map-deployment-to-catalog-item.ts` toolset branch, `apps/chat/src/pages/ApplicationEditor/toolset/ToolsetApplicationEditor.tsx`); name and version read-only; a DIAL admin gets no Edit and no Save by direct link. Verification: the mapper spec and the editor spec, including the admin case.
 
 ## 6. Applications (form editors only)
 

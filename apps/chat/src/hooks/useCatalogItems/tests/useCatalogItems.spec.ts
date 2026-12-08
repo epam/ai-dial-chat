@@ -154,6 +154,30 @@ describe('useCatalogItems', () => {
       ).toEqual(['gpt-4o:MODEL', 'toolsets/b/search__0.0.1:TOOLSET']);
     });
 
+    it('makes a public toolset editable only when the host answer says so', () => {
+      const toolsets = [
+        {
+          id: 'toolsets/public/Delivery/search__0.0.1',
+          toolset: 'toolsets/public/Delivery/search__0.0.1',
+          displayName: 'Search',
+        },
+      ] as DialToolsetDto[];
+      const canEditPublicToolset = vi.fn(() => true);
+
+      const { result: allowed } = renderHook(() =>
+        useCatalogItems(makeParams({ toolsets, canEditPublicToolset })),
+      );
+      const { result: withoutAnswer } = renderHook(() =>
+        useCatalogItems(makeParams({ toolsets })),
+      );
+
+      expect(allowed.current.visibleCatalogItems[0]?.isEditable).toBe(true);
+      expect(canEditPublicToolset).toHaveBeenCalledWith(toolsets[0]);
+      expect(withoutAnswer.current.visibleCatalogItems[0]?.isEditable).toBe(
+        false,
+      );
+    });
+
     it('excludes toolset items when toolsets is disabled', () => {
       const toolsets = [
         {

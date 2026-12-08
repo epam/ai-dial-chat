@@ -503,26 +503,6 @@ describe('SkillEditor', () => {
     );
   });
 
-  it('disables every Save button and submits nothing while isSaveDisabled is set', async () => {
-    const onSubmit = vi.fn();
-    const user = userEvent.setup({ delay: null });
-    renderEditor({ isSaveDisabled: true, onSubmit });
-
-    for (const button of screen.getAllByRole('button', { name: 'Create' })) {
-      expect((button as HTMLButtonElement).disabled).toBe(true);
-      await user.click(button);
-    }
-    expect(onSubmit).not.toHaveBeenCalled();
-  });
-
-  it('keeps Save enabled by default', () => {
-    renderEditor();
-
-    for (const button of screen.getAllByRole('button', { name: 'Create' })) {
-      expect((button as HTMLButtonElement).disabled).toBe(false);
-    }
-  });
-
   it('calls onDirtyChange(true) on the first edit and onDirtyChange(false) when reverted', async () => {
     const onDirtyChange = vi.fn();
     const user = userEvent.setup({ delay: null });

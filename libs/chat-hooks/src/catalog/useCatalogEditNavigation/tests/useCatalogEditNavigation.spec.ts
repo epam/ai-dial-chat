@@ -165,6 +165,20 @@ describe('useCatalogEditNavigation', () => {
       );
     });
 
+    it('opens the toolset editor with a public toolset id when Edit is activated', () => {
+      const { result, onNavigate } = renderEditNavigation();
+      const item = makeCatalogItem({
+        id: 'toolsets/public/Delivery/Teams/search__1.0.0',
+        type: CatalogEntityType.Toolset,
+      });
+
+      result.current.handleEdit(item);
+
+      expect(onNavigate).toHaveBeenCalledWith(
+        'edit:toolset:toolsets/public/Delivery/Teams/search__1.0.0',
+      );
+    });
+
     it('opens the skill editor with a public skill resource id', () => {
       const { result, onNavigate } = renderEditNavigation();
       const item = makeCatalogItem({

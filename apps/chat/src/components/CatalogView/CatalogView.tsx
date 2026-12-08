@@ -9,6 +9,7 @@ import {
 } from '@epam/ai-dial-catalog';
 import {
   CatalogCreationType,
+  type DialToolsetDto,
   type PromptResponseDto,
   type SkillMetadataItemDto,
 } from '@epam/ai-dial-chat-api-client';
@@ -326,6 +327,11 @@ const CatalogView: FC<Props> = ({
     [canEditUnitEntity],
   );
 
+  const canEditPublicToolset = useCallback(
+    (toolset: DialToolsetDto) =>
+      canEditUnitEntity(toolset.id, CatalogEntityType.Toolset),
+    [canEditUnitEntity],
+  );
   const canEditPublicSkill = useCallback(
     (skill: SkillMetadataItemDto) =>
       canEditUnitEntity(skill.url, CatalogEntityType.Skill),
@@ -368,6 +374,7 @@ const CatalogView: FC<Props> = ({
     publicPrompts,
     canEditPublicPrompt,
     canEditPublicSkill,
+    canEditPublicToolset,
     skills,
     sharedSkills,
     publicSkills,

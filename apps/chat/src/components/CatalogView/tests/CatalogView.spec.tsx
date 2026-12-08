@@ -1499,6 +1499,37 @@ describe('CatalogView', () => {
       expect(onSelect).toHaveBeenCalledWith('gpt-4o');
     });
 
+    it('offers Edit for a public toolset only while the unit right is held, and opens the toolset editor on it', async () => {
+      const toolsetId = 'toolsets/public/Delivery/search__1.0.0';
+      vi.mocked(useDeployments).mockReturnValue({
+        ...vi.mocked(useDeployments)(),
+        items: [],
+        toolsets: [
+          { id: toolsetId, toolset: toolsetId, displayName: 'search' },
+        ] as unknown as ReturnType<typeof useDeployments>['toolsets'],
+      });
+      mockCanEditUnitEntity.mockReturnValue(false);
+
+      const { unmount } = render(<CatalogView />);
+      expect(
+        screen.queryByRole('button', { name: `edit ${toolsetId}` }),
+      ).toBeNull();
+      unmount();
+
+      mockCanEditUnitEntity.mockImplementation(
+        (url: string, type: string) =>
+          url === toolsetId && type === CatalogEntityType.Toolset,
+      );
+      render(<CatalogView />);
+      await user.click(
+        screen.getByRole('button', { name: `edit ${toolsetId}` }),
+      );
+
+      expect(mockNavigate).toHaveBeenCalledWith(
+        expect.stringContaining(encodeURIComponent(toolsetId)),
+      );
+    });
+
     it('restricts visible items to the entity types listed in visibleTypes', () => {
       vi.mocked(useDeployments).mockReturnValue({
         ...vi.mocked(useDeployments)(),

@@ -147,7 +147,7 @@ once the data has arrived. The root `SKILL.md` node is synthesised internally
 and is always present, first, and selected by default — it never appears in
 the `files` prop and never exposes a rename/move/delete affordance.
 
-`isNameReadOnly` renders the Name field disabled (its value is still submitted unchanged), and `isSaveDisabled` disables the Save button for a host that knows the user may not save the skill. Both default to `false` and the lib infers no policy from them.
+`isNameReadOnly` renders the Name field disabled (its value is still submitted unchanged). It defaults to `false` and the lib infers no policy from it.
 
 ### Folder preview
 

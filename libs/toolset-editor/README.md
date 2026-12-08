@@ -253,6 +253,8 @@ through `labels.refinement` (`TextRefinementLabels` from
 for a host that changes versions another way while editing, such as a save
 panel's "Save as new version". `labels.versionReadOnlyTooltip` replaces the
 field's tooltip, which otherwise keeps `MetadataForm`'s English default.
+`isNameReadOnly` renders the Name field disabled, so a save cannot rename the toolset, and `isSaveDisabled` disables the Save button for a host that knows the user may not save it. Both default to `false` and the lib infers no policy from them.
+
 `onPersist` may resolve later than the click that started it: a host can open
 its own save step there and resolve with the id it saved, or `null` when the
 user cancels. Open it only when the reason is `ToolsetPersistReason.Save`.
