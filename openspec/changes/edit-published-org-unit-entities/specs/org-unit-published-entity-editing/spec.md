@@ -84,7 +84,7 @@ An application whose application-type schema (`applicationTypeSchemaId` of the d
 - **THEN** the editor offers no Save
 
 ### Requirement: Fields owned by Core are not touched by Chat
-Chat SHALL NOT show or change an application's `interceptors`, `forward_auth_token`, `app_identity`, `allow_user_external_services` and `analytics_secured`, nor a toolset's `forward_auth_token` and `analytics_secured`; its editors have no such fields. An application update writes the stored values back unchanged (the BFF merges the update into the stored body). A toolset update builds its body from the editor's fields only (`toDialToolsetBody` in `apps/chat-api/src/toolsets/utils/toolset-mapper.util.ts`) and carries no `forward_auth_token`; for a non-admin writer DIAL Core inherits the stored value and `analytics_secured`, but for a DIAL admin writing to the public bucket it would reset `forward_auth_token`. So a DIAL admin SHALL NOT be offered Edit on a published toolset in this slice (the admin panel remains their tool); a non-admin editor is. DIAL Core answers 403 to a changed application `interceptors` list, which Chat never sends. Chat offers no deploy, undeploy or redeploy action.
+Chat SHALL NOT show or change an application's `interceptors`, `forward_auth_token`, `app_identity`, `allow_user_external_services` and `analytics_secured`, nor a toolset's `forward_auth_token` and `analytics_secured`; its editors have no such fields. An application update writes the stored values back unchanged (the BFF merges the update into the stored body). A toolset update builds its body from the editor's fields and SHALL carry the stored `forward_auth_token` of the toolset back unchanged (read from DIAL Core before the write), because for a DIAL admin's write to the public bucket DIAL Core takes the value from the body and would otherwise reset it, while for a non-admin it inherits the stored value; the stored `analytics_secured` is likewise kept. DIAL Core answers 403 to a changed application `interceptors` list, which Chat never sends. Chat offers no deploy, undeploy or redeploy action.
 
 #### Scenario: Values survive an edit
 - **WHEN** a non-admin edits the description of a published application that has `interceptors` and `app_identity`
@@ -94,9 +94,9 @@ Chat SHALL NOT show or change an application's `interceptors`, `forward_auth_tok
 - **WHEN** a non-admin editor of the unit edits the description of a published toolset that has `forward_auth_token`
 - **THEN** the stored toolset keeps `forward_auth_token`
 
-#### Scenario: Toolset and a DIAL admin
-- **WHEN** a DIAL admin opens a published toolset in the catalog
-- **THEN** no Edit is shown
+#### Scenario: Toolset edit by a DIAL admin
+- **WHEN** a DIAL admin edits the description of a published toolset that has `forward_auth_token`
+- **THEN** the stored toolset keeps `forward_auth_token` and `analytics_secured`
 
 ### Requirement: New private dependencies and a new icon are not copied (known limitation)
 An in-place save SHALL NOT copy, rewrite, check or block the private dependencies or a newly uploaded icon of an application (the icon picker uploads to the user's own bucket), and SHALL NOT warn that an edit may drop the approval of declared `resource_dependencies`, which DIAL Core drops when more than display fields change. A reference to a resource of the editor's own bucket added during the edit stays as written and is unreachable for other members of the unit. The limitation is documented in the PR description and in `docs/architecture.md`; copying them is a follow-up.
