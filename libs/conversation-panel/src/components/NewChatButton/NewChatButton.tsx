@@ -12,6 +12,11 @@ export interface NewChatButtonProps {
   label: string;
   /** Called when the button is clicked. */
   onClick: () => void;
+  /**
+   * Disables the button (native `disabled`), e.g. while the active chat is
+   * already an empty new one.
+   */
+  isDisabled?: boolean;
   /** Typography class applied to the label. Defaults to `'dial-small-semi-text'`. */
   labelClassName?: string;
   /** Color overrides applied as CSS custom properties. */
@@ -30,6 +35,7 @@ export const NewChatButton: FC<NewChatButtonProps> = memo(
   ({
     label,
     onClick,
+    isDisabled = false,
     labelClassName = 'dial-small-semi-text',
     colors,
     className,
@@ -56,6 +62,7 @@ export const NewChatButton: FC<NewChatButtonProps> = memo(
             />
           }
           onClick={onClick}
+          disabled={isDisabled}
           className={mergeClasses(
             'h-[36px] w-full gap-2 px-3 py-1 shadow-chat-button hover:shadow-xs focus-visible:shadow-xs active:shadow-xs',
             styles.button,
