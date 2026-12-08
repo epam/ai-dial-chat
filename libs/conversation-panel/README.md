@@ -97,6 +97,11 @@ the group and defaults to `"Filter chats"`;
 `styles.typography.tabClassName` sets the label typography and defaults to
 `'dial-tiny-semi-text'`.
 
+`isNewChatDisabled` greys out the New chat button (native `disabled`, so it
+leaves the tab order and ignores clicks). A host sets it while the active chat
+is already an empty new one, where starting another would change nothing. It
+defaults to `false`.
+
 ### ConversationList
 
 The grouped, collapsible, virtualized list on its own — no `SidebarPanel`, no
