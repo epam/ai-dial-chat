@@ -83,7 +83,7 @@ The extra-target set SHALL reach the normalizer through the client-config mappin
 
 ### Requirement: The chat app resolves only targets it knows
 
-`resolveOnboardingTarget` (`apps/chat/src/components/OnboardingHints/onboarding-targets.ts`) SHALL accept any `string` target and SHALL return `null` for a string that is not an own key of the resolver map, including inherited object keys such as `constructor`, `toString` or `__proto__`. `OnboardingHints` (`apps/chat/src/components/OnboardingHints/OnboardingHints.tsx`) SHALL pass the target through without casting it to `OnboardingHintTarget`. A hint whose target resolves to `null` SHALL behave like a hint whose element is not on screen: it is not shown and it does not block the other hints of the page; the seen-id rules are unchanged. The anchor view (`?onboarding-anchors`) SHALL keep listing the built-in anchors only. No new memoisation is required; the existing `useCallback` around the resolver stays.
+`resolveOnboardingTarget` (`apps/chat/src/components/OnboardingHints/onboarding-targets.ts`) SHALL accept any `string` target and SHALL return `null` for a string that is not an own key of the resolver map, including inherited object keys such as `constructor`, `toString` or `__proto__`. `OnboardingHints` (`apps/chat/src/components/OnboardingHints/OnboardingHints.tsx`) SHALL pass the target through without casting it to `OnboardingHintTarget`. `OnboardingHints` SHALL pass the tour only the hints whose target is one of its own anchors (`getOnboardingAnchorTargets()`), filtered in a `useMemo` keyed on the anchors and `config.onboardingHints`. A hint with any other target is never shown, never marked seen, does not block the other hints of the page, and does not keep the tour retrying after this app's own hints are done. The anchor view (`?onboarding-anchors`) SHALL keep listing the built-in anchors only.
 
 The host that owns an extra target (a custom chat application) SHALL resolve it with its own resolver passed to `OnboardingHints` from `@epam/ai-dial-onboarding-tour`; the lib takes targets as plain strings and needs no change.
 
@@ -103,3 +103,8 @@ The host that owns an extra target (a custom chat application) SHALL resolve it 
 
 - **WHEN** the home page receives hints targeting `models` and then `new-chat`, and the new-chat control is on screen
 - **THEN** the tour shows the `new-chat` hint as its only step
+
+#### Scenario: A foreign target never starts a tour
+
+- **WHEN** the only hint targets `models`
+- **THEN** no tour card is shown and no retry is left pending

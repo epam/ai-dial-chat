@@ -225,7 +225,6 @@ const OnboardingHints: FC = () => {
     [t],
   );
 
-  // A target this app has no resolver for (a deployment's extra target) resolves to null.
   const resolveTarget = useCallback(
     (target: string) =>
       resolveOnboardingTarget(target, targetLabels, MAIN_CONTENT_ID),
@@ -233,13 +232,22 @@ const OnboardingHints: FC = () => {
   );
   const anchorTargets = useMemo(() => getOnboardingAnchorTargets(), []);
 
+  /* A deployment's extra targets belong to another app. Their hints never
+   * resolve here, so handing them to the tour would keep it polling on every
+   * page after this app's own hints are done. */
+  const ownHints = useMemo(() => {
+    const ownTargets = new Set<string>(anchorTargets);
+    return config.onboardingHints.filter(({ target }) =>
+      ownTargets.has(target),
+    );
+  }, [anchorTargets, config.onboardingHints]);
+
   /* A hint belongs to the pages it names, or to the home page when it names
    * none; a client-config from an older chat-api has no `pages` at all. */
   const page = getOnboardingPage(pathname);
   const pagesById = useMemo(
-    () =>
-      new Map(config.onboardingHints.map(({ id, pages }) => [id, pages ?? []])),
-    [config.onboardingHints],
+    () => new Map(ownHints.map(({ id, pages }) => [id, pages ?? []])),
+    [ownHints],
   );
   const isHintOnPage = useCallback(
     (hint: OnboardingHint) =>
@@ -263,7 +271,7 @@ const OnboardingHints: FC = () => {
   return (
     <OnboardingHintsView
       key={tourKey}
-      hints={config.onboardingHints}
+      hints={ownHints}
       resolveTarget={resolveTarget}
       anchorTargets={anchorTargets}
       seenIds={seenIds}

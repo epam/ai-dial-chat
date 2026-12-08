@@ -256,6 +256,18 @@ describe('OnboardingHints', () => {
     expect(dialog.textContent).toContain('onboardingTour.stepCounter:1/1');
   });
 
+  it('never starts a tour or keeps retrying for a hint only another application resolves', async () => {
+    state.hints = [hint('models', 'models', 'Available models')];
+    await startTour();
+    await act(async () => {
+      vi.advanceTimersByTime(ONBOARDING_RETRY_INTERVAL_MS);
+    });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    /* No pending retry: the tour has nothing left to wait for. */
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('does not show hints the user has already seen', async () => {
     localStorage.setItem(
       StorageKey.SeenOnboardingHints,

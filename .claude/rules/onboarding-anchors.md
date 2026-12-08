@@ -131,8 +131,9 @@ When a change adds an anchor for new UI, that UI has to be findable:
   deployment's `ONBOARDING_HINT_EXTRA_TARGETS`, whose names must be lowercase
   kebab-case, so a typo is dropped with a warning and a hostile value can never
   reach `querySelector`. An extra target belongs to the custom chat application
-  that resolves it: this app's `resolveOnboardingTarget` returns `null` for any
-  name it has no resolver for, and never looks one up through the prototype.
+  that resolves it: `OnboardingHints` passes the tour only hints aimed at this
+  app's own anchors, and `resolveOnboardingTarget` returns `null` for any name
+  it has no resolver for, never looking one up through the prototype.
 - **No English literal.** A name compared as `'Create'` fails in every other
   locale; compare against the translated label.
 
