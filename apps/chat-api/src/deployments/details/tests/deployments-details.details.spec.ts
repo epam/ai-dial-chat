@@ -329,6 +329,44 @@ describe('DeploymentsDetailsService', () => {
       expect(body.modelDetails).not.toHaveProperty('provider');
     });
 
+    it('keeps model catalogProperties whose only content is custom routes, without pasted route fields', async () => {
+      const { service, sdkClient } = makeService();
+      sdkClient.getModel.mockResolvedValue(
+        okResponse({
+          id: 'gpt-4o',
+          catalog_properties: {
+            customRoutes: [
+              {
+                name: 'Realtime',
+                method: 'WEBSOCKET',
+                path: '/openai/realtime?deployment=gpt-4o',
+                key: 'sk-secret',
+              },
+              { name: 'Evil', method: 'POST', path: '//evil.example/v1' },
+            ],
+          },
+        }),
+      );
+
+      const result = await service.getDeploymentDetails(
+        'user1',
+        'gpt-4o',
+        'token',
+      );
+      const body = JSON.parse(JSON.stringify(result)) as typeof result;
+
+      expect(body.modelDetails?.catalogProperties).toEqual({
+        customRoutes: [
+          {
+            name: 'Realtime',
+            method: 'WEBSOCKET',
+            path: '/openai/realtime?deployment=gpt-4o',
+          },
+        ],
+      });
+      expect(JSON.stringify(body)).not.toContain('sk-secret');
+    });
+
     it('dispatches to getApplication, maps owner/features/inputAttachmentTypes, and excludes function.env/source_folder/target_folder', async () => {
       const { service, sdkClient } = makeService();
       sdkClient.getApplication.mockResolvedValue(
@@ -625,6 +663,35 @@ describe('DeploymentsDetailsService', () => {
       );
     });
 
+    it('never forwards customRoutes for an application', async () => {
+      const { service, sdkClient } = makeService();
+      sdkClient.getApplication.mockResolvedValue(
+        okResponse({
+          id: 'applications/als-test-catalog',
+          catalog_properties: {
+            vendor: 'OpenAI',
+            customRoutes: [{ name: 'R', method: 'GET', path: '/v1/r' }],
+          },
+        }),
+      );
+
+      const result = await service.getDeploymentDetails(
+        'user1',
+        'applications/als-test-catalog',
+        'token',
+      );
+
+      expect(result.applicationDetails?.catalogProperties).toEqual({
+        vendor: 'OpenAI',
+        license: undefined,
+        knowledgeCutoffDate: undefined,
+        parameters: undefined,
+      });
+      expect(result.applicationDetails?.catalogProperties).not.toHaveProperty(
+        'customRoutes',
+      );
+    });
+
     it('omits catalogProperties for an application when no recognized string value is present', async () => {
       const { service, sdkClient } = makeService();
       sdkClient.getApplication.mockResolvedValue(
@@ -801,6 +868,26 @@ describe('DeploymentsDetailsService', () => {
       expect(result.toolsetDetails?.catalogProperties).not.toHaveProperty(
         'provider',
       );
+    });
+
+    it('never forwards customRoutes for a toolset', async () => {
+      const { service, sdkClient } = makeService();
+      sdkClient.getToolset.mockResolvedValue(
+        okResponse({
+          id: 'toolsets/ALS-OauthToolset-copy',
+          catalog_properties: {
+            customRoutes: [{ name: 'R', method: 'GET', path: '/v1/r' }],
+          },
+        }),
+      );
+
+      const result = await service.getDeploymentDetails(
+        'user1',
+        'toolsets/ALS-OauthToolset-copy',
+        'token',
+      );
+
+      expect(result.toolsetDetails?.catalogProperties).toBeUndefined();
     });
 
     it('omits catalogProperties for a toolset when no recognized string value is present', async () => {

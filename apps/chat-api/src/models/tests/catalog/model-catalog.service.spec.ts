@@ -361,6 +361,72 @@ describe('ModelCatalogService', () => {
       }
     });
 
+    it('normalizes custom routes into the same entry for the list and the cached detail', async () => {
+      const { service, getModels, getModel } = makeService();
+      getModels.mockResolvedValue(
+        okResponse({
+          data: [
+            {
+              ...gpt,
+              catalog_properties: {
+                internalNote: 'x',
+                customRoutes: [
+                  {
+                    name: 'OpenRouter',
+                    method: 'post',
+                    path: '/v1/chat/completions',
+                    upstreams: [{ key: 'sk-secret' }],
+                  },
+                  {
+                    name: 'Evil',
+                    method: 'POST',
+                    path: 'https://evil.example/v1',
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      );
+
+      const [entry] = (await service.listCatalog()).data;
+      const detail = await service.getCatalogEntry('gpt-4o');
+
+      const expected = {
+        customRoutes: [
+          { name: 'OpenRouter', method: 'POST', path: '/v1/chat/completions' },
+        ],
+      };
+      expect(JSON.parse(JSON.stringify(entry.catalog_properties))).toEqual(
+        expected,
+      );
+      expect(detail).toBe(entry);
+      expect(getModel).not.toHaveBeenCalled();
+      expect(JSON.stringify(entry)).not.toContain('sk-secret');
+      expect(loggedText(loggerSpies)).not.toContain('sk-secret');
+    });
+
+    it('does not disclose custom routes of a hidden model', async () => {
+      const { service, getModels } = makeService({ apiKey: CATALOG_KEY }, [
+        'HIDDEN',
+      ]);
+      getModels.mockResolvedValue(
+        okResponse({
+          data: [
+            {
+              id: 'hidden',
+              description_keywords: ['HIDDEN'],
+              catalog_properties: {
+                customRoutes: [{ name: 'R', method: 'GET', path: '/v1/r' }],
+              },
+            },
+          ],
+        }),
+      );
+
+      expect(await service.listCatalog()).toEqual({ data: [] });
+    });
+
     it('drops entries without a string id', async () => {
       const { service, getModels } = makeService();
       getModels.mockResolvedValue(

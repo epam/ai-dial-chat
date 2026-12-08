@@ -5,8 +5,10 @@ import {
   buildChatCompletionsUrl,
   buildDeploymentConnectApi,
   buildResponsesUrl,
+  type DeploymentCustomRoute,
   type DeploymentGenerationApiSupport,
 } from '../deployment-endpoint-url';
+import { DeploymentCustomRouteMethod } from '../entity-details';
 
 const baseUrl = 'https://dial.example.com';
 
@@ -185,5 +187,234 @@ describe('deployment Connect endpoints', () => {
         { chatCompletions: 'Chat traduit' },
       )?.endpoints?.map((endpoint) => endpoint.label),
     ).toEqual(['Chat traduit', 'Anthropic Messages']);
+  });
+});
+
+describe('deployment Connect custom routes', () => {
+  const route = (
+    overrides: Partial<DeploymentCustomRoute> = {},
+  ): DeploymentCustomRoute => ({
+    label: 'OpenRouter',
+    method: DeploymentCustomRouteMethod.Post,
+    path: '/v1/chat/completions',
+    ...overrides,
+  });
+
+  const endpointsFor = (
+    customRoutes: DeploymentCustomRoute[],
+    support: DeploymentGenerationApiSupport = {},
+    base = baseUrl,
+  ) =>
+    buildDeploymentConnectApi(base, 'gpt-4o', support, undefined, customRoutes)
+      ?.endpoints ?? [];
+
+  it('keeps the existing Chat Completions snippet byte-identical', () => {
+    const [endpoint] = endpointsFor([], { hasChatCompletion: true });
+
+    expect(endpoint.snippets?.[0].code).toBe(
+      [
+        "curl -X POST 'https://dial.example.com/openai/deployments/gpt-4o/chat/completions?api-version=<api-version>' \\",
+        "  -H 'Content-Type: application/json' \\",
+        "  -H 'Api-Key: <key>' \\",
+        '  -d \'{"messages":[{"role":"user","content":"Hello"}]}\'',
+      ].join('\n'),
+    );
+  });
+
+  it('defines the result when custom routes are the only entries', () => {
+    const api = buildDeploymentConnectApi(
+      baseUrl,
+      'team/gpt%204o',
+      {},
+      undefined,
+      [route()],
+    );
+
+    expect(api?.resource).toEqual({ modelId: 'team/gpt 4o' });
+    expect(api?.endpoints?.map(({ label }) => label)).toEqual(['OpenRouter']);
+  });
+
+  it('appends custom routes after the built-in entries, in the given order', () => {
+    expect(
+      endpointsFor(
+        [
+          route({ label: 'B', path: '/v1/b' }),
+          route({ label: 'A', path: '/v1/a' }),
+        ],
+        { hasChatCompletion: true, hasAnthropicMessages: true },
+      ).map(({ label }) => label),
+    ).toEqual(['Chat Completions', 'Anthropic Messages', 'B', 'A']);
+  });
+
+  it('gives an HTTP route a cURL snippet with its method, key placeholder and example body', () => {
+    const requestExample = {
+      model: 'gpt-4o',
+      messages: [{ role: 'user', content: 'Hello' }],
+    };
+    const [endpoint] = endpointsFor(
+      [route({ requestExample })],
+      {},
+      'https://dial.example.com/',
+    );
+
+    expect(endpoint.url).toBe('https://dial.example.com/v1/chat/completions');
+    expect(endpoint.snippets).toHaveLength(1);
+    const args = readCurlArguments(endpoint.snippets?.[0].code ?? '');
+    expect(args.slice(0, -1)).toEqual([
+      '-X',
+      'POST',
+      'https://dial.example.com/v1/chat/completions',
+      '-H',
+      'Content-Type: application/json',
+      '-H',
+      'Api-Key: <key>',
+      '-d',
+    ]);
+    expect(JSON.parse(args.at(-1) ?? '')).toEqual(requestExample);
+  });
+
+  it('sends no body for an HTTP route without an example', () => {
+    const [endpoint] = endpointsFor([
+      route({
+        label: 'Status',
+        method: DeploymentCustomRouteMethod.Get,
+        path: '/v1/status?verbose=true',
+      }),
+    ]);
+
+    expect(readCurlArguments(endpoint.snippets?.[0].code ?? '')).toEqual([
+      '-X',
+      'GET',
+      'https://dial.example.com/v1/status?verbose=true',
+      '-H',
+      'Api-Key: <key>',
+    ]);
+  });
+
+  it('ignores an example on a method that carries no body', () => {
+    const [endpoint] = endpointsFor([
+      route({
+        method: DeploymentCustomRouteMethod.Delete,
+        requestExample: { q: 1 },
+      }),
+    ]);
+
+    const code = endpoint.snippets?.[0].code ?? '';
+    expect(code).not.toContain('-d ');
+    expect(code).not.toContain('Content-Type');
+  });
+
+  it.each([
+    [
+      'https://dial.example.com',
+      'wss://dial.example.com/openai/realtime?deployment=gpt-4o',
+    ],
+    [
+      'http://localhost:8080/',
+      'ws://localhost:8080/openai/realtime?deployment=gpt-4o',
+    ],
+    ['', '/openai/realtime?deployment=gpt-4o'],
+  ])(
+    'shows a WebSocket route on base %j as a URL with no snippet',
+    (base, url) => {
+      const [endpoint] = endpointsFor(
+        [
+          route({
+            label: 'Realtime',
+            method: DeploymentCustomRouteMethod.WebSocket,
+            path: '/openai/realtime?deployment=gpt-4o',
+          }),
+        ],
+        {},
+        base,
+      );
+
+      expect(endpoint).toEqual({ label: 'Realtime', url, snippets: [] });
+    },
+  );
+
+  it('lower-cases the WebSocket scheme of an upper-case base', () => {
+    const [endpoint] = endpointsFor(
+      [
+        route({
+          method: DeploymentCustomRouteMethod.WebSocket,
+          path: '/openai/realtime',
+        }),
+      ],
+      {},
+      'HTTPS://DIAL.example.com',
+    );
+
+    expect(endpoint.url).toBe('wss://DIAL.example.com/openai/realtime');
+  });
+
+  it.each(['//evil.example/v1', '/\\evil.example', 'https://evil.example'])(
+    'lists no entry for the unsafe path %j, even without a base',
+    (path) => {
+      for (const base of ['', baseUrl]) {
+        expect(endpointsFor([route({ path })], {}, base)).toEqual([]);
+      }
+    },
+  );
+
+  it('keeps an HTTP route base-relative without an external base', () => {
+    const [endpoint] = endpointsFor([route()], {}, '');
+
+    expect(endpoint.url).toBe('/v1/chat/completions');
+  });
+
+  it('limits the path to 2048 characters, as the BFF does', () => {
+    const atLimit = `/${'a'.repeat(2047)}`;
+
+    expect(
+      endpointsFor([
+        route({ label: 'at limit', path: atLimit }),
+        route({ label: 'over limit', path: `${atLimit}b` }),
+      ]).map(({ label }) => label),
+    ).toEqual(['at limit']);
+  });
+
+  it('skips unsafe paths and unknown methods, and keeps routes that share a URL', () => {
+    const labels = endpointsFor(
+      [
+        route({ label: 'protocol-relative', path: '//evil.example/v1' }),
+        route({ label: 'absolute', path: 'https://evil.example' }),
+        route({ label: 'backslash', path: '/\\evil.example' }),
+        route({ label: 'traversal', path: '/a/../b' }),
+        route({ label: 'encoded traversal', path: '/a/%2e%2E/b' }),
+        route({ label: 'encoded slash traversal', path: '/a%2F..%2Fb' }),
+        route({ label: 'fragment', path: '/v1/x#y' }),
+        route({ label: 'whitespace', path: '/v1/x y' }),
+        route({
+          label: 'unknown method',
+          method: 'CONNECT' as DeploymentCustomRouteMethod,
+          path: '/v1/tunnel',
+        }),
+        route({ label: 'first' }),
+        route({ label: 'same URL', method: DeploymentCustomRouteMethod.Get }),
+        route({ label: 'built-in URL', path: '/openai/v1/responses' }),
+      ],
+      { hasResponsesApi: true },
+    ).map(({ label }) => label);
+
+    expect(labels).toEqual(['Responses', 'first', 'same URL', 'built-in URL']);
+  });
+
+  it('keeps hostile paths and examples inert in the shell', () => {
+    const requestExample = {
+      text: 'it\'s "quoted" \\ back\nslash $(id) `whoami`',
+    };
+    expect(endpointsFor([route({ path: '/v1/x\\y', requestExample })])).toEqual(
+      [],
+    );
+
+    const safePath = '/v1/o\'rbit/$(id)/;rm${IFS}-rf/"x"/%27/`id`';
+    const [endpoint] = endpointsFor([
+      route({ path: safePath, requestExample }),
+    ]);
+    const args = readCurlArguments(endpoint.snippets?.[0].code ?? '');
+
+    expect(args[2]).toBe(`${baseUrl}${safePath}`);
+    expect(JSON.parse(args.at(-1) ?? '')).toEqual(requestExample);
   });
 });

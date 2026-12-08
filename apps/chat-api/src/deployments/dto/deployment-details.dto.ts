@@ -4,7 +4,12 @@ import {
   ApiPropertyOptional,
   getSchemaPath,
 } from '@nestjs/swagger';
+import {
+  LOCALIZED_TEXT_SCHEMA,
+  type LocalizedText,
+} from '../../common/types/localized-text';
 import { DeploymentItemType } from './deployment-item.dto';
+import { ModelCustomRouteMethod } from './model-custom-route-method.enum';
 
 export class ModelCapabilitiesDto {
   @ApiPropertyOptional({ description: 'True if the model is a completion' })
@@ -108,6 +113,63 @@ export class ModelCatalogPropertiesDto {
     example: '100B',
   })
   parameters?: string;
+}
+
+/**
+ * An extra DIAL Core path a model can be called through, declared by an
+ * administrator in the model's `catalog_properties.customRoutes`.
+ */
+export class ModelCustomRouteDto {
+  @ApiProperty({
+    ...LOCALIZED_TEXT_SCHEMA,
+    description:
+      'Route name: a string, or a map of locale code to translated name',
+    example: { en: 'OpenRouter-compatible' },
+  })
+  name!: LocalizedText;
+
+  @ApiProperty({
+    enum: ModelCustomRouteMethod,
+    enumName: 'ModelCustomRouteMethod',
+    description: 'HTTP method, or WEBSOCKET for a WebSocket connection',
+    example: ModelCustomRouteMethod.Post,
+  })
+  method!: ModelCustomRouteMethod;
+
+  @ApiProperty({
+    description:
+      'Path relative to the DIAL Core external URL; may carry a query',
+    example: '/v1/chat/completions',
+  })
+  path!: string;
+
+  @ApiPropertyOptional({
+    ...LOCALIZED_TEXT_SCHEMA,
+    description:
+      'Route description: a string, or a map of locale code to translated text',
+  })
+  description?: LocalizedText;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: true,
+    description: 'Example JSON request body, for POST, PUT and PATCH routes',
+    example: {
+      model: 'gpt-4o',
+      messages: [{ role: 'user', content: 'Hello' }],
+    },
+  })
+  requestExample?: Record<string, unknown>;
+}
+
+/** Model catalog properties, plus the custom routes only models declare. */
+export class ModelCatalogPropertiesWithRoutesDto extends ModelCatalogPropertiesDto {
+  @ApiPropertyOptional({
+    type: () => [ModelCustomRouteDto],
+    description:
+      'Validated custom routes from DIAL Core catalog_properties.customRoutes',
+  })
+  customRoutes?: ModelCustomRouteDto[];
 }
 
 /**
@@ -275,11 +337,11 @@ export class ModelDetailsDto {
   features?: DeploymentFeaturesDetailsDto;
 
   @ApiPropertyOptional({
-    type: ModelCatalogPropertiesDto,
+    type: ModelCatalogPropertiesWithRoutesDto,
     description:
-      'Known model catalog properties allow-listed from DIAL Core catalog_properties',
+      'Known model catalog properties allow-listed from DIAL Core catalog_properties, with validated custom routes',
   })
-  catalogProperties?: ModelCatalogPropertiesDto;
+  catalogProperties?: ModelCatalogPropertiesWithRoutesDto;
 
   @ApiPropertyOptional({
     description: 'Owner of the deployment as reported by DIAL Core',
