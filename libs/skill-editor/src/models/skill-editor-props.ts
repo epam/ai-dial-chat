@@ -425,6 +425,8 @@ export interface SkillEditorProps {
    * beyond rendering the field disabled.
    */
   isNameReadOnly?: boolean;
+  /** Disables the Save button, for a host that knows the user may not save this skill. Defaults to `false`. */
+  isSaveDisabled?: boolean;
   /**
    * Called whenever any field value or the file-tree state diverges from its
    * most recently seeded `initialValues`/`files` (`true`), and again once it

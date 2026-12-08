@@ -20,8 +20,8 @@ Slicing strategy: risk-first, then vertical. Group 1 proves the highest-risk ass
 
 ## 4. Skills
 
-- [ ] 4.1 Same as 3.1 for `libs/chat-hooks/src/catalog/map-skill-to-catalog-item.ts`. Verification: its mapper spec.
-- [ ] 4.2 In `apps/chat/src/pages/SkillEditor/SkillEditor.tsx` lift the public-bucket refusal in `skillResource` under `useCanEditUnitEntity`, use the in-place path (`useSkillEditorSubmit`) with the required `If-Match` and the stale-edit message; name read-only. Verification: `apps/chat/src/pages/SkillEditor/tests/SkillEditor.spec.tsx` covers the same cases plus a stale edit.
+- [x] 4.1 Same as 3.1 for `libs/chat-hooks/src/catalog/map-skill-to-catalog-item.ts`. Verification: its mapper spec.
+- [x] 4.2 In `apps/chat/src/pages/SkillEditor/SkillEditor.tsx` lift the public-bucket refusal in `skillResource` under `useCanEditUnitEntity`, use the in-place path (`useSkillEditorSubmit`) with the required `If-Match` and the stale-edit message; name read-only. Verification: `apps/chat/src/pages/SkillEditor/tests/SkillEditor.spec.tsx` covers the same cases plus a stale edit.
 
 ## 5. Toolsets
 

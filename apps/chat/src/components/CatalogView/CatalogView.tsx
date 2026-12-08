@@ -10,6 +10,7 @@ import {
 import {
   CatalogCreationType,
   type PromptResponseDto,
+  type SkillMetadataItemDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
   type CatalogEditNavigationLabels,
@@ -325,6 +326,12 @@ const CatalogView: FC<Props> = ({
     [canEditUnitEntity],
   );
 
+  const canEditPublicSkill = useCallback(
+    (skill: SkillMetadataItemDto) =>
+      canEditUnitEntity(skill.url, CatalogEntityType.Skill),
+    [canEditUnitEntity],
+  );
+
   // Same for prompts: without it the Prompts tab silently disappears.
   useEffect(() => {
     if (!isPromptsEnabled || promptsError == null) return;
@@ -360,6 +367,7 @@ const CatalogView: FC<Props> = ({
     sharedPrompts,
     publicPrompts,
     canEditPublicPrompt,
+    canEditPublicSkill,
     skills,
     sharedSkills,
     publicSkills,

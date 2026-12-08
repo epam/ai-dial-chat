@@ -5,6 +5,7 @@ import {
   ResourceSaveOutcome,
   type ResourceSaveResult,
 } from '@epam/ai-dial-chat-hooks';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
   act,
   fireEvent,
@@ -88,6 +89,15 @@ vi.mock('react-i18next', () => ({
 
 vi.mock('../../../context/auth/UserContext', () => ({
   useUser: vi.fn(),
+}));
+
+const mockUnitRights = {
+  canEdit: vi.fn((_url: string, _type: string) => false),
+  isEnabled: false,
+  refresh: vi.fn(),
+};
+vi.mock('../../../hooks/useCanEditUnitEntity', () => ({
+  useCanEditUnitEntity: () => mockUnitRights,
 }));
 
 vi.mock('../../../context/ThemeContext', () => ({
@@ -1702,4 +1712,184 @@ describe('SkillEditor page — creation permissions', { timeout: 15000 }, () => 
     expect(createSkill).not.toHaveBeenCalled();
     expect(alertText()).toBe('');
   });
+});
+
+describe('SkillEditor page — public skill inside an org unit', () => {
+  const user = userEvent.setup({ delay: null });
+  const PUBLIC_ID = 'skills/public/Delivery/Teams/docs-helper';
+  const manifest =
+    '---\nname: docs-helper\ndescription: Explains docs\n---\n\ninstr';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(downloadSkillFile).mockReset();
+    vi.mocked(listSkillFiles).mockReset();
+    mockUnitRights.isEnabled = false;
+    mockUnitRights.canEdit.mockReturnValue(false);
+    mockSearchParams = new URLSearchParams({ id: PUBLIC_ID });
+    vi.mocked(useUser).mockReturnValue({
+      user: { bucket: 'my-bucket' },
+    } as unknown as ReturnType<typeof useUser>);
+    vi.mocked(useNotification).mockReturnValue(
+      createNotificationContextValue(showNotification),
+    );
+    refetchSkills.mockResolvedValue(undefined);
+    vi.mocked(useSkills).mockReturnValue({
+      skills: [],
+      publicSkills: [],
+      sharedWithMe: [],
+      isLoading: false,
+      error: null,
+      refetchSkills,
+      mergeSharedSkill: vi.fn(),
+    });
+    vi.mocked(downloadSkill).mockResolvedValue(buildSkillResponse(manifest));
+    vi.mocked(updateSkill).mockResolvedValue({
+      etag: '"etag-2"',
+    } as unknown as Awaited<ReturnType<typeof updateSkill>>);
+  });
+
+  const allowEdit = () => {
+    mockUnitRights.isEnabled = true;
+    mockUnitRights.canEdit.mockReturnValue(true);
+  };
+
+  it('keeps today’s refusal with the edit feature off: the editor does not open and nothing is read or written', () => {
+    render(<SkillEditor />);
+
+    expect(
+      screen.getByRole('region', { name: 'skillEditor.bucketMissingTitle' }),
+    ).toBeTruthy();
+    expect(downloadSkill).not.toHaveBeenCalled();
+    expect(updateSkill).not.toHaveBeenCalled();
+  });
+
+  it('offers no editor, hence no Save, with the feature on but no write right', () => {
+    mockUnitRights.isEnabled = true;
+    mockUnitRights.canEdit.mockReturnValue(false);
+
+    render(<SkillEditor />);
+
+    expect(
+      screen.getByRole('region', { name: 'skillEditor.bucketMissingTitle' }),
+    ).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: 'buttons.save' })).toEqual(
+      [],
+    );
+    expect(downloadSkill).not.toHaveBeenCalled();
+  });
+
+  it('asks the rights for the skill url as a skill and refreshes them when the editor opens', async () => {
+    allowEdit();
+
+    render(<SkillEditor />);
+    await screen.findByDisplayValue('docs-helper');
+
+    expect(mockUnitRights.canEdit).toHaveBeenCalledWith(
+      PUBLIC_ID,
+      CatalogEntityType.Skill,
+    );
+    expect(mockUnitRights.refresh).toHaveBeenCalled();
+  });
+
+  it('does not refresh the unit rights for a skill outside the public bucket', async () => {
+    mockSearchParams = new URLSearchParams({ id: 'team-a/docs-helper' });
+    render(<SkillEditor />);
+    await screen.findByDisplayValue('docs-helper');
+
+    expect(mockUnitRights.refresh).not.toHaveBeenCalled();
+  });
+
+  it('overwrites the skill at its public bucket and path with the loaded ETag and opens no panel', async () => {
+    allowEdit();
+    render(<SkillEditor />);
+    await waitFor(() =>
+      expect(downloadSkill).toHaveBeenCalledWith(
+        'public',
+        'Delivery/Teams/docs-helper',
+      ),
+    );
+    expect(await screen.findByDisplayValue('docs-helper')).toBeTruthy();
+
+    await user.click(getSaveButton());
+
+    await waitFor(() =>
+      expect(updateSkill).toHaveBeenCalledWith(
+        'public',
+        'Delivery/Teams/docs-helper',
+        expect.any(String),
+        [],
+        [],
+        '"etag-1"',
+      ),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Save panel' })).toBeNull();
+    expect(createSkill).not.toHaveBeenCalled();
+  });
+
+  it('refetches the list, reports an edit and leaves for the catalog after saving', async () => {
+    allowEdit();
+    render(<SkillEditor />);
+    expect(await screen.findByDisplayValue('docs-helper')).toBeTruthy();
+
+    await user.click(getSaveButton());
+
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/catalog'));
+    expect(refetchSkills).toHaveBeenCalled();
+    expect(showNotification).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variant: 'success',
+        title: 'entityNotifications.skill.editedTitle',
+      }),
+    );
+  });
+
+  it('renders the Name field read-only', async () => {
+    allowEdit();
+    render(<SkillEditor />);
+
+    await waitFor(() =>
+      expect(
+        (screen.getByDisplayValue('docs-helper') as HTMLInputElement).disabled,
+      ).toBe(true),
+    );
+  });
+
+  it('shows the stale-edit conflict for a 412 and keeps the page', async () => {
+    allowEdit();
+    vi.mocked(updateSkill).mockRejectedValue({
+      response: { status: 412, json: () => Promise.resolve({}) },
+    });
+    render(<SkillEditor />);
+    expect(await screen.findByDisplayValue('docs-helper')).toBeTruthy();
+
+    await user.click(getSaveButton());
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'skillEditor.reloadLatestLabel',
+      }),
+    ).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
+  });
+
+  it.each([403, 409])(
+    'shows the generic save error for a %s and nothing on the read-only Name field',
+    async (status) => {
+      allowEdit();
+      vi.mocked(updateSkill).mockRejectedValue({
+        response: { status, json: () => Promise.resolve({}) },
+      });
+      render(<SkillEditor />);
+      expect(await screen.findByDisplayValue('docs-helper')).toBeTruthy();
+
+      await user.click(getSaveButton());
+
+      await waitFor(() =>
+        expect(alertText()).toContain('skillEditor.error.save'),
+      );
+      expect(alertText()).not.toContain('skillEditor.error.nameConflict');
+      expect(mockNavigate).not.toHaveBeenCalled();
+    },
+  );
 });

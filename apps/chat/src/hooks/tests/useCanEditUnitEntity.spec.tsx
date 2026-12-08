@@ -200,6 +200,21 @@ describe('useCanEditUnitEntity', () => {
     );
   });
 
+  it('maps a skill to the skills namespace', async () => {
+    const skillUrl = 'skills/public/Delivery/Teams/analysis';
+    mockUnits([makeUnit('Delivery', { skills: ['read', 'write'] })]);
+    const { result } = await renderReady();
+
+    await waitFor(() =>
+      expect(result.current.canEdit(skillUrl, CatalogEntityType.Skill)).toBe(
+        true,
+      ),
+    );
+    expect(result.current.canEdit(PROMPT_URL, CatalogEntityType.Prompt)).toBe(
+      false,
+    );
+  });
+
   it('offers no Edit for a model', async () => {
     const { result } = await renderReady();
 

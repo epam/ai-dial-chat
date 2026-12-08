@@ -233,8 +233,10 @@ export const useSkillEditorSubmit = ({
   const lastValuesRef = useRef<SkillEditorValues | null>(null);
 
   const applyUploadErrorStatus = useCallback(
-    async (err: unknown) => {
-      const status = getApiErrorStatus(err);
+    async (err: unknown, isEdit = false) => {
+      /* Edit mode never renames (the Name is read-only), so a 409 there cannot be a name conflict and takes the generic save error. */
+      const rawStatus = getApiErrorStatus(err);
+      const status = isEdit && rawStatus === 409 ? undefined : rawStatus;
       switch (status) {
         case 409:
           setErrors({ name: messages.nameConflict });
@@ -420,7 +422,7 @@ export const useSkillEditorSubmit = ({
           setConflict({ message: messages.conflictMessage });
           return;
         }
-        await applyUploadErrorStatus(err);
+        await applyUploadErrorStatus(err, true);
       }
     },
     [

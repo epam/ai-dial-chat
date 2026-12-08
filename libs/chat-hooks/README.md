@@ -5086,6 +5086,8 @@ const overview = buildSkillOverview(
 );
 ```
 
+A skill of the `Public` source is never editable unless the host passes the optional `canEditPublicSkill(skill)` predicate and it returns `true` (for example from the org-unit write right the host resolved); the lib reads no flag, unit or URL itself. Every other source keeps `skill.canEdit ?? isPersonal`.
+
 ### toPublishEntityType / mapPublishHistoryEntryDto / mapPublishConversationResultDto / mapResourceDependencyDto
 
 Maps a catalog entity type to the publish API's entity-type path param (`CatalogPublishEntityType`), maps publish-history API responses into the publish panel's `PublishHistoryEntry` model, and maps a publish-dependencies API entry (`ResourceDependencyDto`) into the panel's `PublishDependency` model.

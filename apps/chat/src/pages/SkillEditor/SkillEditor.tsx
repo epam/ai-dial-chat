@@ -78,6 +78,7 @@ import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalog
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useSkillFileSystemPicker } from '../../hooks/skills/useSkillFileSystemPicker';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
+import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { useTextRefinementLabels } from '../../hooks/useTextRefinementLabels';
 import { skillsApi } from '../../server-api/api-client';
@@ -184,6 +185,8 @@ const SkillEditorPage: FC = () => {
     }),
     [isCreationAllowed],
   );
+  const { canEdit: canEditUnitEntity, refresh: refreshUnitRights } =
+    useCanEditUnitEntity();
   const skillResource = useMemo(() => {
     if (!isEditMode) {
       return personalBucket
@@ -194,7 +197,18 @@ const SkillEditorPage: FC = () => {
       const decoded = decodeURIComponent(rawId);
       const parsed = parseSkillResourceUrl(decoded);
       if (parsed != null) {
-        return parsed.bucket === PUBLIC_BUCKET ? null : parsed;
+        /*
+         * A public skill opens only for a user who may write its org unit,
+         * which `canEdit` answers false for while the edit feature is off or
+         * the rights are not loaded, so today's refusal stands in those cases.
+         */
+        if (parsed.bucket !== PUBLIC_BUCKET) return parsed;
+        return canEditUnitEntity(
+          `skills/${parsed.bucket}/${parsed.path}`,
+          CatalogEntityType.Skill,
+        )
+          ? parsed
+          : null;
       }
       return personalBucket && isValidSkillRelativePath(decoded)
         ? { bucket: personalBucket, path: decoded }
@@ -202,7 +216,21 @@ const SkillEditorPage: FC = () => {
     } catch {
       return null;
     }
-  }, [isEditMode, personalBucket, rawId]);
+  }, [canEditUnitEntity, isEditMode, personalBucket, rawId]);
+  const isPublicSkillLink = useMemo(() => {
+    if (!isEditMode) return false;
+    try {
+      return (
+        parseSkillResourceUrl(decodeURIComponent(rawId))?.bucket ===
+        PUBLIC_BUCKET
+      );
+    } catch {
+      return false;
+    }
+  }, [isEditMode, rawId]);
+  useEffect(() => {
+    if (isPublicSkillLink) refreshUnitRights();
+  }, [isPublicSkillLink, refreshUnitRights]);
   const bucket = skillResource?.bucket;
   const skillPath = skillResource?.path;
   const getCreateReturnUrl = useCallback(

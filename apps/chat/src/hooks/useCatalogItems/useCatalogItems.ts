@@ -76,6 +76,8 @@ interface UseCatalogItemsParams {
   publicPrompts: PromptResponseDto[];
   /** The host's answer for a public prompt: `true` makes it editable. Omitted, public prompts are read-only. */
   canEditPublicPrompt?: (prompt: PromptResponseDto) => boolean;
+  /** The host's answer for a public skill: `true` makes it editable. Omitted, public skills are read-only. */
+  canEditPublicSkill?: (skill: SkillMetadataItemDto) => boolean;
   skills: SkillMetadataItemDto[];
   sharedSkills: SkillMetadataItemDto[];
   publicSkills: SkillMetadataItemDto[];
@@ -133,6 +135,7 @@ export const useCatalogItems = ({
   sharedPrompts,
   publicPrompts,
   canEditPublicPrompt,
+  canEditPublicSkill,
   skills,
   sharedSkills,
   publicSkills,
@@ -323,6 +326,7 @@ export const useCatalogItems = ({
                 folderLabels,
                 source: SkillSource.Public,
                 favoriteIds,
+                canEditPublicSkill,
               }),
             ),
           ]
@@ -344,6 +348,7 @@ export const useCatalogItems = ({
     sharedPrompts,
     publicPrompts,
     canEditPublicPrompt,
+    canEditPublicSkill,
     promptOverviewLabels,
     isSkillsEnabled,
     skills,

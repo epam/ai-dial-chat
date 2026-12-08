@@ -165,6 +165,20 @@ describe('useCatalogEditNavigation', () => {
       );
     });
 
+    it('opens the skill editor with a public skill resource id', () => {
+      const { result, onNavigate } = renderEditNavigation();
+      const item = makeCatalogItem({
+        id: 'skills/public/Delivery/Teams/analysis',
+        type: CatalogEntityType.Skill,
+      });
+
+      result.current.handleEdit(item);
+
+      expect(onNavigate).toHaveBeenCalledWith(
+        'edit:skill:skills/public/Delivery/Teams/analysis',
+      );
+    });
+
     it('opens the skill editor with the skill resource id', () => {
       const { result, onNavigate } = renderEditNavigation();
       const item = makeCatalogItem({

@@ -85,6 +85,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
   conflict,
   onReloadLatest,
   isNameReadOnly = false,
+  isSaveDisabled = false,
   onDirtyChange,
   onValuesChange,
   onRefineDescription,
@@ -302,7 +303,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     onCancel: handleCancel,
     onSubmit: handleSubmit,
     submitLabel: t.createLabel ?? 'Create',
-    isSubmitDisabled: isRefining || isLoading || hasLoadError,
+    isSubmitDisabled: isRefining || isLoading || hasLoadError || isSaveDisabled,
     labels: {
       cancelLabel: t.cancelLabel ?? 'Cancel',
       backAriaLabel: backAriaLabel ?? 'Back',
