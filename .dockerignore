@@ -11,3 +11,9 @@ docs
 .nx
 openspec
 *.md
+# Written into the checkout by the Trivy step of epam/ai-dial-ci docker.yml,
+# between the build it scans and the build it pushes (its DB cache and report).
+# In the context they change `COPY . .`, and the push build redoes the app
+# build instead of reusing the layers of the image that was scanned.
+.cache
+trivy-results.*

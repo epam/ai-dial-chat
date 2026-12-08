@@ -132,9 +132,18 @@ tests the way `tools/test-partition.mjs` does:
   consumer fixtures under `tools/`) run through Nx in a fifth job
   (`npm run test:ci:nx`).
 - In a PR, the `Unit tests` job passes only when both did, or when the PR is
-  docs-only. In a release, the `release` job (main image build, npm publish,
-  tag) waits for both; the `bff` and `mcp-app-sandbox` image jobs do not,
-  as they never waited for `code_checks` either.
+  docs-only. In a release, the `main_image` job (the ai-dial-chat image)
+  waits for both; the `bff` and `mcp-app-sandbox` image jobs do not, as they
+  never waited for `code_checks` either.
+- The Release Workflow builds all three images itself through
+  epam/ai-dial-ci's `docker.yml`, and runs ORT by calling its `node_test.yml`
+  with only ORT on, in parallel with the unit tests. `node_release.yml` is
+  called with its `docker` and ORT jobs off and does the npm publish, tag and
+  GitHub release only, after the unit tests, ORT and `main_image` have passed.
+- `.dockerignore` excludes `.cache` and `trivy-results.*`. `docker.yml`'s
+  Trivy step writes them into the checkout between the build it scans and
+  the build it pushes; in the context they changed `COPY . .`, so the push
+  build redid the app build instead of reusing the scanned image's layers.
 - Both workflows also turn off `format_checks` and `style_checks`: those run
   `prettier --write` and `lint --fix`, which rewrite files instead of
   failing. PRs check formatting and lint without rewriting.
