@@ -35,7 +35,8 @@ export const NavigationPanel: FC<NavigationPanelProps> = memo(
     renderLink = renderPlainLink,
     styles: panelStyles,
   }) => {
-    const { colors, typography, className, cssVars } = panelStyles ?? {};
+    const { colors, typography, className, itemsClassName, cssVars } =
+      panelStyles ?? {};
     const gradientIdBase = useId().replace(/[^\w-]/g, '');
     const hoverGradientId = `np-hover-gradient-${gradientIdBase}`;
     const activeGradientId = `np-active-gradient-${gradientIdBase}`;
@@ -122,6 +123,7 @@ export const NavigationPanel: FC<NavigationPanelProps> = memo(
             className={mergeClasses(
               'flex min-h-0 flex-col items-center gap-2 overflow-y-auto p-2',
               styles.items,
+              itemsClassName,
             )}
           >
             {items.map((item) => {
