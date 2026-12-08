@@ -47,7 +47,7 @@ The decision whether an entity published into an org unit may be edited SHALL be
 - **THEN** it returns `true`, and it returns `false` for the same URL when the units are not ready
 
 ### Requirement: Saving writes the entity in place
-Save in the editor of an edited unit entity SHALL write the entity at its own URL, keeping name, version and folder, with no Save panel, as a resource shared with the user is saved today. It SHALL NOT create a publication request, SHALL NOT call `copy-to-org-unit`, and SHALL NOT require any right on `publications`. A skill's write carries the ETag read when the editor opened (`If-Match`) and a stale ETag shows the existing stale-edit message. For an application, toolset or prompt the write carries no ETag, so the last writer wins. On success the list is refreshed and the notification reports an edit (`EntityOperation.Edited`). A Core 403 or 409 SHALL show the editor's existing save error and change nothing; because the name is read-only, a name-conflict (409) cannot arise from an unchanged name and SHALL NOT be shown on the read-only name field.
+Save in the editor of an edited unit entity SHALL write the entity at its own URL, keeping its name and folder, with no Save panel, as a resource shared with the user is saved today. It SHALL NOT create a publication request, SHALL NOT call `copy-to-org-unit`, and SHALL NOT require any right on `publications`. A skill's write carries the ETag read when the editor opened (`If-Match`) and a stale ETag shows the existing stale-edit message. For an application, toolset or prompt the write carries no ETag, so the last writer wins. On success the list is refreshed and the notification reports an edit (`EntityOperation.Edited`). A Core 403 or 409 SHALL show the editor's existing save error and change nothing; because the name is read-only, a name-conflict (409) cannot arise from an unchanged name and SHALL NOT be shown on the read-only name field.
 
 #### Scenario: Overwrite with the same name, version and folder
 - **WHEN** an editor changes the description of a published prompt and presses Save
@@ -65,15 +65,15 @@ Save in the editor of an edited unit entity SHALL write the entity at its own UR
 - **WHEN** Core answers 403 on the save
 - **THEN** the editor shows the existing save error and nothing is stored
 
-### Requirement: Name and version are read-only
-In every editor form of a unit entity the name, and the version where the form has one, SHALL be read-only, so a save can neither rename nor re-version the published entity (a rename writes a new resource and deletes the old one).
+### Requirement: The name is read-only
+In every editor form of a unit entity the name SHALL be read-only, so a save cannot rename the published entity (a rename writes a new resource and deletes the old one). The version is read-only in the chat's own forms that have one, but the chat does not guarantee it for an embedded editor, which may offer its own version field.
 
 #### Scenario: Name is fixed
 - **WHEN** an editor opens a published prompt
 - **THEN** the name field is read-only and a save keeps the stored name
 
 ### Requirement: Applications with an embedded editor are edited by the same rights
-An application whose application-type schema (`applicationTypeSchemaId` of the deployment) has an `editorUrl` renders an embedded editor, as `isSetupEmbedded` in `apps/chat/src/pages/ApplicationEditor/definitions/quickAppDefinition.tsx` decides, and SHALL be editable by exactly the rights of any other published application: Edit is offered, and Save is available by a direct link, only when the flag conditions hold and the user holds `write` on `applications` in the owning unit. The write is made by the embedded editor through the same BFF update operation (`ApplicationsWriteService.updateApplication`) that form applications use, so the application is overwritten at its own public id with no Save panel. The name and version come from the host form in the save request the host sends to the embedded editor (`toTriggerSaveGeneral`), so they stay read-only as for every unit entity. Chat adds no knowledge of any particular embedded editor: the rights function, the mapper predicate and the editor gate treat such an application like any other. If an embedded editor cannot save a public id, the user sees that editor's own error and nothing is stored.
+An application whose application-type schema (`applicationTypeSchemaId` of the deployment) has an `editorUrl` renders an embedded editor, as `isSetupEmbedded` in `apps/chat/src/pages/ApplicationEditor/definitions/quickAppDefinition.tsx` decides, and SHALL be editable by exactly the rights of any other published application: Edit is offered, and Save is available by a direct link, only when the flag conditions hold and the user holds `write` on `applications` in the owning unit. The write is made by the embedded editor through the same BFF update operation (`ApplicationsWriteService.updateApplication`) that form applications use, so the application is overwritten at its own public id with no Save panel. The name comes from the host form in the save request the host sends to the embedded editor (`toTriggerSaveGeneral`), so it stays read-only as for every unit entity. Chat adds no knowledge of any particular embedded editor: the rights function, the mapper predicate and the editor gate treat such an application like any other. If an embedded editor cannot save a public id, the user sees that editor's own error and nothing is stored.
 
 #### Scenario: Quick App
 - **WHEN** an editor of the unit opens a published Quick App
@@ -81,7 +81,7 @@ An application whose application-type schema (`applicationTypeSchemaId` of the d
 
 #### Scenario: Application with another embedded editor
 - **WHEN** an editor of the unit opens a published application whose schema has an `editorUrl`
-- **THEN** it is edited like a form application: same Edit, same read-only name and version, same in-place write
+- **THEN** it is edited like a form application: same Edit, same read-only name, same in-place write
 
 #### Scenario: Embedded application without the right
 - **WHEN** a user with only `read` in the unit, or with the flag off, opens the editor URL of a published embedded-editor application

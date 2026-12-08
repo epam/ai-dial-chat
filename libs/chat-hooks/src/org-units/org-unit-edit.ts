@@ -64,7 +64,7 @@ export interface ResolveUnitEditGateParams {
 export interface UnitEditGate {
   /** Whether the edited entity is stored in the `public` bucket. */
   isPublic: boolean;
-  /** Whether the entity is edited in place as a unit entity: the feature applies, it is public and the right is held. The editor then keeps the name and version read-only. */
+  /** Whether the entity is edited in place as a unit entity: the feature applies, it is public and the right is held. The editor then keeps the name read-only. */
   isUnitEdit: boolean;
   /** Whether the editor offers no Save: the feature applies and the entity is public but the right is not held (or not known yet). `false` while the feature is off, so behaviour stays as before. */
   isSaveBlocked: boolean;
