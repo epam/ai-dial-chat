@@ -39,9 +39,11 @@ const DEFAULT_OAUTH_POPUP_POLL_INTERVAL_MS = 500;
 /*
  * A popup that closes as the initiating window regains focus can still read
  * `closed === false` on that focus event: the close reaches this window
- * asynchronously. The poll keeps checking it for this long after the focus.
+ * asynchronously. `closed` is read once more this long after the focus. A
+ * single re-check, not a stretch of polls, because a provider page that
+ * severs the `WindowProxy` also reads closed while its window stays open.
  */
-const OAUTH_FOCUS_CLOSE_GRACE_MS = 2000;
+const OAUTH_FOCUS_CLOSE_RECHECK_MS = 250;
 
 const getOAuthFailureReason = (
   value: string | null,
@@ -108,8 +110,8 @@ export const waitForToolsetOAuthResult = (
   new Promise((resolve) => {
     let channel: BroadcastChannel | undefined;
     let isSettled = false;
-    /* Until when a closed popup still counts as cancelled after the last opener focus. */
-    let focusCloseCheckDeadline = 0;
+    /* The pending re-check of `closed` after the last opener focus. */
+    let focusRecheckId: ReturnType<typeof setTimeout> | undefined;
 
     /*
      * Deferred by a macrotask so an acknowledgement posted immediately before
@@ -130,6 +132,7 @@ export const waitForToolsetOAuthResult = (
       isSettled = true;
       clearInterval(pollId);
       clearTimeout(timeoutId);
+      clearTimeout(focusRecheckId);
       window.removeEventListener('focus', handleOpenerFocus);
       signal?.removeEventListener('abort', handleAbort);
       closeChannelWhenFlushed();
@@ -193,17 +196,26 @@ export const waitForToolsetOAuthResult = (
       return null;
     };
 
-    const handleOpenerFocus = () => {
+    /* Settles a reported result or a closed popup; returns whether the flow settled. */
+    const settleOnOpenerFocus = (): boolean => {
       const reportedResult = readResultFromPopupUrl();
       if (reportedResult != null) {
         finishReportedResult(reportedResult);
-        return;
+        return true;
       }
       if (popup.closed) {
         finish({ type: ToolsetOAuthResultType.Cancelled });
-        return;
+        return true;
       }
-      focusCloseCheckDeadline = Date.now() + OAUTH_FOCUS_CLOSE_GRACE_MS;
+      return false;
+    };
+
+    const handleOpenerFocus = () => {
+      if (settleOnOpenerFocus()) return;
+      clearTimeout(focusRecheckId);
+      focusRecheckId = setTimeout(() => {
+        if (document.hasFocus()) settleOnOpenerFocus();
+      }, OAUTH_FOCUS_CLOSE_RECHECK_MS);
     };
 
     try {
@@ -222,13 +234,6 @@ export const waitForToolsetOAuthResult = (
       if (reportedResult != null) {
         finishReportedResult(reportedResult);
         return;
-      }
-      if (
-        Date.now() < focusCloseCheckDeadline &&
-        document.hasFocus() &&
-        popup.closed
-      ) {
-        finish({ type: ToolsetOAuthResultType.Cancelled });
       }
     }, pollIntervalMs);
 

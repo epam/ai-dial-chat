@@ -160,8 +160,10 @@ same-origin URL for the completion marker, and a focus listener on the initiatin
 popup SHALL be treated as cancelled **only** once the initiating window has regained focus, never
 from the poll alone, because cross-origin navigation can make a retained window reference report
 closed while the popup is open. Because a popup's close can reach the initiating window after that
-focus event, the poll SHALL also resolve cancellation when the popup reads closed within 2 seconds
-after a focus while the initiating document still has focus. A
+focus event, the flow SHALL read the popup once more 250 ms after each focus and resolve
+cancellation when it then reads closed while the initiating document still has focus. That is a
+single re-check, never a stretch of polls, because a provider page that severs the window reference
+later also reads closed while its window stays open. A
 consumed result SHALL be acknowledged over the channel, and the channel SHALL remain open past the
 current tick so that acknowledgement is delivered. A caller-configurable timeout SHALL close the
 popup and resolve cancellation, and so SHALL aborting the caller's optional `signal`, at once when
@@ -200,10 +202,10 @@ once, on first settle.
 
 #### Scenario: Popup closes just after the opener regains focus
 
-- **WHEN** the popup still reads open on the focus event and reads closed on a poll within 2 seconds
-  while the initiating document keeps focus
-- **THEN** the flow resolves cancelled; a popup that reads closed later, or while the initiating
-  document has lost focus again, does not
+- **WHEN** the popup still reads open on the focus event and reads closed on the re-check 250 ms
+  later while the initiating document keeps focus
+- **THEN** the flow resolves cancelled; a popup that reads closed only after that re-check, or while
+  the initiating document has lost focus again, does not
 
 #### Scenario: Caller stops the wait
 

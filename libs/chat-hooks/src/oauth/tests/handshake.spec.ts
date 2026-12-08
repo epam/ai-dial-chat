@@ -375,14 +375,15 @@ describe('waitForToolsetOAuthResult', () => {
     expect(isSettled).toBe(false);
 
     popup.closed = true;
-    await vi.advanceTimersByTimeAsync(500);
+    await vi.advanceTimersByTimeAsync(250);
 
     await expect(pending).resolves.toEqual({
       type: ToolsetOAuthResultType.Cancelled,
     });
   });
 
-  it('keeps waiting when the popup looks closed once the focus grace has passed', async () => {
+  /* A provider page that severs the WindowProxy reads closed while its window stays open. */
+  it('keeps waiting when the popup reads closed only after the focus re-check', async () => {
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
     const popup = createFakePopup();
     const pending = waitForToolsetOAuthResult(
@@ -396,7 +397,7 @@ describe('waitForToolsetOAuthResult', () => {
     });
 
     window.dispatchEvent(new Event('focus'));
-    await vi.advanceTimersByTimeAsync(2500);
+    await vi.advanceTimersByTimeAsync(300);
     popup.closed = true;
     await vi.advanceTimersByTimeAsync(2000);
 
@@ -426,6 +427,25 @@ describe('waitForToolsetOAuthResult', () => {
     expect(isSettled).toBe(false);
     vi.advanceTimersByTime(5 * 60 * 1000);
     await pending;
+  });
+
+  it('drops the pending focus re-check once the flow settles', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const popup = createFakePopup();
+    const controller = new AbortController();
+    const pending = waitForToolsetOAuthResult(asWindow(popup), 'flow-8h', {
+      ...waitOptions,
+      signal: controller.signal,
+    });
+
+    window.dispatchEvent(new Event('focus'));
+    controller.abort();
+
+    await expect(pending).resolves.toEqual({
+      type: ToolsetOAuthResultType.Cancelled,
+    });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('closes the popup and resolves cancelled when the signal aborts', async () => {
