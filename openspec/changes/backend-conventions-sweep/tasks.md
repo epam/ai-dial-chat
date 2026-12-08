@@ -63,7 +63,7 @@ After slice 1 no slice edits an assertion, test title, mock value or request in 
   - typecheck for chat-api and the lib;
   - lint;
   - `git grep "'.dial_folder'" -- apps libs ':!**/tests/**' ':!*.spec.*' ':!*.md'` shows two definitions.
-- [ ] 2.6 Commit: `chore(chat-api): keep one .dial_folder constant per side, checked by a parity spec`.
+- [x] 2.6 Commit: `chore(chat-api): keep one .dial_folder constant per side, checked by a parity spec`.
 
 ## 3. Slice 3: title-stream sink (design D2)
 
@@ -78,22 +78,22 @@ After slice 1 no slice edits an assertion, test title, mock value or request in 
   - the new spec passes;
   - typecheck with probes;
   - lint.
-- [ ] 3.6 Commit: `chore(chat-api): let the title stream write SSE through a port the controller builds`.
+- [x] 3.6 Commit: `chore(chat-api): let the title stream write SSE through a port the controller builds`.
 
 ## 4. Slice 4: shared org-unit rights table (design D3)
 
-- [ ] 4.1 Create `libs/chat-shared/src/utils/tests/org-unit-rights.cases.json` with one row for each case listed in 1.3, deduplicated across the two specs.
-- [ ] 4.2 In both specs, replace the mirrored cases for the four functions with `describe('shared org-unit rights cases')` running `it.each` per array.
+- [x] 4.1 Create `libs/chat-shared/src/utils/tests/org-unit-rights.cases.json` with one row for each case listed in 1.3, deduplicated across the two specs.
+- [x] 4.2 (done; both specs read the JSON with `readFileSync`, because `chat-shared` has no `resolveJsonModule`. Titles come from `it.each(byName(rows))('%s')`, because `$name` quotes and truncates them) In both specs, replace the mirrored cases for the four functions with `describe('shared org-unit rights cases')` running `it.each` per array.
   - The lib imports the JSON. Confirm that the lib's tsconfig resolves JSON, or read it with `readFileSync` and record which.
   - chat-api reads the JSON from the lib source path.
   - Side-specific cases stay.
-- [ ] 4.3 Verification:
+- [x] 4.3 Verification (done: chat-api spec 26/26 rows, guard 1394/1394. Names left 15 and arrived 26, all inside the org-unit spec. Lib 75/75: left 18, arrived 26, all inside `org-unit.spec.ts`; the panel spec is unchanged. A temporary segment-boundary break in chat-api's `findOwningOrgUnit` failed exactly the "does not match a different name that shares a prefix" row. Typecheck chat-api 5 and lib spec 0, unchanged; lint clean):
   - every mirrored case from 1.3 maps to a row;
   - both specs pass;
   - the names outside the replaced blocks are `SAME`;
   - typecheck for chat-api and the lib spec program;
   - lint.
-- [ ] 4.4 Commit: `test(chat-api): run one org-unit rights case table against both implementations`.
+- [x] 4.4 Commit: `test(chat-api): run one org-unit rights case table against both implementations`.
 
 ## 5. Slice 5: `as string` (design D4–D5)
 
