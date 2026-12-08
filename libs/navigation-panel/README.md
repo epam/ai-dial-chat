@@ -55,6 +55,8 @@ import { Link } from 'react-router';
 
 Without `renderLink` each item is wrapped in a plain `<a href={item.href}>`, so supply `href` when relying on the default.
 
+`styles.className` lands on the `<nav>`; `styles.itemsClassName` lands on the scrollable list of destinations and is merged after its default `p-2`, so `itemsClassName: 'px-[7px]'` overrides only the horizontal padding (Tailwind emits `px-*` after `p-*`).
+
 On viewports shorter than the destination list, the list scrolls (scrollbar hidden) while the logo and the footer stay pinned, so every destination stays reachable.
 
 ### NavigationSidebar
