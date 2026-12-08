@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'crypto';
+import { createHash } from 'crypto';
 import {
   BadGatewayException,
   Controller,
@@ -21,7 +21,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
-import { generators, type AuthorizationParameters } from 'openid-client';
 import { Public } from '../common/decorators/public.decorator';
 import type { EnvironmentVariables } from '../config/environment.config';
 import {
@@ -41,7 +40,6 @@ import {
 } from './auth-metrics';
 import { AuthSource } from './auth-source.enum';
 import { AuthCallbackService } from './callback/auth-callback.service';
-import type { AuthTransaction } from './callback/auth-transaction';
 import {
   clearCookieValue,
   getCookieOptions,
@@ -53,22 +51,16 @@ import {
 import { AuthCallbackQueryDto } from './dto/auth-callback.query.dto';
 import { LoginQueryDto } from './dto/login-query.dto';
 import { ProviderIdParamDto } from './dto/provider-id-param.dto';
+import { AuthLoginService } from './login/auth-login.service';
 import { AuthLogoutService } from './logout/auth-logout.service';
 import { AuthLogoutOutcome } from './logout/auth-logout.types';
 import { ProviderRegistryService } from './providers/provider-registry.service';
-import { SessionService } from './session/session.service';
 import {
   getPictureClaim,
   InlinePictureType,
   parseInlinePicture,
   type SessionUser,
 } from './session/session.types';
-import { resolveCallbackUrl } from './utils/callback-url.util';
-import {
-  buildAuthRedirectUri,
-  findPublicBaseUrl,
-  readPublicBaseUrls,
-} from './utils/public-base-url.util';
 
 /** Same-origin URL `GET /auth/me` advertises as `pictureUrl` for an inline picture. */
 const CURRENT_USER_PICTURE_PATH = '/api/v1/auth/me/picture';
@@ -95,11 +87,11 @@ export class AuthController {
 
   constructor(
     private readonly registry: ProviderRegistryService,
-    private readonly session: SessionService,
     private readonly config: ConfigService<EnvironmentVariables, true>,
     private readonly adminRoleService: AdminRoleService,
     private readonly callbackService: AuthCallbackService,
     private readonly logoutService: AuthLogoutService,
+    private readonly loginService: AuthLoginService,
   ) {}
 
   @Get('providers')
@@ -131,84 +123,25 @@ export class AuthController {
     @Query() query: LoginQueryDto,
     @Res() res: Response,
   ): Promise<void> {
-    const { client, config: providerConfig } = this.registry.getProvider(
-      params.providerId,
-    );
-
-    const state = generators.state();
-    const nonce = generators.nonce();
-    const codeVerifier = generators.codeVerifier();
-    const codeChallenge = generators.codeChallenge(codeVerifier);
-
-    const publicBaseUrls = readPublicBaseUrls(this.config);
-    const [callbackBase, ...additionalCallbackBases] = publicBaseUrls;
-    const corsOrigin = this.config.get('CORS_ORIGIN', { infer: true });
-    const callbackUrl = resolveCallbackUrl(query.callbackUrl, {
-      authCallbackBaseUrl: callbackBase,
-      additionalCallbackBaseUrls: additionalCallbackBases,
-      corsOrigin,
-    });
-    /*
-     * The IdP must return the browser to the host it started on: the `tx`
-     * and session cookies are host-only. The validated callbackUrl carries
-     * the SPA's own origin; any origin that is not a public base URL (a
-     * separately served frontend in CORS_ORIGIN) logs in through
-     * AUTH_CALLBACK_BASE_URL.
-     */
-    const redirectBase =
-      findPublicBaseUrl(publicBaseUrls, new URL(callbackUrl).origin) ??
-      callbackBase;
-    const redirectUri = buildAuthRedirectUri(redirectBase, params.providerId);
-
-    const authorizationParams: AuthorizationParameters = {
-      redirect_uri: redirectUri,
-      scope: providerConfig.scope,
-      state,
-      nonce,
-      code_challenge: codeChallenge,
-      code_challenge_method: 'S256',
-      ...(providerConfig.audience ? { audience: providerConfig.audience } : {}),
-    };
-
-    const authUrl = client.authorizationUrl(authorizationParams);
-
-    const txPayload: AuthTransaction = {
-      state,
-      nonce,
-      codeVerifier,
+    const result = await this.loginService.startLogin({
       providerId: params.providerId,
-      callbackUrl,
-      redirectUri,
-    };
-    const txToken = await this.session.encrypt({
-      v: 2,
-      sid: randomUUID(),
-      providerId: params.providerId,
-      sub: '',
-      at: JSON.stringify(txPayload),
-      rt: '',
-      at_exp: Math.floor(Date.now() / 1000) + 600,
-      session_exp: Math.floor(Date.now() / 1000) + 600,
-      iat: Math.floor(Date.now() / 1000),
-      csrf: randomUUID(),
-      claims: {},
-      bucket: '',
+      callbackUrl: query.callbackUrl,
     });
 
-    res.cookie(getTransactionCookieName(this.config), txToken, {
+    res.cookie(getTransactionCookieName(this.config), result.transactionToken, {
       ...getCookieOptions(this.config),
-      maxAge: 600 * 1000,
+      maxAge: result.transactionCookieMaxAge,
     });
     /*
      * Counted only once the redirect is actually issued, so this is "the BFF started a
      * login" and not "someone requested the login route". A request for an unconfigured
-     * provider throws out of `getProvider` above and is visible in the HTTP metrics as a
+     * provider throws out of `startLogin` above and is visible in the HTTP metrics as a
      * 404 instead of inflating this counter.
      */
     authLoginStarted.add(1, {
       [AUTH_PROVIDER_ATTRIBUTE]: resolveAuthProvider(params.providerId),
     });
-    res.redirect(authUrl);
+    res.redirect(result.authorizationUrl);
   }
 
   @Get('callback/:providerId')

@@ -208,24 +208,152 @@ describe('AuthController (integration)', () => {
       );
     });
 
-    it('returns 400 for unsafe callbackUrl query', async () => {
-      await request(app.getHttpServer())
-        .get(
-          `/api/v1/auth/login/keycloak?callbackUrl=${encodeURIComponent('https://evil.example.com')}`,
-        )
-        .expect(400);
-    });
-
-    it('returns 404 for unknown provider', async () => {
-      await request(app.getHttpServer())
-        .get('/api/v1/auth/login/unknown')
-        .expect(404);
-    });
-
     it('returns 400 for path traversal attempt', async () => {
       await request(app.getHttpServer())
         .get('/api/v1/auth/login/..%2Ftraversal')
         .expect(400);
+    });
+
+    describe('characterization: login side effects', () => {
+      const setCookies = (res: { headers: Record<string, unknown> }) => {
+        const header = res.headers['set-cookie'];
+        if (header === undefined) return [];
+        return Array.isArray(header) ? (header as string[]) : [String(header)];
+      };
+
+      const readTransactionEnvelope = async (res: {
+        headers: Record<string, unknown>;
+      }) => {
+        const txCookie = setCookies(res).find((c) =>
+          c.startsWith(`${TX_COOKIE}=`),
+        );
+        if (!txCookie) throw new Error('Expected a transaction cookie');
+        return app
+          .get(SessionService)
+          .decrypt(txCookie.split(';')[0].slice(TX_COOKIE.length + 1));
+      };
+
+      it('sets the transaction cookie as the only cookie, with a ten-minute Max-Age', async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/auth/login/keycloak')
+          .expect(302);
+
+        const cookies = setCookies(res);
+        expect(cookies).toHaveLength(1);
+        expect(cookies[0].startsWith(`${TX_COOKIE}=`)).toBe(true);
+        expect(cookies[0]).toContain('Max-Age=600');
+      });
+
+      it('builds the authorization URL from exactly the PKCE, state, nonce, scope and redirect URI parameters', async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/auth/login/keycloak')
+          .expect(302);
+
+        expect(MOCK_CLIENT.authorizationUrl).toHaveBeenCalledTimes(1);
+        const params = MOCK_CLIENT.authorizationUrl.mock.calls[0][0];
+        expect(Object.keys(params).sort()).toEqual([
+          'code_challenge',
+          'code_challenge_method',
+          'nonce',
+          'redirect_uri',
+          'scope',
+          'state',
+        ]);
+        expect(params).toMatchObject({
+          redirect_uri: `${CALLBACK_BASE}/api/v1/auth/callback/keycloak`,
+          scope: 'openid email profile',
+          code_challenge_method: 'S256',
+        });
+        expect(res.headers.location).toBe(
+          MOCK_CLIENT.authorizationUrl.mock.results[0].value,
+        );
+      });
+
+      it('seals the transaction in a ten-minute envelope with no session data', async () => {
+        const callbackUrl = `${APP_BASE}/conversation`;
+        const res = await request(app.getHttpServer())
+          .get(
+            `/api/v1/auth/login/keycloak?callbackUrl=${encodeURIComponent(callbackUrl)}`,
+          )
+          .expect(302);
+
+        const envelope = await readTransactionEnvelope(res);
+        expect(Object.keys(envelope).sort()).toEqual(
+          [
+            'v',
+            'sid',
+            'providerId',
+            'sub',
+            'at',
+            'rt',
+            'at_exp',
+            'session_exp',
+            'iat',
+            'csrf',
+            'claims',
+            'bucket',
+          ].sort(),
+        );
+        expect(envelope).toMatchObject({
+          v: 2,
+          providerId: 'keycloak',
+          sub: '',
+          rt: '',
+          claims: {},
+          bucket: '',
+        });
+        expect(envelope.sid).toEqual(expect.any(String));
+        expect(envelope.csrf).toEqual(expect.any(String));
+        expect(envelope.at_exp).toBe(envelope.iat + 600);
+        expect(envelope.session_exp).toBe(envelope.iat + 600);
+
+        const transaction = JSON.parse(envelope.at) as Record<string, string>;
+        const { state, nonce, code_challenge } =
+          MOCK_CLIENT.authorizationUrl.mock.calls[0][0];
+        expect(Object.keys(transaction).sort()).toEqual(
+          [
+            'state',
+            'nonce',
+            'codeVerifier',
+            'providerId',
+            'callbackUrl',
+            'redirectUri',
+          ].sort(),
+        );
+        expect(transaction).toMatchObject({
+          state,
+          nonce,
+          providerId: 'keycloak',
+          callbackUrl,
+          redirectUri: `${CALLBACK_BASE}/api/v1/auth/callback/keycloak`,
+        });
+        expect(generators.codeChallenge(transaction.codeVerifier)).toBe(
+          code_challenge,
+        );
+      });
+
+      it('answers 404 for an unknown provider without a cookie or a redirect', async () => {
+        const res = await request(app.getHttpServer())
+          .get('/api/v1/auth/login/unknown')
+          .expect(404);
+
+        expect(res.headers['set-cookie']).toBeUndefined();
+        expect(res.headers.location).toBeUndefined();
+        expect(MOCK_CLIENT.authorizationUrl).not.toHaveBeenCalled();
+      });
+
+      it('answers 400 for an unsafe callbackUrl without a cookie or a redirect', async () => {
+        const res = await request(app.getHttpServer())
+          .get(
+            `/api/v1/auth/login/keycloak?callbackUrl=${encodeURIComponent('https://evil.example.com')}`,
+          )
+          .expect(400);
+
+        expect(res.body.message).toBe('Invalid callbackUrl');
+        expect(res.headers['set-cookie']).toBeUndefined();
+        expect(res.headers.location).toBeUndefined();
+        expect(MOCK_CLIENT.authorizationUrl).not.toHaveBeenCalled();
+      });
     });
   });
 });
