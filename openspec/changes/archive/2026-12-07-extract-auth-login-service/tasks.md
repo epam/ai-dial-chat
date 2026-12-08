@@ -18,21 +18,21 @@ Slicing strategy: **risk-first refactor slices.** Each slice is one commit, gree
 
 After slice 1, no slice edits an assertion, a test title, a mock return value or a request in the guard set. The only exceptions are the wiring edits of design D5. If a slice would need any other edit there, stop: the refactor has changed behaviour.
 
-**Standard checks.** This worktree is junctioned.
+**Standard checks.** The change was built in a git worktree whose `node_modules` is a junction to the main checkout.
 
-- Never run `nx`, `npm install` or `npm run openapi` here, and never touch `c:\projects\ai-dial-chat`. CI runs the full `nx` suite and the OpenAPI check.
-- `<scratch>` is the session scratchpad, `C:/Users/PALINA~1/AppData/Local/Temp/claude/3435ff383a8556b9/a288437a-62a5-487b-b273-e64431bdd926/scratchpad`.
+- `nx`, `npm install` and `npm run openapi` are not run in that worktree: `nx` resolves to the main checkout there, and `npm run openapi` writes into it. CI runs the `nx` unit, lint and typecheck targets.
+- `<scratch>` is a scratch directory outside the repository.
 
 How to run each check:
 
-- **Tests.** From `C:\tmp\authlogin\apps\chat-api` (upper-case `C:`), run `node C:/projects/ai-dial-chat/node_modules/vitest/vitest.mjs run --config vitest.config.ts <files> --reporter=json --outputFile=<scratch>/login-<slice>.json`.
+- **Tests.** From `apps/chat-api`, run `vitest run --config vitest.config.ts <files> --reporter=json --outputFile=<scratch>/login-<slice>.json`.
   - Compare names with `node <scratch>/compare-names.cjs <before.json> <after.json>`. It must print `SAME` with no `NON-PASSED`.
 - **Typecheck.** Use the git-ignored configs `apps/chat-api/out-tsc/tsconfig.typecheck.json` (spec program) and `apps/chat-api/out-tsc/tsconfig.app-typecheck.json` (app program).
-  - Copy them from `C:\tmp\logsweep\apps\chat-api\out-tsc\`, set `outDir` to `<scratch>/dts-authlogin`, and add `"noEmitOnError": false` so declaration errors (TS2883/TS4023) are reported.
-  - Run `node C:/projects/ai-dial-chat/node_modules/typescript/bin/tsc -p <config>` from `C:\tmp\authlogin`.
+  - Set their `outDir` to `<scratch>/dts-authlogin`, and add `"noEmitOnError": false` so declaration errors (TS2883/TS4023) are reported.
+  - Run `tsc -p <config>` from the repository root.
   - Baseline: 5 errors (spec program) and 4 errors (app program), all outside `src/auth/`. Any error under `apps/chat-api/src/auth/` is a regression.
   - For each new file, first prove the config once: add a temporary declaration-only probe (an exported function returning an unexported class instance, TS4094-style) and a temporary `const probe: number = 'x';`. Confirm that tsc reports both, then remove them.
-- **Lint.** `node C:/projects/ai-dial-chat/node_modules/eslint/bin/eslint.js <every file the slice touched>`.
+- **Lint.** `eslint <every file the slice touched>`.
 - **Environmental failures.** When a check fails, run the same command on the base commit. If the base fails the same way, the failure is environmental: record it in the commit body.
 - **Commits.** Commit with explicit pathspecs: `git add <new files>` first, then `git commit -m "…" -- <paths>`. Each body ends with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Never push from the apply session without the user's request.
 
@@ -114,7 +114,7 @@ Baseline on `origin/development` (`105cbc315`): `auth.controller.ts` has 386 lin
   - make the `auth.controller.ts` comment say "HTTP writes only for login/callback/logout";
   - in the "Public endpoints" table, use `/api/v1/...` paths, remove `POST /auth/refresh` and add `GET /api/v1/auth/me/picture`.
   - (Added during apply.) The table was titled "Public endpoints" but listed `/auth/me`, and the sentence under it said every `/auth/*` route skips the session guard. The table is now "Auth endpoints" with an Access column, and the sentence says that every route not marked `@Public()` needs a session and that there is no refresh endpoint.
-- [x] 4.2 (done: all three pass) Run `npm run validate:docs`, `npm run validate:specs` and `openspec validate extract-auth-login-service --strict` from `C:\tmp\authlogin`. None of them runs `nx`.
+- [x] 4.2 (done: all three pass) Run `npm run validate:docs`, `npm run validate:specs` and `openspec validate extract-auth-login-service --strict` from the repository root. None of them runs `nx`.
 - [x] 4.3 Final verification (done: `src/auth` 107 files, 459/459 passing with no flaky failure; typecheck unchanged since slice 3, 5 spec / 4 app; lint clean on every `.ts` file in the branch diff; the diff lists only the files named here):
   - Run the whole `apps/chat-api/src/auth/` folder once (`src/auth`) and record the counts here. Failures are allowed only for the known flaky `refresh.service.spec` timing case, confirmed on base.
   - Typecheck both programs and lint every file touched by the branch.
@@ -124,3 +124,8 @@ Baseline on `origin/development` (`105cbc315`): `auth.controller.ts` has 386 lin
 ## 5. Follow-ups (out of scope, recorded only)
 
 - [x] 5.1 Record in the local `refactoring-backend.md` B14 entry that `login` is extracted and that `getCurrentUserPicture` still holds provider/UserInfo logic. That is a candidate for `AuthProfileService` if the controller grows again.
+
+## 6. Review follow-up (PR #10212)
+
+- [x] 6.1 Once `AuthLoginService` had unit specs, keep one controller-level case per side effect. Remove the existing `returns 400 for unsafe callbackUrl query` and `returns 404 for unknown provider` (K5 and K4 cover them with their cookie and redirect checks), and K6 and K7 (`auth-login.service.spec.ts` pins the 404-before-400 order and the default `callbackUrl`). Drop the `encrypt` and `redirect` assertions from K8, which are not metrics concerns, and the `AUTH_TRANSACTION_TTL_SECONDS` literal check in `auth-transaction.spec.ts`.
+- [x] 6.2 K3 compares the envelope and transaction key sets instead of their order, and the `auth-callback-service` requirement states the real compatibility surface: `openAuthTransaction` reads only `at` and `at_exp`.

@@ -1,6 +1,6 @@
 ## Context
 
-The baseline is `origin/development` at `105cbc315`, in worktree `C:\tmp\authlogin`.
+The baseline is `origin/development` at `105cbc315`.
 
 `apps/chat-api/src/auth/auth.controller.ts` has 386 lines. Its constructor takes `ProviderRegistryService`, `SessionService`, `ConfigService`, `AdminRoleService`, `AuthCallbackService` and `AuthLogoutService`. After PR #10180, `callback` and `logout` are thin, so `login` (lines 117–212, with a 78-line body) is the only handler that still holds flow logic. `SessionService` is injected only for `login`.
 
@@ -25,8 +25,8 @@ Every throw (G1, G3, and an `encrypt` failure in G6) happens before G7, so a fai
 The callback reads the envelope back in `AuthCallbackService.readTransaction` (`auth-callback.service.ts:194-229`):
 
 - the cookie is missing → 400 `Missing transaction cookie`;
-- decrypt fails, or `at_exp` is not a safe integer or is in the past → 400 `Transaction expired`;
-- `JSON.parse(at)` fails, or decrypt throws anything else → 400 `Invalid transaction cookie`;
+- `at_exp` is not a safe integer or is in the past → 400 `Transaction expired`;
+- decrypt fails (`SessionService.decrypt` throws `UnauthorizedException`), `JSON.parse(at)` fails, or anything else throws → 400 `Invalid transaction cookie`;
 - then `state` and `providerId` are checked against the query.
 
 ### Observable side-effect inventory
@@ -98,7 +98,7 @@ The controller keeps G7–G9 in today's order: the cookie, then the counter, the
 The file stays in `callback/`. Moving it to a shared folder would change four imports and the spec path for no reader benefit.
 
 - *Alternative: an injectable `AuthTransactionCookie` service.* It would hold no state and need no config. Pure functions with a narrow `Pick<>` are easier to unit-test. Rejected.
-- *Compatibility:* the field set and values do not change. Today the code calls `Date.now()` four times, and one `now` gives the same seconds value in practice. The callback checks only `at_exp`. So envelopes sealed before and after the deploy open identically, and K3 pins the shape.
+- *Compatibility:* the field set and values do not change. Today the code calls `Date.now()` four times, and one `now` gives the same seconds value in practice. The callback reads only `at` and `at_exp`, so envelopes sealed before and after the deploy open identically whatever the other fields and the key order; K3 pins the field set.
 
 ### D5 — Characterization first
 
@@ -135,8 +135,8 @@ Spec deltas:
 
 ## Risks / Trade-offs
 
-- **The OpenAPI document drifts if a decorator, parameter DTO or handler name moves.** Mitigation: the handler stays `login` with the same decorators and DTOs. CI's `openapi:check` is the gate. `npm run openapi` is not run from the worktree, because it writes into the main checkout.
-- **The order of 404 versus 400 changes when provider lookup and URL validation move.** Mitigation: G1 stays first in `startLogin`, and K6 pins it.
+- **The OpenAPI document drifts if a decorator, parameter DTO or handler name moves.** Mitigation: the handler stays `login` with the same decorators, parameter DTOs and name, and the diff leaves all three untouched, so the generated document cannot change. No CI workflow regenerates or compares the OpenAPI document (`openapi:check` only scans the generated client for `any`), and `npm run openapi` is not run from the worktree, because it writes into the main checkout.
+- **The order of 404 versus 400 changes when provider lookup and URL validation move.** Mitigation: G1 stays first in `startLogin`. K6 pinned it through the refactor; after review the `auth-login.service.spec.ts` case `rejects an unknown provider with 404 before it checks the callbackUrl` pins it instead.
 - **Envelope drift breaks logins that are in flight during a rolling deploy.** Mitigation: K3 pins the decrypted envelope, and S5's round trip runs both helpers through the real `SessionService`.
 - **The counter fires on a failed login.** Mitigation: D3 keeps the counter after the cookie write. K4 and K5 plus the existing metrics case pin no-count on failure.
 - **The positional constructor edit in `auth-metrics.spec.ts` hides a wiring bug.** Mitigation: the edit is wiring only, the metrics assertions stay untouched, and the integration specs build the controller through Nest DI.

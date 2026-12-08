@@ -68,4 +68,4 @@ None.
 - `AuthController` no longer imports `openid-client`, `crypto`'s `randomUUID`, `callback-url.util` or `AuthTransaction`.
 - Test names in the guard specs are identical before and after slices 2–4, counts included, and all of them pass. After slice 1 no assertion or title changes, except the constructor wiring named above.
 - `AuthLoginService` and both envelope helpers have direct unit specs.
-- `openspec validate extract-auth-login-service --strict`, `npm run validate:specs` and `npm run validate:docs` pass. CI's OpenAPI check shows no diff.
+- `openspec validate extract-auth-login-service --strict`, `npm run validate:specs` and `npm run validate:docs` pass. The login handler keeps its decorators, parameter DTOs and name, so the OpenAPI document does not change.
