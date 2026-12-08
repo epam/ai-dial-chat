@@ -1502,6 +1502,7 @@ describe('CatalogView', () => {
     describe('public application of an org unit', () => {
       const formAppId = 'applications/public/Delivery/form__1.0.0';
       const embeddedAppId = 'applications/public/Delivery/quick__1.0.0';
+      const loopAppId = 'applications/public/Delivery/loop__1.0.0';
 
       const mockApplications = () =>
         vi.mocked(useDeployments).mockReturnValue({
@@ -1521,6 +1522,13 @@ describe('CatalogView', () => {
               isMy: false,
               applicationTypeSchemaId: 'schema-embedded',
             },
+            {
+              id: loopAppId,
+              displayName: 'Loop app',
+              type: 'application',
+              isMy: false,
+              applicationTypeSchemaId: 'https://example.com/schemas/dial-loop',
+            },
           ],
           schemas: [
             { id: 'schema-form', displayName: 'Loop' },
@@ -1529,43 +1537,59 @@ describe('CatalogView', () => {
               displayName: 'Quick',
               editorUrl: 'https://editor.example.com',
             },
+            {
+              id: 'https://example.com/schemas/dial-loop',
+              displayName: 'Loop',
+              editorUrl: 'https://loop.example.com',
+            },
           ],
         } as unknown as ReturnType<typeof useDeployments>);
 
-      it('offers Edit for a form application when the unit right is held, and none for an embedded-editor application', async () => {
+      it('offers Edit for a form application and for embedded-editor applications (Quick App, Loop) when the unit right is held', () => {
         mockApplications();
         mockCanEditUnitEntity.mockReturnValue(true);
 
         render(<CatalogView />);
 
-        expect(
-          screen.getByRole('button', { name: `edit ${formAppId}` }),
-        ).toBeTruthy();
-        expect(
-          screen.queryByRole('button', { name: `edit ${embeddedAppId}` }),
-        ).toBeNull();
-        expect(mockCanEditUnitEntity).toHaveBeenCalledWith(
-          formAppId,
-          CatalogEntityType.Agent,
-        );
-        expect(mockCanEditUnitEntity).not.toHaveBeenCalledWith(
-          embeddedAppId,
-          expect.anything(),
-        );
+        for (const id of [formAppId, embeddedAppId, loopAppId]) {
+          expect(
+            screen.getByRole('button', { name: `edit ${id}` }),
+          ).toBeTruthy();
+          expect(mockCanEditUnitEntity).toHaveBeenCalledWith(
+            id,
+            CatalogEntityType.Agent,
+          );
+        }
       });
 
-      it('offers no Edit on either application without the right (the feature off)', () => {
+      it('offers no Edit on any of them without the right (the feature off)', () => {
         mockApplications();
         mockCanEditUnitEntity.mockReturnValue(false);
 
         render(<CatalogView />);
 
-        expect(
-          screen.queryByRole('button', { name: `edit ${formAppId}` }),
-        ).toBeNull();
-        expect(
-          screen.queryByRole('button', { name: `edit ${embeddedAppId}` }),
-        ).toBeNull();
+        for (const id of [formAppId, embeddedAppId, loopAppId]) {
+          expect(
+            screen.queryByRole('button', { name: `edit ${id}` }),
+          ).toBeNull();
+        }
+      });
+
+      it('opens the editor of an embedded-editor application under its own schema on Edit', async () => {
+        mockApplications();
+        mockCanEditUnitEntity.mockReturnValue(true);
+
+        render(<CatalogView />);
+        await user.click(
+          screen.getByRole('button', { name: `edit ${embeddedAppId}` }),
+        );
+
+        expect(mockNavigate).toHaveBeenCalledWith(
+          expect.stringContaining(encodeURIComponent(embeddedAppId)),
+        );
+        expect(mockNavigate).toHaveBeenCalledWith(
+          expect.stringContaining(encodeURIComponent('schema-embedded')),
+        );
       });
 
       it('opens the editor of the application itself on Edit', async () => {

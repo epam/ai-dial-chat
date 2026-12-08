@@ -12,7 +12,7 @@ Chat shows no Edit button for an entity published into a DIAL Core org unit, so 
 - Every entry to an editor, a direct link included, applies the same rights check, so Save is not offered for a public entity the user may not write.
 - A toolset update carries the stored `forward_auth_token` back, so a DIAL admin can edit a published toolset too: without it DIAL Core resets the value for an admin's public write (it keeps it for a non-admin).
 - Chat does not show or change an application's `interceptors`, `forward_auth_token`, `app_identity`, `allow_user_external_services` or `analytics_secured`, nor a toolset's `forward_auth_token` and `analytics_secured`: its editors have no such fields and the BFF writes the stored values back. Core keeps them for a non-admin writer anyway. Code-app deploy, undeploy and logs are admin-only in Core and Chat has no such actions.
-- Applications with an embedded editor (the application-type schema has an `editorUrl`: DIAL Loop and Quick Apps with an embedded editor) are not editable in this slice, from the catalog or by direct link.
+- Applications with an embedded editor (the application-type schema has an `editorUrl`: DIAL Loop, Quick Apps) are edited by the same rights: the embedded editor performs the write through the same BFF update operation, with the name and version read-only from the host form.
 - **Known limitations, follow-ups:** private dependencies and a newly uploaded icon of an application are not copied into the unit (they stay in the editor's own bucket); no stale-edit detection for applications, toolsets and prompts; an edit that changes more than display fields of an application with approved `resource_dependencies` drops that approval in Core, with no warning in Chat. All go into the PR description.
 - **Not breaking.** With the flag off nothing changes.
 
@@ -46,7 +46,6 @@ Alternatives considered: (a) keep the "publish a new version" flow only (baselin
 - Renaming, changing the version or moving the entity (use publish or copy).
 - Copying or blocking new private dependencies or a new icon of an application edited in a unit (follow-up: reuse the dependency copy of `copy-to-org-unit`).
 - Carrying `If-Match` through the BFF for applications, toolsets and prompts (follow-up PRs).
-- Applications whose application-type schema has an `editorUrl` (embedded editors, DIAL Loop).
 - Showing or editing platform fields, interceptors or deploy actions, and warning about the approval drop.
 
 ## Acceptance criteria

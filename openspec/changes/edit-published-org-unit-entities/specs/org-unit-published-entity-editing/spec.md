@@ -72,16 +72,24 @@ In every editor form of a unit entity the name, and the version where the form h
 - **WHEN** an editor opens a published prompt
 - **THEN** the name field is read-only and a save keeps the stored name
 
-### Requirement: Applications with an embedded editor are not editable
-An application whose application-type schema (`applicationTypeSchemaId` of the deployment) has an `editorUrl` renders an embedded editor, as `isSetupEmbedded` in `apps/chat/src/pages/ApplicationEditor/definitions/quickAppDefinition.tsx` decides, and SHALL NOT be editable in this slice, because the embedded editor performs the write and Chat controls neither its ETag nor its fields. A Quick App whose schema has no `editorUrl` is not embedded. This exclusion is a decision of Chat as a host for this slice, not a property of the libraries: the rights function and the mapper predicates know nothing about embedded editors, and another host built on these libraries (for example one with its own wizard for the same application type) decides for itself. `CatalogView` computes this from the deployments and schemas it holds and passes the resolved value to the catalog mapper; `ApplicationFormEditor` refuses Save for such an application opened by a direct link through the editor definition's `isSetupEmbedded`.
+### Requirement: Applications with an embedded editor are edited by the same rights
+An application whose application-type schema (`applicationTypeSchemaId` of the deployment) has an `editorUrl` renders an embedded editor, as `isSetupEmbedded` in `apps/chat/src/pages/ApplicationEditor/definitions/quickAppDefinition.tsx` decides, and SHALL be editable by exactly the rights of any other published application: Edit is offered, and Save is available by a direct link, only when the flag conditions hold and the user holds `write` on `applications` in the owning unit. The write is made by the embedded editor through the same BFF update operation (`ApplicationsWriteService.updateApplication`) that form applications use, so the application is overwritten at its own public id with no Save panel. The name and version come from the host form in the save request the host sends to the embedded editor (`toTriggerSaveGeneral`), so they stay read-only as for every unit entity. Chat adds no knowledge of any particular embedded editor: the rights function, the mapper predicate and the editor gate treat such an application like any other. If an embedded editor cannot save a public id, the user sees that editor's own error and nothing is stored.
 
 #### Scenario: Quick App
 - **WHEN** an editor of the unit opens a published Quick App
-- **THEN** no Edit is shown
+- **THEN** Edit is shown, and Save in the editor overwrites the application at its own URL through the embedded editor
 
-#### Scenario: Quick App by direct link
-- **WHEN** an editor opens the editor URL of a published Quick App
-- **THEN** the editor offers no Save
+#### Scenario: Application with another embedded editor
+- **WHEN** an editor of the unit opens a published application whose schema has an `editorUrl`
+- **THEN** it is edited like a form application: same Edit, same read-only name and version, same in-place write
+
+#### Scenario: Embedded application without the right
+- **WHEN** a user with only `read` in the unit, or with the flag off, opens the editor URL of a published embedded-editor application
+- **THEN** with the flag on the editor offers no Save, and with the flag off nothing differs from today
+
+#### Scenario: The embedded editor cannot save a public id
+- **WHEN** the embedded editor's own write fails for a public application
+- **THEN** the user sees the embedded editor's error and the stored application is unchanged
 
 ### Requirement: Fields owned by Core are not touched by Chat
 Chat SHALL NOT show or change an application's `interceptors`, `forward_auth_token`, `app_identity`, `allow_user_external_services` and `analytics_secured`, nor a toolset's `forward_auth_token` and `analytics_secured`; its editors have no such fields. An application update writes the stored values back unchanged (the BFF merges the update into the stored body). A toolset update builds its body from the editor's fields and SHALL carry the stored `forward_auth_token` of the toolset back unchanged (read from DIAL Core before the write), because for a DIAL admin's write to the public bucket DIAL Core takes the value from the body and would otherwise reset it, while for a non-admin it inherits the stored value; the stored `analytics_secured` is likewise kept. DIAL Core answers 403 to a changed application `interceptors` list, which Chat never sends. Chat offers no deploy, undeploy or redeploy action.

@@ -328,16 +328,10 @@ const CatalogView: FC<Props> = ({
     [canEditUnitEntity],
   );
 
-  /* An application with an embedded editor (its schema has an `editorUrl`) is out of this slice. */
   const canEditPublicApplication = useCallback(
-    (deployment: DeploymentItemDto) => {
-      const schema = schemas.find(
-        (candidate) => candidate.id === deployment.applicationTypeSchemaId,
-      );
-      if (schema?.editorUrl) return false;
-      return canEditUnitEntity(deployment.id, CatalogEntityType.Agent);
-    },
-    [canEditUnitEntity, schemas],
+    (deployment: DeploymentItemDto) =>
+      canEditUnitEntity(deployment.id, CatalogEntityType.Agent),
+    [canEditUnitEntity],
   );
   const canEditPublicToolset = useCallback(
     (toolset: DialToolsetDto) =>

@@ -764,12 +764,34 @@ describe('ApplicationFormEditor', () => {
         },
       );
 
-      it('offers no Save for an application with an embedded editor', async () => {
+      it('offers Save for an application with an embedded editor and runs the same in-place save, with the Name and Version read-only', async () => {
         await openEditor({ isSetupEmbedded: () => true });
 
-        expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(true);
-        expect(mockUpdate).not.toHaveBeenCalled();
+        expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
+        expect((getNameInput() as HTMLInputElement).disabled).toBe(true);
+        expect(getVersionInput().readOnly).toBe(true);
+        await user.click(getAction(ButtonsI18nKeys.Save));
+
+        await waitFor(() => expect(mockUpdate).toHaveBeenCalledOnce());
+        expect(mockUpdate.mock.calls[0][0]).toBe(PUBLIC_ID);
+        expect(mockSavePanelProps).not.toHaveBeenCalled();
       });
+    });
+
+    it('offers no Save for an application with an embedded editor when the feature is on but there is no write right', async () => {
+      mockUnitRights.isEnabled = true;
+      mockUnitRights.canEdit.mockReturnValue(false);
+      await openEditor({ isSetupEmbedded: () => true });
+
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(true);
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it('keeps today’s behaviour for an application with an embedded editor while the feature is off', async () => {
+      await openEditor({ isSetupEmbedded: () => true });
+
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
+      expect((getNameInput() as HTMLInputElement).disabled).toBe(false);
     });
 
     it('keeps today’s behaviour with the edit feature off: Save is offered and the in-place update is attempted', async () => {

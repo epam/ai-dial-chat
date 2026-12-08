@@ -96,19 +96,17 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   } = useCanEditUnitEntity();
   /*
    * A public application is edited in place only inside an org unit the user
-   * may write to, and only when it has no embedded editor (its form state
-   * lives in the iframe). While the edit feature is off nothing changes: Save
-   * is offered and Core decides. While it is on, a public application without
-   * that right gets no Save, which covers a direct link and rights that are
-   * not loaded yet.
+   * may write to. An application with an embedded editor is no exception: its
+   * write is made by the embedded editor through the same update endpoint,
+   * with the name and version this form hands it. While the edit feature is
+   * off nothing changes: Save is offered and Core decides. While it is on, a
+   * public application without that right gets no Save, which covers a direct
+   * link and rights that are not loaded yet.
    */
   const isPublicApplication = isEditMode && isPublicCatalogEntityId(appId);
-  const isEmbeddedSetup =
-    definition.isSetupEmbedded?.(context, appId || undefined) ?? false;
   const isUnitEdit =
     isUnitEditEnabled &&
     isPublicApplication &&
-    !isEmbeddedSetup &&
     canEditUnitEntity(appId, CatalogEntityType.Agent);
   const isSaveBlocked = isUnitEditEnabled && isPublicApplication && !isUnitEdit;
   useEffect(() => {
