@@ -71,7 +71,7 @@ After its own slice, no slice edits an assertion, a test title, a mock value or 
   - Run each file alone.
   - Typecheck both programs, with the probes proven on the fixtures module.
   - Lint the eight files.
-- [ ] 2.5 Commit: `test(chat-api): split the generation registry spec per concern`.
+- [x] 2.5 Commit: `test(chat-api): split the generation registry spec per concern`.
 
 ## 3. Slice 3 — registry types
 
@@ -88,7 +88,7 @@ After its own slice, no slice edits an assertion, a test title, a mock value or 
   - Lint the touched files.
   - Record the service's line count here (expected about 715; measured 730).
   - `git diff --stat` lists no file outside `apps/chat-api/src/conversations/generation/`.
-- [ ] 3.4 Commit: `chore(chat-api): move the generation registry's public types into their own file`.
+- [x] 3.4 Commit: `chore(chat-api): move the generation registry's public types into their own file`.
 
 ## 4. Slice 4 — split the background spec
 
@@ -101,7 +101,7 @@ After its own slice, no slice edits an assertion, a test title, a mock value or 
   - Each file passes alone.
   - Typecheck, with probes on the fixtures module.
   - Lint.
-- [ ] 4.5 Commit: `test(chat-api): split the background generation spec per concern`.
+- [x] 4.5 Commit: `test(chat-api): split the background generation spec per concern`.
 
 ## 5. Slice 5 — split the Responses adapter spec
 
@@ -116,22 +116,22 @@ After its own slice, no slice edits an assertion, a test title, a mock value or 
   - Each file passes alone.
   - Typecheck, with probes on the fixtures module.
   - Lint.
-- [ ] 5.5 Commit: `test(chat-api): split the Responses adapter spec per concern`.
+- [x] 5.5 Commit: `test(chat-api): split the Responses adapter spec per concern`.
 
 ## 6. Slice 6 — docs and close-out
 
-- [ ] 6.1 In `docs/responses-api-integration.md`, point the "Responses-adapter unit tests" row to the three new files.
-- [ ] 6.2 Run `npm run validate:docs`, `npm run validate:specs` and `openspec validate split-generation-specs-and-types --strict`.
-- [ ] 6.3 Final verification:
+- [x] 6.1 In `docs/responses-api-integration.md`, point the "Responses-adapter unit tests" row to the three new files.
+- [x] 6.2 (done: all three pass) Run `npm run validate:docs`, `npm run validate:specs` and `openspec validate split-generation-specs-and-types --strict`.
+- [x] 6.3 Final verification (done: `src/conversations` 87 files, 1389/1389 passing with no flaky failure; typecheck 5 spec / 4 app, unchanged; ESLint on every changed `.ts` file: 0 errors and the 15 `no-non-null-assertion` warnings moved with the registry cases; spec sizes 105–448 lines, `responses.adapter.relay` 683, characterization 514):
   - Run all of `src/conversations` once and record the counts. Allowed failures: only the known flaky cases, each confirmed on base.
   - Typecheck both programs.
   - Lint every `.ts` file in the branch diff.
   - Confirm that no spec file under `<gen>/tests/` exceeds 700 lines except the characterization file, and record the sizes.
-- [ ] 6.4 Commit: `docs(chat-api): point the Responses integration doc at the split adapter specs`.
+- [x] 6.4 Commit: `docs(chat-api): point the Responses integration doc at the split adapter specs`.
 
 ## 7. Follow-ups (out of scope, recorded only)
 
-- [ ] 7.1 Record in the local `refactoring-backend.md` B16 entry:
+- [x] 7.1 Record in the local `refactoring-backend.md` B16 entry:
   - the third wave;
   - the ten remaining sibling specs of `generation/`, which could move to `tests/`;
   - `conversation-listing`, which needs a reordering change, not a verbatim split;
