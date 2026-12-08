@@ -53,7 +53,7 @@ A chat-api domain service SHALL NOT take an Express `Request` or `Response`. A s
 
 A case that applies to only one implementation SHALL stay in that implementation's spec.
 
-#### Scenario: A rule change on one side fails both specs' shared block
+#### Scenario: A rule change on one side fails that side's shared block
 
 - **WHEN** `findOwningOrgUnit` in chat-api starts matching `Risk2/Plans` to a unit at `public/Risk/`
 - **THEN** the chat-api spec's `shared org-unit rights cases` block fails on the row that pins the segment boundary, while the lib spec still passes it
