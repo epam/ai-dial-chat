@@ -40,18 +40,18 @@ The worktree is junctioned.
 
 ## 2. Slice 2 — private DOMPurify instance and the source guard
 
-- [ ] 2.1 In `libs/chat-hooks/src/conversation/announcement-message.ts`:
+- [x] 2.1 In `libs/chat-hooks/src/conversation/announcement-message.ts`:
   - replace the module-scope `DOMPurify.addHook(…)` with a module-local `getAnnouncementPurifier()` that creates `DOMPurify()` once, adds the same hook and caches the instance (design D1);
   - make both announcement sanitizers call it with their existing configs.
-- [ ] 2.2 Turn the isolation case from `it.fails` into `it`.
-- [ ] 2.3 Add `libs/chat-hooks/src/tests/no-import-time-effects.spec.ts` (design D2). Confirm once that a temporary top-level `DOMPurify.addHook(() => undefined);` line makes it fail with the file and line, then remove that line.
-- [ ] 2.4 Verification:
+- [x] 2.2 Turn the isolation case from `it.fails` into `it`.
+- [x] 2.3 (done: a temporary top-level hook in footer-message.ts failed it with conversation/footer-message.ts:22) Add `libs/chat-hooks/src/tests/no-import-time-effects.spec.ts` (design D2). Confirm once that a temporary top-level `DOMPurify.addHook(() => undefined);` line makes it fail with the file and line, then remove that line.
+- [x] 2.4 (done: sanitizer spec 12/12 plus the guard 1/1; chat-hooks guard 31/31 SAME; no module-scope addHook; typecheck identical to baseline, TS4094 and TS2322 probes reported on announcement-message.ts; lint clean) Verification:
   - the sanitizer spec passes in full;
   - the guard list is `SAME`;
   - `rg "^[A-Za-z_.]+\.addHook\(" libs/chat-hooks/src` finds nothing;
   - typecheck for both chat-hooks programs, with probes;
   - lint.
-- [ ] 2.5 Commit: `fix(chat-hooks): keep the announcement link hook off the shared DOMPurify instance`.
+- [x] 2.5 Commit: `fix(chat-hooks): keep the announcement link hook off the shared DOMPurify instance`.
 
 ## 3. Slice 3 — apps/chat subpath aliases and the README
 

@@ -58,8 +58,7 @@ describe('sanitizeFooterHtml', () => {
 });
 
 describe('the shared DOMPurify instance', () => {
-  /* Fails until the announcement hook moves to a private instance (slice 2). */
-  it.fails('is not hooked by the announcement sanitizers', () => {
+  it('is not hooked by the announcement sanitizers', () => {
     sanitizeAnnouncementHtml(NEW_TAB_LINK);
     sanitizeAnnouncementMessageHtml(NEW_TAB_LINK);
 
