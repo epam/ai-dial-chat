@@ -11,6 +11,7 @@ import {
   mapDialHttpStatus,
 } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import { describeUpstreamErrorBodyForLog } from '../../common/utils/log-safe';
 import { DialClientService } from '../../dial/dial-client.service';
 import type {
   ToolsetLoginBodyDto,
@@ -182,9 +183,9 @@ export class ToolsetsAuthService {
          */
         if (response.response.status === HttpStatus.FAILED_DEPENDENCY) {
           this.logger.warn(
-            `DIAL Core returned 424 for repair toolset "${toolsetName}": ${
-              extractDialErrorMessage(response.error) ?? 'no reason given'
-            }`,
+            `DIAL Core returned 424 for repair toolset "${toolsetName}": ${describeUpstreamErrorBodyForLog(
+              response.error,
+            )}`,
           );
           throw new HttpException(
             TOOLSET_REPAIR_AS_UNAVAILABLE_MESSAGE,

@@ -71,18 +71,6 @@ const toAccess = ({ units, isAdmin }: RightsRow) => ({
   units: units.map(toUnit),
 });
 
-const unit = (
-  folder: string,
-  permissions: Record<string, string[]> = {},
-): OrgUnitDto => toUnit({ folder, permissions });
-
-const access = (units: OrgUnitDto[], hasAdminAccess = false) => ({
-  hasAdminAccess,
-  units,
-});
-
-const RW = { applications: ['read', 'write'] };
-
 /* Full, unquoted test titles: `$name` would quote and truncate them. */
 const byName = <T extends { name: string }>(rows: T[]): [string, T][] =>
   rows.map((row) => [row.name, row]);
