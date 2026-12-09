@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SSE_DRAIN_TIMEOUT_MS } from '../../../common/utils/sse';
+import { createSseSink, SSE_DRAIN_TIMEOUT_MS } from '../../../common/utils/sse';
 import {
   ConversationTitleResultOutcome,
   recordConversationTitleFirstResult,
@@ -107,7 +107,7 @@ describe('ConversationTitleStreamService', () => {
     const done = service.streamTitles(
       admission,
       'token',
-      res as unknown as Response,
+      createSseSink(res as unknown as Response),
     );
     return { done, release };
   };
@@ -489,7 +489,7 @@ describe('ConversationTitleStreamService', () => {
       const done = service.streamTitles(
         admission,
         'token',
-        res as unknown as Response,
+        createSseSink(res as unknown as Response),
       );
       await flush();
       res.emit('close');

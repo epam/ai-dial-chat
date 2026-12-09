@@ -89,11 +89,11 @@ export const countRecipientsByUrl = (
 ): Map<string, number> =>
   new Map(
     resources
-      .filter((resource) => resource.url != null)
-      .map((resource) => [
-        resource.url as string,
-        resource.sharedWith?.length ?? 0,
-      ]),
+      .filter(
+        (resource): resource is { url: string; sharedWith?: unknown[] } =>
+          resource.url != null,
+      )
+      .map((resource) => [resource.url, resource.sharedWith?.length ?? 0]),
   );
 
 /**

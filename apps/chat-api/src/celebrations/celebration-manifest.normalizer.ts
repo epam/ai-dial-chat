@@ -84,7 +84,11 @@ const reject = (message: string): never => {
   throw new ManifestRejection(message);
 };
 
-const requireThat = (condition: boolean, message: string) => {
+/* An assertion function, so a value checked here is narrowed for the code after it. */
+const requireThat: (
+  condition: boolean,
+  message: string,
+) => asserts condition = (condition, message) => {
   if (!condition) reject(message);
 };
 
@@ -118,7 +122,7 @@ const readAssets = (
       isMatching(assetId, CELEBRATION_ASSET_ID_PATTERN),
       `${path}.assetId is invalid`,
     );
-    requireThat(!files.has(assetId as string), `${path} repeats ${assetId}`);
+    requireThat(!files.has(assetId), `${path} repeats ${assetId}`);
     requireThat(
       isEnumValue(CelebrationMediaType, mediaType),
       `${path}.mediaType is not allowed`,
@@ -133,21 +137,19 @@ const readAssets = (
       `${path}.sha256 is not lowercase hex SHA-256`,
     );
     requireThat(
-      (assetId as string).endsWith(
-        (sha256 as string).slice(0, SHA256_PREFIX_LENGTH),
-      ),
+      assetId.endsWith(sha256.slice(0, SHA256_PREFIX_LENGTH)),
       `${path}.assetId does not end with its sha256 prefix`,
     );
     requireThat(
       typeof file === 'string' && file.length > 0,
       `${path}.file is missing`,
     );
-    files.set(assetId as string, {
-      assetId: assetId as string,
+    files.set(assetId, {
+      assetId: assetId,
       mediaType: mediaType as CelebrationMediaType,
       bytes: bytes as number,
-      sha256: sha256 as string,
-      path: `${directory}${file as string}`,
+      sha256: sha256,
+      path: `${directory}${file}`,
     });
   }
   return files;
@@ -180,7 +182,7 @@ const readLabels = (raw: unknown): Labels => {
           !text.replace(PHRASE_PLACEHOLDER, '').includes('{{'),
         `labels.${locale}.${labelId} is invalid`,
       );
-      texts[labelId] = text as string;
+      texts[labelId] = text;
     }
     labels[locale] = texts;
   }
@@ -245,17 +247,14 @@ const readComposerAnchor = (
 };
 
 const readPlacement = (raw: unknown, path: string): CelebrationPlacementDto => {
-  requireThat(
-    isRecord(raw) && isCelebrationId((raw as Record<string, unknown>).template),
-    `${path}.template is invalid`,
-  );
-  const { template, fit, align } = raw as Record<string, unknown>;
+  requireThat(isRecord(raw), `${path}.template is invalid`);
+  const { template, fit, align } = raw;
+  requireThat(isCelebrationId(template), `${path}.template is invalid`);
   if (template === COMPOSER_ANCHOR_TEMPLATE)
     return readComposerAnchor(raw as Record<string, unknown>, path);
   /* Other templates are passed as the ID alone; the scene requires their
    * capability, so a client without it skips it. */
-  if (template !== VIEWPORT_STAGE_TEMPLATE)
-    return { template: template as string };
+  if (template !== VIEWPORT_STAGE_TEMPLATE) return { template: template };
   requireThat(isEnumValue(CelebrationStageFit, fit), `${path}.fit is invalid`);
   requireThat(
     isEnumValue(CelebrationStageAlign, align),
@@ -352,7 +351,7 @@ const readScene = (
     `${path}.posterDurationMs is outside 1000..maxLifetimeMs`,
   );
   requireThat(
-    files.has(scene.posterAssetId as string),
+    typeof scene.posterAssetId === 'string' && files.has(scene.posterAssetId),
     `${path}.posterAssetId is not a declared asset`,
   );
   requireThat(
@@ -372,13 +371,13 @@ const readScene = (
         placement: variantPlacement,
       } = variant as Record<string, unknown>;
       requireThat(
-        files.get(animationAssetId as string)?.mediaType ===
-          CelebrationMediaType.Json,
+        typeof animationAssetId === 'string' &&
+          files.get(animationAssetId)?.mediaType === CelebrationMediaType.Json,
         `${variantPath}.animationAssetId is not a declared JSON asset`,
       );
       const result: CelebrationVariantDto = {
         when: readConditions(when ?? {}, variantPath),
-        animationAssetId: animationAssetId as string,
+        animationAssetId: animationAssetId,
       };
       if (variantPlacement === undefined) return result;
       /* A variant may change the frame it is authored in, never the template,
@@ -395,9 +394,9 @@ const readScene = (
     },
   );
   return {
-    id: scene.id as string,
-    labelId: scene.labelId as string,
-    renderer: scene.renderer as string,
+    id: scene.id,
+    labelId: scene.labelId,
+    renderer: scene.renderer,
     requiredCapabilities: readCapabilities(
       scene.requiredCapabilities,
       `${path}.requiredCapabilities`,
@@ -405,7 +404,7 @@ const readScene = (
     placement,
     direction: scene.direction as CelebrationSceneDirection,
     timing,
-    posterAssetId: scene.posterAssetId as string,
+    posterAssetId: scene.posterAssetId,
     posterDurationMs: scene.posterDurationMs as number,
     variants,
   };
@@ -421,7 +420,7 @@ const readEvent = (
   const { titleLabelId, clickSceneIds, iconAssetId, decoration } =
     raw as Record<string, unknown>;
   /* An external-only event has no bundled strings, so its labels must exist. */
-  const hasEnglishLabel = (labelId: unknown) =>
+  const hasEnglishLabel = (labelId: unknown): labelId is string =>
     typeof labelId === 'string' &&
     labels.en !== undefined &&
     Object.hasOwn(labels.en, labelId);
@@ -432,11 +431,12 @@ const readEvent = (
   requireThat(
     Array.isArray(clickSceneIds) &&
       clickSceneIds.length > 0 &&
-      clickSceneIds.every((id) => sceneIds.has(id as string)),
+      clickSceneIds.every((id) => sceneIds.has(id)),
     'event.clickSceneIds must list declared scenes',
   );
   requireThat(
-    iconAssetId === undefined || files.has(iconAssetId as string),
+    iconAssetId === undefined ||
+      (typeof iconAssetId === 'string' && files.has(iconAssetId)),
     'event.iconAssetId is not a declared asset',
   );
   requireThat(isRecord(decoration), 'event.decoration is not an object');
@@ -449,7 +449,7 @@ const readEvent = (
     `event.decoration.template must be ${STATIC_TRIGGER_TEMPLATE}`,
   );
   requireThat(
-    files.has(posterAssetId as string),
+    typeof posterAssetId === 'string' && files.has(posterAssetId),
     'event.decoration.posterAssetId is not a declared asset',
   );
   requireThat(
@@ -457,15 +457,13 @@ const readEvent = (
     'event.decoration.labelId has no en label',
   );
   return {
-    titleLabelId: titleLabelId as string,
+    titleLabelId: titleLabelId,
     clickSceneIds: [...(clickSceneIds as string[])],
-    ...(iconAssetId === undefined
-      ? {}
-      : { iconAssetId: iconAssetId as string }),
+    ...(iconAssetId === undefined ? {} : { iconAssetId: iconAssetId }),
     decoration: {
       template: STATIC_TRIGGER_TEMPLATE,
-      posterAssetId: posterAssetId as string,
-      labelId: labelId as string,
+      posterAssetId: posterAssetId,
+      labelId: labelId,
     },
   };
 };

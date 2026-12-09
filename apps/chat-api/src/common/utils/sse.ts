@@ -122,6 +122,50 @@ export const waitForDrain = (
   });
 
 /**
+ * The SSE transport a domain service writes through, so the service never
+ * holds an Express response (`chat-api-code-conventions`). A controller
+ * builds one from its `@Res()` with {@link createSseSink}.
+ */
+export interface SseSink {
+  /** Sends the SSE headers and the init comment, as {@link startSseResponse}. */
+  start(): void;
+  /** Writes one chunk, as {@link writeSseChunk}. */
+  write(chunk: string): SseWriteResult;
+  /** Waits for `'drain'`, the signal or the timeout, as {@link waitForDrain}. */
+  waitForDrain(
+    signal: AbortSignal,
+    timeoutMs: number,
+  ): ReturnType<typeof waitForDrain>;
+  /** Calls `listener` when the connection closes; returns the unsubscribe. */
+  onClose(listener: () => void): () => void;
+  /**
+   * Ends the response, or destroys it when the stream was interrupted so it
+   * cannot look complete. A response already ended or destroyed is left alone.
+   */
+  finish(isInterrupted: boolean): void;
+}
+
+/** The {@link SseSink} over an Express response. */
+export const createSseSink = (res: Response): SseSink => ({
+  start: () => startSseResponse(res),
+  write: (chunk) => writeSseChunk(res, chunk),
+  waitForDrain: (signal, timeoutMs) => waitForDrain(res, signal, timeoutMs),
+  onClose: (listener) => {
+    res.on('close', listener);
+    return () => {
+      res.off('close', listener);
+    };
+  },
+  finish: (isInterrupted) => {
+    if (isInterrupted) {
+      if (!res.destroyed) res.destroy();
+    } else if (!res.writableEnded) {
+      res.end();
+    }
+  },
+});
+
+/**
  * Lifecycle of a downstream SSE response that relays backend-owned work
  * (`conversations/completions`, `conversations/completions/attach`). These
  * are deliberately distinct states rather than one "detached" boolean,
