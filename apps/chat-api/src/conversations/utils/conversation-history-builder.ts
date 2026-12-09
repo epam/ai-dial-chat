@@ -194,5 +194,5 @@ export const buildConversationHistory = (
     };
   }
 
-  throw new BadRequestException(`Unknown completion mode: ${mode as string}`);
+  throw new BadRequestException(`Unknown completion mode: ${String(mode)}`);
 };

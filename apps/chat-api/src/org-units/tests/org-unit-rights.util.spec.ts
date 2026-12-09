@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { OrgUnitDto } from '../dto/org-unit.dto';
 import {
@@ -8,154 +10,106 @@ import {
   normalizeOrgUnitFolder,
 } from '../org-unit-rights.util';
 
-const unit = (
-  folder: string,
-  permissions: Record<string, string[]> = {},
-): OrgUnitDto => ({
-  id: folder,
-  name: folder,
-  displayName: folder,
-  path: folder,
-  folder,
-  permissions,
+/** A unit as the shared table writes it: `permissions: null` means absent. */
+interface UnitRow {
+  folder: string;
+  permissions?: Record<string, string[]> | null;
+  roles?: string[];
+}
+
+interface RightsRow {
+  name: string;
+  units: UnitRow[];
+  isAdmin: boolean;
+  path: string;
+  namespace: string;
+  expected: boolean;
+}
+
+interface OrgUnitRightsCases {
+  normalizeOrgUnitFolder: { name: string; folder: string; expected: string }[];
+  findOwningOrgUnit: {
+    name: string;
+    units: UnitRow[];
+    path: string;
+    owner: string | null;
+  }[];
+  canWriteAt: RightsRow[];
+  canWriteIntoOrgUnitAt: RightsRow[];
+}
+
+/*
+ * The rights rule is implemented twice, here and in
+ * `libs/chat-shared/src/utils/org-unit.ts`, because chat-api does not import
+ * that browser-facing lib. Both specs run the lib's case table, read from its
+ * source so the comparison does not depend on a lib build
+ * (`chat-api-code-conventions`).
+ */
+const CASES: OrgUnitRightsCases = JSON.parse(
+  readFileSync(
+    join(
+      __dirname,
+      '../../../../../libs/chat-shared/src/utils/tests/org-unit-rights.cases.json',
+    ),
+    'utf-8',
+  ),
+);
+
+const toUnit = ({ folder, permissions, roles }: UnitRow): OrgUnitDto =>
+  ({
+    id: folder,
+    name: folder,
+    displayName: folder,
+    path: folder,
+    folder,
+    permissions: permissions === null ? undefined : (permissions ?? {}),
+    ...(roles ? { roles } : {}),
+  }) as OrgUnitDto;
+
+const toAccess = ({ units, isAdmin }: RightsRow) => ({
+  hasAdminAccess: isAdmin,
+  units: units.map(toUnit),
 });
 
-const access = (units: OrgUnitDto[], hasAdminAccess = false) => ({
-  hasAdminAccess,
-  units,
-});
+/* Full, unquoted test titles: `$name` would quote and truncate them. */
+const byName = <T extends { name: string }>(rows: T[]): [string, T][] =>
+  rows.map((row) => [row.name, row]);
 
-const RW = { applications: ['read', 'write'] };
-
-/* Cases mirror `libs/chat-shared/src/utils/tests/org-unit.spec.ts`. */
-describe('normalizeOrgUnitFolder', () => {
-  it.each([
-    [
-      'decodes segments, strips the public root and keeps one trailing slash',
-      { folder: 'public/Acme/US%20Risk/', expected: 'Acme/US Risk/' },
-    ],
-    [
-      'keeps a malformed escape as written',
-      { folder: 'public/100%/', expected: '100%/' },
-    ],
-    [
-      'strips only the leading public root, not a unit named public',
-      { folder: 'public/public/', expected: 'public/' },
-    ],
-  ])('%s', (_name, { folder, expected }) => {
-    expect(normalizeOrgUnitFolder(folder)).toBe(expected);
-  });
-
-  it('returns an empty string for the public root and for a folder outside it', () => {
-    expect(normalizeOrgUnitFolder('public/')).toBe('');
-    expect(normalizeOrgUnitFolder('Acme/Risk/')).toBe('');
-  });
-});
-
-describe('findOwningOrgUnit', () => {
-  const acme = unit('public/Acme/', RW);
-  const risk = unit('public/Acme/US%20Risk/', { applications: ['read'] });
-  const units = [acme, risk, unit('public/Risk/')];
-
-  it('picks the nearest unit for a nested folder', () => {
-    expect(findOwningOrgUnit(units, 'Acme/US Risk/Reports/2026')).toBe(risk);
-  });
-
-  it('returns the unit for its own folder', () => {
-    expect(findOwningOrgUnit(units, 'Acme')).toBe(acme);
-    expect(findOwningOrgUnit(units, 'Acme/')).toBe(acme);
-  });
-
-  it('does not match a different name that shares a prefix', () => {
-    expect(findOwningOrgUnit([unit('public/Risk/')], 'Risk2/Plans')).toBe(
-      undefined,
+describe('shared org-unit rights cases', () => {
+  describe('normalizeOrgUnitFolder', () => {
+    it.each(byName(CASES.normalizeOrgUnitFolder))(
+      '%s',
+      (_name, { folder, expected }) => {
+        expect(normalizeOrgUnitFolder(folder)).toBe(expected);
+      },
     );
   });
 
-  it('has no owner for the public root or a path under no unit', () => {
-    expect(findOwningOrgUnit(units, '')).toBeUndefined();
-    expect(findOwningOrgUnit(units, 'Plain/Folder')).toBeUndefined();
-  });
-
-  it('does not decode the path, so a literal %20 is not a space', () => {
-    const quarter = unit('public/Q1%202026/');
-    expect(findOwningOrgUnit([quarter], 'Q1%202026')).toBeUndefined();
-    expect(findOwningOrgUnit([quarter], 'Q1 2026')).toBe(quarter);
-  });
-});
-
-describe('canWriteAt', () => {
-  const acme = unit('public/Acme/', RW);
-  const risk = unit('public/Acme/US%20Risk/', { applications: ['read'] });
-
-  it('answers from the nearest unit: read without write', () => {
-    expect(
-      canWriteAt(access([acme, risk]), 'Acme/US Risk/R', 'applications'),
-    ).toBe(false);
-    expect(canWriteAt(access([acme, risk]), 'Acme/Other', 'applications')).toBe(
-      true,
+  describe('findOwningOrgUnit', () => {
+    it.each(byName(CASES.findOwningOrgUnit))(
+      '%s',
+      (_name, { units, path, owner }) => {
+        expect(findOwningOrgUnit(units.map(toUnit), path)?.folder ?? null).toBe(
+          owner,
+        );
+      },
     );
   });
 
-  it('is false when the namespace has no entry, an empty list or absent permissions', () => {
-    const absent = { ...unit('public/Beta/'), permissions: undefined } as never;
-    expect(
-      canWriteAt(
-        access([unit('public/Acme/', { prompts: ['write'] })]),
-        'Acme',
-        'applications',
-      ),
-    ).toBe(false);
-    expect(
-      canWriteAt(
-        access([unit('public/Acme/', { applications: [] })]),
-        'Acme',
-        'applications',
-      ),
-    ).toBe(false);
-    expect(canWriteAt(access([absent]), 'Beta', 'applications')).toBe(false);
+  describe('canWriteAt', () => {
+    it.each(byName(CASES.canWriteAt))('%s', (_name, row) => {
+      expect(canWriteAt(toAccess(row), row.path, row.namespace)).toBe(
+        row.expected,
+      );
+    });
   });
 
-  it('ignores role names and decides from permissions', () => {
-    const custom = {
-      ...unit('public/Acme/', { skills: ['read', 'write'] }),
-      roles: ['x'],
-    };
-    expect(canWriteAt(access([custom]), 'Acme/X', 'skills')).toBe(true);
-  });
-
-  it('lets an admin write anywhere', () => {
-    expect(canWriteAt(access([], true), 'Anything', 'applications')).toBe(true);
-  });
-});
-
-describe('canWriteIntoOrgUnitAt', () => {
-  it('is true for a writer inside a unit and for an admin inside a unit', () => {
-    const units = [unit('public/Acme/', RW)];
-    expect(
-      canWriteIntoOrgUnitAt(access(units), 'Acme/Teams', 'applications'),
-    ).toBe(true);
-    expect(
-      canWriteIntoOrgUnitAt(
-        access([unit('public/Acme/')], true),
-        'Acme/Teams',
-        'applications',
-      ),
-    ).toBe(true);
-  });
-
-  it('is false for a reader and for a path under no unit, even for an admin', () => {
-    const units = [unit('public/Acme/', { applications: ['read'] })];
-    expect(
-      canWriteIntoOrgUnitAt(access(units), 'Acme/Teams', 'applications'),
-    ).toBe(false);
-    expect(
-      canWriteIntoOrgUnitAt(
-        access(units, true),
-        'Plain/Folder',
-        'applications',
-      ),
-    ).toBe(false);
+  describe('canWriteIntoOrgUnitAt', () => {
+    it.each(byName(CASES.canWriteIntoOrgUnitAt))('%s', (_name, row) => {
+      expect(
+        canWriteIntoOrgUnitAt(toAccess(row), row.path, row.namespace),
+      ).toBe(row.expected);
+    });
   });
 });
 

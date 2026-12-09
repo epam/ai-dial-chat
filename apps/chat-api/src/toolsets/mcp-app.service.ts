@@ -26,6 +26,7 @@ import {
 } from './constants/mcp-protocol';
 import { McpAppToolSummaryDto, McpDeploymentKindDto } from './dto/mcp-app.dto';
 import { McpAppRateLimitException } from './mcp-app-rate-limit.exception';
+import { readTextResponseData } from './utils/text-response-data.util';
 
 /** Response headers DIAL Core's `mcp/resources` endpoint sets and this service forwards verbatim. */
 const FORWARDED_RESOURCE_HEADERS = [
@@ -193,7 +194,7 @@ export class McpAppService {
           if (value != null) headers[name] = value;
         }
 
-        return { body: (data as unknown as string) ?? '', headers };
+        return { body: readTextResponseData(data) ?? '', headers };
       },
     });
   }
@@ -501,7 +502,7 @@ export class McpAppService {
       mapDialHttpStatus(response.status, context, this.logger);
     }
 
-    return { text: (data as unknown as string) ?? '', response };
+    return { text: readTextResponseData(data) ?? '', response };
   }
 
   /** Keeps DIAL Core's `Retry-After` on a 429 so the controller can forward it. */

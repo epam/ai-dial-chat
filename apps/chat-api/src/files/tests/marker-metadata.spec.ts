@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MARKER_NAME } from '../files.constants';
+import { HIDDEN_FILE } from '../../constants/dial.constants';
 import { markerMetadataMatches } from '../marker-metadata';
 
 const BUCKET = 'my-bucket';
@@ -9,7 +9,7 @@ describe('markerMetadataMatches', () => {
     expect(
       markerMetadataMatches(
         {
-          name: MARKER_NAME,
+          name: HIDDEN_FILE,
           url: `files/${BUCKET}/asdasd/d/New folder 1/.dial_folder`,
         },
         BUCKET,
@@ -22,7 +22,7 @@ describe('markerMetadataMatches', () => {
     expect(
       markerMetadataMatches(
         {
-          name: MARKER_NAME,
+          name: HIDDEN_FILE,
           url: `files/${BUCKET}/asdasd/d/.dial_folder`,
         },
         BUCKET,

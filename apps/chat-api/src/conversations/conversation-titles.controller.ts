@@ -22,6 +22,7 @@ import {
   assertValidOptionalBudget,
   BUDGET_HEADER,
 } from '../common/utils/budget-header';
+import { createSseSink } from '../common/utils/sse';
 import { ConversationService } from './conversation.service';
 import { ConversationPathDto } from './dto/conversation-path.dto';
 import {
@@ -154,7 +155,11 @@ export class ConversationTitlesController {
     const admission = this.conversationService.admitConversationTitleStream(
       dto.ids,
     );
-    await this.conversationService.streamConversationTitles(admission, at, res);
+    await this.conversationService.streamConversationTitles(
+      admission,
+      at,
+      createSseSink(res),
+    );
   }
 
   @Post('generate-title')

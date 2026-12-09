@@ -10,6 +10,7 @@ import {
 import { StringUtils } from '../../common/utils/string-utils';
 import { DialClientService } from '../../dial/dial-client.service';
 import { ConversationResponseDto } from '../../openapi/openapi-response.dto';
+import type { AttachmentDto } from '../dto/attachment.dto';
 import {
   ConversationMessageDto,
   ConversationMessageRole,
@@ -39,6 +40,15 @@ import {
  */
 const GENERIC_TRUNCATED_MESSAGE =
   'Responses generation ended before completion';
+
+/**
+ * The `image_url` of an image attachment: its inline `data` as a data URL, or
+ * its `url`. `undefined` only for an attachment with neither.
+ */
+const toImageUrl = (attachment: AttachmentDto): string | undefined =>
+  attachment.data
+    ? `data:${attachment.type.split(';')[0].trim()};base64,${attachment.data}`
+    : attachment.url;
 
 /** Error shown for a failed Responses generation whose error carries no message. */
 export const RESPONSES_FAILED_MESSAGE = 'Responses generation failed';
@@ -182,20 +192,18 @@ export class ResponsesAdapter {
      * results) are outputs, not inputs, and are not re-sent.
      */
     if (message.role === 'assistant' || !validAttachments.length) {
-      return { role: message.role as string, content: message.content };
+      return { role: message.role, content: message.content };
     }
 
     const imageParts: ResponsesInputContentPart[] = validAttachments
       .filter((attachment) => attachment.type?.startsWith('image/'))
-      .map((attachment) => ({
-        type: 'input_image',
-        image_url: attachment.data
-          ? `data:${(attachment.type as string).split(';')[0].trim()};base64,${attachment.data}`
-          : (attachment.url as string),
-      }));
+      .map(toImageUrl)
+      /* Never drops a part: every valid attachment has `data` or a `url`. */
+      .filter((imageUrl): imageUrl is string => imageUrl !== undefined)
+      .map((imageUrl) => ({ type: 'input_image', image_url: imageUrl }));
 
     return {
-      role: message.role as string,
+      role: message.role,
       content: [
         ...(message.content
           ? [{ type: 'input_text', text: message.content } as const]
@@ -494,8 +502,12 @@ export class ResponsesAdapter {
           try {
             const parsed = JSON.parse(payload) as ResponsesSseEvent;
             handleEvent(parsed);
-            while (pendingChunks.length > 0) {
-              yield pendingChunks.shift() as string;
+            for (
+              let chunk = pendingChunks.shift();
+              chunk !== undefined;
+              chunk = pendingChunks.shift()
+            ) {
+              yield chunk;
             }
           } catch {
             /* Never log the payload itself — may carry response text. */

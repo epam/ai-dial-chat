@@ -290,7 +290,7 @@ const parseSource = (
     assetsPath = parseConfigPath(posix.dirname(path), `${context}.path`);
   }
 
-  let token: string | undefined;
+  let credential: { credentialId: string; token: string } | undefined;
   if (entry.credentialId !== undefined) {
     if (
       typeof entry.credentialId !== 'string' ||
@@ -298,12 +298,13 @@ const parseSource = (
     ) {
       throw new ContentSourcesConfigError(`${context}.credentialId is invalid`);
     }
-    token = credentials.get(entry.credentialId);
+    const token = credentials.get(entry.credentialId);
     if (token === undefined) {
       throw new ContentSourcesConfigError(
         `${context}.credentialId references a credential that is not configured`,
       );
     }
+    credential = { credentialId: entry.credentialId, token };
   }
 
   return {
@@ -330,9 +331,7 @@ const parseSource = (
       ContentSourceDateMode.None,
     ),
     feed: parseFeed(entry.feed, context),
-    ...(token === undefined
-      ? {}
-      : { credentialId: entry.credentialId as string, token }),
+    ...credential,
   };
 };
 
