@@ -193,12 +193,14 @@ export const Card: FC<CardProps> = ({
       <div
         className={mergeClasses(
           /*
-           * `min-h` is three line-heights, not a fixed px value: `line-clamp-3`
-           * limits the text to 3 lines but `overflow: hidden` clips at the box
-           * height, so any box taller than 3 lines paints the clamped-away
-           * lines. `3lh` tracks whichever typography class is applied.
+           * `min-h` is two line-heights, not a fixed px value: `line-clamp-2`
+           * limits the text to 2 lines but `overflow: hidden` clips at the box
+           * height, so any box taller than 2 lines paints the clamped-away
+           * lines. `2lh` tracks whichever typography class is applied. Two
+           * lines (not three) keep a two-line title plus description, topics
+           * and footer inside the fixed `CARD_HEIGHT`.
            */
-          'line-clamp-3 min-h-[3lh]',
+          'line-clamp-2 min-h-[2lh]',
           'wrap-break-word',
           styles.description,
         )}
