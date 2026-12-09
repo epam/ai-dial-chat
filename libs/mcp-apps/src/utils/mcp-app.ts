@@ -1,5 +1,6 @@
 import { MessageRole, type Message } from '@epam/ai-dial-chat-shared';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
+import { canReplayDirectCall } from '../adapters/direct/direct-tool-calls';
 import { extractToolCallsForDiscovery } from '../adapters/tool-calls';
 import type {
   CallMcpAppTool,
@@ -32,31 +33,20 @@ const MATCH_ORDER: readonly McpAppToolDiscovery[] = [
 /**
  * Returns the `mcpAppTools` entry that best matches this message: the one
  * whose name was actually called and has returned a result, per the tool calls
- * that the tool's own adapter recovers from the message: an
- * `Indirect` tool reads `custom_content.state` (quick app), a `Configured` tool
- * reads `custom_content.stages` (DIAL loop), and a `Direct` tool takes the first
+ * that the tool's own adapter recovers from the message: an `Indirect` tool
+ * reads `custom_content.state` (quick app), a `Configured` tool reads
+ * `custom_content.stages` (DIAL loop), and a `Direct` tool takes the first
  * adapter that finds calls. When several kinds match, `Direct` is tried first,
  * then `Configured`, then `Indirect`.
  *
- * If no real call matches, a `McpAppToolDiscovery.Direct` tool (the deployment
- * itself IS this MCP server, whether it's a bare Toolset or an Application —
- * see `useMcpAppTools`) always wins regardless: such a deployment's own
- * response IS its MCP App responding, and it typically never populates
- * `custom_content.state` at all — it isn't an LLM-orchestrated tool-call
- * turn, so there is no call to find evidence of in the first place (the same
- * class of self-hosted-app gap `openspec/changes/archive/2026-09-30-mcp-apps-support/design.md`'s D9 "Known gap" documents for
- * discovery — here it recurs at per-message matching).
+ * A call to the tool that has already returned a result is required for every
+ * kind, whether the message is streaming or settled. A call without a result
+ * is still running, and with no call at all the model may never call the tool,
+ * so guessing earlier would mount the app on every answer (a plain "hi"
+ * included) and the app would wait for data that never arrives.
  *
- * Otherwise (a `McpAppToolDiscovery.Indirect` match — a real MCP-capable toolset a
- * different, tool-calling deployment delegates to, guessed by name-prefix), a
- * call to that tool that has already returned a result is required, whether
- * the message is streaming or settled. A call without a result is still
- * running, and with no call at all the model may never call the tool, so
- * guessing earlier would mount the app on every answer in a conversation that
- * once used it, and the app would wait for data that never arrives.
- *
- * Returns `undefined` for non-assistant messages or when the deployment has
- * no MCP-Apps-capable tool at all.
+ * Returns `undefined` for non-assistant messages, when no finished call
+ * matches, or when the deployment has no MCP-Apps-capable tool at all.
  */
 export const findMcpAppForMessage = (
   message: Message,
@@ -79,9 +69,7 @@ export const findMcpAppForMessage = (
     const matched = candidates.find((tool) => finishedNames.has(tool.toolName));
     if (matched) return matched;
   }
-  return mcpAppTools.find(
-    (tool) => tool.discovery === McpAppToolDiscovery.Direct,
-  );
+  return undefined;
 };
 
 /** Stable key identifying a message's MCP App canvas in an attachment canvas's `attachmentId` tracking, mirroring the `${messageIndex}:${attachmentId}` scheme used for regular attachment tiles. */
@@ -146,35 +134,29 @@ export const resolveMcpAppToolCallSeed = (
  * orchestrator's flattened prose summary, which is often not enough for the
  * app's UI to render anything at all.
  *
- * Attempted whenever the call is confirmed safe:
- * - `match.discovery === McpAppToolDiscovery.Direct` — the deployment the host is talking to
- *   IS this MCP server (whether a bare Toolset or an Application), so
- *   `toolsetId`/`mcpToolName`/`kind` are unambiguous. Called even when `seed`
- *   has no `toolInput`, since a self-hosting MCP App never populates
- *   `custom_content.state` in the first place (see `findMcpAppForMessage`) —
- *   `{}` is passed instead, the same "give me your current/initial state"
- *   call the app's own resource would make on `ui/initialize`.
- * - `seed?.toolInput != null` — a `McpAppToolDiscovery.Indirect` match (the toolset
- *   a *different*, tool-calling deployment appears to delegate to) whose
- *   `toolName` was matched against a *real* tool call actually seen in
- *   `custom_content.state` (`findMcpAppForMessage`'s name-match branch).
- *   Once a real call is confirmed, re-calling it with the exact same `toolsetId`/args it was
- *   really invoked with carries no more risk than the direct case.
+ * Attempted only when the call is confirmed safe, and always with the seed's
+ * real arguments, never `{}` as a stand-in:
+ * - `McpAppToolDiscovery.Direct` — the deployment the host is talking to IS
+ *   this MCP server, so `toolsetId`/`mcpToolName`/`kind` are unambiguous. The
+ *   Direct adapter decides whether the seed's arguments may be replayed
+ *   (`canReplayDirectCall`).
+ * - `McpAppToolDiscovery.Indirect` with `seed?.toolInput != null` — the toolset
+ *   a *different*, tool-calling deployment appears to delegate to, matched
+ *   against a *real* tool call seen in `custom_content.state`. Once a real
+ *   call is confirmed, re-calling it with the exact same `toolsetId`/args it
+ *   was really invoked with carries no more risk than the direct case.
  *
  * Arguments are replayed only when they are the real ones. A seed marked
  * `isDisplayDerived` (arguments recovered from a stage's display Markdown:
  * escaped characters, decoded percent-escapes) never supplies them, whatever
- * the discovery kind: a `Direct` match is then re-called with `{}`, and an
- * `Indirect` match is not re-called. A `McpAppToolDiscovery.Configured` match
- * is never re-called; it keeps `seed?.toolResult`, which carries the stage's
- * parsed `structuredContent`.
+ * the discovery kind, so such a match is not re-called. A
+ * `McpAppToolDiscovery.Configured` match is never re-called; it keeps
+ * `seed?.toolResult`, which carries the stage's parsed `structuredContent`.
  *
- * An `indirect` match with no seed is skipped — that toolset/tool pairing
- * is unconfirmed, and re-calling it could hit the wrong tool or re-trigger a
- * non-idempotent side effect; it keeps `seed?.toolResult` as-is. Falls back to
- * `seed?.toolResult` if an attempted live call fails twice (e.g. the
- * deployment has no live MCP session outside the original conversation turn).
- * A failed live call is retried once after a short randomized delay.
+ * A match that is not re-called keeps `seed?.toolResult` as-is, as does a
+ * match whose attempted live call fails twice (e.g. the deployment has no live
+ * MCP session outside the original conversation turn). A failed live call is
+ * retried once after a short randomized delay.
  */
 export const resolveMcpAppToolResult = async (
   match: McpAppToolRef,
@@ -184,14 +166,15 @@ export const resolveMcpAppToolResult = async (
   const replayInput =
     seed?.isDisplayDerived === true ? undefined : seed?.toolInput;
   const isConfirmed =
-    match.discovery === McpAppToolDiscovery.Direct ||
+    (match.discovery === McpAppToolDiscovery.Direct &&
+      canReplayDirectCall(match, seed)) ||
     (match.discovery === McpAppToolDiscovery.Indirect && replayInput != null);
   if (!isConfirmed) {
     return seed?.toolResult;
   }
 
   const liveCall = () =>
-    callTool(match.toolsetId, match.mcpToolName, replayInput ?? {}, match.kind);
+    callTool(match.toolsetId, match.mcpToolName, replayInput, match.kind);
 
   try {
     return await liveCall();

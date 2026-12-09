@@ -113,7 +113,7 @@ const colors: McpAppInlinePreviewColors = {
 
 ## Utilities
 
-- `findMcpAppForMessage(message, mcpAppTools)` — matches a message to the MCP App tool it called and got a result from, or to a directly discovered tool. Returns `undefined` otherwise, with no guess while the message streams.
+- `findMcpAppForMessage(message, mcpAppTools)` — matches a message to the MCP App tool it called and got a result from, for every kind of tool. Returns `undefined` otherwise, with no guess while the message streams.
 - `resolveMcpAppToolCallSeed(message, toolName, discovery?)` — reads the calls of the adapter of the matched tool's `discovery` kind (the first adapter that finds calls when omitted) and builds an `McpAppToolCallSeed` from the message's tool call: real arguments and result text for a quick app; for a DIAL loop, display-derived arguments (flagged `isDisplayDerived`, never replayed) and the stage response as text plus `structuredContent` when it is a JSON object.
 - `resolveMcpAppToolResult(match, seed, callTool)` — resolves the tool result an app should be seeded with, live-re-calling `callTool` when the match is unambiguous.
 - `computeMcpAppSeedKey(toolCall)` — identifies which seed a cache entry was resolved from.
@@ -131,7 +131,7 @@ import { McpAppToolDiscovery, McpDeploymentKind } from '@epam/ai-dial-mcp-apps';
 McpDeploymentKind.Toolset; // 'toolset'
 McpDeploymentKind.Application; // 'application' — an application that is itself an MCP server
 
-// How a tool was discovered. A `Direct` match, and an `Indirect` match with real tool-call arguments, are live-re-called; a `Configured` match never is.
+// How a tool was discovered. A `Direct` or `Indirect` match with real, recorded tool-call arguments is live-re-called, never with `{}` as a stand-in; a `Configured` match never is.
 McpAppToolDiscovery.Direct; // 'direct' — the active deployment is this MCP server
 McpAppToolDiscovery.Indirect; // 'indirect' — matched by a toolset display-name prefix guess
 McpAppToolDiscovery.Configured; // 'configured' — a toolset listed in a DIAL loop application's configuration, matched by the real tool name
