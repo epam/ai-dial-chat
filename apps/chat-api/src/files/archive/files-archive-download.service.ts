@@ -8,6 +8,10 @@ import { Injectable, Logger, PayloadTooLargeException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import archiver from 'archiver';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import { readableFromWeb } from '../../common/utils/stream';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -179,10 +183,13 @@ export class FilesArchiveDownloadService {
 
     const archive = archiver('zip', { store: true });
     archive.on('warning', (error) => {
-      this.logger.warn(`Archive warning: ${error.message}`);
+      this.logger.warn(`Archive warning: ${describeErrorForLog(error)}`);
     });
     archive.on('error', (error) => {
-      this.logger.error(`Archive stream error: ${error.message}`, error.stack);
+      this.logger.error(
+        `Archive stream error: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
+      );
     });
 
     const archiveAbortController = new AbortController();
@@ -224,8 +231,8 @@ export class FilesArchiveDownloadService {
       abortController: archiveAbortController,
     }).catch((err: unknown) => {
       this.logger.error(
-        `Archive generation failed asynchronously: expandedFiles=${expanded.length}, elapsedMs=${Date.now() - startedAt}`,
-        err instanceof Error ? err.stack : String(err),
+        `Archive generation failed asynchronously: expandedFiles=${expanded.length}, elapsedMs=${Date.now() - startedAt}: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       archive.destroy(err instanceof Error ? err : new Error(String(err)));
     });
@@ -280,7 +287,7 @@ export class FilesArchiveDownloadService {
           if (isFailedArchiveStage(staged)) {
             failedFiles += 1;
             this.logger.warn(
-              `Archive file download failed: bucket=${file.bucket}, path=${file.path}, archivePath=${file.archivePath}, status=${staged.status ?? 'network-error'}, error=${staged.error instanceof Error ? staged.error.message : 'unknown'}`,
+              `Archive file download failed: bucket=${file.bucket}, path=${file.path}, archivePath=${file.archivePath}, status=${staged.status ?? 'network-error'}, error=${describeErrorForLog(staged.error)}`,
             );
             continue;
           }
@@ -430,7 +437,7 @@ export class FilesArchiveDownloadService {
 
       if (error != null) {
         this.logger.warn(
-          `Archive file download failed: bucket=${file.bucket}, path=${file.path}, archivePath=${file.archivePath}, status=${response?.status ?? 'network-error'}, error=${error instanceof Error ? error.message : 'unknown'}`,
+          `Archive file download failed: bucket=${file.bucket}, path=${file.path}, archivePath=${file.archivePath}, status=${response?.status ?? 'network-error'}, error=${describeErrorForLog(error)}`,
         );
         return null;
       }
@@ -446,7 +453,7 @@ export class FilesArchiveDownloadService {
       return readableFromWeb(webStream);
     } catch (error) {
       this.logger.warn(
-        `Archive file download failed: bucket=${file.bucket}, path=${file.path}, archivePath=${file.archivePath}, error=${error instanceof Error ? error.message : 'unknown'}`,
+        `Archive file download failed: bucket=${file.bucket}, path=${file.path}, archivePath=${file.archivePath}, error=${describeErrorForLog(error)}`,
       );
       return null;
     }

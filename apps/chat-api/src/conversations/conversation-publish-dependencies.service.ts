@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
+import { describeErrorForLog } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 import {
   ResourceDependenciesResultDto,
@@ -47,9 +48,7 @@ export class ConversationPublishDependenciesService {
       dependencies = collectConversationDependencies(result.data, bucket);
     } catch (err) {
       this.logger.warn(
-        `Could not resolve the publish dependencies of conversation "${path}": ${
-          err instanceof Error ? err.message : 'unknown error'
-        }`,
+        `Could not resolve the publish dependencies of conversation "${path}": ${describeErrorForLog(err)}`,
       );
     }
     return { dependencies };

@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as yauzl from 'yauzl';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import type {
   UploadArchiveEntryResultDto,
@@ -112,7 +113,7 @@ export class FilesArchiveUploadService {
         throw err;
       }
       this.logger.warn(
-        `Archive upload failed to open or extract: bucket=${bucket}, error=${err instanceof Error ? err.message : String(err)}`,
+        `Archive upload failed to open or extract: bucket=${bucket}, error=${describeErrorForLog(err)}`,
       );
       throw new BadRequestException('Invalid or corrupted ZIP archive');
     } finally {
@@ -383,7 +384,7 @@ export class FilesArchiveUploadService {
     await rm(tempDirectory, { recursive: true, force: true }).catch(
       (err: unknown) => {
         this.logger.warn(
-          `Failed to remove archive upload temp directory: ${err instanceof Error ? err.message : String(err)}`,
+          `Failed to remove archive upload temp directory: ${describeErrorForLog(err)}`,
         );
       },
     );

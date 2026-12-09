@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as yauzl from 'yauzl';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import type { UploadedSkillFile } from '../package/skills-package.service';
 import {
@@ -193,7 +194,7 @@ export class SkillsArchiveExtractionService {
       });
     } catch (err) {
       this.logger.warn(
-        `Failed to open uploaded skill archive: ${err instanceof Error ? err.message : String(err)}`,
+        `Failed to open uploaded skill archive: ${describeErrorForLog(err)}`,
       );
       throw new BadRequestException(
         'Expected a ZIP archive or a file named exactly SKILL.md, but the upload is not a valid ZIP archive',

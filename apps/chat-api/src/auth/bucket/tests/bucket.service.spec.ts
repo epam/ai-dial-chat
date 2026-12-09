@@ -1,5 +1,6 @@
 import { ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redactStackForLog } from '../../../common/utils/log-safe';
 import type { DialClientService } from '../../../dial/dial-client.service';
 import { BucketService } from '../bucket.service';
 
@@ -40,7 +41,31 @@ describe('BucketService', () => {
 
     expect(errorSpy.mock.calls[0]).toEqual([
       'DIAL Core rejected getUserBucket: Error: socket hang up',
+      redactStackForLog(failure),
     ]);
+  });
+
+  it('logs the getUserBucket error body as a summary, never the body', async () => {
+    const debugSpy = vi
+      .spyOn(Logger.prototype, 'debug')
+      .mockImplementation(() => undefined);
+    const body = {
+      error: { message: 'Forbidden', code: '403' },
+      request: { headers: { authorization: `Bearer ${TOKEN}` } },
+    };
+    getUserBucket.mockResolvedValue({
+      data: undefined,
+      error: body,
+      response: { status: 403 },
+    });
+
+    await expect(service.getUserBucket(TOKEN)).rejects.toThrow();
+
+    expect(debugSpy).toHaveBeenCalledWith(
+      'Received response from DIAL Core for getUserBucket: message=Forbidden, code=403',
+    );
+    expect(debugSpy.mock.calls.flat()).not.toContain(body);
+    expect(JSON.stringify(debugSpy.mock.calls)).not.toContain(TOKEN);
   });
 
   it('returns the bucket on success', async () => {

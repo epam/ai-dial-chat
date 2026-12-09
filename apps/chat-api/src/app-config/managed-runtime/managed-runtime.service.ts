@@ -6,6 +6,10 @@ import {
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import {
   readConfiguredActiveKeys,
@@ -182,7 +186,7 @@ export class ManagedRuntimeService
             onApplyError: (error) =>
               this.logger.error(
                 `Applying the managed configuration of instance ${store.instanceId} failed; polling continues`,
-                error instanceof Error ? error.stack : undefined,
+                redactStackForLog(error),
               ),
           },
         ),
@@ -211,7 +215,7 @@ export class ManagedRuntimeService
       applied = this.rejected(ManagedRejectionReason.Malformed);
       this.logger.error(
         `Accepting a snapshot of instance ${store.instanceId} threw`,
-        error instanceof Error ? error.stack : undefined,
+        redactStackForLog(error),
       );
     }
     this.telemetry?.recordRefresh(
@@ -290,7 +294,7 @@ export class ManagedRuntimeService
         listener(snapshot);
       } catch (error) {
         this.logger.warn(
-          `A managed snapshot listener failed for instance ${snapshot.instanceId}: ${String(error)}`,
+          `A managed snapshot listener failed for instance ${snapshot.instanceId}: ${describeErrorForLog(error)}`,
         );
       }
     }

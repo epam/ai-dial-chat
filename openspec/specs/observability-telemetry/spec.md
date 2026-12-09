@@ -231,6 +231,51 @@ exception fields — never another property of the error and never another param
 - **WHEN** any level is called with a message, object parameters and a trailing context
 - **THEN** the console output equals what `ConsoleLogger` writes for the same arguments
 
+### Requirement: chat-api logs failures as one safe string
+Every `Logger` call in `apps/chat-api/src` that reports a thrown error, a DIAL SDK error result or an upstream error body SHALL describe it only through `apps/chat-api/src/common/utils/log-safe.ts`: its
+message is its fixed text, `: `, and a summary — `describeErrorForLog` for a thrown value,
+`describeUpstreamErrorBodyForLog` for an upstream error body, or `describeUpstreamFailureForLog`
+when the value may be either — and its only other argument is the stack `redactStackForLog(err)`
+gives. The error object, the SDK error body, the raw upstream response text, a raw `err.message`,
+`err.stack` or `String(err)`, and a `JSON.stringify` of any of them SHALL NOT be passed to or
+interpolated into a log line, because `ConsoleLogger` prints every enumerable property, a stack's
+first line repeats the message, and upstream errors can carry tokens, headers or request data. An
+`error`-level line in a `catch` that describes the caught value with `describeErrorForLog` SHALL also
+pass `redactStackForLog(err)` as its stack argument, so the failure can still be located. An error summary reads only the name, the message, a
+string `error` code, a numeric status and the string `code` and `message` of an object `cause`; a
+body summary reads only a string `message`, a string `type` and a string or numeric `code` (from the
+`error` envelope when present). Both redact JWT-shaped substrings and `Bearer` credentials, remove
+control characters and cap the length; `redactStackForLog` redacts the same values and keeps the
+line breaks. A `no-restricted-syntax` guard in `apps/chat-api/eslint.config.mjs` rejects a `Logger`
+call that reads `.message` or `.stack`, logs `String(err)`, interpolates an error, logs a
+`JSON.stringify` of an error or error body, or passes an argument after the message other than a
+string or `redactStackForLog(...)`; `apps/chat-api/src/common/utils/tests/log-safe-lint.spec.ts`
+proves it. Build-time scripts that are not part of the running server
+(`apps/chat-api/src/openapi-spec.ts`, `apps/chat-api/src/managed-config-schema.ts`) are out of scope.
+
+#### Scenario: Thrown error logged as a summary
+- **WHEN** a DIAL Core call throws `TypeError('fetch failed')` that also carries request headers
+- **THEN** the logger receives `DIAL Core is unreachable during <context>: TypeError: fetch failed`
+  and the redacted stack, and no part of the headers
+
+#### Scenario: Unreachable upstream keeps its cause
+- **WHEN** a DIAL Core call throws `TypeError('fetch failed', { cause })` whose `cause` has the code
+  `ECONNREFUSED`
+- **THEN** the summary ends in `[cause=ECONNREFUSED]`, followed by the cause's redacted message when
+  it has one
+
+#### Scenario: Unmapped exception keeps a redacted stack
+- **WHEN** an exception that is not an `HttpException`, and whose message carries a `Bearer`
+  credential, reaches the global exception filter
+- **THEN** the error line is `Unhandled exception: <summary>` with the stack as its second argument,
+  and the credential is redacted in both
+
+#### Scenario: Upstream error body logged as a summary
+- **WHEN** DIAL Core answers `400` with `{ "error": { "message": "Bad input", "code": "bad" } }`
+  and other fields
+- **THEN** the warning reads `DIAL Core error body for <context>: message=Bad input, code=bad` and
+  contains none of the other fields
+
 ### Requirement: Request duration and count metric
 The application SHALL record an HTTP server request duration histogram, in seconds, attributed by
 HTTP method, normalized route template, and response status code, replacing the monitoring TODOs

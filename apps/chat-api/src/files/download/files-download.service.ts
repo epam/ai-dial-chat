@@ -2,6 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
 import { encodeDialFilePath, toRelativePath } from '../dial-resource-path.util';
@@ -68,7 +72,10 @@ export class FilesDownloadService {
 
       return { stream: response.body as ReadableStream, headers };
     } catch (err) {
-      this.logger.error(`Download failed for ${bucket}/${path}`, err);
+      this.logger.error(
+        `Download failed for ${bucket}/${path}: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
+      );
       return handleDialSdkError(err, 'files.downloadFile', this.logger);
     }
   }

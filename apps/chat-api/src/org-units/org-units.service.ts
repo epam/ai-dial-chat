@@ -4,6 +4,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
 import { mapDialHttpStatus } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { describeErrorForLog } from '../common/utils/log-safe';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
 import type { OrgUnitDto, OrgUnitsResponseDto } from './dto/org-unit.dto';
@@ -156,9 +157,7 @@ export class OrgUnitsService {
       return await this.listOrgUnits(userSub, accessToken);
     } catch (err) {
       this.logger.warn(
-        `Skipping the ${checkName} check, rights could not be read: ${
-          err instanceof Error ? err.message : 'unknown error'
-        }`,
+        `Skipping the ${checkName} check, rights could not be read: ${describeErrorForLog(err)}`,
       );
       return undefined;
     }

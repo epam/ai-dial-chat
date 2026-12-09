@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { redactStackForLog } from '../common/utils/log-safe';
 import { ScheduledTaskRunStatus } from './dto/scheduled-task-run.dto';
 import {
   ScheduleTriggerType,
@@ -120,7 +121,7 @@ export class ScheduledTaskCompletionService {
     } catch (err) {
       this.logger.warn(
         `Failed to resolve completion for scheduled task "${task.id}"; returning isCompleted as unknown`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       return undefined;
     }

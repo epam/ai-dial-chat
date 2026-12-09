@@ -1325,6 +1325,32 @@ describe('DeploymentsListingService', () => {
       );
     });
 
+    it('logs a thrown getSharedResources error as one string without the error object', async () => {
+      const { service, sdkClient } = makeService();
+      const warnSpy = vi.spyOn(service['logger'], 'warn');
+      sdkClient.listDeployments.mockResolvedValue({
+        error: false,
+        response: { status: 200 },
+        data: [
+          { ...mockApplication, id: 'applications/OTHER_BUCKET/their-app' },
+        ],
+      });
+      const failure = new TypeError('fetch failed');
+      sdkClient.getSharedResources.mockRejectedValue(failure);
+
+      const result = await service.listDeployments(
+        'user1',
+        'token',
+        'BUCKET_HASH',
+      );
+
+      expect(result.deployments[0].sharedWithMe).toBe(false);
+      expect(warnSpy).toHaveBeenCalledWith(
+        'Failed to resolve shared APPLICATION resources: TypeError: fetch failed',
+      );
+      expect(warnSpy.mock.calls.flat()).not.toContain(failure);
+    });
+
     it('resolves canEdit and sharedWithMe from exactly one getSharedResources call scoped to APPLICATION', async () => {
       const { service, sdkClient } = makeService();
       sdkClient.listDeployments.mockResolvedValue({
