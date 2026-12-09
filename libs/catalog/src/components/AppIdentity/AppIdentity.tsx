@@ -114,7 +114,6 @@ export const AppIdentity: FC<AppIdentityProps> = ({
               query={query}
               className={mergeClasses(
                 isVersionInline ? 'max-w-max flex-[66_1_0%]' : 'flex-1',
-                'min-h-[2lh]',
                 typography?.nameClassName ?? 'dial-body-semi-text',
                 styles.name,
               )}
