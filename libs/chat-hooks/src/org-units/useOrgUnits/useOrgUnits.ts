@@ -24,6 +24,9 @@ export type OrgUnitRightCheck = (
   namespace: OrgUnitNamespace,
 ) => boolean;
 
+/** Answers whether a state holds at a decoded public-relative path, with no namespace. */
+export type OrgUnitPathCheck = (publicPath: string) => boolean;
+
 /** State returned by {@link useOrgUnits}. */
 export interface UseOrgUnitsResult {
   /** Load state of the units. */
@@ -42,19 +45,22 @@ export interface UseOrgUnitsResult {
   hasAdminAccess: boolean;
   /** Whether a publish panel may write straight into the path instead of filing a request: it lies inside an org unit, the user may write the namespace there and may approve publications (`read` and `write` on `publications`, or DIAL admin). `false` until the status is `Ready`. */
   canPublishDirectlyAt: OrgUnitRightCheck;
+  /** Whether the user may approve publications into the path: DIAL admin, or the owning unit grants `read` and `write` on `publications`. `false` until the status is `Ready`. */
+  canApprovePublicationsAt: OrgUnitPathCheck;
   /** Whether a public folder stays listed: it is a unit, lies inside one or is an ancestor of one. `true` until the status is `Ready`, so missing data never hides a folder. */
-  isPublicFolderVisible: (publicPath: string) => boolean;
+  isPublicFolderVisible: OrgUnitPathCheck;
   /** Whether a new public folder created inside the path would stay listed by `isPublicFolderVisible`: the path lies inside an org unit. `false` for the public root and an ancestor-only folder once the status is `Ready`; `true` until then. */
-  canCreatePublicFolderIn: (publicPath: string) => boolean;
+  canCreatePublicFolderIn: OrgUnitPathCheck;
 }
 
 const NO_UNITS: OrgUnitAccess = { hasAdminAccess: false, units: [] };
 
 /**
  * Loads the current user's org units once, on demand, and answers save, direct-save,
- * direct-publish and publication-request rights per path. Until the status is `Ready`
- * (and in `Disabled` and `Error`) every answer is `true` except `canSaveDirectlyAt` and
- * `canPublishDirectlyAt`, so missing data never disables a folder or selects a write.
+ * direct-publish, publication-approval and publication-request rights per path. Until the status is `Ready`
+ * (and in `Disabled` and `Error`) every answer is `true` except `canSaveDirectlyAt`,
+ * `canPublishDirectlyAt` and `canApprovePublicationsAt`, so missing data never disables
+ * a folder, selects a write or claims an approval right.
  * @param options - the host-supplied `listOrgUnits` read
  */
 export const useOrgUnits = ({
@@ -146,6 +152,12 @@ export const useOrgUnits = ({
     [isReady, access],
   );
 
+  const canApprovePublicationsAtPath = useCallback(
+    (publicPath: string): boolean =>
+      isReady && canApprovePublicationsAt(access, publicPath),
+    [isReady, access],
+  );
+
   const isPublicFolderVisible = useCallback(
     (publicPath: string): boolean =>
       !isReady || isOrgUnitTreeFolder(access.units, publicPath),
@@ -167,6 +179,7 @@ export const useOrgUnits = ({
       canSaveDirectlyAt,
       canPublishAt,
       canPublishDirectlyAt,
+      canApprovePublicationsAt: canApprovePublicationsAtPath,
       hasAdminAccess: isReady && access.hasAdminAccess,
       isPublicFolderVisible,
       canCreatePublicFolderIn,
@@ -179,6 +192,7 @@ export const useOrgUnits = ({
       canSaveDirectlyAt,
       canPublishAt,
       canPublishDirectlyAt,
+      canApprovePublicationsAtPath,
       isReady,
       access.hasAdminAccess,
       isPublicFolderVisible,

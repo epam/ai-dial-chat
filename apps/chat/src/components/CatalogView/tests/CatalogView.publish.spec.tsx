@@ -16,7 +16,7 @@ import {
   PublishDependencyType,
   type PublishDependency,
 } from '@epam/ai-dial-publish-panel';
-import { render } from '@testing-library/react';
+import { act, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CatalogI18nKeys,
@@ -37,12 +37,15 @@ import { useSkills } from '../../../context/SkillsContext';
 import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
 import { useOrgUnitFolderGuards } from '../../../hooks/publish/useOrgUnitFolderGuards';
 import { usePublishFolders } from '../../../hooks/publish/usePublishFolders';
+import { useUnpublishDirectCheck } from '../../../hooks/publish/useUnpublishDirectCheck';
 import { useCatalogActiveTabPreference } from '../../../hooks/useCatalogActiveTabPreference/useCatalogActiveTabPreference';
 import { useCatalogSortFilterPreference } from '../../../hooks/useCatalogSortFilterPreference/useCatalogSortFilterPreference';
 import { useUiFeature } from '../../../hooks/useUiFeature';
 import { getDeploymentLimits } from '../../../server-api/deployment-limits';
 import {
   copyCatalogEntityToOrgUnit,
+  getCatalogPublishHistory,
+  getCatalogUnpublishAccess,
   publishCatalogEntity,
 } from '../../../server-api/publish.api';
 import { AuthStatus } from '../../../types/auth-status';
@@ -74,6 +77,8 @@ interface CapturedProps {
     dependencies: PublishDependency[],
   ) => string | undefined;
   publishLabels?: { directWriteNote?: string };
+  getPublishHistory?: (item: CatalogItem) => Promise<unknown[]>;
+  isUnpublishDirect?: (item: CatalogItem, folderPath: string[]) => boolean;
 }
 
 const captured: { current: CapturedProps } = { current: {} };
@@ -214,6 +219,10 @@ vi.mock('../../../hooks/publish/usePublishFolders', () => ({
   usePublishFolders: vi.fn(),
 }));
 
+vi.mock('../../../hooks/publish/useUnpublishDirectCheck', () => ({
+  useUnpublishDirectCheck: vi.fn(),
+}));
+
 vi.mock(
   '../../../hooks/useCatalogSortFilterPreference/useCatalogSortFilterPreference',
   () => ({
@@ -230,6 +239,7 @@ vi.mock(
 
 const setupDefaults = () => {
   vi.clearAllMocks();
+  vi.mocked(useUnpublishDirectCheck).mockReturnValue(() => false);
   vi.mocked(useUiFeature).mockImplementation((feature) =>
     DEFAULT_ENABLED_UI_FEATURES.has(feature),
   );
@@ -668,5 +678,105 @@ describe('CatalogView — direct publish', () => {
         message: ResourceSavePanelI18nKeys.SavedToFolder,
       }),
     );
+  });
+});
+
+describe('CatalogView — unpublish rights loading', () => {
+  const PUBLIC_APP = {
+    id: 'applications/public/Delivery/Bot__1.0',
+    type: CatalogEntityType.Agent,
+    version: '1.0',
+    name: 'Bot',
+  } as CatalogItem;
+
+  const lastOptions = () =>
+    vi.mocked(useUnpublishDirectCheck).mock.calls.at(-1)?.[0];
+
+  const askHistory = async (item: CatalogItem) => {
+    let history: unknown[] | undefined;
+    await act(async () => {
+      history = await captured.current.getPublishHistory?.(item);
+    });
+    return history;
+  };
+
+  beforeEach(() => {
+    setupDefaults();
+    captured.current = {};
+    vi.mocked(useFeatureFlag).mockImplementation(
+      (key?: string) => key === 'orgUnitsEnabled',
+    );
+    setRights([APPROVER]);
+    vi.mocked(getCatalogUnpublishAccess).mockResolvedValue({
+      canUnpublish: true,
+    });
+  });
+
+  it('keeps the check off until a history resolves', () => {
+    render(<CatalogView />);
+
+    expect(lastOptions()).toEqual({ isActive: false });
+  });
+
+  it('keeps the check off when the history resolves empty', async () => {
+    vi.mocked(getCatalogUnpublishAccess).mockResolvedValue({
+      canUnpublish: false,
+    });
+    render(<CatalogView />);
+
+    const history = await askHistory(PUBLIC_APP);
+
+    expect(history).toEqual([]);
+    expect(lastOptions()).toEqual({ isActive: false });
+  });
+
+  it('turns the check on after a non-empty history of an unpublishable item, passing the history through', async () => {
+    render(<CatalogView />);
+
+    const history = await askHistory(PUBLIC_APP);
+
+    expect(history).toEqual([
+      expect.objectContaining({ folderPath: ['Delivery'] }),
+    ]);
+    expect(lastOptions()).toEqual({ isActive: true });
+  });
+
+  it('keeps the check off for a non-empty history of an item that is not unpublishable', async () => {
+    vi.mocked(getCatalogPublishHistory).mockResolvedValue([
+      {
+        folderPath: 'Organization/Data',
+        publishedAt: '2026-01-01T00:00:00.000Z',
+        version: '1.0',
+      },
+    ] as never);
+    render(<CatalogView />);
+
+    const history = await askHistory(application);
+
+    expect(history).toHaveLength(1);
+    expect(lastOptions()).toEqual({ isActive: false });
+  });
+
+  it('keeps the check off in selector mode', async () => {
+    render(<CatalogView isSelectorMode />);
+
+    const history = await askHistory(PUBLIC_APP);
+
+    expect(history).toHaveLength(1);
+    expect(lastOptions()).toEqual({ isActive: false });
+  });
+
+  it('hands the folder segments joined with a slash to the check', () => {
+    const isDirectFor = vi.fn().mockReturnValue(true);
+    vi.mocked(useUnpublishDirectCheck).mockReturnValue(isDirectFor);
+    render(<CatalogView />);
+
+    const result = captured.current.isUnpublishDirect?.(PUBLIC_APP, [
+      'Organization',
+      'Delivery',
+    ]);
+
+    expect(result).toBe(true);
+    expect(isDirectFor).toHaveBeenCalledWith(['Organization/Delivery']);
   });
 });

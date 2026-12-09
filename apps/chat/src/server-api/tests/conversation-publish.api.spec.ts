@@ -1,3 +1,4 @@
+import { UnpublishOutcome } from '@epam/ai-dial-chat-api-client';
 import { PublicationRuleFunction } from '@epam/ai-dial-publish-panel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { conversationsApi } from '../api-client';
@@ -97,6 +98,7 @@ describe('unpublishConversation', () => {
     folderPath: 'Organization/Shared chats',
     requestedAt: '2026-08-13T10:00:00.000Z',
     requestedBy: 'Test User',
+    outcome: UnpublishOutcome.Requested,
   };
 
   beforeEach(() => {

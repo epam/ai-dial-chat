@@ -5140,7 +5140,7 @@
     },
     "/api/v1/conversations/unpublish": {
       "post": {
-        "description": "Submits a removal request for one already-published folder of an owned conversation by proxying DIAL Core's Publication API (`createPublication`) with a single `DELETE`-action resource. **The removal takes effect only after an administrator approves the request.** Until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the conversation’s publish history. The conversation title is re-fetched server-side and used as the publication name, so the request is legible in the admin queue.",
+        "description": "Files a removal request for one already-published folder of an owned conversation by proxying DIAL Core's Publication API (`createPublication`) with a single `DELETE`-action resource. A caller who may approve publications into the folder (an administrator, or, while org units are enabled, a DIAL Core administrator or the folder’s org-unit approver) has the request approved in the same call, and the response carries `outcome: removed`. **For anyone else, and whenever the approval fails, the removal takes effect only after an administrator approves the request** (`outcome: requested`): until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the conversation’s publish history. The conversation title is re-fetched server-side and used as the publication name, so the request is legible in the admin queue.",
         "operationId": "unpublishConversation",
         "parameters": [
           {
@@ -5166,7 +5166,7 @@
         },
         "responses": {
           "200": {
-            "description": "Unpublish request submitted for administrator approval",
+            "description": "Unpublish done: `outcome` is `removed` when the caller’s request was approved in the same call, or `requested` when it awaits administrator approval",
             "content": {
               "application/json": {
                 "schema": {
@@ -5206,7 +5206,7 @@
             "description": "DIAL Core is unavailable or timed out"
           }
         },
-        "summary": "Request removal of a published conversation from a folder",
+        "summary": "Remove a published conversation from a folder, or request its removal",
         "tags": ["conversations"]
       }
     },
@@ -9506,7 +9506,7 @@
     },
     "/api/v1/catalog/{entityType}/{entityId}/unpublish": {
       "post": {
-        "description": "Submits a removal request for one already-published folder of a catalog entity (Toolset, Application, Prompt, or Skill) by proxying DIAL Core's Publication API (`createPublication`) with a single `DELETE`-action resource. **The removal takes effect only after an administrator approves the request.** Until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the entity’s publish history. This endpoint keeps no records of its own — DIAL Core is the sole source of truth.",
+        "description": "Files a removal request for one already-published folder of a catalog entity (Toolset, Application, Prompt, Skill, Project, or Model) by proxying DIAL Core's Publication API (`createPublication`) with a single `DELETE`-action resource. A caller who may approve publications into the folder (an administrator, or, while org units are enabled, a DIAL Core administrator or the folder’s org-unit approver) has the request approved in the same call, and the response carries `outcome: removed`. **For anyone else, and whenever the approval fails, the removal takes effect only after an administrator approves the request** (`outcome: requested`): until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the entity’s publish history. This endpoint keeps no records of its own — DIAL Core is the sole source of truth.",
         "operationId": "unpublishCatalogEntity",
         "parameters": [
           {
@@ -9550,7 +9550,7 @@
         },
         "responses": {
           "200": {
-            "description": "Unpublish request submitted for administrator approval",
+            "description": "Unpublish done: `outcome` is `removed` when the caller’s request was approved in the same call, or `requested` when it awaits administrator approval",
             "content": {
               "application/json": {
                 "schema": {
@@ -9560,13 +9560,13 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid entityType, entityId, folderPath, or version"
+            "description": "Validation error — invalid entityType, entityId, folderPath, or version, or a folderPath that is not the folder the published copy sits in"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"
           },
           "403": {
-            "description": "Caller is neither an administrator nor the publisher of this copy, or lacks write access to the target folder"
+            "description": "Caller is neither an administrator, an approver of the folder of this copy nor its publisher, or lacks write access to the target folder"
           },
           "404": {
             "description": "DIAL Core reports the entity or target folder as unknown"
@@ -9590,13 +9590,13 @@
             "description": "The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502)"
           }
         },
-        "summary": "Request removal of a published catalog entity from a folder",
+        "summary": "Remove a published catalog entity from a folder, or request its removal",
         "tags": ["publish"]
       }
     },
     "/api/v1/catalog/{entityType}/{entityId}/unpublish-access": {
       "get": {
-        "description": "Reports whether the session user may submit an unpublish request for this entity: true for an administrator, for an entity in their own bucket, and for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.",
+        "description": "Reports whether the session user may submit an unpublish request for this entity: true for an administrator, for an entity in their own bucket, for an approver of the folder a public copy sits in, and for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.",
         "operationId": "getCatalogUnpublishAccess",
         "parameters": [
           {
@@ -19991,6 +19991,11 @@
         },
         "required": ["folderPath"]
       },
+      "UnpublishOutcome": {
+        "type": "string",
+        "enum": ["requested", "removed"],
+        "description": "`removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator."
+      },
       "UnpublishConversationResultDto": {
         "type": "object",
         "properties": {
@@ -20009,9 +20014,24 @@
           "requestedBy": {
             "type": "string",
             "example": "Test User"
+          },
+          "outcome": {
+            "description": "`removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.",
+            "example": "requested",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnpublishOutcome"
+              }
+            ]
           }
         },
-        "required": ["path", "folderPath", "requestedAt", "requestedBy"]
+        "required": [
+          "path",
+          "folderPath",
+          "requestedAt",
+          "requestedBy",
+          "outcome"
+        ]
       },
       "ResourceDependencyDto": {
         "type": "object",
@@ -22376,6 +22396,15 @@
           "requestedBy": {
             "type": "string",
             "example": "user@example.com"
+          },
+          "outcome": {
+            "description": "`removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.",
+            "example": "requested",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnpublishOutcome"
+              }
+            ]
           }
         },
         "required": [
@@ -22384,7 +22413,8 @@
           "folderPath",
           "version",
           "requestedAt",
-          "requestedBy"
+          "requestedBy",
+          "outcome"
         ]
       },
       "UnpublishAccessDto": {
@@ -22392,7 +22422,7 @@
         "properties": {
           "canUnpublish": {
             "type": "boolean",
-            "description": "Whether the caller may request removal of this entity: true for an administrator or the publisher of the copy",
+            "description": "Whether the caller may request removal of this entity: true for an administrator, an approver of the folder of the copy or its publisher",
             "example": true
           }
         },

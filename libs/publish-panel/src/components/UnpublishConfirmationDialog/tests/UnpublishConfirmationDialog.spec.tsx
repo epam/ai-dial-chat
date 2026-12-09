@@ -124,7 +124,7 @@ describe('UnpublishConfirmationDialog', () => {
     expect(
       dialog().getByRole('button', { name: 'Cancel' }).hasAttribute('disabled'),
     ).toBe(true);
-    expect(screen.getByText('Requesting unpublish…')).toBeTruthy();
+    expect(screen.getByText('Unpublishing…')).toBeTruthy();
   });
 
   it('calls onClose from Cancel without confirming', async () => {

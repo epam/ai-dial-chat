@@ -1435,6 +1435,7 @@ import {
   ListViewColumnKey,
   CatalogPricingUnit,
   ToolsetAuthenticationType,
+  UnpublishOutcome,
 } from '@epam/ai-dial-catalog';
 
 /*
@@ -1461,6 +1462,9 @@ DetailsConfirmationKind.Unshare; // 'unshare'
 DetailsConfirmationKind.RevokeAccess; // 'revokeAccess'
 DetailsConfirmationKind.DeleteApiKey; // 'deleteApiKey'
 DetailsConfirmationKind.Unpublish; // 'unpublish'
+
+UnpublishOutcome.Requested; // 'requested' — a removal request awaits approval
+UnpublishOutcome.Removed; // 'removed' — the published copy is gone
 
 /*
  * `CatalogItemPricing.unit` picks the Pricing tab's price heading:
@@ -1513,9 +1517,30 @@ Its body depends on how many folders history resolved to: one folder is named in
 immediately, while several render as a single-select radio group with confirm
 disabled until the user picks one. Confirming calls
 `onUnpublish(item, folderPath)` with that folder's path segments - the same
-`string[]` shape `onPublish` receives. The panel stays open on success:
-removal is a request an administrator must approve, so the folder still reads
-as published afterwards.
+`string[]` shape `onPublish` receives. `onUnpublish` may resolve with an
+`UnpublishOutcome`. With nothing or `UnpublishOutcome.Requested` the panel stays
+open: removal is a request an administrator must approve, so the folder still
+reads as published afterwards. With `UnpublishOutcome.Removed` the published
+copy is gone, so the confirmation closes and the panel closes with `onClose`.
+The panel only reads the returned value; the host decides it.
+
+`isUnpublishDirect(item, folderPath)` (`DetailsPanel` and `Catalog`) chooses the
+confirmation copy. For an item published to one folder, `true` swaps "The
+request is submitted for admin approval." for the direct copy and the status
+for `texts.unpublishingDirectStatusLabel` (default `'Unpublishing…'`). For
+several folders the direct select-folder copy needs `true` for every folder,
+and the direct status needs `true` for the chosen one. `folderPath` is the
+segment array `onUnpublish` receives. The direct copy comes from
+`texts.unpublishConfirmMessageDirect(name, folder)` (default: Unpublish **name**
+from "folder"? It is removed for everyone right away.) and
+`texts.unpublishSelectFolderMessageDirect(name)` (default: Choose which folder
+to unpublish **name** from.). When `true` for some, but not all, of several
+folders, the select-folder copy comes from
+`texts.unpublishSelectFolderMessageMixed(name)` (default: Choose which folder to
+unpublish **name** from. Removal from a folder you approve takes effect right
+away; other folders get an admin approval request.). Without the callback, or on
+`false` for every folder, the request copy is used. The lib knows nothing about who may remove a copy: the host
+passes the resolved answer.
 
 `onPublish(item, folderPath, author, publishCredentials)` receives the
 publication's display author as its third argument — the value the publish
@@ -1596,9 +1621,16 @@ drives the Unpublish action.
   onClose={handleClose}
   getPublishHistory={fetchPublishHistory}
   onUnpublish={async (unpublishedItem, folderPath) => {
-    await requestUnpublish(unpublishedItem.id, folderPath.join('/'));
+    const result = await requestUnpublish(
+      unpublishedItem.id,
+      folderPath.join('/'),
+    );
+    return result.isRemoved
+      ? UnpublishOutcome.Removed
+      : UnpublishOutcome.Requested;
   }}
   isUnpublishVisible={(candidate) => candidate.isMyApp === true}
+  isUnpublishDirect={(candidate, folderPath) => canRemoveFrom(folderPath)}
   texts={{
     unpublishLabel: t('buttons.unpublish'),
     unpublishFolderGroupAriaLabel: t('catalog.unpublishFolderGroupAriaLabel'),
@@ -1606,8 +1638,8 @@ drives the Unpublish action.
 />
 ```
 
-Through `Catalog`, the same two callbacks are `onUnpublish` and
-`isUnpublishVisible`, and the texts arrive as `detailsTexts`:
+Through `Catalog`, the same callbacks are `onUnpublish`, `isUnpublishVisible`
+and `isUnpublishDirect`, and the texts arrive as `detailsTexts`:
 
 ```tsx
 <Catalog
@@ -1615,6 +1647,7 @@ Through `Catalog`, the same two callbacks are `onUnpublish` and
   getPublishHistory={fetchPublishHistory}
   onUnpublish={handleUnpublish}
   isUnpublishVisible={(candidate) => candidate.isMyApp === true}
+  isUnpublishDirect={(candidate, folderPath) => canRemoveFrom(folderPath)}
   detailsTexts={{ unpublishLabel: t('buttons.unpublish') }}
 />
 ```

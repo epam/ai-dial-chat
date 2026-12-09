@@ -9,6 +9,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
+import { ApplicationResourceService } from '../applications/application-resource.service';
 import { AdminRoleService } from '../auth/admin-role.service';
 import type { SessionUser } from '../auth/session/session.types';
 import {
@@ -21,10 +22,14 @@ import {
   existsQuietly,
 } from '../common/utils/dial-resource-transfer';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
+import { getResourceIdentityFolder } from '../common/utils/resource-identity';
 import { safeDecodeURIComponent } from '../common/utils/uri';
 import { readPublicationDisplayAuthor } from '../common/utils/user-display-name';
+import { DeploymentsService } from '../deployments/deployments.service';
 import { DialClientService } from '../dial/dial-client.service';
 import { FilesListingService } from '../files/listing/files-listing.service';
+import { ModelsService } from '../models/models.service';
+import { ToolsetsListingService } from '../toolsets/listing/toolsets-listing.service';
 import { ApplicationBeingPublishedException } from './application-publish-copy.service';
 import {
   CATALOG_TYPE_BY_DEPENDENCY,
@@ -36,6 +41,7 @@ import { createTargetExistsConflict } from './dto/publish-conflict.dto';
 import { PublishResultDto } from './dto/publish-result.dto';
 import { PublishTargetCheckDto } from './dto/publish-target-check.dto';
 import type { UnpublishAccessDto } from './dto/unpublish-access.dto';
+import { UnpublishOutcome } from './dto/unpublish-outcome.enum';
 import { UnpublishResultDto } from './dto/unpublish-result.dto';
 import {
   PublicationReaderService,
@@ -60,6 +66,7 @@ import {
   splitEntityNameAndVersion,
 } from './publish-target.util';
 import { buildPublishedFolderDeleteResources } from './published-folder-delete-resources';
+import { UnpublishApprovalService } from './unpublish-approval.service';
 
 /*
  * This service does NOT inject SkillsLookupService. Skill publication uses the
@@ -162,6 +169,11 @@ export class PublishService {
     private readonly applicationPublishPreparation: ApplicationPublishPreparationService,
     private readonly filesListingService: FilesListingService,
     private readonly publicationReader: PublicationReaderService,
+    private readonly unpublishApproval: UnpublishApprovalService,
+    private readonly applicationResources: ApplicationResourceService,
+    private readonly toolsetsListing: ToolsetsListingService,
+    private readonly deploymentsService: DeploymentsService,
+    private readonly modelsService: ModelsService,
   ) {}
 
   /* Kept so `PublishController` calls one service; the history itself is read by `PublicationReaderService`. */
@@ -542,27 +554,32 @@ export class PublishService {
   }
 
   /**
-   * Submits a removal request for one already-published folder of a catalog
+   * Files a removal request for one already-published folder of a catalog
    * entity. DIAL Core models removal as a *publication* whose single resource
-   * carries `action: 'DELETE'` — the same `createPublication` call, the same
-   * `PENDING → APPROVED/REJECTED` lifecycle, the same admin in the loop. Core's
-   * separate `deletePublication` discards a still-pending publication *request*,
-   * which is a different feature.
+   * carries `action: 'DELETE'` — the same `createPublication` call and the same
+   * `PENDING → APPROVED/REJECTED` lifecycle. Core's separate
+   * `deletePublication` discards a still-pending publication *request*, which
+   * is a different feature.
    *
-   * So this returns a submitted request, never a completed removal: the
-   * published copy stays visible to everyone who could already see it until an
-   * administrator approves. Nothing in the result may assert otherwise.
+   * When the caller may approve (see `UnpublishApprovalService`), the request is
+   * approved in the same call and the result says `outcome: removed`. Any
+   * approval failure, and every other caller, ends as `outcome: requested`: the
+   * published copy stays visible to everyone until an administrator approves.
    *
-   * Only an administrator or the copy's publisher may ask (see
-   * `canUnpublish`); anyone else is refused before Core is called.
+   * Only an administrator, the copy's publisher or an approver of the copy's
+   * folder may ask (see `canUnpublish`); anyone else is refused before Core is
+   * called. For a public copy the request's folder must be the copy's own
+   * folder, so a right in one unit never files a removal into another's queue.
    *
    * @param request - the caller, the entity and the folder to remove it from (see `UnpublishRequest`)
+   * @throws {BadRequestException} When `entityId` is a public copy and `folderPath` is not the folder it sits in
    * @throws {NotFoundException} When Core reports the entity or target as unknown
-   * @throws {ForbiddenException} When the caller is neither an administrator nor the publisher, or lacks write access to `folderPath`
+   * @throws {ForbiddenException} When the caller is neither an administrator, the publisher nor an approver of the copy's folder, or lacks write access to `folderPath`
    * @throws {BadGatewayException} When Core returns an unexpected error, a 5xx, or is unreachable
    */
   async unpublish(request: UnpublishRequest): Promise<UnpublishResultDto> {
     const { user, entityType, entityId } = request;
+    this.assertFolderMatchesCopy(request);
     await this.assertCanUnpublish(request);
     const target = await this.resolveUnpublishTarget(request);
     const result = await this.submitUnpublication(request, target);
@@ -578,29 +595,108 @@ export class PublishService {
       );
     }
 
-    /* No dependencies are removed with an entity, so only its own history and the bucket's publications are cleared. */
+    const outcome = await this.unpublishApproval.completeUnpublication({
+      user,
+      folderPath: request.folderPath,
+      publicationUrl: result.data?.url,
+      publicationStatus: result.data?.status,
+      publishedCopy: getPublishTargetLocation(target.targetUrl),
+      context: `${entityType} "${entityId}"`,
+    });
+
+    /* Cleared after the approval, so a read during its round-trip cannot re-cache the pre-approval state. No dependencies are removed with an entity, so only its own history and the bucket's publications are cleared. */
     await this.invalidatePublishCaches(
       entityType,
       entityId,
       user.bucket,
       undefined,
     );
+    if (outcome === UnpublishOutcome.Removed) {
+      await this.invalidateRemovalCaches(request);
+    }
     return this.toUnpublishResult(
       request,
       target.publicationVersion,
       result.data,
+      outcome,
     );
   }
 
   /**
-   * Refuses an unpublish by anyone but an administrator or the copy's publisher.
+   * After a removal the caller's own views must not list the copy: the access
+   * answer and the list cache of the unpublished type. Other users' lists
+   * expire with their TTL, as after a revoked share.
+   * @param request - the unpublish that just removed the copy
+   */
+  private async invalidateRemovalCaches(
+    request: UnpublishRequest,
+  ): Promise<void> {
+    const { user, entityType, entityId } = request;
+    await this.cacheManager.del(
+      unpublishAccessCacheKey(user.bucket, entityType, entityId),
+    );
+    switch (entityType) {
+      case CatalogEntityType.Application:
+        await this.applicationResources.invalidateAfterWrite(
+          user.sub,
+          [entityId],
+          `unpublish of application "${entityId}"`,
+        );
+        break;
+      case CatalogEntityType.Toolset:
+        await this.toolsetsListing.invalidateListCache(user.sub);
+        break;
+      case CatalogEntityType.Model:
+        await this.deploymentsService.invalidateListCache(user.sub);
+        await this.modelsService.invalidateListCache(user.sub);
+        break;
+      default:
+        /* Prompts, skills and projects keep no list cache. */
+        break;
+    }
+  }
+
+  /**
+   * Refuses a request whose folder is not the one a public copy sits in: access
+   * is granted from the copy's own folder, so the removal must target it too.
+   * Other ids carry no folder and pass.
+   * @param request - the unpublish request
+   * @throws {BadRequestException} When `entityId` is a public copy and `folderPath` differs from its folder
+   */
+  private assertFolderMatchesCopy(request: UnpublishRequest): void {
+    const copyFolder = this.getPublicCopyFolder(request.entityId);
+    if (copyFolder != null && request.folderPath !== copyFolder) {
+      this.logger.warn(
+        `Refused unpublish of ${request.entityType} "${request.entityId}": folderPath does not match the published copy's folder`,
+      );
+      throw new BadRequestException(
+        "folderPath does not match the published copy's folder",
+      );
+    }
+  }
+
+  /**
+   * The decoded folder a public copy sits in, or `undefined` when `entityId`
+   * is not a public copy.
+   * @param entityId - the entity's resource path
+   */
+  private getPublicCopyFolder(entityId: string): string | undefined {
+    return getResourceBucket(entityId) === PUBLIC_URL_PREFIX
+      ? getResourceIdentityFolder(entityId)
+      : undefined;
+  }
+
+  /**
+   * Refuses an unpublish by anyone but an administrator, the copy's publisher
+   * or an approver of the copy's folder.
+   * @param request - the unpublish request
    * @throws {ForbiddenException} When the caller may not unpublish the entity
    */
   private async assertCanUnpublish(request: UnpublishRequest): Promise<void> {
     const { user, entityType, entityId } = request;
     if (!(await this.canUnpublish(user, entityType, entityId))) {
       this.logger.warn(
-        `Refused unpublish of ${entityType} "${entityId}": caller is neither an administrator nor its publisher`,
+        `Refused unpublish of ${entityType} "${entityId}": caller is neither an administrator, an approver of its folder nor its publisher`,
       );
       throw new ForbiddenException(
         'You can only unpublish resources you published',
@@ -666,7 +762,8 @@ export class PublishService {
      * The Publish panel unpublishes through the published copy's own url, which
      * no publication names as a source, so `publishedTargetUrl` is unset there.
      * The copy's own folder is then the one to clear, and `canUnpublish` has
-     * already limited the caller to an administrator or that copy's publisher.
+     * already limited the caller to an administrator, an approver of that
+     * folder or that copy's publisher.
      * From the author's own url the folder is listed only when the caller's
      * publication confirms it: another author's application in the same folder
      * can share the name.
@@ -709,10 +806,11 @@ export class PublishService {
     request: UnpublishRequest,
     publicationVersion: string,
     publication: CreatePublicationResult['data'],
+    outcome: UnpublishOutcome,
   ): UnpublishResultDto {
     const { entityType, entityId, folderPath, author } = request;
     this.logger.debug(
-      `Requested unpublish of ${entityType} "${entityId}" from "${folderPath}"`,
+      `Unpublish of ${entityType} "${entityId}" from "${folderPath}" ended as ${outcome}`,
     );
 
     return {
@@ -724,6 +822,7 @@ export class PublishService {
         ? new Date(publication.createdAt).toISOString()
         : new Date().toISOString(),
       requestedBy: readPublicationDisplayAuthor(publication, author),
+      outcome,
     };
   }
 
@@ -766,14 +865,19 @@ export class PublishService {
 
   /**
    * Whether the caller may request removal of `entityId`: an administrator
-   * (`AdminRoleService`), the owner of a resource in their own bucket, or the
+   * (`AdminRoleService`), the owner of a resource in their own bucket, an
+   * approver of the folder a public copy sits in (any copy there, not only
+   * their own: a direct write into an org unit records no publication, so
+   * "own" cannot be checked, and DIAL Core already grants these rights), or the
    * publisher of a public copy — the bucket holding the live `ADD` publication
    * that created it (`publishesCopy`). Names (`displayAuthor`, `author`) never
    * count: they are free text.
    *
    * Only the publisher lookup is cached, per caller and entity, for 60 s;
    * ownership changes when an administrator approves a publication in Core,
-   * which this service is not told about, so the TTL bounds staleness.
+   * which this service is not told about, so the TTL bounds staleness. The
+   * approver answer is never cached here: it rests on the org-unit listing,
+   * which is cached for 60 s itself.
    *
    * Fails closed: an unreadable publication list throws instead of answering.
    *
@@ -789,6 +893,9 @@ export class PublishService {
     }
     /* An unresolved (empty) bucket owns nothing, so a bare id cannot match it. */
     if (user.bucket && getResourceBucket(entityId) === user.bucket) {
+      return true;
+    }
+    if (await this.isApproverOfCopyFolder(user, entityId)) {
       return true;
     }
 
@@ -827,5 +934,20 @@ export class PublishService {
     };
     await this.cacheManager.set(cacheKey, access, UNPUBLISH_ACCESS_TTL_MS);
     return access.canUnpublish;
+  }
+
+  /**
+   * Whether `entityId` is a public copy in a folder the caller may approve
+   * publications into. A non-public id answers `false`.
+   * @param user - the caller
+   * @param entityId - the entity's resource path
+   */
+  private async isApproverOfCopyFolder(
+    user: SessionUser,
+    entityId: string,
+  ): Promise<boolean> {
+    const copyFolder = this.getPublicCopyFolder(entityId);
+    if (copyFolder == null) return false;
+    return this.unpublishApproval.canApprove(user, copyFolder);
   }
 }

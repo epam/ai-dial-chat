@@ -1403,8 +1403,8 @@ export class ConversationsApi extends runtime.BaseAPI {
   }
 
   /**
-   * Submits a removal request for one already-published folder of an owned conversation by proxying DIAL Core\'s Publication API (`createPublication`) with a single `DELETE`-action resource. **The removal takes effect only after an administrator approves the request.** Until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the conversation’s publish history. The conversation title is re-fetched server-side and used as the publication name, so the request is legible in the admin queue.
-   * Request removal of a published conversation from a folder
+   * Files a removal request for one already-published folder of an owned conversation by proxying DIAL Core\'s Publication API (`createPublication`) with a single `DELETE`-action resource. A caller who may approve publications into the folder (an administrator, or, while org units are enabled, a DIAL Core administrator or the folder’s org-unit approver) has the request approved in the same call, and the response carries `outcome: removed`. **For anyone else, and whenever the approval fails, the removal takes effect only after an administrator approves the request** (`outcome: requested`): until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the conversation’s publish history. The conversation title is re-fetched server-side and used as the publication name, so the request is legible in the admin queue.
+   * Remove a published conversation from a folder, or request its removal
    */
   async unpublishConversationRaw(
     requestParameters: UnpublishConversationRequest,
@@ -1462,8 +1462,8 @@ export class ConversationsApi extends runtime.BaseAPI {
   }
 
   /**
-   * Submits a removal request for one already-published folder of an owned conversation by proxying DIAL Core\'s Publication API (`createPublication`) with a single `DELETE`-action resource. **The removal takes effect only after an administrator approves the request.** Until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the conversation’s publish history. The conversation title is re-fetched server-side and used as the publication name, so the request is legible in the admin queue.
-   * Request removal of a published conversation from a folder
+   * Files a removal request for one already-published folder of an owned conversation by proxying DIAL Core\'s Publication API (`createPublication`) with a single `DELETE`-action resource. A caller who may approve publications into the folder (an administrator, or, while org units are enabled, a DIAL Core administrator or the folder’s org-unit approver) has the request approved in the same call, and the response carries `outcome: removed`. **For anyone else, and whenever the approval fails, the removal takes effect only after an administrator approves the request** (`outcome: requested`): until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the conversation’s publish history. The conversation title is re-fetched server-side and used as the publication name, so the request is legible in the admin queue.
+   * Remove a published conversation from a folder, or request its removal
    */
   async unpublishConversation(
     requestParameters: UnpublishConversationRequest,

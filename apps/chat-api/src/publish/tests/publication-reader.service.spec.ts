@@ -2,15 +2,18 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { BadGatewayException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApplicationResourceService } from '../../applications/application-resource.service';
 import { AdminRoleService } from '../../auth/admin-role.service';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
 import { FilesListingService } from '../../files/listing/files-listing.service';
+import { ModelsService } from '../../models/models.service';
 import { ToolsetsListingService } from '../../toolsets/listing/toolsets-listing.service';
 import { ApplicationPublishPreparationService } from '../application-publish-preparation.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import { PublicationReaderService } from '../publication-reader.service';
 import { PublishService } from '../publish.service';
+import { UnpublishApprovalService } from '../unpublish-approval.service';
 import { VersionStatusesService } from '../version-statuses.service';
 
 /* The caller's session bucket, passed through to every publish call. */
@@ -778,6 +781,9 @@ describe('PublishModule reader wiring', () => {
           },
         },
         { provide: ToolsetsListingService, useValue: {} },
+        { provide: UnpublishApprovalService, useValue: {} },
+        { provide: ApplicationResourceService, useValue: {} },
+        { provide: ModelsService, useValue: {} },
       ],
     }).compile();
 
