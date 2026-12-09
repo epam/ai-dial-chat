@@ -22,6 +22,7 @@ interface SseDelta {
   };
   custom_fields?: {
     annotations?: unknown[];
+    configuration?: Record<string, unknown>;
   };
 }
 
@@ -88,11 +89,13 @@ export const applyChunkToMessage = (
   const stages = delta.custom_content?.stages;
   const annotations = delta.custom_content?.annotations;
   const rawAnnotations = delta.custom_fields?.annotations;
+  const configuration = delta.custom_fields?.configuration;
   const state = delta.custom_content?.state;
 
   const hasContentUpdate =
     !!content ||
     !!formSchema ||
+    !!configuration ||
     !!attachments?.length ||
     !!stages?.length ||
     !!annotations?.length ||
@@ -144,6 +147,12 @@ export const applyChunkToMessage = (
           ),
         }),
         ...(state && { state }),
+      },
+    }),
+    ...(configuration && {
+      custom_fields: {
+        ...message.custom_fields,
+        configuration,
       },
     }),
   };

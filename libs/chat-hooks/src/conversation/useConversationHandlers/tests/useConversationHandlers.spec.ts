@@ -524,29 +524,64 @@ describe('useConversationHandlers', () => {
     const starter = {
       const: 1,
       title: 'Starter',
-      'dial:widgetOptions': {},
+      'dial:widgetOptions': { submit: true },
     } as unknown as StarterOption;
 
     it('submits directly when no confirmation is configured', () => {
       const { result } = renderHook(() => useHarness());
 
-      act(() => result.current.handlers.handleButtonSelect(starter));
+      act(() => result.current.handlers.handleFormButtonSelect(starter));
 
       expect(result.current.startStream).toHaveBeenCalledOnce();
+    });
+
+    it('only populates the input when the button has submit: false', () => {
+      const onPopulateInput = vi.fn();
+      const nonSubmit = {
+        const: 2,
+        title: 'Draft it',
+        'dial:widgetOptions': {
+          populateText: 'some text',
+          submit: false,
+          confirmationMessage: null,
+        },
+      } as StarterOption;
+      const { result } = renderHook(() => useHarness({ onPopulateInput }));
+
+      act(() => result.current.handlers.handleFormButtonSelect(nonSubmit));
+
+      expect(result.current.startStream).not.toHaveBeenCalled();
+      expect(onPopulateInput).toHaveBeenCalledWith('some text');
+    });
+
+    it('does not populate the input when no onPopulateInput is provided', () => {
+      const nonSubmit = {
+        const: 2,
+        title: 'Draft it',
+        'dial:widgetOptions': { submit: false },
+      } as unknown as StarterOption;
+      const { result } = renderHook(() => useHarness());
+
+      act(() => result.current.handlers.handleFormButtonSelect(nonSubmit));
+
+      expect(result.current.startStream).not.toHaveBeenCalled();
     });
 
     it('holds the starter pending when a confirmation message is configured', () => {
       const confirmStarter = {
         ...starter,
-        'dial:widgetOptions': { confirmationMessage: 'Are you sure?' },
+        'dial:widgetOptions': {
+          submit: true,
+          confirmationMessage: 'Are you sure?',
+        },
       } as unknown as StarterOption;
       const { result } = renderHook(() => useHarness());
 
-      act(() => result.current.handlers.handleButtonSelect(confirmStarter));
+      act(() => result.current.handlers.handleFormButtonSelect(confirmStarter));
       expect(result.current.startStream).not.toHaveBeenCalled();
-      expect(result.current.handlers.pendingStarterContext).not.toBeNull();
+      expect(result.current.handlers.pendingFormButtonContext).not.toBeNull();
 
-      act(() => result.current.handlers.handleConfirmStarter());
+      act(() => result.current.handlers.handleConfirmFormButton());
       expect(result.current.startStream).toHaveBeenCalledOnce();
     });
 
@@ -564,7 +599,7 @@ describe('useConversationHandlers', () => {
       const { result } = renderHook(() => useHarness());
 
       act(() =>
-        result.current.handlers.handleButtonSelect(
+        result.current.handlers.handleFormButtonSelect(
           followUp,
           'button',
           'Follow-Up Questions',
@@ -582,6 +617,44 @@ describe('useConversationHandlers', () => {
       );
       expect(result.current.conversation?.messages[0].content).toBe(
         'How does feature X work, and what are its configuration options?',
+      );
+    });
+  });
+
+  describe('form submission', () => {
+    it('sends form values as form_value and forwards tool configuration', () => {
+      const { result } = renderHook(() =>
+        useHarness({ toolConfigurationValue: { deep_research: true } }),
+      );
+
+      act(() =>
+        result.current.handlers.submitForm(
+          { plan: 'pro', button: 2 },
+          'Pick a plan',
+        ),
+      );
+
+      expect(result.current.startStream).toHaveBeenCalledOnce();
+      const customContent = result.current.startStream.mock.calls[0][4];
+      expect(customContent).toEqual({
+        form_value: { plan: 'pro', button: 2 },
+        configuration_value: { deep_research: true },
+      });
+      expect(result.current.startStream.mock.calls[0][1]).toBe('Pick a plan');
+      expect(result.current.conversation?.messages[0].custom_content).toEqual(
+        customContent,
+      );
+    });
+
+    it('uses the fallback text when the schema has no title', () => {
+      const { result } = renderHook(() =>
+        useHarness({ formSubmittedFallbackText: 'Form submitted' }),
+      );
+
+      act(() => result.current.handlers.submitForm({ a: 1 }));
+
+      expect(result.current.startStream.mock.calls[0][1]).toBe(
+        'Form submitted',
       );
     });
   });
@@ -996,7 +1069,9 @@ describe('useConversationHandlers — identity across conversation updates', () 
       before.handleRegenerateMessage,
     );
     expect(result.current.handleRateMessage).toBe(before.handleRateMessage);
-    expect(result.current.handleButtonSelect).toBe(before.handleButtonSelect);
+    expect(result.current.handleFormButtonSelect).toBe(
+      before.handleFormButtonSelect,
+    );
     expect(result.current.handleEditMessage).toBe(before.handleEditMessage);
   });
 

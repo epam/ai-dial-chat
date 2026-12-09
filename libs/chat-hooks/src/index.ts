@@ -71,6 +71,7 @@ export * from './conversation/greeting';
 export * from './conversation/message-factory';
 export * from './conversation/message-utils';
 export * from './conversation/overlay-messages';
+export * from './conversation/form-buttons';
 export * from './conversation/quick-app-conversation-starters';
 export * from './conversation/stage';
 export * from './conversation/starter-option';

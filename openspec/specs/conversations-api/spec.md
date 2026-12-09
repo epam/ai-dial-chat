@@ -80,6 +80,8 @@ Error codes:
 
 The `Conversation` and `Message` interfaces SHALL be declared in `libs/chat-shared/src/models/chat.ts` and re-exported from `libs/chat-shared/src/index.ts`. Both `apps/chat` (via `@epam/ai-dial-chat-shared`) and `apps/chat-api` (same import) MUST import these types from the shared lib. No duplicate type definitions are permitted in app-level files.
 
+A message MAY carry an optional `custom_fields` object in the DIAL wire format (`{ annotations?: unknown[]; configuration?: Record<string, unknown> }`). On the backend `ConversationMessageDto` (`apps/chat-api/src/conversations/dto/conversation-message.dto.ts`) SHALL validate it with `@IsObject()` plus `@IsShallowObject({ maxDepth: 10, maxKeys: 500 })` and expose it in OpenAPI as `type: 'object'` with `additionalProperties: true`; `configuration` is the key-value dictionary an assistant message uses to set tools-menu toggle values (see `chat-input-tools-menu`). Message-level `custom_fields` is output-only: it is persisted on assistant messages assembled from streamed chunks and SHALL NOT be replayed into upstream completion requests.
+
 #### Scenario: Shared types are importable in both apps
 
 - **WHEN** `apps/chat` imports `Conversation` from `@epam/ai-dial-chat-shared`

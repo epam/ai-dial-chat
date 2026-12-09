@@ -88,9 +88,11 @@ import MessageMcpAppPreview from './message/MessageMcpAppPreview';
 import MessageReferenceChips from './message/MessageReferenceChips';
 import MessageStreamError from './message/MessageStreamError';
 import MessageVisualizerSlot from './message/MessageVisualizerSlot';
+import { SchemaFormWrapper } from './SchemaFormWrapper';
 import { buildMessageActions } from './utils/build-message-actions';
 import {
-  getMessageStarterProps,
+  getMessageButtonProps,
+  getMessageFormProps,
   getStatusMessageProps,
 } from './utils/message-display';
 
@@ -114,13 +116,14 @@ export interface ConversationMessageItemProps {
   /** Shows the message's relative send time at the start of its action row. */
   hasTimestamp?: boolean;
   editingMessageIndexes?: Set<number>;
-  onSelectStarter?: (
-    starter: StarterOption,
+  onSelectButton?: (
+    button: StarterOption,
     propertyKey?: string,
     description?: string,
   ) => void;
+  onSubmitForm?: (values: Record<string, unknown>, title?: string) => void;
   /** Renders the message's form buttons disabled, e.g. in a read-only (shared or published) conversation. */
-  isStarterSelectionDisabled?: boolean;
+  isButtonSelectionDisabled?: boolean;
   /** Sends a visualizer `SEND_MESSAGE` text; `undefined` while visualizer messages are disabled. */
   onVisualizerSendMessage?: (content: string) => void;
   onStartEdit?: (messageIndex: number) => void;
@@ -150,7 +153,7 @@ export interface ConversationMessageItemProps {
   cancelLabel: string;
   saveLabel: string;
   editMessageAriaLabel: string;
-  quickReplyButtonsAriaLabel: string;
+  formButtonsAriaLabel: string;
   showMoreLabel: string;
   showLessLabel: string;
   showMoreUserMessageAriaLabel: string;
@@ -291,8 +294,9 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   isAssistantTyping,
   hasTimestamp = false,
   editingMessageIndexes,
-  onSelectStarter,
-  isStarterSelectionDisabled = false,
+  onSelectButton,
+  onSubmitForm,
+  isButtonSelectionDisabled = false,
   onVisualizerSendMessage,
   onStartEdit,
   onDeleteMessage,
@@ -311,7 +315,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   cancelLabel,
   saveLabel,
   editMessageAriaLabel,
-  quickReplyButtonsAriaLabel,
+  formButtonsAriaLabel,
   showMoreLabel,
   showLessLabel,
   showMoreUserMessageAriaLabel,
@@ -578,14 +582,35 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   const isGroupedVisualizerOpenedInCanvas =
     groupedVisualizerKey != null &&
     selectedAttachmentKey === groupedVisualizerKey;
-  const { starters: activeStarters, onSelectStarter: handleSelectStarter } =
-    getMessageStarterProps(
+  const { buttons: activeButtons, onSelectButton: handleSelectButton } =
+    getMessageButtonProps(
       msg,
       index,
       totalCount,
       isAssistantTyping,
-      onSelectStarter,
+      onSelectButton,
     );
+  const { hasForm, isDisabled: isFormDisabled } = getMessageFormProps(
+    msg,
+    index,
+    totalCount,
+    isAssistantTyping,
+  );
+  const formNode =
+    hasForm && onSubmitForm ? (
+      <SchemaFormWrapper
+        key={`${msg.id ?? index}`}
+        schema={msg.custom_content?.form_schema}
+        onSubmitForm={onSubmitForm}
+        labels={{
+          submitLabel: t(ChatI18nKeys.FormSubmitLabel),
+          requiredLabel: t(ChatI18nKeys.FormRequiredError),
+          minLengthLabel: t(ChatI18nKeys.FormMinLengthError),
+          minimumLabel: t(ChatI18nKeys.FormMinimumError),
+        }}
+        disabled={isFormDisabled || isButtonSelectionDisabled}
+      />
+    ) : undefined;
   const deploymentEntry =
     effectiveDeploymentId != null
       ? deploymentLookup[effectiveDeploymentId]
@@ -749,9 +774,10 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
             </>
           ) : undefined
         }
-        starters={activeStarters}
-        onSelectStarter={handleSelectStarter}
-        isStarterSelectionDisabled={isStarterSelectionDisabled}
+        buttons={activeButtons}
+        onSelectButton={handleSelectButton}
+        form={formNode}
+        isButtonSelectionDisabled={isButtonSelectionDisabled}
         labels={{
           showMoreLabel,
           showLessLabel,
@@ -760,7 +786,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
           attachmentClickLabel,
           attachmentDownloadLabel,
           attachmentOpenInNewTabLabel: t(AttachmentsI18nKeys.OpenInNewTab),
-          startersAriaLabel: quickReplyButtonsAriaLabel,
+          buttonsAriaLabel: formButtonsAriaLabel,
           thinkingLabel,
           codeBlockCopyLabel: t(ButtonsI18nKeys.Copy),
           codeBlockCopiedLabel: t(ButtonsI18nKeys.Copied),

@@ -256,6 +256,7 @@ export class BackgroundGenerationService {
     if (relayResult.outcome === 'rejected' || !responseId) {
       await this.writeTerminal(params, generationId, (stored) => ({
         custom_content: stored.custom_content,
+        custom_fields: stored.custom_fields,
         content: stored.content ?? '',
         backgroundGeneration: {
           ...(stored.backgroundGeneration as BackgroundGenerationDto),
@@ -470,6 +471,7 @@ export class BackgroundGenerationService {
           mutate: (stored) => ({
             content: stored.content,
             custom_content: stored.custom_content,
+            custom_fields: stored.custom_fields,
             backgroundGeneration: stored.backgroundGeneration,
             responseId,
           }),
@@ -764,6 +766,7 @@ export class BackgroundGenerationService {
       (stored) => ({
         content: stored.content ?? '',
         custom_content: stored.custom_content,
+        custom_fields: stored.custom_fields,
         responseId: stored.responseId,
         backgroundGeneration: {
           ...(stored.backgroundGeneration as BackgroundGenerationDto),

@@ -96,46 +96,40 @@ export const getLastUserMessageToolConfiguration = (
   return undefined;
 };
 
-/*
- * Resolves the boolean a `form_schema` property carries. `default` is the
- * JSON-Schema-native current value, so it wins. A `oneOf` is accepted only
- * with a single entry: with several `{ const }` options nothing says which
- * one is selected.
- */
-const resolveFormSchemaBoolean = (
+/** Whether a schema property is boolean-typed: explicit `type: 'boolean'`, or a boolean `default` when `type` is absent. */
+export const isBooleanSchemaProperty = (
   property: DeploymentConfigurationSchemaProperty,
-): boolean | undefined => {
-  if (typeof property.default === 'boolean') return property.default;
-  const oneOf = property.oneOf;
-  if (Array.isArray(oneOf) && oneOf.length === 1) {
-    const option: unknown = oneOf[0];
-    if (
-      typeof option === 'object' &&
-      option !== null &&
-      'const' in option &&
-      typeof option.const === 'boolean'
-    ) {
-      return option.const;
-    }
-  }
-  return undefined;
-};
+): boolean =>
+  property.type === 'boolean' ||
+  (property.type == null && typeof property.default === 'boolean');
 
 /**
- * Returns the boolean values an assistant message's `form_schema` sets, keyed
- * by property name, or `undefined` when no property resolves to a boolean.
- * Lets a DIAL app switch a tools-menu toggle (e.g. `deep_research`) per
- * message — on while a run is in progress, off once its result is delivered.
- * Not filtered by tool id: `restoreToolConfiguration` ignores unknown ids.
+ * Returns the boolean values an assistant message's `custom_fields.configuration`
+ * sets, keyed by property name, restricted to keys the deployment's
+ * configuration schema declares as boolean properties, or `undefined` when no
+ * key matches. Lets a DIAL app switch a tools-menu toggle (e.g. `deep_research`)
+ * per message — on while a run is in progress, off once its result is
+ * delivered. Keys the schema does not declare, and non-boolean values, are
+ * ignored.
  */
-export const getToolConfigurationFromFormSchema = (
-  formSchema: DeploymentConfigurationSchema | undefined,
+export const getToolConfigurationFromCustomFields = (
+  configuration: Record<string, unknown> | undefined,
+  deploymentSchema: DeploymentConfigurationSchema | null | undefined,
 ): Record<string, boolean> | undefined => {
-  const properties = formSchema?.properties;
-  if (properties == null) return undefined;
-  const entries = Object.entries(properties).flatMap(([key, property]) => {
-    const value = resolveFormSchemaBoolean(property);
-    return value === undefined ? [] : [[key, value] as const];
+  if (configuration == null) return undefined;
+  const properties = deploymentSchema?.properties;
+  const entries = Object.entries(configuration).flatMap(([key, value]) => {
+    /*
+     * Without the deployment schema (still fetching on load) every boolean
+     * value is accepted; the host filters by tool id when applying, so an
+     * unknown key is dropped there instead of here.
+     */
+    if (typeof value !== 'boolean') return [];
+    if (properties == null) return [[key, value] as const];
+    const property = properties[key];
+    return property != null && isBooleanSchemaProperty(property)
+      ? [[key, value] as const]
+      : [];
   });
   return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 };
@@ -143,12 +137,14 @@ export const getToolConfigurationFromFormSchema = (
 /**
  * Returns the tool configuration a (re-)loaded conversation should show: the
  * last user message's `configuration_value`, overlaid in order by the
- * `form_schema` values of the assistant messages after it. An app that turned
- * a toggle off in its final response must not see it re-armed on reload just
- * because the user message that started the run had it on.
+ * `custom_fields.configuration` values of the assistant messages after it.
+ * An app that turned a toggle off in its final response must not see it
+ * re-armed on reload just because the user message that started the run had
+ * it on.
  */
 export const getLatestToolConfiguration = (
   messages: Message[],
+  deploymentSchema?: DeploymentConfigurationSchema | null,
 ): Record<string, unknown> | undefined => {
   let lastUserIndex = -1;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -161,8 +157,9 @@ export const getLatestToolConfiguration = (
   for (let i = lastUserIndex + 1; i < messages.length; i++) {
     const msg = messages[i];
     if (msg.role !== MessageRole.Assistant) continue;
-    const values = getToolConfigurationFromFormSchema(
-      msg.custom_content?.form_schema,
+    const values = getToolConfigurationFromCustomFields(
+      msg.custom_fields?.configuration,
+      deploymentSchema,
     );
     if (values) result = { ...result, ...values };
   }
@@ -171,24 +168,27 @@ export const getLatestToolConfiguration = (
 
 /**
  * Returns the tool values the conversation's last message sets through its
- * `form_schema`, restricted to `toolIds`, plus a key identifying that exact
- * application. `undefined` when the last message is not an assistant message
- * or sets no known tool.
+ * `custom_fields.configuration`, restricted to `toolIds`, plus a key
+ * identifying that exact application. `undefined` when the last message is
+ * not an assistant message or sets no known tool.
  *
- * Streamed chunks and reloads re-create an identical `form_schema`; comparing
- * keys rather than object identity applies an app's value once and leaves a
- * later user toggle alone until the app sends a different value.
+ * Streamed chunks and reloads re-create an identical `configuration`
+ * dictionary; comparing keys rather than object identity applies an app's
+ * value once and leaves a later user toggle alone until the app sends a
+ * different value.
  */
-export const getFormSchemaToolSyncKey = (
+export const getCustomFieldsToolSyncKey = (
   conversationId: string,
   messages: Message[],
   toolIds: readonly string[],
+  deploymentSchema?: DeploymentConfigurationSchema | null,
 ): { key: string; values: Record<string, boolean> } | undefined => {
   const messageIndex = messages.length - 1;
   const last = messages[messageIndex];
   if (last?.role !== MessageRole.Assistant) return undefined;
-  const resolved = getToolConfigurationFromFormSchema(
-    last.custom_content?.form_schema,
+  const resolved = getToolConfigurationFromCustomFields(
+    last.custom_fields?.configuration,
+    deploymentSchema,
   );
   if (!resolved) return undefined;
   /* Sorted so a reordered deployment schema does not re-apply the same values. */
@@ -203,6 +203,32 @@ export const getFormSchemaToolSyncKey = (
     key: `${conversationId}|${messageIndex}|${JSON.stringify(values)}`,
     values,
   };
+};
+
+/**
+ * Returns whether the message's `form_schema` disables free-text input,
+ * making the form it carries the only reply path. The flag is read off the
+ * schema's top level, next to `properties`, the same key the
+ * deployment-configuration endpoint maps.
+ */
+export const isChatMessageInputDisabledByFormSchema = (
+  formSchema: DeploymentConfigurationSchema | undefined,
+): boolean => formSchema?.['dial:chatMessageInputDisabled'] === true;
+
+/**
+ * Returns whether the conversation's last message disables free-text input
+ * through its `form_schema`. Read off the LAST assistant message: each agent
+ * reply re-arms or lifts the block. A non-assistant last message (or no
+ * message at all) never disables the input.
+ */
+export const isChatMessageInputDisabledByLastMessage = (
+  messages: Message[],
+): boolean => {
+  const last = messages[messages.length - 1];
+  if (last?.role !== MessageRole.Assistant) return false;
+  return isChatMessageInputDisabledByFormSchema(
+    last.custom_content?.form_schema,
+  );
 };
 
 /**

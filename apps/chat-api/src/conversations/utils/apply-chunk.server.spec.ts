@@ -419,6 +419,61 @@ describe('applyChunkToMessage', () => {
     });
   });
 
+  it('replaces custom_fields.configuration (last wins)', () => {
+    const msg1 = applyChunkToMessage(
+      baseMessage(),
+      makeChunk({
+        custom_fields: { configuration: { deep_research: true } },
+      }),
+    );
+    const msg2 = applyChunkToMessage(
+      msg1,
+      makeChunk({
+        custom_fields: { configuration: { deep_research: false } },
+      }),
+    );
+    expect(msg2.custom_fields?.configuration).toEqual({
+      deep_research: false,
+    });
+  });
+
+  it('keeps earlier custom_fields keys when a later chunk only sends configuration', () => {
+    const msg1 = applyChunkToMessage(
+      {
+        ...baseMessage(),
+        custom_fields: { annotations: [{ index: 0 }] },
+      } as never,
+      makeChunk({
+        custom_fields: { configuration: { deep_research: true } },
+      }),
+    );
+    const msg2 = applyChunkToMessage(
+      msg1,
+      makeChunk({
+        custom_fields: { configuration: { deep_research: false } },
+      }),
+    );
+    expect(msg2.custom_fields?.configuration).toEqual({
+      deep_research: false,
+    });
+    /* annotations stored on the message survive a configuration-only delta. */
+    expect(msg2.custom_fields?.annotations).toEqual([{ index: 0 }]);
+  });
+
+  it('treats a configuration-only chunk as a content update (responseId falls back to chunk.id)', () => {
+    const result = applyChunkToMessage(
+      baseMessage(),
+      makeChunk(
+        { custom_fields: { configuration: { deep_research: true } } },
+        'chunk-cfg',
+      ),
+    );
+    expect(result.custom_fields?.configuration).toEqual({
+      deep_research: true,
+    });
+    expect((result as { responseId?: string }).responseId).toBe('chunk-cfg');
+  });
+
   it('sets responseId from delta.responseId', () => {
     const result = applyChunkToMessage(
       baseMessage(),

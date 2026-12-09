@@ -17,17 +17,19 @@ export default defineConfig(() => ({
   html: { cspNonce: CSP_NONCE_PLACEHOLDER },
   cacheDir: '../../node_modules/.vite/apps/chat',
   server: {
-    port: 4207,
+    port: Number(process.env.CHAT_PORT ?? 4207),
     host: 'localhost',
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: process.env.CHAT_API_PORT
+          ? `http://localhost:${process.env.CHAT_API_PORT}`
+          : 'http://localhost:5000',
         changeOrigin: true,
       },
     },
   },
   preview: {
-    port: 4207,
+    port: Number(process.env.CHAT_PORT ?? 4207),
     host: 'localhost',
   },
   plugins: [
@@ -295,6 +297,15 @@ export default defineConfig(() => ({
       '@epam/ai-dial-usage-dashboard': path.resolve(
         import.meta.dirname,
         '../../libs/usage-dashboard/src/index.ts',
+      ),
+      // Source components import their CSS Modules; do not prefix-match the public CSS subpath.
+      '@epam/ai-dial-schema-form/styles.css': path.resolve(
+        import.meta.dirname,
+        '../../libs/schema-form/src/styles.css',
+      ),
+      '@epam/ai-dial-schema-form': path.resolve(
+        import.meta.dirname,
+        '../../libs/schema-form/src/index.ts',
       ),
       '@epam/ai-dial-react-pdf-highlighter/styles.css': path.resolve(
         import.meta.dirname,

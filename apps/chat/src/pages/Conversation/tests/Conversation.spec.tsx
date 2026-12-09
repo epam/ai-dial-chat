@@ -378,16 +378,16 @@ describe('Conversation', () => {
         handleDeleteMessage: vi.fn(),
         handleConfirmDelete: vi.fn(),
         handleRateMessage: vi.fn(),
-        handleButtonSelect: vi.fn(),
-        handleConfirmStarter: vi.fn(),
+        handleFormButtonSelect: vi.fn(),
+        handleConfirmFormButton: vi.fn(),
         handleStartEdit: vi.fn(),
         handleCancelEdit: vi.fn(),
         handleEditMessage: vi.fn(),
         editingMessageIndexes: new Set<number>(),
         pendingDeleteIndex: null,
         setPendingDeleteIndex: vi.fn(),
-        pendingStarterContext: null,
-        setPendingStarterContext: vi.fn(),
+        pendingFormButtonContext: null,
+        setPendingFormButtonContext: vi.fn(),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any;
     });
@@ -1346,7 +1346,7 @@ describe('Conversation', () => {
     });
   });
 
-  describe('ConversationPage — tool toggle driven by an assistant form_schema', () => {
+  describe('ConversationPage — tool toggle driven by an assistant custom_fields.configuration', () => {
     type Messages = Conversation['messages'];
 
     const toolSchema = (value: boolean) => ({
@@ -1363,12 +1363,12 @@ describe('Conversation', () => {
       }),
     });
 
-    const assistantTurn = (content: string, schemaValue?: boolean) => ({
+    const assistantTurn = (content: string, configValue?: boolean) => ({
       role: 'assistant',
       content,
       timestamp: 't',
-      ...(schemaValue !== undefined && {
-        custom_content: { form_schema: toolSchema(schemaValue) },
+      ...(configValue !== undefined && {
+        custom_fields: { configuration: { deep_research: configValue } },
       }),
     });
 
@@ -1483,6 +1483,147 @@ describe('Conversation', () => {
           selectedDeploymentConfiguration: toolSchema(false),
         }),
       );
+      rerender(<ConversationPage />);
+
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('true'),
+      );
+    });
+  });
+
+  describe('ConversationPage — tool toggle restore from the last user message', () => {
+    type Messages = Conversation['messages'];
+
+    const toolSchema = () => ({
+      type: 'object',
+      properties: { deep_research: { type: 'boolean', default: false } },
+    });
+
+    const userTurn = (configValue?: Record<string, unknown>) => ({
+      role: 'user',
+      content: 'question',
+      timestamp: 't',
+      ...(configValue && {
+        custom_content: { configuration_value: configValue },
+      }),
+    });
+
+    const assistantTurn = (
+      content: string,
+      withCustomFieldsConfiguration = false,
+    ) => ({
+      role: 'assistant',
+      content,
+      timestamp: 't',
+      ...(withCustomFieldsConfiguration && {
+        custom_fields: { configuration: { deep_research: false } },
+      }),
+    });
+
+    const loadWith = (messages: unknown[]) =>
+      mockGetConversation.mockResolvedValueOnce(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { ...makeConversation(), messages: messages as Messages } as any,
+      );
+
+    const chip = () => screen.getByRole('button', { name: 'Deep research' });
+
+    beforeEach(() => {
+      vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+        createDeploymentsContextValue({
+          selectedItemId: 'gpt-4o',
+          selectedDeploymentConfiguration: toolSchema(),
+        }),
+      );
+    });
+
+    it("restores the toggle from the last user message's configuration_value on load", async () => {
+      loadWith([userTurn({ deep_research: true }), assistantTurn('report')]);
+
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('true'),
+      );
+    });
+
+    it('ignores an assistant form_schema when restoring the toggle on load', async () => {
+      loadWith([
+        userTurn({ deep_research: true }),
+        {
+          role: 'assistant',
+          content: 'report',
+          timestamp: 't',
+          custom_content: {
+            form_schema: {
+              type: 'object',
+              properties: {
+                deep_research: { type: 'boolean', default: false },
+              },
+            },
+          },
+        },
+      ]);
+
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('true'),
+      );
+      expect(getHandlerParams().toolConfigurationValue).toEqual({
+        deep_research: true,
+      });
+    });
+
+    it('falls back to the schema default when the last user message has no configuration_value', async () => {
+      loadWith([userTurn(), assistantTurn('report')]);
+
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+
+      await waitFor(() =>
+        expect(chip().getAttribute('aria-pressed')).toBe('false'),
+      );
+    });
+
+    it('restores the toggle when the conversation addresses the app by reference but the selection holds the catalog id', async () => {
+      const appId = 'applications/bucket/toggle_button_2__1.0.0';
+      const appItem = {
+        id: appId,
+        reference: 'toggle_button_2',
+        displayName: 'Toggle',
+        type: 'application',
+      } as never;
+      const restoreSelectedItemId = vi.fn();
+      const deploymentsValue = (selectedItemId: string | null) =>
+        createDeploymentsContextValue({
+          items: [appItem],
+          selectedItemId,
+          selectedDeploymentConfiguration: toolSchema(),
+          restoreSelectedItemId,
+        });
+      vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+        deploymentsValue('default-model'),
+      );
+      /* restoreSelectedItemId normalises the reference to the catalog id. */
+      restoreSelectedItemId.mockImplementation(() => {
+        vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
+          deploymentsValue(appId),
+        );
+      });
+      mockGetConversation.mockResolvedValueOnce({
+        ...makeConversation(),
+        model: { id: 'toggle_button_2' },
+        assistantModelId: 'toggle_button_2',
+        messages: [userTurn({ deep_research: true }), assistantTurn('report')],
+      } as never);
+
+      const { rerender } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await waitFor(() =>
+        expect(restoreSelectedItemId).toHaveBeenCalledWith('toggle_button_2'),
+      );
+      /* The batched selection change lands in the same update as the restore. */
       rerender(<ConversationPage />);
 
       await waitFor(() =>

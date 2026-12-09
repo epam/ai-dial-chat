@@ -4,7 +4,7 @@ Message display components for rendering conversation history — user, assistan
 
 ## Overview
 
-`@epam/ai-dial-conversation-messages` provides the visual building blocks for rendering a chat transcript. It solves the problem of consistently displaying messages from different roles — users, assistant, and system — without duplicating bubble layout, markdown rendering, or action toolbar logic across every view that needs a conversation thread. Each role has a dedicated bubble component: `UserMessageBubble` renders markdown (with raw HTML kept literal) with collapse-on-overflow and optional attachments, `AssistantMessageBubble` renders streaming markdown with code blocks, quick-reply starters, a deployment icon, and a slot for extra content such as a stages panel, and `StatusMessageBubble` renders a full-width info banner for in-timeline notices like a model switch. The `MessageActions` toolbar provides role-appropriate actions in a consistent position relative to any bubble — copy, edit, and delete for user messages, regenerate, copy, and like/dislike for assistant messages. All components accept `styles` overrides so host applications can theme the transcript area without forking the components.
+`@epam/ai-dial-conversation-messages` provides the visual building blocks for rendering a chat transcript. It solves the problem of consistently displaying messages from different roles — users, assistant, and system — without duplicating bubble layout, markdown rendering, or action toolbar logic across every view that needs a conversation thread. Each role has a dedicated bubble component: `UserMessageBubble` renders markdown (with raw HTML kept literal) with collapse-on-overflow and optional attachments, `AssistantMessageBubble` renders streaming markdown with code blocks, message form buttons, a deployment icon, and a slot for extra content such as a stages panel, and `StatusMessageBubble` renders a full-width info banner for in-timeline notices like a model switch. The `MessageActions` toolbar provides role-appropriate actions in a consistent position relative to any bubble — copy, edit, and delete for user messages, regenerate, copy, and like/dislike for assistant messages. All components accept `styles` overrides so host applications can theme the transcript area without forking the components.
 
 ## Installation
 
@@ -156,10 +156,10 @@ import { AssistantMessageBubble } from '@epam/ai-dial-conversation-messages';
   afterContent={<StagesPanel stages={stages} isStreaming={isStreaming} />}
   // The stages already show progress, so skip the "Thinking" line above them.
   hasThinkingPlaceholder={stages.length === 0}
-  starters={starters}
-  onSelectStarter={handleSelectStarter}
+  buttons={buttons}
+  onSelectButton={handleSelectButton}
   // Read-only transcripts keep the buttons visible but inert.
-  isStarterSelectionDisabled={isReadOnly}
+  isButtonSelectionDisabled={isReadOnly}
   deploymentIconUrl={deployment.iconUrl}
   deploymentDisplayName={deployment.displayName}
   labels={{

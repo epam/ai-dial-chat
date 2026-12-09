@@ -1,0 +1,22 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  color: var(--schema-form-text, var(--text-primary, #161b2d));
+  background: var(--schema-form-bg, var(--bg-primary, #fff));
+  border: 1px solid var(--schema-form-border, var(--border-primary, #e5e7eb));
+  border-radius: 8px;
+}
+
+.heading {
+  margin: 0;
+}
+
+.description {
+  margin: 0;
+}
+
+.submit {
+  align-self: flex-end;
+}

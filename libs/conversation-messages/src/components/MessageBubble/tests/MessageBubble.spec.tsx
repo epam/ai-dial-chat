@@ -976,8 +976,8 @@ describe('MessageBubble', () => {
     });
   });
 
-  describe('AssistantMessageBubble — starters', () => {
-    const STARTERS = [
+  describe('AssistantMessageBubble — form buttons', () => {
+    const BUTTONS = [
       {
         const: 0,
         title: 'Approve',
@@ -989,29 +989,29 @@ describe('MessageBubble', () => {
       },
     ];
 
-    it('fires onSelectStarter with the clicked starter', async () => {
-      const onSelectStarter = vi.fn();
+    it('fires onSelectButton with the clicked button', async () => {
+      const onSelectButton = vi.fn();
       render(
         <AssistantMessageBubble
           text="Pick one"
-          starters={STARTERS}
-          onSelectStarter={onSelectStarter}
+          buttons={BUTTONS}
+          onSelectButton={onSelectButton}
         />,
       );
 
       await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
 
-      expect(onSelectStarter).toHaveBeenCalledWith(STARTERS[0]);
+      expect(onSelectButton).toHaveBeenCalledWith(BUTTONS[0]);
     });
 
-    it('renders the starters disabled and ignores clicks when isStarterSelectionDisabled is set', async () => {
-      const onSelectStarter = vi.fn();
+    it('renders the buttons disabled and ignores clicks when isButtonSelectionDisabled is set', async () => {
+      const onSelectButton = vi.fn();
       render(
         <AssistantMessageBubble
           text="Pick one"
-          starters={STARTERS}
-          onSelectStarter={onSelectStarter}
-          isStarterSelectionDisabled
+          buttons={BUTTONS}
+          onSelectButton={onSelectButton}
+          isButtonSelectionDisabled
         />,
       );
 
@@ -1019,7 +1019,47 @@ describe('MessageBubble', () => {
       await userEvent.click(button);
 
       expect((button as HTMLButtonElement).disabled).toBe(true);
-      expect(onSelectStarter).not.toHaveBeenCalled();
+      expect(onSelectButton).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('AssistantMessageBubble — form slot', () => {
+    it('renders the form inside the bubble, above the actions bar and below the text', () => {
+      render(
+        <AssistantMessageBubble
+          text="Fill the form"
+          form={<div data-testid="form-slot">FORM</div>}
+          actions={{ role: MessageRole.Assistant, onRegenerate: vi.fn() }}
+        />,
+      );
+
+      const formNode = screen.getByTestId('form-slot');
+      const textNode = screen.getByText('Fill the form');
+      const actionsBar = screen.getByRole('toolbar', {
+        name: 'Message actions',
+      });
+
+      /* text precedes form, form precedes the actions bar, in document order */
+      expect(
+        textNode.compareDocumentPosition(formNode) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(
+        formNode.compareDocumentPosition(actionsBar) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('hides the form while streaming', () => {
+      render(
+        <AssistantMessageBubble
+          text="Streaming"
+          isStreaming
+          form={<div data-testid="form-slot">FORM</div>}
+        />,
+      );
+
+      expect(screen.queryByTestId('form-slot')).toBeNull();
     });
   });
 

@@ -90,6 +90,17 @@ under the current `conversationId`'s path.
 - **THEN** the starter is held as `pendingStarterContext` instead of being
   submitted immediately, until `handleConfirmStarter` is called
 
+#### Scenario: Non-submit button populates the input instead of sending
+- **WHEN** `handleFormButtonSelect(button, ...)` is called for a message form
+  button whose `dial:widgetOptions.submit` is `false`
+- **THEN** no stream is started and no `form_value` is sent; the hook calls
+  the injected `onPopulateInput` with the button's own
+  `dial:widgetOptions.populateText` (falling back to the shared `description`
+  when `populateText` is `null`), so the host seeds the chat input and the
+  user sends manually
+- **WHEN** no `onPopulateInput` is provided
+- **THEN** the click is a no-op: nothing is sent and the input is untouched
+
 ### Requirement: Starter text comes from the clicked button, not the group
 `getStarterSubmitText` and `getStarterDisplayText` SHALL resolve a starter's
 own `dial:widgetOptions.populateText` in preference to the `description`

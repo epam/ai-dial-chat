@@ -106,6 +106,7 @@ export const releasedForegroundFields = (
 ): ServerOwnedMessageFields => ({
   content: stored.content,
   custom_content: stored.custom_content,
+  custom_fields: stored.custom_fields,
   responseId: stored.responseId,
   streamErrorMessage: stored.wasStoppedByUser
     ? stored.streamErrorMessage

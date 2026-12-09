@@ -56,7 +56,7 @@ import { useActiveConversationBridge } from '../../hooks/conversation/useActiveC
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useConversationDisplayNameWatch } from '../../hooks/conversation/useConversationDisplayNameWatch';
 import { useConversationLoader } from '../../hooks/conversation/useConversationLoader';
-import { useFormSchemaToolSync } from '../../hooks/conversation/useFormSchemaToolSync';
+import { useCustomFieldsToolSync } from '../../hooks/conversation/useCustomFieldsToolSync';
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
@@ -287,10 +287,11 @@ export const ConversationPage: FC<Props> = ({
 
   useSourcesSidebarConversationSync({ conversation });
 
-  const restoreToolsForLoadedConversation = useFormSchemaToolSync({
+  const restoreToolsForLoadedConversation = useCustomFieldsToolSync({
     conversationId,
     conversation,
     toolIds,
+    deploymentConfiguration: selectedDeploymentConfiguration,
     restoreToolConfiguration,
   });
 
@@ -457,6 +458,15 @@ export const ConversationPage: FC<Props> = ({
     navigate(getExitRoute());
   }, [conversationId, getExitRoute, navigate, removeConversationFromList]);
 
+  const isConversationViewShown =
+    !isFetching && !!conversation && !isCustomViewerResolving && !customViewer;
+  const {
+    pendingInputContent,
+    pendingInputInsertion,
+    handleSetPendingInputContent,
+    handleInsertText,
+  } = usePendingComposerInput({ isConversationViewShown });
+
   const {
     handleSend,
     handleUploadAttachment,
@@ -464,16 +474,17 @@ export const ConversationPage: FC<Props> = ({
     handleDeleteMessage,
     handleConfirmDelete,
     handleRateMessage,
-    handleButtonSelect,
-    handleConfirmStarter,
+    handleFormButtonSelect,
+    handleConfirmFormButton,
+    submitForm,
     handleStartEdit,
     handleCancelEdit,
     handleEditMessage,
     editingMessageIndexes,
     pendingDeleteIndex,
     setPendingDeleteIndex,
-    pendingStarterContext,
-    setPendingStarterContext,
+    pendingFormButtonContext,
+    setPendingFormButtonContext,
   } = useConversationHandlers({
     conversation,
     conversationId,
@@ -488,6 +499,8 @@ export const ConversationPage: FC<Props> = ({
     onConversationDeleted: handleConversationDeleted,
     showNetworkError: handleNetworkUploadError,
     toolConfigurationValue,
+    formSubmittedFallbackText: t(ChatI18nKeys.FormSubmittedFallback),
+    onPopulateInput: handleSetPendingInputContent,
   });
 
   useOverlayConversationLoadedNotice({
@@ -495,15 +508,6 @@ export const ConversationPage: FC<Props> = ({
     isOpenConversationLoaded,
     conversationId,
   });
-
-  const isConversationViewShown =
-    !isFetching && !!conversation && !isCustomViewerResolving && !customViewer;
-  const {
-    pendingInputContent,
-    pendingInputInsertion,
-    handleSetPendingInputContent,
-    handleInsertText,
-  } = usePendingComposerInput({ isConversationViewShown });
 
   const handleVisualizerSendMessage = useVisualizerMessageSendHandler({
     conversationId,
@@ -694,7 +698,8 @@ export const ConversationPage: FC<Props> = ({
           onRetryConversationReload={retryConversationReload}
           canStopAssistant={canStopStreaming}
           placeholder={t(ChatI18nKeys.Placeholder)}
-          onSelectStarter={handleButtonSelect}
+          onSelectButton={handleFormButtonSelect}
+          onSubmitForm={submitForm}
           onVisualizerSendMessage={handleVisualizerSendMessage}
           stoppedGeneratingText={t(ChatI18nKeys.StoppedGenerating)}
           isReadOnly={isReadOnly}
@@ -744,16 +749,16 @@ export const ConversationPage: FC<Props> = ({
       />
 
       <ConfirmationPopup
-        open={pendingStarterContext != null}
+        open={pendingFormButtonContext != null}
         header={t(ChatI18nKeys.StarterConfirmTitle)}
         description={
-          pendingStarterContext?.starter['dial:widgetOptions']
+          pendingFormButtonContext?.button['dial:widgetOptions']
             .confirmationMessage ?? ''
         }
         confirmLabel={t(ButtonsI18nKeys.Confirm)}
         cancelLabel={t(ButtonsI18nKeys.Cancel)}
-        onConfirm={handleConfirmStarter}
-        onClose={() => setPendingStarterContext(null)}
+        onConfirm={handleConfirmFormButton}
+        onClose={() => setPendingFormButtonContext(null)}
       />
     </>
   );

@@ -1,5 +1,5 @@
 import {
-  getStartersFromSchema,
+  getFormButtonsFromSchema,
   isMessageStreaming,
   safeDecodeURIComponent,
 } from '@epam/ai-dial-chat-hooks';
@@ -57,47 +57,64 @@ export const getStatusMessageProps = (
 };
 
 /**
- * Returns `true` when quick-reply starters should be rendered for this message:
- * it must be an assistant message that is not currently streaming.
+ * Derives the form props for a message from its `custom_content.form_schema`:
+ * the whole schema is the form. Returns `hasForm: false` while the message
+ * streams or when the schema parses to no supported field; `isDisabled` for
+ * every message but the last (older forms are read-only history).
  */
-export const shouldShowStarters = (
+export const getMessageFormProps = (
   msg: Message,
   index: number,
   totalCount: number,
   isAssistantTyping: boolean,
-): boolean =>
-  msg.role === MessageRole.Assistant &&
-  !isMessageStreaming(msg, index, totalCount, isAssistantTyping);
+): { hasForm: boolean; isDisabled: boolean } => {
+  const schema = msg.custom_content?.form_schema;
+  if (!schema || !schema.properties)
+    return { hasForm: false, isDisabled: false };
+  const isStreaming = isMessageStreaming(
+    msg,
+    index,
+    totalCount,
+    isAssistantTyping,
+  );
+  if (isStreaming) return { hasForm: false, isDisabled: false };
+  const isDisabled = index < totalCount - 1;
+  return { hasForm: true, isDisabled };
+};
 
 /**
- * Derives the `starters` and `onSelectStarter` props for a `MessageBubble`
- * from the message's `form_schema` and the current streaming state.
- * Returns `undefined` for both when starters should not be shown.
+ * Derives the `buttons`/`onSelectButton` props for a `MessageBubble` from the
+ * message's `form_schema` `dial:widget: "buttons"` property — a buttons widget
+ * (NOT part of the form). Returns `undefined` for both when the message
+ * carries no buttons widget or is still streaming. Deployment-configuration
+ * starters on the new-chat screen are a separate path.
  */
-export const getMessageStarterProps = (
+export const getMessageButtonProps = (
   msg: Message,
   index: number,
   totalCount: number,
   isAssistantTyping: boolean,
-  onSelectStarter?: (
-    starter: StarterOption,
+  onSelectButton?: (
+    button: StarterOption,
     propertyKey?: string,
     description?: string,
   ) => void,
 ): {
-  starters: StarterOption[] | undefined;
-  onSelectStarter: ((starter: StarterOption) => void) | undefined;
+  buttons: StarterOption[] | undefined;
+  onSelectButton: ((button: StarterOption) => void) | undefined;
 } => {
-  const { starters, propertyKey, description } = getStartersFromSchema(
+  const { buttons, propertyKey, description } = getFormButtonsFromSchema(
     msg.custom_content?.form_schema,
   );
-  const canShow = shouldShowStarters(msg, index, totalCount, isAssistantTyping);
-  const activeStarters = canShow && starters.length > 0 ? starters : undefined;
+  const canShow =
+    msg.role === MessageRole.Assistant &&
+    !isMessageStreaming(msg, index, totalCount, isAssistantTyping);
+  const activeButtons = canShow && buttons.length > 0 ? buttons : undefined;
   return {
-    starters: activeStarters,
-    onSelectStarter:
-      activeStarters && onSelectStarter
-        ? (s) => onSelectStarter(s, propertyKey, description)
+    buttons: activeButtons,
+    onSelectButton:
+      activeButtons && onSelectButton
+        ? (b) => onSelectButton(b, propertyKey, description)
         : undefined,
   };
 };

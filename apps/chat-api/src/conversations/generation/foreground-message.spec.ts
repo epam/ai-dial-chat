@@ -207,10 +207,20 @@ describe('releasedForegroundFields', () => {
     expect(releasedForegroundFields(marked(GEN, { content: 'Hel' }))).toEqual({
       content: 'Hel',
       custom_content: undefined,
+      custom_fields: undefined,
       responseId: undefined,
       streamErrorMessage: '',
       wasStoppedByUser: undefined,
     });
+  });
+
+  it('carries stored custom_fields through when the generation is released', () => {
+    const customFields = { configuration: { deep_research: true } };
+    expect(
+      releasedForegroundFields(
+        marked(GEN, { content: 'Hel', custom_fields: customFields } as never),
+      ).custom_fields,
+    ).toEqual(customFields);
   });
 
   it('keeps a stopped answer stopped', () => {
