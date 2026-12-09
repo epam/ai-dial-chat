@@ -471,6 +471,7 @@ export const mapToolsetCredentials = (
       isSignedIn:
         userStatus === CredentialStatus.SignedIn ||
         globalStatus === CredentialStatus.SignedIn,
+      isGlobalSignedIn: globalStatus === CredentialStatus.SignedIn,
     });
 
   return {

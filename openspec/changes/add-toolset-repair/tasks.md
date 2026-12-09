@@ -7,12 +7,12 @@
 ## 2. Who may repair
 
 - [x] 2.1 Add `canRepairToolset` to `libs/chat-hooks/src/catalog/catalog-derivations.ts` and set `credentials.isRepairable` in `mapToolsetToCatalogItem` and `mapToolsetCredentials`. Verification: `catalog-derivations.spec.ts` and both mapper specs.
-- [x] 2.2 Let a user the host lets edit a public toolset in place (`canEditPublicToolset`, an org-unit editor) repair it, in both mappers and in `useCatalogItemDetails`. Verification: the same specs, with an org-unit editor case.
+- [x] 2.2 Let a user the host lets edit a public toolset in place (`canEditPublicToolset`, an org-unit editor) repair it while it is not signed in at the global level, in both mappers and in `useCatalogItemDetails`. Verification: the same specs, with org-unit editor cases for both global states.
 
 ## 3. Catalog UI
 
 - [x] 3.1 Add the Manage-menu "Repair" entry and `DetailsConfirmationKind.Repair` in `libs/catalog`. Verification: `Header.repair.spec.tsx` and `DetailsPanel.repair.spec.tsx`.
-- [x] 3.2 Refresh the details after a successful repair only; `handleRepair` in `useCatalogToolsetCredentials` rejects after notifying a failure. Verification: `Catalog.spec.tsx` and `useCatalogToolsetCredentials.spec.ts`.
+- [x] 3.2 Refresh the details after a successful repair only, until neither level reads as signed in; `handleRepair` in `useCatalogToolsetCredentials` takes one `repair` group, rejects after notifying a failed repair and does not report a failed refetch as a failed repair. Verification: `Catalog.spec.tsx` and `useCatalogToolsetCredentials.spec.ts`.
 
 ## 4. Host wiring and copy
 

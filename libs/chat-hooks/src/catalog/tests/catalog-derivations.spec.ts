@@ -254,6 +254,7 @@ describe('canRepairToolset', () => {
     isMy: true,
     hasSharedWriteAccess: false,
     isSignedIn: false,
+    isGlobalSignedIn: false,
   };
 
   it('lets the owner repair a signed-out toolset', () => {
@@ -272,6 +273,7 @@ describe('canRepairToolset', () => {
         isAdmin: true,
         isPublic: true,
         isSignedIn: true,
+        isGlobalSignedIn: true,
       }),
     ).toBe(true);
   });
@@ -282,7 +284,7 @@ describe('canRepairToolset', () => {
     ).toBe(false);
   });
 
-  it('lets an editor of a public toolset, such as an org-unit editor, repair it while it is signed in', () => {
+  it('lets an editor of a public toolset, such as an org-unit editor, repair it while only the personal level is signed in', () => {
     expect(
       canRepairToolset({
         ...repairable,
@@ -292,6 +294,19 @@ describe('canRepairToolset', () => {
         isSignedIn: true,
       }),
     ).toBe(true);
+  });
+
+  it('does not let an editor of a public toolset repair it while its global level is signed in', () => {
+    expect(
+      canRepairToolset({
+        ...repairable,
+        isMy: false,
+        isPublic: true,
+        canEditPublic: true,
+        isSignedIn: true,
+        isGlobalSignedIn: true,
+      }),
+    ).toBe(false);
   });
 
   it('ignores the public-edit right on a toolset that is not public', () => {

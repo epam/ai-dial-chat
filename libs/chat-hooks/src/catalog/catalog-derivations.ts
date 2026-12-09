@@ -23,13 +23,16 @@ export interface ToolsetRepairAccess {
   hasSharedWriteAccess: boolean;
   /** Whether the toolset is signed in at any credentials level. */
   isSignedIn: boolean;
+  /** Whether the toolset is signed in at the global (organization) level. */
+  isGlobalSignedIn: boolean;
 }
 
 /**
  * Whether the current user may re-register a toolset's dynamically registered
- * OAuth client: an administrator or an editor of a public toolset (such as
- * one with a writing role in its org unit), the owner of a toolset that is
- * signed out, or a user it is shared with for writing.
+ * OAuth client: an administrator of a public toolset, an editor of a public
+ * toolset (such as one with a writing role in its org unit) while it has no
+ * global credentials, the owner of a toolset that is signed out, or a user it
+ * is shared with for writing.
  */
 export const canRepairToolset = ({
   authenticationType,
@@ -40,6 +43,7 @@ export const canRepairToolset = ({
   isMy,
   hasSharedWriteAccess,
   isSignedIn,
+  isGlobalSignedIn,
 }: ToolsetRepairAccess): boolean => {
   if (
     authenticationType !== ToolsetAuthenticationType.OAuth ||
@@ -48,7 +52,8 @@ export const canRepairToolset = ({
     return false;
   }
   return (
-    (isPublic && (isAdmin || canEditPublic)) ||
+    /* A repair deletes the global credentials, and only an administrator can sign a public toolset in at that level again. */
+    (isPublic && (isAdmin || (canEditPublic && !isGlobalSignedIn))) ||
     (isMy && !isSignedIn) ||
     hasSharedWriteAccess
   );

@@ -869,22 +869,30 @@ describe('mapToolsetToCatalogItem', () => {
       ).toBeUndefined();
     });
 
-    it('marks a public toolset as repairable for a user the host lets edit it in place', () => {
+    it('marks a public toolset as repairable for a user the host lets edit it in place while it has no global credentials', () => {
       const publicToolset: DialToolsetDto = {
         ...ownSignedOut,
         id: 'toolsets/public/Delivery/search__0.0.1',
         toolset: 'toolsets/public/Delivery/search__0.0.1',
         isMy: false,
-        authSettings: {
-          ...ownSignedOut.authSettings!,
-          globalAuthStatus: 'SIGNED_IN',
-        },
       };
 
       expect(
         mapItem(publicToolset, { canEditPublicToolset: () => true }).credentials
           ?.isRepairable,
       ).toBe(true);
+      expect(
+        mapItem(
+          {
+            ...publicToolset,
+            authSettings: {
+              ...publicToolset.authSettings!,
+              globalAuthStatus: 'SIGNED_IN',
+            },
+          },
+          { canEditPublicToolset: () => true },
+        ).credentials?.isRepairable,
+      ).toBeUndefined();
     });
   });
 });

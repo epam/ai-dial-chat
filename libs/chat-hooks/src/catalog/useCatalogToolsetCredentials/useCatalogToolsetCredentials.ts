@@ -50,8 +50,6 @@ export interface ToolsetCredentialsLabels {
   popupBlockedError: string;
   loginFailedError: string;
   logoutFailedError: string;
-  /** Copy for the repair outcomes. Omitted, `handleRepair` is `undefined`. */
-  repair?: ToolsetRepairLabels;
 }
 
 /** Localized copy for the outcomes of a toolset repair. */
@@ -62,6 +60,14 @@ export interface ToolsetRepairLabels {
   authServerUnavailableError: string;
   /** Message shown for any other repair failure. */
   failedError: string;
+}
+
+/** What `useCatalogToolsetCredentials` needs to offer a toolset repair. */
+export interface ToolsetRepairOptions {
+  /** Already-configured DIAL Core operation: re-registers one toolset's OAuth client. */
+  repairToolset: (toolsetId: string) => Promise<unknown>;
+  /** Localized copy for the repair outcomes. */
+  labels: ToolsetRepairLabels;
 }
 
 /** Parameters accepted by {@link useCatalogToolsetCredentials}. */
@@ -83,8 +89,8 @@ export interface UseCatalogToolsetCredentialsParams {
   ) => Promise<unknown>;
   /** Already-configured DIAL Core operation: re-reads one toolset. */
   getToolset: (toolsetId: string) => Promise<DialToolsetDto>;
-  /** Already-configured DIAL Core operation: re-registers one toolset's OAuth client. Omitted, `handleRepair` is `undefined`. */
-  repairToolset?: (toolsetId: string) => Promise<unknown>;
+  /** The repair operation and its copy. Omitted, `handleRepair` is `undefined`. */
+  repair?: ToolsetRepairOptions;
   /** Localized notification copy, resolved by the host. */
   labels: ToolsetCredentialsLabels;
   /** Called to surface a host notification. */
@@ -101,7 +107,7 @@ export interface UseCatalogToolsetCredentialsResult {
     item: CatalogItem,
     params: { level: CredentialsLevel },
   ) => Promise<void>;
-  /** Repairs the item's toolset and notifies the outcome, rejecting after a failure is notified; `undefined` unless both `repairToolset` and `labels.repair` are passed. */
+  /** Repairs the item's toolset and notifies the outcome, rejecting after a failed repair is notified; `undefined` without `repair`. */
   handleRepair: ((item: CatalogItem) => Promise<void>) | undefined;
 }
 
@@ -158,7 +164,7 @@ export const useCatalogToolsetCredentials = ({
   loginToolset,
   logoutToolset,
   getToolset,
-  repairToolset,
+  repair,
   labels,
   onNotify,
 }: UseCatalogToolsetCredentialsParams): UseCatalogToolsetCredentialsResult => {
@@ -328,40 +334,40 @@ export const useCatalogToolsetCredentials = ({
     [logoutToolset, labels, onNotify, showLogoutSuccess, refetchToolsets],
   );
 
-  const repairLabels = labels.repair;
   const handleRepairToolset = useCallback(
     async (item: CatalogItem) => {
-      if (repairToolset == null || repairLabels == null) return;
+      if (repair == null) return;
       try {
-        await repairToolset(item.id);
-        onNotify({
-          variant: NotificationVariant.Success,
-          message: repairLabels.success,
-        });
-        await refetchToolsets();
+        await repair.repairToolset(item.id);
       } catch (error) {
         const { status, traceId } = await getApiErrorDetails(error);
         onNotify({
           variant: NotificationVariant.Error,
           message:
             status === TOOLSET_REPAIR_AUTH_SERVER_UNAVAILABLE_STATUS
-              ? repairLabels.authServerUnavailableError
-              : repairLabels.failedError,
+              ? repair.labels.authServerUnavailableError
+              : repair.labels.failedError,
           requestId: traceId,
         });
         /* Rejecting lets the caller skip its post-repair refresh, which would wait for a sign-out that never comes. */
         throw error;
       }
+      onNotify({
+        variant: NotificationVariant.Success,
+        message: repair.labels.success,
+      });
+      try {
+        await refetchToolsets();
+      } catch {
+        /* The repair itself succeeded; a failed list refresh must not be reported as a failed repair. */
+      }
     },
-    [repairToolset, repairLabels, onNotify, refetchToolsets],
+    [repair, onNotify, refetchToolsets],
   );
 
   return {
     handleLogin,
     handleLogout,
-    handleRepair:
-      repairToolset != null && repairLabels != null
-        ? handleRepairToolset
-        : undefined,
+    handleRepair: repair == null ? undefined : handleRepairToolset,
   };
 };

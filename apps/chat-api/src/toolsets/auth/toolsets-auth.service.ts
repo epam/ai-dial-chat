@@ -182,7 +182,9 @@ export class ToolsetsAuthService {
          */
         if (response.response.status === HttpStatus.FAILED_DEPENDENCY) {
           this.logger.warn(
-            `DIAL Core returned 424 for repair toolset "${toolsetName}"`,
+            `DIAL Core returned 424 for repair toolset "${toolsetName}": ${
+              extractDialErrorMessage(response.error) ?? 'no reason given'
+            }`,
           );
           throw new HttpException(
             TOOLSET_REPAIR_AS_UNAVAILABLE_MESSAGE,

@@ -376,6 +376,7 @@ export const mapToolsetToCatalogItem = (
       isSignedIn:
         credentials.userStatus === CredentialStatus.SignedIn ||
         credentials.globalStatus === CredentialStatus.SignedIn,
+      isGlobalSignedIn: credentials.globalStatus === CredentialStatus.SignedIn,
     });
 
   return {

@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ForbiddenException,
   HttpStatus,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -647,6 +648,25 @@ describe('ToolsetsAuthService', () => {
         message: TOOLSET_REPAIR_AS_UNAVAILABLE_MESSAGE,
       });
       expect(cacheManager.del).not.toHaveBeenCalled();
+    });
+
+    it('logs the reason DIAL Core gives for a 424', async () => {
+      const { service } = makeWriteService();
+      const warnSpy = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      spyRepair(service).mockResolvedValue(
+        errResponse(HttpStatus.FAILED_DEPENDENCY, {
+          message: 'Cannot discover AS metadata',
+        }),
+      );
+
+      await service.repairToolset('user1', 'token', id).catch(() => undefined);
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Cannot discover AS metadata'),
+      );
+      warnSpy.mockRestore();
     });
 
     it('maps any other upstream error through the shared DIAL Core mapping', async () => {

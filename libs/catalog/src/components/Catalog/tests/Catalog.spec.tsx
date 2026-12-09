@@ -418,6 +418,7 @@ vi.mock('../../Details/DetailsPanel', () => ({
       <span>{`isDetailsLoading:${String(isDetailsLoading)}`}</span>
       <span>{`isOpen:${String(isOpen)}`}</span>
       <span>{`userStatus:${item.credentials?.userStatus ?? 'none'}`}</span>
+      <span>{`globalStatus:${item.credentials?.globalStatus ?? 'none'}`}</span>
     </div>
   ),
 }));
@@ -863,6 +864,46 @@ describe('Catalog', () => {
     expect(onRepair).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
     await waitFor(() => expect(onFetchDetails).toHaveBeenCalledTimes(2));
     expect(screen.getByText('userStatus:SIGNED_OUT')).toBeTruthy();
+  });
+
+  it('keeps refetching the details after a repair while the global level still reads as signed in', async () => {
+    const item = makeItem('1', 'GitHub');
+    const globalSignedIn = {
+      credentials: {
+        userStatus: CredentialStatus.SignedOut,
+        globalStatus: CredentialStatus.SignedIn,
+      },
+    };
+    const allSignedOut = {
+      credentials: {
+        userStatus: CredentialStatus.SignedOut,
+        globalStatus: CredentialStatus.SignedOut,
+      },
+    };
+    const onFetchDetails = vi
+      .fn()
+      .mockResolvedValueOnce(globalSignedIn) // initial panel open
+      .mockResolvedValueOnce(globalSignedIn) // first post-repair attempt: stale
+      .mockResolvedValueOnce(allSignedOut); // second attempt: caught up
+    const onRepair = vi.fn().mockResolvedValue(undefined);
+    render(
+      <Catalog
+        items={[item]}
+        favorites={[]}
+        onFetchDetails={onFetchDetails}
+        onRepair={onRepair}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledOnce());
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'RepairTrigger' }),
+    );
+
+    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledTimes(3));
+    expect(screen.getByText('globalStatus:SIGNED_OUT')).toBeTruthy();
   });
 
   it('does not refetch the details after a failed repair', async () => {

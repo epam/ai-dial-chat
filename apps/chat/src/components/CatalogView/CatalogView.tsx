@@ -499,15 +499,22 @@ const CatalogView: FC<Props> = ({
       popupBlockedError: t(ToolsetEditorI18nKeys.ErrorPopupBlocked),
       loginFailedError: t(ToolsetEditorI18nKeys.ErrorLoginFailed),
       logoutFailedError: t(ToolsetEditorI18nKeys.ErrorLogoutFailed),
-      repair: {
+    };
+  }, [t]);
+
+  const toolsetRepair = useMemo(
+    () => ({
+      repairToolset,
+      labels: {
         success: t(CatalogI18nKeys.DetailsRepairSuccess),
         authServerUnavailableError: t(
           CatalogI18nKeys.DetailsRepairAuthServerUnavailableError,
         ),
         failedError: t(CatalogI18nKeys.DetailsRepairError),
       },
-    };
-  }, [t]);
+    }),
+    [t],
+  );
 
   const { handleLogin, handleLogout, handleRepair } =
     useCatalogToolsetCredentials({
@@ -518,7 +525,7 @@ const CatalogView: FC<Props> = ({
       loginToolset,
       logoutToolset,
       getToolset,
-      repairToolset,
+      repair: toolsetRepair,
       labels: toolsetCredentialsLabels,
       onNotify: showNotification,
     });
