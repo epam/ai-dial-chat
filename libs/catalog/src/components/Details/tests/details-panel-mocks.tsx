@@ -196,6 +196,7 @@ export const mockHeader = () => ({
     onUnshare,
     onRevokeShare,
     isRevokeShareVisible,
+    onRepair,
     onRequestLogout,
     onOpenCredentialsManagement,
     onOpenUnpublish,
@@ -214,6 +215,7 @@ export const mockHeader = () => ({
     onUnshare?: () => void;
     onRevokeShare?: () => void;
     isRevokeShareVisible?: (item: CatalogItem) => boolean;
+    onRepair?: (item: CatalogItem) => void;
     onRequestLogout?: () => void;
     onOpenCredentialsManagement?: () => void;
     onOpenUnpublish?: () => void;
@@ -241,6 +243,9 @@ export const mockHeader = () => ({
       {onUnshare && <button onClick={onUnshare}>UnshareTrigger</button>}
       {onRevokeShare && (isRevokeShareVisible?.(item) ?? true) && (
         <button onClick={onRevokeShare}>RevokeShareTrigger</button>
+      )}
+      {onRepair && (
+        <button onClick={() => onRepair(item)}>RepairTrigger</button>
       )}
       {onRequestLogout && (
         <button onClick={onRequestLogout}>LogoutTrigger</button>
@@ -345,6 +350,7 @@ export const mockPublishPanel = async (
       canCreateFolderIn,
       isDirectWrite,
       directUnavailableNote,
+      blockedReason,
       labels,
       rules,
       onRulesChange,
@@ -360,6 +366,7 @@ export const mockPublishPanel = async (
       labels?: { directWriteNote?: string };
       isDirectWrite?: boolean;
       directUnavailableNote?: string;
+      blockedReason?: { title: string; message: string };
       getDisabledReason?: (destination: {
         rootKey: string;
         path: string[];
@@ -423,6 +430,11 @@ export const mockPublishPanel = async (
         <span>directNote:{labels?.directWriteNote ?? 'none'}</span>
         {directUnavailableNote != null && (
           <span>note:{directUnavailableNote}</span>
+        )}
+        {blockedReason != null && (
+          <span>
+            blocked:{blockedReason.title}|{blockedReason.message}
+          </span>
         )}
         <span>
           dependencies:

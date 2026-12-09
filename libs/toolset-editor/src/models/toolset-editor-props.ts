@@ -203,6 +203,10 @@ export interface ToolsetEditorProps {
   labels?: ToolsetEditorLabels;
   /** Renders the Version field read-only, e.g. while editing, where the host changes versions another way. Defaults to `false`. */
   isVersionReadOnly?: boolean;
+  /** Renders the Name field disabled, so a save cannot rename the toolset. Defaults to `false`. */
+  isNameReadOnly?: boolean;
+  /** Disables the Save button, for a host that knows the user may not save this toolset. Defaults to `false`. */
+  isSaveDisabled?: boolean;
   /** Color overrides, applied as CSS custom properties. */
   colors?: ToolsetEditorColors;
   /** Typography class overrides. */

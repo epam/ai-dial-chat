@@ -3,6 +3,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import {
   ConversationGenerationService,
   GenerationCancelReason,
@@ -119,7 +120,9 @@ export class GenerationPreparation {
     };
     /*
      * Shutdown cancels a preparing foreground entry and keeps its key for the worker to
-     * settle, or has already released it.
+     * settle, or has already released it. A user Stop during the shutdown flush replaces
+     * the shutdown reason (`generation-registry`), so that worker carries on as a
+     * stopped preparation and persists the stop.
      */
     const assertStillOwned = (): void => {
       const cancellation = this.generationService.getCancellation(lease);
@@ -185,7 +188,9 @@ export class GenerationPreparation {
       this.logger.debug(`Abandoned preparation step settled: ${step}`);
     } catch (err) {
       failure = err;
-      this.logger.warn(`Abandoned preparation step failed: ${step}`, err);
+      this.logger.warn(
+        `Abandoned preparation step failed: ${step}: ${describeErrorForLog(err)}`,
+      );
     }
     try {
       await afterAbandoned?.(failure);

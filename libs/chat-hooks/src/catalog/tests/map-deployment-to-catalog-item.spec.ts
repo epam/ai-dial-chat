@@ -7,7 +7,7 @@ import type {
   DialToolsetDto,
 } from '@epam/ai-dial-chat-api-client';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   mapDeploymentToCatalogItem,
   mapDeploymentToolsetCredentials,
@@ -46,6 +46,99 @@ describe('mapDeploymentToCatalogItem', () => {
       resolveIconUrl,
       ...overrides,
     });
+
+  describe('public application editing', () => {
+    const SCHEMA_IDS = ['schemas/loop', 'schemas/quickapps2', 'schemas/form'];
+    const publicApp = (
+      applicationTypeSchemaId: string | undefined,
+    ): DeploymentItemDto => ({
+      id: 'applications/public/Delivery/Teams/agent__1.0.0',
+      displayName: 'Agent',
+      type: 'application',
+      isMy: false,
+      applicationTypeSchemaId,
+    });
+    const yes = () => true;
+    const no = () => false;
+
+    it.each(SCHEMA_IDS)(
+      'makes a public application of the %s schema editable only when the host says so, passing it the deployment',
+      (schemaId) => {
+        const deployment = publicApp(schemaId);
+        const canEditPublicApplication = vi.fn().mockReturnValue(true);
+
+        const allowed = mapItem(deployment, {
+          editableSchemaIds: SCHEMA_IDS,
+          canEditPublicApplication,
+        });
+        const refused = mapItem(deployment, {
+          editableSchemaIds: SCHEMA_IDS,
+          canEditPublicApplication: no,
+        });
+        const unasked = mapItem(deployment, { editableSchemaIds: SCHEMA_IDS });
+
+        expect(allowed.isEditable).toBe(true);
+        expect(canEditPublicApplication).toHaveBeenCalledWith(deployment);
+        expect(allowed.isMyApp).toBe(false);
+        expect(refused.isEditable).toBe(false);
+        expect(unasked.isEditable).toBe(false);
+      },
+    );
+
+    it('keeps the schema rule: a public application whose schema is not editable has no Edit even when the host says yes', () => {
+      expect(
+        mapItem(publicApp('schemas/other'), {
+          editableSchemaIds: SCHEMA_IDS,
+          canEditPublicApplication: yes,
+        }).isEditable,
+      ).toBe(false);
+      expect(
+        mapItem(publicApp('schemas/loop'), { canEditPublicApplication: yes })
+          .isEditable,
+      ).toBe(false);
+    });
+
+    it('gives a public custom application Edit only while custom applications are editable', () => {
+      expect(
+        mapItem(publicApp(undefined), {
+          isCustomAppsEditable: false,
+          canEditPublicApplication: yes,
+        }).isEditable,
+      ).toBe(false);
+      expect(
+        mapItem(publicApp(undefined), {
+          isCustomAppsEditable: true,
+          canEditPublicApplication: yes,
+        }).isEditable,
+      ).toBe(true);
+    });
+
+    it('keeps the owner and schema rules when the host says no', () => {
+      expect(
+        mapItem(
+          { ...publicApp('schemas/loop'), canEdit: true },
+          { editableSchemaIds: SCHEMA_IDS, canEditPublicApplication: no },
+        ).isEditable,
+      ).toBe(true);
+    });
+
+    it('never asks the host about an application outside the public bucket or a model', () => {
+      const canEditPublicApplication = vi.fn().mockReturnValue(true);
+
+      const own = mapItem(
+        { ...baseDeployment, isMy: false },
+        { editableSchemaIds: SCHEMA_IDS, canEditPublicApplication },
+      );
+      const model = mapItem(
+        { id: 'applications/public/x', type: 'model', displayName: 'x' },
+        { editableSchemaIds: SCHEMA_IDS, canEditPublicApplication },
+      );
+
+      expect(own.isEditable).toBe(false);
+      expect(model.isEditable).toBe(false);
+      expect(canEditPublicApplication).not.toHaveBeenCalled();
+    });
+  });
 
   it('marks a deployment editable when it is the user’s own app built from the given schema', () => {
     const result = mapItem(baseDeployment, {
@@ -451,6 +544,57 @@ describe('mapToolsetToCatalogItem', () => {
     expect(result.isEditable).toBe(true);
   });
 
+  describe('public toolset editing', () => {
+    const publicToolset: DialToolsetDto = {
+      id: 'toolsets/public/Delivery/search__1.0.0',
+      toolset: 'toolsets/public/Delivery/search__1.0.0',
+      isMy: false,
+    };
+
+    it('makes a public toolset editable when the host says so, passing it the toolset', () => {
+      const canEditPublicToolset = vi.fn().mockReturnValue(true);
+
+      const result = mapItem(publicToolset, { canEditPublicToolset });
+
+      expect(result.isEditable).toBe(true);
+      expect(canEditPublicToolset).toHaveBeenCalledWith(publicToolset);
+      expect(result.isMyApp).toBe(false);
+    });
+
+    it('keeps a public toolset read-only when the host says no or passes nothing', () => {
+      expect(
+        mapItem(publicToolset, { canEditPublicToolset: () => false })
+          .isEditable,
+      ).toBe(false);
+      expect(mapItem(publicToolset).isEditable).toBe(false);
+    });
+
+    it('keeps an editable public toolset editable when the host says no (isMy or canEdit still count)', () => {
+      expect(
+        mapItem(
+          { ...publicToolset, canEdit: true },
+          { canEditPublicToolset: () => false },
+        ).isEditable,
+      ).toBe(true);
+    });
+
+    it('never asks the host about a toolset outside the public bucket', () => {
+      const canEditPublicToolset = vi.fn().mockReturnValue(true);
+
+      const result = mapItem(
+        {
+          id: 'toolsets/my-bucket/search__1.0.0',
+          toolset: 'search',
+          isMy: false,
+        },
+        { canEditPublicToolset },
+      );
+
+      expect(result.isEditable).toBe(false);
+      expect(canEditPublicToolset).not.toHaveBeenCalled();
+    });
+  });
+
   it('carries sharedWithMe through from the toolset DTO', () => {
     const result = mapItem({
       id: 'salesforce',
@@ -651,6 +795,105 @@ describe('mapToolsetToCatalogItem', () => {
     });
 
     expect(result.credentials).toMatchObject({ apiKeyHeader: 'X-Api-Key' });
+  });
+
+  describe('repair', () => {
+    const ownSignedOut: DialToolsetDto = {
+      id: 'toolsets/bucket/search__0.0.1',
+      toolset: 'toolsets/bucket/search__0.0.1',
+      isMy: true,
+      authSettings: {
+        authenticationType: 'OAUTH',
+        dynamicallyRegistered: true,
+        globalAuthStatus: 'SIGNED_OUT',
+        userLevelAuthStatus: 'SIGNED_OUT',
+      },
+    };
+
+    it('marks an own signed-out toolset with a dynamically registered client as repairable', () => {
+      expect(mapItem(ownSignedOut).credentials?.isRepairable).toBe(true);
+    });
+
+    it('leaves the flag off once the own toolset is signed in', () => {
+      const result = mapItem({
+        ...ownSignedOut,
+        authSettings: {
+          ...ownSignedOut.authSettings!,
+          globalAuthStatus: 'SIGNED_IN',
+        },
+      });
+
+      expect(result.credentials?.isRepairable).toBeUndefined();
+    });
+
+    it('leaves the flag off for a client that was not registered dynamically', () => {
+      const result = mapItem({
+        ...ownSignedOut,
+        authSettings: {
+          ...ownSignedOut.authSettings!,
+          dynamicallyRegistered: false,
+        },
+      });
+
+      expect(result.credentials?.isRepairable).toBeUndefined();
+    });
+
+    it('marks a toolset shared with write access as repairable', () => {
+      const result = mapItem({
+        ...ownSignedOut,
+        isMy: false,
+        sharedWithMe: true,
+        canEdit: true,
+        authSettings: {
+          ...ownSignedOut.authSettings!,
+          userLevelAuthStatus: 'SIGNED_IN',
+        },
+      });
+
+      expect(result.credentials?.isRepairable).toBe(true);
+    });
+
+    it('marks a public toolset as repairable for an administrator only', () => {
+      const publicToolset: DialToolsetDto = {
+        ...ownSignedOut,
+        id: 'toolsets/public/search__0.0.1',
+        toolset: 'toolsets/public/search__0.0.1',
+        isMy: false,
+      };
+
+      expect(
+        mapItem(publicToolset, { isAdmin: true }).credentials?.isRepairable,
+      ).toBe(true);
+      expect(
+        mapItem(publicToolset, { isAdmin: false }).credentials?.isRepairable,
+      ).toBeUndefined();
+    });
+
+    it('marks a public toolset as repairable for a user the host lets edit it in place while it has no global credentials', () => {
+      const publicToolset: DialToolsetDto = {
+        ...ownSignedOut,
+        id: 'toolsets/public/Delivery/search__0.0.1',
+        toolset: 'toolsets/public/Delivery/search__0.0.1',
+        isMy: false,
+      };
+
+      expect(
+        mapItem(publicToolset, { canEditPublicToolset: () => true }).credentials
+          ?.isRepairable,
+      ).toBe(true);
+      expect(
+        mapItem(
+          {
+            ...publicToolset,
+            authSettings: {
+              ...publicToolset.authSettings!,
+              globalAuthStatus: 'SIGNED_IN',
+            },
+          },
+          { canEditPublicToolset: () => true },
+        ).credentials?.isRepairable,
+      ).toBeUndefined();
+    });
   });
 });
 

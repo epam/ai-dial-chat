@@ -2,6 +2,7 @@ import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type {
   FolderDestination,
   PublicationRule,
+  PublishBlockedReason,
   PublishDependenciesLabels,
   PublishDependency,
   VersionHistorySectionProps,
@@ -15,6 +16,7 @@ import type {
   CredentialsLevel,
   ToolsetAuthenticationType,
 } from '../types/toolset-auth';
+import type { UnpublishOutcome } from '../types/unpublish-outcome';
 import type { CatalogItem } from './catalog-item';
 import type {
   CatalogAboutFooterRenderProps,
@@ -356,6 +358,26 @@ export interface ItemDetailsTexts {
    * `(name) => \`Choose which folder to unpublish ${name} from. The request is submitted for admin approval.\`` (with the name emphasized).
    */
   unpublishSelectFolderMessage?: (name: string) => ReactNode;
+  /**
+   * Returns the unpublish confirmation's body copy for an item published to
+   * exactly one folder when `isUnpublishDirect` answers `true` for it. Default:
+   * `(name, folder) => \`Unpublish ${name} from "${folder}"? It is removed for everyone right away.\`` (with the name emphasized).
+   */
+  unpublishConfirmMessageDirect?: (name: string, folder: string) => ReactNode;
+  /**
+   * Returns the folder-picking copy for an item published to several folders
+   * when `isUnpublishDirect` answers `true` for every one of them. Default:
+   * `(name) => \`Choose which folder to unpublish ${name} from.\`` (with the name emphasized).
+   */
+  unpublishSelectFolderMessageDirect?: (name: string) => ReactNode;
+  /**
+   * Returns the folder-picking copy for an item published to several folders
+   * when `isUnpublishDirect` answers `true` for some, but not all, of them.
+   * Default: `(name) => \`Choose which folder to unpublish ${name} from. Removal from a folder you approve takes effect right away; other folders get an admin approval request.\`` (with the name emphasized).
+   */
+  unpublishSelectFolderMessageMixed?: (name: string) => ReactNode;
+  /** Status text announced while an unpublish that `isUnpublishDirect` marks as direct is in flight. Default: `'Unpublishing…'`. */
+  unpublishingDirectStatusLabel?: string;
   /** Accessible name of the published-folder radio group shown when the item is published to more than one folder. Default: `'Published folders'`. */
   unpublishFolderGroupAriaLabel?: string;
   /**
@@ -368,6 +390,14 @@ export interface ItemDetailsTexts {
   unpublishingStatusLabel?: string;
   /** Status text announced to assistive tech while a logout is in progress. Default: `'Logging out'`. */
   loggingOutStatusLabel?: string;
+  /** Label of the Manage-menu "Repair" entry, and the title and confirm button of its confirmation. Default: `'Repair'`. */
+  repairActionLabel?: string;
+  /** Repair confirmation message for an item the current user owns. Default: `'Repair will re-register this toolset with the Authorization Server. Continue?'`. */
+  repairConfirmMessage?: string;
+  /** Repair confirmation message for an item other users also sign in to. Default: `'Repair will re-register this toolset with the Authorization Server. All users will need to sign in again once their current session expires. Continue?'`. */
+  repairForAllUsersConfirmMessage?: string;
+  /** Status text announced to assistive tech while a repair is in progress. Default: `'Repairing'`. */
+  repairingStatusLabel?: string;
   /** Generic "Cancel" label, used by every confirmation step and the personal API key popover. Default: `'Cancel'`. */
   cancelLabel?: string;
   /** Status text announced to assistive tech while the primary Download action is in progress. Default: `'Downloading'`. */
@@ -751,6 +781,17 @@ export interface DetailsPanelProps {
     dependencies: PublishDependency[],
   ) => string | undefined;
   /**
+   * A title and a message shown as a warning in the publish panel when the item
+   * cannot be published yet (for example it depends on a resource that has to
+   * be published first). Publish stays disabled while it is returned. Called
+   * with the loaded dependencies once the list has settled; return `undefined`
+   * to allow publishing. Omit it for no check.
+   */
+  getPublishBlockedReason?: (
+    item: CatalogItem,
+    dependencies: PublishDependency[],
+  ) => PublishBlockedReason | undefined;
+  /**
    * Renders the Share popover content, anchored to whichever surface carries
    * Share — the header button, or the Manage trigger when `isSharePrimary`
    * has moved the entry into that menu. When provided, choosing Share opens
@@ -880,14 +921,16 @@ export interface DetailsPanelProps {
    * Called when unpublish is confirmed, with the published folder's path
    * segments — the same `string[]` shape `onPublish` receives. May return a
    * promise; the confirmation shows a loading state and prevents duplicate
-   * submission while pending. The published copy survives until an
+   * submission while pending. Resolving with nothing or
+   * `UnpublishOutcome.Requested` means the published copy survives until an
    * administrator approves the request, so the panel stays open, the item
-   * stays visible, and cached publish history is left untouched on success.
+   * stays visible, and cached publish history is left untouched.
+   * `UnpublishOutcome.Removed` means the copy is gone, so the panel closes.
    */
   onUnpublish?: (
     item: CatalogItem,
     folderPath: string[],
-  ) => Promise<void> | void;
+  ) => Promise<UnpublishOutcome | void> | UnpublishOutcome | void;
   /**
    * Additional caller-supplied rule for whether "Unpublish" is shown,
    * combined (AND) with the presence of `onUnpublish` and at least one
@@ -896,6 +939,13 @@ export interface DetailsPanelProps {
    * panel shows it, rather than when the Manage menu is reached for.
    */
   isUnpublishVisible?: (item: CatalogItem) => boolean;
+  /**
+   * Whether an unpublish of `item` from `folderPath` (path segments, as
+   * `onUnpublish` receives them) is approved right away, so the confirmation
+   * uses the direct copy instead of "submitted for admin approval". Defaults
+   * to `false` when absent. Only chooses the copy; the host decides the outcome.
+   */
+  isUnpublishDirect?: (item: CatalogItem, folderPath: string[]) => boolean;
   /**
    * Called when the credentials login form is submitted. `level` identifies
    * which credentials slot the call applies to (`USER` for the current
@@ -920,6 +970,14 @@ export interface DetailsPanelProps {
     item: CatalogItem,
     params: { level: CredentialsLevel },
   ) => Promise<void> | void;
+  /**
+   * Called once the user confirms "Repair", which re-registers the item's
+   * OAuth client so that its users sign in again. The Manage-menu entry
+   * shows only for an OAuth item whose `credentials.isRepairable` is `true`,
+   * and is hidden when this is absent. May return a promise; the panel
+   * returns to its details content once it settles.
+   */
+  onRepair?: (item: CatalogItem) => Promise<void> | void;
   /** Text overrides for all user-visible strings. */
   texts?: ItemDetailsTexts;
   /** Grouped style overrides. */

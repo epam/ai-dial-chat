@@ -27,6 +27,7 @@ describe('ToolsetsService facade', () => {
     const authService = {
       loginToolset: vi.fn().mockResolvedValue(undefined),
       logoutToolset: vi.fn().mockResolvedValue(undefined),
+      repairToolset: vi.fn().mockResolvedValue(undefined),
     };
 
     const service = new ToolsetsService(
@@ -194,6 +195,18 @@ describe('ToolsetsService facade', () => {
       'bucket',
       'toolsets/bucket/name',
       body,
+    );
+  });
+
+  it('delegates repairToolset to ToolsetsAuthService', async () => {
+    const { service, authService } = makeService();
+
+    await service.repairToolset('sub', 'token', 'toolsets/bucket/name');
+
+    expect(authService.repairToolset).toHaveBeenCalledWith(
+      'sub',
+      'token',
+      'toolsets/bucket/name',
     );
   });
 });

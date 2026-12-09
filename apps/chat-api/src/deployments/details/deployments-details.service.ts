@@ -16,6 +16,10 @@ import {
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import { resolveLocalizedValue } from '../../common/utils/localized-value';
+import {
+  describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+} from '../../common/utils/log-safe';
 import { StringUtils } from '../../common/utils/string-utils';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { withCachedDialRequest } from '../../dial/cached-dial-request.helper';
@@ -39,6 +43,7 @@ import {
   redactToolsetAuthSettings,
   toAdditionalProperties,
 } from '../utils/deployment-mapper.util';
+import { mapModelCatalogProperties } from '../utils/model-custom-routes.util';
 
 /**
  * One in-flight `getDeploymentDetails` fetch. `fence` is a fresh object per
@@ -388,7 +393,7 @@ export class DeploymentsDetailsService {
           raw.features,
           mapDeclaredInterfaces(raw),
         ),
-        catalogProperties: mapCatalogProperties(raw.catalog_properties),
+        catalogProperties: mapModelCatalogProperties(raw.catalog_properties),
         owner: raw.owner,
         inputAttachmentTypes: Array.isArray(raw.input_attachment_types)
           ? raw.input_attachment_types
@@ -590,7 +595,7 @@ export class DeploymentsDetailsService {
         .filter((name): name is string => typeof name === 'string');
     } catch (err) {
       this.logger.warn(
-        `getToolSetTools "${deployment}" failed: ${err instanceof Error ? err.message : String(err)}`,
+        `getToolSetTools "${deployment}" failed: ${describeErrorForLog(err)}`,
       );
       return undefined;
     }
@@ -696,7 +701,7 @@ export class DeploymentsDetailsService {
       });
       if (result.error) {
         this.logger.debug(
-          `DIAL Core get user limits error: status=${result.response.status} body=${JSON.stringify(result.error)}`,
+          `DIAL Core get user limits error: status=${result.response.status} body=${describeUpstreamErrorBodyForLog(result.error)}`,
         );
         return mapDialHttpStatus(
           result.response.status,
@@ -716,11 +721,11 @@ export class DeploymentsDetailsService {
        * actually received (network error, timeout, unexpected throw). */
       if (err instanceof HttpException) {
         this.logger.debug(
-          `get user limits: re-throwing mapped DIAL Core error: ${err.message}`,
+          `get user limits: re-throwing mapped DIAL Core error: ${describeErrorForLog(err)}`,
         );
       } else {
         this.logger.debug(
-          `get user limits threw before a response was received: ${err instanceof Error ? err.message : String(err)}`,
+          `get user limits threw before a response was received: ${describeErrorForLog(err)}`,
         );
       }
       return handleDialFetchError(err, 'get user limits', this.logger, 0);
@@ -739,7 +744,7 @@ export class DeploymentsDetailsService {
       });
       if (result.error) {
         this.logger.debug(
-          `DIAL Core get user usage error: status=${result.response.status} body=${JSON.stringify(result.error)}`,
+          `DIAL Core get user usage error: status=${result.response.status} body=${describeUpstreamErrorBodyForLog(result.error)}`,
         );
         return mapDialHttpStatus(
           result.response.status,
@@ -753,11 +758,11 @@ export class DeploymentsDetailsService {
     } catch (err) {
       if (err instanceof HttpException) {
         this.logger.debug(
-          `get user usage: re-throwing mapped DIAL Core error: ${err.message}`,
+          `get user usage: re-throwing mapped DIAL Core error: ${describeErrorForLog(err)}`,
         );
       } else {
         this.logger.debug(
-          `get user usage threw before a response was received: ${err instanceof Error ? err.message : String(err)}`,
+          `get user usage threw before a response was received: ${describeErrorForLog(err)}`,
         );
       }
       return handleDialFetchError(err, 'get user usage', this.logger, 0);

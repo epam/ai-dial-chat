@@ -1,3 +1,4 @@
+import { UnpublishOutcome } from '@epam/ai-dial-chat-api-client';
 import {
   type UnpublishConfirmationPayload,
   useUnpublishableFolders,
@@ -5,6 +6,8 @@ import {
 } from '@epam/ai-dial-chat-hooks';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
+import { useNotification } from '../../context/NotificationContext';
 import {
   CatalogPublishEntityType,
   publishApiClient,
@@ -14,7 +17,11 @@ import {
   EntityOperation,
   NotifiableEntity,
 } from '../../types/entity-notification';
-import { getPublishFolderLabel } from '../../utils/publish';
+import { ROUTES } from '../../types/routes';
+import {
+  getPublishFolderLabel,
+  getUnpublishedNotification,
+} from '../../utils/publish';
 import { usePublishErrorNotification } from '../publish/usePublishErrorNotification';
 import { useOperationNotification } from '../useOperationNotification';
 
@@ -45,6 +52,8 @@ const joinFolder = (folderPath: string[]): string => folderPath.join('/');
  */
 export const useProjectUnpublish = ({ project, isAdmin }: Params) => {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { showSuccessNotification } = useNotification();
   const { notifyOperationSuccess } = useOperationNotification();
   const showPublishError = usePublishErrorNotification();
 
@@ -83,25 +92,43 @@ export const useProjectUnpublish = ({ project, isAdmin }: Params) => {
       { id, name }: UnpublishConfirmationPayload & { id: string },
       folderPath: string,
     ) => {
+      let outcome: UnpublishOutcome;
       try {
-        await unpublishCatalogEntity(CatalogPublishEntityType.Project, id, {
-          folderPath,
-        });
+        ({ outcome } = await unpublishCatalogEntity(
+          CatalogPublishEntityType.Project,
+          id,
+          { folderPath },
+        ));
       } catch (error) {
         showPublishError(error, EntityOperation.UnpublishRequested);
         /* Swallowed so the dialog closes instead of staying open. */
         return;
       }
 
+      const folder = getPublishFolderLabel(folderPath, t);
+      if (outcome === UnpublishOutcome.Removed) {
+        showSuccessNotification(getUnpublishedNotification(t, name, folder));
+        /* The public copy this page shows no longer exists, as after Delete. */
+        navigate(ROUTES.Projects, { replace: true });
+        return;
+      }
+
       notifyOperationSuccess(
         NotifiableEntity.Project,
         EntityOperation.UnpublishRequested,
-        { name, folder: getPublishFolderLabel(folderPath, t) },
+        { name, folder },
       );
-      /* The removal is pending, so the folder stays live until an admin approves. */
+      /* A request, or a response without `outcome`: the folder stays live until an admin approves. */
       refreshPublishState();
     },
-    [notifyOperationSuccess, refreshPublishState, showPublishError, t],
+    [
+      navigate,
+      notifyOperationSuccess,
+      refreshPublishState,
+      showPublishError,
+      showSuccessNotification,
+      t,
+    ],
   );
   const { open: openDialog, dialog } = useUnpublishConfirmation(runUnpublish);
 

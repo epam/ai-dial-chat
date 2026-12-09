@@ -4,6 +4,7 @@ import type { Cache } from 'cache-manager';
 import { handleDialSdkError } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
+import { redactStackForLog } from '../common/utils/log-safe';
 import { PUBLIC_BUCKET } from '../constants/dial.constants';
 import { DialClientService } from '../dial/dial-client.service';
 import {
@@ -126,7 +127,7 @@ export class PublishedFolderAttachmentsService {
       if (err instanceof HttpException) throw err;
       this.logger.warn(
         `Could not check published attachment "${publishedUrl}"`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       return handleDialSdkError(
         err,

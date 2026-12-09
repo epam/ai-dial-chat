@@ -1,5 +1,11 @@
 import { ConfirmationPopupVariant } from '@epam/ai-dial-ui-kit';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import type {
   ConfirmationContent,
   PublishedFolder,
@@ -7,6 +13,7 @@ import type {
 import type { DetailsPanelProps } from '../../../models/item-details-props';
 import { DetailsConfirmationKind } from '../../../types/details-confirmation';
 import { CredentialsLevel } from '../../../types/toolset-auth';
+import { UnpublishOutcome } from '../../../types/unpublish-outcome';
 import {
   CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW,
   DEFAULT_DELETE_CONSEQUENCES,
@@ -29,6 +36,8 @@ export interface UseDetailsConfirmationParams extends Pick<
   | 'onRevokeShare'
   | 'onLogout'
   | 'onUnpublish'
+  | 'isUnpublishDirect'
+  | 'onRepair'
   | 'texts'
 > {
   /** Folders the item is published to, from `useDetailsPublish`. */
@@ -47,6 +56,8 @@ export const useDetailsConfirmation = ({
   onRevokeShare,
   onLogout,
   onUnpublish,
+  isUnpublishDirect,
+  onRepair,
   texts,
   publishedFolders,
   formatFolderLabel,
@@ -111,6 +122,10 @@ export const useDetailsConfirmation = ({
     setConfirmation(DetailsConfirmationKind.Unpublish);
   }, []);
 
+  const handleRequestRepair = useCallback(() => {
+    setConfirmation(DetailsConfirmationKind.Repair);
+  }, []);
+
   const handleRequestDeleteApiKey = useCallback((level: CredentialsLevel) => {
     setPendingApiKeyDeleteLevel(level);
     setConfirmation(DetailsConfirmationKind.DeleteApiKey);
@@ -128,6 +143,7 @@ export const useDetailsConfirmation = ({
     if (isConfirming || confirmation == null) return;
     setIsConfirming(true);
     try {
+      let isRemoved = false;
       switch (confirmation) {
         case DetailsConfirmationKind.Delete:
           await onDelete?.(item);
@@ -148,6 +164,9 @@ export const useDetailsConfirmation = ({
             await onLogout?.(item, { level: pendingApiKeyDeleteLevel });
           }
           break;
+        case DetailsConfirmationKind.Repair:
+          await onRepair?.(item);
+          break;
         case DetailsConfirmationKind.Unpublish: {
           /* With one published folder there is nothing to choose, so it is
            * confirmed directly; with several the footer stays disabled until
@@ -157,7 +176,9 @@ export const useDetailsConfirmation = ({
             selectedUnpublishFolder,
           );
           if (chosen != null) {
-            await onUnpublish?.(item, chosen.segments);
+            isRemoved =
+              (await onUnpublish?.(item, chosen.segments)) ===
+              UnpublishOutcome.Removed;
           }
           break;
         }
@@ -166,7 +187,10 @@ export const useDetailsConfirmation = ({
       setPendingApiKeyDeleteLevel(null);
       setPendingLogoutLevel(null);
       setSelectedUnpublishFolder(null);
-      if (CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW.has(confirmation)) {
+      if (
+        CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW.has(confirmation) ||
+        isRemoved
+      ) {
         onClose();
       }
     } catch {
@@ -191,6 +215,7 @@ export const useDetailsConfirmation = ({
     onUnshare,
     onRevokeShare,
     onUnpublish,
+    onRepair,
     selectedUnpublishFolder,
     publishedFolders,
     onLogout,
@@ -281,23 +306,65 @@ export const useDetailsConfirmation = ({
         const singleFolderLabel = isSingleFolder
           ? formatFolderLabel(publishedFolders[0].key)
           : '';
-        const singleFolderMessage = texts?.unpublishConfirmMessage?.(
-          item.name,
-          singleFolderLabel,
-        ) ?? (
-          <>
-            Unpublish <strong>{item.name}</strong> from "{singleFolderLabel}"?
-            The request is submitted for admin approval.
-          </>
+        const isFolderDirect = (folder: PublishedFolder): boolean =>
+          isUnpublishDirect?.(item, folder.segments) === true;
+        const isSingleDirect =
+          isSingleFolder && isFolderDirect(publishedFolders[0]);
+        const isEveryFolderDirect =
+          publishedFolders.length > 1 && publishedFolders.every(isFolderDirect);
+        const isSomeFolderDirect =
+          !isEveryFolderDirect && publishedFolders.some(isFolderDirect);
+        const chosenFolder = resolveUnpublishFolder(
+          publishedFolders,
+          selectedUnpublishFolder,
         );
-        const multiFolderMessage = texts?.unpublishSelectFolderMessage?.(
-          item.name,
-        ) ?? (
-          <>
-            Choose which folder to unpublish <strong>{item.name}</strong> from.
-            The request is submitted for admin approval.
-          </>
-        );
+        const isChosenDirect =
+          chosenFolder != null && isFolderDirect(chosenFolder);
+        const singleFolderMessage =
+          (isSingleDirect
+            ? texts?.unpublishConfirmMessageDirect
+            : texts?.unpublishConfirmMessage)?.(item.name, singleFolderLabel) ??
+          (isSingleDirect ? (
+            <>
+              Unpublish <strong>{item.name}</strong> from "{singleFolderLabel}"?
+              It is removed for everyone right away.
+            </>
+          ) : (
+            <>
+              Unpublish <strong>{item.name}</strong> from "{singleFolderLabel}"?
+              The request is submitted for admin approval.
+            </>
+          ));
+        let multiFolderMessage: ReactNode;
+        if (isEveryFolderDirect) {
+          multiFolderMessage = texts?.unpublishSelectFolderMessageDirect?.(
+            item.name,
+          ) ?? (
+            <>
+              Choose which folder to unpublish <strong>{item.name}</strong>{' '}
+              from.
+            </>
+          );
+        } else if (isSomeFolderDirect) {
+          multiFolderMessage = texts?.unpublishSelectFolderMessageMixed?.(
+            item.name,
+          ) ?? (
+            <>
+              Choose which folder to unpublish <strong>{item.name}</strong>{' '}
+              from. Removal from a folder you approve takes effect right away;
+              other folders get an admin approval request.
+            </>
+          );
+        } else {
+          multiFolderMessage = texts?.unpublishSelectFolderMessage?.(
+            item.name,
+          ) ?? (
+            <>
+              Choose which folder to unpublish <strong>{item.name}</strong>{' '}
+              from. The request is submitted for admin approval.
+            </>
+          );
+        }
         return {
           title: texts?.unpublishConfirmTitle ?? unpublishLabel,
           message: isSingleFolder ? singleFolderMessage : multiFolderMessage,
@@ -305,8 +372,9 @@ export const useDetailsConfirmation = ({
             texts?.unpublishConfirmConsequences ??
             DEFAULT_UNPUBLISH_CONSEQUENCES,
           confirmLabel: unpublishLabel,
-          loadingStatusLabel:
-            texts?.unpublishingStatusLabel ?? 'Requesting unpublish',
+          loadingStatusLabel: isChosenDirect
+            ? (texts?.unpublishingDirectStatusLabel ?? 'Unpublishing…')
+            : (texts?.unpublishingStatusLabel ?? 'Requesting unpublish'),
           /* Everyone loses access to the published copy and the owner must
            * publish again to restore it — the same reasoning as revoke, with
            * the same caveat that the source item is untouched. */
@@ -343,16 +411,36 @@ export const useDetailsConfirmation = ({
           cardVariant: ConfirmationPopupVariant.Info,
         };
       }
+      case DetailsConfirmationKind.Repair: {
+        const repairLabel = texts?.repairActionLabel ?? 'Repair';
+        /* Only on an item the user owns are they the one signing in again;
+         * otherwise every user of the item has to sign in again. */
+        const message = item.isMyApp
+          ? (texts?.repairConfirmMessage ??
+            'Repair will re-register this toolset with the Authorization Server. Continue?')
+          : (texts?.repairForAllUsersConfirmMessage ??
+            'Repair will re-register this toolset with the Authorization Server. All users will need to sign in again once their current session expires. Continue?');
+        return {
+          title: repairLabel,
+          message,
+          consequences: undefined,
+          confirmLabel: repairLabel,
+          loadingStatusLabel: texts?.repairingStatusLabel ?? 'Repairing',
+          variant: ConfirmationPopupVariant.Info,
+        };
+      }
       default:
         return null;
     }
   }, [
     confirmation,
-    item.name,
+    item,
     pendingApiKeyDeleteLevel,
     texts,
     publishedFolders,
     formatFolderLabel,
+    isUnpublishDirect,
+    selectedUnpublishFolder,
   ]);
 
   /*
@@ -376,6 +464,7 @@ export const useDetailsConfirmation = ({
     handleRequestRevokeShare,
     handleRequestUnpublish,
     handleRequestDeleteApiKey,
+    handleRequestRepair,
     handleCancelConfirmation,
     handleConfirm,
     confirmationContent,

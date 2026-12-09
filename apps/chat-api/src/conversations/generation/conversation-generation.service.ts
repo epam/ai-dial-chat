@@ -9,22 +9,32 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { redactStackForLog } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import {
   GenerationGaugeState,
-  trackGeneration,
   type GenerationTracker,
+  trackGeneration,
 } from '../../telemetry/runtime-metrics';
 import {
   ConversationMessageDto,
   ConversationMessageRole,
 } from '../dto/conversation-message.dto';
 import { FOREGROUND_SHUTDOWN_FLUSH_MS } from './foreground-generation';
+import { GenerationExpiryScheduler } from './generation-expiry-scheduler';
+import { GenerationLeaseStore } from './generation-lease-store';
+import {
+  GenerationCancelReason,
+  GenerationLifecycleState,
+  GenerationStatus,
+  type GenerationAttachment,
+  type GenerationCancellation,
+  type GenerationLease,
+  type GenerationTerminalEvent,
+} from './generation-registry.types';
 import type { GenerationPreparationStep } from './generation.types';
 import { GENERATION_PERSISTENCE_ERROR } from './persistence-error';
 
-const STALE_ENTRY_FLOOR_MS = 30 * 60 * 1000; // 30 minutes
-const STALE_GRACE_MS = 60 * 1000; // 1 minute
 /* Enough digest to correlate one principal's entries across log lines. */
 const OWNER_DIGEST_LENGTH = 12;
 
@@ -41,84 +51,18 @@ export const DEFAULT_MAX_GENERATION_DURATION_MS = 1_800_000; // 30 minutes
 /** Default of `GENERATION_FINALIZE_TIMEOUT_MS`. */
 export const DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS = 60_000; // 1 minute
 
-/**
- * Persisted-marker status, preserved unchanged in meaning — mapped by
- * `backend-owned-generation-persistence` onto the four persisted outcomes
- * (success, user stop, provider error, non-user abort). Superseded, for
- * internal bookkeeping, by `GenerationLifecycleState` and
- * `GenerationCancelReason`; kept only as the public read `getStatus` exposes.
- */
-export enum GenerationStatus {
-  Active = 'active',
-  Stopped = 'stopped',
-  Done = 'done',
-  Error = 'error',
-}
-
-/** Internal lifecycle of a registry entry — see `generation-registry`. */
-export enum GenerationLifecycleState {
-  Active = 'active',
-  CancelRequested = 'cancel_requested',
-  Finalizing = 'finalizing',
-  Settling = 'settling',
-  Released = 'released',
-}
-
-/** Why a generation's cancellation was requested — never inferred from status. */
-export enum GenerationCancelReason {
-  UserStop = 'user_stop',
-  StaleExpiry = 'stale_expiry',
-  MaxDuration = 'max_duration',
-  Shutdown = 'shutdown',
-  /** The generation's stored `foregroundGeneration` marker is gone (`foreground-generation-lock`). */
-  LockLost = 'lock_lost',
-}
-
-/**
- * Opaque handle a worker uses to address its own registry entry. Minted by
- * `register` and never derived from the client-supplied `generationId`, so a
- * later replacement that reuses the same `generationId` can never be
- * inspected, mutated, notified, or tracking-decremented by an older worker's
- * callback (`generation-registry`).
- */
-export interface GenerationLease {
-  readonly abortController: AbortController;
-  readonly operationId: number;
-}
-
-export interface GenerationCancellation {
-  readonly requested: boolean;
-  readonly reason?: GenerationCancelReason;
-}
-
-/**
- * Terminal event delivered to attach subscribers (`generation-live-replay`)
- * when a generation finishes, in any outcome. Mirrors the three ways
- * `ConversationStreamingService.finalize` already distinguishes an ended
- * generation for persistence purposes.
- */
-export type GenerationTerminalEvent =
-  | { type: 'done' }
-  | { type: 'error'; message?: string; errorType?: string }
-  | { type: 'stopped' };
-
-/** Snapshot-then-live-subscription handle returned by `attach`. */
-export interface GenerationAttachment {
-  /** The assistant message as assembled at the moment of attaching. */
-  assembledMessage: ConversationMessageDto;
-  /**
-   * The client-supplied id the generation was registered with — the id Stop
-   * accepts for this principal and path, so a client that only attached by
-   * path can still stop it.
-   */
-  generationId: string;
-  /**
-   * Emits `'chunk'` with the raw parsed delta chunk for every chunk applied
-   * after the snapshot was taken, and exactly one `'terminal'` event (see
-   * `GenerationTerminalEvent`) when the generation ends.
-   */
-  emitter: EventEmitter;
-}
+/* The registry's public types live in `generation-registry.types.ts`; importers read them from here. */
+export {
+  GenerationCancelReason,
+  GenerationLifecycleState,
+  GenerationStatus,
+} from './generation-registry.types';
+export type {
+  GenerationAttachment,
+  GenerationCancellation,
+  GenerationLease,
+  GenerationTerminalEvent,
+} from './generation-registry.types';
 
 /*
  * Under header authentication the owner key contains the caller's OIDC
@@ -142,6 +86,7 @@ const createPlaceholderMessage = (): ConversationMessageDto => ({
 const toGaugeState = (state: GenerationLifecycleState): GenerationGaugeState =>
   state as unknown as GenerationGaugeState;
 
+/** One registry entry: a generation's identity, control, timing, subscribers and settlement. */
 interface GenerationEntry {
   key: string;
   generationId: string;
@@ -166,12 +111,13 @@ interface GenerationEntry {
    * `MAX_GENERATION_DURATION_MS`. Cleared by settlement, so a normal-speed
    * generation never triggers it. Resolves its target by `operationId`, so a
    * timer armed for one generation can never abort a later one on the same
-   * key.
+   * key. Written only by `GenerationExpiryScheduler`.
    */
-  maxDurationTimer: NodeJS.Timeout;
+  maxDurationTimer?: NodeJS.Timeout;
   /**
    * Armed when the entry enters `Finalizing`; bounds subscriber/resource
-   * release, never ownership. See `requestFinalizationBound`.
+   * release, never ownership. See `requestFinalizationBound`. Written only by
+   * `GenerationExpiryScheduler`.
    */
   finalizeTimer?: NodeJS.Timeout;
   /**
@@ -230,13 +176,8 @@ interface GenerationEntry {
 @Injectable()
 export class ConversationGenerationService implements OnModuleDestroy {
   private readonly logger = new Logger(ConversationGenerationService.name);
-  private readonly registry = new Map<string, GenerationEntry>();
-  private readonly entriesByOperationId = new Map<number, GenerationEntry>();
-  private readonly maxGenerationDurationMs: number;
-  private readonly staleThresholdMs: number;
-  private readonly finalizeTimeoutMs: number;
-  private readonly shutdownFlushMs: number;
-  private nextOperationId = 1;
+  private readonly leases = new GenerationLeaseStore<GenerationEntry>();
+  private readonly expiry: GenerationExpiryScheduler;
 
   constructor(
     configService: ConfigService<EnvironmentVariables>,
@@ -244,22 +185,15 @@ export class ConversationGenerationService implements OnModuleDestroy {
     @Inject(GENERATION_SHUTDOWN_FLUSH_MS)
     shutdownFlushMs: number = FOREGROUND_SHUTDOWN_FLUSH_MS,
   ) {
-    this.shutdownFlushMs = shutdownFlushMs ?? FOREGROUND_SHUTDOWN_FLUSH_MS;
-    this.maxGenerationDurationMs =
-      configService.get('MAX_GENERATION_DURATION_MS', { infer: true }) ??
-      DEFAULT_MAX_GENERATION_DURATION_MS;
-    /*
-     * Derived so the sweep can never pre-empt the max-duration timer
-     * (`generation-registry`, D8): `MAX_GENERATION_DURATION_MS` has no
-     * configured upper bound, so a deployment above 30 minutes must still see
-     * its own timer fire first.
-     */
-    this.staleThresholdMs =
-      Math.max(STALE_ENTRY_FLOOR_MS, this.maxGenerationDurationMs) +
-      STALE_GRACE_MS;
-    this.finalizeTimeoutMs =
-      configService.get('GENERATION_FINALIZE_TIMEOUT_MS', { infer: true }) ??
-      DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS;
+    this.expiry = new GenerationExpiryScheduler({
+      shutdownFlushMs: shutdownFlushMs ?? FOREGROUND_SHUTDOWN_FLUSH_MS,
+      maxGenerationDurationMs:
+        configService.get('MAX_GENERATION_DURATION_MS', { infer: true }) ??
+        DEFAULT_MAX_GENERATION_DURATION_MS,
+      finalizeTimeoutMs:
+        configService.get('GENERATION_FINALIZE_TIMEOUT_MS', { infer: true }) ??
+        DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS,
+    });
   }
 
   private buildKey(ownerKey: string, path: string): string {
@@ -281,8 +215,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
   ): void {
     if (entry.resourcesReleased) return;
     entry.resourcesReleased = true;
-    clearTimeout(entry.maxDurationTimer);
-    if (entry.finalizeTimer) clearTimeout(entry.finalizeTimer);
+    this.expiry.clearTimers(entry);
     /*
      * Isolate subscribers so one throwing callback cannot prevent the others
      * from being notified or prevent the rest of this cleanup from running;
@@ -294,7 +227,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
       } catch (error) {
         this.logger.error(
           'Failed to notify generation subscriber',
-          error instanceof Error ? error.stack : undefined,
+          redactStackForLog(error),
         );
       }
     }
@@ -308,10 +241,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * preparation step settles here.
    */
   private releaseKey(entry: GenerationEntry): void {
-    if (this.registry.get(entry.key) === entry) {
-      this.registry.delete(entry.key);
-    }
-    this.entriesByOperationId.delete(entry.operationId);
+    this.leases.remove(entry);
     entry.lifecycleState = GenerationLifecycleState.Released;
     entry.metrics.finish();
     entry.resolveSettled();
@@ -344,11 +274,22 @@ export class ConversationGenerationService implements OnModuleDestroy {
      * closes the HTTP server, so that write can still reach DIAL Core. After
      * the flush bound every remaining entry is settled directly, with no claim
      * about a write still in flight.
+     *
+     * An `Active` entry is cancelled like any other, so it leaves the
+     * cancellable state: a lost lock, stale sweep or max-duration timer during
+     * the flush window cannot overwrite the shutdown reason. Only a user Stop
+     * still can, because the user asked for that stop and the worker should
+     * persist it as one (see `stopByUser`). An entry already cancelling or
+     * finalizing keeps its state and any reason it already has.
      */
     const pending: Promise<void>[] = [];
-    for (const entry of [...this.registry.values()]) {
-      entry.cancelReason ??= GenerationCancelReason.Shutdown;
-      entry.abortController.abort();
+    for (const entry of this.leases.snapshot()) {
+      if (entry.lifecycleState === GenerationLifecycleState.Active) {
+        this.requestCancellation(entry, GenerationCancelReason.Shutdown);
+      } else {
+        entry.cancelReason ??= GenerationCancelReason.Shutdown;
+        entry.abortController.abort();
+      }
       if (entry.isBackground) {
         this.settle(entry, { type: 'stopped' });
         continue;
@@ -356,17 +297,8 @@ export class ConversationGenerationService implements OnModuleDestroy {
       this.releaseResources(entry, { type: 'stopped' });
       pending.push(entry.settled);
     }
-    if (pending.length > 0) {
-      let timer: NodeJS.Timeout | undefined;
-      await Promise.race([
-        Promise.all(pending),
-        new Promise<void>((resolve) => {
-          timer = setTimeout(resolve, this.shutdownFlushMs);
-        }),
-      ]);
-      clearTimeout(timer);
-    }
-    for (const entry of [...this.registry.values()]) {
+    if (pending.length > 0) await this.expiry.awaitFlush(pending);
+    for (const entry of this.leases.snapshot()) {
       this.settle(entry, { type: 'stopped' });
     }
   }
@@ -379,17 +311,14 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * be a pointless second abort (`generation-registry`, D3).
    */
   private requestCancellationForExpired(): void {
-    const cutoff = Date.now() - this.staleThresholdMs;
-    for (const entry of this.registry.values()) {
+    const cutoff = this.expiry.staleCutoff();
+    for (const entry of this.leases.entries()) {
       if (
         entry.lifecycleState === GenerationLifecycleState.Active &&
         entry.startedAt < cutoff
       ) {
         this.logger.warn(`Expiring stale generation entry: ${entry.logLabel}`);
-        entry.cancelReason = GenerationCancelReason.StaleExpiry;
-        entry.lifecycleState = GenerationLifecycleState.CancelRequested;
-        entry.metrics.setState(toGaugeState(entry.lifecycleState));
-        entry.abortController.abort();
+        this.requestCancellation(entry, GenerationCancelReason.StaleExpiry);
       }
     }
   }
@@ -398,13 +327,12 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * Bounds subscriber/resource release when a dispatched terminal write never
    * settles. Ownership is deliberately not bounded: the key is retained so
    * `register` keeps rejecting the same principal+path
-   * (`generation-registry`, D7).
+   * (`generation-registry`, D7). The scheduler clears the bound when the
+   * entry's resources are released and never arms it afterwards, so it never
+   * fires for a released entry.
    */
   private requestFinalizationBound(entry: GenerationEntry): void {
-    entry.finalizeTimer = setTimeout(() => {
-      if (entry.resourcesReleased) return;
-      this.retainUnsettled(entry);
-    }, this.finalizeTimeoutMs);
+    this.expiry.armFinalizationBound(entry, () => this.retainUnsettled(entry));
   }
 
   /**
@@ -439,13 +367,13 @@ export class ConversationGenerationService implements OnModuleDestroy {
     this.requestCancellationForExpired();
 
     const key = this.buildKey(ownerKey, path);
-    if (this.registry.has(key)) {
+    if (this.leases.findByKey(key) !== undefined) {
       throw new ConflictException(
         `A generation is already active for this conversation. Stop it before starting a new one.`,
       );
     }
 
-    const operationId = this.nextOperationId++;
+    const operationId = this.leases.mintOperationId();
     const abortController = new AbortController();
     const emitter = new EventEmitter();
     /*
@@ -471,35 +399,32 @@ export class ConversationGenerationService implements OnModuleDestroy {
       startedAt: Date.now(),
       assembledMessage: createPlaceholderMessage(),
       emitter,
-      maxDurationTimer: undefined as unknown as NodeJS.Timeout,
       resourcesReleased: false,
       isBackground: false,
       metrics: trackGeneration(GenerationGaugeState.Active),
       logLabel: `path=${path} owner=${digestOwnerKey(ownerKey)}`,
     };
-    entry.maxDurationTimer = setTimeout(() => {
-      const current = this.entriesByOperationId.get(operationId);
-      if (
-        current &&
-        current.lifecycleState === GenerationLifecycleState.Active
-      ) {
-        this.logger.warn(
-          `Aborting generation past MAX_GENERATION_DURATION_MS: ${current.logLabel}`,
-        );
-        current.cancelReason = GenerationCancelReason.MaxDuration;
-        current.lifecycleState = GenerationLifecycleState.CancelRequested;
-        current.metrics.setState(toGaugeState(current.lifecycleState));
-        current.abortController.abort();
-      }
-    }, this.maxGenerationDurationMs);
+    this.expiry.armMaxDuration(entry, () =>
+      this.expireAtMaxDuration(operationId),
+    );
 
-    this.registry.set(key, entry);
-    this.entriesByOperationId.set(operationId, entry);
+    this.leases.insert(entry);
     return { abortController, operationId };
   }
 
+  /** @returns the lease's own entry, or `undefined` once it was released */
   private resolveByLease(lease: GenerationLease): GenerationEntry | undefined {
-    return this.entriesByOperationId.get(lease.operationId);
+    return this.leases.findByOperationId(lease.operationId);
+  }
+
+  /** The max-duration timer's callback; see `GenerationEntry.maxDurationTimer`. */
+  private expireAtMaxDuration(operationId: number): void {
+    const current = this.leases.findByOperationId(operationId);
+    if (current?.lifecycleState !== GenerationLifecycleState.Active) return;
+    this.logger.warn(
+      `Aborting generation past MAX_GENERATION_DURATION_MS: ${current.logLabel}`,
+    );
+    this.requestCancellation(current, GenerationCancelReason.MaxDuration);
   }
 
   /**
@@ -572,7 +497,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * no release can run between this check and the subscription.
    */
   attach(ownerKey: string, path: string): GenerationAttachment | undefined {
-    const entry = this.registry.get(this.buildKey(ownerKey, path));
+    const entry = this.leases.findByKey(this.buildKey(ownerKey, path));
     if (!entry || entry.resourcesReleased) return undefined;
     return {
       assembledMessage: entry.assembledMessage,
@@ -605,7 +530,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
     path: string,
     generationId?: string,
   ): boolean {
-    const entry = this.registry.get(this.buildKey(ownerKey, path));
+    const entry = this.leases.findByKey(this.buildKey(ownerKey, path));
     return (
       entry != null &&
       !entry.isBackground &&
@@ -613,42 +538,61 @@ export class ConversationGenerationService implements OnModuleDestroy {
     );
   }
 
-  /** Public, client-addressed Stop. Unchanged signature and behaviour. */
-  abort(ownerKey: string, path: string, generationId: string): boolean {
-    const key = this.buildKey(ownerKey, path);
-    const entry = this.registry.get(key);
+  /**
+   * Records a user Stop on `entry`, for every Stop entry point. An `Active`
+   * entry is cancelled as a user stop. An entry shutdown cancelled
+   * (`CancelRequested` with the shutdown reason) is already aborted and counted
+   * as cancelling, so only its reason becomes a user stop: the user asked for
+   * this stop, and the worker persists it as one (`generation-registry`). Any
+   * other entry — cancelling for another reason, finalizing or retained — is
+   * left unchanged.
+   * @returns whether the Stop was recorded
+   */
+  private stopByUser(entry: GenerationEntry): boolean {
+    if (entry.lifecycleState === GenerationLifecycleState.Active) {
+      this.requestCancellation(entry, GenerationCancelReason.UserStop);
+      return true;
+    }
     if (
-      !entry ||
-      entry.generationId !== generationId ||
-      entry.lifecycleState !== GenerationLifecycleState.Active
+      entry.lifecycleState !== GenerationLifecycleState.CancelRequested ||
+      entry.cancelReason !== GenerationCancelReason.Shutdown
     ) {
       return false;
     }
     entry.cancelReason = GenerationCancelReason.UserStop;
-    entry.lifecycleState = GenerationLifecycleState.CancelRequested;
-    entry.metrics.setState(toGaugeState(entry.lifecycleState));
-    entry.abortController.abort();
     return true;
   }
 
   /**
-   * Aborts the active foreground entry for the conversation resource `resourcePath`
-   * carrying `generationId`, whatever principal owns it, as a user stop. Called only
-   * after a Stop was stored on that generation's marker with the stopping caller's own
-   * token, which is the authorization (`generation-registry`). Leaves `register`,
-   * `abort` and `attach` principal-scoped.
+   * Public, client-addressed Stop. Returns `true` when it records a user stop:
+   * on an active entry, and on one shutdown cancelled (see `stopByUser`);
+   * `false` otherwise.
+   */
+  abort(ownerKey: string, path: string, generationId: string): boolean {
+    const key = this.buildKey(ownerKey, path);
+    const entry = this.leases.findByKey(key);
+    if (!entry || entry.generationId !== generationId) return false;
+    return this.stopByUser(entry);
+  }
+
+  /**
+   * Stops the foreground entry for the conversation resource `resourcePath`
+   * carrying `generationId`, whatever principal owns it, as a user stop, exactly
+   * as `abort` would. Called only after a Stop was stored on that generation's
+   * marker with the stopping caller's own token, which is the authorization
+   * (`generation-registry`). Leaves `register`, `abort` and `attach`
+   * principal-scoped.
    * @param resourcePath - bucket-qualified conversation path, as passed to `register`
    * @param generationId - client-supplied generation id
    */
   abortByGeneration(resourcePath: string, generationId: string): boolean {
-    for (const entry of this.registry.values()) {
+    for (const entry of this.leases.entries()) {
       if (
         entry.resourcePath === resourcePath &&
         entry.generationId === generationId &&
         !entry.isBackground &&
-        entry.lifecycleState === GenerationLifecycleState.Active
+        this.stopByUser(entry)
       ) {
-        this.requestCancellation(entry, GenerationCancelReason.UserStop);
         return true;
       }
     }
@@ -657,11 +601,12 @@ export class ConversationGenerationService implements OnModuleDestroy {
 
   /**
    * Lease-scoped user stop, for a Stop the worker found stored on its marker. A no-op
-   * unless the lease's entry is still active.
+   * unless `stopByUser` records it.
    * @param lease - the generation's lease
    */
   requestUserStop(lease: GenerationLease): void {
-    this.cancel(lease, GenerationCancelReason.UserStop);
+    const entry = this.resolveByLease(lease);
+    if (entry) this.stopByUser(entry);
   }
 
   /**
@@ -694,7 +639,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * none of them are yet a persisted terminal outcome.
    */
   getStatus(ownerKey: string, path: string): GenerationStatus | undefined {
-    const entry = this.registry.get(this.buildKey(ownerKey, path));
+    const entry = this.leases.findByKey(this.buildKey(ownerKey, path));
     if (!entry) return undefined;
     return entry.cancelReason === GenerationCancelReason.UserStop
       ? GenerationStatus.Stopped
@@ -706,11 +651,23 @@ export class ConversationGenerationService implements OnModuleDestroy {
    * awaits it (`generation-registry`, D5) — a cancellation arriving after
    * this point is recorded but never adds, replaces, or cancels the write.
    * Arms the finalization bound so a never-settling save still releases
-   * subscribers and resources.
+   * subscribers and resources. The bound runs from the first call: a repeated
+   * call finds the entry already `Finalizing` and dispatches no second write,
+   * so it neither re-arms nor extends it. Once the entry's resources are
+   * released — by shutdown, the finalization bound or an abandoned
+   * preparation — there is nothing left to bound, so the call changes
+   * nothing: no move from `Settling` back to `Finalizing` and no gauge update.
+   * The scheduler would arm no bound for a released entry either.
    */
   beginFinalizing(lease: GenerationLease): void {
     const entry = this.resolveByLease(lease);
-    if (!entry) return;
+    if (
+      !entry ||
+      entry.resourcesReleased ||
+      entry.lifecycleState === GenerationLifecycleState.Finalizing
+    ) {
+      return;
+    }
     entry.lifecycleState = GenerationLifecycleState.Finalizing;
     entry.metrics.setState(toGaugeState(entry.lifecycleState));
     this.requestFinalizationBound(entry);

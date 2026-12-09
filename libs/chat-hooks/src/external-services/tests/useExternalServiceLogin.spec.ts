@@ -508,6 +508,66 @@ describe('useExternalServiceLogin', () => {
         type: ExternalServiceLoginOutcomeType.Cancelled,
       });
     });
+
+    it('passes the signal to the handshake and stays cancelled without re-reading the service once it aborts', async () => {
+      const fakePopup = {} as Window;
+      vi.mocked(openToolsetOAuthPopup).mockReturnValue(fakePopup);
+      vi.mocked(navigateToolsetOAuthPopup).mockReturnValue({
+        type: ToolsetOAuthInitiationResultType.Started,
+        popup: fakePopup,
+        flowId: 'flow-1',
+      });
+      const controller = new AbortController();
+      vi.mocked(waitForToolsetOAuthResult).mockImplementation(async () => {
+        controller.abort();
+        return { type: ToolsetOAuthResultType.Cancelled };
+      });
+      const { result } = renderHook(() => useExternalServiceLogin());
+
+      const outcome = await result.current.login({
+        appId: APP_ID,
+        serviceId: SERVICE_ID,
+        credentialsLevel: ExternalServiceCredentialsLevel.User,
+        authenticationType: ExternalServiceAuthType.OAuth,
+        signal: controller.signal,
+      });
+
+      expect(outcome).toEqual({
+        type: ExternalServiceLoginOutcomeType.Cancelled,
+      });
+      expect(waitForToolsetOAuthResult).toHaveBeenCalledWith(
+        fakePopup,
+        'flow-1',
+        expect.objectContaining({ signal: controller.signal }),
+      );
+      expect(getExternalService).not.toHaveBeenCalled();
+    });
+
+    it('closes the popup without navigating it when the signal aborts during the forced logout', async () => {
+      const fakePopup = { close: vi.fn() } as unknown as Window;
+      vi.mocked(openToolsetOAuthPopup).mockReturnValue(fakePopup);
+      const controller = new AbortController();
+      vi.mocked(signOutExternalService).mockImplementation(async () => {
+        controller.abort();
+        return { success: true };
+      });
+      const { result } = renderHook(() => useExternalServiceLogin());
+
+      const outcome = await result.current.login({
+        appId: APP_ID,
+        serviceId: SERVICE_ID,
+        credentialsLevel: ExternalServiceCredentialsLevel.User,
+        authenticationType: ExternalServiceAuthType.OAuth,
+        forceStale: true,
+        signal: controller.signal,
+      });
+
+      expect(outcome).toEqual({
+        type: ExternalServiceLoginOutcomeType.Cancelled,
+      });
+      expect(fakePopup.close).toHaveBeenCalledOnce();
+      expect(navigateToolsetOAuthPopup).not.toHaveBeenCalled();
+    });
   });
 
   it('does not turn an unsuccessful offline timeout into success', async () => {

@@ -57,6 +57,7 @@ import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { useTextRefinementLabels } from '../../hooks/useTextRefinementLabels';
 import { useUiFeature } from '../../hooks/useUiFeature';
+import { useUnitEntityEditGate } from '../../hooks/useUnitEntityEditGate';
 import { promptsApi } from '../../server-api/api-client';
 import { getPrompt, updatePrompt } from '../../server-api/prompts.api';
 import { publishApiClient } from '../../server-api/publish.api';
@@ -100,6 +101,13 @@ const PromptEditorPage: FC = () => {
   });
   const getCreationBlockedMessage =
     useCatalogCreationBlockedMessage(creationDecision);
+
+  /* A public prompt is edited in place only inside an org unit the user may write to; see `useUnitEntityEditGate`. */
+  const { isUnitEdit, isSaveBlocked } = useUnitEntityEditGate(
+    promptId ?? '',
+    CatalogEntityType.Prompt,
+    isEditMode,
+  );
 
   const [loadedValues, setLoadedValues] = useState<PromptEditorValues>();
   const [errors, setErrors] = useState<PromptFieldErrors>({});
@@ -240,7 +248,7 @@ const PromptEditorPage: FC = () => {
 
   const handleSubmit = useCallback(
     async ({ name, description, content }: PromptEditorValues) => {
-      if (isSaving) return;
+      if (isSaving || isSaveBlocked) return;
 
       const nextErrors: PromptFieldErrors = {};
       const isNameUnchanged = isUnchangedPromptName(name, loadedValues?.name);
@@ -268,7 +276,8 @@ const PromptEditorPage: FC = () => {
 
       const trimmedName = name.trim();
       /* An unchanged stored name is left out of the update, so the BFF keeps it as is. */
-      const nameToSend = isNameUnchanged ? undefined : trimmedName;
+      const nameToSend =
+        isNameUnchanged || isUnitEdit ? undefined : trimmedName;
 
       /* A new prompt, or the user's own, saves through the panel; a shared one saves in place. */
       if (!isEditMode) {
@@ -326,7 +335,8 @@ const PromptEditorPage: FC = () => {
         navigate(returnUrl);
       } catch (err) {
         const { status, traceId } = await getApiErrorDetails(err);
-        if (status === 409) {
+        /* A unit prompt keeps its stored name, so a 409 cannot be a name conflict and must not land on the read-only field. */
+        if (status === 409 && !isUnitEdit) {
           setErrors({ name: PromptFieldError.Conflict });
           return;
         }
@@ -342,6 +352,8 @@ const PromptEditorPage: FC = () => {
       allowNextNavigation,
       getCreationBlockedMessage,
       isSaving,
+      isSaveBlocked,
+      isUnitEdit,
       isEditMode,
       loadedPrompt,
       loadedValues,
@@ -414,6 +426,8 @@ const PromptEditorPage: FC = () => {
         isLoading={isLoading}
         hasLoadError={loadError != null}
         isSaving={isSaving}
+        isNameReadOnly={isUnitEdit || isSaveBlocked}
+        isSaveDisabled={isSaveBlocked}
         errors={formErrors}
         descriptionMaxLength={PROMPT_DESCRIPTION_MAX_LENGTH}
         contentMaxLength={PROMPT_CONTENT_MAX_LENGTH}

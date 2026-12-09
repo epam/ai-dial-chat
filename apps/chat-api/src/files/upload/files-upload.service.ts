@@ -16,6 +16,10 @@ import {
 } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import { StringUtils } from '../../common/utils/string-utils';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -225,7 +229,10 @@ export class FilesUploadService {
         throw new BadRequestException('The client closed the upload');
       }
       if (!(err instanceof HttpException)) {
-        this.logger.error(`Upload failed for ${bucket}/${path}`, err);
+        this.logger.error(
+          `Upload failed for ${bucket}/${path}: ${describeErrorForLog(err)}`,
+          redactStackForLog(err),
+        );
       }
       throw err;
     } finally {

@@ -45,6 +45,10 @@ import {
   writeSseChunk,
 } from '../common/utils/sse';
 import { pipeWebBody } from '../common/utils/stream';
+import {
+  applyXmlSandboxHeaders,
+  isActiveXmlContentType,
+} from '../common/utils/svg-content-security-policy';
 import type { EnvironmentVariables } from '../config/environment.config';
 import { SSE_KEEPALIVE_INTERVAL_MS } from '../conversations/streaming/conversation-completions.responder';
 import {
@@ -387,7 +391,7 @@ export class ProjectsController {
     @Req() req: Request,
   ): Promise<UpdateProjectResponseDto> {
     const { at, bucket } = req.user as SessionUser;
-    const ifMatch = req.headers[IF_MATCH_HEADER] as string | undefined;
+    const ifMatch = req.headers[IF_MATCH_HEADER];
     return this.updateService.updateProject(
       requireProjectId(id),
       body,
@@ -441,7 +445,7 @@ export class ProjectsController {
     @Req() req: Request,
   ): Promise<void> {
     const { at, bucket } = req.user as SessionUser;
-    const ifMatch = req.headers[IF_MATCH_HEADER] as string | undefined;
+    const ifMatch = req.headers[IF_MATCH_HEADER];
     return this.projectsService.deleteProject(id, ifMatch, bucket, at);
   }
 
@@ -677,6 +681,9 @@ export class ProjectsController {
         res,
         this.configService.get('ALLOWED_IFRAME_ORIGINS', { infer: true }) ?? [],
       );
+    }
+    if (isActiveXmlContentType(headers['content-type'])) {
+      applyXmlSandboxHeaders(res);
     }
     res.on('close', () => {
       if (!res.writableEnded) abortOnDisconnect();

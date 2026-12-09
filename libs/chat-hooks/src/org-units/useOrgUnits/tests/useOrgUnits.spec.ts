@@ -451,4 +451,59 @@ describe('useOrgUnits', () => {
       expect(result.current.canCreatePublicFolderIn('Shared')).toBe(false);
     });
   });
+  describe('canApprovePublicationsAt', () => {
+    const ready = async (
+      units: unknown[],
+      overrides: Record<string, unknown> = {},
+    ) => {
+      const listOrgUnits = vi
+        .fn()
+        .mockResolvedValue(listResult(units, overrides));
+      const { result } = renderHook(() => useOrgUnits({ listOrgUnits }));
+      act(() => result.current.ensureUnits());
+      await waitFor(() =>
+        expect(result.current.status).toBe(OrgUnitsStatus.Ready),
+      );
+      return result;
+    };
+
+    it('is false until the status is Ready', () => {
+      const listOrgUnits = vi.fn(() => new Promise<never>(() => undefined));
+      const { result } = renderHook(() => useOrgUnits({ listOrgUnits }));
+      act(() => result.current.ensureUnits());
+
+      expect(result.current.canApprovePublicationsAt('Delivery/Teams')).toBe(
+        false,
+      );
+    });
+
+    it('is true inside a unit granting read and write on publications', async () => {
+      const result = await ready([APPROVER, WRITER]);
+
+      expect(result.current.canApprovePublicationsAt('Delivery/Teams')).toBe(
+        true,
+      );
+      expect(result.current.canApprovePublicationsAt('Writers/Q1')).toBe(false);
+      expect(result.current.canApprovePublicationsAt('Plain/Folder')).toBe(
+        false,
+      );
+    });
+
+    it('is true anywhere for a DIAL admin', async () => {
+      const result = await ready([], { hasAdminAccess: true });
+
+      expect(result.current.canApprovePublicationsAt('Plain/Folder')).toBe(
+        true,
+      );
+    });
+
+    it('keeps its identity while the answer does not change', async () => {
+      const result = await ready([APPROVER]);
+      const first = result.current.canApprovePublicationsAt;
+
+      act(() => result.current.ensureUnits());
+
+      expect(result.current.canApprovePublicationsAt).toBe(first);
+    });
+  });
 });

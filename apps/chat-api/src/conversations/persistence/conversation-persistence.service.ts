@@ -3,6 +3,11 @@ import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { buildIfMatchHeaders } from '../../common/utils/conditional-headers';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { DialClientService } from '../../dial/dial-client.service';
 import { ConversationResponseDto } from '../../openapi/openapi-response.dto';
@@ -186,7 +191,10 @@ export class ConversationPersistenceService implements ConversationPersistencePo
         stored: { conversation: storedConversation, etag },
       };
     } catch (error) {
-      this.logger.error('DIAL Core rejected getConversation', error);
+      this.logger.error(
+        `DIAL Core rejected getConversation: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
+      );
       return handleDialSdkError(
         error,
         'conversations.getConversation',
@@ -228,7 +236,7 @@ export class ConversationPersistenceService implements ConversationPersistencePo
     if (error != null || !data) {
       if (response.status === 404) cacheRead();
       this.logger.debug(
-        `getStoredConversation rejected — bucket: ${bucket}, subPath: ${subPath}, status: ${response.status}, error: ${JSON.stringify(error)}`,
+        `getStoredConversation rejected — bucket: ${bucket}, subPath: ${subPath}, status: ${response.status}, error: ${describeUpstreamFailureForLog(error)}`,
       );
       handleDialSdkError(
         error,
@@ -284,7 +292,9 @@ export class ConversationPersistenceService implements ConversationPersistencePo
           },
         );
       if (error != null || !data) {
-        this.logger.error('DIAL Core rejected saveConversation', error);
+        this.logger.error(
+          `DIAL Core rejected saveConversation: ${describeUpstreamFailureForLog(error)}`,
+        );
         return handleDialSdkError(
           error,
           'conversations.saveConversation',
@@ -301,7 +311,10 @@ export class ConversationPersistenceService implements ConversationPersistencePo
       this.scheduleNaming(conversationPath, token, bucket, saved);
       return saved;
     } catch (error) {
-      this.logger.error('DIAL Core rejected saveConversation', error);
+      this.logger.error(
+        `DIAL Core rejected saveConversation: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
+      );
       return handleDialSdkError(
         error,
         'conversations.saveConversation',

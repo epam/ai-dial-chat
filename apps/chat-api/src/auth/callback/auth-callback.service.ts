@@ -11,6 +11,7 @@ import { decodeJwt } from 'jose';
 import type { Client, IdTokenClaims, TokenSet } from 'openid-client';
 import {
   describeErrorForLog,
+  redactStackForLog,
   sanitizeLogText,
 } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
@@ -41,7 +42,7 @@ import {
   buildAuthRedirectUri,
   readPublicBaseUrls,
 } from '../utils/public-base-url.util';
-import type { AuthTransaction } from './auth-transaction';
+import { openAuthTransaction, type AuthTransaction } from './auth-transaction';
 
 /** What the controller hands the callback flow; the service never writes the response. */
 export interface AuthCallbackInput {
@@ -202,20 +203,7 @@ export class AuthCallbackService {
       throw new BadRequestException('Missing transaction cookie');
     }
 
-    let txData: AuthTransaction;
-    try {
-      const txPayload = await this.session.decrypt(txToken);
-      if (
-        !Number.isSafeInteger(txPayload.at_exp) ||
-        txPayload.at_exp <= Math.floor(Date.now() / 1000)
-      ) {
-        throw new BadRequestException('Transaction expired');
-      }
-      txData = JSON.parse(txPayload.at) as AuthTransaction;
-    } catch (err) {
-      if (err instanceof BadRequestException) throw err;
-      throw new BadRequestException('Invalid transaction cookie');
-    }
+    const txData = await openAuthTransaction(this.session, txToken);
 
     if (txData.state !== query.state) {
       throw new BadRequestException('State mismatch');
@@ -285,7 +273,10 @@ export class AuthCallbackService {
         code_verifier: txData.codeVerifier,
       });
     } catch (err) {
-      this.logger.error(`Token exchange failed: ${describeErrorForLog(err)}`);
+      this.logger.error(
+        `Token exchange failed: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
+      );
       throw new BadGatewayException('Token exchange failed');
     }
 

@@ -512,6 +512,99 @@ describe('ConversationStreamingService', () => {
           realGenerationService.getStatus('test-session-id', PREPARING_PATH),
         ).toBeUndefined();
       });
+
+      it('persists a stopped partial without calling the model when a user Stop lands in the shutdown flush window', async () => {
+        const read = deferConversationRead();
+        const saveSpy = mockSaves();
+        const sendSpy = mockCompletedRelay();
+        const res = makeMockRes();
+
+        const run = startPreparingStream(res);
+        await vi.waitFor(() =>
+          expect(mockDialClient.client.getConversation).toHaveBeenCalled(),
+        );
+        const destroyed = realGenerationService.onModuleDestroy();
+        expect(
+          realGenerationService.abort(
+            'test-session-id',
+            PREPARING_PATH,
+            'test-gen-id',
+          ),
+        ).toBe(true);
+        read.resolve({ data: TEST_CONVERSATION });
+        await run;
+        await destroyed;
+
+        expect(saveSpy).toHaveBeenCalledTimes(2);
+        const terminalMessage = savedMessages(saveSpy, 1).at(-1);
+        expect(terminalMessage?.wasStoppedByUser).toBe(true);
+        expect(terminalMessage?.streamErrorMessage).toBeUndefined();
+        expect(sendSpy).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('while the model streams during the shutdown flush window', () => {
+      /* A model response that stays open, so only an abort ends the relay. */
+      const mockOpenRelay = () =>
+        vi
+          .spyOn(mockDialClient.client, 'sendChatCompletionRequest')
+          .mockResolvedValue({
+            response: new Response(
+              new ReadableStream<Uint8Array>({
+                start(controller) {
+                  controller.enqueue(
+                    new TextEncoder().encode(
+                      'data: {"choices":[{"delta":{"content":"Hel"}}]}\n\n',
+                    ),
+                  );
+                },
+              }),
+              {
+                status: 200,
+                headers: { 'Content-Type': 'text/event-stream' },
+              },
+            ),
+          } as never);
+
+      it.each([
+        ['without a Stop', false, { streamErrorMessage: '' }],
+        ['with a user Stop', true, { wasStoppedByUser: true }],
+      ])(
+        'persists the interrupted answer %s',
+        async (_label, isStopped, expected) => {
+          vi.spyOn(mockDialClient.client, 'getConversation').mockResolvedValue({
+            data: TEST_CONVERSATION,
+          } as never);
+          const saveSpy = mockSaves();
+          mockOpenRelay();
+          const res = makeMockRes();
+
+          const run = startPreparingStream(res);
+          await vi.waitFor(() => expect(res.write).toHaveBeenCalled());
+          const destroyed = realGenerationService.onModuleDestroy();
+          if (isStopped) {
+            expect(
+              realGenerationService.abort(
+                'test-session-id',
+                PREPARING_PATH,
+                'test-gen-id',
+              ),
+            ).toBe(true);
+          }
+          await run;
+          await destroyed;
+
+          expect(saveSpy).toHaveBeenCalledTimes(2);
+          const terminalMessage = savedMessages(saveSpy, 1).at(-1);
+          expect(terminalMessage).toMatchObject({
+            content: 'Hel',
+            ...expected,
+          });
+          expect(terminalMessage).not.toHaveProperty(
+            isStopped ? 'streamErrorMessage' : 'wasStoppedByUser',
+          );
+        },
+      );
     });
 
     describe('bounded preparation', () => {
@@ -657,12 +750,11 @@ describe('ConversationStreamingService', () => {
         read.reject(new Error('late Core failure'));
         await vi.advanceTimersByTimeAsync(0);
 
+        expect(warn).toHaveBeenCalledWith(
+          'Abandoned preparation step failed: conversation_read: BadGatewayException: Unexpected response from DIAL Core [status=502]',
+        );
         expect(
-          warn.mock.calls.some(([line]) =>
-            String(line).includes(
-              'Abandoned preparation step failed: conversation_read',
-            ),
-          ),
+          warn.mock.calls.flat().every((arg) => typeof arg === 'string'),
         ).toBe(true);
         expect(() =>
           realGenerationService.register(

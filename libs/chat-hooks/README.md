@@ -1182,7 +1182,7 @@ exception: it is `false` until `Ready`, so a direct write always needs a proven
 right. `canPublishDirectlyAt` is strict in the same way: it is `true` only when the
 path lies inside a listed unit, the user may write the namespace there and may
 approve publications (`read` and `write` on `publications`, or DIAL admin), which is
-what lets a publish panel write directly instead of filing a request. Each takes a decoded public-relative path and an `OrgUnitNamespace` from
+what lets a publish panel write directly instead of filing a request. `canApprovePublicationsAt(publicPath)` (an `OrgUnitPathCheck`) is that approval half on its own (`canApprovePublicationsAt` from `@epam/ai-dial-chat-shared`): DIAL admin, or the owning unit grants `read` and `write` on `publications`; it takes the path alone and is `false` until `Ready`. The other checks take a decoded public-relative path and an `OrgUnitNamespace` from
 `@epam/ai-dial-chat-shared`. `hasAdminAccess` is a boolean, `false` until `Ready`: whether the user is a
 DIAL admin, the global role. A unit's own `admin` role does not count, and DIAL Core lets only a DIAL admin
 copy an application that refers to a folder of files. Two answers take the path alone and describe the
@@ -1208,6 +1208,63 @@ const isUsableDestination =
   canSaveAt('Acme/Reports', OrgUnitNamespace.Applications);
 ```
 
+`canEditOrgUnitEntity({ entityUrl, entityType, status, canSaveDirectlyAt })` decides whether an application, toolset, prompt or skill published into an org unit may be edited in place. It is `true` only when `status` is `OrgUnitsStatus.Ready`, `entityUrl` (a full `{type}/public/{folder…}/{name}` resource URL) lies in the `public` bucket, `entityType` (a `CatalogEntityType`) maps to an org-unit namespace, and `canSaveDirectlyAt(folder, namespace)` holds for the decoded folder of the entity. A DIAL admin holds every right in `canSaveDirectlyAt`, so the same rule serves an admin and a unit editor; the BFF's `updateToolset` reads the stored toolset and sends its `forward_auth_token` back, because DIAL Core takes the body's value for a DIAL admin's write to the public bucket and would otherwise reset it. The function reads no flag, context or endpoint, so a host resolves its own feature flag and passes in the `useOrgUnits` answers.
+
+```ts
+import { canEditOrgUnitEntity } from '@epam/ai-dial-chat-hooks';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
+
+const { status, canSaveDirectlyAt } = useOrgUnits({ listOrgUnits });
+
+const canEdit =
+  isHostFlagOn &&
+  canEditOrgUnitEntity({
+    entityUrl: 'prompts/public/Delivery/Teams/summarize',
+    entityType: CatalogEntityType.Prompt,
+    status,
+    canSaveDirectlyAt,
+  });
+```
+
+#### Letting another host edit a published org-unit entity
+
+Another host built on these libraries turns on the edit of an application, toolset, prompt or skill that is already published into an org unit with the pieces below. The libraries decide nothing on their own: the host resolves its own feature flag, reads the units and passes the answers in.
+
+1. **Read the units.** Call `useOrgUnits` and `ensureUnits()` (and `refreshUnits()` when an editor opens) only while the host's own flag is on, and pass `status` and `canSaveDirectlyAt` to `canEditOrgUnitEntity`. Its answer is `true` only while the status is `Ready`, so a host shows no Edit and no Save until the rights are known.
+2. **Feed the catalog mapper.** Each mapper takes an optional predicate that makes a public-bucket entity editable and is never asked about another source: `canEditPublicPrompt(prompt)` on `mapPromptToCatalogItem`, `canEditPublicSkill(skill)` on `mapSkillToCatalogItem`, `canEditPublicToolset(toolset)` on `mapToolsetToCatalogItem` and `canEditPublicApplication(deployment)` on `mapDeploymentToCatalogItem`. Without a predicate nothing changes. A host that replaces `isEditable` after the lib mapper (its own wizard, say) gets no Edit from these predicates and must add the right to its own formula.
+3. **Keep the name read-only.** An in-place save keeps the stored name and folder; renaming would write a new entity and delete the old one. A host's own editor therefore renders the Name read-only for a unit entity (the feature libs' `isNameReadOnly` props) and shows no name-conflict error on the read-only field. A form that has a Version can lock it the same way (`MetadataForm`'s `isVersionReadOnly`); an embedded editor may offer its own version field, which the host does not control.
+4. **Save in place, with no panel.** A unit entity saves through the same update operation as an entity shared with the user, at its own URL: the reference BFF's `updatePrompt`, `updateToolset`, `updateApplication` and `updateSkill` already accept a full id in the `public` bucket and write it there, with no publication request and no copy into the unit. A skill's write needs the `If-Match` ETag read when the editor opened. For the other types the last writer wins.
+5. **Gate Save, not only Edit.** Every entry to an editor, a direct link included, applies the same answer. `resolveUnitEditGate({ isEnabled, isEditMode, entityUrl, canEdit })` turns the host's feature switch, the edited entity and the rights answer (`canEdit` is a function, asked only while the feature applies and the entity is public) into `{ isPublic, isUnitEdit, isSaveBlocked }`: with the feature on and no right the host offers no Save (`isSaveBlocked`), with the right it saves in place and keeps the name read-only (`isUnitEdit`), and with the feature off all of it is `false`, so an editor behaves as before. Both functions are exported from the root and `./utils`.
+
+```ts
+import {
+  canEditOrgUnitEntity,
+  mapPromptToCatalogItem,
+  PromptSource,
+  useOrgUnits,
+} from '@epam/ai-dial-chat-hooks';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
+
+const { status, canSaveDirectlyAt } = useOrgUnits({ listOrgUnits });
+
+const mayEdit = (entityUrl: string, entityType: CatalogEntityType) =>
+  isHostFlagOn &&
+  canEditOrgUnitEntity({
+    entityUrl,
+    entityType,
+    status,
+    canSaveDirectlyAt,
+  });
+
+const item = mapPromptToCatalogItem(promptDto, {
+  folderLabels,
+  overviewLabels,
+  source: PromptSource.Public,
+  favoriteIds: new Set(),
+  canEditPublicPrompt: (prompt) => mayEdit(prompt.id, CatalogEntityType.Prompt),
+});
+```
+
 `getOrgUnitNamespace(entityType)` maps a `CatalogPublishEntityType`
 (`application`, `toolset`, `prompt`, `skill`, `project`) to the
 `OrgUnitNamespace` a unit grants rights on (`undefined` for `model`; a
@@ -1222,7 +1279,20 @@ and `getDisabledReason`, plus `canSaveDirectlyTo` when the host passes the stric
 translated sentence) only for a disabled folder; without it `getDisabledReason`
 is `undefined`. Both `isDestinationUsable` and `getDisabledReason` take an optional `SaveDestinationRoot` as a second argument: only `SaveDestinationRoot.Organization` (also the meaning of an omitted root, since the publish panels have one tree) is matched against units, and a Personal folder is always usable even when it is named like a unit. With the flag off, a status
 other than `Ready`, or no namespace, both guards are `undefined`, so the panel
-keeps its default behaviour. `canSaveDirectlyTo` takes the same optional root and is `false` for any root but Organization, so a Personal folder named like a unit never direct-writes. `useFolderGuards({ purpose, namespace, isActive, isEnabled, orgUnits, shouldRefreshOnOpen?, getReason? })` wraps it for a panel: it calls `orgUnits.ensureUnits()` while `isActive`, re-reads loaded rights on open when `shouldRefreshOnOpen`, and returns the guards; `orgUnits` is the `useOrgUnits` result (or one shared through a host context) and `isEnabled` the host's flag. `toPublishDisabledReason(getDisabledReason)` adapts a guard's `getDisabledReason(folderPath)` to a publish panel's `getDisabledReason(destination)`. `toSaveDestinationRoot(rootKey)` turns a destination's `rootKey` into a `SaveDestinationRoot`, or `undefined`. `getDependencyOrgUnitNamespaces(dependencies)` lists the namespaces a direct write needs to copy the given dependencies (a `file` needs none), and `getMissingDirectWriteNamespaces({ isEnabled, status, canSaveDirectlyAt }, folderPath, namespaces)` returns those of `namespaces` the user may not write in the folder's unit, or none while the rights are not known. `getPublishDirectAvailability(folderPath, namespace, dependencies, { canPublishDirectlyAt, canSaveDirectlyAt, hasAdminAccess })` takes the listed dependencies (`{ type, isFolder? }`, not only their types) and returns `{ isDirect, missingNamespaces, missingTypes, hasFolderReference }`: whether a publish writes directly, which dependency namespaces the user may not write there (plus `missingTypes`, the dependency kinds of those namespaces), and whether an application refers to a folder of files and the user is not a DIAL admin, which also makes `isDirect` false; the lists and the flag are empty or `false` when the entity itself may not be published directly, since a request is filed anyway. `hasBlockingFolderReference(namespace, dependencies, hasAdminAccess)` is that last rule on its own. `NO_DIRECT_AVAILABILITY` is the frozen outcome for "not direct, nothing named" (both helpers return it for an entity that may not be published directly, and a host can use it while the rule does not apply); its lists are `readonly`. `getCatalogPublishDirectAvailability(itemType, folderPath, dependencies, checks)` does the same for a catalog item type, taking the namespace from its publish entity type; a type that cannot be published is never direct. All are available from the root and `./utils`.
+keeps its default behaviour. `canSaveDirectlyTo` takes the same optional root and is `false` for any root but Organization, so a Personal folder named like a unit never direct-writes. `useFolderGuards({ purpose, namespace, isActive, isEnabled, orgUnits, shouldRefreshOnOpen?, getReason? })` wraps it for a panel: it calls `orgUnits.ensureUnits()` while `isActive`, re-reads loaded rights on open when `shouldRefreshOnOpen`, and returns the guards; `orgUnits` is the `useOrgUnits` result (or one shared through a host context) and `isEnabled` the host's flag. `useOrgUnitsActivation({ isActive, isEnabled, orgUnits, shouldRefreshOnOpen? })` is the activation effect `useFolderGuards` runs, for a surface that needs the rights without folder guards: it calls `orgUnits.ensureUnits()` (or `refreshUnits()` with `shouldRefreshOnOpen`) while `isActive` and `isEnabled`. `toPublishDisabledReason(getDisabledReason)` adapts a guard's `getDisabledReason(folderPath)` to a publish panel's `getDisabledReason(destination)`. `toSaveDestinationRoot(rootKey)` turns a destination's `rootKey` into a `SaveDestinationRoot`, or `undefined`. `getDependencyOrgUnitNamespaces(dependencies)` lists the namespaces a direct write needs to copy the given dependencies (a `file` needs none), and `getMissingDirectWriteNamespaces({ isEnabled, status, canSaveDirectlyAt }, folderPath, namespaces)` returns those of `namespaces` the user may not write in the folder's unit, or none while the rights are not known. `getPublishDirectAvailability(folderPath, namespace, dependencies, { canPublishDirectlyAt, canSaveDirectlyAt, hasAdminAccess })` takes the listed dependencies (`{ type, isFolder? }`, not only their types) and returns `{ isDirect, missingNamespaces, missingTypes, hasFolderReference }`: whether a publish writes directly, which dependency namespaces the user may not write there (plus `missingTypes`, the dependency kinds of those namespaces), and whether an application refers to a folder of files and the user is not a DIAL admin, which also makes `isDirect` false; the lists and the flag are empty or `false` when the entity itself may not be published directly, since a request is filed anyway. `hasBlockingFolderReference(namespace, dependencies, hasAdminAccess)` is that last rule on its own. `NO_DIRECT_AVAILABILITY` is the frozen outcome for "not direct, nothing named" (both helpers return it for an entity that may not be published directly, and a host can use it while the rule does not apply); its lists are `readonly`. `getCatalogPublishDirectAvailability(itemType, folderPath, dependencies, checks)` does the same for a catalog item type, taking the namespace from its publish entity type; a type that cannot be published is never direct. All are available from the root and `./utils`.
+
+`canUnpublishDirectly({ isAdmin, isOrgUnitsEnabled, orgUnits, folderPaths })` (root and `./utils`) says whether an unpublish from every listed plain public-relative folder is approved in the same call, so a host can word its confirmation as "removed" instead of "request submitted". It is `true` for `isAdmin` (the host's own administrator rule); otherwise only while `isOrgUnitsEnabled` is `true`, `orgUnits.status` is `OrgUnitsStatus.Ready` and every folder passes `orgUnits.canApprovePublicationsAt(folder)`, which already counts DIAL admin access. An empty `folderPaths` is never direct for a non-administrator. `orgUnits` is the `useOrgUnits` result (or one shared through a host context). The server decides the real outcome; this only chooses the copy shown before the request.
+
+```tsx
+import { canUnpublishDirectly } from '@epam/ai-dial-chat-hooks';
+
+const isDirect = canUnpublishDirectly({
+  isAdmin,
+  isOrgUnitsEnabled,
+  orgUnits,
+  folderPaths: ['Organization/Delivery'],
+});
+```
 
 ```tsx
 import {
@@ -2836,6 +2906,32 @@ import { canEditShareAccess } from '@epam/ai-dial-chat-hooks/catalog';
 />;
 ```
 
+### canRepairToolset
+
+`canRepairToolset(access)` is `true` when the current user may re-register a toolset's dynamically registered OAuth client: the toolset authenticates with OAuth, `isDynamicallyRegistered` is `true`, and the user is an administrator of a public toolset, an editor of a public toolset (`canEditPublic`, such as a writing role in its org unit) while it is not signed in at the global level, the owner of a toolset that is signed out at every level, or a user the toolset is shared with for writing. `mapToolsetToCatalogItem` and `mapToolsetCredentials` (given `ownership`) store the answer as `credentials.isRepairable`, which drives the catalog's "Repair" entry. Available from the root and `./catalog`.
+
+```ts
+import { ToolsetAuthenticationType } from '@epam/ai-dial-catalog';
+import {
+  canRepairToolset,
+  type ToolsetRepairAccess,
+} from '@epam/ai-dial-chat-hooks/catalog';
+
+const access: ToolsetRepairAccess = {
+  authenticationType: ToolsetAuthenticationType.OAuth,
+  isDynamicallyRegistered: true,
+  isAdmin: false,
+  isPublic: false,
+  canEditPublic: false,
+  isMy: true,
+  hasSharedWriteAccess: false,
+  isSignedIn: false,
+  isGlobalSignedIn: false,
+};
+
+canRepairToolset(access); // true
+```
+
 ### findSkillByUrl
 
 Finds the listed skill a `skills/{bucket}/{path}` resource URL names, across the personal, shared and organisation listings (`SkillListingPools` — the shape `useSkillsState` returns). Both sides are compared per-segment normalized, so a URL that arrives decoded, e.g. from a query string, still matches the percent-encoded `url` DIAL Core lists. Available from the root and `./skills-state`.
@@ -3544,8 +3640,8 @@ const { handleGridApiChange, reset } = useGridEditingScroll();
 - **`DialFilesApi`** — the operation port every file-manager hook that performs network I/O accepts as a parameter, mirroring the host's own files-API transport (list/upload/download/create/rename/move/copy/delete/share methods) instead of a configured REST client.
 - **`FileManagerNotification`** — the structured toast event file-manager hooks emit through `onNotification`, carrying a `variant` (`NotificationVariant`), an optional `reason` (`FileManagerNotificationReason`), and optional interpolation data (`count`, `name`, `folder`, `names`, `restCount`), and, on `UploadFailed`, an optional `failureReason` (`FileUploadFailureReason` from `@epam/ai-dial-chat-shared`) set when every failed file of the batch failed for the same reason.
 - **`FileManagerNotificationReason`** — library-owned enum identifying why a hook is surfacing a notification (e.g. `FolderLoadFailed`, `FolderCreateFailed`, `FilesDeleted`, `UploadCompleted`, `UnshareFailed`) — see the exported enum for the full member list.
-- **`FileNameValidationErrorReason`** — library-owned enum identifying why a file/folder name failed validation: `Empty`, `ForbiddenSymbols`, `ReservedName`, `TooLong`, `DuplicateName`.
-- **`FileNameValidationError`** — discriminated union returned by `onCreateFolderValidate`/`onRenameValidate` instead of a translated message; members are `{ reason: FileNameValidationErrorReason.Empty }`, `{ reason: FileNameValidationErrorReason.ForbiddenSymbols; symbols: string }`, `{ reason: FileNameValidationErrorReason.ReservedName }`, `{ reason: FileNameValidationErrorReason.TooLong; maxLength: number }`, `{ reason: FileNameValidationErrorReason.DuplicateName; existingName: string }`.
+- **`FileNameValidationErrorReason`** — library-owned enum identifying why a file/folder name failed validation: `Empty`, `ForbiddenSymbols`, `ReservedName`, `TooLong`, `DuplicateName`, `SameAsParent` (a new or renamed folder named like its parent folder; reported by `onCreateFolderValidate` and, for a folder whose name changes, `onRenameValidate`, never at the listing root).
+- **`FileNameValidationError`** — discriminated union returned by `onCreateFolderValidate`/`onRenameValidate` instead of a translated message; members are `{ reason: FileNameValidationErrorReason.Empty }`, `{ reason: FileNameValidationErrorReason.ForbiddenSymbols; symbols: string }`, `{ reason: FileNameValidationErrorReason.ReservedName }`, `{ reason: FileNameValidationErrorReason.TooLong; maxLength: number }`, `{ reason: FileNameValidationErrorReason.DuplicateName; existingName: string }`, `{ reason: FileNameValidationErrorReason.SameAsParent }`.
 - **`FileOperationSuccessEvent`** — the structured success event `useDialFileMutations` emits through `onOperationSuccess`, carrying a `kind` (`FileOperationKind`) plus optional `name`/`count`/`destinationFolderName`/`isFolder`.
 - **`FileOperationKind`** — library-owned enum identifying which mutation just succeeded: `FolderCreated`, `FileRenamed`, `FileDownloaded`, `FilesDownloaded`, `FileCopied`, `FilesCopied`, `FileMoved`, `FilesMoved`, `FileDuplicated`, `FilesDuplicated` (a copy whose every item stays in its own source folder — the Duplicate action), `FilesUnshared` (shared-with-me items removed from the Shared tab).
 - **`DownloadDestinationHandlers`** / **`DownloadDestination`** / **`DownloadDestinationType`** — the host-injected "Save As" / blob-download seam for `useDialFileMutations.onDownloadFiles`. `triggerDownload` receives a response whose body is wrapped to count bytes; headers and status are unchanged. `DialFilesApi.downloadArchive(items, signal?)` takes an `AbortSignal`, like `downloadFile`. `DownloadDestinationType` is `Blob | Stream | Cancelled`; `DownloadDestination` is the matching discriminated union (the `Stream` member carries a `WritableStream<Uint8Array>`); `DownloadDestinationHandlers` is `{ resolveDestination(filename, mimeType), triggerDownload(response, fallbackName, destination) }`.
@@ -4116,7 +4212,12 @@ carries the latest resolution for a status region. `resolvedRows`
 a login that also resolves sibling events adds one row for each — and clears once
 nothing is pending. A row's `isLoggingIn` is `true` while its own login or a Log in
 all step runs, and `false` while it is declined or its report is retried, so a
-host can show an OAuth waiting state only for a login. `offlineUsageConsent` defaults to
+host can show an OAuth waiting state only for a login. A row's `canStopLogin` is
+`true` while its own OAuth login (toolset or external service) waits for its
+window — never for an API-key or DIAL-native login or a Log in all step, and no
+longer once the login has resolved. `decline` on such a row aborts the login,
+which closes the window, drops its outcome and reports only `denied`; unmounting
+the hook aborts every waiting login too. `offlineUsageConsent` defaults to
 `true`; `isOfflineUsageConsentShown` is `true` while any row uses an API key or OAuth.
 Every success report is awaited per event id. With `channelId`, every report is bound to
 the channel current when its login started (`reportEvent` then receives it as the third
@@ -4384,7 +4485,7 @@ const deferred = navigateToolsetOAuthPopup(
 
 `getToolsetOAuthChannelName` names the same-origin `BroadcastChannel` an OAuth flow's opener and its callback popup share. `waitForToolsetOAuthResult` resolves success, failure, or cancellation over three redundant channels: that `BroadcastChannel`, a poll of the popup's same-origin URL for the completion marker, and a focus listener on the initiating window.
 
-Two subtleties it exists to handle. A closed popup is treated as cancelled **only** via the focus check, never from the poll alone — cross-origin navigation can make a retained window reference report `closed` while the popup is in fact open. And the flow channel stays open past the settling tick so the consumption acknowledgement is actually delivered, which is what lets a callback popup whose `WindowProxy` was severed close itself.
+Two subtleties it exists to handle. A closed popup is treated as cancelled **only** once the initiating window regains focus, never from the poll alone — cross-origin navigation can make a retained window reference report `closed` while the popup is in fact open. Because a popup's close can reach the initiating window after that focus event, the flow reads the popup once more 250 ms after each focus and counts it as cancelled if it then reads closed while the initiating document still has focus. It is one re-check, not a stretch of polls, because a provider page that severs the window reference later also reads closed while its window stays open. And the flow channel stays open past the settling tick so the consumption acknowledgement is actually delivered, which is what lets a callback popup whose `WindowProxy` was severed close itself.
 
 **Options**:
 
@@ -4395,6 +4496,7 @@ Two subtleties it exists to handle. A closed popup is treated as cancelled **onl
 | `callbackPath`     | `string`                  | The route this flow's popup was opened against; a same-origin popup URL on any other path is ignored. |
 | `timeoutMs`        | `number`                  | Defaults to 5 minutes, after which the popup is closed and the flow resolves cancelled.               |
 | `pollIntervalMs`   | `number`                  | Defaults to `500`.                                                                                    |
+| `signal`           | `AbortSignal`             | Optional. Aborting it closes the popup and resolves the flow cancelled.                               |
 
 ```ts
 import {
@@ -4460,7 +4562,7 @@ For OAuth, a reported cancellation is re-checked against the backend through `ge
 | `getToolset`               | `(toolsetId: string) => Promise<DialToolsetDto>`                      | Re-reads a toolset to verify a reported cancellation.                                                                                                                                                                                                                   |
 | `shouldFetchOAuthSettings` | `boolean`                                                             | Optional, default `false`. An OAuth login opens the popup first, then reads the toolset's current OAuth settings with `getToolset` instead of using `params.oauthSettings`; a popup closed meanwhile resolves cancelled, a toolset no longer on OAuth resolves failure. |
 
-**Returns**: `{ login: (params: ToolsetLoginParams) => Promise<ToolsetLoginOutcome>; createBatchSession: (options?) => ToolsetOAuthBatchSession }` — both are `useCallback`-stable while the injected callbacks are unchanged. With `params.batchSession`, an OAuth login opens no popup of its own: it applies the `forceStale` logout, then runs as one step of that run, and a lost window that the backend does not show as signed in resolves `ToolsetLoginOutcomeType.WindowLost`. `createBatchSession` creates such a run on this hook's `callbackPath`.
+**Returns**: `{ login: (params: ToolsetLoginParams) => Promise<ToolsetLoginOutcome>; createBatchSession: (options?) => ToolsetOAuthBatchSession }` — both are `useCallback`-stable while the injected callbacks are unchanged. With `params.batchSession`, an OAuth login opens no popup of its own: it applies the `forceStale` logout, then runs as one step of that run, and a lost window that the backend does not show as signed in resolves `ToolsetLoginOutcomeType.WindowLost`. `createBatchSession` creates such a run on this hook's `callbackPath`. Aborting `params.signal` stops an OAuth login that has its own popup: the popup closes and the login resolves `Cancelled` without re-reading the toolset. API-key logins and logins in a `batchSession` ignore it.
 
 ```tsx
 import {
@@ -4849,7 +4951,7 @@ normalizeDeploymentId('applications/bucket/My%20App__1.0');
 
 ### buildChatCompletionsUrl / buildResponsesUrl / buildAnthropicMessagesUrl / buildDeploymentConnectApi
 
-Builds the "Connect" tab's independently gated Chat Completions, Responses and Anthropic Messages entries for a model or application deployment. The host supplies the external Core base; the helper reads no configuration, credentials or provider information. Messages-only support produces one endpoint and keeps Connect available; no supported generation API returns `undefined`.
+Builds the "Connect" tab's independently gated Chat Completions, Responses and Anthropic Messages entries for a model or application deployment. The host supplies the external Core base; the helper reads no configuration, credentials or provider information. Messages-only support produces one endpoint and keeps Connect available; no supported generation API and no custom route returns `undefined`.
 
 ```ts
 import { buildDeploymentConnectApi } from '@epam/ai-dial-chat-hooks';
@@ -4864,6 +4966,45 @@ const api = buildDeploymentConnectApi(baseUrl, deploymentId, {
 `buildAnthropicMessagesUrl(baseUrl)` appends `/anthropic/v1/messages`, trims the existing trailing slash, and preserves base-relative behavior when the host supplies an empty base. Its cURL example contains the selected deployment ID, `max_tokens: 128`, user `messages`, `Content-Type: application/json`, a caller-owned DIAL `Api-Key` placeholder and `anthropic-version: 2023-06-01`. All three cURL examples JSON-serialise the body and shell-quote every argument, so an ID with quotes, apostrophes or `$(...)` stays one inert argument; Core supplies upstream authentication/routing. This does not route Chat conversations through the Messages protocol.
 
 The optional fourth argument is `Partial<DeploymentConnectLabels>`: `chatCompletions`, `responses` and `anthropicMessages`, with the defaults "Chat Completions", "Responses" and "Anthropic Messages". `DEFAULT_DEPLOYMENT_CONNECT_LABELS` exports these English defaults. Hosts pass translated values; existing three-argument calls stay compatible.
+
+### DeploymentCustomRoute / DeploymentCustomRouteMethod / ModelCustomRoute
+
+A model can declare extra DIAL Core paths it is called through in `catalog_properties.customRoutes`. The details mapper carries them as `ModelEntityDetails.customRoutes` (`ModelCustomRoute[]`: `name` as `LocalizedText`, `method`, `path`, optional `requestExample`). The optional fifth argument of `buildDeploymentConnectApi` takes them with their names already resolved, as `DeploymentCustomRoute[]`, and appends one entry per route after the built-in ones, in the given order:
+
+```ts
+import {
+  buildDeploymentConnectApi,
+  DeploymentCustomRouteMethod,
+  type DeploymentCustomRoute,
+} from '@epam/ai-dial-chat-hooks';
+
+const customRoutes: DeploymentCustomRoute[] = [
+  {
+    label: 'OpenRouter',
+    method: DeploymentCustomRouteMethod.Post,
+    path: '/v1/chat/completions',
+    requestExample: {
+      model: 'gpt-4o',
+      messages: [{ role: 'user', content: 'Hello' }],
+    },
+  },
+  {
+    label: 'Realtime',
+    method: DeploymentCustomRouteMethod.WebSocket,
+    path: '/openai/realtime?deployment=gpt-4o',
+  },
+];
+
+const api = buildDeploymentConnectApi(
+  baseUrl,
+  deploymentId,
+  { hasChatCompletion: true },
+  undefined,
+  customRoutes,
+);
+```
+
+Each entry's URL is the path appended to the trimmed base; for `WEBSOCKET` an `http:`/`https:` base becomes `ws:`/`wss:`, and an empty base leaves the path base-relative. An HTTP route gets one cURL example with its method and the DIAL `Api-Key` placeholder, plus `Content-Type: application/json` and the JSON-serialised `requestExample` for a `POST`, `PUT` or `PATCH` route that has one. A `WEBSOCKET` route gets the URL only, with no snippet. A route whose method is unknown or whose path could leave the Core host (over 2048 characters, no single leading `/`, `//`, `\`, `#`, whitespace or a `.`/`..` segment) is skipped. Routes that share a URL (GET and POST on one path) are both listed. With custom routes the result is defined even when no generation API is supported.
 
 ### McpResourceKind / resolveMcpResourceKind / buildConnectApi / buildToolsetMcpUrl / buildApplicationMcpUrl
 
@@ -4969,6 +5110,18 @@ const limits = mapDeploymentLimitsDtoToCatalogLimits(dto, labels);
 
 Converts a backend `DeploymentDetailsDto` (model/application/toolset) into the strongly-typed `EntitySpecificDetails` domain model, then into the catalog UI's `CatalogItemTabData`; `mapToolsetCredentials` maps a toolset's specification into the credential-status shape used to refresh the details panel after login/logout.
 
+The details response does not say how the user relates to the toolset, so `mapToolsetCredentials(toolsetId, data, isAdmin, ownership?)` takes that as an optional `ToolsetCredentialsOwnership` (`isMy`, `hasSharedWriteAccess`, `canEditPublic`). Given it, the result carries `isRepairable: true` when `canRepairToolset` allows a repair; without it the flag is never set.
+
+```ts
+import { mapToolsetCredentials } from '@epam/ai-dial-chat-hooks/catalog';
+
+const credentials = mapToolsetCredentials(item.id, toolsetDetails, isAdmin, {
+  isMy: item.isMyApp === true,
+  hasSharedWriteAccess: item.sharedWithMe === true && item.isEditable === true,
+  canEditPublic: item.isEditable === true,
+});
+```
+
 ```ts
 import {
   mapDeploymentDetailsDtoToEntityDetails,
@@ -5005,7 +5158,9 @@ For application deployments, `resolveDeploymentFolder` gives ownership flags pri
 
 `mapDeploymentToCatalogItem` sets `supportsChat` through `supportsChatInterface(deployment)`, which is `true` when the deployment offers the `chat` interface or declares no `interfaces`. A host that must apply the same rule outside the catalog (e.g. validating a deep-linked deployment) calls `supportsChatInterface` directly.
 
-`mapToolsetToCatalogItem` applies the same label priority when `folderLabels` are supplied: Personal for owned toolsets, Shared for shared toolsets, and Public for configured toolsets with plain IDs. Toolset resource paths retain their nested folders. When labels are omitted, no root label is added.
+An application whose id is in the `public` bucket becomes editable, on top of the owner and schema rules, when `mapDeploymentToCatalogItem` is given the optional `canEditPublicApplication(deployment)` predicate and it returns `true`; the lib reads no flag, unit or URL itself, and without the predicate nothing changes.
+
+`mapToolsetToCatalogItem` applies the same label priority when `folderLabels` are supplied: Personal for owned toolsets, Shared for shared toolsets, and Public for configured toolsets with plain IDs. Toolset resource paths retain their nested folders. When labels are omitted, no root label is added. A toolset whose id is in the `public` bucket becomes editable, on top of `isMy` and `canEdit`, when the host passes the optional `canEditPublicToolset(toolset)` predicate and it returns `true`; the lib reads no flag, unit or URL itself, and without the predicate nothing changes.
 
 ```ts
 import {
@@ -5052,6 +5207,18 @@ const item = mapPromptToCatalogItem(promptDto, {
 });
 ```
 
+A prompt of the `Public` source is never editable unless the host passes the optional `canEditPublicPrompt(prompt)` predicate and it returns `true` (for example from the org-unit write right the host resolved); the lib reads no flag, unit or URL itself. Every other source keeps `prompt.canEdit ?? isPersonal`.
+
+```ts
+const publicItem = mapPromptToCatalogItem(promptDto, {
+  folderLabels,
+  overviewLabels,
+  source: PromptSource.Public,
+  favoriteIds: new Set(),
+  canEditPublicPrompt: (prompt) => hostMayEdit(prompt.id),
+});
+```
+
 ### mapSkillToCatalogItem / buildSkillOverview / buildSkillContentTree / resolveSkillManifestFileId / resolveSkillFileDownloadPath / readSkillFileBytes / readSkillFilePreviewBytes / readSkillManifest
 
 Maps a skill's DIAL Core metadata into a catalog `CatalogItem` — the item's `description` carries the listing entry's `description` (an empty string when the listing has none), so the catalog card and details header show it before any manifest fetch; the remaining functions build the Overview tab's Specification section, the Content tab's hierarchical file tree, resolve the manifest file's opaque listing id, resolve a file-listing id to its download path, and read a skill file/manifest response's bytes/text bounded by `SKILL_MANIFEST_MAX_BYTES`. `readSkillFilePreviewBytes` is the unbounded counterpart used for the supporting-file preview path, where a realistic binary (a PDF, an image) routinely exceeds that manifest-sized cap; it never returns `null`, so file size is not a failure class there.
@@ -5087,6 +5254,8 @@ const overview = buildSkillOverview(
   overviewLabels,
 );
 ```
+
+A skill of the `Public` source is never editable unless the host passes the optional `canEditPublicSkill(skill)` predicate and it returns `true` (for example from the org-unit write right the host resolved); the lib reads no flag, unit or URL itself. Every other source keeps `skill.canEdit ?? isPersonal`.
 
 ### toPublishEntityType / mapPublishHistoryEntryDto / mapPublishConversationResultDto / mapResourceDependencyDto
 
@@ -5438,6 +5607,8 @@ const { onFetchDetails, onLoadContentFile, onLoadSkillDetailsFile } =
     deploymentLimitsLabels, // DeploymentLimitsLabels
     entityDetailsLabels, // optional Partial<EntityDetailsLabels>, memoised
     deploymentConnectLabels, // optional Partial<DeploymentConnectLabels>, memoised
+    activeLocale, // optional string, resolves model custom route names
+    primaryLocale, // optional string, their fallback content locale
   });
 
 // Fetch full details for a catalog item (returns undefined on failure)
@@ -5466,6 +5637,8 @@ const { bytes, mimeType } = await onLoadSkillDetailsFile(fileId);
 | `promptOverviewLabels`    | `PromptOverviewLabels`             | Labels for prompt overview sections.                         |
 | `deploymentLimitsLabels`  | `DeploymentLimitsLabels`           | Labels for the deployment limits table.                      |
 | `deploymentConnectLabels` | `Partial<DeploymentConnectLabels>` | Optional translated generation API names; English defaults.  |
+| `activeLocale`            | `string`                           | Optional display locale for custom route names.              |
+| `primaryLocale`           | `string`                           | Optional fallback locale for them; else their first name.    |
 
 **Returns** (`UseCatalogItemDetailsResult`):
 
@@ -6054,22 +6227,25 @@ Owns the catalog's toolset credential login/logout flow: wires `useToolsetLogin`
 | `loginToolset`    | `(toolsetId: string, body: ToolsetLoginBodyDto) => Promise<unknown>`  | Submits credentials at one level.                                |
 | `logoutToolset`   | `(toolsetId: string, body: ToolsetLogoutBodyDto) => Promise<unknown>` | Clears credentials at one level.                                 |
 | `getToolset`      | `(toolsetId: string) => Promise<DialToolsetDto>`                      | Re-reads a toolset to verify a reported OAuth cancellation.      |
+| `repair`          | `ToolsetRepairOptions` (optional)                                     | The repair operation (`repairToolset`) and its copy (`labels`).  |
 | `labels`          | `ToolsetCredentialsLabels`                                            | Localized notification copy, resolved by the host.               |
 | `onNotify`        | `(notification: ToolsetCredentialsNotification) => void`              | Called to surface a host notification.                           |
 
-`ToolsetCredentialsLabels` holds a title plus a `ToolsetCredentialsMessageLabels` (`user` / `org` / `global` formatter functions, each `(params: { name: string; version?: string }) => string`) for each of four outcomes — `loginSuccess`, `apiKeyAddedSuccess`, `logoutSuccess`, `apiKeyDeletedSuccess` — plus three flat error strings: `popupBlockedError`, `loginFailedError`, `logoutFailedError`.
+`ToolsetCredentialsLabels` holds a title plus a `ToolsetCredentialsMessageLabels` (`user` / `org` / `global` formatter functions, each `(params: { name: string; version?: string }) => string`) for each of four outcomes — `loginSuccess`, `apiKeyAddedSuccess`, `logoutSuccess`, `apiKeyDeletedSuccess` — plus three flat error strings: `popupBlockedError`, `loginFailedError`, `logoutFailedError`. The optional `repair` (`ToolsetRepairOptions`) pairs `repairToolset: (toolsetId: string) => Promise<unknown>` with its `labels` (`ToolsetRepairLabels`): `success`, `authServerUnavailableError` (shown when the API answers 424) and `failedError`. Passing both together keeps a host from wiring the operation without its copy.
 
 **Returns** (`UseCatalogToolsetCredentialsResult`):
 
-| Name           | Type                                                                                         | Description                                      |
-| -------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `handleLogin`  | `(item: CatalogItem, params: { level: CredentialsLevel; apiKey?: string }) => Promise<void>` | Runs one login attempt and notifies the outcome. |
-| `handleLogout` | `(item: CatalogItem, params: { level: CredentialsLevel }) => Promise<void>`                  | Clears credentials and notifies the outcome.     |
+| Name           | Type                                                                                         | Description                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `handleLogin`  | `(item: CatalogItem, params: { level: CredentialsLevel; apiKey?: string }) => Promise<void>` | Runs one login attempt and notifies the outcome.                                                                                |
+| `handleLogout` | `(item: CatalogItem, params: { level: CredentialsLevel }) => Promise<void>`                  | Clears credentials and notifies the outcome.                                                                                    |
+| `handleRepair` | `((item: CatalogItem) => Promise<void>) \| undefined`                                        | Repairs the toolset, notifies the outcome and refetches; rejects after notifying a failed repair; `undefined` without `repair`. |
 
 ```tsx
 import {
   useCatalogToolsetCredentials,
   type ToolsetCredentialsLabels,
+  type ToolsetRepairOptions,
 } from '@epam/ai-dial-chat-hooks';
 
 const labels: ToolsetCredentialsLabels = {
@@ -6088,17 +6264,32 @@ const labels: ToolsetCredentialsLabels = {
   logoutFailedError: t('catalog.credentials.logoutFailedError'),
 };
 
-const { handleLogin, handleLogout } = useCatalogToolsetCredentials({
-  isAdmin,
-  toolsets,
-  refetchToolsets,
-  callbackPath: ROUTES.ToolsetSignIn,
-  loginToolset,
-  logoutToolset,
-  getToolset,
-  labels,
-  onNotify: showNotification,
-});
+const repair: ToolsetRepairOptions = {
+  repairToolset,
+  labels: {
+    success: t('catalog.details.repair.success'),
+    authServerUnavailableError: t(
+      'catalog.details.repair.authServerUnavailableError',
+    ),
+    failedError: t('catalog.details.repair.error'),
+  },
+};
+
+const { handleLogin, handleLogout, handleRepair } =
+  useCatalogToolsetCredentials({
+    isAdmin,
+    toolsets,
+    refetchToolsets,
+    callbackPath: ROUTES.ToolsetSignIn,
+    loginToolset,
+    logoutToolset,
+    getToolset,
+    repair,
+    labels,
+    onNotify: showNotification,
+  });
+
+<Catalog onRepair={handleRepair} /* ... */ />;
 ```
 
 ## Skill Utilities
@@ -6248,7 +6439,7 @@ if (loadState === SkillEditorLoadState.Loading) {
 
 `phase` uses `SkillEditorSubmitPhase`: `Idle = 'idle'`, `Submitting = 'submitting'`, `Success = 'success'`, and `Failure = 'failure'`. Import the enum from `@epam/ai-dial-chat-hooks` or `@epam/ai-dial-chat-hooks/skill-editor` and compare with `phase === SkillEditorSubmitPhase.Submitting` to disable submission while saving. Dirty tracking remains separate from the submit lifecycle.
 
-Owns a Skill Editor's create/edit submission flow: field validation, building and (in edit mode) merging the `SKILL.md` manifest, calling `client.createSkill`/`client.updateSkill`, and mapping the resulting success/error/conflict outcomes to presentable state. Accepts an already-configured `client`, a `messages` object, and `onNavigate`/`onNotify` callbacks rather than importing routing, notification, or i18n modules itself. Pass `getCreateReturnUrl` when the host needs to select the created skill; it receives the normalized skill path and keeps host routing out of the hook. Pass `publishClient` (an object with `copyCatalogEntityToOrgUnit`) to give the Save-panel adapters a direct write into an org-unit folder; without it they offer none.
+Owns a Skill Editor's create/edit submission flow: field validation, building and (in edit mode) merging the `SKILL.md` manifest, calling `client.createSkill`/`client.updateSkill`, and mapping the resulting success/error/conflict outcomes to presentable state. Accepts an already-configured `client`, a `messages` object, and `onNavigate`/`onNotify` callbacks rather than importing routing, notification, or i18n modules itself. Pass `getCreateReturnUrl` when the host needs to select the created skill; it receives the normalized skill path and keeps host routing out of the hook. Pass `publishClient` (an object with `copyCatalogEntityToOrgUnit`) to give the Save-panel adapters a direct write into an org-unit folder; without it they offer none. Edit mode never renames the skill (its Name is read-only), so a `409` there is reported as a generic save failure (`messages.saveError`), not as a name conflict; `messages.nameConflict` is for create mode.
 
 `isSubmitErrorRetryable` is `true` only when `submitError` came from something a plain re-send can clear, such as an unavailable service; `retrySubmit` then re-sends the failed attempt's values, reusing the manifest and file blobs it already built. Pair the two to offer the action only where it can help — `onRetrySubmit={isSubmitErrorRetryable ? retrySubmit : undefined}` on `SkillEditor`.
 
@@ -7539,7 +7730,10 @@ is an alias of `ToolsetOAuthSettings`, `resource` included, so the authorize URL
 carries the service's RFC 8707 resource indicator. A reserved popup is reused, stale
 logout is best-effort, API keys are trimmed, ambiguous cancellation is checked against
 fresh service status and DIAL-native login verifies administrator consent again after
-successful offline login. Offline timeout maps explicitly to failure.
+successful offline login. Offline timeout maps explicitly to failure. Aborting
+`ExternalServiceLoginParams.signal` stops an OAuth login: the popup closes and the
+login resolves `Cancelled` without re-reading the service. API-key and DIAL-native
+logins ignore it.
 
 The parent callback already dispatches ExternalService, OfflineCredentials and Toolset
 separately. Downstream adoption must add the missing ExternalService callback exchange

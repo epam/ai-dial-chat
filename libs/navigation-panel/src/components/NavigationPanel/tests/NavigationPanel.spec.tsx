@@ -149,6 +149,25 @@ describe('NavigationPanel', () => {
     expect(list?.contains(screen.getByTestId('footer'))).toBe(false);
   });
 
+  it('merges styles.itemsClassName onto the destination list', () => {
+    render(
+      <NavigationPanel
+        items={items}
+        labels={labels}
+        styles={{ itemsClassName: 'px-[7px]' }}
+      />,
+    );
+    const list = screen
+      .getByRole('button', { name: 'Home' })
+      // eslint-disable-next-line testing-library/no-node-access
+      .closest('.overflow-y-auto');
+
+    /* `p-2` stays; `px-[7px]` is emitted after it in Tailwind's output, so
+       it wins on the horizontal axis only. */
+    expect(list?.classList).toContain('p-2');
+    expect(list?.classList).toContain('px-[7px]');
+  });
+
   it('renders the footer slot', () => {
     render(
       <NavigationPanel

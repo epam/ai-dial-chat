@@ -14,6 +14,12 @@ import {
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import {
+  describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+  describeUpstreamFailureForLog,
+  redactStackForLog,
+} from '../utils/log-safe';
 
 const UPSTREAM_TEXT_HIDDEN_STATUSES = new Set([401, 403, 404]);
 
@@ -139,7 +145,7 @@ const createUpstreamErrorMapper = ({
     logger?.warn(`${upstream} returned ${status} for ${context}`);
     if (errorBody !== undefined) {
       logger?.warn(
-        `${upstream} error body for ${context}: ${JSON.stringify(errorBody)}`,
+        `${upstream} error body for ${context}: ${describeUpstreamErrorBodyForLog(errorBody)}`,
       );
     }
 
@@ -193,7 +199,10 @@ const createUpstreamErrorMapper = ({
       isNetworkError(error) ||
       isTimeoutError(error)
     ) {
-      logger?.error(`${upstream} is unreachable during ${context}`, error);
+      logger?.error(
+        `${upstream} is unreachable during ${context}: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
+      );
       throw new ServiceUnavailableException(`${upstream} is unreachable`);
     }
 
@@ -209,8 +218,8 @@ const createUpstreamErrorMapper = ({
     }
 
     logger?.error(
-      `Unexpected response from ${upstream} during ${context}`,
-      error,
+      `Unexpected response from ${upstream} during ${context}: ${describeUpstreamFailureForLog(error)}`,
+      redactStackForLog(error),
     );
     throw new BadGatewayException(`Unexpected response from ${upstream}`);
   };
@@ -224,7 +233,7 @@ const createUpstreamErrorMapper = ({
   ): void => {
     if (err instanceof HttpException) {
       if (options?.swallow) {
-        logger?.warn(`${context} failed: ${err.message}`);
+        logger?.warn(`${context} failed: ${describeErrorForLog(err)}`);
         return;
       }
       throw err;
@@ -247,7 +256,7 @@ const createUpstreamErrorMapper = ({
 
     logger?.error(
       `Unexpected error during ${context}: ${error.name ?? 'Error'}`,
-      error.stack,
+      redactStackForLog(error),
     );
     if (options?.swallow) {
       return;

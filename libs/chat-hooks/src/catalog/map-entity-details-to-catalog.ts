@@ -15,14 +15,19 @@ import {
 import type {
   DeploymentDetailsDto,
   DeploymentFeaturesDetailsDto,
+  ModelCatalogPropertiesDto,
+  ModelCustomRouteDto,
 } from '@epam/ai-dial-chat-api-client';
 import { formatUnitPrice } from '@epam/ai-dial-chat-shared';
 import { isPublicToolsetId } from '../oauth/toolset-id';
 import { formatCalendarDate } from '../shared/formatting';
+import { canRepairToolset } from './catalog-derivations';
+import { isDeploymentCustomRouteMethod } from './custom-route';
 import {
   AuthenticationType,
   type AgentEntityDetails,
   type EntitySpecificDetails,
+  type ModelCustomRoute,
   type ModelEntityDetails,
   type ModelPricing,
   type ToolsetAuthStatusDetails,
@@ -419,16 +424,28 @@ const TOOLSET_AUTH_STATUS_MAP: Record<string, CredentialStatus> = {
   FAILED: CredentialStatus.Failed,
 };
 
+/** The current user's relation to a toolset, which the details response does not carry. */
+export interface ToolsetCredentialsOwnership {
+  /** Whether the current user owns the toolset. */
+  isMy: boolean;
+  /** Whether the toolset is shared with the current user with write access. */
+  hasSharedWriteAccess: boolean;
+  /** Whether the host lets the current user edit this public toolset in place, e.g. through a writing role in its org unit. */
+  canEditPublic: boolean;
+}
+
 /**
  * Maps a toolset's specification into the lib's credential-status shape,
  * for refreshing the details panel after login/logout. Includes both
- * `USER` and `GLOBAL` status, whether the toolset is public, and whether
- * the current user (if an admin) may manage both levels.
+ * `USER` and `GLOBAL` status, whether the toolset is public, whether the
+ * current user (if an admin) may manage both levels, and — when `ownership`
+ * is given — whether the user may repair it.
  */
 export const mapToolsetCredentials = (
   toolsetId: string,
   data: ToolsetEntityDetails,
   isAdmin: boolean,
+  ownership?: ToolsetCredentialsOwnership,
 ): CatalogItemCredentials | undefined => {
   const authenticationType =
     TOOLSET_AUTHENTICATION_TYPE_MAP[
@@ -436,10 +453,26 @@ export const mapToolsetCredentials = (
     ];
   if (authenticationType == null) return undefined;
 
-  const { userLevel, global } = data.specification?.authStatus ?? {};
+  const authStatus = data.specification?.authStatus;
+  const { userLevel, global } = authStatus ?? {};
   const isPublic = isPublicToolsetId(toolsetId);
   const userStatus = userLevel ? TOOLSET_AUTH_STATUS_MAP[userLevel] : undefined;
   const globalStatus = global ? TOOLSET_AUTH_STATUS_MAP[global] : undefined;
+  const isRepairable =
+    ownership != null &&
+    canRepairToolset({
+      authenticationType,
+      isDynamicallyRegistered: authStatus?.dynamicallyRegistered,
+      isAdmin,
+      isPublic,
+      canEditPublic: ownership.canEditPublic,
+      isMy: ownership.isMy,
+      hasSharedWriteAccess: ownership.hasSharedWriteAccess,
+      isSignedIn:
+        userStatus === CredentialStatus.SignedIn ||
+        globalStatus === CredentialStatus.SignedIn,
+      isGlobalSignedIn: globalStatus === CredentialStatus.SignedIn,
+    });
 
   return {
     authenticationType,
@@ -447,7 +480,8 @@ export const mapToolsetCredentials = (
     globalStatus,
     isPublic,
     isManageableByAdmin: isAdmin && isPublic,
-    apiKeyHeader: data.specification?.authStatus?.apiKeyHeader,
+    apiKeyHeader: authStatus?.apiKeyHeader,
+    ...(isRepairable ? { isRepairable } : {}),
   };
 };
 
@@ -732,6 +766,35 @@ const mapPricingDto = (
   return prices.length > 0 ? { prices, unit } : undefined;
 };
 
+/* Custom routes are Connect data, so only the Overview strings open a Specification. */
+const hasCatalogPropertyStrings = (
+  properties: ModelCatalogPropertiesDto | undefined,
+): boolean =>
+  properties?.vendor != null ||
+  properties?.license != null ||
+  properties?.knowledgeCutoffDate != null ||
+  properties?.parameters != null;
+
+/* The BFF has validated each route; a method this lib does not know is dropped. */
+const mapCustomRoutes = (
+  routes: ModelCustomRouteDto[] | undefined,
+): ModelCustomRoute[] | undefined => {
+  const mapped = (routes ?? []).flatMap(
+    ({ name, method, path, requestExample }): ModelCustomRoute[] =>
+      isDeploymentCustomRouteMethod(method)
+        ? [
+            {
+              name,
+              method,
+              path,
+              ...(requestExample != null && { requestExample }),
+            },
+          ]
+        : [],
+  );
+  return mapped.length > 0 ? mapped : undefined;
+};
+
 const mapModelDetailsDto = (
   dto: DeploymentDetailsDto,
 ): EntitySpecificDetails => {
@@ -751,7 +814,7 @@ const mapModelDetailsDto = (
 
   const hasSpecification =
     limits != null ||
-    catalogProperties != null ||
+    hasCatalogPropertyStrings(catalogProperties) ||
     owner != null ||
     createdAt != null ||
     provider != null ||
@@ -781,6 +844,7 @@ const mapModelDetailsDto = (
         : undefined,
       pricing: mapPricingDto(pricing),
       api: { modelId: dto.id },
+      customRoutes: mapCustomRoutes(catalogProperties?.customRoutes),
     },
   };
 };
@@ -846,6 +910,7 @@ const mapToolsetAuthStatus = (
     authorizationEndpoint,
     tokenEndpoint,
     apiKeyHeader,
+    dynamicallyRegistered,
   } = authSettings;
 
   if (
@@ -868,6 +933,7 @@ const mapToolsetAuthStatus = (
     authorizationEndpoint,
     tokenEndpoint,
     apiKeyHeader,
+    ...(dynamicallyRegistered != null ? { dynamicallyRegistered } : {}),
   };
 };
 

@@ -511,6 +511,55 @@ describe('useToolsetLogin', () => {
 
       expect(outcome).toEqual({ type: ToolsetLoginOutcomeType.Cancelled });
     });
+
+    it('passes the signal to the handshake and stays cancelled without re-reading the toolset once it aborts', async () => {
+      startFlow();
+      const controller = new AbortController();
+      vi.mocked(waitForToolsetOAuthResult).mockImplementation(async () => {
+        controller.abort();
+        return { type: ToolsetOAuthResultType.Cancelled };
+      });
+      const { result } = renderToolsetLogin();
+
+      const outcome = await result.current.login({
+        toolsetId: TOOLSET_ID,
+        credentialsLevel: ToolsetCredentialsLevel.User,
+        authenticationType: ToolsetAuthTypes.OAuth,
+        signal: controller.signal,
+      });
+
+      expect(outcome).toEqual({ type: ToolsetLoginOutcomeType.Cancelled });
+      expect(waitForToolsetOAuthResult).toHaveBeenCalledWith(
+        expect.anything(),
+        'flow-1',
+        expect.objectContaining({ signal: controller.signal }),
+      );
+      expect(getToolset).not.toHaveBeenCalled();
+    });
+
+    it('closes the popup without navigating it when the signal aborts during the forced logout', async () => {
+      const fakePopup = { close: vi.fn() } as unknown as Window;
+      vi.mocked(openToolsetOAuthPopup).mockReturnValue(fakePopup);
+      const controller = new AbortController();
+      logoutToolset.mockImplementation(async () => {
+        controller.abort();
+        return { success: true };
+      });
+      const { result } = renderToolsetLogin();
+
+      const outcome = await result.current.login({
+        toolsetId: TOOLSET_ID,
+        credentialsLevel: ToolsetCredentialsLevel.User,
+        authenticationType: ToolsetAuthTypes.OAuth,
+        forceStale: true,
+        signal: controller.signal,
+      });
+
+      expect(outcome).toEqual({ type: ToolsetLoginOutcomeType.Cancelled });
+      expect(fakePopup.close).toHaveBeenCalledOnce();
+      expect(navigateToolsetOAuthPopup).not.toHaveBeenCalled();
+      expect(waitForToolsetOAuthResult).not.toHaveBeenCalled();
+    });
   });
 
   describe('OAuth login in a bulk sign-in run', () => {

@@ -8,6 +8,11 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { getActiveTraceparent } from '../../telemetry/traceparent.middleware';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+  redactStackForLog,
+} from '../utils/log-safe';
 
 /*
  * Global exception filter that appends the active request's `traceparent` to JSON error
@@ -49,10 +54,21 @@ export class TraceparentErrorFilter implements ExceptionFilter {
         ? exception.getResponse()
         : { statusCode: status, message: 'Internal server error' };
 
+    /*
+     * An unmapped exception is usually our own bug: keep its stack, redacted
+     * like its message, so it can be located.
+     */
     if (!(exception instanceof HttpException)) {
-      this.logger.error(
-        exception instanceof Error ? exception.stack : exception,
-      );
+      if (exception instanceof Error) {
+        this.logger.error(
+          `Unhandled exception: ${describeErrorForLog(exception)}`,
+          redactStackForLog(exception),
+        );
+      } else {
+        this.logger.error(
+          `Unhandled non-error exception: ${describeUpstreamFailureForLog(exception)}`,
+        );
+      }
     }
 
     const responseBody =

@@ -675,6 +675,28 @@ describe('ProjectsController (integration)', () => {
       expect(res.headers['x-content-type-options']).toBe('nosniff');
     });
 
+    it('serves an SVG output under the sandboxing SVG policy', async () => {
+      downloadService.downloadArtifact.mockResolvedValue({
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('<svg/>'));
+            controller.close();
+          },
+        }),
+        headers: { 'content-type': 'image/svg+xml' },
+        abortOnDisconnect: vi.fn(),
+      });
+      app = await buildApp(service);
+
+      const res = await request(app.getHttpServer())
+        .get(`${artifactsUrl(PROJECT_ID)}/chart.svg`)
+        .expect(200);
+
+      expect(res.headers['content-security-policy']).toBe(
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      );
+    });
+
     it("lets a reader download an output of another user's project", async () => {
       downloadService.downloadArtifact.mockResolvedValue({
         stream: new ReadableStream({

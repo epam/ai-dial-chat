@@ -65,6 +65,14 @@ vi.mock('react-i18next', async (importOriginal) => ({
   useTranslation: () => mockTranslation,
 }));
 
+vi.mock('../../../hooks/useCanEditUnitEntity', () => {
+  const rights = {
+    canEdit: () => false,
+    isEnabled: false,
+    refresh: () => undefined,
+  };
+  return { useCanEditUnitEntity: () => rights };
+});
 vi.mock('../../../context/AppConfigContext', async () => {
   const { useCatalogCreationState } =
     await import('../../../context/tests/catalog-creation-state');

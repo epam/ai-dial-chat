@@ -168,6 +168,14 @@ export interface ConversationPanelProps {
   labels: ConversationPanelLabels;
   /** Called when the New chat button is clicked. */
   onNewChat: () => void;
+  /**
+   * Whether the New chat button is rendered. When `false` the button is left
+   * out of the panel entirely, not hidden or disabled, so the search field
+   * moves up into its place. A host sets it while the active chat is already
+   * an empty new one, where starting another would change nothing. Defaults
+   * to `true`.
+   */
+  hasNewChatButton?: boolean;
   /** Color and typography overrides applied as CSS custom properties. */
   styles?: ConversationPanelStyles;
   /** Extra class name(s) merged onto the panel root element. */

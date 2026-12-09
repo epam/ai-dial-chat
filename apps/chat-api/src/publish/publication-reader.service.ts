@@ -6,6 +6,7 @@ import {
   mapDialHttpStatus,
 } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { redactStackForLog } from '../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../common/utils/uri';
 import { readPublicationDisplayAuthor } from '../common/utils/user-display-name';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
@@ -269,7 +270,7 @@ export class PublicationReaderService {
       /* The lookup only refines the target; the unpublish itself must not fail on it. */
       this.logger.warn(
         `Could not read ${context}; deriving it instead`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       return undefined;
     }
@@ -320,7 +321,7 @@ export class PublicationReaderService {
     } catch (err) {
       this.logger.warn(
         `Skipping unreadable publication "${url}"`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       return null;
     }

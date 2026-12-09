@@ -211,6 +211,7 @@ export const mockTablerIcons = () => ({
   IconPencil: () => <svg />,
   IconPlayerPlayFilled: () => <svg />,
   IconShare: () => <svg />,
+  IconTool: () => <svg />,
   IconTrashX: () => <svg />,
   IconUserOff: () => <svg />,
   IconWorldOff: () => <svg />,

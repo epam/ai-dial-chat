@@ -289,6 +289,29 @@ describe('ApplicationsWriteService', () => {
       ).toHaveBeenCalledWith('user1', id);
     });
 
+    it('writes a public application back to the same public URL without If-Match', async () => {
+      const { dialClient, service } = makeService();
+      const { getCustomApplicationSpy, saveCustomApplicationSpy } =
+        mockUpdateApplicationSdk(dialClient);
+      const publicId = 'applications/public/team/My%20App__0.0.1';
+
+      const result = await service.updateApplication(
+        'user1',
+        'token',
+        publicId,
+        updateBody,
+      );
+
+      expect(result).toEqual({ id: publicId });
+      expect(getCustomApplicationSpy.mock.calls[0]?.[0]).toBe('public');
+      expect(saveCustomApplicationSpy).toHaveBeenCalledOnce();
+      const [bucket, path, options] = saveCustomApplicationSpy.mock.calls[0];
+      expect(bucket).toBe('public');
+      expect(path).toBe('team/My%20App__0.0.1');
+      expect(options.headers).not.toHaveProperty('If-Match');
+      expect(options.headers).not.toHaveProperty('If-None-Match');
+    });
+
     it('preserves application_properties, application_type_schema_id, and displayVersion when omitted from the body', async () => {
       const { dialClient, service } = makeService();
       const { saveCustomApplicationSpy } = mockUpdateApplicationSdk(dialClient);

@@ -213,6 +213,7 @@ describe('ToolsetsController — write operations (integration)', () => {
     deleteToolset: ReturnType<typeof vi.fn>;
     loginToolset: ReturnType<typeof vi.fn>;
     logoutToolset: ReturnType<typeof vi.fn>;
+    repairToolset: ReturnType<typeof vi.fn>;
     listToolsetFolders: ReturnType<typeof vi.fn>;
     moveToolset: ReturnType<typeof vi.fn>;
   };
@@ -230,6 +231,7 @@ describe('ToolsetsController — write operations (integration)', () => {
       deleteToolset: vi.fn().mockResolvedValue(undefined),
       loginToolset: vi.fn().mockResolvedValue(undefined),
       logoutToolset: vi.fn().mockResolvedValue(undefined),
+      repairToolset: vi.fn().mockResolvedValue(undefined),
     };
     app = await buildApp(service);
   });
@@ -452,6 +454,20 @@ describe('ToolsetsController — write operations (integration)', () => {
       );
     });
 
+    it('accepts a full id in the public bucket and passes it on unchanged', async () => {
+      await request(app.getHttpServer())
+        .patch('/api/v1/toolsets/toolsets%2Fpublic%2Ffolder%2Fmy__0.0.1')
+        .send(validBody)
+        .expect(200);
+
+      expect(service.updateToolset).toHaveBeenCalledWith(
+        TEST_USER.sub,
+        TEST_USER.at,
+        'toolsets/public/folder/my__0.0.1',
+        expect.objectContaining({ name: 'My toolset' }),
+      );
+    });
+
     it('returns 400 for a toolset name with invalid characters', async () => {
       await request(app.getHttpServer())
         .patch('/api/v1/toolsets/bad;name')
@@ -592,6 +608,27 @@ describe('ToolsetsController — write operations (integration)', () => {
         })
         .expect(200);
       expect(res.body).toEqual({ success: true });
+    });
+  });
+
+  describe('POST /api/v1/toolsets/:toolsetName/repair', () => {
+    it('returns 200 with { success: true } and passes the decoded toolset name', async () => {
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/toolsets/toolsets%2Fbucket%2Fmy__0.0.1/repair')
+        .expect(200);
+      expect(res.body).toEqual({ success: true });
+      expect(service.repairToolset).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(String),
+        'toolsets/bucket/my__0.0.1',
+      );
+    });
+
+    it('rejects a path-traversal toolset name with 400', async () => {
+      await request(app.getHttpServer())
+        .post('/api/v1/toolsets/toolsets%2F..%2Fsecret/repair')
+        .expect(400);
+      expect(service.repairToolset).not.toHaveBeenCalled();
     });
   });
 

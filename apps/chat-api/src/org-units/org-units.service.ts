@@ -4,10 +4,12 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
 import { mapDialHttpStatus } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { describeErrorForLog } from '../common/utils/log-safe';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
 import type { OrgUnitDto, OrgUnitsResponseDto } from './dto/org-unit.dto';
 import {
+  canApprovePublicationsAt,
   canWriteIntoOrgUnitAt,
   findOwningOrgUnit,
 } from './org-unit-rights.util';
@@ -118,6 +120,28 @@ export class OrgUnitsService {
   }
 
   /**
+   * Whether the caller may approve publications into `folderPath`: a DIAL admin,
+   * or the unit owning the folder grants `read` and `write` on `publications`.
+   * Answers `false` when org units are off or the caller's rights cannot be read.
+   * @param userSub - caller's session subject
+   * @param accessToken - caller's bearer token
+   * @param folderPath - plain folder relative to the public bucket
+   */
+  async canApprovePublications(
+    userSub: string,
+    accessToken: string,
+    folderPath: string,
+  ): Promise<boolean> {
+    const rights = await this.readRights(
+      userSub,
+      accessToken,
+      'publication approval',
+    );
+    if (rights == null || !rights.enabled) return false;
+    return canApprovePublicationsAt(rights, folderPath);
+  }
+
+  /**
    * The cached listing, or `undefined` after one warning when it cannot be read,
    * so a check that only narrows what DIAL Core decides can be skipped.
    * @param userSub - caller's session subject
@@ -133,9 +157,7 @@ export class OrgUnitsService {
       return await this.listOrgUnits(userSub, accessToken);
     } catch (err) {
       this.logger.warn(
-        `Skipping the ${checkName} check, rights could not be read: ${
-          err instanceof Error ? err.message : 'unknown error'
-        }`,
+        `Skipping the ${checkName} check, rights could not be read: ${describeErrorForLog(err)}`,
       );
       return undefined;
     }

@@ -40,4 +40,5 @@ export class ToolsetsService {
   // Auth
   loginToolset = this.authService.loginToolset.bind(this.authService);
   logoutToolset = this.authService.logoutToolset.bind(this.authService);
+  repairToolset = this.authService.repairToolset.bind(this.authService);
 }

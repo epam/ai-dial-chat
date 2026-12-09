@@ -2,6 +2,7 @@ import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type {
   FolderDestination,
   PublicationRule,
+  PublishBlockedReason,
   PublishDependenciesLabels,
   PublishDependency,
   PublishFolderNode,
@@ -19,6 +20,7 @@ import type {
 } from '../types/catalog-folders';
 import type { CatalogSortKey } from '../types/sort';
 import type { CredentialsLevel } from '../types/toolset-auth';
+import type { UnpublishOutcome } from '../types/unpublish-outcome';
 import type { CatalogViewMode } from '../types/view-mode';
 import type { CatalogCardRenderProps } from './card-props';
 import type { CatalogFolderLabels } from './catalog-folders';
@@ -438,6 +440,17 @@ export interface CatalogProps {
     folderPath: string[],
     dependencies: PublishDependency[],
   ) => string | undefined;
+  /**
+   * A title and a message shown as a warning in the publish panel when the item
+   * cannot be published yet (for example it depends on a resource that has to
+   * be published first). Publish stays disabled while it is returned. Called
+   * with the loaded dependencies once the list has settled; return `undefined`
+   * to allow publishing. Omit it for no check.
+   */
+  getPublishBlockedReason?: (
+    item: CatalogItem,
+    dependencies: PublishDependency[],
+  ) => PublishBlockedReason | undefined;
   /** Called when the "Edit" button is clicked in the details panel. Shown only when the item's `isEditable` is `true`. */
   onEdit?: (item: CatalogItem) => void;
   /**
@@ -554,19 +567,27 @@ export interface CatalogProps {
    * Called when unpublish is confirmed via the details panel's confirmation
    * step, with the published folder's path segments. May return a promise;
    * the confirmation shows a loading state and prevents duplicate submission
-   * while pending. The published copy survives until an administrator
-   * approves, so the panel stays open and the item stays visible.
+   * while pending. Resolving with nothing or `UnpublishOutcome.Requested`
+   * means the published copy survives until an administrator approves, so the
+   * panel stays open and the item stays visible. `UnpublishOutcome.Removed`
+   * means the copy is gone, so the panel closes.
    */
   onUnpublish?: (
     item: CatalogItem,
     folderPath: string[],
-  ) => Promise<void> | void;
+  ) => Promise<UnpublishOutcome | void> | UnpublishOutcome | void;
   /**
    * Narrows where the "Unpublish" action is offered, on top of the presence
    * of `onUnpublish` and at least one resolved `getPublishHistory` entry.
    * Defaults to `true` (visible) when absent.
    */
   isUnpublishVisible?: (item: CatalogItem) => boolean;
+  /**
+   * Whether an unpublish of `item` from `folderPath` (path segments) is
+   * approved right away, so the confirmation uses the direct copy. Defaults to
+   * `false` when absent. Only chooses the copy; the host decides the outcome.
+   */
+  isUnpublishDirect?: (item: CatalogItem, folderPath: string[]) => boolean;
   /**
    * Renders the Share popover content anchored to the Share button in the
    * details panel. When provided, clicking Share opens this popover instead
@@ -605,6 +626,13 @@ export interface CatalogProps {
     item: CatalogItem,
     params: { level: CredentialsLevel },
   ) => Promise<void> | void;
+  /**
+   * Called when "Repair" is confirmed in the details panel, for an OAuth item
+   * whose `credentials.isRepairable` is `true`; the entry is hidden when this
+   * is absent. May return a promise; awaited before refreshing via
+   * `onFetchDetails`.
+   */
+  onRepair?: (item: CatalogItem) => Promise<void> | void;
   /**
    * Called when the details panel opens for an item. Use this to fetch
    * structured tab data (Overview/Pricing/API/Tools) from an API and pass it

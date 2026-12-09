@@ -177,7 +177,7 @@ for (const packageName of packClosure.keys()) {
   });
 }
 
-try {
+const installTarballs = (freshnessFlag) =>
   execFileSync(
     'npm',
     [
@@ -186,7 +186,7 @@ try {
       '--ignore-scripts',
       '--legacy-peer-deps',
       '--package-lock=false',
-      '--prefer-offline',
+      freshnessFlag,
       '--no-audit',
       '--no-fund',
       ...tarballPaths,
@@ -199,6 +199,23 @@ try {
       env: { ...process.env, npm_config_cache: npmCache },
     },
   );
+
+/*
+ * `--prefer-offline` keeps repeat runs fast, but it trusts a cached package
+ * list without asking the registry. After a dependency bump to a version
+ * published since that list was cached (dompurify 3.5.0 did this), npm fails
+ * with `ETARGET` although the registry has the version. One retry with
+ * `--prefer-online` revalidates the cache and fixes it for later runs too.
+ */
+try {
+  try {
+    installTarballs('--prefer-offline');
+  } catch {
+    console.warn(
+      'Fixture install failed with cached registry metadata; retrying with --prefer-online.',
+    );
+    installTarballs('--prefer-online');
+  }
 } finally {
   for (const tarballPath of tarballPaths) {
     rmSync(tarballPath, { force: true });

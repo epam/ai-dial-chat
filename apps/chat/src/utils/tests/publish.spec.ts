@@ -17,6 +17,7 @@ import {
   getPublishDependenciesEntityKey,
   getPublishDependenciesLabels,
   getPublishFolderLabel,
+  getUnpublishedNotification,
 } from '../publish';
 
 const t = ((key: string) => key) as unknown as TFunction;
@@ -36,6 +37,22 @@ describe('getPublishApprovalLabels', () => {
     ).toEqual({
       adminApprovalTitle: PublishI18nKeys.AdminApprovalTitle,
       adminApprovalMessage: `${PublishI18nKeys.AdminApprovalMessage}:${PublishI18nKeys.DependenciesEntityApplication}`,
+    });
+  });
+});
+
+describe('getUnpublishedNotification', () => {
+  it('names the unpublished entity and folder under the Unpublished title', () => {
+    const tWithValues = ((key: string, values?: object) =>
+      values
+        ? `${key}:${JSON.stringify(values)}`
+        : key) as unknown as TFunction;
+
+    expect(
+      getUnpublishedNotification(tWithValues, 'Revenue bot', 'Data'),
+    ).toEqual({
+      title: PublishI18nKeys.UnpublishedTitle,
+      message: `${PublishI18nKeys.UnpublishedMessage}:{"name":"Revenue bot","folder":"Data"}`,
     });
   });
 });

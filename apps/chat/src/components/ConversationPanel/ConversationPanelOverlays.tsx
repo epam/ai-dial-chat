@@ -25,7 +25,7 @@ import { useConversationEditDialogs } from '../../hooks/conversation-panel/useCo
 import { useConversationSharingDialogs } from '../../hooks/conversation-panel/useConversationSharingDialogs';
 import { useConversationTransfer } from '../../hooks/conversation-panel/useConversationTransfer';
 import { usePinnedProjectsPanel } from '../../hooks/projects/usePinnedProjectsPanel';
-import { useUnpublishConfirmationLabels } from '../../hooks/publish/useUnpublishConfirmationLabels';
+import { useUnpublishDialogLabels } from '../../hooks/publish/useUnpublishDialogLabels';
 import { useDeleteConfirmationLabels } from '../../hooks/useDeleteConfirmationLabels';
 import PinnedProjectActionOverlays from '../PinnedProjectActionOverlays/PinnedProjectActionOverlays';
 import { loadPublishConversationPanel } from '../PublishConversationPanelContainer/load-publish-conversation-panel';
@@ -65,13 +65,6 @@ const ConversationPanelOverlays: FC<ConversationPanelOverlaysProps> = ({
   isConversationsPublishingEnabled,
 }) => {
   const { t } = useTranslation();
-  const unpublishLabels = useUnpublishConfirmationLabels({
-    title: ConversationUnpublishI18nKeys.ConfirmTitle,
-    confirmMessage: ConversationUnpublishI18nKeys.ConfirmMessage,
-    selectFolderMessage: ConversationUnpublishI18nKeys.SelectFolderMessage,
-    folderGroupAriaLabel: ConversationUnpublishI18nKeys.FolderGroupAriaLabel,
-    requestingStatus: ConversationUnpublishI18nKeys.RequestingStatus,
-  });
   const {
     importFileInputRef,
     handleImportFileChange,
@@ -122,6 +115,16 @@ const ConversationPanelOverlays: FC<ConversationPanelOverlaysProps> = ({
     handleCloseRevokeDialog,
     unpublishDialog,
   } = sharingDialogs;
+  const unpublishLabels = useUnpublishDialogLabels(
+    {
+      title: ConversationUnpublishI18nKeys.ConfirmTitle,
+      confirmMessage: ConversationUnpublishI18nKeys.ConfirmMessage,
+      selectFolderMessage: ConversationUnpublishI18nKeys.SelectFolderMessage,
+      folderGroupAriaLabel: ConversationUnpublishI18nKeys.FolderGroupAriaLabel,
+      requestingStatus: ConversationUnpublishI18nKeys.RequestingStatus,
+    },
+    unpublishDialog,
+  );
 
   return (
     <>

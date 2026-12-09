@@ -9,6 +9,7 @@ import {
   ResourceSaveError,
   type ResourceSaveAdapter,
 } from '@epam/ai-dial-chat-hooks';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
@@ -113,6 +114,14 @@ vi.mock('../../../context/AppConfigContext', async () => {
   };
 });
 vi.mock('../../../context/NotificationContext');
+const mockUnitRights = {
+  canEdit: vi.fn((_url: string, _type: string) => false),
+  isEnabled: false,
+  refresh: vi.fn(),
+};
+vi.mock('../../../hooks/useCanEditUnitEntity', () => ({
+  useCanEditUnitEntity: () => mockUnitRights,
+}));
 vi.mock('../../../context/auth/UserContext', () => ({
   useUser: () => ({ user: { bucket: 'b' } }),
 }));
@@ -334,6 +343,8 @@ describe('ApplicationFormEditor', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockUnitRights.isEnabled = false;
+    mockUnitRights.canEdit.mockReturnValue(false);
     resetCatalogCreationState();
     setDeploymentItems([]);
     vi.mocked(useNotification).mockReturnValue(
@@ -729,5 +740,237 @@ describe('ApplicationFormEditor', () => {
       }),
     );
     expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  describe('a public application inside an org unit', () => {
+    const PUBLIC_ID = 'applications/public/Delivery/Teams/my-app__1.0.0';
+    const PUBLIC_SEARCH = `?id=${encodeURIComponent(PUBLIC_ID)}`;
+    const PUBLIC_DEPLOYMENT = {
+      id: PUBLIC_ID,
+      displayName: 'My app',
+      displayVersion: '1.0.0',
+      isMy: false,
+    } as unknown as DeploymentItemDto;
+    const getVersionInput = () =>
+      screen.getByLabelText<HTMLInputElement>(EditorI18nKeys.VersionLabel, {
+        exact: false,
+      });
+
+    const openEditor = async (
+      overrides: Partial<ApplicationEditorFormDefinition<FakeSetup>> = {},
+    ) => {
+      mockLoadSetup.mockResolvedValue(VALID_SETUP);
+      setDeploymentItems([PUBLIC_DEPLOYMENT]);
+      renderEditor(
+        buildDefinition({
+          loadSetup: mockLoadSetup,
+          savePanel: SAVE_PANEL,
+          ...overrides,
+        }),
+        PUBLIC_SEARCH,
+      );
+      await waitFor(() =>
+        expect((getNameInput() as HTMLInputElement).value).toBe('My app'),
+      );
+      await waitFor(() => expect(isEditorInert()).toBe(false));
+    };
+    const allowEdit = () => {
+      mockUnitRights.isEnabled = true;
+      mockUnitRights.canEdit.mockReturnValue(true);
+    };
+
+    describe('with the edit feature on and the write right', () => {
+      beforeEach(allowEdit);
+
+      it('overwrites the application at its public id through the in-place update and opens no panel', async () => {
+        await openEditor();
+
+        await user.click(getAction(ButtonsI18nKeys.Save));
+
+        await waitFor(() => expect(mockUpdate).toHaveBeenCalledOnce());
+        expect(mockUpdate.mock.calls[0][0]).toBe(PUBLIC_ID);
+        expect(mockUpdate.mock.calls[0][1]).toMatchObject({
+          name: 'My app',
+          version: '1.0.0',
+        });
+        expect(screen.queryByRole('dialog', { name: 'Save panel' })).toBeNull();
+        expect(mockSavePanelProps).not.toHaveBeenCalled();
+      });
+
+      it('reports an edit and returns to the catalog', async () => {
+        await openEditor();
+
+        await user.click(getAction(ButtonsI18nKeys.Save));
+
+        await screen.findByText('Catalog');
+        expect(mockNotifyOperationSuccess).toHaveBeenCalledWith(
+          NotifiableEntity.CustomApp,
+          'edited',
+          expect.objectContaining({ name: 'My app' }),
+        );
+        expect(mockRefetchDeployments).toHaveBeenCalled();
+      });
+
+      it('renders the Name and Version read-only with Save enabled', async () => {
+        await openEditor();
+
+        expect((getNameInput() as HTMLInputElement).disabled).toBe(true);
+        expect(getVersionInput().readOnly).toBe(true);
+        expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
+      });
+
+      it('asks the rights for the application id as an agent and refreshes them when the editor opens', async () => {
+        await openEditor();
+
+        expect(mockUnitRights.canEdit).toHaveBeenCalledWith(
+          PUBLIC_ID,
+          CatalogEntityType.Agent,
+        );
+        expect(mockUnitRights.refresh).toHaveBeenCalled();
+      });
+
+      it.each([403, 409, 500])(
+        'shows the existing save error, nothing on the read-only Name, and stays when Core answers %s',
+        async (status) => {
+          mockUpdate.mockRejectedValue(
+            Object.assign(new Error(''), {
+              response: new Response(JSON.stringify({ statusCode: status }), {
+                status,
+                headers: { 'Content-Type': 'application/json' },
+              }),
+            }),
+          );
+          await openEditor();
+
+          await user.click(getAction(ButtonsI18nKeys.Save));
+
+          await waitFor(() =>
+            expect(mockShowNotification).toHaveBeenCalledWith(
+              expect.objectContaining({
+                message: CustomAppI18nKeys.ErrorSaveFailed,
+              }),
+            ),
+          );
+          expect(screen.queryByText('Catalog')).toBeNull();
+          expect((getNameInput() as HTMLInputElement).disabled).toBe(true);
+          expect(
+            screen.queryByText(/errorNameConflict|nameTaken|already/i),
+          ).toBeNull();
+        },
+      );
+
+      it('offers Save for an application with an embedded editor and runs the same in-place save, with the Name and Version read-only', async () => {
+        await openEditor({ isSetupEmbedded: () => true });
+
+        expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
+        expect((getNameInput() as HTMLInputElement).disabled).toBe(true);
+        expect(getVersionInput().readOnly).toBe(true);
+        await user.click(getAction(ButtonsI18nKeys.Save));
+
+        await waitFor(() => expect(mockUpdate).toHaveBeenCalledOnce());
+        expect(mockUpdate.mock.calls[0][0]).toBe(PUBLIC_ID);
+        expect(mockSavePanelProps).not.toHaveBeenCalled();
+      });
+    });
+
+    it('offers no Save for an application with an embedded editor when the feature is on but there is no write right', async () => {
+      mockUnitRights.isEnabled = true;
+      mockUnitRights.canEdit.mockReturnValue(false);
+      await openEditor({ isSetupEmbedded: () => true });
+
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(true);
+      expect(mockUpdate).not.toHaveBeenCalled();
+    });
+
+    it('keeps today’s behaviour for an application with an embedded editor while the feature is off', async () => {
+      await openEditor({ isSetupEmbedded: () => true });
+
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
+      expect((getNameInput() as HTMLInputElement).disabled).toBe(false);
+    });
+
+    it('keeps today’s behaviour with the edit feature off: Save is offered and the in-place update is attempted', async () => {
+      await openEditor();
+
+      expect((getNameInput() as HTMLInputElement).disabled).toBe(false);
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
+      await user.click(getAction(ButtonsI18nKeys.Save));
+
+      await waitFor(() =>
+        expect(mockUpdate).toHaveBeenCalledWith(
+          PUBLIC_ID,
+          expect.anything(),
+          expect.anything(),
+        ),
+      );
+      expect(mockSavePanelProps).not.toHaveBeenCalled();
+    });
+
+    it('offers no Save with the feature on but no write right, and writes nothing', async () => {
+      mockUnitRights.isEnabled = true;
+      mockUnitRights.canEdit.mockReturnValue(false);
+      await openEditor();
+
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(true);
+      expect(mockUpdate).not.toHaveBeenCalled();
+      expect(mockSavePanelProps).not.toHaveBeenCalled();
+    });
+
+    it('renders the Name and Version read-only while the write right is not held, so nothing typed can be locked in later', async () => {
+      mockUnitRights.isEnabled = true;
+      mockUnitRights.canEdit.mockReturnValue(false);
+      await openEditor();
+
+      expect((getNameInput() as HTMLInputElement).disabled).toBe(true);
+      expect(getVersionInput().readOnly).toBe(true);
+    });
+
+    describe('Preview, which saves the Setup first and so follows the Save gate', () => {
+      const openPreviewEditor = () => openEditor(PREVIEW_OVERRIDES);
+
+      it('starts the preview through the Setup when the write right is held', async () => {
+        allowEdit();
+        await openPreviewEditor();
+
+        expect(getAction(BasicI18nKeys.Preview).disabled).toBe(false);
+        await user.click(getAction(BasicI18nKeys.Preview));
+
+        await waitFor(() => expect(mockStartPreview).toHaveBeenCalledOnce());
+      });
+
+      it('is disabled and never reaches the Setup when the feature is on but there is no write right', async () => {
+        mockUnitRights.isEnabled = true;
+        mockUnitRights.canEdit.mockReturnValue(false);
+        await openPreviewEditor();
+
+        expect(getAction(BasicI18nKeys.Preview).disabled).toBe(true);
+        expect(mockStartPreview).not.toHaveBeenCalled();
+        expect(mockUpdate).not.toHaveBeenCalled();
+      });
+
+      it('keeps today’s behaviour while the feature is off', async () => {
+        await openPreviewEditor();
+
+        expect(getAction(BasicI18nKeys.Preview).disabled).toBe(false);
+        await user.click(getAction(BasicI18nKeys.Preview));
+
+        await waitFor(() => expect(mockStartPreview).toHaveBeenCalledOnce());
+      });
+    });
+
+    it('does not refresh the unit rights for an application outside the public bucket', async () => {
+      mockUnitRights.isEnabled = true;
+      mockLoadSetup.mockResolvedValue(VALID_SETUP);
+      setDeploymentItems([DEPLOYMENT]);
+      renderEditor(
+        buildDefinition({ loadSetup: mockLoadSetup, savePanel: SAVE_PANEL }),
+        EDIT_SEARCH,
+      );
+      await waitFor(() =>
+        expect((getNameInput() as HTMLInputElement).value).toBe('My app'),
+      );
+
+      expect(mockUnitRights.refresh).not.toHaveBeenCalled();
+    });
   });
 });

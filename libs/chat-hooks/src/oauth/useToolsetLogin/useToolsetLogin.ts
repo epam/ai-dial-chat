@@ -83,6 +83,12 @@ export interface ToolsetLoginParams {
    * its own. Ignored for API key logins.
    */
   batchSession?: ToolsetOAuthBatchSession;
+  /**
+   * Stops an OAuth login: its popup is closed and the login resolves
+   * `Cancelled` without re-reading the toolset. Ignored for API key logins
+   * and for a login run in `batchSession`.
+   */
+  signal?: AbortSignal;
 }
 
 /** Parameters for {@link useToolsetLogin}. */
@@ -167,6 +173,7 @@ export const useToolsetLogin = ({
         oauthSettings,
         forceStale,
         offlineUsageConsent,
+        signal,
       } = params;
       const authSettings: ToolsetOAuthSettings = oauthSettings ?? {};
 
@@ -207,6 +214,10 @@ export const useToolsetLogin = ({
             return { type: ToolsetLoginOutcomeType.Failure };
           }
         }
+        if (signal?.aborted) {
+          popup.close();
+          return { type: ToolsetLoginOutcomeType.Cancelled };
+        }
         initiation = navigateToolsetOAuthPopup(
           popup,
           settings,
@@ -240,6 +251,7 @@ export const useToolsetLogin = ({
           toolsetId,
           credentialsLevel,
           callbackPath,
+          signal,
         },
       );
 
@@ -253,6 +265,8 @@ export const useToolsetLogin = ({
       if (result.type === ToolsetOAuthResultType.Failure) {
         return { type: ToolsetLoginOutcomeType.Failure };
       }
+      /* The caller stopped the login and does not wait for its status. */
+      if (signal?.aborted) return { type: ToolsetLoginOutcomeType.Cancelled };
 
       /*
        * Treat the backend as the final authority if popup tracking or

@@ -351,8 +351,10 @@ vi.mock('../../Details/DetailsPanel', () => ({
     isDownloadVisible,
     onRevokeShare,
     isRevokeShareVisible,
+    isUnpublishDirect,
     onLogin,
     onLogout,
+    onRepair,
     onClose,
     renderDetailsIdentity,
     renderAboutFooter,
@@ -368,6 +370,7 @@ vi.mock('../../Details/DetailsPanel', () => ({
     isDownloadVisible?: (item: CatalogItem) => boolean;
     onRevokeShare?: (item: CatalogItem) => void;
     isRevokeShareVisible?: (item: CatalogItem) => boolean;
+    isUnpublishDirect?: (item: CatalogItem, folderPath: string[]) => boolean;
     onLogin?: (
       item: CatalogItem,
       params: { level: CredentialsLevel },
@@ -376,11 +379,15 @@ vi.mock('../../Details/DetailsPanel', () => ({
       item: CatalogItem,
       params: { level: CredentialsLevel },
     ) => Promise<void>;
+    onRepair?: (item: CatalogItem) => Promise<void>;
     onClose?: () => void;
   }) => (
     <div>
       <span>{item.name}</span>
       <span>{String(isPrimaryActionVisible?.(item))}</span>
+      {isUnpublishDirect && (
+        <span>{`unpublishDirect:${String(isUnpublishDirect(item, ['Org']))}`}</span>
+      )}
       {onClose && <button onClick={onClose}>ClosePanel</button>}
       {onDownload && (isDownloadVisible?.(item) ?? true) && (
         <button onClick={() => onDownload(item)}>DownloadTrigger</button>
@@ -400,6 +407,11 @@ vi.mock('../../Details/DetailsPanel', () => ({
           LogoutTrigger
         </button>
       )}
+      {onRepair && (
+        <button onClick={() => onRepair(item).catch(() => undefined)}>
+          RepairTrigger
+        </button>
+      )}
       {shareOverlay?.(item, () => undefined)}
       {renderDetailsIdentity?.({ item })}
       {renderAboutFooter?.({ item })}
@@ -407,6 +419,7 @@ vi.mock('../../Details/DetailsPanel', () => ({
       <span>{`isDetailsLoading:${String(isDetailsLoading)}`}</span>
       <span>{`isOpen:${String(isOpen)}`}</span>
       <span>{`userStatus:${item.credentials?.userStatus ?? 'none'}`}</span>
+      <span>{`globalStatus:${item.credentials?.globalStatus ?? 'none'}`}</span>
     </div>
   ),
 }));
@@ -826,6 +839,124 @@ describe('Catalog', () => {
     // No further retries once signed-out is confirmed on the first attempt.
     await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
     expect(onFetchDetails).toHaveBeenCalledTimes(2);
+  });
+
+  it('refetches the details after a repair until no level reads as signed in', async () => {
+    const item = makeItem('1', 'GitHub');
+    const signedIn = { credentials: { userStatus: CredentialStatus.SignedIn } };
+    const signedOut = {
+      credentials: { userStatus: CredentialStatus.SignedOut },
+    };
+    const onFetchDetails = vi
+      .fn()
+      .mockResolvedValueOnce(signedIn)
+      .mockResolvedValueOnce(signedOut);
+    const onRepair = vi.fn().mockResolvedValue(undefined);
+    render(
+      <Catalog
+        items={[item]}
+        favorites={[]}
+        onFetchDetails={onFetchDetails}
+        onRepair={onRepair}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledOnce());
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'RepairTrigger' }),
+    );
+
+    expect(onRepair).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
+    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('userStatus:SIGNED_OUT')).toBeTruthy();
+  });
+
+  it('keeps refetching the details after a repair while the global level still reads as signed in', async () => {
+    const item = makeItem('1', 'GitHub');
+    const globalSignedIn = {
+      credentials: {
+        userStatus: CredentialStatus.SignedOut,
+        globalStatus: CredentialStatus.SignedIn,
+      },
+    };
+    const allSignedOut = {
+      credentials: {
+        userStatus: CredentialStatus.SignedOut,
+        globalStatus: CredentialStatus.SignedOut,
+      },
+    };
+    const onFetchDetails = vi
+      .fn()
+      .mockResolvedValueOnce(globalSignedIn) // initial panel open
+      .mockResolvedValueOnce(globalSignedIn) // first post-repair attempt: stale
+      .mockResolvedValueOnce(allSignedOut); // second attempt: caught up
+    const onRepair = vi.fn().mockResolvedValue(undefined);
+    render(
+      <Catalog
+        items={[item]}
+        favorites={[]}
+        onFetchDetails={onFetchDetails}
+        onRepair={onRepair}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledOnce());
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'RepairTrigger' }),
+    );
+
+    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledTimes(3));
+    expect(screen.getByText('globalStatus:SIGNED_OUT')).toBeTruthy();
+  });
+
+  it('does not refetch the details after a failed repair', async () => {
+    const item = makeItem('1', 'GitHub');
+    const onFetchDetails = vi.fn().mockResolvedValue({
+      credentials: { userStatus: CredentialStatus.SignedIn },
+    });
+    const onRepair = vi.fn().mockRejectedValue(new Error('repair failed'));
+    render(
+      <Catalog
+        items={[item]}
+        favorites={[]}
+        onFetchDetails={onFetchDetails}
+        onRepair={onRepair}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledOnce());
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'RepairTrigger' }),
+    );
+
+    await waitFor(() => expect(onRepair).toHaveBeenCalledOnce());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    expect(onFetchDetails).toHaveBeenCalledOnce();
+  });
+
+  it('forwards isUnpublishDirect to the details panel', async () => {
+    const isUnpublishDirect = vi.fn().mockReturnValue(true);
+    render(
+      <Catalog
+        items={[makeItem('1', 'Claude')]}
+        favorites={[]}
+        isUnpublishDirect={isUnpublishDirect}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Claude' }));
+
+    expect(screen.getByText('unpublishDirect:true')).toBeTruthy();
+    expect(isUnpublishDirect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: '1' }),
+      ['Org'],
+    );
   });
 
   it('forwards onDownload and isDownloadVisible to the details panel', async () => {

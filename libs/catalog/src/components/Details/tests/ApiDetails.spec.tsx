@@ -175,6 +175,116 @@ describe('ApiDetails', () => {
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(MESSAGES_CODE);
   });
 
+  describe('model custom routes', () => {
+    const OPEN_ROUTER_URL = 'https://dial.example.com/v1/chat/completions';
+    const OPEN_ROUTER_CODE = [
+      "curl -X POST 'https://dial.example.com/v1/chat/completions' \\",
+      "  -H 'Content-Type: application/json' \\",
+      "  -H 'Api-Key: <key>' \\",
+      '  -d \'{"model":"gpt-4o"}\'',
+    ].join('\n');
+    const REALTIME_URL =
+      'wss://dial.example.com/openai/realtime?deployment=gpt-4o';
+    /* The snippet spans lines, so it is matched exactly instead of whitespace-collapsed. */
+    const EXACT_TEXT = { normalizer: (text: string) => text };
+    const ROUTE_ENDPOINTS = [
+      MIXED_ENDPOINTS[0],
+      {
+        label: 'OpenRouter',
+        url: OPEN_ROUTER_URL,
+        snippets: [{ language: CodeLanguage.Curl, code: OPEN_ROUTER_CODE }],
+      },
+      { label: 'Realtime', url: REALTIME_URL, snippets: [] },
+    ];
+
+    const selectEndpoint = async (from: string, to: string) => {
+      await userEvent.click(screen.getByRole('button', { name: from }));
+      await userEvent.click(screen.getByRole('menuitem', { name: to }));
+    };
+
+    it.each(['ltr', 'rtl'])(
+      'swaps the URL and cURL snippet to the selected custom route in %s',
+      async (direction) => {
+        document.documentElement.dir = direction;
+        render(<ApiDetails api={{ endpoints: ROUTE_ENDPOINTS }} />);
+
+        await selectEndpoint('Chat Completions', 'OpenRouter');
+
+        expect(screen.queryByText('curl chat-completions')).toBeNull();
+        expect(screen.getByText(OPEN_ROUTER_URL)).toBeTruthy();
+        expect(screen.getByText(OPEN_ROUTER_CODE, EXACT_TEXT)).toBeTruthy();
+        const status = screen.getAllByRole('status')[1];
+        await userEvent.click(
+          screen.getAllByRole('button', { name: 'Copy' })[1],
+        );
+        expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+          OPEN_ROUTER_CODE,
+        );
+        expect(screen.getAllByRole('status')[1]).toBe(status);
+        expect(status.textContent).toBe('Copied!');
+      },
+    );
+
+    it('shows only the copyable URL for a WebSocket route', async () => {
+      render(<ApiDetails api={{ endpoints: ROUTE_ENDPOINTS }} />);
+
+      await selectEndpoint('Chat Completions', 'Realtime');
+
+      expect(screen.getByText(REALTIME_URL)).toBeTruthy();
+      expect(screen.queryByText(/curl/)).toBeNull();
+      expect(screen.getAllByRole('button', { name: 'Copy' })).toHaveLength(1);
+      await userEvent.click(screen.getByRole('button', { name: 'Copy' }));
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(REALTIME_URL);
+    });
+
+    it('keeps two endpoints that share a URL separately selectable', async () => {
+      const FILES_URL = 'https://dial.example.com/v1/files';
+      render(
+        <ApiDetails
+          api={{
+            endpoints: [
+              {
+                label: 'Upload file',
+                url: FILES_URL,
+                snippets: [
+                  { language: CodeLanguage.Curl, code: 'curl upload' },
+                ],
+              },
+              {
+                label: 'List files',
+                url: FILES_URL,
+                snippets: [{ language: CodeLanguage.Curl, code: 'curl list' }],
+              },
+            ],
+          }}
+        />,
+      );
+
+      expect(screen.getByText('curl upload')).toBeTruthy();
+      await selectEndpoint('Upload file', 'List files');
+
+      expect(screen.getByText('curl list')).toBeTruthy();
+      expect(screen.queryByText('curl upload')).toBeNull();
+      expect(screen.getByRole('button', { name: 'List files' })).toBeTruthy();
+    });
+
+    it('renders a single custom route with a plain title and no selector', () => {
+      render(
+        <ApiDetails
+          api={{
+            resource: { modelId: 'gpt-4o' },
+            endpoints: [ROUTE_ENDPOINTS[1]],
+          }}
+        />,
+      );
+
+      expect(screen.getByText('OpenRouter')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'OpenRouter' })).toBeNull();
+      expect(screen.getByText(OPEN_ROUTER_URL)).toBeTruthy();
+      expect(screen.getByText(OPEN_ROUTER_CODE, EXACT_TEXT)).toBeTruthy();
+    });
+  });
+
   /* ApiDetails has no JS width branch and jsdom does no CSS layout, so only the
    * document direction is varied here; layout parity is a manual check. */
   it.each(['ltr', 'rtl'])(

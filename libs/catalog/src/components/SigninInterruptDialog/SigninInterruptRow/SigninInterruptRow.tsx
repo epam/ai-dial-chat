@@ -16,6 +16,7 @@ import {
   getSigninPrimaryLabel,
   getSigninRowBadge,
   isSigninPrimaryDisabled,
+  isSigninSkipDisabled,
   type ResolvedSigninInterruptLabels,
 } from '../../../utils/signin-interrupt';
 import styles from '../SigninInterruptDialog.module.scss';
@@ -128,7 +129,7 @@ export const SigninInterruptRow: FC<SigninInterruptRowProps> = ({
             <GhostButton
               size={ElementSize.Small}
               label={labels.skipRow}
-              disabled={isProcessing}
+              disabled={isSigninSkipDisabled(row)}
               onClick={() => onDecline(id)}
             />
             <PrimaryButton

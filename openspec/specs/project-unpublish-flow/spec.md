@@ -3,7 +3,9 @@
 ## Purpose
 
 Requesting removal of a published project from the project view page: the `ProjectView` Unpublish action in Publish's slot, the `libs/chat-hooks` decision of who may unpublish and from which folders, the app's confirmation dialog with a folder choice, the catalog unpublish request and its notifications, strings, RTL and accessibility.
+
 ## Requirements
+
 ### Requirement: ProjectView offers Unpublish in Publish's slot
 
 `ProjectView` (`libs/projects/src/components/ProjectView/ProjectView.tsx`) SHALL accept an optional `onUnpublish?: () => void` prop (documented in `libs/projects/src/models/project-view-props.ts`) and an optional `ProjectViewLabels.unpublishLabel?: string`, defaulting to the lib's English `'Unpublish'`.
@@ -207,11 +209,13 @@ POST /api/v1/catalog/project/projects%2Fpublic%2FData%2FSales/unpublish
 { "folderPath": "Data" }
 ```
 
-On success the dialog closes and exactly one notification is raised: `notifyOperationSuccess(NotifiableEntity.Project, EntityOperation.UnpublishRequested, { name, folder: getPublishFolderLabel(folderPath, t) })`, using new entries in `apps/chat/src/utils/entity-notification.ts`. The hook then calls its own `refreshPublishState()`; because a pending removal keeps the folder live, Unpublish stays until an administrator approves.
+On success with `outcome: "requested"`, or with no `outcome`, the dialog closes and exactly one notification is raised: `notifyOperationSuccess(NotifiableEntity.Project, EntityOperation.UnpublishRequested, { name, folder: getPublishFolderLabel(folderPath, t) })`, using new entries in `apps/chat/src/utils/entity-notification.ts`. The hook then calls its own `refreshPublishState()`; because a pending removal keeps the folder live, Unpublish stays until an administrator approves.
+
+On success with `outcome: "removed"` the dialog closes, exactly one success notification is raised with `t(PublishI18nKeys.UnpublishedTitle)` and `t(PublishI18nKeys.UnpublishedMessage, { name, folder })`, and the page navigates to `ROUTES.Projects` with `replace: true`, as `useProjectActions` does after Delete, because the public copy the page shows no longer exists.
 
 On failure the dialog closes and `usePublishErrorNotification` (`apps/chat/src/hooks/publish/usePublishErrorNotification.ts`) raises the error with `EntityOperation.UnpublishRequested`, reusing its status, message, trace-id and offline handling — including the BFF's 403 for a caller who is neither publisher nor administrator. No new error copy is introduced.
 
-The project itself is not refreshed and the page does not navigate: nothing about the caller's project changed.
+For `requested` the project itself is not refreshed and the page does not navigate: nothing about the caller's project changed.
 
 New `en.json` keys, with `EntityNotificationsI18nKeys` members:
 
@@ -233,13 +237,18 @@ New `en.json` keys, with `EntityNotificationsI18nKeys` members:
 
 #### Scenario: Success reports a pending request
 
-- **WHEN** the request resolves
+- **WHEN** the request resolves with `outcome: "requested"`
 - **THEN** one "Project unpublish requested" notification is shown and the project view stays open
 
 #### Scenario: Failure reuses the shared publish error notification
 
 - **WHEN** the request rejects with 403
 - **THEN** the shared publish error notification is shown and no success notification is raised
+
+#### Scenario: A removal leaves the page
+
+- **WHEN** the request resolves with `outcome: "removed"`
+- **THEN** one "Unpublished" notification is shown and the page replaces itself with the projects list
 
 ### Requirement: Strings, RTL, accessibility and gating for project unpublish
 
@@ -263,3 +272,20 @@ All app strings SHALL come from `t()` with keys declared in `apps/chat/src/const
 - **GIVEN** `projectsEnabled` is off
 - **THEN** the project view page, and with it the Unpublish action, is not reachable
 
+### Requirement: Project approvers see direct unpublish copy
+
+`ProjectViewPage` (`apps/chat/src/pages/ProjectViewPage/ProjectViewPage.tsx`) SHALL pass `UnpublishConfirmationDialog` the direct labels when the caller may approve in every folder the dialog lists, and the mixed select-folder message when only in some of several. It uses the same `useUnpublishDialogLabels` as the conversation flow, which activates `useUnpublishDirectCheck` while the dialog is open with `shouldRefreshOnOpen: true`. Otherwise it passes today's labels.
+
+The direct copy and status are the shared `publish.unpublishConfirmMessageDirect`, `publish.unpublishSelectFolderMessageDirect`, `publish.unpublishSelectFolderMessageMixed` and `publish.unpublishingStatus` keys (see `conversation-unpublish-flow`); the project flow adds none of its own.
+
+Direction, accessibility and gating are unchanged: the same dialog, the same polite status region, the same feature flag.
+
+#### Scenario: Administrator sees the direct copy
+- **GIVEN** `isAdmin` is `true`
+- **WHEN** the project unpublish dialog opens
+- **THEN** the message does not mention admin approval
+
+#### Scenario: A non-approver keeps the request copy
+- **GIVEN** the caller is the publisher and approves no publications
+- **WHEN** the dialog opens
+- **THEN** the message ends with "The request is submitted for admin approval."

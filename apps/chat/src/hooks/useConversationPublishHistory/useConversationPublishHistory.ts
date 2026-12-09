@@ -18,6 +18,8 @@ export interface UseConversationPublishHistoryResult {
   requestPublishHistory: (path: string) => void;
   /** Current lookup state for the conversation. */
   getPublishHistory: (path: string) => PublishHistoryEntryState;
+  /** Drops the conversation's lookup, so a removal this tab just made is not offered again before the TTL ends. */
+  invalidatePublishHistory: (path: string) => void;
 }
 
 const IDLE_ENTRY: PublishHistoryEntryState = {
@@ -69,6 +71,9 @@ export const useConversationPublishHistory =
      * scan and a chance for the slower response to land last and overwrite the
      * newer folders. One request per path at a time removes both. */
     const inFlightRef = useRef(new Set<string>());
+    /* Bumped by an invalidation, so a lookup that began before it cannot write
+     * its pre-removal folders back when it lands. */
+    const generationRef = useRef(new Map<string, number>());
 
     const requestPublishHistory = useCallback((path: string) => {
       if (inFlightRef.current.has(path)) {
@@ -83,6 +88,7 @@ export const useConversationPublishHistory =
       }
       requestedAtRef.current.set(path, Date.now());
       inFlightRef.current.add(path);
+      const generation = generationRef.current.get(path) ?? 0;
       /* A revalidation keeps the folders already on screen: replacing them with
        * `Loading` would blink the open menu's Unpublish entry out and back. */
       setEntries((prev) => ({
@@ -95,6 +101,7 @@ export const useConversationPublishHistory =
       const resolve = async () => {
         try {
           const history = await getConversationPublishHistory(path);
+          if ((generationRef.current.get(path) ?? 0) !== generation) return;
           setEntries((prev) => ({
             ...prev,
             [path]: {
@@ -111,13 +118,16 @@ export const useConversationPublishHistory =
            * waiting out the TTL: a failure is forgotten, while a request still
            * in flight is remembered until it settles.
            */
+          if ((generationRef.current.get(path) ?? 0) !== generation) return;
           requestedAtRef.current.delete(path);
           setEntries((prev) => ({
             ...prev,
             [path]: { status: PublishHistoryStatus.Failed },
           }));
         } finally {
-          inFlightRef.current.delete(path);
+          if ((generationRef.current.get(path) ?? 0) === generation) {
+            inFlightRef.current.delete(path);
+          }
         }
       };
       void resolve();
@@ -128,5 +138,24 @@ export const useConversationPublishHistory =
       [entries],
     );
 
-    return { requestPublishHistory, getPublishHistory };
+    const invalidatePublishHistory = useCallback((path: string) => {
+      generationRef.current.set(
+        path,
+        (generationRef.current.get(path) ?? 0) + 1,
+      );
+      requestedAtRef.current.delete(path);
+      inFlightRef.current.delete(path);
+      setEntries((prev) => {
+        if (!(path in prev)) return prev;
+        const next = { ...prev };
+        delete next[path];
+        return next;
+      });
+    }, []);
+
+    return {
+      requestPublishHistory,
+      getPublishHistory,
+      invalidatePublishHistory,
+    };
   };

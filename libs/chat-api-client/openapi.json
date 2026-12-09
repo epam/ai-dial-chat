@@ -2943,6 +2943,71 @@
         "tags": ["toolsets"]
       }
     },
+    "/api/v1/toolsets/{toolsetName}/repair": {
+      "post": {
+        "description": "Re-registers a toolset's dynamically registered OAuth client with its Authorization Server by proxying DIAL Core (POST /v1/ops/toolset/{bucket}/{path}/repair). DIAL Core issues a new client id and clears the caller's own and the toolset's global credentials; other users sign in again once their credentials stop working. Only a toolset stored in a bucket can be repaired. Invalidates the toolset caches on success.",
+        "operationId": "repairToolset",
+        "parameters": [
+          {
+            "name": "toolsetName",
+            "required": true,
+            "in": "path",
+            "description": "Toolset identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
+            "schema": {
+              "example": "my-toolset",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Toolset repaired; its users must sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolsetAuthResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid toolset name, or a toolset with no bucket"
+          },
+          "401": {
+            "description": "Not authenticated — valid session cookie required"
+          },
+          "403": {
+            "description": "Caller lacks permission"
+          },
+          "404": {
+            "description": "Toolset not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "424": {
+            "description": "The toolset's Authorization Server is unavailable"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core returned an error response"
+          },
+          "503": {
+            "description": "DIAL Core is unavailable or timed out"
+          }
+        },
+        "summary": "Re-register a toolset's OAuth client",
+        "tags": ["toolsets"]
+      }
+    },
     "/api/v1/toolsets/{toolsetName}/mcp-app-resource": {
       "get": {
         "description": "Raw-passthrough proxy of DIAL Core's GET /v1/deployments/{deployment_name}/mcp/resources?uri=... — the response body is Core's resource body unchanged, forwarded with Content-Type/Content-Security-Policy/X-Content-Type-Options from Core. Cached server-side for 30 seconds per toolset+resourceUri.",
@@ -5140,7 +5205,7 @@
     },
     "/api/v1/conversations/unpublish": {
       "post": {
-        "description": "Submits a removal request for one already-published folder of an owned conversation by proxying DIAL Core's Publication API (`createPublication`) with a single `DELETE`-action resource. **The removal takes effect only after an administrator approves the request.** Until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the conversation’s publish history. The conversation title is re-fetched server-side and used as the publication name, so the request is legible in the admin queue.",
+        "description": "Files a removal request for one already-published folder of an owned conversation by proxying DIAL Core's Publication API (`createPublication`) with a single `DELETE`-action resource. A caller who may approve publications into the folder (an administrator, or, while org units are enabled, a DIAL Core administrator or the folder’s org-unit approver) has the request approved in the same call, and the response carries `outcome: removed`. **For anyone else, and whenever the approval fails, the removal takes effect only after an administrator approves the request** (`outcome: requested`): until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the conversation’s publish history. The conversation title is re-fetched server-side and used as the publication name, so the request is legible in the admin queue.",
         "operationId": "unpublishConversation",
         "parameters": [
           {
@@ -5166,7 +5231,7 @@
         },
         "responses": {
           "200": {
-            "description": "Unpublish request submitted for administrator approval",
+            "description": "Unpublish done: `outcome` is `removed` when the caller’s request was approved in the same call, or `requested` when it awaits administrator approval",
             "content": {
               "application/json": {
                 "schema": {
@@ -5206,7 +5271,7 @@
             "description": "DIAL Core is unavailable or timed out"
           }
         },
-        "summary": "Request removal of a published conversation from a folder",
+        "summary": "Remove a published conversation from a folder, or request its removal",
         "tags": ["conversations"]
       }
     },
@@ -9506,7 +9571,7 @@
     },
     "/api/v1/catalog/{entityType}/{entityId}/unpublish": {
       "post": {
-        "description": "Submits a removal request for one already-published folder of a catalog entity (Toolset, Application, Prompt, or Skill) by proxying DIAL Core's Publication API (`createPublication`) with a single `DELETE`-action resource. **The removal takes effect only after an administrator approves the request.** Until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the entity’s publish history. This endpoint keeps no records of its own — DIAL Core is the sole source of truth.",
+        "description": "Files a removal request for one already-published folder of a catalog entity (Toolset, Application, Prompt, Skill, Project, or Model) by proxying DIAL Core's Publication API (`createPublication`) with a single `DELETE`-action resource. A caller who may approve publications into the folder (an administrator, or, while org units are enabled, a DIAL Core administrator or the folder’s org-unit approver) has the request approved in the same call, and the response carries `outcome: removed`. **For anyone else, and whenever the approval fails, the removal takes effect only after an administrator approves the request** (`outcome: requested`): until then the published copy stays visible to everyone who could already see it, and the folder continues to appear in the entity’s publish history. This endpoint keeps no records of its own — DIAL Core is the sole source of truth.",
         "operationId": "unpublishCatalogEntity",
         "parameters": [
           {
@@ -9550,7 +9615,7 @@
         },
         "responses": {
           "200": {
-            "description": "Unpublish request submitted for administrator approval",
+            "description": "Unpublish done: `outcome` is `removed` when the caller’s request was approved in the same call, or `requested` when it awaits administrator approval",
             "content": {
               "application/json": {
                 "schema": {
@@ -9560,13 +9625,13 @@
             }
           },
           "400": {
-            "description": "Validation error — invalid entityType, entityId, folderPath, or version"
+            "description": "Validation error — invalid entityType, entityId, folderPath, or version, or a folderPath that is not the folder the published copy sits in"
           },
           "401": {
             "description": "Not authenticated — valid session cookie required"
           },
           "403": {
-            "description": "Caller is neither an administrator nor the publisher of this copy, or lacks write access to the target folder"
+            "description": "Caller is neither an administrator, an approver of the folder of this copy nor its publisher, or lacks write access to the target folder"
           },
           "404": {
             "description": "DIAL Core reports the entity or target folder as unknown"
@@ -9590,13 +9655,13 @@
             "description": "The session user bucket could not be resolved because DIAL Core is unavailable (raised by session authentication; an unreachable DIAL Core during the call itself is reported as 502)"
           }
         },
-        "summary": "Request removal of a published catalog entity from a folder",
+        "summary": "Remove a published catalog entity from a folder, or request its removal",
         "tags": ["publish"]
       }
     },
     "/api/v1/catalog/{entityType}/{entityId}/unpublish-access": {
       "get": {
-        "description": "Reports whether the session user may submit an unpublish request for this entity: true for an administrator, for an entity in their own bucket, and for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.",
+        "description": "Reports whether the session user may submit an unpublish request for this entity: true for an administrator, for an entity in their own bucket, for an approver of the folder a public copy sits in, and for the publisher of a public copy (the bucket holding the live publication that created it). It reveals only the caller’s own permission, never who published the entity, and creates nothing. A negative answer is a 200 with `canUnpublish: false`.",
         "operationId": "getCatalogUnpublishAccess",
         "parameters": [
           {
@@ -13748,92 +13813,6 @@
         },
         "required": ["title", "description", "link", "severity"]
       },
-      "OnboardingHintTarget": {
-        "type": "string",
-        "enum": [
-          "new-chat",
-          "navigation",
-          "projects",
-          "scheduled-tasks",
-          "catalog",
-          "file-manager",
-          "conversation-input",
-          "add-attachment",
-          "send-message",
-          "model-selector",
-          "voice-input",
-          "conversation-starters",
-          "conversation-messages",
-          "sources-panel-toggle",
-          "sidebar-toggle",
-          "chats",
-          "chats-search",
-          "chats-filter",
-          "user-menu",
-          "usage",
-          "projects-create",
-          "projects-search",
-          "project-chats",
-          "project-details",
-          "scheduled-tasks-create",
-          "scheduled-tasks-search",
-          "settings-sections",
-          "catalog-create",
-          "catalog-search",
-          "catalog-tabs",
-          "catalog-view-mode",
-          "catalog-filter",
-          "catalog-sort",
-          "catalog-card",
-          "catalog-favorite",
-          "message-actions",
-          "catalog-details",
-          "catalog-details-use-in-chat",
-          "catalog-details-manage",
-          "catalog-details-credentials",
-          "catalog-details-share",
-          "catalog-details-publish",
-          "catalog-details-tabs",
-          "project-form-submit",
-          "project-form-context",
-          "project-view-edit",
-          "project-view-more-actions",
-          "project-view-pin",
-          "project-view-publish",
-          "project-context-search",
-          "projects-sort",
-          "scheduled-task-form-submit",
-          "scheduled-task-configuration",
-          "scheduled-task-repeat",
-          "scheduled-task-model",
-          "scheduled-task-start-now",
-          "scheduled-task-edit",
-          "scheduled-task-history",
-          "scheduled-task-active",
-          "scheduled-tasks-sort",
-          "settings-extensions",
-          "settings-extensions-log-in",
-          "settings-theme",
-          "settings-language",
-          "duplicate-shared-chat",
-          "sources-panel",
-          "sources-download-all",
-          "project-chat-back",
-          "tools-selector",
-          "editor-setup",
-          "active-chat",
-          "active-chat-actions",
-          "project-outputs",
-          "project-chat-list",
-          "scheduled-task-details",
-          "scheduled-task-skills",
-          "scheduled-task-instructions",
-          "scheduled-task-refine-instructions",
-          "scheduled-task-timezone",
-          "scheduled-task-start-date"
-        ],
-        "description": "The UI element the hint points at. A closed list; the client resolves it and skips the hint when that element is not on screen."
-      },
       "OnboardingHintPage": {
         "type": "string",
         "enum": [
@@ -13857,13 +13836,9 @@
             "example": "new-chat"
           },
           "target": {
-            "description": "The UI element the hint points at. A closed list; the client resolves it and skips the hint when that element is not on screen.",
-            "example": "new-chat",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/OnboardingHintTarget"
-              }
-            ]
+            "type": "string",
+            "description": "The UI element the hint points at: a built-in anchor (an OnboardingHintTarget value) or an extra target the deployment accepts through ONBOARDING_HINT_EXTRA_TARGETS. A hint whose target is in neither list is dropped server-side. The client resolves the target and skips the hint while that element is not on screen; a client that cannot resolve a target never shows its hint.",
+            "example": "new-chat"
           },
           "title": {
             "type": "string",
@@ -15597,7 +15572,77 @@
           }
         }
       },
-      "ModelCatalogPropertiesDto": {
+      "ModelCustomRouteMethod": {
+        "type": "string",
+        "enum": ["GET", "POST", "PUT", "PATCH", "DELETE", "WEBSOCKET"],
+        "description": "HTTP method, or WEBSOCKET for a WebSocket connection"
+      },
+      "ModelCustomRouteDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Route name: a string, or a map of locale code to translated name",
+            "example": {
+              "en": "OpenRouter-compatible"
+            }
+          },
+          "method": {
+            "description": "HTTP method, or WEBSOCKET for a WebSocket connection",
+            "example": "POST",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ModelCustomRouteMethod"
+              }
+            ]
+          },
+          "path": {
+            "type": "string",
+            "description": "Path relative to the DIAL Core external URL; may carry a query",
+            "example": "/v1/chat/completions"
+          },
+          "description": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            ],
+            "description": "Route description: a string, or a map of locale code to translated text"
+          },
+          "requestExample": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Example JSON request body, for POST, PUT and PATCH routes",
+            "example": {
+              "model": "gpt-4o",
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Hello"
+                }
+              ]
+            }
+          }
+        },
+        "required": ["name", "method", "path"]
+      },
+      "ModelCatalogPropertiesWithRoutesDto": {
         "type": "object",
         "properties": {
           "vendor": {
@@ -15617,6 +15662,13 @@
             "type": "string",
             "description": "Model parameter count for catalog display",
             "example": "100B"
+          },
+          "customRoutes": {
+            "description": "Validated custom routes from DIAL Core catalog_properties.customRoutes",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelCustomRouteDto"
+            }
           }
         }
       },
@@ -15678,10 +15730,10 @@
             "$ref": "#/components/schemas/DeploymentFeaturesDetailsDto"
           },
           "catalogProperties": {
-            "description": "Known model catalog properties allow-listed from DIAL Core catalog_properties",
+            "description": "Known model catalog properties allow-listed from DIAL Core catalog_properties, with validated custom routes",
             "allOf": [
               {
-                "$ref": "#/components/schemas/ModelCatalogPropertiesDto"
+                "$ref": "#/components/schemas/ModelCatalogPropertiesWithRoutesDto"
               }
             ]
           },
@@ -15703,6 +15755,29 @@
           "createdAt": {
             "type": "number",
             "description": "Timestamp of creation time from DIAL Core (e.g. 1714768496000)"
+          }
+        }
+      },
+      "ModelCatalogPropertiesDto": {
+        "type": "object",
+        "properties": {
+          "vendor": {
+            "type": "string",
+            "description": "Model vendor for catalog display"
+          },
+          "license": {
+            "type": "string",
+            "description": "Model license for catalog display"
+          },
+          "knowledgeCutoffDate": {
+            "type": "string",
+            "description": "Model knowledge cutoff date for catalog display",
+            "example": "2026-08-17"
+          },
+          "parameters": {
+            "type": "string",
+            "description": "Model parameter count for catalog display",
+            "example": "100B"
           }
         }
       },
@@ -17509,10 +17584,10 @@
             }
           },
           "catalog_properties": {
-            "description": "Known model catalog properties allow-listed from DIAL Core catalog_properties",
+            "description": "Known model catalog properties allow-listed from DIAL Core catalog_properties, with validated custom routes",
             "allOf": [
               {
-                "$ref": "#/components/schemas/ModelCatalogPropertiesDto"
+                "$ref": "#/components/schemas/ModelCatalogPropertiesWithRoutesDto"
               }
             ]
           },
@@ -19981,6 +20056,11 @@
         },
         "required": ["folderPath"]
       },
+      "UnpublishOutcome": {
+        "type": "string",
+        "enum": ["requested", "removed"],
+        "description": "`removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator."
+      },
       "UnpublishConversationResultDto": {
         "type": "object",
         "properties": {
@@ -19999,9 +20079,24 @@
           "requestedBy": {
             "type": "string",
             "example": "Test User"
+          },
+          "outcome": {
+            "description": "`removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.",
+            "example": "requested",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnpublishOutcome"
+              }
+            ]
           }
         },
-        "required": ["path", "folderPath", "requestedAt", "requestedBy"]
+        "required": [
+          "path",
+          "folderPath",
+          "requestedAt",
+          "requestedBy",
+          "outcome"
+        ]
       },
       "ResourceDependencyDto": {
         "type": "object",
@@ -21110,6 +21205,11 @@
             "type": "string",
             "description": "Favicon file name. From `chat-favicon`.",
             "example": "chat-favicon.png"
+          },
+          "chatWelcomeIcon": {
+            "type": "string",
+            "description": "Icon file name shown above the greeting on the empty-chat screen. From `chat-welcome-icon`.",
+            "example": "chat-welcome-icon.svg"
           },
           "defaultAddon": {
             "type": "string",
@@ -22366,6 +22466,15 @@
           "requestedBy": {
             "type": "string",
             "example": "user@example.com"
+          },
+          "outcome": {
+            "description": "`removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.",
+            "example": "requested",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UnpublishOutcome"
+              }
+            ]
           }
         },
         "required": [
@@ -22374,7 +22483,8 @@
           "folderPath",
           "version",
           "requestedAt",
-          "requestedBy"
+          "requestedBy",
+          "outcome"
         ]
       },
       "UnpublishAccessDto": {
@@ -22382,7 +22492,7 @@
         "properties": {
           "canUnpublish": {
             "type": "boolean",
-            "description": "Whether the caller may request removal of this entity: true for an administrator or the publisher of the copy",
+            "description": "Whether the caller may request removal of this entity: true for an administrator, an approver of the folder of the copy or its publisher",
             "example": true
           }
         },
@@ -23820,6 +23930,92 @@
             "error": "#/components/schemas/ConversationTitleStreamErrorEventDto"
           }
         }
+      },
+      "OnboardingHintTarget": {
+        "type": "string",
+        "description": "The built-in UI elements an onboarding hint can point at. A deployment can accept extra target names through ONBOARDING_HINT_EXTRA_TARGETS, so OnboardingHintDto.target is a plain string.",
+        "enum": [
+          "new-chat",
+          "navigation",
+          "projects",
+          "scheduled-tasks",
+          "catalog",
+          "file-manager",
+          "conversation-input",
+          "add-attachment",
+          "send-message",
+          "model-selector",
+          "voice-input",
+          "conversation-starters",
+          "conversation-messages",
+          "sources-panel-toggle",
+          "sidebar-toggle",
+          "chats",
+          "chats-search",
+          "chats-filter",
+          "user-menu",
+          "usage",
+          "projects-create",
+          "projects-search",
+          "project-chats",
+          "project-details",
+          "scheduled-tasks-create",
+          "scheduled-tasks-search",
+          "settings-sections",
+          "catalog-create",
+          "catalog-search",
+          "catalog-tabs",
+          "catalog-view-mode",
+          "catalog-filter",
+          "catalog-sort",
+          "catalog-card",
+          "catalog-favorite",
+          "message-actions",
+          "catalog-details",
+          "catalog-details-use-in-chat",
+          "catalog-details-manage",
+          "catalog-details-credentials",
+          "catalog-details-share",
+          "catalog-details-publish",
+          "catalog-details-tabs",
+          "project-form-submit",
+          "project-form-context",
+          "project-view-edit",
+          "project-view-more-actions",
+          "project-view-pin",
+          "project-view-publish",
+          "project-context-search",
+          "projects-sort",
+          "scheduled-task-form-submit",
+          "scheduled-task-configuration",
+          "scheduled-task-repeat",
+          "scheduled-task-model",
+          "scheduled-task-start-now",
+          "scheduled-task-edit",
+          "scheduled-task-history",
+          "scheduled-task-active",
+          "scheduled-tasks-sort",
+          "settings-extensions",
+          "settings-extensions-log-in",
+          "settings-theme",
+          "settings-language",
+          "duplicate-shared-chat",
+          "sources-panel",
+          "sources-download-all",
+          "project-chat-back",
+          "tools-selector",
+          "editor-setup",
+          "active-chat",
+          "active-chat-actions",
+          "project-outputs",
+          "project-chat-list",
+          "scheduled-task-details",
+          "scheduled-task-skills",
+          "scheduled-task-instructions",
+          "scheduled-task-refine-instructions",
+          "scheduled-task-timezone",
+          "scheduled-task-start-date"
+        ]
       }
     }
   },

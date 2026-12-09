@@ -237,6 +237,12 @@ export enum OverlayFeature {
    */
   ShowHeaderLogo = 'show-header-logo',
   /**
+   * Renders the theme's welcome icon (`images.chat-welcome-icon`) above the
+   * greeting on the empty-chat screen. Nothing renders when the active theme
+   * defines no such image.
+   */
+  ShowWelcomeIcon = 'show-welcome-icon',
+  /**
    * Keeps the unsent text and skill mentions of each existing conversation's
    * input for the tab session, restoring them when the conversation is opened
    * again. Disabling it stops saving and restoring, and discards the drafts

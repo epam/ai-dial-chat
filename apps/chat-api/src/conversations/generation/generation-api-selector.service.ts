@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import type { AppConfigEvalContext } from '../../app-config/app-config.types';
 import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
 import { FeatureKey } from '../../app-config/feature-flags/feature-key.enum';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import { StringUtils } from '../../common/utils/string-utils';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DeploymentApiInterface } from '../../deployments/dto/deployment-api-interface.enum';
@@ -117,8 +118,7 @@ export class GenerationApiSelector {
       );
     } catch (err) {
       this.logger.warn(
-        `Deployment interfaces lookup failed for "${StringUtils.sanitizeForLog(model)}"; using the stateless path`,
-        err,
+        `Deployment interfaces lookup failed for "${StringUtils.sanitizeForLog(model)}"; using the stateless path: ${describeErrorForLog(err)}`,
       );
       return [];
     }

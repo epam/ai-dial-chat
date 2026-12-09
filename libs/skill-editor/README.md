@@ -161,6 +161,8 @@ while it is still loading once the form shows, its area shows a skeleton
 announced with `labels.instructionsLoadingAriaLabel` (default
 `'Loading instructions editor'`).
 
+`isNameReadOnly` renders the Name field disabled (its value is still submitted unchanged). It defaults to `false` and the lib infers no policy from it.
+
 ### Folder preview
 
 Selecting a folder fills the main pane with a breadcrumb trail

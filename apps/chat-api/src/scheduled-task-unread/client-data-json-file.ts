@@ -1,13 +1,16 @@
 import type { Logger } from '@nestjs/common';
 import { handleDialSdkError } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+  redactStackForLog,
+} from '../common/utils/log-safe';
 import type { DialClientService } from '../dial/dial-client.service';
+import { toUploadBody } from '../dial/upload-body';
 
 /* Only a missing file means "nothing stored yet"; any other failed read must not be written back as empty. */
 const MISSING_FILE_STATUS = 404;
-
-/* Enough to diagnose a failed write; upstream error bodies are implementation-defined, so they are not logged whole. */
-const MAX_LOGGED_ERROR_BODY_LENGTH = 200;
 
 export enum ClientDataReadKind {
   Missing = 'missing',
@@ -85,19 +88,19 @@ export class ClientDataJsonFile {
            * FormData ensures fetch emits Content-Type: multipart/form-data;boundary=…
            * A plain Buffer causes openapi-fetch to send a boundary-less header, which DIAL Core rejects.
            */
-          body: (() => {
-            const fd = new FormData();
-            fd.append('file', new Blob([JSON.stringify(data)]), path);
-            return fd;
-          })() as unknown as string,
+          body: toUploadBody(
+            (() => {
+              const fd = new FormData();
+              fd.append('file', new Blob([JSON.stringify(data)]), path);
+              return fd;
+            })(),
+          ),
         },
       )) as { error?: unknown; response: Response };
 
       if (error != null) {
-        const body = await response.text().catch(() => '(unreadable)');
         this.logger.error(
-          `Failed to write ${this.label} — DIAL Core ${response.status}: ${body.slice(0, MAX_LOGGED_ERROR_BODY_LENGTH)}`,
-          error,
+          `Failed to write ${this.label} — DIAL Core ${response.status}: ${describeUpstreamFailureForLog(error)}`,
         );
         return handleDialSdkError(
           error,
@@ -107,7 +110,10 @@ export class ClientDataJsonFile {
         );
       }
     } catch (err) {
-      this.logger.error(`Failed to write ${this.label}`, err);
+      this.logger.error(
+        `Failed to write ${this.label}: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
+      );
       throw err;
     }
   }

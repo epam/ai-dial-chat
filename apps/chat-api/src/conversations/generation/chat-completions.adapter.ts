@@ -7,6 +7,10 @@ import {
   buildConversationIdHeaders,
   buildJobTitleHeaders,
 } from '../../common/utils/header-value';
+import {
+  describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+} from '../../common/utils/log-safe';
 import { StringUtils } from '../../common/utils/string-utils';
 import { DialClientService } from '../../dial/dial-client.service';
 import type { ConversationResponseDto } from '../../openapi/openapi-response.dto';
@@ -336,7 +340,7 @@ export class ChatCompletionsAdapter {
 
       if (streamError) {
         this.logger.debug(
-          `relayModelCompletion outcome: error (in-band stream error chunk) — model: ${model}: ${streamError.message}`,
+          `relayModelCompletion outcome: error (in-band stream error chunk) — model: ${model}: ${describeUpstreamErrorBodyForLog(streamError)}`,
         );
         const displayMessage =
           streamError.displayMessage ?? streamError.message;
@@ -358,7 +362,7 @@ export class ChatCompletionsAdapter {
         (err instanceof Error &&
           (err.name === 'AbortError' || err.name === 'DOMException'));
       this.logger.debug(
-        `relayModelCompletion outcome: ${isAbort ? 'aborted' : 'error'} — model: ${model}: ${err instanceof Error ? err.message : String(err)}`,
+        `relayModelCompletion outcome: ${isAbort ? 'aborted' : 'error'} — model: ${model}: ${describeErrorForLog(err)}`,
       );
       return isAbort
         ? { outcome: 'aborted', assembledMessage }

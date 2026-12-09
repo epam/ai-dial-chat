@@ -5,6 +5,7 @@ import { ApplicationsModule } from '../applications/applications.module';
 import { AuthModule } from '../auth/auth.module';
 import { DeploymentsModule } from '../deployments/deployments.module';
 import { FilesListingModule } from '../files/listing/files-listing.module';
+import { ModelsModule } from '../models/models.module';
 import { OrgUnitsModule } from '../org-units/org-units.module';
 import { ToolsetsListingModule } from '../toolsets/listing/toolsets-listing.module';
 import { ApplicationPublishCopyService } from './application-publish-copy.service';
@@ -19,6 +20,7 @@ import { PublishRulesGate } from './publish-rules.gate';
 import { PublishRulesService } from './publish-rules.service';
 import { PublishController } from './publish.controller';
 import { PublishService } from './publish.service';
+import { UnpublishApprovalModule } from './unpublish-approval.module';
 import { VersionStatusesService } from './version-statuses.service';
 
 @Module({
@@ -29,8 +31,10 @@ import { VersionStatusesService } from './version-statuses.service';
     ApplicationSchemasModule,
     DeploymentsModule,
     FilesListingModule,
+    ModelsModule,
     OrgUnitsModule,
     ToolsetsListingModule,
+    UnpublishApprovalModule,
   ],
   controllers: [
     PublishController,

@@ -476,6 +476,25 @@ describe('validate', () => {
     expect(config.ORG_UNITS_ENABLED).toBe(expected);
   });
 
+  it('defaults ORG_UNIT_EDIT_PUBLISHED_ENABLED to false when unset', () => {
+    const config = validate({ ...baseConfig });
+    expect(config.ORG_UNIT_EDIT_PUBLISHED_ENABLED).toBe(false);
+  });
+
+  it.each([
+    ['true', true],
+    ['false', false],
+  ])(
+    'parses ORG_UNIT_EDIT_PUBLISHED_ENABLED=%s as %s',
+    (rawValue, expected) => {
+      const config = validate({
+        ...baseConfig,
+        ORG_UNIT_EDIT_PUBLISHED_ENABLED: rawValue,
+      });
+      expect(config.ORG_UNIT_EDIT_PUBLISHED_ENABLED).toBe(expected);
+    },
+  );
+
   it('defaults USAGE_LIMITS_CONTROL_ENABLED to false when unset', () => {
     const config = validate({ ...baseConfig });
     expect(config.USAGE_LIMITS_CONTROL_ENABLED).toBe(false);

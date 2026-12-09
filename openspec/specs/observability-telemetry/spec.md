@@ -192,23 +192,89 @@ parameter of every level to `ConsoleLogger` unchanged, so the console line is th
 without the bridge. For the exported record it SHALL take the context only from a trailing string
 parameter (the one Nest's `Logger` appends), and for `error` the stack only from a string
 parameter in the position `ConsoleLogger.error` reads it from. A non-string parameter, such as an
-error object passed as `logger.warn(message, err)`, SHALL never become the context or the stack,
-and the exported record SHALL carry only the message, that string context and that string stack —
-never the other parameters.
+error object passed as `logger.warn(message, err)`, SHALL never become the context or the stack.
+The exception fields SHALL have one shape whichever way the error arrives: a string stack fills them
+through `readStackLogFields` (`apps/chat-api/src/common/utils/log-safe.ts`), which takes the type
+and message from the header before the first frame, and otherwise the first `Error` among the
+parameters fills them through `readErrorLogFields`, which takes its `name`, its `message` and its
+stack. Both redact JWTs and `Bearer` credentials, keep line breaks, read at most 4096 characters
+and give the same fields for `err.stack` as for `err`; the 200-character cap of a log line does not
+apply to them. The exported record SHALL carry only the message, that string context and those
+exception fields — never another property of the error and never another parameter.
 
 #### Scenario: Error object before the context
 - **WHEN** a `Logger('AuthLogoutService')` instance calls `warn('Token revocation failed', err)`
-- **THEN** the console line carries `[AuthLogoutService]` and the exported record's `logger.name`
-  is `AuthLogoutService`
+- **THEN** the console line carries `[AuthLogoutService]`, the exported record's `logger.name`
+  is `AuthLogoutService`, and its exception type, message and stack trace are those of `err`
 
-#### Scenario: Error object never exported
-- **WHEN** `error(message, err, context)` is called with an error object that carries a token
-- **THEN** the exported record's attributes are only `logger.name`, with no exception fields and no
-  part of the error object
+#### Scenario: Error object exported without its token
+- **WHEN** `error(message, err, context)` is called with an error object that carries a token in
+  a property of its own, or in its message
+- **THEN** the exported record's attributes are `logger.name` and the exception type, message and
+  stack trace, the token appears in none of them, and no other property of the error is exported
+
+#### Scenario: Stack string and error object export one shape
+- **WHEN** `error(message, err.stack, context)` and `error(message, err, context)` are called with
+  the same `TypeError` whose message carries a token
+- **THEN** both records carry the same `exception.type` (`TypeError`), `exception.message` and
+  `exception.stacktrace`, with the token redacted in all three
+
+#### Scenario: Plain object never exported
+- **WHEN** `warn(message, { ... }, context)` is called with a plain object
+- **THEN** the exported record's attributes are only `logger.name`
+
+#### Scenario: Static call without a context
+- **WHEN** a static `Logger.log(message)` is called with the bridge installed
+- **THEN** the console prints one entry, with no `undefined` entry after it
 
 #### Scenario: Console output identical to ConsoleLogger
 - **WHEN** any level is called with a message, object parameters and a trailing context
 - **THEN** the console output equals what `ConsoleLogger` writes for the same arguments
+
+### Requirement: chat-api logs failures as one safe string
+Every `Logger` call in `apps/chat-api/src` that reports a thrown error, a DIAL SDK error result or an upstream error body SHALL describe it only through `apps/chat-api/src/common/utils/log-safe.ts`: its
+message is its fixed text, `: `, and a summary — `describeErrorForLog` for a thrown value,
+`describeUpstreamErrorBodyForLog` for an upstream error body, or `describeUpstreamFailureForLog`
+when the value may be either — and its only other argument is the stack `redactStackForLog(err)`
+gives. The error object, the SDK error body, the raw upstream response text, a raw `err.message`,
+`err.stack` or `String(err)`, and a `JSON.stringify` of any of them SHALL NOT be passed to or
+interpolated into a log line, because `ConsoleLogger` prints every enumerable property, a stack's
+first line repeats the message, and upstream errors can carry tokens, headers or request data. An
+`error`-level line in a `catch` that describes the caught value with `describeErrorForLog` SHALL also
+pass `redactStackForLog(err)` as its stack argument, so the failure can still be located. An error summary reads only the name, the message, a
+string `error` code, a numeric status and the string `code` and `message` of an object `cause`; a
+body summary reads only a string `message`, a string `type` and a string or numeric `code` (from the
+`error` envelope when present). Both redact JWT-shaped substrings and `Bearer` credentials, remove
+control characters and cap the length; `redactStackForLog` redacts the same values and keeps the
+line breaks. A `no-restricted-syntax` guard in `apps/chat-api/eslint.config.mjs` rejects a `Logger`
+call that reads `.message` or `.stack`, logs `String(err)`, interpolates an error, logs a
+`JSON.stringify` of an error or error body, or passes an argument after the message other than a
+string or `redactStackForLog(...)`; `apps/chat-api/src/common/utils/tests/log-safe-lint.spec.ts`
+proves it. Build-time scripts that are not part of the running server
+(`apps/chat-api/src/openapi-spec.ts`, `apps/chat-api/src/managed-config-schema.ts`) are out of scope.
+
+#### Scenario: Thrown error logged as a summary
+- **WHEN** a DIAL Core call throws `TypeError('fetch failed')` that also carries request headers
+- **THEN** the logger receives `DIAL Core is unreachable during <context>: TypeError: fetch failed`
+  and the redacted stack, and no part of the headers
+
+#### Scenario: Unreachable upstream keeps its cause
+- **WHEN** a DIAL Core call throws `TypeError('fetch failed', { cause })` whose `cause` has the code
+  `ECONNREFUSED`
+- **THEN** the summary ends in `[cause=ECONNREFUSED]`, followed by the cause's redacted message when
+  it has one
+
+#### Scenario: Unmapped exception keeps a redacted stack
+- **WHEN** an exception that is not an `HttpException`, and whose message carries a `Bearer`
+  credential, reaches the global exception filter
+- **THEN** the error line is `Unhandled exception: <summary>` with the stack as its second argument,
+  and the credential is redacted in both
+
+#### Scenario: Upstream error body logged as a summary
+- **WHEN** DIAL Core answers `400` with `{ "error": { "message": "Bad input", "code": "bad" } }`
+  and other fields
+- **THEN** the warning reads `DIAL Core error body for <context>: message=Bad input, code=bad` and
+  contains none of the other fields
 
 ### Requirement: Request duration and count metric
 The application SHALL record an HTTP server request duration histogram, in seconds, attributed by

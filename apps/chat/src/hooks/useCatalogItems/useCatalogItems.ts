@@ -49,6 +49,7 @@ import {
   listSkillFiles,
 } from '../../server-api/skills.api';
 import { buildSkillOverviewLabels } from '../../utils/catalog';
+import { PRIMARY_LOCALE } from '../../utils/locale';
 import {
   buildDeploymentFolderLabels,
   buildEntityDetailsLabels,
@@ -63,6 +64,10 @@ interface UseCatalogItemsParams {
   t: TFunction;
   language: string;
   toolsets: DialToolsetDto[];
+  /** The host's answer for a public application: `true` makes it editable. Omitted, public applications keep the owner and schema rules. */
+  canEditPublicApplication?: (deployment: DeploymentItemDto) => boolean;
+  /** The host's answer for a public toolset: `true` makes it editable. Omitted, public toolsets keep `isMy`/`canEdit`. */
+  canEditPublicToolset?: (toolset: DialToolsetDto) => boolean;
   isAdmin: boolean;
   dialCoreExternalUrl: string | null;
   /** Base URL of the themes service, from the client config. */
@@ -74,6 +79,10 @@ interface UseCatalogItemsParams {
   prompts: PromptResponseDto[];
   sharedPrompts: PromptResponseDto[];
   publicPrompts: PromptResponseDto[];
+  /** The host's answer for a public prompt: `true` makes it editable. Omitted, public prompts are read-only. */
+  canEditPublicPrompt?: (prompt: PromptResponseDto) => boolean;
+  /** The host's answer for a public skill: `true` makes it editable. Omitted, public skills are read-only. */
+  canEditPublicSkill?: (skill: SkillMetadataItemDto) => boolean;
   skills: SkillMetadataItemDto[];
   sharedSkills: SkillMetadataItemDto[];
   publicSkills: SkillMetadataItemDto[];
@@ -120,6 +129,8 @@ export const useCatalogItems = ({
   t,
   language,
   toolsets,
+  canEditPublicToolset,
+  canEditPublicApplication,
   isAdmin,
   dialCoreExternalUrl,
   themesBaseUrl,
@@ -130,6 +141,8 @@ export const useCatalogItems = ({
   prompts,
   sharedPrompts,
   publicPrompts,
+  canEditPublicPrompt,
+  canEditPublicSkill,
   skills,
   sharedSkills,
   publicSkills,
@@ -243,6 +256,8 @@ export const useCatalogItems = ({
       deploymentLimitsLabels,
       entityDetailsLabels,
       deploymentConnectLabels,
+      activeLocale: language,
+      primaryLocale: PRIMARY_LOCALE,
     });
 
   const catalogItems = useMemo(() => {
@@ -257,6 +272,7 @@ export const useCatalogItems = ({
           activeLocale: language,
           isToolsetTabEnabled: isToolsetsEnabled,
           themesBaseUrl,
+          canEditPublicApplication,
         }),
       ),
       ...(isToolsetsEnabled
@@ -267,6 +283,7 @@ export const useCatalogItems = ({
               t,
               activeLocale: language,
               themesBaseUrl,
+              canEditPublicToolset,
             }),
           )
         : []),
@@ -294,6 +311,7 @@ export const useCatalogItems = ({
                 overviewLabels: promptOverviewLabels,
                 source: PromptSource.Public,
                 favoriteIds,
+                canEditPublicPrompt,
               }),
             ),
           ]
@@ -319,6 +337,7 @@ export const useCatalogItems = ({
                 folderLabels,
                 source: SkillSource.Public,
                 favoriteIds,
+                canEditPublicSkill,
               }),
             ),
           ]
@@ -330,6 +349,8 @@ export const useCatalogItems = ({
     t,
     language,
     toolsets,
+    canEditPublicToolset,
+    canEditPublicApplication,
     themesBaseUrl,
     runnerSchemaIds,
     isAdmin,
@@ -339,6 +360,8 @@ export const useCatalogItems = ({
     prompts,
     sharedPrompts,
     publicPrompts,
+    canEditPublicPrompt,
+    canEditPublicSkill,
     promptOverviewLabels,
     isSkillsEnabled,
     skills,

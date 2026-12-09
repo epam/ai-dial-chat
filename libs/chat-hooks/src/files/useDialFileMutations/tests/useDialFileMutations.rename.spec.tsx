@@ -135,6 +135,33 @@ describe('useDialFileMutations', () => {
       );
     });
 
+    it('returns a sameAsParent error when a folder is renamed like its parent folder', () => {
+      const { result } = renderMutations();
+      const folderItem: DialFile = {
+        ...dummyItem,
+        name: 'draft',
+        path: '/My files/reports/draft',
+        parentPath: '/My files/reports',
+        nodeType: DialFileNodeType.FOLDER,
+      };
+      expect(result.current.onRenameValidate('reports', folderItem)).toEqual({
+        reason: FileNameValidationErrorReason.SameAsParent,
+      });
+    });
+
+    it('allows a folder in the listing root to be renamed like the root', () => {
+      const { result } = renderMutations();
+      const folderItem: DialFile = {
+        ...dummyItem,
+        name: 'draft',
+        path: '/My files/draft',
+        nodeType: DialFileNodeType.FOLDER,
+      };
+      expect(
+        result.current.onRenameValidate('My files', folderItem),
+      ).toBeNull();
+    });
+
     it('returns null when name does not match forbiddenSymbolsRegExp', () => {
       const { result } = renderMutations({
         forbiddenSymbolsRegExp: /[<>]/,

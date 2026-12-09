@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -8,9 +9,15 @@ import type { AdminRoleService } from '../../auth/admin-role.service';
 import type { SessionUser } from '../../auth/session/session.types';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
+import { UnpublishOutcome } from '../dto/unpublish-outcome.enum';
 import { PublicationReaderService } from '../publication-reader.service';
 import type { UnpublishRequest } from '../publish-request';
 import { PublishService } from '../publish.service';
+import {
+  errResponse,
+  makeCacheManager,
+  okResponse,
+} from './unpublish.fixtures';
 
 /* The caller's session bucket, passed through to every publish call. */
 const TEST_BUCKET = 'bucket-123';
@@ -35,12 +42,6 @@ const buildUnpublishRequest = (
   ...overrides,
 });
 
-const okResponse = (data: unknown) =>
-  ({ data, response: { ok: true, status: 200 } as Response }) as never;
-
-const errResponse = (status: number) =>
-  ({ error: {}, response: { ok: false, status } as Response }) as never;
-
 /*
  * `openapi-fetch` short-circuits on an empty response body and returns
  * `{ error: undefined }` without reading it, even for a non-2xx status — see
@@ -49,12 +50,6 @@ const errResponse = (status: number) =>
 const emptyBodyErrResponse = (status: number) =>
   ({ response: { ok: false, status } as Response }) as never;
 
-const makeCacheManager = () => ({
-  get: vi.fn(),
-  set: vi.fn(),
-  del: vi.fn(),
-});
-
 const makeService = () => {
   const dialClient = {
     client: { createPublication: vi.fn(), getPublications: vi.fn() },
@@ -62,6 +57,24 @@ const makeService = () => {
   const cacheManager = makeCacheManager();
   const adminRoleService = { isAdmin: vi.fn().mockReturnValue(false) };
   const filesListingService = { expandFolderContents: vi.fn() };
+  const unpublishApproval = {
+    canApprove: vi.fn().mockResolvedValue(false),
+    completeUnpublication: vi
+      .fn()
+      .mockResolvedValue(UnpublishOutcome.Requested),
+  };
+  const applicationResources = {
+    invalidateAfterWrite: vi.fn().mockResolvedValue(undefined),
+  };
+  const toolsetsListing = {
+    invalidateListCache: vi.fn().mockResolvedValue(undefined),
+  };
+  const deploymentsService = {
+    invalidateListCache: vi.fn().mockResolvedValue(undefined),
+  };
+  const modelsService = {
+    invalidateListCache: vi.fn().mockResolvedValue(undefined),
+  };
   const service = new PublishService(
     dialClient,
     cacheManager as never,
@@ -69,8 +82,18 @@ const makeService = () => {
     {} as never,
     filesListingService as never,
     new PublicationReaderService(dialClient, cacheManager as never),
+    unpublishApproval as never,
+    applicationResources as never,
+    toolsetsListing as never,
+    deploymentsService as never,
+    modelsService as never,
   );
   return {
+    unpublishApproval,
+    applicationResources,
+    toolsetsListing,
+    deploymentsService,
+    modelsService,
     service,
     dialClient,
     cacheManager,
@@ -207,6 +230,7 @@ describe('PublishService.unpublish', () => {
       version: '1.2.0',
       requestedAt: new Date(1_700_000_000_000).toISOString(),
       requestedBy: 'user@example.com',
+      outcome: UnpublishOutcome.Requested,
     });
     expect(cacheManager.del).toHaveBeenCalledWith(
       `publish-history:${TEST_BUCKET}:toolset:${TOOLSET_ID}`,
@@ -426,6 +450,45 @@ describe('PublishService.unpublish — who may ask', () => {
     );
     expect(createPublication).not.toHaveBeenCalled();
     expect(cacheManager.del).not.toHaveBeenCalled();
+  });
+
+  it('lets an approver of the copy’s folder unpublish a direct-written copy and reports it removed', async () => {
+    const t = makeService();
+    t.unpublishApproval.canApprove.mockResolvedValue(true);
+    t.unpublishApproval.completeUnpublication.mockResolvedValue(
+      UnpublishOutcome.Removed,
+    );
+    /* A direct write recorded no publication, so the caller's list holds nothing for the copy. */
+    vi.spyOn(t.dialClient.client, 'getPublications').mockResolvedValue(
+      okResponse([]),
+    );
+    const createPublication = vi
+      .spyOn(t.dialClient.client, 'createPublication')
+      .mockResolvedValue(
+        okResponse({
+          url: 'publications/public/Team/p1',
+          createdAt: 1_800_000_000_000,
+        }),
+      );
+
+    const result = await t.service.unpublish(
+      buildUnpublishRequest({
+        entityId: COPY_ID,
+        folderPath: 'Team',
+        version: '1.0.0',
+      }),
+    );
+
+    expect(t.unpublishApproval.canApprove).toHaveBeenCalledWith(
+      TEST_USER,
+      'Team',
+    );
+    expect(createPublication).toHaveBeenCalledOnce();
+    expect(createPublicationBody(t.dialClient).resources).toEqual([
+      expect.objectContaining({ action: 'DELETE', targetUrl: COPY_ID }),
+    ]);
+    expect(t.unpublishApproval.completeUnpublication).toHaveBeenCalledOnce();
+    expect(result.outcome).toBe(UnpublishOutcome.Removed);
   });
 
   it('submits the removal for the publisher of the public copy', async () => {
@@ -678,5 +741,300 @@ describe('PublishService.unpublish, published files of an application', () => {
     );
 
     expect(filesListingService.expandFolderContents).not.toHaveBeenCalled();
+  });
+});
+
+describe('PublishService.unpublish — approval outcome', () => {
+  const ACCESS_KEY = `unpublish-access:${TEST_BUCKET}:toolset:${TOOLSET_ID}`;
+  const PUBLICATION = {
+    url: 'publications/public/Organization/abc',
+    createdAt: 1_700_000_000_000,
+  };
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const setup = (
+    outcome: UnpublishOutcome,
+    publication: unknown = PUBLICATION,
+  ) => {
+    const t = makeService();
+    t.adminRoleService.isAdmin.mockReturnValue(true);
+    t.unpublishApproval.completeUnpublication.mockResolvedValue(outcome);
+    vi.spyOn(t.dialClient.client, 'getPublications').mockResolvedValue(
+      okResponse([]),
+    );
+    vi.spyOn(t.dialClient.client, 'createPublication').mockResolvedValue(
+      okResponse(publication),
+    );
+    return t;
+  };
+
+  it('hands the new publication url, folder and published copy to the approval step', async () => {
+    const t = setup(UnpublishOutcome.Requested);
+
+    await t.service.unpublish(buildUnpublishRequest({ version: '1.2.0' }));
+
+    expect(t.unpublishApproval.completeUnpublication).toHaveBeenCalledWith({
+      user: TEST_USER,
+      folderPath: 'Organization/Data Science',
+      publicationUrl: PUBLICATION.url,
+      publicationStatus: undefined,
+      publishedCopy: {
+        type: 'toolsets',
+        location: {
+          bucket: 'public',
+          path: 'Organization/Data%20Science/tool-abc123__1.2.0',
+        },
+      },
+      context: `toolset "${TOOLSET_ID}"`,
+    });
+  });
+
+  it('passes the status of the publication Core returned', async () => {
+    const t = setup(UnpublishOutcome.Removed, {
+      ...PUBLICATION,
+      status: 'APPROVED',
+    });
+
+    await t.service.unpublish(buildUnpublishRequest({ version: '1.2.0' }));
+
+    expect(
+      t.unpublishApproval.completeUnpublication.mock.calls[0][0]
+        .publicationStatus,
+    ).toBe('APPROVED');
+  });
+
+  it('passes no url when Core returned no parseable body', async () => {
+    const t = setup(UnpublishOutcome.Requested, null);
+
+    await t.service.unpublish(buildUnpublishRequest({ version: '1.2.0' }));
+
+    expect(
+      t.unpublishApproval.completeUnpublication.mock.calls[0][0].publicationUrl,
+    ).toBeUndefined();
+  });
+
+  it('passes no published copy for a model', async () => {
+    const t = setup(UnpublishOutcome.Requested);
+
+    await t.service.unpublish(
+      buildUnpublishRequest({
+        entityType: CatalogEntityType.Model,
+        entityId: 'models/bucket-123/m1',
+      }),
+    );
+
+    expect(
+      t.unpublishApproval.completeUnpublication.mock.calls[0][0].publishedCopy,
+    ).toBeUndefined();
+  });
+
+  it('reports removed and clears the access answer and the toolset list for the caller only', async () => {
+    const t = setup(UnpublishOutcome.Removed);
+
+    const result = await t.service.unpublish(
+      buildUnpublishRequest({ version: '1.2.0' }),
+    );
+
+    expect(result.outcome).toBe(UnpublishOutcome.Removed);
+    expect(t.cacheManager.del).toHaveBeenCalledWith(ACCESS_KEY);
+    expect(t.toolsetsListing.invalidateListCache).toHaveBeenCalledWith(
+      TEST_USER.sub,
+    );
+    expect(t.applicationResources.invalidateAfterWrite).not.toHaveBeenCalled();
+    expect(t.deploymentsService.invalidateListCache).not.toHaveBeenCalled();
+    expect(t.modelsService.invalidateListCache).not.toHaveBeenCalled();
+  });
+
+  it('clears the applications and deployments lists for a removed application', async () => {
+    const t = setup(UnpublishOutcome.Removed);
+    const entityId = 'applications/bucket-123/app-1__1.0.0';
+
+    await t.service.unpublish(
+      buildUnpublishRequest({
+        entityType: CatalogEntityType.Application,
+        entityId,
+        version: '1.0.0',
+      }),
+    );
+
+    expect(t.applicationResources.invalidateAfterWrite).toHaveBeenCalledWith(
+      TEST_USER.sub,
+      [entityId],
+      expect.any(String),
+    );
+    expect(t.toolsetsListing.invalidateListCache).not.toHaveBeenCalled();
+  });
+
+  it('clears the deployments and models lists for a removed model', async () => {
+    const t = setup(UnpublishOutcome.Removed);
+
+    await t.service.unpublish(
+      buildUnpublishRequest({
+        entityType: CatalogEntityType.Model,
+        entityId: 'models/bucket-123/m1',
+      }),
+    );
+
+    expect(t.deploymentsService.invalidateListCache).toHaveBeenCalledWith(
+      TEST_USER.sub,
+    );
+    expect(t.modelsService.invalidateListCache).toHaveBeenCalledWith(
+      TEST_USER.sub,
+    );
+  });
+
+  it('clears no list for a removed prompt', async () => {
+    const t = setup(UnpublishOutcome.Removed);
+
+    await t.service.unpublish(
+      buildUnpublishRequest({
+        entityType: CatalogEntityType.Prompt,
+        entityId: 'prompts/bucket-123/p1',
+      }),
+    );
+
+    expect(t.toolsetsListing.invalidateListCache).not.toHaveBeenCalled();
+    expect(t.deploymentsService.invalidateListCache).not.toHaveBeenCalled();
+  });
+
+  it('keeps the access answer and every list cache for a requested outcome, and answers 200 with it', async () => {
+    const t = setup(UnpublishOutcome.Requested);
+
+    const result = await t.service.unpublish(
+      buildUnpublishRequest({ version: '1.2.0' }),
+    );
+
+    expect(result.outcome).toBe(UnpublishOutcome.Requested);
+    expect(t.cacheManager.del).not.toHaveBeenCalledWith(ACCESS_KEY);
+    expect(t.toolsetsListing.invalidateListCache).not.toHaveBeenCalled();
+  });
+
+  it('skips the approval step when the caller may not unpublish', async () => {
+    const t = makeService();
+    vi.spyOn(t.dialClient.client, 'getPublications').mockResolvedValue(
+      okResponse([]),
+    );
+
+    await expect(
+      t.service.unpublish(
+        buildUnpublishRequest({
+          entityId: 'toolsets/public/Team/my-tool__1.0.0',
+          folderPath: 'Team',
+          version: '1.0.0',
+        }),
+      ),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(t.unpublishApproval.completeUnpublication).not.toHaveBeenCalled();
+  });
+});
+
+describe('PublishService.unpublish — folder of a public copy', () => {
+  const COPY_ID = 'toolsets/public/Delivery/Teams/tool__1.0.0';
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('refuses a folderPath that is not the copy’s own folder, before any Core call', async () => {
+    const t = makeService();
+    t.unpublishApproval.canApprove.mockResolvedValue(true);
+    const createPublication = vi.spyOn(
+      t.dialClient.client,
+      'createPublication',
+    );
+    const getPublications = vi.spyOn(t.dialClient.client, 'getPublications');
+
+    await expect(
+      t.service.unpublish(
+        buildUnpublishRequest({ entityId: COPY_ID, folderPath: 'Finance' }),
+      ),
+    ).rejects.toThrow(
+      new BadRequestException(
+        "folderPath does not match the published copy's folder",
+      ),
+    );
+    expect(t.unpublishApproval.canApprove).not.toHaveBeenCalled();
+    expect(getPublications).not.toHaveBeenCalled();
+    expect(createPublication).not.toHaveBeenCalled();
+  });
+
+  it('refuses the mismatch for an administrator too', async () => {
+    const t = makeService();
+    t.adminRoleService.isAdmin.mockReturnValue(true);
+    const createPublication = vi.spyOn(
+      t.dialClient.client,
+      'createPublication',
+    );
+
+    await expect(
+      t.service.unpublish(
+        buildUnpublishRequest({
+          entityId: COPY_ID,
+          folderPath: 'Delivery',
+        }),
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(createPublication).not.toHaveBeenCalled();
+  });
+
+  it('compares the decoded folder of the copy', async () => {
+    const t = makeService();
+    t.adminRoleService.isAdmin.mockReturnValue(true);
+    vi.spyOn(t.dialClient.client, 'getPublications').mockResolvedValue(
+      okResponse([]),
+    );
+    const createPublication = vi
+      .spyOn(t.dialClient.client, 'createPublication')
+      .mockResolvedValue(okResponse({ createdAt: 1_800_000_000_000 }));
+
+    await t.service.unpublish(
+      buildUnpublishRequest({
+        entityId: 'toolsets/public/Data%20Science/tool__1.0.0',
+        folderPath: 'Data Science',
+        version: '1.0.0',
+      }),
+    );
+
+    expect(createPublication).toHaveBeenCalledOnce();
+  });
+
+  it('lets a copy in the public root be unpublished with an empty folder', async () => {
+    const t = makeService();
+    t.adminRoleService.isAdmin.mockReturnValue(true);
+    vi.spyOn(t.dialClient.client, 'getPublications').mockResolvedValue(
+      okResponse([]),
+    );
+    const createPublication = vi
+      .spyOn(t.dialClient.client, 'createPublication')
+      .mockResolvedValue(okResponse({ createdAt: 1_800_000_000_000 }));
+
+    await t.service.unpublish(
+      buildUnpublishRequest({
+        entityId: 'toolsets/public/tool__1.0.0',
+        folderPath: '',
+        version: '1.0.0',
+      }),
+    );
+
+    expect(createPublication).toHaveBeenCalledOnce();
+  });
+
+  it('does not check the folder of an entity that is not a public copy', async () => {
+    const t = makeService();
+    vi.spyOn(t.dialClient.client, 'getPublications').mockResolvedValue(
+      okResponse([]),
+    );
+    const createPublication = vi
+      .spyOn(t.dialClient.client, 'createPublication')
+      .mockResolvedValue(okResponse({ createdAt: 1_800_000_000_000 }));
+
+    await t.service.unpublish(
+      buildUnpublishRequest({ folderPath: 'Anywhere', version: '1.2.0' }),
+    );
+
+    expect(createPublication).toHaveBeenCalledOnce();
   });
 });

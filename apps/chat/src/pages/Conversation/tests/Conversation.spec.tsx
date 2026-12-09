@@ -1155,7 +1155,9 @@ describe('Conversation', () => {
         wrapper: ConversationDataSourceProvider,
       });
       await screen.findByText('conversation-view');
-      expect(watch).toHaveBeenCalledOnce();
+      /* The watch starts in a passive effect, which can run after the view is
+       * already in the DOM; on a busy CI runner the assertion would beat it. */
+      await waitFor(() => expect(watch).toHaveBeenCalledOnce());
 
       const finishLoad = await switchRouteWithPendingLoad(rerender, OTHER_ID);
 

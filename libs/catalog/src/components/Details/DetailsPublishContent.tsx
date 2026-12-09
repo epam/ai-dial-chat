@@ -1,5 +1,6 @@
 import {
   PublishPanel,
+  type PublishBlockedReason,
   type PublishDependency,
 } from '@epam/ai-dial-publish-panel';
 import type { FC } from 'react';
@@ -34,6 +35,10 @@ export interface DetailsPublishContentProps extends Pick<
   publishDependencies?: PublishDependency[];
   /** Host sentence naming why a request is filed instead of a direct write, from `useDetailsPublish`; `undefined` for none. */
   publishDirectUnavailableNote?: string;
+  /** Host sentence naming why the item cannot be published yet, from `useDetailsPublish`; `undefined` when publishing is allowed. */
+  publishBlockedReason?: PublishBlockedReason;
+  /** Whether a host check that gates Publish is still running, from `useDetailsPublish`. */
+  isPublishChecking: boolean;
   /** Main/change-folder view state, from `useDetailsPublish`. */
   publishFolderView: DetailsPublishState['publishFolderView'];
   /** Whether the item may pass its credentials on to the published copy. */
@@ -46,6 +51,8 @@ export const DetailsPublishContent: FC<DetailsPublishContentProps> = ({
   publishFlow,
   publishDependencies,
   publishDirectUnavailableNote,
+  publishBlockedReason,
+  isPublishChecking,
   publishFolderView,
   isPublishCredentialsEligible,
   publishExpandedPaths,
@@ -88,7 +95,7 @@ export const DetailsPublishContent: FC<DetailsPublishContentProps> = ({
       isSubmitting={publishFlow.isSubmitting}
       hasSubmitError={publishFlow.hasSubmitError}
       isTargetTaken={publishFlow.isTargetTaken}
-      isTargetChecking={publishFlow.isTargetChecking}
+      isTargetChecking={isPublishChecking}
       allowReplace={CATALOG_PUBLISH_ALLOWS_REPLACE}
       author={hidePublishAuthor ? undefined : publishFlow.author}
       onAuthorChange={hidePublishAuthor ? undefined : publishFlow.setAuthor}
@@ -105,6 +112,7 @@ export const DetailsPublishContent: FC<DetailsPublishContentProps> = ({
       isRulesLoading={publishFlow.isRulesLoading}
       hasRulesLoadError={publishFlow.hasRulesLoadError}
       directUnavailableNote={publishDirectUnavailableNote}
+      blockedReason={publishBlockedReason}
       labels={{
         ...publishLabels,
         /* The note replaces the credentials opt-in, so only an item that would offer one carries it. */
