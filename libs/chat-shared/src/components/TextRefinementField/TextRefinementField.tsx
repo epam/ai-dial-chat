@@ -181,27 +181,29 @@ export const TextRefinementField: FC<TextRefinementFieldProps> = ({
               }
             />
           )}
-          <GhostButton
-            size={ElementSize.Small}
-            label={actionLabel}
-            disabled={disabled || !refinement.canRefine}
-            onClick={() => {
-              void refinement.refine();
-            }}
-            iconBefore={
-              isPending ? (
-                <span aria-hidden>
-                  <Spinner size={DIAL_ICON_SIZE.SM} ariaLabel="" />
-                </span>
-              ) : (
-                <IconSparkles
-                  size={DIAL_ICON_SIZE.SM}
-                  stroke={DIAL_KIT_ICON_STROKE}
-                  aria-hidden
-                />
-              )
-            }
-          />
+          {refinement.hasAction !== false && (
+            <GhostButton
+              size={ElementSize.Small}
+              label={actionLabel}
+              disabled={disabled || !refinement.canRefine}
+              onClick={() => {
+                void refinement.refine();
+              }}
+              iconBefore={
+                isPending ? (
+                  <span aria-hidden>
+                    <Spinner size={DIAL_ICON_SIZE.SM} ariaLabel="" />
+                  </span>
+                ) : (
+                  <IconSparkles
+                    size={DIAL_ICON_SIZE.SM}
+                    stroke={DIAL_KIT_ICON_STROKE}
+                    aria-hidden
+                  />
+                )
+              }
+            />
+          )}
         </div>
       </div>
       <div ref={field} aria-busy={refinement.isPending}>

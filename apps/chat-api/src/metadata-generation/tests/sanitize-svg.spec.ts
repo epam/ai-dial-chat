@@ -174,6 +174,16 @@ describe('sanitizeSvg', () => {
       expect(output).not.toMatch(/style=|example\.com|expression|import/i);
     });
 
+    it.each([
+      ['fill', 'fill="\\75 rl(https://example.com/p.svg#g)"'],
+      ['mask', 'mask="u\\72l(https://example.com/m.svg#m)"'],
+      ['stroke', 'stroke="\\000075rl(https://example.com/s.svg#s)"'],
+    ])('removes a CSS-escaped url call from %s', (_label, attribute) => {
+      const output = clean(svg(`<rect width="1" height="1" ${attribute}/>`));
+      expect(output).not.toContain('example.com');
+      expect(output).toContain('<rect width="1" height="1">');
+    });
+
     it('sees a url call hidden behind character references', () => {
       const output = clean(
         svg(

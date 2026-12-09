@@ -317,6 +317,23 @@ describe('useTextRefinement with onGenerate', () => {
     expect(result.current.state).toBe(TextRefinementState.Success);
   });
 
+  it('reports an action only in the mode whose callback is set', () => {
+    const { result } = renderHook(() => {
+      const [value, setValue] = useState('Draft');
+      return {
+        setValue,
+        ...useTextRefinement({
+          value,
+          onChange: setValue,
+          onGenerate: async () => 'Generated',
+        }),
+      };
+    });
+    expect(result.current.hasAction).toBe(false);
+    act(() => result.current.setValue(''));
+    expect(result.current.hasAction).toBe(true);
+  });
+
   it('treats a whitespace-only value as empty', async () => {
     const onGenerate = vi.fn(async () => 'Generated');
     const { result } = generating(onGenerate, { initialValue: '  \n' });

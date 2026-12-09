@@ -2,11 +2,11 @@ import type {
   MetadataGenerationEntityType,
   MetadataGenerationIconEntityType,
 } from '@epam/ai-dial-chat-api-client';
+import { ENTITY_DESCRIPTION_MAX_LENGTH } from '@epam/ai-dial-chat-shared';
 import { metadataGenerationApi } from './api-client';
 
 const MAX_TOPICS = 20;
 const MAX_TOPIC_CODE_POINTS = 64;
-const MAX_ICON_PROMPT_DESCRIPTION_CODE_POINTS = 500;
 
 const shapeTopics = (topics: readonly string[]): string[] =>
   topics
@@ -46,8 +46,8 @@ export const generateDescription = async (
 /**
  * Generates an icon from unsaved editor metadata. The server writes the file
  * and returns its reference; the caller applies it to the form. The
- * description is sent only when present, cut to the 500 code points the
- * prompt quotes, and tags are shaped as for the Description.
+ * description is sent only when present, cut to the 2,000 code points the
+ * backend accepts, and tags are shaped as for the Description.
  * @param entityType - kind of entity the icon is for
  * @param name - entity name as typed in the editor
  * @param description - description as typed in the editor, if any
@@ -69,7 +69,7 @@ export const generateIcon = async (
         ...(description?.trim()
           ? {
               description: [...description]
-                .slice(0, MAX_ICON_PROMPT_DESCRIPTION_CODE_POINTS)
+                .slice(0, ENTITY_DESCRIPTION_MAX_LENGTH)
                 .join(''),
             }
           : {}),

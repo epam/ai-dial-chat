@@ -318,6 +318,42 @@ describe('MetadataGenerationService.generateIcon', () => {
       expect(uploadFile).not.toHaveBeenCalled();
     });
 
+    it('writes nothing when the client disconnects after the model replied', async () => {
+      let finishDownload!: (value: { response: Response }) => void;
+      downloadFile.mockReturnValue(
+        new Promise((resolve) => {
+          finishDownload = resolve;
+        }),
+      );
+      send.mockResolvedValue({
+        response: new Response(null, { status: 200 }),
+        data: {
+          choices: [
+            {
+              message: {
+                custom_content: {
+                  attachments: [
+                    { type: 'image/png', url: 'files/Bucket1/gen/a.png' },
+                  ],
+                },
+              },
+            },
+          ],
+        },
+      });
+      const controller = new AbortController();
+      const result = generate(controller.signal);
+      const assertion = expect(result).rejects.toMatchObject({ status: 503 });
+      await vi.waitFor(() => expect(downloadFile).toHaveBeenCalledOnce());
+
+      controller.abort();
+      finishDownload({ response: new Response(PNG) });
+
+      await assertion;
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(uploadFile).not.toHaveBeenCalled();
+    });
+
     it('answers 503 and calls nothing when the client already disconnected', async () => {
       const controller = new AbortController();
       controller.abort();

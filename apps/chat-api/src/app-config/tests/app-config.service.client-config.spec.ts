@@ -85,27 +85,11 @@ describe('AppConfigService', () => {
       );
 
       it.each([
-        [undefined, 'icon-model', false],
-        ['', 'icon-model', false],
-        ['  ', 'icon-model', false],
-        ['refinement-model', undefined, true],
-        ['refinement-model', 'icon-model', true],
-      ])(
-        'with UTILITY_MODEL %j and ICON_GENERATION_MODEL %j is %s',
-        async (model, iconModel, expected) => {
-          vi.stubEnv('UTILITY_MODEL', model ?? '');
-          vi.stubEnv('ICON_GENERATION_MODEL', iconModel ?? '');
-          const { service } = makeService(async () => undefined, model);
-          const result = await service.getClientConfig(ctx);
-          expect(result.config.aiTextRefinementAvailable).toBe(expected);
-          expect(JSON.stringify(result)).not.toContain('icon-model');
-        },
-      );
-
-      it.each([
         [undefined, undefined, false, false],
         ['refinement-model', undefined, true, false],
         [undefined, 'icon-model', false, true],
+        ['', 'icon-model', false, true],
+        ['  ', 'icon-model', false, true],
         ['refinement-model', 'icon-model', true, true],
         ['refinement-model', '', true, false],
         ['refinement-model', '  ', true, false],

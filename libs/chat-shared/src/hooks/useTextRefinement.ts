@@ -52,6 +52,8 @@ export interface TextRefinementResult {
   isPending: boolean;
   /** Whether the action can run: refining a nonblank value, or generating in generate mode while `canGenerate` holds. */
   canRefine: boolean;
+  /** Whether the current mode has a callback to run: `onGenerate` in generate mode, `onRefine` otherwise. Absent means true. */
+  hasAction?: boolean;
   /**
    * Whether the field is in generate mode: `onGenerate` is set and the Undo
    * baseline, or the value when there is none, is empty. Absent means false
@@ -229,6 +231,7 @@ export const useTextRefinement = (
       canRunAction &&
       !options.disabled &&
       state !== TextRefinementState.Pending,
+    hasAction: isGenerateMode || Boolean(options.onRefine),
     isGenerateMode,
     isGenerateRequest,
     canUndo,

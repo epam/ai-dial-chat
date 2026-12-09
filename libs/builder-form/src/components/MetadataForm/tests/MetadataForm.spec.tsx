@@ -365,6 +365,52 @@ describe('MetadataForm', () => {
       expect(onChange).not.toHaveBeenCalled();
     });
 
+    it('keeps an avatar picked while the request runs and drops the generated one', async () => {
+      const pending = deferred();
+      const onChange = vi.fn();
+      const avatarGeneration = { onGenerate: () => pending.promise };
+      const { rerender } = renderForm({ onChange, avatarGeneration });
+      await user.click(generateButton());
+
+      rerender(
+        <MetadataForm
+          values={{ ...values, iconUrl: 'files/bucket/picked.png' }}
+          errors={{}}
+          onChange={onChange}
+          avatarPicker={makeAvatarPicker()}
+          avatarGeneration={avatarGeneration}
+        />,
+      );
+      await act(async () => pending.resolve('files/b/generated.png'));
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(generateButton().disabled).toBe(false);
+      expect(screen.getByRole('status').textContent).toBe('');
+    });
+
+    it('clears the error once the icon changes from elsewhere', async () => {
+      const avatarGeneration = {
+        onGenerate: vi.fn().mockRejectedValue(new Error('down')),
+      };
+      const { rerender } = renderForm({ avatarGeneration });
+      await user.click(generateButton());
+      await screen.findByText('Could not generate the icon. Please try again.');
+
+      rerender(
+        <MetadataForm
+          values={{ ...values, iconUrl: 'files/bucket/picked.png' }}
+          errors={{}}
+          onChange={vi.fn()}
+          avatarPicker={makeAvatarPicker()}
+          avatarGeneration={avatarGeneration}
+        />,
+      );
+
+      expect(
+        screen.queryByText('Could not generate the icon. Please try again.'),
+      ).toBeNull();
+    });
+
     it('disables the action while the Name is blank or the host disables it', () => {
       const { rerender } = renderForm({
         values: { ...values, name: '  ' },

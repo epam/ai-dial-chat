@@ -38,6 +38,13 @@ const renderField = (
   );
 
 describe('TextRefinementField', () => {
+  it('hides the main action when the current mode has no callback', () => {
+    renderField(makeRefinement({ hasAction: false, canRefine: false }));
+
+    expect(screen.getByRole('group')).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('renders only the field when the host disables refinement', () => {
     renderField(makeRefinement(), false);
 

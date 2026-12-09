@@ -193,16 +193,16 @@ describe('Metadata generation adapter: icon', () => {
     },
   );
 
-  it('cuts the description to the 500 code points the prompt quotes', async () => {
+  it('cuts the description to the 2,000 code points the backend accepts', async () => {
     await generateIcon(
       MetadataGenerationIconEntityType.Application,
       'Name',
-      '😀'.repeat(800),
+      '😀'.repeat(2100),
       [],
       signal(),
     );
 
-    expect(sentIconBody().description).toBe('😀'.repeat(500));
+    expect(sentIconBody().description).toBe('😀'.repeat(2000));
   });
 
   it('shapes tags as for the description', async () => {

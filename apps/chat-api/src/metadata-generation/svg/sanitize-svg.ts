@@ -143,10 +143,12 @@ const hasOnlyLocalUrls = (value: string): boolean => {
  * @param value - decoded attribute value
  */
 const isSafeAttribute = (name: string, value: string): boolean => {
+  // A CSS escape (`\75 rl(`) decodes back into `url(` in any presentation attribute.
+  if (value.includes('\\')) return false;
   if (name === 'href' || name === 'xlink:href') return value.startsWith('#');
   if (!hasOnlyLocalUrls(value)) return false;
   if (name === 'style')
-    return !/@import|expression\s*\(|javascript:|\\|<|&#/i.test(value);
+    return !/@import|expression\s*\(|javascript:|<|&#/i.test(value);
   return true;
 };
 
