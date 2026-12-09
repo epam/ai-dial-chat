@@ -278,7 +278,7 @@
         "confirmMessageAllUsers": "Repair will re-register this toolset with the Authorization Server. All users will need to sign in again once their current session expires. Continue?",
         "repairingStatus": "Repairing",
         "success": "Toolset repaired. Users must re-authenticate.",
-        "authServerUnavailableError": "Authorization server is currently unavailable. Try again once the AS is back.",
+        "authServerUnavailableError": "The authorization server of this toolset is unavailable. Try again later.",
         "error": "Failed to repair the toolset. Please try again."
       },
       "revokeShare": {

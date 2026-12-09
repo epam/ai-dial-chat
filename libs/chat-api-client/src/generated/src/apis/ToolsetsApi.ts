@@ -900,7 +900,7 @@ export class ToolsetsApi extends runtime.BaseAPI {
   }
 
   /**
-   * Re-registers a toolset\'s dynamically registered OAuth client with its Authorization Server by proxying DIAL Core (POST /v1/ops/toolset/{bucket}/{path}/repair). DIAL Core issues a new client id and clears every stored credential, so each user signs in again. Only a toolset stored in a bucket can be repaired. Invalidates the toolset caches on success.
+   * Re-registers a toolset\'s dynamically registered OAuth client with its Authorization Server by proxying DIAL Core (POST /v1/ops/toolset/{bucket}/{path}/repair). DIAL Core issues a new client id and clears the caller\'s own and the toolset\'s global credentials; other users sign in again once their credentials stop working. Only a toolset stored in a bucket can be repaired. Invalidates the toolset caches on success.
    * Re-register a toolset\'s OAuth client
    */
   async repairToolsetRaw(
@@ -947,7 +947,7 @@ export class ToolsetsApi extends runtime.BaseAPI {
   }
 
   /**
-   * Re-registers a toolset\'s dynamically registered OAuth client with its Authorization Server by proxying DIAL Core (POST /v1/ops/toolset/{bucket}/{path}/repair). DIAL Core issues a new client id and clears every stored credential, so each user signs in again. Only a toolset stored in a bucket can be repaired. Invalidates the toolset caches on success.
+   * Re-registers a toolset\'s dynamically registered OAuth client with its Authorization Server by proxying DIAL Core (POST /v1/ops/toolset/{bucket}/{path}/repair). DIAL Core issues a new client id and clears the caller\'s own and the toolset\'s global credentials; other users sign in again once their credentials stop working. Only a toolset stored in a bucket can be repaired. Invalidates the toolset caches on success.
    * Re-register a toolset\'s OAuth client
    */
   async repairToolset(

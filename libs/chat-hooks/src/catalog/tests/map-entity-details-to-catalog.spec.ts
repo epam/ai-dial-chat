@@ -853,7 +853,7 @@ describe('mapToolsetCredentials', () => {
         dynamicallyRegistered: true,
       }),
       false,
-      { isMy: true, hasSharedWriteAccess: false },
+      { isMy: true, hasSharedWriteAccess: false, canEditPublic: false },
     );
 
     expect(result?.isRepairable).toBe(true);
@@ -864,10 +864,21 @@ describe('mapToolsetCredentials', () => {
       'toolsets/bucket/x__1.0',
       oauthData({ global: 'SIGNED_IN', dynamicallyRegistered: true }),
       false,
-      { isMy: true, hasSharedWriteAccess: false },
+      { isMy: true, hasSharedWriteAccess: false, canEditPublic: false },
     );
 
     expect(result?.isRepairable).toBeUndefined();
+  });
+
+  it('marks a public toolset as repairable for a user who may edit it in place', () => {
+    const result = mapToolsetCredentials(
+      'toolsets/public/Delivery/x__1.0',
+      oauthData({ global: 'SIGNED_IN', dynamicallyRegistered: true }),
+      false,
+      { isMy: false, hasSharedWriteAccess: false, canEditPublic: true },
+    );
+
+    expect(result?.isRepairable).toBe(true);
   });
 
   it('leaves the repair flag off when no ownership is given', () => {

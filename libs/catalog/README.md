@@ -1788,8 +1788,9 @@ too; it has no download control.
 ### Repairing a toolset's OAuth client
 
 "Repair" re-registers a toolset's dynamically registered OAuth client with its
-Authorization Server; the backend issues a new client and clears every stored
-credential, so each user signs in again. The Manage-menu entry shows for an
+Authorization Server; the backend issues a new client and clears the caller's
+own and the item's global credentials. Other users keep theirs until they stop
+working, then sign in again. The Manage-menu entry shows for an
 item whose `credentials.authenticationType` is `OAUTH` and whose
 `credentials.isRepairable` is `true`, when the host passes `onRepair` and the
 panel is not read-only. The library does not decide who may repair: the host
@@ -1802,7 +1803,8 @@ Clicking the entry opens the `Repair` confirmation. Its message is
 `repairForAllUsersConfirmMessage` otherwise, since every other user of the
 item then has to sign in again. Confirming calls `onRepair(item)`; `Catalog`
 then refreshes the details through `onFetchDetails` until no credentials level
-reads as signed in. The host reports success and failure itself.
+reads as signed in; a rejected `onRepair` skips that refresh. The host reports
+success and failure itself.
 
 | Field                             | Used for                                       | Default                                                                                                                                                    |
 | --------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |

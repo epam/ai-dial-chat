@@ -353,6 +353,7 @@ vi.mock('../../Details/DetailsPanel', () => ({
     isUnpublishDirect,
     onLogin,
     onLogout,
+    onRepair,
     onClose,
     renderDetailsIdentity,
     renderAboutFooter,
@@ -377,6 +378,7 @@ vi.mock('../../Details/DetailsPanel', () => ({
       item: CatalogItem,
       params: { level: CredentialsLevel },
     ) => Promise<void>;
+    onRepair?: (item: CatalogItem) => Promise<void>;
     onClose?: () => void;
   }) => (
     <div>
@@ -402,6 +404,11 @@ vi.mock('../../Details/DetailsPanel', () => ({
           onClick={() => onLogout(item, { level: CredentialsLevel.User })}
         >
           LogoutTrigger
+        </button>
+      )}
+      {onRepair && (
+        <button onClick={() => onRepair(item).catch(() => undefined)}>
+          RepairTrigger
         </button>
       )}
       {shareOverlay?.(item, () => undefined)}
@@ -824,6 +831,65 @@ describe('Catalog', () => {
     // No further retries once signed-out is confirmed on the first attempt.
     await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
     expect(onFetchDetails).toHaveBeenCalledTimes(2);
+  });
+
+  it('refetches the details after a repair until no level reads as signed in', async () => {
+    const item = makeItem('1', 'GitHub');
+    const signedIn = { credentials: { userStatus: CredentialStatus.SignedIn } };
+    const signedOut = {
+      credentials: { userStatus: CredentialStatus.SignedOut },
+    };
+    const onFetchDetails = vi
+      .fn()
+      .mockResolvedValueOnce(signedIn)
+      .mockResolvedValueOnce(signedOut);
+    const onRepair = vi.fn().mockResolvedValue(undefined);
+    render(
+      <Catalog
+        items={[item]}
+        favorites={[]}
+        onFetchDetails={onFetchDetails}
+        onRepair={onRepair}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledOnce());
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'RepairTrigger' }),
+    );
+
+    expect(onRepair).toHaveBeenCalledWith(expect.objectContaining({ id: '1' }));
+    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('userStatus:SIGNED_OUT')).toBeTruthy();
+  });
+
+  it('does not refetch the details after a failed repair', async () => {
+    const item = makeItem('1', 'GitHub');
+    const onFetchDetails = vi.fn().mockResolvedValue({
+      credentials: { userStatus: CredentialStatus.SignedIn },
+    });
+    const onRepair = vi.fn().mockRejectedValue(new Error('repair failed'));
+    render(
+      <Catalog
+        items={[item]}
+        favorites={[]}
+        onFetchDetails={onFetchDetails}
+        onRepair={onRepair}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'GitHub' }));
+    await waitFor(() => expect(onFetchDetails).toHaveBeenCalledOnce());
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'RepairTrigger' }),
+    );
+
+    await waitFor(() => expect(onRepair).toHaveBeenCalledOnce());
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
+    expect(onFetchDetails).toHaveBeenCalledOnce();
   });
 
   it('forwards isUnpublishDirect to the details panel', async () => {

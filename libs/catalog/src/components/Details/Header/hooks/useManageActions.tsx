@@ -138,7 +138,7 @@ export const useManageActions = ({
     }
     if (shouldShowRepairAction) {
       /* Not `danger`: the item survives and everyone can sign in again; the
-       * confirmation says that every stored credential is cleared. */
+       * confirmation says that users have to sign in again. */
       items.push({
         key: 'repair',
         label: texts?.repairActionLabel ?? 'Repair',

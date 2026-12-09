@@ -369,6 +369,7 @@ export const mapToolsetToCatalogItem = (
       isDynamicallyRegistered: authSettings.dynamicallyRegistered,
       isAdmin,
       isPublic: credentials.isPublic === true,
+      canEditPublic: canEditPublicToolset?.(toolset) === true,
       isMy: toolset.isMy === true,
       hasSharedWriteAccess:
         toolset.sharedWithMe === true && toolset.canEdit === true,

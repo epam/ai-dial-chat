@@ -414,7 +414,7 @@ export const useDetailsConfirmation = ({
       case DetailsConfirmationKind.Repair: {
         const repairLabel = texts?.repairActionLabel ?? 'Repair';
         /* Only on an item the user owns are they the one signing in again;
-         * otherwise every user of the item loses their credentials. */
+         * otherwise every user of the item has to sign in again. */
         const message = item.isMyApp
           ? (texts?.repairConfirmMessage ??
             'Repair will re-register this toolset with the Authorization Server. Continue?')

@@ -15,6 +15,8 @@ export interface ToolsetRepairAccess {
   isAdmin: boolean;
   /** Whether the toolset is stored in the public bucket. */
   isPublic: boolean;
+  /** Whether the host lets the current user edit this public toolset in place, e.g. through a writing role in its org unit. */
+  canEditPublic: boolean;
   /** Whether the current user owns the toolset. */
   isMy: boolean;
   /** Whether the toolset is shared with the current user with write access. */
@@ -25,14 +27,16 @@ export interface ToolsetRepairAccess {
 
 /**
  * Whether the current user may re-register a toolset's dynamically registered
- * OAuth client: an administrator on a public toolset, the owner of a toolset
- * that is signed out, or a user it is shared with for writing.
+ * OAuth client: an administrator or an editor of a public toolset (such as
+ * one with a writing role in its org unit), the owner of a toolset that is
+ * signed out, or a user it is shared with for writing.
  */
 export const canRepairToolset = ({
   authenticationType,
   isDynamicallyRegistered,
   isAdmin,
   isPublic,
+  canEditPublic,
   isMy,
   hasSharedWriteAccess,
   isSignedIn,
@@ -43,7 +47,11 @@ export const canRepairToolset = ({
   ) {
     return false;
   }
-  return (isAdmin && isPublic) || (isMy && !isSignedIn) || hasSharedWriteAccess;
+  return (
+    (isPublic && (isAdmin || canEditPublic)) ||
+    (isMy && !isSignedIn) ||
+    hasSharedWriteAccess
+  );
 };
 
 /**

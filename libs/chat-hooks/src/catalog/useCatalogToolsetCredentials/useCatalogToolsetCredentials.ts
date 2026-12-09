@@ -101,7 +101,7 @@ export interface UseCatalogToolsetCredentialsResult {
     item: CatalogItem,
     params: { level: CredentialsLevel },
   ) => Promise<void>;
-  /** Repairs the item's toolset and notifies the outcome; `undefined` unless both `repairToolset` and `labels.repair` are passed. */
+  /** Repairs the item's toolset and notifies the outcome, rejecting after a failure is notified; `undefined` unless both `repairToolset` and `labels.repair` are passed. */
   handleRepair: ((item: CatalogItem) => Promise<void>) | undefined;
 }
 
@@ -349,6 +349,8 @@ export const useCatalogToolsetCredentials = ({
               : repairLabels.failedError,
           requestId: traceId,
         });
+        /* Rejecting lets the caller skip its post-repair refresh, which would wait for a sign-out that never comes. */
+        throw error;
       }
     },
     [repairToolset, repairLabels, onNotify, refetchToolsets],

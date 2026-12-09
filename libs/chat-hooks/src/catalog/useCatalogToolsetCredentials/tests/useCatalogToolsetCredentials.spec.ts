@@ -589,7 +589,9 @@ describe('useCatalogToolsetCredentials', () => {
       });
 
       await act(async () => {
-        await result.current.handleRepair?.(makeCatalogItem());
+        await expect(
+          result.current.handleRepair?.(makeCatalogItem()),
+        ).rejects.toBeTruthy();
       });
 
       expect(onNotify).toHaveBeenCalledWith(
@@ -609,7 +611,9 @@ describe('useCatalogToolsetCredentials', () => {
       });
 
       await act(async () => {
-        await result.current.handleRepair?.(makeCatalogItem());
+        await expect(
+          result.current.handleRepair?.(makeCatalogItem()),
+        ).rejects.toBeTruthy();
       });
 
       expect(onNotify).toHaveBeenCalledWith(

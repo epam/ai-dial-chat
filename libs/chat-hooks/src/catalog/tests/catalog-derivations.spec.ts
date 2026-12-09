@@ -250,6 +250,7 @@ describe('canRepairToolset', () => {
     isDynamicallyRegistered: true,
     isAdmin: false,
     isPublic: false,
+    canEditPublic: false,
     isMy: true,
     hasSharedWriteAccess: false,
     isSignedIn: false,
@@ -278,6 +279,28 @@ describe('canRepairToolset', () => {
   it('does not let a non-administrator repair a public toolset', () => {
     expect(
       canRepairToolset({ ...repairable, isMy: false, isPublic: true }),
+    ).toBe(false);
+  });
+
+  it('lets an editor of a public toolset, such as an org-unit editor, repair it while it is signed in', () => {
+    expect(
+      canRepairToolset({
+        ...repairable,
+        isMy: false,
+        isPublic: true,
+        canEditPublic: true,
+        isSignedIn: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('ignores the public-edit right on a toolset that is not public', () => {
+    expect(
+      canRepairToolset({
+        ...repairable,
+        isMy: false,
+        canEditPublic: true,
+      }),
     ).toBe(false);
   });
 

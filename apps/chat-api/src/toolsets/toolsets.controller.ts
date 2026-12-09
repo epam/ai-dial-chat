@@ -451,13 +451,14 @@ export class ToolsetsController {
     description:
       "Re-registers a toolset's dynamically registered OAuth client with its Authorization Server " +
       'by proxying DIAL Core (POST /v1/ops/toolset/{bucket}/{path}/repair). DIAL Core issues a new ' +
-      'client id and clears every stored credential, so each user signs in again. Only a toolset ' +
+      "client id and clears the caller's own and the toolset's global credentials; other users sign in " +
+      'again once their credentials stop working. Only a toolset ' +
       'stored in a bucket can be repaired. Invalidates the toolset caches on success.',
   })
   @ApiDialCoreErrors()
   @ApiResponse({
     status: 200,
-    description: 'Toolset repaired; every user must sign in again',
+    description: 'Toolset repaired; its users must sign in again',
     type: ToolsetAuthResultDto,
   })
   @ApiResponse({

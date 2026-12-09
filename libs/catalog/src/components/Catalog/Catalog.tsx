@@ -536,7 +536,7 @@ export const Catalog: FC<CatalogProps> = ({
     [onLogout, onFetchDetails, retryDetailsUntil],
   );
 
-  /* Repair clears every stored credential, so the refresh waits until no level reads as signed in. */
+  /* Repair clears the caller's own and the item's global credentials, so the refresh waits until neither level reads as signed in. */
   const handleRepair = useCallback(
     async (item: CatalogItem) => {
       await onRepair?.(item);

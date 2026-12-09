@@ -430,6 +430,8 @@ export interface ToolsetCredentialsOwnership {
   isMy: boolean;
   /** Whether the toolset is shared with the current user with write access. */
   hasSharedWriteAccess: boolean;
+  /** Whether the host lets the current user edit this public toolset in place, e.g. through a writing role in its org unit. */
+  canEditPublic: boolean;
 }
 
 /**
@@ -463,6 +465,7 @@ export const mapToolsetCredentials = (
       isDynamicallyRegistered: authStatus?.dynamicallyRegistered,
       isAdmin,
       isPublic,
+      canEditPublic: ownership.canEditPublic,
       isMy: ownership.isMy,
       hasSharedWriteAccess: ownership.hasSharedWriteAccess,
       isSignedIn:

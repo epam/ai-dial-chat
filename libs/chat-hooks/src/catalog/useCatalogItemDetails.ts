@@ -250,6 +250,7 @@ export const useCatalogItemDetails = ({
                   isMy: item.isMyApp === true,
                   hasSharedWriteAccess:
                     item.sharedWithMe === true && item.isEditable === true,
+                  canEditPublic: item.isEditable === true,
                 })
               : undefined,
         };

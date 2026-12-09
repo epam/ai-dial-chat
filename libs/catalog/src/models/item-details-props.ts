@@ -960,7 +960,7 @@ export interface DetailsPanelProps {
   ) => Promise<void> | void;
   /**
    * Called once the user confirms "Repair", which re-registers the item's
-   * OAuth client and clears every stored credential. The Manage-menu entry
+   * OAuth client so that its users sign in again. The Manage-menu entry
    * shows only for an OAuth item whose `credentials.isRepairable` is `true`,
    * and is hidden when this is absent. May return a promise; the panel
    * returns to its details content once it settles.
