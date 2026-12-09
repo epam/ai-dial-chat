@@ -22,8 +22,8 @@ Slicing strategy: one group per proposal step, each landing its own tests and do
 
 ## 4. Behavior matrix and rules
 
-- [ ] 4.1 Add `libs/mcp-apps/src/utils/tests/mcp-app.behaviorMatrix.spec.ts`: quick app, DIAL loop, direct and direct hybrid against no call, call without result, finished call, and (direct rows) missing required argument, from matching through the live re-call with a fake `callTool`. Verification: `npm run test:file -- libs/mcp-apps/src/utils/tests/mcp-app.behaviorMatrix.spec.ts` passes, and each cell matches the "Every app kind keeps the same behavior" requirement.
-- [ ] 4.2 Update `.claude/rules/mcp-apps-adapters.md`: the Direct adapter has a tool-call folder holding a rule (no extractor, no `ADAPTER_CASES` entry), it is not temporary, a temporary rule inside it lives in its own file with the TEMPORARY comment, and the "Tests" command includes the matrix spec and the direct specs. Verification: the documented command runs and passes.
+- [x] 4.1 Add `libs/mcp-apps/src/utils/tests/mcp-app.behaviorMatrix.spec.ts`: quick app, DIAL loop, direct and direct hybrid against no call, call without result, finished call, and (direct rows) missing required argument, from matching through the live re-call with a fake `callTool`. Verification: `npm run test:file -- libs/mcp-apps/src/utils/tests/mcp-app.behaviorMatrix.spec.ts` passes, and each cell matches the "Every app kind keeps the same behavior" requirement.
+- [x] 4.2 Update `.claude/rules/mcp-apps-adapters.md`: the Direct adapter has a tool-call folder holding a rule (no extractor, no `ADAPTER_CASES` entry), it is not temporary, a temporary rule inside it lives in its own file with the TEMPORARY comment, and the "Tests" command includes the matrix spec and the direct specs. Verification: the documented command runs and passes.
 
 ## 5. Integration checks
 
