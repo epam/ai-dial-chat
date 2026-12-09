@@ -13,7 +13,7 @@ Which hook in `apps/chat/src/hooks/conversation/` owns each effect group of `Con
 | Hook | Owns |
 | --- | --- |
 | `useSourcesSidebarConversationSync` | publishing the open conversation's messages and model id to `SourcesSidebarContext`, and the unmount-only cleanup that closes the sidebar and clears both |
-| `useFormSchemaToolSync` | `toolIdsRef` and its sync effect, `restoredToolConfigIdRef`, `appliedFormSchemaKeyRef`, the effect that applies a new assistant `form_schema` tool value once, and the load-time restore step it returns to the loader |
+| `useCustomFieldsToolSync` | `toolIdsRef` and its sync effect, `restoredToolConfigIdRef`, `appliedCustomFieldsKeyRef`, the effect that applies a new assistant `custom_fields.configuration` tool value once, and the load-time restore step it returns to the loader |
 | `useMarkOpenChatViewed` | `isOpenChatUnread`, the recovery-failed guard and the effect that calls `listSync.markViewed` |
 | `useConversationDisplayNameWatch` | the display-name watch key and cleanup refs, the unmount cleanup and the effect that starts `watchTitle` for a conversation awaiting its LLM name |
 | `useConversationLoader` | `loadConversation`, `loadConversationRef` and its sync effect, `viewerLookupRef` and its sync effect, `autoStartedPathsRef`, the not-found notification guard, the load-on-`conversationId` effect and the effect that clears the prefetched router state |
@@ -72,7 +72,7 @@ It introduces no endpoint, cache, feature gate, telemetry, user-visible string o
 Each extracted hook SHALL be called at the position of the first effect it owns. Inside each hook, the effects SHALL stay in their original relative order, with the same dependency arrays, except that a page-owned `useState` setter or `conversationRef` a hook now receives as a param joins the array where the hook reads it. Those values are stable, so adding them changes no re-run. Specifically:
 
 - `useConversationLoader` SHALL run the `loadConversationRef` sync effect before the load-on-`conversationId` effect, and that effect before the prefetched-state clear. The load effect SHALL still depend only on `conversationId`. It reads `loadConversation` through the ref, so a new `startStream` identity after a client-channel reconnect does not re-fetch the conversation.
-- `useFormSchemaToolSync` SHALL keep its `toolIdsRef` sync effect before the load effect in the commit. The load-time restore step SHALL write `restoredToolConfigIdRef` and `appliedFormSchemaKeyRef` exactly as `loadConversation` does today. The `form_schema` effect SHALL still wait until `restoredToolConfigIdRef` equals the open `conversationId`.
+- `useCustomFieldsToolSync` SHALL keep its `toolIdsRef` sync effect before the load effect in the commit. The load-time restore step SHALL write `restoredToolConfigIdRef` and `appliedCustomFieldsKeyRef` exactly as `loadConversation` does today. The `custom_fields` effect SHALL still wait until `restoredToolConfigIdRef` equals the open `conversationId`.
 - `useMarkOpenChatViewed` SHALL be called after `useConversationStream`. Its effect SHALL keep the dependencies `conversationId`, `isOpenChatLoaded`, `isOpenChatUnread`, `isStreaming`, the recovery-failed flag and `markViewed`.
 - `useSourcesSidebarConversationSync` SHALL keep the cleanup effect's dependencies limited to the three stable sidebar callbacks, so that a message mutation never closes the sidebar.
 - `useOverlayConversationLoadedNotice` SHALL be called before `usePendingComposerInput`. Both SHALL be called before `useActiveConversationBridge`, which takes `handleSetPendingInputContent`.
@@ -80,7 +80,7 @@ Each extracted hook SHALL be called at the position of the first effect it owns.
 These memoization constraints SHALL hold:
 
 - `handleSetPendingInputContent` and `handleInsertText` SHALL remain `useCallback`s with empty dependency arrays.
-- The load-time restore step returned by `useFormSchemaToolSync` SHALL depend only on `restoreToolConfiguration`.
+- The load-time restore step returned by `useCustomFieldsToolSync` SHALL depend only on `restoreToolConfiguration`.
 - `loadConversation` SHALL keep its current dependency list, plus the stable page setters (`setConversation`, `setIsFetching`, `setLoadedConversationId`) and `conversationRef` it now receives as params. The restore step replaces `restoreToolConfiguration` in that list.
 
 #### Scenario: A client-channel reconnect does not reload the conversation
@@ -88,10 +88,10 @@ These memoization constraints SHALL hold:
 - **WHEN** the `channelId` changes after the conversation has loaded
 - **THEN** `getConversation` is not called again and the page does not show its loading skeleton, as the existing client-channel demand case asserts
 
-#### Scenario: A form_schema value from the loaded conversation is applied once
+#### Scenario: A custom_fields value from the loaded conversation is applied once
 
-- **WHEN** a conversation loads whose last assistant message turned a tool off through `form_schema`, and the user then re-arms the toggle while the same value streams again
-- **THEN** the toggle is off on load and keeps the user's re-armed state, as the existing `form_schema` cases assert
+- **WHEN** a conversation loads whose last assistant message turned a tool off through `custom_fields.configuration`, and the user then re-arms the toggle while the same value streams again
+- **THEN** the toggle is off on load and keeps the user's re-armed state, as the existing `custom_fields` cases assert
 
 #### Scenario: Superseded loads are still ignored
 

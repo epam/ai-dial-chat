@@ -216,6 +216,25 @@ describe('withServerOwnedFields', () => {
     expect(result).not.toHaveProperty('responseId');
     expect(result).toMatchObject({ content: 'x', rating: 1, timestamp: 't1' });
   });
+
+  it('keeps custom_fields when the new server-owned set carries them, drops them when it does not', () => {
+    const customFields = { configuration: { deep_research: true } };
+    const kept = withServerOwnedFields(
+      pending({ custom_fields: customFields } as never),
+      {
+        content: 'x',
+        custom_fields: customFields,
+        backgroundGeneration: pending().backgroundGeneration,
+      },
+    );
+    expect(kept.custom_fields).toEqual(customFields);
+
+    const dropped = withServerOwnedFields(
+      pending({ custom_fields: customFields } as never),
+      { content: 'x', backgroundGeneration: pending().backgroundGeneration },
+    );
+    expect(dropped).not.toHaveProperty('custom_fields');
+  });
 });
 
 describe('findPendingBackgroundMessage', () => {

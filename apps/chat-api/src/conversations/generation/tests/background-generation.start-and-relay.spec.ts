@@ -415,4 +415,60 @@ describe('BackgroundGenerationService.startAndRelay', () => {
       );
     },
   );
+
+  it('preserves custom_fields on the stored message through the terminal write', async () => {
+    const customFields = { configuration: { deep_research: false } };
+    const store = makeStore([
+      {
+        role: ConversationMessageRole.User,
+        content: 'hi',
+        timestamp: 't0',
+      },
+      {
+        role: ConversationMessageRole.Assistant,
+        content: '',
+        timestamp: 't1',
+        custom_fields: customFields,
+        backgroundGeneration: {
+          generationId: GEN,
+          status: BackgroundGenerationStatus.Pending,
+          startedAt: 1,
+        },
+      } as never,
+    ]);
+    const core = makeCore({
+      retrieveResponse: vi.fn(async () => ({
+        kind: CoreResponseResultKind.Ok,
+        response: {
+          id: RESPONSE_ID,
+          status: 'failed',
+          output: [],
+          error: { message: 'quota exceeded' },
+        },
+      })),
+    });
+    const { service } = makeService({ store, core });
+
+    /*
+     * Drive the terminal write directly against the stored pending message,
+     * bypassing savePlaceholder (which would reject the pre-seeded pending one).
+     */
+    await service.writeTerminal(
+      { conversationPath: 'conv', token: 'tok', bucket: 'bucket' },
+      GEN,
+      (stored) => ({
+        content: stored.content ?? '',
+        custom_content: stored.custom_content,
+        custom_fields: stored.custom_fields,
+        responseId: stored.responseId,
+        backgroundGeneration: {
+          ...(stored.backgroundGeneration as BackgroundGenerationDto),
+          status: BackgroundGenerationStatus.Failed,
+        },
+        streamErrorMessage: 'quota exceeded',
+      }),
+    );
+
+    expect(store.messages.at(-1)?.custom_fields).toEqual(customFields);
+  });
 });

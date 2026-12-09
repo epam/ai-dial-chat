@@ -7,7 +7,7 @@ export const createDeploymentsContextValue = (
   items: [],
   selectedItemId: null,
   setSelectedItemId: () => undefined,
-  restoreSelectedItemId: () => undefined,
+  restoreSelectedItemId: (id: string) => id,
   restoreDefaultSelection: () => undefined,
   selectedDeploymentConfiguration: null,
   selectedDeploymentDetails: null,

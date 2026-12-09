@@ -13,6 +13,7 @@ import {
 } from '@epam/ai-dial-chat-hooks/attachments';
 import {
   getEffectiveDeploymentIds,
+  isChatMessageInputDisabledByLastMessage,
   normalizeResponseFormat,
   useChatSettingsFormConfig,
   useMessageSelectionReply,
@@ -278,9 +279,20 @@ const ConversationView: FC<Props> = ({
     usageDeploymentId,
     deploymentItems,
     fixedDeploymentItems,
-    isInputDisabled,
     modelSelectorLabels,
   } = useConversationDeploymentState({ fixedModel });
+  /*
+   * The last assistant message is the single authority for the in-conversation
+   * input: its `form_schema` may carry `dial:chatMessageInputDisabled`, making
+   * the widgets it carries (form, buttons, ...) the only reply path, and the
+   * next reply without the flag re-enables the input. The configuration
+   * endpoint's flag governs the welcome screen only — see the
+   * `chat-input-disabled-state` spec.
+   */
+  const isInputDisabled = useMemo(
+    () => isChatMessageInputDisabledByLastMessage(messages),
+    [messages],
+  );
   /* Set only while the reload notification is shown. */
   const retryConversationReload = hasConversationReloadError
     ? onRetryConversationReload
@@ -754,7 +766,7 @@ const ConversationView: FC<Props> = ({
                     editingMessageIndexes={editingMessageIndexes}
                     onSelectStarter={onSelectStarter}
                     /* A read-only conversation is not the viewer's to continue,
-                       so its form buttons stay visible but inert (#6878). */
+                       so its starter buttons stay visible but inert (#6878). */
                     isStarterSelectionDisabled={isReadOnly}
                     isInlineHtmlWidgetsEnabled={isInlineHtmlWidgetsEnabled}
                     onVisualizerSendMessage={onVisualizerSendMessage}
