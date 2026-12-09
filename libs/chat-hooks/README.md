@@ -7170,12 +7170,12 @@ export const mcpAppsApiClient = createMcpAppsApiClient(toolsetsApi);
 
 #### API
 
-| Name                | Type                                                                                                       | Description                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `fetchResourceHtml` | `(toolsetId: string, resourceUri: string) => Promise<string>`                                              | Fetches a toolset's MCP Apps `ui://` resource HTML. Throws `McpAppResourceFetchError` on a non-OK response. |
-| `callTool`          | `(toolsetId: string, toolName: string, args: unknown, kind: McpDeploymentKind) => Promise<CallToolResult>` | Forwards a tool call through chat-api.                                                                      |
-| `listAppTools`      | `(deploymentId: string, kind: McpDeploymentKind) => Promise<McpAppToolSummary[]>`                          | Lists a deployment's tools that declare an MCP Apps UI resource.                                            |
-| `listToolNames`     | `(deploymentId: string, kind: McpDeploymentKind) => Promise<string[]>`                                     | Lists every tool name a deployment's `tools/list` exposes, unfiltered.                                      |
+| Name                | Type                                                                                                       | Description                                                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fetchResourceHtml` | `(toolsetId: string, resourceUri: string) => Promise<string>`                                              | Fetches a toolset's MCP Apps `ui://` resource HTML. Throws `McpAppResourceFetchError` on a non-OK response.                                                |
+| `callTool`          | `(toolsetId: string, toolName: string, args: unknown, kind: McpDeploymentKind) => Promise<CallToolResult>` | Forwards a tool call through chat-api.                                                                                                                     |
+| `listAppTools`      | `(deploymentId: string, kind: McpDeploymentKind) => Promise<McpAppToolSummary[]>`                          | Lists a deployment's tools that declare an MCP Apps UI resource, each with an optional `requiredArguments` (names from the tool's `inputSchema.required`). |
+| `listToolNames`     | `(deploymentId: string, kind: McpDeploymentKind) => Promise<string[]>`                                     | Lists every tool name a deployment's `tools/list` exposes, unfiltered.                                                                                     |
 
 ### useMcpAppTools
 

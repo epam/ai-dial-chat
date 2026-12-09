@@ -32,4 +32,38 @@ describe('canReplayDirectCall', () => {
   it('replays a recorded empty object', () => {
     expect(canReplayDirectCall(match, { toolInput: {} })).toBe(true);
   });
+
+  it('does not replay a recorded empty object when an argument is required', () => {
+    const required = { ...match, requiredArguments: ['query'] };
+
+    expect(canReplayDirectCall(required, { toolInput: {} })).toBe(false);
+  });
+
+  it('does not replay arguments that miss a required name', () => {
+    const required = { ...match, requiredArguments: ['query', 'limit'] };
+
+    expect(canReplayDirectCall(required, { toolInput: { query: 'a' } })).toBe(
+      false,
+    );
+  });
+
+  it('replays arguments that contain every required name', () => {
+    const required = { ...match, requiredArguments: ['query'] };
+
+    expect(
+      canReplayDirectCall(required, { toolInput: { query: 'a', extra: 1 } }),
+    ).toBe(true);
+  });
+
+  it('replays a recorded empty object when the required list is empty', () => {
+    const required = { ...match, requiredArguments: [] };
+
+    expect(canReplayDirectCall(required, { toolInput: {} })).toBe(true);
+  });
+
+  it('does not treat an inherited property as a recorded required argument', () => {
+    const required = { ...match, requiredArguments: ['toString'] };
+
+    expect(canReplayDirectCall(required, { toolInput: {} })).toBe(false);
+  });
 });

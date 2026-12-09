@@ -18151,6 +18151,14 @@
           "resourceUri": {
             "type": "string",
             "example": "ui://widget/1"
+          },
+          "requiredArguments": {
+            "example": ["query"],
+            "description": "Names listed in the tool's `inputSchema.required`; omitted when the tool declares none.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["toolName", "resourceUri"]

@@ -6905,6 +6905,12 @@ export interface McpAppToolSummaryDto {
    * @memberof McpAppToolSummaryDto
    */
   resourceUri: string;
+  /**
+   * Names listed in the tool's `inputSchema.required`; omitted when the tool declares none.
+   * @type {Array<string>}
+   * @memberof McpAppToolSummaryDto
+   */
+  requiredArguments?: Array<string>;
 }
 /**
  *

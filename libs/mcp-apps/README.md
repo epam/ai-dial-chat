@@ -131,7 +131,7 @@ import { McpAppToolDiscovery, McpDeploymentKind } from '@epam/ai-dial-mcp-apps';
 McpDeploymentKind.Toolset; // 'toolset'
 McpDeploymentKind.Application; // 'application' — an application that is itself an MCP server
 
-// How a tool was discovered. A `Direct` or `Indirect` match with real, recorded tool-call arguments is live-re-called, never with `{}` as a stand-in; a `Configured` match never is.
+// How a tool was discovered. A `Direct` or `Indirect` match with real, recorded tool-call arguments is live-re-called, never with `{}` as a stand-in, and a `Direct` match is skipped when its `requiredArguments` (set by direct discovery only) name an argument the recorded call lacks; a `Configured` match never is.
 McpAppToolDiscovery.Direct; // 'direct' — the active deployment is this MCP server
 McpAppToolDiscovery.Indirect; // 'indirect' — matched by a toolset display-name prefix guess
 McpAppToolDiscovery.Configured; // 'configured' — a toolset listed in a DIAL loop application's configuration, matched by the real tool name

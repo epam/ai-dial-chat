@@ -52,7 +52,7 @@ sequenceDiagram
 
 The UI resource is a property of the **tool declaration**, not of a stage or tool-call result: DIAL Core returns it from `tools/list` as `_meta.ui.resourceUri`. `useMcpAppTools(client, deployment, messages, toolsets, deploymentDetails)` collects the tools that declare one, from three sources. Each source is a separate adapter — see [Temporary adapters](#temporary-adapters):
 
-- **Direct.** The active deployment has `features.mcp === true` and is a toolset or an application. Its own `tools/list` is queried. These refs carry `discovery: 'direct'`.
+- **Direct.** The active deployment has `features.mcp === true` and is a toolset or an application. Its own `tools/list` is queried. These refs carry `discovery: 'direct'` and the tool's `requiredArguments`, so a live re-call is skipped when the recorded arguments miss one of them.
 - **Indirect.** An application without MCP support may call an MCP-capable toolset internally. Core does not expose that link, so the hook guesses it from tool-call names already seen in the conversation: the orchestrator calls a toolset's tool as ``sanitizeToolName(`${toolsetDisplayName}_${toolName}`)``, so a call named `Entity_MCP_Server_show_entity_card` points at the toolset `Entity MCP Server`. Each matching toolset is queried once per session. These refs carry `discovery: 'indirect'`.
 - **DIAL loop.** A DIAL loop application also has `features.mcp === true`, but its own `tools/list` holds only loop-management tools (`run`, `get_run`, …), never the UI tools of the toolsets it uses. Those toolsets are named in the application's `applicationProperties.toolsets`, so for an application whose `applicationTypeSchemaId` ends in `dial-loop` the hook queries each configured toolset, once a message carries a tool call reported as a stage. These refs carry `discovery: 'configured'` and the tool's real name as `toolName`. The deployment details are used only when they belong to the conversation's deployment: when the globally selected deployment differs from it, the details are ignored and loop widgets are not shown. This is by design: details of another deployment cannot describe the conversation's toolsets.
 
@@ -143,12 +143,12 @@ The browser cache is **seed-aware**: an entry is only served for the seed (`comp
 
 All under `McpAppController` (`apps/chat-api/src/toolsets/mcp-app.controller.ts`):
 
-| Endpoint                                                          | Purpose                                                                                                                                                |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/v1/toolsets/mcp-apps/tools?deploymentId&kind`           | Tools that declare `_meta.ui.resourceUri`.                                                                                                             |
-| `GET /api/v1/toolsets/mcp-apps/tool-names?deploymentId&kind`      | Every tool name, unfiltered (used by the toolset editor's "Allowed tools" picker).                                                                     |
-| `GET /api/v1/toolsets/{toolsetName}/mcp-app-resource?resourceUri` | Raw passthrough of Core's resource endpoint — body, `Content-Type` and CSP headers forwarded as-is. `resourceUri` must be `ui://`.                     |
-| `POST /api/v1/toolsets/{toolsetName}/mcp-app-tool-call`           | Forwards `{ toolName, arguments, kind }` as a `tools/call`. `toolName` is checked against the session's real `tools/list` — an unlisted name is `403`. |
+| Endpoint                                                          | Purpose                                                                                                                                                                     |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/toolsets/mcp-apps/tools?deploymentId&kind`           | Tools that declare `_meta.ui.resourceUri`, each with `toolName`, `resourceUri` and, when the tool's `inputSchema.required` is an array, `requiredArguments` (string names). |
+| `GET /api/v1/toolsets/mcp-apps/tool-names?deploymentId&kind`      | Every tool name, unfiltered (used by the toolset editor's "Allowed tools" picker).                                                                                          |
+| `GET /api/v1/toolsets/{toolsetName}/mcp-app-resource?resourceUri` | Raw passthrough of Core's resource endpoint — body, `Content-Type` and CSP headers forwarded as-is. `resourceUri` must be `ui://`.                                          |
+| `POST /api/v1/toolsets/{toolsetName}/mcp-app-tool-call`           | Forwards `{ toolName, arguments, kind }` as a `tools/call`. `toolName` is checked against the session's real `tools/list` — an unlisted name is `403`.                      |
 
 These reuse the toolset's existing access check; no new grant is introduced. Core rate limits come back as `429` with `Retry-After`. Request `arguments` are never logged. Full contract: [`mcp-app-proxy-api`](../openspec/specs/mcp-app-proxy-api/spec.md).
 
