@@ -105,10 +105,12 @@ compositions, disabled header actions and the reveal-fade edge case.
    source for scope, height, tones, sizes, rhythm, timing, accessibility,
    `Suspense` and `Dropdown` patterns.
 2. Read `@epam/ai-dial-ui-kit` in the root `package.json`. The guide marks
-   recipes by version (`SkeletonListRows` needs 0.18.0; `SkeletonTone`,
-   `GridLoadingAppearance.Skeleton` and the `SKELETON_*` sizes need 0.17.0).
-   Use only what the installed version ships; confirm a name with
-   `getEntityDetails` before importing it.
+   recipes by the kit version that introduced them, and a patch release can
+   ship one earlier than the guide says (the installed kit already exports
+   `SkeletonListRows`). Do not trust a version gate from the guide or this
+   file: check that the installed package exports the name
+   (`node_modules/@epam/ai-dial-ui-kit/dist/src/index.d.ts`) and confirm it
+   with `getEntityDetails` before importing it.
 
 ## 4. Choose the implementation, in this order
 
@@ -119,12 +121,14 @@ compositions, disabled header actions and the reveal-fade edge case.
    Search for `*Skeleton` components next to similar surfaces first; these
    are shared today:
 
-   | Composition                                                                           | Layout                            |
-   | ------------------------------------------------------------------------------------- | --------------------------------- |
-   | `ConversationListSkeleton` (`libs/conversation-panel`)                                | sidebar list rows                 |
-   | `ModelSelectorSkeletonRows` / `ModelSelectorSkeletonIcon` (`libs/conversation-input`) | dropdown rows, trigger icon       |
-   | `DeploymentSelectorSkeleton` (`apps/chat`)                                            | `Suspense` fallback of a dropdown |
-   | `ExtensionsSkeletonRows` (`libs/settings-panel`)                                      | settings rows                     |
+   | Composition                                                | Layout                                                  |
+   | ---------------------------------------------------------- | ------------------------------------------------------- |
+   | kit `SkeletonListRows`                                     | icon-and-label rows: sidebar lists, dropdown rows       |
+   | `CardGridSkeleton` (`libs/catalog`)                        | catalog card grid                                       |
+   | `CatalogSelectorSkeleton` (`libs/catalog`)                 | selector-mode catalog: toolbar, tab row, grid           |
+   | `MetadataFormSkeleton` (`libs/builder-form`)               | entity editor metadata form                             |
+   | `DeploymentSelectorSkeleton` (`apps/chat`)                 | `Suspense` fallback of the deployment selector dropdown |
+   | `ExtensionsSkeletonRows` (`libs/settings-panel`, internal) | settings extension rows                                 |
 
 3. **Kit primitives**, composed per the guide, in a `*Skeleton` component next
    to the owning component. Keep it internal (not in `src/index.ts`) unless

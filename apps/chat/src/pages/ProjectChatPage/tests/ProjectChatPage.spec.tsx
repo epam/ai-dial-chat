@@ -164,7 +164,9 @@ describe('ProjectChatPage', () => {
   it('renders the project not-found state for a route without a conversation', async () => {
     renderAt('/projects/chat/a1b2c3/q4');
 
-    expect(screen.getByText(ProjectsI18nKeys.ViewNotFound)).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: ProjectsI18nKeys.ViewNotFound }),
+    ).toBeTruthy();
     await userEvent.click(
       screen.getByRole('button', { name: ProjectsI18nKeys.ViewBrowseProjects }),
     );
@@ -213,8 +215,13 @@ describe('ProjectChatPage', () => {
       }),
     ).toBeTruthy();
     expect(
-      screen.getByText(ProjectsI18nKeys.ViewAccessDeniedDescription),
+      screen.getByText(ProjectsI18nKeys.ViewAccessDeniedDescription, {
+        selector: ':not([role="status"])',
+      }),
     ).toBeTruthy();
+    expect(getStatusRegions().map((region) => region.textContent)).toContain(
+      `${ProjectsI18nKeys.ViewAccessDenied}. ${ProjectsI18nKeys.ViewAccessDeniedDescription}`,
+    );
     expect(screen.queryByText(/^conversation /)).toBeNull();
     await userEvent.click(
       screen.getByRole('button', { name: ProjectsI18nKeys.ViewBrowseProjects }),
@@ -283,13 +290,15 @@ describe('ProjectChatPage', () => {
     });
 
     const announcing = getStatusRegions().find(
-      (region) =>
-        within(region).queryByRole('heading', {
-          name: ProjectsI18nKeys.ViewNotFound,
-        }) != null,
+      (region) => region.textContent === ProjectsI18nKeys.ViewNotFound,
     );
     expect(announcing).toBeTruthy();
     expect(regionsBefore).toContain(announcing);
+    /* The action stays outside the region, so it is not read as part of the message. */
+    expect(within(announcing as HTMLElement).queryByRole('button')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: ProjectsI18nKeys.ViewBrowseProjects }),
+    ).toBeTruthy();
     expect(screen.queryByText('waiting for the project')).toBeNull();
   });
 

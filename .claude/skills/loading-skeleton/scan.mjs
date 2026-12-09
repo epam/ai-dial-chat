@@ -15,7 +15,20 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
-const ROOT = process.cwd();
+/* The repository root, so the scan reads the same tree from any working
+ * directory; a directory outside git (the spec's fixture tree) is its own root. */
+const resolveRoot = () => {
+  try {
+    return execFileSync('git', ['rev-parse', '--show-toplevel'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return process.cwd();
+  }
+};
+
+const ROOT = resolveRoot();
 
 /* `chat-api-client` renders nothing; `celebrations` is decorative artwork. */
 const SKIPPED_PROJECTS = new Set(['chat-api-client', 'celebrations']);
@@ -85,7 +98,7 @@ const SIGNALS = {
   },
 };
 
-const listProjects = () => {
+const discoverProjects = () => {
   const projects = [];
   const chatSrc = join(ROOT, 'apps/chat/src');
   if (existsSync(chatSrc)) projects.push({ name: 'chat', src: chatSrc });
@@ -94,6 +107,20 @@ const listProjects = () => {
     if (!SKIPPED_PROJECTS.has(name) && existsSync(src)) {
       projects.push({ name, src });
     }
+  }
+  return projects;
+};
+
+/* A misspelt name would otherwise scan nothing and report a clean result. */
+const listProjects = () => {
+  const projects = discoverProjects();
+  const known = new Set(projects.map(({ name }) => name));
+  const unknown = [...projectFilter].filter((name) => !known.has(name));
+  if (unknown.length > 0) {
+    console.error(
+      `Unknown project: ${unknown.join(', ')}. Known projects: ${[...known].join(', ')}.`,
+    );
+    process.exit(2);
   }
   return projects.filter(
     ({ name }) => projectFilter.size === 0 || projectFilter.has(name),
@@ -123,14 +150,15 @@ const changedFiles = () => {
   const output = execFileSync(
     'git',
     ['diff', '--name-only', `${base}...HEAD`],
-    { encoding: 'utf8' },
+    { cwd: ROOT, encoding: 'utf8' },
   );
   const untracked = execFileSync(
     'git',
     ['ls-files', '--others', '--exclude-standard'],
-    { encoding: 'utf8' },
+    { cwd: ROOT, encoding: 'utf8' },
   );
   const working = execFileSync('git', ['diff', '--name-only', 'HEAD'], {
+    cwd: ROOT,
     encoding: 'utf8',
   });
   return new Set(

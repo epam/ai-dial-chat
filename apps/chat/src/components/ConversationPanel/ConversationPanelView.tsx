@@ -149,7 +149,6 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   });
   const {
     pinnedProjects,
-    isLoading: isPinnedProjectsLoading,
     activeConversationId: activeProjectConversationId,
     actionOverlay: pinnedProjectActionOverlay,
   } = usePinnedProjectsPanel(onOpenRoute);
@@ -362,6 +361,9 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       emptyDescription: t(ConversationPanelI18nKeys.EmptyDescription),
       noResultsLabel: t(ConversationPanelI18nKeys.NoResults),
       loadingLabel: t(ConversationPanelI18nKeys.Loading),
+      pinnedProjectsLoadingLabel: t(
+        ConversationPanelI18nKeys.PinnedProjectsLoading,
+      ),
       updatingTitlesLabel: t(ConversationPanelI18nKeys.UpdatingTitles),
       noResultsDescription: t(BasicI18nKeys.NoResultsDescription),
       tabEmptyLabels: {
@@ -395,9 +397,9 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   const sidebarBlock = (
     <ConversationListSection
       conversations={displayedConversations}
-      /* The pinned project trees open the Pinned section, so the list's first
-         load waits for them too instead of letting them pop in above it. */
-      isLoading={isLoading || isPinnedProjectsLoading}
+      /* Only the conversations hold the list; the pinned project trees hold
+         just the Pinned section, through `pinnedProjects.isLoading`. */
+      isLoading={isLoading}
       isUpdatingTitles={isUpdatingTitles}
       preserveActiveSearchResult
       activeConversationId={

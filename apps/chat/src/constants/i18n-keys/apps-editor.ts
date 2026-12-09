@@ -2,6 +2,7 @@ export enum AppsEditorI18nKeys {
   CreateTitle = 'appsEditor.createTitle',
   EditTitle = 'appsEditor.editTitle',
   DefaultTypeName = 'appsEditor.defaultTypeName',
+  PendingTypeName = 'appsEditor.pendingTypeName',
   GeneralFormNamePlaceholder = 'appsEditor.generalForm.namePlaceholder',
   GeneralFormDescriptionPlaceholder = 'appsEditor.generalForm.descriptionPlaceholder',
   GeneralFormNameInvalid = 'appsEditor.generalForm.nameInvalid',

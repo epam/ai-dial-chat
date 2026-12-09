@@ -10,6 +10,8 @@ import {
   DIAL_KIT_ICON_STROKE,
   ElementSize,
   GhostIconButton,
+  LiveRegion,
+  LiveRegionElement,
 } from '@epam/ai-dial-ui-kit';
 import {
   IconDownload,
@@ -19,6 +21,7 @@ import {
 } from '@tabler/icons-react';
 import { type FC } from 'react';
 import { ATTACHMENT_COLLAPSE_THRESHOLD } from '../../constants/attachment-group';
+import { usePreviewSkeletonAnnouncement } from '../../hooks/usePreviewSkeletonAnnouncement';
 import { type AttachmentGroupProps } from '../../models/attachment-group';
 import { AttachmentCard } from '../AttachmentCard/AttachmentCard';
 import styles from './AttachmentGroup.module.scss';
@@ -44,13 +47,16 @@ export const AttachmentGroup: FC<AttachmentGroupProps> = ({
     retryLabel = 'Retry upload',
     downloadAllLabel = 'Download all',
     openInNewTabLabel,
-    loadingLabel,
+    loadingLabel = 'Loading image',
     getHeaderLabel = (count: number) => pluralize(count, 'attachment'),
     promptLabel,
     pastedLabel,
     imageLabel,
   } = labels ?? {};
   const { typography, colors, className, listClassName } = groupStyles ?? {};
+  /* The group announces its images' loading once instead of every tile announcing its own. */
+  const { hasDrawnPreviewSkeleton, handlePreviewSkeletonChange } =
+    usePreviewSkeletonAnnouncement();
   const cssVars = buildCssVars({
     '--ai-group-text': colors?.text,
   });
@@ -114,6 +120,10 @@ export const AttachmentGroup: FC<AttachmentGroupProps> = ({
         className,
       )}
     >
+      {/* Mounted with the group, before its text. */}
+      <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+        {hasDrawnPreviewSkeleton ? loadingLabel : ''}
+      </LiveRegion>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-1">
           <HeaderIcon
@@ -179,6 +189,7 @@ export const AttachmentGroup: FC<AttachmentGroupProps> = ({
                 loadingLabel,
               }}
               isSelected={attachment.id === selectedAttachmentId}
+              onPreviewSkeletonChange={handlePreviewSkeletonChange}
             />
           </div>
         ))}

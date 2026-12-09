@@ -5,6 +5,7 @@ import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   LiveRegion,
+  LiveRegionElement,
   mergeClasses,
   PrimaryButton,
   StateScreen,
@@ -151,6 +152,18 @@ const ProjectChatPage: FC = () => {
    * a drawn conversation skeleton does not move down when the breadcrumb
    * arrives. The layout's top bar is there either way and needs no placeholder.
    */
+  const unavailableTitle = t(
+    isAccessDenied
+      ? ProjectsI18nKeys.ViewAccessDenied
+      : ProjectsI18nKeys.ViewNotFound,
+  );
+  const unavailableDescription = isAccessDenied
+    ? t(ProjectsI18nKeys.ViewAccessDeniedDescription)
+    : undefined;
+  const unavailableAnnouncement = isUnavailable
+    ? [unavailableTitle, unavailableDescription].filter(Boolean).join('. ')
+    : '';
+
   let headerRow: ReactNode = null;
   if (isHeaderInLayout) {
     headerRow = header && createPortal(header, headerSlot);
@@ -167,16 +180,15 @@ const ProjectChatPage: FC = () => {
       {/*
        * Mounted while the project loads and kept when it turns out missing or
        * closed, so the state that replaces the conversation's loading skeleton
-       * is announced. Empty, it takes no space.
+       * is announced. It carries only the state's text: the Browse projects
+       * button stays outside, so it is neither read as part of the message nor
+       * a control inside an atomic live region.
        */}
-      <LiveRegion
-        className={
-          isUnavailable
-            ? 'flex min-h-0 flex-1 items-center justify-center p-4'
-            : undefined
-        }
-      >
-        {isUnavailable && (
+      <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+        {unavailableAnnouncement}
+      </LiveRegion>
+      {isUnavailable && (
+        <div className="flex min-h-0 flex-1 items-center justify-center p-4">
           <StateScreen
             icon={
               <IconAlertTriangle
@@ -185,16 +197,8 @@ const ProjectChatPage: FC = () => {
                 stroke={DIAL_KIT_ICON_STROKE}
               />
             }
-            title={t(
-              isAccessDenied
-                ? ProjectsI18nKeys.ViewAccessDenied
-                : ProjectsI18nKeys.ViewNotFound,
-            )}
-            description={
-              isAccessDenied
-                ? t(ProjectsI18nKeys.ViewAccessDeniedDescription)
-                : undefined
-            }
+            title={unavailableTitle}
+            description={unavailableDescription}
             action={
               <PrimaryButton
                 label={t(ProjectsI18nKeys.ViewBrowseProjects)}
@@ -202,8 +206,8 @@ const ProjectChatPage: FC = () => {
               />
             }
           />
-        )}
-      </LiveRegion>
+        </div>
+      )}
       {!isUnavailable && (
         <>
           {headerRow}

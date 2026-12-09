@@ -9,6 +9,7 @@ import type {
   CatalogCreationType,
   DeploymentItemDto,
 } from '@epam/ai-dial-chat-api-client';
+import type { JsonSchema } from '@epam/ai-dial-ui-kit';
 import type { ParseKeys, TFunction } from 'i18next';
 import type { ComponentType, ReactNode, Ref } from 'react';
 import type {
@@ -247,6 +248,16 @@ export interface SchemaApplicationSetup {
   properties?: Record<string, unknown>;
   /** Top-level property names the schema marks as required; filled in once the schema loads. */
   requiredProperties: string[];
+  /** The schema an edited app's `loadSetup` requested alongside its details, for the Setup to render; never saved. */
+  loadedSchema?: LoadedApplicationSchema;
+}
+
+/** The outcome of the schema request an edited schema app's `loadSetup` made. */
+export interface LoadedApplicationSchema {
+  /** The schema id that was requested. */
+  schemaId: string;
+  /** The schema; `undefined` when the request failed, which the Setup reports as its load error. */
+  schema?: JsonSchema;
 }
 
 /** Setup values as the page handles them once a kind's own type is erased. */

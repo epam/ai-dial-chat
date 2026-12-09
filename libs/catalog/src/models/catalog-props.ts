@@ -235,8 +235,10 @@ export interface CatalogProps {
   isLoading?: boolean;
   /** Whether the favorites are loading; a timed skeleton strip stands in for the Favorites section. Default: false. */
   isFavoritesLoading?: boolean;
-  /** Whether the results and Favorites skeletons wait for the kit's show delay. Pass `false` inside an already-open dialog whose `Suspense` fallback draws `CatalogSelectorSkeleton`, so the fallback and the catalog's own skeleton read as one. Default: true. */
+  /** Whether the results and Favorites skeletons wait for the kit's show delay. Pass `false` only when an already-open dialog's `Suspense` fallback actually drew `CatalogSelectorSkeleton` before this catalog mounted, so the fallback and the catalog's own skeleton read as one; a catalog whose chunk was cached keeps the delay. Default: true. */
   isSkeletonDelayed?: boolean;
+  /** Whether the first load holds the tab row's height while the tabs are still unknown. Pass `false` when the host shows a single entity type, so no tab row is ever built and none is held. Default: true. */
+  isTabRowHeld?: boolean;
   /** Error to display if data loading failed (reserved for future error state). */
   error?: Error | null;
   /** Called when any item's star is toggled. */

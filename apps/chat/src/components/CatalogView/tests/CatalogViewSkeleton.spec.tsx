@@ -1,3 +1,5 @@
+import { FavoriteEntityType } from '@epam/ai-dial-chat-hooks/catalog';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -14,18 +16,36 @@ vi.mock('react-i18next', () => ({
 /* The kit shimmer marks the loading region `aria-busy`; it has no role or text of its own. */
 const getBusyRegions = () => document.querySelectorAll('[aria-busy="true"]'); // eslint-disable-line testing-library/no-node-access
 
+const buildFavoriteIdsByType = (deployments: string[], prompts: string[]) => ({
+  [FavoriteEntityType.Deployment]: new Set(deployments),
+  [FavoriteEntityType.Toolset]: new Set<string>(),
+  [FavoriteEntityType.Prompt]: new Set(prompts),
+  [FavoriteEntityType.Skill]: new Set<string>(),
+});
+
+const PROMPT_ONLY_TYPES = new Set([CatalogEntityType.Prompt]);
+
 const renderWithFavorites = ({
   favoriteIds = new Set<string>(),
+  favoriteIdsByType,
   isLoading = false,
+  visibleTypes,
 }: {
   favoriteIds?: Set<string>;
+  favoriteIdsByType?: ReturnType<typeof buildFavoriteIdsByType>;
   isLoading?: boolean;
+  visibleTypes?: ReadonlySet<CatalogEntityType>;
 } = {}) =>
   render(
     <FavoriteApplicationsContext.Provider
-      value={{ favoriteIds, isLoading, toggleFavorite: vi.fn() }}
+      value={{
+        favoriteIds,
+        favoriteIdsByType,
+        isLoading,
+        toggleFavorite: vi.fn(),
+      }}
     >
-      <CatalogViewSkeleton />
+      <CatalogViewSkeleton visibleTypes={visibleTypes} />
     </FavoriteApplicationsContext.Provider>,
   );
 
@@ -69,6 +89,32 @@ describe('CatalogViewSkeleton', () => {
     expect(screen.getByRole('search', { hidden: true })).toBeTruthy();
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByRole('tablist', { hidden: true })).toBeTruthy();
+  });
+
+  it('holds no tab row for a single-type picker, whose catalog builds none', () => {
+    renderWithFavorites({ visibleTypes: PROMPT_ONLY_TYPES });
+
+    expect(screen.queryByRole('tablist', { hidden: true })).toBeNull();
+  });
+
+  it('counts only favourites of the types the picker shows', () => {
+    renderWithFavorites({
+      favoriteIds: new Set(['gpt-4o']),
+      favoriteIdsByType: buildFavoriteIdsByType(['gpt-4o'], []),
+      visibleTypes: PROMPT_ONLY_TYPES,
+    });
+
+    expect(screen.queryByText(FavoritesI18nKeys.Title)).toBeNull();
+  });
+
+  it('draws the favourites skeleton for a favourite of a type the picker shows', () => {
+    renderWithFavorites({
+      favoriteIds: new Set(['prompts/b/p']),
+      favoriteIdsByType: buildFavoriteIdsByType([], ['prompts/b/p']),
+      visibleTypes: PROMPT_ONLY_TYPES,
+    });
+
+    expect(screen.getByText(FavoritesI18nKeys.Title)).toBeTruthy();
   });
 
   it('draws no favourites skeleton for a user without favourites', () => {

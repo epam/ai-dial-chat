@@ -536,6 +536,7 @@
   "conversationPanel": {
     "updatingTitles": "Updating conversation names…",
     "loading": "Loading conversations",
+    "pinnedProjectsLoading": "Loading pinned projects",
     "chatsAndTasks": "Chats and tasks",
     "seeAll": "See all",
     "seeAllProjectChats": "See all chats in {{name}}",
@@ -1609,6 +1610,7 @@
     "createTitle": "Create {{type}}",
     "editTitle": "Edit {{type}}",
     "defaultTypeName": "quick app",
+    "pendingTypeName": "application",
     "savingOverlay": "Saving in progress…",
     "previewChat": {
       "placeholder": "Send a test message",

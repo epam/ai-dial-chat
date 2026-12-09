@@ -25,12 +25,18 @@ vi.mock('../../PublishAccessRuleEditor/PublishAccessRuleEditor', () => ({
   PublishAccessRuleEditor: ({
     onSave,
     onCancel,
+    isSaveDisabled,
   }: {
     onSave: (rule: PublicationRule) => void;
     onCancel: () => void;
+    isSaveDisabled?: boolean;
   }) => (
     <div>
-      <button onClick={() => onSave(mockRule)}>Save mock rule</button>
+      <button onClick={() => onSave(mockRule)} disabled={isSaveDisabled}>
+        Save mock rule
+      </button>
+      {/* Reaches `onSave` whatever `isSaveDisabled` says, to prove the section ignores it too. */}
+      <button onClick={() => onSave(mockRule)}>Force save</button>
       <button onClick={onCancel}>Cancel editor</button>
     </div>
   ),
@@ -435,6 +441,25 @@ describe('PublishAccessRules — loading existing rules', () => {
 
     expect(screen.getByText(/Internal Tools/)).toBeTruthy();
     expect(isDisabled(getAddRule())).toBe(false);
+  });
+
+  it("disables Save of an editor opened before another folder's rules start loading, and adds no rule meanwhile", async () => {
+    const onRulesChange = vi.fn();
+    const { rerender } = render(
+      renderLoading({ isLoading: false, rules: [existingRule], onRulesChange }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+    const getSave = () =>
+      screen.getByRole('button', { name: 'Save mock rule' });
+    expect(isDisabled(getSave())).toBe(false);
+
+    rerender(renderLoading({ isLoading: true, rules: [], onRulesChange }));
+
+    expect(isDisabled(getSave())).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Force save' }));
+    expect(onRulesChange).not.toHaveBeenCalled();
+    expect(getAnnouncements()).not.toContain('Rule added.');
+    expect(screen.getByRole('button', { name: 'Cancel editor' })).toBeTruthy();
   });
 
   it('enables Add rule at once for rules that arrive within the show delay', () => {

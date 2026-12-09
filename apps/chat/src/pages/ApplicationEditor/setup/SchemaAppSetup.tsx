@@ -33,10 +33,7 @@ import {
   getSchemaTopLevelDefaults,
   hasVisibleSchemaProperties,
 } from '../../../utils/application-editor';
-import {
-  requestApplicationSchema,
-  takePrefetchedApplicationSchema,
-} from './application-schema-request';
+import { requestApplicationSchema } from './application-schema-request';
 
 type Props = ApplicationSetupProps<SchemaApplicationSetup>;
 
@@ -53,32 +50,41 @@ const SchemaAppSetup: FC<Props> = ({
   const [searchParams] = useSearchParams();
   const propertiesErrorId = useId();
   const schemaId = searchParams.get(AppsEditorQuery.Schema) ?? '';
-  const [schema, setSchema] = useState<JsonSchema>();
-  const [hasLoadError, setHasLoadError] = useState(false);
+  /* An edited app's `loadSetup` already requested the schema the deployment
+     names; it is used when the route asks for that same schema. */
+  const loadedSchema =
+    isEditMode && value.loadedSchema?.schemaId === schemaId
+      ? value.loadedSchema
+      : undefined;
+  const [requestedSchema, setRequestedSchema] = useState<JsonSchema>();
+  const [hasRequestError, setHasRequestError] = useState(false);
 
   useEffect(() => {
+    if (loadedSchema) return;
     let isCancelled = false;
     const loadSchema = async () => {
       if (!schemaId) {
-        setHasLoadError(true);
+        setHasRequestError(true);
         return;
       }
-      setHasLoadError(false);
+      setHasRequestError(false);
       try {
-        // An edited app's `loadSetup` already requested the schema; a failed request rejects and is handled below.
-        const loaded = await (isEditMode
-          ? takePrefetchedApplicationSchema(schemaId)
-          : requestApplicationSchema(schemaId));
-        if (!isCancelled) setSchema(loaded);
+        const loaded = await requestApplicationSchema(schemaId);
+        if (!isCancelled) setRequestedSchema(loaded);
       } catch {
-        if (!isCancelled) setHasLoadError(true);
+        if (!isCancelled) setHasRequestError(true);
       }
     };
     void loadSchema();
     return () => {
       isCancelled = true;
     };
-  }, [isEditMode, schemaId]);
+  }, [loadedSchema, schemaId]);
+
+  const schema = loadedSchema ? loadedSchema.schema : requestedSchema;
+  const hasLoadError = loadedSchema
+    ? loadedSchema.schema === undefined
+    : hasRequestError;
 
   /* Loading an edited app replaces the whole setup, so the schema's required
      list is re-applied whenever it differs from the one in the setup. It is a

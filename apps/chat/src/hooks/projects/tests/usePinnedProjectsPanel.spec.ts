@@ -297,12 +297,16 @@ describe('usePinnedProjectsPanel', () => {
   });
 
   describe('loading', () => {
-    it('reports loading until the pinned trees have first loaded', async () => {
+    it('holds the Pinned section until the pinned trees have first loaded', async () => {
       const { result } = renderPanel();
 
-      expect(result.current.isLoading).toBe(true);
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(true);
+      /* One placeholder row per pinned project id. */
+      expect(result.current.pinnedProjects?.loadingCount).toBe(
+        mocks.pinnedProjectIds.length,
+      );
       await loadedProjects(result);
-      expect(result.current.isLoading).toBe(false);
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(false);
     });
 
     it('does not report loading again for a project pinned after the first load', async () => {
@@ -317,7 +321,7 @@ describe('usePinnedProjectsPanel', () => {
         'projects/bucket/sales',
         expect.anything(),
       );
-      expect(result.current.isLoading).toBe(false);
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(false);
     });
 
     it('holds the first load of the trees when the app config resolves after the user config', async () => {
@@ -332,7 +336,7 @@ describe('usePinnedProjectsPanel', () => {
       );
       const { result, rerender } = renderPanel();
 
-      expect(result.current.isLoading).toBe(false);
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(false);
       expect(mocks.client.getProject).not.toHaveBeenCalled();
 
       mocks.appConfigStatus = UserConfigStatus.Ready;
@@ -343,22 +347,26 @@ describe('usePinnedProjectsPanel', () => {
         P,
         expect.anything(),
       );
-      expect(result.current.isLoading).toBe(true);
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(true);
 
       await act(async () => {
         resolveProject(details());
       });
       await loadedProjects(result);
-      expect(result.current.isLoading).toBe(false);
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(false);
     });
 
     it('reports no loading without pins or with projects off', () => {
       mocks.pinnedProjectIds = [];
-      expect(renderPanel().result.current.isLoading).toBe(false);
+      expect(
+        renderPanel().result.current.pinnedProjects?.isLoading ?? false,
+      ).toBe(false);
 
       mocks.pinnedProjectIds = [P];
       mocks.isEnabled = false;
-      expect(renderPanel().result.current.isLoading).toBe(false);
+      expect(
+        renderPanel().result.current.pinnedProjects?.isLoading ?? false,
+      ).toBe(false);
     });
   });
 

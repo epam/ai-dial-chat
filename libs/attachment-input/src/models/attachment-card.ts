@@ -123,4 +123,11 @@ export interface AttachmentCardProps {
   onDownload?: (id: string) => void;
   /** Whether this attachment is the one currently open in the canvas panel. Renders the tile's selected visual state. */
   isSelected?: boolean;
+  /**
+   * Called with the attachment `id` and whether the image tile's preview
+   * skeleton is drawn, each time that changes. When it is given the tile
+   * announces nothing itself, so a list of tiles can announce its images'
+   * loading once (`AttachmentGroup` does). Unused by non-image cards.
+   */
+  onPreviewSkeletonChange?: (id: string, isShown: boolean) => void;
 }

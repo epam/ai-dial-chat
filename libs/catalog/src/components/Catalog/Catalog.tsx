@@ -185,6 +185,7 @@ export const Catalog: FC<CatalogProps> = ({
   isLoading,
   isFavoritesLoading = false,
   isSkeletonDelayed = true,
+  isTabRowHeld = true,
   styles: catalogStyles,
   detailsTexts,
   detailsLimitsFooterNote,
@@ -987,7 +988,9 @@ export const Catalog: FC<CatalogProps> = ({
         )}
         {/* The tabs are built from the items, so on the first load an invisible
             row holds their height and the skeleton does not shift down on reveal. */}
-        {tabs.length <= 1 && isInitialBrowseLoad && <TabRowPlaceholder />}
+        {tabs.length <= 1 && isInitialBrowseLoad && isTabRowHeld && (
+          <TabRowPlaceholder />
+        )}
         {/* The results slot holds the skeleton and the results. It is
             `relative` and unpadded, so the leaving skeleton is laid exactly
             over the results it crossfades into; each carries the padding. */}

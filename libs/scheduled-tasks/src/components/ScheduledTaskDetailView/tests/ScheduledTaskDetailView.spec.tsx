@@ -2,9 +2,10 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
   DIAL_ICON_SIZE,
+  SKELETON_DELAY_MS,
   SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -873,6 +874,63 @@ describe('ScheduledTaskDetailView', () => {
       expect(
         screen.getAllByRole('status').map((status) => status.textContent),
       ).toContain(labels.errorLabel);
+    });
+
+    /* What the host renders on Retry: loading again with the error cleared. */
+    const buildRetrying = () => (
+      <ScheduledTaskDetailView
+        labels={labels}
+        onBack={vi.fn()}
+        displayName=""
+        isLoading
+        onRetry={vi.fn()}
+        runs={[]}
+      />
+    );
+
+    it('keeps the error and its focused Retry button through a retry that fails within the show delay', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(buildFailed());
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      retry.focus();
+
+      rerender(buildRetrying());
+      advanceSkeletonTime(SKELETON_DELAY_MS - 1);
+      expect(queryRetry()).toBe(retry);
+      expect(screen.queryByRole('heading', { name: 'Details' })).toBeNull();
+
+      rerender(buildFailed());
+      expect(queryRetry()).toBe(retry);
+      // eslint-disable-next-line testing-library/no-node-access -- focus has no Testing Library query
+      expect(document.activeElement).toBe(retry);
+    });
+
+    it('returns focus to Retry when a retry fails after a drawn skeleton', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(buildFailed());
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      retry.focus();
+      fireEvent.click(retry);
+      rerender(buildRetrying());
+      advancePastSkeletonDelay();
+      expect(queryRetry()).toBeNull();
+
+      rerender(buildFailed());
+      advancePastSkeletonMinDuration();
+
+      // eslint-disable-next-line testing-library/no-node-access -- focus has no Testing Library query
+      expect(document.activeElement).toBe(queryRetry());
+    });
+
+    it('drops the held error once a retry loads the task within the show delay', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(buildFailed());
+      rerender(buildRetrying());
+
+      rerender(buildLoaded());
+
+      expect(queryRetry()).toBeNull();
+      expect(queryDescription()).toBeTruthy();
     });
   });
 

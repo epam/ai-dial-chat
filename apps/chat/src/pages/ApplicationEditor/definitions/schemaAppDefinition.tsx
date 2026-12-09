@@ -28,7 +28,7 @@ import {
   resolveSchemaNotificationTarget,
   toFolderPathField,
 } from '../../../utils/application-editor';
-import { prefetchApplicationSchema } from '../setup/application-schema-request';
+import { loadApplicationSchema } from '../setup/application-schema-request';
 import SchemaAppSetup from '../setup/SchemaAppSetup';
 import {
   SCHEMA_APP_DEFAULT_METADATA,
@@ -43,19 +43,20 @@ import {
 const EMPTY_SETUP: SchemaApplicationSetup = { requiredProperties: [] };
 
 /* The Setup mounts only once this load and the page's skeleton are done, so
-   the schema it renders is requested here, alongside the details, and the
-   Setup takes the settled request over instead of starting its own. */
+   the schema it renders is requested here, alongside the details, and handed
+   to the Setup in the loaded setup instead of the Setup starting its own. */
 const loadSetup = async (
   appId: string,
   deployment: DeploymentItemDto | undefined,
 ): Promise<SchemaApplicationSetup> => {
-  const [dto] = await Promise.all([
+  const [dto, loadedSchema] = await Promise.all([
     getDeploymentDetails(appId),
-    prefetchApplicationSchema(deployment?.applicationTypeSchemaId),
+    loadApplicationSchema(deployment?.applicationTypeSchemaId),
   ]);
   return {
     properties: dto.applicationDetails?.applicationProperties ?? {},
     requiredProperties: [],
+    ...(loadedSchema ? { loadedSchema } : {}),
   };
 };
 

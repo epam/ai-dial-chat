@@ -1345,6 +1345,74 @@ describe('ConversationList — pinned projects', () => {
     expect(pinnedIndex).toBeGreaterThan(projectIndex);
   });
 
+  describe('first load of the project trees', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const PINNED_LOADING = 'Loading pinned projects';
+    const renderLoadingTrees = (isLoading: boolean) => (
+      <ConversationList
+        {...BASE_PROPS}
+        conversations={items}
+        rowVariant={ConversationRowVariant.Indicator}
+        pinnedProjects={{
+          onSelectProject: vi.fn(),
+          onSelectConversation: vi.fn(),
+          onSeeAll: vi.fn(),
+          projects: isLoading ? [] : [makeProject()],
+          isLoading,
+          loadingCount: 2,
+        }}
+      />
+    );
+
+    it('shows the loaded conversations at once and holds only the Pinned section for the trees', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(renderLoadingTrees(true));
+
+      expect(screen.getByText('First chat')).toBeTruthy();
+      expect(screen.getByText('Pinned')).toBeTruthy();
+      expect(screen.queryByText('Support')).toBeNull();
+      expect(
+        screen.getAllByRole('status').map((region) => region.textContent),
+      ).not.toContain(PINNED_LOADING);
+
+      advancePastSkeletonDelay();
+      expect(
+        screen.getAllByRole('status').map((region) => region.textContent),
+      ).toContain(PINNED_LOADING);
+      expect(screen.getByText('First chat')).toBeTruthy();
+
+      rerender(renderLoadingTrees(false));
+      advancePastSkeletonMinDuration();
+
+      expect(screen.getByText('Support')).toBeTruthy();
+      expect(
+        screen.getAllByRole('status').map((region) => region.textContent),
+      ).not.toContain(PINNED_LOADING);
+    });
+
+    it('keeps the Pinned section while its trees load even with no pinned conversation, so the list is not empty', () => {
+      render(
+        <ConversationList
+          {...BASE_PROPS}
+          conversations={[]}
+          pinnedProjects={{
+            onSelectProject: vi.fn(),
+            onSelectConversation: vi.fn(),
+            onSeeAll: vi.fn(),
+            projects: [],
+            isLoading: true,
+          }}
+        />,
+      );
+
+      expect(screen.getByText('Pinned')).toBeTruthy();
+      expect(screen.queryByText(LABELS.emptyLabel)).toBeNull();
+    });
+  });
+
   describe('collapsing a project', () => {
     it('renders only the project row of a collapsed project and keeps the rows after it', () => {
       renderList({

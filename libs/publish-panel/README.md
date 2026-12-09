@@ -233,7 +233,9 @@ While `isLoading` is `true` (the host is fetching the selected folder's
 existing rules) the rules list is a kit skeleton of three bars timed by
 `useSkeletonTiming`; the heading and the hints stay usable, and "Add rule" stays
 rendered but disabled until the loaded rules are shown, so a rule is never added
-behind the skeleton and then replaced by the folder's own rules. Rules
+behind the skeleton and then replaced by the folder's own rules. A rule editor
+that was already open when the load started keeps its fields and Cancel, but
+its Save is disabled until the rules are shown too. Rules
 that arrive within the kit's show delay draw no skeleton; a drawn one stays for
 the kit's minimum time and the rules then crossfade in, followed by
 `labels.rulesLoadedAnnouncement`. `labels.loadingLabel` is announced once the
@@ -244,7 +246,7 @@ loading message and have been removed.
 
 ### PublishAccessRuleEditor
 
-The single-rule editor `PublishAccessRules` opens: a source picker (searchable above eight options, matches drawn with `Highlight`), a function picker (`PublicationRuleFunction.Equal`, `Contain`, `Regex`) and a tag input for targets, or one pattern input for `Regex`. It validates on Save and reports the new rule through `onSave`.
+The single-rule editor `PublishAccessRules` opens: a source picker (searchable above eight options, matches drawn with `Highlight`), a function picker (`PublicationRuleFunction.Equal`, `Contain`, `Regex`) and a tag input for targets, or one pattern input for `Regex`. It validates on Save and reports the new rule through `onSave`. `disabled` disables every control; `isSaveDisabled` disables only Save, leaving the fields and Cancel usable.
 
 ```tsx
 import { PublishAccessRuleEditor } from '@epam/ai-dial-publish-panel';

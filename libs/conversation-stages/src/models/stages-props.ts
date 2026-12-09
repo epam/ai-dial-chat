@@ -91,6 +91,8 @@ export interface StagesPanelLabels {
   attachmentClickLabel?: string;
   /** Accessible label for a stage attachment tile's download button. Defaults to `'Download attachment'`. */
   attachmentDownloadLabel?: string;
+  /** Announced once per stage, from one status region, while any of its image tiles' preview skeleton is drawn. Defaults to `'Loading image'`. */
+  attachmentImageLoadingLabel?: string;
 }
 
 /** Props accepted by the `StagesPanel` component. */

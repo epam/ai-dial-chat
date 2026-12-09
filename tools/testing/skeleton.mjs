@@ -108,18 +108,26 @@ export const expectFastLoadWithoutSkeleton = ({
   const rendered = renderLoading();
   const regionsBefore = getStatusRegions();
 
-  advanceSkeletonTime(Math.floor(SKELETON_DELAY_MS / 2));
+  const halfDelay = Math.floor(SKELETON_DELAY_MS / 2);
+  advanceSkeletonTime(halfDelay);
   expect(findAnnouncingRegion(loadingLabel)).toBeNull();
 
   settle(rendered);
-  advanceSkeletonTime(SKELETON_DELAY_MS + SKELETON_MIN_DURATION_MS);
-
-  expect(findAnnouncingRegion(loadingLabel)).toBeNull();
-  expect(queryBusyRegion()).toBeNull();
-  expect(querySettled()).toBeTruthy();
-  for (const region of getStatusRegions()) {
-    expect(regionsBefore).toContain(region);
-  }
+  const expectSettledWithoutSkeleton = () => {
+    expect(findAnnouncingRegion(loadingLabel)).toBeNull();
+    expect(queryBusyRegion()).toBeNull();
+    expect(querySettled()).toBeTruthy();
+    for (const region of getStatusRegions()) {
+      expect(regionsBefore).toContain(region);
+    }
+  };
+  /* Checked just past the moment a skeleton started at render would have been
+     drawn, and again once its minimum display time would have ended, so a
+     late flash from an uncancelled timer fails as well as a lasting one. */
+  advanceSkeletonTime(SKELETON_DELAY_MS - halfDelay + 1);
+  expectSettledWithoutSkeleton();
+  advanceSkeletonTime(SKELETON_MIN_DURATION_MS);
+  expectSettledWithoutSkeleton();
 };
 
 export const getSkeletonRevealClassName = () => {
@@ -132,5 +140,11 @@ export const getSkeletonRevealClassName = () => {
   advancePastSkeletonMinDuration();
   const { contentClassName } = view.result.current;
   view.unmount();
+  /* An empty class would make every `[class*="…"]` negative pass vacuously. */
+  if (!contentClassName) {
+    throw new Error(
+      'getSkeletonRevealClassName: the kit handed out no reveal class after a drawn skeleton.',
+    );
+  }
   return contentClassName;
 };

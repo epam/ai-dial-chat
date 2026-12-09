@@ -34,6 +34,7 @@ import type { FC } from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { PICKER_VISIBLE_TYPES } from '../../constants/catalog';
 import { CONFIRMATION_BOLD_COMPONENTS } from '../../constants/confirmation-copy';
 import { PAGE_HEADER_ROW_CLASS } from '../../constants/layout';
 import {
@@ -121,12 +122,6 @@ const renderContentFileTree = (props: CatalogContentFileTreeRenderProps) => (
   <SkillContentFileTree {...props} />
 );
 
-/** Entity types shown in the catalog picker modal: models and agents only. */
-const PICKER_VISIBLE_TYPES = new Set<CatalogEntityType>([
-  CatalogEntityType.Model,
-  CatalogEntityType.Agent,
-]);
-
 /* Entity types built from the deployments listing (`useDeployments`): models, applications, and toolsets with MCP applications. */
 const DEPLOYMENT_LISTING_TYPES: readonly CatalogEntityType[] = [
   CatalogEntityType.Model,
@@ -156,7 +151,15 @@ interface Props {
    * `PICKER_VISIBLE_TYPES` (models and agents only), matching the existing
    * model/agent picker.
    */
-  visibleTypes?: Set<CatalogEntityType>;
+  visibleTypes?: ReadonlySet<CatalogEntityType>;
+  /**
+   * Whether the dialog's `Suspense` fallback (`CatalogViewSkeleton`) was
+   * drawn before this catalog mounted. Only then does the catalog draw its own
+   * skeleton without the show delay, carrying the fallback's on; a catalog
+   * whose chunk was already loaded keeps the delay, so a fast load never
+   * flashes a skeleton. Default: false.
+   */
+  isFallbackSkeletonDrawn?: boolean;
   /**
    * Renders the Browse cards and list across the full width of the content
    * area instead of the centered 1180 px column, so wide screens show no
@@ -171,6 +174,7 @@ const CatalogView: FC<Props> = ({
   onSelect,
   visibleTypes = PICKER_VISIBLE_TYPES,
   isFullWidth = false,
+  isFallbackSkeletonDrawn = false,
 }) => {
   const { t } = useTranslation();
   const { language } = useLanguage();
@@ -782,8 +786,10 @@ const CatalogView: FC<Props> = ({
         isFavoritesLoading={
           isFavoritesLoading || (isItemsLoading && favoriteIds.size > 0)
         }
-        /* A picker sits in an already-open dialog, so its skeleton is drawn at once, carrying on the dialog's `CatalogViewSkeleton` fallback. */
-        isSkeletonDelayed={!isSelectorMode}
+        /* Drawn at once only to carry on a fallback skeleton the dialog already drew. */
+        isSkeletonDelayed={!isFallbackSkeletonDrawn}
+        /* A single-type picker builds no tab row, so none is held while it loads. */
+        isTabRowHeld={!isSelectorMode || visibleTypes.size > 1}
         favorites={favorites}
         createOptions={createOptions}
         createSearch={createSearch}

@@ -21,6 +21,8 @@ export interface ScheduledTaskCardGridProps {
   cardStyles?: ScheduledTaskCardStyles;
   /** Number of placeholder cards rendered after `items`, inside the same grid, so they continue filling the current row instead of starting a new one. Their bars are static; wrap the grid in one kit `SkeletonShimmer` when it holds only placeholders. */
   trailingSkeletonCount?: number;
+  /** Extra classes on each trailing placeholder card, such as the `placeholderClassName` of `useSkeletonTiming`, so the cards hold their space invisibly during the kit's delay. */
+  trailingSkeletonClassName?: string;
   layout?: ScheduledTaskCardGridLayout;
 }
 

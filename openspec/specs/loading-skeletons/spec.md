@@ -91,7 +91,7 @@ A load SHALL have one primary indicator. A spinner and a shimmer SHALL NOT both 
 
 ### Requirement: Timing follows `useSkeletonTiming`
 
-Every skeleton SHALL take its timing from `useSkeletonTiming` with the kit defaults and SHALL NOT override them. The one exception is the fallback of a `Suspense` boundary inside an already-open popup, dropdown or overlay, which SHALL pass `{ delay: 0 }` as the kit guide requires, because a blank open surface for `SKELETON_DELAY_MS` reads as broken:
+Every skeleton SHALL take its timing from `useSkeletonTiming` with the kit defaults and SHALL NOT override them. The one exception is the fallback of a `Suspense` boundary inside an already-open popup, dropdown or overlay, which SHALL pass `{ delay: 0 }` as the kit guide requires, because a blank open surface for `SKELETON_DELAY_MS` reads as broken. The component that takes over from such a fallback MAY pass `{ delay: 0 }` too, but only when that fallback actually drew its skeleton on this open (the catalog pickers' `isFallbackSkeletonDrawn`, see `catalog-loading-state`), so the two read as one skeleton; when no fallback was drawn it keeps the kit delay:
 
 - the skeleton is drawn only when loading outlasts `SKELETON_DELAY_MS`, inside the design's 300–500 ms; during the delay the area keeps its space and draws nothing (`placeholderClassName` is `invisible`);
 - once drawn it stays at least `SKELETON_MIN_DURATION_MS`, the design's 500 ms floor;

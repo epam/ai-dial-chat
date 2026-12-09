@@ -148,12 +148,14 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
     activeConversationId,
   });
 
-  /* Only the first load of the trees holds the list's skeleton. A project
-     pinned later loads into a list the user is already reading, so the hook's
-     `isLoading` turning true again for it must not hide the whole list.
+  /* Only the first load of the trees holds the Pinned section's placeholder
+     rows (`pinnedProjects.isLoading`); the rest of the list never waits for
+     them. A project pinned later loads into a section the user is already
+     reading, so the hook's `isLoading` turning true again for it must not
+     replace the section's trees with placeholders.
      `projectsEnabled` reads `false` while the app config loads, and so does
      `isLoading`: the latch waits for the config, or the trees the flag then
-     starts would load with no hold and pop in above the revealed list. */
+     starts would load with no placeholder and pop in above the list. */
   const [haveTreesLoaded, setHaveTreesLoaded] = useState(false);
   if (
     !haveTreesLoaded &&
@@ -381,10 +383,14 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
             getActions,
             onActionMenuOpen: handleActionMenuOpen,
             activeProjectId,
+            isLoading: isFirstTreesLoad,
+            loadingCount: pinnedProjectIds.length,
           }
         : undefined,
     [
       isEnabled,
+      isFirstTreesLoad,
+      pinnedProjectIds.length,
       groups,
       handleOpenProject,
       handleSelectConversation,
@@ -412,8 +418,6 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
   return {
     /** The Pinned section's project trees, or `undefined` with projects off. */
     pinnedProjects,
-    /** True until the pinned projects' trees have first loaded; a project pinned afterwards does not set it again. */
-    isLoading: isFirstTreesLoad,
     /** The project chat the current route opens, for the list's active row. */
     activeConversationId,
     /** State and callbacks of the overlays the ⋮ actions open. */

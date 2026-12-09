@@ -220,7 +220,7 @@ The adapter subscribes to the viewed-write listener of `projects-client.ts` (see
 
 **Loading**
 
-The adapter SHALL return `isLoading`: the hook's `isLoading` until it has first turned `false`, and `false` from then on. `ConversationPanelView` adds it to the list's `isLoading`, so the conversation list keeps its skeleton until the pinned trees have loaded with it instead of the trees popping in above revealed rows (see the `conversation-history-panel` capability). A project pinned later does not set it again: it loads into a list the user is already reading, and hiding the whole list behind a skeleton for one new tree would be worse than the tree appearing. The "has loaded" latch closes only once the app config (`useAppConfig().status`) is no longer `Loading`: until then `projectsEnabled` reads `false` and so does the hook's `isLoading`, and a latch closed then would let the trees the flag starts load with no hold. With projects off, or no pins, `isLoading` is `false`. The Pinned section has no loading state of its own; this reuses the list's one skeleton, one shimmer and one announcement.
+The adapter SHALL set `pinnedProjects.isLoading` to the hook's `isLoading` until it has first turned `false`, and `false` from then on, with `pinnedProjects.loadingCount` set to the number of pinned project ids. The list SHALL NOT wait for it: `ConversationPanelView` passes the conversations' own loading flag as the list's `isLoading`, and only the Pinned section holds placeholder rows in place of the trees while `pinnedProjects.isLoading` (see the `conversation-history-panel` capability), so a slow project read never holds back the conversations. A project pinned later does not set it again: it loads into a section the user is already reading, and replacing the loaded trees with placeholders for one new tree would be worse than the tree appearing. The "has loaded" latch closes only once the app config (`useAppConfig().status`) is no longer `Loading`: until then `projectsEnabled` reads `false` and so does the hook's `isLoading`, and a latch closed then would let the trees the flag starts load with no placeholder. With projects off, or no pins, `isLoading` is `false`.
 
 **Memoisation**
 
@@ -262,23 +262,23 @@ The adapter SHALL return `isLoading`: the hook's `isLoading` until it has first 
 - **WHEN** `projectsEnabled` is off
 - **THEN** no project row renders and no `getProject`, listing or watch request is sent
 
-#### Scenario: The first load of the trees holds the list's skeleton
+#### Scenario: The first load of the trees holds only the Pinned section
 
 - **GIVEN** a pinned project whose tree is still loading when the sidebar mounts
 - **WHEN** the conversations have loaded
-- **THEN** the list keeps its skeleton until the tree has loaded too
+- **THEN** the conversations are shown at once, and the Pinned section holds placeholder rows until the tree has loaded
 
 #### Scenario: The app config resolves after the user config
 
 - **GIVEN** a pinned project, a ready user config and an app config still loading
 - **WHEN** the app config turns ready with `projectsEnabled` on and the tree starts loading
-- **THEN** the adapter's `isLoading` is `true` until the tree has loaded
+- **THEN** `pinnedProjects.isLoading` is `true` until the tree has loaded
 
 #### Scenario: A project pinned later does not hide the list
 
 - **GIVEN** the trees have loaded once
 - **WHEN** another project is pinned and its tree is still loading
-- **THEN** the adapter's `isLoading` stays `false` and the list stays visible
+- **THEN** `pinnedProjects.isLoading` stays `false` and the loaded trees stay visible
 
 ### Requirement: The project row's menu offers the caller's project actions
 

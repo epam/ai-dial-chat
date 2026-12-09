@@ -68,8 +68,13 @@ is drawn, `labels.loadingLabel` (default `'Loading image'`) is announced. While
 the file uploads, the upload spinner is the one moving indicator and the
 skeleton holds still. A preview that fails to load shows a crossed-out photo
 icon (coloured by `styles.colors.placeholderIcon`) instead of the skeleton.
-`AttachmentTray` and `AttachmentGroup` forward `labels.loadingLabel` to their
-tiles.
+`AttachmentTray` forwards `labels.loadingLabel` to its tiles. A list that
+renders many tiles can announce their loading once instead: pass
+`onPreviewSkeletonChange` to each `AttachmentCard` (the tile then announces
+nothing itself) and announce from one always-mounted region while
+`usePreviewSkeletonAnnouncement` reports a drawn skeleton. `AttachmentGroup`
+does this with its `labels.loadingLabel`, so a message with several images is
+announced once.
 
 ### AttachmentTray
 
@@ -188,6 +193,34 @@ const { handlePaste } = useClipboardPaste(handleAttachments, 1000, {
 });
 
 <textarea onPaste={handlePaste} />;
+```
+
+### usePreviewSkeletonAnnouncement
+
+Collects the image tiles of one list whose preview skeleton is drawn, so the list announces their loading once.
+
+```tsx
+import {
+  AttachmentCard,
+  usePreviewSkeletonAnnouncement,
+} from '@epam/ai-dial-attachment-input';
+import { LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
+
+const { hasDrawnPreviewSkeleton, handlePreviewSkeletonChange } =
+  usePreviewSkeletonAnnouncement();
+
+<>
+  <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+    {hasDrawnPreviewSkeleton ? 'Loading image' : ''}
+  </LiveRegion>
+  {attachments.map((attachment) => (
+    <AttachmentCard
+      key={attachment.id}
+      attachment={attachment}
+      onPreviewSkeletonChange={handlePreviewSkeletonChange}
+    />
+  ))}
+</>;
 ```
 
 ### useLazyImageLoad

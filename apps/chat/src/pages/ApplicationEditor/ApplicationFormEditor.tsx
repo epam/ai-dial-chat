@@ -27,6 +27,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
+  AppsEditorI18nKeys,
   ButtonsI18nKeys,
   EditorI18nKeys,
   ResourceSavePanelI18nKeys,
@@ -312,7 +313,20 @@ const ApplicationFormEditor: FC<Props> = ({
 
   const metadataFieldState = definition.getMetadataFieldState?.(isEditMode);
   const savingLabel = t(definition.messageKeys.savingOverlay);
+  /* Until the schema list names the kind, the provisional definition would
+     title the page after the wrong kind (a schema form as "quick app"). */
+  const pendingTitle = isKindPending
+    ? t(
+        isEditMode
+          ? AppsEditorI18nKeys.EditTitle
+          : AppsEditorI18nKeys.CreateTitle,
+        {
+          type: t(AppsEditorI18nKeys.PendingTypeName),
+        },
+      )
+    : undefined;
   const title =
+    pendingTitle ??
     definition.getTitle?.(context, isEditMode) ??
     t(
       isEditMode

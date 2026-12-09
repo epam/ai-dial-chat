@@ -37,7 +37,7 @@ import styles from './ScheduledTasks.module.scss';
 const getStatusMessage = (
   isSkeletonShown: boolean,
   isPlaceholderMounted: boolean,
-  isLoadingMore: boolean,
+  isLoadMoreSkeletonShown: boolean,
   hasError: boolean,
   itemCount: number,
   hasSearchQuery: boolean,
@@ -54,7 +54,7 @@ const getStatusMessage = (
   if (isSkeletonShown)
     return labels.loadingAriaLabel ?? DEFAULT_LIST_LOADING_LABEL;
   if (isPlaceholderMounted) return undefined;
-  if (isLoadingMore) return labels.loadingMoreLabel;
+  if (isLoadMoreSkeletonShown) return labels.loadingMoreLabel;
   if (hasError) return labels.errorLabel;
   if (itemCount > 0) return `${itemCount}`;
   return hasSearchQuery ? labels.noResultsLabel : labels.emptyStateLabel;
@@ -170,11 +170,21 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     showContent,
     contentClassName,
   } = useSkeletonTiming(isLoading, { crossfade: true });
+  /*
+   * A load-more has its own timing, so a page that arrives within the kit's
+   * delay draws no cards and announces nothing. Nothing replaces the trailing
+   * cards — the new cards append before them — so there is no crossfade.
+   */
+  const {
+    showPlaceholder: showLoadMorePlaceholder,
+    showSkeleton: showLoadMoreSkeleton,
+    placeholderClassName: loadMorePlaceholderClassName,
+  } = useSkeletonTiming(isLoadingMore);
 
   const statusMessage = getStatusMessage(
     showSkeleton,
     !showContent,
-    isLoadingMore,
+    showLoadMoreSkeleton,
     Boolean(error),
     items.length,
     searchQuery.trim().length > 0,
@@ -256,7 +266,8 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
           searchQuery={searchQuery}
           onCardClick={onCardClick}
           labels={labels.cardLabels}
-          trailingSkeletonCount={isLoadingMore ? skeletonCount : 0}
+          trailingSkeletonCount={showLoadMorePlaceholder ? skeletonCount : 0}
+          trailingSkeletonClassName={loadMorePlaceholderClassName}
           cardStyles={cardStyles}
           layout={gridLayout}
         />

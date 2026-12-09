@@ -44,6 +44,8 @@ export interface CatalogSelectorSkeletonProps {
   isFullWidth?: boolean;
   /** Height in px of each placeholder card, as `CatalogProps.cardHeight`. Default: the built-in card height. */
   cardHeight?: number;
+  /** Whether the tab row's height is held, as `CatalogProps.isTabRowHeld`; pass `false` for a single-type picker, whose catalog builds no tab row. Default: true. */
+  isTabRowHeld?: boolean;
 }
 
 /** Loading layout of a selector-mode `Catalog`: its toolbar and tab rows held above the Favorites and results skeletons. */
@@ -54,6 +56,7 @@ export const CatalogSelectorSkeleton: FC<CatalogSelectorSkeletonProps> = ({
   isFavoritesLoading = false,
   isFullWidth = false,
   cardHeight,
+  isTabRowHeld = true,
 }) => {
   const loadingLabel = labels?.loadingLabel ?? 'Loading catalog';
   const favoritesTitle = labels?.favoritesTitle ?? 'Your favorites';
@@ -85,7 +88,7 @@ export const CatalogSelectorSkeleton: FC<CatalogSelectorSkeletonProps> = ({
             folderTree={NO_FOLDERS}
           />
         </div>
-        <TabRowPlaceholder />
+        {isTabRowHeld && <TabRowPlaceholder />}
         <div
           className={mergeClasses(
             RESULTS_SLOT_CLASS,

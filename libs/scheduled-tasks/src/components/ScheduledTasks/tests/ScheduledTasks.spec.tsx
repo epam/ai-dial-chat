@@ -1,4 +1,8 @@
-import { SKELETON_REVEAL_DURATION_MS } from '@epam/ai-dial-ui-kit';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
@@ -512,16 +516,57 @@ describe('ScheduledTasks', () => {
     expect(countSkeletonCards()).toBe(0);
   });
 
-  it('announces the loading-more label via the aria-live status region', () => {
-    renderScheduledTasks({
-      items: [buildItem()],
-      hasMore: true,
-      isLoadingMore: true,
+  describe('load-more timing', () => {
+    afterEach(() => {
+      vi.useRealTimers();
     });
 
-    expect(screen.getByRole('status').textContent).toBe(
-      'Loading more scheduled tasks…',
-    );
+    const LOADING_MORE_LABEL = 'Loading more scheduled tasks…';
+    const buildLoadingMore = (isLoadingMore: boolean) =>
+      buildScheduledTasks({
+        items: [buildItem()],
+        hasMore: true,
+        isLoadingMore,
+      });
+
+    it('announces the loading-more label only once the trailing cards are drawn', () => {
+      vi.useFakeTimers();
+      render(buildLoadingMore(true));
+      expect(screen.getByRole('status').textContent).not.toBe(
+        LOADING_MORE_LABEL,
+      );
+
+      advancePastSkeletonDelay();
+
+      expect(screen.getByRole('status').textContent).toBe(LOADING_MORE_LABEL);
+    });
+
+    it('draws and announces nothing for a page that arrives within the show delay', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(buildLoadingMore(true));
+      advanceSkeletonTime(SKELETON_DELAY_MS - 1);
+
+      rerender(buildLoadingMore(false));
+      advanceSkeletonTime(SKELETON_DELAY_MS + SKELETON_MIN_DURATION_MS);
+
+      expect(countSkeletonCards()).toBe(0);
+      expect(screen.getByRole('status').textContent).not.toBe(
+        LOADING_MORE_LABEL,
+      );
+    });
+
+    it('keeps drawn trailing cards for the minimum display time', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(buildLoadingMore(true));
+      advancePastSkeletonDelay();
+
+      rerender(buildLoadingMore(false));
+      advanceSkeletonTime(SKELETON_MIN_DURATION_MS - 1);
+      expect(countSkeletonCards()).toBe(6);
+
+      advanceSkeletonTime(1);
+      expect(countSkeletonCards()).toBe(0);
+    });
   });
 
   it('renders only the first-load placeholder cards when isLoading and isLoadingMore are both true', () => {

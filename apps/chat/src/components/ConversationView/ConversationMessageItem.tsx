@@ -427,6 +427,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
       mathScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableFormula),
       attachmentClickLabel: t(ConversationI18nKeys.StagesPreviewAttachment),
       attachmentDownloadLabel: t(AttachmentsI18nKeys.Download),
+      attachmentImageLoadingLabel: t(AttachmentsI18nKeys.ImageLoadingLabel),
     }),
     [executedLabel, stepsLabel, t],
   );

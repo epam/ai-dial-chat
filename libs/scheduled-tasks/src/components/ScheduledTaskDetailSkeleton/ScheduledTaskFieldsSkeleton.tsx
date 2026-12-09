@@ -2,7 +2,6 @@ import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   SKELETON_BAR_CLASS_NAME,
   SKELETON_BAR_HEIGHT,
-  SKELETON_BAR_WIDTHS,
   SKELETON_SHORT_BAR_WIDTH,
   Skeleton,
   SkeletonShimmer,
@@ -10,6 +9,7 @@ import {
   SkeletonVariant,
 } from '@epam/ai-dial-ui-kit';
 import type { FC } from 'react';
+import { getFieldValueLineWidth } from '../../utils/skeleton';
 
 /** Props for `ScheduledTaskFieldsSkeleton`. */
 export interface ScheduledTaskFieldsSkeletonProps {
@@ -21,7 +21,7 @@ export interface ScheduledTaskFieldsSkeletonProps {
   className?: string;
 }
 
-/** Placeholder field list (a short label bar over one or more value bars) under one shimmer. */
+/** Placeholder field list (a short label bar over one or more value bars) under one shimmer. Value lines alternate `Sunken` and `Base`, starting dark. */
 export const ScheduledTaskFieldsSkeleton: FC<
   ScheduledTaskFieldsSkeletonProps
 > = ({ fieldCount = 1, linesPerField = 1, className }) => (
@@ -41,13 +41,9 @@ export const ScheduledTaskFieldsSkeleton: FC<
           <Skeleton
             key={lineIndex}
             variant={SkeletonVariant.Text}
-            width={
-              SKELETON_BAR_WIDTHS[
-                (fieldIndex + lineIndex) % SKELETON_BAR_WIDTHS.length
-              ]
-            }
+            width={getFieldValueLineWidth(fieldIndex, lineIndex, linesPerField)}
             height={SKELETON_BAR_HEIGHT}
-            tone={SkeletonTone.Sunken}
+            tone={lineIndex % 2 === 0 ? SkeletonTone.Sunken : SkeletonTone.Base}
             className={SKELETON_BAR_CLASS_NAME}
           />
         ))}

@@ -111,9 +111,15 @@ timed by the kit's `useSkeletonTiming`: nothing is drawn for a load shorter than
 the kit's delay, a drawn skeleton stays its minimum time, and the list (or the
 empty or no-results state) then fades in while the skeleton fades out over it.
 The list's live region announces `labels.loadingLabel` (default:
-"Loading conversations") only while the skeleton is drawn. A host whose list
-also waits for other data, such as pinned project trees, includes that wait in
-`isLoading`.
+"Loading conversations") only while the skeleton is drawn. `isLoading` is the
+conversations' own load: pinned project trees that load separately do not join
+it. Set `pinnedProjects.isLoading` for their first load instead: the Pinned
+section then holds `pinnedProjects.loadingCount` (default `1`) placeholder rows,
+on their own kit timing, in place of the trees, and the rest of the list renders
+as soon as the conversations allow. While those rows are drawn the list
+announces `labels.pinnedProjectsLoadingLabel` (default: "Loading pinned
+projects"). A Pinned section with only placeholders still counts as content, so
+the empty state waits for the trees.
 
 `isUpdatingTitles` keeps the loaded rows interactive while the host fills in
 missing names. An empty text search shows `labels.updatingTitlesLabel` (default:
@@ -341,6 +347,9 @@ const pinnedProjects: PinnedProjects = {
     { key: 'unpin', label: 'Unpin', onClick: () => unpin(project.id) },
   ],
   activeProjectId,
+  /* The trees' first load: the Pinned section holds placeholder rows meanwhile. */
+  isLoading: isFirstTreesLoad,
+  loadingCount: pinnedProjectIds.length,
 };
 
 <ConversationListSection
@@ -698,7 +707,7 @@ import type {
 `PinnedProjectGroup` (`id`, `name`, `href?`, `source?`, `conversations`,
 `hasMore`, `isExpanded?`) and `PinnedProjects` (`projects`, `onSelectProject`,
 `onSelectConversation`, `onSeeAll`, `onToggleProject?`, `getActions?`, `onActionMenuOpen?`,
-`activeProjectId?`, `conversationRowVariant?`) are described under [Pinned projects](#pinned-projects).
+`activeProjectId?`, `conversationRowVariant?`, `isLoading?`, `loadingCount?`) are described under [Pinned projects](#pinned-projects) and the list's loading section.
 `ConversationGroupLimit` (`limit`, `isLimited`, `onToggle`) is described under
 [Group limits](#group-limits).
 

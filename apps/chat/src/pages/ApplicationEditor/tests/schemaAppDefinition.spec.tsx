@@ -11,7 +11,7 @@ import {
 } from '@epam/ai-dial-ui-kit';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { StrictMode, useState } from 'react';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -45,6 +45,24 @@ import ApplicationEditorPage from '../ApplicationEditorPage';
 
 const { mockNotifyOperationSuccess } = vi.hoisted(() => ({
   mockNotifyOperationSuccess: vi.fn(),
+}));
+
+/* The shared mock drops the params, so the page title would read the same key
+   for every kind; this one appends the `type` it is given. A stable `t`, as in
+   `test-setup.ts`. */
+const { mockTranslation } = vi.hoisted(() => {
+  const t = (key: string, params?: Record<string, unknown>) =>
+    typeof params?.type === 'string' ? `${key}:${params.type}` : key;
+  return {
+    mockTranslation: {
+      t,
+      i18n: { language: 'en', changeLanguage: () => undefined },
+    },
+  };
+});
+vi.mock('react-i18next', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react-i18next')>()),
+  useTranslation: () => mockTranslation,
 }));
 
 vi.mock('../../../context/AppConfigContext', async () => {
@@ -136,9 +154,9 @@ const APP_ID = 'applications/bucket/classifier';
 const LABELS_REQUIRED = '"Labels" is required';
 
 /* A factory, so `rerenderRoutes` re-renders the page after a mock's return value changed. */
-const renderPage = (search: string) =>
-  renderWithLeaveGuard(
-    () => (
+const renderPage = (search: string, { isStrict = false } = {}) =>
+  renderWithLeaveGuard(() => {
+    const routes = (
       <Routes>
         <Route
           path={ROUTES.AppsEditor}
@@ -149,9 +167,10 @@ const renderPage = (search: string) =>
         <Route path={ROUTES.Catalog} element={<div>Catalog</div>} />
         <Route path={ROUTES.FileManager} element={<div>Files</div>} />
       </Routes>
-    ),
-    [`${ROUTES.AppsEditor}?${search}`],
-  );
+    );
+    /* `main.tsx` renders the app in StrictMode, which runs every effect twice in development. */
+    return isStrict ? <StrictMode>{routes}</StrictMode> : routes;
+  }, [`${ROUTES.AppsEditor}?${search}`]);
 
 /* The layout renders its actions in the header and again in the mobile bar; take the header copy. */
 const getAction = (name: string) =>
@@ -275,7 +294,10 @@ describe('ApplicationEditorPage — schema app', () => {
     it('shows the editor header over form skeletons in edit mode', async () => {
       renderPage(editSearch);
 
-      expect(screen.getByRole('heading', { level: 1 })).toBeTruthy();
+      /* Kind-neutral: the provisional kind must not title a schema form "quick app". */
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+        `${AppsEditorI18nKeys.EditTitle}:${AppsEditorI18nKeys.PendingTypeName}`,
+      );
       /* The kit shimmer marks each loading region `aria-busy`; it has no role or text of its own. */
       // eslint-disable-next-line testing-library/no-node-access -- see above
       expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(2);
@@ -335,6 +357,9 @@ describe('ApplicationEditorPage — schema app', () => {
         /* The same editor carries on: no remount, no blank gap, the same announcement. */
         expect(getBackButton()).toBe(backButton);
         expect(screen.getByRole('heading', { level: 1 })).toBe(heading);
+        expect(heading.textContent).toBe(
+          `${AppsEditorI18nKeys.EditTitle}:${SUMMARY.displayName}`,
+        );
         expect(getBusyRegions()).toHaveLength(2);
         expect(
           screen.getAllByText(AppsEditorI18nKeys.SettingsStepLoadingLabel),
@@ -562,6 +587,23 @@ describe('ApplicationEditorPage — schema app', () => {
       );
 
       expect((await findLabelsInput()).value).toBe('a,b');
+      expect(getApplicationSchema).toHaveBeenCalledOnce();
+    });
+
+    it('requests the schema of an edited app once under StrictMode', async () => {
+      renderPage(editSearch, { isStrict: true });
+
+      expect((await findLabelsInput()).value).toBe('a,b');
+      expect(getApplicationSchema).toHaveBeenCalledOnce();
+    });
+
+    it('shows the load error when the schema an edited app was loaded with failed', async () => {
+      vi.mocked(getApplicationSchema).mockRejectedValue(new Error('502'));
+      renderPage(editSearch);
+
+      expect(
+        await screen.findByText(AppsEditorI18nKeys.SchemaFormLoadFailed),
+      ).toBeTruthy();
       expect(getApplicationSchema).toHaveBeenCalledOnce();
     });
 

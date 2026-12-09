@@ -1,14 +1,9 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { Popup, PopupSize } from '@epam/ai-dial-ui-kit';
-import { Suspense, lazy, memo, type FC } from 'react';
+import { memo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PromptSelectorI18nKeys } from '../../constants/translation-keys';
-import CatalogViewSkeleton from '../CatalogView/CatalogViewSkeleton';
-
-const CatalogView = lazy(async () => {
-  const module = await import('../CatalogView/CatalogView');
-  return { default: module.default };
-});
+import CatalogPicker from '../CatalogPicker/CatalogPicker';
 
 /* Stable identity so CatalogView's selector-mode filter doesn't rebuild every render. */
 const PROMPT_ONLY_TYPES = new Set<CatalogEntityType>([
@@ -38,17 +33,12 @@ const PromptCatalogModal: FC<Props> = ({ isOpen, onClose, onSelect }) => {
       onClose={onClose}
     >
       <div className="h-[min(80vh,840px)] overflow-auto mobile:h-full">
-        {/* The dialog is already open while the catalog chunk loads, so the fallback is the catalog's own results skeleton. */}
-        <Suspense fallback={<CatalogViewSkeleton />}>
-          {isOpen && (
-            <CatalogView
-              isSelectorMode
-              onClose={onClose}
-              onSelect={onSelect}
-              visibleTypes={PROMPT_ONLY_TYPES}
-            />
-          )}
-        </Suspense>
+        <CatalogPicker
+          isOpen={isOpen}
+          onClose={onClose}
+          onSelect={onSelect}
+          visibleTypes={PROMPT_ONLY_TYPES}
+        />
       </div>
     </Popup>
   );

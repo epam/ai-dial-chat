@@ -2359,6 +2359,14 @@ describe('Catalog loading layout', () => {
     expect(screen.getByRole('tablist', { hidden: true })).toBeTruthy();
   });
 
+  it('holds no tab row during the first load when the host shows a single entity type', () => {
+    render(
+      <Catalog items={[]} favorites={[]} isLoading isTabRowHeld={false} />,
+    );
+
+    expect(screen.queryByRole('tablist', { hidden: true })).toBeNull();
+  });
+
   it('shows no item count and holds the tab row height for a partial first response', () => {
     render(<Catalog items={loadingItems} favorites={[]} isLoading />);
 

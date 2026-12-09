@@ -44,6 +44,13 @@ describe('CatalogSelectorSkeleton', () => {
     expect(screen.getByRole('tablist', { hidden: true })).toBeTruthy();
   });
 
+  it('holds no tab row for a single-type catalog', () => {
+    render(<CatalogSelectorSkeleton isTabRowHeld={false} />);
+
+    expect(screen.getByRole('search', { hidden: true })).toBeTruthy();
+    expect(screen.queryByRole('tablist', { hidden: true })).toBeNull();
+  });
+
   it('draws no Favorites skeleton by default', () => {
     render(<CatalogSelectorSkeleton />);
 

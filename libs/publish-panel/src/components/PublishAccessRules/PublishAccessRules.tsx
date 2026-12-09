@@ -206,6 +206,8 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
   };
 
   const handleAddRule = (rule: PublicationRule) => {
+    /* An editor left open while another folder's rules load must not add a rule behind the skeleton. */
+    if (!showContent) return;
     onRulesChange([...rules, rule]);
     setStatusMessage(ruleAddedAnnouncement);
     handleCloseEditor();
@@ -364,6 +366,7 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
           onSave={handleAddRule}
           onCancel={handleCloseEditor}
           disabled={disabled}
+          isSaveDisabled={!showContent}
           maxTargets={maxTargetsPerRule}
           labels={editorLabels}
           styles={stylesProp.editor}

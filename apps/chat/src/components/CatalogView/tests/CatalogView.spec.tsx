@@ -1794,12 +1794,21 @@ describe('CatalogView', () => {
       });
     });
 
-    it('draws a picker skeleton without the show delay, carrying on the dialog fallback, and keeps the delay on the catalog page', () => {
-      const { unmount } = render(<CatalogView isSelectorMode />);
+    it('skips the show delay only to carry on a drawn dialog fallback, and keeps it otherwise', () => {
+      const { unmount } = render(
+        <CatalogView isSelectorMode isFallbackSkeletonDrawn />,
+      );
       expect(screen.getByLabelText('Skeleton delayed').textContent).toBe(
         'false',
       );
       unmount();
+
+      /* A picker whose chunk was cached drew no fallback, so a fast listing must not flash a skeleton. */
+      const view = render(<CatalogView isSelectorMode />);
+      expect(screen.getByLabelText('Skeleton delayed').textContent).toBe(
+        'true',
+      );
+      view.unmount();
 
       render(<CatalogView />);
       expect(screen.getByLabelText('Skeleton delayed').textContent).toBe(

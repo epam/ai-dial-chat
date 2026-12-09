@@ -14,7 +14,7 @@ import {
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconPhotoOff } from '@tabler/icons-react';
-import { CSSProperties, type FC, useMemo } from 'react';
+import { CSSProperties, type FC, useEffect, useMemo } from 'react';
 import {
   ATTACHMENT_TILE_BASE_CLASS,
   ATTACHMENT_TILE_FOCUS_RING_CLASS,
@@ -43,6 +43,8 @@ interface ImageAttachmentProps {
   onDownload?: (id: string) => void;
   /** Whether this attachment is the one currently open in the canvas panel. Renders the tile's selected visual state. */
   isSelected?: boolean;
+  /** Reports whether the preview skeleton is drawn; when given, the tile announces nothing itself. */
+  onPreviewSkeletonChange?: (id: string, isShown: boolean) => void;
 }
 
 /** Square tile for a single image attachment inside the composer tray. */
@@ -56,6 +58,7 @@ export const ImageAttachment: FC<ImageAttachmentProps> = ({
   onDownload,
   styles: cardStyles,
   isSelected,
+  onPreviewSkeletonChange,
 }) => {
   const {
     clickLabel = 'Open attachment',
@@ -104,6 +107,13 @@ export const ImageAttachment: FC<ImageAttachmentProps> = ({
     showContent,
     contentClassName,
   } = useSkeletonTiming(isPreviewLoading, { crossfade: true });
+  /* Reported while drawn and withdrawn on unmount, so a removed tile never keeps its list announcing. */
+  useEffect(() => {
+    if (!onPreviewSkeletonChange || !showSkeleton) return;
+    onPreviewSkeletonChange(id, true);
+    return () => onPreviewSkeletonChange(id, false);
+  }, [id, onPreviewSkeletonChange, showSkeleton]);
+  const isLoadingAnnounced = showSkeleton && !onPreviewSkeletonChange;
   const isPreviewShown =
     showContent && imageLoadStatus === LazyImageLoadStatus.Loaded;
   const isPreviewFailed =
@@ -157,7 +167,7 @@ export const ImageAttachment: FC<ImageAttachmentProps> = ({
           /* The tile is the image's slot, so the block fills it. While the file uploads the spinner below is the one moving indicator, so the shimmer holds still. */
           <SkeletonShimmer
             active={!isLoading}
-            label={showSkeleton ? loadingLabel : undefined}
+            label={isLoadingAnnounced ? loadingLabel : undefined}
             className={mergeClasses(
               'absolute inset-0 rounded-xl',
               placeholderClassName,

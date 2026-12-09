@@ -1,6 +1,7 @@
 export enum ConversationPanelI18nKeys {
   UpdatingTitles = 'conversationPanel.updatingTitles',
   Loading = 'conversationPanel.loading',
+  PinnedProjectsLoading = 'conversationPanel.pinnedProjectsLoading',
   ChatsAndTasks = 'conversationPanel.chatsAndTasks',
   SeeAll = 'conversationPanel.seeAll',
   SeeAllProjectChats = 'conversationPanel.seeAllProjectChats',

@@ -28,7 +28,9 @@ import {
   type CSSProperties,
   type FC,
   type ReactNode,
+  useEffect,
   useId,
+  useRef,
   useState,
 } from 'react';
 import { DEFAULT_DETAIL_LOADING_LABEL } from '../../constants/loading-labels';
@@ -159,6 +161,39 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   } = useSkeletonTiming(isLoading, { crossfade: true });
   /* The page-level error, like the content, waits until a drawn skeleton is gone. */
   const isErrorShown = showContent && Boolean(error);
+  /*
+   * A retry clears `error` and starts loading at once, but nothing is drawn
+   * until the show delay passes. The shown error is held over that delay, so a
+   * retry that fails fast keeps the same error block and its focused Retry
+   * button instead of flashing the page frame; it is released once the
+   * skeleton is drawn or the task arrives.
+   */
+  const [isErrorHeld, setIsErrorHeld] = useState(false);
+  if (isErrorShown && !isErrorHeld) {
+    setIsErrorHeld(true);
+  }
+  if (isErrorHeld && !isErrorShown && (showSkeleton || !isLoading)) {
+    setIsErrorHeld(false);
+  }
+  const isErrorBlockShown = isErrorShown || isErrorHeld;
+  /* A drawn skeleton unmounts the Retry button; focus returns to it if the retry fails too. */
+  const errorBlockRef = useRef<HTMLDivElement>(null);
+  const isRetryFocusPendingRef = useRef(false);
+  const handleRetry = () => {
+    isRetryFocusPendingRef.current =
+      errorBlockRef.current?.contains(document.activeElement) ?? false;
+    onRetry?.();
+  };
+  useEffect(() => {
+    if (!isRetryFocusPendingRef.current) return;
+    if (isErrorShown) {
+      isRetryFocusPendingRef.current = false;
+      errorBlockRef.current?.querySelector<HTMLElement>('button')?.focus();
+    } else if (showContent) {
+      /* The retry loaded the task: there is no Retry to return to. */
+      isRetryFocusPendingRef.current = false;
+    }
+  }, [isErrorShown, showContent]);
   const getTaskStatusMessage = (): string => {
     if (showSkeleton) return loadingLabel;
     return isErrorShown ? labels.errorLabel : '';
@@ -593,8 +628,11 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
         {taskStatusMessage}
       </LiveRegion>
 
-      {isErrorShown && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3">
+      {isErrorBlockShown && (
+        <div
+          ref={errorBlockRef}
+          className="flex flex-1 flex-col items-center justify-center gap-3"
+        >
           {/* The status region above reads the error, so the visible copy is hidden from assistive technology. */}
           <p
             aria-hidden
@@ -602,11 +640,11 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
           >
             {labels.errorLabel}
           </p>
-          <GhostButton label={labels.retryLabel} onClick={onRetry} />
+          <GhostButton label={labels.retryLabel} onClick={handleRetry} />
         </div>
       )}
 
-      {!isErrorShown &&
+      {!isErrorBlockShown &&
         (isMobile ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             {/* Pinned to the top of the scroller so the section switch stays

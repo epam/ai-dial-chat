@@ -85,6 +85,8 @@ export interface ConversationListLabels {
   tabEmptyLabels?: Partial<Record<FilterTab, FilterEmptyLabels>>;
   /** Status message announced to assistive tech while conversations are loading. Defaults to `'Loading conversations'`. */
   loadingLabel?: string;
+  /** Status message announced while the Pinned section's placeholder rows are drawn (`pinnedProjects.isLoading`). Defaults to `'Loading pinned projects'`. */
+  pinnedProjectsLoadingLabel?: string;
   /** Status while the host resolves titles. Defaults to `'Updating conversation names'`. */
   updatingTitlesLabel?: string;
   /** Labels for collapsible group section headings. */

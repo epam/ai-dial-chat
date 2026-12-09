@@ -5,7 +5,7 @@ import {
   SKELETON_MIN_DURATION_MS,
   SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONVERSATION_INPUT_CLASS } from '../../constants/public-class-names';
@@ -237,6 +237,28 @@ describe('useModelSelector — menuItems', () => {
         vi.advanceTimersByTime(1);
       });
       expect(result.current.selectedLabelPlaceholder).toBeUndefined();
+    });
+
+    it('draws the trigger placeholders static, since no shimmer guards their motion', () => {
+      vi.useFakeTimers();
+      const { result } = renderLoadingHook();
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      const { container } = render(
+        <>
+          {result.current.selectorIcon}
+          {result.current.selectedLabelPlaceholder}
+        </>,
+      );
+      /* The placeholders are aria-hidden, so no Testing Library query reaches them. */
+      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+      const placeholders = container.querySelectorAll('[aria-hidden="true"]');
+      expect(placeholders).toHaveLength(2);
+      for (const placeholder of placeholders) {
+        expect(placeholder.className).not.toContain('animate-pulse');
+      }
     });
 
     it('fades the rows in once after the skeleton, not again on later renders', () => {

@@ -42,10 +42,10 @@ export declare const expectDrawnSkeletonLifecycle: <TRendered>(
   options: DrawnSkeletonLifecycleOptions<TRendered>,
 ) => void;
 
-/** Asserts a load that ends within the show delay: no announcement, no `aria-busy`, settled state shown, no status region remounted. It only proves absence, so pair it with an `expectDrawnSkeletonLifecycle` test using the same `loadingLabel`. */
+/** Asserts a load that ends within the show delay: no announcement, no `aria-busy`, settled state shown, no status region remounted — checked just past the show delay and again after the minimum display time, so a late flash fails too. It only proves absence, so pair it with an `expectDrawnSkeletonLifecycle` test using the same `loadingLabel`. */
 export declare const expectFastLoadWithoutSkeleton: <TRendered>(
   options: SkeletonLifecycleOptions<TRendered>,
 ) => void;
 
-/** Returns the reveal class the kit's `useSkeletonTiming` hands out after a drawn skeleton, so a spec names no kit class. */
+/** Returns the reveal class the kit's `useSkeletonTiming` hands out after a drawn skeleton, so a spec names no kit class. Throws when the kit hands out none, so a `[class*=…]` negative cannot pass vacuously. */
 export declare const getSkeletonRevealClassName: () => string;

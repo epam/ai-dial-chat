@@ -14,6 +14,7 @@ export const ScheduledTaskCardGrid: FC<ScheduledTaskCardGridProps> = ({
   labels,
   cardStyles,
   trailingSkeletonCount = 0,
+  trailingSkeletonClassName,
   layout,
 }) => (
   <div
@@ -45,7 +46,11 @@ export const ScheduledTaskCardGrid: FC<ScheduledTaskCardGridProps> = ({
       />
     ))}
     {Array.from({ length: trailingSkeletonCount }, (_, index) => (
-      <ScheduledTaskCardSkeleton key={`skeleton-${index}`} index={index} />
+      <ScheduledTaskCardSkeleton
+        key={`skeleton-${index}`}
+        index={index}
+        className={trailingSkeletonClassName}
+      />
     ))}
   </div>
 );

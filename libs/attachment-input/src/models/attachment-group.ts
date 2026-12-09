@@ -15,7 +15,7 @@ export interface AttachmentGroupLabels extends AttachmentTypeLabels {
   downloadAllLabel?: string;
   /** Accessible label for each tile's open-in-new-tab button. Defaults to `'Open in new tab'`. */
   openInNewTabLabel?: string;
-  /** Announced once an image tile's preview skeleton is drawn (a preview that loads within the kit's show delay announces nothing). Defaults to `'Loading image'`. */
+  /** Announced once by the group, in one status region, while any image tile's preview skeleton is drawn (a preview that loads within the kit's show delay announces nothing); the tiles announce nothing themselves. Defaults to `'Loading image'`. */
   loadingLabel?: string;
   /**
    * Resolves the header count label (e.g. `'3 attachments'`) for a given

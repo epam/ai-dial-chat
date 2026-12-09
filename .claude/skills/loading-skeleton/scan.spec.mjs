@@ -93,13 +93,16 @@ render(isLoading ? <Spinner /> : null);
 
 let root;
 
-const runScan = (...args) =>
+const runScanIn = (cwd, ...args) =>
   JSON.parse(
     execFileSync(process.execPath, [scanner, '--json', ...args], {
-      cwd: root,
+      cwd,
       encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
     }),
   );
+
+const runScan = (...args) => runScanIn(root, ...args);
 
 const hitsFor = (report, signal) =>
   report
@@ -175,5 +178,23 @@ describe('loading-skeleton scan.mjs', () => {
       runScan('chat').map(({ project }) => project),
       ['chat'],
     );
+  });
+
+  it('fails on an unknown project name instead of reporting a clean scan', () => {
+    assert.throws(
+      () => runScan('demmo'),
+      (error) =>
+        error.status === 2 &&
+        /Unknown project: demmo/.test(String(error.stderr)),
+    );
+  });
+
+  it('scans the repository root when started from a subdirectory', () => {
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    try {
+      assert.deepEqual(runScanIn(join(root, 'libs')), runScan());
+    } finally {
+      rmSync(join(root, '.git'), { recursive: true, force: true });
+    }
   });
 });

@@ -49,6 +49,7 @@ export const PublishAccessRuleEditor: FC<PublishAccessRuleEditorProps> = ({
   onSave,
   onCancel,
   disabled = false,
+  isSaveDisabled = false,
   maxTargets = MAX_TARGETS_DEFAULT,
   labels = {},
   styles: stylesProp = {},
@@ -310,7 +311,7 @@ export const PublishAccessRuleEditor: FC<PublishAccessRuleEditorProps> = ({
         <NeutralButton
           label={saveLabel}
           onClick={handleSave}
-          disabled={disabled}
+          disabled={disabled || isSaveDisabled}
         />
       </div>
     </>

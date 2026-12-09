@@ -127,7 +127,11 @@ export const useModelSelector = ({
   const isSelectedDeploymentUnavailable =
     !showPlaceholder && !selectedItem && !!selectedDeploymentId;
 
-  /* The icon sits inside the trigger button, whose own tooltip owns hover and
+  /* Both chip placeholders are bare kit `Skeleton`s (no `SkeletonShimmer` fits
+   * inside the button), so they set `active={false}`: a bare `Skeleton` pulses
+   * with no `prefers-reduced-motion` guard.
+   *
+   * The icon sits inside the trigger button, whose own tooltip owns hover and
    * focus, so a tooltip on the icon would never open. The unavailable notice
    * travels to the button instead (`unavailableTooltip`). */
   const selectorIcon: ReactNode = useMemo(
@@ -139,6 +143,7 @@ export const useModelSelector = ({
           height={DIAL_ICON_SIZE.LG}
           tone={SkeletonTone.Sunken}
           className={placeholderClassName}
+          active={false}
           aria-hidden
         />
       ) : (
@@ -169,6 +174,7 @@ export const useModelSelector = ({
             'max-w-full',
             placeholderClassName,
           )}
+          active={false}
           aria-hidden
         />
       ) : undefined,

@@ -133,12 +133,16 @@ describe('ConversationPanelView', () => {
       );
     });
 
-    it('keeps the list loading while the pinned project trees first load', () => {
+    it('shows the loaded conversations while the pinned project trees first load, holding only the Pinned section', () => {
       pinnedProjectsPanelState.isLoading = true;
 
       render(<ConversationPanelView {...defaultProps} />);
 
-      expect(panelPropsLog.at(-1)?.isLoading).toBe(true);
+      expect(panelPropsLog.at(-1)?.isLoading).toBe(false);
+      expect(panelPropsLog.at(-1)?.pinnedProjects?.isLoading).toBe(true);
+      expect(panelPropsLog.at(-1)?.pinnedProjectsLoadingLabel).toBe(
+        ConversationPanelI18nKeys.PinnedProjectsLoading,
+      );
     });
 
     it('shows the list once the conversations and the pinned trees have loaded', () => {

@@ -24,11 +24,16 @@ const DESCRIPTION_LINE_WIDTHS = [
  */
 export const ScheduledTaskCardSkeleton: FC<ScheduledTaskCardSkeletonProps> = ({
   index = 0,
+  className,
 }) => (
   /* The bars are static on their own: the loading region's one `SkeletonShimmer` moves them. */
   <CardShell
     aria-hidden
-    className={mergeClasses('h-(--st-card-height,232px)', styles.card)}
+    className={mergeClasses(
+      'h-(--st-card-height,232px)',
+      styles.card,
+      className,
+    )}
   >
     <Skeleton
       variant={SkeletonVariant.Text}

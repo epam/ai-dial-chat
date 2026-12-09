@@ -700,11 +700,11 @@ const searchInputRef = useRef<HTMLInputElement>(null);
 
 #### Loading
 
-While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then crossfades into the results: the leaving skeleton fades out over them while they fade in, inside one results slot. Fast responses never flash a skeleton. On the first load, while the results placeholder is up, the toolbar and tabs show no counts, even for a partial response, and an invisible tab row holds the tab-row height while fewer than two tabs are known. `isFavoritesLoading` independently applies the same timing to the Favorites strip; its heading is hidden together with the placeholders during the delay, and the skeleton crossfades into the strip when there are favorites. Each skeleton is one shimmering region, not one per card. Empty states are deferred until the results are shown.
+While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then crossfades into the results: the leaving skeleton fades out over them while they fade in, inside one results slot. Fast responses never flash a skeleton. On the first load, while the results placeholder is up, the toolbar and tabs show no counts, even for a partial response, and an invisible tab row holds the tab-row height while fewer than two tabs are known. Pass `isTabRowHeld={false}` (default `true`) when the host shows a single entity type: its catalog never builds a tab row, so none is held. `isFavoritesLoading` independently applies the same timing to the Favorites strip; its heading is hidden together with the placeholders during the delay, and the skeleton crossfades into the strip when there are favorites. Each skeleton is one shimmering region, not one per card. Empty states are deferred until the results are shown.
 
 An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading catalog'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the four-column full-width layout.
 
-`isSkeletonDelayed` (default `true`) makes both skeletons wait for the kit's show delay. Pass `false` for a catalog inside an already-open dialog whose `Suspense` fallback is [`CatalogSelectorSkeleton`](#catalogselectorskeleton): the catalog then draws its skeletons at once, carrying on the fallback's, instead of leaving the slots blank for the delay and drawing them a second time. A drawn skeleton still keeps its minimum display duration.
+`isSkeletonDelayed` (default `true`) makes both skeletons wait for the kit's show delay. Pass `false` only for a catalog inside an already-open dialog whose `Suspense` fallback, [`CatalogSelectorSkeleton`](#catalogselectorskeleton), was actually drawn before the catalog mounted: the catalog then draws its skeletons at once, carrying on the fallback's, instead of leaving the slots blank for the delay and drawing them a second time. When the chunk was already loaded and no fallback was drawn, keep the delay, or a fast load flashes the skeleton. A drawn skeleton still keeps its minimum display duration.
 
 The Favorites handoff does not replay the section's zero-height entrance or
 fade its heading. `Catalog` disables that mount animation only when the strip
@@ -801,8 +801,9 @@ The caller owns the timing: pass `useSkeletonTiming`'s `placeholderClassName`
 and `showSkeleton` (as `isLoadingAnnounced`). The results region announces
 `labels.loadingLabel` (default `'Loading catalog'`) only while
 `isLoadingAnnounced` is `true`; `labels.favoritesTitle` (default
-`'Your favorites'`) heads the Favorites skeleton. `isFullWidth` and
-`cardHeight` match the catalog it stands in for.
+`'Your favorites'`) heads the Favorites skeleton. `isFullWidth`,
+`cardHeight` and `isTabRowHeld` (default `true`; pass `false` for a
+single-type picker) match the catalog it stands in for.
 
 ```tsx
 import { CatalogSelectorSkeleton } from '@epam/ai-dial-catalog';

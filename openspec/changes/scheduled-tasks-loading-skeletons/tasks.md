@@ -73,7 +73,8 @@ flag; loading state and strings arrive as props. Relative imports are extensionl
       `skeletonCount` `ScheduledTaskCardSkeleton` cards through `ScheduledTaskCardGrid` under one
       `SkeletonShimmer` on `useSkeletonTiming(isLoading)`; status region announces
       `loadingAriaLabel` (default from `constants/loading-labels.ts`) only while the skeleton is
-      drawn; error/empty/no-results wait; memoised `skeletonStyles`.
+      drawn; error/empty/no-results wait. (The memoised `skeletonStyles` this task first added was
+      removed with the skeleton colour API in 6.3.)
 - [x] 4.2 Update `libs/scheduled-tasks/src/models/scheduled-tasks-props.ts` JSDoc.
 - [x] 4.3 Tests in `ScheduledTasks/tests/ScheduledTasks.spec.tsx`: placeholder cards and no spinner;
       announcement after the delay through a pre-mounted region; empty state waits; first load with
@@ -123,7 +124,14 @@ flag; loading state and strings arrive as props. Relative imports are extensionl
       `getSkeletonRevealClassName`) for the list, the detail view, the run history and the model
       field, and the real kit `Skeleton` instead of a stub.
 
-## 8. Follow-ups (out of scope)
-
-- [ ] 8.1 Check in a browser at both breakpoints that the desktop title placeholder is vertically
-      aligned and no slot changes height when content arrives.
+- [x] 7.6 `ScheduledTasks`: time the load-more cards and `labels.loadingMoreLabel` with their own
+      `useSkeletonTiming(isLoadingMore)`, the cards mounted with its `placeholderClassName` through
+      the new `ScheduledTaskCardGrid` `trailingSkeletonClassName` and `ScheduledTaskCardSkeleton`
+      `className`; tests in the "load-more timing" describe of `ScheduledTasks.spec.tsx`.
+- [x] 7.7 `ScheduledTaskDetailView`: hold the shown page-level error over a retry's show delay,
+      so a fast failure keeps the same error block and focused Retry, and return focus to Retry when
+      a retry fails after a drawn skeleton; tests for a fast failure, a drawn failure and a fast
+      success.
+- [x] 7.8 `ScheduledTaskFieldsSkeleton`: a multi-line value is a paragraph that starts at the widest
+      bar and narrows (`getFieldValueLineWidth` in `libs/scheduled-tasks/src/utils/skeleton.ts`),
+      its lines alternating `SkeletonTone.Sunken` and `SkeletonTone.Base`.

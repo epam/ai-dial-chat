@@ -120,3 +120,27 @@ The component MUST NOT import from `apps/chat`, `server-api`, any generated API 
 
 - **WHEN** `ScheduledTasks` renders with a `banner` prop while `isLoading` is `true`, while `error` is set, and while `items` is empty
 - **THEN** the banner renders in each of these states — its visibility does not depend on the content region's loading/error/empty/populated state
+
+### Requirement: Load-more state shows exactly six skeleton cards
+
+While a subsequent page is being fetched (`isLoadingMore === true`), the list SHALL render exactly `skeletonCount` (default 6) `ScheduledTaskCardSkeleton` elements as trailing children inside the same flat `ScheduledTaskCardGrid` (continuing that grid's row/column flow rather than starting a new row in a separate container), distinct from the initial-load placeholder cards (which remain reserved for `isLoading === true`). The trailing cards SHALL have their own kit `useSkeletonTiming(isLoadingMore)`: they are mounted from the start of the load with its `placeholderClassName` (passed through `ScheduledTaskCardGrid`'s `trailingSkeletonClassName`), so a page that arrives within the kit's delay draws nothing, and drawn cards stay for the kit's minimum display time. The page's status region SHALL announce `labels.loadingMoreLabel` only while the trailing cards are drawn. Each skeleton card is the `ScheduledTaskCardSkeleton` described above (kit tones, no colour prop), sized to match `ScheduledTaskCard`'s footprint, and marked `aria-hidden="true"` so screen readers do not announce placeholder content as real cards.
+
+#### Scenario: Six skeletons render during load-more, continuing the grid's current row
+
+- **WHEN** `isLoadingMore` becomes `true` after the user triggers a load-more via scroll
+- **THEN** exactly 6 `ScheduledTaskCardSkeleton` elements render as additional children of the same grid the existing cards are in (not a new grid container), each with `aria-hidden="true"` — if the last real card left a partially-filled row, the first skeleton(s) fill that row's remaining cells before any wrap to a new row
+
+#### Scenario: A fast next page draws and announces nothing
+
+- **WHEN** the load-more request resolves within the kit's `SKELETON_DELAY_MS`
+- **THEN** the trailing cards are never drawn and `labels.loadingMoreLabel` is never announced
+
+#### Scenario: Drawn skeletons stay for their minimum time, then disappear
+
+- **WHEN** the load-more request resolves after the trailing cards were drawn
+- **THEN** the cards stay until the kit's `SKELETON_MIN_DURATION_MS` has passed since they were drawn, and are then removed, the newly appended real cards taking their place
+
+#### Scenario: Initial load never shows load-more skeletons
+
+- **WHEN** the list is in its initial load (`isLoading === true`, no items yet loaded)
+- **THEN** the content region shows only the initial-load placeholder cards, not trailing load-more cards

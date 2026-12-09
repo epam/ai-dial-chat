@@ -78,7 +78,7 @@ interface UseCatalogItemsParams {
   sharedSkills: SkillMetadataItemDto[];
   publicSkills: SkillMetadataItemDto[];
   isSelectorMode: boolean;
-  visibleTypes: Set<CatalogEntityType>;
+  visibleTypes: ReadonlySet<CatalogEntityType>;
   isCatalogHideMyAppsEnabled: boolean;
   persistedFilterTopics: Set<string>;
   /** Folder selection read from storage; reconciled against the loaded items. */
