@@ -263,6 +263,29 @@ describe('buildConversationHistory', () => {
       ).toEqual({ deep_research: true });
     });
 
+    it('keeps stored custom_fields on the user message when regenerating', () => {
+      const conv = makeConversation([
+        { role: ConversationMessageRole.User, content: 'q' },
+        { role: ConversationMessageRole.Assistant, content: 'old answer' },
+      ]);
+      const customFields = { annotations: [{ index: 0 }] };
+      conv.messages[0].custom_fields = customFields;
+
+      const { conversation } = buildConversationHistory(
+        CompletionMode.Regenerate,
+        conv,
+        undefined,
+        1,
+        { configuration_value: { deep_research: true } },
+        'gpt-4o',
+      );
+
+      expect(conversation.messages[0].custom_fields).toEqual(customFields);
+      expect(
+        conversation.messages[0].custom_content?.configuration_value,
+      ).toEqual({ deep_research: true });
+    });
+
     it('throws BadRequestException when messageIndex is missing', () => {
       const conv = makeConversation([]);
       expect(() =>
@@ -361,6 +384,23 @@ describe('buildConversationHistory', () => {
       expect(
         conversation.messages[0].custom_content?.configuration_value,
       ).toEqual({ starter: 1 });
+    });
+
+    it('does not carry custom_fields onto the edited user message', () => {
+      const conv = makeConversation([
+        { role: ConversationMessageRole.User, content: 'old question' },
+        { role: ConversationMessageRole.Assistant, content: 'old answer' },
+      ]);
+      const { conversation } = buildConversationHistory(
+        CompletionMode.Edit,
+        conv,
+        'new question',
+        0,
+        undefined,
+        'gpt-4o',
+      );
+      /* A freshly built user message never carries custom_fields. */
+      expect(conversation.messages[0]).not.toHaveProperty('custom_fields');
     });
 
     it('keeps the original timestamp of the first message it replaces', () => {

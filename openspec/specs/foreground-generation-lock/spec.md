@@ -128,7 +128,7 @@ On every failure the registry entry SHALL be released exactly once, as for any o
 A foreground generation's terminal write SHALL be a single operation through `ConversationPersistencePort.updateConversation`. Each attempt re-reads the latest stored version with the generation's current credential (`generation-credential-freshness`) and SHALL:
 
 1. Locate the assistant message whose `foregroundGeneration.generationId` equals the generation's id.
-2. Replace that message's server-owned fields with the assembled result, removing every server-owned field the result does not carry. The server-owned fields are `content`, `custom_content`, `responseId`, `streamErrorMessage` and `wasStoppedByUser`.
+2. Replace that message's server-owned fields with the assembled result, removing every server-owned field the result does not carry. The server-owned fields are `content`, `custom_content`, `custom_fields`, `responseId`, `streamErrorMessage` and `wasStoppedByUser`.
 3. Keep that message's client-owned fields, for example `rating`, as stored.
 4. Remove its `foregroundGeneration`.
 5. Merge the message's `html_tag` annotations into the stored version's `customViewState`, as `conversation-custom-view-state` defines.

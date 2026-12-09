@@ -87,6 +87,27 @@ describe('ChatCompletionsAdapter', () => {
       expect(body.messages[0]).not.toHaveProperty('custom_content');
     });
 
+    it('does not replay message-level custom_fields into the upstream history', () => {
+      const { adapter } = makeAdapter();
+      const body = adapter.buildRequest({
+        startConversation: {} as never,
+        messagesForCompletion: [
+          {
+            role: ConversationMessageRole.Assistant,
+            content: 'Answer',
+            custom_fields: {
+              annotations: [{ index: 0 }],
+              configuration: { deep_research: false },
+            },
+          } as never,
+        ],
+        temperatureSupported: false,
+      });
+
+      expect(body.messages[0]).not.toHaveProperty('custom_fields');
+      expect(body).not.toHaveProperty('custom_fields');
+    });
+
     it('builds the system message from the conversation prompt only', () => {
       const { adapter } = makeAdapter();
       const params = {

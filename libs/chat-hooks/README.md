@@ -1918,7 +1918,7 @@ const ToolsMenu = ({ params }: { params: UseToolsMenuParams }) => {
 | `selectedDeploymentConfiguration` | `DeploymentConfigurationSchema \| null` | JSON-schema for the selected deployment; `null` yields an empty menu.          |
 | `toolIcon`                        | `ReactNode`                             | Icon element rendered on every tool item. Defaults to `null`.                  |
 
-**Returns** (`UseToolsMenuResult`): `{ toolsMenuItems: ToolMenuItem[], onToolToggle, toolConfigurationValue: Record<string, boolean>, restoreToolConfiguration }` — `restoreToolConfiguration` re-applies a persisted tool-config record (e.g. from the last user message) on conversation load.
+**Returns** (`UseToolsMenuResult`): `{ toolsMenuItems: ToolMenuItem[], onToolToggle, toolConfigurationValue: Record<string, boolean>, restoreToolConfiguration }` — `restoreToolConfiguration(record, forDeployment?)` re-applies a persisted tool-config record (e.g. from the last user message) on conversation load. `forDeployment` (defaults to the current `selectedItemId`) binds the restore to a deployment: a deployment change drops pending restores that target a different deployment, but keeps one recorded for the newly selected deployment — the conversation load calls `restoreSelectedItemId` and `restoreToolConfiguration` in the same batched update.
 
 ### useShareRecipientsCount
 
@@ -4744,6 +4744,40 @@ import { getLastDeploymentId } from '@epam/ai-dial-chat-hooks';
 getLastDeploymentId(conversation.messages); // string | null
 ```
 
+### getToolConfigurationFromCustomFields / getLatestToolConfiguration / getCustomFieldsToolSyncKey
+
+Let a DIAL app drive a tools-menu toggle from an assistant message's `custom_fields.configuration` dictionary. `getToolConfigurationFromCustomFields(configuration)` returns the boolean values keyed by property name; non-boolean values are ignored, and filtering by the deployment's declared tool ids happens at the application site (`restoreToolConfiguration` / `toolIds`), so a schema that is still loading cannot drop a value. `getLatestToolConfiguration(messages)` returns the last user message's `configuration_value` overlaid by the `custom_fields.configuration` values of the assistant messages after it, for restoring a (re-)loaded conversation. `getCustomFieldsToolSyncKey(conversationId, messages, toolIds)` returns the last assistant message's values restricted to the given tool ids plus a key that changes only when those values do, so a host applies each app value once and keeps a later user toggle.
+
+```ts
+import {
+  getCustomFieldsToolSyncKey,
+  getLatestToolConfiguration,
+  getToolConfigurationFromCustomFields,
+} from '@epam/ai-dial-chat-hooks';
+
+getToolConfigurationFromCustomFields({ deep_research: true }); // { deep_research: true }
+
+restoreToolConfiguration(getLatestToolConfiguration(conversation.messages));
+
+const sync = getCustomFieldsToolSyncKey(conversationId, conversation.messages, [
+  'deep_research',
+]);
+if (sync && sync.key !== appliedKeyRef.current) {
+  appliedKeyRef.current = sync.key;
+  restoreToolConfiguration(sync.values);
+}
+```
+
+### isChatMessageInputDisabledByFormSchema / isChatMessageInputDisabledByLastMessage
+
+Whether free-text input is disabled by a message-level flag. `isChatMessageInputDisabledByFormSchema(schema)` reads `dial:chatMessageInputDisabled === true` off a single `form_schema` top level; `isChatMessageInputDisabledByLastMessage(messages)` applies it to the conversation's LAST message only when that message is an assistant message — each agent reply re-arms or lifts the block, and a non-assistant last message (or an empty conversation) never disables the input. The deployment-configuration flag of the same name governs the welcome screen only.
+
+```ts
+import { isChatMessageInputDisabledByLastMessage } from '@epam/ai-dial-chat-hooks';
+
+isChatMessageInputDisabledByLastMessage(conversation.messages); // boolean
+```
+
 ### getEffectiveDeploymentIds
 
 `getEffectiveDeploymentIds(messages, initialModelId?)` returns, index for index, the deployment each message ran on: its own `deploymentId`, otherwise the model set by the latest preceding `model_changed` status message, otherwise `initialModelId`. One linear pass. Available from the root and `./conversation`.
@@ -4752,32 +4786,6 @@ getLastDeploymentId(conversation.messages); // string | null
 import { getEffectiveDeploymentIds } from '@epam/ai-dial-chat-hooks/conversation';
 
 const deploymentIds = getEffectiveDeploymentIds(messages, initialModelId);
-```
-
-### getToolConfigurationFromFormSchema / getLatestToolConfiguration / getFormSchemaToolSyncKey
-
-Let a DIAL app drive a tools-menu toggle from an assistant message's `custom_content.form_schema`. A property counts when it carries a boolean `default`, or, with no `default`, a `oneOf` with exactly one entry whose `const` is a boolean. `getToolConfigurationFromFormSchema` returns those values keyed by property name. `getLatestToolConfiguration` returns the last user message's `configuration_value` overlaid by the `form_schema` values of the assistant messages after it, for restoring a (re-)loaded conversation. `getFormSchemaToolSyncKey` returns the last assistant message's values restricted to the given tool ids plus a key that changes only when those values do, so a host applies each app value once and keeps a later user toggle.
-
-```ts
-import {
-  getFormSchemaToolSyncKey,
-  getLatestToolConfiguration,
-  getToolConfigurationFromFormSchema,
-} from '@epam/ai-dial-chat-hooks';
-
-getToolConfigurationFromFormSchema({
-  properties: { deep_research: { type: 'boolean', default: false } },
-}); // { deep_research: false }
-
-restoreToolConfiguration(getLatestToolConfiguration(conversation.messages));
-
-const sync = getFormSchemaToolSyncKey(conversationId, conversation.messages, [
-  'deep_research',
-]);
-if (sync && sync.key !== appliedKeyRef.current) {
-  appliedKeyRef.current = sync.key;
-  restoreToolConfiguration(sync.values);
-}
 ```
 
 ### getTimeOfDayGreeting

@@ -93,6 +93,7 @@ describe('useConversationLoader', () => {
     expect(mocks.restoreToolsForLoadedConversation).toHaveBeenCalledWith(
       ID,
       makeConversation().messages,
+      expect.anything(),
     );
     expect(mocks.setIsFetching).toHaveBeenLastCalledWith(false);
   });

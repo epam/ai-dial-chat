@@ -19247,6 +19247,11 @@
             "type": "string",
             "description": "Deployment that produced this message. Present on assistant and status messages.",
             "example": "gpt-4o"
+          },
+          "custom_fields": {
+            "type": "object",
+            "description": "Raw custom fields in the DIAL wire format. `configuration` carries a key-value dictionary an assistant message uses to set tools-menu toggle values.",
+            "additionalProperties": true
           }
         },
         "required": ["role", "content", "timestamp"]
