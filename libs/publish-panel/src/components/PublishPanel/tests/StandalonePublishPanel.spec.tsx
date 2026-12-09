@@ -116,6 +116,18 @@ describe('StandalonePublishPanel', () => {
     expect(onSubmit).toHaveBeenCalledOnce();
   });
 
+  it('forwards the blocked reason to the panel body', () => {
+    publishPanelProps.mockClear();
+    const blockedReason = {
+      title: 'Personal skills',
+      message: 'Publish first.',
+    };
+    renderPanel({ blockedReason });
+    expect(publishPanelProps).toHaveBeenCalledWith(
+      expect.objectContaining({ blockedReason }),
+    );
+  });
+
   it('renders the dialog role and aria-label', () => {
     renderPanel();
     expect(screen.getByRole('dialog', { name: 'Publish' })).toBeTruthy();

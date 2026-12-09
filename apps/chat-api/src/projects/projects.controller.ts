@@ -391,7 +391,7 @@ export class ProjectsController {
     @Req() req: Request,
   ): Promise<UpdateProjectResponseDto> {
     const { at, bucket } = req.user as SessionUser;
-    const ifMatch = req.headers[IF_MATCH_HEADER] as string | undefined;
+    const ifMatch = req.headers[IF_MATCH_HEADER];
     return this.updateService.updateProject(
       requireProjectId(id),
       body,
@@ -445,7 +445,7 @@ export class ProjectsController {
     @Req() req: Request,
   ): Promise<void> {
     const { at, bucket } = req.user as SessionUser;
-    const ifMatch = req.headers[IF_MATCH_HEADER] as string | undefined;
+    const ifMatch = req.headers[IF_MATCH_HEADER];
     return this.projectsService.deleteProject(id, ifMatch, bucket, at);
   }
 

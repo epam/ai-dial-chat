@@ -125,7 +125,7 @@ The DIAL TypeScript SDK (`0.2.0-dev.11`) provides no dedicated `createFolder` me
 4. Upload zero-byte marker via `FilesUploadService.uploadFile(bucket, markerPath, { buffer: Buffer.alloc(0), mimetype: 'application/octet-stream', originalname: MARKER_NAME }, at)`.
 5. Return `CreateFolderResponseDto` with full DIAL resource paths (`files/{bucket}/...`). Non-`HttpException` failures are logged and passed to `handleDialSdkError`.
 
-**MARKER_NAME constant**: a local literal `'.dial_folder'` in `apps/chat-api/src/files/files.constants.ts`, with a comment requiring it to stay in sync with `HIDDEN_FILE` in `libs/chat-shared/src/constants/dial.ts`.
+**Marker name constant**: `HIDDEN_FILE` (`'.dial_folder'`) in `apps/chat-api/src/constants/dial.constants.ts`. It is equal to `HIDDEN_FILE` in `libs/chat-shared/src/constants/dial.ts`, which `apps/chat-api/src/constants/tests/dial-constants-parity.spec.ts` checks (`chat-api-code-conventions`).
 
 ---
 

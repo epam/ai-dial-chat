@@ -2,6 +2,7 @@ import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import { HIDDEN_FILE } from '../../constants/dial.constants';
 import { DialClientService } from '../../dial/dial-client.service';
 import {
   buildDialFileResourceUrl,
@@ -20,7 +21,6 @@ import type {
   RenameItemDto,
 } from '../dto/rename-files.dto';
 import { fileMetadataMatchesPath } from '../file-metadata-match';
-import { MARKER_NAME } from '../files.constants';
 import type { ExpandedFile } from '../listing/files-listing.service';
 import { FilesListingService } from '../listing/files-listing.service';
 import { FileTransferKind } from '../types/file-transfer-kind.enum';
@@ -273,7 +273,7 @@ export class FilesBatchOperationsService {
       return { path: item.path, success: false, error: outcome.error };
     }
 
-    const markerPath = `${folderRelPath}${MARKER_NAME}`;
+    const markerPath = `${folderRelPath}${HIDDEN_FILE}`;
     const markerResult = await this.deleteFileItem(item.bucket, markerPath, at);
 
     const anyChildFailed = outcome.childResults.some((r) => !r.success);

@@ -41,6 +41,7 @@ export type UseDetailsPublishParams = Pick<
   | 'canPublishDirectlyTo'
   | 'onPublishDirectly'
   | 'getPublishDirectUnavailableNote'
+  | 'getPublishBlockedReason'
   | 'onUnpublish'
   | 'isUnpublishVisible'
   | 'publishLabels'
@@ -65,6 +66,7 @@ export const useDetailsPublish = ({
   canPublishDirectlyTo,
   onPublishDirectly,
   getPublishDirectUnavailableNote,
+  getPublishBlockedReason,
   onUnpublish,
   isUnpublishVisible,
   publishLabels,
@@ -256,6 +258,24 @@ export const useDetailsPublish = ({
     ],
   );
 
+  /* Judged only on a settled list, so the host never sees a half-loaded one. */
+  const publishBlockedReason = useMemo(
+    () =>
+      settledDependencies == null
+        ? undefined
+        : getPublishBlockedReason?.(item, settledDependencies),
+    [getPublishBlockedReason, item, settledDependencies],
+  );
+  /*
+   * Until the list settles the host cannot have judged it, so Publish stays off:
+   * reported as the host's check still running, which disables submit without a callout.
+   * A host with no check to make never waits.
+   */
+  const isPublishBlockPending =
+    getPublishBlockedReason != null && settledDependencies == null;
+  const isPublishChecking =
+    publishFlow.isTargetChecking || isPublishBlockPending;
+
   /*
    * Offering the option is the catalog's call, not the panel's: only a toolset
    * that needs a login and whose publisher holds one can pass that access on.
@@ -275,9 +295,10 @@ export const useDetailsPublish = ({
         isSubmitting: publishFlow.isSubmitting,
         hasSubmitError: publishFlow.hasSubmitError,
         isTargetTaken: publishFlow.isTargetTaken,
-        isTargetChecking: publishFlow.isTargetChecking,
+        isTargetChecking: isPublishChecking,
         isRulesLoading: publishFlow.isRulesLoading,
         allowReplace: CATALOG_PUBLISH_ALLOWS_REPLACE,
+        isBlocked: publishBlockedReason != null,
       }),
     [
       publishFlow.selectedFolderPath,
@@ -286,8 +307,9 @@ export const useDetailsPublish = ({
       publishFlow.isSubmitting,
       publishFlow.hasSubmitError,
       publishFlow.isTargetTaken,
-      publishFlow.isTargetChecking,
+      isPublishChecking,
       publishFlow.isRulesLoading,
+      publishBlockedReason,
     ],
   );
 
@@ -360,11 +382,18 @@ export const useDetailsPublish = ({
   const isPublishFolderView =
     publishFolderView.view === PublishPanelView.ChangeFolder;
   const handleSubmitPublish = useCallback(async () => {
+    /* The footer already disables Publish; this keeps any other way of submitting from getting past the check. */
+    if (isPublishBlockPending || publishBlockedReason != null) return;
     const isSuccess = await publishFlow.handleSubmit();
     if (isSuccess) {
       handleClosePublish();
     }
-  }, [publishFlow, handleClosePublish]);
+  }, [
+    publishFlow,
+    handleClosePublish,
+    isPublishBlockPending,
+    publishBlockedReason,
+  ]);
 
   return {
     isPublishOpen,
@@ -373,6 +402,8 @@ export const useDetailsPublish = ({
     publishFlow,
     publishDependencies,
     publishDirectUnavailableNote,
+    publishBlockedReason,
+    isPublishChecking,
     isPublishCredentialsEligible,
     publishDerived,
     publishedFolders,
