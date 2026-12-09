@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => {
   const noop = () => undefined;
   return {
     renderCountByIndex: new Map<number, number>(),
+    answers: new Map<number, unknown>(),
     attachmentClickByIndex: new Map<
       number,
       (attachment: DisplayAttachment, messageIndex: number) => void
@@ -129,14 +130,17 @@ vi.mock('../ConversationMessageItem', async () => {
     default: memo(
       ({
         index,
+        submittedFormValues,
         onAttachmentClick,
       }: {
         index: number;
+        submittedFormValues?: unknown;
         onAttachmentClick: (
           attachment: DisplayAttachment,
           messageIndex: number,
         ) => void;
       }) => {
+        mocks.answers.set(index, submittedFormValues);
         mocks.attachmentClickByIndex.set(index, onAttachmentClick);
         mocks.renderCountByIndex.set(
           index,
@@ -185,8 +189,39 @@ describe('ConversationView', () => {
 
   beforeEach(() => {
     mocks.renderCountByIndex.clear();
+    mocks.answers.clear();
     mocks.attachmentClickByIndex.clear();
     mocks.openAttachmentCanvas.mockClear();
+  });
+
+  it('pairs a historical form only with the immediately following user answer', () => {
+    const assistant = {
+      ...message(MessageRole.Assistant, 'Question'),
+      custom_content: {
+        form_schema: { properties: { plan: { type: 'string' } } },
+      },
+    };
+    const reply = {
+      ...message(MessageRole.User, 'Plan'),
+      custom_content: { form_value: { plan: 'Pro' } },
+    };
+    render(
+      <ConversationView
+        {...props}
+        isAssistantTyping={false}
+        messages={[
+          assistant,
+          message(MessageRole.User, 'Skip'),
+          assistant,
+          reply,
+          assistant,
+        ]}
+      />,
+      { wrapper: AttachmentCanvasProvider },
+    );
+    expect(mocks.answers.get(0)).toBeUndefined();
+    expect(mocks.answers.get(2)).toEqual({ plan: 'Pro' });
+    expect(mocks.answers.get(4)).toBeUndefined();
   });
 
   describe('ConversationView — message item memoisation', () => {
