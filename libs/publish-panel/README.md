@@ -119,9 +119,21 @@ destination row, with the folder name in bold, and keeps Publish disabled, whate
 `'Version {version} of a resource with this name already exists in {folder}. Rename it, change its version or choose another folder.'`)
 and `labels.targetTakenLabel` otherwise (`{folder}` is replaced; default
 `'A resource with this name already exists in {folder}. Rename it or choose another folder.'`).
-Precedence among the callouts: no access, then the check in flight, then submit error,
+Precedence among the callouts: a blocked reason from the host, then no access, then the check in flight, then submit error,
 then the item's own publication in the folder, then a taken target, then the info callout.
 Pass `usePublishFlow`'s `isTargetTaken` and `isTargetChecking` straight through.
+
+`blockedReason` (a `PublishBlockedReason`, `{ title, message }`; default none) lets the
+host say the item cannot be published yet, for example because it depends on a
+resource that has to be published first. While it is set the panel shows a warning
+callout under the destination row, with `title` as its heading and `message` as its body,
+and keeps Publish disabled, whatever the folder is: the callout shows before a
+folder is selected too, and it takes the place of every other callout (a request in
+flight still shows its loading state). Both texts come ready from the host, so the
+library has no label for them. `derivePublishState` takes the same decision as
+`isBlocked`, which the panel sets from `blockedReason != null`; a host that renders its
+own footer passes `isBlocked` to `derivePublishState` to keep the button in step.
+`StandalonePublishPanel` takes `blockedReason` too and forwards it.
 
 Typography comes from four class props: `summaryTitleClassName` and
 `headingClassName` (both `'dial-body-semi-text'`), `destinationClassName`
@@ -192,7 +204,7 @@ replaces the default title-only row and is ignored once `resource.type` is set.
 
 Standalone end-edge slide-in shell for the Publish flow: backdrop, header with Close, the `PublishPanel` body, and a pinned `PublishFooter`. It drives the drill-in itself through `usePublishFolderView`: pressing the destination field opens the folder view titled `labels.changeFolderTitle` with a Back button, the footer turns into Cancel and Select, and only Select calls `onSelectedFolderPathChange`. The shell is the UI kit's `SideDrawer`, so focus is kept inside while it is open and Escape or a backdrop press closes it; `returnFocusRef` still decides where focus lands afterwards, and `colors` themes the backdrop, panel, divider, scrollbar and title.
 
-While open it behaves as a modal dialog: it takes focus on mount, cycles Tab and Shift+Tab within itself, closes on Escape, and returns focus to `returnFocusRef` on close. Tab is left alone while focus sits outside the panel, so the folder-row menus and the rule source picker it renders through portals stay keyboard-operable. It forwards `rules`, `onRulesChange`, `ruleSourceOptions`, `isRulesLoading` and `hasRulesLoadError` to `PublishPanel` unchanged, and keeps Publish disabled while `isRulesLoading` is `true`. While closed it is `inert`, so nothing inside it is reachable.
+While open it behaves as a modal dialog: it takes focus on mount, cycles Tab and Shift+Tab within itself, closes on Escape, and returns focus to `returnFocusRef` on close. Tab is left alone while focus sits outside the panel, so the folder-row menus and the rule source picker it renders through portals stay keyboard-operable. It forwards `rules`, `onRulesChange`, `ruleSourceOptions`, `isRulesLoading` and `hasRulesLoadError` to `PublishPanel` unchanged, and keeps Publish disabled while `isRulesLoading` is `true`. It takes `blockedReason` (a `PublishBlockedReason`) as well: the panel body shows it as a warning and the footer's Publish stays disabled, see `PublishPanel`. While closed it is `inert`, so nothing inside it is reachable.
 
 ```tsx
 import { StandalonePublishPanel } from '@epam/ai-dial-publish-panel';
@@ -606,7 +618,7 @@ const {
 
 ### PublishCalloutKind
 
-`None`, `Info`, `ReplaceWarning`, `TargetTaken`, `NoAccess` and `SubmitError`: the callout `derivePublishState` picks for the panel. `TargetTaken` means another resource already holds the published path in the selected folder.
+`None`, `Info`, `ReplaceWarning`, `TargetTaken`, `Blocked`, `NoAccess` and `SubmitError`: the callout `derivePublishState` picks for the panel. `TargetTaken` means another resource already holds the published path in the selected folder. `Blocked` means the host gave a `blockedReason`: it wins over every other kind, apart from a request in flight, and disables Publish.
 
 ### PublicationRuleFunction
 

@@ -4,6 +4,7 @@ import { FC, ReactNode, RefObject, useEffect, useMemo, useState } from 'react';
 import type { FolderDestination } from '../../models/folder-destination';
 import {
   PublicationRule,
+  PublishBlockedReason,
   PublishFolderNode,
   PublishResourceSummary,
 } from '../../models/publish';
@@ -80,6 +81,8 @@ export interface StandalonePublishPanelProps {
   isTargetTaken?: boolean;
   /** Whether the host's check of the published path is still running; see `PublishPanel`. Default `false`. */
   isTargetChecking?: boolean;
+  /** Why the item cannot be published yet, as a title and a message; shown as a warning and keeps submit disabled. See `PublishPanel`'s `blockedReason`. Default: none. */
+  blockedReason?: PublishBlockedReason;
   /**
    * Whether resubmitting when `hasExistingPublicationInFolder` is true is
    * allowed or blocked — see `PublishDerivationInput.allowReplace`.
@@ -168,6 +171,7 @@ export const StandalonePublishPanel: FC<StandalonePublishPanelProps> = ({
   isTargetTaken = false,
   isTargetChecking = false,
   allowReplace = true,
+  blockedReason,
   author,
   onAuthorChange,
   rules,
@@ -231,6 +235,7 @@ export const StandalonePublishPanel: FC<StandalonePublishPanelProps> = ({
         isTargetChecking,
         isRulesLoading,
         allowReplace,
+        isBlocked: blockedReason != null,
       }),
     [
       selectedFolderPath,
@@ -242,6 +247,7 @@ export const StandalonePublishPanel: FC<StandalonePublishPanelProps> = ({
       isTargetChecking,
       isRulesLoading,
       allowReplace,
+      blockedReason,
     ],
   );
 
@@ -357,6 +363,7 @@ export const StandalonePublishPanel: FC<StandalonePublishPanelProps> = ({
             isTargetTaken={isTargetTaken}
             isTargetChecking={isTargetChecking}
             allowReplace={allowReplace}
+            blockedReason={blockedReason}
             author={author}
             onAuthorChange={onAuthorChange}
             rules={rules}

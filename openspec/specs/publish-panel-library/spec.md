@@ -619,7 +619,7 @@ When `onPublish` rejects and the host reports the rejection as a taken target, t
 
 ### Requirement: derivePublishState and PublishPanel show a target-taken callout and disable Publish
 
-`derivePublishState` SHALL accept `isTargetTaken` and `isTargetChecking` and return a new callout kind for a taken target. The order of the outcomes SHALL be: submitting; no folder selected; no write access; target check in flight (submit disabled, no callout); the last submit failed (`SubmitError`); the item's own publication already in the folder (`ReplaceWarning`); target taken (the new kind); then the informational callout. A taken target SHALL disable submit regardless of `allowReplace`.
+`derivePublishState` SHALL accept `isTargetTaken` and `isTargetChecking` and return a new callout kind for a taken target. The order of the outcomes SHALL be: submitting; blocked by the host (see "PublishPanel shows a host-supplied blocked reason and disables Publish"); no folder selected; no write access; target check in flight (submit disabled, no callout); the last submit failed (`SubmitError`); the item's own publication already in the folder (`ReplaceWarning`); target taken (the new kind); then the informational callout. A taken target SHALL disable submit regardless of `allowReplace`.
 
 `PublishPanel` SHALL render the new kind in the same slot and warning style as `ReplaceWarning`, with the folder name emphasised the same way, using host-supplied labels `targetTakenLabel` and `targetTakenVersionedLabel`, each with an English default and a `{folder}` placeholder (the versioned one also `{version}`). The panel SHALL use the versioned label when the resource has a version and the plain one otherwise, so a host does not choose between them. The callout SHALL be the same kit notification the panel's other callouts use. The label, like every other text of the library, SHALL come from the host. `README.md` SHALL list the new option, result fields and label.
 
@@ -645,6 +645,35 @@ When `onPublish` rejects and the host reports the rejection as a taken target, t
 - **GIVEN** the user has no write access to the folder
 - **WHEN** `isTargetTaken` is `true`
 - **THEN** the no-access callout is shown, not the target-taken one
+
+### Requirement: PublishPanel shows a host-supplied blocked reason and disables Publish
+
+`PublishPanel` and `StandalonePublishPanel` SHALL accept an optional `blockedReason?: PublishBlockedReason` (default none), where `PublishBlockedReason` is `{ title: string; message: string }`, exported as a type from `libs/publish-panel/src/index.ts`. It is for a host that knows the item cannot be published yet (for example it depends on a resource that has to be published first); the library decides nothing about when that is and has no label of its own for it. `derivePublishState` SHALL accept an optional `isBlocked` (the panels pass `blockedReason != null`) and, when it is `true`, return the new callout kind `PublishCalloutKind.Blocked` with submit disabled, ahead of every outcome except a request in flight (which keeps its loading state, `PublishCalloutKind.None`). It SHALL hold whether or not a folder is selected, whether or not the user has write access, and whatever `allowReplace` says.
+
+`PublishPanel` SHALL render `Blocked` in the callout slot of the other kinds as a ui-kit `Notification` (`NotificationType.SectionMessage`, `NotificationVariant.Warning`) with `blockedReason.title` as its title and `blockedReason.message` as its message, and SHALL NOT render the admin-approval callout or any other callout beside it. `StandalonePublishPanel` SHALL forward `blockedReason` to `PublishPanel` and use the same `isBlocked` for the footer's Publish. `README.md` SHALL describe `blockedReason`, `PublishBlockedReason`, `isBlocked` and the `Blocked` kind.
+
+#### Scenario: Blocked before a folder is selected
+- **GIVEN** the host supplies `blockedReason` and no folder is selected
+- **WHEN** the panel renders
+- **THEN** the warning with the title and the message is shown and the submit button is disabled
+
+#### Scenario: Blocked wins over folder callouts
+- **GIVEN** the host supplies `blockedReason`, a folder is selected and `hasExistingPublicationInFolder` is `true`
+- **WHEN** the panel renders
+- **THEN** only the blocked warning is shown, not the replace warning or the admin-approval callout, and submit is disabled
+
+#### Scenario: Request in flight
+- **GIVEN** the host supplies `blockedReason` and `isSubmitting` is `true`
+- **WHEN** `derivePublishState` runs
+- **THEN** the callout kind is `None` and submit is disabled and loading
+
+#### Scenario: Standalone shell
+- **WHEN** `StandalonePublishPanel` receives `blockedReason`
+- **THEN** the panel body receives it unchanged and the footer's Publish is disabled
+
+#### Scenario: Default
+- **WHEN** `blockedReason` is omitted
+- **THEN** the panel renders exactly as before
 
 ### Requirement: The Save and Publish panels render an optional Versions history section
 
