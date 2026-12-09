@@ -1,16 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ConversationResponseDto } from '../../openapi/openapi-response.dto';
-import type { ConversationPersistencePort } from '../conversation-persistence.port';
+import type { ConversationResponseDto } from '../../../openapi/openapi-response.dto';
+import type { ConversationPersistencePort } from '../../conversation-persistence.port';
 import {
   ConversationMessageRole,
   type ConversationMessageDto,
-} from '../dto/conversation-message.dto';
-import { runConditionalUpdate } from '../persistence/conversation-persistence.service';
-import { BackgroundWriteResult } from './background-message';
+} from '../../dto/conversation-message.dto';
+import { runConditionalUpdate } from '../../persistence/conversation-persistence.service';
+import { BackgroundWriteResult } from '../background-message';
 import {
   releasedForegroundFields,
   updateForegroundMessage,
-} from './foreground-message';
+} from '../foreground-message';
 
 const GEN = '4b2c8f1e-7d3a-4c5b-9e2f-0a1b2c3d4e5f';
 const OTHER = '9d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6';

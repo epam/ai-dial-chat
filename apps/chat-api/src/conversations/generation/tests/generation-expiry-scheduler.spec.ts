@@ -5,7 +5,7 @@ import {
   STALE_ENTRY_FLOOR_MS,
   STALE_GRACE_MS,
   type GenerationTimerSlots,
-} from './generation-expiry-scheduler';
+} from '../generation-expiry-scheduler';
 
 const MAX_DURATION_MS = 1000;
 const FINALIZE_TIMEOUT_MS = 500;

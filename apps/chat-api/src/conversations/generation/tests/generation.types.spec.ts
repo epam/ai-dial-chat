@@ -1,4 +1,4 @@
-import { isValidMaxOutputTokens } from './generation.types';
+import { isValidMaxOutputTokens } from '../generation.types';
 
 describe('isValidMaxOutputTokens', () => {
   it('accepts the minimum valid value', () => {

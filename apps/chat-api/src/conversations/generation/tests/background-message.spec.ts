@@ -2,16 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ConditionalUpdateStatus,
   type ConversationPersistencePort,
-} from '../conversation-persistence.port';
+} from '../../conversation-persistence.port';
 import {
   BackgroundGenerationDto,
   BackgroundGenerationStatus,
-} from '../dto/background-generation.dto';
+} from '../../dto/background-generation.dto';
 import {
   ConversationMessageRole,
   type ConversationMessageDto,
-} from '../dto/conversation-message.dto';
-import { runConditionalUpdate } from '../persistence/conversation-persistence.service';
+} from '../../dto/conversation-message.dto';
+import { runConditionalUpdate } from '../../persistence/conversation-persistence.service';
 import {
   BackgroundWriteResult,
   findPendingBackgroundMessage,
@@ -21,7 +21,7 @@ import {
   updatePendingBackgroundMessage,
   withServerOwnedFields,
   type StoredMessage,
-} from './background-message';
+} from '../background-message';
 
 const GEN = 'gen-1';
 const user: ConversationMessageDto = {
