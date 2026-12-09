@@ -1,0 +1,1 @@
+../../.claude/rules/react-event-handler-naming.md

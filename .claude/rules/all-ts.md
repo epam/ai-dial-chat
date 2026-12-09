@@ -2,9 +2,7 @@
 paths:
   - '**/*.ts'
   - '**/*.tsx'
-globs: '**/*.ts,**/*.tsx'
 applyTo: '**/*.ts,**/*.tsx'
-alwaysApply: false
 ---
 
 # TypeScript conventions
@@ -84,10 +82,6 @@ Prefer using enums over union types for sets of related string or numeric consta
 Prefer using `interface` over `type` for defining object shapes, and `type` for unions, intersections, and other complex types. Don't place interfaces in a component file expect for Props and State interfaces that are tightly coupled to that component. Instead, place shared interfaces in a 'models' directory.
 
 A component's props interface must never be an inline anonymous type. Its name is scope-specific: in `apps/*` use `Props` (see `apps.md`); in `libs/*` use `{ComponentName}Props` (see `libs.md`).
-
-## Event handler naming
-
-@.claude/rules/react-event-handler-naming.md
 
 ## Boolean naming
 

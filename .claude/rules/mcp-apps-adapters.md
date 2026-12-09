@@ -4,7 +4,6 @@ paths:
   - 'libs/mcp-apps/src/utils/mcp-app.ts'
   - 'libs/chat-hooks/src/mcp-apps/**'
   - 'docs/mcp-apps.md'
-globs: 'libs/mcp-apps/src/adapters/**,libs/mcp-apps/src/utils/mcp-app.ts,libs/chat-hooks/src/mcp-apps/**,docs/mcp-apps.md'
 applyTo: 'libs/mcp-apps/src/adapters/**,libs/mcp-apps/src/utils/mcp-app.ts,libs/chat-hooks/src/mcp-apps/**,docs/mcp-apps.md'
 ---
 
