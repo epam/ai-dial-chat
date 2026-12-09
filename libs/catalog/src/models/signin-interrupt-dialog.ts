@@ -21,10 +21,12 @@ export interface SigninInterruptDialogRow {
   isPopupBlocked?: boolean;
   /** Current value of the row's API key field. */
   apiKey: string;
-  /** Whether a login or decline is in flight; disables the row's controls and shows a spinner on its login action. */
+  /** Whether a login or decline is in flight; disables the row's controls, except Skip while `canStopLogin` is set, and shows a spinner on its login action. */
   isProcessing: boolean;
   /** Whether the in-flight action is a login, so an OAuth request shows the waiting panel. Defaults to `false`. */
   isLoggingIn?: boolean;
+  /** Whether the in-flight login can still be stopped, so Skip stays enabled while `isProcessing` is set. Defaults to `false`. */
+  canStopLogin?: boolean;
   /** Whether `Log in` is enabled while the row is idle. */
   canSubmitLogin: boolean;
   /** Whether to render the password-type API key field. */

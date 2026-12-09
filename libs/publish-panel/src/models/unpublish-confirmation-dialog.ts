@@ -10,7 +10,7 @@ export interface UnpublishConfirmationDialogLabels {
   rootFolderLabel?: string;
   /** Accessible name of the folder radio group. Default: `'Published folders'`. */
   folderGroupAriaLabel?: string;
-  /** Status announced while the request runs. Default: `'Requesting unpublish…'`. */
+  /** Status announced while the unpublish runs. Default: `'Unpublishing…'`. */
   loadingStatusLabel?: string;
   /** Message for a single published folder, given the entity name and the folder's display name. Default: `` `Unpublish "${name}" from "${folder}"?` ``. */
   confirmMessage?: (name: string, folder: string) => string;

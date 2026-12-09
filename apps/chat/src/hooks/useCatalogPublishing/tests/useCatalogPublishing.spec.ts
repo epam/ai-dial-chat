@@ -1,5 +1,11 @@
-import type { CatalogItem } from '@epam/ai-dial-catalog';
-import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
+import {
+  UnpublishOutcome as CatalogUnpublishOutcome,
+  type CatalogItem,
+} from '@epam/ai-dial-catalog';
+import {
+  UnpublishOutcome,
+  type DeploymentItemDto,
+} from '@epam/ai-dial-chat-api-client';
 import { PublishTargetTakenError } from '@epam/ai-dial-chat-hooks';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { PublicationRuleFunction } from '@epam/ai-dial-publish-panel';
@@ -73,6 +79,10 @@ const renderPublishing = (
   const notifyOperationSuccess = vi.fn();
   const showPublishError = vi.fn();
   const showSuccessNotification = vi.fn();
+  const refetchToolsets = vi.fn().mockResolvedValue(undefined);
+  const refetchSkills = vi.fn().mockResolvedValue(undefined);
+  const refetchPrompts = vi.fn().mockResolvedValue(undefined);
+  const refetchDeployments = vi.fn().mockResolvedValue(undefined);
   const view = renderHook(() =>
     useCatalogPublishing({
       deployments: [] as DeploymentItemDto[],
@@ -80,6 +90,10 @@ const renderPublishing = (
       rememberPublishFolder,
       notifyOperationSuccess,
       showSuccessNotification,
+      refetchToolsets,
+      refetchSkills,
+      refetchPrompts,
+      refetchDeployments,
       showPublishError,
       isAdmin: false,
       ...overrides,
@@ -87,6 +101,10 @@ const renderPublishing = (
   );
   return {
     ...view,
+    refetchToolsets,
+    refetchSkills,
+    refetchPrompts,
+    refetchDeployments,
     rememberPublishFolder,
     notifyOperationSuccess,
     showSuccessNotification,
@@ -196,6 +214,10 @@ describe('useCatalogPublishing', () => {
         rememberPublishFolder: vi.fn(),
         notifyOperationSuccess: vi.fn(),
         showSuccessNotification: vi.fn(),
+        refetchToolsets: vi.fn(),
+        refetchSkills: vi.fn(),
+        refetchPrompts: vi.fn(),
+        refetchDeployments: vi.fn(),
         showPublishError: vi.fn(),
         isAdmin: false,
       });
@@ -877,6 +899,7 @@ describe('useCatalogPublishing', () => {
         version: '1.2.0',
         requestedAt: '2026-08-13T10:00:00.000Z',
         requestedBy: 'user@example.com',
+        outcome: UnpublishOutcome.Requested,
       });
     });
 
@@ -953,6 +976,99 @@ describe('useCatalogPublishing', () => {
         EntityOperation.UnpublishRequested,
         { name: 'Classifier', folder: 'Data Science', type: 'External app' },
       );
+    });
+
+    it('resolves with Requested and refetches nothing for a requested outcome', async () => {
+      const { result, refetchToolsets, refetchDeployments } =
+        renderPublishing();
+
+      await expect(
+        result.current.handleUnpublish(makeCatalogItem(), ['Organization']),
+      ).resolves.toBe(CatalogUnpublishOutcome.Requested);
+      expect(refetchToolsets).not.toHaveBeenCalled();
+      expect(refetchDeployments).not.toHaveBeenCalled();
+    });
+
+    it('treats a response without outcome as a request', async () => {
+      vi.mocked(unpublishCatalogEntity).mockResolvedValue({
+        entityId: 'tool-abc123',
+        entityType: 'toolset',
+        folderPath: 'Organization',
+        version: '1.2.0',
+        requestedAt: '2026-08-13T10:00:00.000Z',
+        requestedBy: 'user@example.com',
+      } as never);
+      const { result, notifyOperationSuccess, showSuccessNotification } =
+        renderPublishing();
+
+      await expect(
+        result.current.handleUnpublish(makeCatalogItem(), ['Organization']),
+      ).resolves.toBe(CatalogUnpublishOutcome.Requested);
+      expect(notifyOperationSuccess).toHaveBeenCalledOnce();
+      expect(showSuccessNotification).not.toHaveBeenCalled();
+    });
+
+    describe('a removed outcome', () => {
+      beforeEach(() => {
+        vi.mocked(unpublishCatalogEntity).mockResolvedValue({
+          entityId: 'tool-abc123',
+          entityType: 'toolset',
+          folderPath: 'Organization/Data Science',
+          version: '1.2.0',
+          requestedAt: '2026-08-13T10:00:00.000Z',
+          requestedBy: 'user@example.com',
+          outcome: UnpublishOutcome.Removed,
+        });
+      });
+
+      it('raises the Unpublished notification, refetches the toolset list and resolves with Removed', async () => {
+        const {
+          result,
+          notifyOperationSuccess,
+          showSuccessNotification,
+          refetchToolsets,
+        } = renderPublishing();
+
+        await expect(
+          result.current.handleUnpublish(makeCatalogItem(), [
+            'Organization',
+            'Data Science',
+          ]),
+        ).resolves.toBe(CatalogUnpublishOutcome.Removed);
+
+        expect(showSuccessNotification).toHaveBeenCalledOnce();
+        expect(showSuccessNotification).toHaveBeenCalledWith({
+          title: PublishI18nKeys.UnpublishedTitle,
+          message: PublishI18nKeys.UnpublishedMessage,
+        });
+        expect(notifyOperationSuccess).not.toHaveBeenCalled();
+        expect(refetchToolsets).toHaveBeenCalledOnce();
+      });
+
+      it.each([
+        [CatalogEntityType.Skill, 'refetchSkills'],
+        [CatalogEntityType.Prompt, 'refetchPrompts'],
+        [CatalogEntityType.Agent, 'refetchDeployments'],
+        [CatalogEntityType.Model, 'refetchDeployments'],
+      ] as const)('refetches the list of a removed %s', async (type, name) => {
+        const view = renderPublishing();
+
+        await view.result.current.handleUnpublish(makeCatalogItem({ type }), [
+          'Organization',
+        ]);
+
+        expect(view[name]).toHaveBeenCalledOnce();
+        expect(view.refetchToolsets).not.toHaveBeenCalled();
+      });
+
+      it('still resolves with Removed when the refetch fails', async () => {
+        const { result, refetchToolsets } = renderPublishing();
+        refetchToolsets.mockRejectedValue(new Error('offline'));
+
+        await expect(
+          result.current.handleUnpublish(makeCatalogItem(), ['Organization']),
+        ).resolves.toBe(CatalogUnpublishOutcome.Removed);
+      });
     });
 
     it('raises no success notification when the request fails, notifying then rethrowing', async () => {

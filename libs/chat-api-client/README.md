@@ -58,6 +58,10 @@ The normal `DeploymentsApi.getDeploymentDetails({ deployment })` response carrie
 
 `ModelsApi.listModelCatalog()` and `ModelsApi.getModelCatalogEntry({ modelName })` return optional `supportedInterfaces?: string[]` on catalog entries. The BFF wire field and generated DTO both use `supportedInterfaces`. Normal client methods preserve the JSON object without case conversion. Canonical names are `openaiChatCompletions`, `openaiEmbeddings`, `openaiResponses` and `anthropicMessages`. Missing declarations use only legacy OpenAI flags when available; absent metadata remains optional and an explicit empty declaration remains empty. Raw interface defaults/headers are excluded. These normal methods need no `Raw` access, new singleton or extra request.
 
+### Model custom routes
+
+`DeploymentsApi.getDeploymentDetails({ deployment })` types `modelDetails.catalogProperties` as `ModelCatalogPropertiesWithRoutesDto`, which adds optional `customRoutes?: ModelCustomRouteDto[]` to the four `ModelCatalogPropertiesDto` strings. A `ModelCustomRouteDto` has `name` and optional `description` (`string` or a locale-to-string map: `ModelCustomRouteDtoName` / `ModelCustomRouteDtoDescription`), `method` (`ModelCustomRouteMethod`: `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `WEBSOCKET`), `path` (relative to the DIAL Core external URL) and optional `requestExample`. `ModelsApi.listModelCatalog()` and `ModelsApi.getModelCatalogEntry({ modelName })` type `catalogProperties` the same way (the wire name stays `catalog_properties`). The BFF has already validated every entry; application and toolset details keep `ModelCatalogPropertiesDto` and never carry routes. See the "Model custom routes" section of the `apps/chat-api` README for the rules.
+
 ### Scheduled-task operations
 
 `scheduledTasksApi.startScheduledTask({ scheduleId })` is the generated normal

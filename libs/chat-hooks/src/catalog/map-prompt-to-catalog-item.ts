@@ -74,6 +74,8 @@ export interface MapPromptToCatalogItemOptions {
   source: PromptSource;
   /** Favorited resource ids from the user config, keyed by prompt path. */
   favoriteIds: ReadonlySet<string>;
+  /** The host's answer for a prompt of the `Public` source: `true` makes it editable. The lib reads no flag, unit or URL, so the host resolves the right. Omitted, a public prompt is never editable. */
+  canEditPublicPrompt?: (prompt: PromptResponseDto) => boolean;
 }
 
 /**
@@ -91,6 +93,7 @@ export const mapPromptToCatalogItem = (
     overviewLabels,
     source,
     favoriteIds,
+    canEditPublicPrompt,
   }: MapPromptToCatalogItemOptions,
 ): CatalogItem => {
   const isPersonal = source === PromptSource.Personal;
@@ -117,7 +120,9 @@ export const mapPromptToCatalogItem = (
     isMyApp: prompt.isMy ?? isPersonal,
     sharedWithMe: prompt.sharedWithMe ?? source === PromptSource.SharedWithMe,
     isEditable:
-      source !== PromptSource.Public && (prompt.canEdit ?? isPersonal),
+      source === PromptSource.Public
+        ? canEditPublicPrompt?.(prompt) === true
+        : (prompt.canEdit ?? isPersonal),
     folder: resolvePromptFolder(prompt.folderId, source, folderLabels),
     /*
      * `listPrompts` already returns the body, so the details panel can render

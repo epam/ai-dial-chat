@@ -245,6 +245,17 @@ describe('OnboardingHints', () => {
     expect(dialog.textContent).toContain('onboardingTour.stepCounter:1/1');
   });
 
+  it('skips a hint whose target only another application resolves', async () => {
+    state.hints = [
+      hint('models', 'models', 'Available models'),
+      hint('new-chat', 'new-chat', 'Start a chat'),
+    ];
+    await startTour();
+
+    const dialog = screen.getByRole('dialog', { name: 'Start a chat' });
+    expect(dialog.textContent).toContain('onboardingTour.stepCounter:1/1');
+  });
+
   it('does not show hints the user has already seen', async () => {
     localStorage.setItem(
       StorageKey.SeenOnboardingHints,

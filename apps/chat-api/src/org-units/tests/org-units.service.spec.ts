@@ -320,3 +320,68 @@ describe('OrgUnitsService.isDialAdmin', () => {
     ).resolves.toBeUndefined();
   });
 });
+
+describe('OrgUnitsService.canApprovePublications', () => {
+  const APPROVER = {
+    ...ACME,
+    permissions: { publications: ['read', 'write'] },
+  };
+
+  it('is true for a DIAL admin, even under no unit', async () => {
+    const { service, getUserRoleAssignments } = makeService();
+    getUserRoleAssignments.mockResolvedValue(
+      ok({ adminAccess: 'FULL', items: [] }),
+    );
+
+    await expect(
+      service.canApprovePublications('user-1', 'token-1', 'Acme/Teams'),
+    ).resolves.toBe(true);
+  });
+
+  it('is true for a unit approver of the folder', async () => {
+    const { service, getUserRoleAssignments } = makeService();
+    getUserRoleAssignments.mockResolvedValue(
+      ok({ adminAccess: 'NONE', items: [APPROVER] }),
+    );
+
+    await expect(
+      service.canApprovePublications('user-1', 'token-1', 'Acme/Teams'),
+    ).resolves.toBe(true);
+  });
+
+  it('is false for read-only publications, another unit or no unit', async () => {
+    const { service, getUserRoleAssignments } = makeService();
+    getUserRoleAssignments.mockResolvedValue(
+      ok({
+        adminAccess: 'NONE',
+        items: [{ ...ACME, permissions: { publications: ['read'] } }],
+      }),
+    );
+
+    await expect(
+      service.canApprovePublications('user-1', 'token-1', 'Acme/Teams'),
+    ).resolves.toBe(false);
+    await expect(
+      service.canApprovePublications('user-1', 'token-1', 'Finance/Reports'),
+    ).resolves.toBe(false);
+  });
+
+  it('is false while org units are off', async () => {
+    const { service, getUserRoleAssignments } = makeService();
+    getUserRoleAssignments.mockResolvedValue(err(404));
+
+    await expect(
+      service.canApprovePublications('user-1', 'token-1', 'Acme/Teams'),
+    ).resolves.toBe(false);
+  });
+
+  it('is false when the rights cannot be read', async () => {
+    const { service, getUserRoleAssignments } = makeService();
+    getUserRoleAssignments.mockResolvedValue(err(500));
+    vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+
+    await expect(
+      service.canApprovePublications('user-1', 'token-1', 'Acme/Teams'),
+    ).resolves.toBe(false);
+  });
+});

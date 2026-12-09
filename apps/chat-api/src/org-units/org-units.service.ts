@@ -8,6 +8,7 @@ import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
 import type { OrgUnitDto, OrgUnitsResponseDto } from './dto/org-unit.dto';
 import {
+  canApprovePublicationsAt,
   canWriteIntoOrgUnitAt,
   findOwningOrgUnit,
 } from './org-unit-rights.util';
@@ -115,6 +116,28 @@ export class OrgUnitsService {
   ): Promise<boolean | undefined> {
     const rights = await this.readRights(userSub, accessToken, 'DIAL admin');
     return rights?.enabled ? rights.hasAdminAccess : undefined;
+  }
+
+  /**
+   * Whether the caller may approve publications into `folderPath`: a DIAL admin,
+   * or the unit owning the folder grants `read` and `write` on `publications`.
+   * Answers `false` when org units are off or the caller's rights cannot be read.
+   * @param userSub - caller's session subject
+   * @param accessToken - caller's bearer token
+   * @param folderPath - plain folder relative to the public bucket
+   */
+  async canApprovePublications(
+    userSub: string,
+    accessToken: string,
+    folderPath: string,
+  ): Promise<boolean> {
+    const rights = await this.readRights(
+      userSub,
+      accessToken,
+      'publication approval',
+    );
+    if (rights == null || !rights.enabled) return false;
+    return canApprovePublicationsAt(rights, folderPath);
   }
 
   /**

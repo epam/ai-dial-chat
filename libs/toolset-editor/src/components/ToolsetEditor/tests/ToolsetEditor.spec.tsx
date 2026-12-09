@@ -76,6 +76,7 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
       avatarGeneration,
       labels,
       isVersionReadOnly,
+      isNameReadOnly,
       versionReadOnlyTooltip,
     }: MetadataFormProps) => (
       <div>
@@ -90,6 +91,7 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
           />,
           'toolset-description',
         )}
+        <span>{`name-read-only-${String(Boolean(isNameReadOnly))}`}</span>
         <span>{`metadata-name-${values.name}`}</span>
         <span>{`metadata-icon-${values.iconUrl}`}</span>
         {avatarGeneration && (
@@ -461,6 +463,42 @@ describe('ToolsetEditor', () => {
   it('keeps the Version editable by default', () => {
     renderEditor();
     expect(screen.getByText('version-read-only-false-default')).toBeTruthy();
+  });
+
+  it('keeps the Name editable by default and forwards a read-only Name to the metadata form', () => {
+    const { unmount } = renderEditor();
+    expect(screen.getByText('name-read-only-false')).toBeTruthy();
+    unmount();
+
+    renderEditor({ isNameReadOnly: true });
+    expect(screen.getByText('name-read-only-true')).toBeTruthy();
+  });
+
+  it('disables Save while the host says so, though the same valid form is otherwise saveable', () => {
+    const initialForm = makeForm({
+      name: 'My toolset',
+      endpoint: 'https://example.com/mcp',
+    });
+    const { unmount } = renderEditor({
+      initialForm,
+      toolsetId: EDIT_TOOLSET_ID,
+    });
+    expect(
+      (screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+    unmount();
+
+    renderEditor({
+      initialForm,
+      toolsetId: EDIT_TOOLSET_ID,
+      isSaveDisabled: true,
+    });
+
+    expect(
+      (screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
   });
 
   it('forwards a read-only Version and its tooltip to the metadata form', () => {

@@ -20,6 +20,7 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
       onSubmit,
       submitLabel,
       isSubmitting,
+      isSubmitDisabled,
       metadata,
       metadataTitle,
       setup,
@@ -41,7 +42,11 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
         <button type="button" disabled={isSubmitting} onClick={onCancel}>
           {labels?.cancelLabel}
         </button>
-        <button type="button" disabled={isSubmitting} onClick={onSubmit}>
+        <button
+          type="button"
+          disabled={isSubmitting || isSubmitDisabled}
+          onClick={onSubmit}
+        >
           {submitLabel}
         </button>
         <section className={metadataSectionClassName}>
@@ -236,6 +241,45 @@ describe('PromptEditor', () => {
     expect(
       screen.getAllByRole('status').map((status) => status.textContent),
     ).toContain('Saving');
+  });
+
+  it('disables the Save button and submits nothing while the host says Save is disabled', async () => {
+    const onSubmit = vi.fn();
+    renderEditor({ isEditMode: true, isSaveDisabled: true, onSubmit });
+
+    const save = screen.getByRole('button', { name: 'Save' });
+    await user.click(save);
+
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps Save enabled by default', () => {
+    renderEditor({ isEditMode: true });
+
+    expect(
+      (screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false);
+  });
+
+  it('renders the Name field disabled when it is read-only and editable otherwise', () => {
+    const { unmount } = renderEditor({
+      isEditMode: true,
+      isNameReadOnly: true,
+      initialValues: { name: 'summarize' },
+    });
+    expect(
+      (screen.getByRole('textbox', { name: /Name/ }) as HTMLInputElement)
+        .disabled,
+    ).toBe(true);
+    unmount();
+
+    renderEditor({ isEditMode: true, initialValues: { name: 'summarize' } });
+    expect(
+      (screen.getByRole('textbox', { name: /Name/ }) as HTMLInputElement)
+        .disabled,
+    ).toBe(false);
   });
 
   it('renders a labelled spinner instead of the form while loading', () => {

@@ -101,6 +101,8 @@ export interface MapDeploymentToCatalogItemOptions {
   isToolsetTabEnabled?: boolean;
   /** Base URL of the themes service, from the client config. */
   themesBaseUrl?: string | null;
+  /** The host's answer for a public application: `true` makes it editable. */
+  canEditPublicApplication?: (deployment: DeploymentItemDto) => boolean;
 }
 
 export const mapDeploymentToCatalogItem = (
@@ -114,6 +116,7 @@ export const mapDeploymentToCatalogItem = (
     activeLocale = PRIMARY_LOCALE,
     isToolsetTabEnabled,
     themesBaseUrl,
+    canEditPublicApplication,
   }: MapDeploymentToCatalogItemOptions,
 ): CatalogItem => {
   const options: MapDeploymentToCatalogItemOptionsLib = {
@@ -127,6 +130,7 @@ export const mapDeploymentToCatalogItem = (
     folderLabels: getDeploymentFolderLabels(t),
     entityDetailsLabels: getEntityDetailsLabels(t),
     isToolsetTabEnabled,
+    canEditPublicApplication,
   };
   return mapDeploymentToCatalogItemLib(deployment, options);
 };
@@ -138,6 +142,8 @@ export interface MapToolsetToCatalogItemOptions {
   activeLocale?: string;
   /** Base URL of the themes service, from the client config. */
   themesBaseUrl?: string | null;
+  /** The host's answer for a public toolset: `true` makes it editable. */
+  canEditPublicToolset?: (toolset: DialToolsetDto) => boolean;
 }
 
 export const mapToolsetToCatalogItem = (
@@ -148,6 +154,7 @@ export const mapToolsetToCatalogItem = (
     t,
     activeLocale = PRIMARY_LOCALE,
     themesBaseUrl,
+    canEditPublicToolset,
   }: MapToolsetToCatalogItemOptions = {},
 ): CatalogItem => {
   const options: MapToolsetToCatalogItemOptionsLib = {
@@ -157,6 +164,7 @@ export const mapToolsetToCatalogItem = (
     primaryLocale: PRIMARY_LOCALE,
     resolveIconUrl: (iconUrl) => resolveCatalogIconUrl(iconUrl, themesBaseUrl),
     folderLabels: t != null ? getDeploymentFolderLabels(t) : undefined,
+    canEditPublicToolset,
   };
   return mapToolsetToCatalogItemLib(toolset, options);
 };

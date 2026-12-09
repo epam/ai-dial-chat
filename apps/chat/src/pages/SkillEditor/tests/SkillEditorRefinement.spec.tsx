@@ -58,6 +58,15 @@ vi.mock('../../../context/auth/UserContext', () => ({
 vi.mock('../../../context/SkillsContext', () => ({
   useSkills: () => ({ refetchSkills: vi.fn() }),
 }));
+vi.mock('../../../hooks/useCanEditUnitEntity', () => {
+  const rights = {
+    canEdit: () => false,
+    isEnabled: false,
+    refresh: () => undefined,
+  };
+  return { useCanEditUnitEntity: () => rights };
+});
+
 vi.mock('../../../context/ThemeContext', () => ({
   useTheme: () => ({ currentTheme: 'light' }),
 }));

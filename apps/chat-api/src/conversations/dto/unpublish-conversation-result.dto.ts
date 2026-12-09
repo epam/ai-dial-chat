@@ -1,13 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { UnpublishOutcome } from '../../publish/dto/unpublish-outcome.enum';
 
 /**
  * Response body for `POST /api/v1/conversations/unpublish`.
  *
  * The field names deliberately differ from
  * {@link PublishConversationResultDto}'s `publishedAt`/`publishedBy`: DIAL
- * Core returns a `PENDING` publication, so this describes a submitted
- * request, not a completed removal. No field here may assert that the
- * conversation is no longer published.
+ * Core files a removal request. Only `outcome` says whether it was approved
+ * in the same call (`removed`) or still awaits an administrator
+ * (`requested`); no other field may assert removal.
  */
 export class UnpublishConversationResultDto {
   @ApiProperty({ example: 'conversations/bucket-123/my-conversation-abc' })
@@ -21,4 +22,13 @@ export class UnpublishConversationResultDto {
 
   @ApiProperty({ example: 'Test User' })
   requestedBy!: string;
+
+  @ApiProperty({
+    description:
+      '`removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.',
+    enum: UnpublishOutcome,
+    enumName: 'UnpublishOutcome',
+    example: UnpublishOutcome.Requested,
+  })
+  outcome!: UnpublishOutcome;
 }

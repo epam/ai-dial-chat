@@ -15,14 +15,18 @@ import {
 import type {
   DeploymentDetailsDto,
   DeploymentFeaturesDetailsDto,
+  ModelCatalogPropertiesDto,
+  ModelCustomRouteDto,
 } from '@epam/ai-dial-chat-api-client';
 import { formatUnitPrice } from '@epam/ai-dial-chat-shared';
 import { isPublicToolsetId } from '../oauth/toolset-id';
 import { formatCalendarDate } from '../shared/formatting';
+import { isDeploymentCustomRouteMethod } from './custom-route';
 import {
   AuthenticationType,
   type AgentEntityDetails,
   type EntitySpecificDetails,
+  type ModelCustomRoute,
   type ModelEntityDetails,
   type ModelPricing,
   type ToolsetAuthStatusDetails,
@@ -732,6 +736,35 @@ const mapPricingDto = (
   return prices.length > 0 ? { prices, unit } : undefined;
 };
 
+/* Custom routes are Connect data, so only the Overview strings open a Specification. */
+const hasCatalogPropertyStrings = (
+  properties: ModelCatalogPropertiesDto | undefined,
+): boolean =>
+  properties?.vendor != null ||
+  properties?.license != null ||
+  properties?.knowledgeCutoffDate != null ||
+  properties?.parameters != null;
+
+/* The BFF has validated each route; a method this lib does not know is dropped. */
+const mapCustomRoutes = (
+  routes: ModelCustomRouteDto[] | undefined,
+): ModelCustomRoute[] | undefined => {
+  const mapped = (routes ?? []).flatMap(
+    ({ name, method, path, requestExample }): ModelCustomRoute[] =>
+      isDeploymentCustomRouteMethod(method)
+        ? [
+            {
+              name,
+              method,
+              path,
+              ...(requestExample != null && { requestExample }),
+            },
+          ]
+        : [],
+  );
+  return mapped.length > 0 ? mapped : undefined;
+};
+
 const mapModelDetailsDto = (
   dto: DeploymentDetailsDto,
 ): EntitySpecificDetails => {
@@ -751,7 +784,7 @@ const mapModelDetailsDto = (
 
   const hasSpecification =
     limits != null ||
-    catalogProperties != null ||
+    hasCatalogPropertyStrings(catalogProperties) ||
     owner != null ||
     createdAt != null ||
     provider != null ||
@@ -781,6 +814,7 @@ const mapModelDetailsDto = (
         : undefined,
       pricing: mapPricingDto(pricing),
       api: { modelId: dto.id },
+      customRoutes: mapCustomRoutes(catalogProperties?.customRoutes),
     },
   };
 };

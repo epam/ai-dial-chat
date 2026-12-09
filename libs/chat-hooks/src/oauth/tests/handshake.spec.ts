@@ -357,6 +357,150 @@ describe('waitForToolsetOAuthResult', () => {
     });
   });
 
+  it('resolves cancelled when the popup closes just after the opener regains focus', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const popup = createFakePopup();
+    const pending = waitForToolsetOAuthResult(
+      asWindow(popup),
+      'flow-8b',
+      waitOptions,
+    );
+    let isSettled = false;
+    void pending.then(() => {
+      isSettled = true;
+    });
+
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(isSettled).toBe(false);
+
+    popup.closed = true;
+    await vi.advanceTimersByTimeAsync(250);
+
+    await expect(pending).resolves.toEqual({
+      type: ToolsetOAuthResultType.Cancelled,
+    });
+  });
+
+  /* A provider page that severs the WindowProxy reads closed while its window stays open. */
+  it('keeps waiting when the popup reads closed only after the focus re-check', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const popup = createFakePopup();
+    const pending = waitForToolsetOAuthResult(
+      asWindow(popup),
+      'flow-8c',
+      waitOptions,
+    );
+    let isSettled = false;
+    void pending.then(() => {
+      isSettled = true;
+    });
+
+    window.dispatchEvent(new Event('focus'));
+    await vi.advanceTimersByTimeAsync(300);
+    popup.closed = true;
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(isSettled).toBe(false);
+    vi.advanceTimersByTime(5 * 60 * 1000);
+    await pending;
+  });
+
+  it('keeps waiting when the popup looks closed after the opener lost focus again', async () => {
+    const hasFocus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const popup = createFakePopup();
+    const pending = waitForToolsetOAuthResult(
+      asWindow(popup),
+      'flow-8d',
+      waitOptions,
+    );
+    let isSettled = false;
+    void pending.then(() => {
+      isSettled = true;
+    });
+
+    window.dispatchEvent(new Event('focus'));
+    hasFocus.mockReturnValue(false);
+    popup.closed = true;
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(isSettled).toBe(false);
+    vi.advanceTimersByTime(5 * 60 * 1000);
+    await pending;
+  });
+
+  it('drops the pending focus re-check once the flow settles', async () => {
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const popup = createFakePopup();
+    const controller = new AbortController();
+    const pending = waitForToolsetOAuthResult(asWindow(popup), 'flow-8h', {
+      ...waitOptions,
+      signal: controller.signal,
+    });
+
+    window.dispatchEvent(new Event('focus'));
+    controller.abort();
+
+    await expect(pending).resolves.toEqual({
+      type: ToolsetOAuthResultType.Cancelled,
+    });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('closes the popup and resolves cancelled when the signal aborts', async () => {
+    const popup = createFakePopup();
+    const controller = new AbortController();
+    const pending = waitForToolsetOAuthResult(asWindow(popup), 'flow-8e', {
+      ...waitOptions,
+      signal: controller.signal,
+    });
+
+    controller.abort();
+
+    await expect(pending).resolves.toEqual({
+      type: ToolsetOAuthResultType.Cancelled,
+    });
+    expect(popup.close).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('closes the popup at once for a signal that has already aborted', async () => {
+    const popup = createFakePopup();
+
+    const pending = waitForToolsetOAuthResult(asWindow(popup), 'flow-8f', {
+      ...waitOptions,
+      signal: AbortSignal.abort(),
+    });
+
+    await expect(pending).resolves.toEqual({
+      type: ToolsetOAuthResultType.Cancelled,
+    });
+    expect(popup.close).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
+  });
+
+  it('ignores an abort after the flow has settled', async () => {
+    const popup = createFakePopup();
+    const controller = new AbortController();
+    const pending = waitForToolsetOAuthResult(asWindow(popup), 'flow-8g', {
+      ...waitOptions,
+      signal: controller.signal,
+    });
+    popup.location.href = callbackUrl('toolsetOAuthResult=success');
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(pending).resolves.toMatchObject({
+      type: ToolsetOAuthResultType.Success,
+    });
+    popup.close.mockClear();
+
+    controller.abort();
+
+    expect(popup.close).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+  });
+
   it('prefers a result in the popup URL over a cancel on opener focus', async () => {
     const popup = createFakePopup();
     const pending = waitForToolsetOAuthResult(

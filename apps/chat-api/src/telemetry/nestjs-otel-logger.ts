@@ -2,6 +2,11 @@ import { ConsoleLogger, type LogLevel } from '@nestjs/common';
 import { context, type Attributes } from '@opentelemetry/api';
 import { logs, SeverityNumber } from '@opentelemetry/api-logs';
 import packageJson from '../../package.json';
+import {
+  type ErrorLogFields,
+  readErrorLogFields,
+  readStackLogFields,
+} from '../common/utils/log-safe';
 
 type NestLogMethod = 'verbose' | 'debug' | 'log' | 'warn' | 'error' | 'fatal';
 
@@ -64,6 +69,31 @@ const readErrorContextAndStack = (
   return { context, stack: typeof last === 'string' ? last : undefined };
 };
 
+const readContextAndStack = (
+  method: NestLogMethod,
+  optionalParams: readonly unknown[],
+): ContextAndStack => {
+  if (method === 'error') return readErrorContextAndStack(optionalParams);
+  return { context: readLogContext(optionalParams), stack: undefined };
+};
+
+/*
+ * The `exception.*` fields of the exported record, in one shape whichever way
+ * the error arrives: from the string stack `ConsoleLogger.error` reads
+ * (`readStackLogFields`), or else from the first `Error` among the optional
+ * parameters (`readErrorLogFields`). Both give the type and message of the
+ * error itself and a redacted stack, never another property of it.
+ */
+const readExceptionFields = (
+  stack: string | undefined,
+  optionalParams: readonly unknown[],
+): ErrorLogFields | undefined => {
+  if (stack) return readStackLogFields(stack);
+  return readErrorLogFields(
+    optionalParams.find((param) => param instanceof Error),
+  );
+};
+
 /*
  * Bridges NestJS `Logger`/`ConsoleLogger` output into the OpenTelemetry Logs API. Console output
  * and `LOG_LEVEL` gating are unchanged — both are inherited from `ConsoleLogger`, which this
@@ -81,39 +111,46 @@ export class NestOtelLogger extends ConsoleLogger {
   /*
    * `structuredParams: false` keeps the NestJS 11 console format: a plain object passed after the
    * message is printed as its own entry instead of being merged into the message line (the v12
-   * default). The OTel record is built from the message alone either way.
+   * default). The exported OTel record does not depend on this option.
    */
   constructor(logLevels: LogLevel[]) {
     super({ logLevels, structuredParams: false });
   }
 
   /*
-   * The OTel record carries only the message, a string context and a string
-   * stack. Other optional parameters (error objects, plain objects) reach the
-   * console exactly as `ConsoleLogger` prints them and are never exported.
+   * The OTel record carries the message, the string context and the
+   * exception fields (`readExceptionFields`). Other optional parameters, and
+   * every property of an error but its name, message and stack, reach only the
+   * console, exactly as `ConsoleLogger` prints them.
    */
   private emitLogRecord(
     method: NestLogMethod,
     message: unknown,
-    stack: string | undefined,
-    contextOverride: string | undefined,
+    optionalParams: readonly unknown[],
   ): void {
     if (!this.isLevelEnabled(method)) return;
 
     const severity = SEVERITY_BY_METHOD[method];
+    const body = typeof message === 'string' ? message : String(message);
+    const { context: contextArg, stack } = readContextAndStack(
+      method,
+      optionalParams,
+    );
     const attributes: Attributes = {
-      'logger.name': contextOverride ?? this.context ?? '',
+      'logger.name': contextArg ?? this.context ?? '',
     };
 
-    if (stack) {
-      attributes['exception.type'] = 'Error';
-      attributes['exception.message'] =
-        typeof message === 'string' ? message : String(message);
-      attributes['exception.stacktrace'] = stack;
+    const exception = readExceptionFields(stack, optionalParams);
+    if (exception) {
+      attributes['exception.type'] = exception.type;
+      attributes['exception.message'] = exception.message;
+      if (exception.stacktrace) {
+        attributes['exception.stacktrace'] = exception.stacktrace;
+      }
     }
 
     getOtelLogger().emit({
-      body: typeof message === 'string' ? message : String(message),
+      body,
       severityNumber: severity.number,
       severityText: severity.text,
       attributes,
@@ -129,58 +166,31 @@ export class NestOtelLogger extends ConsoleLogger {
    */
   override log(message: unknown, ...optionalParams: unknown[]): void {
     super.log(message, ...optionalParams);
-    this.emitLogRecord(
-      'log',
-      message,
-      undefined,
-      readLogContext(optionalParams),
-    );
+    this.emitLogRecord('log', message, optionalParams);
   }
 
   override warn(message: unknown, ...optionalParams: unknown[]): void {
     super.warn(message, ...optionalParams);
-    this.emitLogRecord(
-      'warn',
-      message,
-      undefined,
-      readLogContext(optionalParams),
-    );
+    this.emitLogRecord('warn', message, optionalParams);
   }
 
   override debug(message: unknown, ...optionalParams: unknown[]): void {
     super.debug(message, ...optionalParams);
-    this.emitLogRecord(
-      'debug',
-      message,
-      undefined,
-      readLogContext(optionalParams),
-    );
+    this.emitLogRecord('debug', message, optionalParams);
   }
 
   override verbose(message: unknown, ...optionalParams: unknown[]): void {
     super.verbose(message, ...optionalParams);
-    this.emitLogRecord(
-      'verbose',
-      message,
-      undefined,
-      readLogContext(optionalParams),
-    );
+    this.emitLogRecord('verbose', message, optionalParams);
   }
 
   override fatal(message: unknown, ...optionalParams: unknown[]): void {
     super.fatal(message, ...optionalParams);
-    this.emitLogRecord(
-      'fatal',
-      message,
-      undefined,
-      readLogContext(optionalParams),
-    );
+    this.emitLogRecord('fatal', message, optionalParams);
   }
 
   override error(message: unknown, ...optionalParams: unknown[]): void {
     super.error(message, ...optionalParams);
-    const { context: contextArg, stack } =
-      readErrorContextAndStack(optionalParams);
-    this.emitLogRecord('error', message, stack, contextArg);
+    this.emitLogRecord('error', message, optionalParams);
   }
 }

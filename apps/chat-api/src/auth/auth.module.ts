@@ -6,6 +6,7 @@ import { BucketService } from './bucket/bucket.service';
 import { AuthCallbackService } from './callback/auth-callback.service';
 import { CsrfGuard } from './csrf/csrf.guard';
 import { KeysService } from './keys/keys.service';
+import { AuthLoginService } from './login/auth-login.service';
 import { AuthLogoutService } from './logout/auth-logout.service';
 import { ProviderRegistryService } from './providers/provider-registry.service';
 import { RefreshService } from './refresh/refresh.service';
@@ -28,6 +29,7 @@ import { UserRolesService } from './user-roles.service';
     UserRolesService,
     AdminRoleService,
     BucketService,
+    AuthLoginService,
     AuthCallbackService,
     AuthLogoutService,
     HeaderTokenStrategy,

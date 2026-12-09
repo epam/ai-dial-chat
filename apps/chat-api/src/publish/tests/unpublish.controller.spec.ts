@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   ForbiddenException,
   INestApplication,
   NotFoundException,
@@ -11,6 +12,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
+import { UnpublishOutcome } from '../dto/unpublish-outcome.enum';
 import { UnpublishResultDto } from '../dto/unpublish-result.dto';
 import { OrgUnitCopyService } from '../org-unit-copy.service';
 import { PublishRulesGate } from '../publish-rules.gate';
@@ -32,6 +34,7 @@ const unpublishResult: UnpublishResultDto = {
   version: '1.2.0',
   requestedAt: '2026-08-13T10:00:00.000Z',
   requestedBy: 'user@example.com',
+  outcome: UnpublishOutcome.Removed,
 };
 
 const buildApp = async (service: unknown): Promise<INestApplication> => {
@@ -107,6 +110,7 @@ describe('PublishController — POST /api/v1/catalog/:entityType/:entityId/unpub
       .expect(200);
 
     expect(res.body).toEqual(unpublishResult);
+    expect(res.body.outcome).toBe('removed');
     expect(service.unpublish).toHaveBeenCalledWith({
       user: TEST_USER,
       entityType: 'toolset',
@@ -185,6 +189,23 @@ describe('PublishController — POST /api/v1/catalog/:entityType/:entityId/unpub
       .post('/api/v1/catalog/toolset/tool-abc123/unpublish')
       .send({ folderPath: 'Organization/Data Science' })
       .expect(403);
+  });
+
+  it('surfaces a folder that is not the published copy’s as 400', async () => {
+    service.unpublish.mockRejectedValue(
+      new BadRequestException(
+        "folderPath does not match the published copy's folder",
+      ),
+    );
+
+    const res = await request(app.getHttpServer())
+      .post('/api/v1/catalog/toolset/tool-abc123/unpublish')
+      .send({ folderPath: 'Finance' })
+      .expect(400);
+
+    expect(res.body.message).toBe(
+      "folderPath does not match the published copy's folder",
+    );
   });
 
   it('surfaces a service NotFoundException as 404', async () => {

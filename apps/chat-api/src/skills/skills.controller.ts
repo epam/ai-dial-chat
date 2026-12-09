@@ -30,6 +30,10 @@ import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import { ResourceIdResponseDto } from '../common/dto/resource-folder.dto';
 import { pipeWebBody } from '../common/utils/stream';
+import {
+  applyXmlSandboxHeaders,
+  isActiveXmlContentType,
+} from '../common/utils/svg-content-security-policy';
 import { CreateSkillDto } from './dto/create-skill.dto';
 import { ApiIfMatchHeader, IF_MATCH_HEADER } from './dto/skill-file-path.dto';
 import {
@@ -344,6 +348,10 @@ export class SkillsController {
 
     for (const [key, value] of Object.entries(headers)) {
       res.setHeader(key, value);
+    }
+
+    if (isActiveXmlContentType(headers['content-type'])) {
+      applyXmlSandboxHeaders(res);
     }
 
     res.on('close', () => {

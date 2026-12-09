@@ -4,7 +4,7 @@ import { ApiProperty } from '@nestjs/swagger';
 export class UnpublishAccessDto {
   @ApiProperty({
     description:
-      'Whether the caller may request removal of this entity: true for an administrator or the publisher of the copy',
+      'Whether the caller may request removal of this entity: true for an administrator, an approver of the folder of the copy or its publisher',
     example: true,
   })
   canUnpublish!: boolean;

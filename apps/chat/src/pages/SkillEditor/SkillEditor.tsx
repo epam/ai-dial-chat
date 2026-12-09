@@ -7,6 +7,7 @@ import {
 import {
   createSkillFolderLister,
   isValidSkillRelativePath,
+  OrgUnitsStatus,
   parseSkillResourceUrl,
   SkillEditorLoadState,
   SkillEditorSubmitPhase,
@@ -60,6 +61,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import RequireCatalogCreation from '../../components/RequireCatalogCreation/RequireCatalogCreation';
+import RouteFallback from '../../components/RouteFallback/RouteFallback';
 import { SkillFilePreview } from '../../components/SkillFilePreview/SkillFilePreview';
 import SkillFileSystemModal from '../../components/SkillFileSystemModal/SkillFileSystemModal';
 import {
@@ -80,6 +82,7 @@ import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreati
 import { useDescriptionGeneration } from '../../hooks/metadata-generation/useDescriptionGeneration';
 import { useSkillFileSystemPicker } from '../../hooks/skills/useSkillFileSystemPicker';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
+import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { useTextRefinementLabels } from '../../hooks/useTextRefinementLabels';
 import { skillsApi } from '../../server-api/api-client';
@@ -189,6 +192,30 @@ const SkillEditorPage: FC = () => {
     }),
     [isCreationAllowed],
   );
+  const {
+    canEdit: canEditUnitEntity,
+    isEnabled: isUnitEditEnabled,
+    refresh: refreshUnitRights,
+    status: unitRightsStatus,
+  } = useCanEditUnitEntity();
+  const publicSkillUrl = useMemo(() => {
+    if (!isEditMode) return undefined;
+    try {
+      const parsed = parseSkillResourceUrl(decodeURIComponent(rawId));
+      return parsed?.bucket === PUBLIC_BUCKET
+        ? `skills/${parsed.bucket}/${parsed.path}`
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [isEditMode, rawId]);
+  const isPublicSkillLink = publicSkillUrl != null;
+  /*
+   * A public skill opens only for a user who may write its org unit, decided
+   * once per link when the rights first allow it: a later refresh that answers
+   * false must not replace a form with unsaved edits, so it only blocks Save.
+   */
+  const [openedPublicRawId, setOpenedPublicRawId] = useState<string>();
   const skillResource = useMemo(() => {
     if (!isEditMode) {
       return personalBucket
@@ -199,7 +226,15 @@ const SkillEditorPage: FC = () => {
       const decoded = decodeURIComponent(rawId);
       const parsed = parseSkillResourceUrl(decoded);
       if (parsed != null) {
-        return parsed.bucket === PUBLIC_BUCKET ? null : parsed;
+        /*
+         * `canEdit` answers false while the edit feature is off or the rights
+         * are not loaded, so today's refusal stands in those cases.
+         */
+        if (publicSkillUrl == null) return parsed;
+        const canOpen =
+          openedPublicRawId === rawId ||
+          canEditUnitEntity(publicSkillUrl, CatalogEntityType.Skill);
+        return canOpen ? parsed : null;
       }
       return personalBucket && isValidSkillRelativePath(decoded)
         ? { bucket: personalBucket, path: decoded }
@@ -207,7 +242,31 @@ const SkillEditorPage: FC = () => {
     } catch {
       return null;
     }
-  }, [isEditMode, personalBucket, rawId]);
+  }, [
+    canEditUnitEntity,
+    isEditMode,
+    openedPublicRawId,
+    personalBucket,
+    publicSkillUrl,
+    rawId,
+  ]);
+  const isPublicSkillOpen = isPublicSkillLink && skillResource != null;
+  useEffect(() => {
+    if (isPublicSkillOpen) setOpenedPublicRawId(rawId ?? undefined);
+  }, [isPublicSkillOpen, rawId]);
+  const isSkillSaveBlocked =
+    isUnitEditEnabled &&
+    isPublicSkillLink &&
+    !canEditUnitEntity(publicSkillUrl, CatalogEntityType.Skill);
+  useEffect(() => {
+    if (isPublicSkillLink) refreshUnitRights();
+  }, [isPublicSkillLink, refreshUnitRights]);
+  /* Until the unit rights are known a public skill link is neither refused nor opened. */
+  const isUnitRightsPending =
+    isUnitEditEnabled &&
+    isPublicSkillLink &&
+    (unitRightsStatus === OrgUnitsStatus.Idle ||
+      unitRightsStatus === OrgUnitsStatus.Loading);
   const bucket = skillResource?.bucket;
   const skillPath = skillResource?.path;
   const getCreateReturnUrl = useCallback(
@@ -463,6 +522,10 @@ const SkillEditorPage: FC = () => {
    * longer grants; nothing is created then. */
   const handleFormSubmit = useCallback(
     (values: SkillEditorValues) => {
+      if (isSkillSaveBlocked) {
+        showErrorNotification({ message: t(SkillEditorI18nKeys.ErrorSave) });
+        return;
+      }
       const creationBlockedMessage = isEditMode
         ? undefined
         : getCreationBlockedMessage();
@@ -476,7 +539,9 @@ const SkillEditorPage: FC = () => {
       getCreationBlockedMessage,
       handleSubmit,
       isEditMode,
+      isSkillSaveBlocked,
       showErrorNotification,
+      t,
     ],
   );
 
@@ -613,6 +678,10 @@ const SkillEditorPage: FC = () => {
       createFolderConfirmLabel: t(ButtonsI18nKeys.Create),
     };
   }, [t, isEditMode, loadState, refinementLabels, maxFileBytes]);
+
+  if (isUnitRightsPending) {
+    return <RouteFallback />;
+  }
 
   if (!bucket) {
     return (

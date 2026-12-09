@@ -163,6 +163,7 @@ export const Catalog: FC<CatalogProps> = ({
   isRevokeShareVisible,
   onUnpublish,
   isUnpublishVisible,
+  isUnpublishDirect,
   onLogin,
   onLogout,
   onCreateClick,
@@ -1142,6 +1143,7 @@ export const Catalog: FC<CatalogProps> = ({
           isRevokeShareVisible={isRevokeShareVisible}
           onUnpublish={onUnpublish}
           isUnpublishVisible={isUnpublishVisible}
+          isUnpublishDirect={isUnpublishDirect}
           onLogin={handleLogin}
           onLogout={handleLogout}
           texts={detailsTexts}

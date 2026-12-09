@@ -467,6 +467,24 @@ describe('SkillsController (integration)', () => {
       );
     });
 
+    it('serves an SVG skill file under the sandboxing SVG policy', async () => {
+      service.downloadSkillFile.mockResolvedValue({
+        stream: makeFileStream(),
+        headers: { 'content-type': 'image/svg+xml' },
+        abortOnDisconnect: vi.fn(),
+      });
+
+      const res = await request(app.getHttpServer())
+        .get(
+          '/api/v1/skills/files/download?bucket=my-bucket&path=team-a/docs-helper&filePath=logo.svg',
+        )
+        .expect(200);
+
+      expect(res.headers['content-security-policy']).toBe(
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      );
+    });
+
     it('returns 404 when the service throws NotFoundException', async () => {
       service.downloadSkillFile.mockRejectedValue(new NotFoundException());
       await request(app.getHttpServer())
@@ -838,6 +856,30 @@ describe('SkillsController (integration)', () => {
         'my-bucket',
         'team-a/docs-helper',
         '---\nname: x\ndescription: y\n---\n\nbody',
+        '[]',
+        [],
+        '"prev-etag"',
+        TEST_USER.at,
+        expect.any(AbortSignal),
+      );
+    });
+
+    it('accepts the public bucket and forwards it unchanged with the If-Match', async () => {
+      service.updateSkill.mockResolvedValue({ etag: '"next"' });
+
+      await request(app.getHttpServer())
+        .put('/api/v1/skills')
+        .set('If-Match', '"prev-etag"')
+        .field('bucket', 'public')
+        .field('path', 'team-a/docs-helper')
+        .field('skillManifest', 'manifest')
+        .field('filePaths', '[]')
+        .expect(200);
+
+      expect(service.updateSkill).toHaveBeenCalledWith(
+        'public',
+        'team-a/docs-helper',
+        'manifest',
         '[]',
         [],
         '"prev-etag"',

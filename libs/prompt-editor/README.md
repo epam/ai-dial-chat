@@ -97,6 +97,8 @@ const EditPromptPage = () => {
 };
 ```
 
+`isNameReadOnly` renders the Name field disabled, for a host that must not let a save rename the prompt, and `isSaveDisabled` disables the Save button for a host that knows the user may not save it. Both default to `false`.
+
 `initialValues` re-seeds the fields whenever its object identity changes, so a
 host that loads asynchronously should memoise it and produce a new object only
 once the data has arrived.

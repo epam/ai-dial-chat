@@ -377,6 +377,23 @@ describe('resolveOnboardingTarget', () => {
     expect(resolve(OnboardingHintTarget.Projects)).toBeNull();
   });
 
+  it('returns null for a target this app has no resolver for', () => {
+    render(<Page />);
+    expect(
+      resolveOnboardingTarget('models', labels, 'main-content'),
+    ).toBeNull();
+  });
+
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+    'returns null for the inherited object key %s',
+    (target) => {
+      render(<Page />);
+      expect(
+        resolveOnboardingTarget(target, labels, 'main-content'),
+      ).toBeNull();
+    },
+  );
+
   describe('across the app', () => {
     it.each([
       [OnboardingHintTarget.SendMessage, 'button', 'Send message'],

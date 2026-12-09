@@ -82,6 +82,11 @@ const makeService = () => {
     preparation as never,
     {} as never,
     new PublicationReaderService(dialClient, cacheManager as never),
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
   );
   return { service, dialClient, cacheManager, preparation };
 };
@@ -1223,6 +1228,11 @@ describe('PublishService, publishing an application with its dependencies', () =
       preparation,
       {} as never,
       new PublicationReaderService(dialClient, cacheManager as never),
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
     );
     const publish = (version?: string, publishCredentials?: boolean) =>
       service.publish(

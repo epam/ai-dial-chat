@@ -77,6 +77,7 @@ import { useBuilderLeaveGuard } from '../../../hooks/unsaved-changes/useBuilderL
 import { useOperationNotification } from '../../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../../hooks/useTextRefinementCallback';
 import { useTextRefinementLabels } from '../../../hooks/useTextRefinementLabels';
+import { useUnitEntityEditGate } from '../../../hooks/useUnitEntityEditGate';
 import { toolsetsApi } from '../../../server-api/api-client';
 import { mcpAppsApiClient } from '../../../server-api/mcp-apps';
 import { publishApiClient } from '../../../server-api/publish.api';
@@ -156,6 +157,13 @@ const ToolsetApplicationEditor: FC = () => {
     useCatalogCreationBlockedMessage(creationDecision);
   const returnUrl = ROUTES.Catalog;
 
+  /* A public toolset is edited in place only inside an org unit the user may write to; see `useUnitEntityEditGate`. */
+  const { isUnitEdit, isSaveBlocked } = useUnitEntityEditGate(
+    routeToolsetId,
+    CatalogEntityType.Toolset,
+    isEditMode,
+  );
+
   const [initialForm, setInitialForm] = useState<ToolsetFormData | undefined>(
     undefined,
   );
@@ -208,6 +216,15 @@ const ToolsetApplicationEditor: FC = () => {
       toolsetId: string,
       reason: ToolsetPersistReason,
     ): Promise<string | null> => {
+      if (isSaveBlocked) {
+        /* Log In persists the form first, so it is refused like Save; say so instead of leaving a dead button. */
+        if (reason === ToolsetPersistReason.LogIn) {
+          showErrorNotification({
+            message: t(ToolsetEditorI18nKeys.ErrorUpdateFailed),
+          });
+        }
+        return null;
+      }
       const creationBlockedMessage = toolsetId
         ? undefined
         : getCreationBlockedMessage();
@@ -305,6 +322,7 @@ const ToolsetApplicationEditor: FC = () => {
       avatarPicker,
       getCreationBlockedMessage,
       isOwnToolset,
+      isSaveBlocked,
       refetchToolsets,
       t,
       showErrorNotification,
@@ -609,6 +627,8 @@ const ToolsetApplicationEditor: FC = () => {
         avatarGeneration={avatarGeneration}
         labels={labels}
         isVersionReadOnly={isEditMode}
+        isNameReadOnly={isUnitEdit || isSaveBlocked}
+        isSaveDisabled={isSaveBlocked}
       />
       {saveRequest && (
         <Suspense fallback={null}>

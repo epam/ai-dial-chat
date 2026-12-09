@@ -50,6 +50,14 @@ const { refinementConfig, mockRefineText, mockGenerateDescription } =
     mockRefineText: vi.fn(),
     mockGenerateDescription: vi.fn(),
   }));
+vi.mock('../../../hooks/useCanEditUnitEntity', () => {
+  const rights = {
+    canEdit: () => false,
+    isEnabled: false,
+    refresh: () => undefined,
+  };
+  return { useCanEditUnitEntity: () => rights };
+});
 vi.mock('../../../context/AppConfigContext', async () => {
   const { useCatalogCreationState } =
     await import('../../../context/tests/catalog-creation-state');

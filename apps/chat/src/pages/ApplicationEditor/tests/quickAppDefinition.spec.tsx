@@ -63,6 +63,14 @@ const { refinementConfig, mockGenerateDescription } = vi.hoisted(() => ({
 vi.mock('../../../server-api/metadata-generation.api', () => ({
   generateDescription: mockGenerateDescription,
 }));
+vi.mock('../../../hooks/useCanEditUnitEntity', () => {
+  const rights = {
+    canEdit: () => false,
+    isEnabled: false,
+    refresh: () => undefined,
+  };
+  return { useCanEditUnitEntity: () => rights };
+});
 vi.mock('../../../context/AppConfigContext', async () => {
   const { useCatalogCreationState } =
     await import('../../../context/tests/catalog-creation-state');

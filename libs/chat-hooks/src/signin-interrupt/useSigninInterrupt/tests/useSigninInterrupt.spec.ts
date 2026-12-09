@@ -400,6 +400,153 @@ describe('useSigninInterrupt', () => {
     expect(options.reportEvent).toHaveBeenCalledWith('evt-1', 'denied');
   });
 
+  describe('stopping a waiting OAuth login', () => {
+    const notionToolset = {
+      id: 'toolsets/bucket/Notion__1.0',
+      toolset: 'Notion',
+      displayName: 'Notion',
+      displayVersion: '1.0',
+      authSettings: {
+        authenticationType: ToolsetAuthTypes.OAuth,
+        clientId: 'client',
+        authorizationEndpoint: 'https://mcp.notion.com/authorize',
+      },
+    } as DialToolsetDto;
+
+    /* A login that waits until its signal aborts, as the popup handshake does. */
+    const waitUntilAborted = <T>(outcome: T) =>
+      vi.fn(
+        (params: { signal?: AbortSignal }) =>
+          new Promise<T>((resolve) => {
+            params.signal?.addEventListener('abort', () => resolve(outcome));
+          }),
+      );
+
+    const oauthOptions = (overrides: Partial<UseSigninInterruptOptions> = {}) =>
+      makeOptions({
+        toolsets: [apiKeyToolset, notionToolset],
+        pendingEvents: [toolsetEvent('evt-1', notionToolset.id)],
+        loginToolset: waitUntilAborted({
+          type: ToolsetLoginOutcomeType.Cancelled,
+        }),
+        ...overrides,
+      });
+
+    it('lets a decline stop a waiting OAuth login and reports only the decline', async () => {
+      const options = oauthOptions();
+      const { result } = renderSigninInterrupt(options);
+
+      act(() => result.current.login('evt-1'));
+      expect(result.current.rows[0]).toMatchObject({
+        isLoggingIn: true,
+        canStopLogin: true,
+      });
+      const [{ signal }] = vi.mocked(options.loginToolset).mock.calls[0];
+
+      await act(() => result.current.decline('evt-1'));
+
+      expect(signal?.aborted).toBe(true);
+      expect(options.reportEvent).toHaveBeenCalledOnce();
+      expect(options.reportEvent).toHaveBeenCalledWith('evt-1', 'denied');
+      expect(result.current.announcement).toEqual({
+        kind: SigninInterruptAnnouncementKind.Declined,
+        name: 'Notion',
+      });
+      /* The stopped login's `Cancelled` outcome does not return the row to idle. */
+      expect(result.current.rows[0]).toMatchObject({
+        status: SigninInterruptRowStatus.Processing,
+        isLoggingIn: false,
+        canStopLogin: false,
+      });
+    });
+
+    it('returns the row to idle with a decline error when the decline report fails', async () => {
+      const options = oauthOptions({
+        reportEvent: vi.fn().mockRejectedValue(new Error('network')),
+      });
+      const { result } = renderSigninInterrupt(options);
+      act(() => result.current.login('evt-1'));
+
+      await act(() => result.current.decline('evt-1'));
+
+      expect(result.current.rows[0]).toMatchObject({
+        status: SigninInterruptRowStatus.Idle,
+        error: SigninInterruptRowError.DeclineFailed,
+        canStopLogin: false,
+      });
+    });
+
+    it('stops offering a stop as soon as the login resolves, before its success is reported', async () => {
+      const options = oauthOptions({
+        loginToolset: vi
+          .fn()
+          .mockResolvedValue({ type: ToolsetLoginOutcomeType.Success }),
+        refetchToolsets: vi.fn().mockReturnValue(new Promise(() => undefined)),
+      });
+      const { result } = renderSigninInterrupt(options);
+
+      act(() => result.current.login('evt-1'));
+
+      await waitFor(() => expect(options.refetchToolsets).toHaveBeenCalled());
+      expect(result.current.rows[0]).toMatchObject({
+        isProcessing: true,
+        canStopLogin: false,
+      });
+    });
+
+    it('never offers a stop for an API-key login', () => {
+      const options = makeOptions({
+        pendingEvents: [toolsetEvent('evt-1')],
+        loginToolset: vi.fn().mockReturnValue(new Promise(() => undefined)),
+      });
+      const { result } = renderSigninInterrupt(options);
+      act(() => result.current.changeApiKey('evt-1', 'secret-key'));
+
+      act(() => result.current.login('evt-1'));
+
+      expect(result.current.rows[0]).toMatchObject({
+        isLoggingIn: true,
+        canStopLogin: false,
+      });
+    });
+
+    it('stops a waiting external-service OAuth login on decline', async () => {
+      const loginExternalService = waitUntilAborted({
+        type: ExternalServiceLoginOutcomeType.Cancelled,
+      });
+      const options = makeOptions({
+        pendingEvents: [externalServiceEvent('evt-1')],
+        getExternalService: vi.fn().mockResolvedValue({
+          displayName: 'FinHub API',
+          authenticationType: ExternalServiceAuthType.OAuth,
+        }),
+        loginExternalService,
+      });
+      const { result } = renderSigninInterrupt(options);
+      await waitFor(() =>
+        expect(result.current.rows[0].info.displayName).toBe('FinHub API'),
+      );
+
+      act(() => result.current.login('evt-1'));
+      expect(result.current.rows[0].canStopLogin).toBe(true);
+      await act(() => result.current.decline('evt-1'));
+
+      expect(loginExternalService.mock.calls[0][0].signal?.aborted).toBe(true);
+      expect(options.reportEvent).toHaveBeenCalledWith('evt-1', 'denied');
+    });
+
+    it('stops a waiting login on unmount', () => {
+      const options = oauthOptions();
+      const { result, unmount } = renderSigninInterrupt(options);
+      act(() => result.current.login('evt-1'));
+      const [{ signal }] = vi.mocked(options.loginToolset).mock.calls[0];
+
+      unmount();
+
+      expect(signal?.aborted).toBe(true);
+    });
+  });
+
   it('drops a row state once its event is no longer pending', async () => {
     const options = makeOptions({ pendingEvents: [toolsetEvent('evt-1')] });
     const { result, rerender } = renderSigninInterrupt(options);
@@ -698,6 +845,31 @@ describe('useSigninInterrupt', () => {
       });
       expect(sessions[0].close).toHaveBeenCalled();
       expect(factory).toHaveBeenCalledOnce();
+    });
+
+    it('does not offer to stop a run step from its row', async () => {
+      const { factory } = createSessionFactory();
+      const step = deferred<ToolsetLoginOutcome>();
+      const loginToolset = createLogin({ [JIRA.id]: [step.promise] });
+      const options = runOptions({
+        createBatchSession: factory,
+        loginToolset,
+        pendingEvents: [
+          toolsetEvent('jira-1', JIRA.id),
+          toolsetEvent('docs-1', DOCS.id),
+        ],
+      });
+      const { result } = renderSigninInterrupt(options);
+
+      act(() => result.current.logInAll());
+
+      await waitFor(() =>
+        expect(result.current.rows[0].isLoggingIn).toBe(true),
+      );
+      expect(result.current.rows[0].canStopLogin).toBe(false);
+      await act(async () => {
+        step.resolve({ type: ToolsetLoginOutcomeType.Success });
+      });
     });
 
     it('logs in once for duplicate requests of one target and reports each of them', async () => {

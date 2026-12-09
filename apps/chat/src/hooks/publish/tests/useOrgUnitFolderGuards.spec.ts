@@ -42,6 +42,7 @@ describe('useOrgUnitFolderGuards', () => {
       canSaveAt,
       canSaveDirectlyAt,
       canPublishDirectlyAt: vi.fn(() => false),
+      canApprovePublicationsAt: vi.fn(() => false),
       canPublishAt,
       hasAdminAccess: false,
     });
@@ -189,7 +190,7 @@ describe('useOrgUnitFolderGuards', () => {
       expect(ensureUnits).not.toHaveBeenCalled();
     });
 
-    it('leaves the first load to ensureUnits when the rights are not loaded yet', () => {
+    it('leaves the first load to refreshUnits when the rights are not loaded yet', () => {
       vi.mocked(useOrgUnitsContext).mockReturnValue({
         ...vi.mocked(useOrgUnitsContext)(),
         status: OrgUnitsStatus.Idle,
@@ -197,8 +198,7 @@ describe('useOrgUnitFolderGuards', () => {
 
       open(true, true);
 
-      expect(ensureUnits).toHaveBeenCalled();
-      expect(refreshUnits).not.toHaveBeenCalled();
+      expect(refreshUnits).toHaveBeenCalledOnce();
     });
   });
 

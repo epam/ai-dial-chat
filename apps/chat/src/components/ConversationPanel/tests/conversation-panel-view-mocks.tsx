@@ -500,8 +500,26 @@ export const mockConversationTransfer = async (
   };
 };
 
+/** Mutable session state of the mocked `useUser`; a spec sets `isAdmin` and resets it after. */
+export const mockSessionUser = { isAdmin: false };
+
 export const mockUserContext = () => ({
-  useUser: () => ({ user: { bucket: 'bucket' } }),
+  useUser: () => ({
+    user: { bucket: 'bucket', isAdmin: mockSessionUser.isAdmin },
+  }),
+});
+
+/** Org-unit rights the mocked `useOrgUnitsContext` returns; a spec replaces the fields it needs. */
+export const mockOrgUnitsState = {
+  status: 'idle',
+  hasAdminAccess: false,
+  ensureUnits: vi.fn(),
+  refreshUnits: vi.fn(),
+  canApprovePublicationsAt: vi.fn((_path: string) => false),
+};
+
+export const mockOrgUnitsContext = () => ({
+  useOrgUnitsContext: () => mockOrgUnitsState,
 });
 
 export const mockGetConversationSource = () => ({

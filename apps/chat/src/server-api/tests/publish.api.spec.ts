@@ -1,3 +1,4 @@
+import { UnpublishOutcome } from '@epam/ai-dial-chat-api-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { publishApi } from '../api-client';
 import {
@@ -21,6 +22,7 @@ const unpublishResult = {
   version: '1.2.0',
   requestedAt: '2026-08-13T10:00:00.000Z',
   requestedBy: 'user@example.com',
+  outcome: UnpublishOutcome.Requested,
 };
 
 describe('publish API', () => {

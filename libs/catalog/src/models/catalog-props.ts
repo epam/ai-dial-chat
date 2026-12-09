@@ -19,6 +19,7 @@ import type {
 } from '../types/catalog-folders';
 import type { CatalogSortKey } from '../types/sort';
 import type { CredentialsLevel } from '../types/toolset-auth';
+import type { UnpublishOutcome } from '../types/unpublish-outcome';
 import type { CatalogViewMode } from '../types/view-mode';
 import type { CatalogCardRenderProps } from './card-props';
 import type { CatalogFolderLabels } from './catalog-folders';
@@ -550,19 +551,27 @@ export interface CatalogProps {
    * Called when unpublish is confirmed via the details panel's confirmation
    * step, with the published folder's path segments. May return a promise;
    * the confirmation shows a loading state and prevents duplicate submission
-   * while pending. The published copy survives until an administrator
-   * approves, so the panel stays open and the item stays visible.
+   * while pending. Resolving with nothing or `UnpublishOutcome.Requested`
+   * means the published copy survives until an administrator approves, so the
+   * panel stays open and the item stays visible. `UnpublishOutcome.Removed`
+   * means the copy is gone, so the panel closes.
    */
   onUnpublish?: (
     item: CatalogItem,
     folderPath: string[],
-  ) => Promise<void> | void;
+  ) => Promise<UnpublishOutcome | void> | UnpublishOutcome | void;
   /**
    * Narrows where the "Unpublish" action is offered, on top of the presence
    * of `onUnpublish` and at least one resolved `getPublishHistory` entry.
    * Defaults to `true` (visible) when absent.
    */
   isUnpublishVisible?: (item: CatalogItem) => boolean;
+  /**
+   * Whether an unpublish of `item` from `folderPath` (path segments) is
+   * approved right away, so the confirmation uses the direct copy. Defaults to
+   * `false` when absent. Only chooses the copy; the host decides the outcome.
+   */
+  isUnpublishDirect?: (item: CatalogItem, folderPath: string[]) => boolean;
   /**
    * Renders the Share popover content anchored to the Share button in the
    * details panel. When provided, clicking Share opens this popover instead

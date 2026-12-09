@@ -29,3 +29,10 @@ export const MANAGED_CONFIG_INSTANCE_ID_PATTERN =
  */
 export const API_PREFIX_PATTERN =
   /^[A-Za-z0-9][A-Za-z0-9._~-]*(?:\/[A-Za-z0-9][A-Za-z0-9._~-]*)*$/;
+
+/*
+ * An extra onboarding hint target: lowercase kebab-case words, the shape of
+ * every built-in `OnboardingHintTarget` value. It cannot hold `#`, `.`, `[`,
+ * spaces or upper case, so config never carries a CSS selector.
+ */
+export const ONBOARDING_HINT_TARGET_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

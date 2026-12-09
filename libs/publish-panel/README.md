@@ -413,7 +413,7 @@ Copy comes from `labels` (`VersionHistoryLabels`): `heading` (default `'Versions
 
 ### UnpublishConfirmationDialog
 
-Confirms an unpublish request. One published folder is confirmed directly. When there are several folders, the user must pick one in a radio group before Unpublish is enabled. While `isLoading`, both buttons stay rendered and disabled, and the footer announces `loadingStatusLabel`.
+Confirms an unpublish. The dialog only collects the confirmation; whether the host files a request or removes the copy right away is the host's call, and it words the copy through `labels` (the defaults below describe neither). One published folder is confirmed directly. When there are several folders, the user must pick one in a radio group before Unpublish is enabled. While `isLoading`, both buttons stay rendered and disabled, and the footer announces `loadingStatusLabel`.
 
 ```tsx
 import { UnpublishConfirmationDialog } from '@epam/ai-dial-publish-panel';
@@ -440,7 +440,7 @@ Copy comes from `labels` (`UnpublishConfirmationDialogLabels`). Each field has a
 - `cancelLabel`: `'Cancel'`
 - `rootFolderLabel`: `'Organization'`
 - `folderGroupAriaLabel`: `'Published folders'`
-- `loadingStatusLabel`: `'Requesting unpublish…'`
+- `loadingStatusLabel`: `'Unpublishing…'`
 - `confirmMessage(name, folder)`: `Unpublish "{name}" from "{folder}"?`
 - `selectFolderMessage(name)`: `Choose which folder to unpublish "{name}" from.`
 

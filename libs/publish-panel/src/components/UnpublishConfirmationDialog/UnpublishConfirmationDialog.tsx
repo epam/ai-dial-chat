@@ -42,7 +42,7 @@ export const UnpublishConfirmationDialog: FC<
     cancelLabel = 'Cancel',
     rootFolderLabel = 'Organization',
     folderGroupAriaLabel = 'Published folders',
-    loadingStatusLabel = 'Requesting unpublish…',
+    loadingStatusLabel = 'Unpublishing…',
     confirmMessage = defaultConfirmMessage,
     selectFolderMessage = defaultSelectFolderMessage,
   } = labels ?? {};

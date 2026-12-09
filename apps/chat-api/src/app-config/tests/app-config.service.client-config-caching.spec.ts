@@ -378,6 +378,7 @@ describe('AppConfigService', () => {
         'visualizerSendMessages',
         'usageLimitsControl',
         'orgUnitsEnabled',
+        'orgUnitEditPublishedEnabled',
       ]);
     });
 

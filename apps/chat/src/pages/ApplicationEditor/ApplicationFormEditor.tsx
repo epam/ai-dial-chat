@@ -43,6 +43,7 @@ import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLab
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useIconGeneration } from '../../hooks/metadata-generation/useIconGeneration';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
+import { useUnitEntityEditGate } from '../../hooks/useUnitEntityEditGate';
 import type {
   ApplicationEditorContext,
   ApplicationEditorFormDefinition,
@@ -87,6 +88,12 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   const context = useMemo<ApplicationEditorContext>(
     () => ({ searchParams, schemas, t }),
     [searchParams, schemas, t],
+  );
+  /* A public application is edited in place only inside an org unit the user may write to, an embedded-editor one included; see `useUnitEntityEditGate`. */
+  const { isUnitEdit, isSaveBlocked } = useUnitEntityEditGate(
+    appId,
+    CatalogEntityType.Agent,
+    isEditMode,
   );
   const { entity: notifiableEntity, type: notificationType } = useMemo(
     () =>
@@ -199,6 +206,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     rebaselineSetup,
     setConflictedIdentity,
     allowNextNavigation,
+    isNameReadOnly: isUnitEdit,
   });
 
   const {
@@ -229,17 +237,25 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     allowNextNavigation,
   });
 
-  const { handleSubmit, isConfirmOpen, handleConfirm, handleConfirmClose } =
-    useApplicationSubmit({
-      definition,
-      metadata,
-      setup,
-      validateSetupForSubmit,
-      isSavePanelFlow,
-      isCreationBlocked,
-      openSavePanel,
-      persist,
-    });
+  const {
+    handleSubmit: submitApplication,
+    isConfirmOpen,
+    handleConfirm,
+    handleConfirmClose,
+  } = useApplicationSubmit({
+    definition,
+    metadata,
+    setup,
+    validateSetupForSubmit,
+    isSavePanelFlow,
+    isCreationBlocked,
+    openSavePanel,
+    persist,
+  });
+  const handleSubmit = () => {
+    if (isSaveBlocked) return;
+    submitApplication();
+  };
 
   const {
     isPreviewing,
@@ -249,6 +265,12 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     registerPreviewButton,
     handlePreviewStart,
   } = useApplicationPreview({ setupRef, metadata, setIsSaving });
+
+  /* Preview saves the Setup first, so it is a write path like Save and follows the same gate. */
+  const handlePreview = () => {
+    if (isSaveBlocked) return;
+    void handlePreviewStart();
+  };
 
   const { Setup, Preview, confirmation } = definition;
   const previewKey = definition.messageKeys.preview;
@@ -269,8 +291,8 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
             aria-hidden
           />
         }
-        disabled={!isSetupReady}
-        onClick={() => void handlePreviewStart()}
+        disabled={!isSetupReady || isSaveBlocked}
+        onClick={handlePreview}
       />
     ) : undefined;
 
@@ -309,7 +331,9 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
             isEditMode ? ButtonsI18nKeys.Save : ButtonsI18nKeys.Create,
           )}
           isSubmitting={isSaving}
-          isSubmitDisabled={!isSetupReady || descriptionRefinement.isPending}
+          isSubmitDisabled={
+            !isSetupReady || descriptionRefinement.isPending || isSaveBlocked
+          }
           extraActions={extraActions}
           resizableLeftColumn={resizableMetadata}
           labels={{
@@ -334,7 +358,12 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
               onChange={metadata.setValues}
               onNameBlur={handleNameBlur}
               onVersionBlur={handleVersionBlur}
-              isVersionReadOnly={metadataFieldState?.isVersionReadOnly}
+              isNameReadOnly={isUnitEdit || isSaveBlocked}
+              isVersionReadOnly={
+                metadataFieldState?.isVersionReadOnly ||
+                isUnitEdit ||
+                isSaveBlocked
+              }
               versionReadOnlyTooltip={t(
                 ResourceSavePanelI18nKeys.VersionReadOnlyTooltip,
               )}

@@ -35,6 +35,15 @@ export class ModelsService {
     this.hiddenTags = readHiddenEntityTags(configService);
   }
 
+  /**
+   * Drops the caller's cached model list, so the next read reflects a change
+   * made outside this service.
+   * @param userSub - caller's session subject
+   */
+  async invalidateListCache(userSub: string): Promise<void> {
+    await this.cacheManager.del(`models:list:${userSub}`);
+  }
+
   async listModels(
     userSub: string,
     accessToken: string,

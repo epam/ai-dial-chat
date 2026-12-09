@@ -330,6 +330,40 @@ describe('SigninInterruptDialog', () => {
       ).toBeNull();
     });
 
+    it('keeps Skip toolset enabled while a login that can be stopped waits for its window', async () => {
+      const user = userEvent.setup();
+      const { rerender } = renderDialog({
+        rows: [
+          oauthRow({
+            isProcessing: true,
+            isLoggingIn: true,
+            canStopLogin: true,
+          }),
+        ],
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Skip toolset' }));
+      expect(onDecline).toHaveBeenCalledWith('evt-1');
+      expect(
+        screen
+          .getByRole('button', { name: 'Signing in…' })
+          .hasAttribute('disabled'),
+      ).toBe(true);
+
+      rerender(
+        <SigninInterruptDialog
+          {...baseProps({
+            rows: [oauthRow({ isProcessing: true, isLoggingIn: true })],
+          })}
+        />,
+      );
+      expect(
+        screen
+          .getByRole('button', { name: 'Skip toolset' })
+          .hasAttribute('disabled'),
+      ).toBe(true);
+    });
+
     it('shows a blocked window as an announced warning with Retry', () => {
       renderDialog({
         rows: [oauthRow({ isPopupBlocked: true, errorMessage: 'Blocked' })],
@@ -406,6 +440,35 @@ describe('SigninInterruptDialog', () => {
         screen.getAllByRole('button', { name: 'Skip this toolset' })[0],
       );
       expect(onDecline).toHaveBeenCalledWith('key-1');
+    });
+
+    it('lets Skip this toolset stop a request that waits for its window, but not one still processing otherwise', async () => {
+      const user = userEvent.setup();
+      renderDialog({
+        rows: [
+          oauthRow({
+            id: 'notion-1',
+            displayName: 'Notion',
+            isProcessing: true,
+            isLoggingIn: true,
+            canStopLogin: true,
+          }),
+          apiKeyRow({
+            id: 'key-1',
+            displayName: 'Entity',
+            apiKey: 'k',
+            isProcessing: true,
+            isLoggingIn: true,
+          }),
+        ],
+      });
+
+      const [notionSkip, entitySkip] = screen.getAllByRole('button', {
+        name: 'Skip this toolset',
+      });
+      expect(entitySkip.hasAttribute('disabled')).toBe(true);
+      await user.click(notionSkip);
+      expect(onDecline).toHaveBeenCalledWith('notion-1');
     });
 
     it('skips the rest from the footer only while several requests are pending', async () => {

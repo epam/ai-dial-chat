@@ -365,6 +365,65 @@ describe('AppConfigService', () => {
       ]);
     });
 
+    describe('onboarding hint extra targets', () => {
+      const modelsHint = {
+        id: 'tour-models',
+        target: 'models',
+        title: 'Available models',
+      };
+      const withExtraTargets = (extraTargets?: string[]) =>
+        makeService(
+          async (key: string) =>
+            key === 'onboarding.hints'
+              ? [
+                  modelsHint,
+                  {
+                    id: 'tour-new-chat',
+                    target: 'new-chat',
+                    title: 'New chat',
+                  },
+                ]
+              : undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          extraTargets,
+        );
+
+      it('keeps a hint whose target the deployment lists as an extra target', async () => {
+        const { service } = withExtraTargets(['models']);
+        const result = await service.getClientConfig(ctx);
+
+        expect(result.config.onboardingHints.map((hint) => hint.id)).toEqual([
+          'tour-models',
+          'tour-new-chat',
+        ]);
+        expect(result.config.onboardingHints[0]).toMatchObject({
+          target: 'models',
+        });
+      });
+
+      it.each([undefined, []])(
+        'drops that hint when the extra targets are %j',
+        async (extraTargets) => {
+          const { service } = withExtraTargets(extraTargets);
+          const result = await service.getClientConfig(ctx);
+
+          expect(result.config.onboardingHints.map((hint) => hint.id)).toEqual([
+            'tour-new-chat',
+          ]);
+        },
+      );
+
+      it('never lists the extra targets in the response', async () => {
+        const { service } = withExtraTargets(['models', 'only-server-knows']);
+        const result = await service.getClientConfig(ctx);
+
+        expect(JSON.stringify(result)).not.toContain('only-server-knows');
+      });
+    });
+
     it('surfaces configured additionalContentLocales and defaults them to []', async () => {
       const { service } = makeService(async (key: string) =>
         key === 'content.additionalLocales' ? ['de', 'fr-FR'] : undefined,

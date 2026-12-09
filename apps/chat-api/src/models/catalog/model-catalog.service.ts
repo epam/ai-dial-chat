@@ -12,14 +12,12 @@ import {
 } from '../../common/dial/dial-error.mapper';
 import { getApiKeyAuthHeaders } from '../../common/utils/auth-header';
 import { EnvironmentVariables } from '../../config/environment.config';
-import {
-  mapCatalogProperties,
-  mapSupportedInterfaces,
-} from '../../deployments/utils/deployment-mapper.util';
+import { mapSupportedInterfaces } from '../../deployments/utils/deployment-mapper.util';
 import {
   hasHiddenEntityTag,
   readHiddenEntityTags,
 } from '../../deployments/utils/hidden-entity-tags.util';
+import { mapModelCatalogProperties } from '../../deployments/utils/model-custom-routes.util';
 import { DialClientService } from '../../dial/dial-client.service';
 import {
   MODEL_CATALOG_ENTRY_FIELDS,
@@ -43,9 +41,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 /* Copies only the display fields, so invocation settings and any field Core
  * adds later never reach users who cannot use the model. `catalog_properties`
- * goes through the same allowlist as `/deployments/details` and is left out
- * when nothing recognised remains. Advertised API names are normalized without
- * copying their defaults, headers or other interface settings. */
+ * goes through the same allowlist and custom-route validation as a model's
+ * `/deployments/details` and is left out when nothing recognised remains.
+ * Advertised API names are normalized without copying their defaults, headers
+ * or other interface settings. */
 const toCatalogEntry = (
   model: Record<string, unknown>,
 ): ModelCatalogEntryDto => {
@@ -55,7 +54,7 @@ const toCatalogEntry = (
       entry[field] = model[field];
     }
   }
-  const catalogProperties = mapCatalogProperties(model.catalog_properties);
+  const catalogProperties = mapModelCatalogProperties(model.catalog_properties);
   if (catalogProperties) {
     entry.catalog_properties = catalogProperties;
   }
