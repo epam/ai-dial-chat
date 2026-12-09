@@ -2,6 +2,7 @@ import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type {
   FolderDestination,
   PublicationRule,
+  PublishBlockedReason,
   PublishDependenciesLabels,
   PublishDependency,
   VersionHistorySectionProps,
@@ -750,6 +751,17 @@ export interface DetailsPanelProps {
     folderPath: string[],
     dependencies: PublishDependency[],
   ) => string | undefined;
+  /**
+   * A title and a message shown as a warning in the publish panel when the item
+   * cannot be published yet (for example it depends on a resource that has to
+   * be published first). Publish stays disabled while it is returned. Called
+   * with the loaded dependencies once the list has settled; return `undefined`
+   * to allow publishing. Omit it for no check.
+   */
+  getPublishBlockedReason?: (
+    item: CatalogItem,
+    dependencies: PublishDependency[],
+  ) => PublishBlockedReason | undefined;
   /**
    * Renders the Share popover content, anchored to whichever surface carries
    * Share — the header button, or the Manage trigger when `isSharePrimary`

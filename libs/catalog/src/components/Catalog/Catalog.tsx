@@ -140,6 +140,7 @@ export const Catalog: FC<CatalogProps> = ({
   canPublishDirectlyTo,
   onPublishDirectly,
   getPublishDirectUnavailableNote,
+  getPublishBlockedReason,
   shareOverlay,
   isShareVisible,
   isSharePrimary,
@@ -1121,6 +1122,7 @@ export const Catalog: FC<CatalogProps> = ({
           canPublishDirectlyTo={canPublishDirectlyTo}
           onPublishDirectly={onPublishDirectly}
           getPublishDirectUnavailableNote={getPublishDirectUnavailableNote}
+          getPublishBlockedReason={getPublishBlockedReason}
           shareOverlay={shareOverlay}
           isShareVisible={isShareVisible}
           isSharePrimary={isSharePrimary}

@@ -2,6 +2,7 @@ import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type {
   FolderDestination,
   PublicationRule,
+  PublishBlockedReason,
   PublishDependenciesLabels,
   PublishDependency,
   PublishFolderNode,
@@ -434,6 +435,17 @@ export interface CatalogProps {
     folderPath: string[],
     dependencies: PublishDependency[],
   ) => string | undefined;
+  /**
+   * A title and a message shown as a warning in the publish panel when the item
+   * cannot be published yet (for example it depends on a resource that has to
+   * be published first). Publish stays disabled while it is returned. Called
+   * with the loaded dependencies once the list has settled; return `undefined`
+   * to allow publishing. Omit it for no check.
+   */
+  getPublishBlockedReason?: (
+    item: CatalogItem,
+    dependencies: PublishDependency[],
+  ) => PublishBlockedReason | undefined;
   /** Called when the "Edit" button is clicked in the details panel. Shown only when the item's `isEditable` is `true`. */
   onEdit?: (item: CatalogItem) => void;
   /**

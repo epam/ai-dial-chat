@@ -80,6 +80,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
   canPublishDirectlyTo,
   onPublishDirectly,
   getPublishDirectUnavailableNote,
+  getPublishBlockedReason,
   shareOverlay,
   isShareVisible,
   isSharePrimary,
@@ -135,6 +136,8 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
     publishFlow,
     publishDependencies,
     publishDirectUnavailableNote,
+    publishBlockedReason,
+    isPublishChecking,
     isPublishCredentialsEligible,
     publishDerived,
     publishedFolders,
@@ -163,6 +166,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
     canPublishDirectlyTo,
     onPublishDirectly,
     getPublishDirectUnavailableNote,
+    getPublishBlockedReason,
     onUnpublish,
     isUnpublishVisible,
     publishLabels,
@@ -430,6 +434,8 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
             publishFlow={publishFlow}
             publishDependencies={publishDependencies}
             publishDirectUnavailableNote={publishDirectUnavailableNote}
+            publishBlockedReason={publishBlockedReason}
+            isPublishChecking={isPublishChecking}
             publishFolderView={publishFolderView}
             isPublishCredentialsEligible={isPublishCredentialsEligible}
             publishExpandedPaths={publishExpandedPaths}

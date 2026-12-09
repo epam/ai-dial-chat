@@ -340,6 +340,7 @@ export const mockPublishPanel = async (
       canCreateFolderIn,
       isDirectWrite,
       directUnavailableNote,
+      blockedReason,
       labels,
       rules,
       onRulesChange,
@@ -355,6 +356,7 @@ export const mockPublishPanel = async (
       labels?: { directWriteNote?: string };
       isDirectWrite?: boolean;
       directUnavailableNote?: string;
+      blockedReason?: { title: string; message: string };
       getDisabledReason?: (destination: {
         rootKey: string;
         path: string[];
@@ -418,6 +420,11 @@ export const mockPublishPanel = async (
         <span>directNote:{labels?.directWriteNote ?? 'none'}</span>
         {directUnavailableNote != null && (
           <span>note:{directUnavailableNote}</span>
+        )}
+        {blockedReason != null && (
+          <span>
+            blocked:{blockedReason.title}|{blockedReason.message}
+          </span>
         )}
         <span>
           dependencies:

@@ -2,6 +2,7 @@
 export { PublishCalloutKind, PublicationRuleFunction } from './models/publish';
 export type {
   PublicationRule,
+  PublishBlockedReason,
   PublishDerivationInput,
   PublishDerivedState,
   PublishFolderNode,
