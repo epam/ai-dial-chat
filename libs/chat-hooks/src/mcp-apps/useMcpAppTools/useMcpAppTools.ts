@@ -25,11 +25,16 @@ import {
 } from '../adapters/quick-app/quick-app-discovery';
 import type { McpAppsApiClient } from '../mcp-apps-api-client';
 
+/** Shared empty list, so an unchanged empty result keeps its identity between renders. */
+const EMPTY_REFS: McpAppToolRef[] = [];
+
 /**
  * Discovers MCP Apps-capable tools available to the current conversation by
  * merging three adapters (see `docs/mcp-apps.md`, "Temporary adapters"):
  *
  * 1. **Direct** — the active deployment itself, when it declares `features.mcp`.
+ *    For an application, each direct ref also gets a name-prefixed copy
+ *    (TEMPORARY, `self-prefixed-quick-app.ts`), built without a request.
  * 2. **Quick app** — any toolset whose name prefixes a tool-call name recorded in
  *    `state`, re-prefixed so the names match the recorded calls.
  * 3. **DIAL loop** — the toolsets listed in a DIAL loop application's
@@ -39,7 +44,7 @@ import type { McpAppsApiClient } from '../mcp-apps-api-client';
  * @param client - MCP Apps API client
  * @param deployment - the active deployment
  * @param messages - conversation messages
- * @param toolsets - every toolset the host knows
+ * @param toolsets - every toolset the host knows; also checked so a self-prefixed ref is not built for a name a toolset has
  * @param deploymentDetails - details of the active deployment, used to read a DIAL loop's configured toolsets
  */
 export const useMcpAppTools = (
@@ -57,15 +62,20 @@ export const useMcpAppTools = (
   const deploymentId = deployment?.id;
   const deploymentType = deployment?.type;
   const hasMcp = deployment?.features?.mcp === true;
-  /* Keyed by value: a new but equal `toolsets` array or display name must not rebuild the self-prefixed refs. */
-  const displayNamesKey = JSON.stringify(
-    getDisplayNames(deployment?.displayName),
+  const displayNames = useMemo(
+    () => getDisplayNames(deployment?.displayName),
+    [deployment?.displayName],
   );
-  const toolsetDisplayNamesKey = JSON.stringify(
-    toolsets.flatMap((toolset) =>
-      getDisplayNames(toolset.displayName ?? toolset.id),
-    ),
+  const toolsetDisplayNames = useMemo(
+    () =>
+      toolsets.flatMap((toolset) =>
+        getDisplayNames(toolset.displayName ?? toolset.id),
+      ),
+    [toolsets],
   );
+  /* Keyed by value: a new but equal `toolsets` array must not rebuild the self-prefixed refs. */
+  const displayNamesKey = displayNames.join('\n');
+  const toolsetDisplayNamesKey = toolsetDisplayNames.join('\n');
 
   useEffect(() => {
     fetchedToolsetIdsRef.current = new Set();
@@ -143,17 +153,17 @@ export const useMcpAppTools = (
     };
   }, [hasStageToolCalls, dialLoopToolsetIds, client]);
 
-  const selfPrefixedTools = useMemo(
-    () =>
-      deploymentType === 'application'
-        ? buildSelfPrefixedQuickAppRefs(
-            directTools,
-            JSON.parse(displayNamesKey) as string[],
-            JSON.parse(toolsetDisplayNamesKey) as string[],
-          )
-        : [],
-    [deploymentType, directTools, displayNamesKey, toolsetDisplayNamesKey],
-  );
+  const selfPrefixedTools = useMemo(() => {
+    if (deploymentType !== 'application' || directTools.length === 0) {
+      return EMPTY_REFS;
+    }
+    const refs = buildSelfPrefixedQuickAppRefs(
+      directTools,
+      displayNamesKey === '' ? [] : displayNamesKey.split('\n'),
+      toolsetDisplayNamesKey === '' ? [] : toolsetDisplayNamesKey.split('\n'),
+    );
+    return refs.length === 0 ? EMPTY_REFS : refs;
+  }, [deploymentType, directTools, displayNamesKey, toolsetDisplayNamesKey]);
 
   /* Stable identity between renders so memoized message rows don't re-render. */
   return useMemo(

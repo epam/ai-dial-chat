@@ -5,12 +5,13 @@ import { sanitizeToolName, type McpAppToolRef } from '@epam/ai-dial-mcp-apps';
  * belongs to. Assumes a quick app that also declares `features.mcp` (archived
  * design `2026-09-30-mcp-apps-support`, D9) records its own tools in
  * `custom_content.state` as `<display name>_<tool>`, so the calls never equal
- * the tool's real name. Delete this file and its call in `discoverDirectTools`
+ * the tool's real name. Delete this file and its `useMemo` in `useMcpAppTools`
  * to remove the rule.
  */
 
 /**
- * Returns the distinct names a deployment's or toolset's display name holds: the string itself, or each distinct value of a localized map.
+ * Returns the distinct names of a display name: the string itself, or each
+ * distinct value of a localized map.
  * @param displayName - a display name, or a map of locale to name
  */
 export const getDisplayNames = (
@@ -25,7 +26,9 @@ export const getDisplayNames = (
 };
 
 /**
- * Returns, for an application, a copy of each direct ref named `<display name>_<tool>` after QuickApps' sanitization, one per distinct display name. Returns none when the name equals the plain tool name, or when a known toolset has the same sanitized display name, since a call with that prefix may belong to that toolset.
+ * Returns a copy of each direct ref named `sanitizeToolName('<display name>_<tool>')`,
+ * one per distinct display name. A name is skipped when the alias equals the
+ * ref's own name or when a known toolset has the same sanitized display name.
  * @param refs - the application's direct refs, named by the tools' real names
  * @param displayNames - distinct display names of the application
  * @param toolsetDisplayNames - display names of the toolsets the host knows

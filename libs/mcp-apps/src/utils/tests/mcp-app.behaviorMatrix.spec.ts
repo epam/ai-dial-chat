@@ -7,6 +7,7 @@ import {
   makeAssistantMessage,
 } from '../../adapters/tests/adapter-fixtures';
 import type { McpAppToolRef } from '../../models/mcp-apps';
+import { McpAppToolDiscovery } from '../../types/mcp-apps';
 import {
   findMcpAppForMessage,
   resolveMcpAppToolCallSeed,
@@ -39,8 +40,18 @@ const stateMessage = (
     },
   });
 
-const quickApp = ADAPTER_CASES[0];
-const dialLoop = ADAPTER_CASES[1];
+/**
+ * Returns the adapter case of a discovery kind.
+ * @param discovery - the discovery kind the case covers
+ */
+const caseOf = (discovery: McpAppToolDiscovery) => {
+  const adapter = ADAPTER_CASES.find((item) => item.discovery === discovery);
+  if (adapter == null) throw new Error(`No adapter case for ${discovery}`);
+  return adapter;
+};
+
+const quickApp = caseOf(McpAppToolDiscovery.Indirect);
+const dialLoop = caseOf(McpAppToolDiscovery.Configured);
 const directTool: McpAppToolRef = {
   ...DIRECT_TOOL,
   toolName: 'search_items',

@@ -309,4 +309,47 @@ describe('useMcpAppTools self-prefixed direct refs', () => {
     await waitFor(() => expect(result.current).toHaveLength(1));
     expect(result.current[0].toolName).toBe('show_entity_card');
   });
+
+  it('adds only plain refs for a toolset deployment with features.mcp', async () => {
+    const client = makeClient();
+    const toolsetDeployment = {
+      id: TOOLSET_ID,
+      type: 'toolset',
+      displayName: 'Cloud Explorer',
+      features: { mcp: true },
+    } as unknown as DeploymentItemDto;
+    const { result } = renderHook(() =>
+      useMcpAppTools(client, toolsetDeployment, [], []),
+    );
+
+    await waitFor(() => expect(result.current).toHaveLength(1));
+    expect(result.current[0].toolName).toBe('show_entity_card');
+  });
+
+  it('keeps the returned list when the toolsets change for an application without features.mcp', async () => {
+    const client = makeClient();
+    const { result, rerender } = renderHook(
+      ({ toolsets }) => useMcpAppTools(client, quickApp, [], toolsets),
+      { initialProps: { toolsets: [toolset('One')] } },
+    );
+    const before = result.current;
+
+    rerender({ toolsets: [toolset('One'), toolset('Two')] });
+
+    expect(result.current).toBe(before);
+  });
+
+  it('keeps the returned list when the toolsets change for an application whose direct tools get no alias', async () => {
+    const client = makeClient();
+    const { result, rerender } = renderHook(
+      ({ toolsets }) => useMcpAppTools(client, app, [], toolsets),
+      { initialProps: { toolsets: [toolset('Cloud Explorer')] } },
+    );
+    await waitFor(() => expect(result.current).toHaveLength(1));
+    const before = result.current;
+
+    rerender({ toolsets: [toolset('Cloud Explorer'), toolset('Two')] });
+
+    expect(result.current).toBe(before);
+  });
 });
