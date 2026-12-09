@@ -32,7 +32,11 @@ import {
   shouldRerunGenerationOnEdit,
   withToolConfiguration,
 } from './message-utils';
-import { getStarterDisplayText, getStarterSubmitText } from './starter-option';
+import {
+  getStarterConversationText,
+  getStarterDisplayText,
+  getStarterSubmitText,
+} from './starter-option';
 
 /** The exact `startStream` shape `useConversationStream` returns. */
 export type ConversationStreamStarter = (
@@ -73,6 +77,10 @@ export interface UseConversationHandlersParams {
   showNetworkError?: (filenames: string[]) => void;
   /** Tool toggle configuration values merged into every outgoing completion request. */
   toolConfigurationValue?: Record<string, boolean>;
+  /** Fallback visible text for a submitted form whose schema carries no `title`. */
+  formSubmittedFallbackText?: string;
+  /** Seeds the chat input with text instead of sending, for a form button with `submit: false`. */
+  onPopulateInput?: (text: string) => void;
 }
 
 /** Return value of {@link useConversationHandlers}. */
@@ -99,6 +107,13 @@ export interface UseConversationHandlersResult {
     description?: string,
   ) => void;
   handleConfirmStarter: () => void;
+  handleFormButtonSelect: (
+    button: StarterOption,
+    propertyKey?: string,
+    description?: string,
+  ) => void;
+  handleConfirmFormButton: () => void;
+  submitForm: (values: Record<string, unknown>, title?: string) => void;
   handleStartEdit: (messageIndex: number) => void;
   handleCancelEdit: (messageIndex: number) => void;
   handleEditMessage: (
@@ -119,6 +134,18 @@ export interface UseConversationHandlersResult {
   setPendingStarterContext: (
     context: {
       starter: StarterOption;
+      propertyKey?: string;
+      description?: string;
+    } | null,
+  ) => void;
+  pendingFormButtonContext: {
+    button: StarterOption;
+    propertyKey?: string;
+    description?: string;
+  } | null;
+  setPendingFormButtonContext: (
+    context: {
+      button: StarterOption;
       propertyKey?: string;
       description?: string;
     } | null,
@@ -146,6 +173,8 @@ export const useConversationHandlers = ({
   onConversationDeleted,
   showNetworkError,
   toolConfigurationValue,
+  formSubmittedFallbackText,
+  onPopulateInput,
 }: UseConversationHandlersParams): UseConversationHandlersResult => {
   const [pendingDeleteIndex, setPendingDeleteIndex] = useState<number | null>(
     null,
@@ -156,6 +185,11 @@ export const useConversationHandlers = ({
 
   const [pendingStarterContext, setPendingStarterContext] = useState<{
     starter: StarterOption;
+    propertyKey?: string;
+    description?: string;
+  } | null>(null);
+  const [pendingFormButtonContext, setPendingFormButtonContext] = useState<{
+    button: StarterOption;
     propertyKey?: string;
     description?: string;
   } | null>(null);
@@ -659,6 +693,149 @@ export const useConversationHandlers = ({
     ],
   );
 
+  const submitFormButton = useCallback(
+    (button: StarterOption, propertyKey?: string, description?: string) => {
+      const latest = conversationRef.current;
+      if (!conversationId || !latest) return;
+
+      const displayText = getStarterDisplayText(button, description);
+      const submitText = getStarterSubmitText(button, description);
+      const configurationValue = propertyKey
+        ? { [propertyKey]: button.const }
+        : undefined;
+      const hasToolConfig = hasActiveToolConfig(toolConfigurationValue);
+
+      const customContent: MessageCustomContent | undefined =
+        configurationValue || hasToolConfig
+          ? {
+              ...(configurationValue ? { form_value: configurationValue } : {}),
+              ...(hasToolConfig
+                ? { configuration_value: toolConfigurationValue }
+                : {}),
+            }
+          : undefined;
+
+      const modelId = resolveModelId();
+      const { userMessage, assistantMessage } = createMessagePair(
+        displayText,
+        customContent,
+        modelId,
+      );
+      setConversation((prev) => {
+        if (!prev) return prev;
+        const next = {
+          ...prev,
+          messages: [...prev.messages, userMessage, assistantMessage],
+        };
+        conversationRef.current = next;
+        return next;
+      });
+
+      /* `configuration_value` is sent even when `configurationValue` (the
+       * form-based starter value) is absent but a tool toggle is active.
+       * Active tool config must always be forwarded so the completion
+       * endpoint can apply it regardless of how the starter was triggered. */
+      startStream(
+        conversationId,
+        submitText,
+        latest.messages.length + 1,
+        modelId,
+        customContent,
+        generateUUID(),
+        CompletionMode.Append,
+      );
+    },
+    [
+      conversationId,
+      conversationRef,
+      resolveModelId,
+      setConversation,
+      startStream,
+      toolConfigurationValue,
+    ],
+  );
+
+  const submitForm = useCallback(
+    (values: Record<string, unknown>, title?: string) => {
+      const latest = conversationRef.current;
+      if (!conversationId || !latest) return;
+      const displayText = title ?? formSubmittedFallbackText ?? '';
+      const hasToolConfig = hasActiveToolConfig(toolConfigurationValue);
+      const customContent: MessageCustomContent = {
+        form_value: values as MessageCustomContent['form_value'],
+        ...(hasToolConfig
+          ? { configuration_value: toolConfigurationValue }
+          : {}),
+      };
+      const modelId = resolveModelId();
+      const { userMessage, assistantMessage } = createMessagePair(
+        displayText,
+        customContent,
+        modelId,
+      );
+      setConversation((prev) => {
+        if (!prev) return prev;
+        const next = {
+          ...prev,
+          messages: [...prev.messages, userMessage, assistantMessage],
+        };
+        conversationRef.current = next;
+        return next;
+      });
+      startStream(
+        conversationId,
+        displayText,
+        latest.messages.length + 1,
+        modelId,
+        customContent,
+        generateUUID(),
+        CompletionMode.Append,
+      );
+    },
+    [
+      conversationId,
+      conversationRef,
+      resolveModelId,
+      setConversation,
+      startStream,
+      toolConfigurationValue,
+      formSubmittedFallbackText,
+    ],
+  );
+
+  const handleConfirmFormButton = useCallback(() => {
+    if (!pendingFormButtonContext) return;
+    const { button, propertyKey, description } = pendingFormButtonContext;
+    setPendingFormButtonContext(null);
+    submitFormButton(button, propertyKey, description);
+  }, [pendingFormButtonContext, submitFormButton]);
+
+  const handleFormButtonSelect = useCallback(
+    (button: StarterOption, propertyKey?: string, description?: string) => {
+      const latest = conversationRef.current;
+      if (!conversationId || !latest || isStreaming) return;
+
+      /* A non-submit button only populates the input; nothing is sent. */
+      if (!button['dial:widgetOptions'].submit) {
+        onPopulateInput?.(getStarterConversationText(button, description));
+        return;
+      }
+
+      if (button['dial:widgetOptions'].confirmationMessage) {
+        setPendingFormButtonContext({ button, propertyKey, description });
+      } else {
+        submitFormButton(button, propertyKey, description);
+      }
+    },
+    [
+      conversationId,
+      conversationRef,
+      isStreaming,
+      onPopulateInput,
+      submitFormButton,
+    ],
+  );
+
   return {
     handleSend,
     handleUploadAttachment,
@@ -668,6 +845,9 @@ export const useConversationHandlers = ({
     handleRateMessage,
     handleButtonSelect,
     handleConfirmStarter,
+    handleFormButtonSelect,
+    handleConfirmFormButton,
+    submitForm,
     handleStartEdit,
     handleCancelEdit,
     handleEditMessage,
@@ -676,5 +856,7 @@ export const useConversationHandlers = ({
     setPendingDeleteIndex,
     pendingStarterContext,
     setPendingStarterContext,
+    pendingFormButtonContext,
+    setPendingFormButtonContext,
   };
 };

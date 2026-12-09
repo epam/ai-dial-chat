@@ -67,6 +67,9 @@
       "path": "../../libs/onboarding-tour/tsconfig.lib.json"
     },
     {
+      "path": "../../libs/schema-form/tsconfig.lib.json"
+    },
+    {
       "path": "../../libs/share/tsconfig.lib.json"
     },
     {

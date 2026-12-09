@@ -388,16 +388,16 @@ describe('Conversation', () => {
         handleDeleteMessage: vi.fn(),
         handleConfirmDelete: vi.fn(),
         handleRateMessage: vi.fn(),
-        handleButtonSelect: vi.fn(),
-        handleConfirmStarter: vi.fn(),
+        handleFormButtonSelect: vi.fn(),
+        handleConfirmFormButton: vi.fn(),
         handleStartEdit: vi.fn(),
         handleCancelEdit: vi.fn(),
         handleEditMessage: vi.fn(),
         editingMessageIndexes: new Set<number>(),
         pendingDeleteIndex: null,
         setPendingDeleteIndex: vi.fn(),
-        pendingStarterContext: null,
-        setPendingStarterContext: vi.fn(),
+        pendingFormButtonContext: null,
+        setPendingFormButtonContext: vi.fn(),
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
       } as any;
     });
@@ -1700,6 +1700,7 @@ describe('Conversation', () => {
       vi.mocked(DeploymentsContextModule.useDeployments).mockReturnValue(
         deploymentsValue(appId, true),
       );
+      /* The batched selection change lands in the same update as the restore. */
       rerender(<ConversationPage />);
 
       await waitFor(() =>

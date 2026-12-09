@@ -126,6 +126,12 @@ interface Props {
     propertyKey?: string,
     description?: string,
   ) => void;
+  onSelectButton?: (
+    button: StarterOption,
+    propertyKey?: string,
+    description?: string,
+  ) => void;
+  onSubmitForm?: (values: Record<string, unknown>, title?: string) => void;
   /** Sends a visualizer `SEND_MESSAGE` text; `undefined` while visualizer messages are disabled. */
   onVisualizerSendMessage?: (content: string) => void;
   onStartEdit?: (messageIndex: number) => void;
@@ -231,6 +237,8 @@ const ConversationView: FC<Props> = ({
   onDislikeMessage,
   onAttachmentsChange,
   onSelectStarter,
+  onSelectButton,
+  onSubmitForm,
   onVisualizerSendMessage,
   onStartEdit,
   onCancelEdit,
@@ -773,9 +781,11 @@ const ConversationView: FC<Props> = ({
                     fallbackCitationGroups={fallbackCitationGroups}
                     editingMessageIndexes={editingMessageIndexes}
                     onSelectStarter={onSelectStarter}
+                    onSelectButton={onSelectButton}
+                    onSubmitForm={onSubmitForm}
                     /* A read-only conversation is not the viewer's to continue,
-                       so its starter buttons stay visible but inert (#6878). */
-                    isStarterSelectionDisabled={isReadOnly}
+                       so its form and starter buttons stay visible but inert (#6878). */
+                    isButtonSelectionDisabled={isReadOnly}
                     isInlineHtmlWidgetsEnabled={isInlineHtmlWidgetsEnabled}
                     onVisualizerSendMessage={onVisualizerSendMessage}
                     onStartEdit={isReadOnly ? undefined : handleStartEdit}
@@ -806,6 +816,7 @@ const ConversationView: FC<Props> = ({
                     cancelLabel={t(ButtonsI18nKeys.Cancel)}
                     saveLabel={t(ButtonsI18nKeys.SaveAndSubmit)}
                     editMessageAriaLabel={t(ButtonsI18nKeys.EditMessage)}
+                    formButtonsAriaLabel={t(ChatI18nKeys.FormButtons)}
                     quickReplyButtonsAriaLabel={t(
                       ChatI18nKeys.QuickReplyButtons,
                     )}

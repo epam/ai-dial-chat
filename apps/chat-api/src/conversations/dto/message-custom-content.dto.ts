@@ -49,6 +49,15 @@ export class MessageCustomContentDto {
   form_schema?: Record<string, unknown>;
 
   @ApiPropertyOptional({
+    description:
+      'JSON schema an assistant message carries to drive tools-menu toggles',
+  })
+  @IsOptional()
+  @IsObject()
+  @IsShallowObject({ maxDepth: 10, maxKeys: 500 })
+  configuration_schema?: Record<string, unknown>;
+
+  @ApiPropertyOptional({
     description: 'Form/button submission value (e.g. `{ button: 1 }`).',
     example: { button: 1 },
   })

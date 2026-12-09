@@ -2689,17 +2689,17 @@ export interface ConversationMessageCustomContentDto {
    */
   formSchema?: object;
   /**
-   * Form/button submission value (e.g. `{ button: 1 }`).
-   * @type {object}
-   * @memberof ConversationMessageCustomContentDto
-   */
-  configurationValue?: object;
-  /**
    * Legacy field: the JSON schema `configuration_value` was submitted against, which the earlier DIAL Chat stored on user messages. Conversation reads return it as stored. A completion request accepts it and does not copy it onto the user message it creates; creating a conversation stores it on the first message as given.
    * @type {object}
    * @memberof ConversationMessageCustomContentDto
    */
   configurationSchema?: object;
+  /**
+   * Form/button submission value (e.g. `{ button: 1 }`).
+   * @type {object}
+   * @memberof ConversationMessageCustomContentDto
+   */
+  configurationValue?: object;
   /**
    * Key-value map of form field values submitted via an embedded form widget.
    * @type {object}
@@ -7076,17 +7076,17 @@ export interface MessageCustomContentDto {
    */
   formSchema?: object;
   /**
-   * Form/button submission value (e.g. `{ button: 1 }`).
-   * @type {object}
-   * @memberof MessageCustomContentDto
-   */
-  configurationValue?: object;
-  /**
    * Legacy field: the JSON schema `configuration_value` was submitted against, which the earlier DIAL Chat stored on user messages. Conversation reads return it as stored. A completion request accepts it and does not copy it onto the user message it creates; creating a conversation stores it on the first message as given.
    * @type {object}
    * @memberof MessageCustomContentDto
    */
   configurationSchema?: object;
+  /**
+   * Form/button submission value (e.g. `{ button: 1 }`).
+   * @type {object}
+   * @memberof MessageCustomContentDto
+   */
+  configurationValue?: object;
   /**
    * Key-value map of form field values submitted via an embedded form widget.
    * @type {object}

@@ -23,7 +23,9 @@ export interface MessageBubbleColors {
   fadeStart?: string;
   /** Text color applied to all message bubbles. */
   text?: string;
-  /** Divider color above quick-reply buttons. Falls back to `--color-secondary`. */
+  /** Divider color above the message form buttons. Falls back to `--color-secondary`. */
+  buttonsDivider?: string;
+  /** Divider color above the quick-reply starters. Falls back to `--color-secondary`. */
   startersDivider?: string;
   /** Text color of the send time shown when `timestamp` is set. Defaults to `--text-secondary`. */
   timestampText?: string;
@@ -112,6 +114,8 @@ export interface UserMessageBubbleLabels
 /** Localised labels for the `AssistantMessageBubble` component. */
 export interface AssistantMessageBubbleLabels
   extends MessageBubbleLabels, MarkdownContentLabels {
+  /** aria-label for the message form buttons list. Defaults to `"Form buttons"`. */
+  buttonsAriaLabel?: string;
   /** aria-label for the quick-reply list. Defaults to `"Quick reply buttons"`. */
   startersAriaLabel?: string;
   /** Shimmer placeholder shown while streaming and message text is empty. Defaults to `'Thinking'`. */
@@ -208,11 +212,19 @@ export interface AssistantMessageBubbleProps extends BaseMessageBubbleProps {
   beforeContent?: ReactNode;
   /** react-markdown component overrides. Use to inject custom renderers (e.g. citation markers) into markdown elements. */
   markdownComponents?: Components;
-  /** Quick-reply buttons rendered below the message text when non-empty. */
+  /** Message form buttons (`dial:widget: "buttons"` in the message `form_schema`) rendered below the message text when non-empty. */
+  buttons?: StarterOption[];
+  /** Fires with the clicked button option. */
+  onSelectButton?: (button: StarterOption) => void;
+  /** Schema-driven form rendered below the message text (same slot as buttons). Hidden while streaming. */
+  form?: ReactNode;
+  /** When `true`, the message form buttons render disabled and `onSelectButton` never fires. Defaults to `false`. */
+  isButtonSelectionDisabled?: boolean;
+  /** Quick-reply starter buttons rendered below the message text when non-empty. */
   starters?: StarterOption[];
-  /** Fires with the clicked `StarterOption`. */
+  /** Handler for a quick-reply starter click. */
   onSelectStarter?: (starter: StarterOption) => void;
-  /** When `true`, the quick-reply buttons render disabled and `onSelectStarter` never fires. Defaults to `false`. */
+  /** When `true`, the quick-reply starters render disabled and `onSelectStarter` never fires. Defaults to `false`. */
   isStarterSelectionDisabled?: boolean;
   /** Content rendered between the message body and the actions bar (e.g. a stages panel). */
   afterContent?: ReactNode;
