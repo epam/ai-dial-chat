@@ -2,6 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DialClientService } from '../../dial/dial-client.service';
 import { buildDialFileResourceUrl } from '../dial-resource-path.util';
@@ -64,8 +68,8 @@ export class FilesSharingService {
       return { success: true };
     } catch (err) {
       this.logger.error(
-        `Revoke access exception: itemCount=${items.length}`,
-        err,
+        `Revoke access exception: itemCount=${items.length}: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       return handleDialSdkError(err, 'files.revokeAccess', this.logger);
     }
@@ -108,8 +112,8 @@ export class FilesSharingService {
       return { success: true };
     } catch (err) {
       this.logger.error(
-        `Discard shared exception: itemCount=${items.length}`,
-        err,
+        `Discard shared exception: itemCount=${items.length}: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       return handleDialSdkError(err, 'files.discardShared', this.logger);
     }

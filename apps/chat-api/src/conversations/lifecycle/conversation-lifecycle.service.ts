@@ -10,6 +10,11 @@ import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
 import { generateUUID } from '../../common/utils/generate-uuid';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -96,7 +101,9 @@ export class ConversationLifecycleService {
           },
         );
       if (error != null || !data) {
-        this.logger.error('DIAL Core rejected saveConversation', error);
+        this.logger.error(
+          `DIAL Core rejected saveConversation: ${describeUpstreamFailureForLog(error)}`,
+        );
         return handleDialSdkError(
           error,
           'conversations.createConversation',
@@ -112,7 +119,10 @@ export class ConversationLifecycleService {
       );
       return { ...data, ...conversation } as ConversationResponseDto;
     } catch (error) {
-      this.logger.error('DIAL Core rejected saveConversation', error);
+      this.logger.error(
+        `DIAL Core rejected saveConversation: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
+      );
       return handleDialSdkError(
         error,
         'conversations.createConversation',
@@ -148,7 +158,9 @@ export class ConversationLifecycleService {
           { headers: getBearerAuthHeaders(token) },
         );
       if (error != null) {
-        this.logger.error('DIAL Core rejected deleteConversation', error);
+        this.logger.error(
+          `DIAL Core rejected deleteConversation: ${describeUpstreamFailureForLog(error)}`,
+        );
         handleDialSdkError(
           error,
           'conversations.deleteConversation',
@@ -157,7 +169,10 @@ export class ConversationLifecycleService {
         );
       }
     } catch (error) {
-      this.logger.error('DIAL Core rejected deleteConversation', error);
+      this.logger.error(
+        `DIAL Core rejected deleteConversation: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
+      );
       handleDialSdkError(
         error,
         'conversations.deleteConversation',
@@ -177,7 +192,10 @@ export class ConversationLifecycleService {
       token,
       bucket,
     ).catch((err) =>
-      this.logger.error('Failed to clean up pin on delete', err),
+      this.logger.error(
+        `Failed to clean up pin on delete: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
+      ),
     );
   }
 
@@ -218,7 +236,10 @@ export class ConversationLifecycleService {
       );
     } catch (error) {
       if (isRead) throw error;
-      this.logger.error('DIAL Core rejected getConversation (rename)', error);
+      this.logger.error(
+        `DIAL Core rejected getConversation (rename): ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
+      );
       throw new NotFoundException('Conversation not found');
     }
     switch (result.status) {
@@ -269,7 +290,9 @@ export class ConversationLifecycleService {
       const updatedAt = (data as { updatedAt?: unknown } | null)?.updatedAt;
       return typeof updatedAt === 'number' && updatedAt <= readBefore;
     } catch (error) {
-      this.logger.warn('Failed to read the read state before rename', error);
+      this.logger.warn(
+        `Failed to read the read state before rename: ${describeErrorForLog(error)}`,
+      );
       return false;
     }
   }
@@ -294,7 +317,9 @@ export class ConversationLifecycleService {
         bucket,
       );
     } catch (error) {
-      this.logger.warn('Failed to keep the renamed chat read', error);
+      this.logger.warn(
+        `Failed to keep the renamed chat read: ${describeErrorForLog(error)}`,
+      );
     }
   }
 
@@ -386,8 +411,7 @@ export class ConversationLifecycleService {
     };
     if (readError != null || !sourceData) {
       this.logger.error(
-        'Could not read source conversation for duplicate',
-        readError,
+        `Could not read source conversation for duplicate: ${describeUpstreamFailureForLog(readError)}`,
       );
       return handleDialSdkError(
         readError,
@@ -491,7 +515,9 @@ export class ConversationLifecycleService {
         },
       );
     if (saveError != null) {
-      this.logger.error('Could not save duplicated conversation', saveError);
+      this.logger.error(
+        `Could not save duplicated conversation: ${describeUpstreamFailureForLog(saveError)}`,
+      );
       return handleDialSdkError(
         saveError,
         'conversations.duplicateConversation',
@@ -566,7 +592,10 @@ export class ConversationLifecycleService {
           deleted++;
           this.titleCache.invalidate(token, id);
           void this.pinConversation(id, false, token, bucket).catch((err) =>
-            this.logger.error('Failed to clean up pin on bulk delete', err),
+            this.logger.error(
+              `Failed to clean up pin on bulk delete: ${describeErrorForLog(err)}`,
+              redactStackForLog(err),
+            ),
           );
         } else if (status === 404) {
           alreadyAbsent++;
@@ -575,14 +604,14 @@ export class ConversationLifecycleService {
           failed.push({ id, code: 'FORBIDDEN' });
         } else {
           this.logger.error(
-            `deleteConversations[${i}] UPSTREAM_ERROR id=${id} errorStatus=${status ?? 'n/a'} error=${JSON.stringify(error)}`,
+            `deleteConversations[${i}] UPSTREAM_ERROR id=${id} errorStatus=${status ?? 'n/a'} error=${describeUpstreamFailureForLog(error)}`,
           );
           failed.push({ id, code: 'UPSTREAM_ERROR' });
         }
       } else {
         this.logger.error(
           `deleteConversations[${i}] threw unexpectedly id=${id}`,
-          (result.reason as Error | undefined)?.stack,
+          redactStackForLog(result.reason),
         );
         failed.push({ id, code: 'UPSTREAM_ERROR' });
       }
@@ -615,7 +644,7 @@ export class ConversationLifecycleService {
         if (error != null || !data) {
           this.logger.error(
             'DIAL Core metadata listing failed during deleteAll',
-            (error as Error | undefined)?.stack,
+            redactStackForLog(error),
           );
           throw new BadGatewayException('DIAL Core metadata listing failed');
         }
@@ -639,7 +668,7 @@ export class ConversationLifecycleService {
       }
       this.logger.error(
         'DIAL Core metadata listing threw during deleteAll',
-        (err as Error | undefined)?.stack,
+        redactStackForLog(err),
       );
       if (
         err instanceof TypeError ||
@@ -687,8 +716,7 @@ export class ConversationLifecycleService {
           return false;
         }
         this.logger.warn(
-          `Path collision check failed for "${relativePath}"; using UUID suffix`,
-          error,
+          `Path collision check failed for "${relativePath}"; using UUID suffix: ${describeUpstreamFailureForLog(error)}`,
         );
         return true;
       }
@@ -696,8 +724,7 @@ export class ConversationLifecycleService {
       return data != null;
     } catch (error) {
       this.logger.warn(
-        `Path collision check threw for "${relativePath}"; using UUID suffix`,
-        error,
+        `Path collision check threw for "${relativePath}"; using UUID suffix: ${describeErrorForLog(error)}`,
       );
       return true;
     }

@@ -11,6 +11,7 @@ import { decodeJwt } from 'jose';
 import type { Client, IdTokenClaims, TokenSet } from 'openid-client';
 import {
   describeErrorForLog,
+  redactStackForLog,
   sanitizeLogText,
 } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
@@ -272,7 +273,10 @@ export class AuthCallbackService {
         code_verifier: txData.codeVerifier,
       });
     } catch (err) {
-      this.logger.error(`Token exchange failed: ${describeErrorForLog(err)}`);
+      this.logger.error(
+        `Token exchange failed: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
+      );
       throw new BadGatewayException('Token exchange failed');
     }
 

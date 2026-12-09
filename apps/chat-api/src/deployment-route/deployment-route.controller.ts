@@ -13,6 +13,7 @@ import { ApiExcludeEndpoint } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { redactStackForLog } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 
 const ALLOWED_METHODS: ReadonlySet<string> = new Set([
@@ -88,7 +89,7 @@ export class DeploymentRouteController {
       }
       this.logger.error(
         `Route call failed: ${req.method} ${id}/${routePath}`,
-        (error as Error)?.stack,
+        redactStackForLog(error),
       );
       throw new ServiceUnavailableException(
         'DIAL Core is currently unavailable',

@@ -17,7 +17,10 @@ import {
   jwtVerify,
   type JWTVerifyGetKey,
 } from 'jose';
-import { describeErrorForLog } from '../../common/utils/log-safe';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { AuthSource } from '../auth-source.enum';
 import { BucketService } from '../bucket/bucket.service';
@@ -216,9 +219,7 @@ export class HeaderTokenStrategy implements AuthStrategy {
         });
       }
       this.logger.debug(
-        `Header token verification failed for provider=${providerId}: ${
-          err instanceof Error ? err.message : String(err)
-        }`,
+        `Header token verification failed for provider=${providerId}: ${describeErrorForLog(err)}`,
       );
       throw new UnauthorizedException({
         code: AuthErrorCode.HeaderTokenInvalid,
@@ -247,6 +248,7 @@ export class HeaderTokenStrategy implements AuthStrategy {
     } catch (err) {
       this.logger.error(
         `Bucket resolution failed for header-authenticated request: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       throw new ServiceUnavailableException(
         'Unable to resolve user bucket — DIAL Core unavailable',

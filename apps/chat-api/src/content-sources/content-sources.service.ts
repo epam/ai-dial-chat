@@ -8,6 +8,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { describeErrorForLog } from '../common/utils/log-safe';
 import {
   ContentProvider,
   ProviderContext,
@@ -429,7 +430,7 @@ export class ContentSourcesService {
       if (this.isFatal(error)) throw error;
       onDegraded?.();
       this.logger.warn(
-        `Date lookup failed for source "${source.id}": ${(error as Error).message}`,
+        `Date lookup failed for source "${source.id}": ${describeErrorForLog(error)}`,
       );
       return null;
     }
@@ -538,7 +539,7 @@ export class ContentSourcesService {
       if (this.isFatal(error)) throw error;
       onDegraded();
       this.logger.warn(
-        `Title read failed for source "${source.id}"; using the file name: ${(error as Error).message}`,
+        `Title read failed for source "${source.id}"; using the file name: ${describeErrorForLog(error)}`,
       );
       return fileNameTitle(path);
     }

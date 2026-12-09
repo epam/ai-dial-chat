@@ -7,6 +7,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
+import { redactStackForLog } from '../common/utils/log-safe';
 import type { ListScheduledTaskRunsQueryDto } from './dto/list-scheduled-task-runs-query.dto';
 import type { ListScheduledTaskRunsResponseDto } from './dto/list-scheduled-task-runs.dto';
 import {
@@ -168,7 +169,7 @@ export class ScheduledTaskRunsService {
         } catch (err) {
           this.logger.warn(
             `Failed to read error details for scheduled task run "${runId}" of "${scheduleId}"`,
-            err instanceof Error ? err.stack : undefined,
+            redactStackForLog(err),
           );
         }
       }),

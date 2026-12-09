@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { describeErrorForLog } from '../common/utils/log-safe';
 import { EnvironmentVariables } from '../config/environment.config';
 import { ExternalServiceAuthType } from './dto/external-service.dto';
 import { ExternalServicesService } from './external-services.service';
@@ -85,8 +86,7 @@ export class SchedulerConsentService {
       );
     } catch (err) {
       this.logger.warn(
-        `Could not read consent status of scheduler service "${serviceId}"; treating it as unknown`,
-        err instanceof Error ? err.message : undefined,
+        `Could not read consent status of scheduler service "${serviceId}"; treating it as unknown: ${describeErrorForLog(err)}`,
       );
       return SchedulerServiceConsentStatus.Unknown;
     }

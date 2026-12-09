@@ -578,13 +578,17 @@ describe('ToolsetsMutationService', () => {
         expect(sentBody(saveSpy)).not.toHaveProperty('forward_auth_token');
       });
 
-      it('goes on without the field when the stored read of a private toolset throws', async () => {
+      it('goes on without the field when the stored read of a private toolset throws, logging only the safe summary', async () => {
         const { result, saveSpy, warnSpy } = await writeWithStored(() =>
-          Promise.reject(new TypeError('fetch failed')),
+          Promise.reject(new TypeError('fetch failed: Bearer secret-token-1')),
         );
 
         expect(warnSpy).toHaveBeenCalledOnce();
-        expect(warnSpy.mock.calls[0][0]).toContain('fetch failed');
+        expect(warnSpy.mock.calls[0]).toHaveLength(1);
+        expect(warnSpy.mock.calls[0][0]).toContain(
+          'TypeError: fetch failed: Bearer [redacted]',
+        );
+        expect(warnSpy.mock.calls[0][0]).not.toContain('secret-token-1');
 
         expect(result).toEqual({ id });
         expect(sentBody(saveSpy)).not.toHaveProperty('forward_auth_token');

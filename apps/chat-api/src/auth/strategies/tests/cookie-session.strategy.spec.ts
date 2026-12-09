@@ -9,6 +9,7 @@ import { Test } from '@nestjs/testing';
 import type { Request, Response } from 'express';
 import { errors as oidcErrors } from 'openid-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redactStackForLog } from '../../../common/utils/log-safe';
 import { BucketService } from '../../bucket/bucket.service';
 import { RefreshService } from '../../refresh/refresh.service';
 import { SessionExpiredDuringRefreshException } from '../../session/session-expiration';
@@ -585,9 +586,8 @@ describe('CookieSessionStrategy', () => {
       sessionService.decryptFromRequest.mockResolvedValue(
         makePayload({ bucket: '' }),
       );
-      bucketService.getUserBucket.mockRejectedValue(
-        new Error('DIAL Core down'),
-      );
+      const failure = new Error('DIAL Core down');
+      bucketService.getUserBucket.mockRejectedValue(failure);
 
       const { req, res } = makeReqRes('valid-token');
       await expect(
@@ -595,7 +595,10 @@ describe('CookieSessionStrategy', () => {
       ).rejects.toThrow(ServiceUnavailableException);
 
       expect(errorSpy.mock.calls).toEqual([
-        ['Lazy bucket resolution failed: Error: DIAL Core down'],
+        [
+          'Lazy bucket resolution failed: Error: DIAL Core down',
+          redactStackForLog(failure),
+        ],
       ]);
     });
 

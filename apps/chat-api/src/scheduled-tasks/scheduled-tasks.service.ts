@@ -2,6 +2,7 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
 import { findBudgetHeader } from '../common/utils/header-value';
+import { redactStackForLog } from '../common/utils/log-safe';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
 import type { CreateScheduledTaskBodyDto } from './dto/create-scheduled-task.dto';
@@ -278,7 +279,7 @@ export class ScheduledTasksService {
       this.logger.warn(
         `Failed to refresh scheduled task "${scheduleId}" after ${action}; ` +
           'returning the requested isActive without a recalculated nextRunTime.',
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       refreshed = { id: scheduleId } as ScheduledTaskDto;
     }
