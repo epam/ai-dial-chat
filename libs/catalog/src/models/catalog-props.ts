@@ -611,6 +611,13 @@ export interface CatalogProps {
     params: { level: CredentialsLevel },
   ) => Promise<void> | void;
   /**
+   * Called when "Repair" is confirmed in the details panel, for an OAuth item
+   * whose `credentials.isRepairable` is `true`; the entry is hidden when this
+   * is absent. May return a promise; awaited before refreshing via
+   * `onFetchDetails`.
+   */
+  onRepair?: (item: CatalogItem) => Promise<void> | void;
+  /**
    * Called when the details panel opens for an item. Use this to fetch
    * structured tab data (Overview/Pricing/API/Tools) from an API and pass it
    * back. The resolved data takes precedence over the item's static `details`

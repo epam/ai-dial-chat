@@ -106,6 +106,8 @@ export interface HeaderProps {
   onFetchRecipientsCount?: (item: CatalogItem) => Promise<number | undefined>;
   /** Additional caller-supplied rule for whether "Revoke access" is shown, combined (AND) with the built-in `isMyApp` rule and the recipient count. Defaults to `true` when absent. */
   isRevokeShareVisible?: (item: CatalogItem) => boolean;
+  /** Called when "Repair" is clicked in the Manage menu, shown for an OAuth item whose `credentials.isRepairable` is `true`. The details panel owns the confirmation step. */
+  onRepair?: (item: CatalogItem) => void;
   /** Called by the credentials action to sign in (OAuth) or to add an API key, for the given credentials level. May return a promise. */
   onLogin?: (
     item: CatalogItem,

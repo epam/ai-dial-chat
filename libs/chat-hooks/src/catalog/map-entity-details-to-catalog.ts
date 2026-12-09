@@ -21,6 +21,7 @@ import type {
 import { formatUnitPrice } from '@epam/ai-dial-chat-shared';
 import { isPublicToolsetId } from '../oauth/toolset-id';
 import { formatCalendarDate } from '../shared/formatting';
+import { canRepairToolset } from './catalog-derivations';
 import { isDeploymentCustomRouteMethod } from './custom-route';
 import {
   AuthenticationType,
@@ -423,16 +424,26 @@ const TOOLSET_AUTH_STATUS_MAP: Record<string, CredentialStatus> = {
   FAILED: CredentialStatus.Failed,
 };
 
+/** The current user's relation to a toolset, which the details response does not carry. */
+export interface ToolsetCredentialsOwnership {
+  /** Whether the current user owns the toolset. */
+  isMy: boolean;
+  /** Whether the toolset is shared with the current user with write access. */
+  hasSharedWriteAccess: boolean;
+}
+
 /**
  * Maps a toolset's specification into the lib's credential-status shape,
  * for refreshing the details panel after login/logout. Includes both
- * `USER` and `GLOBAL` status, whether the toolset is public, and whether
- * the current user (if an admin) may manage both levels.
+ * `USER` and `GLOBAL` status, whether the toolset is public, whether the
+ * current user (if an admin) may manage both levels, and — when `ownership`
+ * is given — whether the user may repair it.
  */
 export const mapToolsetCredentials = (
   toolsetId: string,
   data: ToolsetEntityDetails,
   isAdmin: boolean,
+  ownership?: ToolsetCredentialsOwnership,
 ): CatalogItemCredentials | undefined => {
   const authenticationType =
     TOOLSET_AUTHENTICATION_TYPE_MAP[
@@ -440,10 +451,24 @@ export const mapToolsetCredentials = (
     ];
   if (authenticationType == null) return undefined;
 
-  const { userLevel, global } = data.specification?.authStatus ?? {};
+  const authStatus = data.specification?.authStatus;
+  const { userLevel, global } = authStatus ?? {};
   const isPublic = isPublicToolsetId(toolsetId);
   const userStatus = userLevel ? TOOLSET_AUTH_STATUS_MAP[userLevel] : undefined;
   const globalStatus = global ? TOOLSET_AUTH_STATUS_MAP[global] : undefined;
+  const isRepairable =
+    ownership != null &&
+    canRepairToolset({
+      authenticationType,
+      isDynamicallyRegistered: authStatus?.dynamicallyRegistered,
+      isAdmin,
+      isPublic,
+      isMy: ownership.isMy,
+      hasSharedWriteAccess: ownership.hasSharedWriteAccess,
+      isSignedIn:
+        userStatus === CredentialStatus.SignedIn ||
+        globalStatus === CredentialStatus.SignedIn,
+    });
 
   return {
     authenticationType,
@@ -451,7 +476,8 @@ export const mapToolsetCredentials = (
     globalStatus,
     isPublic,
     isManageableByAdmin: isAdmin && isPublic,
-    apiKeyHeader: data.specification?.authStatus?.apiKeyHeader,
+    apiKeyHeader: authStatus?.apiKeyHeader,
+    ...(isRepairable ? { isRepairable } : {}),
   };
 };
 
@@ -880,6 +906,7 @@ const mapToolsetAuthStatus = (
     authorizationEndpoint,
     tokenEndpoint,
     apiKeyHeader,
+    dynamicallyRegistered,
   } = authSettings;
 
   if (
@@ -902,6 +929,7 @@ const mapToolsetAuthStatus = (
     authorizationEndpoint,
     tokenEndpoint,
     apiKeyHeader,
+    ...(dynamicallyRegistered != null ? { dynamicallyRegistered } : {}),
   };
 };
 

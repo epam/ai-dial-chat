@@ -246,7 +246,11 @@ export const useCatalogItemDetails = ({
           ),
           credentials:
             entityDetails.type === 'TOOLSET'
-              ? mapToolsetCredentials(item.id, entityDetails.data, isAdmin)
+              ? mapToolsetCredentials(item.id, entityDetails.data, isAdmin, {
+                  isMy: item.isMyApp === true,
+                  hasSharedWriteAccess:
+                    item.sharedWithMe === true && item.isEditable === true,
+                })
               : undefined,
         };
       } catch {

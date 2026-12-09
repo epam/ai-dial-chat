@@ -8,6 +8,7 @@ import {
   IconPencil,
   IconDownload,
   IconShare,
+  IconTool,
   IconTrashX,
   IconUserOff,
   IconWorldOff,
@@ -48,6 +49,8 @@ export interface UseManageActionsParams extends Pick<
   handleRevokeShare: () => void;
   /** Header handler run by the matching Manage entry. */
   handleUnshare: () => void;
+  /** Header handler run by the matching Manage entry. */
+  handleRepair: () => void;
 }
 
 /** Manage-menu model of the details header: its entries, menu items, and the entry promoted to a button. */
@@ -65,6 +68,7 @@ export const useManageActions = ({
   handleDelete,
   handleRevokeShare,
   handleUnshare,
+  handleRepair,
 }: UseManageActionsParams) => {
   const {
     isShareInActionRow,
@@ -77,6 +81,7 @@ export const useManageActions = ({
     shouldShowDeleteAction,
     shouldShowRevokeShareAction,
     shouldShowUnshareAction,
+    shouldShowRepairAction,
     mayGainUnpublishEntry,
     mayGainRevokeShareEntry,
   } = visibility;
@@ -131,6 +136,17 @@ export const useManageActions = ({
         onClick: handleOpenUnpublish,
       });
     }
+    if (shouldShowRepairAction) {
+      /* Not `danger`: the item survives and everyone can sign in again; the
+       * confirmation says that every stored credential is cleared. */
+      items.push({
+        key: 'repair',
+        label: texts?.repairActionLabel ?? 'Repair',
+        Icon: IconTool,
+        iconClassName: styles.manageMenuIcon,
+        onClick: handleRepair,
+      });
+    }
     if (shouldShowRevokeShareAction) {
       const revokeShareLabel = texts?.revokeShareLabel ?? 'Revoke access';
       const formatWithCount =
@@ -179,6 +195,7 @@ export const useManageActions = ({
     shouldShowRevokeShareAction,
     recipientsCount,
     shouldShowUnshareAction,
+    shouldShowRepairAction,
     texts,
     handleShare,
     handleEdit,
@@ -188,6 +205,7 @@ export const useManageActions = ({
     handleDelete,
     handleRevokeShare,
     handleUnshare,
+    handleRepair,
   ]);
 
   const manageMenuIcon = detailsStyles?.colors?.manageMenuIcon;

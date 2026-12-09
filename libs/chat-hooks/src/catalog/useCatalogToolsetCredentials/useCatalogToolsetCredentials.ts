@@ -19,6 +19,9 @@ import {
   useToolsetLogin,
 } from '../../oauth/useToolsetLogin/useToolsetLogin';
 
+/* HTTP 424 Failed Dependency: chat-api's answer when the toolset's Authorization Server is unreachable. */
+const TOOLSET_REPAIR_AUTH_SERVER_UNAVAILABLE_STATUS = 424;
+
 /** A host notification `useCatalogToolsetCredentials` asks to be shown. */
 export interface ToolsetCredentialsNotification {
   variant: NotificationVariant;
@@ -47,6 +50,18 @@ export interface ToolsetCredentialsLabels {
   popupBlockedError: string;
   loginFailedError: string;
   logoutFailedError: string;
+  /** Copy for the repair outcomes. Omitted, `handleRepair` is `undefined`. */
+  repair?: ToolsetRepairLabels;
+}
+
+/** Localized copy for the outcomes of a toolset repair. */
+export interface ToolsetRepairLabels {
+  /** Message shown once the toolset is repaired and every user must sign in again. */
+  success: string;
+  /** Message shown when the toolset's Authorization Server is unavailable (HTTP 424). */
+  authServerUnavailableError: string;
+  /** Message shown for any other repair failure. */
+  failedError: string;
 }
 
 /** Parameters accepted by {@link useCatalogToolsetCredentials}. */
@@ -68,6 +83,8 @@ export interface UseCatalogToolsetCredentialsParams {
   ) => Promise<unknown>;
   /** Already-configured DIAL Core operation: re-reads one toolset. */
   getToolset: (toolsetId: string) => Promise<DialToolsetDto>;
+  /** Already-configured DIAL Core operation: re-registers one toolset's OAuth client. Omitted, `handleRepair` is `undefined`. */
+  repairToolset?: (toolsetId: string) => Promise<unknown>;
   /** Localized notification copy, resolved by the host. */
   labels: ToolsetCredentialsLabels;
   /** Called to surface a host notification. */
@@ -84,6 +101,8 @@ export interface UseCatalogToolsetCredentialsResult {
     item: CatalogItem,
     params: { level: CredentialsLevel },
   ) => Promise<void>;
+  /** Repairs the item's toolset and notifies the outcome; `undefined` unless both `repairToolset` and `labels.repair` are passed. */
+  handleRepair: ((item: CatalogItem) => Promise<void>) | undefined;
 }
 
 /**
@@ -139,6 +158,7 @@ export const useCatalogToolsetCredentials = ({
   loginToolset,
   logoutToolset,
   getToolset,
+  repairToolset,
   labels,
   onNotify,
 }: UseCatalogToolsetCredentialsParams): UseCatalogToolsetCredentialsResult => {
@@ -308,8 +328,38 @@ export const useCatalogToolsetCredentials = ({
     [logoutToolset, labels, onNotify, showLogoutSuccess, refetchToolsets],
   );
 
+  const repairLabels = labels.repair;
+  const handleRepairToolset = useCallback(
+    async (item: CatalogItem) => {
+      if (repairToolset == null || repairLabels == null) return;
+      try {
+        await repairToolset(item.id);
+        onNotify({
+          variant: NotificationVariant.Success,
+          message: repairLabels.success,
+        });
+        await refetchToolsets();
+      } catch (error) {
+        const { status, traceId } = await getApiErrorDetails(error);
+        onNotify({
+          variant: NotificationVariant.Error,
+          message:
+            status === TOOLSET_REPAIR_AUTH_SERVER_UNAVAILABLE_STATUS
+              ? repairLabels.authServerUnavailableError
+              : repairLabels.failedError,
+          requestId: traceId,
+        });
+      }
+    },
+    [repairToolset, repairLabels, onNotify, refetchToolsets],
+  );
+
   return {
     handleLogin,
     handleLogout,
+    handleRepair:
+      repairToolset != null && repairLabels != null
+        ? handleRepairToolset
+        : undefined,
   };
 };

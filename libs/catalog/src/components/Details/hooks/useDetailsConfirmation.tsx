@@ -37,6 +37,7 @@ export interface UseDetailsConfirmationParams extends Pick<
   | 'onLogout'
   | 'onUnpublish'
   | 'isUnpublishDirect'
+  | 'onRepair'
   | 'texts'
 > {
   /** Folders the item is published to, from `useDetailsPublish`. */
@@ -56,6 +57,7 @@ export const useDetailsConfirmation = ({
   onLogout,
   onUnpublish,
   isUnpublishDirect,
+  onRepair,
   texts,
   publishedFolders,
   formatFolderLabel,
@@ -120,6 +122,10 @@ export const useDetailsConfirmation = ({
     setConfirmation(DetailsConfirmationKind.Unpublish);
   }, []);
 
+  const handleRequestRepair = useCallback(() => {
+    setConfirmation(DetailsConfirmationKind.Repair);
+  }, []);
+
   const handleRequestDeleteApiKey = useCallback((level: CredentialsLevel) => {
     setPendingApiKeyDeleteLevel(level);
     setConfirmation(DetailsConfirmationKind.DeleteApiKey);
@@ -157,6 +163,9 @@ export const useDetailsConfirmation = ({
           if (pendingApiKeyDeleteLevel != null) {
             await onLogout?.(item, { level: pendingApiKeyDeleteLevel });
           }
+          break;
+        case DetailsConfirmationKind.Repair:
+          await onRepair?.(item);
           break;
         case DetailsConfirmationKind.Unpublish: {
           /* With one published folder there is nothing to choose, so it is
@@ -206,6 +215,7 @@ export const useDetailsConfirmation = ({
     onUnshare,
     onRevokeShare,
     onUnpublish,
+    onRepair,
     selectedUnpublishFolder,
     publishedFolders,
     onLogout,
@@ -401,6 +411,24 @@ export const useDetailsConfirmation = ({
           cardVariant: ConfirmationPopupVariant.Info,
         };
       }
+      case DetailsConfirmationKind.Repair: {
+        const repairLabel = texts?.repairActionLabel ?? 'Repair';
+        /* Only on an item the user owns are they the one signing in again;
+         * otherwise every user of the item loses their credentials. */
+        const message = item.isMyApp
+          ? (texts?.repairConfirmMessage ??
+            'Repair will re-register this toolset with the Authorization Server. Continue?')
+          : (texts?.repairForAllUsersConfirmMessage ??
+            'Repair will re-register this toolset with the Authorization Server. All users will need to sign in again once their current session expires. Continue?');
+        return {
+          title: repairLabel,
+          message,
+          consequences: undefined,
+          confirmLabel: repairLabel,
+          loadingStatusLabel: texts?.repairingStatusLabel ?? 'Repairing',
+          variant: ConfirmationPopupVariant.Info,
+        };
+      }
       default:
         return null;
     }
@@ -436,6 +464,7 @@ export const useDetailsConfirmation = ({
     handleRequestRevokeShare,
     handleRequestUnpublish,
     handleRequestDeleteApiKey,
+    handleRequestRepair,
     handleCancelConfirmation,
     handleConfirm,
     confirmationContent,

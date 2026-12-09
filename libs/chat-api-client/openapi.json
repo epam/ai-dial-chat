@@ -2943,6 +2943,71 @@
         "tags": ["toolsets"]
       }
     },
+    "/api/v1/toolsets/{toolsetName}/repair": {
+      "post": {
+        "description": "Re-registers a toolset's dynamically registered OAuth client with its Authorization Server by proxying DIAL Core (POST /v1/ops/toolset/{bucket}/{path}/repair). DIAL Core issues a new client id and clears every stored credential, so each user signs in again. Only a toolset stored in a bucket can be repaired. Invalidates the toolset caches on success.",
+        "operationId": "repairToolset",
+        "parameters": [
+          {
+            "name": "toolsetName",
+            "required": true,
+            "in": "path",
+            "description": "Toolset identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
+            "schema": {
+              "example": "my-toolset",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Toolset repaired; every user must sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ToolsetAuthResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid toolset name, or a toolset with no bucket"
+          },
+          "401": {
+            "description": "Not authenticated — valid session cookie required"
+          },
+          "403": {
+            "description": "Caller lacks permission"
+          },
+          "404": {
+            "description": "Toolset not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "424": {
+            "description": "The toolset's Authorization Server is unavailable"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core returned an error response"
+          },
+          "503": {
+            "description": "DIAL Core is unavailable or timed out"
+          }
+        },
+        "summary": "Re-register a toolset's OAuth client",
+        "tags": ["toolsets"]
+      }
+    },
     "/api/v1/toolsets/{toolsetName}/mcp-app-resource": {
       "get": {
         "description": "Raw-passthrough proxy of DIAL Core's GET /v1/deployments/{deployment_name}/mcp/resources?uri=... — the response body is Core's resource body unchanged, forwarded with Content-Type/Content-Security-Policy/X-Content-Type-Options from Core. Cached server-side for 30 seconds per toolset+resourceUri.",

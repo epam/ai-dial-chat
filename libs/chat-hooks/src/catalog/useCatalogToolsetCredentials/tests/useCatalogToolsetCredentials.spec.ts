@@ -533,4 +533,91 @@ describe('useCatalogToolsetCredentials', () => {
       });
     });
   });
+
+  describe('repair', () => {
+    const repairLabels = {
+      success: 'repair-success',
+      authServerUnavailableError: 'repair-as-unavailable',
+      failedError: 'repair-failed',
+    };
+    const labelsWithRepair: ToolsetCredentialsLabels = {
+      ...labels,
+      repair: repairLabels,
+    };
+    const httpError = (status: number) => ({
+      response: new Response(JSON.stringify({ message: 'x' }), { status }),
+    });
+
+    it('returns no handleRepair when repairToolset is not passed', () => {
+      const { result } = renderCredentials({ labels: labelsWithRepair });
+
+      expect(result.current.handleRepair).toBeUndefined();
+    });
+
+    it('returns no handleRepair when the repair labels are not passed', () => {
+      const { result } = renderCredentials({ repairToolset: vi.fn() });
+
+      expect(result.current.handleRepair).toBeUndefined();
+    });
+
+    it('repairs the toolset, shows a success notification and refetches toolsets', async () => {
+      const repairToolset = vi.fn().mockResolvedValue({ success: true });
+      const { result, onNotify, refetchToolsets } = renderCredentials({
+        repairToolset,
+        labels: labelsWithRepair,
+      });
+
+      await act(async () => {
+        await result.current.handleRepair?.(makeCatalogItem());
+      });
+
+      expect(repairToolset).toHaveBeenCalledWith(
+        'toolsets/public/search__0.0.1',
+      );
+      expect(onNotify).toHaveBeenCalledWith({
+        variant: NotificationVariant.Success,
+        message: 'repair-success',
+      });
+      expect(refetchToolsets).toHaveBeenCalledOnce();
+    });
+
+    it('tells the user the Authorization Server is unavailable on a 424', async () => {
+      const repairToolset = vi.fn().mockRejectedValue(httpError(424));
+      const { result, onNotify, refetchToolsets } = renderCredentials({
+        repairToolset,
+        labels: labelsWithRepair,
+      });
+
+      await act(async () => {
+        await result.current.handleRepair?.(makeCatalogItem());
+      });
+
+      expect(onNotify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: NotificationVariant.Error,
+          message: 'repair-as-unavailable',
+        }),
+      );
+      expect(refetchToolsets).not.toHaveBeenCalled();
+    });
+
+    it('shows the generic repair error for any other failure', async () => {
+      const repairToolset = vi.fn().mockRejectedValue(httpError(502));
+      const { result, onNotify } = renderCredentials({
+        repairToolset,
+        labels: labelsWithRepair,
+      });
+
+      await act(async () => {
+        await result.current.handleRepair?.(makeCatalogItem());
+      });
+
+      expect(onNotify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: NotificationVariant.Error,
+          message: 'repair-failed',
+        }),
+      );
+    });
+  });
 });

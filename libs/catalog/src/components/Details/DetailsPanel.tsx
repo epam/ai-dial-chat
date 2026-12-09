@@ -100,6 +100,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
   onRevokeShare,
   onFetchRecipientsCount,
   isRevokeShareVisible,
+  onRepair,
   onUnpublish,
   isUnpublishVisible,
   isUnpublishDirect,
@@ -180,6 +181,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
     handleRequestRevokeShare,
     handleRequestUnpublish,
     handleRequestDeleteApiKey,
+    handleRequestRepair,
     handleCancelConfirmation,
     handleConfirm,
     confirmationContent,
@@ -194,6 +196,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
     onLogout,
     onUnpublish,
     isUnpublishDirect,
+    onRepair,
     texts,
     publishedFolders,
     formatFolderLabel,
@@ -483,6 +486,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
               }
               onFetchRecipientsCount={onFetchRecipientsCount}
               isRevokeShareVisible={isRevokeShareVisible}
+              onRepair={onRepair ? handleRequestRepair : undefined}
               onLogin={onLogin}
               onLogout={onLogout}
               onOpenCredentialsManagement={handleOpenCredentialsManagement}

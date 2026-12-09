@@ -2892,6 +2892,30 @@ import { canEditShareAccess } from '@epam/ai-dial-chat-hooks/catalog';
 />;
 ```
 
+### canRepairToolset
+
+`canRepairToolset(access)` is `true` when the current user may re-register a toolset's dynamically registered OAuth client: the toolset authenticates with OAuth, `isDynamicallyRegistered` is `true`, and the user is an administrator on a public toolset, the owner of a toolset that is signed out at every level, or a user the toolset is shared with for writing. `mapToolsetToCatalogItem` and `mapToolsetCredentials` (given `ownership`) store the answer as `credentials.isRepairable`, which drives the catalog's "Repair" entry. Available from the root and `./catalog`.
+
+```ts
+import { ToolsetAuthenticationType } from '@epam/ai-dial-catalog';
+import {
+  canRepairToolset,
+  type ToolsetRepairAccess,
+} from '@epam/ai-dial-chat-hooks/catalog';
+
+const access: ToolsetRepairAccess = {
+  authenticationType: ToolsetAuthenticationType.OAuth,
+  isDynamicallyRegistered: true,
+  isAdmin: false,
+  isPublic: false,
+  isMy: true,
+  hasSharedWriteAccess: false,
+  isSignedIn: false,
+};
+
+canRepairToolset(access); // true
+```
+
 ### findSkillByUrl
 
 Finds the listed skill a `skills/{bucket}/{path}` resource URL names, across the personal, shared and organisation listings (`SkillListingPools` — the shape `useSkillsState` returns). Both sides are compared per-segment normalized, so a URL that arrives decoded, e.g. from a query string, still matches the percent-encoded `url` DIAL Core lists. Available from the root and `./skills-state`.
@@ -5070,6 +5094,17 @@ const limits = mapDeploymentLimitsDtoToCatalogLimits(dto, labels);
 
 Converts a backend `DeploymentDetailsDto` (model/application/toolset) into the strongly-typed `EntitySpecificDetails` domain model, then into the catalog UI's `CatalogItemTabData`; `mapToolsetCredentials` maps a toolset's specification into the credential-status shape used to refresh the details panel after login/logout.
 
+The details response does not say how the user relates to the toolset, so `mapToolsetCredentials(toolsetId, data, isAdmin, ownership?)` takes that as an optional `ToolsetCredentialsOwnership` (`isMy`, `hasSharedWriteAccess`). Given it, the result carries `isRepairable: true` when `canRepairToolset` allows a repair; without it the flag is never set.
+
+```ts
+import { mapToolsetCredentials } from '@epam/ai-dial-chat-hooks/catalog';
+
+const credentials = mapToolsetCredentials(item.id, toolsetDetails, isAdmin, {
+  isMy: item.isMyApp === true,
+  hasSharedWriteAccess: item.sharedWithMe === true && item.isEditable === true,
+});
+```
+
 ```ts
 import {
   mapDeploymentDetailsDtoToEntityDetails,
@@ -6166,26 +6201,28 @@ Owns the catalog's toolset credential login/logout flow: wires `useToolsetLogin`
 
 **Parameters** (`UseCatalogToolsetCredentialsParams`):
 
-| Name              | Type                                                                  | Description                                                      |
-| ----------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `isAdmin`         | `boolean`                                                             | Whether the user has admin privileges.                           |
-| `toolsets`        | `DialToolsetDto[]`                                                    | All toolsets, used to look up OAuth client settings.             |
-| `refetchToolsets` | `() => Promise<void>`                                                 | Refreshes the toolset list after a successful login/logout.      |
-| `callbackPath`    | `string`                                                              | The host's OAuth callback route, forwarded to `useToolsetLogin`. |
-| `loginToolset`    | `(toolsetId: string, body: ToolsetLoginBodyDto) => Promise<unknown>`  | Submits credentials at one level.                                |
-| `logoutToolset`   | `(toolsetId: string, body: ToolsetLogoutBodyDto) => Promise<unknown>` | Clears credentials at one level.                                 |
-| `getToolset`      | `(toolsetId: string) => Promise<DialToolsetDto>`                      | Re-reads a toolset to verify a reported OAuth cancellation.      |
-| `labels`          | `ToolsetCredentialsLabels`                                            | Localized notification copy, resolved by the host.               |
-| `onNotify`        | `(notification: ToolsetCredentialsNotification) => void`              | Called to surface a host notification.                           |
+| Name              | Type                                                                  | Description                                                       |
+| ----------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `isAdmin`         | `boolean`                                                             | Whether the user has admin privileges.                            |
+| `toolsets`        | `DialToolsetDto[]`                                                    | All toolsets, used to look up OAuth client settings.              |
+| `refetchToolsets` | `() => Promise<void>`                                                 | Refreshes the toolset list after a successful login/logout.       |
+| `callbackPath`    | `string`                                                              | The host's OAuth callback route, forwarded to `useToolsetLogin`.  |
+| `loginToolset`    | `(toolsetId: string, body: ToolsetLoginBodyDto) => Promise<unknown>`  | Submits credentials at one level.                                 |
+| `logoutToolset`   | `(toolsetId: string, body: ToolsetLogoutBodyDto) => Promise<unknown>` | Clears credentials at one level.                                  |
+| `getToolset`      | `(toolsetId: string) => Promise<DialToolsetDto>`                      | Re-reads a toolset to verify a reported OAuth cancellation.       |
+| `repairToolset`   | `(toolsetId: string) => Promise<unknown>` (optional)                  | Re-registers a toolset's OAuth client, clearing every credential. |
+| `labels`          | `ToolsetCredentialsLabels`                                            | Localized notification copy, resolved by the host.                |
+| `onNotify`        | `(notification: ToolsetCredentialsNotification) => void`              | Called to surface a host notification.                            |
 
-`ToolsetCredentialsLabels` holds a title plus a `ToolsetCredentialsMessageLabels` (`user` / `org` / `global` formatter functions, each `(params: { name: string; version?: string }) => string`) for each of four outcomes — `loginSuccess`, `apiKeyAddedSuccess`, `logoutSuccess`, `apiKeyDeletedSuccess` — plus three flat error strings: `popupBlockedError`, `loginFailedError`, `logoutFailedError`.
+`ToolsetCredentialsLabels` holds a title plus a `ToolsetCredentialsMessageLabels` (`user` / `org` / `global` formatter functions, each `(params: { name: string; version?: string }) => string`) for each of four outcomes — `loginSuccess`, `apiKeyAddedSuccess`, `logoutSuccess`, `apiKeyDeletedSuccess` — plus three flat error strings: `popupBlockedError`, `loginFailedError`, `logoutFailedError`. The optional `repair` (`ToolsetRepairLabels`) holds the repair outcomes: `success`, `authServerUnavailableError` (shown when the API answers 424) and `failedError`.
 
 **Returns** (`UseCatalogToolsetCredentialsResult`):
 
-| Name           | Type                                                                                         | Description                                      |
-| -------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `handleLogin`  | `(item: CatalogItem, params: { level: CredentialsLevel; apiKey?: string }) => Promise<void>` | Runs one login attempt and notifies the outcome. |
-| `handleLogout` | `(item: CatalogItem, params: { level: CredentialsLevel }) => Promise<void>`                  | Clears credentials and notifies the outcome.     |
+| Name           | Type                                                                                         | Description                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `handleLogin`  | `(item: CatalogItem, params: { level: CredentialsLevel; apiKey?: string }) => Promise<void>` | Runs one login attempt and notifies the outcome.                                                                  |
+| `handleLogout` | `(item: CatalogItem, params: { level: CredentialsLevel }) => Promise<void>`                  | Clears credentials and notifies the outcome.                                                                      |
+| `handleRepair` | `((item: CatalogItem) => Promise<void>) \| undefined`                                        | Repairs the toolset, notifies the outcome and refetches; `undefined` without `repairToolset` and `labels.repair`. |
 
 ```tsx
 import {
@@ -6207,19 +6244,30 @@ const labels: ToolsetCredentialsLabels = {
   popupBlockedError: t('catalog.credentials.popupBlockedError'),
   loginFailedError: t('catalog.credentials.loginFailedError'),
   logoutFailedError: t('catalog.credentials.logoutFailedError'),
+  repair: {
+    success: t('catalog.details.repair.success'),
+    authServerUnavailableError: t(
+      'catalog.details.repair.authServerUnavailableError',
+    ),
+    failedError: t('catalog.details.repair.error'),
+  },
 };
 
-const { handleLogin, handleLogout } = useCatalogToolsetCredentials({
-  isAdmin,
-  toolsets,
-  refetchToolsets,
-  callbackPath: ROUTES.ToolsetSignIn,
-  loginToolset,
-  logoutToolset,
-  getToolset,
-  labels,
-  onNotify: showNotification,
-});
+const { handleLogin, handleLogout, handleRepair } =
+  useCatalogToolsetCredentials({
+    isAdmin,
+    toolsets,
+    refetchToolsets,
+    callbackPath: ROUTES.ToolsetSignIn,
+    loginToolset,
+    logoutToolset,
+    getToolset,
+    repairToolset,
+    labels,
+    onNotify: showNotification,
+  });
+
+<Catalog onRepair={handleRepair} /* ... */ />;
 ```
 
 ## Skill Utilities

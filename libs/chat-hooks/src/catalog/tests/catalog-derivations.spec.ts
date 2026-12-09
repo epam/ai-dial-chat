@@ -1,8 +1,12 @@
-import type { CatalogItem } from '@epam/ai-dial-catalog';
+import {
+  type CatalogItem,
+  ToolsetAuthenticationType,
+} from '@epam/ai-dial-catalog';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
 import {
   canEditShareAccess,
+  canRepairToolset,
   deriveAvailableTabIds,
   deriveFavoriteItems,
   filterCatalogItemsBySelector,
@@ -237,5 +241,72 @@ describe('canEditShareAccess', () => {
 
   it('keeps models view-only', () => {
     expect(canEditShareAccess(CatalogEntityType.Model)).toBe(false);
+  });
+});
+
+describe('canRepairToolset', () => {
+  const repairable = {
+    authenticationType: ToolsetAuthenticationType.OAuth,
+    isDynamicallyRegistered: true,
+    isAdmin: false,
+    isPublic: false,
+    isMy: true,
+    hasSharedWriteAccess: false,
+    isSignedIn: false,
+  };
+
+  it('lets the owner repair a signed-out toolset', () => {
+    expect(canRepairToolset(repairable)).toBe(true);
+  });
+
+  it('does not let the owner repair a toolset that is still signed in', () => {
+    expect(canRepairToolset({ ...repairable, isSignedIn: true })).toBe(false);
+  });
+
+  it('lets an administrator repair a public toolset even while it is signed in', () => {
+    expect(
+      canRepairToolset({
+        ...repairable,
+        isMy: false,
+        isAdmin: true,
+        isPublic: true,
+        isSignedIn: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('does not let a non-administrator repair a public toolset', () => {
+    expect(
+      canRepairToolset({ ...repairable, isMy: false, isPublic: true }),
+    ).toBe(false);
+  });
+
+  it('lets a user the toolset is shared with for writing repair it', () => {
+    expect(
+      canRepairToolset({
+        ...repairable,
+        isMy: false,
+        hasSharedWriteAccess: true,
+        isSignedIn: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('refuses a toolset whose OAuth client was not registered dynamically', () => {
+    expect(
+      canRepairToolset({ ...repairable, isDynamicallyRegistered: false }),
+    ).toBe(false);
+    expect(
+      canRepairToolset({ ...repairable, isDynamicallyRegistered: undefined }),
+    ).toBe(false);
+  });
+
+  it('refuses a toolset that does not authenticate with OAuth', () => {
+    expect(
+      canRepairToolset({
+        ...repairable,
+        authenticationType: ToolsetAuthenticationType.ApiKey,
+      }),
+    ).toBe(false);
   });
 });

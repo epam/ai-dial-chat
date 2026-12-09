@@ -42,3 +42,8 @@ export const logoutToolset = (
   body: ToolsetLogoutBodyDto,
 ): Promise<ToolsetAuthResultDto> =>
   toolsetsApi.logoutToolset({ toolsetName, toolsetLogoutBodyDto: body });
+
+/** Re-registers the toolset's dynamically registered OAuth client; every stored credential is cleared. */
+export const repairToolset = (
+  toolsetName: string,
+): Promise<ToolsetAuthResultDto> => toolsetsApi.repairToolset({ toolsetName });
