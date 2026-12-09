@@ -50,9 +50,12 @@ export interface PublishApiClient {
     body: CopyCatalogEntityToOrgUnitDto,
   ) => Promise<ResourceIdResponseDto>;
   /**
-   * Submits a removal request for one already-published folder of a catalog
-   * entity. The removal takes effect only after an administrator approves it,
-   * so callers must report a pending request rather than a completed removal.
+   * Removes one already-published folder of a catalog entity, or requests its
+   * removal. A caller who may approve has the request approved in the same call
+   * (`outcome: removed`); for anyone else the removal takes effect only after an
+   * administrator approves it (`outcome: requested`), so callers must report a
+   * pending request rather than a completed removal unless `outcome` says
+   * `removed`.
    */
   unpublishCatalogEntity: (
     entityType: CatalogPublishEntityType,

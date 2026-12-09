@@ -1,4 +1,7 @@
-import { type ConversationListItemDto } from '@epam/ai-dial-chat-api-client';
+import {
+  type ConversationListItemDto,
+  UnpublishOutcome,
+} from '@epam/ai-dial-chat-api-client';
 import {
   type UnpublishConfirmationPayload,
   useAsyncConfirmDialog,
@@ -26,7 +29,10 @@ import {
 } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
 import { conversationIdsMatch } from '../../utils/conversation-id-match';
-import { getPublishFolderLabel } from '../../utils/publish';
+import {
+  getPublishFolderLabel,
+  getUnpublishedNotification,
+} from '../../utils/publish';
 
 interface DialogParams {
   items: ConversationListItemDto[];
@@ -82,7 +88,7 @@ export const useConversationSharingDialogs = ({
     getRecipientsCount,
     invalidateRecipientsCount,
   } = useShareRecipientsCount(shareApi);
-  const { requestPublishHistory, getPublishHistory } =
+  const { requestPublishHistory, getPublishHistory, invalidatePublishHistory } =
     useConversationPublishHistory();
   const showPublishError = usePublishErrorNotification();
 
@@ -164,26 +170,47 @@ export const useConversationSharingDialogs = ({
       { path, name }: UnpublishConfirmationPayload & { path: string },
       folderPath: string,
     ) => {
+      let outcome: UnpublishOutcome;
       try {
-        await unpublishConversation(path, folderPath);
+        ({ outcome } = await unpublishConversation(path, folderPath));
       } catch (error) {
         showPublishError(error, EntityOperation.UnpublishRequested);
         /* Swallowed so the dialog closes instead of staying open. */
         return;
       }
 
+      const folder = getPublishFolderLabel(folderPath, t);
+      if (outcome === UnpublishOutcome.Removed) {
+        /* Core already removed the copy: drop the folder list so neither the row menu nor the Publish panel offers it again. */
+        invalidatePublishHistory(path);
+        showSuccessNotification(getUnpublishedNotification(t, name, folder));
+        try {
+          await refreshConversations();
+        } catch {
+          /* The removal already succeeded; a refresh failure must not undo that success. */
+        }
+        return;
+      }
+
       /*
-       * No `refreshConversations()`: nothing about the caller's own list
-       * changed, and the published copy survives until an admin approves the
-       * removal — the same reason publish success does not refresh either.
+       * A request, or a response without `outcome`: no `refreshConversations()`,
+       * because nothing about the caller's own list changed and the published
+       * copy survives until an admin approves the removal.
        */
       notifyOperationSuccess(
         NotifiableEntity.Conversation,
         EntityOperation.UnpublishRequested,
-        { name, folder: getPublishFolderLabel(folderPath, t) },
+        { name, folder },
       );
     },
-    [showPublishError, notifyOperationSuccess, t],
+    [
+      showPublishError,
+      showSuccessNotification,
+      notifyOperationSuccess,
+      refreshConversations,
+      invalidatePublishHistory,
+      t,
+    ],
   );
   const { open: openUnpublishDialog, dialog: unpublishDialog } =
     useUnpublishConfirmation(runUnpublish);

@@ -1,5 +1,6 @@
 import {
   ProjectSource,
+  UnpublishOutcome,
   PublishHistoryEntryDtoEntityTypeEnum,
   ResponseError,
   type ProjectDetailsDto,
@@ -17,6 +18,7 @@ import {
   CatalogI18nKeys,
   NotFoundI18nKeys,
   ProjectsI18nKeys,
+  PublishI18nKeys,
 } from '../../../constants/translation-keys';
 import {
   useAppConfig as useAppConfigMock,
@@ -81,6 +83,16 @@ vi.mock('../../../server-api/projects.api', () => ({
 const session = vi.hoisted(() => ({ user: { isAdmin: false } }));
 vi.mock('../../../context/auth/UserContext', () => ({
   useUser: () => session,
+}));
+const orgUnits = vi.hoisted(() => ({
+  status: 'idle',
+  hasAdminAccess: false,
+  ensureUnits: vi.fn(),
+  refreshUnits: vi.fn(),
+  canApprovePublicationsAt: vi.fn((_path: string) => false),
+}));
+vi.mock('../../../context/OrgUnitsContext', () => ({
+  useOrgUnitsContext: () => orgUnits,
 }));
 /* The page's unpublish lookup goes through `publishApiClient`; the named exports are the same mocks. */
 const publishMocks = vi.hoisted(() => ({
@@ -240,6 +252,8 @@ describe('ProjectViewPage', () => {
     });
     vi.mocked(listProjectArtifacts).mockResolvedValue({ items: [] });
     session.user.isAdmin = false;
+    orgUnits.status = 'idle';
+    orgUnits.canApprovePublicationsAt.mockImplementation(() => false);
     vi.mocked(getCatalogPublishHistory).mockResolvedValue([]);
   });
 
@@ -697,7 +711,7 @@ describe('ProjectViewPage', () => {
         name: ProjectsI18nKeys.UnpublishConfirmTitle,
       });
       expect(
-        within(dialog).getByText(ProjectsI18nKeys.UnpublishConfirmMessage),
+        within(dialog).getByText(PublishI18nKeys.UnpublishConfirmMessageDirect),
       ).toBeTruthy();
       await userEvent.click(
         within(dialog).getByRole('button', { name: ButtonsI18nKeys.Unpublish }),
@@ -717,6 +731,92 @@ describe('ProjectViewPage', () => {
           }),
         ).toBeNull(),
       );
+    });
+
+    const openUnpublishDialog = async () => {
+      renderAt('/projects/view/public/Data/q4');
+      await userEvent.click(
+        await screen.findByRole('button', { name: ButtonsI18nKeys.Unpublish }),
+      );
+      return screen.findByRole('dialog', {
+        name: ProjectsI18nKeys.UnpublishConfirmTitle,
+      });
+    };
+
+    it('keeps the request copy for a publisher who approves nothing', async () => {
+      givenPublicCopy();
+      vi.mocked(getCatalogUnpublishAccess).mockResolvedValue({
+        canUnpublish: true,
+      });
+
+      const dialog = await openUnpublishDialog();
+
+      expect(
+        within(dialog).getByText(ProjectsI18nKeys.UnpublishConfirmMessage),
+      ).toBeTruthy();
+      expect(
+        within(dialog).queryByText(
+          PublishI18nKeys.UnpublishConfirmMessageDirect,
+        ),
+      ).toBeNull();
+    });
+
+    it('shows the direct copy to a unit approver of the folder', async () => {
+      givenPublicCopy();
+      vi.mocked(getCatalogUnpublishAccess).mockResolvedValue({
+        canUnpublish: true,
+      });
+      orgUnits.status = 'ready';
+      orgUnits.canApprovePublicationsAt.mockImplementation((path) =>
+        path.startsWith('Data'),
+      );
+
+      const dialog = await openUnpublishDialog();
+
+      expect(
+        within(dialog).getByText(PublishI18nKeys.UnpublishConfirmMessageDirect),
+      ).toBeTruthy();
+      expect(orgUnits.refreshUnits).toHaveBeenCalled();
+    });
+
+    it('leaves for the projects list after a removal', async () => {
+      session.user.isAdmin = true;
+      givenPublicCopy();
+      vi.mocked(unpublishCatalogEntity).mockResolvedValue({
+        outcome: UnpublishOutcome.Removed,
+      } as never);
+
+      const dialog = await openUnpublishDialog();
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: ButtonsI18nKeys.Unpublish }),
+      );
+
+      expect(await screen.findByText('projects list')).toBeTruthy();
+    });
+
+    it('stays on the project after a request', async () => {
+      session.user.isAdmin = true;
+      givenPublicCopy();
+      vi.mocked(unpublishCatalogEntity).mockResolvedValue({
+        outcome: UnpublishOutcome.Requested,
+      } as never);
+
+      const dialog = await openUnpublishDialog();
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: ButtonsI18nKeys.Unpublish }),
+      );
+
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('dialog', {
+            name: ProjectsI18nKeys.UnpublishConfirmTitle,
+          }),
+        ).toBeNull(),
+      );
+      expect(screen.queryByText('projects list')).toBeNull();
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'q4' }),
+      ).toBeTruthy();
     });
   });
 

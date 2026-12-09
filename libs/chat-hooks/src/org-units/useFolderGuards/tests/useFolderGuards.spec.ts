@@ -95,16 +95,18 @@ describe('useFolderGuards', () => {
     expect(refreshUnits).toHaveBeenCalledOnce();
   });
 
+  it('leaves loading to refreshUnits while the rights are not loaded yet', () => {
+    getGuards({
+      shouldRefreshOnOpen: true,
+      orgUnits: makeOrgUnits({ status: OrgUnitsStatus.Loading }),
+    });
+
+    expect(refreshUnits).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ['it is not asked to', { shouldRefreshOnOpen: false }],
     ['the panel is closed', { isActive: false, shouldRefreshOnOpen: true }],
-    [
-      'the rights are not loaded yet',
-      {
-        shouldRefreshOnOpen: true,
-        orgUnits: makeOrgUnits({ status: OrgUnitsStatus.Loading }),
-      },
-    ],
   ])('does not refresh when %s', (_label, options) => {
     getGuards(options);
 

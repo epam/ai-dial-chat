@@ -486,3 +486,20 @@ describe('ModelsService', () => {
     });
   });
 });
+
+describe('ModelsService.invalidateListCache', () => {
+  it("deletes only the caller's model list key", async () => {
+    const { dialClient } = makeDeps();
+    const cacheManager = { del: vi.fn().mockResolvedValue(undefined) };
+    const service = new ModelsService(
+      dialClient,
+      makeConfig(),
+      cacheManager as never,
+    );
+
+    await service.invalidateListCache('user-1');
+
+    expect(cacheManager.del).toHaveBeenCalledTimes(1);
+    expect(cacheManager.del).toHaveBeenCalledWith('models:list:user-1');
+  });
+});

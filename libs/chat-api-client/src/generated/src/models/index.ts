@@ -11136,7 +11136,7 @@ export interface TranscribeAudioDto {
  */
 export interface UnpublishAccessDto {
   /**
-   * Whether the caller may request removal of this entity: true for an administrator or the publisher of the copy
+   * Whether the caller may request removal of this entity: true for an administrator, an approver of the folder of the copy or its publisher
    * @type {boolean}
    * @memberof UnpublishAccessDto
    */
@@ -11204,7 +11204,25 @@ export interface UnpublishConversationResultDto {
    * @memberof UnpublishConversationResultDto
    */
   requestedBy: string;
+  /**
+   * `removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.
+   * @type {UnpublishOutcome}
+   * @memberof UnpublishConversationResultDto
+   */
+  outcome: UnpublishOutcome;
 }
+
+/**
+ * `removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.
+ * @export
+ */
+export const UnpublishOutcome = {
+  Requested: 'requested',
+  Removed: 'removed',
+} as const;
+export type UnpublishOutcome =
+  (typeof UnpublishOutcome)[keyof typeof UnpublishOutcome];
+
 /**
  *
  * @export
@@ -11247,6 +11265,12 @@ export interface UnpublishResultDto {
    * @memberof UnpublishResultDto
    */
   requestedBy: string;
+  /**
+   * `removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.
+   * @type {UnpublishOutcome}
+   * @memberof UnpublishResultDto
+   */
+  outcome: UnpublishOutcome;
 }
 
 /**

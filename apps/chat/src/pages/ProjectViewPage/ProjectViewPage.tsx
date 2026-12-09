@@ -51,7 +51,7 @@ import { useProjectRemoveFromList } from '../../hooks/projects/useProjectRemoveF
 import { useProjectShareRecipients } from '../../hooks/projects/useProjectShareRecipients';
 import { useProjectUnpublish } from '../../hooks/projects/useProjectUnpublish';
 import { useProjectViewLabels } from '../../hooks/projects/useProjectViewLabels';
-import { useUnpublishConfirmationLabels } from '../../hooks/publish/useUnpublishConfirmationLabels';
+import { useUnpublishDialogLabels } from '../../hooks/publish/useUnpublishDialogLabels';
 import { ROUTES } from '../../types/routes';
 import { UserConfigStatus } from '../../types/user-config-status';
 import { resolveProjectFileDownloadUrl } from '../../utils/dial-file';
@@ -269,13 +269,16 @@ const ProjectViewPage: FC = () => {
   const hasPublishedFolders = unpublish.publishedFolders.length > 0;
   const shouldOfferPublish =
     canManage && unpublish.isPublishStateResolved && !hasPublishedFolders;
-  const unpublishLabels = useUnpublishConfirmationLabels({
-    title: ProjectsI18nKeys.UnpublishConfirmTitle,
-    confirmMessage: ProjectsI18nKeys.UnpublishConfirmMessage,
-    selectFolderMessage: ProjectsI18nKeys.UnpublishSelectFolderMessage,
-    folderGroupAriaLabel: ProjectsI18nKeys.UnpublishFolderGroupAriaLabel,
-    requestingStatus: ProjectsI18nKeys.UnpublishRequestingStatus,
-  });
+  const unpublishLabels = useUnpublishDialogLabels(
+    {
+      title: ProjectsI18nKeys.UnpublishConfirmTitle,
+      confirmMessage: ProjectsI18nKeys.UnpublishConfirmMessage,
+      selectFolderMessage: ProjectsI18nKeys.UnpublishSelectFolderMessage,
+      folderGroupAriaLabel: ProjectsI18nKeys.UnpublishFolderGroupAriaLabel,
+      requestingStatus: ProjectsI18nKeys.UnpublishRequestingStatus,
+    },
+    unpublish.dialog,
+  );
   const isSharedWithMe = isProjectSharedWithMe(project);
   const handleCloseRemove = useCallback(() => setIsRemoveOpen(false), []);
   const handleRequestRemove = useCallback(() => setIsRemoveOpen(true), []);

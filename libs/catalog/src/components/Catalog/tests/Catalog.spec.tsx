@@ -350,6 +350,7 @@ vi.mock('../../Details/DetailsPanel', () => ({
     isDownloadVisible,
     onRevokeShare,
     isRevokeShareVisible,
+    isUnpublishDirect,
     onLogin,
     onLogout,
     onClose,
@@ -367,6 +368,7 @@ vi.mock('../../Details/DetailsPanel', () => ({
     isDownloadVisible?: (item: CatalogItem) => boolean;
     onRevokeShare?: (item: CatalogItem) => void;
     isRevokeShareVisible?: (item: CatalogItem) => boolean;
+    isUnpublishDirect?: (item: CatalogItem, folderPath: string[]) => boolean;
     onLogin?: (
       item: CatalogItem,
       params: { level: CredentialsLevel },
@@ -380,6 +382,9 @@ vi.mock('../../Details/DetailsPanel', () => ({
     <div>
       <span>{item.name}</span>
       <span>{String(isPrimaryActionVisible?.(item))}</span>
+      {isUnpublishDirect && (
+        <span>{`unpublishDirect:${String(isUnpublishDirect(item, ['Org']))}`}</span>
+      )}
       {onClose && <button onClick={onClose}>ClosePanel</button>}
       {onDownload && (isDownloadVisible?.(item) ?? true) && (
         <button onClick={() => onDownload(item)}>DownloadTrigger</button>
@@ -819,6 +824,25 @@ describe('Catalog', () => {
     // No further retries once signed-out is confirmed on the first attempt.
     await act(() => new Promise((resolve) => setTimeout(resolve, 350)));
     expect(onFetchDetails).toHaveBeenCalledTimes(2);
+  });
+
+  it('forwards isUnpublishDirect to the details panel', async () => {
+    const isUnpublishDirect = vi.fn().mockReturnValue(true);
+    render(
+      <Catalog
+        items={[makeItem('1', 'Claude')]}
+        favorites={[]}
+        isUnpublishDirect={isUnpublishDirect}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole('button', { name: 'Claude' }));
+
+    expect(screen.getByText('unpublishDirect:true')).toBeTruthy();
+    expect(isUnpublishDirect).toHaveBeenCalledWith(
+      expect.objectContaining({ id: '1' }),
+      ['Org'],
+    );
   });
 
   it('forwards onDownload and isDownloadVisible to the details panel', async () => {

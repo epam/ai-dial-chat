@@ -213,4 +213,45 @@ describe('useConversationPublishHistory', () => {
       PublishHistoryStatus.Idle,
     );
   });
+
+  it('drops a resolved lookup on invalidation and re-asks on the next request inside the TTL', async () => {
+    const { result } = renderHook(() => useConversationPublishHistory());
+    act(() => result.current.requestPublishHistory(PATH));
+    await waitFor(() =>
+      expect(result.current.getPublishHistory(PATH).status).toBe(
+        PublishHistoryStatus.Resolved,
+      ),
+    );
+
+    act(() => result.current.invalidatePublishHistory(PATH));
+
+    expect(result.current.getPublishHistory(PATH).status).toBe(
+      PublishHistoryStatus.Idle,
+    );
+    act(() => result.current.requestPublishHistory(PATH));
+    await waitFor(() =>
+      expect(getConversationPublishHistory).toHaveBeenCalledTimes(2),
+    );
+  });
+
+  it('ignores a lookup that was in flight when it was invalidated', async () => {
+    let settleFirst: (value: ReturnType<typeof historyEntry>[]) => void = () =>
+      undefined;
+    vi.mocked(getConversationPublishHistory).mockReturnValueOnce(
+      new Promise((resolve) => {
+        settleFirst = resolve;
+      }),
+    );
+    const { result } = renderHook(() => useConversationPublishHistory());
+    act(() => result.current.requestPublishHistory(PATH));
+
+    act(() => result.current.invalidatePublishHistory(PATH));
+    await act(async () => {
+      settleFirst([historyEntry('Organization/Shared chats')]);
+    });
+
+    expect(result.current.getPublishHistory(PATH).status).toBe(
+      PublishHistoryStatus.Idle,
+    );
+  });
 });

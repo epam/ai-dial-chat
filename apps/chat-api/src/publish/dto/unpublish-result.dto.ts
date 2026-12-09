@@ -1,13 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { CatalogEntityType } from './catalog-entity-params.dto';
+import { UnpublishOutcome } from './unpublish-outcome.enum';
 
 /**
  * Response body for `POST /api/v1/catalog/{entityType}/{entityId}/unpublish`.
  *
  * The field names deliberately differ from {@link PublishResultDto}'s
- * `publishedAt`/`publishedBy`: DIAL Core returns a `PENDING` publication, so
- * this describes a submitted request, not a completed removal. No field here
- * may assert that the entity is no longer published.
+ * `publishedAt`/`publishedBy`: the call files a removal request. Only
+ * `outcome` says whether it was approved in the same call (`removed`) or still
+ * awaits an administrator (`requested`); no other field may assert removal.
  */
 export class UnpublishResultDto {
   @ApiProperty({ example: 'toolsets/bucket-123/tool-abc123__1.2.0' })
@@ -30,4 +31,13 @@ export class UnpublishResultDto {
 
   @ApiProperty({ example: 'user@example.com' })
   requestedBy!: string;
+
+  @ApiProperty({
+    description:
+      '`removed` when the caller may approve and the removal was approved in the same call; `requested` when the request awaits an administrator.',
+    enum: UnpublishOutcome,
+    enumName: 'UnpublishOutcome',
+    example: UnpublishOutcome.Requested,
+  })
+  outcome!: UnpublishOutcome;
 }
