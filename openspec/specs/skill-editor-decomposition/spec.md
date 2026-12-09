@@ -3,7 +3,6 @@
 ## Purpose
 
 Defines how `SkillEditor` in `libs/skill-editor` is split into lib-internal hooks under `libs/skill-editor/src/hooks/` and the `SkillInstructionsField` sub-component: which module owns each state group, which hook order and effect semantics the composition keeps, and that the public API, isolation and theming hold inside the internal modules.
-
 ## Requirements
 ### Requirement: SkillEditor composes focused lib-internal hooks
 
@@ -42,12 +41,17 @@ A hook SHALL return the transitions its caller needs rather than a raw state set
 
 The Instructions field (the `TextRefinementField`, its fallback `Label`, the height-capped wrapper, the `Suspense` fallback, the lazily loaded Markdown editor and the error text) SHALL render through `SkillInstructionsField` in `libs/skill-editor/src/components/SkillInstructionsField/SkillInstructionsField.tsx`, with its props interface `SkillInstructionsFieldProps` in `libs/skill-editor/src/models/skill-instructions-field-props.ts`. The Markdown editor control SHALL be associated with the Instructions error text, and the editor SHALL fill the column down to its bottom padding without shrinking below a usable minimum height. This requirement does not prescribe which module calls `useControlErrorAssociation` and `useAvailableHeightCap`. The lazy loader SHALL remain a module-level `React.lazy` over `LazyMarkdownEditor()`.
 
-Known defect: `useAvailableHeightCap` is called in `SkillEditor`, whose first commit happens while `isLoading` (edit mode) renders the spinner, so the height cap does not attach to the Instructions editor that mounts later. The fix may move both hooks into `SkillInstructionsField`.
+The height cap SHALL attach to the Instructions editor wrapper whenever it renders, including when `SkillEditor` first commits while `isLoading` (edit mode) and renders the form later, and when the wrapper is replaced after another file was selected. `useAvailableHeightCap` (`libs/chat-shared/src/hooks/useAvailableHeightCap.ts`) SHALL attach to whichever element its ref holds after each commit of its owner.
 
 #### Scenario: The error stays linked
 
 - **WHEN** `SkillEditor` renders with `errors.instructions` set and the Markdown editor has loaded
 - **THEN** the editor control's `aria-describedby` includes the error text's id and `aria-invalid` is `true`
+
+#### Scenario: The cap attaches when the form appears after loading
+
+- **WHEN** `SkillEditor` renders with `isLoading` and is then rerendered loaded
+- **THEN** the Instructions editor wrapper carries the measured height cap
 
 ### Requirement: Effect and call order are preserved
 
@@ -118,3 +122,4 @@ Every hook and `SkillInstructionsField` SHALL receive labels, colors, typography
 
 - **WHEN** the upload dialog was opened by dropping `a.md` on the editor surface and `b.md` is dropped on the surface again
 - **THEN** only `a.md` is staged
+
