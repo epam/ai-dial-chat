@@ -1,11 +1,20 @@
-import { UnauthorizedException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  HttpStatus,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeploymentsDetailsService } from '../../../deployments/details/deployments-details.service';
 import type { DialClientService } from '../../../dial/dial-client.service';
 import { ToolsetCredentialsLevel } from '../../dto/toolset-auth.dto';
 import { ToolsetAuthType } from '../../dto/toolset-body.dto';
 import { ToolsetsListingService } from '../../listing/toolsets-listing.service';
-import { ToolsetsAuthService } from '../toolsets-auth.service';
+import {
+  TOOLSET_REPAIR_AS_UNAVAILABLE_MESSAGE,
+  ToolsetsAuthService,
+} from '../toolsets-auth.service';
 
 const okResponse = (data: unknown) =>
   ({ data, response: {} as Response }) as never;
@@ -24,6 +33,7 @@ function makeDeps() {
       deleteToolSet: vi.fn(),
       toolsetSignin: vi.fn(),
       toolSetSignout: vi.fn(),
+      repairToolSet: vi.fn(),
       getSharedResources: vi
         .fn()
         .mockResolvedValue(okResponse({ resources: [] })),
@@ -579,6 +589,93 @@ describe('ToolsetsAuthService', () => {
         unknown
       >;
       expect(sentBody.url).toBe('toolsets/test-bucket/My toolset__0.0.1');
+    });
+  });
+
+  describe('repairToolset', () => {
+    const id = 'toolsets/test-bucket/folder/My%20toolset__0.0.1';
+
+    const spyRepair = (service: ToolsetsAuthService) =>
+      vi.spyOn(
+        (service['dialClient'] as DialClientService).client,
+        'repairToolSet',
+      );
+
+    it('posts to the repair endpoint with the bucket and encoded path and invalidates caches', async () => {
+      const { service, cacheManager } = makeWriteService();
+      const repairSpy = spyRepair(service).mockResolvedValue(
+        okResponse({ result: 'ok' }),
+      );
+
+      await service.repairToolset('user1', 'token', id);
+
+      expect(repairSpy).toHaveBeenCalledWith(
+        'test-bucket',
+        'folder/My%20toolset__0.0.1',
+        {
+          headers: expect.objectContaining({
+            Authorization: 'Bearer token',
+          }),
+        },
+      );
+      expect(cacheManager.del).toHaveBeenCalledWith(
+        `toolsets:single:user1:${id}`,
+      );
+    });
+
+    it('rejects a platform toolset id that has no bucket without calling DIAL Core', async () => {
+      const { service } = makeWriteService();
+      const repairSpy = spyRepair(service);
+
+      await expect(
+        service.repairToolset('user1', 'token', 'NS_toolset_1097_test'),
+      ).rejects.toThrow(BadRequestException);
+      expect(repairSpy).not.toHaveBeenCalled();
+    });
+
+    it('passes an upstream 424 through as 424 so the client can tell the Authorization Server is down', async () => {
+      const { service, cacheManager } = makeWriteService();
+      spyRepair(service).mockResolvedValue(
+        errResponse(HttpStatus.FAILED_DEPENDENCY),
+      );
+
+      const error = await service
+        .repairToolset('user1', 'token', id)
+        .catch((err: unknown) => err);
+
+      expect(error).toMatchObject({
+        status: HttpStatus.FAILED_DEPENDENCY,
+        message: TOOLSET_REPAIR_AS_UNAVAILABLE_MESSAGE,
+      });
+      expect(cacheManager.del).not.toHaveBeenCalled();
+    });
+
+    it('logs the reason DIAL Core gives for a 424', async () => {
+      const { service } = makeWriteService();
+      const warnSpy = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      spyRepair(service).mockResolvedValue(
+        errResponse(HttpStatus.FAILED_DEPENDENCY, {
+          message: 'Cannot discover AS metadata',
+        }),
+      );
+
+      await service.repairToolset('user1', 'token', id).catch(() => undefined);
+
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Cannot discover AS metadata'),
+      );
+      warnSpy.mockRestore();
+    });
+
+    it('maps any other upstream error through the shared DIAL Core mapping', async () => {
+      const { service } = makeWriteService();
+      spyRepair(service).mockResolvedValue(errResponse(403));
+
+      await expect(service.repairToolset('user1', 'token', id)).rejects.toThrow(
+        ForbiddenException,
+      );
     });
   });
 });

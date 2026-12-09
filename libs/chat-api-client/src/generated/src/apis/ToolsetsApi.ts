@@ -86,6 +86,10 @@ export interface MoveToolsetRequest {
   moveResourceDto: MoveResourceDto;
 }
 
+export interface RepairToolsetRequest {
+  toolsetName: string;
+}
+
 export interface UpdateToolsetRequest {
   toolsetName: string;
   toolsetBodyDto: ToolsetBodyDto;
@@ -889,6 +893,68 @@ export class ToolsetsApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<ResourceIdResponseDto> {
     const response = await this.moveToolsetRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
+  /**
+   * Re-registers a toolset\'s dynamically registered OAuth client with its Authorization Server by proxying DIAL Core (POST /v1/ops/toolset/{bucket}/{path}/repair). DIAL Core issues a new client id and clears the caller\'s own and the toolset\'s global credentials; other users sign in again once their credentials stop working. Only a toolset stored in a bucket can be repaired. Invalidates the toolset caches on success.
+   * Re-register a toolset\'s OAuth client
+   */
+  async repairToolsetRaw(
+    requestParameters: RepairToolsetRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ToolsetAuthResultDto>> {
+    if (requestParameters['toolsetName'] == null) {
+      throw new runtime.RequiredError(
+        'toolsetName',
+        'Required parameter "toolsetName" was null or undefined when calling repairToolset().',
+      );
+    }
+
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/toolsets/{toolsetName}/repair`;
+    urlPath = urlPath.replace(
+      `{${'toolsetName'}}`,
+      encodeURIComponent(String(requestParameters['toolsetName'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'POST',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<ToolsetAuthResultDto>(response);
+  }
+
+  /**
+   * Re-registers a toolset\'s dynamically registered OAuth client with its Authorization Server by proxying DIAL Core (POST /v1/ops/toolset/{bucket}/{path}/repair). DIAL Core issues a new client id and clears the caller\'s own and the toolset\'s global credentials; other users sign in again once their credentials stop working. Only a toolset stored in a bucket can be repaired. Invalidates the toolset caches on success.
+   * Re-register a toolset\'s OAuth client
+   */
+  async repairToolset(
+    requestParameters: RepairToolsetRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ToolsetAuthResultDto> {
+    const response = await this.repairToolsetRaw(
       requestParameters,
       initOverrides,
     );
