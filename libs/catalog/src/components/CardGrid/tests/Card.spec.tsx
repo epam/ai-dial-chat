@@ -332,18 +332,18 @@ describe('Card — description rendering', () => {
     // eslint-disable-next-line testing-library/no-node-access
     screen.getByText('desc').closest('[class*="line-clamp"]')?.className;
 
-  it('clamps the description to 3 lines with or without topic tags', () => {
+  it('clamps the description to 2 lines with or without topic tags', () => {
     const { rerender } = render(
       <Card item={makeItem({ topics: ['Reasoning'] })} />,
     );
 
-    expect(getClampClassName()).toContain('line-clamp-3');
-    expect(getClampClassName()).toContain('min-h-[3lh]');
+    expect(getClampClassName()).toContain('line-clamp-2');
+    expect(getClampClassName()).toContain('min-h-[2lh]');
 
     rerender(<Card item={makeItem({ topics: [] })} />);
 
-    expect(getClampClassName()).toContain('line-clamp-3');
-    expect(getClampClassName()).toContain('min-h-[3lh]');
+    expect(getClampClassName()).toContain('line-clamp-2');
+    expect(getClampClassName()).toContain('min-h-[2lh]');
   });
 
   it('renders a plain-text description unchanged', () => {
