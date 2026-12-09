@@ -70,12 +70,12 @@ The worktree is junctioned.
 
 ## 4. Slice 4 — close-out
 
-- [ ] 4.1 Run `npm run validate:specs` and `openspec validate scope-chat-hooks-sanitizer-hook --strict`.
-- [ ] 4.2 Final run:
+- [x] 4.1 (done: both pass) Run `npm run validate:specs` and `openspec validate scope-chat-hooks-sanitizer-hook --strict`.
+- [x] 4.2 (done: chat-hooks 44/44 = 31 guard + 13 new; apps/chat 227/227 = 202 guard + 25 new; typecheck identical to baseline; lint clean on every changed file) Final run:
   - the whole guard list plus the three new specs;
   - typecheck for chat-hooks;
   - lint every changed file.
 
   Record the counts here.
-- [ ] 4.3 Update the local `refactoring-frontend.md` F16 entry: F16a done, and the correction to the audit's `.addHook(` marker idea (design D2).
-- [ ] 4.4 Commit the close-out.
+- [x] 4.3 Update the local `refactoring-frontend.md` F16 entry: F16a done, and the correction to the audit's `.addHook(` marker idea (design D2).
+- [x] 4.4 Commit the close-out.
