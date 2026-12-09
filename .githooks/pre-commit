@@ -19,7 +19,7 @@ if ! command -v node >/dev/null 2>&1; then
 fi
 
 files=$(git diff --cached --name-only --diff-filter=ACM | grep -E \
-  '^(\.agents/skills/.*\.md|\.claude/commands/.*\.md|\.claude/rules/.*\.md|\.claude/skills/.*\.md|\.claude/settings\.json|\.cursor/rules/.*\.mdc|\.mcp\.json|AGENTS\.md|CLAUDE\.md|openspec/config\.yaml|(apps|libs)/.*\.(css|js|jsx|scss|ts|tsx))$')
+  '^(\.agents/skills/.*\.md|\.claude/commands/.*\.md|\.claude/rules/.*\.md|\.claude/skills/.*\.md|\.claude/settings\.json|\.mcp\.json|AGENTS\.md|CLAUDE\.md|openspec/config\.yaml|(apps|libs)/.*\.(css|js|jsx|scss|ts|tsx))$')
 
 [ -z "$files" ] && exit 0
 

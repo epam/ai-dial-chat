@@ -10,7 +10,7 @@
 //   - JSON / YAML / frontmatter parse correctness
 //   - unterminated frontmatter blocks
 //   - required frontmatter keys (skills/commands need `name` + `description`)
-//   - cross-agent frontmatter field shapes (paths/globs/applyTo/alwaysApply)
+//   - cross-agent frontmatter field shapes (paths/applyTo), and no Cursor keys
 //   - duplicate Claude skill names (one would silently shadow the other)
 //   - broken `@file` references in docs
 //   - hidden/invisible characters — bidi controls, zero-width chars, BOM, and
@@ -54,7 +54,6 @@ const AGENT_CONFIG_DIRECTORIES = [
   '.claude/commands',
   '.claude/rules',
   '.claude/skills',
-  '.cursor/rules',
 ];
 const AGENT_CONFIG_FILES = [
   '.claude/settings.json',
@@ -85,8 +84,8 @@ const listFiles = (directory) => {
 
 const allAgentConfigFiles = () => [
   ...AGENT_CONFIG_FILES.filter(existsSync),
-  ...AGENT_CONFIG_DIRECTORIES.flatMap(listFiles).filter((file) =>
-    ['.md', '.mdc'].includes(extname(file)),
+  ...AGENT_CONFIG_DIRECTORIES.flatMap(listFiles).filter(
+    (file) => extname(file) === '.md',
   ),
 ];
 
@@ -291,7 +290,10 @@ const checkSettingsSecurity = (config, src, file) => {
     );
   }
   if (src.includes('--dangerously-skip-permissions')) {
-    fail(file, 'contains `--dangerously-skip-permissions`, which bypasses all approvals');
+    fail(
+      file,
+      'contains `--dangerously-skip-permissions`, which bypasses all approvals',
+    );
   }
 };
 
@@ -412,20 +414,22 @@ for (const file of files) {
       fail(file, 'command frontmatter missing `description`');
   }
 
-  // Cross-agent scoping keys share one canonical frontmatter block (see findings.md
-  // "cross-agent rules sharing"). Each agent reads its own key; we enforce the shape
-  // the plan decided on so the dialects stay in sync. Checks fire only when a key exists.
+  // Claude (`paths`) and Copilot (`applyTo`) read their scoping keys from one
+  // shared frontmatter block; we enforce each shape so the two stay in sync.
+  // Cursor is not supported, so its keys are rejected rather than left to drift.
   if (fm.paths !== undefined && !Array.isArray(fm.paths)) {
     fail(file, '`paths` (Claude) must be a list'); // YAML list of globs
-  }
-  if (fm.globs !== undefined && typeof fm.globs !== 'string') {
-    fail(file, '`globs` (Cursor) must be a comma-separated string');
   }
   if (fm.applyTo !== undefined && typeof fm.applyTo !== 'string') {
     fail(file, '`applyTo` (Copilot) must be a comma-separated string');
   }
-  if (fm.alwaysApply !== undefined && typeof fm.alwaysApply !== 'boolean') {
-    fail(file, '`alwaysApply` (Cursor) must be a boolean');
+  for (const key of ['globs', 'alwaysApply']) {
+    if (fm[key] !== undefined) {
+      fail(
+        file,
+        `\`${key}\` is a Cursor key; Cursor is not supported, remove it`,
+      );
+    }
   }
 }
 

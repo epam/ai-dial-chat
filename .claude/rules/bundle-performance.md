@@ -5,9 +5,7 @@ paths:
   - 'libs/**/*.tsx'
   - 'libs/**/*.ts'
   - 'libs/*/package.json'
-globs: 'apps/**/*.ts,apps/**/*.tsx,libs/**/*.ts,libs/**/*.tsx,libs/*/package.json'
 applyTo: 'apps/**/*.ts,apps/**/*.tsx,libs/**/*.ts,libs/**/*.tsx,libs/*/package.json'
-alwaysApply: false
 ---
 
 # Bundle and render performance
