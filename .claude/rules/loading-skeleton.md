@@ -1,9 +1,7 @@
 ---
 paths:
   - '**/*.tsx'
-globs: '**/*.tsx'
 applyTo: '**/*.tsx'
-alwaysApply: false
 ---
 
 # Loading skeletons

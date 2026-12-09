@@ -4,9 +4,7 @@ paths:
   - '**/*.spec.ts'
   - '**/*.test.tsx'
   - '**/*.test.ts'
-globs: '**/*.spec.tsx,**/*.spec.ts,**/*.test.tsx,**/*.test.ts'
 applyTo: '**/*.spec.tsx,**/*.spec.ts,**/*.test.tsx,**/*.test.ts'
-alwaysApply: false
 ---
 
 # Test file conventions
