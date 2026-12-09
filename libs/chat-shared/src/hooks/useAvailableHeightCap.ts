@@ -58,7 +58,8 @@ const findScrollContainer = (element: HTMLElement): HTMLElement => {
  * Attach the returned ref to the element that wraps the resizable control and
  * give it a class that reads the property, e.g.
  * `MARKDOWN_EDITOR_MAX_HEIGHT_CLASS_NAME`; custom properties inherit, so the
- * class may target a descendant.
+ * class may target a descendant. The element may render later than the owner's
+ * first commit, or be replaced; the hook follows whichever element the ref holds.
  */
 export const useAvailableHeightCap = <TElement extends HTMLElement>({
   bottomGap = DEFAULT_BOTTOM_GAP,
@@ -97,12 +98,37 @@ export const useAvailableHeightCap = <TElement extends HTMLElement>({
     element.style.setProperty(cssVariable, cap);
   }, [bottomGap, minHeight, cssVariable]);
 
-  useLayoutEffect(() => {
-    measureAvailableHeight();
+  /* The element the listeners below are attached to, and how to detach them. */
+  const attachmentRef = useRef<{
+    element: TElement;
+    measure: () => void;
+    detach: () => void;
+  } | null>(null);
 
+  /*
+   * Runs after every commit of the owner, not only its first: the owner may
+   * render the element later (a spinner while it loads) or replace it (a pane
+   * swapped out and back), and a ref object reports neither. Attaching only
+   * when the element or the measurement changes keeps the per-render cost to
+   * one comparison.
+   */
+  useLayoutEffect(() => {
     const element = elementRef.current;
+    const attachment = attachmentRef.current;
+
+    if (
+      attachment?.element === element &&
+      attachment?.measure === measureAvailableHeight
+    ) {
+      return;
+    }
+
+    attachment?.detach();
+    attachmentRef.current = null;
 
     if (!element) return;
+
+    measureAvailableHeight();
 
     /*
      * A resize of the scroller changes the cap directly. Content appearing
@@ -119,12 +145,28 @@ export const useAvailableHeightCap = <TElement extends HTMLElement>({
     element.addEventListener('pointerdown', measureAvailableHeight, true);
     window.addEventListener('resize', measureAvailableHeight);
 
-    return () => {
-      resizeObserver?.disconnect();
-      element.removeEventListener('pointerdown', measureAvailableHeight, true);
-      window.removeEventListener('resize', measureAvailableHeight);
+    attachmentRef.current = {
+      element,
+      measure: measureAvailableHeight,
+      detach: () => {
+        resizeObserver?.disconnect();
+        element.removeEventListener(
+          'pointerdown',
+          measureAvailableHeight,
+          true,
+        );
+        window.removeEventListener('resize', measureAvailableHeight);
+      },
     };
-  }, [measureAvailableHeight]);
+  });
+
+  useLayoutEffect(
+    () => () => {
+      attachmentRef.current?.detach();
+      attachmentRef.current = null;
+    },
+    [],
+  );
 
   return elementRef;
 };

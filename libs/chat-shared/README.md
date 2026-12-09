@@ -1242,7 +1242,10 @@ Measures the height still available below an element inside its nearest
 scrollable ancestor and writes it to a CSS custom property, so a user-resizable
 control can be capped at the room its form actually has instead of a fixed
 fraction of the viewport. Returns the ref to attach; the property inherits, so
-the class that reads it may target a descendant.
+the class that reads it may target a descendant. The element may render after
+the component that calls the hook has mounted (behind a loading state) or be
+replaced later: the hook attaches to whichever element the ref holds after each
+render of its owner.
 
 ```tsx
 import {

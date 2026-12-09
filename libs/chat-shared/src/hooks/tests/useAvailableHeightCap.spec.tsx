@@ -186,4 +186,59 @@ describe('useAvailableHeightCap', () => {
 
     expect(readCap()).toBe('284px');
   });
+
+  /*
+   * The owner can render the field later than its first commit — an editor
+   * that shows a spinner while it loads, or swaps the field out for another
+   * pane and back — so the cap must follow the element, not the mount.
+   */
+  const TestLateField: FC<{ isFieldShown: boolean; fieldKey?: string }> = ({
+    isFieldShown,
+    fieldKey = 'field',
+  }) => {
+    const capRef = useAvailableHeightCap<HTMLDivElement>();
+
+    return (
+      <div
+        role="region"
+        aria-label={SCROLL_CONTAINER_LABEL}
+        style={{ overflowY: 'auto' }}
+      >
+        {isFieldShown && (
+          <div
+            key={fieldKey}
+            ref={capRef}
+            role="group"
+            aria-label={CAPPED_FIELD_LABEL}
+          />
+        )}
+      </div>
+    );
+  };
+
+  it('caps a field that first renders after the owner has mounted', () => {
+    stubGeometry({ containerClientHeight: 900, elementTop: 400 });
+
+    const { rerender } = render(<TestLateField isFieldShown={false} />);
+    rerender(<TestLateField isFieldShown />);
+
+    expect(readCap()).toBe('484px');
+
+    vi.restoreAllMocks();
+    stubGeometry({ containerClientHeight: 900, elementTop: 600 });
+    getCappedField().dispatchEvent(
+      new MouseEvent('pointerdown', { bubbles: true }),
+    );
+
+    expect(readCap()).toBe('284px');
+  });
+
+  it('caps the new element when the field is replaced', () => {
+    stubGeometry({ containerClientHeight: 900, elementTop: 400 });
+
+    const { rerender } = render(<TestLateField isFieldShown fieldKey="a" />);
+    rerender(<TestLateField isFieldShown fieldKey="b" />);
+
+    expect(readCap()).toBe('484px');
+  });
 });
