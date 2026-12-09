@@ -55,3 +55,12 @@ export const composeLocalizedFields = (
  * kept for call-site clarity.
  */
 export const toLocalizedValue = (text: LocalizedText): LocalizedValue => text;
+
+/**
+ * The `description` of an application write. DIAL Core accepts a locale map
+ * there as it does for `displayName`, but the SDK types `Application.description`
+ * as `string` — an SDK gap. This is the one place that cast lives
+ * (`chat-api-code-conventions`); the value is passed through unchanged.
+ */
+export const toDialDescription = (text: LocalizedText): string =>
+  text as unknown as string;

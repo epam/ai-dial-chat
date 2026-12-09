@@ -1,5 +1,5 @@
+import { HIDDEN_FILE } from '../constants/dial.constants';
 import { fileMetadataMatchesPath } from './file-metadata-match';
-import { MARKER_NAME } from './files.constants';
 
 /** True only when DIAL returned metadata for this exact marker object. */
 export const markerMetadataMatches = (
@@ -8,7 +8,7 @@ export const markerMetadataMatches = (
   markerPath: string,
 ): boolean => {
   if (data == null || typeof data !== 'object') return false;
-  if ((data as { name?: string }).name !== MARKER_NAME) return false;
+  if ((data as { name?: string }).name !== HIDDEN_FILE) return false;
 
   return fileMetadataMatchesPath(data, bucket, markerPath);
 };

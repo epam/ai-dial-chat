@@ -5,7 +5,10 @@ import {
   type ConversationPersistencePort,
   type VersionedConversation,
 } from '../conversation-persistence.port';
-import { BackgroundGenerationStatus } from '../dto/background-generation.dto';
+import {
+  BackgroundGenerationStatus,
+  type BackgroundGenerationDto,
+} from '../dto/background-generation.dto';
 import {
   ConversationMessageRole,
   type ConversationMessageDto,
@@ -73,20 +76,29 @@ export const findBackgroundMessageIndex = (
     (message) => message.backgroundGeneration?.generationId === generationId,
   );
 
+/** A message whose background generation is still pending. */
+export type PendingBackgroundMessage = ConversationMessageDto & {
+  backgroundGeneration: BackgroundGenerationDto;
+};
+
+const isPendingBackgroundMessage = (
+  message: ConversationMessageDto,
+): message is PendingBackgroundMessage =>
+  message.backgroundGeneration?.status === BackgroundGenerationStatus.Pending;
+
 /**
- * The conversation's message that is still being generated in the background, if any.
+ * The conversation's first message that is still being generated in the
+ * background, if any.
  * @param conversation - stored conversation
  */
 export const findPendingBackgroundMessage = (
   conversation: { messages?: ConversationMessageDto[] } | undefined,
-): { index: number; message: ConversationMessageDto } | null => {
+): { index: number; message: PendingBackgroundMessage } | null => {
   const messages = (conversation?.messages ?? []) as ConversationMessageDto[];
-  const index = messages.findIndex(
-    (message) =>
-      message.backgroundGeneration?.status ===
-      BackgroundGenerationStatus.Pending,
-  );
-  return index === -1 ? null : { index, message: messages[index] };
+  for (const [index, message] of messages.entries()) {
+    if (isPendingBackgroundMessage(message)) return { index, message };
+  }
+  return null;
 };
 
 /**
@@ -309,11 +321,14 @@ export const mergeClientMessages = (
 ): StoredMessage[] => {
   const storedByGeneration = new Map(
     storedMessages
-      .filter((message) => message.backgroundGeneration != null)
-      .map((message) => [
-        message.backgroundGeneration?.generationId as string,
-        message,
-      ]),
+      .filter(
+        (
+          message,
+        ): message is StoredMessage & {
+          backgroundGeneration: BackgroundGenerationDto;
+        } => message.backgroundGeneration != null,
+      )
+      .map((message) => [message.backgroundGeneration.generationId, message]),
   );
   const merged = messages.map((message) => {
     const generationId = message.backgroundGeneration?.generationId;

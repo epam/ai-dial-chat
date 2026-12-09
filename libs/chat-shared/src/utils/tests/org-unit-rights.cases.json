@@ -1,0 +1,313 @@
+{
+  "normalizeOrgUnitFolder": [
+    {
+      "name": "decodes segments, strips the public root and keeps one trailing slash",
+      "folder": "public/Acme/US%20Risk/",
+      "expected": "Acme/US Risk/"
+    },
+    {
+      "name": "keeps a malformed escape as written",
+      "folder": "public/100%/",
+      "expected": "100%/"
+    },
+    {
+      "name": "returns an empty string for the public root",
+      "folder": "public/",
+      "expected": ""
+    },
+    {
+      "name": "returns an empty string for a folder outside the public root",
+      "folder": "Acme/Risk/",
+      "expected": ""
+    },
+    {
+      "name": "strips only the leading public root, not a unit named public",
+      "folder": "public/public/",
+      "expected": "public/"
+    }
+  ],
+  "findOwningOrgUnit": [
+    {
+      "name": "picks the nearest unit for a nested folder",
+      "units": [
+        { "folder": "public/Acme/" },
+        { "folder": "public/Acme/US%20Risk/" },
+        { "folder": "public/Risk/" }
+      ],
+      "path": "Acme/US Risk/Reports/2026",
+      "owner": "public/Acme/US%20Risk/"
+    },
+    {
+      "name": "returns the unit for its own folder",
+      "units": [
+        { "folder": "public/Acme/" },
+        { "folder": "public/Acme/US%20Risk/" },
+        { "folder": "public/Risk/" }
+      ],
+      "path": "Acme",
+      "owner": "public/Acme/"
+    },
+    {
+      "name": "returns the unit for its own folder written with a trailing slash",
+      "units": [
+        { "folder": "public/Acme/" },
+        { "folder": "public/Acme/US%20Risk/" },
+        { "folder": "public/Risk/" }
+      ],
+      "path": "Acme/",
+      "owner": "public/Acme/"
+    },
+    {
+      "name": "does not match a different name that shares a prefix",
+      "units": [{ "folder": "public/Risk/" }],
+      "path": "Risk2/Plans",
+      "owner": null
+    },
+    {
+      "name": "has no owner for the public root",
+      "units": [
+        { "folder": "public/Acme/" },
+        { "folder": "public/Acme/US%20Risk/" },
+        { "folder": "public/Risk/" }
+      ],
+      "path": "",
+      "owner": null
+    },
+    {
+      "name": "has no owner for a path under no unit",
+      "units": [
+        { "folder": "public/Acme/" },
+        { "folder": "public/Acme/US%20Risk/" },
+        { "folder": "public/Risk/" }
+      ],
+      "path": "Plain/Folder",
+      "owner": null
+    },
+    {
+      "name": "does not decode the path, so a literal %20 is not a space",
+      "units": [{ "folder": "public/Q1%202026/" }],
+      "path": "Q1%202026",
+      "owner": null
+    },
+    {
+      "name": "matches a decoded path against the encoded unit folder",
+      "units": [{ "folder": "public/Q1%202026/" }],
+      "path": "Q1 2026",
+      "owner": "public/Q1%202026/"
+    },
+    {
+      "name": "does not guess missing parents: a unit reached only by path owns its own folders",
+      "units": [{ "folder": "public/Acme/US%20Risk/" }],
+      "path": "Acme/US Risk/Plans",
+      "owner": "public/Acme/US%20Risk/"
+    },
+    {
+      "name": "does not guess missing parents: a folder beside that unit has no owner",
+      "units": [{ "folder": "public/Acme/US%20Risk/" }],
+      "path": "Acme/Other",
+      "owner": null
+    }
+  ],
+  "canWriteAt": [
+    {
+      "name": "answers from the nearest unit: read without write",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "applications": ["read", "write"] }
+        },
+        {
+          "folder": "public/Acme/US%20Risk/",
+          "permissions": { "applications": ["read"] }
+        }
+      ],
+      "isAdmin": false,
+      "path": "Acme/US Risk/Reports",
+      "namespace": "applications",
+      "expected": false
+    },
+    {
+      "name": "answers from the nearest unit: write outside the nested unit",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "applications": ["read", "write"] }
+        },
+        {
+          "folder": "public/Acme/US%20Risk/",
+          "permissions": { "applications": ["read"] }
+        }
+      ],
+      "isAdmin": false,
+      "path": "Acme/Other",
+      "namespace": "applications",
+      "expected": true
+    },
+    {
+      "name": "is false when the namespace has no entry",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "prompts": ["read", "write"] }
+        }
+      ],
+      "isAdmin": false,
+      "path": "Acme/X",
+      "namespace": "applications",
+      "expected": false
+    },
+    {
+      "name": "is false for an empty action list",
+      "units": [
+        { "folder": "public/Acme/", "permissions": { "applications": [] } }
+      ],
+      "isAdmin": false,
+      "path": "Acme",
+      "namespace": "applications",
+      "expected": false
+    },
+    {
+      "name": "is false for absent permissions",
+      "units": [{ "folder": "public/Beta/", "permissions": null }],
+      "isAdmin": false,
+      "path": "Beta",
+      "namespace": "applications",
+      "expected": false
+    },
+    {
+      "name": "ignores role names and decides from permissions",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "skills": ["read", "write"] },
+          "roles": ["custom-curator"]
+        }
+      ],
+      "isAdmin": false,
+      "path": "Acme/X",
+      "namespace": "skills",
+      "expected": true
+    },
+    {
+      "name": "lets a DIAL admin write anywhere, owner or not",
+      "units": [],
+      "isAdmin": true,
+      "path": "Plain/Folder",
+      "namespace": "applications",
+      "expected": true
+    },
+    {
+      "name": "denies a non-admin outside every unit",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "applications": ["read", "write"] }
+        }
+      ],
+      "isAdmin": false,
+      "path": "Plain/Folder",
+      "namespace": "applications",
+      "expected": false
+    },
+    {
+      "name": "writes with write alone, without read",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "skills": ["write"] }
+        }
+      ],
+      "isAdmin": false,
+      "path": "Acme",
+      "namespace": "skills",
+      "expected": true
+    }
+  ],
+  "canWriteIntoOrgUnitAt": [
+    {
+      "name": "allows a unit that grants write",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "applications": ["read", "write"] }
+        },
+        {
+          "folder": "public/Reports/",
+          "permissions": { "applications": ["read"] }
+        }
+      ],
+      "isAdmin": false,
+      "path": "Acme/Teams",
+      "namespace": "applications",
+      "expected": true
+    },
+    {
+      "name": "refuses a unit without write",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "applications": ["read", "write"] }
+        },
+        {
+          "folder": "public/Reports/",
+          "permissions": { "applications": ["read"] }
+        }
+      ],
+      "isAdmin": false,
+      "path": "Reports/Q1",
+      "namespace": "applications",
+      "expected": false
+    },
+    {
+      "name": "refuses a folder outside every unit for a non-admin",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "applications": ["read", "write"] }
+        },
+        {
+          "folder": "public/Reports/",
+          "permissions": { "applications": ["read"] }
+        }
+      ],
+      "isAdmin": false,
+      "path": "Plain/Folder",
+      "namespace": "applications",
+      "expected": false
+    },
+    {
+      "name": "refuses a folder outside every unit for a DIAL admin too",
+      "units": [
+        {
+          "folder": "public/Acme/",
+          "permissions": { "applications": ["read", "write"] }
+        }
+      ],
+      "isAdmin": true,
+      "path": "Plain/Folder",
+      "namespace": "applications",
+      "expected": false
+    },
+    {
+      "name": "lets a DIAL admin write directly inside a read-only unit",
+      "units": [
+        {
+          "folder": "public/Reports/",
+          "permissions": { "applications": ["read"] }
+        }
+      ],
+      "isAdmin": true,
+      "path": "Reports/Q1",
+      "namespace": "applications",
+      "expected": true
+    },
+    {
+      "name": "lets a DIAL admin write directly inside a unit with no permissions",
+      "units": [{ "folder": "public/Acme/" }],
+      "isAdmin": true,
+      "path": "Acme/Teams",
+      "namespace": "applications",
+      "expected": true
+    }
+  ]
+}

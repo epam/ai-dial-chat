@@ -7,6 +7,7 @@ import {
   redactStackForLog,
 } from '../common/utils/log-safe';
 import type { DialClientService } from '../dial/dial-client.service';
+import { toUploadBody } from '../dial/upload-body';
 
 /* Only a missing file means "nothing stored yet"; any other failed read must not be written back as empty. */
 const MISSING_FILE_STATUS = 404;
@@ -87,11 +88,13 @@ export class ClientDataJsonFile {
            * FormData ensures fetch emits Content-Type: multipart/form-data;boundary=…
            * A plain Buffer causes openapi-fetch to send a boundary-less header, which DIAL Core rejects.
            */
-          body: (() => {
-            const fd = new FormData();
-            fd.append('file', new Blob([JSON.stringify(data)]), path);
-            return fd;
-          })() as unknown as string,
+          body: toUploadBody(
+            (() => {
+              const fd = new FormData();
+              fd.append('file', new Blob([JSON.stringify(data)]), path);
+              return fd;
+            })(),
+          ),
         },
       )) as { error?: unknown; response: Response };
 

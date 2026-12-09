@@ -6,14 +6,11 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import { redactStackForLog } from '../../common/utils/log-safe';
 import {
   SSE_DRAIN_TIMEOUT_MS,
   SSE_KEEPALIVE_PAYLOAD,
-  startSseResponse,
-  waitForDrain,
-  writeSseChunk,
+  type SseSink,
 } from '../../common/utils/sse';
 import {
   ConversationTitleResultOutcome,
@@ -168,14 +165,14 @@ export class ConversationTitleStreamService {
   }
 
   /**
-   * Opens SSE on `res` and runs the stream to a terminal frame, an
+   * Opens SSE on `sink` and runs the stream to a terminal frame, an
    * interruption, or client closure. Resolves only after request-owned work
    * has settled, then releases the admission.
    */
   async streamTitles(
     admission: ConversationTitleStreamAdmission,
     token: string,
-    res: Response,
+    sink: SseSink,
   ): Promise<void> {
     const { resources } = admission;
     const startedAt = Date.now();
@@ -323,14 +320,13 @@ export class ConversationTitleStreamService {
     /* Resolves false when the receiver is gone, stalled, or out of time. */
     const write = async (chunk: string): Promise<boolean> => {
       if (connection.signal.aborted) return false;
-      const { written, needsDrain } = writeSseChunk(res, chunk);
+      const { written, needsDrain } = sink.write(chunk);
       if (!written) return false;
       if (!needsDrain) return true;
       const remaining =
         CONVERSATION_TITLE_STREAM_LIFETIME_MS - (Date.now() - startedAt);
       if (remaining <= 0) return false;
-      const drain = await waitForDrain(
-        res,
+      const drain = await sink.waitForDrain(
         connection.signal,
         Math.min(SSE_DRAIN_TIMEOUT_MS, remaining),
       );
@@ -360,7 +356,7 @@ export class ConversationTitleStreamService {
       ownership.abort();
       notify();
     };
-    res.on('close', handleClose);
+    const stopWatchingClose = sink.onClose(handleClose);
 
     const admissionTimer = setTimeout(() => {
       isAdmissionOpen = false;
@@ -387,7 +383,7 @@ export class ConversationTitleStreamService {
 
     let isInterrupted = false;
     try {
-      startSseResponse(res);
+      sink.start();
       for (;;) {
         admitWork();
         if (connection.signal.aborted) {
@@ -442,13 +438,9 @@ export class ConversationTitleStreamService {
       clearTimeout(deadlineTimer);
       clearInterval(keepaliveTimer);
       ownership.abort();
-      res.off('close', handleClose);
+      stopWatchingClose();
       /* An interrupted stream must not look complete: close without a terminal frame. */
-      if (isInterrupted) {
-        if (!res.destroyed) res.destroy();
-      } else if (!res.writableEnded) {
-        res.end();
-      }
+      sink.finish(isInterrupted);
       await Promise.allSettled([...tasks]);
       admission.release();
     }

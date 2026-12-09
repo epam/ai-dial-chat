@@ -500,8 +500,8 @@ export class BackgroundGenerationService {
     const stored = await this.readForRouting(context);
     const pending = findPendingBackgroundMessage(stored?.conversation);
     if (!pending) return null;
-    const message = pending.message as StoredMessage;
-    const generationId = message.backgroundGeneration?.generationId as string;
+    const message: StoredMessage = pending.message;
+    const { generationId } = pending.message.backgroundGeneration;
 
     if (!message.responseId) {
       const startedAt = message.backgroundGeneration?.startedAt ?? 0;

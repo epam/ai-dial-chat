@@ -588,7 +588,7 @@ export class SkillsController {
     @Body() body: UpdateSkillDto,
     @Req() req: Request,
   ): Promise<SkillUploadResponseDto> {
-    const ifMatch = req.headers[IF_MATCH_HEADER] as string | undefined;
+    const ifMatch = req.headers[IF_MATCH_HEADER];
     if (ifMatch == null) {
       throw new HttpException(
         'If-Match header is required',
@@ -665,7 +665,7 @@ export class SkillsController {
       throw new BadRequestException('file is required');
     }
     const { at } = req.user as SessionUser;
-    const ifMatch = req.headers[IF_MATCH_HEADER] as string | undefined;
+    const ifMatch = req.headers[IF_MATCH_HEADER];
     const abortController = new AbortController();
     req.on('close', () => abortController.abort());
     return this.skillsService.uploadSkillFile(
@@ -709,7 +709,7 @@ export class SkillsController {
     @Req() req: Request,
   ): Promise<SkillOperationResultDto> {
     const { at } = req.user as SessionUser;
-    const ifMatch = req.headers[IF_MATCH_HEADER] as string | undefined;
+    const ifMatch = req.headers[IF_MATCH_HEADER];
     return this.skillsService.deleteSkill(
       query.bucket,
       query.path,
@@ -752,7 +752,7 @@ export class SkillsController {
     @Req() req: Request,
   ): Promise<SkillFileDeleteResponseDto> {
     const { at } = req.user as SessionUser;
-    const ifMatch = req.headers[IF_MATCH_HEADER] as string | undefined;
+    const ifMatch = req.headers[IF_MATCH_HEADER];
     return this.skillsService.deleteSkillFile(
       query.bucket,
       query.path,
@@ -833,7 +833,7 @@ export class SkillsController {
     @Req() req: Request,
   ): Promise<SkillOperationResultDto> {
     const { at } = req.user as SessionUser;
-    const ifMatch = req.headers[IF_MATCH_HEADER] as string | undefined;
+    const ifMatch = req.headers[IF_MATCH_HEADER];
     return this.skillsService.deleteSkillGroupingFolder(
       query.bucket,
       query.path,

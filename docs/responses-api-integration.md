@@ -545,7 +545,7 @@ Possible `generation.api` values:
 | Deployment-capability DTOs and mapping      | `apps/chat-api/src/deployments/dto/raw-deployment.dto.ts`, `apps/chat-api/src/deployments/dto/deployment-item.dto.ts`, and `apps/chat-api/src/deployments/deployments.service.ts` |
 | Message DTO containing `responseId`         | `apps/chat-api/src/conversations/dto/conversation-message.dto.ts`                                                                                                                 |
 | API-selection unit tests                    | `apps/chat-api/src/conversations/generation/generation-api.spec.ts`                                                                                                               |
-| Responses-adapter unit tests                | `apps/chat-api/src/conversations/generation/responses.adapter.spec.ts`                                                                                                            |
+| Responses-adapter unit tests                | `apps/chat-api/src/conversations/generation/tests/responses.adapter.{request,input-items,relay}.spec.ts`, fixtures in `responses-adapter.fixtures.ts`                             |
 | Service-level integration                   | `apps/chat-api/src/conversations/tests/conversation.service.spec.ts`                                                                                                              |
 | `features.responsesApiEnabled` flag source  | `apps/chat-api/src/app-config/feature-flags/feature-key.enum.ts`, `apps/chat-api/src/app-config/config-registry/config-registry.constants.ts`                                     |
 
