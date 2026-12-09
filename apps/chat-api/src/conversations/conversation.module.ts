@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AppConfigModule } from '../app-config/app-config.module';
+import { AuthModule } from '../auth/auth.module';
 import { DeploymentsModule } from '../deployments/deployments.module';
 import { FilesListingModule } from '../files/listing/files-listing.module';
 import { PublishRulesGate } from '../publish/publish-rules.gate';
@@ -34,9 +35,11 @@ import { ProjectConversationStore } from './persistence/project-conversation.sto
 import { PublishedFolderAttachmentsService } from './published-folder-attachments.service';
 import { ConversationCompletionsResponder } from './streaming/conversation-completions.responder';
 import { ConversationStreamingService } from './streaming/conversation-streaming.service';
+import { ForegroundDeferredWrites } from './streaming/foreground-deferred-writes';
 
 @Module({
   imports: [
+    AuthModule,
     UserConfigModule,
     ScheduledTaskUnreadModule,
     AppConfigModule,
@@ -61,6 +64,7 @@ import { ConversationStreamingService } from './streaming/conversation-streaming
     ConversationTitlesService,
     ConversationTitleStreamService,
     ConversationLifecycleService,
+    ForegroundDeferredWrites,
     ConversationStreamingService,
     ConversationCompletionsResponder,
     ConversationNamingService,

@@ -223,6 +223,28 @@ describe('saveConversation', () => {
     });
   });
 
+  it('sends settlesGenerationId in the body only when it is given', async () => {
+    const spy = vi
+      .spyOn(conversationsApi, 'saveConversation')
+      .mockResolvedValue({} as never);
+    const conversation = { id: 'bucket/chat.json' } as never;
+    const settlesGenerationId = 'cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8';
+
+    await saveConversation('bucket/chat.json', conversation, undefined, {
+      settlesGenerationId,
+    });
+    await saveConversation('bucket/chat.json', conversation, undefined, {});
+
+    expect(spy).toHaveBeenNthCalledWith(1, {
+      path: 'bucket/chat.json',
+      saveConversationBodyDto: { conversation, settlesGenerationId },
+    });
+    expect(spy).toHaveBeenNthCalledWith(2, {
+      path: 'bucket/chat.json',
+      saveConversationBodyDto: { conversation },
+    });
+  });
+
   it('passes an AbortSignal through to the generated client when provided', async () => {
     const spy = vi
       .spyOn(conversationsApi, 'saveConversation')

@@ -18,6 +18,7 @@ import {
   makeLease,
   textToStream,
   setupStreamingService,
+  staticCredentials,
 } from './conversation-streaming.fixtures';
 
 vi.mock(
@@ -484,7 +485,7 @@ describe('ConversationStreamingService', () => {
 
       const stream = service.streamCompletion({
         conversationPath: 'gpt-4o__Test__11111111-1111-1111-1111-111111111111',
-        token: 'test-token',
+        credentials: staticCredentials('test-token'),
         bucket: 'test-bucket',
         generationId: 'test-gen-id',
         mode: CompletionMode.Append,
@@ -734,7 +735,7 @@ describe('ConversationStreamingService', () => {
 
       const stream = service.streamCompletion({
         conversationPath: 'gpt-4o__Test__11111111-1111-1111-1111-111111111111',
-        token: 'test-token',
+        credentials: staticCredentials('test-token'),
         bucket: 'test-bucket',
         generationId: 'test-gen-id',
         mode: CompletionMode.Append,

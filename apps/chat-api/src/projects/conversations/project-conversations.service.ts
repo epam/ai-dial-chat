@@ -7,6 +7,7 @@ import {
 import { ConversationService } from '../../conversations/conversation.service';
 import type { CreateConversationDto } from '../../conversations/dto/create-conversation.dto';
 import type { RenameConversationResponseDto } from '../../conversations/dto/rename-conversation.dto';
+import type { ClientSaveOptions } from '../../conversations/generation/background-message';
 import { ProjectConversationStore } from '../../conversations/persistence/project-conversation.store';
 import { buildNewConversation } from '../../conversations/utils/conversation.utils';
 import type { ConversationResponseDto } from '../../openapi/openapi-response.dto';
@@ -160,13 +161,18 @@ export class ProjectConversationsService {
     );
   }
 
-  /** Saves a client body; a pending background message is never overwritten, as for `PUT /api/v1/conversations`. */
+  /**
+   * Saves a client body; a pending background message is never overwritten, and a
+   * `settlesGenerationId` settles that generation's live marker, as for
+   * `PUT /api/v1/conversations`.
+   */
   async saveConversation(
     project: ParsedProjectId,
     name: string,
     conversation: ConversationResponseDto,
     accessToken: string,
     sessionBucket: string,
+    options?: ClientSaveOptions,
   ): Promise<ConversationResponseDto> {
     await this.accessService.assertCanWrite(
       project,
@@ -179,6 +185,7 @@ export class ProjectConversationsService {
       accessToken,
       sessionBucket,
       conversation,
+      options,
     );
     await this.listService.evict(locator);
     return saved;

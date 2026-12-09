@@ -10,7 +10,9 @@ import {
   AuthLogoutRevocation,
   authLogout,
 } from '../auth-metrics';
+import { GenerationCredentialsService } from '../credentials/generation-credentials.service';
 import { ProviderRegistryService } from '../providers/provider-registry.service';
+import { cookiePrincipalKey } from '../session/principal-key';
 import { SessionService } from '../session/session.service';
 import type { SessionPayload } from '../session/session.types';
 import {
@@ -40,6 +42,7 @@ export class AuthLogoutService {
     private readonly registry: ProviderRegistryService,
     private readonly session: SessionService,
     private readonly config: ConfigService<EnvironmentVariables, true>,
+    private readonly credentials: GenerationCredentialsService,
   ) {}
 
   /**
@@ -131,6 +134,8 @@ export class AuthLogoutService {
         }
 
         if (payload) {
+          /* Generations of this session on this instance keep only their start tokens. */
+          this.credentials.forget(cookiePrincipalKey(payload.sid));
           const { client, config: providerConfig } = this.registry.getProvider(
             payload.providerId,
           );

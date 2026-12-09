@@ -59,7 +59,7 @@ describe('createProjectConversationDataSource', () => {
     await source.transport.attachToGeneration(PATH, signal);
 
     expect(getProjectConversation).toHaveBeenCalledWith(ID, signal);
-    expect(saveProjectConversation).toHaveBeenCalledWith(ID, body);
+    expect(saveProjectConversation).toHaveBeenCalledWith(ID, body, undefined);
     expect(deleteProjectConversation).toHaveBeenCalledWith(ID);
     expect(attachToProjectGeneration).toHaveBeenCalledWith(
       PROJECT_ID,

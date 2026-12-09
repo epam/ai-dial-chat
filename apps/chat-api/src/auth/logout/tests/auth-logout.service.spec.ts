@@ -18,6 +18,7 @@ import {
   AuthLogoutRevocation,
   authLogout,
 } from '../../auth-metrics';
+import type { GenerationCredentialsService } from '../../credentials/generation-credentials.service';
 import type { ProviderRegistryService } from '../../providers/provider-registry.service';
 import type { SessionService } from '../../session/session.service';
 import type { SessionPayload } from '../../session/session.types';
@@ -98,6 +99,8 @@ describe('AuthLogoutService', () => {
   const checkOrigin = (headers: Record<string, string>) =>
     service.logout({ headers, sessionToken: undefined }, clearSessionCookie);
 
+  let credentials: { forget: ReturnType<typeof vi.fn> };
+
   beforeEach(() => {
     addSpy = vi.spyOn(authLogout, 'add');
     clearSessionCookie = vi.fn();
@@ -113,10 +116,12 @@ describe('AuthLogoutService', () => {
       }),
     };
     session = { decrypt: vi.fn().mockResolvedValue(sessionPayload()) };
+    credentials = { forget: vi.fn() };
     service = new AuthLogoutService(
       registry as unknown as ProviderRegistryService,
       session as unknown as SessionService,
       config,
+      credentials as unknown as GenerationCredentialsService,
     );
   });
 
@@ -200,6 +205,20 @@ describe('AuthLogoutService', () => {
       expect(clearSessionCookie.mock.invocationCallOrder[0]).toBeLessThan(
         session.decrypt.mock.invocationCallOrder[0],
       );
+    });
+
+    it("forgets the session's known generation credential", async () => {
+      await endSession('token');
+
+      expect(credentials.forget).toHaveBeenCalledWith('c:sid-1');
+    });
+
+    it('forgets nothing for a session token that does not decrypt', async () => {
+      session.decrypt.mockRejectedValueOnce(new Error('bad token'));
+
+      await endSession('token');
+
+      expect(credentials.forget).not.toHaveBeenCalled();
     });
 
     it('returns / without a session token and records cookie_cleared without revocation', async () => {

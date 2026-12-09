@@ -9478,6 +9478,12 @@ export interface SaveConversationBodyDto {
    * @memberof SaveConversationBodyDto
    */
   conversation: ConversationResponseDto;
+  /**
+   * Id of the generation whose rejected terminal save this request recovers. When the stored conversation still holds that generation's live foreground marker, the body's copy of the marked message is stored and the marker is removed; otherwise the field is ignored.
+   * @type {string}
+   * @memberof SaveConversationBodyDto
+   */
+  settlesGenerationId?: string;
 }
 /**
  *

@@ -25,6 +25,7 @@ import type { Request, Response } from 'express';
 import { FeatureKey } from '../../app-config/feature-flags/feature-key.enum';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { RequireFeature } from '../../app-config/feature-flags/require-feature.decorator';
+import { RequireAccessTokenHeadroom } from '../../auth/session/access-token-headroom.decorator';
 import type { SessionUser } from '../../auth/session/session.types';
 import { ApiDialCoreErrors } from '../../common/dial/api-dial-core-errors.decorator';
 import {
@@ -203,6 +204,7 @@ export class ProjectConversationsController {
 
   @Post(':id/conversations/completions')
   @HttpCode(200)
+  @RequireAccessTokenHeadroom()
   @ApiProduces('text/event-stream')
   @ApiOperation({
     operationId: 'streamProjectCompletion',
@@ -395,6 +397,7 @@ export class ProjectConversationsController {
       body.conversation,
       at,
       bucket,
+      { settlesGenerationId: body.settlesGenerationId },
     );
   }
 

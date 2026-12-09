@@ -12,7 +12,10 @@ import {
   createChatStreamApi,
   type CreateChatStreamApiDeps,
 } from '../conversation/create-chat-stream-api';
-import type { ConversationStreamTransport } from '../conversation/useConversationStream/useConversationStream';
+import type {
+  ConversationSaveOptions,
+  ConversationStreamTransport,
+} from '../conversation/useConversationStream/useConversationStream';
 import { getBrowserTimezone } from '../shared/browser-timezone';
 import type { SerializedKeyedWriter } from '../shared/serialized-writer';
 import { sleep } from '../shared/sleep';
@@ -162,7 +165,13 @@ export const createProjectConversationDataSource = ({
   const saveConversation = (
     path: string,
     conversation: ConversationResponseDto,
-  ) => client.saveProjectConversation(toConversationId(path), conversation);
+    options?: ConversationSaveOptions,
+  ) =>
+    client.saveProjectConversation(
+      toConversationId(path),
+      conversation,
+      options,
+    );
   const transport: ConversationStreamTransport = {
     streamCompletion,
     stopCompletion,
@@ -175,15 +184,18 @@ export const createProjectConversationDataSource = ({
         conversationId,
         signal,
       )) as Conversation,
-    saveConversation: async (path, conversation) =>
+    saveConversation: async (path, conversation, options) =>
       (await saveConversation(
         path,
         conversation as unknown as ConversationResponseDto,
+        options,
       )) as Conversation,
   };
   const handlersApi = {
     saveConversation: ({ path, saveConversationBodyDto }) =>
-      saveConversation(path, saveConversationBodyDto.conversation),
+      saveConversation(path, saveConversationBodyDto.conversation, {
+        settlesGenerationId: saveConversationBodyDto.settlesGenerationId,
+      }),
     deleteConversation: ({ path }) =>
       client.deleteProjectConversation(toConversationId(path)),
   } satisfies Pick<ConversationsApi, 'saveConversation' | 'deleteConversation'>;
