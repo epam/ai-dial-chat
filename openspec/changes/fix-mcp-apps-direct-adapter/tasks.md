@@ -27,9 +27,9 @@ Slicing strategy: one group per proposal step, each landing its own tests and do
 
 ## 5. Integration checks
 
-- [ ] 5.1 Run the lean verification for the touched projects. Verification: `lean-verification` reports typecheck, lint and tests clean for `@epam/ai-dial-mcp-apps`, `@epam/ai-dial-chat-hooks`, `chat-api`, `chat-api-client` and `chat`.
+- [x] 5.1 Run the lean verification for the touched projects. Verification: `lean-verification` reports typecheck, lint and tests clean for `@epam/ai-dial-mcp-apps`, `@epam/ai-dial-chat-hooks`, `chat-api`, `chat-api-client` and `chat`.
 - [ ] 5.2 Run the manual smoke checks of the "Every app kind keeps the same behavior" requirement on a stand with a quick app, a DIAL loop application, an application with `features.mcp` whose UI tool requires an argument, and a quick app with `features.mcp` if one is available. Verification: the results of every check, including the hybrid one or a note that none was available, are recorded in the PR.
-- [ ] 5.3 Remove the diagnostic `TEMP-10222` code (client logs, chat-api log sink and its module registration). Verification: `grep -rn "TEMP-10222\|temp-10222" apps libs` finds nothing.
+- [x] 5.3 Remove the diagnostic `TEMP-10222` code (client logs, chat-api log sink and its module registration). Verification: `grep -rn "TEMP-10222\|temp-10222" apps libs` finds nothing.
 - [ ] 5.4 Before archiving, archive `mcp-app-adapters-dial-loop` (this change modifies requirements it adds and removes one it modifies). Verification: `openspec validate fix-mcp-apps-direct-adapter --strict` reports no "Archive would refuse" info.
 
 ## 6. Follow-ups (not in this change)
