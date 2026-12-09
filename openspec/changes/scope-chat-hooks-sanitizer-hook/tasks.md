@@ -55,18 +55,18 @@ The worktree is junctioned.
 
 ## 3. Slice 3 — apps/chat subpath aliases and the README
 
-- [ ] 3.1 Add the five missing `@epam/ai-dial-chat-hooks/<subpath>` aliases to `apps/chat/vite.config.mts`, before the root alias, and change the comment's "18" to "24" (design D4).
-- [ ] 3.2 Add `apps/chat/tests/chat-hooks-subpath-aliases.spec.mjs` (design D4).
+- [x] 3.1 Add the five missing `@epam/ai-dial-chat-hooks/<subpath>` aliases to `apps/chat/vite.config.mts`, before the root alias, and change the comment's "18" to "24" (design D4).
+- [x] 3.2 (done: dropping the usage-limits alias and moving it after the root alias each failed one case; config restored) Add `apps/chat/tests/chat-hooks-subpath-aliases.spec.mjs` (design D4).
   - Confirm once that it fails, naming the subpath, when one alias is removed.
   - Confirm once that it fails when an alias is moved after the root alias.
   - Restore the config after each check.
-- [ ] 3.3 Reword the `sideEffects` paragraph of `libs/chat-hooks/README.md` (design D5).
-- [ ] 3.4 Verification:
+- [x] 3.3 Reword the `sideEffects` paragraph of `libs/chat-hooks/README.md` (design D5).
+- [x] 3.4 (done: alias spec 25/25; apps/chat guard 202 unchanged, 227 with the new spec; lint clean; validate:docs passes) Verification:
   - the alias spec passes;
   - the apps/chat part of the guard list is `SAME`;
   - lint the config and the spec;
   - `npm run validate:docs`.
-- [ ] 3.5 Commit: `chore(chat): alias every chat-hooks subpath and state the real sideEffects criterion`.
+- [x] 3.5 Commit: `chore(chat): alias every chat-hooks subpath and state the real sideEffects criterion`.
 
 ## 4. Slice 4 — close-out
 

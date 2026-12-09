@@ -172,10 +172,10 @@ cross-tab synchronization is chosen by the library.
 ## Installation
 
 The package declares a single, audited `sideEffects` array — not `sideEffects: false` —
-covering exactly four compiled files: the two that actually retain observable module-scope
-state, `./dist/shared/toolset-login-events.js` (`./oauth`'s module-scope `EventTarget`
-singleton) and `./dist/files/attachment-canvas.js` (`./file-manager-canvas`'s DIAL-file
-blob/text LRU fetch caches), plus their own two subpath **entry facades**, `./dist/oauth.js` and
+covering exactly four compiled files: the two leaf modules whose module-scope singletons the
+packed-package audit verifies, `./dist/shared/toolset-login-events.js` (`./oauth`'s
+`EventTarget` singleton) and `./dist/files/attachment-canvas.js` (`./file-manager-canvas`'s
+DIAL-file blob/text LRU fetch caches), plus their own two subpath **entry facades**, `./dist/oauth.js` and
 `./dist/file-manager-canvas.js`. The entry facades are listed because a bare `import
 '@epam/ai-dial-chat-hooks/oauth'` (no named binding used) is otherwise eligible for whole-file
 elimination once the entry file itself carries no side-effect marking — dropping the deeper
@@ -185,7 +185,10 @@ no named binding, and marking it forced Rollup to retain the entire root `export
 _any_ root import (a real regression this repo's own `chat-hooks-root-safedecodeuricomponent`
 cold-load probe catches). Every other compiled file — including the root barrel and every other
 subpath — is tree-shakeable: importing a hook or a data helper from one of them does not
-initialize unrelated feature UI. The build emits one file per source module
+initialize unrelated feature UI. No module runs an effect at import time: modules that keep
+module-scope stores (the usage-limit banner dismissal, the send-on-Enter preference, project
+sharing, theme colours) only allocate state, and the announcement sanitizers hook a private
+DOMPurify instance created on first use, never the shared one. The build emits one file per source module
 (`rollupOptions.output.preserveModules`) rather than merging unrelated modules into shared
 hashed chunks, so a downstream bundler can drop exactly the files a given import doesn't reach.
 `./source-content`'s classifiers (`resolveExternalSourceContentType`,
