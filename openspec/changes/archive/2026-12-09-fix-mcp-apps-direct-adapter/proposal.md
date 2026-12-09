@@ -39,7 +39,7 @@ None.
 
 **Non-goals.**
 
-- Issue #10222 also expects a canvas whose tool result cannot be resolved (a failed transport call: network, JSON-RPC error) to show an error or not mount, instead of loading forever. That stays as it is and is recorded as a follow-up; this change does not close that part of the issue.
+- Issue #10222 also expects a canvas whose tool result cannot be resolved not to load forever. No separate change is made for it: that happened only for a direct tool mounted through the removed fallback with no seed, so removing the fallback closes it (see `design.md`, "Follow-ups").
 - The sandbox error ("Timed out waiting for sandbox proxy iframe to be ready") stays visible as it is: it is the fastest diagnosis of a missing sandbox.
 - A direct application whose agent records calls under names that differ from its MCP tool names shows no widget. The issue mentions a UI tool name different from the one observed here; if a deployment really differs, showing its widget would need a name mapping the app does not publish.
 - An app whose every reply is its MCP App but that never records its calls loses the widget. No live example is known; if one appears, it gets its own TEMPORARY file in the Direct adapter, like the hybrid.

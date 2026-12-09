@@ -99,9 +99,11 @@ Nothing host-specific enters the libs: chat-api still owns the Core call and the
 
 ## Follow-ups
 
-Recorded here and as unchecked tasks in group 6, not done in this change:
+Issue #10222, expectation 3 (a canvas that waits forever for a tool result) is closed by this change: it happened only when a direct tool was mounted through the removed fallback with no seed and its live call failed in transport. Every kind now mounts only on a finished call, so the app always has the result from the message to fall back to.
 
-- Issue #10222, expectation 3: a canvas whose live call fails in transport (network, JSON-RPC error, failed `mcp-app-tool-call`) shows an error or is not mounted, instead of waiting for a result forever. A tool error (`isError: true`) keeps reaching the app.
+Not done in this change:
+
 - Quick-app prefix discovery matches unrelated `X_y` call names (a toolset `Query` for a call `Query_Data`), costing an extra `tools/list` request.
 - The D10 live re-call repeats a tool call the agent already made; on the observed deployment it took 42 s.
-- The hybrid alias, once checked on a live hybrid app, or removed if Core starts reporting which deployment's tool a call belongs to.
+
+The hybrid alias is checked by QA through the smoke scenario in the `mcp-app-trigger` spec.
