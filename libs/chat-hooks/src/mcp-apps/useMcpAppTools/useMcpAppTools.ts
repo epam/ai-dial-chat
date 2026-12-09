@@ -16,6 +16,10 @@ import {
 } from '../adapters/dial-loop/dial-loop-discovery';
 import { discoverDirectTools } from '../adapters/direct/direct-discovery';
 import {
+  buildSelfPrefixedQuickAppRefs,
+  getDisplayNames,
+} from '../adapters/direct/self-prefixed-quick-app';
+import {
   discoverQuickAppTools,
   findQuickAppToolsets,
 } from '../adapters/quick-app/quick-app-discovery';
@@ -53,6 +57,15 @@ export const useMcpAppTools = (
   const deploymentId = deployment?.id;
   const deploymentType = deployment?.type;
   const hasMcp = deployment?.features?.mcp === true;
+  /* Keyed by value: a new but equal `toolsets` array or display name must not rebuild the self-prefixed refs. */
+  const displayNamesKey = JSON.stringify(
+    getDisplayNames(deployment?.displayName),
+  );
+  const toolsetDisplayNamesKey = JSON.stringify(
+    toolsets.flatMap((toolset) =>
+      getDisplayNames(toolset.displayName ?? toolset.id),
+    ),
+  );
 
   useEffect(() => {
     fetchedToolsetIdsRef.current = new Set();
@@ -130,9 +143,26 @@ export const useMcpAppTools = (
     };
   }, [hasStageToolCalls, dialLoopToolsetIds, client]);
 
+  const selfPrefixedTools = useMemo(
+    () =>
+      deploymentType === 'application'
+        ? buildSelfPrefixedQuickAppRefs(
+            directTools,
+            JSON.parse(displayNamesKey) as string[],
+            JSON.parse(toolsetDisplayNamesKey) as string[],
+          )
+        : [],
+    [deploymentType, directTools, displayNamesKey, toolsetDisplayNamesKey],
+  );
+
   /* Stable identity between renders so memoized message rows don't re-render. */
   return useMemo(
-    () => [...directTools, ...quickAppTools, ...dialLoopTools],
-    [directTools, quickAppTools, dialLoopTools],
+    () => [
+      ...directTools,
+      ...selfPrefixedTools,
+      ...quickAppTools,
+      ...dialLoopTools,
+    ],
+    [directTools, selfPrefixedTools, quickAppTools, dialLoopTools],
   );
 };

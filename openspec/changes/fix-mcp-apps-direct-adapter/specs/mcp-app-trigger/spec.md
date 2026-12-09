@@ -279,7 +279,7 @@ The rule that decides whether a `discovery: 'direct'` match is re-called live SH
 
 ### Requirement: TEMPORARY — a quick app that also declares `features.mcp` matches its own name-prefixed tool calls
 
-A quick app can be given `features.mcp` so that direct discovery finds its UI tools (archived `2026-09-30-mcp-apps-support` design, D9). Such an app records its own tools in `custom_content.state` as `<app display name>_<tool>` after QuickApps' tool-name sanitization, so the calls never equal the tool's real name. For every UI tool of a deployment of type `'application'`, direct discovery SHALL add a second ref whose `toolName` is the sanitized `<deployment display name>_<tool>` and whose `mcpToolName` is the tool's real name, with the same `toolsetId`, `resourceUri`, `kind`, `discovery: 'direct'` and required arguments. When the display name is localized, one such ref SHALL be added per distinct name. No such ref SHALL be added when its name equals the plain tool name, or when a toolset the host knows has the same sanitized display name as the application, because a call with that prefix may belong to that toolset. A deployment of type `'toolset'` gets no such ref. The behavior of this case changes: before, the app's widget was mounted under every reply through the removed fallback; now it is mounted only for a reply with a finished call. The rule lives in its own file inside the Direct adapter and is documented in `docs/mcp-apps.md` as temporary, with the condition for removing it: Core reports which tool of which deployment a call belongs to.
+A quick app can be given `features.mcp` so that direct discovery finds its UI tools (archived `2026-09-30-mcp-apps-support` design, D9). Such an app records its own tools in `custom_content.state` as `<app display name>_<tool>` after QuickApps' tool-name sanitization, so the calls never equal the tool's real name. For every UI tool of a deployment of type `'application'`, the discovered tools SHALL also include a second ref whose `toolName` is the sanitized `<deployment display name>_<tool>` and whose `mcpToolName` is the tool's real name, with the same `toolsetId`, `resourceUri`, `kind`, `discovery: 'direct'` and required arguments. When the display name is localized, one such ref SHALL be added per distinct name. No such ref SHALL be added when its name equals the plain tool name, or when a toolset the host knows has the same sanitized display name as the application, because a call with that prefix may belong to that toolset. A deployment of type `'toolset'` gets no such ref, and a change of the host's toolsets SHALL NOT repeat any tool listing or clear tools already discovered. The behavior of this case changes: before, the app's widget was mounted under every reply through the removed fallback; now it is mounted only for a reply with a finished call. The rule lives in its own file inside the Direct adapter and is documented in `docs/mcp-apps.md` as temporary, with the condition for removing it: Core reports which tool of which deployment a call belongs to.
 
 #### Scenario: A name-prefixed call of the app's own tool matches
 
@@ -294,17 +294,17 @@ A quick app can be given `features.mcp` so that direct discovery finds its UI to
 #### Scenario: A localized display name adds one ref per distinct name
 
 - **WHEN** the application's display name is `{ en: 'Cloud Explorer', fr: 'Explorateur', de: 'Cloud Explorer' }` and it lists a UI tool `search_items`
-- **THEN** direct discovery yields the plain ref, a ref named `Cloud_Explorer_search_items` and a ref named `Explorateur_search_items`, and no duplicate
+- **THEN** the discovered tools are the plain ref, a ref named `Cloud_Explorer_search_items` and a ref named `Explorateur_search_items`, and no duplicate
 
 #### Scenario: No prefixed ref when a known toolset has the same name
 
 - **WHEN** the host knows a toolset whose display name is `Cloud Explorer`, and the active application is also named `Cloud Explorer`
-- **THEN** direct discovery yields only the plain ref for the application's tools
+- **THEN** the discovered tools are only the plain ref for the application's tools
 
 #### Scenario: A toolset deployment gets no prefixed ref
 
 - **WHEN** the active deployment is a toolset with a UI tool `search_items`
-- **THEN** direct discovery yields only the ref named `search_items`
+- **THEN** the discovered tools are only the ref named `search_items`
 
 ---
 

@@ -249,3 +249,64 @@ describe('useMcpAppTools DIAL loop discovery', () => {
     });
   });
 });
+
+describe('useMcpAppTools self-prefixed direct refs', () => {
+  const app = {
+    id: 'applications/bucket/explorer__1.0.0',
+    type: 'application',
+    displayName: 'Cloud Explorer',
+    features: { mcp: true },
+  } as unknown as DeploymentItemDto;
+  const toolset = (name: string) =>
+    ({ id: `toolsets/bucket/${name}`, displayName: name }) as DialToolsetDto;
+
+  it('adds a name-prefixed ref for an application with features.mcp', async () => {
+    const client = makeClient();
+    const { result } = renderHook(() => useMcpAppTools(client, app, [], []));
+
+    await waitFor(() => expect(result.current).toHaveLength(2));
+    expect(result.current.map((tool) => tool.toolName)).toEqual([
+      'show_entity_card',
+      'Cloud_Explorer_show_entity_card',
+    ]);
+    expect(result.current[1].mcpToolName).toBe('show_entity_card');
+  });
+
+  it('keeps discovered quick-app tools and does not list the app again when the toolsets change', async () => {
+    const client = makeClient();
+    const messages = makeMessages('Entity_MCP_Server_show_entity_card');
+    const entity = makeToolset('Entity MCP Server');
+    const { result, rerender } = renderHook(
+      ({ toolsets }) => useMcpAppTools(client, app, messages, toolsets),
+      { initialProps: { toolsets: [entity] } },
+    );
+    await waitFor(() =>
+      expect(
+        result.current.some(
+          (tool) => tool.discovery === McpAppToolDiscovery.Indirect,
+        ),
+      ).toBe(true),
+    );
+    const callsBefore = vi.mocked(client.listAppTools).mock.calls.length;
+
+    rerender({ toolsets: [entity, toolset('Other')] });
+    await Promise.resolve();
+
+    expect(vi.mocked(client.listAppTools).mock.calls).toHaveLength(callsBefore);
+    expect(
+      result.current.some(
+        (tool) => tool.discovery === McpAppToolDiscovery.Indirect,
+      ),
+    ).toBe(true);
+  });
+
+  it('adds no prefixed ref when a known toolset has the same name', async () => {
+    const client = makeClient();
+    const { result } = renderHook(() =>
+      useMcpAppTools(client, app, [], [toolset('Cloud Explorer')]),
+    );
+
+    await waitFor(() => expect(result.current).toHaveLength(1));
+    expect(result.current[0].toolName).toBe('show_entity_card');
+  });
+});
