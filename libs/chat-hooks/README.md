@@ -712,7 +712,8 @@ conversation that has no sidebar row.
 contract for a chat stored inside a project. It reads, saves, deletes, streams and
 attaches through the `client` you pass (`getProjectConversation`,
 `saveProjectConversation`, `deleteProjectConversation`,
-`attachToProjectGeneration`); maps a stream path to a conversation id by adding
+`attachToProjectGeneration`), passing a recovery save's
+`options.settlesGenerationId` on to `saveProjectConversation`; maps a stream path to a conversation id by adding
 `projects/` only when it is missing; opens read-only unless `canEdit`; offers no
 Duplicate; marks the open chat viewed through your `viewedWriter` (a
 `SerializedKeyedWriter` you share with the project pages) and drops a waiting mark

@@ -272,6 +272,34 @@ describe('CookieSessionStrategy', () => {
       );
     });
 
+    it('logs an unexpected headroom refresh failure as an error with its redacted stack and authenticates', async () => {
+      const payload = halfSpent();
+      sessionService.decryptFromRequest.mockResolvedValue(payload);
+      refreshService.refresh.mockRejectedValue(
+        new TypeError('Cannot read properties of undefined'),
+      );
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const error = vi
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      const { req, res } = makeReqRes('valid');
+
+      const user = await strategy.authenticate(
+        req,
+        res as unknown as Response,
+        headroom,
+      );
+
+      expect(user.at).toBe(payload.at);
+      expect(warn).not.toHaveBeenCalled();
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('Headroom token refresh failed'),
+        expect.stringContaining('TypeError'),
+      );
+    });
+
     it('still rejects a failed refresh the 60-second rule required', async () => {
       const now = Math.floor(Date.now() / 1000);
       sessionService.decryptFromRequest.mockResolvedValue(

@@ -413,7 +413,7 @@ When a cookie principal's terminal write is still rejected with `401` after the 
 
 ### Requirement: A client recovery save can settle its generation's live marker
 
-`PUT /api/v1/conversations` SHALL accept an optional body field `settlesGenerationId` (UUID v4). When the stored live marker carries that id, the body's copy of the marked message SHALL be stored with the body's server-owned fields, and the marker removed. The field SHALL be ignored when no live marker carries the id, or while this instance runs that generation and has not dispatched its terminal write.
+`PUT /api/v1/conversations` and `PUT /api/v1/projects/:id/conversations/:conversationName` SHALL accept an optional body field `settlesGenerationId` (UUID v4). When the stored live marker carries that id, the body's copy of the marked message SHALL be stored with the body's server-owned fields, and the marker removed. The field SHALL be ignored when no live marker carries the id, or while this instance runs that generation and has not dispatched its terminal write.
 
 #### Scenario: A recovery save stores the answer and releases the conversation
 
@@ -450,4 +450,4 @@ X-CSRF-Token: <token>
 }
 ```
 
-Responses are unchanged: `200` with the saved `ConversationResponseDto`, `400` for an invalid path, body or id, `401`, `404`, `502` and `503` as today. OpenAPI: `operationId` `saveConversation` is unchanged; `SaveConversationBodyDto` gains the optional `settlesGenerationId`; the frontend keeps calling the normal (non-`Raw`) generated `ConversationsApi.saveConversation`.
+Responses are unchanged: `200` with the saved `ConversationResponseDto`, `400` for an invalid path, body or id, `401`, `404`, `502` and `503` as today. OpenAPI: `operationId` `saveConversation` is unchanged; `SaveConversationBodyDto` gains the optional `settlesGenerationId`; the frontend keeps calling the normal (non-`Raw`) generated `ConversationsApi.saveConversation`. The project route (`operationId` `saveProjectConversation`, unchanged) takes the same `SaveConversationBodyDto`, so it gains the same field and behaviour; the frontend reaches it through `createProjectsApiClient` (`libs/chat-hooks/src/project/projects-api-client.ts`), whose `saveProjectConversation` takes the same optional `ConversationSaveOptions`.

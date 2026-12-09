@@ -59,7 +59,7 @@ After the start-state write, every DIAL Core call a foreground generation makes 
 
 ### Requirement: The completions route starts with access-token headroom
 
-When `POST /api/v1/conversations/completions` is authenticated with a cookie session that has a refresh token, the backend SHALL refresh the session before the handler runs when more than half of the access token's lifetime has elapsed. Lifetime is measured from the session's token issue time (`iat`) to `at_exp`. The refreshed cookie and `X-CSRF-Token` SHALL be set before the SSE headers. Other routes keep the 60-second rule.
+When `POST /api/v1/conversations/completions` or `POST /api/v1/projects/:id/conversations/completions` is authenticated with a cookie session that has a refresh token, the backend SHALL refresh the session before the handler runs when more than half of the access token's lifetime has elapsed. Lifetime is measured from the session's token issue time (`iat`) to `at_exp`. The refreshed cookie and `X-CSRF-Token` SHALL be set before the SSE headers. Other routes keep the 60-second rule.
 
 #### Scenario: A half-spent token is refreshed before streaming
 
@@ -121,7 +121,13 @@ After an identity-provider failure, the next in-stream renewal SHALL wait at lea
 
 ### Requirement: In-stream renewal never changes the browser session
 
-An in-stream renewal SHALL NOT set or clear any cookie and SHALL NOT change the session's CSRF token. The renewed access and refresh tokens SHALL stay in the instance's memory for that principal's generations and deferred writes only, and SHALL be discarded when the principal's entry is dropped. A renewal SHALL NOT extend the session's rolling deadline (`session_exp`).
+An in-stream renewal SHALL NOT itself set or clear any cookie and SHALL NOT change the session's CSRF token. Its renewed tokens SHALL reach a cookie only through a browser refresh that shares its exchange; otherwise they SHALL stay in the instance's memory for that principal's generations and deferred writes, and SHALL be discarded when the principal's entry is dropped. A renewal SHALL NOT extend the session's rolling deadline (`session_exp`).
+
+#### Scenario: A browser refresh that shares a renewal's exchange stores its result
+
+- **GIVEN** an in-stream renewal of session `s1` is in flight on an instance
+- **WHEN** a browser request of `s1` needs a refresh on that instance
+- **THEN** it receives the renewal's result (`RefreshService` coalesces per `sid`), and its response sets the session cookie with the renewed tokens, the same CSRF token and a fresh `session_exp`
 
 #### Scenario: The browser keeps its own session after a renewal
 

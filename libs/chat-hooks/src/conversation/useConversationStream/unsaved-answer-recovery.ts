@@ -49,6 +49,14 @@ export type UnsavedAnswerRecoveryResult =
   | { status: UnsavedAnswerRecoveryStatus.Failed }
   | { status: UnsavedAnswerRecoveryStatus.Superseded };
 
+/*
+ * Matched on content on purpose. A finished message without the live marker
+ * would also cover a stored copy that differs from the buffer, but it cannot
+ * tell this answer from another one saved at the same index (a regenerate in
+ * another tab), and accepting that would hide a lost answer. A stored copy that
+ * differs from the buffer therefore keeps the warning, the safe side of a
+ * mismatch.
+ */
 /** Whether the stored conversation already ends in the received answer, as the backend stores it. */
 const holdsAnswer = (
   stored: Conversation,

@@ -1,4 +1,5 @@
 import {
+  HttpException,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -136,9 +137,13 @@ export class CookieSessionStrategy implements AuthStrategy {
       } catch (err) {
         /* The current token still has over a minute left: a failed headroom renewal is not a rejection. */
         if (!isRenewalRequired && !(err instanceof InvalidSessionException)) {
-          this.logger.warn(
-            `Headroom token refresh failed; continuing with the current token: ${describeErrorForLog(err)}`,
-          );
+          const message = `Headroom token refresh failed; continuing with the current token: ${describeErrorForLog(err)}`;
+          if (err instanceof HttpException) {
+            this.logger.warn(message);
+          } else {
+            /* Not an identity-provider answer but a bug: keep its redacted stack so it can be located. */
+            this.logger.error(message, redactStackForLog(err));
+          }
         } else if (err instanceof UnauthorizedException) {
           throw err;
         } else {

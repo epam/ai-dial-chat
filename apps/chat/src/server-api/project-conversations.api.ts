@@ -6,6 +6,7 @@ import type {
   GenerateTitleResponseDto,
   RenameConversationResponseDto,
 } from '@epam/ai-dial-chat-api-client';
+import type { ConversationSaveOptions } from '@epam/ai-dial-chat-hooks';
 import type { RequestSkill } from '@epam/ai-dial-chat-shared';
 import { projectsRequests } from './projects.api';
 
@@ -52,12 +53,17 @@ export const getProjectConversation = (
 ): Promise<ConversationResponseDto> =>
   projectsRequests.getProjectConversation(conversationId, signal);
 
-/** Saves a project conversation by its id. */
+/** Saves a project conversation by its id; `options.settlesGenerationId` recovers that generation's rejected terminal save. */
 export const saveProjectConversation = (
   conversationId: string,
   conversation: ConversationResponseDto,
+  options?: ConversationSaveOptions,
 ): Promise<ConversationResponseDto> =>
-  projectsRequests.saveProjectConversation(conversationId, conversation);
+  projectsRequests.saveProjectConversation(
+    conversationId,
+    conversation,
+    options,
+  );
 
 /** Renames a project conversation; its file name does not change. */
 export const renameProjectConversation = (

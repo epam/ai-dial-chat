@@ -13,6 +13,7 @@ import type {
   UpdateProjectResponseDto,
 } from '@epam/ai-dial-chat-api-client';
 import type { RequestSkill } from '@epam/ai-dial-chat-shared';
+import type { ConversationSaveOptions } from '../conversation/useConversationStream/conversation-stream.types';
 
 /** A generated-client `Raw` answer, of which only the native response is read. */
 interface RawApiResponse {
@@ -84,7 +85,10 @@ export interface ProjectsConfiguredClient {
   saveProjectConversation: (request: {
     id: string;
     conversationName: string;
-    saveConversationBodyDto: { conversation: ConversationResponseDto };
+    saveConversationBodyDto: {
+      conversation: ConversationResponseDto;
+      settlesGenerationId?: string;
+    };
   }) => Promise<ConversationResponseDto>;
   renameProjectConversation: (request: {
     id: string;
@@ -198,9 +202,11 @@ export interface ProjectsApiClient {
     conversationId: string,
     signal?: AbortSignal,
   ) => Promise<ConversationResponseDto>;
+  /** Saves a project conversation; `options.settlesGenerationId` recovers that generation's rejected terminal save. */
   saveProjectConversation: (
     conversationId: string,
     conversation: ConversationResponseDto,
+    options?: ConversationSaveOptions,
   ) => Promise<ConversationResponseDto>;
   renameProjectConversation: (
     conversationId: string,
@@ -352,10 +358,15 @@ export const createProjectsApiClient = (
       requireConversationParts(conversationId),
       ...withSignal(signal),
     ),
-  saveProjectConversation: (conversationId, conversation) =>
+  saveProjectConversation: (conversationId, conversation, options) =>
     client.saveProjectConversation({
       ...requireConversationParts(conversationId),
-      saveConversationBodyDto: { conversation },
+      saveConversationBodyDto: {
+        conversation,
+        ...(options?.settlesGenerationId != null && {
+          settlesGenerationId: options.settlesGenerationId,
+        }),
+      },
     }),
   renameProjectConversation: (conversationId, newTitle) =>
     client.renameProjectConversation({

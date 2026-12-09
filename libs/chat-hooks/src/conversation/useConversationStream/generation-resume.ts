@@ -680,10 +680,12 @@ export const createResumeIfAwaitingGeneration = ({
       generationId: string | undefined,
     ) => {
       const { saveConversation } = transport;
+      /* `finish` alone may settle a buffer a newer generation took over: it never touches that one's path state. */
       if (
         event.status !== UNAUTHORIZED_STATUS ||
         generationId == null ||
-        !saveConversation
+        !saveConversation ||
+        !ownsBuffer()
       ) {
         finish(undefined, true);
         return;

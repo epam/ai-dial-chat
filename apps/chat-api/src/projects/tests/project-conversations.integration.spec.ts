@@ -6,12 +6,14 @@ import {
   VersioningType,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { AuthSource } from '../../auth/auth-source.enum';
 import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
+import { REQUIRE_ACCESS_TOKEN_HEADROOM_KEY } from '../../auth/session/access-token-headroom.decorator';
 import type { SessionUser } from '../../auth/session/session.types';
 import { ConversationService } from '../../conversations/conversation.service';
 import {
@@ -520,5 +522,38 @@ describe('ProjectConversationsController (integration)', () => {
       lang: undefined,
       jobTitle: undefined,
     });
+  });
+
+  it('passes settlesGenerationId from a project save to the client save', async () => {
+    const built = await buildApp();
+    app = built.app;
+    const conversation = { id: 'x', name: 'Draft', messages: [] };
+    built.conversationService.saveClientConversation.mockResolvedValue(
+      conversation,
+    );
+
+    await request(app.getHttpServer())
+      .put(`/api/v1/projects/${OWN}/conversations/gpt-4o__Draft__1`)
+      .send({ conversation, settlesGenerationId: GENERATION_ID })
+      .expect(200);
+
+    expect(
+      built.conversationService.saveClientConversation,
+    ).toHaveBeenCalledWith(
+      'projects/a1b2c3/q4/conversations/gpt-4o__Draft__1',
+      USER.at,
+      USER.bucket,
+      conversation,
+      { settlesGenerationId: GENERATION_ID },
+    );
+  });
+
+  it('marks the project completion route for access-token headroom', () => {
+    expect(
+      new Reflector().get<boolean>(
+        REQUIRE_ACCESS_TOKEN_HEADROOM_KEY,
+        ProjectConversationsController.prototype.streamProjectCompletion,
+      ),
+    ).toBe(true);
   });
 });

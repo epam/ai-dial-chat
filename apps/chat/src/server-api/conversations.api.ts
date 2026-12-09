@@ -5,6 +5,7 @@ import type {
 } from '@epam/ai-dial-chat-api-client';
 import {
   buildCreateConversationDto,
+  type ConversationSaveOptions,
   ConversationTitleStreamProtocolError,
   readConversationTitleStream,
 } from '@epam/ai-dial-chat-hooks';
@@ -48,7 +49,7 @@ export const saveConversation = (
   conversationPath: string,
   conversation: ConversationResponseDto,
   signal?: AbortSignal,
-  options?: { settlesGenerationId?: string },
+  options?: ConversationSaveOptions,
 ) =>
   conversationsApi.saveConversation(
     {
