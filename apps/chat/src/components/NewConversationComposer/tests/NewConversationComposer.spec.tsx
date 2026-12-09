@@ -54,6 +54,12 @@ const {
 });
 
 vi.mock('../../../hooks/useUiFeature');
+const mockTheme = vi.hoisted(() => ({
+  currentThemeWelcomeIcon: undefined as string | undefined,
+}));
+vi.mock('../../../context/ThemeContext', () => ({
+  useTheme: () => mockTheme,
+}));
 vi.mock('../../FooterMessage/FooterMessage', () => ({
   default: () => <p>app footer</p>,
 }));
@@ -270,6 +276,7 @@ describe('NewConversationComposer', () => {
 
   beforeEach(() => {
     mockShowNotification.mockClear();
+    mockTheme.currentThemeWelcomeIcon = undefined;
     capturedInputProps.onSend = undefined;
     capturedInputProps.expandLabel = undefined;
     capturedInputProps.clickLabel = undefined;
@@ -522,6 +529,65 @@ describe('NewConversationComposer', () => {
 
     const welcomeText = await screen.findByLabelText('welcome-text');
     expect(welcomeText.textContent).toBe('undefined');
+  });
+
+  describe('welcome icon', () => {
+    const renderComposer = async (layout?: ComposerLayout) => {
+      render(
+        <Suspense fallback={null}>
+          <NewConversationComposer
+            deployments={deployments}
+            selectedDeploymentId="gpt-4o"
+            placeholder="Message"
+            onCreateConversation={vi.fn()}
+            layout={layout}
+          />
+        </Suspense>,
+        { wrapper: AttachmentCanvasProvider },
+      );
+      await screen.findByTestId('conversation-input');
+    };
+
+    it('renders the theme welcome icon when show-welcome-icon is enabled', async () => {
+      mockTheme.currentThemeWelcomeIcon = 'welcome.svg';
+      mockUseUiFeature.mockImplementation(
+        (feature) => feature === OverlayFeature.ShowWelcomeIcon,
+      );
+      await renderComposer();
+
+      expect(screen.getByRole('presentation').getAttribute('src')).toContain(
+        'welcome.svg',
+      );
+    });
+
+    it.each([ComposerLayout.Inline, ComposerLayout.Embedded])(
+      'renders nothing in the %s layout',
+      async (layout) => {
+        mockTheme.currentThemeWelcomeIcon = 'welcome.svg';
+        mockUseUiFeature.mockImplementation(
+          (feature) => feature === OverlayFeature.ShowWelcomeIcon,
+        );
+        await renderComposer(layout);
+
+        expect(screen.queryByRole('presentation')).toBeNull();
+      },
+    );
+
+    it('renders nothing when the feature is off', async () => {
+      mockTheme.currentThemeWelcomeIcon = 'welcome.svg';
+      await renderComposer();
+
+      expect(screen.queryByRole('presentation')).toBeNull();
+    });
+
+    it('renders nothing when the theme defines no welcome icon', async () => {
+      mockUseUiFeature.mockImplementation(
+        (feature) => feature === OverlayFeature.ShowWelcomeIcon,
+      );
+      await renderComposer();
+
+      expect(screen.queryByRole('presentation')).toBeNull();
+    });
   });
 
   it('passes chatSettings through when both chat-settings and empty-chat-settings are enabled', async () => {

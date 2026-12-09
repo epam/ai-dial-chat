@@ -248,7 +248,7 @@ inherits direction from the document. No physical-direction classes are introduc
 
 `ThemeProvider` SHALL take `currentThemeLogo` from `images.chatLogoDark` for a resolved `dark`
 theme and from `images.chatLogoLight` otherwise, and take `currentThemeFavicon` and the document
-favicon from `images.chatFavicon`. It SHALL expose `themes` as the catalog's `ThemeCatalogThemeDto`
+favicon from `images.chatFavicon`, and take `currentThemeWelcomeIcon` from `images.chatWelcomeIcon`. It SHALL expose `themes` as the catalog's `ThemeCatalogThemeDto`
 list and SHALL read no kebab-case key. Its context fields and its selection behaviour SHALL stay
 unchanged.
 
