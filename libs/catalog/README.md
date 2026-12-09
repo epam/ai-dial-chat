@@ -1727,6 +1727,43 @@ writes.
 />
 ```
 
+### Blocking publish
+
+`getPublishBlockedReason(item, dependencies)` (on `DetailsPanel` and `Catalog`, optional)
+lets a host refuse a publication until something else is done, for example when the item
+refers to a resource that has to be published first. It is asked once the dependency list
+has settled, with that list, and returns a `PublishBlockedReason` (`{ title, message }`, from
+`@epam/ai-dial-publish-panel`) or `undefined` to allow publishing. A reason is shown in the
+publish panel as a warning with `title` as its heading and `message` as its body, and Publish
+stays disabled for every folder, including before one is selected.
+
+While the list is loading Publish is off as well: the host cannot have judged it yet, so
+the panel is told the host's check is still running (`isTargetChecking`) and submit
+does nothing. A failed lookup leaves the list empty, which the host then judges like any other
+list. A host that passes no `getPublishBlockedReason` never waits and the panel behaves exactly as
+before. The library holds no rule about what blocks: the host decides and words the text.
+
+```tsx
+<DetailsPanel
+  item={item}
+  isOpen
+  onClose={handleClose}
+  getPublishDependencies={loadPrivateDependencies}
+  getPublishBlockedReason={(candidate, dependencies) => {
+    const skills = dependencies.filter(
+      ({ type }) => type === PublishDependencyType.Skill,
+    );
+    return skills.length === 0
+      ? undefined
+      : {
+          title: `Publish ${skills.map(({ name }) => name).join(', ')} first`,
+          message:
+            'Others could not use the personal skills this agent refers to.',
+        };
+  }}
+/>
+```
+
 ### Versions history in the publish panel
 
 `publishVersionHistory` (on `DetailsPanel`) is the `VersionHistorySectionProps`

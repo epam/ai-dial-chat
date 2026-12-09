@@ -439,6 +439,40 @@ describe('PublishPanel', () => {
     expect(screen.getByRole('button', { name: 'Discard folder' })).toBeTruthy();
   });
 
+  describe('blocked reason', () => {
+    const REASON = {
+      title: 'This agent uses personal skills.',
+      message: 'Publish the skills first.',
+    };
+    const selected = ['Shared', 'Data Science', 'Published models'];
+
+    it('shows the title and the message as a warning even before a folder is selected', () => {
+      renderPanel({ blockedReason: REASON });
+
+      expect(screen.getByText(REASON.title)).toBeTruthy();
+      expect(screen.getByText(REASON.message)).toBeTruthy();
+      expect(screen.queryByText('Admin approval required')).toBeNull();
+    });
+
+    it('shows the reason instead of the approval and folder callouts', () => {
+      renderPanel({
+        selectedFolderPath: selected,
+        hasExistingPublicationInFolder: true,
+        blockedReason: REASON,
+      });
+
+      expect(screen.getByText(REASON.title)).toBeTruthy();
+      expect(screen.queryByText('Admin approval required')).toBeNull();
+    });
+
+    it('shows no reason when none is given', () => {
+      renderPanel({ selectedFolderPath: selected });
+
+      expect(screen.queryByText(REASON.title)).toBeNull();
+      expect(screen.getByText('Admin approval required')).toBeTruthy();
+    });
+  });
+
   describe('destination row', () => {
     it('shows the placeholder in a field described as Choose while no folder is selected', () => {
       renderPanel();

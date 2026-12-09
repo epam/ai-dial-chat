@@ -627,3 +627,33 @@ For an application or a toolset, the catalog Details publish panel (`DetailsPubl
 #### Scenario: Publishing still uses the saved version
 - **WHEN** the user publishes with the section visible
 - **THEN** the saved version is published and no version field is offered
+
+### Requirement: The catalog Details publish panel can be blocked by the host after judging the dependencies
+
+`libs/catalog` SHALL accept an optional `getPublishBlockedReason?: (item: CatalogItem, dependencies: PublishDependency[]) => PublishBlockedReason | undefined` on `CatalogProps` and on `DetailsPanelProps` (beside `getPublishDependencies`), `Catalog` forwarding it to `DetailsPanel`. `useDetailsPublish` SHALL call it only once the dependency list has settled (a failed lookup settles to the empty list), memoized on the item and the list, and `DetailsPublishContent` SHALL pass a returned reason to `PublishPanel` as `blockedReason`. The footer's submit state (`publishDerived`) SHALL be derived with the same `isBlocked`, so the pinned Publish button and the panel agree. `README.md` of `libs/catalog` SHALL describe the callback.
+
+While the list has not settled and the host supplied `getPublishBlockedReason`, the host cannot have judged it, so Publish SHALL stay disabled: `useDetailsPublish` SHALL report the host's check as still running (`isPublishChecking`, which feeds `isTargetChecking` of both the panel and the footer's derived state) and `handleSubmitPublish` SHALL do nothing while the check is pending or a reason is returned, so no other way of submitting gets past it. A host that supplies no `getPublishBlockedReason` SHALL never wait. The library knows nothing about what blocks a publication: the host decides and words both texts.
+
+#### Scenario: Host blocks the settled list
+- **GIVEN** `getPublishBlockedReason` returns a reason for the loaded dependencies
+- **WHEN** the user opens Publish and the list settles
+- **THEN** the panel shows the reason as a warning, the pinned Publish button is disabled and submit calls nothing
+
+#### Scenario: Host allows the settled list
+- **GIVEN** `getPublishBlockedReason` returns `undefined` for the loaded dependencies
+- **WHEN** the list settles
+- **THEN** no reason is shown and Publish is enabled for a selected folder
+
+#### Scenario: List still loading
+- **GIVEN** `getPublishBlockedReason` is supplied and the dependency lookup has not resolved
+- **WHEN** the user selects a folder and presses Publish
+- **THEN** Publish is disabled, no publish request is sent, and once the list settles the enabled state follows the host's answer
+
+#### Scenario: Lookup fails
+- **GIVEN** the dependency lookup rejects
+- **WHEN** it settles
+- **THEN** the host judges the empty list, and publishing is allowed unless the host blocks it
+
+#### Scenario: Host supplies no check
+- **WHEN** `getPublishBlockedReason` is omitted while the dependency lookup is pending
+- **THEN** Publish is not held back by the lookup, as before
