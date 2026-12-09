@@ -1,9 +1,7 @@
 ## Purpose
 
 Lifecycle of an assistant generation that DIAL Core runs as a background Responses job: which deployments are eligible, how the job is associated with the persisted message, and how finalization, recovery, Stop, cleanup and telemetry work across browser disconnects, BFF restarts and BFF instances without the BFF accumulating the answer in memory.
-
 ## Requirements
-
 ### Requirement: Background eligibility is decided per new generation
 
 A new completion request SHALL use the background Responses path only when all of the following hold at request start:
@@ -526,10 +524,29 @@ This structure needs no endpoint, DTO, env var, cache, i18n, RTL, accessibility 
 
 #### Scenario: Helper behavior is unchanged
 
-- **WHEN** the existing `extractOutputText` and `toTerminalFields` tests run from `background-terminal.spec.ts`, and the `BackgroundGenerationService` tests run from `background-generation.service.spec.ts`
+- **WHEN** the existing `extractOutputText` and `toTerminalFields` tests run from `background-terminal.spec.ts`, and the `BackgroundGenerationService` tests run from the `background-generation.*.spec.ts` files in `apps/chat-api/src/conversations/generation/tests/`
 - **THEN** every test passes with the assertions it had before the move
 
 #### Scenario: Consumers of the contract are untouched
 
 - **WHEN** `conversation.controller.ts` and `conversation-streaming.service.ts` are compared before and after the change
 - **THEN** their imports from `./generation/background-generation.service` and `../generation/background-generation.service` are identical
+
+### Requirement: Background generation specs are organized per concern
+
+The `BackgroundGenerationService` cases SHALL live in per-concern spec files in `apps/chat-api/src/conversations/generation/tests/`, with shared helpers in `apps/chat-api/src/conversations/generation/tests/background-generation.fixtures.ts`:
+
+| File | Describe blocks |
+| --- | --- |
+| `background-generation.start-and-relay.spec.ts` | `BackgroundGenerationService.startAndRelay` |
+| `background-generation.stop.spec.ts` | `BackgroundGenerationService.stop` |
+| `background-generation.save-client-conversation.spec.ts` | `BackgroundGenerationService.saveClientConversation` |
+| `background-generation.diagnostics.spec.ts` | `background generation memory`, `background generation telemetry` |
+
+Every function the fixtures module exports SHALL declare its return type. Splitting SHALL NOT drop, rename or weaken a case.
+
+#### Scenario: Each background spec file passes alone
+
+- **WHEN** any one of the four files runs on its own
+- **THEN** all of its cases pass
+
