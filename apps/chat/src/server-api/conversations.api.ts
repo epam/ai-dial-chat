@@ -39,15 +39,26 @@ export const getConversation = (
     ...(signal ? [{ signal }] : []),
   );
 
+/**
+ * Saves a conversation. `settlesGenerationId` marks the save as the recovery of that
+ * generation's rejected terminal save, so the backend stores this body's answer over
+ * the generation's live placeholder.
+ */
 export const saveConversation = (
   conversationPath: string,
   conversation: ConversationResponseDto,
   signal?: AbortSignal,
+  options?: { settlesGenerationId?: string },
 ) =>
   conversationsApi.saveConversation(
     {
       path: conversationPath,
-      saveConversationBodyDto: { conversation },
+      saveConversationBodyDto: {
+        conversation,
+        ...(options?.settlesGenerationId != null && {
+          settlesGenerationId: options.settlesGenerationId,
+        }),
+      },
     },
     ...(signal ? [{ signal }] : []),
   );

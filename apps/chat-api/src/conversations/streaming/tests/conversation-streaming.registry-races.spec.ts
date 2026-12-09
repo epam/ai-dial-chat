@@ -21,6 +21,7 @@ import { generationCapabilityResolutionTotal } from '../../generation/generation
 import { ResponsesAdapter } from '../../generation/responses.adapter';
 import { ConversationPersistenceService } from '../../persistence/conversation-persistence.service';
 import { ConversationStreamingService } from '../conversation-streaming.service';
+import { ForegroundDeferredWrites } from '../foreground-deferred-writes';
 import {
   createRunStreamCompletion,
   TEST_CONVERSATION,
@@ -100,6 +101,7 @@ describe('ConversationStreamingService', () => {
           realGenerationService,
         ),
         configService,
+        new ForegroundDeferredWrites(persistenceService),
       );
       return realGenerationService;
     };

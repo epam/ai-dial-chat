@@ -296,6 +296,37 @@ export const neutralizeForeignPendingMessages = <
     };
   });
 
+/** Options of a client conversation save. */
+export interface ClientSaveOptions {
+  /** Generation whose live foreground marker the save settles with the body's copy of the marked message. */
+  settlesGenerationId?: string;
+}
+
+/**
+ * Index of the body's copy that settles a live foreground generation, or -1: the message
+ * carrying its marker, else an unmarked assistant message at the stored position.
+ * @param messages - body messages after the background merge
+ * @param copyIndex - index of the body message carrying the live marker, or -1
+ * @param liveIndex - index of the live marked message in storage
+ */
+const findSettlingCopyIndex = (
+  messages: StoredMessage[],
+  copyIndex: number,
+  liveIndex: number,
+): number => {
+  if (copyIndex !== -1) {
+    return messages[copyIndex].role === ConversationMessageRole.Assistant
+      ? copyIndex
+      : -1;
+  }
+  const atPosition = messages[liveIndex];
+  return atPosition?.role === ConversationMessageRole.Assistant &&
+    atPosition.backgroundGeneration == null &&
+    atPosition.foregroundGeneration == null
+    ? liveIndex
+    : -1;
+};
+
 /**
  * The messages to store for a client save. Storage stays authoritative for background
  * messages, because a client never receives the marker during a live stream and a
@@ -314,10 +345,13 @@ export const neutralizeForeignPendingMessages = <
  * - every other pending marker in the body is neutralized.
  * @param messages - messages sent by the client
  * @param storedMessages - messages currently in storage
+ * @param options - client save options; `settlesGenerationId` lets the body's answer
+ *   replace that generation's live foreground placeholder (`foreground-generation-lock`)
  */
 export const mergeClientMessages = (
   messages: StoredMessage[],
   storedMessages: StoredMessage[],
+  options?: ClientSaveOptions,
 ): StoredMessage[] => {
   const storedByGeneration = new Map(
     storedMessages
@@ -385,6 +419,7 @@ export const mergeClientMessages = (
     neutralizeForeignPendingMessages(merged, pendingGenerationId),
     storedMessages,
     Date.now(),
+    options?.settlesGenerationId,
   );
 };
 
@@ -395,15 +430,18 @@ export const mergeClientMessages = (
  * unmarked assistant message at its position; a body without one gets the stored
  * messages back through it), a stale copy of a finished foreground answer takes the
  * stored answer while the body still lines up with storage, and every other marker in
- * the body is neutralized.
+ * the body is neutralized. A save that settles the live generation keeps the body's copy
+ * of the marked message as sent, without the marker.
  * @param merged - body messages after the background merge
  * @param storedMessages - messages currently in storage
  * @param now - the reading instance's clock
+ * @param settlesGenerationId - generation whose live marker this save settles, if any
  */
 const mergeForegroundMessages = (
   merged: StoredMessage[],
   storedMessages: StoredMessage[],
   now: number,
+  settlesGenerationId?: string,
 ): StoredMessage[] => {
   const result = [...merged];
   const live = findLiveForegroundMessage({ messages: storedMessages }, now);
@@ -434,6 +472,17 @@ const mergeForegroundMessages = (
         message.foregroundGeneration?.generationId === liveGenerationId,
     );
     const atPosition = result[live.index];
+    const settledIndex =
+      settlesGenerationId === liveGenerationId
+        ? findSettlingCopyIndex(result, copyIndex, live.index)
+        : -1;
+    if (settledIndex !== -1) {
+      /* The client recovers this generation's rejected terminal save: its copy is the answer. */
+      const settled = { ...result[settledIndex] };
+      delete settled.foregroundGeneration;
+      result[settledIndex] = settled;
+      return neutralizeForegroundMarkers(result);
+    }
     if (copyIndex !== -1) {
       result[copyIndex] = withServerOwnedFields(
         result[copyIndex],

@@ -20,8 +20,7 @@ import { findPendingBackgroundMessageIndex } from './generation-resume';
  */
 export const CHANNEL_WAIT_TIMEOUT_MS = 20000;
 
-/* Status of a terminal save that DIAL Core rejected for its credentials. */
-export const UNAUTHORIZED_STATUS = 401;
+export { UNAUTHORIZED_STATUS } from './unsaved-answer-recovery';
 /* Status of a Stop that found no active generation to stop. */
 export const NOT_FOUND_STATUS = 404;
 /*

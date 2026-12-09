@@ -736,6 +736,14 @@ Google has no host variable (issuer is the fixed `https://accounts.google.com`) 
 
 \* Required only if that provider is being configured at all (signaled by its `CLIENT_ID` variable being set); the provider is skipped entirely otherwise.
 
+##### Reusable refresh tokens
+
+Every provider also accepts an optional `AUTH_{PROVIDER_TYPE}_REUSABLE_REFRESH_TOKEN` (`AUTH_AUTH0_REUSABLE_REFRESH_TOKEN`, `AUTH_AZURE_AD_REUSABLE_REFRESH_TOKEN`, `AUTH_AZURE_B2C_REUSABLE_REFRESH_TOKEN`, `AUTH_GITLAB_REUSABLE_REFRESH_TOKEN`, `AUTH_GOOGLE_REUSABLE_REFRESH_TOKEN`, `AUTH_KEYCLOAK_REUSABLE_REFRESH_TOKEN`, `AUTH_PING_ID_REUSABLE_REFRESH_TOKEN`, `AUTH_COGNITO_REUSABLE_REFRESH_TOKEN`, `AUTH_OKTA_REUSABLE_REFRESH_TOKEN`). It accepts `true` or `false` (case-insensitive) and defaults to `false`; any other value fails boot with an error naming the variable. On its own it never registers a provider.
+
+`true` declares that the identity provider keeps a used refresh token valid. A long-running chat generation of such a provider's session then renews its own access token in-stream when every token it knows expires within 60 seconds, without touching the browser's cookie ([`docs/auth/auth-bff-encrypted-cookie.md`](../../docs/auth/auth-bff-encrypted-cookie.md) §5.2.3). Set it only when the IdP really behaves that way — Keycloak with "Revoke Refresh Token" off (its default), Entra ID (Azure AD), Google. On an IdP that rotates refresh tokens and revokes a used one (Okta, Auth0 or Cognito with rotation, Keycloak with "Revoke Refresh Token" on), the browser's next refresh fails and the user is signed out; with reuse detection the whole token family is revoked.
+
+Without the opt-in, a generation still uses the freshest token the session's own requests bring to the same instance. Deployments that run long agents on several replicas without session affinity should either enable the opt-in for a qualifying IdP, run sticky sessions, or keep the access-token lifetime above `MAX_GENERATION_DURATION_MS`.
+
 #### Trusting a private certificate authority
 
 At startup, `chat-api` discovers every configured OIDC provider over HTTPS. If

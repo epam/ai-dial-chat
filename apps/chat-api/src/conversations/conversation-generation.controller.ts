@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ApiHeader, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+import { RequireAccessTokenHeadroom } from '../auth/session/access-token-headroom.decorator';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import { ApiBudgetHeader, BUDGET_HEADER } from '../common/utils/budget-header';
 import { AttachGenerationDto } from './dto/attach-generation.dto';
@@ -34,6 +35,7 @@ export class ConversationGenerationController {
 
   @Post('completions')
   @HttpCode(200)
+  @RequireAccessTokenHeadroom()
   @ApiOperation({
     summary: 'Stream a chat completion',
     description:

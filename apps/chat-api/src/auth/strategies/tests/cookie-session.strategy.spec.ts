@@ -10,6 +10,8 @@ import type { Request, Response } from 'express';
 import { errors as oidcErrors } from 'openid-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BucketService } from '../../bucket/bucket.service';
+import { GenerationCredentialsService } from '../../credentials/generation-credentials.service';
+import { createGenerationCredentialsService } from '../../credentials/tests/generation-credentials.fixtures';
 import { RefreshService } from '../../refresh/refresh.service';
 import { SessionExpiredDuringRefreshException } from '../../session/session-expiration';
 import { SessionService } from '../../session/session.service';
@@ -65,8 +67,13 @@ describe('CookieSessionStrategy', () => {
   };
   let refreshService: { refresh: ReturnType<typeof vi.fn> };
   let bucketService: { getUserBucket: ReturnType<typeof vi.fn> };
+  let credentials: {
+    bind: ReturnType<typeof vi.fn>;
+    offer: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
+    credentials = { bind: vi.fn(), offer: vi.fn() };
     sessionService = {
       decryptFromRequest: vi.fn(),
       encrypt: vi.fn().mockResolvedValue('new-encrypted-token'),
@@ -80,6 +87,7 @@ describe('CookieSessionStrategy', () => {
         { provide: SessionService, useValue: sessionService },
         { provide: RefreshService, useValue: refreshService },
         { provide: BucketService, useValue: bucketService },
+        { provide: GenerationCredentialsService, useValue: credentials },
         {
           provide: ConfigService,
           useValue: {
@@ -183,6 +191,173 @@ describe('CookieSessionStrategy', () => {
       'new-encrypted-token',
       expect.objectContaining({ maxAge: 2592000000 }),
     );
+  });
+
+  describe('access-token headroom', () => {
+    const headroom = { requireAccessTokenHeadroom: true };
+    const halfSpent = () => {
+      const now = Math.floor(Date.now() / 1000);
+      return makePayload({ iat: now - 180, at_exp: now + 120 });
+    };
+    const refreshedFrom = (payload: SessionPayload) => ({
+      payload: {
+        ...payload,
+        at: 'refreshed-token',
+        at_exp: payload.at_exp + 180,
+      },
+      refreshed: true,
+    });
+
+    it('refreshes a half-spent token when the route asks for headroom', async () => {
+      const payload = halfSpent();
+      sessionService.decryptFromRequest.mockResolvedValue(payload);
+      refreshService.refresh.mockResolvedValue(refreshedFrom(payload));
+      const { req, res } = makeReqRes('valid');
+
+      const user = await strategy.authenticate(
+        req,
+        res as unknown as Response,
+        headroom,
+      );
+
+      expect(refreshService.refresh).toHaveBeenCalledOnce();
+      expect(user.at).toBe('refreshed-token');
+      expect(res.cookie).toHaveBeenCalled();
+      expect(res.setHeader).toHaveBeenCalledWith('X-CSRF-Token', payload.csrf);
+    });
+
+    it('keeps the 60-second rule for a route without headroom', async () => {
+      sessionService.decryptFromRequest.mockResolvedValue(halfSpent());
+      const { req, res } = makeReqRes('valid');
+
+      await strategy.authenticate(req, res as unknown as Response);
+
+      expect(refreshService.refresh).not.toHaveBeenCalled();
+    });
+
+    it('does not refresh a token with more than half of its lifetime left', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      sessionService.decryptFromRequest.mockResolvedValue(
+        makePayload({ iat: now - 60, at_exp: now + 240 }),
+      );
+      const { req, res } = makeReqRes('valid');
+
+      await strategy.authenticate(req, res as unknown as Response, headroom);
+
+      expect(refreshService.refresh).not.toHaveBeenCalled();
+    });
+
+    it('authenticates with the current token when a headroom refresh fails', async () => {
+      const payload = halfSpent();
+      sessionService.decryptFromRequest.mockResolvedValue(payload);
+      refreshService.refresh.mockRejectedValue(
+        new UnauthorizedException('Token refresh failed'),
+      );
+      const warn = vi
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+      const { req, res } = makeReqRes('valid');
+
+      const user = await strategy.authenticate(
+        req,
+        res as unknown as Response,
+        headroom,
+      );
+
+      expect(user.at).toBe(payload.at);
+      expect(res.cookie).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('Headroom token refresh failed'),
+      );
+    });
+
+    it('still rejects a failed refresh the 60-second rule required', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      sessionService.decryptFromRequest.mockResolvedValue(
+        makePayload({ iat: now - 270, at_exp: now + 30 }),
+      );
+      refreshService.refresh.mockRejectedValue(new UnauthorizedException());
+      const { req, res } = makeReqRes('valid');
+
+      await expect(
+        strategy.authenticate(req, res as unknown as Response, headroom),
+      ).rejects.toThrow(UnauthorizedException);
+    });
+
+    it('falls back to the 60-second rule when the token lifetime is unknown', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      sessionService.decryptFromRequest.mockResolvedValue(
+        makePayload({ iat: now + 300, at_exp: now + 120 }),
+      );
+      const { req, res } = makeReqRes('valid');
+
+      await strategy.authenticate(req, res as unknown as Response, headroom);
+
+      expect(refreshService.refresh).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('generation credentials', () => {
+    it('offers the refreshed token and binds the refreshed session to the request', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const payload = makePayload({ at_exp: now + 30 });
+      const refreshed = {
+        ...payload,
+        at: 'refreshed-token',
+        at_exp: now + 300,
+      };
+      sessionService.decryptFromRequest.mockResolvedValue(payload);
+      refreshService.refresh.mockResolvedValue({
+        payload: refreshed,
+        refreshed: true,
+      });
+      const { req, res } = makeReqRes('valid');
+
+      await strategy.authenticate(req, res as unknown as Response);
+
+      expect(credentials.bind).toHaveBeenCalledWith(req, refreshed);
+      expect(credentials.offer).toHaveBeenCalledWith(
+        `c:${payload.sid}`,
+        'refreshed-token',
+        now + 300,
+      );
+    });
+
+    it('offers the current token when no refresh is due', async () => {
+      const payload = makePayload();
+      sessionService.decryptFromRequest.mockResolvedValue(payload);
+      const { req, res } = makeReqRes('valid');
+
+      await strategy.authenticate(req, res as unknown as Response);
+
+      expect(credentials.offer).toHaveBeenCalledWith(
+        `c:${payload.sid}`,
+        payload.at,
+        payload.at_exp,
+      );
+    });
+
+    it('neither binds nor offers on a rejected session', async () => {
+      sessionService.decryptFromRequest.mockRejectedValue(new Error('bad'));
+      const { req, res } = makeReqRes('tampered');
+
+      await expect(
+        strategy.authenticate(req, res as unknown as Response),
+      ).rejects.toThrow();
+
+      expect(credentials.bind).not.toHaveBeenCalled();
+      expect(credentials.offer).not.toHaveBeenCalled();
+    });
+
+    it('neither binds nor offers for an optional authentication', async () => {
+      sessionService.decryptFromRequest.mockResolvedValue(makePayload());
+      const { req } = makeReqRes('valid');
+
+      await strategy.authenticateOptional(req);
+
+      expect(credentials.bind).not.toHaveBeenCalled();
+      expect(credentials.offer).not.toHaveBeenCalled();
+    });
   });
 
   it('supports() is true when a session cookie is present', () => {
@@ -411,6 +586,7 @@ describe('CookieSessionStrategy', () => {
           get: (key: string) =>
             key === 'AUTH_SESSION_COOKIE_NAME' ? COOKIE_NAME : undefined,
         } as never,
+        createGenerationCredentialsService(),
       );
       return {
         strategyInstance,

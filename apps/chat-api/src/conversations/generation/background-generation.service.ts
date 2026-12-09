@@ -23,7 +23,10 @@ import {
   withStoredLlmDisplayName,
 } from '../persistence/conversation-persistence.service';
 import { buildConversationHistory } from '../utils/conversation-history-builder';
-import { buildProjectHeadersForPath } from '../utils/conversation.utils';
+import {
+  buildProjectHeadersForPath,
+  qualifySessionConversationPath,
+} from '../utils/conversation.utils';
 import { parseChunkFrame, readChunkResponseId } from './background-chunk';
 import {
   BackgroundWriteResult,
@@ -32,6 +35,7 @@ import {
   updateConversationUnlessPending,
   updatePendingBackgroundMessage,
   type BackgroundWriteOutcome,
+  type ClientSaveOptions,
   type ServerOwnedMessageFields,
   type StoredMessage,
 } from './background-message';
@@ -58,6 +62,8 @@ import {
 import {
   BackgroundGenerationOutcome,
   backgroundGenerationOutcomesTotal,
+  ForegroundGenerationOutcome,
+  foregroundGenerationOutcomesTotal,
 } from './generation-metrics';
 import { GENERATION_PERSISTENCE_ERROR } from './persistence-error';
 import { ResponsesAdapter } from './responses.adapter';
@@ -791,14 +797,20 @@ export class BackgroundGenerationService {
    * {@link updateConversationUnlessPending} saves a conversation without an active
    * generation unconditionally; one with an active generation (or stored without an
    * `ETag`) cannot be protected and makes the save fail with `503`.
+   * A `settlesGenerationId` lets the body's answer replace that generation's live
+   * foreground placeholder, unless this instance still runs that generation.
    * @param context - conversation location and the saving request's token
    * @param conversation - body sent by the client
+   * @param options - client save options
    */
   async saveClientConversation(
     context: BackgroundRequestContext,
     conversation: ConversationResponseDto,
+    options?: ClientSaveOptions,
   ): Promise<ConversationResponseDto> {
+    const settlesGenerationId = this.resolveSettlement(context, options);
     let isRead = false;
+    let isSettled = false;
     let result: ConditionalUpdateResult;
     try {
       result = await updateConversationUnlessPending(
@@ -821,13 +833,21 @@ export class BackgroundGenerationService {
             conversation,
             stored?.conversation,
           );
-          return {
-            ...body,
-            messages: mergeClientMessages(
-              (body.messages ?? []) as StoredMessage[],
-              (stored?.conversation.messages ?? []) as StoredMessage[],
-            ),
-          } as ConversationResponseDto;
+          const messages = mergeClientMessages(
+            (body.messages ?? []) as StoredMessage[],
+            (stored?.conversation.messages ?? []) as StoredMessage[],
+            { settlesGenerationId },
+          );
+          isSettled =
+            settlesGenerationId != null &&
+            findActiveGeneration(stored?.conversation)?.message
+              .foregroundGeneration?.generationId === settlesGenerationId &&
+            !messages.some(
+              (message) =>
+                message.foregroundGeneration?.generationId ===
+                settlesGenerationId,
+            );
+          return { ...body, messages } as ConversationResponseDto;
         },
       );
     } catch (err) {
@@ -844,7 +864,37 @@ export class BackgroundGenerationService {
         'The conversation changed concurrently; retry shortly.',
       );
     }
+    if (isSettled) {
+      foregroundGenerationOutcomesTotal.add(1, {
+        outcome: ForegroundGenerationOutcome.ClientSettled,
+      });
+    }
     return result.conversation;
+  }
+
+  /**
+   * The generation a client save may settle: the requested one, unless this instance
+   * still runs it (`foreground-generation-lock`).
+   * @param context - conversation location of the save
+   * @param options - client save options
+   */
+  private resolveSettlement(
+    context: BackgroundRequestContext,
+    options: ClientSaveOptions | undefined,
+  ): string | undefined {
+    const generationId = options?.settlesGenerationId;
+    if (generationId == null) return undefined;
+    const isRunning = this.generationService.isForegroundGenerationRunning(
+      qualifySessionConversationPath(context.conversationPath, context.bucket),
+      generationId,
+    );
+    if (isRunning) {
+      this.logger.debug(
+        `Client save ignores the settlement of running generation ${generationId} — path: ${context.conversationPath}`,
+      );
+      return undefined;
+    }
+    return generationId;
   }
 
   /**

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ConversationService } from '../conversation.service';
 import { CompletionMode } from '../dto/send-completion.dto';
 import type { StreamCompletionRequest } from '../streaming/stream-completion-request';
+import { staticCredentials } from '../streaming/tests/conversation-streaming.fixtures';
 
 /*
  * ConversationService is a pure delegation facade — its business logic now
@@ -283,7 +284,7 @@ describe('ConversationService facade', () => {
     const chunks: (string | Uint8Array)[] = [];
     const request: StreamCompletionRequest = {
       conversationPath: 'path',
-      token: 'token',
+      credentials: staticCredentials('token'),
       bucket: 'bucket',
       generationId: 'gen-id',
       mode: CompletionMode.Append,

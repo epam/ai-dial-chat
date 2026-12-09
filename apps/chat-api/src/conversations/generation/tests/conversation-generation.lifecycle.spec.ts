@@ -54,6 +54,69 @@ describe('ConversationGenerationService', () => {
     });
   });
 
+  describe('isForegroundGenerationRunning', () => {
+    const RESOURCE = `bucket-a/${PATH}`;
+
+    it('reports a running generation for its resource and id, whatever the owner', () => {
+      service.register(OWNER_KEY, PATH, GENERATION_ID, RESOURCE);
+
+      expect(
+        service.isForegroundGenerationRunning(RESOURCE, GENERATION_ID),
+      ).toBe(true);
+      expect(service.isForegroundGenerationRunning(RESOURCE, 'other-id')).toBe(
+        false,
+      );
+      expect(
+        service.isForegroundGenerationRunning(
+          `bucket-b/${PATH}`,
+          GENERATION_ID,
+        ),
+      ).toBe(false);
+    });
+
+    it('still reports a generation whose cancellation was requested', () => {
+      const lease = service.register(OWNER_KEY, PATH, GENERATION_ID, RESOURCE);
+      service.cancel(lease, GenerationCancelReason.UserStop);
+
+      expect(
+        service.isForegroundGenerationRunning(RESOURCE, GENERATION_ID),
+      ).toBe(true);
+    });
+
+    it('stops reporting a generation once its terminal write is dispatched', () => {
+      const lease = service.register(OWNER_KEY, PATH, GENERATION_ID, RESOURCE);
+      service.beginFinalizing(lease);
+
+      expect(
+        service.isForegroundGenerationRunning(RESOURCE, GENERATION_ID),
+      ).toBe(false);
+    });
+
+    it('does not report a settled or background generation', () => {
+      const settled = service.register(
+        OWNER_KEY,
+        PATH,
+        GENERATION_ID,
+        RESOURCE,
+      );
+      service.persistenceFailed(settled);
+      const background = service.register(
+        OTHER_OWNER_KEY,
+        PATH,
+        'background-id',
+        RESOURCE,
+      );
+      service.setBackground(background, true);
+
+      expect(
+        service.isForegroundGenerationRunning(RESOURCE, GENERATION_ID),
+      ).toBe(false);
+      expect(
+        service.isForegroundGenerationRunning(RESOURCE, 'background-id'),
+      ).toBe(false);
+    });
+  });
+
   describe('register', () => {
     it('does not let a stale persistence failure terminate a newer generation', () => {
       const oldLease = service.register(OWNER_KEY, PATH, GENERATION_ID);

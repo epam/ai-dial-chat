@@ -20,14 +20,19 @@ import {
   readCookieValue,
   setCookieValue,
 } from '../cookies/cookie-options';
+import { GenerationCredentialsService } from '../credentials/generation-credentials.service';
 import { RefreshService } from '../refresh/refresh.service';
+import { cookiePrincipalKey } from '../session/principal-key';
 import {
   getSessionCookieMaxAge,
   InvalidSessionException,
 } from '../session/session-expiration';
 import { SessionService } from '../session/session.service';
 import type { SessionPayload, SessionUser } from '../session/session.types';
-import type { AuthStrategy } from './auth-strategy.interface';
+import type {
+  AuthenticateOptions,
+  AuthStrategy,
+} from './auth-strategy.interface';
 
 @Injectable()
 export class CookieSessionStrategy implements AuthStrategy {
@@ -40,6 +45,7 @@ export class CookieSessionStrategy implements AuthStrategy {
     private readonly refresh: RefreshService,
     private readonly bucket: BucketService,
     private readonly config: ConfigService<EnvironmentVariables, true>,
+    private readonly credentials: GenerationCredentialsService,
   ) {}
 
   supports(req: Request): boolean {
@@ -52,9 +58,13 @@ export class CookieSessionStrategy implements AuthStrategy {
     );
   }
 
-  async authenticate(req: Request, res: Response): Promise<SessionUser> {
+  async authenticate(
+    req: Request,
+    res: Response,
+    options?: AuthenticateOptions,
+  ): Promise<SessionUser> {
     try {
-      return await this.authenticateSession(req, res);
+      return await this.authenticateSession(req, res, options);
     } catch (err) {
       if (err instanceof InvalidSessionException) {
         clearCookieValue(
@@ -71,6 +81,7 @@ export class CookieSessionStrategy implements AuthStrategy {
   private async authenticateSession(
     req: Request,
     res: Response,
+    options?: AuthenticateOptions,
   ): Promise<SessionUser> {
     let payload: SessionPayload;
     try {
@@ -91,8 +102,17 @@ export class CookieSessionStrategy implements AuthStrategy {
     const now = Math.floor(Date.now() / 1000);
     const accessTokenNearExpiry = payload.at_exp < now + 60;
     const sessionNearExpiry = remainingLifetime < 60000;
+    /*
+     * A route that starts a long-running generation renews once half of the token's
+     * lifetime is spent, so the generation starts with nearly a full lifetime.
+     */
+    const isHeadroomDue =
+      options?.requireAccessTokenHeadroom === true &&
+      payload.at_exp > payload.iat &&
+      payload.at_exp - now < (payload.at_exp - payload.iat) / 2;
+    const isRenewalRequired = accessTokenNearExpiry || sessionNearExpiry;
     /* Renew before either the access token or the effective session deadline expires. */
-    if (payload.rt && (accessTokenNearExpiry || sessionNearExpiry)) {
+    if (payload.rt && (isRenewalRequired || isHeadroomDue)) {
       try {
         const result = await this.refresh.refresh(payload);
         payload = result.payload;
@@ -114,15 +134,21 @@ export class CookieSessionStrategy implements AuthStrategy {
           res.setHeader('X-CSRF-Token', payload.csrf);
         }
       } catch (err) {
-        if (err instanceof UnauthorizedException) {
+        /* The current token still has over a minute left: a failed headroom renewal is not a rejection. */
+        if (!isRenewalRequired && !(err instanceof InvalidSessionException)) {
+          this.logger.warn(
+            `Headroom token refresh failed; continuing with the current token: ${describeErrorForLog(err)}`,
+          );
+        } else if (err instanceof UnauthorizedException) {
           throw err;
+        } else {
+          /* An unknown failure: keep its redacted stack so it can be located. */
+          this.logger.error(
+            `Unexpected error during token refresh: ${describeErrorForLog(err)}`,
+            redactStackForLog(err),
+          );
+          throw new UnauthorizedException();
         }
-        /* An unknown failure: keep its redacted stack so it can be located. */
-        this.logger.error(
-          `Unexpected error during token refresh: ${describeErrorForLog(err)}`,
-          redactStackForLog(err),
-        );
-        throw new UnauthorizedException();
       }
     }
 
@@ -166,6 +192,13 @@ export class CookieSessionStrategy implements AuthStrategy {
         'Access token expired during refresh recovery',
       );
     }
+    /* A generation of this session on this instance uses the freshest token it was offered. */
+    this.credentials.bind(req, payload);
+    this.credentials.offer(
+      cookiePrincipalKey(payload.sid),
+      payload.at,
+      payload.at_exp,
+    );
     return {
       sid: payload.sid,
       sub: payload.sub,

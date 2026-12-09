@@ -1849,3 +1849,235 @@ describe('live foreground marker', () => {
     expect(harness.rememberResumedGenerationId).not.toHaveBeenCalled();
   });
 });
+
+describe('attach persistence failure recovery', () => {
+  const CONVERSATION_ID = 'bucket/gpt-4o__Hello';
+  const PATH = 'gpt-4o__Hello';
+  const ATTACH_ID = 'cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8';
+  const WARNING = 'The response could not be saved.';
+  const encoder = new TextEncoder();
+  const user = {
+    role: MessageRole.User,
+    content: 'Hello',
+    timestamp: new Date().toISOString(),
+  };
+  const placeholder = {
+    role: MessageRole.Assistant,
+    content: '',
+    timestamp: new Date().toISOString(),
+  };
+  const storedPlaceholder = () =>
+    makeConversation({ messages: [user, placeholder] });
+
+  const makeHarness = (
+    transportOverrides: Partial<ConversationStreamTransport> = {},
+  ) => {
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const stream = new ReadableStream<Uint8Array>({
+      start(streamController) {
+        controller = streamController;
+      },
+    });
+    const emit = (event: unknown) =>
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+    const conversation = storedPlaceholder();
+    let displayed: Conversation = conversation;
+    const setConversation = vi.fn((update: unknown) => {
+      displayed =
+        typeof update === 'function'
+          ? (update as (prev: Conversation) => Conversation)(displayed)
+          : (update as Conversation);
+    });
+    const bufferedGenerationsRef = {
+      current: new Map<string, BufferedGeneration>(),
+    };
+    const removeStreamingPath = vi.fn();
+    const transport: ConversationStreamTransport = {
+      streamCompletion: vi.fn(),
+      stopCompletion: vi.fn(),
+      watchConversation: vi.fn().mockRejectedValue(new Error('no watch')),
+      attachToGeneration: vi.fn().mockResolvedValue(stream),
+      getConversation: vi.fn().mockResolvedValue(storedPlaceholder()),
+      ...transportOverrides,
+    };
+    const resume = createResumeIfAwaitingGeneration({
+      transport,
+      setConversation: setConversation as never,
+      conversationRef: { current: conversation },
+      resumingPathsRef: { current: new Set<string>() },
+      bufferedGenerationsRef,
+      addStreamingPath: vi.fn(),
+      removeStreamingPath,
+      isPathDisplayed: () => true,
+      generationPersistenceErrorMessage: WARNING,
+    });
+    return {
+      conversation,
+      emit,
+      transport,
+      resume,
+      bufferedGenerationsRef,
+      removeStreamingPath,
+      getDisplayed: () => displayed,
+    };
+  };
+
+  const streamAnswer = (
+    harness: ReturnType<typeof makeHarness>,
+    hasSnapshotId = true,
+  ) => {
+    harness.resume(CONVERSATION_ID, harness.conversation);
+    harness.emit({
+      type: 'snapshot',
+      message: placeholder,
+      ...(hasSnapshotId ? { generationId: ATTACH_ID } : {}),
+    });
+    harness.emit({
+      type: 'chunk',
+      chunk: { choices: [{ delta: { content: 'Final answer' } }] },
+    });
+  };
+  const saveFailed = (extra: Record<string, unknown> = {}) => ({
+    type: 'error',
+    errorType: 'conversation_save_failed',
+    message: 'The response could not be saved.',
+    ...extra,
+  });
+
+  it('saves the replayed answer once with its generation id and shows no warning', async () => {
+    const saved = makeConversation({
+      messages: [user, { ...placeholder, content: 'Final answer' }],
+    });
+    const saveConversation = vi.fn().mockResolvedValue(saved);
+    const harness = makeHarness({ saveConversation });
+
+    streamAnswer(harness);
+    harness.emit(saveFailed({ status: 401 }));
+
+    await vi.waitFor(() => expect(harness.getDisplayed()).toEqual(saved));
+    expect(harness.transport.getConversation).toHaveBeenCalledWith(
+      CONVERSATION_ID,
+    );
+    expect(saveConversation).toHaveBeenCalledOnce();
+    expect(saveConversation).toHaveBeenCalledWith(
+      PATH,
+      expect.objectContaining({
+        messages: [
+          expect.objectContaining({ content: 'Hello' }),
+          expect.objectContaining({ content: 'Final answer' }),
+        ],
+      }),
+      { settlesGenerationId: ATTACH_ID },
+    );
+    expect(harness.bufferedGenerationsRef.current.has(PATH)).toBe(false);
+    expect(harness.removeStreamingPath).toHaveBeenCalledWith(PATH);
+  });
+
+  it('shows the stored answer without saving or warning when the backend stored it first', async () => {
+    const stored = makeConversation({
+      messages: [user, { ...placeholder, content: 'Final answer' }],
+    });
+    const saveConversation = vi.fn();
+    const harness = makeHarness({ saveConversation });
+
+    streamAnswer(harness);
+    vi.mocked(harness.transport.getConversation).mockResolvedValue(stored);
+    harness.emit(saveFailed({ status: 401 }));
+
+    await vi.waitFor(() => expect(harness.getDisplayed()).toEqual(stored));
+    expect(saveConversation).not.toHaveBeenCalled();
+    expect(harness.getDisplayed().messages[1].streamErrorMessage).toBe(
+      undefined,
+    );
+    expect(harness.bufferedGenerationsRef.current.has(PATH)).toBe(false);
+  });
+
+  it('stores a stopped answer with the marker the rejected save carried', async () => {
+    const saveConversation = vi
+      .fn()
+      .mockImplementation(async (_path, conversation) => conversation);
+    const harness = makeHarness({ saveConversation });
+
+    streamAnswer(harness);
+    harness.emit(saveFailed({ status: 401, wasStoppedByUser: true }));
+
+    await vi.waitFor(() => expect(saveConversation).toHaveBeenCalledOnce());
+    const [, body] = saveConversation.mock.calls[0];
+    expect(body.messages[1]).toMatchObject({
+      content: 'Final answer',
+      wasStoppedByUser: true,
+    });
+  });
+
+  it('shows the warning when the recovery save fails, and saves only once', async () => {
+    const saveConversation = vi.fn().mockRejectedValue(new Error('offline'));
+    const harness = makeHarness({ saveConversation });
+
+    streamAnswer(harness);
+    harness.emit(saveFailed({ status: 401 }));
+
+    await vi.waitFor(() =>
+      expect(harness.getDisplayed().messages[1]).toMatchObject({
+        content: 'Final answer',
+        streamErrorMessage: WARNING,
+      }),
+    );
+    expect(saveConversation).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['another status', { status: 502 }, true],
+    ['no status', {}, true],
+    ['a snapshot without a generation id', { status: 401 }, false],
+  ])(
+    'keeps the warning without saving for %s',
+    async (_label, extra, hasSnapshotId) => {
+      const saveConversation = vi.fn();
+      const harness = makeHarness({ saveConversation });
+
+      streamAnswer(harness, hasSnapshotId);
+      harness.emit(saveFailed(extra));
+
+      await vi.waitFor(() =>
+        expect(harness.getDisplayed().messages[1]).toMatchObject({
+          content: 'Final answer',
+          streamErrorMessage: WARNING,
+        }),
+      );
+      expect(saveConversation).not.toHaveBeenCalled();
+    },
+  );
+
+  it('changes nothing when a newer generation took the buffer while the save ran', async () => {
+    let resolveSave!: (conversation: Conversation) => void;
+    const saveConversation = vi.fn(
+      () =>
+        new Promise<Conversation>((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+    const harness = makeHarness({ saveConversation });
+
+    streamAnswer(harness);
+    harness.emit(saveFailed({ status: 401 }));
+    await vi.waitFor(() => expect(saveConversation).toHaveBeenCalledOnce());
+    const newer: BufferedGeneration = {
+      generationId: 'newer',
+      messageIndex: 1,
+      message: { ...placeholder, content: 'Newer' },
+    };
+    harness.bufferedGenerationsRef.current.set(PATH, newer);
+    const displayedBefore = harness.getDisplayed();
+
+    resolveSave(
+      makeConversation({
+        messages: [user, { ...placeholder, content: 'Final answer' }],
+      }),
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(harness.getDisplayed()).toBe(displayedBefore);
+    expect(harness.bufferedGenerationsRef.current.get(PATH)).toBe(newer);
+  });
+});

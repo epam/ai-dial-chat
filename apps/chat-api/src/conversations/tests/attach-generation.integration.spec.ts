@@ -13,6 +13,7 @@ import type {
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
+import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
 import type { SessionUser } from '../../auth/session/session.types';
 import { ConversationGenerationController } from '../conversation-generation.controller';
 import { ConversationService } from '../conversation.service';
@@ -98,6 +99,7 @@ describe('POST /conversations/completions/attach (integration)', () => {
       controllers: [ConversationGenerationController],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         { provide: ConversationService, useValue: mockService },
         { provide: ConfigService, useValue: { get: vi.fn() } },
         ConversationGenerationService,
@@ -313,6 +315,27 @@ describe('POST /conversations/completions/attach (integration)', () => {
       expect(generationService.attach(COOKIE_OWNER_KEY, PATH)).toBeUndefined();
     },
   );
+
+  it('sends a credentials-rejected save to an attached client with its status and markers', async () => {
+    const lease = generationService.register(COOKIE_OWNER_KEY, PATH, GEN_ID);
+    generationService.seedAssembledMessage(
+      lease,
+      makeMessage('Visible answer'),
+    );
+    const reqPromise = startAttachRequest(app);
+    await waitForSubscribers(generationService, COOKIE_OWNER_KEY);
+    generationService.beginFinalizing(lease);
+    generationService.persistenceFailed(lease, {
+      status: 401,
+      marker: { streamErrorMessage: '' },
+    });
+    const res = await reqPromise;
+
+    expect(res.text).toContain('"errorType":"conversation_save_failed"');
+    expect(res.text).toContain('"status":401');
+    expect(res.text).toContain('"streamErrorMessage":""');
+    expect(res.text).not.toContain('Unauthorized');
+  });
 });
 
 describe('POST /conversations/completions/attach — header-authenticated caller', () => {
@@ -334,6 +357,7 @@ describe('POST /conversations/completions/attach — header-authenticated caller
       controllers: [ConversationGenerationController],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         { provide: ConversationService, useValue: mockService },
         { provide: ConfigService, useValue: { get: vi.fn() } },
         ConversationGenerationService,
@@ -440,6 +464,7 @@ describe('POST /conversations/completions/attach — retained entry after the fi
       controllers: [ConversationGenerationController],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         { provide: ConversationService, useValue: mockService },
         {
           provide: ConfigService,
