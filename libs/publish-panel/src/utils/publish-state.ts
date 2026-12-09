@@ -16,6 +16,14 @@ const deriveFolderState = (
     };
   }
 
+  if (input.isBlocked) {
+    return {
+      calloutKind: PublishCalloutKind.Blocked,
+      isSubmitDisabled: true,
+      isSubmitLoading: false,
+    };
+  }
+
   if (!input.hasSelectedFolder) {
     return {
       calloutKind: PublishCalloutKind.None,

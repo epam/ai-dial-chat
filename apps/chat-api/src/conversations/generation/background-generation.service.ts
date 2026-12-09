@@ -4,6 +4,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import { ConversationResponseDto } from '../../openapi/openapi-response.dto';
 import {
   CONDITIONAL_WRITE_ATTEMPTS,
@@ -354,8 +355,7 @@ export class BackgroundGenerationService {
       });
     } catch (err) {
       this.logger.warn(
-        `Background terminal write failed — generationId: ${generationId}`,
-        err,
+        `Background terminal write failed — generationId: ${generationId}: ${describeErrorForLog(err)}`,
       );
       outcome = { result: BackgroundWriteResult.Failed };
     }
@@ -442,8 +442,7 @@ export class BackgroundGenerationService {
     } catch (err) {
       if (err instanceof ConflictException) throw err;
       this.logger.warn(
-        'Background placeholder save failed; continuing on the stateless Responses path',
-        err,
+        `Background placeholder save failed; continuing on the stateless Responses path: ${describeErrorForLog(err)}`,
       );
       return null;
     }
@@ -479,8 +478,7 @@ export class BackgroundGenerationService {
         if (outcome.result === BackgroundWriteResult.Applied) return true;
       } catch (err) {
         this.logger.warn(
-          `Saving responseId failed (attempt ${attempt + 1}) — generationId: ${params.generationId}`,
-          err,
+          `Saving responseId failed (attempt ${attempt + 1}) — generationId: ${params.generationId}: ${describeErrorForLog(err)}`,
         );
       }
     }
@@ -502,8 +500,8 @@ export class BackgroundGenerationService {
     const stored = await this.readForRouting(context);
     const pending = findPendingBackgroundMessage(stored?.conversation);
     if (!pending) return null;
-    const message = pending.message as StoredMessage;
-    const generationId = message.backgroundGeneration?.generationId as string;
+    const message: StoredMessage = pending.message;
+    const { generationId } = pending.message.backgroundGeneration;
 
     if (!message.responseId) {
       const startedAt = message.backgroundGeneration?.startedAt ?? 0;

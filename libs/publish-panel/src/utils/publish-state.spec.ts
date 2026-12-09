@@ -19,6 +19,45 @@ describe('derivePublishState', () => {
     });
   });
 
+  it('shows the blocked callout and disables submit even before a folder is selected', () => {
+    expect(
+      derivePublishState({
+        ...baseInput,
+        hasSelectedFolder: false,
+        isBlocked: true,
+      }),
+    ).toEqual({
+      calloutKind: PublishCalloutKind.Blocked,
+      isSubmitDisabled: true,
+      isSubmitLoading: false,
+    });
+  });
+
+  it('keeps submit disabled when blocked, whatever the folder state is', () => {
+    expect(
+      derivePublishState({
+        ...baseInput,
+        isBlocked: true,
+        hasExistingPublicationInFolder: true,
+        hasSubmitError: true,
+      }),
+    ).toEqual({
+      calloutKind: PublishCalloutKind.Blocked,
+      isSubmitDisabled: true,
+      isSubmitLoading: false,
+    });
+  });
+
+  it('shows the loading state while a request is in flight even when blocked', () => {
+    expect(
+      derivePublishState({ ...baseInput, isBlocked: true, isSubmitting: true }),
+    ).toEqual({
+      calloutKind: PublishCalloutKind.None,
+      isSubmitDisabled: true,
+      isSubmitLoading: true,
+    });
+  });
+
   it('disables submit with no callout when no folder is selected', () => {
     expect(
       derivePublishState({ ...baseInput, hasSelectedFolder: false }),

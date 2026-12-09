@@ -1182,7 +1182,7 @@ section below; a skills-scoped wrapper lives in `@epam/ai-dial-skills`.
 
 Secondary actions collect behind the header's `...` trigger: Share where
 `isSharePrimary` returns `false`, then Edit, Download, Publish/Unpublish,
-"Revoke access", "Remove from My List", and Delete. Delete comes last by
+Repair, "Revoke access", "Remove from My List", and Delete. Delete comes last by
 design — the destructive entry closes the menu rather than sitting between
 two recoverable ones. When filtering leaves exactly one of
 them, it renders as a button in the action row instead and the trigger goes
@@ -1462,6 +1462,7 @@ DetailsConfirmationKind.Unshare; // 'unshare'
 DetailsConfirmationKind.RevokeAccess; // 'revokeAccess'
 DetailsConfirmationKind.DeleteApiKey; // 'deleteApiKey'
 DetailsConfirmationKind.Unpublish; // 'unpublish'
+DetailsConfirmationKind.Repair; // 'repair'
 
 UnpublishOutcome.Requested; // 'requested' — a removal request awaits approval
 UnpublishOutcome.Removed; // 'removed' — the published copy is gone
@@ -1492,7 +1493,7 @@ The step itself is rendered by `ConfirmationView` and `ConfirmationFooter` from
 reuse the same content and action row.
 
 `Delete`, `RevokeAccess`, and `Unpublish` render with the danger palette;
-`Unshare` and `Logout` with the info one. `DeleteApiKey` is the only kind
+`Unshare`, `Logout` and `Repair` with the info one. `DeleteApiKey` is the only kind
 whose card and button diverge - a danger confirm button above an info
 identity card, because removing one credential leaves the item untouched.
 
@@ -1727,6 +1728,43 @@ writes.
 />
 ```
 
+### Blocking publish
+
+`getPublishBlockedReason(item, dependencies)` (on `DetailsPanel` and `Catalog`, optional)
+lets a host refuse a publication until something else is done, for example when the item
+refers to a resource that has to be published first. It is asked once the dependency list
+has settled, with that list, and returns a `PublishBlockedReason` (`{ title, message }`, from
+`@epam/ai-dial-publish-panel`) or `undefined` to allow publishing. A reason is shown in the
+publish panel as a warning with `title` as its heading and `message` as its body, and Publish
+stays disabled for every folder, including before one is selected.
+
+While the list is loading Publish is off as well: the host cannot have judged it yet, so
+the panel is told the host's check is still running (`isTargetChecking`) and submit
+does nothing. A failed lookup leaves the list empty, which the host then judges like any other
+list. A host that passes no `getPublishBlockedReason` never waits and the panel behaves exactly as
+before. The library holds no rule about what blocks: the host decides and words the text.
+
+```tsx
+<DetailsPanel
+  item={item}
+  isOpen
+  onClose={handleClose}
+  getPublishDependencies={loadPrivateDependencies}
+  getPublishBlockedReason={(candidate, dependencies) => {
+    const skills = dependencies.filter(
+      ({ type }) => type === PublishDependencyType.Skill,
+    );
+    return skills.length === 0
+      ? undefined
+      : {
+          title: `Publish ${skills.map(({ name }) => name).join(', ')} first`,
+          message:
+            'Others could not use the personal skills this agent refers to.',
+        };
+  }}
+/>
+```
+
 ### Versions history in the publish panel
 
 `publishVersionHistory` (on `DetailsPanel`) is the `VersionHistorySectionProps`
@@ -1783,6 +1821,50 @@ the cards):
 
 A plain-text file preview in the Content tab uses the copy and copied labels
 too; it has no download control.
+
+### Repairing a toolset's OAuth client
+
+"Repair" re-registers a toolset's dynamically registered OAuth client with its
+Authorization Server; the backend issues a new client and clears the caller's
+own and the item's global credentials. Other users keep theirs until they stop
+working, then sign in again. The Manage-menu entry shows for an
+item whose `credentials.authenticationType` is `OAUTH` and whose
+`credentials.isRepairable` is `true`, when the host passes `onRepair` and the
+panel is not read-only. The library does not decide who may repair: the host
+resolves `isRepairable` (`@epam/ai-dial-chat-hooks` does it in
+`mapToolsetToCatalogItem` and `mapToolsetCredentials` through
+`canRepairToolset`).
+
+Clicking the entry opens the `Repair` confirmation. Its message is
+`repairConfirmMessage` for an item the user owns (`isMyApp`) and
+`repairForAllUsersConfirmMessage` otherwise, since every other user of the
+item then has to sign in again. Confirming calls `onRepair(item)`; `Catalog`
+then refreshes the details through `onFetchDetails` until no credentials level
+reads as signed in; a rejected `onRepair` skips that refresh. The host reports
+success and failure itself.
+
+| Field                             | Used for                                       | Default                                                                                                                                                    |
+| --------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repairActionLabel`               | Menu entry, confirmation title and button      | `'Repair'`                                                                                                                                                 |
+| `repairConfirmMessage`            | Confirmation message for an own item           | `'Repair will re-register this toolset with the Authorization Server. Continue?'`                                                                          |
+| `repairForAllUsersConfirmMessage` | Confirmation message for any other item        | `'Repair will re-register this toolset with the Authorization Server. All users will need to sign in again once their current session expires. Continue?'` |
+| `repairingStatusLabel`            | Status announced while the repair is in flight | `'Repairing'`                                                                                                                                              |
+
+```tsx
+<Catalog
+  items={items}
+  favorites={favorites}
+  onRepair={(item) => repairToolset(item.id)}
+  detailsTexts={{
+    repairActionLabel: t('catalog.details.repair.actionLabel'),
+    repairConfirmMessage: t('catalog.details.repair.confirmMessage'),
+    repairForAllUsersConfirmMessage: t(
+      'catalog.details.repair.confirmMessageAllUsers',
+    ),
+    repairingStatusLabel: t('catalog.details.repair.repairingStatus'),
+  }}
+/>
+```
 
 ### API key header hint
 

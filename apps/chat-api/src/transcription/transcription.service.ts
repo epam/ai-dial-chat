@@ -10,6 +10,11 @@ import {
   buildBudgetHeaders,
   buildJobTitleHeaders,
 } from '../common/utils/header-value';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+  redactStackForLog,
+} from '../common/utils/log-safe';
 import { resolvePrompt } from '../common/utils/resolve-prompt';
 import type { EnvironmentVariables } from '../config/environment.config';
 import { DialClientService } from '../dial/dial-client.service';
@@ -87,8 +92,7 @@ export class TranscriptionService {
           throw new TranscriptionUnavailableException(retryAfter);
         }
         this.logger.error(
-          'DIAL Core rejected transcription request',
-          result.error,
+          `DIAL Core rejected transcription request: ${describeUpstreamFailureForLog(result.error)}`,
         );
         return handleDialSdkError(
           result.error,
@@ -107,7 +111,10 @@ export class TranscriptionService {
       ) {
         throw error;
       }
-      this.logger.error('DIAL Core transcription failed', error);
+      this.logger.error(
+        `DIAL Core transcription failed: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
+      );
       return handleDialSdkError(
         error,
         'transcription.transcribeAudio',

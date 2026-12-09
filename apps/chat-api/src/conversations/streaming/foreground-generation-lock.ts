@@ -5,6 +5,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import type { ConversationResponseDto } from '../../openapi/openapi-response.dto';
 import {
   ConditionalUpdateStatus,
@@ -354,15 +355,16 @@ export class ForegroundGenerationLock {
               : conversation;
           } catch (err) {
             this.logger.warn(
-              'Failed to merge annotations into customViewState',
-              err,
+              `Failed to merge annotations into customViewState: ${describeErrorForLog(err)}`,
             );
             return conversation;
           }
         },
       });
     } catch (err) {
-      this.logger.warn(`Failed to save ${status} conversation`, err);
+      this.logger.warn(
+        `Failed to save ${status} conversation: ${describeErrorForLog(err)}`,
+      );
       this.generationService.persistenceFailed(lease);
       return {
         status: err instanceof HttpException ? err.getStatus() : undefined,

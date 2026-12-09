@@ -15,6 +15,7 @@ import {
 } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
+import { redactStackForLog } from '../common/utils/log-safe';
 import { readPublicationDisplayAuthor } from '../common/utils/user-display-name';
 import { DeploymentsService } from '../deployments/deployments.service';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
@@ -183,7 +184,7 @@ export class ConversationPublishService {
     } catch (err) {
       this.logger.error(
         `Unexpected error publishing conversation "${sourceUrl}"`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       throw new BadGatewayException('Failed to publish to DIAL Core');
     }
@@ -333,7 +334,7 @@ export class ConversationPublishService {
     } catch (err) {
       this.logger.error(
         `Unexpected error requesting unpublish of conversation "${sourceUrl}"`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       throw new BadGatewayException(
         'Failed to submit unpublish request to DIAL Core',
@@ -467,7 +468,7 @@ export class ConversationPublishService {
     } catch (err) {
       this.logger.warn(
         `Skipping unreadable publication "${url}"`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       return null;
     }

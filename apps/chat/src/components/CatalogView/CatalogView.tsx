@@ -93,6 +93,7 @@ import {
   getToolset,
   loginToolset,
   logoutToolset,
+  repairToolset,
 } from '../../server-api/toolsets';
 import { AppsEditorQuery } from '../../types/apps-editor';
 import { CatalogQuery } from '../../types/catalog';
@@ -501,17 +502,33 @@ const CatalogView: FC<Props> = ({
     };
   }, [t]);
 
-  const { handleLogin, handleLogout } = useCatalogToolsetCredentials({
-    isAdmin,
-    toolsets,
-    refetchToolsets,
-    callbackPath: ROUTES.ToolsetSignIn,
-    loginToolset,
-    logoutToolset,
-    getToolset,
-    labels: toolsetCredentialsLabels,
-    onNotify: showNotification,
-  });
+  const toolsetRepair = useMemo(
+    () => ({
+      repairToolset,
+      labels: {
+        success: t(CatalogI18nKeys.DetailsRepairSuccess),
+        authServerUnavailableError: t(
+          CatalogI18nKeys.DetailsRepairAuthServerUnavailableError,
+        ),
+        failedError: t(CatalogI18nKeys.DetailsRepairError),
+      },
+    }),
+    [t],
+  );
+
+  const { handleLogin, handleLogout, handleRepair } =
+    useCatalogToolsetCredentials({
+      isAdmin,
+      toolsets,
+      refetchToolsets,
+      callbackPath: ROUTES.ToolsetSignIn,
+      loginToolset,
+      logoutToolset,
+      getToolset,
+      repair: toolsetRepair,
+      labels: toolsetCredentialsLabels,
+      onNotify: showNotification,
+    });
 
   const {
     onToggleFavorite,
@@ -857,6 +874,7 @@ const CatalogView: FC<Props> = ({
         onLogin={handleLogin}
         renderCredentials={renderCredentials}
         onLogout={handleLogout}
+        onRepair={handleRepair}
         onEdit={handleEdit}
         onDownload={handleDownload}
         isDownloadVisible={isDownloadVisible}
@@ -1286,6 +1304,12 @@ const CatalogView: FC<Props> = ({
             CatalogI18nKeys.DetailsUnpublishRequestingStatus,
           ),
           loggingOutStatusLabel: t(AuthI18nKeys.LoggingOutStatus),
+          repairActionLabel: t(CatalogI18nKeys.DetailsRepairActionLabel),
+          repairConfirmMessage: t(CatalogI18nKeys.DetailsRepairConfirmMessage),
+          repairForAllUsersConfirmMessage: t(
+            CatalogI18nKeys.DetailsRepairConfirmMessageAllUsers,
+          ),
+          repairingStatusLabel: t(CatalogI18nKeys.DetailsRepairRepairingStatus),
           cancelLabel: t(ButtonsI18nKeys.Cancel),
         }}
       />

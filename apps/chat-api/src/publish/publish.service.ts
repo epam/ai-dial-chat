@@ -22,6 +22,10 @@ import {
   existsQuietly,
 } from '../common/utils/dial-resource-transfer';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../common/utils/log-safe';
 import { getResourceIdentityFolder } from '../common/utils/resource-identity';
 import { safeDecodeURIComponent } from '../common/utils/uri';
 import { readPublicationDisplayAuthor } from '../common/utils/user-display-name';
@@ -346,10 +350,7 @@ export class PublishService {
         body,
       });
     } catch (err) {
-      this.logger.error(
-        failure.log,
-        err instanceof Error ? err.stack : undefined,
-      );
+      this.logger.error(failure.log, redactStackForLog(err));
       throw new BadGatewayException(failure.message);
     }
   }
@@ -476,9 +477,7 @@ export class PublishService {
     } catch (err) {
       if (err instanceof ApplicationBeingPublishedException) throw err;
       this.logger.warn(
-        `Publishing ${entityType} "${entityId}" without its dependencies: ${
-          err instanceof Error ? err.message : 'unknown error'
-        }`,
+        `Publishing ${entityType} "${entityId}" without its dependencies: ${describeErrorForLog(err)}`,
       );
       return undefined;
     }
@@ -857,7 +856,7 @@ export class PublishService {
     } catch (err) {
       this.logger.warn(
         `Could not list the published files of application "${entityId}" in "${folderPath}"; unpublishing it without them`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       return [];
     }
@@ -922,7 +921,7 @@ export class PublishService {
       }
       this.logger.error(
         `Unexpected error checking ${context}`,
-        err instanceof Error ? err.stack : undefined,
+        redactStackForLog(err),
       );
       throw new BadGatewayException(
         'Failed to read publications from DIAL Core',

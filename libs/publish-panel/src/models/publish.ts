@@ -53,6 +53,14 @@ export interface PublishResourceSummary {
   iconUrl?: string;
 }
 
+/** Why the host blocks publishing: a short title and the sentences that explain what to do about it. */
+export interface PublishBlockedReason {
+  /** Heading of the warning callout. */
+  title: string;
+  /** Body of the warning callout, under the title. */
+  message: string;
+}
+
 /** Which callout (if any) the publish panel should show below the folder picker. */
 export enum PublishCalloutKind {
   /** No callout — no folder selected, or a request is in flight. */
@@ -63,6 +71,8 @@ export enum PublishCalloutKind {
   ReplaceWarning = 'replaceWarning',
   /** Warning callout — another resource already holds the published path in this folder, so publishing would be rejected. */
   TargetTaken = 'targetTaken',
+  /** Warning callout — the host says publishing is not possible yet, so submit stays disabled whatever the folder is. */
+  Blocked = 'blocked',
   /** Error callout — the user lacks write access to the selected folder. */
   NoAccess = 'noAccess',
   /** Error callout — the most recent submit attempt failed. */
@@ -71,6 +81,8 @@ export enum PublishCalloutKind {
 
 /** Inputs used to derive the publish panel's callout and submit-button state. */
 export interface PublishDerivationInput {
+  /** Whether the host blocks publishing until something else changes (for example a dependency that cannot be published with the item). Wins over the folder state. Default `false`. */
+  isBlocked?: boolean;
   /** Whether a destination folder is currently selected. */
   hasSelectedFolder: boolean;
   /**

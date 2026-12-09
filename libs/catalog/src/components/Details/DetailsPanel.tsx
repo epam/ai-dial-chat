@@ -80,6 +80,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
   canPublishDirectlyTo,
   onPublishDirectly,
   getPublishDirectUnavailableNote,
+  getPublishBlockedReason,
   shareOverlay,
   isShareVisible,
   isSharePrimary,
@@ -100,6 +101,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
   onRevokeShare,
   onFetchRecipientsCount,
   isRevokeShareVisible,
+  onRepair,
   onUnpublish,
   isUnpublishVisible,
   isUnpublishDirect,
@@ -136,6 +138,8 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
     publishFlow,
     publishDependencies,
     publishDirectUnavailableNote,
+    publishBlockedReason,
+    isPublishChecking,
     isPublishCredentialsEligible,
     publishDerived,
     publishedFolders,
@@ -164,6 +168,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
     canPublishDirectlyTo,
     onPublishDirectly,
     getPublishDirectUnavailableNote,
+    getPublishBlockedReason,
     onUnpublish,
     isUnpublishVisible,
     publishLabels,
@@ -180,6 +185,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
     handleRequestRevokeShare,
     handleRequestUnpublish,
     handleRequestDeleteApiKey,
+    handleRequestRepair,
     handleCancelConfirmation,
     handleConfirm,
     confirmationContent,
@@ -194,6 +200,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
     onLogout,
     onUnpublish,
     isUnpublishDirect,
+    onRepair,
     texts,
     publishedFolders,
     formatFolderLabel,
@@ -432,6 +439,8 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
             publishFlow={publishFlow}
             publishDependencies={publishDependencies}
             publishDirectUnavailableNote={publishDirectUnavailableNote}
+            publishBlockedReason={publishBlockedReason}
+            isPublishChecking={isPublishChecking}
             publishFolderView={publishFolderView}
             isPublishCredentialsEligible={isPublishCredentialsEligible}
             publishExpandedPaths={publishExpandedPaths}
@@ -483,6 +492,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
               }
               onFetchRecipientsCount={onFetchRecipientsCount}
               isRevokeShareVisible={isRevokeShareVisible}
+              onRepair={onRepair ? handleRequestRepair : undefined}
               onLogin={onLogin}
               onLogout={onLogout}
               onOpenCredentialsManagement={handleOpenCredentialsManagement}

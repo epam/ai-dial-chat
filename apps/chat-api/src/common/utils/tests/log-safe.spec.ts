@@ -3,6 +3,8 @@ import { errors as oidcErrors } from 'openid-client';
 import { describe, expect, it } from 'vitest';
 import {
   describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+  describeUpstreamFailureForLog,
   LOG_TEXT_MAX_LENGTH,
   readErrorLogFields,
   readStackLogFields,
@@ -94,6 +96,54 @@ describe('describeErrorForLog', () => {
     );
 
     expect(summary).toBe('Error: id token rejected: [redacted-jwt]');
+  });
+
+  it.each([
+    [
+      'a code and a message',
+      { code: 'ECONNREFUSED', message: 'connect ECONNREFUSED 10.0.0.1:443' },
+      'TypeError: fetch failed [cause=ECONNREFUSED: connect ECONNREFUSED 10.0.0.1:443]',
+    ],
+    [
+      'a code only, as an AggregateError of every address',
+      { code: 'ENOTFOUND', message: '' },
+      'TypeError: fetch failed [cause=ENOTFOUND]',
+    ],
+    [
+      'a message only',
+      { message: 'unable to verify the first certificate' },
+      'TypeError: fetch failed [cause=unable to verify the first certificate]',
+    ],
+  ])(
+    'keeps the cause of a fetch failure with %s',
+    (_label, cause, expected) => {
+      expect(
+        describeErrorForLog(new TypeError('fetch failed', { cause })),
+      ).toBe(expected);
+    },
+  );
+
+  it('reads only the code and redacted message of a cause', () => {
+    const summary = describeErrorForLog(
+      new TypeError('fetch failed', {
+        cause: {
+          code: 'UND_ERR_CONNECT_TIMEOUT',
+          message: `Connect Timeout Error\r\nBearer opaque-token-123`,
+          headers: { authorization: `Bearer ${ID_TOKEN}` },
+        },
+      }),
+    );
+
+    expect(summary).toBe(
+      'TypeError: fetch failed [cause=UND_ERR_CONNECT_TIMEOUT: Connect Timeout Error Bearer [redacted]]',
+    );
+    expect(summary).not.toContain(ID_TOKEN);
+  });
+
+  it('ignores a cause that is not an object', () => {
+    expect(
+      describeErrorForLog(new Error('boom', { cause: `raw ${ID_TOKEN}` })),
+    ).toBe('Error: boom');
   });
 
   it('describes a jose error by its class name', () => {
@@ -233,5 +283,69 @@ describe('readStackLogFields', () => {
       message: 'upstream said no',
       stacktrace: 'upstream said no',
     });
+  });
+});
+
+describe('describeUpstreamErrorBodyForLog', () => {
+  it('reads message, type and code from a DIAL error envelope only', () => {
+    const body = {
+      error: {
+        message: 'Model\r\nnot found',
+        type: 'invalid_request_error',
+        code: 404,
+        param: ID_TOKEN,
+      },
+      headers: { authorization: `Bearer ${ID_TOKEN}` },
+    };
+
+    const summary = describeUpstreamErrorBodyForLog(body);
+
+    expect(summary).toBe(
+      'message=Model not found, type=invalid_request_error, code=404',
+    );
+    expect(summary).not.toContain(ID_TOKEN);
+  });
+
+  it('reads a bare error object and a string error field', () => {
+    expect(describeUpstreamErrorBodyForLog({ code: 'bad' })).toBe('code=bad');
+    expect(describeUpstreamErrorBodyForLog({ error: 'Forbidden' })).toBe(
+      'message=Forbidden',
+    );
+  });
+
+  it('redacts credentials in a string body', () => {
+    expect(
+      describeUpstreamErrorBodyForLog(`denied for Bearer ${ID_TOKEN}`),
+    ).toBe('denied for Bearer [redacted]');
+  });
+
+  it.each([
+    ['undefined', undefined, 'empty body'],
+    ['an empty string', '', 'empty body'],
+    ['an array', [ID_TOKEN], 'array body'],
+    ['a number', 42, 'non-object body number'],
+    [
+      'an object without known fields',
+      { token: ID_TOKEN },
+      'body without message or code',
+    ],
+  ])('summarizes %s without its contents', (_label, value, expected) => {
+    expect(describeUpstreamErrorBodyForLog(value)).toBe(expected);
+  });
+});
+
+describe('describeUpstreamFailureForLog', () => {
+  it('describes an Error by name and message', () => {
+    expect(describeUpstreamFailureForLog(new TypeError('fetch failed'))).toBe(
+      'TypeError: fetch failed',
+    );
+  });
+
+  it('describes an SDK error body by its message and code', () => {
+    expect(
+      describeUpstreamFailureForLog({
+        error: { message: 'Not allowed', code: '403' },
+      }),
+    ).toBe('message=Not allowed, code=403');
   });
 });

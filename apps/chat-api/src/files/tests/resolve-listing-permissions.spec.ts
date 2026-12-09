@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MARKER_NAME } from '../files.constants';
+import { HIDDEN_FILE } from '../../constants/dial.constants';
 import { resolveListingPermissions } from '../resolve-listing-permissions';
 
 describe('resolveListingPermissions', () => {
@@ -7,7 +7,7 @@ describe('resolveListingPermissions', () => {
     const permissions = resolveListingPermissions(
       [
         {
-          name: MARKER_NAME,
+          name: HIDDEN_FILE,
           url: 'uploads/New folder 1/.dial_folder',
           permissions: ['READ', 'WRITE'],
         },
@@ -22,7 +22,7 @@ describe('resolveListingPermissions', () => {
     const permissions = resolveListingPermissions(
       [
         {
-          name: MARKER_NAME,
+          name: HIDDEN_FILE,
           url: 'uploads/New folder 1/.dial_folder',
           permissions: ['READ', 'WRITE'],
         },
