@@ -113,7 +113,18 @@ describe('shared org-unit rights cases', () => {
   });
 });
 
+/* Not in the shared case table yet, so these cases build their units here. */
 describe('canApprovePublicationsAt', () => {
+  const RW = { applications: ['read', 'write'] };
+  const unit = (
+    folder: string,
+    permissions: Record<string, string[]> = {},
+  ): OrgUnitDto => toUnit({ folder, permissions });
+  const access = (units: OrgUnitDto[], hasAdminAccess = false) => ({
+    hasAdminAccess,
+    units,
+  });
+
   const approver = unit('public/Delivery/', {
     publications: ['read', 'write'],
   });

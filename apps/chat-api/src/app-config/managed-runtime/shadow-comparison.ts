@@ -6,6 +6,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import type { ConfigDefinition } from '../app-config.types';
 import {
@@ -150,7 +151,7 @@ export class ManagedShadowComparator implements OnModuleInit, OnModuleDestroy {
       );
     } catch (error) {
       this.logger.warn(
-        `Shadow comparison of instance ${snapshot.instanceId} failed: ${String(error)}`,
+        `Shadow comparison of instance ${snapshot.instanceId} failed: ${describeErrorForLog(error)}`,
       );
     }
   }

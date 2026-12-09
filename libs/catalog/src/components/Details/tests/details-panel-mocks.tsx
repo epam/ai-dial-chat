@@ -191,6 +191,7 @@ export const mockHeader = () => ({
     onUnshare,
     onRevokeShare,
     isRevokeShareVisible,
+    onRepair,
     onRequestLogout,
     onOpenCredentialsManagement,
     onOpenUnpublish,
@@ -209,6 +210,7 @@ export const mockHeader = () => ({
     onUnshare?: () => void;
     onRevokeShare?: () => void;
     isRevokeShareVisible?: (item: CatalogItem) => boolean;
+    onRepair?: (item: CatalogItem) => void;
     onRequestLogout?: () => void;
     onOpenCredentialsManagement?: () => void;
     onOpenUnpublish?: () => void;
@@ -236,6 +238,9 @@ export const mockHeader = () => ({
       {onUnshare && <button onClick={onUnshare}>UnshareTrigger</button>}
       {onRevokeShare && (isRevokeShareVisible?.(item) ?? true) && (
         <button onClick={onRevokeShare}>RevokeShareTrigger</button>
+      )}
+      {onRepair && (
+        <button onClick={() => onRepair(item)}>RepairTrigger</button>
       )}
       {onRequestLogout && (
         <button onClick={onRequestLogout}>LogoutTrigger</button>

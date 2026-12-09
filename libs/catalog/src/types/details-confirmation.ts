@@ -10,6 +10,8 @@ export enum DetailsConfirmationKind {
   RevokeAccess = 'revokeAccess',
   /** Removing a configured API key from a credentials slot. */
   DeleteApiKey = 'deleteApiKey',
+  /** Re-registering the item's OAuth client, after which its users sign in again. */
+  Repair = 'repair',
   /**
    * Owner-side request to remove an already-published copy from one folder.
    * The source item survives untouched, and the removal itself takes effect

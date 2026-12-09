@@ -9,6 +9,7 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { redactStackForLog } from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import {
   GenerationGaugeState,
@@ -229,7 +230,7 @@ export class ConversationGenerationService implements OnModuleDestroy {
       } catch (error) {
         this.logger.error(
           'Failed to notify generation subscriber',
-          error instanceof Error ? error.stack : undefined,
+          redactStackForLog(error),
         );
       }
     }

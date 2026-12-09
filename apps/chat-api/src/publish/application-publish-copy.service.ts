@@ -8,6 +8,7 @@ import {
   getResourceLeaf,
   transferDialResource,
 } from '../common/utils/dial-resource-transfer';
+import { describeErrorForLog } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 import { PublishConflictCode } from './dto/publish-conflict.dto';
 import { PUBLISH_STAGING_SEGMENT } from './publish-target.util';
@@ -140,9 +141,7 @@ export class ApplicationPublishCopyService {
       );
     } catch (err) {
       this.logger.warn(
-        `Could not delete the temporary publish copy "${copy.id}": ${
-          err instanceof Error ? err.message : 'unknown error'
-        }`,
+        `Could not delete the temporary publish copy "${copy.id}": ${describeErrorForLog(err)}`,
       );
     }
   }

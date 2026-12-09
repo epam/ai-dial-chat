@@ -752,12 +752,11 @@ describe('ConversationStreamingService', () => {
         read.reject(new Error('late Core failure'));
         await vi.advanceTimersByTimeAsync(0);
 
+        expect(warn).toHaveBeenCalledWith(
+          'Abandoned preparation step failed: conversation_read: BadGatewayException: Unexpected response from DIAL Core [status=502]',
+        );
         expect(
-          warn.mock.calls.some(([line]) =>
-            String(line).includes(
-              'Abandoned preparation step failed: conversation_read',
-            ),
-          ),
+          warn.mock.calls.flat().every((arg) => typeof arg === 'string'),
         ).toBe(true);
         expect(() =>
           realGenerationService.register(

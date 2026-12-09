@@ -390,6 +390,14 @@ export interface ItemDetailsTexts {
   unpublishingStatusLabel?: string;
   /** Status text announced to assistive tech while a logout is in progress. Default: `'Logging out'`. */
   loggingOutStatusLabel?: string;
+  /** Label of the Manage-menu "Repair" entry, and the title and confirm button of its confirmation. Default: `'Repair'`. */
+  repairActionLabel?: string;
+  /** Repair confirmation message for an item the current user owns. Default: `'Repair will re-register this toolset with the Authorization Server. Continue?'`. */
+  repairConfirmMessage?: string;
+  /** Repair confirmation message for an item other users also sign in to. Default: `'Repair will re-register this toolset with the Authorization Server. All users will need to sign in again once their current session expires. Continue?'`. */
+  repairForAllUsersConfirmMessage?: string;
+  /** Status text announced to assistive tech while a repair is in progress. Default: `'Repairing'`. */
+  repairingStatusLabel?: string;
   /** Generic "Cancel" label, used by every confirmation step and the personal API key popover. Default: `'Cancel'`. */
   cancelLabel?: string;
   /** Status text announced to assistive tech while the primary Download action is in progress. Default: `'Downloading'`. */
@@ -962,6 +970,14 @@ export interface DetailsPanelProps {
     item: CatalogItem,
     params: { level: CredentialsLevel },
   ) => Promise<void> | void;
+  /**
+   * Called once the user confirms "Repair", which re-registers the item's
+   * OAuth client so that its users sign in again. The Manage-menu entry
+   * shows only for an OAuth item whose `credentials.isRepairable` is `true`,
+   * and is hidden when this is absent. May return a promise; the panel
+   * returns to its details content once it settles.
+   */
+  onRepair?: (item: CatalogItem) => Promise<void> | void;
   /** Text overrides for all user-visible strings. */
   texts?: ItemDetailsTexts;
   /** Grouped style overrides. */

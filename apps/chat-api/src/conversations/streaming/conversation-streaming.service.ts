@@ -3,6 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -285,7 +290,10 @@ export class ConversationStreamingService {
       }
       return result.response.body;
     } catch (error) {
-      this.logger.error('DIAL Core subscribeToResources failed', error);
+      this.logger.error(
+        `DIAL Core subscribeToResources failed: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
+      );
       return handleDialSdkError(
         error,
         'conversations.watchConversation',
@@ -816,8 +824,7 @@ export class ConversationStreamingService {
         );
       case 'error':
         this.logger.error(
-          'DIAL Core streamCompletion failed',
-          relayResult.error,
+          `DIAL Core streamCompletion failed: ${describeUpstreamFailureForLog(relayResult.error)}`,
         );
         /*
          * Only upstream-supplied text reaches the user. A thrown error's

@@ -2410,6 +2410,15 @@ processors, no additional listening port, and no outbound network calls for tele
   and message of the error itself, up to 4096 characters, line breaks kept), with JWTs and
   `Bearer` credentials redacted; no other property of the error, and no other argument such as a
   plain object, is exported.
+  Application code never passes an error object or an upstream error body to the logger at all:
+  a failure line is one string ending in a summary from `src/common/utils/log-safe.ts`
+  (`describeErrorForLog`, `describeUpstreamErrorBodyForLog`, `describeUpstreamFailureForLog`),
+  which reads only name, message, code, type, status and the code and message of an error's
+  `cause` (the reason of undici's `fetch failed`), redacts JWTs and `Bearer` credentials and caps
+  the length. A stack is passed only as `redactStackForLog(err)`, and an `error`-level line that
+  describes a caught value with `describeErrorForLog` passes one. A `no-restricted-syntax` guard in `eslint.config.mjs` rejects a logger call
+  that reads `.message`/`.stack`, logs `String(err)` or an interpolated error, or passes anything
+  else after the message.
   OpenTelemetry SDK-internal diagnostics are never routed back through this bridge.
 - **Metrics**: `MetricsInterceptor` records handler observations on
   `http.server.request.duration`, attributed by method, matched route template, and status.

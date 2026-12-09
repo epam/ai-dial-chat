@@ -169,6 +169,8 @@ export interface ToolsetAuthStatusDetails {
   authorizationEndpoint?: string;
   tokenEndpoint?: string;
   apiKeyHeader?: string;
+  /** Whether DIAL Core registered the toolset's OAuth client dynamically. */
+  dynamicallyRegistered?: boolean;
 }
 
 /** Catalog-facing specification fields for a toolset. */

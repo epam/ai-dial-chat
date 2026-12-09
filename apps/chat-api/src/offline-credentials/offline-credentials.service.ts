@@ -5,6 +5,10 @@ import {
   mapDialHttpStatus,
 } from '../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import {
+  describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+} from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 import { SchedulerConsentService } from '../external-services/scheduler-consent.service';
 import { SchedulerServiceConsentStatus } from '../external-services/types/scheduler-service-consent-status.enum';
@@ -61,7 +65,7 @@ export class OfflineCredentialsService {
       });
       if (response.error) {
         this.logger.debug(
-          `DIAL Core getOfflineCredentials response: status=${response.response.status} error=${JSON.stringify(response.error)}`,
+          `DIAL Core getOfflineCredentials response: status=${response.response.status} error=${describeUpstreamErrorBodyForLog(response.error)}`,
         );
         return mapDialHttpStatus(
           response.response.status,
@@ -116,8 +120,7 @@ export class OfflineCredentialsService {
       );
     } catch (err) {
       this.logger.warn(
-        'Could not read the scheduler service consent; treating it as unknown',
-        err instanceof Error ? err.message : undefined,
+        `Could not read the scheduler service consent; treating it as unknown: ${describeErrorForLog(err)}`,
       );
       return SchedulerServiceConsentStatus.Unknown;
     } finally {

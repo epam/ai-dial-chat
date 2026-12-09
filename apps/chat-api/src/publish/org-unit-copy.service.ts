@@ -22,6 +22,7 @@ import {
   type DialResourceLocation,
 } from '../common/utils/dial-resource-transfer';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
+import { describeErrorForLog } from '../common/utils/log-safe';
 import { PUBLIC_BUCKET } from '../constants/dial.constants';
 import { DialClientService } from '../dial/dial-client.service';
 import { OrgUnitsService } from '../org-units/org-units.service';
@@ -662,9 +663,7 @@ export class OrgUnitCopyService {
         return targetUrl;
       }
       this.logger.warn(
-        `Copying the icon "${iconUrl}" failed, the application is written without it: ${
-          err instanceof Error ? err.message : 'unknown error'
-        }`,
+        `Copying the icon "${iconUrl}" failed, the application is written without it: ${describeErrorForLog(err)}`,
       );
       return null;
     }
@@ -691,9 +690,7 @@ export class OrgUnitCopyService {
         await copyType.invalidate(userSub, dependency.id, targetUrl, context);
       } catch (err) {
         this.logger.warn(
-          `Clearing caches after copying "${targetUrl}" failed: ${
-            err instanceof Error ? err.message : 'unknown error'
-          }`,
+          `Clearing caches after copying "${targetUrl}" failed: ${describeErrorForLog(err)}`,
         );
       }
     }

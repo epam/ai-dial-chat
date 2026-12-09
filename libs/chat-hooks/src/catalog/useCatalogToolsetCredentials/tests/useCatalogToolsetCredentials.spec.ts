@@ -533,4 +533,97 @@ describe('useCatalogToolsetCredentials', () => {
       });
     });
   });
+
+  describe('repair', () => {
+    const repairLabels = {
+      success: 'repair-success',
+      authServerUnavailableError: 'repair-as-unavailable',
+      failedError: 'repair-failed',
+    };
+    const httpError = (status: number) => ({
+      response: new Response(JSON.stringify({ message: 'x' }), { status }),
+    });
+    const renderRepair = (
+      repairToolset: (toolsetId: string) => Promise<unknown>,
+    ) => renderCredentials({ repair: { repairToolset, labels: repairLabels } });
+
+    it('returns no handleRepair when repair is not passed', () => {
+      const { result } = renderCredentials();
+
+      expect(result.current.handleRepair).toBeUndefined();
+    });
+
+    it('repairs the toolset, shows a success notification and refetches toolsets', async () => {
+      const repairToolset = vi.fn().mockResolvedValue({ success: true });
+      const { result, onNotify, refetchToolsets } = renderRepair(repairToolset);
+
+      await act(async () => {
+        await result.current.handleRepair?.(makeCatalogItem());
+      });
+
+      expect(repairToolset).toHaveBeenCalledWith(
+        'toolsets/public/search__0.0.1',
+      );
+      expect(onNotify).toHaveBeenCalledWith({
+        variant: NotificationVariant.Success,
+        message: 'repair-success',
+      });
+      expect(refetchToolsets).toHaveBeenCalledOnce();
+    });
+
+    it('reports a successful repair and resolves when the toolsets refetch fails', async () => {
+      const repairToolset = vi.fn().mockResolvedValue({ success: true });
+      const { result, onNotify, refetchToolsets } = renderRepair(repairToolset);
+      refetchToolsets.mockRejectedValueOnce(new Error('list failed'));
+
+      await act(async () => {
+        await expect(
+          result.current.handleRepair?.(makeCatalogItem()),
+        ).resolves.toBeUndefined();
+      });
+
+      expect(onNotify).toHaveBeenCalledOnce();
+      expect(onNotify).toHaveBeenCalledWith({
+        variant: NotificationVariant.Success,
+        message: 'repair-success',
+      });
+    });
+
+    it('tells the user the Authorization Server is unavailable on a 424', async () => {
+      const repairToolset = vi.fn().mockRejectedValue(httpError(424));
+      const { result, onNotify, refetchToolsets } = renderRepair(repairToolset);
+
+      await act(async () => {
+        await expect(
+          result.current.handleRepair?.(makeCatalogItem()),
+        ).rejects.toBeTruthy();
+      });
+
+      expect(onNotify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: NotificationVariant.Error,
+          message: 'repair-as-unavailable',
+        }),
+      );
+      expect(refetchToolsets).not.toHaveBeenCalled();
+    });
+
+    it('shows the generic repair error for any other failure', async () => {
+      const repairToolset = vi.fn().mockRejectedValue(httpError(502));
+      const { result, onNotify } = renderRepair(repairToolset);
+
+      await act(async () => {
+        await expect(
+          result.current.handleRepair?.(makeCatalogItem()),
+        ).rejects.toBeTruthy();
+      });
+
+      expect(onNotify).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: NotificationVariant.Error,
+          message: 'repair-failed',
+        }),
+      );
+    });
+  });
 });

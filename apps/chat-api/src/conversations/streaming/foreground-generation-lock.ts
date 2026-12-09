@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import type { GenerationCredentials } from '../../auth/credentials/generation-credentials.types';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import type { ConversationResponseDto } from '../../openapi/openapi-response.dto';
 import {
   ConditionalUpdateStatus,
@@ -361,8 +362,7 @@ export class ForegroundGenerationLock {
           : conversation;
       } catch (err) {
         this.logger.warn(
-          'Failed to merge annotations into customViewState',
-          err,
+          `Failed to merge annotations into customViewState: ${describeErrorForLog(err)}`,
         );
         return conversation;
       }
@@ -388,7 +388,9 @@ export class ForegroundGenerationLock {
         });
       });
     } catch (err) {
-      this.logger.warn(`Failed to save ${status} conversation`, err);
+      this.logger.warn(
+        `Failed to save ${status} conversation: ${describeErrorForLog(err)}`,
+      );
       const failure: ForegroundPersistenceFailure = {
         status: err instanceof HttpException ? err.getStatus() : undefined,
         marker: terminalMarker,

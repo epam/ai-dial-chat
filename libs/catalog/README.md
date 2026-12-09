@@ -1182,7 +1182,7 @@ section below; a skills-scoped wrapper lives in `@epam/ai-dial-skills`.
 
 Secondary actions collect behind the header's `...` trigger: Share where
 `isSharePrimary` returns `false`, then Edit, Download, Publish/Unpublish,
-"Revoke access", "Remove from My List", and Delete. Delete comes last by
+Repair, "Revoke access", "Remove from My List", and Delete. Delete comes last by
 design — the destructive entry closes the menu rather than sitting between
 two recoverable ones. When filtering leaves exactly one of
 them, it renders as a button in the action row instead and the trigger goes
@@ -1462,6 +1462,7 @@ DetailsConfirmationKind.Unshare; // 'unshare'
 DetailsConfirmationKind.RevokeAccess; // 'revokeAccess'
 DetailsConfirmationKind.DeleteApiKey; // 'deleteApiKey'
 DetailsConfirmationKind.Unpublish; // 'unpublish'
+DetailsConfirmationKind.Repair; // 'repair'
 
 UnpublishOutcome.Requested; // 'requested' — a removal request awaits approval
 UnpublishOutcome.Removed; // 'removed' — the published copy is gone
@@ -1492,7 +1493,7 @@ The step itself is rendered by `ConfirmationView` and `ConfirmationFooter` from
 reuse the same content and action row.
 
 `Delete`, `RevokeAccess`, and `Unpublish` render with the danger palette;
-`Unshare` and `Logout` with the info one. `DeleteApiKey` is the only kind
+`Unshare`, `Logout` and `Repair` with the info one. `DeleteApiKey` is the only kind
 whose card and button diverge - a danger confirm button above an info
 identity card, because removing one credential leaves the item untouched.
 
@@ -1820,6 +1821,50 @@ the cards):
 
 A plain-text file preview in the Content tab uses the copy and copied labels
 too; it has no download control.
+
+### Repairing a toolset's OAuth client
+
+"Repair" re-registers a toolset's dynamically registered OAuth client with its
+Authorization Server; the backend issues a new client and clears the caller's
+own and the item's global credentials. Other users keep theirs until they stop
+working, then sign in again. The Manage-menu entry shows for an
+item whose `credentials.authenticationType` is `OAUTH` and whose
+`credentials.isRepairable` is `true`, when the host passes `onRepair` and the
+panel is not read-only. The library does not decide who may repair: the host
+resolves `isRepairable` (`@epam/ai-dial-chat-hooks` does it in
+`mapToolsetToCatalogItem` and `mapToolsetCredentials` through
+`canRepairToolset`).
+
+Clicking the entry opens the `Repair` confirmation. Its message is
+`repairConfirmMessage` for an item the user owns (`isMyApp`) and
+`repairForAllUsersConfirmMessage` otherwise, since every other user of the
+item then has to sign in again. Confirming calls `onRepair(item)`; `Catalog`
+then refreshes the details through `onFetchDetails` until no credentials level
+reads as signed in; a rejected `onRepair` skips that refresh. The host reports
+success and failure itself.
+
+| Field                             | Used for                                       | Default                                                                                                                                                    |
+| --------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `repairActionLabel`               | Menu entry, confirmation title and button      | `'Repair'`                                                                                                                                                 |
+| `repairConfirmMessage`            | Confirmation message for an own item           | `'Repair will re-register this toolset with the Authorization Server. Continue?'`                                                                          |
+| `repairForAllUsersConfirmMessage` | Confirmation message for any other item        | `'Repair will re-register this toolset with the Authorization Server. All users will need to sign in again once their current session expires. Continue?'` |
+| `repairingStatusLabel`            | Status announced while the repair is in flight | `'Repairing'`                                                                                                                                              |
+
+```tsx
+<Catalog
+  items={items}
+  favorites={favorites}
+  onRepair={(item) => repairToolset(item.id)}
+  detailsTexts={{
+    repairActionLabel: t('catalog.details.repair.actionLabel'),
+    repairConfirmMessage: t('catalog.details.repair.confirmMessage'),
+    repairForAllUsersConfirmMessage: t(
+      'catalog.details.repair.confirmMessageAllUsers',
+    ),
+    repairingStatusLabel: t('catalog.details.repair.repairingStatus'),
+  }}
+/>
+```
 
 ### API key header hint
 

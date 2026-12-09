@@ -64,6 +64,10 @@ export const sanitizeLogText = (
     : cleaned;
 };
 
+/* Reads at most ERROR_TEXT_READ_LIMIT characters, redacts secrets, then sanitizes. */
+const redactLogText = (value: string): string =>
+  sanitizeLogText(redactSecrets(value.slice(0, ERROR_TEXT_READ_LIMIT)));
+
 const readString = (record: Record<string, unknown>, key: string) => {
   const value = record[key];
   return typeof value === 'string' ? value : undefined;
@@ -74,11 +78,7 @@ const readErrorName = (record: Record<string, unknown>): string =>
 
 /* The error's `message`, JWT/`Bearer` values redacted, as one safe line. */
 const readErrorMessage = (record: Record<string, unknown>): string =>
-  sanitizeLogText(
-    redactSecrets(
-      (readString(record, 'message') ?? '').slice(0, ERROR_TEXT_READ_LIMIT),
-    ),
-  );
+  redactLogText(readString(record, 'message') ?? '');
 
 const readStatus = (record: Record<string, unknown>): number | undefined => {
   if (typeof record.status === 'number') return record.status;
@@ -89,16 +89,33 @@ const readStatus = (record: Record<string, unknown>): number | undefined => {
     : undefined;
 };
 
+/*
+ * The string `code` and redacted `message` of an object `cause`, as
+ * `<code>: <message>`. undici keeps the reason of `TypeError: fetch failed`
+ * there (`ECONNREFUSED`, `ENOTFOUND`, `UND_ERR_CONNECT_TIMEOUT`, TLS codes).
+ */
+const readCause = (record: Record<string, unknown>): string | undefined => {
+  const { cause } = record;
+  if (cause == null || typeof cause !== 'object') return undefined;
+  const causeRecord = cause as Record<string, unknown>;
+  const rawCode = readString(causeRecord, 'code');
+  const code = rawCode ? sanitizeLogText(rawCode, 64) : '';
+  const message = redactLogText(readString(causeRecord, 'message') ?? '');
+  if (code && message) return `${code}: ${message}`;
+  return code || message || undefined;
+};
+
 /**
  * A one-line, secret-free summary of a thrown value, for a log message:
- * `<name>: <message> [error=<code>, status=<n>]`.
+ * `<name>: <message> [error=<code>, status=<n>, cause=<code>: <message>]`.
  *
  * Only the error's `name`, its `message`, a string `error` code (as an
- * `openid-client` `OPError` carries) and a numeric HTTP status are read; every
- * other property — such as the `jwt` an `RPError` copies onto itself — is
- * never touched. JWT-shaped substrings and `Bearer` credentials in the message
- * are redacted, and every part goes through {@link sanitizeLogText}. Pass the
- * result inside the message string, never the error object itself.
+ * `openid-client` `OPError` carries), a numeric HTTP status and the string
+ * `code` and `message` of an object `cause` are read; every other property —
+ * such as the `jwt` an `RPError` copies onto itself — is never touched.
+ * JWT-shaped substrings and `Bearer` credentials in the messages are redacted,
+ * and every part goes through {@link sanitizeLogText}. Pass the result inside
+ * the message string, never the error object itself.
  */
 export const describeErrorForLog = (error: unknown): string => {
   if (error == null) return 'unknown error';
@@ -114,6 +131,8 @@ export const describeErrorForLog = (error: unknown): string => {
   if (code) details.push(`error=${sanitizeLogText(code, 64)}`);
   const status = readStatus(record);
   if (status !== undefined) details.push(`status=${status}`);
+  const cause = readCause(record);
+  if (cause) details.push(`cause=${cause}`);
 
   const summary = message ? `${name}: ${message}` : name;
   return details.length > 0 ? `${summary} [${details.join(', ')}]` : summary;
@@ -192,3 +211,50 @@ export const readStackLogFields = (stack: string): ErrorLogFields => {
     stacktrace,
   };
 };
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * A one-line, secret-free summary of an upstream error body — such as DIAL
+ * Core's `{ error: { message, type, code } }` — for a log message.
+ *
+ * A string body is redacted and sanitized like an error message. For an
+ * object only a string `message`, a string `type` and a string or numeric
+ * `code` are read, from its `error` envelope when it has one and otherwise
+ * from the object itself (a string `error` counts as the message), as
+ * `message=<text>, type=<t>, code=<c>`; no other
+ * field is touched. Pass the result inside the message string, never the body
+ * itself.
+ */
+export const describeUpstreamErrorBodyForLog = (body: unknown): string => {
+  if (body == null || body === '') return 'empty body';
+  if (typeof body === 'string') return redactLogText(body);
+  if (Array.isArray(body)) return 'array body';
+  if (!isRecord(body)) return `non-object body ${typeof body}`;
+
+  const source = isRecord(body.error) ? body.error : body;
+  /* A bare `{ error: '<text>' }` carries its message in `error` itself. */
+  const message = readString(source, 'message') ?? readString(body, 'error');
+  const parts: string[] = [];
+  if (message) parts.push(`message=${redactLogText(message)}`);
+  const type = readString(source, 'type');
+  if (type) parts.push(`type=${sanitizeLogText(type, 64)}`);
+  const { code } = source;
+  if (typeof code === 'string' && code) {
+    parts.push(`code=${sanitizeLogText(code, 64)}`);
+  } else if (typeof code === 'number') {
+    parts.push(`code=${code}`);
+  }
+  return parts.length > 0 ? parts.join(', ') : 'body without message or code';
+};
+
+/**
+ * {@link describeErrorForLog} for an `Error`, otherwise
+ * {@link describeUpstreamErrorBodyForLog}: for a value that is either a thrown
+ * error or the parsed error body an SDK call resolved with (`result.error`).
+ */
+export const describeUpstreamFailureForLog = (failure: unknown): string =>
+  failure instanceof Error
+    ? describeErrorForLog(failure)
+    : describeUpstreamErrorBodyForLog(failure);

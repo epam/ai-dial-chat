@@ -9,6 +9,10 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Cache } from 'cache-manager';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../common/utils/log-safe';
 import { EnvironmentVariables } from '../config/environment.config';
 import { ThemeConfigResponseDto } from '../openapi/openapi-response.dto';
 import { ThemeCatalogDto } from './dto/theme-catalog.dto';
@@ -202,8 +206,8 @@ export class ThemeService {
       }
 
       this.logger.error(
-        `Unexpected error fetching themes: ${error.message}`,
-        error.stack,
+        `Unexpected error fetching themes: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       throw new ServiceUnavailableException(
         'Theme service is currently unavailable',
@@ -304,8 +308,8 @@ export class ThemeService {
       }
 
       this.logger.error(
-        `Unexpected error fetching icon '${iconName}': ${error.message}`,
-        error.stack,
+        `Unexpected error fetching icon '${iconName}': ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
       );
       throw new ServiceUnavailableException(
         'Theme service is currently unavailable',

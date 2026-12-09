@@ -278,9 +278,9 @@ describe('ConversationStreamingService', () => {
         '',
       );
       expect(errorSpy).toHaveBeenCalledWith(
-        'DIAL Core streamCompletion failed',
-        terminated,
+        'DIAL Core streamCompletion failed: TypeError: terminated',
       );
+      expect(errorSpy.mock.calls.flat()).not.toContain(terminated);
     });
 
     it('writes SSE chunks to res and saves conversation on completion', async () => {

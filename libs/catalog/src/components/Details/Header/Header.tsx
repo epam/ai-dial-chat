@@ -51,6 +51,7 @@ export const Header: FC<HeaderProps> = ({
   onRevokeShare,
   onFetchRecipientsCount,
   isRevokeShareVisible,
+  onRepair,
   onLogin,
   onLogout,
   onOpenCredentialsManagement,
@@ -175,6 +176,10 @@ export const Header: FC<HeaderProps> = ({
     onRevokeShare?.(item);
   }, [item, onRevokeShare]);
 
+  const handleRepair = useCallback(() => {
+    onRepair?.(item);
+  }, [item, onRepair]);
+
   const { recipientsCountStatus, recipientsCount, requestRecipientsCount } =
     useRecipientsCount({
       item,
@@ -242,6 +247,7 @@ export const Header: FC<HeaderProps> = ({
     onRevokeShare,
     onFetchRecipientsCount,
     isRevokeShareVisible,
+    onRepair,
     recipientsCountStatus,
     recipientsCount,
   });
@@ -276,6 +282,7 @@ export const Header: FC<HeaderProps> = ({
     handleDelete,
     handleRevokeShare,
     handleUnshare,
+    handleRepair,
   });
 
   const credentialsButtonProps = {

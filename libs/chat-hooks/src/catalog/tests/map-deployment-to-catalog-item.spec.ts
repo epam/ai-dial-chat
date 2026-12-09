@@ -796,6 +796,105 @@ describe('mapToolsetToCatalogItem', () => {
 
     expect(result.credentials).toMatchObject({ apiKeyHeader: 'X-Api-Key' });
   });
+
+  describe('repair', () => {
+    const ownSignedOut: DialToolsetDto = {
+      id: 'toolsets/bucket/search__0.0.1',
+      toolset: 'toolsets/bucket/search__0.0.1',
+      isMy: true,
+      authSettings: {
+        authenticationType: 'OAUTH',
+        dynamicallyRegistered: true,
+        globalAuthStatus: 'SIGNED_OUT',
+        userLevelAuthStatus: 'SIGNED_OUT',
+      },
+    };
+
+    it('marks an own signed-out toolset with a dynamically registered client as repairable', () => {
+      expect(mapItem(ownSignedOut).credentials?.isRepairable).toBe(true);
+    });
+
+    it('leaves the flag off once the own toolset is signed in', () => {
+      const result = mapItem({
+        ...ownSignedOut,
+        authSettings: {
+          ...ownSignedOut.authSettings!,
+          globalAuthStatus: 'SIGNED_IN',
+        },
+      });
+
+      expect(result.credentials?.isRepairable).toBeUndefined();
+    });
+
+    it('leaves the flag off for a client that was not registered dynamically', () => {
+      const result = mapItem({
+        ...ownSignedOut,
+        authSettings: {
+          ...ownSignedOut.authSettings!,
+          dynamicallyRegistered: false,
+        },
+      });
+
+      expect(result.credentials?.isRepairable).toBeUndefined();
+    });
+
+    it('marks a toolset shared with write access as repairable', () => {
+      const result = mapItem({
+        ...ownSignedOut,
+        isMy: false,
+        sharedWithMe: true,
+        canEdit: true,
+        authSettings: {
+          ...ownSignedOut.authSettings!,
+          userLevelAuthStatus: 'SIGNED_IN',
+        },
+      });
+
+      expect(result.credentials?.isRepairable).toBe(true);
+    });
+
+    it('marks a public toolset as repairable for an administrator only', () => {
+      const publicToolset: DialToolsetDto = {
+        ...ownSignedOut,
+        id: 'toolsets/public/search__0.0.1',
+        toolset: 'toolsets/public/search__0.0.1',
+        isMy: false,
+      };
+
+      expect(
+        mapItem(publicToolset, { isAdmin: true }).credentials?.isRepairable,
+      ).toBe(true);
+      expect(
+        mapItem(publicToolset, { isAdmin: false }).credentials?.isRepairable,
+      ).toBeUndefined();
+    });
+
+    it('marks a public toolset as repairable for a user the host lets edit it in place while it has no global credentials', () => {
+      const publicToolset: DialToolsetDto = {
+        ...ownSignedOut,
+        id: 'toolsets/public/Delivery/search__0.0.1',
+        toolset: 'toolsets/public/Delivery/search__0.0.1',
+        isMy: false,
+      };
+
+      expect(
+        mapItem(publicToolset, { canEditPublicToolset: () => true }).credentials
+          ?.isRepairable,
+      ).toBe(true);
+      expect(
+        mapItem(
+          {
+            ...publicToolset,
+            authSettings: {
+              ...publicToolset.authSettings!,
+              globalAuthStatus: 'SIGNED_IN',
+            },
+          },
+          { canEditPublicToolset: () => true },
+        ).credentials?.isRepairable,
+      ).toBeUndefined();
+    });
+  });
 });
 
 describe('mapDeploymentToolsetCredentials', () => {

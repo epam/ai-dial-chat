@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import { AppConfigService } from '../app-config.service';
 import type { AppConfigEvalContext } from '../app-config.types';
 import { CONFIG_DEFINITIONS } from '../config-registry/config-registry.constants';
@@ -28,7 +29,7 @@ export class FeatureFlagsService {
         throw err;
       }
       this.logger.warn(
-        `Feature flag resolution failed for key "${key}", returning false: ${String(err)}`,
+        `Feature flag resolution failed for key "${key}", returning false: ${describeErrorForLog(err)}`,
       );
       return false;
     }

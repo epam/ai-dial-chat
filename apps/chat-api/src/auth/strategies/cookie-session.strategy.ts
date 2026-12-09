@@ -175,6 +175,7 @@ export class CookieSessionStrategy implements AuthStrategy {
         if (err instanceof UnauthorizedException) throw err;
         this.logger.error(
           `Lazy bucket resolution failed: ${describeErrorForLog(err)}`,
+          redactStackForLog(err),
         );
         throw new ServiceUnavailableException(
           'Unable to resolve user bucket — DIAL Core unavailable',

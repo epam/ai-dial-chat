@@ -23,6 +23,10 @@ import {
   transferDialResource,
 } from '../../common/utils/dial-resource-transfer';
 import {
+  describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+} from '../../common/utils/log-safe';
+import {
   MAX_CREATE_PATH_ATTEMPTS,
   buildNextFreeLeaf,
 } from '../../common/utils/next-free-path';
@@ -155,7 +159,7 @@ export class ToolsetsMutationService {
     } catch (err) {
       if (isPublic) throw err;
       this.logger.warn(
-        `Could not read stored toolset "${toolsetName}" to carry its values (${err instanceof Error ? err.message : 'unknown error'}); updating without them`,
+        `Could not read stored toolset "${toolsetName}" to carry its values (${describeErrorForLog(err)}); updating without them`,
       );
       return undefined;
     }
@@ -253,7 +257,7 @@ export class ToolsetsMutationService {
           throw new ConflictException('Toolset version already exists');
         }
         this.logger.warn(
-          `DIAL Core rejected create toolset: ${JSON.stringify(response.error)}`,
+          `DIAL Core rejected create toolset: ${describeUpstreamErrorBodyForLog(response.error)}`,
         );
         return mapDialHttpStatus(
           response.response.status,
@@ -318,7 +322,7 @@ export class ToolsetsMutationService {
       });
       if (response.error) {
         this.logger.warn(
-          `DIAL Core rejected update toolset "${toolsetName}": ${JSON.stringify(response.error)}`,
+          `DIAL Core rejected update toolset "${toolsetName}": ${describeUpstreamErrorBodyForLog(response.error)}`,
         );
         return mapDialHttpStatus(
           response.response.status,

@@ -8,13 +8,13 @@ vi.mock('../../common/dial/dial-error.mapper', () => ({
 }));
 
 describe('ClientDataJsonFile.write', () => {
-  it('logs at most the first 200 characters of a DIAL Core error body', async () => {
+  it('logs at most the first 200 characters of a DIAL Core error body, as one string', async () => {
     const longBody = 'x'.repeat(5000);
     const dialClient = {
       client: {
         uploadFile: vi.fn().mockResolvedValue({
-          error: 'boom',
-          response: { status: 500, text: async () => longBody },
+          error: longBody,
+          response: { status: 500 },
         }),
       },
     } as unknown as DialClientService;
@@ -27,7 +27,9 @@ describe('ClientDataJsonFile.write', () => {
       'bucket',
     );
 
-    const [message] = vi.mocked(logger.error).mock.calls[0] as [string];
+    const call = vi.mocked(logger.error).mock.calls[0] as [string];
+    expect(call).toHaveLength(1);
+    const [message] = call;
     expect(message).toContain('DIAL Core 500');
     expect(message).toContain('x'.repeat(200));
     expect(message).not.toContain('x'.repeat(201));
