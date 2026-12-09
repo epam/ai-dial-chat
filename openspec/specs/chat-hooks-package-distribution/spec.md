@@ -17,9 +17,7 @@ actually need them. Implementation-only dependencies are delivered consistently 
 externalized as a declared peer or bundled into the entry that uses them, never both — and tree
 shaking, `sideEffects` metadata, and the packed npm artifact are verified so the published
 package behaves exactly as its manifest claims.
-
 ## Requirements
-
 ### Requirement: Dependency-isolated public entry points
 `@epam/ai-dial-chat-hooks` SHALL publish, in addition to its root (`.`) entry, a fixed set of
 ESM subpath entry points — `./viewport-layout`, `./scroll-anchoring`, `./conversation`,
@@ -113,7 +111,11 @@ Dependency-light entries SHALL exclude unrelated feature code. `sideEffects` SHA
 the `./oauth` and `./file-manager-canvas` facades and the stable preserved modules
 (`rollupOptions.output.preserveModules`) with required initialization. Root and scoped exports
 SHALL share module instances; metadata SHALL NOT list the root barrel or depend on hashed
-chunk names.
+chunk names. No module SHALL run an effect at import time: a module may allocate module-scope
+state, but SHALL NOT mutate shared or global state, for example by registering a hook on a
+library's shared instance. `libs/chat-hooks/src/tests/no-import-time-effects.spec.ts` SHALL
+fail, naming the file and line, when a source line under `libs/chat-hooks/src` calls `.addHook(`
+at module scope.
 
 #### Scenario: Required initialization survives production bundling
 - **WHEN** a consumer explicitly imports OAuth or file-manager-canvas behavior
@@ -144,6 +146,11 @@ chunk names.
   `@epam/ai-dial-chat-hooks/oauth`
 - **THEN** the emitted bundle retains the module-scope `EventTarget` construction, proving the
   bundler did not treat the file as side-effect-free
+
+#### Scenario: A module-scope hook fails the source guard
+
+- **WHEN** a module under `libs/chat-hooks/src` adds a top-level `DOMPurify.addHook(…)` line
+- **THEN** `no-import-time-effects.spec.ts` fails and names that file and line
 
 ### Requirement: Packed-package verification
 Every target named in `package.json#exports` SHALL resolve to a file that actually exists in
@@ -248,3 +255,18 @@ be removed.
 #### Scenario: Root subscription and scoped emit
 - **WHEN** a consumer subscribes through root and emits through the OAuth entry
 - **THEN** the subscriber receives exactly one event from the same module instance.
+
+### Requirement: The repository's app resolves every published subpath
+
+`apps/chat/vite.config.mts` SHALL define, for every subpath in `libs/chat-hooks/package.json#exports` other than `./package.json`, an alias `@epam/ai-dial-chat-hooks/<subpath>` that resolves to `libs/chat-hooks/src/entry-points/<subpath>.ts`. Each SHALL be listed before the root `@epam/ai-dial-chat-hooks` alias, because Vite matches a string alias as a prefix. `apps/chat/tests/chat-hooks-subpath-aliases.spec.mjs` SHALL fail, naming the subpath, when an alias is missing, points elsewhere, or follows the root alias.
+
+#### Scenario: A new subpath without an alias fails the app test
+
+- **WHEN** `libs/chat-hooks/package.json#exports` gains `./widgets` and `apps/chat/vite.config.mts` has no `@epam/ai-dial-chat-hooks/widgets` alias
+- **THEN** `chat-hooks-subpath-aliases.spec.mjs` fails and names `widgets`
+
+#### Scenario: Every current subpath resolves in the app
+
+- **WHEN** `apps/chat` imports from any of the 24 published subpaths, including `./source-content`, `./external-services`, `./offline-credentials`, `./preferences` and `./usage-limits`
+- **THEN** Vite resolves the import to that subpath's entry file
+

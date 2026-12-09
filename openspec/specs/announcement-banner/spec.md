@@ -3,9 +3,7 @@
 ## Purpose
 
 Full-width, operator-configured announcement banner at the top of the app chrome, with sanitization, content-keyed dismissal, and responsive RTL-correct layout.
-
 ## Requirements
-
 ### Requirement: Full-width announcement banner renders the operator message at the top of the app
 
 The system SHALL render a full-width announcement banner pinned to the top of the application chrome (above the navigation sidebar, conversation panel, and main content) whenever operator-configured content is available. The banner content SHALL come from the app-config values `config.announcementTitle`, `config.announcementDescription`, and `config.announcementHtml` exposed by the `app-config-context` capability. The banner SHALL span the entire viewport width, not only the main content column.
@@ -46,7 +44,7 @@ The system SHALL sanitize operator-supplied HTML before rendering it as markup. 
 - The description SHALL go through `sanitizeAnnouncementHtml`, which allows only an inline subset of tags (`a`, `b`, `strong`, `em`, `br`, `span`) and attributes (`href`, `target`, `rel`). This set SHALL be kept in lockstep with `ANNOUNCEMENT_ALLOWED_TAGS` in `apps/chat-api/src/app-config/html-sanitizer.ts`, so the server never returns markup this pass silently strips. This client-side pass SHALL remain in place even though the backend also sanitizes the description, so the component is safe regardless of which backend version serves it.
 - The legacy message SHALL go through `sanitizeAnnouncementMessageHtml`, which additionally allows `u` and `p` (operators author multi-paragraph legacy announcements) with the same attribute list and no `style`. The legacy message is sanitized on the client only: the backend passes it through verbatim so that `buildAnnouncementSignature` keeps producing the byte-identical value older builds stored for dismissal.
 
-Links that the sanitized markup opens in a new tab SHALL carry `rel="noopener noreferrer"`, applied by the sanitizer rather than trusted from operator input. Content that sanitizes down to nothing SHALL be treated as absent: the banner SHALL render no element and reserve no vertical space for it.
+Links that the sanitized markup opens in a new tab SHALL carry `rel="noopener noreferrer"`, applied by the sanitizer rather than trusted from operator input. The `afterSanitizeAttributes` hook that applies it SHALL live on a private DOMPurify instance that `libs/chat-hooks/src/conversation/announcement-message.ts` creates on first use. The module SHALL NOT register a hook on the shared DOMPurify instance, so `sanitizeFooterHtml` and `chat-shared`'s `markdownToRichTextHtml` never inherit it. Content that sanitizes down to nothing SHALL be treated as absent: the banner SHALL render no element and reserve no vertical space for it.
 
 `config.announcementTitle` SHALL be rendered as a text node — never via `dangerouslySetInnerHTML` — so any markup an operator puts in the title is displayed literally rather than interpreted.
 
@@ -80,7 +78,10 @@ Links that the sanitized markup opens in a new tab SHALL carry `rel="noopener no
 - **WHEN** `config.announcementTitle` is `Release <b>3.0</b>`
 - **THEN** the banner displays the literal text `Release <b>3.0</b>` and renders no `<b>` element
 
----
+#### Scenario: The announcement hook does not reach the shared instance
+
+- **WHEN** `sanitizeAnnouncementHtml` and `sanitizeAnnouncementMessageHtml` have both run, and the shared `DOMPurify.sanitize` then cleans `<a href="https://x.test" target="_blank">x</a>` with `target` allowed
+- **THEN** that output carries no `rel` attribute
 
 ### Requirement: Dismissal is content-keyed and persisted in browser storage
 
@@ -310,3 +311,4 @@ The banner SHALL be usable on narrow viewports without horizontal overflow, with
 
 - **WHEN** the same banner renders at a desktop viewport width
 - **THEN** more of the title and description is visible before truncation, on the same single line
+
