@@ -22,7 +22,10 @@ import {
   listDialResourceFolders,
   transferDialResource,
 } from '../../common/utils/dial-resource-transfer';
-import { describeUpstreamErrorBodyForLog } from '../../common/utils/log-safe';
+import {
+  describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+} from '../../common/utils/log-safe';
 import {
   MAX_CREATE_PATH_ATTEMPTS,
   buildNextFreeLeaf,
@@ -156,7 +159,7 @@ export class ToolsetsMutationService {
     } catch (err) {
       if (isPublic) throw err;
       this.logger.warn(
-        `Could not read stored toolset "${toolsetName}" to carry its values (${err instanceof Error ? err.message : 'unknown error'}); updating without them`,
+        `Could not read stored toolset "${toolsetName}" to carry its values (${describeErrorForLog(err)}); updating without them`,
       );
       return undefined;
     }
