@@ -837,6 +837,73 @@ describe('mapToolsetCredentials', () => {
       isManageableByAdmin: true,
     });
   });
+
+  const oauthData = (
+    authStatus: ToolsetAuthStatusDetails,
+  ): ToolsetEntityDetails => ({
+    specification: { authentication: AuthenticationType.OAuth, authStatus },
+  });
+
+  it('marks an own signed-out toolset with a dynamically registered client as repairable', () => {
+    const result = mapToolsetCredentials(
+      'toolsets/bucket/x__1.0',
+      oauthData({
+        userLevel: 'SIGNED_OUT',
+        global: 'SIGNED_OUT',
+        dynamicallyRegistered: true,
+      }),
+      false,
+      { isMy: true, hasSharedWriteAccess: false, canEditPublic: false },
+    );
+
+    expect(result?.isRepairable).toBe(true);
+  });
+
+  it('leaves the repair flag off once the own toolset is signed in', () => {
+    const result = mapToolsetCredentials(
+      'toolsets/bucket/x__1.0',
+      oauthData({ global: 'SIGNED_IN', dynamicallyRegistered: true }),
+      false,
+      { isMy: true, hasSharedWriteAccess: false, canEditPublic: false },
+    );
+
+    expect(result?.isRepairable).toBeUndefined();
+  });
+
+  it('marks a public toolset as repairable for a user who may edit it in place while it has no global credentials', () => {
+    const editor = {
+      isMy: false,
+      hasSharedWriteAccess: false,
+      canEditPublic: true,
+    };
+
+    expect(
+      mapToolsetCredentials(
+        'toolsets/public/Delivery/x__1.0',
+        oauthData({ userLevel: 'SIGNED_IN', dynamicallyRegistered: true }),
+        false,
+        editor,
+      )?.isRepairable,
+    ).toBe(true);
+    expect(
+      mapToolsetCredentials(
+        'toolsets/public/Delivery/x__1.0',
+        oauthData({ global: 'SIGNED_IN', dynamicallyRegistered: true }),
+        false,
+        editor,
+      )?.isRepairable,
+    ).toBeUndefined();
+  });
+
+  it('leaves the repair flag off when no ownership is given', () => {
+    const result = mapToolsetCredentials(
+      'toolsets/public/x__1.0',
+      oauthData({ dynamicallyRegistered: true }),
+      true,
+    );
+
+    expect(result?.isRepairable).toBeUndefined();
+  });
 });
 
 describe('mapEntityDetailsToCatalogDetails — host-supplied labels', () => {

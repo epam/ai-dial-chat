@@ -34,7 +34,7 @@ import {
   type CatalogFolderSelection,
 } from '../../types/catalog-folders';
 import { CatalogSortKey } from '../../types/sort';
-import type { CredentialsLevel } from '../../types/toolset-auth';
+import { CredentialsLevel } from '../../types/toolset-auth';
 import { CatalogViewMode } from '../../types/view-mode';
 import {
   filterByTopics,
@@ -167,6 +167,7 @@ export const Catalog: FC<CatalogProps> = ({
   isUnpublishDirect,
   onLogin,
   onLogout,
+  onRepair,
   onCreateClick,
   createOptions,
   createIcon,
@@ -534,6 +535,21 @@ export const Catalog: FC<CatalogProps> = ({
       );
     },
     [onLogout, onFetchDetails, retryDetailsUntil],
+  );
+
+  /* Repair clears the caller's own and the item's global credentials, so the refresh waits until neither level reads as signed in. */
+  const handleRepair = useCallback(
+    async (item: CatalogItem) => {
+      await onRepair?.(item);
+      if (!onFetchDetails) return;
+      await retryDetailsUntil(
+        item,
+        (details) =>
+          !isLevelSignedIn(details?.credentials, CredentialsLevel.User) &&
+          !isLevelSignedIn(details?.credentials, CredentialsLevel.Global),
+      );
+    },
+    [onRepair, onFetchDetails, retryDetailsUntil],
   );
 
   const handleCloseDetails = useCallback(() => {
@@ -1148,6 +1164,7 @@ export const Catalog: FC<CatalogProps> = ({
           isUnpublishDirect={isUnpublishDirect}
           onLogin={handleLogin}
           onLogout={handleLogout}
+          onRepair={onRepair ? handleRepair : undefined}
           texts={detailsTexts}
           limitsFooterNote={detailsLimitsFooterNote}
           styles={{

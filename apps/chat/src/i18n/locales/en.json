@@ -272,6 +272,15 @@
         "consequenceCanPublishAgain": "You can publish it again later",
         "requestingStatus": "Requesting unpublish…"
       },
+      "repair": {
+        "actionLabel": "Repair",
+        "confirmMessage": "Repair will re-register this toolset with the Authorization Server. Continue?",
+        "confirmMessageAllUsers": "Repair will re-register this toolset with the Authorization Server. All users will need to sign in again once their current session expires. Continue?",
+        "repairingStatus": "Repairing",
+        "success": "Toolset repaired. Users must re-authenticate.",
+        "authServerUnavailableError": "The authorization server of this toolset is unavailable. Try again later.",
+        "error": "Failed to repair the toolset. Please try again."
+      },
       "revokeShare": {
         "confirmTitle": "Revoke access?",
         "confirmMessage": "Revoke shared access to <bold>{{name}}</bold>? Anyone you shared it with will lose access.",

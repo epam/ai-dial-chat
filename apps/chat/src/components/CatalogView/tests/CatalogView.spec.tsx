@@ -599,6 +599,7 @@ vi.mock('../../../server-api/toolsets', () => ({
   getToolset: vi.fn(),
   loginToolset: vi.fn(),
   logoutToolset: vi.fn(),
+  repairToolset: vi.fn(),
   deleteToolset: vi.fn(),
 }));
 

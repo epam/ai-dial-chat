@@ -41,6 +41,7 @@ export interface HeaderActionVisibilityParams extends Pick<
   | 'onRevokeShare'
   | 'onFetchRecipientsCount'
   | 'isRevokeShareVisible'
+  | 'onRepair'
 > {
   /** State of the recipient-count lookup, from `useRecipientsCount`. */
   recipientsCountStatus: RecipientsCountStatus;
@@ -73,6 +74,7 @@ export const resolveHeaderActionVisibility = ({
   onRevokeShare,
   onFetchRecipientsCount,
   isRevokeShareVisible,
+  onRepair,
   recipientsCountStatus,
   recipientsCount,
 }: HeaderActionVisibilityParams) => {
@@ -239,6 +241,16 @@ export const resolveHeaderActionVisibility = ({
     !!onFetchRecipientsCount &&
     item.isMyApp === true &&
     (isRevokeShareVisible?.(item) ?? true);
+  /*
+   * Repair re-registers a dynamically registered OAuth client, so it applies
+   * to OAuth only. Who may run it is the host's call, carried on
+   * `credentials.isRepairable`.
+   */
+  const shouldShowRepairAction =
+    !isReadonly &&
+    !!onRepair &&
+    authenticationType === ToolsetAuthenticationType.OAuth &&
+    item.credentials?.isRepairable === true;
   /* Once a personal API key is on file, the trigger drops from the
    * call-to-action (primary) look to the same low-emphasis style as Share —
    * matching the design's "Change API key" state. */
@@ -270,6 +282,7 @@ export const resolveHeaderActionVisibility = ({
     shouldShowDeleteAction,
     shouldShowUnshareAction,
     shouldShowRevokeShareAction,
+    shouldShowRepairAction,
     mayGainUnpublishEntry,
     mayGainRevokeShareEntry,
     isApiKeyConfigured,
