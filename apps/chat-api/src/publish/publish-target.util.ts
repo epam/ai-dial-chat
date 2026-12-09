@@ -9,6 +9,7 @@ import {
   encodeDialResourcePath,
   encodePlainDialResourcePath,
 } from '../common/utils/encode-dial-path';
+import { redactStackForLog } from '../common/utils/log-safe';
 import { RESOURCE_VERSION_SEPARATOR } from '../common/utils/next-free-path';
 import { safeDecodeURIComponent } from '../common/utils/uri';
 import {
@@ -194,7 +195,7 @@ export const readPublishableApplicationIconUrl = async (
   } catch (err) {
     logger.warn(
       `Failed to read application "${sourceUrl}" before ${purpose}; ${purpose} without its icon`,
-      err instanceof Error ? err.stack : undefined,
+      redactStackForLog(err),
     );
     return undefined;
   }

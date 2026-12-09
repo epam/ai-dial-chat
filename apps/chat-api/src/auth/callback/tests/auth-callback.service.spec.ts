@@ -7,6 +7,7 @@ import {
 import type { ConfigService } from '@nestjs/config';
 import { errors as oidcErrors } from 'openid-client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redactStackForLog } from '../../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../../config/environment.config';
 import type { BucketService } from '../../bucket/bucket.service';
 import type { KeysService } from '../../keys/keys.service';
@@ -332,6 +333,7 @@ describe('AuthCallbackService', () => {
         context: AuthCallbackService.name,
         args: [
           'Token exchange failed: RPError: failed to validate JWT signature',
+          redactStackForLog(failure),
         ],
       },
     ]);
@@ -340,12 +342,11 @@ describe('AuthCallbackService', () => {
   });
 
   it('logs the OP error code of a rejected token request without the error object', async () => {
-    client.callback.mockRejectedValueOnce(
-      new oidcErrors.OPError({
-        error: 'invalid_grant',
-        error_description: 'Code\r\nnot valid',
-      }),
-    );
+    const failure = new oidcErrors.OPError({
+      error: 'invalid_grant',
+      error_description: 'Code\r\nnot valid',
+    });
+    client.callback.mockRejectedValueOnce(failure);
 
     await expect(service.completeCallback(await input())).rejects.toThrow(
       new BadGatewayException('Token exchange failed'),
@@ -357,6 +358,7 @@ describe('AuthCallbackService', () => {
         context: AuthCallbackService.name,
         args: [
           'Token exchange failed: OPError: invalid_grant (Code not valid) [error=invalid_grant]',
+          redactStackForLog(failure),
         ],
       },
     ]);

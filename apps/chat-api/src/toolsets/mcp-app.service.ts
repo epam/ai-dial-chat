@@ -16,6 +16,10 @@ import {
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
 import { encodeDialResourcePath } from '../common/utils/encode-dial-path';
 import { buildBudgetHeaders } from '../common/utils/header-value';
+import {
+  describeErrorForLog,
+  describeUpstreamErrorBodyForLog,
+} from '../common/utils/log-safe';
 import { withCachedDialRequest } from '../dial/cached-dial-request.helper';
 import { DialClientService } from '../dial/dial-client.service';
 import {
@@ -346,7 +350,7 @@ export class McpAppService {
         );
       } catch (handshakeErr) {
         this.logger.warn(
-          `MCP initialize fallback for ${kind} "${deploymentId}" failed: ${handshakeErr instanceof Error ? handshakeErr.message : String(handshakeErr)}`,
+          `MCP initialize fallback for ${kind} "${deploymentId}" failed: ${describeErrorForLog(handshakeErr)}`,
         );
       }
       if (session == null) {
@@ -412,14 +416,14 @@ export class McpAppService {
       );
     } catch (parseErr) {
       this.logger.warn(
-        `${context} returned an unparsable body: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}`,
+        `${context} returned an unparsable body: ${describeErrorForLog(parseErr)}`,
       );
       return undefined;
     }
 
     if (body.error != null) {
       this.logger.warn(
-        `${context} returned a JSON-RPC error: ${body.error.message}`,
+        `${context} returned a JSON-RPC error: ${describeUpstreamErrorBodyForLog(body)}`,
       );
       return undefined;
     }
@@ -543,7 +547,7 @@ export class McpAppService {
       );
       if (body.error != null) {
         this.logger.warn(
-          `DIAL Core's "${method}" returned a JSON-RPC error for ${kind} "${deploymentId}": ${body.error.message}`,
+          `DIAL Core's "${method}" returned a JSON-RPC error for ${kind} "${deploymentId}": ${describeUpstreamErrorBodyForLog(body)}`,
         );
         throw new BadGatewayException(body.error.message);
       }

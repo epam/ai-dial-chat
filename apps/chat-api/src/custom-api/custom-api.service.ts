@@ -12,6 +12,7 @@ import {
   ClientClosedRequestException,
 } from '../common/exceptions/client-closed-request.exception';
 import { getBearerAuthHeaders } from '../common/utils/auth-header';
+import { redactStackForLog } from '../common/utils/log-safe';
 import { DialClientService } from '../dial/dial-client.service';
 import {
   CustomApiOperation,
@@ -171,7 +172,7 @@ export class CustomApiService {
       }
       this.logger.error(
         `${context} failed unexpectedly`,
-        (error as Error)?.stack,
+        redactStackForLog(error),
       );
       throw new ServiceUnavailableException(
         'DIAL Core is currently unavailable',
