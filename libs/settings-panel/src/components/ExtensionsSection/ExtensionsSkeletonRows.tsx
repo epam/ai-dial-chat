@@ -60,14 +60,14 @@ export const ExtensionsSkeletonRows: FC<ExtensionsSkeletonRowsProps> = ({
         <div className="flex min-w-0 flex-col gap-2">
           <Skeleton
             variant={SkeletonVariant.Text}
-            width={SKELETON_BAR_WIDTHS[3]}
+            width={SKELETON_BAR_WIDTHS[2]}
             height={SKELETON_BAR_HEIGHT}
             tone={SkeletonTone.Base}
             className={SKELETON_BAR_CLASS_NAME}
           />
           <Skeleton
             variant={SkeletonVariant.Text}
-            width={SKELETON_BAR_WIDTHS[2]}
+            width={SKELETON_BAR_WIDTHS[1]}
             height={SKELETON_BAR_HEIGHT}
             tone={SkeletonTone.Base}
             className={SKELETON_BAR_CLASS_NAME}
