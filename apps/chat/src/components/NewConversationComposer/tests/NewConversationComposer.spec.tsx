@@ -532,7 +532,7 @@ describe('NewConversationComposer', () => {
   });
 
   describe('welcome icon', () => {
-    const renderComposer = async () => {
+    const renderComposer = async (layout?: ComposerLayout) => {
       render(
         <Suspense fallback={null}>
           <NewConversationComposer
@@ -540,6 +540,7 @@ describe('NewConversationComposer', () => {
             selectedDeploymentId="gpt-4o"
             placeholder="Message"
             onCreateConversation={vi.fn()}
+            layout={layout}
           />
         </Suspense>,
         { wrapper: AttachmentCanvasProvider },
@@ -558,6 +559,19 @@ describe('NewConversationComposer', () => {
         'welcome.svg',
       );
     });
+
+    it.each([ComposerLayout.Inline, ComposerLayout.Embedded])(
+      'renders nothing in the %s layout',
+      async (layout) => {
+        mockTheme.currentThemeWelcomeIcon = 'welcome.svg';
+        mockUseUiFeature.mockImplementation(
+          (feature) => feature === OverlayFeature.ShowWelcomeIcon,
+        );
+        await renderComposer(layout);
+
+        expect(screen.queryByRole('presentation')).toBeNull();
+      },
+    );
 
     it('renders nothing when the feature is off', async () => {
       mockTheme.currentThemeWelcomeIcon = 'welcome.svg';

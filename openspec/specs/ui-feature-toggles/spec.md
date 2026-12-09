@@ -340,7 +340,7 @@ Route gating SHALL NOT be treated as an authorization boundary: the backend SHAL
 
 ### Requirement: show-welcome-icon renders the theme welcome icon above the greeting
 
-`NewConversationComposer` SHALL render an icon at the top of the empty-chat welcome region, above the agent description (`show-agent-description`) and the greeting, when `isEnabled('show-welcome-icon')` is `true` and the active theme defines `images.chat-welcome-icon`. The image URL SHALL be resolved through `getIconPath`. Nothing SHALL render when the key is off, when the theme defines no such image, or outside the welcome layout. The icon is decorative (`alt=""`, `aria-hidden`) and SHALL render independently of `hide-greeting`. The key is a modifier key and SHALL be absent from `DEFAULT_ENABLED_UI_FEATURES`, so a deployment that configures nothing observes no change.
+`NewConversationComposer` SHALL render an icon at the top of the empty-chat welcome region, above the agent description (`show-agent-description`) and the greeting, when `isEnabled('show-welcome-icon')` is `true` and the active theme defines `images.chat-welcome-icon`. The image URL SHALL be resolved through `getIconPath`. Nothing SHALL render when the key is off, when the theme defines no such image, or outside the welcome layout. The icon is decorative (`alt=""`) and SHALL render independently of `hide-greeting`. The key is a modifier key and SHALL be absent from `DEFAULT_ENABLED_UI_FEATURES`, so a deployment that configures nothing observes no change.
 
 **Accessibility:** The icon is decorative and not focusable.
 
