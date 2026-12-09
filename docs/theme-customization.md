@@ -171,14 +171,15 @@ colours until `/api/v1/themes` answers.
 
 ### Logos and icons
 
-The application reads exactly three image fields. Authors write the
+The application reads exactly four image fields. Authors write the
 `config.json` name; the chat reads the camelCase name from `/api/v1/themes`:
 
-| `config.json` field      | Catalog field          | Used for                                                                                                          |
-| ------------------------ | ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `images.chat-logo-light` | `images.chatLogoLight` | Header logo while the resolved theme is not `dark`                                                                |
-| `images.chat-logo-dark`  | `images.chatLogoDark`  | Header logo while the resolved theme is `dark`                                                                    |
-| `images.chat-favicon`    | `images.chatFavicon`   | Browser tab favicon, brand icon on the Sign In page, and the navigation icon slot (SVG, or PNG 32×32 recommended) |
+| `config.json` field        | Catalog field            | Used for                                                                                                                                 |
+| -------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `images.chat-logo-light`   | `images.chatLogoLight`   | Header logo while the resolved theme is not `dark`                                                                                       |
+| `images.chat-logo-dark`    | `images.chatLogoDark`    | Header logo while the resolved theme is `dark`                                                                                           |
+| `images.chat-welcome-icon` | `images.chatWelcomeIcon` | Optional icon above the greeting on the empty-chat screen; rendered only when the `show-welcome-icon` overlay feature is on (SVG or PNG) |
+| `images.chat-favicon`      | `images.chatFavicon`     | Browser tab favicon, brand icon on the Sign In page, and the navigation icon slot (SVG, or PNG 32×32 recommended)                        |
 
 Every image is served through `/api/themes/icon`, which derives the
 `Content-Type` from the file extension. The favicon `<link>` gets a matching

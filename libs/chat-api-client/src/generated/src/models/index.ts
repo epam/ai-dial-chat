@@ -10440,6 +10440,12 @@ export interface ThemeCatalogImagesDto {
    */
   chatFavicon?: string;
   /**
+   * Icon file name shown above the greeting on the empty-chat screen. From `chat-welcome-icon`.
+   * @type {string}
+   * @memberof ThemeCatalogImagesDto
+   */
+  chatWelcomeIcon?: string;
+  /**
    * Fallback add-on icon file name. From `default-addon`.
    * @type {string}
    * @memberof ThemeCatalogImagesDto

@@ -63,6 +63,7 @@ export const KNOWN_UI_FEATURES: ReadonlySet<string> = new Set([
   'hide-settings-page',
   'hide-usage-page',
   'show-header-logo',
+  'show-welcome-icon',
   'conversation-drafts',
   'hide-starter-icon',
   'show-mobile-header-full-logo',

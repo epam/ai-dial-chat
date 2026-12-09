@@ -18,6 +18,7 @@ const IMAGE_KEY_MAP: Readonly<Record<string, keyof ThemeCatalogImagesDto>> = {
   'chat-logo-light': 'chatLogoLight',
   'chat-logo-dark': 'chatLogoDark',
   'chat-favicon': 'chatFavicon',
+  'chat-welcome-icon': 'chatWelcomeIcon',
   'default-addon': 'defaultAddon',
   'default-model': 'defaultModel',
   favicon: 'favicon',

@@ -54,6 +54,7 @@ import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useUser } from '../../context/auth/UserContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
+import { useTheme } from '../../context/ThemeContext';
 import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachmentCanvasResolvers';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useChatSettingsFormLabels } from '../../hooks/conversation/useChatSettingsFormLabels';
@@ -67,6 +68,7 @@ import { filesApi } from '../../server-api/api-client';
 import { ComposerLayout } from '../../types/conversation-composer';
 import { buildNetworkUploadErrorNotification } from '../../utils/attachment-network-error-notification';
 import { buildAttachmentValidationNotification } from '../../utils/attachment-validation-notification';
+import { getIconPath } from '../../utils/icon-path';
 import { resolveLocalizedText } from '../../utils/locale';
 import ConversationInput from '../ConversationInputLoader/ConversationInputLoader';
 import FileDeleteConfirmContent from '../FileDeleteConfirmContent/FileDeleteConfirmContent';
@@ -378,6 +380,8 @@ const NewConversationComposer: FC<Props> = ({
     OverlayFeature.StartersBelowGreeting,
   );
   const isGreetingHidden = useUiFeature(OverlayFeature.HideGreeting);
+  const isWelcomeIconEnabled = useUiFeature(OverlayFeature.ShowWelcomeIcon);
+  const { currentThemeWelcomeIcon } = useTheme();
   const isAgentDescriptionEnabled = useUiFeature(
     OverlayFeature.ShowAgentDescription,
   );
@@ -522,6 +526,13 @@ const NewConversationComposer: FC<Props> = ({
         }
       >
         {isCelebrationEnabled && isWelcomeLayout && <CelebrationDecor />}
+        {isWelcomeIconEnabled && isWelcomeLayout && currentThemeWelcomeIcon && (
+          <img
+            src={getIconPath(currentThemeWelcomeIcon)}
+            alt=""
+            className="mb-4 size-16 shrink-0 object-contain"
+          />
+        )}
         {agentDescription && (
           <Suspense fallback={null}>
             <AgentDescription content={agentDescription} />
