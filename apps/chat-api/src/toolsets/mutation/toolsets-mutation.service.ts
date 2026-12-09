@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  ConflictException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import {
   extractDialErrorMessage,
   handleDialFetchError,
@@ -30,6 +35,7 @@ import {
   type ResourceIdentityCandidate,
 } from '../../common/utils/resource-identity';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
+import { PUBLIC_BUCKET } from '../../constants/dial.constants';
 import { DialClientService } from '../../dial/dial-client.service';
 import { ResourceIdentityService } from '../../resource-identity/resource-identity.service';
 import { ToolsetAuthType } from '../dto/toolset-body.dto';
@@ -43,9 +49,9 @@ import {
   DEFAULT_TOOLSET_VERSION,
   TOOLSET_RESOURCE_PREFIX,
   getRawAuthSettings,
+  getStoredForwardAuthToken,
   toDialToolsetBody,
   type DialToolsetResource,
-  type RawAuthSettings,
   type RawDialToolset,
 } from '../utils/toolset-mapper.util';
 
@@ -120,24 +126,59 @@ export class ToolsetsMutationService {
     });
   }
 
-  private async tryGetCustomToolsetAuthSettings(
+  /**
+   * Reads the stored toolset for an update, so what Chat has no field for
+   * (hidden OAuth settings, `forward_auth_token`) is sent back. For a toolset
+   * in the public bucket a failed read fails the update: DIAL Core stores the
+   * body's `forward_auth_token` for a DIAL admin's public write, so writing
+   * without it would silently turn token forwarding off. For any other toolset
+   * a failed read only logs a warning and the update goes on without those
+   * values.
+   * @param authHeaders - bearer headers of the caller
+   * @param resource - bucket and path of the toolset
+   * @param toolsetName - toolset id, for the log
+   */
+  private async tryGetStoredToolset(
     authHeaders: ReturnType<typeof getBearerAuthHeaders>,
     resource: DialToolsetResource,
     toolsetName: string,
-  ): Promise<RawAuthSettings | undefined> {
-    const result = await this.dialClient.client.getCustomToolSet(
-      resource.bucket,
-      resource.path,
-      { headers: authHeaders },
-    );
-    if (result.error) {
-      this.logger.debug(
-        `Skipped preserving hidden auth settings for "${toolsetName}" (status: ${result.response.status})`,
+  ): Promise<RawDialToolset | undefined> {
+    const isPublic = resource.bucket === PUBLIC_BUCKET;
+    let result: Awaited<
+      ReturnType<DialClientService['client']['getCustomToolSet']>
+    >;
+    try {
+      result = await this.dialClient.client.getCustomToolSet(
+        resource.bucket,
+        resource.path,
+        { headers: authHeaders },
+      );
+    } catch (err) {
+      if (isPublic) throw err;
+      this.logger.warn(
+        `Could not read stored toolset "${toolsetName}" to carry its values (${err instanceof Error ? err.message : 'unknown error'}); updating without them`,
       );
       return undefined;
     }
-
-    return getRawAuthSettings(result.data as unknown as RawDialToolset);
+    if (result?.error || result?.data == null) {
+      if (isPublic) {
+        if (result?.error) {
+          return mapDialHttpStatus(
+            result.response.status,
+            `read stored toolset "${toolsetName}"`,
+            this.logger,
+          );
+        }
+        throw new BadGatewayException(
+          'Could not read the stored toolset, so it was not updated',
+        );
+      }
+      this.logger.warn(
+        `Could not read stored toolset "${toolsetName}" to carry its values (status: ${result?.response?.status}); updating without them`,
+      );
+      return undefined;
+    }
+    return result.data as unknown as RawDialToolset;
   }
 
   async createToolset(
@@ -257,13 +298,14 @@ export class ToolsetsMutationService {
         `${TOOLSET_RESOURCE_PREFIX}${bucket}/${path}`,
         { name: body.name, version },
       );
+      const stored = await this.tryGetStoredToolset(
+        authHeaders,
+        { bucket, path },
+        toolsetName,
+      );
       const existingAuthSettings =
         body.authSettings.authenticationType === ToolsetAuthType.OAuth
-          ? await this.tryGetCustomToolsetAuthSettings(
-              authHeaders,
-              { bucket, path },
-              toolsetName,
-            )
+          ? getRawAuthSettings(stored)
           : undefined;
       const response = await this.dialClient.client.saveToolSet(bucket, path, {
         headers: authHeaders,
@@ -272,6 +314,7 @@ export class ToolsetsMutationService {
           body,
           version,
           existingAuthSettings,
+          getStoredForwardAuthToken(stored),
         ) as unknown as SaveToolSetBody,
       });
       if (response.error) {

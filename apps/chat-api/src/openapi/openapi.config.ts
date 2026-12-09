@@ -6,6 +6,7 @@ import {
   type SwaggerDocumentOptions,
   SwaggerModule,
 } from '@nestjs/swagger';
+import { OnboardingHintTarget } from '../app-config/types/onboarding-hint-target';
 import { DEFAULT_SESSION_COOKIE_NAME } from '../auth/cookies/cookie-options';
 import { OPENAPI_PUBLIC_EXTENSION } from '../common/decorators/public.decorator';
 import { CONVERSATION_TITLE_STREAM_EVENT_SCHEMA } from '../conversations/dto/stream-conversation-titles.dto';
@@ -16,6 +17,21 @@ import { CONVERSATION_TITLE_STREAM_EVENT_SCHEMA } from '../conversations/dto/str
  */
 const UNION_SCHEMAS: Record<string, SchemaObject> = {
   ConversationTitleStreamEventDto: CONVERSATION_TITLE_STREAM_EVENT_SCHEMA,
+};
+
+/*
+ * Named enums that no DTO property references, registered so the generated
+ * client keeps exporting them. `OnboardingHintDto.target` is a plain string,
+ * because a deployment can accept extra targets; the built-in anchors stay
+ * the enum the chat keys its resolvers by.
+ */
+const ENUM_SCHEMAS: Record<string, SchemaObject> = {
+  OnboardingHintTarget: {
+    type: 'string',
+    description:
+      'The built-in UI elements an onboarding hint can point at. A deployment can accept extra target names through ONBOARDING_HINT_EXTRA_TARGETS, so OnboardingHintDto.target is a plain string.',
+    enum: Object.values(OnboardingHintTarget),
+  },
 };
 
 /** Security scheme key for the encrypted session cookie. */
@@ -120,6 +136,16 @@ export const applyUnionSchemas = (document: OpenAPIObject): OpenAPIObject => {
   return document;
 };
 
+/** Adds {@link ENUM_SCHEMAS} to the document's components. */
+export const applyEnumSchemas = (document: OpenAPIObject): OpenAPIObject => {
+  document.components ??= {};
+  document.components.schemas = {
+    ...document.components.schemas,
+    ...ENUM_SCHEMAS,
+  };
+  return document;
+};
+
 /**
  * Builds the Chat API OpenAPI document — shared by the Swagger UI in
  * `main.ts` and the committed spec generator `openapi-spec.ts`, so both
@@ -129,12 +155,14 @@ export const createOpenApiDocument = (
   app: INestApplication,
   port: string | number,
 ): OpenAPIObject =>
-  applyUnionSchemas(
-    applyPublicOperationSecurity(
-      SwaggerModule.createDocument(
-        app,
-        createOpenApiConfig(port),
-        openApiDocumentOptions,
+  applyEnumSchemas(
+    applyUnionSchemas(
+      applyPublicOperationSecurity(
+        SwaggerModule.createDocument(
+          app,
+          createOpenApiConfig(port),
+          openApiDocumentOptions,
+        ),
       ),
     ),
   );

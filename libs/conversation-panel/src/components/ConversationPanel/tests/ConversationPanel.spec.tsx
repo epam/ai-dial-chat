@@ -510,6 +510,24 @@ describe('ConversationPanel', () => {
     expect(onNewChat).toHaveBeenCalledTimes(1);
   });
 
+  it('renders the New chat button by default', () => {
+    render(<ConversationPanel {...BASE_PROPS} conversations={items} />);
+    expect(screen.getByRole('button', { name: /New chat/ })).toBeTruthy();
+  });
+
+  it('leaves the New chat button out when hasNewChatButton is false', () => {
+    render(
+      <ConversationPanel
+        {...BASE_PROPS}
+        conversations={items}
+        hasNewChatButton={false}
+      />,
+    );
+    expect(screen.queryByText('New chat')).toBeNull();
+    expect(screen.queryByRole('button', { name: /New chat/ })).toBeNull();
+    expect(screen.getByRole('search')).toBeTruthy();
+  });
+
   it('renders the filter tabs by default', () => {
     render(<ConversationPanel {...BASE_PROPS} conversations={items} />);
     expect(screen.getByText('All')).toBeTruthy();

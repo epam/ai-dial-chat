@@ -3,6 +3,7 @@ import {
   DEFAULT_CATALOG_FOLDER_ROOTS,
 } from '@epam/ai-dial-catalog';
 import type {
+  ApplicationSchemaSummaryDto,
   DeploymentItemDto,
   DialToolsetDto,
   PromptResponseDto,
@@ -25,6 +26,7 @@ import {
   getSkillMetadata,
   listSkillFiles,
 } from '../../../server-api/skills.api';
+import { PRIMARY_LOCALE } from '../../../utils/locale';
 import { useCatalogItems } from '../useCatalogItems';
 
 vi.mock('../../../server-api/deployments', () => ({
@@ -154,6 +156,59 @@ describe('useCatalogItems', () => {
       ).toEqual(['gpt-4o:MODEL', 'toolsets/b/search__0.0.1:TOOLSET']);
     });
 
+    it('makes a public application editable only when the host answer says so', () => {
+      const deployments = [
+        {
+          id: 'applications/public/Delivery/agent__1.0.0',
+          displayName: 'Agent',
+          type: 'application',
+          isMy: false,
+          applicationTypeSchemaId: 'schema-form',
+        },
+      ] as DeploymentItemDto[];
+      const schemas = [{ id: 'schema-form' }] as ApplicationSchemaSummaryDto[];
+      const canEditPublicApplication = vi.fn(() => true);
+
+      const { result: allowed } = renderHook(() =>
+        useCatalogItems(
+          makeParams({ deployments, schemas, canEditPublicApplication }),
+        ),
+      );
+      const { result: withoutAnswer } = renderHook(() =>
+        useCatalogItems(makeParams({ deployments, schemas })),
+      );
+
+      expect(allowed.current.visibleCatalogItems[0]?.isEditable).toBe(true);
+      expect(canEditPublicApplication).toHaveBeenCalledWith(deployments[0]);
+      expect(withoutAnswer.current.visibleCatalogItems[0]?.isEditable).toBe(
+        false,
+      );
+    });
+
+    it('makes a public toolset editable only when the host answer says so', () => {
+      const toolsets = [
+        {
+          id: 'toolsets/public/Delivery/search__0.0.1',
+          toolset: 'toolsets/public/Delivery/search__0.0.1',
+          displayName: 'Search',
+        },
+      ] as DialToolsetDto[];
+      const canEditPublicToolset = vi.fn(() => true);
+
+      const { result: allowed } = renderHook(() =>
+        useCatalogItems(makeParams({ toolsets, canEditPublicToolset })),
+      );
+      const { result: withoutAnswer } = renderHook(() =>
+        useCatalogItems(makeParams({ toolsets })),
+      );
+
+      expect(allowed.current.visibleCatalogItems[0]?.isEditable).toBe(true);
+      expect(canEditPublicToolset).toHaveBeenCalledWith(toolsets[0]);
+      expect(withoutAnswer.current.visibleCatalogItems[0]?.isEditable).toBe(
+        false,
+      );
+    });
+
     it('excludes toolset items when toolsets is disabled', () => {
       const toolsets = [
         {
@@ -207,6 +262,37 @@ describe('useCatalogItems', () => {
       const ids = result.current.visibleCatalogItems.map((item) => item.id);
       expect(ids).toContain('prompts/my-bucket/Work/AI/summarize');
       expect(ids).toContain('prompts/public/Public/translate');
+    });
+
+    it('makes a public prompt editable only when the host answer says so', () => {
+      const canEditPublicPrompt = vi.fn(
+        (prompt: { id: string }) => prompt.id === organisationPrompt.id,
+      );
+      const { result } = renderHook(() =>
+        useCatalogItems(
+          makeParams({
+            publicPrompts: [organisationPrompt],
+            canEditPublicPrompt,
+          }),
+        ),
+      );
+
+      const item = result.current.visibleCatalogItems.find(
+        (candidate) => candidate.id === organisationPrompt.id,
+      );
+      expect(item?.isEditable).toBe(true);
+      expect(canEditPublicPrompt).toHaveBeenCalledWith(organisationPrompt);
+    });
+
+    it('keeps a public prompt read-only without a host answer', () => {
+      const { result } = renderHook(() =>
+        useCatalogItems(makeParams({ publicPrompts: [organisationPrompt] })),
+      );
+
+      const item = result.current.visibleCatalogItems.find(
+        (candidate) => candidate.id === organisationPrompt.id,
+      );
+      expect(item?.isEditable).toBe(false);
     });
 
     it('adds no prompt items when the feature is disabled', () => {
@@ -573,6 +659,95 @@ describe('useCatalogItems', () => {
         CatalogI18nKeys.DetailsApiChatCompletions,
         CatalogI18nKeys.DetailsApiResponses,
         CatalogI18nKeys.DetailsApiAnthropicMessages,
+      ]);
+    });
+
+    it('falls back to the primary locale for a route name missing in the active language', async () => {
+      vi.mocked(getDeploymentLimits).mockResolvedValue({});
+      vi.mocked(getDeploymentDetails).mockResolvedValue({
+        id: 'routed',
+        type: 'model',
+        modelDetails: {
+          catalogProperties: {
+            customRoutes: [
+              {
+                /* Without the primary-locale fallback, the first entry would win. */
+                name: { qq: 'First entry', [PRIMARY_LOCALE]: 'Realtime' },
+                method: 'GET',
+                path: '/v1/realtime',
+              },
+            ],
+          },
+        },
+      });
+      const { result } = renderHook(() =>
+        useCatalogItems(
+          makeParams({
+            language: 'xx',
+            deployments: [
+              {
+                id: 'routed',
+                displayName: 'Routed',
+                type: 'model',
+              } as DeploymentItemDto,
+            ],
+          }),
+        ),
+      );
+
+      const details = await result.current.onFetchDetails(
+        requireItem(
+          result.current.catalogItems.find((item) => item.id === 'routed'),
+        ),
+      );
+
+      expect(details?.api?.endpoints?.[0]?.label).toBe('Realtime');
+    });
+
+    it('labels model custom routes in the active language', async () => {
+      vi.mocked(getDeploymentLimits).mockResolvedValue({});
+      vi.mocked(getDeploymentDetails).mockResolvedValue({
+        id: 'routed',
+        type: 'model',
+        modelDetails: {
+          catalogProperties: {
+            customRoutes: [
+              {
+                name: { en: 'Realtime', de: 'Echtzeit' },
+                method: 'WEBSOCKET',
+                path: '/openai/realtime?deployment=routed',
+              },
+            ],
+          },
+        },
+      });
+      const { result } = renderHook(() =>
+        useCatalogItems(
+          makeParams({
+            language: 'de',
+            deployments: [
+              {
+                id: 'routed',
+                displayName: 'Routed',
+                type: 'model',
+              } as DeploymentItemDto,
+            ],
+          }),
+        ),
+      );
+
+      const details = await result.current.onFetchDetails(
+        requireItem(
+          result.current.catalogItems.find((item) => item.id === 'routed'),
+        ),
+      );
+
+      expect(details?.api?.endpoints).toEqual([
+        {
+          label: 'Echtzeit',
+          url: 'wss://dial.example.com/openai/realtime?deployment=routed',
+          snippets: [],
+        },
       ]);
     });
 

@@ -177,6 +177,29 @@ describe('mergeUpdatedApplicationBody', () => {
     expect(merged).not.toHaveProperty('features');
   });
 
+  it('writes the Core-owned fields back unchanged when one field is updated', () => {
+    const coreOwned = {
+      interceptors: ['interceptor-a', 'interceptor-b'],
+      forward_auth_token: true,
+      app_identity: { id: 'app-identity' },
+      allow_user_external_services: true,
+      analytics_secured: true,
+    };
+    const storedWithCoreFields = {
+      ...stored,
+      ...coreOwned,
+    } as unknown as DialApplication;
+    const body: UpdateApplicationBodyDto = {
+      name: 'Agent',
+      description: 'Updated description',
+    };
+
+    const merged = mergeUpdatedApplicationBody(storedWithCoreFields, body);
+
+    expect(merged).toMatchObject(coreOwned);
+    expect(merged.description).toBe('Updated description');
+  });
+
   it('re-asserts skills_supported for a Quick App', () => {
     const body: UpdateApplicationBodyDto = { name: 'Agent' };
 

@@ -189,6 +189,35 @@ describe('SkillsUploadService', () => {
       expect(headers['If-None-Match']).toBeUndefined();
     });
 
+    it('writes a public skill to the same public URL with the required If-Match and returns the new aggregate ETag', async () => {
+      const { service, sdkClient } = makeService();
+      sdkClient.uploadSkillFolder.mockResolvedValue({
+        error: undefined,
+        response: makeResponse(200, { etag: '"next-aggregate"' }),
+      });
+
+      const result = await service.updateSkill(
+        'public',
+        'team-a/docs-helper',
+        manifest,
+        JSON.stringify([]),
+        [],
+        '"aggregate-etag"',
+        'token',
+      );
+
+      expect(result).toEqual({ etag: '"next-aggregate"' });
+      expect(sdkClient.uploadSkillFolder).toHaveBeenCalledOnce();
+      const [bucket, path, options] = sdkClient.uploadSkillFolder.mock.calls[0];
+      expect(bucket).toBe('public');
+      expect(path).toBe('team-a/docs-helper');
+      expect(options.headers).toMatchObject({
+        Authorization: 'Bearer token',
+        'If-Match': '"aggregate-etag"',
+      });
+      expect(options.headers).not.toHaveProperty('If-None-Match');
+    });
+
     it('forwards a zero-byte empty-folder marker to DIAL Core', async () => {
       const { service, sdkClient } = makeService();
       sdkClient.uploadSkillFolder.mockResolvedValue({

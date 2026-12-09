@@ -1,6 +1,8 @@
+import { UnpublishOutcome } from '@epam/ai-dial-chat-api-client';
 import { useUnpublishableFolders } from '@epam/ai-dial-chat-hooks';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PublishI18nKeys } from '../../../constants/translation-keys';
 import {
   CatalogPublishEntityType,
   publishApiClient,
@@ -10,17 +12,26 @@ import {
   EntityOperation,
   NotifiableEntity,
 } from '../../../types/entity-notification';
+import { ROUTES } from '../../../types/routes';
 import { useProjectUnpublish } from '../useProjectUnpublish';
 
 const mocks = vi.hoisted(() => ({
   notifyOperationSuccess: vi.fn(),
   showPublishError: vi.fn(),
   refresh: vi.fn(),
+  navigate: vi.fn(),
+  showSuccessNotification: vi.fn(),
 }));
 
 const translation = vi.hoisted(() => ({ t: (key: string) => key }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => translation,
+}));
+vi.mock('react-router', () => ({ useNavigate: () => mocks.navigate }));
+vi.mock('../../../context/NotificationContext', () => ({
+  useNotification: () => ({
+    showSuccessNotification: mocks.showSuccessNotification,
+  }),
 }));
 vi.mock('../../useOperationNotification', () => ({
   useOperationNotification: () => ({
@@ -63,7 +74,9 @@ const openDialog = (folders: string[][]) => {
 describe('useProjectUnpublish', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(unpublishCatalogEntity).mockResolvedValue({} as never);
+    vi.mocked(unpublishCatalogEntity).mockResolvedValue({
+      outcome: UnpublishOutcome.Requested,
+    } as never);
   });
 
   it('never treats the project as owned, so a personal project is not offered Unpublish', () => {
@@ -186,5 +199,53 @@ describe('useProjectUnpublish', () => {
 
     expect(result.current.dialog.isOpen).toBe(false);
     expect(unpublishCatalogEntity).not.toHaveBeenCalled();
+  });
+
+  describe('a removed outcome', () => {
+    beforeEach(() => {
+      vi.mocked(unpublishCatalogEntity).mockResolvedValue({
+        outcome: UnpublishOutcome.Removed,
+      } as never);
+    });
+
+    it('raises one Unpublished notification and replaces the page with the projects list', async () => {
+      const { result } = openDialog([['Organization', 'Data']]);
+
+      await act(() => result.current.dialog.onConfirm());
+
+      expect(mocks.showSuccessNotification).toHaveBeenCalledOnce();
+      expect(mocks.showSuccessNotification).toHaveBeenCalledWith({
+        title: PublishI18nKeys.UnpublishedTitle,
+        message: PublishI18nKeys.UnpublishedMessage,
+      });
+      expect(mocks.navigate).toHaveBeenCalledWith(ROUTES.Projects, {
+        replace: true,
+      });
+      expect(mocks.notifyOperationSuccess).not.toHaveBeenCalled();
+      expect(mocks.refresh).not.toHaveBeenCalled();
+      expect(result.current.dialog.isOpen).toBe(false);
+    });
+  });
+
+  it('treats a response without outcome as a request: no navigation, state refreshed', async () => {
+    vi.mocked(unpublishCatalogEntity).mockResolvedValue({} as never);
+    const { result } = openDialog([['Organization', 'Data']]);
+
+    await act(() => result.current.dialog.onConfirm());
+
+    expect(mocks.notifyOperationSuccess).toHaveBeenCalledOnce();
+    expect(mocks.showSuccessNotification).not.toHaveBeenCalled();
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('does not navigate or notify success when the request fails', async () => {
+    vi.mocked(unpublishCatalogEntity).mockRejectedValue(new Error('403'));
+    const { result } = openDialog([['Organization', 'Data']]);
+
+    await act(() => result.current.dialog.onConfirm());
+
+    expect(mocks.navigate).not.toHaveBeenCalled();
+    expect(mocks.showSuccessNotification).not.toHaveBeenCalled();
   });
 });

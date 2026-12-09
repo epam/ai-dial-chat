@@ -58,12 +58,17 @@ export interface ShadowComparison {
 }
 
 /* The client-config fields a config key produces, as comparable text. */
-const normalizedClientValue = (key: string, resolved: unknown): string => {
+const normalizedClientValue = (
+  key: string,
+  resolved: unknown,
+  onboardingHintExtraTargets: ReadonlySet<string>,
+): string => {
   const config = createDefaultClientConfig();
   applyClientConfigValue(config, key, {
     resolved,
     appVersion: '',
     warn: () => undefined,
+    onboardingHintExtraTargets,
   });
   return canonicalJson(config);
 };
@@ -170,8 +175,17 @@ export class ManagedShadowComparator implements OnModuleInit, OnModuleDestroy {
     if (explicit !== undefined) return ShadowComparisonResult.EnvShadowed;
 
     if (!isFeature) {
-      return normalizedClientValue(key, definition.defaultValue) ===
-        normalizedClientValue(key, managed)
+      /* The same extra targets callers' hints are normalized with. */
+      const extraTargets = new Set(
+        this.configService.get('ONBOARDING_HINT_EXTRA_TARGETS', {
+          infer: true,
+        }),
+      );
+      return normalizedClientValue(
+        key,
+        definition.defaultValue,
+        extraTargets,
+      ) === normalizedClientValue(key, managed, extraTargets)
         ? ShadowComparisonResult.Equal
         : ShadowComparisonResult.Differs;
     }

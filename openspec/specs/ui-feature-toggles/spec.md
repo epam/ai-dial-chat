@@ -338,6 +338,24 @@ Route gating SHALL NOT be treated as an authorization boundary: the backend SHAL
 - **WHEN** `isEnabled('show-header-logo')` is `true` and `isEnabled('header')` is `false`
 - **THEN** the mobile header renders the logo link and no buttons
 
+### Requirement: show-welcome-icon renders the theme welcome icon above the greeting
+
+`NewConversationComposer` SHALL render an icon at the top of the empty-chat welcome region, above the agent description (`show-agent-description`) and the greeting, when `isEnabled('show-welcome-icon')` is `true` and the active theme defines `images.chat-welcome-icon`. The image URL SHALL be resolved through `getIconPath`. Nothing SHALL render when the key is off, when the theme defines no such image, or outside the welcome layout. The icon is decorative (`alt=""`) and SHALL render independently of `hide-greeting`. The key is a modifier key and SHALL be absent from `DEFAULT_ENABLED_UI_FEATURES`, so a deployment that configures nothing observes no change.
+
+**Accessibility:** The icon is decorative and not focusable.
+
+**i18n impact:** None.
+
+#### Scenario: The icon renders when the key is on and the theme defines it
+
+- **WHEN** `isEnabled('show-welcome-icon')` is `true` and the theme defines `images.chat-welcome-icon`
+- **THEN** the welcome screen renders the image above the agent description and the greeting
+
+#### Scenario: Nothing renders otherwise
+
+- **WHEN** the key is off, or the theme defines no `images.chat-welcome-icon`
+- **THEN** the welcome screen renders no icon
+
 ### Requirement: show-mobile-header-full-logo shows the full logo in the mobile header
 
 `Logo` SHALL render the theme's full `logo` instead of its `favicon` below the desktop breakpoint when `isEnabled('show-mobile-header-full-logo')` is `true` and the active theme defines a `logo`. When the theme defines no `logo`, `Logo` SHALL keep showing the `favicon`. The key SHALL NOT change the desktop top bar or the navigation sidebar logo, and SHALL NOT change when the mobile header renders. The key is a modifier key and SHALL be absent from `DEFAULT_ENABLED_UI_FEATURES`, so a deployment that configures nothing observes no change.

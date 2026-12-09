@@ -11,9 +11,14 @@ import type {
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { useCallback } from 'react';
 import { parsePromptResourceUrl } from '../prompt/prompt-resource';
+import { resolveLocalizedText } from '../shared/locale';
 import type { SkillFileContent } from '../skill/skill-file-preview';
 import { buildDeploymentConnectApi } from './deployment-endpoint-url';
-import type { DeploymentConnectLabels } from './deployment-endpoint-url';
+import type {
+  DeploymentConnectLabels,
+  DeploymentCustomRoute,
+} from './deployment-endpoint-url';
+import type { ModelCustomRoute } from './entity-details';
 import type { DeploymentLimitsLabels } from './map-deployment-limits-to-catalog';
 import { mapDeploymentLimitsDtoToCatalogLimits } from './map-deployment-limits-to-catalog';
 import {
@@ -79,6 +84,10 @@ export interface UseCatalogItemDetailsOptions {
    * recreates `onFetchDetails`.
    */
   deploymentConnectLabels?: Partial<DeploymentConnectLabels>;
+  /** The viewer's display locale, used to resolve model custom route names. */
+  activeLocale?: string;
+  /** The content locale a custom route name falls back to when `activeLocale` has no entry; then its first name is used. */
+  primaryLocale?: string;
 }
 
 /** Returned callbacks from `useCatalogItemDetails`. All callbacks are stable for stable inputs. */
@@ -117,6 +126,19 @@ const buildFetchPromptDto =
     return api.getPublicPrompt(parsed?.path ?? item.id);
   };
 
+/* Without host locales, an exact match is impossible and the first name is used. */
+const toDeploymentCustomRoutes = (
+  routes: ModelCustomRoute[] | undefined,
+  activeLocale = '',
+  primaryLocale = '',
+): DeploymentCustomRoute[] =>
+  (routes ?? []).map(({ name, method, path, requestExample }) => ({
+    label: resolveLocalizedText(name, activeLocale, primaryLocale),
+    method,
+    path,
+    requestExample,
+  }));
+
 /**
  * Headless hook that encapsulates catalog item detail fetching.
  * Extracts the inline dispatch logic from `CatalogView` into a reusable,
@@ -132,6 +154,8 @@ export const useCatalogItemDetails = ({
   deploymentLimitsLabels,
   entityDetailsLabels,
   deploymentConnectLabels,
+  activeLocale,
+  primaryLocale,
 }: UseCatalogItemDetailsOptions): UseCatalogItemDetailsResult => {
   /*
    * The skill pipeline (manifest, file listing, in-package file loads) lives
@@ -196,6 +220,13 @@ export const useCatalogItemDetails = ({
                     entityDetails.data.capabilities?.hasAnthropicMessages,
                 },
                 deploymentConnectLabels,
+                entityDetails.type === 'MODEL'
+                  ? toDeploymentCustomRoutes(
+                      entityDetails.data.customRoutes,
+                      activeLocale,
+                      primaryLocale,
+                    )
+                  : undefined,
               )
             : undefined;
 
@@ -229,6 +260,8 @@ export const useCatalogItemDetails = ({
       dialCoreExternalUrl,
       entityDetailsLabels,
       deploymentConnectLabels,
+      activeLocale,
+      primaryLocale,
       promptOverviewLabels,
       onFetchSkillDetails,
     ],

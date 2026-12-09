@@ -7,7 +7,11 @@ import { OnboardingHintTarget } from './types/onboarding-hint-target';
  * short allowlist rather than accepted as free text. */
 const HINT_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 
-const KNOWN_TARGETS = new Set<string>(Object.values(OnboardingHintTarget));
+const BUILT_IN_TARGETS: readonly string[] = Object.values(OnboardingHintTarget);
+
+const BUILT_IN_TARGET_SET: ReadonlySet<string> = new Set(BUILT_IN_TARGETS);
+
+const NO_EXTRA_TARGETS: ReadonlySet<string> = new Set();
 
 const KNOWN_PAGES = new Set<string>(Object.values(OnboardingHintPage));
 
@@ -43,21 +47,28 @@ const normalizePages = (
   return [...pages];
 };
 
-const isOnboardingHintTarget = (
-  value: unknown,
-): value is OnboardingHintTarget =>
-  typeof value === 'string' && KNOWN_TARGETS.has(value);
-
 /**
  * Normalizes the operator-authored onboarding hints. Like
  * `normalizeAnnouncements`, bad entries are dropped with a warning and never
  * throw: a typo in a Helm values file must not take down
  * `/api/v1/client-config`.
+ *
+ * A target is accepted when it is a built-in `OnboardingHintTarget` value or
+ * one of `extraTargets` — the deployment's `ONBOARDING_HINT_EXTRA_TARGETS`,
+ * which a custom chat application resolves itself.
  */
 export const normalizeOnboardingHints = (
   value: unknown,
   warn: (message: string) => void,
+  extraTargets: ReadonlySet<string> = NO_EXTRA_TARGETS,
 ): OnboardingHintDto[] => {
+  const isAcceptedTarget = (target: unknown): target is string =>
+    typeof target === 'string' &&
+    (BUILT_IN_TARGET_SET.has(target) || extraTargets.has(target));
+  const acceptedTargets = [
+    ...new Set([...BUILT_IN_TARGETS, ...extraTargets]),
+  ].join(', ');
+
   if (!Array.isArray(value)) {
     if (value != null) {
       warn('ONBOARDING_HINTS did not resolve to an array; ignoring it');
@@ -89,9 +100,9 @@ export const normalizeOnboardingHints = (
       warn(`Ignoring onboarding hint "${id}": the id is already used`);
       continue;
     }
-    if (!isOnboardingHintTarget(target)) {
+    if (!isAcceptedTarget(target)) {
       warn(
-        `Ignoring onboarding hint "${id}": target must be one of ${[...KNOWN_TARGETS].join(', ')}`,
+        `Ignoring onboarding hint "${id}": target must be one of ${acceptedTargets}`,
       );
       continue;
     }

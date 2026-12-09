@@ -665,6 +665,46 @@ describe('PromptsPersonalService', () => {
       });
     });
 
+    it('writes an edited public prompt to the same public URL without If-Match', async () => {
+      const { service } = makeService();
+      const client = (service['dialClient'] as DialClientService).client;
+      const getSpy = vi
+        .spyOn(client, 'getPrompt')
+        .mockResolvedValue(
+          okResponse({ ...storedPrompt, id: 'team/my-prompt' }),
+        );
+      const saveSpy = vi
+        .spyOn(client, 'savePrompt')
+        .mockResolvedValue(writeOk('team/my-prompt', 'public'));
+      const deleteSpy = vi.spyOn(client, 'deletePrompt');
+
+      const result = await service.updatePrompt(
+        TOKEN,
+        'public',
+        'team/my-prompt',
+        { content: 'Updated' },
+        BUCKET,
+      );
+
+      expect(getSpy.mock.calls[0]?.[0]).toBe('public');
+      expect(saveSpy).toHaveBeenCalledOnce();
+      const [savedBucket, savedPath, options] = saveSpy.mock.calls[0] as [
+        string,
+        string,
+        { headers: Record<string, string>; body: Record<string, unknown> },
+      ];
+      expect(savedBucket).toBe('public');
+      expect(savedPath).toBe('team/my-prompt');
+      expect(options.headers).not.toHaveProperty('If-Match');
+      expect(options.headers).not.toHaveProperty('If-None-Match');
+      expect(options.body).toMatchObject({
+        id: 'team/my-prompt',
+        content: 'Updated',
+      });
+      expect(deleteSpy).not.toHaveBeenCalled();
+      expect(result.id).toBe('prompts/public/team/my-prompt');
+    });
+
     it('renames by writing to the new path and deleting the old one', async () => {
       const { service } = makeService();
       vi.spyOn(

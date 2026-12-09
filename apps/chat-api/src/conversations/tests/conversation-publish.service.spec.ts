@@ -51,6 +51,7 @@ const makeService = () => {
     cacheManager as never,
     deploymentsService as never,
     attachmentsService as never,
+    {} as never,
   );
   return {
     service,

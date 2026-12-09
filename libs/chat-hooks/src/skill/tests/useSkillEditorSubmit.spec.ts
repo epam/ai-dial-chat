@@ -505,6 +505,67 @@ describe('useSkillEditorSubmit with the Save panel', () => {
     expect(client.moveSkill).toHaveBeenCalledWith('my-copy', 'team-a');
   });
 
+  describe('in-place edit without a panel', () => {
+    it('writes to the loaded bucket and path with the loaded ETag, then notifies and leaves', async () => {
+      const { client, params } = makeHarness(true);
+      params.bucket = 'public';
+      params.loadedPathRef.current = 'Delivery/Teams/my-copy';
+      const { result } = renderHook(() => useSkillEditorSubmit(params));
+
+      await act(async () => {
+        await result.current.handleSubmit(makeValues());
+      });
+
+      expect(client.updateSkill).toHaveBeenCalledOnce();
+      const [bucket, path, , , , etag] = vi.mocked(client.updateSkill).mock
+        .calls[0];
+      expect([bucket, path, etag]).toEqual([
+        'public',
+        'Delivery/Teams/my-copy',
+        'etag-1',
+      ]);
+      expect(params.etagRef.current).toBe('etag-2');
+      expect(params.onNotify).toHaveBeenCalledWith(
+        expect.objectContaining({ title: messages.updateSuccessTitle }),
+      );
+      expect(params.onNavigate).toHaveBeenCalledWith('/catalog');
+    });
+
+    it('shows the stale-edit conflict for a 412 and nothing on the Name field', async () => {
+      const { client, params } = makeHarness(true);
+      vi.mocked(client.updateSkill).mockRejectedValue(statusError(412));
+      const { result } = renderHook(() => useSkillEditorSubmit(params));
+
+      await act(async () => {
+        await result.current.handleSubmit(makeValues());
+      });
+
+      expect(result.current.conflict).toEqual({
+        message: messages.conflictMessage,
+      });
+      expect(result.current.errors.name).toBeUndefined();
+      expect(params.onNavigate).not.toHaveBeenCalled();
+    });
+
+    it.each([403, 409])(
+      'shows the generic save error for a %s and nothing on the read-only Name field',
+      async (status) => {
+        const { client, params } = makeHarness(true);
+        vi.mocked(client.updateSkill).mockRejectedValue(statusError(status));
+        const { result } = renderHook(() => useSkillEditorSubmit(params));
+
+        await act(async () => {
+          await result.current.handleSubmit(makeValues());
+        });
+
+        expect(result.current.errors.name).toBeUndefined();
+        expect(result.current.submitError).toBe(messages.saveError);
+        expect(result.current.conflict).toBeUndefined();
+        expect(params.onNavigate).not.toHaveBeenCalled();
+      },
+    );
+  });
+
   it('reports a stale edit as a conflict and as the panel error', async () => {
     const { client, params } = makeHarness(true);
     vi.mocked(client.updateSkill).mockRejectedValue(statusError(412));

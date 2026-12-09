@@ -16,7 +16,7 @@ The primary Save (or Create) action of these editors SHALL open the Save panel i
 
 The editor's existing validation, including the creation-permission check in create mode, SHALL run first. When it fails, the panel SHALL NOT open and the existing inline errors SHALL show.
 
-The panel opens when creating a resource (except a new Quick App, below), and when editing one the user owns (`isMy` on the loaded deployment, toolset or prompt, an application or toolset created in this session, or a skill in the user's own bucket). For a resource shared with the user, Save keeps saving in place, because moving and forking act on the caller's own bucket.
+The panel opens when creating a resource (except a new Quick App, below), and when editing one the user owns (`isMy` on the loaded deployment, toolset or prompt, an application or toolset created in this session, or a skill in the user's own bucket). For a resource shared with the user, and for an entity published into an org unit that the user may write to (see `org-unit-published-entity-editing`), Save keeps saving in place, because moving and forking act on the caller's own bucket.
 
 In create mode the editor passes a `ResourceCreateSaveAdapter` (`createIn(folderPath)`, `libs/chat-hooks/src/catalog/resource-save-adapter.ts`) and the panel offers no Version section; the version comes from the form. A new Quick App SHALL NOT open the panel on Create: that create only starts the application before its embedded editor is set up, so it is created in the Personal root and the page switches to edit mode in place, showing the embedded editor directly. Its later Saves open the panel with both roots, where it can be moved or published.
 
@@ -45,6 +45,10 @@ State ownership: each editor owns `isOpen` and the adapter it built when the pan
 #### Scenario: Shared resource saves in place
 - **WHEN** the user edits a toolset shared with them (`isMy: false`) and clicks Save
 - **THEN** the toolset is updated in place and no Save panel opens
+
+#### Scenario: Unit entity saves in place
+- **WHEN** the user edits a prompt published into an org unit where they hold `write` on prompts and clicks Save
+- **THEN** the prompt is updated in place at its own URL and no Save panel opens
 
 ### Requirement: Save panel main view
 

@@ -5,13 +5,14 @@ import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
   ButtonsI18nKeys,
+  PublishI18nKeys,
 } from '../../constants/translation-keys';
 
 /** A key of the app's `translation` namespace, so `t()` stays type-checked. */
 type TranslationKey = ParseKeys<'translation'>;
 
 /** The feature-specific translation keys of one unpublish surface. */
-interface UnpublishConfirmationKeys {
+export interface UnpublishConfirmationKeys {
   /** Dialog title. */
   title: TranslationKey;
   /** Single-folder message; interpolates `name` and `folder`. */
@@ -24,6 +25,53 @@ interface UnpublishConfirmationKeys {
   requestingStatus: TranslationKey;
 }
 
+/** Which message an unpublish confirmation shows, by how many listed folders the caller may approve in. */
+export enum UnpublishMessageCopy {
+  /** The caller approves in none of the listed folders: every removal is a request. */
+  Request = 'request',
+  /** The caller approves in every listed folder: every removal is immediate. */
+  Direct = 'direct',
+  /** The caller approves in some, but not all, of several listed folders. */
+  Mixed = 'mixed',
+}
+
+/** The shared direct and mixed copy: the same wording on every surface that confirms through `UnpublishConfirmationDialog`. */
+const DIRECT_KEYS = {
+  /** Single-folder message when the removal is direct; interpolates `name` and `folder`. */
+  confirmMessage: PublishI18nKeys.UnpublishConfirmMessageDirect,
+  /** Pick-a-folder message when every folder is direct; interpolates `name`. */
+  selectFolderMessage: PublishI18nKeys.UnpublishSelectFolderMessageDirect,
+  /** Pick-a-folder message when only some folders are direct; interpolates `name`. */
+  selectFolderMessageMixed: PublishI18nKeys.UnpublishSelectFolderMessageMixed,
+} as const;
+
+/** Keys of one unpublish surface plus which copy applies. */
+interface Options extends UnpublishConfirmationKeys {
+  /** Which message applies. Defaults to `UnpublishMessageCopy.Request`. */
+  messageCopy?: UnpublishMessageCopy;
+  /** Whether the removal from the chosen (or only) folder is approved in the same call; picks the in-flight status. Defaults to `false`. */
+  isChosenDirect?: boolean;
+}
+
+/**
+ * Picks the pick-a-folder message key for the given copy.
+ * @param copy - which message applies
+ * @param requestKey - the surface's own request-copy key
+ */
+const pickSelectFolderMessage = (
+  copy: UnpublishMessageCopy,
+  requestKey: TranslationKey,
+): TranslationKey => {
+  switch (copy) {
+    case UnpublishMessageCopy.Direct:
+      return DIRECT_KEYS.selectFolderMessage;
+    case UnpublishMessageCopy.Mixed:
+      return DIRECT_KEYS.selectFolderMessageMixed;
+    default:
+      return requestKey;
+  }
+};
+
 /** Translated `UnpublishConfirmationDialog` labels: the surface's own copy plus the shared buttons and root folder name. */
 export const useUnpublishConfirmationLabels = ({
   title,
@@ -31,8 +79,18 @@ export const useUnpublishConfirmationLabels = ({
   selectFolderMessage,
   folderGroupAriaLabel,
   requestingStatus,
-}: UnpublishConfirmationKeys): UnpublishConfirmationDialogLabels => {
+  messageCopy = UnpublishMessageCopy.Request,
+  isChosenDirect = false,
+}: Options): UnpublishConfirmationDialogLabels => {
   const { t } = useTranslation();
+  const activeConfirmMessage =
+    messageCopy === UnpublishMessageCopy.Direct
+      ? DIRECT_KEYS.confirmMessage
+      : confirmMessage;
+  const activeSelectFolderMessage = pickSelectFolderMessage(
+    messageCopy,
+    selectFolderMessage,
+  );
 
   return useMemo(
     () => ({
@@ -41,16 +99,20 @@ export const useUnpublishConfirmationLabels = ({
       cancelLabel: t(ButtonsI18nKeys.Cancel),
       rootFolderLabel: t(BasicI18nKeys.Organization),
       folderGroupAriaLabel: t(folderGroupAriaLabel),
-      loadingStatusLabel: t(requestingStatus),
+      loadingStatusLabel: t(
+        isChosenDirect ? PublishI18nKeys.UnpublishingStatus : requestingStatus,
+      ),
       confirmMessage: (name: string, folder: string) =>
-        t(confirmMessage, { name, folder }),
-      selectFolderMessage: (name: string) => t(selectFolderMessage, { name }),
+        t(activeConfirmMessage, { name, folder }),
+      selectFolderMessage: (name: string) =>
+        t(activeSelectFolderMessage, { name }),
     }),
     [
-      confirmMessage,
+      activeConfirmMessage,
+      activeSelectFolderMessage,
       folderGroupAriaLabel,
+      isChosenDirect,
       requestingStatus,
-      selectFolderMessage,
       t,
       title,
     ],

@@ -95,6 +95,8 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
   colors,
   typography,
   isVersionReadOnly = false,
+  isNameReadOnly = false,
+  isSaveDisabled: isSaveDisabledByHost = false,
 }) => {
   const isEditMode = Boolean(toolsetId);
   const [draftToolsetId, setDraftToolsetId] = useState('');
@@ -531,7 +533,11 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
           : (labels?.layout?.createLabel ?? 'Create')
       }
       isSubmitting={isSaving}
-      isSubmitDisabled={isSaveDisabled || descriptionRefinement.isPending}
+      isSubmitDisabled={
+        isSaveDisabled ||
+        isSaveDisabledByHost ||
+        descriptionRefinement.isPending
+      }
       metadataSectionClassName={TOOLSET_EDITOR_CLASS.metadataSection}
       setupSectionClassName={TOOLSET_EDITOR_CLASS.setupSection}
       labels={{
@@ -552,6 +558,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
           renderDescription={renderRefinableDescription}
           labels={metadataLabels}
           isVersionReadOnly={isVersionReadOnly}
+          isNameReadOnly={isNameReadOnly}
           versionReadOnlyTooltip={labels?.versionReadOnlyTooltip}
         />
       }

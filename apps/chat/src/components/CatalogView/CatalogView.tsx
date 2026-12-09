@@ -7,7 +7,13 @@ import {
   CredentialsLevel,
   ToolsetAuthenticationType,
 } from '@epam/ai-dial-catalog';
-import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
+import {
+  CatalogCreationType,
+  type DeploymentItemDto,
+  type DialToolsetDto,
+  type PromptResponseDto,
+  type SkillMetadataItemDto,
+} from '@epam/ai-dial-chat-api-client';
 import {
   type CatalogEditNavigationLabels,
   type CatalogEditNavigationUrls,
@@ -67,7 +73,9 @@ import { useOrgUnitFolderGuards } from '../../hooks/publish/useOrgUnitFolderGuar
 import { usePublishErrorNotification } from '../../hooks/publish/usePublishErrorNotification';
 import { usePublishFolders } from '../../hooks/publish/usePublishFolders';
 import { useResourceVersionHistory } from '../../hooks/publish/useResourceVersionHistory';
+import { useUnpublishDirectCheck } from '../../hooks/publish/useUnpublishDirectCheck';
 import { useSkillArchiveImport } from '../../hooks/skills/useSkillArchiveImport';
+import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
 import { useCatalogActiveTabPreference } from '../../hooks/useCatalogActiveTabPreference/useCatalogActiveTabPreference';
 import { useCatalogItemActions } from '../../hooks/useCatalogItemActions/useCatalogItemActions';
 import { useCatalogItems } from '../../hooks/useCatalogItems/useCatalogItems';
@@ -314,6 +322,29 @@ const CatalogView: FC<Props> = ({
     showErrorNotification({ message: t(CatalogI18nKeys.SkillsLoadError) });
   }, [skillsError, showErrorNotification, t]);
 
+  const { canEdit: canEditUnitEntity } = useCanEditUnitEntity();
+  const canEditPublicPrompt = useCallback(
+    (prompt: PromptResponseDto) =>
+      canEditUnitEntity(prompt.id, CatalogEntityType.Prompt),
+    [canEditUnitEntity],
+  );
+
+  const canEditPublicApplication = useCallback(
+    (deployment: DeploymentItemDto) =>
+      canEditUnitEntity(deployment.id, CatalogEntityType.Agent),
+    [canEditUnitEntity],
+  );
+  const canEditPublicToolset = useCallback(
+    (toolset: DialToolsetDto) =>
+      canEditUnitEntity(toolset.id, CatalogEntityType.Toolset),
+    [canEditUnitEntity],
+  );
+  const canEditPublicSkill = useCallback(
+    (skill: SkillMetadataItemDto) =>
+      canEditUnitEntity(skill.url, CatalogEntityType.Skill),
+    [canEditUnitEntity],
+  );
+
   // Same for prompts: without it the Prompts tab silently disappears.
   useEffect(() => {
     if (!isPromptsEnabled || promptsError == null) return;
@@ -348,6 +379,10 @@ const CatalogView: FC<Props> = ({
     prompts,
     sharedPrompts,
     publicPrompts,
+    canEditPublicPrompt,
+    canEditPublicSkill,
+    canEditPublicToolset,
+    canEditPublicApplication,
     skills,
     sharedSkills,
     publicSkills,
@@ -521,9 +556,42 @@ const CatalogView: FC<Props> = ({
     rememberPublishFolder,
     notifyOperationSuccess,
     showSuccessNotification,
+    refetchToolsets,
+    refetchSkills,
+    refetchPrompts,
+    refetchDeployments,
     showPublishError,
     isAdmin,
   });
+
+  /*
+   * The catalog lib reports no "details opened" event, but the details panel
+   * asks for an item's publish history as soon as it shows one that
+   * `isUnpublishVisible` accepts. A history with at least one folder for such
+   * an item is the signal that an Unpublish can be offered, so only then are
+   * the org-unit rights the unpublish copy is chosen from loaded, once and not
+   * per item. The history itself is passed through unchanged.
+   */
+  const [hasUnpublishableItemOpened, setHasUnpublishableItemOpened] =
+    useState(false);
+  const getPublishHistoryAndLoadRights = useCallback(
+    async (item: CatalogItem) => {
+      const history = await getPublishHistory(item);
+      if (history.length > 0 && isUnpublishVisible(item)) {
+        setHasUnpublishableItemOpened(true);
+      }
+      return history;
+    },
+    [getPublishHistory, isUnpublishVisible],
+  );
+  const isUnpublishDirectFor = useUnpublishDirectCheck({
+    isActive: !isSelectorMode && hasUnpublishableItemOpened,
+  });
+  const isUnpublishDirect = useCallback(
+    (_item: CatalogItem, folderPath: string[]) =>
+      isUnpublishDirectFor([folderPath.join('/')]),
+    [isUnpublishDirectFor],
+  );
 
   const orgUnits = useOrgUnitsContext();
   const isOrgUnitsEnabled = useFeatureFlag('orgUnitsEnabled');
@@ -803,7 +871,7 @@ const CatalogView: FC<Props> = ({
         isRevokeShareVisible={isRevokeShareVisible}
         isPrimaryActionVisible={isPrimaryActionVisible}
         isPublishVisible={isPublishVisible}
-        getPublishHistory={getPublishHistory}
+        getPublishHistory={getPublishHistoryAndLoadRights}
         getPublishDependencies={getPublishDependencies}
         publishVersionHistory={versionHistory}
         onPublishOpenChange={handlePublishOpenChange}
@@ -847,6 +915,7 @@ const CatalogView: FC<Props> = ({
         onPublishSuccess={handlePublishSuccess}
         onUnpublish={handleUnpublish}
         isUnpublishVisible={isUnpublishVisible}
+        isUnpublishDirect={isUnpublishDirect}
         onPublishError={handlePublishError}
         onCheckTargetExists={checkTargetExists}
         isTargetTakenError={isTargetTakenError}
@@ -1181,6 +1250,30 @@ const CatalogView: FC<Props> = ({
               components={CONFIRMATION_BOLD_COMPONENTS}
             />
           ),
+          unpublishConfirmMessageDirect: (name, folder) => (
+            <Trans
+              i18nKey={CatalogI18nKeys.DetailsUnpublishConfirmMessageDirect}
+              values={{ name, folder }}
+              components={CONFIRMATION_BOLD_COMPONENTS}
+            />
+          ),
+          unpublishSelectFolderMessageDirect: (name) => (
+            <Trans
+              i18nKey={
+                CatalogI18nKeys.DetailsUnpublishSelectFolderMessageDirect
+              }
+              values={{ name }}
+              components={CONFIRMATION_BOLD_COMPONENTS}
+            />
+          ),
+          unpublishSelectFolderMessageMixed: (name) => (
+            <Trans
+              i18nKey={CatalogI18nKeys.DetailsUnpublishSelectFolderMessageMixed}
+              values={{ name }}
+              components={CONFIRMATION_BOLD_COMPONENTS}
+            />
+          ),
+          unpublishingDirectStatusLabel: t(PublishI18nKeys.UnpublishingStatus),
           unpublishFolderGroupAriaLabel: t(
             CatalogI18nKeys.DetailsUnpublishFolderGroupAriaLabel,
           ),

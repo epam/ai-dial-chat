@@ -43,6 +43,7 @@ import {
   redactToolsetAuthSettings,
   toAdditionalProperties,
 } from '../utils/deployment-mapper.util';
+import { mapModelCatalogProperties } from '../utils/model-custom-routes.util';
 
 /**
  * One in-flight `getDeploymentDetails` fetch. `fence` is a fresh object per
@@ -392,7 +393,7 @@ export class DeploymentsDetailsService {
           raw.features,
           mapDeclaredInterfaces(raw),
         ),
-        catalogProperties: mapCatalogProperties(raw.catalog_properties),
+        catalogProperties: mapModelCatalogProperties(raw.catalog_properties),
         owner: raw.owner,
         inputAttachmentTypes: Array.isArray(raw.input_attachment_types)
           ? raw.input_attachment_types

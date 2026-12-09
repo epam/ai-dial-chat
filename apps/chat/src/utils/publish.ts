@@ -37,6 +37,22 @@ export const getPublishFolderLabel = (
   return segments[segments.length - 1] || t(BasicI18nKeys.Organization);
 };
 
+/**
+ * The success notification of an unpublish that removed the published copy,
+ * shared by the catalog, conversation and project flows.
+ * @param t - the translation function
+ * @param name - display name of the unpublished entity
+ * @param folder - folder label from `getPublishFolderLabel`
+ */
+export const getUnpublishedNotification = (
+  t: TFunction,
+  name: string,
+  folder: string,
+): { title: string; message: string } => ({
+  title: t(PublishI18nKeys.UnpublishedTitle),
+  message: t(PublishI18nKeys.UnpublishedMessage, { name, folder }),
+});
+
 /** Builds the translated `accessRulesLabels` overrides shared by every publish panel host (catalog, conversation). */
 export const getAccessRulesLabels = (
   t: TFunction,

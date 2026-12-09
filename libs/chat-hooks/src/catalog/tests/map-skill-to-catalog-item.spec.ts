@@ -151,6 +151,60 @@ describe('mapSkillToCatalogItem', () => {
     expect(item.folder).toEqual(['Personal', 'analysis', 'finance']);
   });
 
+  describe('public skill editing', () => {
+    const publicOptions = {
+      folderLabels,
+      source: SkillSource.Public,
+      favoriteIds: new Set<string>(),
+    };
+
+    it('makes a public skill editable when the host says so, passing it the skill', () => {
+      const skill = makeSkill({ canEdit: false });
+      const canEditPublicSkill = vi.fn().mockReturnValue(true);
+
+      const item = mapSkillToCatalogItem(skill, {
+        ...publicOptions,
+        canEditPublicSkill,
+      });
+
+      expect(item.isEditable).toBe(true);
+      expect(canEditPublicSkill).toHaveBeenCalledWith(skill);
+      expect(item.isMyApp).toBe(false);
+      expect(item.sharedWithMe).toBe(false);
+    });
+
+    it('keeps a public skill read-only when the host says no, whatever canEdit says', () => {
+      const item = mapSkillToCatalogItem(makeSkill({ canEdit: true }), {
+        ...publicOptions,
+        canEditPublicSkill: () => false,
+      });
+
+      expect(item.isEditable).toBe(false);
+    });
+
+    it('keeps a public skill read-only when the host passes nothing', () => {
+      const item = mapSkillToCatalogItem(
+        makeSkill({ canEdit: true }),
+        publicOptions,
+      );
+
+      expect(item.isEditable).toBe(false);
+    });
+
+    it('never asks the host about a skill of another source', () => {
+      const canEditPublicSkill = vi.fn().mockReturnValue(true);
+
+      const item = mapSkillToCatalogItem(makeSkill({ canEdit: false }), {
+        ...publicOptions,
+        source: SkillSource.SharedWithMe,
+        canEditPublicSkill,
+      });
+
+      expect(item.isEditable).toBe(false);
+      expect(canEditPublicSkill).not.toHaveBeenCalled();
+    });
+  });
+
   it('gives a root-level organisation skill only the Public label', () => {
     const item = mapSkillToCatalogItem(makeSkill({ parentPath: undefined }), {
       folderLabels,

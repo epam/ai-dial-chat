@@ -97,6 +97,12 @@ the group and defaults to `"Filter chats"`;
 `styles.typography.tabClassName` sets the label typography and defaults to
 `'dial-tiny-semi-text'`.
 
+`hasNewChatButton={false}` leaves the New chat button out of the panel
+altogether (it is not rendered, so nothing is left to focus or style) and the
+search field takes its place. A host sets it while the active chat is already an
+empty new one, where starting another would change nothing. It defaults to
+`true`; `onNewChat` stays required.
+
 ### ConversationList
 
 The grouped, collapsible, virtualized list on its own — no `SidebarPanel`, no

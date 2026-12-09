@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
+import type { SessionUser } from '../auth/session/session.types';
 import {
   extractDialErrorMessage,
   handleDialSdkError,
@@ -32,6 +33,7 @@ import {
   getResourceName,
   stripPublicTargetFolder,
 } from '../publish/publish-target.util';
+import { UnpublishApprovalService } from '../publish/unpublish-approval.service';
 import { ConversationPublishAttachmentsService } from './conversation-publish-attachments.service';
 import type { ConversationMessageDto } from './dto/conversation-message.dto';
 import { PublishConversationResultDto } from './dto/publish-conversation-result.dto';
@@ -80,6 +82,7 @@ export class ConversationPublishService {
     @Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
     private readonly deploymentsService: DeploymentsService,
     private readonly attachmentsService: ConversationPublishAttachmentsService,
+    private readonly unpublishApproval: UnpublishApprovalService,
   ) {}
 
   /**
@@ -219,30 +222,39 @@ export class ConversationPublishService {
   }
 
   /**
-   * Submits a removal request for one already-published folder of a
+   * Files a removal request for one already-published folder of a
    * conversation. DIAL Core models removal as a *publication* whose single
    * resource carries `action: 'DELETE'` — the same `createPublication` call
    * and the same `PENDING → APPROVED/REJECTED` lifecycle publish goes
-   * through, so this returns a submitted request, never a completed removal.
-   * The published copy stays visible to everyone who could already see it
-   * until an administrator approves.
+   * through.
+   *
+   * When the caller may approve (see `UnpublishApprovalService`), the request
+   * is approved in the same call and the result says `outcome: removed`. Any
+   * approval failure, and every other caller, ends as `outcome: requested`:
+   * the published copy stays visible until an administrator approves. With no
+   * publication body the outcome is `requested` without a read, because a
+   * conversation is not a resource type the existence check can read.
    *
    * Like publish, this has no cross-bucket case: the copy being removed was
    * published from the caller's own bucket, so `sourceUrl` and the title
    * fetch both resolve against the session `bucket` only.
    *
+   * @param user - the session user; the approval step needs its roles, `sub` and token
+   * @param path - the conversation's plain path in the caller's bucket
+   * @param folderPath - plain folder the conversation is unpublished from
+   * @param author - display author of the removal request
    * @throws {NotFoundException} When the conversation or target folder is unknown
    * @throws {ForbiddenException} When the caller lacks write access to `folderPath`
    * @throws {BadGatewayException} When Core returns an unexpected error
    * @throws {ServiceUnavailableException} When Core is unreachable or times out
    */
   async unpublish(
-    accessToken: string,
-    bucket: string,
+    user: SessionUser,
     path: string,
     folderPath: string,
     author: string,
   ): Promise<UnpublishConversationResultDto> {
+    const { at: accessToken, bucket } = user;
     const encodedPath = encodeDialResourcePath(path);
     const sourceUrl = `${CONVERSATION_RESOURCE_PREFIX}/${bucket}/${encodedPath}`;
 
@@ -339,11 +351,19 @@ export class ConversationPublishService {
       );
     }
 
-    await this.cacheManager.del(historyCacheKey(sourceUrl));
-
     const publication = result.data;
+    const outcome = await this.unpublishApproval.completeUnpublication({
+      user,
+      folderPath,
+      publicationUrl: publication?.url,
+      publicationStatus: publication?.status,
+      publishedCopy: undefined,
+      context: `conversation "${sourceUrl}"`,
+    });
+    /* Cleared after the approval, so a read during its round-trip cannot re-cache the pre-approval history. */
+    await this.cacheManager.del(historyCacheKey(sourceUrl));
     this.logger.debug(
-      `Requested unpublish of conversation "${sourceUrl}" from "${folderPath}"`,
+      `Unpublish of conversation "${sourceUrl}" from "${folderPath}" ended as ${outcome}`,
     );
 
     return {
@@ -353,6 +373,7 @@ export class ConversationPublishService {
         ? new Date(publication.createdAt).toISOString()
         : new Date().toISOString(),
       requestedBy: readPublicationDisplayAuthor(publication, author),
+      outcome,
     };
   }
 

@@ -3,6 +3,7 @@ import { AppConfigModule } from '../app-config/app-config.module';
 import { DeploymentsModule } from '../deployments/deployments.module';
 import { FilesListingModule } from '../files/listing/files-listing.module';
 import { PublishRulesGate } from '../publish/publish-rules.gate';
+import { UnpublishApprovalModule } from '../publish/unpublish-approval.module';
 import { ScheduledTaskUnreadModule } from '../scheduled-task-unread/scheduled-task-unread.module';
 import { UserConfigModule } from '../user-config/user-config.module';
 import { ConversationGenerationController } from './conversation-generation.controller';
@@ -41,6 +42,7 @@ import { ConversationStreamingService } from './streaming/conversation-streaming
     AppConfigModule,
     DeploymentsModule,
     FilesListingModule,
+    UnpublishApprovalModule,
   ],
   controllers: [
     ConversationController,

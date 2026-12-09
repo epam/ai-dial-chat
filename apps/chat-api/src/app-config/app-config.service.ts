@@ -62,6 +62,8 @@ export class AppConfigService {
   private readonly catalogCreationPolicy: CatalogCreationPolicy;
   /* The `appId` values `getClientConfig` serves (`CLIENT_CONFIG_APP_IDS`). */
   private readonly servedAppIds: ReadonlySet<string>;
+  /* `ONBOARDING_HINT_EXTRA_TARGETS`, validated at boot; never sent to the client. */
+  private readonly onboardingHintExtraTargets: ReadonlySet<string>;
 
   constructor(
     private readonly compositeProvider: CompositeConfigProvider,
@@ -78,6 +80,9 @@ export class AppConfigService {
     });
     this.servedAppIds = new Set(
       servedAppIds?.length ? servedAppIds : DEFAULT_CLIENT_CONFIG_APP_IDS,
+    );
+    this.onboardingHintExtraTargets = new Set(
+      this.configService.get('ONBOARDING_HINT_EXTRA_TARGETS', { infer: true }),
     );
   }
 
@@ -138,6 +143,7 @@ export class AppConfigService {
           resolved,
           appVersion,
           warn,
+          onboardingHintExtraTargets: this.onboardingHintExtraTargets,
         });
       }
     }

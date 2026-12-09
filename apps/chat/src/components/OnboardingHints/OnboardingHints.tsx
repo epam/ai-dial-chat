@@ -1,4 +1,3 @@
-import type { OnboardingHintTarget } from '@epam/ai-dial-chat-api-client';
 import { useIsMobile } from '@epam/ai-dial-chat-shared';
 import {
   OnboardingHints as OnboardingHintsView,
@@ -226,15 +225,10 @@ const OnboardingHints: FC = () => {
     [t],
   );
 
-  /* Hint targets come from chat-api's closed list, so the cast only narrows
-   * the lib's plain string back to the enum the resolvers are keyed by. */
+  // A target this app has no resolver for (a deployment's extra target) resolves to null.
   const resolveTarget = useCallback(
     (target: string) =>
-      resolveOnboardingTarget(
-        target as OnboardingHintTarget,
-        targetLabels,
-        MAIN_CONTENT_ID,
-      ),
+      resolveOnboardingTarget(target, targetLabels, MAIN_CONTENT_ID),
     [targetLabels],
   );
   const anchorTargets = useMemo(() => getOnboardingAnchorTargets(), []);

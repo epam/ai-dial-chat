@@ -39,6 +39,10 @@ const overlayMocks = vi.hoisted(() => ({
   notifyConversationLoaded: vi.fn(),
 }));
 
+vi.mock('../../context/ThemeContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../context/ThemeContext')>()),
+  useTheme: () => ({ currentThemeWelcomeIcon: undefined }),
+}));
 vi.mock('@epam/ai-dial-attachment-canvas', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@epam/ai-dial-attachment-canvas')>();

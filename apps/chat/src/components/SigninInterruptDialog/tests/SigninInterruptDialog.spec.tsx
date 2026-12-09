@@ -247,6 +247,61 @@ describe('SigninInterruptDialog', () => {
     );
   });
 
+  it('skips an OAuth toolset while its sign-in window is still open, stopping the login (Issue #10217)', async () => {
+    const user = userEvent.setup();
+    const notionToolset = {
+      id: 'toolsets/bucket/Notion__1.0',
+      toolset: 'Notion',
+      displayName: 'Notion',
+      authSettings: {
+        authenticationType: ToolsetAuthTypes.OAuth,
+        clientId: 'client',
+        authorizationEndpoint: 'https://mcp.notion.com/authorize',
+      },
+    };
+    const reportEvent = vi.fn().mockResolvedValue(undefined);
+    /* Waits like the popup handshake until the user acts or the signal aborts. */
+    const login = vi.fn(
+      ({ signal }: { signal?: AbortSignal }) =>
+        new Promise((resolve) => {
+          signal?.addEventListener('abort', () =>
+            resolve({ type: ToolsetLoginOutcomeType.Cancelled }),
+          );
+        }),
+    );
+    mockUseClientChannel.mockReturnValue({
+      channelId: 'channel-1',
+      pendingEvents: [toolsetEvent('evt-1', notionToolset.id)],
+      reportEvent,
+      ensureConnected: vi.fn(),
+      waitForChannel: vi.fn().mockResolvedValue('channel-1'),
+      notifyGenerationSettled: vi.fn(),
+    });
+    mockUseDeployments.mockReturnValue(
+      makeDeploymentsValue([notionToolset]) as never,
+    );
+    mockUseToolsetLogin.mockReturnValue({
+      login,
+      createBatchSession: vi.fn(),
+    } as never);
+
+    render(<SigninInterruptDialog />);
+    await user.click(
+      screen.getByRole('button', { name: ToolsetSigninI18nKeys.SignInWith }),
+    );
+    expect(screen.getByText(ToolsetSigninI18nKeys.WaitingTitle)).toBeTruthy();
+
+    await user.click(
+      screen.getByRole('button', { name: ToolsetSigninI18nKeys.Skip }),
+    );
+
+    await waitFor(() =>
+      expect(reportEvent).toHaveBeenCalledWith('evt-1', 'denied', 'channel-1'),
+    );
+    expect(login.mock.calls[0][0].signal?.aborted).toBe(true);
+    expect(reportEvent).toHaveBeenCalledOnce();
+  });
+
   describe('external-service rows', () => {
     const APP_ID = 'applications/public/finhub-via-openapi__1.0.0';
     const SERVICE_NAME = 'finhub-api2';

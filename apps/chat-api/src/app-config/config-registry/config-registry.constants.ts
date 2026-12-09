@@ -406,7 +406,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     defaultValue: [],
     critical: false,
     description:
-      'Onboarding hints shown once, step by step, to a user who has not seen them. JSON array of { id, target, title, description?, pages? }; target is one of the anchors listed in docs/onboarding-anchors.md; pages limits the hint to those OnboardingHintPage names (home only when unset; unknown names are dropped with a warning). Entries with an invalid or duplicate id, an unknown target or a blank title are dropped with a warning. Empty (no tour) when ONBOARDING_HINTS is unset or malformed; boot never fails on bad config.',
+      'Onboarding hints shown once, step by step, to a user who has not seen them. JSON array of { id, target, title, description?, pages? }; target is one of the anchors listed in docs/onboarding-anchors.md or a name in the server-only ONBOARDING_HINT_EXTRA_TARGETS (the managed schema accepts the built-in anchors only); pages limits the hint to those OnboardingHintPage names (home only when unset; unknown names are dropped with a warning). Entries with an invalid or duplicate id, an unknown target or a blank title are dropped with a warning. Empty (no tour) when ONBOARDING_HINTS is unset or malformed; boot never fails on bad config.',
     owner: 'chat-team',
     envVar: 'ONBOARDING_HINTS',
     management: managedConfigKey({
@@ -866,6 +866,22 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
       'folders are units. Off by default.',
     owner: 'chat-team',
     envVar: 'ORG_UNITS_ENABLED',
+    management: localOnlyKey(LocalOnlyReason.Capability),
+  },
+  {
+    key: 'features.orgUnitEditPublishedEnabled',
+    type: 'feature',
+    valueType: 'boolean',
+    visibility: 'client',
+    defaultValue: false,
+    critical: false,
+    description:
+      'Whether a user with write access in a DIAL Core org unit can edit and ' +
+      're-save, in place, an application, toolset, prompt or skill already ' +
+      'published into that unit. Takes effect only with features.orgUnitsEnabled. ' +
+      'Off by default.',
+    owner: 'chat-team',
+    envVar: 'ORG_UNIT_EDIT_PUBLISHED_ENABLED',
     management: localOnlyKey(LocalOnlyReason.Capability),
   },
   {

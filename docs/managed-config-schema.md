@@ -49,15 +49,15 @@ A registry test fails when a managed kind does not match the entry's `type`.
 A key is local-only when it depends on something only the deployment provides
 or enforces, even when the deployment already degrades safely without it:
 
-| `LocalOnlyReason`        | Meaning                                                  | Examples                                                                                                                                        |
-| ------------------------ | -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `capability`             | Needs a local model, credential, service or Core feature | `asr.modelId`, `features.llmConversationNaming`, `features.scheduledTasksEnabled` (DIAL Scheduler), `features.orgUnitsEnabled` (Core org units) |
-| `deployment-topology`    | A URL of this deployment                                 | `dialCore.externalUrl`, `mcpApps.sandboxUrl`                                                                                                    |
-| `security-policy`        | CSP, iframe, embedding, HTML or external content         | `overlay.allowedOrigins`, `customVisualizers`, `announcement.html`                                                                              |
-| `backend-enforced-limit` | Must equal a limit the BFF enforces                      | `attachments.maxFileSizeBytes`, `projects.contextFileMaxBytes`                                                                                  |
-| `build-metadata`         | Stamped by the release pipeline                          | `app.version`                                                                                                                                   |
-| `derived`                | Computed from another local value                        | `features.footer`                                                                                                                               |
-| `opaque`                 | Client-owned JSON with no declared schema                | `customVariables`                                                                                                                               |
+| `LocalOnlyReason`        | Meaning                                                  | Examples                                                                                                                                                                                                                  |
+| ------------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capability`             | Needs a local model, credential, service or Core feature | `asr.modelId`, `features.llmConversationNaming`, `features.scheduledTasksEnabled` (DIAL Scheduler), `features.orgUnitsEnabled` (Core org units), `features.orgUnitEditPublishedEnabled` (editing published unit entities) |
+| `deployment-topology`    | A URL of this deployment                                 | `dialCore.externalUrl`, `mcpApps.sandboxUrl`                                                                                                                                                                              |
+| `security-policy`        | CSP, iframe, embedding, HTML or external content         | `overlay.allowedOrigins`, `customVisualizers`, `announcement.html`                                                                                                                                                        |
+| `backend-enforced-limit` | Must equal a limit the BFF enforces                      | `attachments.maxFileSizeBytes`, `projects.contextFileMaxBytes`                                                                                                                                                            |
+| `build-metadata`         | Stamped by the release pipeline                          | `app.version`                                                                                                                                                                                                             |
+| `derived`                | Computed from another local value                        | `features.footer`                                                                                                                                                                                                         |
+| `opaque`                 | Client-owned JSON with no declared schema                | `customVariables`                                                                                                                                                                                                         |
 
 Schema version 1.0.0 manages one key, the onboarding tour `onboarding.hints`
 (see [The onboarding tour](#the-onboarding-tour)). Schema 1.1.0 adds the
@@ -160,6 +160,12 @@ Its managed value mirrors `normalizeOnboardingHints`
   so the artifact test fails until `MANAGED_CONFIG_SCHEMA_VERSION` gets a
   MINOR bump, and Config Studio editors can use the anchor only once that
   version is uploaded. Until then only `ONBOARDING_HINTS` can point at it.
+- **Extra targets are environment-only.** `ONBOARDING_HINT_EXTRA_TARGETS`
+  lets a deployment accept target names beyond the built-in anchors, for a
+  custom chat application that resolves its own elements. The managed
+  `target` enum stays the built-in anchors, since the schema is the same for
+  every deployment, so a hint that uses an extra target is set in
+  `ONBOARDING_HINTS`, which wins over a published tour.
 - **`pages` is environment-only for now.** `ONBOARDING_HINTS` entries can
   carry `pages` (an `OnboardingHintPage` list) to limit a hint to those
   pages. Schema 1.0.0 predates the member and rejects it, so a published

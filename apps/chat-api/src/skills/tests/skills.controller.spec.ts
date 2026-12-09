@@ -864,6 +864,30 @@ describe('SkillsController (integration)', () => {
       );
     });
 
+    it('accepts the public bucket and forwards it unchanged with the If-Match', async () => {
+      service.updateSkill.mockResolvedValue({ etag: '"next"' });
+
+      await request(app.getHttpServer())
+        .put('/api/v1/skills')
+        .set('If-Match', '"prev-etag"')
+        .field('bucket', 'public')
+        .field('path', 'team-a/docs-helper')
+        .field('skillManifest', 'manifest')
+        .field('filePaths', '[]')
+        .expect(200);
+
+      expect(service.updateSkill).toHaveBeenCalledWith(
+        'public',
+        'team-a/docs-helper',
+        'manifest',
+        '[]',
+        [],
+        '"prev-etag"',
+        TEST_USER.at,
+        expect.any(AbortSignal),
+      );
+    });
+
     it('returns 428 when If-Match is missing, without calling the service', async () => {
       await request(app.getHttpServer())
         .put('/api/v1/skills')
