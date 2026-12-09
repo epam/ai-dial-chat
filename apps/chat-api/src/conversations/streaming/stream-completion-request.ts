@@ -1,3 +1,4 @@
+import type { GenerationCredentials } from '../../auth/credentials/generation-credentials.types';
 import type { MessageCustomContentDto } from '../dto/message-custom-content.dto';
 import type { CompletionMode } from '../dto/send-completion.dto';
 
@@ -5,8 +6,8 @@ import type { CompletionMode } from '../dto/send-completion.dto';
 export interface StreamCompletionRequest {
   /** Conversation path relative to `bucket`; also the generation-registry key. */
   conversationPath: string;
-  /** Caller's bearer token. */
-  token: string;
+  /** Caller's credentials: the start token for the upstream request, the freshest one for storage calls. */
+  credentials: GenerationCredentials;
   /** Caller's session bucket. */
   bucket: string;
   /** Client-generated id of this generation. */

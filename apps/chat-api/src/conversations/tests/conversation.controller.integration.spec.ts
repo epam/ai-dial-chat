@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
 import { FEATURE_KEY_METADATA } from '../../app-config/feature-flags/require-feature.decorator';
 import { AuthSource } from '../../auth/auth-source.enum';
+import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -48,6 +49,7 @@ import { ProjectConversationStore } from '../persistence/project-conversation.st
 import { PublishedFolderAttachmentsService } from '../published-folder-attachments.service';
 import { ConversationCompletionsResponder } from '../streaming/conversation-completions.responder';
 import { ConversationStreamingService } from '../streaming/conversation-streaming.service';
+import { ForegroundDeferredWrites } from '../streaming/foreground-deferred-writes';
 import type { StreamCompletionRequest } from '../streaming/stream-completion-request';
 
 const TEST_USER = {
@@ -113,6 +115,7 @@ describe('ConversationController (integration)', () => {
       ],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         { provide: ConversationService, useValue: service },
         {
           provide: ConversationGenerationService,
@@ -343,6 +346,7 @@ describe('ConversationController (integration)', () => {
         ],
         providers: [
           ConversationCompletionsResponder,
+          generationCredentialsTestProvider,
           { provide: ConfigService, useValue: configService },
           DialClientService,
           ConversationService,
@@ -356,6 +360,7 @@ describe('ConversationController (integration)', () => {
           PublishedFolderAttachmentsService,
           { provide: CACHE_MANAGER, useValue: { get: vi.fn(), set: vi.fn() } },
           ConversationStreamingService,
+          ForegroundDeferredWrites,
           UserConfigService,
           ScheduledTaskUnreadService,
           ConversationReadStateService,
@@ -833,6 +838,55 @@ describe('ConversationController (integration)', () => {
     });
   });
 
+  describe('PUT /conversations — settling a generation', () => {
+    const path = 'test-bucket/settle.json';
+    const conversation = { id: path, name: 'Settle', messages: [] };
+    const generationId = 'cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8';
+
+    it('passes settlesGenerationId to the save', async () => {
+      service.saveClientConversation.mockResolvedValue(conversation);
+
+      await request(app.getHttpServer())
+        .put(`/conversations?path=${encodeURIComponent(path)}`)
+        .send({ conversation, settlesGenerationId: generationId })
+        .expect(200);
+
+      expect(service.saveClientConversation).toHaveBeenCalledWith(
+        path,
+        TEST_USER.at,
+        TEST_USER.bucket,
+        conversation,
+        { settlesGenerationId: generationId },
+      );
+    });
+
+    it('saves without a settlement when the field is absent', async () => {
+      service.saveClientConversation.mockResolvedValue(conversation);
+
+      await request(app.getHttpServer())
+        .put(`/conversations?path=${encodeURIComponent(path)}`)
+        .send({ conversation })
+        .expect(200);
+
+      expect(service.saveClientConversation).toHaveBeenCalledWith(
+        path,
+        TEST_USER.at,
+        TEST_USER.bucket,
+        conversation,
+        { settlesGenerationId: undefined },
+      );
+    });
+
+    it('rejects a settlesGenerationId that is not a UUID v4 without saving', async () => {
+      await request(app.getHttpServer())
+        .put(`/conversations?path=${encodeURIComponent(path)}`)
+        .send({ conversation, settlesGenerationId: 'not-a-uuid' })
+        .expect(400);
+
+      expect(service.saveClientConversation).not.toHaveBeenCalled();
+    });
+  });
+
   describe('PATCH /conversations', () => {
     it('returns 200 with the renamed name and the path unchanged', async () => {
       const renamed = { name: 'New Title' };
@@ -1157,6 +1211,7 @@ describe('ConversationController (integration)', () => {
         ],
         providers: [
           ConversationCompletionsResponder,
+          generationCredentialsTestProvider,
           { provide: ConversationService, useValue: streamingStub },
           {
             provide: ConversationGenerationService,

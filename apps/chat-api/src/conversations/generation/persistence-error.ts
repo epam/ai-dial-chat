@@ -13,6 +13,14 @@ export interface GenerationPersistenceTerminalMarker {
   wasStoppedByUser?: boolean;
 }
 
+/** A rejected terminal write's HTTP status and the terminal markers it carried. */
+export interface GenerationPersistenceFailureDetails {
+  /** HTTP status of the rejected write, or `undefined` when it raised none. */
+  status: number | undefined;
+  /** Terminal markers of an answer that did not complete, or `undefined`. */
+  marker: GenerationPersistenceTerminalMarker | undefined;
+}
+
 /**
  * Builds the completion-stream persistence error, adding the rejected write's
  * HTTP status and terminal markers when there are any. Only the status code

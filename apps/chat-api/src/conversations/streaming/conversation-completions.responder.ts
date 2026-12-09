@@ -5,6 +5,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { GenerationCredentialsService } from '../../auth/credentials/generation-credentials.service';
 import { resolvePrincipalKey } from '../../auth/session/principal-key';
 import {
   getJobTitleClaim,
@@ -80,6 +81,7 @@ export class ConversationCompletionsResponder {
   constructor(
     private readonly conversationService: ConversationService,
     private readonly generationService: ConversationGenerationService,
+    private readonly credentialsService: GenerationCredentialsService,
   ) {}
 
   /**
@@ -113,35 +115,43 @@ export class ConversationCompletionsResponder {
      * accepted edge case. The service call is best effort and never rejects.
      */
     let pendingUnview = undefined as Promise<void> | undefined;
-    const stream = this.conversationService.streamCompletion({
-      conversationPath: path,
-      token: at,
-      bucket,
-      generationId: dto.generationId,
-      mode: dto.mode,
-      message: dto.message,
-      messageIndex: dto.messageIndex,
-      model: dto.model,
-      customContent: dto.custom_content,
-      ownerKey,
-      onReadyToStream: () => {
-        startSseResponse(res);
-        startKeepalive();
-        if (isUnreadTracked) {
-          pendingUnview = this.conversationService.markConversationUnviewed(
-            path,
-            at,
-            bucket,
-          );
-        }
-      },
-      sub,
-      clientChannelId: dto.clientChannelId,
-      timezone,
-      lang,
-      budget,
-      jobTitle: getJobTitleClaim(claims),
-    });
+    /* Released in the `finally` below, after the generation has settled. */
+    const credentials = this.credentialsService.acquire(req);
+    let stream: ReturnType<ConversationService['streamCompletion']>;
+    try {
+      stream = this.conversationService.streamCompletion({
+        conversationPath: path,
+        credentials,
+        bucket,
+        generationId: dto.generationId,
+        mode: dto.mode,
+        message: dto.message,
+        messageIndex: dto.messageIndex,
+        model: dto.model,
+        customContent: dto.custom_content,
+        ownerKey,
+        onReadyToStream: () => {
+          startSseResponse(res);
+          startKeepalive();
+          if (isUnreadTracked) {
+            pendingUnview = this.conversationService.markConversationUnviewed(
+              path,
+              at,
+              bucket,
+            );
+          }
+        },
+        sub,
+        clientChannelId: dto.clientChannelId,
+        timezone,
+        lang,
+        budget,
+        jobTitle: getJobTitleClaim(claims),
+      });
+    } catch (err) {
+      credentials.release();
+      throw err;
+    }
 
     /*
      * This generation is backend-owned and independent of the originating
@@ -246,6 +256,7 @@ export class ConversationCompletionsResponder {
       hasFailedBeforeStreamOpened = !res.headersSent;
       throw err;
     } finally {
+      credentials.release();
       if (keepaliveTimer) clearInterval(keepaliveTimer);
       res.off('close', handleClose);
       /*

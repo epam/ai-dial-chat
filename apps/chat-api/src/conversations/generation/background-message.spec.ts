@@ -368,6 +368,91 @@ describe('client saves against a foreground generation', () => {
     expect(mergeClientMessages(body, stored)).toEqual([question('q1')]);
   });
 
+  describe('a save that settles the live generation', () => {
+    it("stores the body's answer without the marker when the copy carries the marker", () => {
+      const stored = [question('q1'), answer('', marker(FG))];
+      const body = [
+        question('q1'),
+        answer('Final answer', { ...marker(FG), rating: true } as never),
+      ];
+
+      const [, saved] = mergeClientMessages(body, stored, {
+        settlesGenerationId: FG,
+      });
+
+      expect(saved).toEqual(answer('Final answer', { rating: true } as never));
+    });
+
+    it("stores the body's unmarked answer at the stored position", () => {
+      const stored = [question('q1'), answer('', marker(FG))];
+      const body = [question('q1'), answer('Final answer')];
+
+      const merged = mergeClientMessages(body, stored, {
+        settlesGenerationId: FG,
+      });
+
+      expect(merged).toEqual([question('q1'), answer('Final answer')]);
+    });
+
+    it('keeps the terminal markers the body carries', () => {
+      const stored = [question('q1'), answer('', marker(FG))];
+      const body = [
+        question('q1'),
+        answer('Partial', { wasStoppedByUser: true } as never),
+      ];
+
+      const [, saved] = mergeClientMessages(body, stored, {
+        settlesGenerationId: FG,
+      });
+
+      expect(saved).toEqual(
+        answer('Partial', { wasStoppedByUser: true } as never),
+      );
+    });
+
+    it('keeps the placeholder when the id names another generation', () => {
+      const stored = [question('q1'), answer('', marker(FG))];
+      const body = [question('q1'), answer('Final answer')];
+
+      const [, saved] = mergeClientMessages(body, stored, {
+        settlesGenerationId: OTHER_FG,
+      });
+
+      expect(saved).toEqual(answer('', marker(FG)));
+    });
+
+    it('gives a body without a copy the stored placeholder back', () => {
+      const stored = [question('q1'), answer('', marker(FG))];
+      const body = [question('q1')];
+
+      const merged = mergeClientMessages(body, stored, {
+        settlesGenerationId: FG,
+      });
+
+      expect(merged).toEqual([question('q1'), answer('', marker(FG))]);
+    });
+
+    it('treats an expired marker as a plain save', () => {
+      const stored = [question('q1'), answer('', marker(FG, Date.now() - 1))];
+      const body = [question('q1'), answer('Final answer', marker(FG))];
+
+      expect(
+        mergeClientMessages(body, stored, { settlesGenerationId: FG }),
+      ).toEqual(mergeClientMessages(body, stored));
+    });
+
+    it('keeps a finished stored answer over a stale settlement', () => {
+      const stored = [question('q1'), answer('final answer')];
+      const body = [question('q1'), answer('', marker(FG))];
+
+      const [, saved] = mergeClientMessages(body, stored, {
+        settlesGenerationId: FG,
+      });
+
+      expect(saved).toEqual(answer('final answer'));
+    });
+  });
+
   it('stays a conflict when persistent conflicts meet a live foreground marker', async () => {
     const conversation = {
       id: 'c',

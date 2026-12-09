@@ -59,7 +59,17 @@ export interface GenerationCancellation {
  */
 export type GenerationTerminalEvent =
   | { type: 'done' }
-  | { type: 'error'; message?: string; errorType?: string }
+  | {
+      type: 'error';
+      message?: string;
+      errorType?: string;
+      /** HTTP status of a rejected terminal write, when it raised one. */
+      status?: number;
+      /** Error text the rejected write of a failed answer carried. */
+      streamErrorMessage?: string;
+      /** Set when the rejected write recorded a user stop. */
+      wasStoppedByUser?: boolean;
+    }
   | { type: 'stopped' };
 
 /** Snapshot-then-live-subscription handle returned by `attach`. */

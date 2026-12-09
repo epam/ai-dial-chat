@@ -856,7 +856,11 @@ existing offline-credentials flow.
 
 There is no refresh endpoint: `CookieSessionStrategy` renews an expired access
 token through `RefreshService` while authenticating the incoming request, so the
-browser never triggers a refresh explicitly. The redirect URI a deployment must
+browser never triggers a refresh explicitly. A long-running generation, whose SSE
+response can no longer carry a cookie, takes its storage-call token from
+`GenerationCredentialsService`, which remembers per instance the latest token each
+cookie session with a running generation presented
+([`docs/auth/auth-bff-encrypted-cookie.md`](auth/auth-bff-encrypted-cookie.md) §5.2.3). The redirect URI a deployment must
 register with each identity provider is
 `{AUTH_CALLBACK_BASE_URL}/api/v1/auth/callback/{providerId}` — the
 `/api/v1/auth/callback` path is the `AUTH_CALLBACK_PATH` constant in

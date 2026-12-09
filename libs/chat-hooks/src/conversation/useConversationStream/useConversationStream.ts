@@ -30,6 +30,7 @@ import { useStreamPathState } from './useStreamPathState';
 
 export type {
   ConversationGenerationLifecycle,
+  ConversationSaveOptions,
   ConversationStateAccessor,
   ConversationStreamChannel,
   ConversationStreamOverlayNotifier,

@@ -40,6 +40,10 @@ import {
   resolveStreamErrorMessage,
   UNAUTHORIZED_STATUS,
 } from './stream-errors';
+import {
+  saveUnsavedAnswer,
+  UnsavedAnswerRecoveryStatus,
+} from './unsaved-answer-recovery';
 import type { useConversationReloadErrors } from './useConversationReloadErrors';
 import type { useStreamPathState } from './useStreamPathState';
 
@@ -404,7 +408,7 @@ export const runStreamSession = (
       error instanceof GenerationPersistenceError &&
       error.status === UNAUTHORIZED_STATUS
     ) {
-      void saveUnsavedAnswer(
+      void recoverUnsavedAnswer(
         error,
         buffered,
         transport.saveConversation.bind(transport),
@@ -461,51 +465,37 @@ export const runStreamSession = (
    * Saves the received answer once over the stored conversation, then shows
    * the saved copy, or the persistence warning if the read or save fails.
    */
-  const saveUnsavedAnswer = async (
+  const recoverUnsavedAnswer = async (
     error: GenerationPersistenceError,
     buffered: BufferedGeneration,
     saveConversation: NonNullable<
       ConversationStreamTransport['saveConversation']
     >,
   ) => {
-    const isSaveCurrent = () =>
-      mountedRef.current &&
-      !isSuperseded() &&
-      bufferedGenerationsRef.current.get(conversationPath) === buffered;
-    try {
-      const stored = await transport.getConversation(
-        safeDecodeURI(currentConversationId),
-      );
-      if (!isSaveCurrent()) return;
-      /* Same unsaved-placeholder check as `reloadConversation`: any other
-       * stored copy is not this turn's start state, so saving over it would
-       * rewrite history. */
-      if (
-        buffered.messageIndex !== stored.messages.length - 1 ||
-        !isAwaitingGenerationResume(stored)
-      ) {
-        showFailure(error, buffered);
-        return;
-      }
-      /* A stopped or failed answer keeps the outcome the rejected write carried. */
-      const answer = error.terminalMarker
-        ? {
-            ...buffered,
-            message: { ...buffered.message, ...error.terminalMarker },
-          }
-        : buffered;
-      const saved = await saveConversation(
-        conversationPath,
-        restoreBufferedMessage(stored, answer),
-      );
-      if (!isSaveCurrent()) return;
-      bufferedGenerationsRef.current.delete(conversationPath);
-      if (!isPathDisplayed(conversationPath)) return;
-      setConversation(saved);
-      conversationRef.current = saved;
-    } catch {
-      if (isSaveCurrent()) showFailure(error, buffered);
+    const result = await saveUnsavedAnswer({
+      conversationId: safeDecodeURI(currentConversationId),
+      conversationPath,
+      generationId: genId,
+      buffered,
+      terminalMarker: error.terminalMarker,
+      getConversation: (conversationId) =>
+        transport.getConversation(conversationId),
+      saveConversation,
+      isAwaitingResume: isAwaitingGenerationResume,
+      isCurrent: () =>
+        mountedRef.current &&
+        !isSuperseded() &&
+        bufferedGenerationsRef.current.get(conversationPath) === buffered,
+    });
+    if (result.status === UnsavedAnswerRecoveryStatus.Superseded) return;
+    if (result.status === UnsavedAnswerRecoveryStatus.Failed) {
+      showFailure(error, buffered);
+      return;
     }
+    bufferedGenerationsRef.current.delete(conversationPath);
+    if (!isPathDisplayed(conversationPath)) return;
+    setConversation(result.conversation);
+    conversationRef.current = result.conversation;
   };
 
   /* Settles a generation that recovery resolved: finished on the server, or resumed there. */

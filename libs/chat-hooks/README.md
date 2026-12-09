@@ -712,7 +712,8 @@ conversation that has no sidebar row.
 contract for a chat stored inside a project. It reads, saves, deletes, streams and
 attaches through the `client` you pass (`getProjectConversation`,
 `saveProjectConversation`, `deleteProjectConversation`,
-`attachToProjectGeneration`); maps a stream path to a conversation id by adding
+`attachToProjectGeneration`), passing a recovery save's
+`options.settlesGenerationId` on to `saveProjectConversation`; maps a stream path to a conversation id by adding
 `projects/` only when it is missing; opens read-only unless `canEdit`; offers no
 Duplicate; marks the open chat viewed through your `viewedWriter` (a
 `SerializedKeyedWriter` you share with the project pages) and drops a waiting mark
@@ -2269,7 +2270,7 @@ const ChatPage = ({
 | `onStreamError`                | `(error: Error) => void`            | Optional. Receives the original error of every failed or interrupted stream, once. The bubble's `streamErrorMessage` carries the host conflict/persistence warning or a `StreamUpstreamError`'s text; other errors set it to `''` so the host shows its localized fallback, and this callback is where the host can log the raw error.                                                   |
 | `batchChunksPerFrame`          | `boolean`                           | Optional, default `false`. Publishes streamed chunks to `setConversation` at most once per animation frame (a 16 ms timer where `requestAnimationFrame` is unavailable). Every chunk still reaches the per-path buffer immediately, and a pending update is flushed before completion, error, stop and a superseding `startStream`, and dropped when the displayed conversation changes. |
 
-`ConversationStreamTransport` has five methods the host implements: `streamCompletion(path, message, model, options, customContent?, generationId?, mode?, messageIndex?, clientChannelId?)`, `stopCompletion({ generationId, path, content? })`, `watchConversation(path, signal)`, `attachToGeneration(path, signal)`, and `getConversation(conversationId, signal?)`. A sixth, optional `saveConversation(path, conversation)` saves a conversation at the bucket-stripped `path` and resolves with the saved copy; the hook uses it only for the recovery save described below.
+`ConversationStreamTransport` has five methods the host implements: `streamCompletion(path, message, model, options, customContent?, generationId?, mode?, messageIndex?, clientChannelId?)`, `stopCompletion({ generationId, path, content? })`, `watchConversation(path, signal)`, `attachToGeneration(path, signal)`, and `getConversation(conversationId, signal?)`. A sixth, optional `saveConversation(path, conversation, options?)` saves a conversation at the bucket-stripped `path` and resolves with the saved copy; the hook uses it only for the recovery save described below. `options.settlesGenerationId` (`ConversationSaveOptions`) is the id of the generation whose rejected save the call recovers: the host sends it with its save so the backend stores the answer over that generation's live placeholder.
 
 **Returns** (`UseConversationStreamResult`): `{ startStream, handleStop, resumeIfAwaitingGeneration, restoreBufferedGeneration, isStreaming, canStopStreaming }`. `restoreBufferedGeneration(conversationId, conversation)` reapplies the full in-memory assistant message accumulated by an active stream when the host reloads that conversation during navigation; this includes text and merged `custom_content.stages` received before and while the conversation was hidden. `resumeIfAwaitingGeneration(conversationId, conversation)` detects a hard-refresh-mid-generation conversation and first attaches to the backend's live replay of it via `transport.attachToGeneration` — showing the assistant message populate progressively — falling back to watching for its terminal resolution via `transport.watchConversation` when attach is unavailable or ends without a terminal event. Once that watch is open, the hook re-reads the conversation once, so a generation that finished just before the subscription settles without waiting for the watch timeout. While the conversation holds a live `foregroundGeneration` marker, the hook also re-reads it when the marker expires (a Stop shortens that expiry), instead of waiting for the watch timeout.
 
@@ -2354,12 +2355,21 @@ and the transport implements `saveConversation`, the backend's terminal save
 was refused for its credentials, which can expire during a long generation.
 The hook then makes one recovery save instead of showing the warning: it reads
 the conversation through `getConversation`, restores the received answer at its
-index with the error's `terminalMarker` applied, and saves it once. A stopped or
+index with the error's `terminalMarker` applied, and saves it once with
+`{ settlesGenerationId }` set to the generation's id. A stopped or
 failed answer is therefore stored as stopped or failed, not left as a
-placeholder that reads as a running generation after a reload. The warning is
-shown only if that read or save fails. Any other status, a missing status, an
-attached generation, or a transport without `saveConversation` shows the
-warning immediately, as before.
+placeholder that reads as a running generation after a reload. When the read
+finds the answer already stored, because the backend's deferred terminal write
+landed first, the hook shows the stored copy and saves nothing. The warning is
+shown only if that read or save fails, or the stored copy is neither this
+turn's placeholder nor an assistant message with the received answer's content.
+A generation joined through
+`completions/attach` gets the same single recovery save when its attach
+`error` event carries `errorType: 'conversation_save_failed'` and `status: 401`
+and its `snapshot` carried a `generationId`; the replayed answer is saved with
+that id. Any other status, a missing status, a generation joined without a
+snapshot id, or a transport without `saveConversation` shows the warning
+immediately, as before.
 
 #### applyChunkToMessages / mergeStages
 

@@ -184,6 +184,7 @@ export class ConversationController {
       at,
       bucket,
       body.conversation,
+      { settlesGenerationId: body.settlesGenerationId },
     );
   }
 
