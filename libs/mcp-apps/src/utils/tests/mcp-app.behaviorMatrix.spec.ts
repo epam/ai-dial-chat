@@ -41,6 +41,33 @@ const stateMessage = (
   });
 
 /**
+ * Builds a message whose `state` holds a finished call followed by a running call of the same tool.
+ * @param name - the recorded tool-call name
+ * @param finishedArgs - arguments of the finished call
+ * @param runningArgs - arguments of the running call
+ */
+const finishedThenRunningMessage = (
+  name: string,
+  finishedArgs: Record<string, unknown>,
+  runningArgs: Record<string, unknown>,
+): Message =>
+  makeAssistantMessage({
+    state: {
+      tool_messages: [
+        {
+          type: 'ai',
+          tool_calls: [{ id: 'call_1', name, args: finishedArgs }],
+        },
+        { type: 'tool', tool_call_id: 'call_1', content: 'ok' },
+        {
+          type: 'ai',
+          tool_calls: [{ id: 'call_2', name, args: runningArgs }],
+        },
+      ],
+    },
+  });
+
+/**
  * Returns the adapter case of a discovery kind.
  * @param discovery - the discovery kind the case covers
  */
@@ -78,6 +105,8 @@ interface Cell {
   isMounted: boolean;
   /** Arguments of the live call, or `undefined` when no call is made. */
   liveArgs?: Record<string, unknown>;
+  /** Arguments the seed must carry, when the cell checks the seed. */
+  seedArgs?: Record<string, unknown>;
 }
 
 interface Row {
@@ -100,6 +129,13 @@ const directCells = (name: string): Cell[] => [
     message: stateMessage(name, { query: 'a' }, true),
     isMounted: true,
     liveArgs: { query: 'a' },
+  },
+  {
+    column: 'finished call followed by a running call of the same tool',
+    message: finishedThenRunningMessage(name, { query: 'a' }, { query: 'b' }),
+    isMounted: true,
+    liveArgs: { query: 'a' },
+    seedArgs: { query: 'a' },
   },
   {
     column: 'finished call missing a required argument',
@@ -126,6 +162,17 @@ const ROWS: Row[] = [
         isMounted: true,
         liveArgs: { id: 'real-id' },
       },
+      {
+        column: 'finished call followed by a running call of the same tool',
+        message: finishedThenRunningMessage(
+          quickApp.tool.toolName,
+          { id: 'real-id' },
+          { id: 'other-id' },
+        ),
+        isMounted: true,
+        liveArgs: { id: 'real-id' },
+        seedArgs: { id: 'real-id' },
+      },
     ],
   },
   {
@@ -143,6 +190,22 @@ const ROWS: Row[] = [
         column: 'finished call',
         message: dialLoop.samples[0].message,
         isMounted: true,
+      },
+      {
+        column: 'finished call followed by a running call of the same tool',
+        message: makeAssistantMessage({
+          stages: [
+            ...((dialLoop.samples[0].message.custom_content?.stages as
+              object[] | undefined) ?? []),
+            {
+              ...runningLoopStage,
+              index: 2,
+              content: '**Request**\n\n- `id`: other',
+            },
+          ],
+        }),
+        isMounted: true,
+        seedArgs: { id: 'dial-rag' },
       },
     ],
   },
@@ -164,7 +227,7 @@ describe('MCP App behavior matrix', () => {
   describe.each(ROWS)('$kind', ({ tools, tool, cells }) => {
     it.each(cells)(
       '$column: mounts $isMounted, live call arguments $liveArgs',
-      async ({ message, isMounted, liveArgs }) => {
+      async ({ message, isMounted, liveArgs, seedArgs }) => {
         const callTool = vi.fn().mockResolvedValue(liveResult);
 
         const match = findMcpAppForMessage(message, tools);
@@ -176,6 +239,10 @@ describe('MCP App behavior matrix', () => {
           match.toolName,
           match.discovery,
         );
+        if (seedArgs != null) {
+          expect(seed?.toolInput).toEqual(seedArgs);
+          expect(seed?.toolResult).toBeDefined();
+        }
         const result = await resolveMcpAppToolResult(match, seed, callTool);
 
         if (liveArgs == null) {

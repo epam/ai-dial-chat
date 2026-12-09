@@ -7235,7 +7235,7 @@ export const mcpAppsApiClient = createMcpAppsApiClient(toolsetsApi);
 
 ### useMcpAppTools
 
-Discovers the active conversation's MCP-Apps-capable tools: the deployment's own capability, the toolset a quick app delegates to (found by tool-call name), and the toolsets configured on a DIAL loop application (read from `deploymentDetails`, queried once a message reports a tool call as a stage). Each source is a temporary adapter; see `docs/mcp-apps.md`, "Temporary adapters".
+Discovers the active conversation's MCP-Apps-capable tools: the deployment's own capability, the toolset a quick app delegates to (found by tool-call name), and the toolsets configured on a DIAL loop application (read from `deploymentDetails`, queried once a message reports a tool call as a stage). The direct source is permanent: an application or toolset with `features.mcp` lists its own UI tools. An application with `features.mcp` also gets a `<display name>_<tool>` alias ref for each tool (one per distinct localized name), because a quick app that declares `features.mcp` records its own tools under that prefixed name; these alias refs are temporary and are skipped when a known toolset in `toolsets` has the same name, since a call with that prefix may belong to that toolset. The quick-app and DIAL loop sources are temporary adapters; see `docs/mcp-apps.md`, "Temporary adapters".
 
 ```tsx
 import { useMcpAppTools } from '@epam/ai-dial-chat-hooks/mcp-apps';

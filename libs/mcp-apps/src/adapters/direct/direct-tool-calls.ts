@@ -1,4 +1,4 @@
-import type { McpAppToolCallSeed, McpAppToolRef } from '../../models/mcp-apps';
+import type { McpAppToolRef } from '../../models/mcp-apps';
 
 /*
  * Direct adapter (tool-call side). NOT temporary: a deployment with
@@ -11,21 +11,19 @@ import type { McpAppToolCallSeed, McpAppToolRef } from '../../models/mcp-apps';
  */
 
 /**
- * Whether a matched direct tool may be called live again with the seed's
- * arguments: they must be recorded by the agent, not recovered from display
- * text, and contain every name in `match.requiredArguments`. A recorded `{}`
- * is replayed only when nothing is required; a ref without the field has no
- * requirement.
+ * Whether a matched direct tool may be called live again with the given
+ * arguments: they must be present and contain every name in
+ * `match.requiredArguments`. A recorded `{}` is replayed only when nothing is
+ * required; a ref without the field has no requirement. The caller passes only
+ * real arguments, never ones recovered from display text.
  * @param match - the matched direct tool
- * @param seed - the tool call recovered from the message, if any
+ * @param replayInput - the real arguments of the finished call, if any
  */
 export const canReplayDirectCall = (
   match: McpAppToolRef,
-  seed: McpAppToolCallSeed | undefined,
-): boolean => {
-  const input = seed?.toolInput;
-  if (seed?.isDisplayDerived === true || input == null) return false;
-  return (match.requiredArguments ?? []).every((name) =>
-    Object.prototype.hasOwnProperty.call(input, name),
+  replayInput: Record<string, unknown> | undefined,
+): boolean =>
+  replayInput != null &&
+  (match.requiredArguments ?? []).every((name) =>
+    Object.prototype.hasOwnProperty.call(replayInput, name),
   );
-};

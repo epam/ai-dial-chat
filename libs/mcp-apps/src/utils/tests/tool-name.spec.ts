@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeToolName } from '../quick-app-tool-calls';
+import { sanitizeToolName } from '../tool-name';
 
 describe('sanitizeToolName', () => {
   it.each([

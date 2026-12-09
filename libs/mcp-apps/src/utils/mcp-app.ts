@@ -98,9 +98,11 @@ export const computeMcpAppSeedKey = (
  * `toolResult` carries the stage response as text plus `structuredContent`
  * when that response is a JSON object. When the same tool was called more
  * than once this turn (e.g. the model retried after a failed first attempt
- * with corrected arguments), the **last** matching call is used — an earlier
- * attempt's failure is superseded, not authoritative. Returns `undefined` if
- * no matching tool call is found for `toolName`.
+ * with corrected arguments), the **last finished** call is used — the same
+ * predicate `findMcpAppForMessage` matches on — so an earlier attempt's
+ * failure is superseded, and a later call that is still running does not
+ * replace the finished one. Returns `undefined` if no finished call is found
+ * for `toolName`.
  */
 export const resolveMcpAppToolCallSeed = (
   message: Message,
@@ -108,6 +110,7 @@ export const resolveMcpAppToolCallSeed = (
   discovery?: McpAppToolDiscovery,
 ): McpAppToolCallSeed | undefined => {
   const matched = extractToolCallsForDiscovery(message, discovery)
+    .filter((call) => call.result != null)
     .reverse()
     .find((call) => call.name === toolName);
   if (!matched) return undefined;
@@ -138,9 +141,9 @@ export const resolveMcpAppToolCallSeed = (
  * real arguments, never `{}` as a stand-in:
  * - `McpAppToolDiscovery.Direct` — the deployment the host is talking to IS
  *   this MCP server, so `toolsetId`/`mcpToolName`/`kind` are unambiguous. The
- *   Direct adapter decides whether the seed's arguments may be replayed
+ *   Direct adapter decides whether the real arguments may be replayed
  *   (`canReplayDirectCall`).
- * - `McpAppToolDiscovery.Indirect` with `seed?.toolInput != null` — the toolset
+ * - `McpAppToolDiscovery.Indirect` with real arguments — the toolset
  *   a *different*, tool-calling deployment appears to delegate to, matched
  *   against a *real* tool call seen in `custom_content.state`. Once a real
  *   call is confirmed, re-calling it with the exact same `toolsetId`/args it
@@ -165,13 +168,13 @@ export const resolveMcpAppToolResult = async (
 ): Promise<CallToolResult | undefined> => {
   const replayInput =
     seed?.isDisplayDerived === true ? undefined : seed?.toolInput;
+  if (replayInput == null) return seed?.toolResult;
+
   const isConfirmed =
     (match.discovery === McpAppToolDiscovery.Direct &&
-      canReplayDirectCall(match, seed)) ||
-    (match.discovery === McpAppToolDiscovery.Indirect && replayInput != null);
-  if (!isConfirmed) {
-    return seed?.toolResult;
-  }
+      canReplayDirectCall(match, replayInput)) ||
+    match.discovery === McpAppToolDiscovery.Indirect;
+  if (!isConfirmed) return seed?.toolResult;
 
   const liveCall = () =>
     callTool(match.toolsetId, match.mcpToolName, replayInput, match.kind);

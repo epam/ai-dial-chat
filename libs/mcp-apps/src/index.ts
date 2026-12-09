@@ -18,10 +18,8 @@ export type {
   McpAppHostAdapter,
 } from './models/mcp-apps';
 export { McpAppInlinePreviewStatus } from './models/mcp-apps';
-export {
-  collectToolCallNames,
-  sanitizeToolName,
-} from './adapters/quick-app/quick-app-tool-calls';
+export { collectToolCallNames } from './adapters/quick-app/quick-app-tool-calls';
+export { sanitizeToolName } from './utils/tool-name';
 export { hasDialLoopToolCalls } from './adapters/dial-loop/dial-loop-tool-calls';
 export {
   findMcpAppForMessage,
