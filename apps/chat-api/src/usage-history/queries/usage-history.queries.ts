@@ -32,11 +32,15 @@ import type { UsageInterval } from '../usage-period';
  * calls at any depth, whatever their `event_kind`
  * (openspec/changes/archive/2026-12-02-add-usage-history-freshness-and-tokens/design.md, D1, D2;
  * openspec/changes/archive/2026-12-04-count-history-tokens-of-priced-model-rows/design.md, D1, D2).
+ * Q8 splits the top ten client types of Q4 per day, over Q4's rows
+ * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D1).
  * Every document but S4 counts only rows with a price: the column it sums (for
  * Q7 `deployment_price`) is compared `ne` with a null literal (`IS NOT NULL`),
  * so a failed or refused call, which DIAL Core logs without a price
  * (ai-dial-core#2320), counts in no figure
  * (openspec/changes/archive/2026-12-03-count-priced-usage-requests/design.md, D1).
+ * S5 reads the first and last request of each session per day, one range of whole days at a time
+ * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D4).
  * The sessions route sends S1-S3: the caller's sessions of the window (grouped
  * by the `usage_client_identity` session id), the window totals with and
  * without a session id, and the distinct sessions per day, all over the priced
@@ -53,6 +57,10 @@ export const MODEL_RANKING_LIMIT = 1000;
 export const TOP_MODEL_COUNT = 10;
 export const DAILY_TOP_MODELS_LIMIT = DAILY_TOTALS_LIMIT * TOP_MODEL_COUNT;
 export const CLIENT_SPLIT_LIMIT = 100;
+/** Client types the per-day client split (Q8) lists by name; the rest fold into `other`. */
+export const DAILY_TOP_CLIENT_COUNT = TOP_MODEL_COUNT;
+export const DAILY_CLIENT_SPLIT_LIMIT =
+  DAILY_TOTALS_LIMIT * DAILY_TOP_CLIENT_COUNT;
 export const DAILY_UNATTRIBUTED_LIMIT = DAILY_TOTALS_LIMIT;
 export const SERVED_BY_LIMIT = MODEL_RANKING_LIMIT;
 /** A global aggregate answers exactly one row. */
@@ -62,6 +70,8 @@ export const TOKEN_TOTALS_LIMIT = 1;
 
 /** Field name of the client type contributed by the `usage_client_identity` enrichment. */
 export const CLIENT_TYPE_FIELD = 'usage_client_identity.client_type';
+/** Client name for counted rows the client-identity enrichment has no value for. */
+export const UNKNOWN_CLIENT = 'unknown';
 
 export const DAY_ALIAS = 'usage_day';
 export const SPEND_ALIAS = 'usage_spend';
@@ -555,6 +565,57 @@ export const buildClientSplitQuery = (
 });
 
 /*
+ * Q8 reads `unknown` as the '' a row has through the enrichment's LEFT JOIN
+ * when it has no value (join_use_nulls = 0). The recommended catalog never
+ * labels a client `unknown`, so one literal per listed client keeps Q8 at one
+ * group per client and day, within DAILY_CLIENT_SPLIT_LIMIT.
+ */
+const clientTypeLiteral = (client: string): StringValue =>
+  stringValue(client === UNKNOWN_CLIENT ? '' : client);
+
+/**
+ * Q8: spend and requests per UTC day for the already-ranked top client types
+ * of Q4, which are sent only as string literals, `unknown` as the empty
+ * value. `in` never matches NULL, which the enrichment's LEFT JOIN does not
+ * produce (design D1 of
+ * openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md).
+ */
+export const buildDailyClientSplitQuery = (
+  window: UsageInterval,
+  clients: readonly string[],
+  budget?: UsageBudget,
+): UsageQuery => {
+  if (clients.length === 0 || clients.length > DAILY_TOP_CLIENT_COUNT) {
+    throw new Error(
+      `The per-day client query takes 1 to ${DAILY_TOP_CLIENT_COUNT} client types, got ${clients.length}`,
+    );
+  }
+  return {
+    entity: USAGE_LOG_ENTITY,
+    mode: 'aggregate',
+    filter: windowFilter(window, countedScope(budget), {
+      op: 'in',
+      args: [
+        field(CLIENT_TYPE_FIELD),
+        { type: 'array', items: clients.map(clientTypeLiteral) },
+      ],
+    }),
+    select: [
+      DAY_SELECT,
+      { expr: field(CLIENT_TYPE_FIELD), as: CLIENT_ALIAS },
+      spendSelect(priceField(budget)),
+      REQUESTS_SELECT,
+    ],
+    group_by: [DAY_ALIAS, CLIENT_ALIAS],
+    sort: [
+      { field: DAY_ALIAS, dir: 'asc' },
+      { field: CLIENT_ALIAS, dir: 'asc' },
+    ],
+    page: page(DAILY_CLIENT_SPLIT_LIMIT),
+  };
+};
+
+/*
  * Q6, root_nested only: spend and requests of every model that served one of
  * the already-ranked top roots, highest spend first, so a full page cuts the
  * lowest-spend (root, model) pairs.
@@ -748,6 +809,13 @@ export const SESSION_TOTALS_LIMIT = 2;
 export const SESSION_DAILY_LIMIT = DAILY_TOTALS_LIMIT;
 /** S4 counts the MCP tool calls of the listed sessions: one row per session. */
 export const SESSION_MCP_LIMIT = SESSION_PAGE_SIZE;
+/**
+ * S5 reads the (day, session) pairs of one range of whole days per query, in
+ * one page of ADAS's row limit; a range is planned below it, so a full page
+ * means rows arrived after the daily series. At most five ranges.
+ */
+export const SESSION_DAY_BOUNDS_LIMIT = 1000;
+export const SESSION_DAY_BOUNDS_MAX_RANGES = 5;
 export const MCP_EVENT_KIND = 'mcp';
 /**
  * The JSON-RPC method ADAS reads from an MCP request body. Only `tools/call`
@@ -888,6 +956,38 @@ export const buildSessionDailyQuery = (
   group_by: [DAY_ALIAS],
   sort: [{ field: DAY_ALIAS, dir: 'asc' }],
   page: page(SESSION_DAILY_LIMIT),
+});
+
+/**
+ * S5: the first and last counted request of each session on each UTC day of
+ * one range of whole days, over S3's rows; the mapper sums each day's spans,
+ * because ADAS cannot subtract two timestamps and aggregates one level deep.
+ * The ranges never overlap and each is read whole, never by offset, so rows
+ * ingested between two reads cannot shift a pair from one read into another
+ * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D4).
+ */
+export const buildSessionDayBoundsQuery = (
+  range: UsageInterval,
+  budget?: UsageBudgetRequest,
+): UsageQuery => ({
+  entity: USAGE_LOG_ENTITY,
+  mode: 'aggregate',
+  filter: windowFilter(range, pricedModelScope(budget), HAS_SESSION_ID),
+  select: [
+    DAY_SELECT,
+    SESSION_ID_SELECT,
+    {
+      expr: fn('to_string', fn('min', field('request_time'))),
+      as: FIRST_REQUEST_ALIAS,
+    },
+    LATEST_REQUEST_SELECT,
+  ],
+  group_by: [DAY_ALIAS, SESSION_ID_ALIAS],
+  sort: [
+    { field: DAY_ALIAS, dir: 'asc' },
+    { field: SESSION_ID_ALIAS, dir: 'asc' },
+  ],
+  page: page(SESSION_DAY_BOUNDS_LIMIT),
 });
 
 /**

@@ -1684,7 +1684,18 @@ for the current UTC day, ISO week (Monday start) or month, from the window start
 from DIAL Analytics (ADAS). Only priced root spans (`parent_deployment IS NULL` and `total_price IS NOT NULL`) are
 counted, so a call chain counts once with its chain-inclusive `total_price`. `daily` is zero-filled. `byModel` lists
 the top 10 root deployments by spend plus an `other` remainder. `byClient` is present only when the
-`usage_client_identity` enrichment is visible to the caller. Money is in USD, rounded to 6 decimals. The response is
+`usage_client_identity` enrichment is visible to the caller. Money is in USD, rounded to 6 decimals.
+
+**Spend per client per day.** Whenever `byClient` is present, every `daily` entry also has `byClient`: that day's spend
+per client type, over the same rows. When `byClient` lists at most 10 client types, the keys are its `client` names.
+When it lists more, the keys are its first 10 names other than `other`, plus `other` for the rest of the day's spend
+(the day total minus the listed clients, never below zero), and the enrichment's own `other` label counts in it. A
+key with no spend and no requests that day is omitted, so a day without usage reads `{}`, and the values add up to the
+day's `spend` up to rounding. `unknown` covers the rows without an enrichment value. ADAS's join gives such a row an
+empty client type, never NULL; a NULL value or a literal `unknown` label, which the recommended catalog never
+produces, would count in `other` per day while the top level counts it in `unknown`. A per-day query that fails leaves out `byClient` and every `daily[].byClient`
+together, with one `warn` line, and the history stays available; a malformed per-day row makes it `unavailable`, as
+any malformed row does. The response is
 `Cache-Control: private, no-store` and is never cached by the BFF.
 
 **Failed and refused calls.** DIAL Core writes analytics rows for calls that fail and for calls spending limits refuse
@@ -1718,13 +1729,14 @@ The sums come from one more single-row query, sent with the client split once th
 it names. Like `byClient`, `tokens` never fails the history. It is absent, and one `warn` line says why, when a
 column is hidden from the caller, when the schema read or the query fails, or when its row is malformed.
 
-**ADAS work per request.** A history request makes no retries and at most six ADAS calls (seven with
-`ANALYTICS_BUDGET_BREAKDOWN=root`, eight with `root_nested`), in at most three sequential steps:
+**ADAS work per request.** A history request makes no retries and at most seven ADAS calls (eight with
+`ANALYTICS_BUDGET_BREAKDOWN=root`, nine with `root_nested`), in at most three sequential steps:
 
 - the schema read;
 - the daily totals, the ranking, the client split and the token totals;
 - the per-day split of the top 10, plus, in a root breakdown, the rows without a root and, in `root_nested`, the
-  models behind each root.
+  models behind each root; and, once the client split has answered, the per-day split of its top 10 client types
+  (at most 310 rows; not sent when the client split lists no client).
 
 **Per budget (package).** With `costObject` and `policy` (both, taken from a `budgets` entry of
 `GET /api/v1/user/limits`), every figure is narrowed to the model calls that budget paid for, and the response echoes
@@ -1829,15 +1841,25 @@ field drops that field from every session and logs one `warn` naming each missin
 
 At most the 100 latest sessions are listed (by `lastRequestAt`, then `id`), and `truncated` says whether more exist;
 there is no search or offset. `totals` (`sessions`, `turns`, `requests`, `spend`) and the zero-filled `daily`
-(distinct sessions per UTC date) always cover every session. `withoutSession` holds the `requests` and `spend` of the
+(distinct sessions per UTC date) always cover every session. Each `daily` entry also has `durationMs`, the time in
+sessions that date: for each session counted on that date, the milliseconds from its first to its last counted request
+on that date, pauses included, summed over those sessions. It counts the same rows as `sessions`, covers unlisted
+sessions too, and splits a session active across midnight into its span on each date, never counting the gap. `withoutSession` holds the `requests` and `spend` of the
 counted rows that have no session id: calls from clients that send none, model calls an application made below a
 coding-agent session (DIAL Core passes only `X-CONVERSATION-ID` on to the calls an application makes, not the harness
 headers), and rows ingested in the last minute or so, which the enrichment has not reached yet. On an installation
 without `pricing` no row has a price, so the list is empty.
 
 One request costs one schema read, then three aggregate queries sent together (the page, the window totals grouped by
-whether a row has a session id, and the daily series), then the MCP count of the listed sessions: at most five ADAS
-requests in three steps, each with the own-rows filter. The figures lag real use by the ingest delay plus about a
+whether a row has a session id, and the daily series), then, together, the MCP count of the listed sessions and the
+day bounds: the first and last request of every (date, session) pair, read one range of whole UTC dates at a time.
+The daily series plans the ranges: consecutive dates are packed while a range holds at most 999 pairs, from the first
+date with a session, at most five ranges, none without a session. Each range is read whole by its own date bounds,
+never by offset, so a pair ingested between two reads is never read twice or pushed out of a read. That is at most
+ten ADAS requests in three steps, each with the own-rows filter; an ordinary month of sessions needs one range. ADAS
+cannot subtract timestamps, so the BFF adds up the spans. A date with 1000 or more sessions, a window that needs more
+than five ranges, a range that comes back full (rows ingested between the reads) or a failed read answers
+`unavailable` with one `error` line, never a partial `durationMs`. The figures lag real use by the ingest delay plus about a
 minute of enrichment. The response is `Cache-Control: private, no-store`. Without the session columns in the caller's
 schema of `dial_usage_log` the answer is `sessions_unsupported` and no query runs; the other unavailable reasons are
 those of the history, and the answer is never partial. ADAS's own Sessions tab reads the `sessions` rollup instead,

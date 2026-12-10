@@ -13,6 +13,8 @@ import {
   MCP_CALLS_ALIAS,
   PROMPT_TOKENS_ALIAS,
   SESSION_DAILY_LIMIT,
+  SESSION_DAY_BOUNDS_LIMIT,
+  SESSION_DAY_BOUNDS_MAX_RANGES,
   SESSION_ID_ALIAS,
   SESSION_MCP_LIMIT,
   SESSION_PAGE_LIMIT,
@@ -43,7 +45,7 @@ import {
 import type { UsageInterval, UsageWindow } from './usage-period';
 
 /*
- * Maps the sessions queries (S1-S3) to the response. Money stays an exact
+ * Maps the sessions queries (S1-S3, and S5 for the time in sessions) to the response. Money stays an exact
  * picodollar bigint until each value is rounded once. Cross-query figures are
  * not reconciled: the queries run at slightly different instants. See
  * openspec/changes/archive/2026-12-03-add-usage-sessions-api/design.md (D5, D8).
@@ -207,11 +209,17 @@ export const mapSessionTotals = (
   return totals;
 };
 
+/** One date of the daily series: the distinct sessions with a counted row on it. */
+export interface SessionDayCount {
+  date: string;
+  sessions: number;
+}
+
 /** S3 rows → one entry per date of the window, ascending, zero-filled. */
 export const mapSessionDaily = (
   body: StructuredQueryResultDto,
   window: UsageWindow,
-): UsageSessionsDailyEntryDto[] => {
+): SessionDayCount[] => {
   const rows = readRows(body);
   if (rows.length > SESSION_DAILY_LIMIT) {
     throw new UsageHistoryMappingError(
@@ -231,6 +239,132 @@ export const mapSessionDaily = (
     date,
     sessions: byDate.get(date) ?? 0,
   }));
+};
+
+/*
+ * The most (day, session) pairs a range is planned with: one below the page,
+ * so a full page always means rows arrived after the daily series.
+ */
+const SESSION_DAY_BOUNDS_RANGE_CAPACITY = SESSION_DAY_BOUNDS_LIMIT - 1;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The S5 reads of one request: the pairs the daily series counts, and their ranges. */
+export interface SessionDayBoundsPlan {
+  /** The (day, session) pairs of the window: the sum of the daily series. */
+  pairs: number;
+  /**
+   * Consecutive ranges of whole UTC dates, none with more pairs than a page
+   * holds; empty without a session, absent when the pairs do not fit in
+   * SESSION_DAY_BOUNDS_MAX_RANGES ranges or one date alone fills a page.
+   */
+  ranges?: UsageWindow[];
+}
+
+/* The window of one range of the dates, clipped to the request window. */
+const rangeOf = (dates: string[], window: UsageWindow): UsageWindow => {
+  const start = Date.parse(`${dates[0]}T00:00:00.000Z`);
+  const end = Date.parse(`${dates[dates.length - 1]}T00:00:00.000Z`) + DAY_MS;
+  return {
+    from: new Date(Math.max(start, window.from.getTime())),
+    to: new Date(Math.min(end, window.to.getTime())),
+    dates,
+  };
+};
+
+/**
+ * Plans the S5 reads from the daily series: consecutive dates are packed into
+ * one range while its pairs stay below a page, from the first date with a
+ * session on. Each range is read whole by its own window bounds, never by
+ * offset, so rows ingested between two reads cannot move a pair from one
+ * read into another
+ * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D5).
+ */
+export const planSessionDayBounds = (
+  daily: readonly SessionDayCount[],
+  window: UsageWindow,
+): SessionDayBoundsPlan => {
+  const pairs = daily.reduce((total, entry) => total + entry.sessions, 0);
+  if (
+    daily.some((entry) => entry.sessions > SESSION_DAY_BOUNDS_RANGE_CAPACITY)
+  ) {
+    return { pairs };
+  }
+  const groups: string[][] = [];
+  let current: string[] = [];
+  let currentPairs = 0;
+  for (const { date, sessions } of daily) {
+    if (current.length === 0 && sessions === 0) continue;
+    if (currentPairs + sessions > SESSION_DAY_BOUNDS_RANGE_CAPACITY) {
+      groups.push(current);
+      current = [];
+      currentPairs = 0;
+    }
+    current.push(date);
+    currentPairs += sessions;
+  }
+  if (current.length > 0) groups.push(current);
+  if (groups.length > SESSION_DAY_BOUNDS_MAX_RANGES) return { pairs };
+  return { pairs, ranges: groups.map((dates) => rangeOf(dates, window)) };
+};
+
+/** One S5 read: the range it covered and ADAS's answer. */
+export interface SessionDayBoundsRead {
+  range: UsageWindow;
+  body: StructuredQueryResultDto;
+}
+
+/* The UTC date of an instant, as `YYYY-MM-DD`. */
+const utcDateOf = (instant: Date): string => instant.toISOString().slice(0, 10);
+
+/**
+ * S5 reads → the time in sessions of each date: for every (date, session)
+ * pair, the milliseconds from its first to its last counted request on that
+ * date, summed per date. A full page, a date outside its range, an instant
+ * off its row's date or outside the range, a first instant after the last, an
+ * empty session id or a pair listed twice is an unexpected response.
+ */
+export const mapSessionDayBounds = (
+  reads: readonly SessionDayBoundsRead[],
+): Map<string, number> => {
+  const durations = new Map<string, number>();
+  const seen = new Set<string>();
+  for (const { range, body } of reads) {
+    const rows = readRows(body);
+    if (rows.length >= SESSION_DAY_BOUNDS_LIMIT) {
+      throw new UsageHistoryMappingError(
+        'A day-bounds range holds more (day, session) pairs than the daily series counted',
+      );
+    }
+    const dates = new Set(range.dates);
+    for (const row of rows) {
+      const date = parseDay(row[DAY_ALIAS], dates);
+      const id = parseName(row[SESSION_ID_ALIAS], 'session id');
+      const first = parseWindowInstant(row[FIRST_REQUEST_ALIAS], range);
+      const last = parseWindowInstant(row[LATEST_REQUEST_ALIAS], range);
+      if (utcDateOf(first) !== date || utcDateOf(last) !== date) {
+        throw new UsageHistoryMappingError(
+          'A day-bounds instant is not on its own day',
+        );
+      }
+      if (first > last) {
+        throw new UsageHistoryMappingError(
+          'A day-bounds first request is after its last',
+        );
+      }
+      const key = JSON.stringify([date, id]);
+      if (seen.has(key)) {
+        throw new UsageHistoryMappingError(
+          'A (day, session) pair is listed twice',
+        );
+      }
+      seen.add(key);
+      durations.set(
+        date,
+        (durations.get(date) ?? 0) + (last.getTime() - first.getTime()),
+      );
+    }
+  }
+  return durations;
 };
 
 /**
@@ -269,7 +403,9 @@ export interface UsageSessionsSources {
   budget?: UsageBudgetRequest;
   page: SessionPage;
   totals: SessionTotals;
-  daily: UsageSessionsDailyEntryDto[];
+  daily: SessionDayCount[];
+  /** The time in sessions per date from S5; a date without spans reads zero. */
+  durations: ReadonlyMap<string, number>;
   /** The MCP tool calls per listed session, when they were read. */
   mcpCalls?: ReadonlyMap<string, number>;
 }
@@ -321,7 +457,13 @@ export const buildAvailableSessions = (
       requests: totals.withoutSession.requests,
       spend: toRoundedSpend(totals.withoutSession.spend),
     },
-    daily: sources.daily,
+    daily: sources.daily.map(
+      ({ date, sessions }): UsageSessionsDailyEntryDto => ({
+        date,
+        sessions,
+        durationMs: sources.durations.get(date) ?? 0,
+      }),
+    ),
     sessions: page.sessions.map((session) => toSessionEntry(session, mcpCalls)),
     truncated: page.truncated,
   };

@@ -117,9 +117,21 @@ non-negative integer.
   "totals": { "spend": 1.234568, "requests": 42 },
   "tokens": { "prompt": 182400, "cached": 121600, "cacheCreation": 9800 },
   "daily": [
-    { "date": "2026-11-01", "spend": 0, "requests": 0, "byModel": {} },
-    { "date": "2026-11-02", "spend": 1.0, "requests": 30, "byModel": { "gpt-4o": 0.9, "my-app": 0.1 } },
-    { "date": "2026-11-03", "spend": 0.234568, "requests": 12, "byModel": { "gpt-4o": 0.234568 } }
+    { "date": "2026-11-01", "spend": 0, "requests": 0, "byModel": {}, "byClient": {} },
+    {
+      "date": "2026-11-02",
+      "spend": 1.0,
+      "requests": 30,
+      "byModel": { "gpt-4o": 0.9, "my-app": 0.1 },
+      "byClient": { "chat": 0.9, "claudecode": 0.1 }
+    },
+    {
+      "date": "2026-11-03",
+      "spend": 0.234568,
+      "requests": 12,
+      "byModel": { "gpt-4o": 0.234568 },
+      "byClient": { "chat": 0.1, "claudecode": 0.134568 }
+    }
   ],
   "byModel": [
     { "deployment": "gpt-4o", "spend": 1.134568, "requests": 39 },
@@ -139,8 +151,8 @@ non-negative integer.
   `pro-tier` (served by `gpt-4o` and `gpt-4o-mini`), application `my-app` (served by `gpt-4o`) and two calls whose
   rows have no root
 - **WHEN** the client sends `GET /api/v1/user/usage/history?period=month&costObject=engineering&policy=policies/company/pro`
-- **THEN** the response is `200` with a body of this shape, with no `byClient` and no `tokens`, and with
-  `latestRequestAt` taken from the latest paid model call of the budget:
+- **THEN** the response is `200` with a body of this shape, with no `byClient` (top-level or per day) and no
+  `tokens`, and with `latestRequestAt` taken from the latest paid model call of the budget:
 
 ```json
 {
@@ -247,16 +259,23 @@ that date.
 
 #### Scenario: Days without usage are zero-filled
 
-- **GIVEN** a `week` window from Monday to Thursday, with usage only on Tuesday
+- **GIVEN** a `week` window from Monday to Thursday, with usage only on Tuesday, and a caller schema without the
+  client-identity enrichment
 - **WHEN** the history is returned
 - **THEN** `daily` has four entries in date order, and Monday, Wednesday and Thursday each read
   `{ "spend": 0, "requests": 0, "byModel": {} }`
+
+#### Scenario: Days without usage are zero-filled with the client split
+
+- **GIVEN** the same window and usage, and a caller schema with the client-identity enrichment
+- **WHEN** the history is returned
+- **THEN** Monday, Wednesday and Thursday each read `{ "spend": 0, "requests": 0, "byModel": {}, "byClient": {} }`
 
 #### Scenario: A day with only failed calls is zero
 
 - **GIVEN** a `week` window in which every root span of Wednesday failed or was refused, so none has a price
 - **WHEN** the history is returned
-- **THEN** Wednesday reads `{ "spend": 0, "requests": 0, "byModel": {} }`
+- **THEN** Wednesday reads `{ "spend": 0, "requests": 0, "byModel": {} }`, and its `byClient`, when present, is `{}`
 
 #### Scenario: Empty usage
 
@@ -316,9 +335,10 @@ sum to `totals`, up to rounding.
 ### Requirement: Client breakdown
 
 `byClient` SHALL be present only when the caller's view of ADAS exposes the client-identity enrichment
-(`usage_client_identity.client_type`). It SHALL list `{ client, spend, requests }` per client type, ordered by spend
-descending, from the counted rows only. Priced root spans without an enrichment value SHALL be reported as client
-`unknown`. When the enrichment is unavailable, `byClient` SHALL be absent, not an empty list.
+(`usage_client_identity.client_type`) and the client split and per-day client split were both read. It SHALL list
+`{ client, spend, requests }` per client type, ordered by spend descending, from the counted rows only. Priced root
+spans without an enrichment value SHALL be reported as client `unknown`. Otherwise `byClient` SHALL be absent, not an
+empty list, on the body and every `daily` entry.
 
 #### Scenario: Enrichment available
 
@@ -331,19 +351,88 @@ descending, from the counted rows only. Priced root spans without an enrichment 
 
 - **GIVEN** ADAS exposes the enrichment, and every root span of client `dialcli` in the window failed
 - **WHEN** the history is returned
-- **THEN** `byClient` has no `dialcli` entry
+- **THEN** `byClient` has no `dialcli` entry, and no `daily[].byClient` has a `dialcli` key
 
 #### Scenario: Enrichment missing
 
 - **GIVEN** ADAS does not expose `usage_client_identity.client_type` to the caller
 - **WHEN** the history is returned
-- **THEN** the body has no `byClient` key and every other field is unchanged
+- **THEN** the body has no `byClient` key, no `daily` entry has a `byClient` key, and every other field is unchanged
 
 #### Scenario: Enrichment lookup fails but the core queries succeed
 
 - **GIVEN** the totals, daily and model queries succeed, and the client-identity check or client query fails
 - **WHEN** the history is returned
-- **THEN** `available` is `true`, `byClient` is absent, and the failure is logged at `warn`
+- **THEN** `available` is `true`, `byClient` is absent from the body and from every `daily` entry, the per-day client
+  query is not sent, and the failure is logged at `warn`
+
+#### Scenario: The per-day client query fails
+
+- **GIVEN** the client split succeeds and ADAS answers the per-day client query with an error or a timeout
+- **WHEN** the history is returned
+- **THEN** `available` is `true`, `byClient` is absent from the body and from every `daily` entry, and one `warn` line
+  says the client breakdown was omitted and why
+
+#### Scenario: A malformed per-day client row
+
+- **GIVEN** a per-day client row whose day is outside the window, whose client was not requested, or whose spend or
+  requests cell is malformed
+- **WHEN** the history is built
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`, as for a malformed client split or per-day
+  model row
+
+### Requirement: Daily client split
+
+When `byClient` is present, every `daily` entry SHALL carry `byClient`: that UTC date's spend per client over the
+client breakdown's rows. With at most 10 clients the keys SHALL be the `byClient` names. Otherwise they SHALL be the
+first 10 names other than `other`, plus `other`: that date's spend minus the listed clients'. A key with zero spend
+and zero requests on that date SHALL be omitted.
+
+#### Scenario: Ten or fewer clients are listed by name
+
+- **GIVEN** `byClient` lists `chat`, `claudecode` and `unknown`, and on one date only `chat` and `unknown` were used
+- **WHEN** the history is returned
+- **THEN** that date's `byClient` has exactly the keys `chat` and `unknown`, each with that date's spend of the
+  client, and no date has an `other` key
+
+#### Scenario: More than ten clients are folded into other
+
+- **GIVEN** 12 client types with usage in the window
+- **WHEN** the history is returned
+- **THEN** every `daily[].byClient` key is one of the first 10 `byClient` names or `other`, and on a date when only
+  the two lowest-ranked clients were used, `byClient` is `{ "other": <that date's spend> }`
+
+#### Scenario: The enrichment's own other label
+
+- **GIVEN** more than 10 client types with usage, one of them the enrichment's own label `other`
+- **WHEN** the history is returned
+- **THEN** that client is not listed per day, and its spend is part of each date's `other`
+
+#### Scenario: The enrichment's own other label among ten clients
+
+- **GIVEN** exactly 10 client types with usage, one of them the enrichment's own label `other`
+- **WHEN** the history is returned
+- **THEN** `other` is listed per day by name like the other nine, with that client's own spend
+
+#### Scenario: Requests without an enrichment value
+
+- **GIVEN** `byClient` lists `unknown` among its first 10 names
+- **WHEN** the history is returned
+- **THEN** each date's `unknown` is that date's spend of the counted rows without an enrichment value, as on the
+  top-level entry
+
+#### Scenario: The daily client split adds up to the day
+
+- **WHEN** an available history with `byClient` is returned
+- **THEN** each date's `byClient` values add up to that date's `spend`, up to rounding, and a date without usage has
+  `byClient: {}`
+
+#### Scenario: Budget scope
+
+- **GIVEN** a budget history whose caller schema lists the enrichment
+- **WHEN** the history is returned
+- **THEN** each date's `byClient` counts only the model calls the budget paid for, as the top-level `byClient` does,
+  whatever the breakdown mode
 
 ### Requirement: Latest counted request
 
@@ -620,8 +709,9 @@ and the own-rows predicate every usage query carries, which ADAS resolves from t
 ### Requirement: Fixed server-side queries
 
 Every ADAS query document SHALL be a constant defined in the BFF. Only the window bounds (typed timestamp literals),
-for the per-day model and served-by queries the already-ranked deployment or root names, and for the sessions MCP
-count the session ids the session page returned (typed string literals in an `in` list), and in budget scope the
+for the per-day model and served-by queries the already-ranked deployment or root names, for the per-day client query
+the client names the client split returned, for the sessions MCP count the session ids the session page returned
+(typed string literals in an `in` list), and in budget scope the
 validated `costObject` and `policy` (string literals) vary. The breakdown mode and the caller's schema only select
 among the constant documents. The own-rows predicate is part of every document and SHALL NOT vary. Every document
 except the sessions MCP count SHALL carry the priced-row condition, compared `ne` with a null literal: the price
@@ -641,12 +731,21 @@ endpoint, and SHALL NOT forward any other browser input into a query.
 
 #### Scenario: The priced-row condition follows the scope
 
-- **WHEN** the daily totals, model ranking, per-day model, client split, per-day without a root and served-by
-  documents of a user-scope and a budget-scope request are inspected
+- **WHEN** the daily totals, model ranking, per-day model, client split, per-day client, per-day without a root and
+  served-by documents of a user-scope and a budget-scope request are inspected
 - **THEN** each filter holds, after the window bounds, the own-rows predicate and the scope conjuncts, exactly one
   `{ "op": "ne", "args": [{ "type": "field", "name": <price> }, { "type": "value", "value_type": "null", "value": null }] }`
   whose `<price>` is `total_price` in user scope and `deployment_price` in budget scope, followed by any `in` list or
   root-null comparison
+
+#### Scenario: The per-day client document
+
+- **GIVEN** a client split whose first ranked names are `chat`, `unknown` and `claudecode`
+- **WHEN** the per-day client query is sent
+- **THEN** its filter is the client split's followed by `usage_client_identity.client_type` `in`
+  `['chat', '', 'claudecode']` (`unknown` is read as the empty value of a row without one), it selects the UTC
+  day, the client type, the decimal text of the summed price and `count()`, groups by the day and the client type,
+  sorts by both ascending and asks for at most 310 rows
 
 #### Scenario: Rows without a root are read by a constant query
 
@@ -658,8 +757,8 @@ endpoint, and SHALL NOT forward any other browser input into a query.
 #### Scenario: Only root modes name the root column
 
 - **WHEN** the documents of `model` and of a root mode are compared for the same budget and period
-- **THEN** only the root mode's documents name `root_deployment`, and the daily totals, client split and token totals
-  documents are identical in both
+- **THEN** only the root mode's documents name `root_deployment`, and the daily totals, client split, per-day client
+  and token totals documents are identical in both
 
 #### Scenario: The latest counted request is a constant column of the daily totals
 
@@ -678,8 +777,8 @@ endpoint, and SHALL NOT forward any other browser input into a query.
 
 #### Scenario: The sessions documents price on deployment_price in both scopes
 
-- **WHEN** the session page, totals and daily documents of a user-scope and a budget-scope sessions request are
-  inspected
+- **WHEN** the session page, totals, daily and day-bounds documents of a user-scope and a budget-scope sessions
+  request are inspected
 - **THEN** each filter holds, after the window bounds, the own-rows predicate and the scope conjuncts (none in user
   scope, the three budget predicates in budget scope), exactly one priced-row condition on `deployment_price`, and no
   root-span predicate; the MCP count holds `event_kind = 'mcp'`, `mcp_method = 'tools/call'` and the `in` list of
@@ -688,9 +787,10 @@ endpoint, and SHALL NOT forward any other browser input into a query.
 ### Requirement: Bounded upstream work
 
 Each ADAS call SHALL be aborted after `ANALYTICS_TIMEOUT_MS` (default `10000`). A user request SHALL make no retries
-and at most six ADAS calls (seven with `root`, eight with `root_nested`), in at most three sequential steps. Each query
-SHALL request a bounded page: at most 31 daily rows, at most 310 per-day model rows, at most 1000 model rows, at most
-100 client rows, at most 31 per-day rows without a root, at most 1000 served-by rows, one token totals row.
+and at most seven ADAS calls (eight with `root`, nine with `root_nested`), in at most three sequential steps. Each
+query SHALL request a bounded page: at most 31 daily rows, at most 310 per-day model rows, at most 1000 model rows, at
+most 100 client rows, at most 310 per-day client rows, at most 31 per-day rows without a root, at most 1000 served-by
+rows, one token totals row.
 
 #### Scenario: Per-day model rows are bounded
 
@@ -698,34 +798,47 @@ SHALL request a bounded page: at most 31 daily rows, at most 310 per-day model r
 - **WHEN** the history is built
 - **THEN** the per-day model query asks only for the 10 top-ranked deployments, at most 310 rows
 
+#### Scenario: Per-day client rows are bounded
+
+- **GIVEN** a `month` window and a client split that lists 40 client types
+- **WHEN** the history is built
+- **THEN** the per-day client query asks only for the 10 top-ranked client types, at most 310 rows
+
 #### Scenario: Root nested work is bounded
 
-- **GIVEN** `root_nested`, a `month` window and a budget with 40 roots and rows without a root
+- **GIVEN** `root_nested`, a `month` window, a caller schema with the client-identity enrichment, and a budget with
+  40 roots and rows without a root
 - **WHEN** the history is built
-- **THEN** the request makes at most eight ADAS calls in three sequential steps: the schema read; the daily totals,
-  ranking, client split and token totals; then the per-day split of the 10 top roots, the per-day rows without a root
-  and the served-by rows of the 10 top roots, sent together
+- **THEN** the request makes at most nine ADAS calls in three sequential steps: the schema read; the daily totals,
+  ranking, client split and token totals; then the per-day split of the 10 top roots, the per-day rows without a
+  root, the served-by rows of the 10 top roots and the per-day client split
 
 #### Scenario: User scope work is bounded
 
 - **GIVEN** a caller's schema that lists the client-identity enrichment and the token columns, and usage in the window
 - **WHEN** the caller requests `period=month` without a budget
-- **THEN** the request makes exactly six ADAS calls in three sequential steps: the schema read; the daily totals,
-  ranking, client split and token totals; then the per-day model split
+- **THEN** the request makes exactly seven ADAS calls in three sequential steps: the schema read; the daily totals,
+  ranking, client split and token totals; then the per-day model split and the per-day client split
 
 #### Scenario: Root work is bounded
 
 - **GIVEN** `ANALYTICS_BUDGET_BREAKDOWN=root`, the same schema plus the budget and root columns, and a ranking that
   lists rows without a root
 - **WHEN** the caller requests a budget's history
-- **THEN** the request makes at most seven ADAS calls in three sequential steps, the token totals query among those of
+- **THEN** the request makes at most eight ADAS calls in three sequential steps, the token totals query among those of
   the second step
 
 #### Scenario: No token query without the token columns
 
 - **GIVEN** a caller's schema without `cached_prompt_tokens`
 - **WHEN** the caller requests `period=month` without a budget
-- **THEN** no token totals query is sent, and the request makes at most five ADAS calls
+- **THEN** no token totals query is sent, and the request makes at most six ADAS calls
+
+#### Scenario: No per-day client query without client usage
+
+- **GIVEN** a caller's schema with the client-identity enrichment and a client split that returns no row
+- **WHEN** the history is built
+- **THEN** the per-day client query is not sent, `byClient` is `[]` and every `daily[].byClient` is `{}`
 
 #### Scenario: No query for rows without a root when the ranking shows none
 
@@ -1714,7 +1827,7 @@ to the request instant, half-open, with one `daily` entry per UTC date from the 
 An available body SHALL have `available: true`, `period` `{ name, from, to }`, `currency: "USD"`, `totals`,
 `withoutSession`, `daily`, `sessions` and `truncated`; `budget` `{ costObject, policy }` only in budget scope.
 Instants SHALL be ISO-8601 UTC with milliseconds. Each `spend` SHALL be a JSON number rounded on its own to 6 decimal
-places, half away from zero; every count a non-negative integer.
+places, half away from zero; every count and every `durationMs` a non-negative integer.
 
 #### Scenario: Example available response
 
@@ -1731,9 +1844,9 @@ places, half away from zero; every count a non-negative integer.
   "totals": { "sessions": 3, "turns": 41, "requests": 118, "spend": 4.183201 },
   "withoutSession": { "requests": 6, "spend": 0.052 },
   "daily": [
-    { "date": "2026-11-30", "sessions": 1 },
-    { "date": "2026-12-01", "sessions": 0 },
-    { "date": "2026-12-02", "sessions": 2 }
+    { "date": "2026-11-30", "sessions": 1, "durationMs": 1907250 },
+    { "date": "2026-12-01", "sessions": 0, "durationMs": 0 },
+    { "date": "2026-12-02", "sessions": 2, "durationMs": 8731698 }
   ],
   "sessions": [
     {
@@ -1794,7 +1907,7 @@ places, half away from zero; every count a non-negative integer.
 - **GIVEN** the caller has no counted row with a session id in the window
 - **WHEN** the sessions are returned
 - **THEN** `available` is `true`, `totals` is `{ "sessions": 0, "turns": 0, "requests": 0, "spend": 0 }`,
-  `sessions` is `[]`, `truncated` is `false`, and every `daily` entry reads `sessions: 0`
+  `sessions` is `[]`, `truncated` is `false`, and every `daily` entry reads `sessions: 0` and `durationMs: 0`
 
 #### Scenario: Unavailable body
 
@@ -2035,25 +2148,130 @@ window's counted rows that have no session id, in the same scope, so a client ca
 
 ### Requirement: Usage sessions daily series
 
-`daily` SHALL have exactly one entry per UTC date of the window, ascending, each `{ date, sessions }` with `date` as
-`YYYY-MM-DD` and `sessions` the number of distinct session ids with a counted row on that date. A date without one
-SHALL read `sessions: 0`. A session active on two dates SHALL count on both.
+`daily` SHALL have exactly one entry per UTC date of the window, ascending, each `{ date, sessions, durationMs }` with
+`date` as `YYYY-MM-DD`, `sessions` the number of distinct session ids with a counted row on that date, and
+`durationMs` as "Time in sessions per day" defines it. A date without one SHALL read `sessions: 0` and
+`durationMs: 0`. A session active on two dates SHALL count on both.
 
 #### Scenario: Days without sessions are zero-filled
 
 - **GIVEN** a `week` window from Monday to Wednesday with sessions only on Monday and Wednesday
 - **WHEN** the sessions are returned
-- **THEN** `daily` has three entries in date order and Tuesday reads `{ "date": <Tuesday>, "sessions": 0 }`
+- **THEN** `daily` has three entries in date order and Tuesday reads
+  `{ "date": <Tuesday>, "sessions": 0, "durationMs": 0 }`
 
 #### Scenario: A session across midnight
 
 - **GIVEN** one session with counted rows at `2026-12-01T23:50:00.000Z` and `2026-12-02T00:10:00.000Z`
 - **WHEN** the sessions are returned
-- **THEN** both dates read `sessions: 1`, and `totals.sessions` is `1`
+- **THEN** both dates read `sessions: 1` and `durationMs: 0`, and `totals.sessions` is `1`
 
 #### Scenario: A malformed day cell
 
 - **GIVEN** a daily row whose day is outside the window or whose count is not a count
+- **WHEN** the sessions are built
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`
+
+#### Scenario: A malformed day-bounds row
+
+- **GIVEN** a day-bounds row whose day is outside the window, whose session id is empty, whose first or last instant
+  is not on that day or not a timestamp, whose first instant is after its last, or whose (day, session) pair is
+  listed twice
+- **WHEN** the sessions are built
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`
+
+### Requirement: Time in sessions per day
+
+Each sessions `daily` entry SHALL carry `durationMs`: for each session counted on that UTC date, the milliseconds
+from its first to its last counted request on that date, added up over those sessions. It SHALL count the same rows
+as `sessions`, every session of the window rather than only the listed ones, and pauses inside a session count as
+time in it.
+
+#### Scenario: Spans add up over sessions
+
+- **GIVEN** on one date session `a` with counted rows at `09:00:00.000Z` and `09:30:00.000Z`, and session `b` with
+  rows at `10:00:00.000Z`, `10:05:00.000Z` and `10:20:00.500Z`
+- **WHEN** the sessions are returned
+- **THEN** that date reads `sessions: 2` and `durationMs: 3000500`
+
+#### Scenario: A session with one request on a date
+
+- **GIVEN** a session with exactly one counted row on a date and no other session that date
+- **WHEN** the sessions are returned
+- **THEN** that date reads `sessions: 1` and `durationMs: 0`
+
+#### Scenario: A session across midnight
+
+- **GIVEN** one session with counted rows at `2026-12-01T23:50:00.000Z`, `2026-12-01T23:58:00.000Z`,
+  `2026-12-02T00:10:00.000Z` and `2026-12-02T00:40:00.000Z`
+- **WHEN** the sessions are returned
+- **THEN** `2026-12-01` reads `durationMs: 480000` and `2026-12-02` reads `durationMs: 1800000`, and the gap
+  across midnight counts on neither date
+
+#### Scenario: Sessions beyond the listed page count
+
+- **GIVEN** 150 sessions in the window, so `truncated` is `true` and 100 are listed
+- **WHEN** the sessions are returned
+- **THEN** each date's `durationMs` includes the spans of the 50 unlisted sessions active on that date
+
+#### Scenario: Rows the sessions do not count
+
+- **GIVEN** a session whose last row on a date has no `deployment_price`, or in budget scope was not paid by the
+  budget
+- **WHEN** the sessions are returned
+- **THEN** that date's span of the session ends at its last counted row
+
+### Requirement: Time in sessions is read in ranges of whole days
+
+The BFF SHALL read each date's first and last request per session after the daily series, in consecutive ranges of
+whole UTC dates packed from it, each with fewer than 1000 (date, session) pairs and read whole as one page of at most
+1000 rows, never by offset; none without sessions, at most 5. It SHALL answer `unavailable`, never a partial
+`durationMs`, when the pairs do not fit or a range comes back full.
+
+#### Scenario: One range for an ordinary month
+
+- **GIVEN** a `month` window with 600 (date, session) pairs
+- **WHEN** the sessions are built
+- **THEN** one range from the first date with a session to the end of the window is read, sent together with the MCP
+  count after the session page, totals and daily queries have answered
+
+#### Scenario: More ranges for a busy month
+
+- **GIVEN** a `month` window whose dates hold 700, 700 and 1 (date, session) pairs
+- **WHEN** the sessions are built
+- **THEN** two ranges are read together with the MCP count, the first date alone and the last two dates together,
+  each by its own window bounds and asking for at most 1000 rows at offset `0`
+
+#### Scenario: Rows ingested between the reads never move a pair
+
+- **GIVEN** two ranges are read, and a new (date, session) pair is ingested between the two reads
+- **WHEN** the sessions are built
+- **THEN** every pair counted is read by exactly one range, because the ranges hold disjoint dates and no read depends
+  on another's offset
+
+#### Scenario: A date that fills a page
+
+- **GIVEN** a date whose daily series counts 1000 or more sessions
+- **WHEN** the sessions are built
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`, one `error` line gives the pair count and the
+  limit, and no range is read
+
+#### Scenario: Too many ranges
+
+- **GIVEN** a window whose dates need more than 5 ranges
+- **WHEN** the sessions are built
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`, one `error` line gives the pair count and the
+  limit, and no range is read
+
+#### Scenario: No range without sessions
+
+- **GIVEN** a window whose daily series counts no session
+- **WHEN** the sessions are built
+- **THEN** no range is read, and every `daily` entry reads `durationMs: 0`
+
+#### Scenario: Rows ingested between the reads fill a range
+
+- **GIVEN** a range planned with 999 pairs comes back with 1000 rows
 - **WHEN** the sessions are built
 - **THEN** the body is `{ "available": false, "reason": "unavailable" }`
 
@@ -2108,8 +2326,8 @@ run no query, and log one `warn` naming the missing columns.
 
 The route SHALL use the reasons of "Unavailable states": `not_configured` when `ANALYTICS_URL` is unset, with no
 outbound call; `forbidden` for `401`, `403` or `404` to a required query, or `400` to one (an ADAS that cannot run
-the own-rows filter), never retried without it; `unavailable` for a timeout, a network error, a `5xx` or any other
-unexpected response.
+the own-rows filter), never retried without it; `unavailable` for a timeout, a network error, a `5xx`, a window with
+more (date, session) pairs than the day-bounds reads hold, or any other unexpected response.
 
 #### Scenario: Not configured
 
@@ -2130,11 +2348,25 @@ unexpected response.
 - **WHEN** the sessions request completes
 - **THEN** the body is `{ "available": false, "reason": "unavailable" }` and holds no `sessions`
 
+#### Scenario: A day-bounds read fails
+
+- **GIVEN** the session page, totals and daily queries succeed and ADAS answers a day-bounds read with `503`
+- **WHEN** the sessions request completes
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }` and holds no `sessions` and no `daily`
+
+#### Scenario: A day-bounds read is rejected after the own-rows filter ran
+
+- **GIVEN** the session page, totals and daily queries succeed and ADAS answers a day-bounds read with `400`
+- **WHEN** the sessions request completes
+- **THEN** the body is `{ "available": false, "reason": "unavailable" }`, not `forbidden`, because ADAS has already
+  run the own-rows filter for this caller
+
 ### Requirement: Usage sessions fixed queries
 
 The route SHALL send only constant documents: the session page (with or without the two token sums, by the schema),
-the window totals grouped by whether a row has a session id, the per-day distinct sessions, and the MCP count of the
-listed sessions. Each carries the own-rows predicate right after the window bounds.
+the window totals grouped by whether a row has a session id, the per-day distinct sessions, the per-day first and last
+request of each session for ranges of whole days, and the MCP count of the listed sessions. Each carries the own-rows predicate
+right after the window bounds.
 
 #### Scenario: The session page document
 
@@ -2198,6 +2430,13 @@ listed sessions. Each carries the own-rows predicate right after the window boun
 - **THEN** its filter is the page's, it selects the UTC day and the distinct count of session ids, groups by the day,
   sorts by it ascending and asks for at most 31 rows
 
+#### Scenario: The day-bounds document
+
+- **WHEN** a day-bounds read is sent for a range of dates
+- **THEN** its filter is the daily query's with the range's own window bounds, it selects the UTC day, the session id
+  and the text of `min` and of `max` of `request_time`, groups by the day and the session id, sorts by both ascending,
+  and asks for at most 1000 rows at offset `0`
+
 #### Scenario: The MCP count document
 
 - **GIVEN** a page that lists sessions `a` and `b`
@@ -2214,20 +2453,30 @@ listed sessions. Each carries the own-rows predicate right after the window boun
 
 ### Requirement: Usage sessions bounded work
 
-Each ADAS call SHALL be aborted after `ANALYTICS_TIMEOUT_MS`. A sessions request SHALL make no retries and at most
-five ADAS calls in three sequential steps: the schema read; the page, totals and daily queries together; then the MCP
-count. Pages SHALL be bounded: 101 session rows, 2 totals rows, 31 daily rows and 100 MCP rows.
+Each ADAS call SHALL be aborted after `ANALYTICS_TIMEOUT_MS`. A sessions request SHALL make no retries and at most ten
+ADAS calls in three sequential steps: the schema read; the page, totals and daily queries together; then the MCP count
+and the day-bounds reads together. Pages SHALL be bounded: 101 session rows, 2 totals rows, 31 daily rows, 1000 rows
+per day-bounds read with at most 5 such reads, and 100 MCP rows.
 
 #### Scenario: Five calls in three steps
 
-- **GIVEN** a caller's schema that lists the session, token and `event_kind` columns, and sessions in the window
+- **GIVEN** a caller's schema that lists the session, token and `event_kind` columns but not `mcp_method`, sessions in
+  the window, and fewer than 1000 (date, session) pairs
 - **WHEN** the client requests `period=month`
 - **THEN** ADAS receives the schema read, then the page, totals and daily queries (each sent before the first is
-  answered), then the MCP count, and no other request
+  answered), then one day-bounds read, and no other request
+
+#### Scenario: Six calls in three steps
+
+- **GIVEN** a caller's schema that lists the session, token, `event_kind` and `mcp_method` columns, sessions in the
+  window, and fewer than 1000 (date, session) pairs
+- **WHEN** the client requests `period=month`
+- **THEN** ADAS receives the schema read, then the page, totals and daily queries, then the MCP count and one
+  day-bounds read (each sent before the first is answered), and no other request
 
 #### Scenario: No MCP call without its columns
 
-- **GIVEN** a caller's schema without `event_kind` or without `mcp_method`
+- **GIVEN** a caller's schema without `event_kind` or without `mcp_method`, and no session in the window
 - **WHEN** the client requests `period=month`
 - **THEN** the request makes exactly four ADAS calls in two steps
 
@@ -2271,6 +2520,24 @@ The route SHALL have operationId `getUserUsageSessions`, tag `user`, a query DTO
 - **WHEN** this capability ships
 - **THEN** `apps/chat` calls neither the operation nor the route; the first UI consumer adds its own server-api
   wrapper
+
+### Requirement: Generated client types the daily groups
+
+The history's `UsageHistoryDailyEntryDto` SHALL document an optional `byClient` record of numbers. The sessions'
+`UsageSessionsDailyEntryDto` SHALL document a required integer `durationMs` with minimum `0`. Both SHALL reach the
+generated client, and no operation, parameter, reason enum or other schema SHALL change.
+
+#### Scenario: Regenerated client
+
+- **WHEN** `npm run openapi` regenerates the client
+- **THEN** `UsageHistoryDailyEntryDto` has `byClient?: { [key: string]: number }`, `UsageSessionsDailyEntryDto` has
+  `durationMs: number`, and `getUserUsageHistory` and `getUserUsageSessions` keep their parameters and return types
+
+#### Scenario: Other schemas unchanged
+
+- **WHEN** the regenerated OpenAPI document is compared with the previous one
+- **THEN** the only differences are those two properties, and `getUserUsageTotals`, its DTO schemas and both reason
+  enums are byte-identical
 
 ### Requirement: Usage sessions exposure and observability
 
