@@ -498,7 +498,7 @@ Example: `GET /api/v1/applications/folders?path=Design` → `200 {"folders":[{"n
 - **THEN** the response is `400` and no upstream call is made
 
 ### Requirement: Create application accepts a target folder
-`POST /api/v1/applications` (`CreateApplicationBodyDto`) SHALL accept optional `folderPath: string` (validated with `@IsDialCorePath()` and `RESOURCE_FOLDER_PATH_PATTERN`). The storage path SHALL become `{folderPath}/{name}__{version}`, with each segment encoded through `encodeDialResourcePath`. `createOnly` candidates (`name-2__version`, …) are tried inside the same folder. Omitting `folderPath` keeps today's root path.
+`POST /api/v1/applications` (`CreateApplicationBodyDto`) SHALL accept optional `folderPath: string` (validated with `@IsDialCorePath()` and `RESOURCE_FOLDER_PATH_PATTERN`). The storage path SHALL become `{folderPath}/{name}__{version}`, with each segment encoded through `encodePlainDialResourcePath` (`buildFolderResourcePath`), which does not decode first, so a literal `%` in a folder name stays a name character. `createOnly` candidates (`name-2__version`, …) are tried inside the same folder. Omitting `folderPath` keeps today's root path.
 
 #### Scenario: Create-only write into a folder
 - **WHEN** a custom app is saved as new version `1.1.0` with `{ folderPath: "Design", createOnly: true }`
