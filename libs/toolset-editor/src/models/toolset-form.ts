@@ -3,7 +3,7 @@ import type {
   ToolsetAuthTypes,
   ToolsetCredentialsLevel,
   WithLogin,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import type { ToolsetTransportType } from '../constants/toolsets';
 
 export interface ToolsetAuthFormData {

@@ -1,4 +1,4 @@
-import type { ToolsetCredentialsLevel } from '@epam/ai-dial-chat-hooks';
+import type { ToolsetCredentialsLevel } from '@epam/ai-dial-chat-hooks/oauth';
 import type {
   ToolsetAuthActions,
   ToolsetAuthFormData,

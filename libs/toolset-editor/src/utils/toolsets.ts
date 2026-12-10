@@ -4,7 +4,7 @@ import {
   type DeploymentCreationFormValidationOptions,
   type DeploymentCreationFormValues,
 } from '@epam/ai-dial-builder-form';
-import { ToolsetAuthTypes, WithLogin } from '@epam/ai-dial-chat-hooks';
+import { ToolsetAuthTypes, WithLogin } from '@epam/ai-dial-chat-hooks/oauth';
 import {
   DEFAULT_TOOLSET_VERSION,
   ToolsetTransportType,

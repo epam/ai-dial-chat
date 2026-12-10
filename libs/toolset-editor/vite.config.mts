@@ -20,25 +20,12 @@ export default defineConfig(() => ({
     /*
      * Resolve workspace peers from source: their published bundles import
      * `.scss` modules that are not emitted to `dist`, which vitest cannot
-     * load. The editor only imports the `@epam/ai-dial-chat-hooks` root
-     * barrel, never its dependency-scoped subpaths, but that barrel's own
-     * source pulls in most of chat-hooks' own workspace deps, so all of
-     * them need an alias here too.
+     * load. The editor imports only the `/oauth` and `/utils` entries of
+     * `@epam/ai-dial-chat-hooks`, never its root barrel, so only those two
+     * entries and the workspace deps their source reaches need an alias.
      */
     alias: {
-      /* Before the root alias: a string alias also matches every subpath. */
-      '@epam/ai-dial-attachment-canvas/mcp-app-renderer': path.resolve(
-        import.meta.dirname,
-        '../attachment-canvas/src/mcp-app-renderer.ts',
-      ),
-      '@epam/ai-dial-attachment-canvas': path.resolve(
-        import.meta.dirname,
-        '../attachment-canvas/src/index.ts',
-      ),
-      '@epam/ai-dial-attachment-input': path.resolve(
-        import.meta.dirname,
-        '../attachment-input/src/index.ts',
-      ),
+      /* A string alias also matches every subpath: subpaths go first. */
       '@epam/ai-dial-builder-form/styles.css': path.resolve(
         import.meta.dirname,
         '../builder-form/src/styles.css',
@@ -47,86 +34,21 @@ export default defineConfig(() => ({
         import.meta.dirname,
         '../builder-form/src/index.ts',
       ),
-      // The catalog source imports its publish-panel dependency's stylesheet; do not prefix-match it.
-      '@epam/ai-dial-publish-panel/styles.css': path.resolve(
-        import.meta.dirname,
-        '../publish-panel/src/styles.css',
-      ),
-      '@epam/ai-dial-catalog': path.resolve(
-        import.meta.dirname,
-        '../catalog/src/index.ts',
-      ),
       '@epam/ai-dial-chat-api-client': path.resolve(
         import.meta.dirname,
         '../chat-api-client/src/index.ts',
       ),
-      '@epam/ai-dial-chat-hooks': path.resolve(
+      '@epam/ai-dial-chat-hooks/oauth': path.resolve(
         import.meta.dirname,
-        '../chat-hooks/src/index.ts',
+        '../chat-hooks/src/entry-points/oauth.ts',
       ),
-      '@epam/ai-dial-chat-overlay': path.resolve(
+      '@epam/ai-dial-chat-hooks/utils': path.resolve(
         import.meta.dirname,
-        '../chat-overlay/src/index.ts',
+        '../chat-hooks/src/entry-points/utils.ts',
       ),
       '@epam/ai-dial-chat-shared': path.resolve(
         import.meta.dirname,
         '../chat-shared/src/index.ts',
-      ),
-      '@epam/ai-dial-conversation-input': path.resolve(
-        import.meta.dirname,
-        '../conversation-input/src/index.ts',
-      ),
-      '@epam/ai-dial-mcp-apps': path.resolve(
-        import.meta.dirname,
-        '../mcp-apps/src/index.ts',
-      ),
-      '@epam/ai-dial-projects': path.resolve(
-        import.meta.dirname,
-        '../projects/src/index.ts',
-      ),
-      '@epam/ai-dial-publish-panel': path.resolve(
-        import.meta.dirname,
-        '../publish-panel/src/index.ts',
-      ),
-      '@epam/ai-dial-quotations': path.resolve(
-        import.meta.dirname,
-        '../quotations/src/index.ts',
-      ),
-      '@epam/ai-dial-scheduled-tasks/validation': path.resolve(
-        import.meta.dirname,
-        '../scheduled-tasks/src/validation/index.ts',
-      ),
-      '@epam/ai-dial-scheduled-tasks': path.resolve(
-        import.meta.dirname,
-        '../scheduled-tasks/src/index.ts',
-      ),
-      '@epam/ai-dial-settings-panel': path.resolve(
-        import.meta.dirname,
-        '../settings-panel/src/index.ts',
-      ),
-      '@epam/ai-dial-share': path.resolve(
-        import.meta.dirname,
-        '../share/src/index.ts',
-      ),
-      '@epam/ai-dial-skill-editor': path.resolve(
-        import.meta.dirname,
-        '../skill-editor/src/index.ts',
-      ),
-      '@epam/ai-dial-source-panel': path.resolve(
-        import.meta.dirname,
-        '../source-panel/src/index.ts',
-      ),
-      '@epam/ai-dial-sidebar': path.resolve(
-        import.meta.dirname,
-        '../sidebar/src/index.ts',
-      ),
-      '@epam/ai-dial-usage-dashboard': path.resolve(
-        import.meta.dirname,
-        '../usage-dashboard/src/index.ts',
-      ),
-      '@epam/ai-dial-visualizer-connector': path.resolve(
-        import.meta.dirname,
-        '../visualizer-connector/src/index.ts',
       ),
     },
   },
@@ -150,7 +72,8 @@ export default defineConfig(() => ({
         'react/jsx-runtime',
         '@epam/ai-dial-ui-kit',
         '@epam/ai-dial-builder-form',
-        '@epam/ai-dial-chat-hooks',
+        '@epam/ai-dial-chat-hooks/oauth',
+        '@epam/ai-dial-chat-hooks/utils',
         '@epam/ai-dial-chat-shared',
         '@tabler/icons-react',
       ],
