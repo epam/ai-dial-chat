@@ -9061,7 +9061,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "The grouping folder path within the bucket (a trailing slash is allowed)",
+            "description": "The path of the grouping folder to create within the bucket (a trailing slash is allowed)",
             "schema": {
               "example": "team-a/",
               "type": "string"
@@ -9131,7 +9131,7 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "The grouping folder path within the bucket (a trailing slash is allowed)",
+            "description": "The existing grouping folder path within the bucket (a trailing slash is allowed)",
             "schema": {
               "example": "team-a/",
               "type": "string"

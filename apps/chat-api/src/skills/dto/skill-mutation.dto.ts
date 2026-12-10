@@ -9,6 +9,7 @@ import {
 import { MoveResourceDto } from '../../common/dto/resource-folder.dto';
 import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
+import { IsValidFilePath } from '../../files/dto/file-path.validator';
 import {
   SkillBucketQueryDto,
   SkillFileResourceQueryDto,
@@ -35,7 +36,25 @@ export class SkillGroupingFolderDto extends SkillBucketQueryDto {
   @MaxLength(1024)
   @ApiProperty({
     description:
-      'The grouping folder path within the bucket (a trailing slash is allowed)',
+      'The existing grouping folder path within the bucket (a trailing slash is allowed)',
+    example: 'team-a/',
+  })
+  path!: string;
+}
+
+/**
+ * Query params for `POST /api/v1/skills/grouping-folders`. The path names a
+ * folder this application creates, so it keeps the rule for new names
+ * (`IsValidFilePath`), the same one the client applies when a user types it.
+ */
+export class CreateSkillGroupingFolderDto extends SkillBucketQueryDto {
+  @IsString()
+  @IsNotEmpty()
+  @IsValidFilePath()
+  @MaxLength(1024)
+  @ApiProperty({
+    description:
+      'The path of the grouping folder to create within the bucket (a trailing slash is allowed)',
     example: 'team-a/',
   })
   path!: string;

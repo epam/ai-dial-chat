@@ -440,7 +440,7 @@ The system SHALL reject deletion of `SKILL.md` with `400 Bad Request` before cal
 - **THEN** the system returns `412 Precondition Failed`
 
 ### Requirement: Create a grouping folder
-The system SHALL expose `POST /api/v1/skills/grouping-folders` accepting `bucket` and `path`, and proxy to DIAL Core `createSkillGroupingFolder` (`PUT /v2/skills/{bucket}/{path}/`). The endpoint SHALL return `201 Created` with a `SkillGroupingFolderResponseDto { etag }`.
+The system SHALL expose `POST /api/v1/skills/grouping-folders` accepting `bucket` and `path`, and proxy to DIAL Core `createSkillGroupingFolder` (`PUT /v2/skills/{bucket}/{path}/`). The endpoint SHALL return `201 Created` with a `SkillGroupingFolderResponseDto { etag }`. The `path` names a folder the application creates, so `CreateSkillGroupingFolderDto` validates it with `IsValidFilePath`, the rule for new names (`: ; , = &` and similar are refused); `DELETE /api/v1/skills/grouping-folders` names an existing folder and validates `path` with `IsDialCorePath` (`SkillGroupingFolderDto`).
 
 The system SHALL NOT accept or forward an `If-Match` header on this operation — the verified DIAL Core schema declares no request header parameters for `createSkillGroupingFolder`.
 

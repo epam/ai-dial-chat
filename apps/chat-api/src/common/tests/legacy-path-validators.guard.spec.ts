@@ -23,6 +23,8 @@ const ALLOWED: Record<string, string> = {
   'files/dto/move-files.dto.ts': WRITE_OF_FILES,
   'files/dto/rename-files.dto.ts': WRITE_OF_FILES,
   'files/dto/upload-archive.dto.ts': WRITE_OF_FILES,
+  'skills/dto/skill-mutation.dto.ts':
+    'a grouping folder is created with this path: a new name',
   'external-services/dto/get-external-service.dto.ts':
     'serviceId is a configured name, not a DIAL Core resource id',
 };
