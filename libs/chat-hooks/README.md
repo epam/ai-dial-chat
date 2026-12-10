@@ -791,10 +791,10 @@ const publishFlow = usePublishFlow({
 ```
 
 `usePublishDependencies({ isOpen, entityId, loadDependencies })` (root and `./catalog`)
-returns the `PublishDependency[]` a publish panel lists as resources the item refers to
+returns `{ dependencies, isLoading }`: the `PublishDependency[]` a publish panel lists as resources the item refers to
 that are not in the public bucket. It follows `usePublishHistory`: it reads through your
 `loadDependencies(entityId)` each time `isOpen` turns true, leaves the list empty when a
-read fails (the list only informs, publishing does not depend on it), ignores a read that
+read fails (the list only informs, publishing does not depend on it), reports `isLoading` until the first read for the entity settles (pass it to the panel as `isDependenciesLoading` so it draws its skeleton), ignores a read that
 finishes after the panel closed or `entityId` changed, and never returns another entity's
 list. For a catalog entity the request is `createPublishApiClient(publishApi)
 .getCatalogPublishDependencies(entityType, entityId)`; both it and the conversation
@@ -809,7 +809,7 @@ import {
 
 const publishClient = createPublishApiClient(publishApi);
 
-const dependencies = usePublishDependencies({
+const { dependencies, isLoading } = usePublishDependencies({
   isOpen,
   entityId: 'applications/my-bucket/Support agent__1.0.0',
   loadDependencies: async (entityId) =>

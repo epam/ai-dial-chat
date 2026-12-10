@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
+import { act, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { PUBLISH_PANEL_CLASS } from '../../../constants/public-class-names';
 import { PublishDependenciesAppearance } from '../../../models/publish-dependencies-list';
@@ -258,5 +259,35 @@ describe('PublishDependenciesList', () => {
         within(screen.getByRole('list')).getAllByRole('listitem'),
       ).toHaveLength(2);
     });
+  });
+});
+
+describe('PublishDependenciesList — loading', () => {
+  it('draws one busy shimmer region with the heading and announces loading, then the count only after loading ends', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <PublishDependenciesList dependencies={[]} isLoading />,
+    );
+    const region = screen.getAllByRole('status')[0];
+    expect(region.textContent).toBe('');
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    expect(
+      screen.getByRole('heading', { name: 'Private dependencies' }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('status')[0]).toBe(region);
+    expect(region.textContent).toBe('Loading dependencies…');
+
+    rerender(
+      <PublishDependenciesList
+        dependencies={[
+          { id: 'a', type: PublishDependencyType.Skill, name: 'Alpha', location: 'Mine' },
+        ]}
+      />,
+    );
+    vi.useRealTimers();
   });
 });

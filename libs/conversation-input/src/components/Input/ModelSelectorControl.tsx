@@ -12,6 +12,7 @@ import {
   DropdownOverlayRole,
   GhostIconButton,
   LiveRegion,
+  SkeletonShimmer,
 } from '@epam/ai-dial-ui-kit';
 import { IconChevronDown } from '@tabler/icons-react';
 import { type CSSProperties, type FC, ReactNode, useState } from 'react';
@@ -85,6 +86,8 @@ export const ModelSelectorControl: FC<Props> = ({
     selectedLabel,
     selectedLabelPlaceholder,
     selectedVersion,
+    isChipLoading,
+    isChipShimmerActive,
     loadingAnnouncement,
     menuItems,
     menuHeader,
@@ -147,30 +150,45 @@ export const ModelSelectorControl: FC<Props> = ({
     </LiveRegion>
   );
 
+  /* One shimmer wave over the chip while its placeholders are drawn; the chip is inert for that moment, and the picker's own panel is portalled out of it. */
+  const withChipShimmer = (chip: ReactNode): ReactNode =>
+    isChipLoading ? (
+      <SkeletonShimmer
+        active={isChipShimmerActive}
+        className="inline-flex max-w-full rounded-full"
+      >
+        {chip}
+      </SkeletonShimmer>
+    ) : (
+      chip
+    );
+
   if (isMobile) {
     return (
       <>
         {triggerLiveRegion}
-        <GhostIconButton
-          tooltipProps={{ tooltip: unavailableTooltip ?? selectedLabel }}
-          icon={
-            <div className="flex items-center gap-1">
-              {iconNode}
-              {caretIcon}
-            </div>
-          }
-          aria-label={selectorAriaLabel}
-          aria-disabled={isBlocked || undefined}
-          onClick={() => {
-            if (!isBlocked) setIsModelSheetOpen(true);
-          }}
-          className={mergeClasses(
-            'w-[50px]',
-            styles.modelSelectorButton,
-            disabledIconClassName,
-            CONVERSATION_INPUT_CLASS.modelSelectorButton,
-          )}
-        />
+        {withChipShimmer(
+          <GhostIconButton
+            tooltipProps={{ tooltip: unavailableTooltip ?? selectedLabel }}
+            icon={
+              <div className="flex items-center gap-1">
+                {iconNode}
+                {caretIcon}
+              </div>
+            }
+            aria-label={selectorAriaLabel}
+            aria-disabled={isBlocked || undefined}
+            onClick={() => {
+              if (!isBlocked) setIsModelSheetOpen(true);
+            }}
+            className={mergeClasses(
+              'w-[50px]',
+              styles.modelSelectorButton,
+              disabledIconClassName,
+              CONVERSATION_INPUT_CLASS.modelSelectorButton,
+            )}
+          />,
+        )}
         {modelPickerOverlay ? (
           <BottomSheetShell
             isOpen={isModelSheetOpen}
@@ -218,80 +236,82 @@ export const ModelSelectorControl: FC<Props> = ({
     return (
       <>
         {triggerLiveRegion}
-        <Dropdown
-          placement="top-end"
-          matchReferenceWidth={false}
-          open={isModelSheetOpen}
-          onOpenChange={setIsModelSheetOpen}
-          trigger={[]}
-          outsideClosable
-          /* The host panel holds a search field, its own menu of rows and a
+        {withChipShimmer(
+          <Dropdown
+            placement="top-end"
+            matchReferenceWidth={false}
+            open={isModelSheetOpen}
+            onOpenChange={setIsModelSheetOpen}
+            trigger={[]}
+            outsideClosable
+            /* The host panel holds a search field, its own menu of rows and a
              footer button, so the overlay is a dialog rather than a menu. */
-          overlayRole={DropdownOverlayRole.Dialog}
-          overlayAriaLabel={modelSelectorLabels?.ariaLabel ?? 'Select model'}
-          renderOverlay={() =>
-            modelPickerOverlay(() => setIsModelSheetOpen(false))
-          }
-          listClassName={mergeClasses(
-            'w-[368px]!',
-            styles.modelOverlayPanel,
-            menuStyles?.className,
-            CONVERSATION_INPUT_CLASS.modelMenu,
-          )}
-          listStyle={buildCssVars({
-            '--ci-model-overlay-bg': menuStyles?.colors?.overlayBackground,
-          })}
-        >
-          {/* No `variant`: the `--ci-model-selector-*` properties keep the
+            overlayRole={DropdownOverlayRole.Dialog}
+            overlayAriaLabel={modelSelectorLabels?.ariaLabel ?? 'Select model'}
+            renderOverlay={() =>
+              modelPickerOverlay(() => setIsModelSheetOpen(false))
+            }
+            listClassName={mergeClasses(
+              'w-[368px]!',
+              styles.modelOverlayPanel,
+              menuStyles?.className,
+              CONVERSATION_INPUT_CLASS.modelMenu,
+            )}
+            listStyle={buildCssVars({
+              '--ci-model-overlay-bg': menuStyles?.colors?.overlayBackground,
+            })}
+          >
+            {/* No `variant`: the `--ci-model-selector-*` properties keep the
               colours. The geometry classes replace the kit's 40px height and
               padding, and `!border-0` drops its transparent border so the chip
               stays the size it was. */}
-          <Button
-            aria-label={selectorAriaLabel}
-            aria-disabled={isBlocked || undefined}
-            tooltipProps={{ tooltip: unavailableTooltip ?? chipTooltip }}
-            className={mergeClasses(
-              'h-auto min-w-0 gap-1.5 rounded-full! border-0! px-0 py-1.5 ps-1.5 pe-2',
-              styles.modelSelectorButton,
-              disabledIconClassName,
-              isBlocked && styles.modelSelectorButtonDisabled,
-              CONVERSATION_INPUT_CLASS.modelSelectorButton,
-            )}
-            onClick={() => {
-              if (!isBlocked) {
-                if (onPickerToggle) onPickerToggle();
-                else setIsModelSheetOpen(!isModelSheetOpen);
-              }
-            }}
-            iconBefore={iconNode}
-            iconAfter={caretIcon}
-            textClassName="min-w-0"
-            label={
-              <span className="flex max-w-[180px] min-w-0 items-baseline gap-1">
-                <span
-                  className={mergeClasses(
-                    'max-w-[180px] shrink-0 truncate',
-                    nameClassName,
-                    styles.modelSelectorName,
-                  )}
-                >
-                  {selectedLabelPlaceholder ?? selectedLabel}
-                </span>
-                {!selectedLabelPlaceholder && selectedVersion && (
+            <Button
+              aria-label={selectorAriaLabel}
+              aria-disabled={isBlocked || undefined}
+              tooltipProps={{ tooltip: unavailableTooltip ?? chipTooltip }}
+              className={mergeClasses(
+                'h-auto min-w-0 gap-1.5 rounded-full! border-0! px-0 py-1.5 ps-1.5 pe-2',
+                styles.modelSelectorButton,
+                disabledIconClassName,
+                isBlocked && styles.modelSelectorButtonDisabled,
+                CONVERSATION_INPUT_CLASS.modelSelectorButton,
+              )}
+              onClick={() => {
+                if (!isBlocked) {
+                  if (onPickerToggle) onPickerToggle();
+                  else setIsModelSheetOpen(!isModelSheetOpen);
+                }
+              }}
+              iconBefore={iconNode}
+              iconAfter={caretIcon}
+              textClassName="min-w-0"
+              label={
+                <span className="flex max-w-[180px] min-w-0 items-baseline gap-1">
                   <span
                     className={mergeClasses(
-                      'min-w-0 truncate',
-                      versionClassName,
-                      styles.modelSelectorVersion,
+                      'max-w-[180px] shrink-0 truncate',
+                      nameClassName,
+                      styles.modelSelectorName,
                     )}
                   >
-                    {selectedVersion}
+                    {selectedLabelPlaceholder ?? selectedLabel}
                   </span>
-                )}
-              </span>
-            }
-          />
-        </Dropdown>
+                  {!selectedLabelPlaceholder && selectedVersion && (
+                    <span
+                      className={mergeClasses(
+                        'min-w-0 truncate',
+                        versionClassName,
+                        styles.modelSelectorVersion,
+                      )}
+                    >
+                      {selectedVersion}
+                    </span>
+                  )}
+                </span>
+              }
+            />
+          </Dropdown>,
+        )}
       </>
     );
   }
@@ -304,40 +324,42 @@ export const ModelSelectorControl: FC<Props> = ({
       {/* Mounted with the control, outside the menu, so the loading text lands in
           a region that already exists; the skeleton inside the menu is silent. */}
       <LiveRegion visuallyHidden>{loadingAnnouncement}</LiveRegion>
-      <Dropdown
-        items={menuItems}
-        menuHeader={menuHeader}
-        placement="bottom-end"
-        matchReferenceWidth={false}
-        /* The design's maximum list length. `Dropdown` caps the whole panel
+      {withChipShimmer(
+        <Dropdown
+          items={menuItems}
+          menuHeader={menuHeader}
+          placement="bottom-end"
+          matchReferenceWidth={false}
+          /* The design's maximum list length. `Dropdown` caps the whole panel
            rather than the options alone, so the sticky search row eats into
            it — unlike the kit's own `Select`, which scrolls the options
            inside a header that stays put. */
-        maxDropdownHeight={SELECT_LIST_MAX_HEIGHT_PX}
-        listClassName={mergeClasses(
-          'w-[240px]!',
-          menuStyles?.className,
-          CONVERSATION_INPUT_CLASS.modelMenu,
-        )}
-        listStyle={menuStyle}
-        disabled={isBlocked}
-        open={isModelSheetOpen}
-        onOpenChange={isBlocked ? undefined : setIsModelSheetOpen}
-      >
-        <Button
-          aria-label={selectorAriaLabel}
-          aria-disabled={isBlocked || undefined}
-          tooltipProps={{ tooltip: unavailableTooltip ?? selectedLabel }}
-          iconBefore={iconNode}
-          iconAfter={caretIcon}
-          className={mergeClasses(
-            'h-auto gap-1 rounded-full! border-0! p-1.5',
-            styles.modelSelectorButton,
-            isBlocked && styles.modelSelectorButtonDisabled,
-            CONVERSATION_INPUT_CLASS.modelSelectorButton,
+          maxDropdownHeight={SELECT_LIST_MAX_HEIGHT_PX}
+          listClassName={mergeClasses(
+            'w-[240px]!',
+            menuStyles?.className,
+            CONVERSATION_INPUT_CLASS.modelMenu,
           )}
-        />
-      </Dropdown>
+          listStyle={menuStyle}
+          disabled={isBlocked}
+          open={isModelSheetOpen}
+          onOpenChange={isBlocked ? undefined : setIsModelSheetOpen}
+        >
+          <Button
+            aria-label={selectorAriaLabel}
+            aria-disabled={isBlocked || undefined}
+            tooltipProps={{ tooltip: unavailableTooltip ?? selectedLabel }}
+            iconBefore={iconNode}
+            iconAfter={caretIcon}
+            className={mergeClasses(
+              'h-auto gap-1 rounded-full! border-0! p-1.5',
+              styles.modelSelectorButton,
+              isBlocked && styles.modelSelectorButtonDisabled,
+              CONVERSATION_INPUT_CLASS.modelSelectorButton,
+            )}
+          />
+        </Dropdown>,
+      )}
     </div>
   );
 };
