@@ -1,8 +1,4 @@
-import {
-  registerDecorator,
-  type ValidationArguments,
-  type ValidationOptions,
-} from 'class-validator';
+import { registerDecorator, type ValidationOptions } from 'class-validator';
 import { safeDecodeURIComponent } from '../utils/uri';
 
 /* eslint-disable-next-line no-control-regex */
@@ -32,6 +28,7 @@ export const isPublishFolderPath = (value: unknown): value is string => {
     .some((segment) => segment === '.' || segment === '..');
 };
 
+/** Message of the 400 answered when a publish `folderPath` is refused. */
 export const PUBLISH_FOLDER_PATH_VALIDATION_MESSAGE =
   'folderPath must not start with /, contain a . or .. segment, or include control characters, {, }, " or \\';
 
@@ -45,7 +42,7 @@ export const IsPublishFolderPath = (validationOptions?: ValidationOptions) => {
       options: validationOptions,
       validator: {
         validate: isPublishFolderPath,
-        defaultMessage(_args?: ValidationArguments) {
+        defaultMessage() {
           return PUBLISH_FOLDER_PATH_VALIDATION_MESSAGE;
         },
       },

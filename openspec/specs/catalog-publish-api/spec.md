@@ -564,7 +564,7 @@ The two validators answer different questions. `IsValidFilePath` guards the file
 - has no `.` or `..` segment, raw or percent-encoded, after splitting on `/` once more per decoded segment (`Organization/%2e%2e/x` and `Organization%2F..%2Fx` are refused; a dot inside a name such as `v1..2` is not);
 - has no control character (U+0000 to U+001F), `{`, `}`, `"` or `\`.
 
-Every other character, notably `& : ; , =`, is accepted. This is the set DIAL Core refuses in a path segment (`/ { } "`, control characters, dot segments; `ResourceDescriptorFactory` in `ai-dial-core`) plus the backslash, kept as a defence in depth. The `folderPath` is plain text: `encodePlainDialResourcePath` percent-encodes each segment before it reaches Core, so an accepted `&` never reaches a URL or query string unencoded. The validator changes only what the publish domain accepts; the rule for creating a new folder or file name is untouched.
+Every other character, notably `& : ; , =` and a literal `%`, is accepted. This is the set DIAL Core refuses in a path segment (`/ { } "`, control characters, dot segments; `ResourceDescriptorFactory` in `ai-dial-core`) plus the backslash, kept as a defence in depth. The `folderPath` is plain text: `encodePlainDialResourcePath` percent-encodes each segment before it reaches Core, so an accepted `&` never reaches a URL or query string unencoded, and a literal `%` (`100%`, `a%5cb`, `%252e%252e`) is a plain character of the name that reaches Core as `%25...`, never decoded into a separator or a dot segment. The old `IsValidFilePath` refused a `%` that is not valid percent-encoding and the encoded `%2e`, `%2f` and `%5c`; the publish validator does not, because the value is never decoded again on its way to Core. The validator does not check for an empty or doubled segment (`Organization//x`): that is left to Core, and only the org-unit copy body adds `RESOURCE_FOLDER_PATH_PATTERN` to refuse it. The validator changes only what the publish domain accepts; the rule for creating a new folder or file name is untouched.
 
 #### Scenario: A folder name with an ampersand is accepted
 - **WHEN** `folderPath` is `Organization/Demo Folder/Operations/AI & Data`
@@ -573,6 +573,14 @@ Every other character, notably `& : ; , =`, is accepted. This is the set DIAL Co
 #### Scenario: Characters Core accepts are accepted
 - **WHEN** `folderPath` contains `:`, `;`, `,` or `=` inside a segment
 - **THEN** validation passes
+
+#### Scenario: A literal percent sign is a plain character
+- **WHEN** `folderPath` is `Organization/100%` or `Organization/a%5cb`
+- **THEN** validation passes, and the segment is sent to Core percent-encoded again (`100%25`, `a%255cb`)
+
+#### Scenario: A doubled slash is not checked here
+- **WHEN** `folderPath` is `Organization//x` on any publish-domain DTO except the org-unit copy body
+- **THEN** `IsPublishFolderPath` passes it and Core decides; the org-unit copy body answers 400 through `RESOURCE_FOLDER_PATH_PATTERN`
 
 #### Scenario: Traversal and absolute paths are refused
 - **WHEN** `folderPath` starts with `/`, or has a `.` or `..` segment raw or percent-encoded

@@ -68,3 +68,13 @@ describe.each(DTOS)('%s folderPath', (_name, dto, extra) => {
     expect(await folderPathErrors(dto, extra, 42)).not.toHaveLength(0);
   });
 });
+
+describe('doubled slash in folderPath', () => {
+  it.each(DTOS)(
+    '%s leaves it to Core, except the org-unit copy',
+    async (name, dto, extra) => {
+      const errors = await folderPathErrors(dto, extra, 'Organization//x');
+      expect(errors.length > 0).toBe(name === 'CopyCatalogEntityToOrgUnitDto');
+    },
+  );
+});
