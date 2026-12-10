@@ -1,7 +1,5 @@
-import {
-  attachmentDtosToDisplayAttachments,
-  useAttachmentAction,
-} from '@epam/ai-dial-chat-hooks';
+import { useAttachmentAction } from '@epam/ai-dial-chat-hooks/attachments';
+import { attachmentDtosToDisplayAttachments } from '@epam/ai-dial-chat-hooks/file-manager';
 import { type DisplayAttachment } from '@epam/ai-dial-chat-shared';
 import {
   getReferenceAttachmentGroups,

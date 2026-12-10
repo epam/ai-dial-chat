@@ -1,4 +1,4 @@
-import { FavoriteEntityType } from '@epam/ai-dial-chat-hooks';
+import { FavoriteEntityType } from '@epam/ai-dial-chat-hooks/catalog';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   usePromptSelectorOverlay as usePromptSelectorOverlayWorkflow,

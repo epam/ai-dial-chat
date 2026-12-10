@@ -1,5 +1,5 @@
 import type { DeploymentSelectorExtraOption } from '@epam/ai-dial-catalog';
-import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   lazy,

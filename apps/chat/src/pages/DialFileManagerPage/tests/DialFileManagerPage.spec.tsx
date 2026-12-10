@@ -1,5 +1,5 @@
-import type { UseDialFileManagerSectionsResult } from '@epam/ai-dial-chat-hooks';
-import * as chatHooksModule from '@epam/ai-dial-chat-hooks';
+import type { UseDialFileManagerSectionsResult } from '@epam/ai-dial-chat-hooks/file-manager';
+import * as chatHooksModuleFileManager from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   DialFileManagerActionProfile,
   DialFileManagerVariant,
@@ -17,9 +17,11 @@ import { useAppConfig as mockUseAppConfig } from '../../../context/tests/app-con
 import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
 import DialFileManagerPage from '../DialFileManagerPage';
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/file-manager', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/file-manager')
+    >();
   return {
     ...actual,
     useDialFileManagerSections: vi.fn(),
@@ -243,7 +245,7 @@ vi.mock('@epam/ai-dial-react-file-manager', async (importOriginal) => {
 });
 
 const mockUseDialFileManager = vi.mocked(
-  chatHooksModule.useDialFileManagerSections,
+  chatHooksModuleFileManager.useDialFileManagerSections,
 );
 
 const defaultHookResult: UseDialFileManagerSectionsResult = {
@@ -372,7 +374,8 @@ describe('DialFileManagerPage', () => {
 
     expect(mockEnsureUnits).toHaveBeenCalled();
     expect(
-      vi.mocked(chatHooksModule.useDialFileManagerSections).mock.lastCall?.[0],
+      vi.mocked(chatHooksModuleFileManager.useDialFileManagerSections).mock
+        .lastCall?.[0],
     ).toMatchObject({ isPublicFolderVisible: mockIsPublicFolderVisible });
   });
 

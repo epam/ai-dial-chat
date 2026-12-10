@@ -9,7 +9,7 @@ import {
   decomposeLocalizedFields,
   getRunnerSchemas,
   isQuickAppSchema,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import type { JsonSchema } from '@epam/ai-dial-ui-kit';
 import type {
   ApplicationCreateOptions,

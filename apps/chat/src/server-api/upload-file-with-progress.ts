@@ -1,7 +1,7 @@
 import {
   UploadBodyEncoding,
   createUploadFileWithProgress,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   UnauthorizedError,
   getCsrfToken,

@@ -1,13 +1,13 @@
 import { useAttachmentCanvas } from '@epam/ai-dial-attachment-canvas';
+import { mapStages } from '@epam/ai-dial-chat-hooks/conversation';
+import { prepareStageCitations } from '@epam/ai-dial-chat-hooks/conversation-sources';
 import {
   annotationToDisplayAttachment,
   isDialStoredFileId,
-  isExternalSourcePreviewable,
-  mapStages,
   openAnnotationAttachment,
-  prepareStageCitations,
-  resolveAnnotationCanvasContent,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
+import { resolveAnnotationCanvasContent } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
+import { isExternalSourcePreviewable } from '@epam/ai-dial-chat-hooks/source-content';
 import {
   type Annotation,
   COMPACT_MARKDOWN_CLASS_NAMES,

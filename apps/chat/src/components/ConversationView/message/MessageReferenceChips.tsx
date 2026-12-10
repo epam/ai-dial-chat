@@ -1,4 +1,4 @@
-import { referenceAttachmentToPdfCanvasContent } from '@epam/ai-dial-chat-hooks';
+import { referenceAttachmentToPdfCanvasContent } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
 import { CitationDropdown } from '@epam/ai-dial-quotations';
 import { DIAL_KIT_ICON_STROKE } from '@epam/ai-dial-ui-kit';
 import { IconLink } from '@tabler/icons-react';

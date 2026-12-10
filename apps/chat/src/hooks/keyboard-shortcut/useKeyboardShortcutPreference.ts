@@ -1,7 +1,7 @@
 import {
   useSendOnEnterPreference,
   type SendOnEnterPreferenceStore,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/preferences';
 import { getSendModifierLabel } from '@epam/ai-dial-conversation-input';
 import { StorageKey } from '../../types/storage-key';
 import {

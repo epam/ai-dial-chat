@@ -1,18 +1,18 @@
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   type ConversationDataSource,
   type ConversationListSync,
-  findDeploymentByIdOrReference,
-  getApiErrorDetails,
   getConversationPath,
   getLastDeploymentId,
   isAwaitingGenerationResume,
-  isConversationNotFoundError,
   type UseConversationStreamResult,
-} from '@epam/ai-dial-chat-hooks';
-import {
+
   ClientGenerationStatus,
-  type GenerationRegistry,
-} from '@epam/ai-dial-chat-hooks/conversation';
+  type GenerationRegistry} from '@epam/ai-dial-chat-hooks/conversation';
+import {
+  getApiErrorDetails,
+  isConversationNotFoundError,
+} from '@epam/ai-dial-chat-hooks/utils';
 import {
   generateUUID,
   MessageRole,

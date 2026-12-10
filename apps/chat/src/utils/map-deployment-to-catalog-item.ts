@@ -9,11 +9,11 @@ import type {
   EntitySpecificDetails,
   MapDeploymentToCatalogItemOptions as MapDeploymentToCatalogItemOptionsLib,
   MapToolsetToCatalogItemOptions as MapToolsetToCatalogItemOptionsLib,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import {
   mapDeploymentToCatalogItem as mapDeploymentToCatalogItemLib,
   mapToolsetToCatalogItem as mapToolsetToCatalogItemLib,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import type { TFunction } from 'i18next';
 import {
   CatalogI18nKeys,

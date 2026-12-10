@@ -7,7 +7,7 @@ import {
   ToolsetOAuthBatchWindowPhase,
   ToolsetOAuthFailureReason,
   WithLogin,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import type { ToolsetFormData } from '@epam/ai-dial-toolset-editor';
 import { ToolsetTransportType } from '@epam/ai-dial-toolset-editor';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

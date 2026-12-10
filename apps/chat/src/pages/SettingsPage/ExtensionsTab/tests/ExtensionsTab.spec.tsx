@@ -4,7 +4,7 @@ import {
   OfflineCredentialsGateStatus,
   OfflineCredentialsLoginOutcomeType,
   OfflineCredentialsLogoutOutcomeType,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/offline-credentials';
 import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

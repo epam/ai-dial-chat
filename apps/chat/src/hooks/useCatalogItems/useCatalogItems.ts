@@ -22,17 +22,19 @@ import {
   deriveFavoriteItems,
   filterCatalogItemsBySelector,
   filterHiddenOwnedItems,
-  formatUsageResetTime,
-  getRunnerSchemas,
-  isQuickAppSchema,
   mapPromptToCatalogItem,
   mapSkillToCatalogItem,
   type PromptOverviewLabels,
-  PromptSource,
   reconcileFilterTopics,
   SkillSource,
   useCatalogItemDetails,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import { formatUsageResetTime } from '@epam/ai-dial-chat-hooks/usage-limits';
+import {
+  getRunnerSchemas,
+  isQuickAppSchema,
+  PromptSource,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type { TFunction } from 'i18next';
 import { useMemo } from 'react';

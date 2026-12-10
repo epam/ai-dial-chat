@@ -6,11 +6,13 @@ import {
   useOpenAttachmentCanvas,
 } from '@epam/ai-dial-attachment-canvas';
 import {
-  type SkillFileContent,
   SkillPreviewErrorKind,
-  skillFileToAttachment,
   useSkillFilePreview,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  type SkillFileContent,
+  skillFileToAttachment,
+} from '@epam/ai-dial-chat-hooks/skill-editor';
 import { SkillFilePreviewState } from '@epam/ai-dial-chat-hooks/skill-editor';
 import { SkillFileNodeKind } from '@epam/ai-dial-skill-editor';
 import { type FC, useEffect } from 'react';

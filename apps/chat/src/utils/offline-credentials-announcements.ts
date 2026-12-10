@@ -1,7 +1,7 @@
 import {
   OfflineCredentialsLoginOutcomeType,
   OfflineCredentialsLogoutOutcomeType,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/offline-credentials';
 import { ScheduledTasksI18nKeys } from '../constants/translation-keys';
 
 /**

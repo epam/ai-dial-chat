@@ -1,7 +1,7 @@
 import {
   createDeploymentChangedMessage,
   useDeploymentChangeTracking,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { Message } from '@epam/ai-dial-chat-shared';
 import { useCallback } from 'react';
 import { useDeployments } from '../context/DeploymentsContext';

@@ -1,7 +1,7 @@
 import {
   formatScheduledTaskWeekday,
   ScheduledTaskWeekdayStyle,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/scheduled-tasks';
 import { ScheduledTaskRepeat } from '@epam/ai-dial-scheduled-tasks';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';

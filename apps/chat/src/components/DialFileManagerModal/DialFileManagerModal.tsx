@@ -1,10 +1,12 @@
 import {
   areAllMimeTypesAllowed,
   buildAttachConstraintDescription,
+} from '@epam/ai-dial-chat-hooks/attachments';
+import {
   mimeTypesToAttachmentExtensionLabels,
   resolveDialFolderPath,
   useFileAttachmentPicker,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   DialFileManagerActionProfile,
   DialFileManagerVariant,

@@ -1,7 +1,7 @@
 import {
   isTotalDeletionFailure,
   useAsyncConfirmDialog,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { ConfirmationDialog, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ConfirmationPopupVariant,

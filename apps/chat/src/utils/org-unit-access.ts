@@ -1,4 +1,4 @@
-import { OrgUnitFolderGuardPurpose } from '@epam/ai-dial-chat-hooks';
+import { OrgUnitFolderGuardPurpose } from '@epam/ai-dial-chat-hooks/utils';
 import { OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
 import { OrgUnitAccessI18nKeys } from '../constants/translation-keys';
 

@@ -4,7 +4,7 @@ import {
   CatalogCreationType,
   CelebrationDeliveryMode,
 } from '@epam/ai-dial-chat-api-client';
-import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
 import {
   canApprovePublicationsAt,
   canWriteIntoOrgUnitAt,

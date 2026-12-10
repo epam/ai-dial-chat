@@ -1,16 +1,16 @@
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   attachmentsToDtos,
-  findDeploymentByIdOrReference,
-  getApiErrorDetails,
   hasActiveToolConfig,
   useToolsMenu,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import {
   classifyProjectChatCreateError,
   createProjectChat,
   ProjectChatCreateFailure,
   type useProjectConversations,
 } from '@epam/ai-dial-chat-hooks/project';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import type { Attachment, DeploymentItem } from '@epam/ai-dial-chat-shared';
 import { ProjectConversationsPanel } from '@epam/ai-dial-projects';
 import { DIAL_ICON_SIZE, DIAL_KIT_ICON_STROKE } from '@epam/ai-dial-ui-kit';

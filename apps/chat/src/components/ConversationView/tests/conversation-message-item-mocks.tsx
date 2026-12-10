@@ -11,7 +11,7 @@ import { vi } from 'vitest';
  * files. Each spec keeps its own `vi.mock` line per path and delegates the
  * factory body here:
  *
- *   vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) =>
+ *   vi.mock('@epam/ai-dial-chat-hooks/attachments', async (importOriginal) =>
  *     (await import('./conversation-message-item-mocks')).mockChatHooks(
  *       importOriginal,
  *     ),
@@ -63,7 +63,9 @@ export const mockChatHooks = async (
   importOriginal: ImportOriginal,
 ): ModuleMock => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/attachments')
+    >();
   return {
     ...actual,
     useAttachmentAction: () => ({

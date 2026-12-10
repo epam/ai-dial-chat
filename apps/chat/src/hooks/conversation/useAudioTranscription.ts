@@ -1,9 +1,9 @@
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import {
   AudioTranscriptionError,
   AudioTranscriptionErrorReason,
-  findDeploymentByIdOrReference,
   useTranscribeAudio,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   formatFileSize,

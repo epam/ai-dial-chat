@@ -1,11 +1,11 @@
+import { hasPublishFolderWriteAccess } from '@epam/ai-dial-chat-hooks/catalog';
 import {
-  hasPublishFolderWriteAccess,
   OrgUnitsStatus,
   SaveDestinationRoot,
   useFolderGuards,
   type FolderGuards,
   type OrgUnitFolderGuardPurpose,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import type { OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
 import type { FolderDestination } from '@epam/ai-dial-publish-panel';
 import { useMemo } from 'react';

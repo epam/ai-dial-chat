@@ -9,16 +9,17 @@ import {
 } from '@epam/ai-dial-attachment-input';
 import {
   type AttachmentValidationErrorEvent,
-  getEffectiveDeploymentIds,
-  isQuickAppSchema,
-  normalizeResponseFormat,
-  referenceAttachmentToPdfCanvasContent,
   useAttachmentValidation,
+} from '@epam/ai-dial-chat-hooks/attachments';
+import {
+  getEffectiveDeploymentIds,
+  normalizeResponseFormat,
   useChatSettingsFormConfig,
-  useConversationAnnotationPool,
-} from '@epam/ai-dial-chat-hooks';
-import { useMessageSelectionReply } from '@epam/ai-dial-chat-hooks/conversation';
+ useMessageSelectionReply } from '@epam/ai-dial-chat-hooks/conversation';
+import { useConversationAnnotationPool } from '@epam/ai-dial-chat-hooks/conversation-sources';
+import { referenceAttachmentToPdfCanvasContent } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
 import { useConversationScroll } from '@epam/ai-dial-chat-hooks/scroll-anchoring';
+import { isQuickAppSchema } from '@epam/ai-dial-chat-hooks/utils';
 import { usePageFileDrag } from '@epam/ai-dial-chat-hooks/viewport-layout';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {

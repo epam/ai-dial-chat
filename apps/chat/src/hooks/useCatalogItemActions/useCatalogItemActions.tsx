@@ -1,21 +1,22 @@
 import type { CatalogItem } from '@epam/ai-dial-catalog';
 import type { PromptResponseDto } from '@epam/ai-dial-chat-api-client';
 import {
-  buildPromptExportEnvelope,
-  buildPromptExportFileName,
   CatalogPrimaryActionType,
-  EXPORT_APP_NAME,
-  getApiErrorDetails,
   isOrganisationPromptItem,
-  parsePromptResourceUrl,
   parseSkillResourceUrl,
   resolveCatalogPrimaryAction,
   resolveFavoriteEntityType,
-  sanitizeFileName,
+} from '@epam/ai-dial-chat-hooks/catalog';
+import { EXPORT_APP_NAME } from '@epam/ai-dial-chat-hooks/conversation-transfer';
+import { sanitizeFileName } from '@epam/ai-dial-chat-hooks/file-manager';
+import { type SkillFileContent } from '@epam/ai-dial-chat-hooks/skill-editor';
+import {
+  buildPromptExportEnvelope,
+  buildPromptExportFileName,
+  getApiErrorDetails,
+  parsePromptResourceUrl,
   serializePromptExport,
-  type SkillFileContent,
-} from '@epam/ai-dial-chat-hooks';
-import { triggerBrowserDownload } from '@epam/ai-dial-chat-hooks/utils';
+ triggerBrowserDownload } from '@epam/ai-dial-chat-hooks/utils';
 import {
   CatalogEntityType,
   triggerBlobDownload,

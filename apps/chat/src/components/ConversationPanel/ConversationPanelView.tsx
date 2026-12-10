@@ -2,14 +2,13 @@ import {
   type ConversationListItemDto,
   type DeploymentItemDto,
 } from '@epam/ai-dial-chat-api-client';
+import { createDeploymentLookup } from '@epam/ai-dial-chat-hooks/catalog';
 import {
-  createDeploymentLookup,
   useActiveConversationSync,
   useConversationLookupMaps,
   useConversationPanelItems,
   useVisibleConversationIdsReporter,
-} from '@epam/ai-dial-chat-hooks';
-import { applyActiveScheduledTaskRun } from '@epam/ai-dial-chat-hooks/conversation';
+ applyActiveScheduledTaskRun } from '@epam/ai-dial-chat-hooks/conversation';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { FilterTab } from '@epam/ai-dial-chat-shared';
 import { ConversationListSection } from '@epam/ai-dial-conversation-panel';

@@ -6,7 +6,7 @@ import {
   ToolsetOAuthResultType,
   WithLogin,
   type ToolsetRedirectState,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import { waitForToolsetOAuthResult } from '@epam/ai-dial-chat-hooks/oauth';
 import {
   decodeJsonFromBase64,

@@ -21,7 +21,7 @@ import {
   usePublishTargetGuard,
   type PublishTargetEntity,
   type UnpublishableFoldersClient,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type {
   PublicationRule,

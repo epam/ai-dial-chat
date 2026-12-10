@@ -3,7 +3,7 @@ import {
   useDialFileManagerSections,
   useDialFileManagerTabConfig,
   type DialFileManagerSection,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   DialFileManagerActionProfile,
   DialFileManagerVariant,

@@ -1,4 +1,4 @@
-import { reconcilePackageDraft } from '@epam/ai-dial-chat-hooks';
+import { reconcilePackageDraft } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { SendOnEnter } from '@epam/ai-dial-conversation-input';
 import {
   SettingsDialog,

@@ -5,7 +5,7 @@ import {
 import {
   appendLocaleCode,
   composeLocalePayload,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import type { TFunction } from 'i18next';
 import {
   AppsEditorI18nKeys,

@@ -1,15 +1,17 @@
 import { ResourceNameConflictCode } from '@epam/ai-dial-chat-api-client';
 import {
-  OrgUnitsStatus,
   ResourceSaveError,
   ResourceSaveOutcome,
   ResourceSaveVersionError,
-  SaveDestinationRoot,
   useResourceSavePanel,
   type ResourceSaveAdapter,
   type ResourceSaveChoice,
   type UseResourceSavePanelParams,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  OrgUnitsStatus,
+  SaveDestinationRoot,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { CatalogEntityType, OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
 import { SaveVersionMode } from '@epam/ai-dial-publish-panel';
 import { render } from '@testing-library/react';
@@ -41,8 +43,10 @@ vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) => ({
   },
 }));
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>()),
+vi.mock('@epam/ai-dial-chat-hooks/catalog', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@epam/ai-dial-chat-hooks/catalog')
+  >()),
   useResourceSavePanel: vi.fn(),
 }));
 

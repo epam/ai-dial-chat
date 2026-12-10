@@ -3,7 +3,7 @@ import {
   type UnpublishConfirmationPayload,
   useUnpublishableFolders,
   useUnpublishConfirmation,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';

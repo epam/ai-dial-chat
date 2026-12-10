@@ -2,8 +2,8 @@ import {
   type UseDialFileManagerResult,
   type UseFileAttachmentPickerOptions,
   type UseFileAttachmentPickerResult,
-} from '@epam/ai-dial-chat-hooks';
-import * as chatHooksModule from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/file-manager';
+import * as chatHooksModuleFileManager from '@epam/ai-dial-chat-hooks/file-manager';
 import {
   DialFileManagerActions,
   DialFileManagerTabs,
@@ -145,9 +145,11 @@ const fakeUseFileAttachmentPicker = (
   };
 };
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/file-manager', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/file-manager')
+    >();
   return {
     ...actual,
     useFileAttachmentPicker: vi.fn(),
@@ -472,7 +474,7 @@ vi.mock('@epam/ai-dial-react-file-manager', async (importOriginal) => {
 });
 
 const mockUseFileAttachmentPicker = vi.mocked(
-  chatHooksModule.useFileAttachmentPicker,
+  chatHooksModuleFileManager.useFileAttachmentPicker,
 );
 
 const defaultHookResult: UseDialFileManagerResult = {
@@ -1012,7 +1014,9 @@ describe('DialFileManagerModal', () => {
     const passedOptions = mockUseFileAttachmentPicker.mock.calls[0][0];
     passedOptions.fileManagerOptions.onNotification?.({
       variant: NotificationVariant.Error,
-      reason: chatHooksModule.FileManagerNotificationReason.FolderLoadFailed,
+      reason:
+        chatHooksModuleFileManager.FileManagerNotificationReason
+          .FolderLoadFailed,
     });
 
     expect(mockShowNotification).toHaveBeenCalledWith({

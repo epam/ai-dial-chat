@@ -1,5 +1,5 @@
-import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks';
 import { useProjects } from '@epam/ai-dial-chat-hooks/project';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import {
   Projects,
   ProjectSource,

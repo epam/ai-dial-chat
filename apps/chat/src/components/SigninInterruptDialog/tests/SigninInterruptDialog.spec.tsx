@@ -1,9 +1,9 @@
+import { ExternalServiceLoginOutcomeType } from '@epam/ai-dial-chat-hooks/external-services';
 import {
-  ExternalServiceLoginOutcomeType,
-  PendingSigninEventKind,
   ToolsetAuthTypes,
   ToolsetLoginOutcomeType,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
+import { PendingSigninEventKind } from '@epam/ai-dial-chat-hooks/utils';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

@@ -3,13 +3,13 @@ import {
   groupedVisualizerCanvasKey,
   useAttachmentCanvas,
 } from '@epam/ai-dial-attachment-canvas';
+import { downloadAttachment } from '@epam/ai-dial-chat-hooks/attachments';
 import {
-  downloadAttachment,
   isMessageStreaming,
   mapStages,
   messageHasStages,
-  openAnnotationAttachment,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
+import { openAnnotationAttachment } from '@epam/ai-dial-chat-hooks/file-manager';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
   type Annotation,
