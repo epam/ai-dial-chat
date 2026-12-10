@@ -10,6 +10,9 @@ import { GetApplicationDto } from '../../applications/dto/get-application.dto';
 import { CreateConversationDto } from '../../conversations/dto/create-conversation.dto';
 import { GetDeploymentDto } from '../../deployments/dto/get-deployment.dto';
 import { ListExternalServicesDto } from '../../external-services/dto/get-external-service.dto';
+import { DeleteItemDto } from '../../files/dto/delete-files.dto';
+import { DiscardSharedItemDto } from '../../files/dto/discard-shared.dto';
+import { RevokeAccessItemDto } from '../../files/dto/revoke-access.dto';
 import {
   CatalogEntityParamsDto,
   CatalogEntityType,
@@ -32,6 +35,7 @@ import {
   ToolsetLogoutBodyDto,
 } from '../../toolsets/dto/toolset-auth.dto';
 import { CreateToolsetBodyDto } from '../../toolsets/dto/toolset-body.dto';
+import { UpdateInstalledSkillDto } from '../../user-config/dto/update-installed-skill.dto';
 import {
   ListResourceFoldersQueryDto,
   MoveResourceDto,
@@ -73,6 +77,25 @@ interface ReferenceField {
  * malformed `%`). A migrated DTO gets a row here, and a new field that
  * references an existing resource must be added to the table.
  */
+const SKILL_URL_ACCEPTED = [
+  'skills/bucket-1/team-a/docs-helper',
+  'skills/bucket-1/R&D/AI & Data/helper',
+];
+
+const SKILL_URL_REFUSED = [
+  'skills/../secret',
+  'skills/bucket-1/../secret',
+  'skills/bucket-1/%2e%2e/secret',
+  'skills%2Fbucket-1%2F..%2Fsecret',
+  'skills/bucket-1//x',
+  'skills/bucket-1/{x}',
+  'skills/bucket-1/"x"',
+  'skills/bucket-1\\x',
+  'skills/bucket-1/x?y=1',
+  'skills/bucket-1/x#y',
+  'skills/bucket-1/100%',
+];
+
 const FIELDS: ReferenceField[] = [
   {
     label: 'CatalogEntityParamsDto.entityId',
@@ -213,23 +236,8 @@ const FIELDS: ReferenceField[] = [
     kind: ReferenceKind.UrlResourceId,
     base: {},
     wrap: (value) => [value],
-    accepted: [
-      'skills/bucket-1/team-a/docs-helper',
-      'skills/bucket-1/R&D/AI & Data/helper',
-    ],
-    rejected: [
-      'skills/../secret',
-      'skills/bucket-1/../secret',
-      'skills/bucket-1/%2e%2e/secret',
-      'skills%2Fbucket-1%2F..%2Fsecret',
-      'skills/bucket-1//x',
-      'skills/bucket-1/{x}',
-      'skills/bucket-1/"x"',
-      'skills/bucket-1\\x',
-      'skills/bucket-1/x?y=1',
-      'skills/bucket-1/x#y',
-      'skills/bucket-1/100%',
-    ],
+    accepted: SKILL_URL_ACCEPTED,
+    rejected: SKILL_URL_REFUSED,
   },
   {
     label: 'ListExternalServicesDto.appId',
@@ -251,6 +259,42 @@ const FIELDS: ReferenceField[] = [
     field: 'deploymentId',
     kind: ReferenceKind.UrlResourceId,
     base: {},
+  },
+  {
+    label: 'DeleteItemDto.path',
+    dto: DeleteItemDto,
+    field: 'path',
+    kind: ReferenceKind.FolderPath,
+    base: {},
+    accepted: ['reports/', 'AI & Data/q1: plan, v=2.pdf', 'R&D/'],
+    tolerates: ['Design/', 'Design//x'],
+  },
+  {
+    label: 'DiscardSharedItemDto.path',
+    dto: DiscardSharedItemDto,
+    field: 'path',
+    kind: ReferenceKind.FolderPath,
+    base: {},
+    accepted: ['reports/q1.pdf', 'AI & Data/q1: plan, v=2.pdf'],
+    tolerates: ['Design/', 'Design//x'],
+  },
+  {
+    label: 'RevokeAccessItemDto.path',
+    dto: RevokeAccessItemDto,
+    field: 'path',
+    kind: ReferenceKind.FolderPath,
+    base: {},
+    accepted: ['reports/q1.pdf', 'AI & Data/q1: plan, v=2.pdf'],
+    tolerates: ['Design/', 'Design//x'],
+  },
+  {
+    label: 'UpdateInstalledSkillDto.id',
+    dto: UpdateInstalledSkillDto,
+    field: 'id',
+    kind: ReferenceKind.UrlResourceId,
+    base: {},
+    accepted: SKILL_URL_ACCEPTED,
+    rejected: SKILL_URL_REFUSED,
   },
 ];
 

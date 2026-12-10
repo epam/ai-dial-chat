@@ -19,12 +19,9 @@ const WRITE_OF_FILES =
 const ALLOWED: Record<string, string> = {
   'files/dto/copy-files.dto.ts': WRITE_OF_FILES,
   'files/dto/create-folder.dto.ts': WRITE_OF_FILES,
-  'files/dto/delete-files.dto.ts': WRITE_OF_FILES,
-  'files/dto/discard-shared.dto.ts': WRITE_OF_FILES,
   'files/dto/file-params.dto.ts': WRITE_OF_FILES,
   'files/dto/move-files.dto.ts': WRITE_OF_FILES,
   'files/dto/rename-files.dto.ts': WRITE_OF_FILES,
-  'files/dto/revoke-access.dto.ts': WRITE_OF_FILES,
   'files/dto/upload-archive.dto.ts': WRITE_OF_FILES,
   'external-services/dto/get-external-service.dto.ts':
     'serviceId is a configured name, not a DIAL Core resource id',

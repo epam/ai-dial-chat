@@ -1,7 +1,6 @@
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
-import { SKILL_RESOURCE_URL_PATTERN } from '../../skills/constants/skill-resource.constants';
 import { UpdateInstalledSkillDto } from '../dto/update-installed-skill.dto';
 
 const validateDto = async (id: unknown) =>
@@ -21,6 +20,10 @@ const VALID_IDS = [
   'skills/b/folder/My Skill v1.2',
   'skills/b/a..b',
   'skills/..b/x',
+  'skills/b/x;y',
+  'skills/b/R&D/AI & Data/helper',
+  'skills/b/Q1: plan, v=2',
+  'skills/b/C%23 helper',
 ];
 
 const INVALID_IDS = [
@@ -35,19 +38,13 @@ const INVALID_IDS = [
   'skills/b',
   'skills/%2e%2e/x',
   'skills/b/%2e%2e/x',
-  'skills/b/x;y',
   'prompts/b/x',
+  'skills/b/x?y=1',
+  'skills/b/x#y',
+  'skills/b/{x}',
+  'skills/b/"x"',
+  'skills/b/x%',
 ];
-
-describe('SKILL_RESOURCE_URL_PATTERN', () => {
-  it.each(VALID_IDS)('matches the valid skill id %s', (value) => {
-    expect(SKILL_RESOURCE_URL_PATTERN.test(value)).toBe(true);
-  });
-
-  it.each(INVALID_IDS)('does not match the unsafe skill id %s', (value) => {
-    expect(SKILL_RESOURCE_URL_PATTERN.test(value)).toBe(false);
-  });
-});
 
 describe('UpdateInstalledSkillDto', () => {
   it.each(VALID_IDS)('accepts the valid skill id %s', async (value) => {
