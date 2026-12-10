@@ -8,6 +8,7 @@ import {
 import { CreateApplicationBodyDto } from '../../applications/dto/create-application.dto';
 import { GetApplicationDto } from '../../applications/dto/get-application.dto';
 import { CreateConversationDto } from '../../conversations/dto/create-conversation.dto';
+import { RequestSkillDto } from '../../conversations/dto/request-skill.dto';
 import { GetDeploymentDto } from '../../deployments/dto/get-deployment.dto';
 import { ListExternalServicesDto } from '../../external-services/dto/get-external-service.dto';
 import { DeleteItemDto } from '../../files/dto/delete-files.dto';
@@ -80,6 +81,10 @@ interface ReferenceField {
 const SKILL_URL_ACCEPTED = [
   'skills/bucket-1/team-a/docs-helper',
   'skills/bucket-1/R&D/AI & Data/helper',
+  'skills/bucket-1/C# Expert',
+  'skills/bucket-1/What? v2',
+  'skills/bucket-1/100%',
+  'skills/bucket-1/Hi... there',
 ];
 
 const SKILL_URL_REFUSED = [
@@ -91,9 +96,6 @@ const SKILL_URL_REFUSED = [
   'skills/bucket-1/{x}',
   'skills/bucket-1/"x"',
   'skills/bucket-1\\x',
-  'skills/bucket-1/x?y=1',
-  'skills/bucket-1/x#y',
-  'skills/bucket-1/100%',
 ];
 
 const FIELDS: ReferenceField[] = [
@@ -233,10 +235,11 @@ const FIELDS: ReferenceField[] = [
     label: 'CreateScheduledTaskBodyDto.skillUrls',
     dto: CreateScheduledTaskBodyDto,
     field: 'skillUrls',
-    kind: ReferenceKind.UrlResourceId,
+    kind: ReferenceKind.ResourceId,
     base: {},
     wrap: (value) => [value],
-    accepted: SKILL_URL_ACCEPTED,
+    /* A malformed `%` is refused by the task's own path-length validator. */
+    accepted: SKILL_URL_ACCEPTED.filter((url) => !url.endsWith('100%')),
     rejected: SKILL_URL_REFUSED,
   },
   {
@@ -291,7 +294,16 @@ const FIELDS: ReferenceField[] = [
     label: 'UpdateInstalledSkillDto.id',
     dto: UpdateInstalledSkillDto,
     field: 'id',
-    kind: ReferenceKind.UrlResourceId,
+    kind: ReferenceKind.ResourceId,
+    base: {},
+    accepted: SKILL_URL_ACCEPTED,
+    rejected: SKILL_URL_REFUSED,
+  },
+  {
+    label: 'RequestSkillDto.url',
+    dto: RequestSkillDto,
+    field: 'url',
+    kind: ReferenceKind.ResourceId,
     base: {},
     accepted: SKILL_URL_ACCEPTED,
     rejected: SKILL_URL_REFUSED,

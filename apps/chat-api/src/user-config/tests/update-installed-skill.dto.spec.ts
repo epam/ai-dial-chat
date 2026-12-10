@@ -24,6 +24,10 @@ const VALID_IDS = [
   'skills/b/R&D/AI & Data/helper',
   'skills/b/Q1: plan, v=2',
   'skills/b/C%23 helper',
+  'skills/b/C# helper',
+  'skills/b/What? v2',
+  'skills/b/100%',
+  'skills/b/Hi... there',
 ];
 
 const INVALID_IDS = [
@@ -39,11 +43,8 @@ const INVALID_IDS = [
   'skills/%2e%2e/x',
   'skills/b/%2e%2e/x',
   'prompts/b/x',
-  'skills/b/x?y=1',
-  'skills/b/x#y',
   'skills/b/{x}',
   'skills/b/"x"',
-  'skills/b/x%',
 ];
 
 describe('UpdateInstalledSkillDto', () => {

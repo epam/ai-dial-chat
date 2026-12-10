@@ -6,7 +6,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { IsDialResourceId } from '../../common/validators/dial-resource-id.validator';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 import {
   SKILL_RESOURCE_URL_PATTERN,
   SKILL_RESOURCE_URL_VALIDATION_MESSAGE,
@@ -29,7 +29,7 @@ export class UpdateInstalledSkillDto {
   @Matches(SKILL_RESOURCE_URL_PATTERN, {
     message: SKILL_RESOURCE_URL_VALIDATION_MESSAGE,
   })
-  @IsDialResourceId()
+  @IsPlainDialResourceId()
   id!: string;
 
   @ApiProperty({

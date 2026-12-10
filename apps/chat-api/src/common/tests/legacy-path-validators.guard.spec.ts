@@ -8,6 +8,12 @@ const VALIDATORS_DIR = join('common', 'validators');
 const LEGACY_USAGE = /\bIsValidFilePath\(|\bDEPLOYMENT_ID_PATTERN\b/;
 
 /*
+ * Scope: this guard finds `IsValidFilePath` and `DEPLOYMENT_ID_PATTERN` only.
+ * A strict `@Matches` pattern written for one field (a model name, a configured
+ * service id) is not detected, so review a new field that references an
+ * existing resource against `existing-reference-fields.spec.ts` and add it
+ * there with the values it must accept and refuse.
+ *
  * Every DTO that still validates with a strict, files-API style rule, and why.
  * A reference to a resource that already exists in DIAL Core is validated with
  * `IsDialCorePath` or `IsDialResourceId`; the entries below are names this
