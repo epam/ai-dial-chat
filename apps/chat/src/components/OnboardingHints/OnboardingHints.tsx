@@ -1,4 +1,4 @@
-import { useIsMobile } from '@epam/ai-dial-chat-shared';
+import { useIsPhone } from '@epam/ai-dial-chat-shared';
 import {
   OnboardingHints as OnboardingHintsView,
   type OnboardingHint,
@@ -68,7 +68,9 @@ export const ONBOARDING_ANCHORS_PARAM = 'onboarding-anchors';
 const OnboardingHints: FC = () => {
   const { t, i18n } = useTranslation();
   const { status, config } = useAppConfig();
-  const isMobile = useIsMobile();
+  /* A hint card docks as a full-width sheet only on a phone; on a tablet or a
+   * scaled laptop window it stays anchored to its element. */
+  const isPhone = useIsPhone();
   const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const hasAnchorsParam = searchParams.has(ONBOARDING_ANCHORS_PARAM);
@@ -273,7 +275,7 @@ const OnboardingHints: FC = () => {
       isHintOnPage={isHintOnPage}
       isAnchorView={isAnchorView}
       onCloseAnchorView={handleCloseAnchorView}
-      isMobile={isMobile}
+      isMobile={isPhone}
       dir={i18n.dir()}
       labels={labels}
     />
