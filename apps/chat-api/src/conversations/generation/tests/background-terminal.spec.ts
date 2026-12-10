@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { BackgroundGenerationStatus } from '../dto/background-generation.dto';
+import { BackgroundGenerationStatus } from '../../dto/background-generation.dto';
 import {
   ConversationMessageRole,
   type ConversationMessageDto,
-} from '../dto/conversation-message.dto';
-import { extractOutputText, toTerminalFields } from './background-terminal';
+} from '../../dto/conversation-message.dto';
+import { extractOutputText, toTerminalFields } from '../background-terminal';
 import {
   RESPONSES_FAILED_MESSAGE,
   RESPONSES_INCOMPLETE_MESSAGE,
-} from './responses.adapter';
+} from '../responses.adapter';
 
 const GEN = 'gen-1';
 const RESPONSE_ID = 'dial_gpt_r1';

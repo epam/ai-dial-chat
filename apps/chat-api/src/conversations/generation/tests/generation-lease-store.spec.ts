@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   GenerationLeaseStore,
   type GenerationLeaseStoreEntry,
-} from './generation-lease-store';
+} from '../generation-lease-store';
 
 /* The store reads only `key` and `operationId`, so a record of just those two is a complete entry. */
 const makeEntry = (
