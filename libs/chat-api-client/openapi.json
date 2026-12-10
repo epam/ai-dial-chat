@@ -631,7 +631,6 @@
             "in": "path",
             "description": "Application identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "my-app__1.0",
               "type": "string"
             }
@@ -711,7 +710,6 @@
             "in": "path",
             "description": "Application identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "my-app__1.0",
               "type": "string"
             }
@@ -791,7 +789,6 @@
             "in": "path",
             "description": "Application identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "my-app__1.0",
               "type": "string"
             }
@@ -864,7 +861,6 @@
             "in": "path",
             "description": "Application identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "my-app__1.0",
               "type": "string"
             }
@@ -949,7 +945,6 @@
             "in": "path",
             "description": "Application identifier. Slash-separated names must be percent-encoded in the URL (%2F). Empty, dot, and dot-dot path segments are rejected, including when encoded.",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "my-app__1.0",
               "type": "string"
             }
@@ -3614,7 +3609,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -3680,7 +3674,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -3752,7 +3745,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -3834,7 +3826,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -3901,7 +3892,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -3985,7 +3975,6 @@
             "in": "path",
             "description": "Application identifier the external service belongs to. Slash-separated paths must be percent-encoded in the URL (%2F).",
             "schema": {
-              "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$",
               "example": "applications%2Fpublic%2Ffinhub-via-openapi__1.0.0",
               "type": "string"
             }
@@ -9072,9 +9061,9 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "The skill's resource path within the bucket",
+            "description": "The path of the grouping folder to create within the bucket (a trailing slash is allowed)",
             "schema": {
-              "example": "team-a/docs-helper",
+              "example": "team-a/",
               "type": "string"
             }
           }
@@ -9142,9 +9131,9 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "The skill's resource path within the bucket",
+            "description": "The existing grouping folder path within the bucket (a trailing slash is allowed)",
             "schema": {
-              "example": "team-a/docs-helper",
+              "example": "team-a/",
               "type": "string"
             }
           },
@@ -19041,8 +19030,7 @@
             "description": "ID of the catalog item (model or application) to use for this conversation. May contain percent-encoded bytes.",
             "example": "applications/catalog/Untitled%20app%201__0.0.1",
             "minLength": 1,
-            "maxLength": 256,
-            "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$"
+            "maxLength": 256
           },
           "custom_content": {
             "description": "Extra DIAL payload attached to the first user message",
@@ -21088,8 +21076,7 @@
             "type": "string",
             "description": "Model deployment ID that produced the response",
             "example": "anthropic.claude-v3-sonnet",
-            "maxLength": 256,
-            "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$"
+            "maxLength": 256
           },
           "rate": {
             "type": "number",

@@ -4,7 +4,7 @@ import {
   BUCKET_NAME_PATTERN,
   BUCKET_NAME_VALIDATION_MESSAGE,
 } from '../../common/validators/bucket-name.pattern';
-import { IsValidFilePath } from './file-path.validator';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 
 export class GetFileMetadataQueryDto {
   @IsString()
@@ -16,7 +16,7 @@ export class GetFileMetadataQueryDto {
 
   @IsString()
   @IsNotEmpty()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @Matches(/[^/]$/, { message: 'path must not end with /' })
   @MaxLength(1024)
   @ApiProperty({
