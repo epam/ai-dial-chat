@@ -190,10 +190,54 @@ test('a feature lib other than toolset-editor cannot import chat-hooks', async (
   assert.match(errors[0].message, /Only toolset-editor/);
 });
 
-test('toolset-editor may import chat-hooks', async () => {
+test('toolset-editor may import a chat-hooks scoped entry', async () => {
   const errors = await boundaryErrors(
     'libs/toolset-editor',
-    '@epam/ai-dial-chat-hooks',
+    '@epam/ai-dial-chat-hooks/utils',
+    RESTRICTED_RULE,
+    ['getApiErrorDetails'],
+  );
+  assert.deepEqual(errors, []);
+});
+
+for (const project of ['apps/chat', 'libs/toolset-editor']) {
+  test(`${project} cannot import the chat-hooks root barrel`, async () => {
+    const errors = await boundaryErrors(
+      project,
+      '@epam/ai-dial-chat-hooks',
+      RESTRICTED_RULE,
+      ['getApiErrorDetails'],
+    );
+    assert.equal(errors.length, 1);
+    assert.match(errors[0].message, /scoped entry/);
+  });
+
+  test(`${project} still reports a relative import with an extension`, async () => {
+    const errors = await boundaryErrors(
+      project,
+      './probe.ts',
+      RESTRICTED_RULE,
+      ['probe'],
+    );
+    assert.equal(errors.length, 1);
+    assert.match(
+      errors[0].message,
+      /Omit JavaScript and TypeScript extensions/,
+    );
+  });
+
+  test(`the chat-hooks root guard applies when lint runs from ${project}`, async () => {
+    const errors = await projectCwdErrors(project, '@epam/ai-dial-chat-hooks', [
+      'getApiErrorDetails',
+    ]);
+    assert.equal(errors.length, 1);
+  });
+}
+
+test('apps/chat may import a chat-hooks scoped entry', async () => {
+  const errors = await boundaryErrors(
+    'apps/chat',
+    '@epam/ai-dial-chat-hooks/utils',
     RESTRICTED_RULE,
     ['getApiErrorDetails'],
   );

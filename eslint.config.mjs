@@ -249,6 +249,35 @@ export default [
   },
   {
     /*
+     * In-repo consumers import `chat-hooks` through its scoped entries
+     * (`@epam/ai-dial-chat-hooks/<entry>`), so a module pulls in only the
+     * peers its entry needs. External hosts keep the root barrel. `paths`
+     * matches only the bare specifier; the relative-extension pattern is
+     * repeated because a later block replaces the rule's options.
+     */
+    basePath: workspaceRoot,
+    files: [
+      'apps/chat/src/**/*.{ts,tsx}',
+      'libs/toolset-editor/src/**/*.{ts,tsx}',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [relativeImportExtensionPattern],
+          paths: [
+            {
+              name: '@epam/ai-dial-chat-hooks',
+              message:
+                'Import chat-hooks through its scoped entry (@epam/ai-dial-chat-hooks/<entry>), not the root barrel.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    /*
      * `.claude/rules/all-ts.md`: never a ternary inside a ternary. The glob is
      * project-relative (`**\/src/**`) so it also applies under each project's
      * own `eslint .`; `libs/celebrations` turns it off in its own config,
