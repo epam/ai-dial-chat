@@ -20,20 +20,13 @@ import {
   canEditShareAccess,
   findDeploymentByIdOrReference,
   findSchemaDisplayName,
-  getOrgUnitNamespace,
-  getCatalogPublishDirectAvailability,
-  NO_DIRECT_AVAILABILITY,
-  OrgUnitFolderGuardPurpose,
   resolveFavoriteEntityType,
-  toPublishDisabledReason,
-  toPublishEntityType,
   type ToolsetCredentialsLabels,
   useCatalogEditNavigation,
   useCatalogToolsetCredentials,
 } from '@epam/ai-dial-chat-hooks';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
-import type { PublishDependency } from '@epam/ai-dial-publish-panel';
 import { SkillContentFileTree } from '@epam/ai-dial-skills';
 import { LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
 import type { FC } from 'react';
@@ -56,35 +49,24 @@ import {
   ToolsetEditorI18nKeys,
   ResourceSavePanelI18nKeys,
 } from '../../constants/translation-keys';
-import {
-  useAppConfig,
-  useFeatureFlag,
-  usePublishAccessRulesEnabled,
-} from '../../context/AppConfigContext';
+import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useUser } from '../../context/auth/UserContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useFavoriteApplications } from '../../context/FavoriteApplicationsContext';
 import { useNotification } from '../../context/NotificationContext';
-import { useOrgUnitsContext } from '../../context/OrgUnitsContext';
 import { usePrompts } from '../../context/PromptsContext';
 import { useSkills } from '../../context/SkillsContext';
 import { useCatalogCreationPermissions } from '../../hooks/catalog/useCatalogCreationPermissions';
+import { useCatalogPublishController } from '../../hooks/catalog/useCatalogPublishController';
 import { useLanguage } from '../../hooks/language/useLanguage';
-import { useOrgUnitFolderGuards } from '../../hooks/publish/useOrgUnitFolderGuards';
-import { usePublishErrorNotification } from '../../hooks/publish/usePublishErrorNotification';
-import { usePublishFolders } from '../../hooks/publish/usePublishFolders';
-import { useResourceVersionHistory } from '../../hooks/publish/useResourceVersionHistory';
-import { useUnpublishDirectCheck } from '../../hooks/publish/useUnpublishDirectCheck';
 import { useSkillArchiveImport } from '../../hooks/skills/useSkillArchiveImport';
 import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
 import { useCatalogActiveTabPreference } from '../../hooks/useCatalogActiveTabPreference/useCatalogActiveTabPreference';
 import { useCatalogItemActions } from '../../hooks/useCatalogItemActions/useCatalogItemActions';
 import { useCatalogItems } from '../../hooks/useCatalogItems/useCatalogItems';
-import { useCatalogPublishing } from '../../hooks/useCatalogPublishing/useCatalogPublishing';
 import { useCatalogSharing } from '../../hooks/useCatalogSharing/useCatalogSharing';
 import { useCatalogSortFilterPreference } from '../../hooks/useCatalogSortFilterPreference/useCatalogSortFilterPreference';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
-import { useUserProfile } from '../../hooks/user-profile/useUserProfile';
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { deleteApplication } from '../../server-api/applications';
 import { deletePrompt } from '../../server-api/prompts.api';
@@ -99,10 +81,7 @@ import {
 import { AppsEditorQuery } from '../../types/apps-editor';
 import { CatalogQuery } from '../../types/catalog';
 import { EditorQuery } from '../../types/editor-query';
-import {
-  NotifiableEntity,
-  EntityOperation,
-} from '../../types/entity-notification';
+import { EntityOperation } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
 import {
   getCatalogEmptyDescription,
@@ -113,15 +92,7 @@ import {
 } from '../../utils/catalog';
 import { resolveCatalogItemEntity } from '../../utils/entity-notification';
 import { buildDeploymentFolderLabels } from '../../utils/map-deployment-to-catalog-item';
-import {
-  getAccessRulesLabels,
-  getPublishAuthorLabels,
-  getPublishApprovalLabels,
-  getApplicationPublishDependenciesLabels,
-  getPublishDependenciesEntityKey,
-  getPublishDependenciesLabels,
-  getPublishPanelCommonLabels,
-} from '../../utils/publish';
+import {} from '../../utils/publish';
 import { ApplicationCredentials } from '../ApplicationCredentials/ApplicationCredentials';
 import SharePopoverContainer from '../SharePopoverContainer/SharePopoverContainer';
 import SkillArchiveUploadDialog from '../SkillArchiveUploadDialog/SkillArchiveUploadDialog';
@@ -191,7 +162,6 @@ const CatalogView: FC<Props> = ({
   const [searchParams, setSearchParams] = useSearchParams();
   const itemIdParam = searchParams.get(CatalogQuery.ItemId) ?? undefined;
   const [initialDetailsItemId, setInitialDetailsItemId] = useState(itemIdParam);
-  const [publishOpenItem, setPublishOpenItem] = useState<CatalogItem>();
 
   /*
    * `itemId` is a one-shot signal — from a shared-invitation redirect (see
@@ -220,8 +190,6 @@ const CatalogView: FC<Props> = ({
     useNotification();
   const { notifyOperationSuccess } = useOperationNotification();
   const { user } = useUser();
-  /* The publish panel pre-fills its author field with this; the catalog lib cannot read the session itself. */
-  const { displayName } = useUserProfile();
   const isAdmin = user?.isAdmin ?? false;
   const { config } = useAppConfig();
   const dialCoreExternalUrl = config.dialCoreExternalUrl;
@@ -448,40 +416,6 @@ const CatalogView: FC<Props> = ({
     [availableTabIds, t],
   );
 
-  const publishEntityType =
-    publishOpenItem && toPublishEntityType(publishOpenItem.type);
-  const {
-    isDestinationUsable,
-    getDisabledReason: getPublishFolderReason,
-    canCreateFolderIn: canCreatePublishFolderIn,
-  } = useOrgUnitFolderGuards({
-    purpose: OrgUnitFolderGuardPurpose.Publish,
-    namespace: publishEntityType
-      ? getOrgUnitNamespace(publishEntityType)
-      : undefined,
-    isActive: !isSelectorMode && publishOpenItem != null,
-    shouldRefreshOnOpen: true,
-    isQuickApp:
-      publishOpenItem != null &&
-      resolveCatalogItemEntity(
-        publishOpenItem.type,
-        findDeploymentByIdOrReference(deployments, publishOpenItem.id),
-        schemas,
-      ) === NotifiableEntity.QuickApp,
-  });
-
-  const {
-    folderItems: publishFolderItems,
-    expandedPaths: publishExpandedPaths,
-    loadingPaths: publishLoadingPaths,
-    onExpandedPathsChange: onPublishExpandedPathsChange,
-    onCreatePublishFolder,
-    rememberPublishFolder,
-    hasPublishWriteAccess,
-  } = usePublishFolders({ canPublishTo: isDestinationUsable });
-
-  const showPublishError = usePublishErrorNotification();
-
   const toolsetCredentialsLabels: ToolsetCredentialsLabels = useMemo(() => {
     const formatMessage =
       (key: CatalogI18nKeys) =>
@@ -579,132 +513,19 @@ const CatalogView: FC<Props> = ({
     onLoadSkillDetailsFile,
   });
 
-  const {
-    getPublishHistory,
-    getPublishDependencies,
-    handlePublish,
-    handleFetchExistingRules,
-    handlePublishDirectly,
-    handleUnpublish,
-    handlePublishSuccess,
-    handlePublishError,
-    checkTargetExists,
-    isTargetTakenError,
-    isPublishVisible,
-    isUnpublishVisible,
-  } = useCatalogPublishing({
+  const publishProps = useCatalogPublishController({
+    isSelectorMode,
+    isAdmin,
     deployments,
     toolsets,
     schemas,
-    rememberPublishFolder,
     notifyOperationSuccess,
     showSuccessNotification,
     refetchToolsets,
     refetchSkills,
     refetchPrompts,
     refetchDeployments,
-    showPublishError,
-    isAdmin,
   });
-
-  /*
-   * The catalog lib reports no "details opened" event, but the details panel
-   * asks for an item's publish history as soon as it shows one that
-   * `isUnpublishVisible` accepts. A history with at least one folder for such
-   * an item is the signal that an Unpublish can be offered, so only then are
-   * the org-unit rights the unpublish copy is chosen from loaded, once and not
-   * per item. The history itself is passed through unchanged.
-   */
-  const [hasUnpublishableItemOpened, setHasUnpublishableItemOpened] =
-    useState(false);
-  const getPublishHistoryAndLoadRights = useCallback(
-    async (item: CatalogItem) => {
-      const history = await getPublishHistory(item);
-      if (history.length > 0 && isUnpublishVisible(item)) {
-        setHasUnpublishableItemOpened(true);
-      }
-      return history;
-    },
-    [getPublishHistory, isUnpublishVisible],
-  );
-  const isUnpublishDirectFor = useUnpublishDirectCheck({
-    isActive: !isSelectorMode && hasUnpublishableItemOpened,
-  });
-  const isUnpublishDirect = useCallback(
-    (_item: CatalogItem, folderPath: string[]) =>
-      isUnpublishDirectFor([folderPath.join('/')]),
-    [isUnpublishDirectFor],
-  );
-
-  const orgUnits = useOrgUnitsContext();
-  const isOrgUnitsEnabled = useFeatureFlag('orgUnitsEnabled');
-  /* Access rules and org units are mutually exclusive; rules are offered only while org units are off. */
-  const arePublishAccessRulesEnabled = usePublishAccessRulesEnabled();
-  const publishAccessRulesLabels = useMemo(
-    () => (arePublishAccessRulesEnabled ? getAccessRulesLabels(t) : undefined),
-    [arePublishAccessRulesEnabled, t],
-  );
-
-  /* The mode is decided on the client from the user's unit rights, as the Save panel does; DIAL Core stays the authority. */
-  const getPublishDirectAvailabilityFor = useCallback(
-    (
-      item: CatalogItem,
-      folderPath: string[],
-      dependencies: PublishDependency[],
-    ) =>
-      isOrgUnitsEnabled
-        ? getCatalogPublishDirectAvailability(
-            item.type,
-            folderPath,
-            dependencies,
-            orgUnits,
-          )
-        : NO_DIRECT_AVAILABILITY,
-    [isOrgUnitsEnabled, orgUnits],
-  );
-
-  const canPublishDirectlyTo = useCallback(
-    (
-      item: CatalogItem,
-      folderPath: string[],
-      dependencies: PublishDependency[],
-    ) =>
-      getPublishDirectAvailabilityFor(item, folderPath, dependencies).isDirect,
-    [getPublishDirectAvailabilityFor],
-  );
-
-  const getPublishDirectUnavailableNote = useCallback(
-    (
-      item: CatalogItem,
-      folderPath: string[],
-      dependencies: PublishDependency[],
-    ) => {
-      const { missingTypes, hasFolderReference } =
-        getPublishDirectAvailabilityFor(item, folderPath, dependencies);
-      if (hasFolderReference) {
-        return t(CatalogI18nKeys.PublishDirectUnavailableFolder);
-      }
-      if (missingTypes.length === 0) return undefined;
-      const { typeLabels } = getApplicationPublishDependenciesLabels(t);
-      return t(CatalogI18nKeys.PublishDirectUnavailableDependencies, {
-        types: missingTypes
-          .map((type) => typeLabels?.[type] ?? type)
-          .join(', '),
-      });
-    },
-    [getPublishDirectAvailabilityFor, t],
-  );
-
-  const handlePublishOpenChange = useCallback(
-    (isOpen: boolean, item: CatalogItem) =>
-      setPublishOpenItem(isOpen ? item : undefined),
-    [],
-  );
-  const versionHistory = useResourceVersionHistory(
-    publishOpenItem?.id ?? '',
-    publishOpenItem?.type ?? CatalogEntityType.Agent,
-    publishOpenItem != null,
-  );
 
   const {
     isShareVisible,
@@ -918,82 +739,7 @@ const CatalogView: FC<Props> = ({
         onFetchRecipientsCount={handleFetchRecipientsCount}
         isRevokeShareVisible={isRevokeShareVisible}
         isPrimaryActionVisible={isPrimaryActionVisible}
-        isPublishVisible={isPublishVisible}
-        getPublishHistory={getPublishHistoryAndLoadRights}
-        getPublishDependencies={getPublishDependencies}
-        publishVersionHistory={versionHistory}
-        onPublishOpenChange={handlePublishOpenChange}
-        resolvePublishDependenciesLabels={(item) =>
-          item.type === CatalogEntityType.Agent
-            ? getApplicationPublishDependenciesLabels(t)
-            : getPublishDependenciesLabels(
-                t,
-                getPublishDependenciesEntityKey(item.type),
-              )
-        }
-        resolvePublishApprovalLabels={(item) =>
-          getPublishApprovalLabels(
-            t,
-            getPublishDependenciesEntityKey(item.type),
-          )
-        }
-        publishFolderItems={publishFolderItems}
-        publishExpandedPaths={publishExpandedPaths}
-        onPublishExpandedPathsChange={onPublishExpandedPathsChange}
-        publishLoadingPaths={publishLoadingPaths}
-        getPublishDisabledReason={toPublishDisabledReason(
-          getPublishFolderReason,
-        )}
-        canCreatePublishFolderIn={canCreatePublishFolderIn}
-        onCreatePublishFolder={onCreatePublishFolder}
-        hasPublishWriteAccess={hasPublishWriteAccess}
-        publishDefaultAuthor={displayName}
-        onPublish={handlePublish}
-        ruleSourceOptions={
-          arePublishAccessRulesEnabled
-            ? config.publicationFilterSources
-            : undefined
-        }
-        onFetchExistingRules={
-          arePublishAccessRulesEnabled ? handleFetchExistingRules : undefined
-        }
-        onPublishDirectly={handlePublishDirectly}
-        canPublishDirectlyTo={canPublishDirectlyTo}
-        getPublishDirectUnavailableNote={getPublishDirectUnavailableNote}
-        onPublishSuccess={handlePublishSuccess}
-        onUnpublish={handleUnpublish}
-        isUnpublishVisible={isUnpublishVisible}
-        isUnpublishDirect={isUnpublishDirect}
-        onPublishError={handlePublishError}
-        onCheckTargetExists={checkTargetExists}
-        isTargetTakenError={isTargetTakenError}
-        publishLabels={{
-          searchPlaceholder: t(CatalogI18nKeys.PublishFolderSearchPlaceholder),
-          cancelCreatingFolderLabel: t(ButtonsI18nKeys.Cancel),
-          folderEmptyStateLabel: t(CatalogI18nKeys.PublishFolderEmptyState, {
-            query: '{query}',
-          }),
-          credentialsLabel: t(CatalogI18nKeys.PublishCredentialsLabel),
-          credentialsHint: t(CatalogI18nKeys.PublishCredentialsHint),
-          directWriteNote: t(CatalogI18nKeys.PublishDirectCredentialsNote),
-          replaceWarning: t(
-            CatalogI18nKeys.PublishVersionAlreadyPublishedWarning,
-          ),
-          submitError: t(PublishI18nKeys.SubmitErrorCallout),
-          rootFolderLabel: t(BasicI18nKeys.Organization),
-          selectFolderLabel: t(ButtonsI18nKeys.Select),
-          dependenciesLabels: getPublishDependenciesLabels(
-            t,
-            PublishI18nKeys.DependenciesEntityItem,
-          ),
-          ...getPublishApprovalLabels(
-            t,
-            PublishI18nKeys.DependenciesEntityItem,
-          ),
-          ...getPublishAuthorLabels(t),
-          ...getPublishPanelCommonLabels(t),
-          accessRulesLabels: publishAccessRulesLabels,
-        }}
+        {...publishProps}
         shareOverlay={(item, onClose) => (
           <SharePopoverContainer
             itemId={item.id}
