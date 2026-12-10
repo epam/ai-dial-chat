@@ -238,8 +238,7 @@ const FIELDS: ReferenceField[] = [
     kind: ReferenceKind.ResourceId,
     base: {},
     wrap: (value) => [value],
-    /* A malformed `%` is refused by the task's own path-length validator. */
-    accepted: SKILL_URL_ACCEPTED.filter((url) => !url.endsWith('100%')),
+    accepted: SKILL_URL_ACCEPTED,
     rejected: SKILL_URL_REFUSED,
   },
   {

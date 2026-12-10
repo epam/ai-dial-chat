@@ -168,6 +168,7 @@ export const getPublishableIconUrl = (
  * @param logger - logger of the caller
  * @param purpose - what the read is for, as a gerund for the log line (`publishing`, `copying`)
  * @returns the icon's file resource url, or `undefined` for anything else or when the read failed
+ * @throws {BadRequestException} When `sourceUrl` names a bucket that is not a bucket name
  */
 export const readPublishableApplicationIconUrl = async (
   client: DialClientService['client'],
