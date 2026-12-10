@@ -1241,11 +1241,12 @@ function DescriptionField({ onRefine }: { onRefine?: TextRefinementCallback }) {
 Measures the height still available below an element inside its nearest
 scrollable ancestor and writes it to a CSS custom property, so a user-resizable
 control can be capped at the room its form actually has instead of a fixed
-fraction of the viewport. Returns the ref to attach; the property inherits, so
-the class that reads it may target a descendant. The element may render after
-the component that calls the hook has mounted (behind a loading state) or be
-replaced later: the hook attaches to whichever element the ref holds after each
-render of its owner.
+fraction of the viewport. Returns a callback ref (`RefCallback`) to pass as the
+element's `ref`; the property inherits, so the class that reads it may target a
+descendant. React attaches and detaches it on the element's own lifecycle, so
+an element that renders after the calling component has mounted (behind a
+loading state), is replaced, or is removed is followed whichever component
+re-renders it.
 
 ```tsx
 import {
