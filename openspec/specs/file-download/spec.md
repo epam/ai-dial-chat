@@ -82,7 +82,7 @@ The handler SHALL forward an explicit allowlist of safe response headers from th
 ### Requirement: Download query DTO validation
 The system SHALL parse and validate the `bucket` and `path` query parameters through a `DownloadFileDto` class decorated with `class-validator` and `@ApiProperty`. The global `ValidationPipe` MUST reject undeclared query params.
 
-`DownloadFileDto` SHALL be exported from `apps/chat-api/src/files/dto/download-file.dto.ts` as a re-export of the shared `FileParamsDto` (`apps/chat-api/src/files/dto/file-params.dto.ts`).
+`DownloadFileDto` SHALL be exported from `apps/chat-api/src/files/dto/download-file.dto.ts` as a standalone class, not a re-export of `FileParamsDto` (`apps/chat-api/src/files/dto/file-params.dto.ts`), which keeps `IsValidFilePath` for the file writes.
 
 - `bucket`: `@IsString()`, `@IsNotEmpty()`, `@Matches(BUCKET_NAME_PATTERN)`, `@MaxLength(256)`
 - `path`: `@IsString()`, `@IsNotEmpty()`, `@MaxLength(1024)`, `@IsDialCorePath()` (`apps/chat-api/src/common/validators/dial-core-path.validator.ts`), which rejects values starting with `/`, with a `.` or `..` segment (raw or encoded), or containing a control character, `{`, `}`, `"` or `\`. The path names a file that already exists, so it is held to DIAL Core's rules; `UploadFileDto` keeps `@IsValidFilePath()`

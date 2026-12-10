@@ -25,7 +25,7 @@ The strict rule SHALL apply to a version a request supplies in: the create and f
 
 #### Scenario: A resource id carrying a plus sign is accepted
 - **WHEN** an endpoint receives an application or toolset id whose version has a plus sign, raw (`my-app__1.0+build5`, as DIAL Core emits it) or percent-encoded (`my-app__1.0%2Bbuild5`)
-- **THEN** the id validators (`DEPLOYMENT_ID_PATTERN`, `isSafeResourceId`, `isSafeDeploymentId`) accept it; traversal segments stay rejected
+- **THEN** the id validators (`isDialResourceId`, `isPlainDialResourceId`) accept it; traversal segments stay rejected
 
 #### Scenario: Over-long new version is rejected
 - **WHEN** a version of 65 characters is supplied to a request or UI input that creates a path

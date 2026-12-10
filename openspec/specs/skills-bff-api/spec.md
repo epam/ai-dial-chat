@@ -95,7 +95,7 @@ demonstrates on the invitation path).
 - **operationId**: `getSkillMetadata`.
 - **Request DTO**: the existing `SkillResourceQueryDto`
   (`bucket`: `BUCKET_NAME_PATTERN`, `MaxLength(256)`; `path`:
-  `@IsValidFilePath()`, `MaxLength(1024)`). No request body.
+  `@IsPlainDialResourceId()`, `MaxLength(1024)`). No request body.
 - **Response DTO**: `SkillMetadataItemDto`.
 - **Rate limiting**: none. `apps/chat-api` declares no `ThrottlerModule` and no
   existing skills endpoint carries `@Throttle`; this endpoint matches its
@@ -235,7 +235,7 @@ Example response:
 
 #### Scenario: Invalid path rejected before any upstream call
 
-- **WHEN** `path` fails `IsValidFilePath` validation, or `bucket` fails the
+- **WHEN** `path` fails `IsPlainDialResourceId` validation, or `bucket` fails the
   bucket-name pattern
 - **THEN** the system returns `400 Bad Request` and does not call DIAL Core
 
