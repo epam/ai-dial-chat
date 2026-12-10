@@ -88,9 +88,9 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
   });
 
   describe('who may approve', () => {
-    it('approves for a chat admin inside an org unit without reading the flag or the approval rights', async () => {
+    it('approves for an approver inside an org unit while the flag is on', async () => {
       const t = makeService();
-      t.adminRoleService.isAdmin.mockReturnValue(true);
+      t.orgUnitsService.canApprovePublications.mockResolvedValue(true);
       t.approvePublication.mockResolvedValue(approvedResponse());
 
       await expect(t.service.completeUnpublication(input())).resolves.toBe(
@@ -99,14 +99,36 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
       expect(t.approvePublication).toHaveBeenCalledWith(
         expect.objectContaining({ body: { url: PUBLICATION_URL } }),
       );
-      expect(t.featureFlags.isEnabled).not.toHaveBeenCalled();
-      expect(t.orgUnitsService.canApprovePublications).not.toHaveBeenCalled();
     });
 
-    it('only files a request for a chat admin outside every org unit', async () => {
+    it('only files a request for an approver outside every org unit', async () => {
+      const t = makeService();
+      t.orgUnitsService.canApprovePublications.mockResolvedValue(true);
+      t.orgUnitsService.isInsideOrgUnit.mockResolvedValue(false);
+
+      await expect(t.service.completeUnpublication(input())).resolves.toBe(
+        UnpublishOutcome.Requested,
+      );
+      expect(t.approvePublication).not.toHaveBeenCalled();
+    });
+
+    it('files a request for a chat admin while the flag is off, without reading the org units', async () => {
       const t = makeService();
       t.adminRoleService.isAdmin.mockReturnValue(true);
-      t.orgUnitsService.isInsideOrgUnit.mockResolvedValue(false);
+      t.featureFlags.isEnabled.mockResolvedValue(false);
+      t.orgUnitsService.canApprovePublications.mockResolvedValue(true);
+
+      await expect(t.service.completeUnpublication(input())).resolves.toBe(
+        UnpublishOutcome.Requested,
+      );
+      expect(t.orgUnitsService.isInsideOrgUnit).not.toHaveBeenCalled();
+      expect(t.approvePublication).not.toHaveBeenCalled();
+    });
+
+    it('files a request for a chat admin who has no approver rights in Core', async () => {
+      const t = makeService();
+      t.adminRoleService.isAdmin.mockReturnValue(true);
+      t.orgUnitsService.canApprovePublications.mockResolvedValue(false);
 
       await expect(t.service.completeUnpublication(input())).resolves.toBe(
         UnpublishOutcome.Requested,
@@ -203,7 +225,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
 
     it('is removed without a url too, for an approver', async () => {
       const t = makeService();
-      t.adminRoleService.isAdmin.mockReturnValue(true);
+      t.orgUnitsService.canApprovePublications.mockResolvedValue(true);
 
       await expect(
         t.service.completeUnpublication(
@@ -215,7 +237,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
 
     it('still approves a publication that is pending', async () => {
       const t = makeService();
-      t.adminRoleService.isAdmin.mockReturnValue(true);
+      t.orgUnitsService.canApprovePublications.mockResolvedValue(true);
       t.approvePublication.mockResolvedValue(approvedResponse());
 
       await t.service.completeUnpublication(input());
@@ -227,7 +249,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
   describe('Core answers', () => {
     const adminService = () => {
       const t = makeService();
-      t.adminRoleService.isAdmin.mockReturnValue(true);
+      t.orgUnitsService.canApprovePublications.mockResolvedValue(true);
       return t;
     };
 
@@ -267,7 +289,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
   describe('no publication body', () => {
     const approverService = () => {
       const t = makeService();
-      t.adminRoleService.isAdmin.mockReturnValue(true);
+      t.orgUnitsService.canApprovePublications.mockResolvedValue(true);
       return t;
     };
 
@@ -363,4 +385,117 @@ describe('UnpublishApprovalService.canApprove', () => {
     await expect(t.service.canApprove(USER, 'Delivery')).resolves.toBe(false);
     expect(t.orgUnitsService.canApprovePublications).not.toHaveBeenCalled();
   });
+});
+
+/*
+ * The same table runs against the server rule (`unpublish-approval.service.spec.ts`)
+ * and the client rule (`unpublish-direct.spec.ts`), so the two halves of the
+ * direct-unpublish decision cannot drift apart. Keep both copies identical.
+ */
+const DIRECT_UNPUBLISH_CASES: [
+  string,
+  {
+    isFlagOn: boolean;
+    isInsideUnit: boolean;
+    hasApproverRights: boolean;
+    isChatAdmin: boolean;
+  },
+  boolean,
+][] = [
+  [
+    'an approver inside an org unit',
+    {
+      isFlagOn: true,
+      isInsideUnit: true,
+      hasApproverRights: true,
+      isChatAdmin: false,
+    },
+    true,
+  ],
+  [
+    'a chat admin with approver rights inside an org unit',
+    {
+      isFlagOn: true,
+      isInsideUnit: true,
+      hasApproverRights: true,
+      isChatAdmin: true,
+    },
+    true,
+  ],
+  [
+    'a chat admin without approver rights inside an org unit',
+    {
+      isFlagOn: true,
+      isInsideUnit: true,
+      hasApproverRights: false,
+      isChatAdmin: true,
+    },
+    false,
+  ],
+  [
+    'an approver on a plain public folder',
+    {
+      isFlagOn: true,
+      isInsideUnit: false,
+      hasApproverRights: true,
+      isChatAdmin: false,
+    },
+    false,
+  ],
+  [
+    'a chat admin on a plain public folder',
+    {
+      isFlagOn: true,
+      isInsideUnit: false,
+      hasApproverRights: true,
+      isChatAdmin: true,
+    },
+    false,
+  ],
+  [
+    'a chat admin with the flag off, inside a unit Core lists',
+    {
+      isFlagOn: false,
+      isInsideUnit: true,
+      hasApproverRights: true,
+      isChatAdmin: true,
+    },
+    false,
+  ],
+  [
+    'a non-approver inside an org unit',
+    {
+      isFlagOn: true,
+      isInsideUnit: true,
+      hasApproverRights: false,
+      isChatAdmin: false,
+    },
+    false,
+  ],
+];
+
+describe('UnpublishApprovalService direct-unpublish parity table', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+    vi.spyOn(Logger.prototype, 'debug').mockReturnValue(undefined);
+  });
+
+  it.each(DIRECT_UNPUBLISH_CASES)(
+    'for %s the outcome is direct: %s',
+    async (_name, inputs, isDirect) => {
+      const t = makeService();
+      t.featureFlags.isEnabled.mockResolvedValue(inputs.isFlagOn);
+      t.orgUnitsService.isInsideOrgUnit.mockResolvedValue(inputs.isInsideUnit);
+      t.orgUnitsService.canApprovePublications.mockResolvedValue(
+        inputs.hasApproverRights,
+      );
+      t.adminRoleService.isAdmin.mockReturnValue(inputs.isChatAdmin);
+      t.approvePublication.mockResolvedValue(approvedResponse());
+
+      await expect(t.service.completeUnpublication(input())).resolves.toBe(
+        isDirect ? UnpublishOutcome.Removed : UnpublishOutcome.Requested,
+      );
+    },
+  );
 });

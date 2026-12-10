@@ -259,6 +259,11 @@ Direction: the copy is plain text in the existing sub-view; no new layout or ico
 - **WHEN** they open the unpublish confirmation
 - **THEN** the message reads "It is removed for everyone right away." and does not mention admin approval
 
+#### Scenario: Chat administrator without approver rights in Core sees the request copy
+- **GIVEN** `isAdmin` is `true`, `features.orgUnitsEnabled` is on, the rights are `Ready`, the item is published to a folder inside an org unit, and the caller has neither Core admin access nor `publications` read and write there
+- **WHEN** they open the unpublish confirmation
+- **THEN** the message ends with "The request is submitted for admin approval.", the same answer the server gives
+
 #### Scenario: Administrator outside every org unit sees the request copy
 - **GIVEN** the caller is an administrator and the item is published to a plain public folder under no org unit
 - **WHEN** they open the unpublish confirmation

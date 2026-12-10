@@ -88,10 +88,12 @@ export class UnpublishApprovalService {
 
   /**
    * Whether an unpublish from `folderPath` is approved in the same call: the
-   * folder must lie inside an org unit and the caller must be an approver of it
-   * (see `canApprove`). A plain public folder is never direct, even for an
-   * administrator, because nothing can be published there directly either; the
-   * removal stays a request for the Admin Panel.
+   * `features.orgUnitsEnabled` flag is on for the caller, the folder lies inside
+   * an org unit and DIAL Core's rights make the caller an approver there (Core
+   * admin access, or `publications` read and write in the owning unit). The chat
+   * administrator role does not count here, so this is the same rule the client
+   * applies in `canUnpublishDirectly`; a plain public folder is never direct,
+   * and the removal stays a request for the Admin Panel.
    * @param user - the caller
    * @param folderPath - plain folder relative to the public bucket
    */
@@ -99,34 +101,47 @@ export class UnpublishApprovalService {
     user: SessionUser,
     folderPath: string,
   ): Promise<boolean> {
+    if (!(await this.isOrgUnitsEnabled(user))) return false;
     const isInsideOrgUnit = await this.orgUnitsService.isInsideOrgUnit(
       user.sub,
       user.at,
       folderPath,
     );
-    return isInsideOrgUnit && (await this.canApprove(user, folderPath));
+    if (!isInsideOrgUnit) return false;
+    return this.orgUnitsService.canApprovePublications(
+      user.sub,
+      user.at,
+      folderPath,
+    );
   }
 
   /**
    * Whether the caller may approve publications into `folderPath`: the chat
    * admin rule, or, only while `features.orgUnitsEnabled` is on for the caller,
    * Core admin access or the `publications` read and write rights of the org
-   * unit owning the folder. The one source of the approver rule, shared by the
-   * approval step and the unpublish access check.
+   * unit owning the folder. Decides who may *ask* to unpublish; whether the
+   * request is approved in the same call is `canApproveDirectly`.
    * @param user - the caller
    * @param folderPath - plain folder relative to the public bucket
    */
   async canApprove(user: SessionUser, folderPath: string): Promise<boolean> {
     if (this.adminRoleService.isAdmin(user)) return true;
-    const isOrgUnitsEnabled = await this.featureFlags.isEnabled(
-      FeatureKey.OrgUnitsEnabled,
-      buildFeatureEvalContext(user, this.userRoles),
-    );
-    if (!isOrgUnitsEnabled) return false;
+    if (!(await this.isOrgUnitsEnabled(user))) return false;
     return this.orgUnitsService.canApprovePublications(
       user.sub,
       user.at,
       folderPath,
+    );
+  }
+
+  /**
+   * Whether `features.orgUnitsEnabled` is on for the caller.
+   * @param user - the caller
+   */
+  private isOrgUnitsEnabled(user: SessionUser): Promise<boolean> {
+    return this.featureFlags.isEnabled(
+      FeatureKey.OrgUnitsEnabled,
+      buildFeatureEvalContext(user, this.userRoles),
     );
   }
 
