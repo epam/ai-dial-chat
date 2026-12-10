@@ -116,3 +116,22 @@ Each item of `GET /api/v1/toolsets` SHALL gain the same optional `versionGroupId
 #### Scenario: Existing consumers are unaffected
 - **WHEN** a consumer reads the list without knowing `versionGroupId`
 - **THEN** every field it already reads is present and unchanged
+
+### Requirement: Toolset list items expose isHidden
+
+Each item of `GET /api/v1/toolsets` SHALL carry `isHidden?: boolean`, `true` when its `description_keywords` (also read as `descriptionKeywords`) contain a tag from `HIDDEN_ENTITY_TAGS`. The match SHALL be the same exact, case-sensitive `hasHiddenEntityTag` match that sets `isHidden` on `/api/v1/deployments` and filters `/api/v1/models` (see `model-listing`), so an entity is hidden on every route or on none. A toolset whose keywords are absent or not an array is not hidden, and with `HIDDEN_ENTITY_TAGS` unset or empty every toolset reports `isHidden: false`. The toolset SHALL stay in the list: hiding is a flag for clients, not a filter, so the single-toolset route, sign-in and the editor keep working for a hidden toolset. The value SHALL be computed once when the DTO is mapped, so the single-toolset route reports the same flag. The field SHALL be documented in the OpenAPI schema and `libs/chat-api-client` SHALL be regenerated.
+
+#### Scenario: Tagged toolset is flagged
+- **GIVEN** `HIDDEN_ENTITY_TAGS=internal` and Core lists `toolsets/abc/Search__1.0.0` with `description_keywords: ["internal"]` and `toolsets/abc/Docs__1.0.0` with `description_keywords: ["docs"]`
+- **WHEN** a signed-in user calls `GET /api/v1/toolsets`
+- **THEN** both toolsets are listed, `Search` with `isHidden: true` and `Docs` with `isHidden: false`
+
+#### Scenario: Tag match is exact
+- **GIVEN** `HIDDEN_ENTITY_TAGS=internal` and a toolset with `description_keywords: ["Internal", "internal-ish"]`
+- **WHEN** the list is read
+- **THEN** that toolset has `isHidden: false`
+
+#### Scenario: No tags configured
+- **GIVEN** `HIDDEN_ENTITY_TAGS` is unset or empty
+- **WHEN** the list is read
+- **THEN** every toolset has `isHidden: false`
