@@ -6,6 +6,7 @@ import {
 } from '../../dto/toolset-body.dto';
 import {
   getStoredForwardAuthToken,
+  mapDialToolsetToDto,
   toDialToolsetBody,
   type RawDialToolset,
 } from '../toolset-mapper.util';
@@ -60,5 +61,40 @@ describe('getStoredForwardAuthToken', () => {
     expect(
       getStoredForwardAuthToken(stored({ forward_auth_token: 'yes' })),
     ).toBeUndefined();
+  });
+});
+
+describe('mapDialToolsetToDto isHidden', () => {
+  const hiddenTags = new Set(['internal']);
+  const raw = (keywords?: unknown): RawDialToolset =>
+    ({
+      id: 'toolsets/b/t',
+      toolset: 'toolsets/b/t',
+      description_keywords: keywords,
+    }) as RawDialToolset;
+
+  it('is true when a description keyword is a hidden tag', () => {
+    expect(
+      mapDialToolsetToDto(raw(['x', 'internal']), hiddenTags).isHidden,
+    ).toBe(true);
+  });
+
+  it('reads the camelCase descriptionKeywords spelling too', () => {
+    expect(
+      mapDialToolsetToDto(
+        { ...raw(), descriptionKeywords: ['internal'] } as RawDialToolset,
+        hiddenTags,
+      ).isHidden,
+    ).toBe(true);
+  });
+
+  it('is false without a matching tag, without keywords, or with no hidden tags configured', () => {
+    expect(mapDialToolsetToDto(raw(['Internal']), hiddenTags).isHidden).toBe(
+      false,
+    );
+    expect(mapDialToolsetToDto(raw(), hiddenTags).isHidden).toBe(false);
+    expect(mapDialToolsetToDto(raw(['internal']), new Set()).isHidden).toBe(
+      false,
+    );
   });
 });

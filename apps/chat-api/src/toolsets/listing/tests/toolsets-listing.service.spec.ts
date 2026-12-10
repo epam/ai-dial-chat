@@ -35,6 +35,7 @@ const mockCachedToolset: DialToolsetDto = {
   toolset: 'my-toolset',
   object: 'toolset',
   displayName: 'my-toolset',
+  isHidden: false,
   authSettings: {
     authenticationType: 'OAUTH',
     clientId: 'my-client-id',
@@ -105,6 +106,7 @@ function makeService() {
     cacheManager as never,
     userConfigService as never,
     deploymentsService as never,
+    { get: vi.fn().mockReturnValue([]) } as never,
   );
   return { service, cacheManager, userConfigService, deploymentsService };
 }
@@ -124,6 +126,41 @@ describe('ToolsetsListingService', () => {
 
       const result = await service.listToolsets('user1', 'token-abc', 'bucket');
       expect(result).toEqual(mockEnrichedList);
+    });
+
+    it('flags toolsets carrying a HIDDEN_ENTITY_TAGS tag as hidden', async () => {
+      const {
+        dialClient,
+        cacheManager,
+        userConfigService,
+        deploymentsService,
+      } = makeDeps();
+      const service = new ToolsetsListingService(
+        dialClient,
+        cacheManager as never,
+        userConfigService as never,
+        deploymentsService as never,
+        { get: vi.fn().mockReturnValue(['internal']) } as never,
+      );
+      vi.spyOn(dialClient.client, 'getToolSets').mockResolvedValue(
+        okResponse({
+          data: [
+            {
+              ...rawMockToolset,
+              id: 'tagged',
+              description_keywords: ['internal'],
+            },
+            { ...rawMockToolset, id: 'plain', description_keywords: ['other'] },
+          ],
+        }),
+      );
+
+      const result = await service.listToolsets('user1', 'token-abc', 'bucket');
+
+      expect(result.data.map(({ id, isHidden }) => [id, isHidden])).toEqual([
+        ['tagged', true],
+        ['plain', false],
+      ]);
     });
 
     it('filters hidden .dial_folder toolsets from upstream list', async () => {
@@ -156,6 +193,7 @@ describe('ToolsetsListingService', () => {
         cacheManager as never,
         userConfigService as never,
         deploymentsService as never,
+        { get: vi.fn().mockReturnValue([]) } as never,
       );
       const spy = vi
         .spyOn(service['dialClient'].client, 'getToolSets')
@@ -177,6 +215,7 @@ describe('ToolsetsListingService', () => {
         cacheManager as never,
         userConfigService as never,
         deploymentsService as never,
+        { get: vi.fn().mockReturnValue([]) } as never,
       );
       const spy = vi
         .spyOn(service['dialClient'].client, 'getToolSets')
@@ -528,6 +567,7 @@ describe('ToolsetsListingService', () => {
         cacheManager as never,
         userConfigService as never,
         deploymentsService as never,
+        { get: vi.fn().mockReturnValue([]) } as never,
       );
       vi.spyOn(service['dialClient'].client, 'getToolSets').mockResolvedValue(
         okResponse(mockList),
@@ -658,6 +698,7 @@ describe('ToolsetsListingService', () => {
         cacheManager as never,
         userConfigService as never,
         deploymentsService as never,
+        { get: vi.fn().mockReturnValue([]) } as never,
       );
       const spy = vi
         .spyOn(service['dialClient'].client, 'getToolset')
