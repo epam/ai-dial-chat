@@ -68,4 +68,4 @@ Each step is one commit, compared against the baseline by full test names.
 - [x] 7.1 Update `libs/toolset-editor/README.md` and `docs/architecture.md`. Run `npm run validate:docs`, `npm run validate:specs` and `openspec validate chat-hooks-subpath-imports --strict`.
 - [x] 7.2 Run a final `apps/chat` `vite build` and compare chunk count and first-load JS with the baseline. Record the result.
   - 212 JS chunks with the same names, 17 164 114 B (−17 B); first load is 4 scripts, 2 980 248 B (−5 B). The partition is unchanged.
-- [ ] 7.3 Update the local `refactoring-frontend.md` F16 entry. Commit the close-out.
+- [x] 7.3 Update the local `refactoring-frontend.md` F16 entry. Commit the close-out.
