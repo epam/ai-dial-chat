@@ -1,10 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString, Matches } from 'class-validator';
+import { IsPublishFolderPath } from '../../common/validators/publish-folder-path.validator';
 import {
   STORED_RESOURCE_VERSION_PATTERN,
   STORED_RESOURCE_VERSION_VALIDATION_MESSAGE,
 } from '../../common/validators/resource-version.pattern';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
 
 /** Query of `GET /api/v1/catalog/{entityType}/{entityId}/publish-target`. */
 export class PublishTargetCheckQueryDto {
@@ -14,7 +14,7 @@ export class PublishTargetCheckQueryDto {
     example: 'Organization/Data Science',
   })
   @IsString()
-  @IsValidFilePath()
+  @IsPublishFolderPath()
   folderPath!: string;
 
   @ApiPropertyOptional({

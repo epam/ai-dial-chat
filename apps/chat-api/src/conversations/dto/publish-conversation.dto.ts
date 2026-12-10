@@ -9,7 +9,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
+import { IsPublishFolderPath } from '../../common/validators/publish-folder-path.validator';
 import {
   CONTROL_CHARACTERS_MESSAGE,
   DISPLAY_AUTHOR_MAX_LENGTH,
@@ -34,7 +34,7 @@ export class PublishConversationDto {
     example: 'Organization/Data Science/Shared chats',
   })
   @IsString()
-  @IsValidFilePath()
+  @IsPublishFolderPath()
   folderPath!: string;
 
   @ApiPropertyOptional({

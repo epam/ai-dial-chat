@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
+import { IsPublishFolderPath } from '../../common/validators/publish-folder-path.validator';
 import {
   RESOURCE_FOLDER_PATH_PATTERN,
   RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
@@ -8,7 +9,6 @@ import {
   STORED_RESOURCE_VERSION_PATTERN,
   STORED_RESOURCE_VERSION_VALIDATION_MESSAGE,
 } from '../../common/validators/resource-version.pattern';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
 
 /** Request body for `POST /api/v1/catalog/{entityType}/{entityId}/copy-to-org-unit`. */
 export class CopyCatalogEntityToOrgUnitDto {
@@ -19,7 +19,7 @@ export class CopyCatalogEntityToOrgUnitDto {
   })
   @IsString()
   @IsNotEmpty()
-  @IsValidFilePath()
+  @IsPublishFolderPath()
   @Matches(RESOURCE_FOLDER_PATH_PATTERN, {
     message: RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
   })

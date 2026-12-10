@@ -10,11 +10,11 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { IsPublishFolderPath } from '../../common/validators/publish-folder-path.validator';
 import {
   STORED_RESOURCE_VERSION_PATTERN,
   STORED_RESOURCE_VERSION_VALIDATION_MESSAGE,
 } from '../../common/validators/resource-version.pattern';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
 import {
   CONTROL_CHARACTERS_MESSAGE,
   DISPLAY_AUTHOR_MAX_LENGTH,
@@ -39,7 +39,7 @@ export class PublishCatalogEntityDto {
     example: 'Organization/Data Science/Published models',
   })
   @IsString()
-  @IsValidFilePath()
+  @IsPublishFolderPath()
   folderPath!: string;
 
   @ApiPropertyOptional({

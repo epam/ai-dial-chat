@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString } from 'class-validator';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
+import { IsPublishFolderPath } from '../../common/validators/publish-folder-path.validator';
 
 /**
  * Request body for `POST /api/v1/conversations/unpublish`. Mirrors
@@ -19,6 +19,6 @@ export class UnpublishConversationDto {
     example: 'Organization/Data Science/Shared chats',
   })
   @IsString()
-  @IsValidFilePath()
+  @IsPublishFolderPath()
   folderPath!: string;
 }
