@@ -1,8 +1,8 @@
 /**
  * A plain-text folder path inside one bucket: empty (the bucket root) or
  * non-empty `/`-separated segments, with no leading, trailing or doubled `/`.
- * Pair it with `IsValidFilePath`, which rejects `..`, forbidden characters
- * and encoded separators.
+ * Pair it with `IsDialCorePath`, which rejects dot segments and forbidden
+ * characters.
  */
 export const RESOURCE_FOLDER_PATH_PATTERN = /^(?:[^/]+(?:\/[^/]+)*)?$/;
 

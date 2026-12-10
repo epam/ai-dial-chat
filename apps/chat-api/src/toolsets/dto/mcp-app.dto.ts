@@ -7,7 +7,7 @@ import {
   Matches,
   MaxLength,
 } from 'class-validator';
-import { IsSafeDeploymentId } from '../../common/validators/safe-deployment-id.validator';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 
 /*
  * Mirrors the `ui://` scheme check DIAL Core itself performs on this query
@@ -79,7 +79,7 @@ export class ListMcpAppToolsQueryDto {
   })
   @IsString()
   @MaxLength(2048)
-  @IsSafeDeploymentId()
+  @IsPlainDialResourceId()
   deploymentId!: string;
 
   @ApiProperty({

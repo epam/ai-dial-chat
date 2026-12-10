@@ -1234,13 +1234,17 @@ describe('PublishService, publishing an application with its dependencies', () =
       {} as never,
       {} as never,
     );
-    const publish = (version?: string, publishCredentials?: boolean) =>
+    const publish = (
+      version?: string,
+      publishCredentials?: boolean,
+      folderPath = 'Organization/Agents',
+    ) =>
       service.publish(
         buildPublishRequest({
           userSub: 'user-1',
           entityType: CatalogEntityType.Application,
           entityId: APP_ID,
-          folderPath: 'Organization/Agents',
+          folderPath,
           version,
           publishCredentials,
         }),
@@ -1319,6 +1323,35 @@ describe('PublishService, publishing an application with its dependencies', () =
     expect(client.saveCustomApplication).not.toHaveBeenCalled();
     expect(stored.has('.publish-staging/Helper__1.0.0')).toBe(false);
     expect(result.entityId).toBe(APP_ID);
+  });
+
+  it('publishes the application and its dependencies into a folder whose name has an ampersand and a space', async () => {
+    const { client, written, publish } = makeHarness({
+      skills: [{ type: 'dial-skill', url: 'skills/bucket-123/Writer' }],
+      tool_sets: [
+        {
+          type: 'dial-app',
+          deployment_id: 'applications/bucket-123/Calc__1.0.0',
+        },
+      ],
+    });
+
+    await publish(undefined, undefined, 'Organization/AI & Data');
+
+    expect(requestResources(client).map((r) => r.targetUrl)).toEqual([
+      'applications/public/Organization/AI%20%26%20Data/Helper__1.0.0',
+      'skills/public/Organization/AI%20%26%20Data/.Helper__1.0.0.deps/bucket-123/Writer',
+      'applications/public/Organization/AI%20%26%20Data/.Helper__1.0.0.deps/bucket-123/Calc__1.0.0',
+    ]);
+    expect(
+      (
+        written[0].body as {
+          application_properties: { skills: { url: string }[] };
+        }
+      ).application_properties.skills[0].url,
+    ).toBe(
+      'skills/public/Organization/AI%20%26%20Data/.Helper__1.0.0.deps/bucket-123/Writer',
+    );
   });
 
   it('never writes the original', async () => {

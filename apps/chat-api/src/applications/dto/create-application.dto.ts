@@ -18,6 +18,7 @@ import {
 import { LocaleTextEntryDto } from '../../common/dto/locale-text-entry.dto';
 import { LOCALIZED_TEXT_SCHEMA } from '../../common/types/localized-text';
 import type { LocalizedText } from '../../common/types/localized-text';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 import {
   ENTITY_DESCRIPTION_MAX_LENGTH,
   ENTITY_NAME_MAX_LENGTH,
@@ -35,7 +36,6 @@ import {
   RESOURCE_VERSION_PATTERN,
   RESOURCE_VERSION_VALIDATION_MESSAGE,
 } from '../../common/validators/resource-version.pattern';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
 
 export class CreateApplicationBodyDto {
   @ApiProperty({ example: 'My App', maxLength: ENTITY_NAME_MAX_LENGTH })
@@ -120,7 +120,7 @@ export class CreateApplicationBodyDto {
   })
   @IsString()
   @IsOptional()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @Matches(RESOURCE_FOLDER_PATH_PATTERN, {
     message: RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
   })

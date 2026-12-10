@@ -1,5 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, Matches } from 'class-validator';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
+import { IsDialResourceId } from '../../common/validators/dial-resource-id.validator';
 import {
   RESOURCE_FOLDER_PATH_PATTERN,
   RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
@@ -8,8 +10,6 @@ import {
   RESOURCE_VERSION_PATTERN,
   RESOURCE_VERSION_VALIDATION_MESSAGE,
 } from '../../common/validators/resource-version.pattern';
-import { IsSafeResourceId } from '../../common/validators/safe-resource-id.validator';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
 
 /** Body for forking a stored application into a new version. */
 export class ForkApplicationVersionDto {
@@ -27,7 +27,7 @@ export class ForkApplicationVersionDto {
       "Plain-text personal folder for the new version, relative to the caller's bucket. Empty string is the root.",
   })
   @IsString()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @Matches(RESOURCE_FOLDER_PATH_PATTERN, {
     message: RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
   })
@@ -43,7 +43,7 @@ export class CommitApplicationVersionDto {
   })
   @IsString()
   @IsNotEmpty()
-  @IsSafeResourceId()
+  @IsDialResourceId()
   @Matches(/^applications\//, {
     message: 'snapshotId must be a full applications/{bucket}/{path} id',
   })

@@ -26,14 +26,16 @@ describe('shared validation messages', () => {
     );
   });
 
-  it('names the deploymentId field when the deployment id pattern fails', async () => {
+  it('names the deploymentId field when the deployment id is refused', async () => {
     const messages = await messagesFor(
       CreateConversationDto,
-      { deploymentId: 'bad id!', firstMessage: 'Hello' },
+      { deploymentId: 'bad{id}', firstMessage: 'Hello' },
       'deploymentId',
     );
-    expect(messages).toContain(
-      'deploymentId must contain only supported characters or valid percent-encoded bytes',
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^deploymentId must be a DIAL resource id/),
+      ]),
     );
   });
 });
