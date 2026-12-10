@@ -79,6 +79,7 @@ The toolset mapper SHALL convert each `DialToolsetDto` to a `CatalogItem` with:
 - `version` from `displayVersion`, falling back to empty string
 - `updatedAt` from `updatedAt`, `createdAt` from `createdAt`, and `lastUsed` from `formatLastUsed(updatedAt)`
 - `topics` from `descriptionKeywords`, falling back to an empty array
+- `isHidden` from `isHidden` (set by the BFF from `HIDDEN_ENTITY_TAGS`, see [toolset-listing](../toolset-listing/spec.md)), falling back to `false`; a hidden toolset SHALL NOT be rendered in the catalog grid or Favorites, as for any hidden item
 - `folder` from the localized ownership/root label and any decoded nested path, following the [deployment-catalog-item-mapping](../deployment-catalog-item-mapping/spec.md) rules; configured toolsets with plain IDs SHALL show the Organization label when neither owned nor shared
 - `details.tools.tools` from `allowedTools`, when present
 - `isMyApp` from `isMy`, `sharedWithMe` from `sharedWithMe`, and `isEditable` from `isMy || canEdit`

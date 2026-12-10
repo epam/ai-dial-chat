@@ -71,6 +71,7 @@ function makeWriteService() {
     cacheManager as never,
     userConfigService as never,
     deploymentsService as never,
+    { get: vi.fn().mockReturnValue([]) } as never,
   );
   const listToolsetsSpy = vi
     .spyOn(listingService, 'listToolsets')
