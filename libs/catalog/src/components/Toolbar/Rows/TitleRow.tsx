@@ -117,6 +117,11 @@ export const TitleRow: FC<TitleRowProps> = ({
     () => resolveCatalogFolderLabels(folderLabels, title),
     [folderLabels, title],
   );
+  /* The folders dropdown always names its root "All entities"; only the heading follows the page title. */
+  const dropdownFolderLabels = useMemo(
+    () => resolveCatalogFolderLabels(folderLabels),
+    [folderLabels],
+  );
   const handleFolderChange = onFolderSelectionChange ?? noop;
 
   const viewModeItems = useMemo<SegmentedControlItem<CatalogViewMode>[]>(
@@ -191,7 +196,7 @@ export const TitleRow: FC<TitleRowProps> = ({
             tree={folderTree}
             selection={folderSelection}
             onChange={handleFolderChange}
-            labels={resolvedFolderLabels}
+            labels={dropdownFolderLabels}
             rowClassName={browseStyles?.typography?.folderTreeRowClassName}
             colors={browseStyles?.foldersButton}
             treeColors={browseStyles?.folderTree}

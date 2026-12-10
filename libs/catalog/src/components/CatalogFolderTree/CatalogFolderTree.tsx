@@ -279,7 +279,11 @@ export const CatalogFolderTree: FC<CatalogFolderTreeProps> = ({
             {label}
           </span>
         </div>
-        {isExpanded && <div role="group">{children}</div>}
+        {isExpanded && (
+          <div role="group" className="flex flex-col gap-0.5">
+            {children}
+          </div>
+        )}
       </div>
     );
   };
