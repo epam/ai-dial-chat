@@ -4,7 +4,7 @@ import {
   DEPLOYMENT_ID_PATTERN,
   DEPLOYMENT_ID_VALIDATION_MESSAGE,
 } from '../../common/validators/deployment-id.pattern';
-import { IsDialResourceId } from '../../common/validators/dial-resource-id.validator';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 
 export class ListExternalServicesDto {
   @ApiProperty({
@@ -14,7 +14,7 @@ export class ListExternalServicesDto {
     example: 'applications%2Fpublic%2Ffinhub-via-openapi__1.0.0',
   })
   @IsString()
-  @IsDialResourceId()
+  @IsPlainDialResourceId()
   appId!: string;
 }
 

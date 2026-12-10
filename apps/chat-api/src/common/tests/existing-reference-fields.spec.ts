@@ -7,11 +7,14 @@ import {
 } from '../../applications/dto/application-version.dto';
 import { CreateApplicationBodyDto } from '../../applications/dto/create-application.dto';
 import { GetApplicationDto } from '../../applications/dto/get-application.dto';
+import { CreateConversationDto } from '../../conversations/dto/create-conversation.dto';
 import { GetDeploymentDto } from '../../deployments/dto/get-deployment.dto';
+import { ListExternalServicesDto } from '../../external-services/dto/get-external-service.dto';
 import {
   CatalogEntityParamsDto,
   CatalogEntityType,
 } from '../../publish/dto/catalog-entity-params.dto';
+import { RateMessageDto } from '../../rate/dto/rate-message.dto';
 import { CreateScheduledTaskBodyDto } from '../../scheduled-tasks/dto/create-scheduled-task.dto';
 import {
   SkillFileListQueryDto,
@@ -56,6 +59,8 @@ interface ReferenceField {
   accepted?: string[];
   /** Shared refused values this field deliberately leaves to DIAL Core. */
   tolerates?: string[];
+  /** Replaces the shared refused values when the field also demands a prefix. */
+  rejected?: string[];
   /** Wraps the value for a field that holds a list. */
   wrap?: (value: unknown) => unknown;
 }
@@ -133,14 +138,14 @@ const FIELDS: ReferenceField[] = [
     label: 'ToolsetLoginBodyDto.url',
     dto: ToolsetLoginBodyDto,
     field: 'url',
-    kind: ReferenceKind.UrlResourceId,
+    kind: ReferenceKind.ResourceId,
     base: {},
   },
   {
     label: 'ToolsetLogoutBodyDto.url',
     dto: ToolsetLogoutBodyDto,
     field: 'url',
-    kind: ReferenceKind.UrlResourceId,
+    kind: ReferenceKind.ResourceId,
     base: {},
   },
   {
@@ -212,6 +217,40 @@ const FIELDS: ReferenceField[] = [
       'skills/bucket-1/team-a/docs-helper',
       'skills/bucket-1/R&D/AI & Data/helper',
     ],
+    rejected: [
+      'skills/../secret',
+      'skills/bucket-1/../secret',
+      'skills/bucket-1/%2e%2e/secret',
+      'skills%2Fbucket-1%2F..%2Fsecret',
+      'skills/bucket-1//x',
+      'skills/bucket-1/{x}',
+      'skills/bucket-1/"x"',
+      'skills/bucket-1\\x',
+      'skills/bucket-1/x?y=1',
+      'skills/bucket-1/x#y',
+      'skills/bucket-1/100%',
+    ],
+  },
+  {
+    label: 'ListExternalServicesDto.appId',
+    dto: ListExternalServicesDto,
+    field: 'appId',
+    kind: ReferenceKind.ResourceId,
+    base: {},
+  },
+  {
+    label: 'RateMessageDto.modelId',
+    dto: RateMessageDto,
+    field: 'modelId',
+    kind: ReferenceKind.UrlResourceId,
+    base: {},
+  },
+  {
+    label: 'CreateConversationDto.deploymentId',
+    dto: CreateConversationDto,
+    field: 'deploymentId',
+    kind: ReferenceKind.UrlResourceId,
+    base: {},
   },
 ];
 
@@ -316,7 +355,9 @@ describe.each(FIELDS)('$label (an existing $kind)', (row) => {
   );
 
   it.each(
-    REJECTED[row.kind].filter((value) => !row.tolerates?.includes(value)),
+    (row.rejected ?? REJECTED[row.kind]).filter(
+      (value) => !row.tolerates?.includes(value),
+    ),
   )('rejects %j', async (value) => {
     expect(await fieldErrors(row, value)).toBeGreaterThan(0);
   });

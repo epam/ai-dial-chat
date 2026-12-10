@@ -7,7 +7,7 @@ const DIAL_FILE_ID_PREFIX = 'files/';
 /*
  * DIAL_FILE_ID_PREFIX-relative paths legitimately need `/` for nested
  * folders, so traversal is rejected at the segment level (see
- * safe-toolset-name.validator.ts for the same approach and its rationale).
+ * dial-core-rules.ts for the same approach and its rationale).
  * Decoding each segment once more prevents a double-encoded slash from
  * hiding a traversal segment from the check.
  */

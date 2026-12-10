@@ -35,12 +35,12 @@ describe('ToolsetLoginBodyDto — url', () => {
     expect(errors).toHaveLength(0);
   });
 
-  it('rejects a url with a malformed percent sequence', async () => {
+  it('accepts a url with a literal percent sign, a plain name character', async () => {
     const errors = await validateDto(ToolsetLoginBodyDto, {
       ...LOGIN_BODY,
       url: 'toolsets/public/bad%2',
     });
-    expect(errors.some((e) => e.property === 'url')).toBe(true);
+    expect(errors.some((e) => e.property === 'url')).toBe(false);
   });
 
   it('accepts a url with a raw space, which DIAL Core allows in a name', async () => {

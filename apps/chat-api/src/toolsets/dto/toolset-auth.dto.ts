@@ -7,7 +7,7 @@ import {
   IsString,
   ValidateIf,
 } from 'class-validator';
-import { IsDialResourceId } from '../../common/validators/dial-resource-id.validator';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 import { ToolsetAuthType } from './toolset-body.dto';
 
 export enum ToolsetCredentialsLevel {
@@ -19,7 +19,7 @@ export enum ToolsetCredentialsLevel {
 export class ToolsetLoginBodyDto {
   @ApiProperty({ example: 'toolsets/encrypted-bucket/My%20toolset__0.0.1' })
   @IsString()
-  @IsDialResourceId()
+  @IsPlainDialResourceId()
   url!: string;
 
   @ApiProperty({
@@ -87,7 +87,7 @@ export class ToolsetLoginBodyDto {
 export class ToolsetLogoutBodyDto {
   @ApiProperty({ example: 'toolsets/encrypted-bucket/My%20toolset__0.0.1' })
   @IsString()
-  @IsDialResourceId()
+  @IsPlainDialResourceId()
   url!: string;
 
   @ApiProperty({
