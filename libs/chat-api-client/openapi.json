@@ -9061,9 +9061,9 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "The skill's resource path within the bucket",
+            "description": "The grouping folder path within the bucket (a trailing slash is allowed)",
             "schema": {
-              "example": "team-a/docs-helper",
+              "example": "team-a/",
               "type": "string"
             }
           }
@@ -9131,9 +9131,9 @@
             "name": "path",
             "required": true,
             "in": "query",
-            "description": "The skill's resource path within the bucket",
+            "description": "The grouping folder path within the bucket (a trailing slash is allowed)",
             "schema": {
-              "example": "team-a/docs-helper",
+              "example": "team-a/",
               "type": "string"
             }
           },

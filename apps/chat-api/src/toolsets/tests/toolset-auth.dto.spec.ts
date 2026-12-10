@@ -43,12 +43,12 @@ describe('ToolsetLoginBodyDto — url', () => {
     expect(errors.some((e) => e.property === 'url')).toBe(true);
   });
 
-  it('rejects a url with a raw space', async () => {
+  it('accepts a url with a raw space, which DIAL Core allows in a name', async () => {
     const errors = await validateDto(ToolsetLoginBodyDto, {
       ...LOGIN_BODY,
       url: 'toolsets/public/my toolset__0.0.1',
     });
-    expect(errors.some((e) => e.property === 'url')).toBe(true);
+    expect(errors.some((e) => e.property === 'url')).toBe(false);
   });
 });
 

@@ -12,11 +12,11 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
+import { IsDialResourceId } from '../../common/validators/dial-resource-id.validator';
 import {
   ENTITY_INSTRUCTIONS_MAX_LENGTH,
   ENTITY_NAME_MAX_LENGTH,
 } from '../../common/validators/entity-field-limits';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
 import { ScheduleTriggerDto } from './schedule-trigger.dto';
 import { ScheduledTaskDto } from './scheduled-task.dto';
 import { IsValidSkillPathLength } from './skill-path-length.validator';
@@ -84,7 +84,7 @@ export class CreateScheduledTaskBodyDto {
   @IsArray()
   @IsString({ each: true })
   @IsValidSkillPathLength({ each: true })
-  @IsValidFilePath({ each: true })
+  @IsDialResourceId({ each: true })
   @Matches(/^skills\/[\w.-]{1,256}\/(?=.*\S).+$/u, {
     message:
       'skillUrls must contain skills/{bucket}/{path} resource references',

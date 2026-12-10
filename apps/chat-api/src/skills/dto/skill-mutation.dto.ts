@@ -7,8 +7,10 @@ import {
   MaxLength,
 } from 'class-validator';
 import { MoveResourceDto } from '../../common/dto/resource-folder.dto';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 import {
+  SkillBucketQueryDto,
   SkillFileResourceQueryDto,
   SkillResourceQueryDto,
 } from './skill-resource-query.dto';
@@ -26,7 +28,18 @@ export class DeleteSkillFileDto extends SkillFileResourceQueryDto {}
  * so `If-Match` is only ever read by the delete route — that asymmetry is
  * handled in `SkillsMutationService`/`SkillsController`, not here.
  */
-export class SkillGroupingFolderDto extends SkillResourceQueryDto {}
+export class SkillGroupingFolderDto extends SkillBucketQueryDto {
+  @IsString()
+  @IsNotEmpty()
+  @IsDialCorePath()
+  @MaxLength(1024)
+  @ApiProperty({
+    description:
+      'The grouping folder path within the bucket (a trailing slash is allowed)',
+    example: 'team-a/',
+  })
+  path!: string;
+}
 
 /** Response body for `DELETE /api/v1/skills/files` (single-file deletion). */
 export class SkillFileDeleteResponseDto {
@@ -63,7 +76,7 @@ export class SkillOperationResultDto {
 export class MoveSkillDto extends MoveResourceDto {
   @IsString()
   @IsNotEmpty()
-  @IsValidFilePath()
+  @IsPlainDialResourceId()
   @MaxLength(1024)
   @ApiProperty({
     description: "The skill's resource path within the caller's own bucket",

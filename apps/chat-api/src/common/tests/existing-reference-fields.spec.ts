@@ -7,10 +7,28 @@ import {
 } from '../../applications/dto/application-version.dto';
 import { CreateApplicationBodyDto } from '../../applications/dto/create-application.dto';
 import { GetApplicationDto } from '../../applications/dto/get-application.dto';
+import { GetDeploymentDto } from '../../deployments/dto/get-deployment.dto';
 import {
   CatalogEntityParamsDto,
   CatalogEntityType,
 } from '../../publish/dto/catalog-entity-params.dto';
+import { CreateScheduledTaskBodyDto } from '../../scheduled-tasks/dto/create-scheduled-task.dto';
+import {
+  SkillFileListQueryDto,
+  SkillListQueryDto,
+} from '../../skills/dto/skill-list-query.dto';
+import { MoveSkillDto } from '../../skills/dto/skill-mutation.dto';
+import {
+  SkillFileResourceQueryDto,
+  SkillResourceQueryDto,
+} from '../../skills/dto/skill-resource-query.dto';
+import { GetToolsetDto } from '../../toolsets/dto/get-toolset.dto';
+import { ListMcpAppToolsQueryDto } from '../../toolsets/dto/mcp-app.dto';
+import {
+  ToolsetLoginBodyDto,
+  ToolsetLogoutBodyDto,
+} from '../../toolsets/dto/toolset-auth.dto';
+import { CreateToolsetBodyDto } from '../../toolsets/dto/toolset-body.dto';
 import {
   ListResourceFoldersQueryDto,
   MoveResourceDto,
@@ -20,7 +38,10 @@ type DtoClass = new () => object;
 
 /** What the field holds: a full resource id, or a folder / file path. */
 enum ReferenceKind {
+  /** Decoded by the framework or re-encoded by the service: `?`, `#` and `%` are name characters. */
   ResourceId = 'resource id',
+  /** Embedded in a URL as it stands, the way Core emits it. */
+  UrlResourceId = 'URL-form resource id',
   FolderPath = 'folder path',
 }
 
@@ -33,6 +54,10 @@ interface ReferenceField {
   base: Record<string, unknown>;
   /** Replaces the shared accepted values when the field also demands a prefix. */
   accepted?: string[];
+  /** Shared refused values this field deliberately leaves to DIAL Core. */
+  tolerates?: string[];
+  /** Wraps the value for a field that holds a list. */
+  wrap?: (value: unknown) => unknown;
 }
 
 /*
@@ -62,7 +87,7 @@ const FIELDS: ReferenceField[] = [
     label: 'CommitApplicationVersionDto.snapshotId',
     dto: CommitApplicationVersionDto,
     field: 'snapshotId',
-    kind: ReferenceKind.ResourceId,
+    kind: ReferenceKind.UrlResourceId,
     base: {},
     accepted: [
       'applications/bucket-1/Demo/AI & Data/agent__1.1.0',
@@ -97,6 +122,97 @@ const FIELDS: ReferenceField[] = [
     kind: ReferenceKind.FolderPath,
     base: {},
   },
+  {
+    label: 'GetToolsetDto.toolsetName',
+    dto: GetToolsetDto,
+    field: 'toolsetName',
+    kind: ReferenceKind.ResourceId,
+    base: {},
+  },
+  {
+    label: 'ToolsetLoginBodyDto.url',
+    dto: ToolsetLoginBodyDto,
+    field: 'url',
+    kind: ReferenceKind.UrlResourceId,
+    base: {},
+  },
+  {
+    label: 'ToolsetLogoutBodyDto.url',
+    dto: ToolsetLogoutBodyDto,
+    field: 'url',
+    kind: ReferenceKind.UrlResourceId,
+    base: {},
+  },
+  {
+    label: 'ListMcpAppToolsQueryDto.deploymentId',
+    dto: ListMcpAppToolsQueryDto,
+    field: 'deploymentId',
+    kind: ReferenceKind.ResourceId,
+    base: {},
+  },
+  {
+    label: 'GetDeploymentDto.deployment',
+    dto: GetDeploymentDto,
+    field: 'deployment',
+    kind: ReferenceKind.ResourceId,
+    base: {},
+  },
+  {
+    label: 'CreateToolsetBodyDto.folderPath',
+    dto: CreateToolsetBodyDto,
+    field: 'folderPath',
+    kind: ReferenceKind.FolderPath,
+    base: {},
+  },
+  {
+    label: 'SkillResourceQueryDto.path',
+    dto: SkillResourceQueryDto,
+    field: 'path',
+    kind: ReferenceKind.ResourceId,
+    base: { bucket: 'bucket-1' },
+  },
+  {
+    label: 'SkillFileResourceQueryDto.filePath',
+    dto: SkillFileResourceQueryDto,
+    field: 'filePath',
+    kind: ReferenceKind.ResourceId,
+    base: { bucket: 'bucket-1', path: 'team-a/docs-helper' },
+  },
+  {
+    label: 'MoveSkillDto.path',
+    dto: MoveSkillDto,
+    field: 'path',
+    kind: ReferenceKind.ResourceId,
+    base: { folderPath: '' },
+  },
+  {
+    label: 'SkillListQueryDto.path',
+    dto: SkillListQueryDto,
+    field: 'path',
+    kind: ReferenceKind.FolderPath,
+    base: { bucket: 'bucket-1' },
+    tolerates: ['Design/', 'Design//x'],
+  },
+  {
+    label: 'SkillFileListQueryDto.filePath',
+    dto: SkillFileListQueryDto,
+    field: 'filePath',
+    kind: ReferenceKind.FolderPath,
+    base: { bucket: 'bucket-1' },
+    tolerates: ['Design/', 'Design//x'],
+  },
+  {
+    label: 'CreateScheduledTaskBodyDto.skillUrls',
+    dto: CreateScheduledTaskBodyDto,
+    field: 'skillUrls',
+    kind: ReferenceKind.UrlResourceId,
+    base: {},
+    wrap: (value) => [value],
+    accepted: [
+      'skills/bucket-1/team-a/docs-helper',
+      'skills/bucket-1/R&D/AI & Data/helper',
+    ],
+  },
 ];
 
 const ACCEPTED: Record<ReferenceKind, string[]> = {
@@ -106,6 +222,18 @@ const ACCEPTED: Record<ReferenceKind, string[]> = {
     'models/Q1: plan, v=2; draft',
     'applications/bucket-1/Ünï çödé/日本語',
     'files/bucket-1/a%2Fb',
+    'tool-abc123',
+    'applications/bucket-1/C# Expert',
+    'applications/bucket-1/What? v2',
+    'applications/bucket-1/100%',
+  ],
+  [ReferenceKind.UrlResourceId]: [
+    'applications/bucket-1/Demo/AI & Data/agent__1.0.0',
+    'prompts/bucket-1/R&D/summary',
+    'models/Q1: plan, v=2; draft',
+    'applications/bucket-1/Ünï çödé/日本語',
+    'files/bucket-1/a%2Fb',
+    'applications/bucket-1/C%23 Expert',
     'tool-abc123',
   ],
   [ReferenceKind.FolderPath]: [
@@ -130,12 +258,24 @@ const REJECTED: Record<ReferenceKind, string[]> = {
     'applications/%2e%2e/secret',
     'applications%2F..%2Fsecret',
     'applications/bucket-1//x',
-    'applications/bucket-1/x?y=1',
-    'applications/bucket-1/x#y',
     'applications/bucket-1/{x}',
     'applications/bucket-1/"x"',
     'applications/bucket-1\\x',
     'applications/bucket-1/a\u0000b',
+  ],
+  [ReferenceKind.UrlResourceId]: [
+    '',
+    '/applications/bucket-1/x',
+    'applications/../secret',
+    'applications/%2e%2e/secret',
+    'applications%2F..%2Fsecret',
+    'applications/bucket-1//x',
+    'applications/bucket-1/{x}',
+    'applications/bucket-1/"x"',
+    'applications/bucket-1\\x',
+    'applications/bucket-1/a\u0000b',
+    'applications/bucket-1/x?y=1',
+    'applications/bucket-1/x#y',
     'applications/bucket-1/100%',
   ],
   [ReferenceKind.FolderPath]: [
@@ -155,21 +295,29 @@ const REJECTED: Record<ReferenceKind, string[]> = {
 };
 
 const fieldErrors = async (
-  { dto, field, base }: ReferenceField,
+  { dto, field, base, wrap }: ReferenceField,
   value: unknown,
 ): Promise<number> => {
   const errors = await validate(
-    plainToInstance(dto, { ...base, [field]: value }) as object,
+    plainToInstance(dto, {
+      ...base,
+      [field]: wrap ? wrap(value) : value,
+    }) as object,
   );
   return errors.filter((error) => error.property === field).length;
 };
 
 describe.each(FIELDS)('$label (an existing $kind)', (row) => {
-  it.each(row.accepted ?? ACCEPTED[row.kind])('accepts %s', async (value) => {
-    expect(await fieldErrors(row, value)).toBe(0);
-  });
+  it.each([...(row.accepted ?? ACCEPTED[row.kind]), ...(row.tolerates ?? [])])(
+    'accepts %s',
+    async (value) => {
+      expect(await fieldErrors(row, value)).toBe(0);
+    },
+  );
 
-  it.each(REJECTED[row.kind])('rejects %j', async (value) => {
+  it.each(
+    REJECTED[row.kind].filter((value) => !row.tolerates?.includes(value)),
+  )('rejects %j', async (value) => {
     expect(await fieldErrors(row, value)).toBeGreaterThan(0);
   });
 

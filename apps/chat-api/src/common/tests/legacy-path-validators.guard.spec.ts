@@ -5,14 +5,13 @@ import { describe, expect, it } from 'vitest';
 const SRC_ROOT = resolve(__dirname, '..', '..');
 const VALIDATORS_DIR = join('common', 'validators');
 
-const LEGACY_USAGE =
-  /\b(?:IsValidFilePath|IsSafeResourceId|IsSafeToolsetName|IsSafeDeploymentId)\(|\bDEPLOYMENT_ID_PATTERN\b/;
+const LEGACY_USAGE = /\bIsValidFilePath\(|\bDEPLOYMENT_ID_PATTERN\b/;
 
 /*
  * Every DTO that still validates with a strict, files-API style rule, and why.
  * A reference to a resource that already exists in DIAL Core is validated with
- * `IsDialCorePath` or `IsDialResourceId`; the entries below are either a name
- * this application writes, or a field that has not been migrated yet.
+ * `IsDialCorePath` or `IsDialResourceId`; the entries below are names this
+ * application writes, or an identifier that is not a Core resource.
  */
 const WRITE_OF_FILES =
   'file write: the path mixes an existing folder with a new name (known limitation)';
@@ -29,18 +28,6 @@ const ALLOWED: Record<string, string> = {
   'files/dto/upload-archive.dto.ts': WRITE_OF_FILES,
   'external-services/dto/get-external-service.dto.ts':
     'serviceId is a configured name, not a DIAL Core resource id',
-  'deployments/dto/get-deployment.dto.ts':
-    'IsSafeDeploymentId already follows the Core rules (no allowlist)',
-  'toolsets/dto/mcp-app.dto.ts':
-    'IsSafeDeploymentId already follows the Core rules (no allowlist)',
-  'scheduled-tasks/dto/create-scheduled-task.dto.ts': 'to migrate: phase 3',
-  'skills/dto/skill-file-path.dto.ts': 'to migrate: phase 3',
-  'skills/dto/skill-list-query.dto.ts': 'to migrate: phase 3',
-  'skills/dto/skill-mutation.dto.ts': 'to migrate: phase 3',
-  'skills/dto/skill-resource-query.dto.ts': 'to migrate: phase 3',
-  'toolsets/dto/get-toolset.dto.ts': 'to migrate: phase 3',
-  'toolsets/dto/toolset-auth.dto.ts': 'to migrate: phase 3',
-  'toolsets/dto/toolset-body.dto.ts': 'to migrate: phase 3',
 };
 
 const stripComments = (source: string): string =>

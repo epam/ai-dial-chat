@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString } from 'class-validator';
-import { IsDialResourceId } from '../../common/validators/dial-resource-id.validator';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 
 export class GetApplicationDto {
   @ApiProperty({
@@ -9,6 +9,6 @@ export class GetApplicationDto {
     example: 'my-app__1.0',
   })
   @IsString()
-  @IsDialResourceId()
+  @IsPlainDialResourceId()
   applicationName!: string;
 }
