@@ -22,7 +22,7 @@ const mockOrgUnits = (overrides: Record<string, unknown> = {}) => {
     refreshUnits,
     hasAdminAccess: false,
     canApprovePublicationsAt: (path: string) => path.startsWith('Delivery'),
-    canCreatePublicFolderIn: (path: string) => path.startsWith('Delivery'),
+    isInsideOrgUnit: (path: string) => path.startsWith('Delivery'),
     ...overrides,
   } as unknown as ReturnType<typeof useOrgUnitsContext>);
 };
@@ -61,7 +61,7 @@ describe('useUnpublishDirectCheck', () => {
     mockOrgUnits({
       hasAdminAccess: true,
       canApprovePublicationsAt: () => true,
-      canCreatePublicFolderIn: () => false,
+      isInsideOrgUnit: () => false,
     });
 
     const { result } = renderCheck({ isActive: true });

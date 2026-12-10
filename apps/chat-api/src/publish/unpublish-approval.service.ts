@@ -95,7 +95,7 @@ export class UnpublishApprovalService {
    * @param user - the caller
    * @param folderPath - plain folder relative to the public bucket
    */
-  async canApproveDirectly(
+  private async canApproveDirectly(
     user: SessionUser,
     folderPath: string,
   ): Promise<boolean> {

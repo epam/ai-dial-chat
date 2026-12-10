@@ -30,7 +30,7 @@ export const useUnpublishDirectCheck = ({
     ensureUnits,
     refreshUnits,
     canApprovePublicationsAt,
-    canCreatePublicFolderIn,
+    isInsideOrgUnit,
   } = useOrgUnitsContext();
 
   useOrgUnitsActivation({
@@ -44,14 +44,9 @@ export const useUnpublishDirectCheck = ({
     (folderPaths: readonly string[]) =>
       canUnpublishDirectly({
         isOrgUnitsEnabled,
-        orgUnits: { status, canApprovePublicationsAt, canCreatePublicFolderIn },
+        orgUnits: { status, canApprovePublicationsAt, isInsideOrgUnit },
         folderPaths,
       }),
-    [
-      isOrgUnitsEnabled,
-      status,
-      canApprovePublicationsAt,
-      canCreatePublicFolderIn,
-    ],
+    [isOrgUnitsEnabled, status, canApprovePublicationsAt, isInsideOrgUnit],
   );
 };

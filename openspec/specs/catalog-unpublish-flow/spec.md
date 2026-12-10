@@ -177,7 +177,7 @@ On failure it SHALL reuse `usePublishErrorNotification` (passed in as `showPubli
 
 All strings SHALL come from `t()` with keys declared in `apps/chat/src/constants/translation-keys.ts`; no raw key literal and no English string may appear in the wiring. `libs/catalog` SHALL learn nothing about the endpoint, the entity-type enum, the generated client, or how ownership is decided — it receives only the callbacks and the labels.
 
-`isUnpublishVisible` and `getPublishHistory` SHALL stay `useCallback`-memoised, so the panel's per-item guard is not defeated by a new function identity on every render. `getPublishHistory` lists `isAdmin` as its one dependency, so a change in admin status re-derives it; `isUnpublishVisible` reads no state and has none. `isUnpublishDirect` (see "Approvers see direct unpublish copy") is memoised the same way on `isAdmin`, the flag and the org-unit rights.
+`isUnpublishVisible` and `getPublishHistory` SHALL stay `useCallback`-memoised, so the panel's per-item guard is not defeated by a new function identity on every render. `getPublishHistory` lists `isAdmin` as its one dependency, so a change in admin status re-derives it; `isUnpublishVisible` reads no state and has none. `isUnpublishDirect` (see "Approvers see direct unpublish copy") is memoised the same way on the flag and the org-unit rights; it does not read `isAdmin`.
 
 #### Scenario: Confirming issues the request
 - **WHEN** the user confirms unpublish for a toolset published to `Organization/Data Science`
@@ -237,7 +237,7 @@ All strings SHALL come from `t()` with keys declared in `apps/chat/src/constants
 
 With one published folder the sub-view SHALL use the direct message and status when `isUnpublishDirect(item, folder)` is `true`. With several folders it SHALL use the direct select-folder message when the callback is `true` for every folder, the mixed select-folder message when it is `true` for some but not all of them, and the direct status when it is `true` for the chosen folder. The mixed message exists because the BFF approves per chosen folder: promising a request for every folder would hide that picking an approved folder removes the copy for everyone at once. Without the callback, or when it answers `false` for every folder, the current copy is used. `Catalog` and `DetailsPanel` SHALL forward `isUnpublishDirect` and the four labels to the details confirmation, as they forward `isUnpublishVisible`. The lib learns nothing about admin status, org units, feature flags or endpoints.
 
-The rule is the client half of the BFF's approver rule (`catalog-unpublish-api`, "An approver's unpublish is approved in the same call"). It SHALL live in one pure function, `canUnpublishDirectly`, in `libs/chat-hooks/src/org-units/`, which takes `{ isOrgUnitsEnabled, orgUnits, folderPaths }`. It answers `true` only when `isOrgUnitsEnabled`, the rights are `Ready`, and every folder lies inside an org unit (`canCreatePublicFolderIn`) and passes `canApprovePublicationsAt`, which already counts full admin access. A plain public folder is never direct, even for an administrator, and the administrator role alone no longer makes an unpublish direct. `useOrgUnits` (`libs/chat-hooks/src/org-units/useOrgUnits/useOrgUnits.ts`) SHALL expose `canApprovePublicationsAt(publicPath)`, built on the existing function of `libs/chat-shared/src/utils/org-unit.ts` and answering `false` until the rights are loaded.
+The rule is the client half of the BFF's approver rule (`catalog-unpublish-api`, "An approver's unpublish is approved in the same call"). It SHALL live in one pure function, `canUnpublishDirectly`, in `libs/chat-hooks/src/org-units/`, which takes `{ isOrgUnitsEnabled, orgUnits, folderPaths }`. It answers `true` only when `isOrgUnitsEnabled`, the rights are `Ready`, and every folder lies inside an org unit (`isInsideOrgUnit`) and passes `canApprovePublicationsAt`, which already counts full admin access. A plain public folder is never direct, even for an administrator, and the administrator role alone no longer makes an unpublish direct. `useOrgUnits` (`libs/chat-hooks/src/org-units/useOrgUnits/useOrgUnits.ts`) SHALL expose `canApprovePublicationsAt(publicPath)`, built on the existing function of `libs/chat-shared/src/utils/org-unit.ts` and answering `false` until the rights are loaded.
 
 `apps/chat` SHALL provide `useUnpublishDirectCheck({ isActive, shouldRefreshOnOpen })` (`apps/chat/src/hooks/publish/useUnpublishDirectCheck.ts`). It reads `useFeatureFlag('orgUnitsEnabled')` and `useOrgUnitsContext()`. While `isActive` is `true`, it loads the rights the way `useFolderGuards` does: `ensureUnits()` on activation, and, when `shouldRefreshOnOpen` is set, `refreshUnits()` on activation if the rights are already loaded. It returns a memoised `isDirect(folderPaths)`. `CatalogView` passes `isUnpublishDirect` built from it. `libs/catalog` reports no "details opened" event, so `CatalogView` turns the check on when the panel's publish history resolves with at least one folder for an item that `isUnpublishVisible` accepts. The panel asks as soon as it shows such an item; the history result is passed through unchanged. An empty history, a rejected item and selector mode leave the check off. From then on the check stays active for the view (outside selector mode). `shouldRefreshOnOpen` is off, so the rights load once and opening items does not re-read them. This only chooses the copy: the BFF decides independently, and a `requested` outcome is still reported as a request.
 
@@ -254,10 +254,15 @@ New `en.json` keys, with `CatalogI18nKeys` / `PublishI18nKeys` members:
 
 Direction: the copy is plain text in the existing sub-view; no new layout or icon, so RTL needs nothing beyond what the sub-view already does. Accessibility: the status label is announced through the existing `role="status"` region. Not gated by a new feature flag.
 
-#### Scenario: Administrator sees the direct copy
-- **GIVEN** `isAdmin` is `true` and the item is published to one folder
+#### Scenario: Administrator inside an org unit sees the direct copy
+- **GIVEN** the caller approves publications (a DIAL administrator or a unit approver), `features.orgUnitsEnabled` is on, the rights are `Ready` and the item is published to one folder inside an org unit
 - **WHEN** they open the unpublish confirmation
 - **THEN** the message reads "It is removed for everyone right away." and does not mention admin approval
+
+#### Scenario: Administrator outside every org unit sees the request copy
+- **GIVEN** the caller is an administrator and the item is published to a plain public folder under no org unit
+- **WHEN** they open the unpublish confirmation
+- **THEN** the message ends with "The request is submitted for admin approval." and the in-flight status reads "Requesting unpublish"
 
 #### Scenario: Unit approver sees the mixed copy when only some folders are theirs
 - **GIVEN** a non-admin who approves publications in the unit owning `Delivery`, and an item published to `Delivery/Agents` and `Finance/Reports`
@@ -266,9 +271,9 @@ Direction: the copy is plain text in the existing sub-view; no new layout or ico
 - **AND** the in-flight status reads "Unpublishing…" after choosing `Delivery/Agents` and "Requesting unpublish" after choosing `Finance/Reports`
 
 #### Scenario: Rights load when the panel opens
-- **GIVEN** `features.orgUnitsEnabled` is on, the rights have not loaded, and the caller is not an administrator
+- **GIVEN** `features.orgUnitsEnabled` is on and the rights have not loaded
 - **WHEN** the details panel opens on a public copy and its publish history resolves with a folder
-- **THEN** `ensureUnits()` is called, the request copy is shown until the rights are `Ready`, and the direct copy is shown afterwards if the caller approves in the item's folder
+- **THEN** `ensureUnits()` is called, the request copy is shown until the rights are `Ready`, and the direct copy is shown afterwards if the folder is inside an org unit and the caller approves there
 
 #### Scenario: A non-owner opening a public copy loads no rights
 - **GIVEN** `features.orgUnitsEnabled` is on and the caller is neither an administrator nor the publisher, so the history resolves empty

@@ -4,7 +4,7 @@ import type { UseOrgUnitsResult } from './useOrgUnits/useOrgUnits';
 /** What {@link canUnpublishDirectly} reads from `useOrgUnits`. */
 export type UnpublishDirectOrgUnits = Pick<
   UseOrgUnitsResult,
-  'status' | 'canApprovePublicationsAt' | 'canCreatePublicFolderIn'
+  'status' | 'canApprovePublicationsAt' | 'isInsideOrgUnit'
 >;
 
 /** Parameters of {@link canUnpublishDirectly}. */
@@ -38,7 +38,7 @@ export const canUnpublishDirectly = ({
   if (folderPaths.length === 0) return false;
   return folderPaths.every(
     (folderPath) =>
-      orgUnits.canCreatePublicFolderIn(folderPath) &&
+      orgUnits.isInsideOrgUnit(folderPath) &&
       orgUnits.canApprovePublicationsAt(folderPath),
   );
 };

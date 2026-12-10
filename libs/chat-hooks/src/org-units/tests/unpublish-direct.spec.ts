@@ -10,7 +10,7 @@ const orgUnits = (
 ): UnpublishDirectOrgUnits => ({
   status: OrgUnitsStatus.Ready,
   canApprovePublicationsAt: (path) => path.startsWith('Delivery'),
-  canCreatePublicFolderIn: (path) => path.startsWith('Delivery'),
+  isInsideOrgUnit: (path) => path.startsWith('Delivery'),
   ...overrides,
 });
 
@@ -30,7 +30,7 @@ describe('canUnpublishDirectly', () => {
       check({
         orgUnits: orgUnits({
           canApprovePublicationsAt: () => true,
-          canCreatePublicFolderIn: () => false,
+          isInsideOrgUnit: () => false,
         }),
         folderPaths: ['Plain/Folder'],
       }),

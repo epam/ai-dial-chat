@@ -88,7 +88,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
   });
 
   describe('who may approve', () => {
-    it('approves for a chat admin inside an org unit without reading the flag or the rights', async () => {
+    it('approves for a chat admin inside an org unit without reading the flag or the approval rights', async () => {
       const t = makeService();
       t.adminRoleService.isAdmin.mockReturnValue(true);
       t.approvePublication.mockResolvedValue(approvedResponse());
