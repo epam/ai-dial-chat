@@ -11,7 +11,7 @@ The backend SHALL expose authenticated `POST /api/v1/catalog/{entityType}/{entit
 
 `PublishCatalogEntityDto` SHALL contain:
 
-- required `folderPath: string`, validated with `IsPublishFolderPath` (see "A publish folder path is validated like DIAL Core, not like a new name");
+- required `folderPath: string`, validated with `IsDialCorePath` (see "A publish folder path is validated like DIAL Core, not like a new name");
 - optional `version?: string`, validated with `@IsOptional()` and `@IsString()`;
 - optional `author?: string`, validated with `@IsOptional()`, `@IsString()`, `@MaxLength(200)`, and `@Matches(/^[^\p{Cc}]*$/u)`.
 
@@ -554,11 +554,11 @@ The `409` applies to every entity type the endpoint accepts (`toolset`, `applica
 - **WHEN** a prompt, skill or project publication is rejected because its target exists
 - **THEN** the endpoint answers `409` with `code: "target-exists"`
 
-### Requirement: A publish folder path is validated like DIAL Core, not like a new name
+### Requirement: A path to an existing resource is validated like DIAL Core, not like a new name
 
-Every publish-domain `folderPath` SHALL be validated with `IsPublishFolderPath` (`apps/chat-api/src/common/validators/publish-folder-path.validator.ts`), never with `IsValidFilePath`. This covers `POST .../publish`, `GET .../publish-target`, `GET /api/v1/publish/rules`, the unpublish bodies, the org-unit copy body and the conversation publish and unpublish bodies. `entityId` is a resource path rather than a folder and keeps `IsValidFilePath`.
+A path or id that names a resource DIAL Core already holds SHALL be validated by what Core itself accepts, never by the application's rule for new names. Three validators carry this: `IsDialCorePath` (`apps/chat-api/src/common/validators/dial-core-path.validator.ts`) for a folder or file path, `IsDialResourceId` (`apps/chat-api/src/common/validators/dial-resource-id.validator.ts`) for a full resource id such as `CreateConversationDto.deploymentId` and the `appId` of `GET /api/v1/external-services/{appId}`, and the existing name rules for what the application writes. Every publish-domain `folderPath` SHALL use `IsDialCorePath`, never `IsValidFilePath`. This covers `POST .../publish`, `GET .../publish-target`, `GET /api/v1/publish/rules`, the unpublish bodies, the org-unit copy body and the conversation publish and unpublish bodies. `entityId` is a resource path rather than a folder and keeps `IsValidFilePath`. The read-only file endpoints (`GET /api/v1/files/download`, `list`, `public`, `shared`, `metadata` and the `path` of each `download-archive` item) also use `IsDialCorePath`, because a published agent's files and folders sit under a folder such as `AI & Data` that was created in Core. The file endpoints that write (upload, create-folder, rename, move, copy, delete, upload-archive) keep `IsValidFilePath`.
 
-The two validators answer different questions. `IsValidFilePath` guards the file-transfer API and carries the application's rule for names it writes (`: ; , = &` and friends are refused; the client applies the same list when a user types a new name). A publish `folderPath` is a reference to a folder that already exists in DIAL Core, often an organization or org-unit folder created outside the chat UI, so it is held to what Core itself enforces. `IsPublishFolderPath` SHALL accept a string that:
+The two validators answer different questions. `IsValidFilePath` guards the file-transfer API and carries the application's rule for names it writes (`: ; , = &` and friends are refused; the client applies the same list when a user types a new name). A publish `folderPath` is a reference to a folder that already exists in DIAL Core, often an organization or org-unit folder created outside the chat UI, so it is held to what Core itself enforces. `IsDialCorePath` SHALL accept a string that:
 
 - does not start with `/`;
 - has no `.` or `..` segment, raw or percent-encoded, after splitting on `/` once more per decoded segment (`Organization/%2e%2e/x` and `Organization%2F..%2Fx` are refused; a dot inside a name such as `v1..2` is not);
@@ -580,7 +580,7 @@ Every other character, notably `& : ; , =` and a literal `%`, is accepted. This 
 
 #### Scenario: A doubled slash is not checked here
 - **WHEN** `folderPath` is `Organization//x` on any publish-domain DTO except the org-unit copy body
-- **THEN** `IsPublishFolderPath` passes it and Core decides; the org-unit copy body answers 400 through `RESOURCE_FOLDER_PATH_PATTERN`
+- **THEN** `IsDialCorePath` passes it and Core decides; the org-unit copy body answers 400 through `RESOURCE_FOLDER_PATH_PATTERN`
 
 #### Scenario: Traversal and absolute paths are refused
 - **WHEN** `folderPath` starts with `/`, or has a `.` or `..` segment raw or percent-encoded
@@ -590,9 +590,14 @@ Every other character, notably `& : ; , =` and a literal `%`, is accepted. This 
 - **WHEN** `folderPath` contains a control character, `{`, `}`, `"` or `\`
 - **THEN** the `ValidationPipe` answers 400
 
-#### Scenario: The file API still refuses an ampersand
-- **WHEN** a file-transfer request carries `&` in its `path`
+#### Scenario: The file API still refuses an ampersand when it writes
+- **WHEN** an upload, create-folder, rename, move or copy request carries `&` in a path it writes to
 - **THEN** `IsValidFilePath` still refuses it with 400
+
+#### Scenario: An agent published into an ampersand folder can be used
+- **GIVEN** an application published into `Organization/team/AI & Data`
+- **WHEN** the caller reads its files, loads its external services, or starts a conversation with its id
+- **THEN** none of those requests is refused with 400 for the `&`, and Core decides
 
 ### Requirement: A target-check endpoint reports whether a publish target is taken
 

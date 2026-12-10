@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { isPublishFolderPath } from './publish-folder-path.validator';
+import { isDialCorePath } from './dial-core-path.validator';
 
-describe('isPublishFolderPath', () => {
+describe('isDialCorePath', () => {
   it.each([
     '',
     'Organization/Demo Folder/Operations/AI & Data',
@@ -16,7 +16,7 @@ describe('isPublishFolderPath', () => {
     'Organization/\u007f',
     'Organization//double',
   ])('accepts %s', (value) => {
-    expect(isPublishFolderPath(value)).toBe(true);
+    expect(isDialCorePath(value)).toBe(true);
   });
 
   it.each([
@@ -37,10 +37,10 @@ describe('isPublishFolderPath', () => {
     '%2e%2e',
     'a/%2E/b',
   ])('rejects %s', (value) => {
-    expect(isPublishFolderPath(value)).toBe(false);
+    expect(isDialCorePath(value)).toBe(false);
   });
 
   it.each([null, undefined, 42, {}])('rejects non-string %s', (value) => {
-    expect(isPublishFolderPath(value)).toBe(false);
+    expect(isDialCorePath(value)).toBe(false);
   });
 });

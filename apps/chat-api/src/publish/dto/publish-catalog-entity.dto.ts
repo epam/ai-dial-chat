@@ -10,7 +10,7 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { IsPublishFolderPath } from '../../common/validators/publish-folder-path.validator';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 import {
   STORED_RESOURCE_VERSION_PATTERN,
   STORED_RESOURCE_VERSION_VALIDATION_MESSAGE,
@@ -39,7 +39,7 @@ export class PublishCatalogEntityDto {
     example: 'Organization/Data Science/Published models',
   })
   @IsString()
-  @IsPublishFolderPath()
+  @IsDialCorePath()
   folderPath!: string;
 
   @ApiPropertyOptional({

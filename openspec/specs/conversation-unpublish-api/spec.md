@@ -44,7 +44,7 @@ Generated-client impact: OpenAPI `operationId: unpublishConversation`; request D
 
 Authorization, error mapping, and logging discipline are identical to the catalog unpublish endpoint (see `catalog-unpublish-api`): authenticated session only, Core enforces folder write access, `mapDialHttpStatus` carries Core's own message, and no request body or token is ever logged.
 
-Validation: `folderPath` SHALL carry `IsPublishFolderPath`, so `.`/`..` segments and absolute-path escapes are rejected before the value reaches Core. The `path` query param reuses the existing `ConversationPathDto` unchanged, which validates only `IsString` + `MinLength(1)` — it carries **no** path validator beyond that, because that DTO is shared with rename, delete, duplicate, and publish. A traversal-shaped `path` therefore reaches the service, exactly as it already does on the publish endpoint; what keeps the request own-bucket is that the service builds `sourceUrl` from the session `bucket` itself and never from a client-supplied resource url. Tightening the shared DTO is out of scope for this change — it would change five other endpoints' accepted input — and is recorded as a follow-up rather than assumed to be in place.
+Validation: `folderPath` SHALL carry `IsDialCorePath`, so `.`/`..` segments and absolute-path escapes are rejected before the value reaches Core. The `path` query param reuses the existing `ConversationPathDto` unchanged, which validates only `IsString` + `MinLength(1)` — it carries **no** path validator beyond that, because that DTO is shared with rename, delete, duplicate, and publish. A traversal-shaped `path` therefore reaches the service, exactly as it already does on the publish endpoint; what keeps the request own-bucket is that the service builds `sourceUrl` from the session `bucket` itself and never from a client-supplied resource url. Tightening the shared DTO is out of scope for this change — it would change five other endpoints' accepted input — and is recorded as a follow-up rather than assumed to be in place.
 
 #### Scenario: Successful conversation unpublish request
 - **WHEN** an authenticated user submits a valid unpublish request for a folder the conversation is published to
@@ -60,7 +60,7 @@ Validation: `folderPath` SHALL carry `IsPublishFolderPath`, so `.`/`..` segments
 - **THEN** `handleDialSdkError` maps the failure, no `createPublication` call is made, and no cache entry is invalidated
 
 #### Scenario: folderPath traversal is rejected
-- **WHEN** `folderPath` fails `IsPublishFolderPath` validation
+- **WHEN** `folderPath` fails `IsDialCorePath` validation
 - **THEN** the `ValidationPipe` rejects the request with 400 before the service runs
 
 #### Scenario: An empty conversation path is rejected

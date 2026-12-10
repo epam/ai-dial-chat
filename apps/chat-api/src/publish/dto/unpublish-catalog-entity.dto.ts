@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional, IsString } from 'class-validator';
-import { IsPublishFolderPath } from '../../common/validators/publish-folder-path.validator';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 
 /**
  * Request body for `POST /api/v1/catalog/{entityType}/{entityId}/unpublish`.
@@ -20,7 +20,7 @@ export class UnpublishCatalogEntityDto {
     example: 'Organization/Data Science/Published models',
   })
   @IsString()
-  @IsPublishFolderPath()
+  @IsDialCorePath()
   folderPath!: string;
 
   @ApiPropertyOptional({

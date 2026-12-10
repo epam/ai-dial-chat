@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsNotEmpty, IsOptional, IsString, Matches } from 'class-validator';
-import { IsPublishFolderPath } from '../../common/validators/publish-folder-path.validator';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 import {
   RESOURCE_FOLDER_PATH_PATTERN,
   RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
@@ -19,7 +19,7 @@ export class CopyCatalogEntityToOrgUnitDto {
   })
   @IsString()
   @IsNotEmpty()
-  @IsPublishFolderPath()
+  @IsDialCorePath()
   @Matches(RESOURCE_FOLDER_PATH_PATTERN, {
     message: RESOURCE_FOLDER_PATH_VALIDATION_MESSAGE,
   })
