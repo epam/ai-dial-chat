@@ -14,14 +14,15 @@ const SKELETON_LINE_COUNT = 6;
 
 /** Props for ContentPreviewSkeleton. */
 export interface ContentPreviewSkeletonProps {
-  /** Timing class from `useSkeletonTiming`, so the lines hold the preview's height, invisibly, during the show delay. */
+  /** Timing class from `useSkeletonTiming`, so the lines hold the preview's height, invisibly, during the show delay, plus the caller's padding. */
   className?: string;
 }
 
 /**
- * Text-line placeholder for the Content tab's file preview while a picked file
- * loads. The tab's own always-mounted live region announces the loading state,
- * so the shimmer carries no `label`.
+ * Text-line placeholder for the Content tab while its body is fetched with
+ * the item details, and for its file preview while a picked file loads. The
+ * caller's always-mounted live region announces the loading state, so the
+ * shimmer carries no `label`.
  */
 export const ContentPreviewSkeleton: FC<ContentPreviewSkeletonProps> = ({
   className,

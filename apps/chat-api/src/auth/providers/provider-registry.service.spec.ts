@@ -252,6 +252,43 @@ describe('ProviderRegistryService', () => {
     });
   });
 
+  describe('reusable refresh tokens', () => {
+    it('reads the opt-in for a configured provider', async () => {
+      const module = await buildModule({
+        ...KEYCLOAK_ENV,
+        AUTH_KEYCLOAK_REUSABLE_REFRESH_TOKEN: true,
+      });
+      await module.init();
+
+      const { config } = module
+        .get(ProviderRegistryService)
+        .getProvider('keycloak');
+      expect(config.reusableRefreshToken).toBe(true);
+    });
+
+    it('keeps in-stream renewal off by default', async () => {
+      const module = await buildModule(KEYCLOAK_ENV);
+      await module.init();
+
+      const { config } = module
+        .get(ProviderRegistryService)
+        .getProvider('keycloak');
+      expect(config.reusableRefreshToken).toBe(false);
+    });
+
+    it('does not register a provider from the variable alone', async () => {
+      const module = await buildModule({
+        ...KEYCLOAK_ENV,
+        AUTH_GOOGLE_REUSABLE_REFRESH_TOKEN: true,
+      });
+      await module.init();
+
+      const providers = module.get(ProviderRegistryService).listProviders();
+      expect(providers.map((provider) => provider.id)).toEqual(['keycloak']);
+      expect(Object.keys(providers[0]).sort()).toEqual(['id', 'label']);
+    });
+  });
+
   describe('admin roles fallback chain', () => {
     it('provider-specific admin roles override the app-wide default', async () => {
       const module = await buildModule({

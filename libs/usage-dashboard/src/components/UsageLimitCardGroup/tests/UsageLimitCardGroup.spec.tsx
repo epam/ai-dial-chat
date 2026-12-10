@@ -1,5 +1,13 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+  getSkeletonRevealClassName,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import { USAGE_DASHBOARD_CLASS } from '../../../constants/public-class-names';
 import {
   UsageLimitCardData,
@@ -79,17 +87,30 @@ const monthly: UsageLimitCardData = {
   progressAriaLabel: '$41.00 of $120.00, 34% used',
 };
 
+/*
+ * Walking up to an unlabeled container is the only way to assert a class on it:
+ * the element has no role or text of its own, and querying *by* the class would
+ * still pass with the class on the wrong node.
+ */
+const closestWithClass = (from: Element, className: string): Element | null =>
+  // eslint-disable-next-line testing-library/no-node-access -- see above
+  from.closest(`.${className}`);
+
 describe('UsageLimitCardGroup', () => {
   it('renders one independent box per card, in order', () => {
-    const { container } = render(
+    render(
       <UsageLimitCardGroup cards={[daily, weekly, monthly]} labels={labels} />,
     );
 
     expect(screen.getByText('Today')).toBeTruthy();
     expect(screen.getByText('This week')).toBeTruthy();
     expect(screen.getByText('This month')).toBeTruthy();
-    // eslint-disable-next-line testing-library/no-node-access
-    expect(container.firstElementChild?.children).toHaveLength(3);
+    const grid = closestWithClass(
+      screen.getByText('Today'),
+      USAGE_DASHBOARD_CLASS.cardGroup,
+    );
+    // eslint-disable-next-line testing-library/no-node-access -- each card is its own box directly in the grid
+    expect(grid?.children).toHaveLength(3);
   });
 
   it('renders a single full-width card when only one is provided', () => {
@@ -111,25 +132,18 @@ describe('UsageLimitCardGroup', () => {
   });
 
   it('uses the mobile-first grid classes with a card-count-driven desktop column count', () => {
-    const { container } = render(
+    render(
       <UsageLimitCardGroup cards={[daily, weekly, monthly]} labels={labels} />,
     );
 
-    // eslint-disable-next-line testing-library/no-node-access
-    const root = container.firstChild as HTMLElement;
+    const root = closestWithClass(
+      screen.getByText('Today'),
+      USAGE_DASHBOARD_CLASS.cardGroup,
+    ) as HTMLElement;
     expect(root.className).toContain('grid-cols-1');
     expect(root.style.getPropertyValue('--uld-card-count')).toBe('3');
   });
 });
-
-/*
- * Walking up to an unlabeled container is the only way to assert a class on it:
- * the element has no role or text of its own, and querying *by* the class would
- * still pass with the class on the wrong node.
- */
-const closestWithClass = (from: Element, className: string): Element | null =>
-  // eslint-disable-next-line testing-library/no-node-access -- see above
-  from.closest(`.${className}`);
 
 describe('UsageLimitCardGroup — public class names', () => {
   it('stamps the grid the cards are laid out in', () => {
@@ -141,5 +155,110 @@ describe('UsageLimitCardGroup — public class names', () => {
         USAGE_DASHBOARD_CLASS.cardGroup,
       ),
     ).toBeTruthy();
+  });
+});
+
+describe('UsageLimitCardGroup — loading skeleton', () => {
+  const LOADING_LABEL = 'Loading usage cards';
+  const loadingLabels = { ...labels, loadingLabel: LOADING_LABEL };
+  const queryFirstCard = () => screen.queryByText('Today');
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('holds the loaded cards behind the skeleton until it has met its minimum time', () => {
+    vi.useFakeTimers();
+    let rerenderGroup: (ui: React.ReactElement) => void = () => undefined;
+
+    expectDrawnSkeletonLifecycle({
+      renderLoading: () => {
+        rerenderGroup = render(
+          <UsageLimitCardGroup cards={[]} labels={loadingLabels} isLoading />,
+        ).rerender;
+      },
+      settle: () =>
+        rerenderGroup(
+          <UsageLimitCardGroup
+            cards={[daily, weekly, monthly]}
+            labels={loadingLabels}
+          />,
+        ),
+      loadingLabel: LOADING_LABEL,
+      crossfade: true,
+      querySettled: queryFirstCard,
+    });
+  });
+
+  it('renders nothing once a load with no cards has met its minimum time', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <UsageLimitCardGroup cards={[]} labels={loadingLabels} isLoading />,
+    );
+    advancePastSkeletonDelay();
+    rerender(<UsageLimitCardGroup cards={[]} labels={loadingLabels} />);
+
+    expect(screen.getByText(LOADING_LABEL)).toBeTruthy();
+
+    advancePastSkeletonMinDuration();
+
+    expect(screen.queryByText(LOADING_LABEL)).toBeNull();
+    expect(screen.queryAllByRole('group')).toHaveLength(0);
+  });
+
+  it('announces nothing for a load that ends within the show delay', () => {
+    vi.useFakeTimers();
+    let rerenderGroup: (ui: React.ReactElement) => void = () => undefined;
+
+    expectFastLoadWithoutSkeleton({
+      renderLoading: () => {
+        rerenderGroup = render(
+          <UsageLimitCardGroup cards={[]} labels={loadingLabels} isLoading />,
+        ).rerender;
+      },
+      settle: () =>
+        rerenderGroup(
+          <UsageLimitCardGroup cards={[daily]} labels={loadingLabels} />,
+        ),
+      loadingLabel: LOADING_LABEL,
+      querySettled: queryFirstCard,
+    });
+  });
+
+  it('announces the English default label when the host passes none', () => {
+    vi.useFakeTimers();
+    let rerenderGroup: (ui: React.ReactElement) => void = () => undefined;
+
+    expectDrawnSkeletonLifecycle({
+      renderLoading: () => {
+        rerenderGroup = render(
+          <UsageLimitCardGroup cards={[]} labels={labels} isLoading />,
+        ).rerender;
+      },
+      settle: () =>
+        rerenderGroup(<UsageLimitCardGroup cards={[daily]} labels={labels} />),
+      loadingLabel: 'Loading cost limits',
+      crossfade: true,
+      querySettled: queryFirstCard,
+    });
+  });
+
+  it('fades the card grid in once after the skeleton', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <UsageLimitCardGroup cards={[]} labels={loadingLabels} isLoading />,
+    );
+    advancePastSkeletonDelay();
+    rerender(<UsageLimitCardGroup cards={[daily]} labels={loadingLabels} />);
+    advancePastSkeletonMinDuration();
+
+    const revealClassName = getSkeletonRevealClassName();
+    expect(revealClassName).toBeTruthy();
+    expect(
+      closestWithClass(
+        screen.getByText('Today'),
+        USAGE_DASHBOARD_CLASS.cardGroup,
+      )?.className,
+    ).toContain(revealClassName);
   });
 });

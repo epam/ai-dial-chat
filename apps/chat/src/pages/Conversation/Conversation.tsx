@@ -22,19 +22,20 @@ import {
   ConfirmationPopupVariant,
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
-  Spinner,
+  mergeClasses,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconTelescope } from '@tabler/icons-react';
 import { FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import ConversationView from '../../components/ConversationView/ConversationView';
+import ConversationViewSkeleton from '../../components/ConversationView/ConversationViewSkeleton';
 import NegativeFeedbackModal from '../../components/ConversationView/Rate/NegativeFeedbackModal';
 import CustomViewerFrame from '../../components/CustomViewer/CustomViewerFrame';
 import ScheduledTaskConversationBanner from '../../components/ScheduledTaskConversationBanner/ScheduledTaskConversationBanner';
 import { normalizeConversationId } from '../../constants/routes';
 import {
-  BasicI18nKeys,
   ButtonsI18nKeys,
   ChatI18nKeys,
   ConversationI18nKeys,
@@ -77,14 +78,23 @@ interface Props {
   onDuplicateReadonly?: () => void;
   /** The conversation to show; defaults to the `/conversations/*` route splat. */
   conversationId?: string;
+  /**
+   * The host is still resolving what the conversation needs (the project of a
+   * project chat). Until it is `false` the page loads nothing and shows its
+   * loading skeleton, so the host and the page share one loading indicator.
+   */
+  isHostLoading?: boolean;
 }
 
 export const ConversationPage: FC<Props> = ({
   onDuplicateReadonly,
   conversationId: conversationIdProp,
+  isHostLoading = false,
 }) => {
   const { '*': routeConversationId } = useParams<{ '*': string }>();
-  const conversationId = conversationIdProp ?? routeConversationId;
+  const conversationId = isHostLoading
+    ? undefined
+    : (conversationIdProp ?? routeConversationId);
   const { state, pathname, search } = useLocation();
   const prefetchedConversation =
     (state as { conversation?: Conversation } | null)?.conversation ?? null;
@@ -364,6 +374,7 @@ export const ConversationPage: FC<Props> = ({
     overlay,
     onStopError: handleStopError,
     generationConflictMessage: t(ChatI18nKeys.GenerationConflict),
+    deploymentUnavailableMessage: t(ChatI18nKeys.DeploymentUnavailable),
     generationPersistenceErrorMessage: t(
       ChatI18nKeys.GenerationPersistenceError,
     ),
@@ -496,8 +507,27 @@ export const ConversationPage: FC<Props> = ({
     conversationId,
   });
 
+  /*
+   * The route's conversation cannot be shown yet: the host is still resolving,
+   * the conversation is loading (the first commit after a route switch still
+   * holds the previous one, hence the loaded check rather than `isFetching`),
+   * or its model's Custom Viewer is not resolved, so it is not known whether
+   * the chat or the viewer takes the page.
+   */
+  const isConversationLoading =
+    isHostLoading ||
+    (!!conversationId && !isOpenConversationLoaded) ||
+    (!!conversation && isCustomViewerResolving);
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isConversationLoading, { crossfade: true });
+
   const isConversationViewShown =
-    !isFetching && !!conversation && !isCustomViewerResolving && !customViewer;
+    showContent && !!conversation && !customViewer;
   const {
     pendingInputContent,
     pendingInputInsertion,
@@ -630,7 +660,7 @@ export const ConversationPage: FC<Props> = ({
       if (!isOpenConversation) return;
       try {
         /* Reloaded in place: going through loadConversation would show the
-         * page spinner and remount the viewer iframe. */
+         * page's loading skeleton and remount the viewer iframe. */
         const reloaded = (await apiGetConversation(
           conversationId,
         )) as Conversation;
@@ -645,116 +675,135 @@ export const ConversationPage: FC<Props> = ({
     [apiGetConversation, conversationId, refreshConversations],
   );
 
-  if (isFetching || (conversation && isCustomViewerResolving))
-    return (
-      <div className="flex size-full items-center justify-center">
-        <Spinner ariaLabel={t(BasicI18nKeys.Loading)} />
-      </div>
-    );
-
-  if (!conversation) {
-    return null;
-  }
-
-  if (customViewer) {
-    return (
-      <div className="flex h-full flex-col overflow-hidden">
-        <CustomViewerFrame
-          viewer={customViewer}
-          conversationId={conversation.id}
-          onConversationCreated={handleCustomViewerConversationCreated}
-          onConversationUpdated={handleCustomViewerConversationUpdated}
-        />
-      </div>
-    );
-  }
-
   return (
     <>
-      <div className="flex h-full flex-col items-center justify-center overflow-hidden">
-        <ConversationView
-          messages={conversation.messages}
-          initialModelId={
-            conversation.assistantModelId || conversation.model.id
-          }
-          onSend={handleSend}
-          onUploadAttachment={handleUploadAttachment}
-          onStop={handleStop}
-          onDeleteMessage={handleDeleteMessage}
-          onRegenerateMessage={handleRegenerateMessage}
-          onRateMessage={handleLike}
-          onDislikeMessage={handleOpenDislikeModal}
-          onStartEdit={handleStartEdit}
-          onCancelEdit={handleCancelEdit}
-          onEditMessage={handleEditMessage}
-          editingMessageIndexes={editingMessageIndexes}
-          isAssistantTyping={isStreaming}
-          hasConversationReloadError={hasConversationReloadError}
-          isReloadingConversation={isReloadingConversation}
-          onRetryConversationReload={retryConversationReload}
-          canStopAssistant={canStopStreaming}
-          placeholder={t(ChatI18nKeys.Placeholder)}
-          onSelectStarter={handleButtonSelect}
-          onVisualizerSendMessage={handleVisualizerSendMessage}
-          stoppedGeneratingText={t(ChatI18nKeys.StoppedGenerating)}
-          isReadOnly={isReadOnly}
-          onDuplicateConversation={
-            canDuplicate ? handleDuplicateConversation : undefined
-          }
-          isDuplicateUnavailable={isConversationModelHidden}
-          duplicateError={duplicateError ?? undefined}
-          isAudioMessageSupported={isAudioMessageSupported}
-          isVoiceRecordingSupported={isVoiceRecordingSupported}
-          onTranscribeAudio={handleTranscribeAudio}
-          conversation={conversation}
-          onConversationChange={handleConversationChange}
-          inputContent={
-            pendingInputContent.isPending ? pendingInputContent.value : ''
-          }
-          inputContentRevision={
-            pendingInputContent.isPending ? pendingInputContent.revision : 0
-          }
-          inputInsertion={pendingInputInsertion}
-          onInsertText={handleInsertText}
-          toolsMenuItems={toolsMenuItems}
-          onToolToggle={onToolToggle}
-          toolsMenuTitle={t(ToolsI18nKeys.MenuTitle)}
-          toolsChipLabels={toolsChipLabels}
-          topContent={topContent}
-          hasMessageTimestamps
-        />
+      {/*
+       * One slot for the skeleton and the content it crossfades into: it is
+       * `relative` with no padding of its own, so the leaving skeleton is laid
+       * over the content's box. The content mounts only on `showContent`, after
+       * a drawn skeleton has met its minimum time.
+       */}
+      <div className="relative h-full overflow-hidden">
+        {showPlaceholder && (
+          <ConversationViewSkeleton
+            className={placeholderClassName}
+            isAnnounced={showSkeleton}
+          />
+        )}
+        {showContent &&
+          conversation &&
+          (customViewer ? (
+            <div
+              className={mergeClasses(
+                'flex h-full flex-col overflow-hidden',
+                contentClassName,
+              )}
+            >
+              <CustomViewerFrame
+                viewer={customViewer}
+                conversationId={conversation.id}
+                onConversationCreated={handleCustomViewerConversationCreated}
+                onConversationUpdated={handleCustomViewerConversationUpdated}
+              />
+            </div>
+          ) : (
+            <div
+              className={mergeClasses(
+                'flex h-full flex-col items-center justify-center overflow-hidden',
+                contentClassName,
+              )}
+            >
+              <ConversationView
+                messages={conversation.messages}
+                initialModelId={
+                  conversation.assistantModelId || conversation.model.id
+                }
+                onSend={handleSend}
+                onUploadAttachment={handleUploadAttachment}
+                onStop={handleStop}
+                onDeleteMessage={handleDeleteMessage}
+                onRegenerateMessage={handleRegenerateMessage}
+                onRateMessage={handleLike}
+                onDislikeMessage={handleOpenDislikeModal}
+                onStartEdit={handleStartEdit}
+                onCancelEdit={handleCancelEdit}
+                onEditMessage={handleEditMessage}
+                editingMessageIndexes={editingMessageIndexes}
+                isAssistantTyping={isStreaming}
+                hasConversationReloadError={hasConversationReloadError}
+                isReloadingConversation={isReloadingConversation}
+                onRetryConversationReload={retryConversationReload}
+                canStopAssistant={canStopStreaming}
+                placeholder={t(ChatI18nKeys.Placeholder)}
+                onSelectStarter={handleButtonSelect}
+                onVisualizerSendMessage={handleVisualizerSendMessage}
+                stoppedGeneratingText={t(ChatI18nKeys.StoppedGenerating)}
+                isReadOnly={isReadOnly}
+                onDuplicateConversation={
+                  canDuplicate ? handleDuplicateConversation : undefined
+                }
+                isDuplicateUnavailable={isConversationModelHidden}
+                duplicateError={duplicateError ?? undefined}
+                isAudioMessageSupported={isAudioMessageSupported}
+                isVoiceRecordingSupported={isVoiceRecordingSupported}
+                onTranscribeAudio={handleTranscribeAudio}
+                conversation={conversation}
+                onConversationChange={handleConversationChange}
+                inputContent={
+                  pendingInputContent.isPending ? pendingInputContent.value : ''
+                }
+                inputContentRevision={
+                  pendingInputContent.isPending
+                    ? pendingInputContent.revision
+                    : 0
+                }
+                inputInsertion={pendingInputInsertion}
+                onInsertText={handleInsertText}
+                toolsMenuItems={toolsMenuItems}
+                onToolToggle={onToolToggle}
+                toolsMenuTitle={t(ToolsI18nKeys.MenuTitle)}
+                toolsChipLabels={toolsChipLabels}
+                topContent={topContent}
+                hasMessageTimestamps
+              />
+            </div>
+          ))}
       </div>
 
-      {pendingDislikeMessageIndex != null && (
-        <NegativeFeedbackModal
-          onClose={handleDislikeModalClose}
-          onSubmit={handleDislikeSubmit}
-        />
+      {isConversationViewShown && (
+        <>
+          {pendingDislikeMessageIndex != null && (
+            <NegativeFeedbackModal
+              onClose={handleDislikeModalClose}
+              onSubmit={handleDislikeSubmit}
+            />
+          )}
+
+          <ConfirmationPopup
+            open={pendingDeleteIndex != null}
+            header={t(ChatI18nKeys.DeleteMessageTitle)}
+            description={t(ChatI18nKeys.DeleteMessageDescription)}
+            confirmLabel={t(ButtonsI18nKeys.Delete)}
+            cancelLabel={t(ButtonsI18nKeys.Cancel)}
+            variant={ConfirmationPopupVariant.Danger}
+            onConfirm={handleConfirmDelete}
+            onClose={() => setPendingDeleteIndex(null)}
+          />
+
+          <ConfirmationPopup
+            open={pendingStarterContext != null}
+            header={t(ChatI18nKeys.StarterConfirmTitle)}
+            description={
+              pendingStarterContext?.starter['dial:widgetOptions']
+                .confirmationMessage ?? ''
+            }
+            confirmLabel={t(ButtonsI18nKeys.Confirm)}
+            cancelLabel={t(ButtonsI18nKeys.Cancel)}
+            onConfirm={handleConfirmStarter}
+            onClose={() => setPendingStarterContext(null)}
+          />
+        </>
       )}
-
-      <ConfirmationPopup
-        open={pendingDeleteIndex != null}
-        header={t(ChatI18nKeys.DeleteMessageTitle)}
-        description={t(ChatI18nKeys.DeleteMessageDescription)}
-        confirmLabel={t(ButtonsI18nKeys.Delete)}
-        cancelLabel={t(ButtonsI18nKeys.Cancel)}
-        variant={ConfirmationPopupVariant.Danger}
-        onConfirm={handleConfirmDelete}
-        onClose={() => setPendingDeleteIndex(null)}
-      />
-
-      <ConfirmationPopup
-        open={pendingStarterContext != null}
-        header={t(ChatI18nKeys.StarterConfirmTitle)}
-        description={
-          pendingStarterContext?.starter['dial:widgetOptions']
-            .confirmationMessage ?? ''
-        }
-        confirmLabel={t(ButtonsI18nKeys.Confirm)}
-        cancelLabel={t(ButtonsI18nKeys.Cancel)}
-        onConfirm={handleConfirmStarter}
-        onClose={() => setPendingStarterContext(null)}
-      />
     </>
   );
 };

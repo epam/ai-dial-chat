@@ -2,6 +2,7 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
 import {
   act,
@@ -581,20 +582,26 @@ describe('Catalog', () => {
 
   it('caps the browse content column by default', () => {
     render(<Catalog items={[makeItem('1', 'Claude')]} favorites={[]} />);
-    // eslint-disable-next-line testing-library/no-node-access -- asserting the width class on the unlabeled content wrapper, which has no accessible role or text to query
-    const content = screen.getByRole('grid').parentElement?.parentElement;
-    expect(content?.className).toContain('max-w-[1180px]');
-    expect(content?.className).toContain('mx-auto');
+    /* The cap sits on the unlabeled results slot around the padded results,
+       which has no accessible role or text to query. */
+    const content = screen.getByRole('grid').parentElement?.parentElement; // eslint-disable-line testing-library/no-node-access
+    const slot = content?.parentElement; // eslint-disable-line testing-library/no-node-access
+    expect(slot?.className).toContain('max-w-[1180px]');
+    expect(slot?.className).toContain('mx-auto');
   });
 
   it('drops the content column cap when isFullWidth is set', () => {
     render(
       <Catalog items={[makeItem('1', 'Claude')]} favorites={[]} isFullWidth />,
     );
-    // eslint-disable-next-line testing-library/no-node-access -- same unlabeled content wrapper; verifying the centered cap is gone while the side padding stays
+    /* Same unlabeled results slot; the centered cap is gone while the padded
+       results inside it keep their side padding. */
+    // eslint-disable-next-line testing-library/no-node-access
     const content = screen.getByRole('grid').parentElement?.parentElement;
-    expect(content?.className).not.toContain('max-w-[1180px]');
-    expect(content?.className).not.toContain('mx-auto');
+    // eslint-disable-next-line testing-library/no-node-access
+    const slot = content?.parentElement;
+    expect(slot?.className).not.toContain('max-w-[1180px]');
+    expect(slot?.className).not.toContain('mx-auto');
     expect(content?.className).toContain('px-8');
   });
 
@@ -2437,7 +2444,7 @@ describe('Catalog — scroll to top', () => {
 
     expect(screen.getByRole('status').textContent).toBe('');
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
-    expect(screen.getByRole('status').textContent).toBe('Loading…');
+    expect(screen.getByRole('status').textContent).toBe('Loading catalog');
     vi.useRealTimers();
   });
 
@@ -2457,6 +2464,9 @@ describe('Catalog — scroll to top', () => {
     vi.useRealTimers();
   });
 });
+
+/* The kit shimmer marks a loading region `aria-busy`; it has no role or text of its own. */
+const getBusyRegions = () => document.querySelectorAll('[aria-busy]'); // eslint-disable-line testing-library/no-node-access
 
 describe('Catalog loading layout', () => {
   const loadingItems = [makeItem('1', 'Claude')];
@@ -2478,6 +2488,14 @@ describe('Catalog loading layout', () => {
     expect(screen.getByText('totalCount:undefined')).toBeTruthy();
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(screen.getByRole('tablist', { hidden: true })).toBeTruthy();
+  });
+
+  it('holds no tab row during the first load when the host shows a single entity type', () => {
+    render(
+      <Catalog items={[]} favorites={[]} isLoading isTabRowHeld={false} />,
+    );
+
+    expect(screen.queryByRole('tablist', { hidden: true })).toBeNull();
   });
 
   it('shows no item count and holds the tab row height for a partial first response', () => {
@@ -2512,7 +2530,7 @@ describe('Catalog loading layout', () => {
     expect(screen.queryByText('Claude')).toBeNull();
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
     expect(screen.getByRole('status')).toBe(region);
-    expect(region.textContent).toBe('Loading…');
+    expect(region.textContent).toBe('Loading catalog');
     expect(screen.queryByText('Claude')).toBeNull();
   });
 
@@ -2538,10 +2556,35 @@ describe('Catalog loading layout', () => {
 
     act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
     expect(screen.queryByText('Claude')).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe('Loading…');
+    expect(screen.getByRole('status').textContent).toBe('Loading catalog');
     act(() => vi.advanceTimersByTime(1));
     expect(screen.getByText('Claude')).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  it('crossfades the results skeleton into the results, which bring their counts', () => {
+    const { rerender } = render(
+      <Catalog items={[]} favorites={[]} isLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(<Catalog items={loadingItems} favorites={[]} />);
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+    expect(screen.getByText('Claude')).toBeTruthy();
+    expect(screen.getByText('totalCount:1')).toBeTruthy();
+    expect(getBusyRegions()).toHaveLength(1);
+    expect(screen.getByRole('status').textContent).toBe('');
+
+    act(() => vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS));
+    expect(getBusyRegions()).toHaveLength(0);
+    expect(screen.getByText('Claude')).toBeTruthy();
+  });
+
+  it('draws the whole results skeleton as one loading region', () => {
+    render(<Catalog items={[]} favorites={[]} isLoading />);
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+
+    expect(getBusyRegions()).toHaveLength(1);
   });
 
   it('defers custom empty state rendering until the minimum skeleton duration ends', () => {
@@ -2575,7 +2618,7 @@ describe('Catalog loading layout', () => {
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
     expect(section?.className).not.toContain('invisible');
     expect(screen.getByRole('status')).toBe(region);
-    expect(region.textContent).toBe('Loading…');
+    expect(region.textContent).toBe('Loading catalog');
   });
 
   it('keeps the favorites skeleton for its minimum duration after favorites load', () => {
@@ -2602,6 +2645,30 @@ describe('Catalog loading layout', () => {
     act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
 
     expect(screen.getByText('favoritesEnter:false')).toBeTruthy();
+  });
+
+  it('crossfades the favorites skeleton into the strip, hiding the leaving copy from assistive technology', () => {
+    const favorite = makeItem('f1', 'Fav One');
+    const { rerender } = render(
+      <Catalog items={[favorite]} favorites={[]} isFavoritesLoading />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(getBusyRegions()).toHaveLength(1);
+
+    rerender(<Catalog items={[favorite]} favorites={[favorite]} />);
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+    expect(screen.getByText('fav-Fav One')).toBeTruthy();
+    expect(getBusyRegions()).toHaveLength(1);
+    const [leavingHeading] = screen.getAllByText('Your favorites');
+    // eslint-disable-next-line testing-library/no-node-access -- the leaving skeleton section has no role of its own
+    expect(leavingHeading.closest('section')?.getAttribute('aria-hidden')).toBe(
+      'true',
+    );
+
+    act(() => vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS));
+    expect(getBusyRegions()).toHaveLength(0);
+    expect(screen.getAllByText('Your favorites')).toHaveLength(1);
   });
 
   it('keeps the favorites slot mounted when favorites load inside the delay', () => {
@@ -2655,7 +2722,46 @@ describe('Catalog loading layout', () => {
     render(<Catalog items={[]} favorites={[]} isLoading isFavoritesLoading />);
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
 
-    expect(screen.getByRole('status').textContent).toBe('Loading…');
+    expect(screen.getByRole('status').textContent).toBe('Loading catalog');
+  });
+
+  it.each([
+    { case: 'results', props: { isLoading: true } },
+    { case: 'favorites', props: { isFavoritesLoading: true } },
+  ])(
+    'draws the $case skeleton without the show delay when isSkeletonDelayed is false',
+    ({ props }) => {
+      render(
+        <Catalog
+          items={loadingItems}
+          favorites={[]}
+          isSkeletonDelayed={false}
+          {...props}
+        />,
+      );
+      const region = screen.getByRole('status');
+      expect(region.textContent).toBe('');
+
+      act(() => vi.advanceTimersByTime(0));
+
+      expect(screen.getByRole('status')).toBe(region);
+      expect(region.textContent).toBe('Loading catalog');
+    },
+  );
+
+  it('keeps a skeleton drawn without the show delay for its minimum duration', () => {
+    const { rerender } = render(
+      <Catalog items={[]} favorites={[]} isLoading isSkeletonDelayed={false} />,
+    );
+    act(() => vi.advanceTimersByTime(0));
+    rerender(
+      <Catalog items={loadingItems} favorites={[]} isSkeletonDelayed={false} />,
+    );
+
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
+    expect(screen.queryByText('Claude')).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText('Claude')).toBeTruthy();
   });
 
   it('omits the favorites skeleton for a read-only catalog', () => {

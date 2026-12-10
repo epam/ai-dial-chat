@@ -19,10 +19,14 @@ export interface ScheduledTaskDetailViewLabels extends ScheduledTaskInstructions
   deleteButtonLabel: string;
   /** Label of the read-only indicator shown next to the title when `isDeleted` is `true`. */
   deletedStateLabel: string;
-  /** Message shown alongside the page-level retry action when `error` is set. */
+  /** Message shown alongside the page-level retry action when `error` is set, and announced by the view's status region once the error is shown. */
   errorLabel: string;
-  /** Accessible label of the loading spinner shown while `isLoading` is `true`. Defaults to `'Loading scheduled task'`. */
+  /** Announced while the task skeleton is shown (`isLoading`). Defaults to `'Loading scheduled task'`. */
   loadingAriaLabel?: string;
+  /** Announced while the model/agent field's placeholder value is shown (`isModelLoading`). Defaults to `'Loading model or agent'`. */
+  modelLoadingLabel?: string;
+  /** Announced while the skill field's placeholder value is shown (`isSkillsLoading`). Defaults to `'Loading skills'`. */
+  skillsLoadingLabel?: string;
   /** Title of the Details section. */
   detailsTitle: string;
   /** Label for the description field. */
@@ -63,6 +67,8 @@ export interface ScheduledTaskDetailViewLabels extends ScheduledTaskInstructions
   historyRetryLabel: string;
   /** Announced via `aria-live` while a load-more runs fetch is in flight. */
   historyLoadingMoreLabel?: string;
+  /** Announced while the History panel's first-page skeleton is shown. Defaults to `'Loading run history'`. */
+  historyLoadingLabel?: string;
   /** Label for the "Show more" button rendered below the loaded runs when `runsHasMore` is `true`. Required when `onRunsLoadMore` is supplied. */
   historyShowMoreLabel?: string;
   /** Per-status label used to build each run row's accessible name, e.g. `{ success: 'Succeeded', ... }`. */
@@ -155,7 +161,7 @@ export interface ScheduledTaskDetailViewProps {
   isDeleted?: boolean;
   /** When `true`, the Active switch does not render at all — the task can no longer produce a future run, and the completed line in the Details summary carries the state. Defaults to `false`. */
   isCompleted?: boolean;
-  /** Whether the schedule is currently active (resumed) or paused. When `undefined`, the Active switch does not render. Suppressed while `isDeleted` or `isCompleted` is `true`. */
+  /** Whether the schedule is currently active (resumed) or paused. When `undefined`, the Active switch does not render unless `isLoading` is `true`. Suppressed while `isDeleted` or `isCompleted` is `true`. */
   isActive?: boolean;
   /** When `true`, the Active switch renders disabled while a pause/resume request is in flight. Defaults to `false`. */
   isActiveUpdating?: boolean;
@@ -167,9 +173,9 @@ export interface ScheduledTaskDetailViewProps {
   onActiveChange?: (nextActive: boolean) => void;
   /** Task title shown in the header and used as the page's accessible name. */
   displayName: string;
-  /** When `true`, the entire body (Details, Configuration, and History) shows a page-level spinner instead of the fields below. Defaults to `false`. */
+  /** When `true`, the title and the Details and Configuration fields show placeholder bars, timed by the kit's `useSkeletonTiming`; the back control, the header actions whose callbacks are supplied (disabled), section titles, mobile tabs and History stay rendered. The Active switch renders disabled and off while `isActive` is still `undefined`. Defaults to `false`. */
   isLoading?: boolean;
-  /** When set, the entire body (Details, Configuration, and History) shows an error message and retry action instead of the fields below. */
+  /** When set, the entire body (Details, Configuration, and History) shows an error message and retry action instead of the fields below, once any drawn task skeleton has met its minimum display time. */
   error?: Error | null;
   /** Called when the user activates the retry action shown alongside `error`. */
   onRetry?: () => void;
@@ -179,6 +185,8 @@ export interface ScheduledTaskDetailViewProps {
   modelLabel?: string;
   /** Optional host renderer for model availability and its explanation. */
   renderModelName?: (name: string) => ReactNode;
+  /** When `true`, the model/agent field keeps its label and shows a placeholder bar while the host resolves `modelLabel`. Defaults to `false`. */
+  isModelLoading?: boolean;
   /** Pre-formatted recurrence label, e.g. "Every Monday 12:00". */
   repeatsLabel?: string;
   /** Pre-formatted activity-window label, e.g. "Aug 1, 2026 – Dec 31, 2026". Omit to hide (unbounded or one-shot schedule). */
@@ -191,15 +199,17 @@ export interface ScheduledTaskDetailViewProps {
   skillDisplayNames?: string[];
   /** Optional host renderer for a skill name and its availability, in selection order. */
   renderSkillName?: (name: string, index: number) => ReactNode;
+  /** When `true`, the skill field keeps its label and shows a placeholder bar while the host resolves `skillDisplayNames`. Defaults to `false`. */
+  isSkillsLoading?: boolean;
   /** Renders `instructionsMarkdown` as a ReactNode. When omitted, `instructionsMarkdown` is rendered via `MDMessageViewer` (the same markdown stack chat assistant messages use). */
   renderInstructions?: (markdown: string) => ReactNode;
   /** Pre-formatted "Next run" label shown under the History title, e.g. "Next run: Jul 31 at 9:00 AM". Omit to hide (e.g. when the schedule is paused or inactive). */
   nextRunLabel?: string;
   /** Runs to render in the History panel, in the order they should display (server order, newest first). */
   runs: ScheduledTaskRunItem[];
-  /** When `true` and `runs` is empty, the History panel shows a loading state (skeleton rows) instead of `historyEmptyLabel`. Defaults to `false`. */
+  /** When `true` and `runs` is empty, the History panel shows `runsSkeletonCount` skeleton rows under one shimmer, timed by the kit's `useSkeletonTiming`, instead of `historyEmptyLabel`. Defaults to `false`. */
   runsIsLoading?: boolean;
-  /** When `true`, `runsSkeletonCount` placeholder rows render below the loaded runs while the next page is fetched. Defaults to `false`. */
+  /** When `true`, `runsSkeletonCount` placeholder rows render below the loaded runs while the next page is fetched, timed by the kit's `useSkeletonTiming` (none drawn for a page that arrives within its delay). Defaults to `false`. */
   runsIsLoadingMore?: boolean;
   /** Number of placeholder rows shown during initial load and load-more. Defaults to `6`. */
   runsSkeletonCount?: number;

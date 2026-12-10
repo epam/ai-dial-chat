@@ -41,13 +41,14 @@ export const discoverDirectTools = async (
 
   try {
     const tools = await client.listAppTools(id, kind);
-    return tools.map(({ resourceUri, toolName }) => ({
+    return tools.map(({ resourceUri, toolName, requiredArguments }) => ({
       toolsetId: id,
       resourceUri,
       toolName,
       mcpToolName: toolName,
       kind,
       discovery: McpAppToolDiscovery.Direct,
+      ...(requiredArguments != null && { requiredArguments }),
     }));
   } catch {
     return [];

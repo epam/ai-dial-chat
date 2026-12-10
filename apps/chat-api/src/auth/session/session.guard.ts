@@ -21,6 +21,7 @@ import {
 } from '../auth-metrics';
 import { AUTH_STRATEGIES } from '../strategies/auth-strategies.token';
 import type { AuthStrategy } from '../strategies/auth-strategy.interface';
+import { REQUIRE_ACCESS_TOKEN_HEADROOM_KEY } from './access-token-headroom.decorator';
 import { AuthErrorCode } from './auth-error-code.enum';
 
 @Injectable()
@@ -41,6 +42,10 @@ export class SessionGuard implements CanActivate {
 
     const req = context.switchToHttp().getRequest<Request>();
     const res = context.switchToHttp().getResponse<Response>();
+    const requiresHeadroom = this.reflector.getAllAndOverride<boolean>(
+      REQUIRE_ACCESS_TOKEN_HEADROOM_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
     for (const strategy of this.strategies) {
       if (!strategy.supports(req)) {
@@ -48,7 +53,11 @@ export class SessionGuard implements CanActivate {
       }
       let user;
       try {
-        user = await strategy.authenticate(req, res);
+        user = requiresHeadroom
+          ? await strategy.authenticate(req, res, {
+              requireAccessTokenHeadroom: true,
+            })
+          : await strategy.authenticate(req, res);
       } catch (err) {
         /*
          * A supported strategy that throws is a final decision — the guard must not fall

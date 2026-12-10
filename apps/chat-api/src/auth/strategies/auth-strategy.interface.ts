@@ -2,6 +2,12 @@ import type { Request, Response } from 'express';
 import type { AuthSource } from '../auth-source.enum';
 import type { SessionUser } from '../session/session.types';
 
+/** Route-level authentication options `SessionGuard` passes to a strategy. */
+export interface AuthenticateOptions {
+  /** Refresh a cookie session once more than half of its access token's lifetime has passed. */
+  requireAccessTokenHeadroom?: boolean;
+}
+
 /**
  * A single authentication credential source (cookie, header, ...). `SessionGuard`
  * and `OptionalSessionGuard` iterate an ordered list of these; `authenticate`
@@ -19,7 +25,11 @@ export interface AuthStrategy {
    * nothing to say (should not happen once `supports` returned `true`).
    * Invalid/expired credentials this strategy owns must throw instead.
    */
-  authenticate(req: Request, res: Response): Promise<SessionUser | null>;
+  authenticate(
+    req: Request,
+    res: Response,
+    options?: AuthenticateOptions,
+  ): Promise<SessionUser | null>;
 
   /**
    * Optional, no-side-effect variant used by `OptionalSessionGuard`: must

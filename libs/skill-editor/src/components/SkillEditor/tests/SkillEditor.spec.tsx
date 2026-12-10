@@ -1,9 +1,13 @@
 import { BUILDER_FORM_CLASS } from '@epam/ai-dial-builder-form';
 import type { DialFile } from '@epam/ai-dial-react-file-manager';
-import { render, screen } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps, ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SKILL_EDITOR_CLASS } from '../../../constants/public-class-names';
 import type {
   SkillEditorFileActions,
@@ -44,6 +48,11 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
       LiveRegionElement,
       LiveRegionPoliteness,
     }))),
+  ...(await import('./kit-skeleton-mock')).pickKitSkeletonExports(
+    await vi.importActual<typeof import('@epam/ai-dial-ui-kit')>(
+      '@epam/ai-dial-ui-kit',
+    ),
+  ),
   ButtonDropdown: ({ label }: { label: ReactNode }) => (
     <button aria-haspopup="menu">{label}</button>
   ),
@@ -298,9 +307,15 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
   ),
 }));
 
+/* Counts requests for the instructions editor chunk. */
+const { mockLoadMarkdownEditorChunk } = vi.hoisted(() => ({
+  mockLoadMarkdownEditorChunk: vi.fn(),
+}));
+
 vi.mock('@epam/ai-dial-ui-kit/editors', () => ({
-  LazyMarkdownEditor: () =>
-    Promise.resolve({
+  LazyMarkdownEditor: () => {
+    mockLoadMarkdownEditorChunk();
+    return Promise.resolve({
       MarkdownEditor: ({
         id,
         value,
@@ -317,7 +332,8 @@ vi.mock('@epam/ai-dial-ui-kit/editors', () => ({
           onChange={(e) => onChange(e.target.value)}
         />
       ),
-    }),
+    });
+  },
 }));
 
 vi.mock('@tabler/icons-react', () => ({
@@ -454,13 +470,6 @@ describe('SkillEditor', () => {
     await user.click(screen.getAllByRole('button', { name: 'Cancel' })[0]);
 
     expect(onCancel).toHaveBeenCalledOnce();
-  });
-
-  it('shows a loading state and no form when isLoading is true', () => {
-    renderEditor({ isLoading: true });
-
-    expect(screen.queryByRole('textbox', { name: /Name/ })).toBeNull();
-    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
   });
 
   it('shows a retry action when hasLoadError is true', async () => {
@@ -714,6 +723,92 @@ describe('SkillEditor', () => {
 const closestWithClass = (from: Element, className: string): Element | null =>
   // eslint-disable-next-line testing-library/no-node-access -- an unlabeled container has no role or text to query, and querying by the class would pass with the class on the wrong node
   from.closest(`.${className}`);
+
+describe('SkillEditor — loading skeleton', () => {
+  /* The kit shimmer marks each loading region `aria-busy`; it has no role or text of its own. */
+  const getBusyRegions = () =>
+    // eslint-disable-next-line testing-library/no-node-access -- see above
+    document.querySelectorAll('[aria-busy="true"]');
+  /* The editor shell renders its actions in the header and again in the mobile bar; jsdom shows both. */
+  const getFirstButton = (name: string) =>
+    screen.getAllByRole('button', { name })[0] as HTMLButtonElement;
+  const LOAD_ERROR = "Couldn't load this skill. Please try again.";
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  /* Restored here rather than in a `finally`: a test that times out never reaches its own cleanup. */
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the title, Back and Cancel live and Create disabled while the skill loads', () => {
+    const onBack = vi.fn();
+    const onCancel = vi.fn();
+    renderEditor({ isLoading: true, onBack, onCancel });
+
+    expect(screen.getByRole('heading', { name: 'Test Skill' })).toBeTruthy();
+    expect(screen.queryByRole('tree')).toBeNull();
+    expect(screen.queryByRole('textbox', { name: /Name/ })).toBeNull();
+    /* The Files pane and the Setup section each hold their own shimmer, so the layout holds. */
+    expect(getBusyRegions()).toHaveLength(2);
+    expect(getFirstButton('Create').disabled).toBe(true);
+
+    /* `fireEvent`, not `userEvent`: its async wrapper never settles under Vitest fake timers. */
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(getFirstButton('Cancel'));
+
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
+  it('requests the instructions editor chunk while the skill loads, before the field renders', () => {
+    mockLoadMarkdownEditorChunk.mockClear();
+    renderEditor({ isLoading: true });
+
+    expect(screen.queryByRole('textbox', { name: 'Instructions' })).toBeNull();
+    expect(mockLoadMarkdownEditorChunk).toHaveBeenCalled();
+  });
+
+  it('announces the load once, after the delay, from a region mounted before', () => {
+    renderEditor({ isLoading: true });
+    const regions = screen.getAllByRole('status');
+    expect(screen.queryByText('Loading skill')).toBeNull();
+
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+
+    expect(screen.getAllByText('Loading skill')).toHaveLength(1);
+    expect(regions).toContain(screen.getByText('Loading skill'));
+  });
+
+  it('shows the files and the form once the skeleton has had its minimum time', () => {
+    const { rerender } = render(editorElement({ isLoading: true }));
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(editorElement({ initialValues: { name: 'loaded-skill' } }));
+
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
+    expect(screen.queryByRole('textbox', { name: /Name/ })).toBeNull();
+
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByDisplayValue('loaded-skill')).toBeTruthy();
+    expect(screen.getAllByRole('tree').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Loading skill')).toBeNull();
+  });
+
+  it('shows the load error only once the skeleton is gone, keeping Create disabled', () => {
+    const { rerender } = render(editorElement({ isLoading: true }));
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    rerender(editorElement({ hasLoadError: true }));
+
+    expect(screen.queryByText(LOAD_ERROR)).toBeNull();
+
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+    expect(screen.getByText(LOAD_ERROR)).toBeTruthy();
+    expect(screen.queryByRole('tree')).toBeNull();
+    expect(getFirstButton('Create').disabled).toBe(true);
+  });
+});
 
 describe('SkillEditor — public class names', () => {
   /*

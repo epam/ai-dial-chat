@@ -14,6 +14,7 @@ export type QueryKind =
   | 'unattributed'
   | 'servedBy'
   | 'clients'
+  | 'dailyClients'
   | 'tokens';
 
 /*
@@ -38,6 +39,8 @@ export const queryKind = (body: unknown): QueryKind => {
       return 'servedBy';
     case 'usage_client':
       return 'clients';
+    case 'usage_day,usage_client':
+      return 'dailyClients';
     case '':
       return 'tokens';
     default:
@@ -191,6 +194,32 @@ const EXAMPLE_QUERIES: Record<QueryKind, FakeResponse> = {
       usage_spend: '0.2345675',
       usage_spend_rank: 0.2345675,
       usage_requests: 7,
+    },
+  ),
+  dailyClients: rows(
+    {
+      usage_day: '2026-11-02 00:00:00.000',
+      usage_client: 'chat',
+      usage_spend: '0.9',
+      usage_requests: 26,
+    },
+    {
+      usage_day: '2026-11-02 00:00:00.000',
+      usage_client: 'claudecode',
+      usage_spend: '0.1',
+      usage_requests: 4,
+    },
+    {
+      usage_day: '2026-11-03 00:00:00.000',
+      usage_client: 'chat',
+      usage_spend: '0.1',
+      usage_requests: 9,
+    },
+    {
+      usage_day: '2026-11-03 00:00:00.000',
+      usage_client: 'claudecode',
+      usage_spend: '0.1345675',
+      usage_requests: 3,
     },
   ),
 };
@@ -394,6 +423,12 @@ const UNPRICED_ROWS: Partial<Record<QueryKind, FakeResponse>> = {
     usage_client: 'chat',
     usage_spend: null,
     usage_spend_rank: null,
+    usage_requests: 2,
+  }),
+  dailyClients: rows({
+    usage_day: '2026-11-02 00:00:00.000',
+    usage_client: 'chat',
+    usage_spend: null,
     usage_requests: 2,
   }),
 };

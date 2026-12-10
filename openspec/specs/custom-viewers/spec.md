@@ -144,7 +144,7 @@ Host handling (in the pages, not the frame):
 
 `ConversationPage` (`apps/chat/src/pages/Conversation/Conversation.tsx`) SHALL call `useCustomViewer` with the conversation's model id (`assistantModelId || model.id`, the same id the page already restores). When it resolves a viewer, the page SHALL render `CustomViewerFrame` with that conversation's id in place of `ConversationView` (message list, composer, usage banner, footer message). Page chrome outside `ConversationView` (sidebar, header) SHALL stay. Streaming, send and regenerate handlers SHALL NOT be wired for that conversation.
 
-While deployments or schemas are still loading, the page SHALL keep its existing loading state rather than flash the plain chat and then swap to the viewer.
+While deployments or schemas are still loading, the page SHALL keep its loading skeleton (`conversation-routing` "Opening a conversation shows a skeleton of its messages") rather than flash the plain chat and then swap to the viewer.
 
 #### Scenario: Viewer replaces the conversation view
 

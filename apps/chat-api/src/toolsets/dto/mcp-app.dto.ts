@@ -1,8 +1,10 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsArray,
   IsEnum,
   IsNotEmpty,
   IsObject,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -102,6 +104,17 @@ export class McpAppToolSummaryDto {
   @IsString()
   @IsNotEmpty()
   resourceUri!: string;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['query'],
+    description:
+      "Names listed in the tool's `inputSchema.required`; omitted when the tool declares none.",
+  })
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  requiredArguments?: string[];
 }
 
 /** Response body for `GET /toolsets/mcp-apps/tools`. */

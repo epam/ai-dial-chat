@@ -31,6 +31,11 @@ import {
  * runs on every HTML preview mount, so it is eager-path code; the closure grew
  * to 55,239 / 16,093 and both ceilings were reset to ~20% headroom.
  *
+ * The gzip ceiling was raised from 19,500 to 20,000 when the canvas body
+ * replaced its loading spinner with a timed kit skeleton
+ * (`CanvasLoadingSkeleton`): the placeholder is the first thing the body
+ * shows, so it is eager-path code; the closure measured 19,511 gzip.
+ *
  * `dist/index.css` grew from 4,015 to 8,888 bytes when the build started
  * appending the Tailwind utilities this package's components reference
  * (tools/vite-lib-tailwind-utilities.mjs). Those bytes are layout the
@@ -64,7 +69,7 @@ describe('entry static JavaScript closure size budget', () => {
   });
 
   it('stays within the eager-entry gzip size budget', () => {
-    expect(gzip).toBeLessThanOrEqual(19_500);
+    expect(gzip).toBeLessThanOrEqual(20_000);
   });
 });
 

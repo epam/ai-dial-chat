@@ -172,6 +172,7 @@ describe('ProjectConversationsController', () => {
       { id: LOCATOR },
       USER.at,
       USER.bucket,
+      { settlesGenerationId: undefined },
     );
     expect(service.renameConversation).toHaveBeenCalledWith(
       project,

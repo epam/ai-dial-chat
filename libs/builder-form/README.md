@@ -36,7 +36,7 @@ import '@epam/ai-dial-builder-form/styles.css';
 
 - `react` `^19.2.8`
 - `@epam/ai-dial-chat-shared` `*`
-- `@epam/ai-dial-ui-kit` `^0.17.3`
+- `@epam/ai-dial-ui-kit` `^0.17.7`
 
 ## Components
 
@@ -286,6 +286,7 @@ The standard entity editor page: `EditorLayout` with a back arrow and `<h1>` tit
 - `alert` renders in a `role="alert"` region above the Setup section (above Metadata when there is no Setup).
 - `asideData` fills an Aside section in an extra, third column at the inline end, below the header (a fixed 400px wide on desktop, stacked after the content on mobile/tablet). `asideTitle` adds a heading (none by default, for content that carries its own), `asideSectionClassName` is merged onto the section root. Omit it for the default two-column layout.
 - `resizableLeftColumn` makes the Metadata column resizable on desktop (see [Resizable left column](#resizable-left-column)); `labels.resizeHandleLabel` and `labels.resizeHandleTooltip` name the handle.
+- `isLoading` draws a skeleton in the Metadata and Setup sections while the edited entity loads, timed by the kit's `useSkeletonTiming` with a crossfade: nothing is drawn for a fast load, a drawn skeleton stays its minimum time, then `metadata` and `setup` fade in under it. The header, section titles, Back, Cancel and `extraActions` stay usable; the primary button is disabled until the content shows. `metadataSkeleton` (default `<MetadataFormSkeleton />`) and `setupSkeleton` (default three `FormFieldSkeleton` inputs) shape the placeholders; `labels.loadingLabel` (default `'Loading'`) is announced once the skeleton is drawn — name what loads. An error state passed as `metadata` likewise appears only after the skeleton.
 
 ```tsx
 import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
@@ -304,6 +305,74 @@ import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
   setup={<ToolsetSettings />}
   labels={{ backAriaLabel: 'Back to catalog' }}
 />;
+```
+
+While the entity loads:
+
+```tsx
+import {
+  EntityEditor,
+  MetadataField,
+  MetadataForm,
+  MetadataFormSkeleton,
+} from '@epam/ai-dial-builder-form';
+
+<EntityEditor
+  title="Edit prompt"
+  onBack={handleBack}
+  onCancel={handleBack}
+  onSubmit={handleSubmit}
+  submitLabel="Save"
+  isLoading={isLoading}
+  metadataSkeleton={
+    <MetadataFormSkeleton
+      fields={[MetadataField.Name, MetadataField.Description]}
+    />
+  }
+  metadata={
+    <MetadataForm
+      values={values}
+      errors={errors}
+      onChange={handleChange}
+      fields={[MetadataField.Name, MetadataField.Description]}
+    />
+  }
+  labels={{ loadingLabel: 'Loading prompt' }}
+/>;
+```
+
+### Loading skeletons
+
+Placeholders for `EntityEditor`'s `metadataSkeleton` and `setupSkeleton`, built from the kit's `Skeleton` primitives. They draw no shimmer of their own: `EntityEditor` wraps each section's placeholders in one `SkeletonShimmer`, which hides them from assistive technology.
+
+- `MetadataFormSkeleton` mirrors `MetadataForm`: a label bar and an input-shaped bar per field, with the same rows, gaps and Name/Version ratio. Pass `fields` the list `MetadataForm` renders (default: every field). `hasLocales` (default `true`) draws the Locales row; pass `false` when `availableLocaleOptions` is empty, because `MetadataForm` then renders no Locales control for an entity without saved locales and the fields would move up when the skeleton gives way: `metadataSkeleton={<MetadataFormSkeleton hasLocales={localeOptions.length > 0} />}`.
+- `FormFieldSkeleton` is one field: a label bar (`hasLabel`, default `true`) above a control bar whose height matches the kit control named by `control` — `FormFieldSkeletonControl.Input` (40px, the default), `Textarea` (120px) or `Editor` (the height `MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME` gives a markdown editor). `className` places it, e.g. as a flex item.
+- `FormControlSkeletonFallback` is a `Suspense` fallback for a lazily loaded control under a real label: one shimmer around a label-less `FormFieldSkeleton` (`control`, default `Editor`), announcing `loadingLabel` (default `'Loading editor'`) once drawn. It unmounts as soon as the chunk resolves, so the skeleton's minimum display time does not apply.
+
+```tsx
+import {
+  FormControlSkeletonFallback,
+  FormFieldSkeleton,
+  FormFieldSkeletonControl,
+} from '@epam/ai-dial-builder-form';
+import { Suspense } from 'react';
+
+<EntityEditor
+  {...editorProps}
+  isLoading={isLoading}
+  setupSkeleton={
+    <>
+      <FormFieldSkeleton />
+      <FormFieldSkeleton control={FormFieldSkeletonControl.Textarea} />
+    </>
+  }
+/>;
+
+<Suspense
+  fallback={<FormControlSkeletonFallback loadingLabel="Loading editor" />}
+>
+  <MarkdownEditor value={value} onChange={setValue} />
+</Suspense>;
 ```
 
 ### MetadataForm
@@ -580,6 +649,14 @@ MetadataField.Locales;
 MetadataField.Tags;
 ```
 
+```tsx
+import { FormFieldSkeletonControl } from '@epam/ai-dial-builder-form';
+
+FormFieldSkeletonControl.Input; // a 40px kit Input
+FormFieldSkeletonControl.Textarea; // a kit Textarea at its 120px minimum
+FormFieldSkeletonControl.Editor; // a markdown editor filling the measured height
+```
+
 ## Types
 
 ```tsx
@@ -630,6 +707,9 @@ import type {
   MetadataFormProps,
   MetadataFormLabels,
   MetadataFormAvatarPicker,
+  MetadataFormSkeletonProps,
+  FormFieldSkeletonProps,
+  FormControlSkeletonFallbackProps,
   UseMetadataFormOptions,
   UseMetadataFormResult,
 } from '@epam/ai-dial-builder-form';

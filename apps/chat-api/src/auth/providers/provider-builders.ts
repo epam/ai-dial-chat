@@ -110,6 +110,8 @@ const buildAuth0Config = (
     env.DIAL_ROLES_FIELD,
   );
   providerConfig.postLogoutRedirectUri = resolvePostLogoutRedirectUri(env);
+  providerConfig.reusableRefreshToken =
+    env.AUTH_AUTH0_REUSABLE_REFRESH_TOKEN ?? false;
   return providerConfig;
 };
 
@@ -144,6 +146,8 @@ const buildAzureAdConfig = (
     env.DIAL_ROLES_FIELD,
   );
   providerConfig.postLogoutRedirectUri = resolvePostLogoutRedirectUri(env);
+  providerConfig.reusableRefreshToken =
+    env.AUTH_AZURE_AD_REUSABLE_REFRESH_TOKEN ?? false;
   return providerConfig;
 };
 
@@ -187,6 +191,8 @@ const buildAzureB2cConfig = (
     env.DIAL_ROLES_FIELD,
   );
   providerConfig.postLogoutRedirectUri = resolvePostLogoutRedirectUri(env);
+  providerConfig.reusableRefreshToken =
+    env.AUTH_AZURE_B2C_REUSABLE_REFRESH_TOKEN ?? false;
   return providerConfig;
 };
 
@@ -220,6 +226,8 @@ const buildGitLabConfig = (
     env.DIAL_ROLES_FIELD,
   );
   providerConfig.postLogoutRedirectUri = resolvePostLogoutRedirectUri(env);
+  providerConfig.reusableRefreshToken =
+    env.AUTH_GITLAB_REUSABLE_REFRESH_TOKEN ?? false;
   return providerConfig;
 };
 
@@ -243,6 +251,8 @@ const buildGoogleConfig = (
   providerConfig.adminRoles = env.ADMIN_ROLE_NAMES;
   providerConfig.rolesClaim = env.DIAL_ROLES_FIELD;
   providerConfig.postLogoutRedirectUri = resolvePostLogoutRedirectUri(env);
+  providerConfig.reusableRefreshToken =
+    env.AUTH_GOOGLE_REUSABLE_REFRESH_TOKEN ?? false;
   return providerConfig;
 };
 
@@ -276,6 +286,8 @@ const buildKeycloakConfig = (
     env.DIAL_ROLES_FIELD,
   );
   providerConfig.postLogoutRedirectUri = resolvePostLogoutRedirectUri(env);
+  providerConfig.reusableRefreshToken =
+    env.AUTH_KEYCLOAK_REUSABLE_REFRESH_TOKEN ?? false;
   return providerConfig;
 };
 
@@ -309,6 +321,8 @@ const buildPingIdConfig = (
     env.DIAL_ROLES_FIELD,
   );
   providerConfig.postLogoutRedirectUri = resolvePostLogoutRedirectUri(env);
+  providerConfig.reusableRefreshToken =
+    env.AUTH_PING_ID_REUSABLE_REFRESH_TOKEN ?? false;
   return providerConfig;
 };
 
@@ -342,6 +356,8 @@ const buildCognitoConfig = (
     env.DIAL_ROLES_FIELD,
   );
   providerConfig.postLogoutRedirectUri = resolvePostLogoutRedirectUri(env);
+  providerConfig.reusableRefreshToken =
+    env.AUTH_COGNITO_REUSABLE_REFRESH_TOKEN ?? false;
   return providerConfig;
 };
 
@@ -375,6 +391,8 @@ const buildOktaConfig = (
     env.DIAL_ROLES_FIELD,
   );
   providerConfig.postLogoutRedirectUri = resolvePostLogoutRedirectUri(env);
+  providerConfig.reusableRefreshToken =
+    env.AUTH_OKTA_REUSABLE_REFRESH_TOKEN ?? false;
   return providerConfig;
 };
 

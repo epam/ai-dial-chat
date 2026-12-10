@@ -2,6 +2,8 @@ import { randomUUID } from 'crypto';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import {
   INestApplication,
+  type Provider,
+  type Type,
   ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
@@ -16,6 +18,7 @@ import { AdminRoleService } from '../admin-role.service';
 import { AuthController } from '../auth.controller';
 import { BucketService } from '../bucket/bucket.service';
 import { AuthCallbackService } from '../callback/auth-callback.service';
+import { GenerationCredentialsService } from '../credentials/generation-credentials.service';
 import { KeysService } from '../keys/keys.service';
 import { AuthLoginService } from '../login/auth-login.service';
 import { AuthLogoutService } from '../logout/auth-logout.service';
@@ -79,6 +82,10 @@ const MOCK_CACHE_MANAGER = {
 export interface AuthAppOverrides {
   providerConfig: () => Record<string, unknown>;
   config: () => Partial<EnvironmentVariables>;
+  /** Controllers mounted next to `AuthController` behind the same guard. */
+  extraControllers?: Type<unknown>[];
+  /** Providers those controllers need. */
+  extraProviders?: Provider[];
 }
 
 /** Builds the `AuthController` Nest app over the module-level mocks and the spec file's overrides. */
@@ -158,8 +165,9 @@ export const buildAuthApp = async (
   };
 
   const moduleFixture: TestingModule = await Test.createTestingModule({
-    controllers: [AuthController],
+    controllers: [AuthController, ...(overrides.extraControllers ?? [])],
     providers: [
+      ...(overrides.extraProviders ?? []),
       { provide: KeysService, useValue: keysServiceMock },
       { provide: SessionService, useValue: sessionService },
       { provide: ProviderRegistryService, useValue: registryMock },
@@ -168,6 +176,7 @@ export const buildAuthApp = async (
       { provide: ConfigService, useValue: configMock },
       { provide: RefreshService, useValue: MOCK_REFRESH_SERVICE },
       { provide: BucketService, useValue: MOCK_BUCKET_SERVICE },
+      GenerationCredentialsService,
       AuthLoginService,
       AuthCallbackService,
       AuthLogoutService,

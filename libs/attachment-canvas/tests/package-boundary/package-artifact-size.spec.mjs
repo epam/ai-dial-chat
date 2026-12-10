@@ -99,8 +99,14 @@ describe('publish-ready package artifact size', () => {
      * Raised from 259_000: the `PdfLoadingSkeleton` chunk, its constants and README text;
      * measured at 259,605.
      * Raised from 260_000: the `getLoadingContentType` routing helper and the README context
-     * paragraph; measured at 260,621. */
-    expect(artifact.unpackedSize).toBeLessThanOrEqual(261_000);
+     * paragraph; measured at 260,621.
+     * Raised from 261_000: the body's loading skeleton (`CanvasLoadingSkeleton`, one
+     * `useSkeletonTiming` spanning the PDF stages, the boundary's external pending state) and
+     * its README paragraph; measured at 264,978.
+     * Raised from 266_000: PDF import and worker failures announced from the body's
+     * always-mounted region, the skeleton kind held until the placeholder leaves, and
+     * their README lines; measured at 266,272. */
+    expect(artifact.unpackedSize).toBeLessThanOrEqual(267_000);
   });
 
   it('contains no private OOXML renderer or worker chunks', () => {

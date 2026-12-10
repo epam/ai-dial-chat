@@ -231,6 +231,12 @@ export interface DialFileManagerShellLabels {
   metadataSizeLabel: string;
   /** Label for the author in the metadata popup. */
   metadataAuthorLabel: string;
+  /** Text announced while the metadata popup loads. Unset keeps the file manager's English default (`'Loading file information'`). */
+  metadataLoadingLabel?: string;
+  /** Text announced while the file grid shows its loading skeleton. Unset keeps the file manager's English default (`'Loading files'`). */
+  filesLoadingLabel?: string;
+  /** Text announced while the folder tree shows its loading skeleton. Unset keeps the file manager's English default (`'Loading folders'`). */
+  foldersLoadingLabel?: string;
   /** Sort button name and menu labels; omitted, the file manager's English defaults apply. */
   sort?: DialFileManagerShellSortLabels;
 }

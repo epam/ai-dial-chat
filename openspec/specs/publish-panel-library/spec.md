@@ -696,3 +696,16 @@ The package SHALL export a versions history section component that renders rows 
 #### Scenario: Both panels share one component
 - **WHEN** the Save panel and the Publish panel are rendered with the same rows
 - **THEN** the sections look and read the same
+
+### Requirement: The access-rules section draws its rules list as a skeleton while existing rules load
+
+While `isLoading` is `true` (the host is fetching the selected folder's existing rules), `PublishAccessRules` (`libs/publish-panel/src/components/PublishAccessRules/PublishAccessRules.tsx`) SHALL follow the `loading-skeletons` capability: the rules list slot SHALL hold one kit `SkeletonShimmer` of three `Skeleton` bars (widths cycling `SKELETON_BAR_WIDTHS`, tones alternating `SkeletonTone.Sunken` and `SkeletonTone.Base`) timed by `useSkeletonTiming(isLoading, { crossfade: true })`, and the loaded rules SHALL crossfade in. The section SHALL NOT render a spinner or visible loading text for this load; `labels.loadingLabel` SHALL be the shimmer's announcement, set only while the skeleton is drawn. The heading and the folder hints SHALL stay rendered and usable. "Add rule" SHALL stay rendered but disabled until the loaded rules are shown (`showContent`), because a rule added meanwhile would be hidden behind the skeleton and then replaced by the folder's loaded rules. A `PublishAccessRuleEditor` already open when the load starts SHALL keep its fields and Cancel usable, but its Save SHALL be disabled (`isSaveDisabled`) and `PublishAccessRules` SHALL ignore a save until the loaded rules are shown. The load-error notice and `labels.rulesLoadedAnnouncement` SHALL wait until the loaded state is shown (`showContent`). The section SHALL expose no typography or colour for a loading message: the former `loadingClassName` prop and `PublishAccessRulesColors.loadingText` field were removed.
+
+#### Scenario: Existing rules load slowly
+- **WHEN** the existing rules take longer than `SKELETON_DELAY_MS`
+- **THEN** the rules list is a skeleton, "Add rule" is disabled, the loading label is announced, and the rules replace the skeleton once loading ends and the skeleton has shown for `SKELETON_MIN_DURATION_MS`
+- **AND** "Add rule" is enabled once the rules are shown
+
+#### Scenario: Existing rules load fast
+- **WHEN** the existing rules arrive within `SKELETON_DELAY_MS`
+- **THEN** no skeleton is drawn, nothing is announced for the load, and "Add rule" is enabled as soon as the rules arrive

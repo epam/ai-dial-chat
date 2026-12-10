@@ -59,6 +59,7 @@ import {
   useState,
 } from 'react';
 import { useTranslation } from 'react-i18next';
+import { CONVERSATION_MESSAGE_COLUMN_CLASS } from '../../constants/layout';
 import {
   AttachmentCanvasI18nKeys,
   AttachmentsI18nKeys,
@@ -728,10 +729,7 @@ const ConversationView: FC<Props> = ({
            */
           className="relative flex w-full flex-1 flex-col overflow-x-hidden overflow-y-auto"
         >
-          <div
-            ref={contentRef}
-            className="mx-auto flex w-full max-w-[760px] min-w-0 shrink-0 flex-col gap-[26px] px-6 pt-7"
-          >
+          <div ref={contentRef} className={CONVERSATION_MESSAGE_COLUMN_CLASS}>
             {topContent}
             {messages.map((msg, index) => {
               const isThisMessageEditing = editingMessageIndexes?.has(index);
@@ -942,6 +940,7 @@ const ConversationView: FC<Props> = ({
                 removeLabel={t(AttachmentsI18nKeys.RemoveLabel)}
                 retryLabel={t(AttachmentsI18nKeys.RetryLabel)}
                 uploadingLabel={t(AttachmentsI18nKeys.UploadingLabel)}
+                imageLoadingLabel={t(AttachmentsI18nKeys.ImageLoadingLabel)}
                 expandLabel={t(AttachmentsI18nKeys.ExpandPastedText)}
                 clickLabel={t(ButtonsI18nKeys.OpenInCanvas)}
                 deployments={

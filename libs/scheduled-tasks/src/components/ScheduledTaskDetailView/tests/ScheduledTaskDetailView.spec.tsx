@@ -1,9 +1,22 @@
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { render, screen, within } from '@testing-library/react';
+import {
+  DIAL_ICON_SIZE,
+  SKELETON_DELAY_MS,
+  SKELETON_REVEAL_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  advanceSkeletonTime,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+  getSkeletonRevealClassName,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import type {
   ScheduledTaskDetailViewLabels,
   ScheduledTaskDetailViewProps,
@@ -31,7 +44,40 @@ vi.mock('@epam/ai-dial-chat-shared', async (importOriginal) => {
   };
 });
 
-vi.mock('@epam/ai-dial-ui-kit', () => ({
+vi.mock('@epam/ai-dial-ui-kit', async () => ({
+  /* The real skeleton primitives and timing, so the bars, delay, minimum
+   * display time and shimmer status region are the kit's own. */
+  ...(await vi
+    .importActual<typeof import('@epam/ai-dial-ui-kit')>('@epam/ai-dial-ui-kit')
+    .then(
+      ({
+        SKELETON_BAR_CLASS_NAME,
+        SKELETON_DELAY_MS,
+        SKELETON_MIN_DURATION_MS,
+        SKELETON_REVEAL_DURATION_MS,
+        SKELETON_BAR_HEIGHT,
+        SKELETON_BAR_WIDTHS,
+        SKELETON_SHORT_BAR_WIDTH,
+        Skeleton,
+        SkeletonShimmer,
+        SkeletonTone,
+        SkeletonVariant,
+        useSkeletonTiming,
+      }) => ({
+        SKELETON_BAR_CLASS_NAME,
+        SKELETON_DELAY_MS,
+        SKELETON_MIN_DURATION_MS,
+        SKELETON_REVEAL_DURATION_MS,
+        SKELETON_BAR_HEIGHT,
+        SKELETON_BAR_WIDTHS,
+        SKELETON_SHORT_BAR_WIDTH,
+        Skeleton,
+        SkeletonShimmer,
+        SkeletonTone,
+        SkeletonVariant,
+        useSkeletonTiming,
+      }),
+    )),
   LiveRegionPoliteness: { Polite: 'polite', Assertive: 'assertive' },
   LiveRegionElement: { Div: 'div', Span: 'span', P: 'p' },
   LiveRegion: ({
@@ -111,10 +157,6 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     text: ReactNode;
     className?: string;
   }) => <span className={className}>{text}</span>,
-  Skeleton: (props: Record<string, unknown>) => (
-    <div data-skeleton {...props} />
-  ),
-  SkeletonVariant: { Default: 'default', Rectangular: 'rectangular' },
   LinkButton: ({ label, onClick }: { label: string; onClick?: () => void }) => (
     <button onClick={onClick}>{label}</button>
   ),
@@ -283,6 +325,15 @@ const buildRun = (
   ...overrides,
 });
 
+/* The kit shimmer marks a loading region `aria-busy`; it has no role or text of its own. */
+const getBusyRegions = () => document.querySelectorAll('[aria-busy="true"]'); // eslint-disable-line testing-library/no-node-access
+
+/* A run placeholder row has no role or text; each starts with one status-icon circle, sized to the icon by an inline style. */
+const countPlaceholderRows = (region: Element | null) =>
+  // eslint-disable-next-line testing-library/no-node-access -- see above
+  region?.querySelectorAll(`[style*="width: ${DIAL_ICON_SIZE.SM}px"]`).length ??
+  0;
+
 describe('ScheduledTaskDetailView — library isolation', () => {
   it('contains no imports of host apps, generated API clients, routing, feature-flag, auth, env, or analytics modules', () => {
     const source = readFileSync(
@@ -351,13 +402,16 @@ describe('ScheduledTaskDetailView', () => {
      * min-w-0 to let the title shrink below its nowrap min-content width,
      * and the 600px cap so a long line never sprawls (the desktop header
      * copy keeps the action buttons in place, the tablet copy stops a
-     * single line from running the full row width). */
+     * single line from running the full row width). The contract sits on
+     * the title slot that also holds the title's loading placeholder. */
     const titles = screen.getAllByRole('heading', { level: 1 });
     expect(titles).toHaveLength(2);
     for (const title of titles) {
       expect(title.firstElementChild?.textContent).toBe(longTitle);
-      expect(title.className).toContain('min-w-0');
-      expect(title.className).toContain('max-w-[600px]');
+      // eslint-disable-next-line testing-library/no-node-access -- the width contract sits on the unnamed title slot
+      const slot = title.parentElement;
+      expect(slot?.className).toContain('min-w-0');
+      expect(slot?.className).toContain('max-w-[600px]');
     }
   });
 
@@ -567,21 +621,411 @@ describe('ScheduledTaskDetailView', () => {
     useIsMobileMock.mockReturnValue(false);
   });
 
-  it('shows a page-level spinner while isLoading', () => {
-    render(
+  describe('ScheduledTaskDetailView — task loading skeleton', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      useIsMobileMock.mockReturnValue(false);
+    });
+
+    /* The lib's English default, announced when the host passes no `loadingAriaLabel`. */
+    const LOADING_LABEL = 'Loading scheduled task';
+
+    const renderLoading = (props?: Partial<ScheduledTaskDetailViewProps>) =>
+      render(
+        <ScheduledTaskDetailView
+          labels={labels}
+          onBack={vi.fn()}
+          onEdit={vi.fn()}
+          onDelete={vi.fn()}
+          displayName=""
+          description="Summarize my inbox"
+          modelLabel="GPT-4o"
+          isLoading
+          runs={[]}
+          {...props}
+        />,
+      );
+    const buildLoaded = (props?: Partial<ScheduledTaskDetailViewProps>) => (
       <ScheduledTaskDetailView
         labels={labels}
         onBack={vi.fn()}
         displayName="Daily summary"
-        isLoading
+        description="Summarize my inbox"
         runs={[]}
-      />,
+        {...props}
+      />
+    );
+    const buildFailed = () => (
+      <ScheduledTaskDetailView
+        labels={labels}
+        onBack={vi.fn()}
+        displayName=""
+        error={new Error('Failed')}
+        onRetry={vi.fn()}
+        runs={[]}
+      />
+    );
+    const queryDescription = () => screen.queryByText('Summarize my inbox');
+    const queryRetry = () => screen.queryByRole('button', { name: 'Retry' });
+
+    it('replaces the title and fields with placeholders while keeping the section titles', () => {
+      renderLoading();
+
+      expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+      expect(screen.queryByText('Summarize my inbox')).toBeNull();
+      expect(screen.queryByText('GPT-4o')).toBeNull();
+      expect(screen.getByRole('heading', { name: 'Details' })).toBeTruthy();
+      expect(
+        screen.getByRole('heading', { name: 'Configuration' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('progressbar')).toBeNull();
+    });
+
+    it('announces the default label once drawn and crossfades into the content after its minimum time', () => {
+      vi.useFakeTimers();
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => renderLoading(),
+        settle: ({ rerender }) => rerender(buildLoaded()),
+        loadingLabel: LOADING_LABEL,
+        crossfade: true,
+        querySettled: queryDescription,
+      });
+      expect(
+        screen.getAllByRole('heading', { level: 1, name: 'Daily summary' }),
+      ).toHaveLength(2);
+    });
+
+    it('announces the host loading label through a region mounted from the start', () => {
+      vi.useFakeTimers();
+      const hostLabels = { ...labels, loadingAriaLabel: 'Loading task' };
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => renderLoading({ labels: hostLabels }),
+        settle: ({ rerender }) => rerender(buildLoaded({ labels: hostLabels })),
+        loadingLabel: 'Loading task',
+        crossfade: true,
+        querySettled: queryDescription,
+      });
+    });
+
+    it('draws and announces nothing for a task that arrives within the show delay', () => {
+      vi.useFakeTimers();
+      const revealClassName = getSkeletonRevealClassName();
+
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () => renderLoading(),
+        settle: ({ rerender }) => rerender(buildLoaded()),
+        loadingLabel: LOADING_LABEL,
+        querySettled: queryDescription,
+      });
+      /* No skeleton was seen, so the content replaces the invisible placeholders without a reveal fade. */
+      expect(
+        // eslint-disable-next-line testing-library/no-node-access -- the reveal fade is a CSS class with no accessible equivalent
+        document.body.querySelector(`[class*="${revealClassName}"]`),
+      ).toBeNull();
+    });
+
+    it('renders the header actions disabled, and the Active switch disabled and off, while loading', () => {
+      renderLoading({
+        onStartNow: vi.fn(),
+        labels: { ...labels, startNowButtonLabel: 'Start now' },
+      });
+
+      expect(
+        screen.getByRole('button', { name: 'Delete' }).hasAttribute('disabled'),
+      ).toBe(true);
+      expect(
+        screen.getByRole('button', { name: 'Edit' }).hasAttribute('disabled'),
+      ).toBe(true);
+      expect(
+        screen
+          .getByRole('button', { name: 'Start now' })
+          .hasAttribute('disabled'),
+      ).toBe(true);
+      const activeSwitch = screen.getByRole('switch');
+      expect(activeSwitch.hasAttribute('disabled')).toBe(true);
+      expect(activeSwitch.getAttribute('aria-checked')).toBe('false');
+    });
+
+    it('keeps the tab row usable on mobile while the task loads', async () => {
+      useIsMobileMock.mockReturnValue(true);
+      renderLoading();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'History' }));
+
+      expect(
+        screen
+          .getByRole('tab', { name: 'History' })
+          .getAttribute('aria-selected'),
+      ).toBe('true');
+      expect(screen.getByText('No runs yet')).toBeTruthy();
+    });
+
+    it('does not fade History back in when the task arrives while the History tab is open', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const revealClassName = getSkeletonRevealClassName();
+      const user = userEvent.setup({ delay: null });
+      useIsMobileMock.mockReturnValue(true);
+      const run = buildRun();
+      const { rerender } = renderLoading({ runs: [run] });
+      await user.click(screen.getByRole('tab', { name: 'History' }));
+      advancePastSkeletonDelay();
+
+      rerender(buildLoaded({ runs: [run] }));
+      advancePastSkeletonMinDuration();
+
+      const history = screen.getByRole('list', { name: 'History' });
+      /* The title fades in with the task; the History panel, already on screen, does not. */
+      expect(
+        // eslint-disable-next-line testing-library/no-node-access -- the reveal fade is a CSS class with no accessible equivalent
+        history.closest(`[class*="${revealClassName}"]`),
+      ).toBeNull();
+    });
+
+    it('fades in the task sections, not the History column, once a drawn skeleton ends', () => {
+      vi.useFakeTimers();
+      const revealClassName = getSkeletonRevealClassName();
+      const { container, rerender } = renderLoading({ runs: [buildRun()] });
+      advancePastSkeletonDelay();
+
+      rerender(buildLoaded({ runs: [buildRun()] }));
+      advancePastSkeletonMinDuration();
+
+      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the reveal fade is a CSS class with no accessible equivalent
+      const fading = container.querySelectorAll(
+        `[class*="${revealClassName}"]`,
+      );
+      /* The two title copies and the Details and Configuration content. */
+      expect(fading).toHaveLength(4);
+      fading.forEach((slot) => {
+        expect(
+          within(slot as HTMLElement).queryByRole('list', { name: 'History' }),
+        ).toBeNull();
+      });
+    });
+
+    it('crossfades the title and task sections, the leaving skeleton over the content', () => {
+      vi.useFakeTimers();
+      const { rerender } = renderLoading();
+      advancePastSkeletonDelay();
+      /* The title copies and the Details and Configuration fields. */
+      expect(getBusyRegions()).toHaveLength(4);
+
+      rerender(buildLoaded());
+      advancePastSkeletonMinDuration();
+
+      /* Both are mounted while the skeletons fade out over the content. */
+      expect(screen.getByText('Summarize my inbox')).toBeTruthy();
+      expect(
+        screen.getAllByRole('heading', { level: 1, name: 'Daily summary' }),
+      ).toHaveLength(2);
+      expect(getBusyRegions()).toHaveLength(4);
+
+      advanceSkeletonTime(SKELETON_REVEAL_DURATION_MS);
+      expect(getBusyRegions()).toHaveLength(0);
+      expect(screen.getByText('Summarize my inbox')).toBeTruthy();
+    });
+
+    it('holds the page-level error behind a drawn skeleton until its minimum time', () => {
+      vi.useFakeTimers();
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => renderLoading(),
+        settle: ({ rerender }) => rerender(buildFailed()),
+        loadingLabel: LOADING_LABEL,
+        crossfade: true,
+        querySettled: queryRetry,
+      });
+    });
+
+    it('announces a failed load in the status region that announced the skeleton', () => {
+      vi.useFakeTimers();
+      const { rerender } = renderLoading();
+      advancePastSkeletonDelay();
+      const region = screen
+        .getAllByRole('status')
+        .find((status) => status.textContent === LOADING_LABEL);
+      expect(region).toBeTruthy();
+
+      rerender(buildFailed());
+      advancePastSkeletonMinDuration();
+
+      expect(screen.getAllByRole('status')).toContain(region);
+      expect(region?.textContent).toBe(labels.errorLabel);
+      /* The visible copy is hidden from assistive technology, so the error is read once. */
+      expect(
+        screen
+          .getByText(labels.errorLabel, { selector: 'p' })
+          .getAttribute('aria-hidden'),
+      ).toBe('true');
+    });
+
+    it('announces a load that fails within the show delay through a region mounted from the start', () => {
+      vi.useFakeTimers();
+
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () => renderLoading(),
+        settle: ({ rerender }) => rerender(buildFailed()),
+        loadingLabel: LOADING_LABEL,
+        querySettled: queryRetry,
+      });
+      /* The helper has checked that no status region mounted with the error. */
+      expect(
+        screen.getAllByRole('status').map((status) => status.textContent),
+      ).toContain(labels.errorLabel);
+    });
+
+    /* What the host renders on Retry: loading again with the error cleared. */
+    const buildRetrying = () => (
+      <ScheduledTaskDetailView
+        labels={labels}
+        onBack={vi.fn()}
+        displayName=""
+        isLoading
+        onRetry={vi.fn()}
+        runs={[]}
+      />
     );
 
-    expect(
-      screen.getByRole('progressbar', { name: 'Loading scheduled task' }),
-    ).toBeTruthy();
-    expect(screen.queryByText('Details')).toBeNull();
+    it('keeps the error and its focused Retry button through a retry that fails within the show delay', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(buildFailed());
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      retry.focus();
+
+      rerender(buildRetrying());
+      advanceSkeletonTime(SKELETON_DELAY_MS - 1);
+      expect(queryRetry()).toBe(retry);
+      expect(screen.queryByRole('heading', { name: 'Details' })).toBeNull();
+
+      rerender(buildFailed());
+      expect(queryRetry()).toBe(retry);
+      // eslint-disable-next-line testing-library/no-node-access -- focus has no Testing Library query
+      expect(document.activeElement).toBe(retry);
+    });
+
+    it('returns focus to Retry when a retry fails after a drawn skeleton', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(buildFailed());
+      const retry = screen.getByRole('button', { name: 'Retry' });
+      retry.focus();
+      fireEvent.click(retry);
+      rerender(buildRetrying());
+      advancePastSkeletonDelay();
+      expect(queryRetry()).toBeNull();
+
+      rerender(buildFailed());
+      advancePastSkeletonMinDuration();
+
+      // eslint-disable-next-line testing-library/no-node-access -- focus has no Testing Library query
+      expect(document.activeElement).toBe(queryRetry());
+    });
+
+    it('drops the held error once a retry loads the task within the show delay', () => {
+      vi.useFakeTimers();
+      const { rerender } = render(buildFailed());
+      rerender(buildRetrying());
+
+      rerender(buildLoaded());
+
+      expect(queryRetry()).toBeNull();
+      expect(queryDescription()).toBeTruthy();
+    });
+  });
+
+  describe('ScheduledTaskDetailView — field placeholders', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const buildModelView = (props?: Partial<ScheduledTaskDetailViewProps>) => (
+      <ScheduledTaskDetailView
+        labels={labels}
+        onBack={vi.fn()}
+        displayName="Daily summary"
+        runs={[]}
+        {...props}
+      />
+    );
+    const queryModelName = () => screen.queryByText('GPT-4o');
+
+    it('keeps the model label and announces its own label, not the task one, while isModelLoading', () => {
+      vi.useFakeTimers();
+      render(buildModelView({ isModelLoading: true }));
+
+      expect(screen.getByText('Model or Agent')).toBeTruthy();
+      advancePastSkeletonDelay();
+
+      expect(screen.getByText('Loading model or agent')).toBeTruthy();
+      expect(screen.queryByText('Loading scheduled task')).toBeNull();
+    });
+
+    it('holds the model name behind a drawn placeholder value, then crossfades it in', () => {
+      vi.useFakeTimers();
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => render(buildModelView({ isModelLoading: true })),
+        settle: ({ rerender }) =>
+          rerender(buildModelView({ modelLabel: 'GPT-4o' })),
+        loadingLabel: 'Loading model or agent',
+        crossfade: true,
+        querySettled: queryModelName,
+      });
+    });
+
+    it('draws and announces no model placeholder when the name resolves within the show delay', () => {
+      vi.useFakeTimers();
+
+      expectFastLoadWithoutSkeleton({
+        renderLoading: () => render(buildModelView({ isModelLoading: true })),
+        settle: ({ rerender }) =>
+          rerender(buildModelView({ modelLabel: 'GPT-4o' })),
+        loadingLabel: 'Loading model or agent',
+        querySettled: queryModelName,
+      });
+    });
+
+    it('announces the model and skill placeholders with their own labels', () => {
+      vi.useFakeTimers();
+      render(
+        <ScheduledTaskDetailView
+          labels={{
+            ...labels,
+            skillLabel: 'Skill',
+            modelLoadingLabel: 'Resolving model',
+            skillsLoadingLabel: 'Resolving skills',
+          }}
+          onBack={vi.fn()}
+          displayName="Daily summary"
+          isModelLoading
+          isSkillsLoading
+          runs={[]}
+        />,
+      );
+      advancePastSkeletonDelay();
+
+      expect(screen.getByText('Resolving model').getAttribute('role')).toBe(
+        'status',
+      );
+      expect(screen.getByText('Resolving skills').getAttribute('role')).toBe(
+        'status',
+      );
+    });
+
+    it('keeps the skill label and shows no skill names while isSkillsLoading', () => {
+      render(
+        <ScheduledTaskDetailView
+          labels={{ ...labels, skillLabel: 'Skill' }}
+          onBack={vi.fn()}
+          displayName="Daily summary"
+          isSkillsLoading
+          runs={[]}
+        />,
+      );
+
+      expect(screen.getByRole('group', { name: 'Skill' })).toBeTruthy();
+    });
   });
 
   it('shows a page-level error with retry, and no Details/History content', async () => {
@@ -597,7 +1041,17 @@ describe('ScheduledTaskDetailView', () => {
       />,
     );
 
-    expect(screen.getByText('Failed to load the scheduled task')).toBeTruthy();
+    expect(
+      screen.getByText('Failed to load the scheduled task', { selector: 'p' }),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getAllByRole('status')
+        .some(
+          (region) =>
+            region.textContent === 'Failed to load the scheduled task',
+        ),
+    ).toBe(true);
     expect(screen.queryByText('Details')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(onRetry).toHaveBeenCalledOnce();
@@ -727,21 +1181,25 @@ describe('ScheduledTaskDetailView', () => {
     expect(screen.getByText('custom:Summarize my inbox')).toBeTruthy();
   });
 
-  it('shows exactly 6 skeleton rows during initial history load', () => {
-    const { container } = render(
+  it('shows the run-history skeleton instead of the list or empty state during initial history load', () => {
+    vi.useFakeTimers();
+    render(
       <ScheduledTaskDetailView
-        labels={labels}
+        labels={{ ...labels, historyLoadingLabel: 'Loading runs' }}
         onBack={vi.fn()}
         displayName="Daily summary"
         runs={[]}
         runsIsLoading
       />,
     );
+    advancePastSkeletonDelay();
 
-    expect(
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- skeleton rows/bars are plain aria-hidden elements with no accessible role/text
-      container.querySelectorAll('li[aria-hidden="true"] [data-skeleton]'),
-    ).toHaveLength(12); // 2 skeleton bars per row × 6 rows
+    expect(screen.getByText('Loading runs').getAttribute('role')).toBe(
+      'status',
+    );
+    expect(screen.queryByRole('list', { name: 'History' })).toBeNull();
+    expect(screen.queryByText('No runs yet')).toBeNull();
+    vi.useRealTimers();
   });
 
   it('shows the empty-history message when there are no runs and not loading', () => {
@@ -801,7 +1259,7 @@ describe('ScheduledTaskDetailView', () => {
   });
 
   it('shows 6 trailing skeleton rows during load-more, below the loaded runs', () => {
-    const { container } = render(
+    render(
       <ScheduledTaskDetailView
         labels={labels}
         onBack={vi.fn()}
@@ -812,10 +1270,10 @@ describe('ScheduledTaskDetailView', () => {
       />,
     );
 
-    expect(
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- skeleton rows/bars are plain aria-hidden elements with no accessible role/text
-      container.querySelectorAll('li[aria-hidden="true"] [data-skeleton]'),
-    ).toHaveLength(12);
+    const loadMoreItem = screen
+      .getAllByRole('listitem', { hidden: true })
+      .find((item) => item.getAttribute('aria-hidden') === 'true');
+    expect(countPlaceholderRows(loadMoreItem ?? null)).toBe(6);
     expect(
       screen.getByLabelText('Succeeded today at 9:01 AM (99s)'),
     ).toBeTruthy();

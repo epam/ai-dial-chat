@@ -1,5 +1,26 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsOptional, IsString } from 'class-validator';
+
+/*
+ * `true` / `false`, case-insensitive. Any other value is kept as is, so `@IsBoolean`
+ * rejects it at boot instead of reading a typo as "on". Reads the raw value from
+ * `obj`: implicit conversion would already have turned "false" into `true`.
+ */
+const parseStrictBoolean = ({
+  obj,
+  key,
+}: {
+  obj: unknown;
+  key: string;
+}): unknown => {
+  const raw = (obj as Record<string, unknown>)[key];
+  if (raw == null || raw === '') return undefined;
+  if (typeof raw === 'boolean') return raw;
+  const normalized = String(raw).trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  return raw;
+};
 
 /** Per-identity-provider OIDC settings (`AUTH_<PROVIDER>_*`). */
 export class AuthProvidersEnv {
@@ -318,4 +339,72 @@ export class AuthProvidersEnv {
   @IsOptional()
   @IsString()
   AUTH_OKTA_DIAL_ROLES_FIELD?: string;
+
+  /*
+   * `true` declares that the IdP keeps a used refresh token valid, which lets a
+   * long-running generation renew its access token in-stream
+   * (`generation-credential-freshness`). Off by default.
+   */
+  @IsOptional()
+  @Transform(parseStrictBoolean)
+  @IsBoolean({
+    message: 'AUTH_AUTH0_REUSABLE_REFRESH_TOKEN must be true or false',
+  })
+  AUTH_AUTH0_REUSABLE_REFRESH_TOKEN?: boolean;
+
+  @IsOptional()
+  @Transform(parseStrictBoolean)
+  @IsBoolean({
+    message: 'AUTH_AZURE_AD_REUSABLE_REFRESH_TOKEN must be true or false',
+  })
+  AUTH_AZURE_AD_REUSABLE_REFRESH_TOKEN?: boolean;
+
+  @IsOptional()
+  @Transform(parseStrictBoolean)
+  @IsBoolean({
+    message: 'AUTH_AZURE_B2C_REUSABLE_REFRESH_TOKEN must be true or false',
+  })
+  AUTH_AZURE_B2C_REUSABLE_REFRESH_TOKEN?: boolean;
+
+  @IsOptional()
+  @Transform(parseStrictBoolean)
+  @IsBoolean({
+    message: 'AUTH_GITLAB_REUSABLE_REFRESH_TOKEN must be true or false',
+  })
+  AUTH_GITLAB_REUSABLE_REFRESH_TOKEN?: boolean;
+
+  @IsOptional()
+  @Transform(parseStrictBoolean)
+  @IsBoolean({
+    message: 'AUTH_GOOGLE_REUSABLE_REFRESH_TOKEN must be true or false',
+  })
+  AUTH_GOOGLE_REUSABLE_REFRESH_TOKEN?: boolean;
+
+  @IsOptional()
+  @Transform(parseStrictBoolean)
+  @IsBoolean({
+    message: 'AUTH_KEYCLOAK_REUSABLE_REFRESH_TOKEN must be true or false',
+  })
+  AUTH_KEYCLOAK_REUSABLE_REFRESH_TOKEN?: boolean;
+
+  @IsOptional()
+  @Transform(parseStrictBoolean)
+  @IsBoolean({
+    message: 'AUTH_PING_ID_REUSABLE_REFRESH_TOKEN must be true or false',
+  })
+  AUTH_PING_ID_REUSABLE_REFRESH_TOKEN?: boolean;
+
+  @IsOptional()
+  @Transform(parseStrictBoolean)
+  @IsBoolean({
+    message: 'AUTH_COGNITO_REUSABLE_REFRESH_TOKEN must be true or false',
+  })
+  AUTH_COGNITO_REUSABLE_REFRESH_TOKEN?: boolean;
+
+  @IsOptional()
+  @Transform(parseStrictBoolean)
+  @IsBoolean({
+    message: 'AUTH_OKTA_REUSABLE_REFRESH_TOKEN must be true or false',
+  })
+  AUTH_OKTA_REUSABLE_REFRESH_TOKEN?: boolean;
 }

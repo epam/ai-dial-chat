@@ -10,6 +10,10 @@ import {
 } from 'jose';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { EnvironmentVariables } from '../../config/environment.config';
+import { ConversationGenerationController } from '../../conversations/conversation-generation.controller';
+import { ConversationService } from '../../conversations/conversation.service';
+import { ConversationGenerationService } from '../../conversations/generation/conversation-generation.service';
+import { ConversationCompletionsResponder } from '../../conversations/streaming/conversation-completions.responder';
 import { ProviderRegistryService } from '../providers/provider-registry.service';
 import { RefreshService } from '../refresh/refresh.service';
 import { SessionService } from '../session/session.service';
@@ -61,10 +65,27 @@ async function makeHeaderToken(): Promise<string> {
     .sign(privateKey);
 }
 
+/* A completion that streams one chunk, standing in for the generation. */
+const completionsService = {
+  streamCompletion: vi.fn(async function* (request: {
+    onReadyToStream: () => void;
+  }) {
+    request.onReadyToStream();
+    yield 'data: [DONE]\n\n';
+  }),
+  markConversationUnviewed: vi.fn().mockResolvedValue(undefined),
+};
+
 const buildApp = (): Promise<INestApplication> =>
   buildAuthApp({
     providerConfig: () => providerConfigOverride,
     config: () => configOverride,
+    extraControllers: [ConversationGenerationController],
+    extraProviders: [
+      ConversationCompletionsResponder,
+      { provide: ConversationService, useValue: completionsService },
+      { provide: ConversationGenerationService, useValue: {} },
+    ],
   });
 
 describe('AuthController (integration)', () => {
@@ -315,6 +336,68 @@ describe('AuthController (integration)', () => {
       const newSessCookie = cookies.find((c) => c?.startsWith(COOKIE_NAME));
       expect(newSessCookie).toBeDefined();
       expect(MOCK_REFRESH_SERVICE.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes a half-spent token on the completions route before the stream starts', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const halfSpentSession: SessionPayload = {
+        ...sampleSession,
+        sid: randomUUID(),
+        iat: now - 180,
+        at_exp: now + 120,
+      };
+      MOCK_REFRESH_SERVICE.refresh.mockResolvedValue({
+        payload: {
+          ...halfSpentSession,
+          at: 'refreshed-access-token',
+          at_exp: now + 300,
+        },
+        refreshed: true,
+      });
+
+      const sessCookie = await makeSessionCookie(halfSpentSession);
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/conversations/completions')
+        .set('Cookie', `${COOKIE_NAME}=${sessCookie}`)
+        .send({
+          path: 'bucket/conversation',
+          model: 'gpt-4o',
+          message: 'Hello',
+          mode: 'append',
+          generationId: 'cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8',
+        })
+        .expect(200);
+
+      expect(MOCK_REFRESH_SERVICE.refresh).toHaveBeenCalledTimes(1);
+      const cookies: string[] = Array.isArray(res.headers['set-cookie'])
+        ? (res.headers['set-cookie'] as string[])
+        : [res.headers['set-cookie'] as string];
+      expect(cookies.some((c) => c?.startsWith(COOKIE_NAME))).toBe(true);
+      expect(res.headers['x-csrf-token']).toBe(halfSpentSession.csrf);
+      expect(res.text).toContain('[DONE]');
+      const [streamRequest] = completionsService.streamCompletion.mock
+        .calls[0] as unknown as [{ credentials: { initialToken: string } }];
+      expect(streamRequest.credentials.initialToken).toBe(
+        'refreshed-access-token',
+      );
+    });
+
+    it('keeps the 60-second rule for a half-spent token on a route without headroom', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const halfSpentSession: SessionPayload = {
+        ...sampleSession,
+        sid: randomUUID(),
+        iat: now - 180,
+        at_exp: now + 120,
+      };
+
+      const sessCookie = await makeSessionCookie(halfSpentSession);
+      await request(app.getHttpServer())
+        .get('/api/v1/auth/me')
+        .set('Cookie', `${COOKIE_NAME}=${sessCookie}`)
+        .expect(200);
+
+      expect(MOCK_REFRESH_SERVICE.refresh).not.toHaveBeenCalled();
     });
   });
 });

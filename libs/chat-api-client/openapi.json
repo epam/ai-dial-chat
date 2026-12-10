@@ -16436,6 +16436,17 @@
               "gpt-4o": 0.9,
               "my-app": 0.1
             }
+          },
+          "byClient": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first 10 names other than `other`, plus `other` for the rest of the spend of that date, the enrichment's own `other` label included. Keys with no spend and no requests on that date are omitted, so a date without usage has an empty object.",
+            "example": {
+              "chat": 0.9,
+              "claudecode": 0.1
+            }
           }
         },
         "required": ["date", "spend", "requests", "byModel"]
@@ -16515,7 +16526,7 @@
         "properties": {
           "available": {
             "type": "boolean",
-            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row, `tokens` when the token totals were read). `false`: only `reason` is present.",
+            "description": "Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and `byModel` are present (and `byClient` and every `daily[].byClient` when the client-identity enrichment is available, `latestRequestAt` when the window has a counted row, `tokens` when the token totals were read). `false`: only `reason` is present.",
             "example": true
           },
           "reason": {
@@ -16754,9 +16765,15 @@
             "minimum": 0,
             "description": "Number of distinct sessions with a counted row on that date. A session active on two dates counts on both, so the entries can sum to more than `totals.sessions`.",
             "example": 2
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Time in sessions on that date, in milliseconds: for each session counted on that date, the time from its first to its last counted request on that date (pauses included), summed over those sessions. It covers every session of the window, not only the listed ones; a session active across midnight adds its span on each date, never the gap across midnight.",
+            "example": 8731698
           }
         },
-        "required": ["date", "sessions"]
+        "required": ["date", "sessions", "durationMs"]
       },
       "UsageSessionEntryDto": {
         "type": "object",
@@ -17902,6 +17919,10 @@
           "authSettings": {
             "$ref": "#/components/schemas/DialToolsetAuthSettingsDto"
           },
+          "isHidden": {
+            "type": "boolean",
+            "description": "Whether this toolset is hidden (its description keywords carry a HIDDEN_ENTITY_TAGS tag)"
+          },
           "isInstalled": {
             "type": "boolean",
             "description": "Whether this toolset is installed by the current user"
@@ -18216,6 +18237,14 @@
           "resourceUri": {
             "type": "string",
             "example": "ui://widget/1"
+          },
+          "requiredArguments": {
+            "example": ["query"],
+            "description": "Names listed in the tool's `inputSchema.required`; omitted when the tool declares none.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": ["toolName", "resourceUri"]
@@ -19482,6 +19511,12 @@
                 "$ref": "#/components/schemas/ConversationResponseDto"
               }
             ]
+          },
+          "settlesGenerationId": {
+            "type": "string",
+            "description": "Id of the generation whose rejected terminal save this request recovers. When the stored conversation still holds that generation's live foreground marker, the body's copy of the marked message is stored and the marker is removed; otherwise the field is ignored.",
+            "example": "cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8",
+            "format": "uuid"
           }
         },
         "required": ["conversation"]

@@ -44,7 +44,7 @@ Peers:
 
 - `react` ^19.2.8
 - `react-dom` ^19.2.8 (`NotificationStack` portals into `document.body`)
-- `@epam/ai-dial-ui-kit` ^0.17.3
+- `@epam/ai-dial-ui-kit` ^0.17.7
 - `@epam/ai-dial-react-file-manager` ^0.5.6
 
 Installed for you as dependencies: `ag-grid-community`, `@tabler/icons-react`, `react-markdown`,
@@ -1678,7 +1678,7 @@ import type { FileManagerController } from '@epam/ai-dial-chat-shared';
 
 ### DialFileManagerShellLabels
 
-Pre-translated strings the shell renders as-is. The Copy/Move panel reads the required `getCopyDestinationTitle`, `getMoveDestinationTitle`, `copyDestinationHeading`, `moveDestinationHeading`, `copyDestinationButton`, `moveDestinationButton`, `addFolderLabel`, `moveSourceDisabledTooltip` and `movedIntoItselfTooltip`, plus the optional `destinationPanelTexts` (`FileManagerDestinationPanelTexts`): Cancel and close, folder search and its empty state, the add sibling/child and cancel-creation actions, the four folder-name errors, the hidden-name notice, Retry, and `createFolderFailedMessage`, announced when creating a folder fails. A field left unset keeps the file manager package's English default. The shell never calls `useTranslation` — every host passes these via its own i18n. `treeHeaderByTab` and `emptyStateByTab` are keyed by every `DialFileManagerTabs` member, `all` included. The optional `searchPlaceholderByTab` sets the search field placeholder for the browsed folder's source tab (`sectionTab ?? activeTab`); a tab without an entry keeps the file manager's default.
+Pre-translated strings the shell renders as-is. The Copy/Move panel reads the required `getCopyDestinationTitle`, `getMoveDestinationTitle`, `copyDestinationHeading`, `moveDestinationHeading`, `copyDestinationButton`, `moveDestinationButton`, `addFolderLabel`, `moveSourceDisabledTooltip` and `movedIntoItselfTooltip`, plus the optional `destinationPanelTexts` (`FileManagerDestinationPanelTexts`): Cancel and close, folder search and its empty state, the add sibling/child and cancel-creation actions, the four folder-name errors, the hidden-name notice, Retry, and `createFolderFailedMessage`, announced when creating a folder fails. A field left unset keeps the file manager package's English default. The shell never calls `useTranslation` — every host passes these via its own i18n. `treeHeaderByTab` and `emptyStateByTab` are keyed by every `DialFileManagerTabs` member, `all` included. The optional `searchPlaceholderByTab` sets the search field placeholder for the browsed folder's source tab (`sectionTab ?? activeTab`); a tab without an entry keeps the file manager's default. The optional `filesLoadingLabel`, `foldersLoadingLabel` and `metadataLoadingLabel` are what assistive technology hears while the file grid, the folder tree and the Info popup show their loading skeletons; the shell passes them to the file manager's `filesLoadingLabel`, `treeOptions.loadingLabel` and `fileMetadataPopupOptions.loadingLabel`, and unset ones keep its English defaults (`'Loading files'`, `'Loading folders'`, `'Loading file information'`).
 
 ```ts
 import type { DialFileManagerShellLabels } from '@epam/ai-dial-chat-shared';

@@ -147,6 +147,14 @@ describe('PublishAccessRuleEditor', () => {
     );
   });
 
+  it('disables only Save with isSaveDisabled, keeping Cancel usable', async () => {
+    const { onCancel } = renderEditor({ isSaveDisabled: true });
+
+    expect(isDisabled(screen.getByRole('button', { name: 'Save' }))).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
   it('keeps Save enabled with no source selected, and shows a required-field error instead of saving', async () => {
     const { onSave } = renderEditor();
     expect(isDisabled(screen.getByRole('button', { name: 'Save' }))).toBe(

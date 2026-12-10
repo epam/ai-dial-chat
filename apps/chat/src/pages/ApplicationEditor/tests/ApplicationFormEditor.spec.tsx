@@ -10,11 +10,21 @@ import {
   type ResourceSaveAdapter,
 } from '@epam/ai-dial-chat-hooks';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, useImperativeHandle, useSyncExternalStore } from 'react';
 import { Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BasicI18nKeys,
   ButtonsI18nKeys,
@@ -391,31 +401,116 @@ describe('ApplicationFormEditor', () => {
     expect(getEndpointInput().value).toBe('https://loaded.test/v2');
   });
 
-  it('announces loading and saving from one status region while the editor is inert', async () => {
-    const load = deferred<FakeSetup>();
+  it('announces a save from its status region while the editor is inert', async () => {
     const update = deferred<void>();
-    mockLoadSetup.mockReturnValue(load.promise);
     mockUpdate.mockReturnValue(update.promise);
     setDeploymentItems([DEPLOYMENT]);
-    renderEditor(buildDefinition({ loadSetup: mockLoadSetup }), EDIT_SEARCH);
-
+    renderEditor(buildDefinition({ defaultSetup: VALID_SETUP }), EDIT_SEARCH);
     const region = getBusyRegion();
-    expect(region?.textContent).toBe(CustomAppI18nKeys.LoadingOverlayLabel);
-    expect(isEditorInert()).toBe(true);
-
-    await act(async () => load.resolve(VALID_SETUP));
-
-    expect(getBusyRegion()).toBe(region);
     expect(region?.textContent).toBe('');
-    expect(isEditorInert()).toBe(false);
 
     await user.click(getAction(ButtonsI18nKeys.Save));
 
     expect(getBusyRegion()).toBe(region);
     expect(region?.textContent).toBe(CustomAppI18nKeys.SavingOverlayLabel);
+    expect(isEditorInert()).toBe(true);
 
     await act(async () => update.resolve());
     await screen.findByText('Catalog');
+  });
+
+  describe('while the edited application loads', () => {
+    /* The kit shimmer marks each loading region `aria-busy`; it has no role or text of its own. */
+    const getSkeletonRegions = () =>
+      // eslint-disable-next-line testing-library/no-node-access -- see above
+      document.querySelectorAll('[aria-busy="true"]');
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    /* Restored here rather than in a `finally`: a test that times out never reaches its own cleanup. */
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('draws skeletons in the form slots and keeps the header, Back and Cancel usable', async () => {
+      const load = deferred<FakeSetup>();
+      mockLoadSetup.mockReturnValue(load.promise);
+      setDeploymentItems([DEPLOYMENT]);
+      const { router } = renderEditor(
+        buildDefinition({ loadSetup: mockLoadSetup }),
+        EDIT_SEARCH,
+      );
+
+      expect(getTitle(CustomAppI18nKeys.EditTitle)).toBeTruthy();
+      expect(isEditorInert()).toBe(false);
+      expect(getSkeletonRegions()).toHaveLength(2);
+      expect(screen.queryByLabelText('fake-endpoint')).toBeNull();
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(true);
+      /* No overlay spinner: the skeleton is the only loading indicator. */
+      expect(
+        screen.queryByRole('img', {
+          name: CustomAppI18nKeys.LoadingOverlayLabel,
+        }),
+      ).toBeNull();
+
+      /* `fireEvent`, not `userEvent`: its async wrapper never settles under Vitest fake timers. */
+      fireEvent.click(getAction(ButtonsI18nKeys.Cancel));
+      await act(async () => undefined);
+      expect(router.state.location.pathname).toBe(ROUTES.Catalog);
+    });
+
+    it('announces the load after the delay and shows the form once the skeleton is done', async () => {
+      const load = deferred<FakeSetup>();
+      mockLoadSetup.mockReturnValue(load.promise);
+      setDeploymentItems([DEPLOYMENT]);
+      renderEditor(buildDefinition({ loadSetup: mockLoadSetup }), EDIT_SEARCH);
+      const regions = screen.getAllByRole('status');
+      expect(
+        screen.queryByText(CustomAppI18nKeys.LoadingOverlayLabel),
+      ).toBeNull();
+
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      expect(regions).toContain(
+        screen.getByText(CustomAppI18nKeys.LoadingOverlayLabel),
+      );
+
+      await act(async () => load.resolve(VALID_SETUP));
+      expect(screen.queryByLabelText('fake-endpoint')).toBeNull();
+
+      act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+      expect(getEndpointInput().value).toBe(VALID_SETUP.endpoint);
+      expect(
+        screen.queryByText(CustomAppI18nKeys.LoadingOverlayLabel),
+      ).toBeNull();
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
+    });
+
+    it('keeps Save and Preview disabled until the Setup replaces the drawn skeleton', async () => {
+      const load = deferred<FakeSetup>();
+      mockLoadSetup.mockReturnValue(load.promise);
+      setDeploymentItems([DEPLOYMENT]);
+      renderEditor(
+        buildDefinition({ ...PREVIEW_OVERRIDES, loadSetup: mockLoadSetup }),
+        EDIT_SEARCH,
+      );
+      expect(getAction(BasicI18nKeys.Preview).disabled).toBe(true);
+
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      await act(async () => load.resolve(VALID_SETUP));
+
+      /* Loaded, but the drawn skeleton holds its minimum time and the Setup is not mounted yet. */
+      expect(screen.queryByLabelText('fake-endpoint')).toBeNull();
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(true);
+      expect(getAction(BasicI18nKeys.Preview).disabled).toBe(true);
+
+      act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+      expect(getEndpointInput().value).toBe(VALID_SETUP.endpoint);
+      expect(getAction(ButtonsI18nKeys.Save).disabled).toBe(false);
+      expect(getAction(BasicI18nKeys.Preview).disabled).toBe(false);
+    });
   });
 
   it('falls back to the save-failed message with the trace id when an update fails without an API message', async () => {

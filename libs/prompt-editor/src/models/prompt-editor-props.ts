@@ -97,9 +97,9 @@ export interface PromptEditorLabels extends TextRefinementLabels {
   loadErrorMessage?: string;
   /** Status announced while a save is in flight. Defaults to `'Saving'`. */
   savingStatusLabel?: string;
-  /** Accessible label of the loading spinner. Defaults to `'Loading prompt'`. */
+  /** Announced once the skeleton of a loading prompt is drawn. Defaults to `'Loading prompt'`. */
   loadingAriaLabel?: string;
-  /** Accessible label of the markdown editor loading spinner. Defaults to `'Loading prompt editor'`. */
+  /** Announced once the skeleton of the Instructions editor is drawn while its chunk loads. Defaults to `'Loading prompt editor'`. */
   contentLoadingAriaLabel?: string;
   /** Builds the characters-remaining announcement. Defaults to `` `${count} characters remaining` ``. */
   charactersRemaining?: (count: number) => string;
@@ -147,9 +147,9 @@ export interface PromptEditorProps {
    * produce a new object once the data has arrived.
    */
   initialValues?: Partial<PromptEditorValues>;
-  /** Whether the prompt being edited is still loading. Defaults to `false`. */
+  /** Whether the prompt being edited is still loading; the form slot shows a skeleton and Save is disabled. Defaults to `false`. */
   isLoading?: boolean;
-  /** Whether loading the prompt failed; renders an error state with a retry instead of the form. Defaults to `false`. */
+  /** Whether loading the prompt failed; renders an error state with a retry instead of the form and disables Save. Defaults to `false`. */
   hasLoadError?: boolean;
   /** Whether a save is in flight; disables submission. Defaults to `false`. */
   isSaving?: boolean;

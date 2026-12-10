@@ -301,6 +301,7 @@ const ConversationSourcesPanelContainer: FC = () => {
       copySourceLabel: t(ButtonsI18nKeys.CopyLink),
       sourceCopiedLabel: t(ButtonsI18nKeys.Copied),
       attachmentClickLabel: t(AttachmentsI18nKeys.Download),
+      attachmentImageLoadingLabel: t(AttachmentsI18nKeys.ImageLoadingLabel),
       codeBlockCopyLabel: t(ButtonsI18nKeys.Copy),
       codeBlockCopiedLabel: t(ButtonsI18nKeys.Copied),
       codeBlockDownloadLabel: t(ButtonsI18nKeys.Download),

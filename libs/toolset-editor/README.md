@@ -51,7 +51,7 @@ import '@epam/ai-dial-toolset-editor/styles.css';
 ## Peer Dependencies
 
 - `react` `^19.2.8`
-- `@epam/ai-dial-ui-kit` `^0.17.3`
+- `@epam/ai-dial-ui-kit` `^0.17.7`
 - `@epam/ai-dial-chat-shared` `*`
 - `@epam/ai-dial-chat-hooks` `*`
 
@@ -74,8 +74,10 @@ import type {
 } from '@epam/ai-dial-toolset-editor';
 
 const ToolsetEditorPage = () => {
-  // Loaded before the editor renders; a new object identity re-seeds the editor.
+  // Loaded by the host; a new object identity re-seeds the editor.
   const [initialForm, setInitialForm] = useState<ToolsetFormData | undefined>();
+  // A stable stand-in while the toolset loads.
+  const pendingForm = useMemo(() => getDefaultToolsetForm(), []);
   // Fed by `onDirtyChange`; the host's own leave guard reads it.
   const [isDirty, setIsDirty] = useState(false);
 
@@ -91,11 +93,10 @@ const ToolsetEditorPage = () => {
       ? ToolsetCredentialsLevel.User
       : ToolsetCredentialsLevel.Global;
 
-  if (!initialForm) return <Loading />;
-
   return (
     <ToolsetEditor
-      initialForm={initialForm}
+      initialForm={initialForm ?? pendingForm}
+      isLoading={!initialForm}
       toolsetId={routeToolsetId}
       onPersist={async (form, toolsetId) => {
         const body = mapFormToRequestBody(form);
@@ -142,7 +143,20 @@ const ToolsetEditorPage = () => {
 
 `initialForm` re-seeds the editor whenever its object identity changes, so a
 host that loads asynchronously should memoize it and produce a new object only
-once the data has arrived. Create mode passes `toolsetId=""`; the editor then
+once the data has arrived. The re-seed — values, baseline, errors, dirty fields
+and draft id — happens in the render that receives the new object, so the
+loaded form never renders against the placeholder's Setup and a load never
+reports `onDirtyChange(true)`.
+
+While `isLoading`, the Metadata and Setup sections show a skeleton (the shared
+`EntityEditor` loading state of `@epam/ai-dial-builder-form`; the Metadata
+skeleton draws a Locales row only when `availableLocaleOptions` is not empty,
+as `MetadataForm` does for an entity without saved locales): the title, Back
+and Cancel stay usable, Save is disabled, and `labels.layout.loadingLabel`
+(default `'Loading toolset'`) is announced once the skeleton is drawn. Pass a
+stable placeholder `initialForm` meanwhile and the loaded form, a new identity,
+when it arrives; a fast load draws nothing, and a drawn skeleton stays its
+minimum time before the form fades in. Create mode passes `toolsetId=""`; the editor then
 owns the draft id returned by the first `onPersist` and uses it for the
 auth flows, the allowed-tools fetch, and the Connect section.
 

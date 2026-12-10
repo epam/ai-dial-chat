@@ -79,12 +79,20 @@ export interface ConversationStreamTransport {
    * Saves `conversation` at the bucket-stripped `path`, resolving with the saved
    * conversation. Used only for the single recovery save after the backend's
    * terminal save was rejected with `401`; without it that failure shows the
-   * persistence warning immediately.
+   * persistence warning immediately. `options.settlesGenerationId` is the id of the
+   * generation whose rejected save this call recovers; the host sends it with the save.
    */
   saveConversation?(
     path: string,
     conversation: Conversation,
+    options?: ConversationSaveOptions,
   ): Promise<Conversation>;
+}
+
+/** Options of the recovery save a `ConversationStreamTransport` performs. */
+export interface ConversationSaveOptions {
+  /** Id of the generation whose rejected terminal save this save recovers. */
+  settlesGenerationId?: string;
 }
 
 /** Host-owned generation lifecycle, backing cross-navigation `AbortController` ownership. */
@@ -136,6 +144,11 @@ export interface UseConversationStreamParams {
   generationConflictMessage?: string;
   /** Host-translated warning shown when the received answer could not be saved. */
   generationPersistenceErrorMessage?: string;
+  /**
+   * Host-translated text shown on the message bubble when the backend rejects a
+   * completion because the selected agent was unpublished or deleted. Defaults to {@link DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE}.
+   */
+  deploymentUnavailableMessage?: string;
   /**
    * Host-translated text shown on an assistant message whose generation was lost: a reloaded
    * chat whose stored copy still ends in the empty placeholder while attach finds nothing

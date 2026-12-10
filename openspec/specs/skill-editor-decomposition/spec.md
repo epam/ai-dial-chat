@@ -42,7 +42,7 @@ A hook SHALL return the transitions its caller needs rather than a raw state set
 
 The Instructions field (the `TextRefinementField`, its fallback `Label`, the height-capped wrapper, the `Suspense` fallback, the lazily loaded Markdown editor and the error text) SHALL render through `SkillInstructionsField` in `libs/skill-editor/src/components/SkillInstructionsField/SkillInstructionsField.tsx`, with its props interface `SkillInstructionsFieldProps` in `libs/skill-editor/src/models/skill-instructions-field-props.ts`. The Markdown editor control SHALL be associated with the Instructions error text, and the editor SHALL fill the column down to its bottom padding without shrinking below a usable minimum height. This requirement does not prescribe which module calls `useControlErrorAssociation` and `useAvailableHeightCap`. The lazy loader SHALL remain a module-level `React.lazy` over `LazyMarkdownEditor()`.
 
-Known defect: `useAvailableHeightCap` is called in `SkillEditor`, whose first commit happens while `isLoading` (edit mode) renders the spinner, so the height cap does not attach to the Instructions editor that mounts later. The fix may move both hooks into `SkillInstructionsField`.
+Known defect: `useAvailableHeightCap` is called in `SkillEditor`, whose first commit happens while `isLoading` (edit mode) renders the loading skeleton, so the height cap does not attach to the Instructions editor that mounts later. The fix may move both hooks into `SkillInstructionsField`.
 
 #### Scenario: The error stays linked
 

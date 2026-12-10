@@ -21,6 +21,7 @@ export const AttachmentTray: FC<AttachmentTrayProps> = ({
     clickLabel,
     expandLabel,
     uploadingLabel,
+    loadingLabel,
   } = labels ?? {};
   const { className, card } = styles ?? {};
 
@@ -53,6 +54,7 @@ export const AttachmentTray: FC<AttachmentTrayProps> = ({
               clickLabel,
               expandLabel,
               uploadingLabel,
+              loadingLabel,
             }}
             styles={card}
             onClick={onAttachmentClick}

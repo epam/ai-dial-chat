@@ -74,6 +74,43 @@ describe('ConversationGenerationService', () => {
     });
   });
 
+  describe('a persistence failure sent to attach subscribers', () => {
+    it('carries the rejected write status and terminal markers', () => {
+      const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
+      const attachment = service.attach(OWNER_KEY, PATH)!;
+      const onTerminal = vi.fn();
+      attachment.emitter.on('terminal', onTerminal);
+
+      service.persistenceFailed(lease, {
+        status: 401,
+        marker: { wasStoppedByUser: true, streamErrorMessage: undefined },
+      });
+
+      expect(onTerminal).toHaveBeenCalledWith({
+        type: 'error',
+        errorType: 'conversation_save_failed',
+        message: expect.any(String),
+        status: 401,
+        wasStoppedByUser: true,
+      });
+    });
+
+    it('keeps the event unchanged without failure details', () => {
+      const lease = service.register(OWNER_KEY, PATH, GENERATION_ID);
+      const attachment = service.attach(OWNER_KEY, PATH)!;
+      const onTerminal = vi.fn();
+      attachment.emitter.on('terminal', onTerminal);
+
+      service.persistenceFailed(lease);
+
+      expect(onTerminal).toHaveBeenCalledWith({
+        type: 'error',
+        errorType: 'conversation_save_failed',
+        message: expect.any(String),
+      });
+    });
+  });
+
   describe('many concurrent attach subscribers', () => {
     it('supports more than the default max-listener count without warning', () => {
       const onWarning = vi.fn();

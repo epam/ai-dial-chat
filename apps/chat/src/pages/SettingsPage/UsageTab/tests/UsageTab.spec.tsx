@@ -5,10 +5,22 @@ import type {
   ModelLimitPeriodStatuses,
   ModelLimitRow,
   ModelLimitsLabels,
+  UsageLimitCardGroupProps,
 } from '@epam/ai-dial-usage-dashboard';
-import { act, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  isInaccessible,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  expectDrawnSkeletonLifecycle,
+} from '../../../../../../../tools/testing/skeleton.mjs';
 import { UsageI18nKeys } from '../../../../constants/translation-keys';
 import {
   useAppConfig,
@@ -26,10 +38,14 @@ vi.mock('../../../../hooks/catalog/useResolveCatalogIconUrl', async () => {
   return { useResolveCatalogIconUrl: () => resolveCatalogIconUrl };
 });
 
-const { modelLimitsSectionSpy, cardGroupSpy } = vi.hoisted(() => ({
-  modelLimitsSectionSpy: vi.fn(),
-  cardGroupSpy: vi.fn(),
-}));
+const { modelLimitsSectionSpy, cardGroupSpy, cardGroupRendering } = vi.hoisted(
+  () => ({
+    modelLimitsSectionSpy: vi.fn(),
+    cardGroupSpy: vi.fn(),
+    /* Set by a test that needs the real card group and its skeleton timing. */
+    cardGroupRendering: { isReal: false },
+  }),
+);
 
 /*
  * Overrides the global test-setup mock, which returns the bare key. Reset
@@ -74,12 +90,12 @@ vi.mock('@epam/ai-dial-usage-dashboard', async (importOriginal) => {
     await importOriginal<typeof import('@epam/ai-dial-usage-dashboard')>();
   return {
     ...actual,
-    UsageLimitCardGroup: ({
-      cards,
-    }: {
-      cards: { title: string; resetLabel?: string }[];
-    }) => {
-      cardGroupSpy({ cards });
+    UsageLimitCardGroup: (props: UsageLimitCardGroupProps) => {
+      const { cards, labels, isLoading } = props;
+      cardGroupSpy({ cards, labels, isLoading });
+      if (cardGroupRendering.isReal) {
+        return <actual.UsageLimitCardGroup {...props} />;
+      }
       return (
         <div>
           {cards.map((card) => (
@@ -95,12 +111,15 @@ vi.mock('@epam/ai-dial-usage-dashboard', async (importOriginal) => {
       rows,
       labels,
       periodStatuses,
+      isLoading,
     }: {
       rows: ModelLimitRow[];
       labels: ModelLimitsLabels;
       periodStatuses: ModelLimitPeriodStatuses;
+      isLoading?: boolean;
     }) => {
-      modelLimitsSectionSpy({ rows, labels, periodStatuses });
+      modelLimitsSectionSpy({ rows, labels, periodStatuses, isLoading });
+      if (isLoading) return null;
       return (
         <div>
           {rows.length === 0 ? (
@@ -126,6 +145,7 @@ const usableStats = { used: 1, total: 10 };
 describe('UsageTab', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    cardGroupRendering.isReal = false;
     mockUseFeatureFlag.mockReturnValue(true);
     mockUseAppConfig.mockReturnValue({
       config: { spendingLimitsMode: SpendingLimitsMode.Off },
@@ -136,7 +156,19 @@ describe('UsageTab', () => {
     );
   });
 
-  it('renders a visible loader, but no cards, while usage is loading', () => {
+  const lastCardGroupProps = () =>
+    cardGroupSpy.mock.lastCall?.[0] as {
+      cards: unknown[];
+      labels: { loadingLabel?: string };
+      isLoading?: boolean;
+    };
+  const lastModelLimitsProps = () =>
+    modelLimitsSectionSpy.mock.lastCall?.[0] as {
+      labels: ModelLimitsLabels;
+      isLoading?: boolean;
+    };
+
+  it('passes each section its loading state, with no spinner, while usage is loading', () => {
     mockUseUsageData.mockReturnValue({
       usage: undefined,
       isLoading: true,
@@ -149,13 +181,20 @@ describe('UsageTab', () => {
       screen.getByRole('heading', { level: 1, name: UsageI18nKeys.PageTitle }),
     ).toBeTruthy();
     expect(screen.getByText(UsageI18nKeys.PageDescription)).toBeTruthy();
-    expect(screen.getByRole('status').textContent).toBe(UsageI18nKeys.Loading);
+    expect(lastCardGroupProps()).toMatchObject({
+      cards: [],
+      isLoading: true,
+      labels: { loadingLabel: UsageI18nKeys.LoadingCostLimits },
+    });
+    expect(lastModelLimitsProps()).toMatchObject({
+      isLoading: true,
+      labels: { loadingLabel: UsageI18nKeys.LoadingModelLimits },
+    });
+    expect(screen.queryByRole('img', { name: /loading/i })).toBeNull();
     expect(screen.queryByText(UsageI18nKeys.TodayTitle)).toBeNull();
-    expect(screen.queryByText(UsageI18nKeys.ThisWeekTitle)).toBeNull();
-    expect(screen.queryByText(UsageI18nKeys.ThisMonthTitle)).toBeNull();
   });
 
-  it('renders a visible loader, but no dashboard content, while deployments are loading', () => {
+  it('shows the cards but keeps the model table loading while deployments load', () => {
     mockUseDeployments.mockReturnValue(
       createDeploymentsContextValue({ isLoading: true }),
     );
@@ -170,9 +209,11 @@ describe('UsageTab', () => {
 
     render(<UsageTab />);
 
-    expect(screen.getByRole('status').textContent).toBe(UsageI18nKeys.Loading);
-    expect(screen.queryByText(UsageI18nKeys.TodayTitle)).toBeNull();
+    expect(lastCardGroupProps().isLoading).toBe(false);
+    expect(screen.getByText(UsageI18nKeys.TodayTitle)).toBeTruthy();
+    expect(lastModelLimitsProps().isLoading).toBe(true);
     expect(screen.queryByText(UsageI18nKeys.ModelLimitsEmptyState)).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
   });
 
   it('renders the page header and all three cards once all stats resolve', () => {
@@ -244,7 +285,7 @@ describe('UsageTab', () => {
   });
 
   describe('status announcements', () => {
-    it('exposes a single status region, with the visual spinner hidden from assistive tech', () => {
+    it('keeps the page status region empty while the sections announce their own loading', () => {
       mockUseUsageData.mockReturnValue({
         usage: undefined,
         isLoading: true,
@@ -256,10 +297,7 @@ describe('UsageTab', () => {
       const [status] = screen.getAllByRole('status');
       expect(screen.getAllByRole('status')).toHaveLength(1);
       expect(status.getAttribute('aria-live')).toBe('polite');
-      expect(status.textContent).toBe(UsageI18nKeys.Loading);
-      expect(
-        screen.queryByRole('img', { name: UsageI18nKeys.Loading }),
-      ).toBeNull();
+      expect(status.textContent).toBe('');
     });
 
     it('announces completion in the same region once loading ends', () => {
@@ -279,7 +317,7 @@ describe('UsageTab', () => {
 
       render(<UsageTab />);
       const status = screen.getByRole('status');
-      expect(status.textContent).toBe(UsageI18nKeys.Loading);
+      expect(status.textContent).toBe('');
 
       mockUseDeployments.mockReturnValue(
         createDeploymentsContextValue({
@@ -668,7 +706,7 @@ describe('UsageTab', () => {
       expect(refreshTokens()).toEqual([0]);
     });
 
-    it('does not re-show the full-tab spinner while a refresh is in flight', () => {
+    it('keeps the figures and shows no skeleton while a refresh is in flight', () => {
       mockUseUsageData.mockReturnValue({
         usage: usageWithReset(DAY_RESETS_AT, 7),
         /* A refresh is in flight, but previous figures are still present. */
@@ -680,7 +718,8 @@ describe('UsageTab', () => {
 
       const { textContent } = screen.getByRole('status');
       expect(textContent).toContain(UsageI18nKeys.Loaded);
-      expect(textContent).not.toContain(UsageI18nKeys.Loading);
+      expect(lastCardGroupProps().isLoading).toBe(false);
+      expect(lastModelLimitsProps().isLoading).toBe(false);
       expect(screen.getByText(UsageI18nKeys.TodayTitle)).toBeTruthy();
     });
 
@@ -772,6 +811,10 @@ describe('UsageTab', () => {
   });
 
   describe('spending budgets', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
     const UNLIMITED = 2 ** 63;
     const charged = {
       costObject: 'ORG',
@@ -820,6 +863,131 @@ describe('UsageTab', () => {
       weekCostStats: { used: 1, total: UNLIMITED },
       monthCostStats: { used: 95, total: 100 },
     };
+
+    const whileUsageLoads = () => {
+      mockUseUsageData.mockReturnValue({
+        usage: undefined,
+        isLoading: true,
+        usageError: undefined,
+      });
+    };
+
+    it('lays out the budgets skeleton, and no card skeleton, while usage loads in enforce mode', () => {
+      configureMode(SpendingLimitsMode.Enforce);
+      whileUsageLoads();
+
+      render(<UsageTab />);
+
+      expect(budgetsRegion()).toBeTruthy();
+      expect(screen.queryByText(UsageI18nKeys.BudgetsEnforceEmpty)).toBeNull();
+      expect(cardGroupSpy).not.toHaveBeenCalled();
+      expect(lastModelLimitsProps().isLoading).toBe(true);
+    });
+
+    it('lays out only the budgets skeleton, without its heading or notice, and the card skeleton while usage loads in shadow mode', () => {
+      configureMode(SpendingLimitsMode.Shadow);
+      whileUsageLoads();
+
+      render(<UsageTab />);
+
+      expect(budgetsRegion()).toBeNull();
+      expect(
+        screen.queryByRole('heading', { name: UsageI18nKeys.BudgetsHeading }),
+      ).toBeNull();
+      /* The heading only holds its space, unseen and unannounced. */
+      expect(
+        isInaccessible(screen.getByText(UsageI18nKeys.BudgetsHeading)),
+      ).toBe(true);
+      expect(screen.queryByRole('note')).toBeNull();
+      expect(lastCardGroupProps().isLoading).toBe(true);
+    });
+
+    type UsageDataResult = ReturnType<typeof useUsageData>;
+
+    /* State-backed so the memoized tab re-renders when the result changes; starts on the first load. */
+    const mockLoadingUsageData = () => {
+      let setUsageData: (next: UsageDataResult) => void = () => undefined;
+      mockUseUsageData.mockImplementation(() => {
+        const [result, setResult] = useState<UsageDataResult>({
+          usage: undefined,
+          isLoading: true,
+          usageError: undefined,
+        });
+        setUsageData = setResult;
+        return result;
+      });
+      return {
+        settle: (next: UsageDataResult) => {
+          act(() => {
+            setUsageData(next);
+          });
+        },
+      };
+    };
+
+    it('keeps a drawn cost card skeleton for its minimum time when a shadow page falls back to off', () => {
+      vi.useFakeTimers();
+      cardGroupRendering.isReal = true;
+      configureMode(SpendingLimitsMode.Shadow);
+      const usageData = mockLoadingUsageData();
+
+      expectDrawnSkeletonLifecycle({
+        renderLoading: () => render(<UsageTab />),
+        /* No cost object: Core reports no budgets, so the page falls back to off. */
+        settle: () =>
+          usageData.settle({
+            usage: { deployments: {}, ...legacyStats },
+            isLoading: false,
+            usageError: undefined,
+          }),
+        loadingLabel: UsageI18nKeys.LoadingCostLimits,
+        crossfade: true,
+        querySettled: () =>
+          screen.queryAllByText(UsageI18nKeys.TodayTitle)[0] ?? null,
+      });
+      expect(budgetsRegion()).toBeNull();
+    });
+
+    it('never draws the budgets heading or notice when shadow mode loads into no charged budget', () => {
+      vi.useFakeTimers();
+      configureMode(SpendingLimitsMode.Shadow);
+      const usageData = mockLoadingUsageData();
+
+      render(<UsageTab />);
+      advancePastSkeletonDelay();
+
+      expect(budgetsRegion()).toBeNull();
+      expect(
+        screen.queryByRole('heading', { name: UsageI18nKeys.BudgetsHeading }),
+      ).toBeNull();
+      expect(screen.queryByRole('note')).toBeNull();
+
+      usageData.settle({
+        usage: {
+          deployments: {},
+          ...legacyStats,
+          costObject: 'ORG',
+          budgets: [otherProject],
+        },
+        isLoading: false,
+        usageError: undefined,
+      });
+      advancePastSkeletonMinDuration();
+
+      expect(budgetsRegion()).toBeNull();
+      expect(screen.queryByText(UsageI18nKeys.BudgetsHeading)).toBeNull();
+      expect(screen.queryByRole('note')).toBeNull();
+    });
+
+    it('lays out no budgets section while usage loads in off mode', () => {
+      configureMode(SpendingLimitsMode.Off);
+      whileUsageLoads();
+
+      render(<UsageTab />);
+
+      expect(budgetsRegion()).toBeNull();
+      expect(lastCardGroupProps().isLoading).toBe(true);
+    });
 
     it('renders no budget in off mode, even when Core reports budgets', () => {
       configureMode(SpendingLimitsMode.Off);

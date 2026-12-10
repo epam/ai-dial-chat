@@ -143,6 +143,19 @@ export class UsageHistoryDailyEntryDto {
     example: { 'gpt-4o': 0.9, 'my-app': 0.1 },
   })
   byModel!: Record<string, number>;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: { type: 'number' },
+    description:
+      "That date's spend per client type, present exactly when the top-level `byClient` is. Keyed by " +
+      'the `client` names of the top-level `byClient` when it lists at most 10; otherwise by its first ' +
+      '10 names other than `other`, plus `other` for the rest of the spend of that date, the ' +
+      "enrichment's own `other` label included. Keys with no spend and no requests on that date are " +
+      'omitted, so a date without usage has an empty object.',
+    example: { chat: 0.9, claudecode: 0.1 },
+  })
+  byClient?: Record<string, number>;
 }
 
 export class UsageHistoryServedByEntryDto {
@@ -235,7 +248,8 @@ export class UserUsageHistoryResponseDto {
   @ApiProperty({
     description:
       'Whether DIAL Analytics answered. `true`: `period`, `currency`, `totals`, `daily` and ' +
-      '`byModel` are present (and `byClient` when the client-identity enrichment is available, ' +
+      '`byModel` are present (and `byClient` and every `daily[].byClient` when the client-identity ' +
+      'enrichment is available, ' +
       '`latestRequestAt` when the window has a counted row, `tokens` when the token totals were ' +
       'read). `false`: only `reason` is present.',
     example: true,

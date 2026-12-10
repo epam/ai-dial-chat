@@ -7,6 +7,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Reflector } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import type {
   NextFunction,
@@ -16,6 +17,9 @@ import type {
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
+import { GenerationCredentialsService } from '../../auth/credentials/generation-credentials.service';
+import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
+import { REQUIRE_ACCESS_TOKEN_HEADROOM_KEY } from '../../auth/session/access-token-headroom.decorator';
 import type { SessionUser } from '../../auth/session/session.types';
 import { SSE_RELEASE_TIMEOUT_MS } from '../../common/utils/sse';
 import { ConversationGenerationController } from '../conversation-generation.controller';
@@ -112,6 +116,7 @@ describe('POST /conversations/completions (integration)', () => {
       controllers: [ConversationGenerationController],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         { provide: ConversationService, useValue: mockService },
         {
           provide: ConversationGenerationService,
@@ -144,6 +149,21 @@ describe('POST /conversations/completions (integration)', () => {
     await app.close();
   });
 
+  it('asks the session guard for access-token headroom on the completions route', () => {
+    expect(
+      new Reflector().get<boolean>(
+        REQUIRE_ACCESS_TOKEN_HEADROOM_KEY,
+        ConversationGenerationController.prototype.streamCompletion,
+      ),
+    ).toBe(true);
+    expect(
+      new Reflector().get<boolean>(
+        REQUIRE_ACCESS_TOKEN_HEADROOM_KEY,
+        ConversationGenerationController.prototype.stopCompletion,
+      ),
+    ).toBeUndefined();
+  });
+
   it('returns SSE stream and calls streamCompletion with correct args', async () => {
     const res = await request(app.getHttpServer())
       .post('/conversations/completions')
@@ -155,7 +175,8 @@ describe('POST /conversations/completions (integration)', () => {
     const streamRequest: StreamCompletionRequest =
       mockService.streamCompletion.mock.calls[0][0];
     expect(streamRequest.conversationPath).toBe(VALID_COMPLETION_BODY.path);
-    expect(streamRequest.token).toBe(TEST_USER.at);
+    expect(streamRequest.credentials.initialToken).toBe(TEST_USER.at);
+    expect(await streamRequest.credentials.current()).toBe(TEST_USER.at);
     expect(streamRequest.bucket).toBe(TEST_USER.bucket);
     expect(streamRequest.generationId).toBe(VALID_COMPLETION_BODY.generationId);
     expect(streamRequest.mode).toBe('append');
@@ -163,6 +184,37 @@ describe('POST /conversations/completions (integration)', () => {
     expect(streamRequest.model).toBe('gpt-4o');
     expect(streamRequest.ownerKey).toBe(`c:${TEST_USER.sid}`);
     expect(streamRequest.timezone).toBeUndefined();
+  });
+
+  it('releases the generation credentials once the stream ends, also after a failure before streaming', async () => {
+    const release = vi.fn();
+    const acquire = vi
+      .spyOn(GenerationCredentialsService.prototype, 'acquire')
+      .mockImplementation((req) => ({
+        initialToken: req.user?.at ?? '',
+        canWait: false,
+        current: async () => req.user?.at ?? '',
+        fresherThan: async () => undefined,
+        waitForFresh: async () => undefined,
+        retain: vi.fn(),
+        release,
+      }));
+
+    await request(app.getHttpServer())
+      .post('/conversations/completions')
+      .send(VALID_COMPLETION_BODY)
+      .expect(200);
+    expect(release).toHaveBeenCalledOnce();
+
+    mockService.streamCompletion.mockImplementationOnce(() => {
+      throw new ConflictException('Generation already active');
+    });
+    await request(app.getHttpServer())
+      .post('/conversations/completions')
+      .send(VALID_COMPLETION_BODY)
+      .expect(409);
+    expect(release).toHaveBeenCalledTimes(2);
+    acquire.mockRestore();
   });
 
   /* Firefox keeps the fetch() promise pending until the first body byte
@@ -709,6 +761,7 @@ describe('POST /conversations/completions/stop (integration)', () => {
       controllers: [ConversationGenerationController],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         { provide: ConversationService, useValue: mockService },
         {
           provide: ConversationGenerationService,
@@ -937,6 +990,7 @@ describe('completions endpoints — header-authenticated (bearer) caller', () =>
       controllers: [ConversationGenerationController],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         { provide: ConversationService, useValue: mockService },
         {
           provide: ConversationGenerationService,
@@ -1082,6 +1136,7 @@ describe('generation ownership isolation (real registry)', () => {
       controllers: [ConversationGenerationController],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         { provide: ConversationService, useValue: mockService },
         { provide: ConfigService, useValue: { get: vi.fn() } },
         ConversationGenerationService,

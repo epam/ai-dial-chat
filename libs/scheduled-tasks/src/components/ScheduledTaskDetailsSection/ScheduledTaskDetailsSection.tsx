@@ -1,6 +1,9 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
+import { useSkeletonTiming } from '@epam/ai-dial-ui-kit';
 import { type FC } from 'react';
+import { DEFAULT_MODEL_LOADING_LABEL } from '../../constants/loading-labels';
 import type { ScheduledTaskDetailsSectionProps } from '../../models/scheduled-task-details-section-props';
+import { ScheduledTaskFieldValueSkeleton } from '../ScheduledTaskDetailSkeleton/ScheduledTaskFieldValueSkeleton';
 import styles from './ScheduledTaskDetailsSection.module.scss';
 
 /*
@@ -16,12 +19,22 @@ export const ScheduledTaskDetailsSection: FC<
   description,
   modelLabel,
   renderModelName,
+  isModelLoading = false,
+  loadingLabel = DEFAULT_MODEL_LOADING_LABEL,
   repeatsLabel,
   activeWindowLabel,
   completedLabel,
   fieldLabelClassName = 'dial-tiny-text',
   fieldValueClassName = 'dial-small-text',
 }) => {
+  /* Without a name to show there is nothing to fade over, so the placeholder goes at once. */
+  const {
+    showPlaceholder: showModelPlaceholder,
+    showSkeleton: showModelSkeleton,
+    placeholderClassName: modelPlaceholderClassName,
+    showContent: showModelContent,
+    contentClassName: modelContentClassName,
+  } = useSkeletonTiming(isModelLoading, { crossfade: Boolean(modelLabel) });
   /* Trimmed so pre-wrap keeps only the author's inner line breaks: blank
    * lines around the raw textarea value would otherwise render as empty rows
    * under the label, and a whitespace-only value would render an empty field. */
@@ -74,16 +87,32 @@ export const ScheduledTaskDetailsSection: FC<
         </div>
       )}
 
-      {modelLabel && (
+      {(showModelPlaceholder || modelLabel) && (
         <div className="flex min-w-0 flex-col gap-1">
           <span
             className={mergeClasses(fieldLabelClassName, styles.subtitleText)}
           >
             {labels.modelLabel}
           </span>
-          <p className={fieldValueClassName}>
-            {renderModelName ? renderModelName(modelLabel) : modelLabel}
-          </p>
+          {/* The value slot holds the placeholder and the name, so the leaving placeholder fades out over it. */}
+          <div className="relative min-w-0">
+            {showModelPlaceholder && (
+              <ScheduledTaskFieldValueSkeleton
+                label={showModelSkeleton ? loadingLabel : undefined}
+                className={modelPlaceholderClassName}
+              />
+            )}
+            {showModelContent && modelLabel && (
+              <p
+                className={mergeClasses(
+                  fieldValueClassName,
+                  modelContentClassName,
+                )}
+              >
+                {renderModelName ? renderModelName(modelLabel) : modelLabel}
+              </p>
+            )}
+          </div>
         </div>
       )}
 

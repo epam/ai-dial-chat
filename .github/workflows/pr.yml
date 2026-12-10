@@ -91,6 +91,8 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Test agent-config validator
         run: npm run validate:agent-docs:test
+      - name: Test the loading-skeleton scanner
+        run: npm run loading-skeleton:scan:test
       - name: Validate agent configuration
         run: npm run validate:agent-docs
       # Source-only: README coverage/identity, lib package metadata, lib

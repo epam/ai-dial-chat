@@ -5,12 +5,18 @@ import {
   GhostButton,
   LinkButton,
   NoDataContent,
+  SKELETON_BAR_CLASS_NAME,
+  SKELETON_BAR_HEIGHT,
+  SKELETON_BAR_WIDTHS,
   Skeleton,
+  SkeletonShimmer,
+  SkeletonTone,
   SkeletonVariant,
   Spinner,
   LiveRegion,
   LiveRegionElement,
   LiveRegionPoliteness,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import {
   IconAlertTriangle,
@@ -25,6 +31,7 @@ import {
   useId,
   useState,
 } from 'react';
+import { DEFAULT_HISTORY_LOADING_LABEL } from '../../constants/loading-labels';
 import type { ScheduledTaskRunHistoryListProps } from '../../models/scheduled-task-run-history-list-props';
 import type { ScheduledTaskRunItem } from '../../models/scheduled-task-run-item';
 import { ScheduledTaskRunStatus } from '../../types/scheduled-task-run-status';
@@ -103,6 +110,24 @@ export const ScheduledTaskRunHistoryList: FC<
   const unreadIndicatorLabel = labels.unreadIndicatorLabel ?? 'Unread';
   const openConversationLabel =
     labels.openConversationLabel ?? 'Open conversation';
+  const loadingLabel = labels.loadingLabel ?? DEFAULT_HISTORY_LOADING_LABEL;
+  /* Only the first page replaces the list; a load-more appends rows below it. */
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading && items.length === 0, { crossfade: true });
+  /*
+   * A load-more has its own timing, so a page that arrives within the kit's
+   * delay draws no rows. Nothing replaces these rows — the new runs append
+   * above them — so there is no crossfade: they go once their time is up.
+   */
+  const {
+    showPlaceholder: showLoadMorePlaceholder,
+    placeholderClassName: loadMorePlaceholderClassName,
+  } = useSkeletonTiming(isLoadingMore);
 
   const rowIdPrefix = useId();
   const [expandedRunIds, setExpandedRunIds] = useState<ReadonlySet<string>>(
@@ -339,26 +364,58 @@ export const ScheduledTaskRunHistoryList: FC<
     );
   };
 
-  const renderSkeletons = (count: number) =>
+  /*
+   * Mirrors a run row's start: the status icon, then the timestamp. The end
+   * slot holds no loaded data. Consecutive timestamp bars alternate the dark
+   * and light tones, so the rows read like text.
+   */
+  const renderSkeletonRowContent = (index: number) => (
+    <span className="flex min-w-0 flex-1 items-center gap-1">
+      <Skeleton
+        variant={SkeletonVariant.Circular}
+        width={DIAL_ICON_SIZE.SM}
+        height={DIAL_ICON_SIZE.SM}
+        tone={SkeletonTone.Sunken}
+        className="shrink-0"
+      />
+      <Skeleton
+        variant={SkeletonVariant.Text}
+        width={SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length]}
+        height={SKELETON_BAR_HEIGHT}
+        tone={index % 2 === 0 ? SkeletonTone.Sunken : SkeletonTone.Base}
+        className={mergeClasses(SKELETON_BAR_CLASS_NAME, 'min-w-0')}
+      />
+    </span>
+  );
+  const skeletonRowClassName =
+    '-mx-(--strhl-row-bleed,0px) flex min-h-(--strhl-row-min-height,32px) items-center justify-between gap-2 px-3';
+
+  const renderSkeletonRows = (count: number) =>
     Array.from({ length: count }, (_, index) => (
-      <li
-        key={`history-skeleton-${index}`}
-        aria-hidden="true"
-        className="-mx-(--strhl-row-bleed,0px) flex min-h-(--strhl-row-min-height,32px) items-center justify-between gap-2 px-3"
-      >
-        <Skeleton
-          variant={SkeletonVariant.Rectangular}
-          width="160px"
-          height="16px"
-        />
-        <Skeleton
-          variant={SkeletonVariant.Rectangular}
-          width="16px"
-          height="16px"
-          className="shrink-0 rounded-full"
-        />
-      </li>
+      <div key={index} className={skeletonRowClassName}>
+        {renderSkeletonRowContent(index)}
+      </div>
     ));
+
+  /*
+   * Load-more rows sit inside the run list, below the loaded rows, as one
+   * hidden list item holding one shimmer, so the region has one motion source
+   * and the list keeps `listitem` children. The section footer announces the
+   * load, so the shimmer takes no label. They are mounted from the start of
+   * the load, invisible during the kit's delay, so the rows hold their space.
+   */
+  const renderLoadMoreSkeletons = (count: number) => (
+    <li aria-hidden="true">
+      <SkeletonShimmer
+        className={mergeClasses(
+          'flex flex-col gap-0.5',
+          loadMorePlaceholderClassName,
+        )}
+      >
+        {renderSkeletonRows(count)}
+      </SkeletonShimmer>
+    </li>
+  );
 
   const listStyle = {
     ...cssVars,
@@ -366,48 +423,48 @@ export const ScheduledTaskRunHistoryList: FC<
   } as CSSProperties;
   const isInitialError = !isLoading && error != null && items.length === 0;
 
-  let content: ReactNode;
-  if (isLoading && items.length === 0) {
-    content = (
-      <ul
-        style={listStyle}
-        aria-label={labels.historyTitle}
-        className="flex flex-col gap-0.5"
-      >
-        {renderSkeletons(skeletonCount)}
-      </ul>
-    );
-  } else if (isInitialError) {
-    content = (
-      <div style={cssVars} className="flex flex-col items-start gap-3">
-        <p
-          aria-hidden
-          className={mergeClasses(subtitleClassName, styles.subtitleText)}
+  const renderContent = (): ReactNode => {
+    if (isInitialError) {
+      return (
+        <div
+          style={cssVars}
+          className={mergeClasses(
+            'flex flex-col items-start gap-3',
+            contentClassName,
+          )}
         >
-          {labels.errorLabel}
-        </p>
-        <GhostButton label={labels.retryLabel} onClick={onRetry} />
-      </div>
-    );
-  } else if (items.length === 0) {
-    content = (
-      <div style={cssVars} className="w-full py-4">
-        <NoDataContent
-          title={labels.emptyLabel}
-          description={labels.emptyDescription}
-          live
-        />
-      </div>
-    );
-  } else {
-    content = (
+          <p
+            aria-hidden
+            className={mergeClasses(subtitleClassName, styles.subtitleText)}
+          >
+            {labels.errorLabel}
+          </p>
+          <GhostButton label={labels.retryLabel} onClick={onRetry} />
+        </div>
+      );
+    }
+    if (items.length === 0) {
+      return (
+        <div
+          style={cssVars}
+          className={mergeClasses('w-full py-4', contentClassName)}
+        >
+          <NoDataContent
+            title={labels.emptyLabel}
+            description={labels.emptyDescription}
+            live
+          />
+        </div>
+      );
+    }
+    return (
       <ul
         style={listStyle}
         aria-label={labels.historyTitle}
-        className="flex flex-col gap-0.5"
+        className={mergeClasses('flex flex-col gap-0.5', contentClassName)}
       >
         {items.map(renderRow)}
-        {isLoadingMore && renderSkeletons(skeletonCount)}
+        {showLoadMorePlaceholder && renderLoadMoreSkeletons(skeletonCount)}
         {error ? (
           <li className="flex flex-col items-start gap-3 px-5 py-2">
             <p className={mergeClasses(subtitleClassName, styles.subtitleText)}>
@@ -420,14 +477,30 @@ export const ScheduledTaskRunHistoryList: FC<
         )}
       </ul>
     );
-  }
+  };
 
   return (
     <>
-      {content}
+      {/* The slot holds the first-page skeleton and the list, so the leaving skeleton fades out over it; it is `relative` and unpadded. */}
+      <div className="relative min-w-0">
+        {showPlaceholder && (
+          <SkeletonShimmer
+            style={listStyle}
+            label={showSkeleton ? loadingLabel : undefined}
+            className={mergeClasses(
+              'flex flex-col gap-0.5',
+              placeholderClassName,
+            )}
+          >
+            {renderSkeletonRows(skeletonCount)}
+          </SkeletonShimmer>
+        )}
+        {/* The error, empty and loaded states wait until the skeleton is gone or leaving. */}
+        {showContent && renderContent()}
+      </div>
       {/* Both regions stay mounted across every state, so a failure is announced when its row or message appears. */}
       <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-        {isInitialError ? labels.errorLabel : ''}
+        {isInitialError && showContent ? labels.errorLabel : ''}
       </LiveRegion>
       <LiveRegion
         politeness={LiveRegionPoliteness.Assertive}

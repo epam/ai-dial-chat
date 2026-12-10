@@ -42,6 +42,15 @@ export interface PinnedProjects {
   ) => void;
   /** Id of the project the host currently shows; its row gets `aria-current="page"`. */
   activeProjectId?: string;
+  /**
+   * Whether the project trees are on their first load. The Pinned section then
+   * holds `loadingCount` placeholder rows, on their own kit timing, in place of
+   * the trees, while the rest of the list renders as soon as the
+   * conversations' own `isLoading` allows. Default: `false`.
+   */
+  isLoading?: boolean;
+  /** Number of placeholder rows the Pinned section holds while `isLoading`, e.g. the number of pinned project ids. Default: `1`. */
+  loadingCount?: number;
   /** Presentation of the chats nested under a project: `Avatar` gives them the deployment avatar (or `leadingIcon`) and a trailing unread dot like the panel's own rows. Defaults to `ConversationRowVariant.Indicator`. */
   conversationRowVariant?: ConversationRowVariant;
 }

@@ -7,7 +7,9 @@ import {
   buildDailyTotalsQuery,
   buildModelRankingQuery,
   buildPaidSpendTotalsQuery,
+  buildDailyClientSplitQuery,
   buildSessionDailyQuery,
+  buildSessionDayBoundsQuery,
   buildSessionMcpCallsQuery,
   buildSessionPageQuery,
   buildSessionTotalsQuery,
@@ -22,6 +24,11 @@ import { resolveUsageComparison, resolveUsageWindow } from '../usage-period';
 
 const NOW = new Date('2026-11-18T14:05:09.120Z');
 const MONTH = resolveUsageWindow(UsageHistoryPeriod.Month, NOW);
+/* A range of whole days inside MONTH, as the day-bounds planner cuts one. */
+const DAY_RANGE = {
+  from: new Date('2026-11-05T00:00:00.000Z'),
+  to: new Date('2026-11-08T00:00:00.000Z'),
+};
 
 const BUDGET: UsageBudget = {
   costObject: 'engineering',
@@ -45,6 +52,10 @@ const sessionDocuments = (budget?: UsageBudget) => ({
   ),
   sessionTotals: JSON.stringify(buildSessionTotalsQuery(MONTH, budget)),
   sessionDaily: JSON.stringify(buildSessionDailyQuery(MONTH, budget)),
+  sessionDayBounds: JSON.stringify(buildSessionDayBoundsQuery(MONTH, budget)),
+  sessionDayBoundsRange: JSON.stringify(
+    buildSessionDayBoundsQuery(DAY_RANGE, budget),
+  ),
   ...(budget === undefined && {
     sessionMcpCalls: JSON.stringify(
       buildSessionMcpCallsQuery(MONTH, MCP_SESSION_IDS),
@@ -67,6 +78,7 @@ const BUILDERS: [string, Builder][] = [
   ],
   ['session totals', buildSessionTotalsQuery],
   ['session daily', buildSessionDailyQuery],
+  ['session day bounds', buildSessionDayBoundsQuery],
 ];
 
 const field = (name: string) => ({ type: 'field', name });
@@ -243,10 +255,11 @@ describe('usage sessions queries', () => {
       },
     );
 
-    it('ends the page and daily filters with the non-empty session id', () => {
+    it('ends the page, daily and day-bounds filters with the non-empty session id', () => {
       for (const query of [
         buildSessionPageQuery(MONTH, budget, { tokens: false }),
         buildSessionDailyQuery(MONTH, budget),
+        buildSessionDayBoundsQuery(MONTH, budget),
       ]) {
         expect(query.filter.args).toHaveLength(5 + scope.length);
         expect(query.filter.args.at(-1)).toEqual(HAS_SESSION_ID);
@@ -378,6 +391,70 @@ describe('usage sessions queries', () => {
     expect(query.page.limit).toBe(31);
   });
 
+  describe('the day bounds', () => {
+    it.each(SCOPES)(
+      'filters exactly the rows the daily series counts, in %s',
+      (_label, budget) => {
+        expect(buildSessionDayBoundsQuery(MONTH, budget).filter).toEqual(
+          buildSessionDailyQuery(MONTH, budget).filter,
+        );
+      },
+    );
+
+    it('selects the day, the session id and the text of its first and last request, grouped and sorted by both', () => {
+      const query = buildSessionDayBoundsQuery(MONTH);
+
+      expect(query.select).toEqual([
+        buildSessionDailyQuery(MONTH).select[0],
+        {
+          expr: field('usage_client_identity.client_session_id'),
+          as: 'usage_session_id',
+        },
+        {
+          expr: {
+            type: 'fn',
+            name: 'to_string',
+            args: [{ type: 'fn', name: 'min', args: [field('request_time')] }],
+          },
+          as: 'usage_first_request',
+        },
+        {
+          expr: {
+            type: 'fn',
+            name: 'to_string',
+            args: [{ type: 'fn', name: 'max', args: [field('request_time')] }],
+          },
+          as: 'usage_latest_request',
+        },
+      ]);
+      expect(query.group_by).toEqual(['usage_day', 'usage_session_id']);
+      expect(query.sort).toEqual([
+        { field: 'usage_day', dir: 'asc' },
+        { field: 'usage_session_id', dir: 'asc' },
+      ]);
+      expect(query.page).toEqual({ type: 'offset', offset: 0, limit: 1000 });
+    });
+
+    it('reads a range of days by its own bounds and differs from the whole window only in the timestamp literals', () => {
+      const range = buildSessionDayBoundsQuery(DAY_RANGE, BUDGET);
+      const month = buildSessionDayBoundsQuery(MONTH, BUDGET);
+      const stripTimestamps = (query: object) =>
+        JSON.stringify(query).replace(
+          /"value_type":"timestamp","value":"\d+"/g,
+          '"value_type":"timestamp","value":"<ms>"',
+        );
+
+      expect(JSON.stringify(range.filter.args.slice(0, 2))).toContain(
+        `"value":"${DAY_RANGE.from.getTime()}"`,
+      );
+      expect(JSON.stringify(range.filter.args.slice(0, 2))).toContain(
+        `"value":"${DAY_RANGE.to.getTime()}"`,
+      );
+      expect(stripTimestamps(range)).toBe(stripTimestamps(month));
+      expect(range.page.offset).toBe(0);
+    });
+  });
+
   describe('the MCP call count', () => {
     it('filters on the bounds, the own-rows predicate, tool calls and the listed ids only', () => {
       const { args } = buildSessionMcpCallsQuery(MONTH, MCP_SESSION_IDS).filter;
@@ -442,6 +519,7 @@ describe('usage sessions queries', () => {
         buildModelRankingQuery(MONTH, budget),
         buildDailyTopModelsQuery(MONTH, ['gpt-4o'], budget),
         buildClientSplitQuery(MONTH, budget),
+        buildDailyClientSplitQuery(MONTH, ['chat'], budget),
         buildTokenTotalsQuery(MONTH, budget),
         buildPaidSpendTotalsQuery(current),
       ];

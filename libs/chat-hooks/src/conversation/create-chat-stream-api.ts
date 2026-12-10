@@ -10,6 +10,13 @@ const JSON_HEADERS = { 'Content-Type': 'application/json' };
 /** Status the completion endpoint returns when the conversation is already generating. */
 const GENERATION_CONFLICT_STATUS = 409;
 
+/**
+ * Status the completion endpoint returns when DIAL Core cannot find the selected
+ * agent (unpublished or deleted). 403 is deliberately not mapped: the CSRF
+ * guard also answers 403, which must not read as an unavailable agent.
+ */
+const DEPLOYMENT_NOT_FOUND_STATUS = 404;
+
 /** Safe fallback for hosts that do not supply a translated persistence warning. */
 export const DEFAULT_GENERATION_PERSISTENCE_ERROR_MESSAGE =
   'The response could not be saved. It is still shown here, but may be lost if you reload or leave this page. Copy it before continuing.';
@@ -67,6 +74,22 @@ export class GenerationConflictError extends Error {
   constructor(message: string = DEFAULT_GENERATION_CONFLICT_MESSAGE) {
     super(message);
     this.name = 'GenerationConflictError';
+  }
+}
+
+/** Fallback text of a {@link DeploymentUnavailableError} when no message is supplied. */
+export const DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE =
+  'This agent is no longer available. It may have been unpublished or deleted.';
+
+/**
+ * Reported through `onError` when the backend rejects a completion because the
+ * selected agent cannot be used — unpublished or deleted. Distinct from a generic transport failure so callers can tell the
+ * user why the answer did not arrive instead of showing a generic error.
+ */
+export class DeploymentUnavailableError extends Error {
+  constructor(message: string = DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE) {
+    super(message);
+    this.name = 'DeploymentUnavailableError';
   }
 }
 
@@ -396,6 +419,10 @@ export const createChatStreamApi = (
       if (!response.ok) {
         if (response.status === GENERATION_CONFLICT_STATUS) {
           onError(new GenerationConflictError());
+          return;
+        }
+        if (response.status === DEPLOYMENT_NOT_FOUND_STATUS) {
+          onError(new DeploymentUnavailableError());
           return;
         }
         onError(

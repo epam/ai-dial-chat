@@ -6,10 +6,12 @@ import { StageItem } from '../StageItem';
 
 /* Disclosures are the real kit `Accordion`, so their button, region and inert state are what a user gets. */
 vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
-  const { Accordion } =
+  const { Accordion, LiveRegion, LiveRegionElement } =
     await importOriginal<typeof import('@epam/ai-dial-ui-kit')>();
   return {
     Accordion,
+    LiveRegion,
+    LiveRegionElement,
     DIAL_KIT_ICON_STROKE: 1.5,
     DIAL_ICON_SIZE: { SM: 14, MD: 16 },
     Spinner: ({ ariaLabel }: { ariaLabel?: string }) => (
@@ -20,6 +22,11 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
 });
 
 vi.mock('@epam/ai-dial-attachment-input', () => ({
+  /* The real hook only collects which tiles draw a skeleton; the stub tiles draw none. */
+  usePreviewSkeletonAnnouncement: () => ({
+    hasDrawnPreviewSkeleton: false,
+    handlePreviewSkeletonChange: () => undefined,
+  }),
   AttachmentCard: ({
     attachment,
     onClick,

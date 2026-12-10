@@ -1,6 +1,7 @@
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { act, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConversationPanelI18nKeys } from '../../../constants/translation-keys';
 import { useConversations } from '../../../context/ConversationsContext';
 import { useUiFeature } from '../../../hooks/useUiFeature';
 import { toPanelConversationId } from '../../../utils/conversation-id-match';
@@ -11,7 +12,9 @@ import {
   setupConversationPanelView,
 } from './conversation-panel-view-fixtures';
 import {
+  panelPropsLog,
   panelRenderCount,
+  pinnedProjectsPanelState,
   visibleIdsCallbacks,
 } from './conversation-panel-view-mocks';
 
@@ -119,6 +122,38 @@ vi.mock(
 
 describe('ConversationPanelView', () => {
   beforeEach(setupConversationPanelView);
+
+  describe('ConversationPanelView — loading', () => {
+    afterEach(() => {
+      pinnedProjectsPanelState.isLoading = false;
+    });
+
+    it('passes the translated loading label to the list', () => {
+      render(<ConversationPanelView {...defaultProps} />);
+
+      expect(panelPropsLog.at(-1)?.loadingLabel).toBe(
+        ConversationPanelI18nKeys.Loading,
+      );
+    });
+
+    it('shows the loaded conversations while the pinned project trees first load, holding only the Pinned section', () => {
+      pinnedProjectsPanelState.isLoading = true;
+
+      render(<ConversationPanelView {...defaultProps} />);
+
+      expect(panelPropsLog.at(-1)?.isLoading).toBe(false);
+      expect(panelPropsLog.at(-1)?.pinnedProjects?.isLoading).toBe(true);
+      expect(panelPropsLog.at(-1)?.pinnedProjectsLoadingLabel).toBe(
+        ConversationPanelI18nKeys.PinnedProjectsLoading,
+      );
+    });
+
+    it('shows the list once the conversations and the pinned trees have loaded', () => {
+      render(<ConversationPanelView {...defaultProps} />);
+
+      expect(panelPropsLog.at(-1)?.isLoading).toBe(false);
+    });
+  });
 
   describe('ConversationPanelView — memo boundary', () => {
     it('re-renders the lib panel when the active conversation changes', () => {

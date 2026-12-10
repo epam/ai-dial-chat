@@ -1,5 +1,8 @@
+import type { Request } from 'express';
 import { type Mock, vi } from 'vitest';
 import type { FeatureFlagsService } from '../../../app-config/feature-flags/feature-flags.service';
+import type { GenerationCredentials } from '../../../auth/credentials/generation-credentials.types';
+import { createGenerationCredentialsService } from '../../../auth/credentials/tests/generation-credentials.fixtures';
 import type { DeploymentsService } from '../../../deployments/deployments.service';
 import { DeploymentItemType } from '../../../deployments/dto/deployment-item.dto';
 import type { DialClientService } from '../../../dial/dial-client.service';
@@ -17,6 +20,7 @@ import { ConversationTitleCacheService } from '../../listing/conversation-title-
 import { ConversationPersistenceService } from '../../persistence/conversation-persistence.service';
 import { ProjectConversationStore } from '../../persistence/project-conversation.store';
 import { ConversationStreamingService } from '../conversation-streaming.service';
+import { ForegroundDeferredWrites } from '../foreground-deferred-writes';
 
 export const TEST_CONVERSATION = {
   id: 'test-bucket/gpt-4o__Test__11111111-1111-1111-1111-111111111111',
@@ -69,10 +73,16 @@ export const makeMockRes = (): MockResponse => {
   };
 };
 
+/** A header-token style credential source that only ever has `token`. */
+export const staticCredentials = (token: string): GenerationCredentials =>
+  createGenerationCredentialsService().acquire({
+    user: { at: token },
+  } as unknown as Request);
+
 /** Streams one completion through the spec's service into `res`; built by `createRunStreamCompletion`. */
 export type RunStreamCompletion = (
   conversationPath: string,
-  token: string,
+  token: string | GenerationCredentials,
   bucket: string,
   generationId: string,
   mode: CompletionMode,
@@ -118,7 +128,7 @@ export const createRunStreamCompletion =
   ) => {
     const stream = getService().streamCompletion({
       conversationPath,
-      token,
+      credentials: typeof token === 'string' ? staticCredentials(token) : token,
       bucket,
       generationId,
       mode,
@@ -315,6 +325,7 @@ export const setupStreamingService = (): StreamingHarness => {
       mockGenerationService,
     ),
     { get: () => undefined } as never,
+    new ForegroundDeferredWrites(persistenceService),
   );
   vi.spyOn(mockDialClient.client, 'saveConversation').mockResolvedValue({
     data: {},

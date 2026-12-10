@@ -26,11 +26,7 @@ export type {
 } from './models/scheduled-task-card-grid-props';
 export { SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH } from './models/scheduled-task-card-grid-props';
 export { ScheduledTaskCardSkeleton } from './components/ScheduledTaskCardSkeleton/ScheduledTaskCardSkeleton';
-export type {
-  ScheduledTaskCardSkeletonProps,
-  ScheduledTaskCardSkeletonStyles,
-  ScheduledTaskCardSkeletonColors,
-} from './models/scheduled-task-card-skeleton-props';
+export type { ScheduledTaskCardSkeletonProps } from './models/scheduled-task-card-skeleton-props';
 export type { ScheduledTaskItem } from './models/scheduled-task-item';
 export { ScheduledTaskPresentationStatus } from './models/scheduled-task-item';
 export { ScheduledTasksSortKey } from './types/scheduled-tasks-sort-key';

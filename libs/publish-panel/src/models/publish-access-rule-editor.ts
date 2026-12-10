@@ -73,6 +73,8 @@ export interface PublishAccessRuleEditorProps {
   onCancel: () => void;
   /** Disables every control. Defaults to `false`. */
   disabled?: boolean;
+  /** Disables only Save, leaving the fields and Cancel usable, e.g. while the rules the new one would join are still loading. Defaults to `false`. */
+  isSaveDisabled?: boolean;
   /** Maximum target count. Defaults to `20`. */
   maxTargets?: number;
   /** Text overrides. */

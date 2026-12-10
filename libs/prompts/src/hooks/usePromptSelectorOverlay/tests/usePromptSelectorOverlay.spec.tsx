@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -113,6 +114,25 @@ describe('usePromptSelectorOverlay', () => {
 
     expect(onInsertText).toHaveBeenCalledWith('Hello there!');
     expect(screen.queryByText('Greeting')).toBeNull();
+  });
+
+  it('forwards isLoading and the loading label to the favorites panel', () => {
+    vi.useFakeTimers();
+    render(
+      <Harness
+        isLoading
+        labels={{ panelLabels: { loadingLabel: 'Loading my prompts' } }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    expect(screen.getByRole('status').textContent).toBe('Loading my prompts');
+    expect(screen.queryByRole('menuitem', { name: 'Greeting' })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Browse' })).toBeTruthy();
   });
 
   it('removes a favorite when the host supplies updated favorite ids', async () => {

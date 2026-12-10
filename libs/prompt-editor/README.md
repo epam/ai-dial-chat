@@ -39,7 +39,7 @@ import '@epam/ai-dial-prompt-editor/styles.css';
 ## Peer Dependencies
 
 - `react` `^19.2.8`
-- `@epam/ai-dial-ui-kit` `^0.17.3`
+- `@epam/ai-dial-ui-kit` `^0.17.7`
 - `@epam/ai-dial-chat-shared` `*`
 
 Installed for you as dependencies: `@epam/ai-dial-builder-form`,
@@ -102,6 +102,17 @@ const EditPromptPage = () => {
 `initialValues` re-seeds the fields whenever its object identity changes, so a
 host that loads asynchronously should memoise it and produce a new object only
 once the data has arrived.
+
+While `isLoading`, the form slot shows a skeleton of Name, Description and the
+Instructions editor (the shared `EntityEditor` loading state of
+`@epam/ai-dial-builder-form`): the title, Back and Cancel stay usable, Save is
+disabled, and `labels.loadingAriaLabel` (default `'Loading prompt'`) is
+announced once the skeleton is drawn. A fast load draws nothing; a drawn
+skeleton stays its minimum time and the form, or the `hasLoadError` state,
+then fades in. Save stays disabled after a failed load. While the Instructions
+editor's own chunk loads, its area shows a skeleton announced with
+`labels.contentLoadingAriaLabel` (default `'Loading prompt editor'`); the
+editor starts fetching that chunk while the prompt loads.
 
 When any field differs from the seeded values, Back and Cancel open a
 "Discard unsaved changes?" confirmation instead of calling `onBack` /

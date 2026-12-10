@@ -83,7 +83,7 @@ describe('UsageHistoryService', () => {
         ),
       ).toBe(false);
       expect(executed(analytics).sort()).toEqual(
-        ['clients', 'daily', 'dailyModels', 'ranking'].sort(),
+        ['clients', 'daily', 'dailyClients', 'dailyModels', 'ranking'].sort(),
       );
       for (const filter of executedFilters(analytics)) {
         expect(filter).toContain(OWN_ROWS);
@@ -122,18 +122,26 @@ describe('UsageHistoryService', () => {
         currency: 'USD',
         totals: { spend: 1.234568, requests: 42 },
         daily: [
-          { date: '2026-11-01', spend: 0, requests: 0, byModel: {} },
+          {
+            date: '2026-11-01',
+            spend: 0,
+            requests: 0,
+            byModel: {},
+            byClient: {},
+          },
           {
             date: '2026-11-02',
             spend: 1,
             requests: 30,
             byModel: { 'gpt-4o': 0.9, 'my-app': 0.1 },
+            byClient: { chat: 0.9, claudecode: 0.1 },
           },
           {
             date: '2026-11-03',
             spend: 0.234568,
             requests: 12,
             byModel: { 'gpt-4o': 0.234568 },
+            byClient: { chat: 0.1, claudecode: 0.134568 },
           },
         ],
         byModel: [
@@ -150,7 +158,7 @@ describe('UsageHistoryService', () => {
     it('sends the session token on every call and queries only root spans of the window', async () => {
       await history();
 
-      expect(analytics.requests).toHaveLength(5);
+      expect(analytics.requests).toHaveLength(6);
       for (const request of analytics.requests) {
         expect(request.headers.authorization).toBe(`Bearer ${TOKEN}`);
       }
@@ -441,7 +449,174 @@ describe('UsageHistoryService', () => {
         totals: { requests: 42 },
       });
       expect('byClient' in result).toBe(false);
+      expect(result.daily?.some((entry) => 'byClient' in entry)).toBe(false);
+      expect(executed(analytics)).not.toContain('dailyClients');
       expect(logged()).toContain('client breakdown omitted');
+    });
+
+    it('sends the per-day client split after the client split, for the listed client types only', async () => {
+      await history();
+
+      const kinds = executed(analytics);
+      expect(kinds.indexOf('dailyClients')).toBeGreaterThan(
+        kinds.indexOf('clients'),
+      );
+      const perDay = analytics.requests.find(
+        (request) =>
+          request.path === '/v1/queries/execute' &&
+          queryKind(request.body) === 'dailyClients',
+      );
+      expect(JSON.stringify(perDay?.body)).toContain(
+        '"items":[{"type":"value","value_type":"string","value":"chat"},{"type":"value","value_type":"string","value":"claudecode"}]',
+      );
+      expect(perDay?.headers.authorization).toBe(`Bearer ${TOKEN}`);
+      expect(JSON.stringify(perDay?.body)).toContain(OWN_ROWS);
+    });
+
+    it.each([
+      ['503', { status: 503 } as FakeResponse],
+      ['400', { status: 400 } as FakeResponse],
+    ])(
+      'omits byClient from the body and every day when the per-day client query answers %s',
+      async (_label, response) => {
+        analytics.setHandler(adas({ queries: { dailyClients: response } }));
+
+        const result = await history();
+
+        expect(result).toMatchObject({
+          available: true,
+          totals: { requests: 42 },
+        });
+        expect('byClient' in result).toBe(false);
+        expect(result.daily?.some((entry) => 'byClient' in entry)).toBe(false);
+        const warnings = logged();
+        expect(warnings).toContain(
+          'client breakdown omitted, its per-day query failed',
+        );
+      },
+    );
+
+    it('omits byClient when the per-day client query times out', async () => {
+      const base = adas();
+      analytics.setHandler(async (recorded) => {
+        if (
+          recorded.path === '/v1/queries/execute' &&
+          queryKind(recorded.body) === 'dailyClients'
+        ) {
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+        return base(recorded);
+      });
+
+      const result = await history();
+
+      expect(result.available).toBe(true);
+      expect('byClient' in result).toBe(false);
+      expect(logged()).toContain(
+        'client breakdown omitted, its per-day query failed',
+      );
+    });
+
+    it('asks the per-day client split for the ten top-ranked client types only, never the enrichment own other', async () => {
+      const names = [
+        'c-01',
+        'c-02',
+        'other',
+        'c-03',
+        'c-04',
+        'c-05',
+        'c-06',
+        'c-07',
+        'c-08',
+        'c-09',
+        'c-10',
+        'c-11',
+      ];
+      analytics.setHandler(
+        adas({
+          queries: {
+            clients: rows(
+              ...names.map((client, index) => ({
+                usage_client: client,
+                usage_spend: String(12 - index),
+                usage_spend_rank: 12 - index,
+                usage_requests: 1,
+              })),
+            ),
+            dailyClients: rows(),
+          },
+        }),
+      );
+
+      await expect(history()).resolves.toMatchObject({ available: true });
+
+      const perDay = analytics.requests.find(
+        (request) =>
+          request.path === '/v1/queries/execute' &&
+          queryKind(request.body) === 'dailyClients',
+      );
+      const { filter } = perDay?.body as {
+        filter: { args: { args: [unknown, { items: { value: string }[] }] }[] };
+      };
+      const [, list] = filter.args[filter.args.length - 1].args;
+      expect(list.items.map((item) => item.value)).toEqual(
+        names.filter((client) => client !== 'other').slice(0, 10),
+      );
+    });
+
+    it('sends no per-day client query when the client split lists no client', async () => {
+      analytics.setHandler(adas({ queries: { clients: rows() } }));
+
+      const result = await history();
+
+      expect(result.byClient).toEqual([]);
+      expect(result.daily?.map((entry) => entry.byClient)).toEqual([
+        {},
+        {},
+        {},
+      ]);
+      expect(executed(analytics)).not.toContain('dailyClients');
+    });
+
+    it('answers unavailable for a malformed per-day client row', async () => {
+      analytics.setHandler(
+        adas({
+          queries: {
+            dailyClients: rows({
+              usage_day: '2026-11-02 00:00:00.000',
+              usage_client: 'codex',
+              usage_spend: '1',
+              usage_requests: 1,
+            }),
+          },
+        }),
+      );
+
+      await expect(history()).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+    });
+
+    it('answers unavailable for a malformed client split row and sends no per-day client query', async () => {
+      analytics.setHandler(
+        adas({
+          queries: {
+            clients: rows({
+              usage_client: 42,
+              usage_spend: '1',
+              usage_spend_rank: 1,
+              usage_requests: 1,
+            }),
+          },
+        }),
+      );
+
+      await expect(history()).resolves.toEqual({
+        available: false,
+        reason: 'unavailable',
+      });
+      expect(executed(analytics)).not.toContain('dailyClients');
     });
   });
 });

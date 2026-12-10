@@ -6,6 +6,7 @@ import type { Request, Response } from 'express';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FeatureGuard } from '../../app-config/feature-flags/feature.guard';
 import { AuthSource } from '../../auth/auth-source.enum';
+import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
 import { ClientChannelController } from '../../client-channel/client-channel.controller';
 import { ClientChannelService } from '../../client-channel/client-channel.service';
 import { ConversationGenerationController } from '../../conversations/conversation-generation.controller';
@@ -98,6 +99,7 @@ describe('SSE subscription metrics', () => {
       ],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         { provide: ClientChannelService, useValue: { subscribe } },
         {
           provide: ConversationService,
@@ -354,6 +356,7 @@ describe('SSE subscription metrics', () => {
         controllers: [ConversationGenerationController],
         providers: [
           ConversationCompletionsResponder,
+          generationCredentialsTestProvider,
           ConversationGenerationService,
           /* The registered entry has no worker to settle it during shutdown. */
           { provide: GENERATION_SHUTDOWN_FLUSH_MS, useValue: 0 },

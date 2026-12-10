@@ -416,6 +416,7 @@ This requirement SHALL apply to the Chat Completions and stateless Responses pat
 - The operation is the conditional update `foreground-generation-lock` "The terminal write applies only to the generation's own marker" defines.
 - It MAY make up to `CONDITIONAL_WRITE_ATTEMPTS` (3) attempts, each re-reading the stored version, and a project write repeats internally on changes to other project files.
 - Each attempt applies only while the generation's own marker is stored, so at most one terminal state is ever stored and no other generation's exchange is overwritten.
+- An attempt rejected with `401` MAY be repeated once with a fresher credential (`foreground-generation-lock` "A credentials-rejected terminal write gets one retry with a fresher credential"). That repeat is part of the same operation.
 
 **Dispatch.** The worker SHALL record that the terminal write has been dispatched before awaiting it. From that point:
 
@@ -432,12 +433,15 @@ This requirement SHALL apply to the Chat Completions and stateless Responses pat
 - When the rejected write belonged to an answer that did not complete (stopped, aborted, or failed), the envelope SHALL also carry the terminal markers that write held, so a client recovery save stores the same outcome: `wasStoppedByUser: true` for a user stop, or `streamErrorMessage` with the text the write stored (`''` when it had no displayable upstream text). A completed answer's envelope carries no markers.
 - The envelope carries only the status code and those markers, never the storage response body, credentials or other storage detail. `streamErrorMessage` is the same upstream model text the failed write would have shown the user.
 
-Generation-attach `error` events are unchanged. This applies to successful, stopped, and failed model outcomes; a storage failure SHALL NOT be reported as a successful save.
+Generation-attach `error` events for a rejected terminal write SHALL carry the same `status` and terminal markers as the completion stream envelope (`generation-live-replay` "Attached clients retain output when terminal persistence fails"). This applies to successful, stopped, and failed model outcomes; a storage failure SHALL NOT be reported as a successful save.
 
-**No second operation.** The backend SHALL start no second terminal write operation, and SHALL NOT fall back to an unconditional write. The single recovery save that the originating client may send after this error is reported with `status: 401` (`chat-hooks-conversation-stream` "A credentials-rejected terminal save gets one client recovery save") is a separate client conversation save:
+**No second operation, one deferred attempt.** The backend SHALL start no second terminal write operation, and SHALL NOT fall back to an unconditional write. The one exception is the deferred write of a cookie principal's credentials-rejected terminal write (`foreground-generation-lock` "A credentials-rejected terminal write is deferred until the session presents a fresh token"). It runs at most once, as the same conditional update, so at most one terminal state is still stored.
+
+The single recovery save that a client may send after this error is reported with `status: 401` (`chat-hooks-conversation-stream` "A credentials-rejected terminal save gets one client recovery save") is a separate client conversation save:
 
 - it is authorized by that request's own session, and SHALL NOT be treated as a second terminal write of this generation;
-- a `401` rejection means the write was refused before anything was stored, so that save cannot duplicate a committed terminal write.
+- it carries `settlesGenerationId`, so it stores the received answer over the live marker and removes it (`foreground-generation-lock` "A client recovery save can settle its generation's live marker");
+- a `401` rejection means the write was refused before anything was stored, so that save cannot duplicate a committed terminal write. Whichever of that save and the deferred write lands first removes the marker, and the other one then writes no answer over it.
 
 A delivered terminal event, a released registry entry and a recorded `dial.chat.completion.response.terminations` point SHALL NOT be treated as evidence that the conversation was durably persisted.
 
@@ -466,8 +470,13 @@ A delivered terminal event, a released registry entry and a recorded `dial.chat.
 
 #### Scenario: A rejected terminal write is not retried by the backend
 
-- **WHEN** the terminal write is rejected and `conversation_save_failed` is reported on the open completion stream
+- **WHEN** the terminal write is rejected with a status other than `401` and `conversation_save_failed` is reported on the open completion stream
 - **THEN** the backend issues no further write for that generation, and any later save of that answer arrives as a separate client conversation save
+
+#### Scenario: A credentials-rejected terminal write gets one retry and one deferred attempt
+
+- **WHEN** the terminal write of a cookie session's generation is rejected with `401`, no fresher credential is available, and the session later presents a fresh token to the same instance
+- **THEN** the backend issues exactly one deferred conditional update for that generation, and no other write
 
 #### Scenario: An answer that did not complete is reported with its status and terminal markers
 
@@ -479,7 +488,7 @@ A delivered terminal event, a released registry entry and a recorded `dial.chat.
 #### Scenario: A credentials-rejected terminal write reports its status
 
 - **WHEN** the terminal write of a completed answer is rejected with `401`
-- **THEN** the open completion stream receives `conversation_save_failed` with `status: 401` and the unchanged safe fallback text, and an attach subscriber receives its `error` event unchanged
+- **THEN** the open completion stream receives `conversation_save_failed` with `status: 401` and the unchanged safe fallback text, and an attach subscriber's `error` event carries `status: 401`
 
 #### Scenario: A skipped terminal write reports no status
 

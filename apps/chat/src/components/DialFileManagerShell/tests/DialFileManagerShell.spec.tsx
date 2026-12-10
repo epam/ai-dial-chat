@@ -35,6 +35,7 @@ interface CapturedTreeOptions extends CapturedActionLabels {
   containerClassName?: string;
   loadedPaths?: Set<string>;
   loadingPaths?: Set<string>;
+  loadingLabel?: string;
 }
 
 const capturedDialFileManagerProps: {
@@ -43,6 +44,7 @@ const capturedDialFileManagerProps: {
     contentClassName?: string;
     emptyStateTitle?: string;
     searchEmptyStateTitle?: string;
+    filesLoadingLabel?: string;
     onCreateFolder?: unknown;
     onFolderPopupPathChange?: unknown;
     autoSelectUploadedItems?: boolean;
@@ -68,6 +70,7 @@ const capturedDialFileManagerProps: {
       modifiedDateLabel?: string;
       sizeLabel?: string;
       authorLabel?: string;
+      loadingLabel?: string;
     };
     onDestinationRequest?: (request: unknown) => void;
     destinationPanelOptions?: unknown;
@@ -129,6 +132,7 @@ vi.mock('@epam/ai-dial-react-file-manager', async (importOriginal) => {
     DialFileManager: (props: {
       emptyStateTitle?: string;
       searchEmptyStateTitle?: string;
+      filesLoadingLabel?: string;
       onDestinationRequest?: (request: unknown) => void;
       destinationPanelOptions?: unknown;
       destinationFolderPopupOptions?: unknown;
@@ -992,6 +996,33 @@ describe('DialFileManagerShell', () => {
       sizeLabel: baseLabels.metadataSizeLabel,
       authorLabel: baseLabels.metadataAuthorLabel,
     });
+  });
+
+  it('forwards the translated loading announcements to the grid, the tree and the metadata popup', () => {
+    renderShell(undefined, new Set(), {
+      labels: {
+        ...baseLabels,
+        filesLoadingLabel: 'Chargement des fichiers',
+        foldersLoadingLabel: 'Chargement des dossiers',
+        metadataLoadingLabel: 'Chargement des informations',
+      },
+    });
+
+    const props = capturedDialFileManagerProps.current;
+    expect(props?.filesLoadingLabel).toBe('Chargement des fichiers');
+    expect(props?.treeOptions?.loadingLabel).toBe('Chargement des dossiers');
+    expect(props?.fileMetadataPopupOptions?.loadingLabel).toBe(
+      'Chargement des informations',
+    );
+  });
+
+  it('leaves the file manager its own loading announcements when the host sets none', () => {
+    renderShell();
+
+    const props = capturedDialFileManagerProps.current;
+    expect(props?.filesLoadingLabel).toBeUndefined();
+    expect(props?.treeOptions?.loadingLabel).toBeUndefined();
+    expect(props?.fileMetadataPopupOptions?.loadingLabel).toBeUndefined();
   });
 
   describe('consolidated operation overlay', () => {

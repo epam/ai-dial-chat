@@ -13,7 +13,6 @@ import type { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AttachmentCanvasI18nKeys,
-  BasicI18nKeys,
   ButtonsI18nKeys,
   ChatI18nKeys,
   AttachmentsI18nKeys,
@@ -114,7 +113,7 @@ export const SkillFilePreview: FC<Props> = ({ state, onRetry }) => {
               codeBlockDownloadLabel: t(ButtonsI18nKeys.Download),
               tableScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableTable),
               mathScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableFormula),
-              loadingLabel: t(BasicI18nKeys.Loading),
+              loadingLabel: t(AttachmentCanvasI18nKeys.PreviewLoadingLabel),
             }}
             codeBlockTheme={
               currentTheme === ThemeId.Dark

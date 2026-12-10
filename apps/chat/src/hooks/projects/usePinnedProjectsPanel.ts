@@ -46,7 +46,7 @@ import {
   ButtonsI18nKeys,
   ProjectsI18nKeys,
 } from '../../constants/translation-keys';
-import { useFeatureFlag } from '../../context/AppConfigContext';
+import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useUserConfig } from '../../context/UserConfigContext';
 import type { PinnedProjectActionState } from '../../models/pinned-project-action';
@@ -105,6 +105,7 @@ export interface PinnedProjectActionOverlay {
  */
 export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
   const { t } = useTranslation();
+  const { status: appConfigStatus } = useAppConfig();
   const isEnabled = useFeatureFlag('projectsEnabled');
   const { pinnedProjectIds, setPinnedProject, replacePinnedProjectId, status } =
     useUserConfig();
@@ -136,15 +137,34 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
     },
     [setPinnedProject, replacePinnedProjectId],
   );
-  const { projects, markViewed, refresh } = usePinnedProjectChats(
-    projectsClient,
-    pinnedProjectIds,
-    {
-      enabled: isEnabled,
-      onProjectDeleted: handleProjectDeleted,
-      activeConversationId,
-    },
-  );
+  const {
+    projects,
+    isLoading: isTreesLoading,
+    markViewed,
+    refresh,
+  } = usePinnedProjectChats(projectsClient, pinnedProjectIds, {
+    enabled: isEnabled,
+    onProjectDeleted: handleProjectDeleted,
+    activeConversationId,
+  });
+
+  /* Only the first load of the trees holds the Pinned section's placeholder
+     rows (`pinnedProjects.isLoading`); the rest of the list never waits for
+     them. A project pinned later loads into a section the user is already
+     reading, so the hook's `isLoading` turning true again for it must not
+     replace the section's trees with placeholders.
+     `projectsEnabled` reads `false` while the app config loads, and so does
+     `isLoading`: the latch waits for the config, or the trees the flag then
+     starts would load with no placeholder and pop in above the list. */
+  const [haveTreesLoaded, setHaveTreesLoaded] = useState(false);
+  if (
+    !haveTreesLoaded &&
+    !isTreesLoading &&
+    appConfigStatus !== UserConfigStatus.Loading
+  ) {
+    setHaveTreesLoaded(true);
+  }
+  const isFirstTreesLoad = isTreesLoading && !haveTreesLoaded;
 
   /* A chat read on a project page loses its dot here too. */
   useEffect(() => {
@@ -363,10 +383,14 @@ export const usePinnedProjectsPanel = (onOpenRoute: (path: string) => void) => {
             getActions,
             onActionMenuOpen: handleActionMenuOpen,
             activeProjectId,
+            isLoading: isFirstTreesLoad,
+            loadingCount: pinnedProjectIds.length,
           }
         : undefined,
     [
       isEnabled,
+      isFirstTreesLoad,
+      pinnedProjectIds.length,
       groups,
       handleOpenProject,
       handleSelectConversation,

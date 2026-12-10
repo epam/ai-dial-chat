@@ -1,10 +1,17 @@
 import { ProjectSource, ResponseError } from '@epam/ai-dial-chat-api-client';
 import { useIsMobile } from '@epam/ai-dial-chat-shared';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { SKELETON_MIN_DURATION_MS } from '@epam/ai-dial-ui-kit';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advanceSkeletonTime,
+  getStatusRegions,
+  queryBusyRegion,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import {
   NotFoundI18nKeys,
   ProjectsI18nKeys,
@@ -33,10 +40,24 @@ vi.mock('../../../context/ConversationsContext', () => ({
 vi.mock('../../../context/auth/UserContext', () => ({
   useUser: () => ({ user: { bucket: 'a1b2c3' } }),
 }));
+/* Every `ConversationPage` instance the page mounts, so a remount is observable. */
+const conversationPageMounts = vi.hoisted(() => ({ count: 0 }));
+
 /* The page under test hosts the conversation; the conversation page itself is covered elsewhere. */
 vi.mock('../../Conversation/Conversation', () => ({
-  ConversationPage: ({ conversationId }: { conversationId?: string }) => {
+  ConversationPage: ({
+    conversationId,
+    isHostLoading,
+  }: {
+    conversationId?: string;
+    isHostLoading?: boolean;
+  }) => {
     const source = useConversationDataSource();
+    useState(() => {
+      conversationPageMounts.count += 1;
+      return null;
+    });
+    if (isHostLoading) return <p>waiting for the project</p>;
     return (
       <p>
         {`conversation ${conversationId} read-only:${String(source.isReadOnly(conversationId ?? ''))} duplicate:${String(source.canDuplicate)} exit:${source.getExitRoute()}`}
@@ -95,9 +116,35 @@ const renderAt = (
   return { router };
 };
 
+/* A `getProject` the test settles by hand. */
+const deferProject = () => {
+  const handlers: {
+    resolve: (value: ReturnType<typeof project>) => void;
+    reject: (reason: unknown) => void;
+  } = { resolve: () => undefined, reject: () => undefined };
+  vi.mocked(getProject).mockReturnValue(
+    new Promise((resolve, reject) => {
+      handlers.resolve = resolve;
+      handlers.reject = reject;
+    }),
+  );
+  return handlers;
+};
+
+/* No status region of the page carries text: the conversation page owns the loading announcement. */
+const expectNothingAnnounced = () =>
+  expect(
+    getStatusRegions().filter((region) => region.textContent !== ''),
+  ).toEqual([]);
+
 describe('ProjectChatPage', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
+    conversationPageMounts.count = 0;
     vi.mocked(useIsMobile).mockReturnValue(false);
     document.documentElement.dir = 'ltr';
     useAppConfigMock.mockReturnValue({ status: 'ready', config: {} });
@@ -117,7 +164,9 @@ describe('ProjectChatPage', () => {
   it('renders the project not-found state for a route without a conversation', async () => {
     renderAt('/projects/chat/a1b2c3/q4');
 
-    expect(screen.getByText(ProjectsI18nKeys.ViewNotFound)).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: ProjectsI18nKeys.ViewNotFound }),
+    ).toBeTruthy();
     await userEvent.click(
       screen.getByRole('button', { name: ProjectsI18nKeys.ViewBrowseProjects }),
     );
@@ -166,8 +215,13 @@ describe('ProjectChatPage', () => {
       }),
     ).toBeTruthy();
     expect(
-      screen.getByText(ProjectsI18nKeys.ViewAccessDeniedDescription),
+      screen.getByText(ProjectsI18nKeys.ViewAccessDeniedDescription, {
+        selector: ':not([role="status"])',
+      }),
     ).toBeTruthy();
+    expect(getStatusRegions().map((region) => region.textContent)).toContain(
+      `${ProjectsI18nKeys.ViewAccessDenied}. ${ProjectsI18nKeys.ViewAccessDeniedDescription}`,
+    );
     expect(screen.queryByText(/^conversation /)).toBeNull();
     await userEvent.click(
       screen.getByRole('button', { name: ProjectsI18nKeys.ViewBrowseProjects }),
@@ -199,7 +253,97 @@ describe('ProjectChatPage', () => {
       project: { id: 'projects/a1b2c3/other', name: 'Other', canEdit: true },
     });
 
+    expect(screen.getByText('waiting for the project')).toBeTruthy();
     expect(screen.queryByText(/^conversation /)).toBeNull();
+  });
+
+  it('leaves the loading state to the conversation page while the project loads, and keeps that page when it arrives', async () => {
+    const pending = deferProject();
+
+    renderAt();
+
+    expect(screen.getByText('waiting for the project')).toBeTruthy();
+    expectNothingAnnounced();
+    expect(screen.queryByRole('link', { name: 'Q4 launch' })).toBeNull();
+
+    pending.resolve(project(true));
+
+    expect(
+      await screen.findByText(
+        'conversation projects/a1b2c3/q4/conversations/x read-only:false duplicate:false exit:/projects/view/a1b2c3/q4',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Q4 launch' })).toBeTruthy();
+    expect(conversationPageMounts.count).toBe(1);
+  });
+
+  it('announces the not-found state that replaces a drawn loading skeleton, through a region mounted before it', async () => {
+    vi.useFakeTimers();
+    const pending = deferProject();
+    renderAt();
+    advancePastSkeletonDelay();
+    expect(screen.getByText('waiting for the project')).toBeTruthy();
+    const regionsBefore = getStatusRegions();
+
+    await act(async () => {
+      pending.reject(new ResponseError(new Response(null, { status: 404 })));
+    });
+
+    const announcing = getStatusRegions().find(
+      (region) => region.textContent === ProjectsI18nKeys.ViewNotFound,
+    );
+    expect(announcing).toBeTruthy();
+    expect(regionsBefore).toContain(announcing);
+    /* The action stays outside the region, so it is not read as part of the message. */
+    expect(within(announcing as HTMLElement).queryByRole('button')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: ProjectsI18nKeys.ViewBrowseProjects }),
+    ).toBeTruthy();
+    expect(screen.queryByText('waiting for the project')).toBeNull();
+  });
+
+  it('holds the breadcrumb bar on mobile while the project loads, so the conversation below does not move', async () => {
+    vi.useFakeTimers();
+    vi.mocked(useIsMobile).mockReturnValue(true);
+    const pending = deferProject();
+    renderAt(undefined, undefined, { inLayout: true });
+
+    const placeholder = queryBusyRegion();
+    expect(placeholder).toBeTruthy();
+    expect(
+      placeholder?.compareDocumentPosition(
+        screen.getByText('waiting for the project'),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(
+      within(screen.getByRole('banner', { name: 'layout bar' })).queryByRole(
+        'link',
+      ),
+    ).toBeNull();
+
+    advancePastSkeletonDelay();
+    expect(queryBusyRegion()).toBe(placeholder);
+    expectNothingAnnounced();
+
+    await act(async () => {
+      pending.resolve(project(true));
+    });
+    advanceSkeletonTime(SKELETON_MIN_DURATION_MS - 1);
+    expect(queryBusyRegion()).toBe(placeholder);
+    expect(screen.queryByRole('link', { name: 'Q4 launch' })).toBeNull();
+
+    advanceSkeletonTime(1);
+    expect(queryBusyRegion()).toBeNull();
+    expect(screen.getByRole('link', { name: 'Q4 launch' })).toBeTruthy();
+  });
+
+  it('holds no breadcrumb placeholder when the breadcrumb takes the layout top bar', () => {
+    deferProject();
+
+    renderAt(undefined, undefined, { inLayout: true });
+
+    expect(screen.getByText('waiting for the project')).toBeTruthy();
+    expect(queryBusyRegion()).toBeNull();
   });
 
   it('renders the breadcrumb in the layout top bar on desktop', async () => {

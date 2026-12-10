@@ -1,7 +1,15 @@
-import { AttachmentCard } from '@epam/ai-dial-attachment-input';
+import {
+  AttachmentCard,
+  usePreviewSkeletonAnnouncement,
+} from '@epam/ai-dial-attachment-input';
 import type { DisplayAttachment, Stage } from '@epam/ai-dial-chat-shared';
 import { mergeClasses, StageStatus } from '@epam/ai-dial-chat-shared';
-import { Accordion, EllipsisTooltip } from '@epam/ai-dial-ui-kit';
+import {
+  Accordion,
+  EllipsisTooltip,
+  LiveRegion,
+  LiveRegionElement,
+} from '@epam/ai-dial-ui-kit';
 import { FC, ReactNode, useCallback, useMemo, useState } from 'react';
 import {
   STAGE_ACCORDION_CLASS_NAME,
@@ -60,6 +68,8 @@ interface StageAttachmentRowProps {
   onAttachmentDownload?: StageItemProps['onAttachmentDownload'];
   /** Whether an attachment can be downloaded; `false` hides its tile's download button. */
   isAttachmentDownloadable?: StageItemProps['isAttachmentDownloadable'];
+  /** Announced once for the row while any image tile's preview skeleton is drawn. */
+  imageLoadingLabel: string;
 }
 
 /** Renders a stage's attachments as a wrapping row of attachment tiles. */
@@ -70,7 +80,11 @@ const StageAttachmentRow: FC<StageAttachmentRowProps> = ({
   downloadLabel,
   onAttachmentDownload,
   isAttachmentDownloadable,
+  imageLoadingLabel,
 }) => {
+  /* The row announces its images' loading once, not one announcement per tile. */
+  const { hasDrawnPreviewSkeleton, handlePreviewSkeletonChange } =
+    usePreviewSkeletonAnnouncement();
   const handleClick = useCallback(
     (id: string) => {
       const attachment = attachments.find((a) => a.id === id);
@@ -87,23 +101,29 @@ const StageAttachmentRow: FC<StageAttachmentRowProps> = ({
   );
 
   return (
-    <div role="list" className="flex flex-wrap gap-2">
-      {attachments.map((attachment) => (
-        <div key={attachment.id} role="listitem">
-          <AttachmentCard
-            attachment={attachment}
-            onClick={onAttachmentClick && handleClick}
-            onDownload={
-              onAttachmentDownload &&
-              isAttachmentDownloadable?.(attachment) !== false
-                ? handleDownload
-                : undefined
-            }
-            labels={{ clickLabel, downloadLabel }}
-          />
-        </div>
-      ))}
-    </div>
+    <>
+      <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+        {hasDrawnPreviewSkeleton ? imageLoadingLabel : ''}
+      </LiveRegion>
+      <div role="list" className="flex flex-wrap gap-2">
+        {attachments.map((attachment) => (
+          <div key={attachment.id} role="listitem">
+            <AttachmentCard
+              attachment={attachment}
+              onClick={onAttachmentClick && handleClick}
+              onDownload={
+                onAttachmentDownload &&
+                isAttachmentDownloadable?.(attachment) !== false
+                  ? handleDownload
+                  : undefined
+              }
+              labels={{ clickLabel, downloadLabel }}
+              onPreviewSkeletonChange={handlePreviewSkeletonChange}
+            />
+          </div>
+        ))}
+      </div>
+    </>
   );
 };
 
@@ -141,6 +161,7 @@ export const StageItem: FC<StageItemProps> = ({
     failedAriaLabel,
     attachmentClickLabel = 'Preview search result',
     attachmentDownloadLabel = 'Download attachment',
+    attachmentImageLoadingLabel = 'Loading image',
   } = labels ?? {};
   const displayAttachments = useMemo(
     () =>
@@ -261,6 +282,7 @@ export const StageItem: FC<StageItemProps> = ({
               downloadLabel={attachmentDownloadLabel}
               onAttachmentDownload={onAttachmentDownload}
               isAttachmentDownloadable={isAttachmentDownloadable}
+              imageLoadingLabel={attachmentImageLoadingLabel}
             />
           )}
         </div>

@@ -70,7 +70,12 @@ export const mockUiKit = async (
   }: {
     children?: React.ReactNode;
     className?: string;
-  }) => <div className={className}>{children}</div>,
+  }) => (
+    /* Busy like the kit's shimmer, so a test can find the loading region. */
+    <div aria-busy="true" className={className}>
+      {children}
+    </div>
+  ),
   SkeletonTone: { Sunken: 'sunken', Base: 'base' },
   SkeletonVariant: { Text: 'text' },
   SKELETON_BAR_CLASS_NAME: 'bar',

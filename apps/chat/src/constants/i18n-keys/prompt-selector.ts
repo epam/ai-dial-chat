@@ -3,6 +3,7 @@ export enum PromptSelectorI18nKeys {
   MyCollectionLabel = 'promptSelector.myCollectionLabel',
   BrowseLabel = 'promptSelector.browseLabel',
   EmptyHint = 'promptSelector.emptyHint',
+  Loading = 'promptSelector.loading',
   ModalTitle = 'promptSelector.modalTitle',
   ParametersTitle = 'promptSelector.parametersTitle',
   ParametersLabel = 'promptSelector.parametersLabel',

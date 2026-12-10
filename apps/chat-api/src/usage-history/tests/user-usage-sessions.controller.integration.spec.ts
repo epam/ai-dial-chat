@@ -109,7 +109,20 @@ const SCHEMA = ok({
 /* A caller with one Codex session on the Monday of the week. */
 const adas = (recorded: RecordedRequest): FakeResponse => {
   if (recorded.path === SCHEMA_PATH) return SCHEMA;
-  const [group] = (recorded.body as { group_by: string[] }).group_by;
+  const groupBy = (recorded.body as { group_by: string[] }).group_by;
+  const [group] = groupBy;
+  if (groupBy.join() === 'usage_day,usage_session_id') {
+    return ok({
+      rows: [
+        {
+          usage_day: '2026-11-30 00:00:00.000',
+          usage_session_id: '019ad3c1-7e2f-7b40-9a61-3c5d8e9f0a1b',
+          usage_first_request: '2026-11-30 16:20:00.000',
+          usage_latest_request: '2026-11-30 16:51:47.250',
+        },
+      ],
+    });
+  }
   if (group === 'usage_session_id') {
     return ok({
       rows: [
@@ -226,9 +239,9 @@ describe('UserUsageSessionsController (integration)', () => {
       totals: { sessions: 1, turns: 5, requests: 7, spend: 0.071201 },
       withoutSession: { requests: 0, spend: 0 },
       daily: [
-        { date: '2026-11-30', sessions: 1 },
-        { date: '2026-12-01', sessions: 0 },
-        { date: '2026-12-02', sessions: 0 },
+        { date: '2026-11-30', sessions: 1, durationMs: 1907250 },
+        { date: '2026-12-01', sessions: 0, durationMs: 0 },
+        { date: '2026-12-02', sessions: 0, durationMs: 0 },
       ],
       sessions: [
         {
@@ -244,10 +257,19 @@ describe('UserUsageSessionsController (integration)', () => {
       ],
       truncated: false,
     });
-    expect(analytics.requests).toHaveLength(4);
+    expect(analytics.requests).toHaveLength(5);
     for (const recorded of analytics.requests) {
       expect(recorded.headers.authorization).toBe('Bearer test-access-token');
     }
+    const bounds = analytics.requests.find(
+      (recorded) =>
+        recorded.path === QUERY_PATH &&
+        (recorded.body as { group_by: string[] }).group_by.join() ===
+          'usage_day,usage_session_id',
+    );
+    expect(JSON.stringify(bounds?.body)).toContain(
+      '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]}',
+    );
   });
 
   it('passes the budget to every query and echoes it', async () => {
@@ -267,7 +289,7 @@ describe('UserUsageSessionsController (integration)', () => {
     const queries = analytics.requests.filter(
       (recorded) => recorded.path === QUERY_PATH,
     );
-    expect(queries).toHaveLength(3);
+    expect(queries).toHaveLength(4);
     for (const recorded of queries) {
       expect(JSON.stringify(recorded.body)).toContain(
         '"value":"policies/company/pro"',

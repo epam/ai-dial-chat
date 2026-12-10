@@ -218,6 +218,10 @@ Navigation goes through a new `onOpenRoute(path)` prop of `ConversationPanelView
 
 The adapter subscribes to the viewed-write listener of `projects-client.ts` (see the `project-conversation-read-state` capability) and calls `markViewed(id)` for every id it reports. A chat read on `ProjectChatPage` or in the project view's Chats list therefore loses its dot in the tree without a reload.
 
+**Loading**
+
+The adapter SHALL set `pinnedProjects.isLoading` to the hook's `isLoading` until it has first turned `false`, and `false` from then on, with `pinnedProjects.loadingCount` set to the number of pinned project ids. The list SHALL NOT wait for it: `ConversationPanelView` passes the conversations' own loading flag as the list's `isLoading`, and only the Pinned section holds placeholder rows in place of the trees while `pinnedProjects.isLoading` (see the `conversation-history-panel` capability), so a slow project read never holds back the conversations. A project pinned later does not set it again: it loads into a section the user is already reading, and replacing the loaded trees with placeholders for one new tree would be worse than the tree appearing. The "has loaded" latch closes only once the app config (`useAppConfig().status`) is no longer `Loading`: until then `projectsEnabled` reads `false` and so does the hook's `isLoading`, and a latch closed then would let the trees the flag starts load with no placeholder. With projects off, or no pins, `isLoading` is `false`.
+
 **Memoisation**
 
 - The adapter SHALL return a `useMemo`'d `pinnedProjects` object whose identity changes only when its rows, the active project or a callback change.
@@ -257,6 +261,24 @@ The adapter subscribes to the viewed-write listener of `projects-client.ts` (see
 
 - **WHEN** `projectsEnabled` is off
 - **THEN** no project row renders and no `getProject`, listing or watch request is sent
+
+#### Scenario: The first load of the trees holds only the Pinned section
+
+- **GIVEN** a pinned project whose tree is still loading when the sidebar mounts
+- **WHEN** the conversations have loaded
+- **THEN** the conversations are shown at once, and the Pinned section holds placeholder rows until the tree has loaded
+
+#### Scenario: The app config resolves after the user config
+
+- **GIVEN** a pinned project, a ready user config and an app config still loading
+- **WHEN** the app config turns ready with `projectsEnabled` on and the tree starts loading
+- **THEN** `pinnedProjects.isLoading` is `true` until the tree has loaded
+
+#### Scenario: A project pinned later does not hide the list
+
+- **GIVEN** the trees have loaded once
+- **WHEN** another project is pinned and its tree is still loading
+- **THEN** `pinnedProjects.isLoading` stays `false` and the loaded trees stay visible
 
 ### Requirement: The project row's menu offers the caller's project actions
 

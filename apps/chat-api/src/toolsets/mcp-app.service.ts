@@ -82,6 +82,8 @@ interface McpTool {
   name: string;
   /** Present when the tool declares an MCP Apps UI resource, per the MCP Apps spec's `tools/list` convention. */
   _meta?: { ui?: { resourceUri?: string } };
+  /** The tool's JSON Schema for its arguments; only `required` is read. */
+  inputSchema?: { required?: unknown };
 }
 
 const RESOURCE_CACHE_TTL_MS = 30_000;
@@ -290,10 +292,18 @@ export class McpAppService {
         (tool): tool is McpTool & { _meta: { ui: { resourceUri: string } } } =>
           typeof tool._meta?.ui?.resourceUri === 'string',
       )
-      .map((tool) => ({
-        toolName: tool.name,
-        resourceUri: tool._meta.ui.resourceUri,
-      }));
+      .map((tool) => {
+        const required = tool.inputSchema?.required;
+        return {
+          toolName: tool.name,
+          resourceUri: tool._meta.ui.resourceUri,
+          ...(Array.isArray(required) && {
+            requiredArguments: required.filter(
+              (name): name is string => typeof name === 'string',
+            ),
+          }),
+        };
+      });
   }
 
   /*

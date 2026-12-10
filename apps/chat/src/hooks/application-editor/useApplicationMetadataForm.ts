@@ -50,13 +50,22 @@ export const useApplicationMetadataForm = ({
    * True once a metadata-first create has switched this session into edit
    * mode in place. `switchToCreatedApp`'s deployments-list refetch is
    * fire-and-forget and does not gate the form as busy, so the user can keep
-   * typing while it is in flight; freezing the reseed key at `undefined` from
-   * that point on (below) means the resolved deployment, whenever it arrives,
+   * typing while it is in flight; dropping the deployment from the reseed key
+   * from that point on (below) means the resolved deployment, whenever it arrives,
    * never overwrites those in-progress edits. A fresh mount (e.g. a reload)
    * always starts `false`, so edit mode entered that way still reseeds once
    * from the resolved deployment as usual.
    */
   const [wasCreatedThisSession, setWasCreatedThisSession] = useState(false);
+  /*
+   * Counts `defaultMetadata` identities. The same mount gets new defaults only
+   * when a pending schema list resolves the provisional kind, before anything
+   * could be edited, and the form re-seeds with them.
+   */
+  const [defaultsSeed, setDefaultsSeed] = useState({ defaultMetadata, key: 0 });
+  if (defaultsSeed.defaultMetadata !== defaultMetadata) {
+    setDefaultsSeed({ defaultMetadata, key: defaultsSeed.key + 1 });
+  }
   const { deployment, isResolving } = useEditedApplication(appId);
   const metadataInitialValues = useMemo(
     () =>
@@ -72,7 +81,7 @@ export const useApplicationMetadataForm = ({
   const metadata = useMetadataForm({
     initialValues: metadataInitialValues,
     validationOptions: metadataValidationOptions,
-    reseedKey: wasCreatedThisSession ? undefined : deployment?.id,
+    reseedKey: `${defaultsSeed.key}:${wasCreatedThisSession ? '' : (deployment?.id ?? '')}`,
   });
   const markCreatedThisSession = useCallback(
     () => setWasCreatedThisSession(true),
