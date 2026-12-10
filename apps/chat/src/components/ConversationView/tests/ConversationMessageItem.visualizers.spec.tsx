@@ -250,7 +250,11 @@ describe('ConversationMessageItem', () => {
       expect(content.attachments[0].url).toBe(
         'http://localhost:3000/api/v1/files/download?bucket=bucket&path=figure.viz',
       );
-      expect(content.layout).toMatchObject({ themeId: 'dark', height: 600 });
+      expect(content.layout).toMatchObject({
+        themeId: 'dark',
+        colorScheme: 'dark',
+        height: 600,
+      });
       expect(panelTitle).toBe('my-viz');
       expect(canvasKey).toBe('1:grouped-visualizer');
     });

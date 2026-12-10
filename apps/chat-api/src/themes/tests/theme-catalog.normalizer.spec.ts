@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { normalizeThemeCatalog } from '../theme-catalog.normalizer';
-import { ThemeCatalogNormalizationFailure } from '../types/theme-catalog';
 import {
+  THEME_MAX_ASSETS,
+  ThemeCatalogNormalizationFailure,
+} from '../types/theme-catalog';
+import {
+  EXPECTED_EXTENDED_CATALOG,
   EXPECTED_LEGACY_CATALOG,
+  EXTENDED_LOGO_ASSET_ID,
+  EXTENDED_LOGO_ASSET_PATH,
+  EXTENDED_LOGO_SHA256,
   deepFreeze,
+  readExtendedThemeConfig,
   readLegacyThemeConfig,
 } from './theme-catalog.fixtures';
 
@@ -13,6 +21,13 @@ const theme = (overrides: Record<string, unknown> = {}) => ({
   colors: {},
   ...overrides,
 });
+
+const LOGO_ASSET = {
+  path: EXTENDED_LOGO_ASSET_PATH,
+  mediaType: 'image/svg+xml',
+  bytes: 6287,
+  sha256: EXTENDED_LOGO_SHA256,
+};
 
 const normalize = (document: unknown) => {
   const result = normalizeThemeCatalog(document);
@@ -85,7 +100,7 @@ describe('normalizeThemeCatalog', () => {
     expect(catalog.images).toEqual({});
   });
 
-  it.each(['topicColors', 'authColors', 'colorScheme', 'branding'])(
+  it.each(['topicColors', 'authColors', 'fontFamily'])(
     'drops themes[].%s',
     (key) => {
       const { catalog } = normalize({
@@ -95,17 +110,285 @@ describe('normalizeThemeCatalog', () => {
     },
   );
 
-  it('drops every top-level field except themes and images', () => {
+  it('drops top-level fields outside the allowlist', () => {
     const { catalog } = normalize({
       themes: [],
       images: {},
-      schemaVersion: 1,
-      revision: '2026-10-01.1',
-      defaultThemeId: 'light',
-      systemThemeIds: { light: 'light', dark: 'dark' },
-      assets: {},
+      brandPortal: { url: 'https://example.com' },
+      topicColors: {},
     });
     expect(Object.keys(catalog)).toEqual(['themes', 'images']);
+  });
+
+  it('serves a legacy catalog with no S5 field', () => {
+    const { catalog } = normalize(readLegacyThemeConfig());
+    expect(Object.keys(catalog).sort()).toEqual(['images', 'themes']);
+    catalog.themes.forEach((served) => {
+      expect(served).not.toHaveProperty('colorScheme');
+      expect(served).not.toHaveProperty('branding');
+      expect(served).not.toHaveProperty('celebrationPacks');
+    });
+  });
+
+  it('normalizes the extended catalog and exposes no upstream path', () => {
+    const { catalog, assetPaths } = normalize(readExtendedThemeConfig());
+    expect(catalog).toEqual(EXPECTED_EXTENDED_CATALOG);
+    expect(JSON.stringify(catalog)).not.toContain('"path"');
+    expect(assetPaths.get(EXTENDED_LOGO_ASSET_ID)).toBe(
+      EXTENDED_LOGO_ASSET_PATH,
+    );
+  });
+
+  it('drops every S5 field when the schema version is unsupported', () => {
+    const document = { ...readExtendedThemeConfig(), schemaVersion: 2 };
+    const { catalog, dropped, assetPaths } = normalize(document);
+    expect(Object.keys(catalog).sort()).toEqual(['images', 'themes']);
+    expect(catalog.themes[1]).toEqual({
+      id: 'acme-night',
+      displayName: 'Acme Night',
+      colors: { 'bg-layer-0': '#0C101D' },
+    });
+    expect(assetPaths.size).toBe(0);
+    expect(dropped).toContain('schemaVersion: unsupported');
+  });
+
+  it.each([
+    ['a valid revision', '2026-12-10.1', '2026-12-10.1'],
+    ['a slash', 'a/b', undefined],
+    ['an empty string', '', undefined],
+    ['a number', 7, undefined],
+  ])('handles a revision with %s', (_case, revision, expected) => {
+    const { catalog } = normalize({ themes: [], revision });
+    expect(catalog.revision).toBe(expected);
+  });
+
+  it.each([
+    ['light', 'light'],
+    ['dark', 'dark'],
+    ['dim', undefined],
+    [1, undefined],
+  ])('handles colorScheme %j', (colorScheme, expected) => {
+    const { catalog } = normalize({ themes: [theme({ colorScheme })] });
+    expect(catalog.themes[0].colorScheme).toBe(expected);
+  });
+
+  it.each([
+    ['a declaration break', '#000; background: url(https://x.example/a.png)'],
+    ['a url()', 'url(https://x.example/a.png)'],
+    ['a quote', '"red"'],
+    ['a brace', 'red}'],
+    ['an over-long value', `#${'0'.repeat(128)}`],
+  ])('drops a colour value with %s', (_case, value) => {
+    const { catalog, dropped } = normalize({
+      themes: [
+        theme({
+          colors: {
+            'bg-layer-0': value,
+            'text-primary': 'rgba(22, 27, 45, 0.8)',
+          },
+        }),
+      ],
+    });
+    expect(catalog.themes[0].colors).toEqual({
+      'text-primary': 'rgba(22, 27, 45, 0.8)',
+    });
+    expect(dropped).toEqual(['themes[0].colors: 1 invalid value(s)']);
+  });
+
+  it.each([
+    'color-mix(in oklch, #2D6CDF 80%, white)',
+    'hsl(220 60% 40% / 0.5)',
+    'transparent',
+  ])('keeps the colour value %s', (value) => {
+    const { catalog } = normalize({
+      themes: [theme({ colors: { 'bg-accent': value } })],
+    });
+    expect(catalog.themes[0].colors).toEqual({ 'bg-accent': value });
+  });
+
+  it.each([
+    ['an ID that does not match the pattern', 'Acme-Logo-3f9a1c2b7d4e5f60', {}],
+    ['an ID that does not end with its hash', 'acme-logo', {}],
+    [
+      'an unsupported media type',
+      EXTENDED_LOGO_ASSET_ID,
+      { mediaType: 'text/html' },
+    ],
+    ['zero bytes', EXTENDED_LOGO_ASSET_ID, { bytes: 0 }],
+    ['too many bytes', EXTENDED_LOGO_ASSET_ID, { bytes: 102401 }],
+    ['fractional bytes', EXTENDED_LOGO_ASSET_ID, { bytes: 1.5 }],
+    [
+      'an uppercase hash',
+      EXTENDED_LOGO_ASSET_ID,
+      { sha256: EXTENDED_LOGO_SHA256.toUpperCase() },
+    ],
+    ['a parent segment', EXTENDED_LOGO_ASSET_ID, { path: '../config.json' }],
+    ['an absolute path', EXTENDED_LOGO_ASSET_ID, { path: '/brands/logo.svg' }],
+    ['an empty segment', EXTENDED_LOGO_ASSET_ID, { path: 'brands//logo.svg' }],
+    [
+      'a current-directory segment',
+      EXTENDED_LOGO_ASSET_ID,
+      { path: 'brands/./logo.svg' },
+    ],
+    ['a backslash', EXTENDED_LOGO_ASSET_ID, { path: 'brands\\logo.svg' }],
+    ['a missing path', EXTENDED_LOGO_ASSET_ID, { path: undefined }],
+  ])('drops an asset with %s', (_case, assetId, overrides) => {
+    const { catalog, dropped, assetPaths } = normalize({
+      themes: [],
+      assets: { [assetId]: { ...LOGO_ASSET, ...overrides } },
+    });
+    expect(catalog).not.toHaveProperty('assets');
+    expect(assetPaths.size).toBe(0);
+    expect(dropped).toEqual(['assets: 1 invalid asset(s)']);
+  });
+
+  it('keeps at most THEME_MAX_ASSETS assets and reports the rest', () => {
+    const suffix = EXTENDED_LOGO_ASSET_ID.slice(-16);
+    const assets = Object.fromEntries(
+      Array.from({ length: THEME_MAX_ASSETS + 2 }, (_, index) => [
+        `asset${index}-${suffix}`,
+        LOGO_ASSET,
+      ]),
+    );
+
+    const { catalog, dropped, assetPaths } = normalize({ themes: [], assets });
+
+    expect(Object.keys(catalog.assets ?? {})).toHaveLength(THEME_MAX_ASSETS);
+    expect(assetPaths.size).toBe(THEME_MAX_ASSETS);
+    expect(catalog.assets).toHaveProperty(`asset0-${suffix}`);
+    expect(catalog.assets).not.toHaveProperty(
+      `asset${THEME_MAX_ASSETS}-${suffix}`,
+    );
+    expect(dropped).toEqual(['assets: 2 asset(s) over the limit']);
+  });
+
+  it('keeps branding that names registered assets and drops the rest', () => {
+    const { catalog, dropped } = normalize({
+      themes: [
+        theme({
+          branding: {
+            logoAssetId: EXTENDED_LOGO_ASSET_ID,
+            faviconAssetId: 'missing-0000000000000000',
+            extra: 'x',
+          },
+        }),
+        theme({
+          id: 'dark',
+          branding: { logoAssetId: 'missing-0000000000000000' },
+        }),
+      ],
+      assets: { [EXTENDED_LOGO_ASSET_ID]: LOGO_ASSET },
+    });
+    expect(catalog.themes[0].branding).toEqual({
+      logoAssetId: EXTENDED_LOGO_ASSET_ID,
+    });
+    expect(catalog.themes[1]).not.toHaveProperty('branding');
+    expect(dropped).toEqual([
+      'themes[0].branding.faviconAssetId: unknown asset',
+      'themes[0].branding: 1 unknown key(s)',
+      'themes[1].branding.logoAssetId: unknown asset',
+    ]);
+  });
+
+  it.each([
+    [
+      'a malformed version',
+      { 'new-year': { packId: 'new-year-default', version: '1.5' } },
+    ],
+    [
+      'a pre-release version',
+      { 'new-year': { packId: 'new-year-default', version: '1.5.1-rc.1' } },
+    ],
+    [
+      'an uppercase event',
+      { 'New-Year': { packId: 'new-year-default', version: '1.5.1' } },
+    ],
+    ['an uppercase pack', { 'new-year': { packId: 'New', version: '1.5.1' } }],
+    [
+      'a long pack ID',
+      { 'new-year': { packId: `a${'b'.repeat(64)}`, version: '1.5.1' } },
+    ],
+    ['a non-object reference', { 'new-year': 'new-year-default@1.5.1' }],
+  ])('drops a pack binding with %s', (_case, celebrationPacks) => {
+    const { catalog, dropped } = normalize({
+      themes: [theme({ celebrationPacks })],
+    });
+    expect(catalog.themes[0]).not.toHaveProperty('celebrationPacks');
+    expect(dropped).toEqual([
+      'themes[0].celebrationPacks: 1 invalid binding(s)',
+    ]);
+  });
+
+  it('keeps a binding to a pack the BFF cannot check', () => {
+    const { catalog } = normalize({
+      themes: [
+        theme({
+          celebrationPacks: {
+            'new-year': { packId: 'acme-new-year', version: '1.0.0' },
+          },
+        }),
+      ],
+    });
+    expect(catalog.themes[0].celebrationPacks).toEqual({
+      'new-year': { packId: 'acme-new-year', version: '1.0.0' },
+    });
+  });
+
+  it('keeps at most 16 pack bindings', () => {
+    const celebrationPacks = Object.fromEntries(
+      Array.from({ length: 17 }, (_, index) => [
+        `event-${index}`,
+        { packId: 'pack', version: '1.0.0' },
+      ]),
+    );
+    const { catalog, dropped } = normalize({
+      themes: [theme({ celebrationPacks })],
+    });
+    expect(Object.keys(catalog.themes[0].celebrationPacks ?? {})).toHaveLength(
+      16,
+    );
+    expect(dropped).toEqual([
+      'themes[0].celebrationPacks: 1 invalid binding(s)',
+    ]);
+  });
+
+  it.each([
+    ['a served theme', 'dark', 'dark'],
+    ['an unknown theme', 'acme-night', undefined],
+    ['a theme that was dropped', 'broken', undefined],
+    ['a non-string', 3, undefined],
+  ])('handles defaultThemeId naming %s', (_case, defaultThemeId, expected) => {
+    const { catalog } = normalize({
+      themes: [theme(), theme({ id: 'dark' }), { id: 'broken' }],
+      defaultThemeId,
+    });
+    expect(catalog.defaultThemeId).toBe(expected);
+  });
+
+  it.each([
+    ['a custom pair', { light: 'acme-day', dark: 'acme-night' }, true],
+    ['a half-valid pair', { light: 'acme-day', dark: 'missing' }, false],
+    ['the same theme twice', { light: 'acme-day', dark: 'acme-day' }, false],
+    [
+      'a dark theme in the light slot',
+      { light: 'acme-night', dark: 'acme-day' },
+      false,
+    ],
+    ['a non-object', 'acme-day', false],
+  ])('handles systemThemeIds with %s', (_case, systemThemeIds, isKept) => {
+    const { catalog, dropped } = normalize({
+      themes: [
+        theme({ id: 'acme-day', colorScheme: 'light' }),
+        theme({ id: 'acme-night', colorScheme: 'dark' }),
+      ],
+      systemThemeIds,
+    });
+    if (isKept) {
+      expect(catalog.systemThemeIds).toEqual(systemThemeIds);
+    } else {
+      expect(catalog).not.toHaveProperty('systemThemeIds');
+      expect(dropped).toEqual(['systemThemeIds: not a valid light/dark pair']);
+    }
   });
 
   it.each([
@@ -211,8 +494,11 @@ describe('normalizeThemeCatalog', () => {
     });
   });
 
-  it('never writes to its input', () => {
-    const document = readLegacyThemeConfig();
+  it.each([
+    ['legacy', readLegacyThemeConfig],
+    ['extended', readExtendedThemeConfig],
+  ])('never writes to its %s input', (_case, read) => {
+    const document = read();
     const snapshot = structuredClone(document);
     deepFreeze(document);
 
@@ -231,10 +517,20 @@ describe('normalizeThemeCatalog', () => {
   it('labels dropped entries without upstream values', () => {
     const { dropped } = normalize({
       themes: [
-        theme({ id: 'evil\nid', colors: { 'evil\ntoken': 1 } }),
+        theme({
+          id: 'evil\nid',
+          colors: { 'evil\ntoken': 1, other: 'evil;' },
+          colorScheme: 'evil',
+          branding: { logoAssetId: 'evil', evilKey: 'x' },
+          celebrationPacks: { evil: { packId: 'evil', version: 'evil' } },
+        }),
         theme({ id: 'evil\nid' }),
       ],
       images: { 'chat-favicon': 1 },
+      assets: { evil: { path: 'evil' } },
+      defaultThemeId: 'evil',
+      systemThemeIds: { light: 'evil', dark: 'evil' },
+      revision: 'evil/evil',
     });
     expect(dropped.join(' ')).not.toContain('evil');
   });

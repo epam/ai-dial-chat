@@ -3,7 +3,7 @@ import {
   useAttachmentCanvas,
 } from '@epam/ai-dial-attachment-canvas';
 import { SkillFilePreviewState } from '@epam/ai-dial-chat-hooks/skill-editor';
-import { CodeBlockTheme, mergeClasses } from '@epam/ai-dial-chat-shared';
+import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ErrorText,
   NeutralButton,
@@ -19,7 +19,7 @@ import {
 } from '../../constants/translation-keys';
 import { useTheme } from '../../context/ThemeContext';
 import { usePdfPreviewLoader } from '../../hooks/attachment/usePdfPreviewLoader';
-import { ThemeId } from '../../types/theme-id';
+import { toCodeBlockTheme } from '../../utils/color-scheme';
 import { configurePdfWorker } from '../../utils/pdf';
 
 /** Props for the inline skill supporting-file preview. */
@@ -45,7 +45,7 @@ interface Props {
 export const SkillFilePreview: FC<Props> = ({ state, onRetry }) => {
   const { t } = useTranslation();
   const loadPdf = usePdfPreviewLoader();
-  const { currentTheme } = useTheme();
+  const { colorScheme } = useTheme();
   const { content, fileName, loadingContentType } = useAttachmentCanvas();
   const isError = state === SkillFilePreviewState.Error;
 
@@ -115,11 +115,7 @@ export const SkillFilePreview: FC<Props> = ({ state, onRetry }) => {
               mathScrollRegionAriaLabel: t(ChatI18nKeys.ScrollableFormula),
               loadingLabel: t(AttachmentCanvasI18nKeys.PreviewLoadingLabel),
             }}
-            codeBlockTheme={
-              currentTheme === ThemeId.Dark
-                ? CodeBlockTheme.Dark
-                : CodeBlockTheme.Light
-            }
+            codeBlockTheme={toCodeBlockTheme(colorScheme)}
             configurePdfWorker={configurePdfWorker}
             loadPdf={loadPdf}
             hidePdfToolbar

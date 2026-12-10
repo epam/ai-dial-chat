@@ -6,7 +6,7 @@ import {
   type DisplayAttachment,
 } from '@epam/ai-dial-chat-shared';
 import { NotificationVariant } from '@epam/ai-dial-ui-kit';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { type ReactNode, Suspense } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -55,7 +55,7 @@ const {
 
 vi.mock('../../../hooks/useUiFeature');
 const mockTheme = vi.hoisted(() => ({
-  currentThemeWelcomeIcon: undefined as string | undefined,
+  currentThemeWelcomeIconUrl: undefined as string | undefined,
 }));
 vi.mock('../../../context/ThemeContext', () => ({
   useTheme: () => mockTheme,
@@ -276,7 +276,7 @@ describe('NewConversationComposer', () => {
 
   beforeEach(() => {
     mockShowNotification.mockClear();
-    mockTheme.currentThemeWelcomeIcon = undefined;
+    mockTheme.currentThemeWelcomeIconUrl = undefined;
     capturedInputProps.onSend = undefined;
     capturedInputProps.expandLabel = undefined;
     capturedInputProps.clickLabel = undefined;
@@ -532,6 +532,8 @@ describe('NewConversationComposer', () => {
   });
 
   describe('welcome icon', () => {
+    const WELCOME_ICON_URL = '/api/themes/icon?iconName=welcome.svg';
+
     const renderComposer = async (layout?: ComposerLayout) => {
       render(
         <Suspense fallback={null}>
@@ -549,7 +551,7 @@ describe('NewConversationComposer', () => {
     };
 
     it('renders the theme welcome icon when show-welcome-icon is enabled', async () => {
-      mockTheme.currentThemeWelcomeIcon = 'welcome.svg';
+      mockTheme.currentThemeWelcomeIconUrl = WELCOME_ICON_URL;
       mockUseUiFeature.mockImplementation(
         (feature) => feature === OverlayFeature.ShowWelcomeIcon,
       );
@@ -563,7 +565,7 @@ describe('NewConversationComposer', () => {
     it.each([ComposerLayout.Inline, ComposerLayout.Embedded])(
       'renders nothing in the %s layout',
       async (layout) => {
-        mockTheme.currentThemeWelcomeIcon = 'welcome.svg';
+        mockTheme.currentThemeWelcomeIconUrl = WELCOME_ICON_URL;
         mockUseUiFeature.mockImplementation(
           (feature) => feature === OverlayFeature.ShowWelcomeIcon,
         );
@@ -574,8 +576,20 @@ describe('NewConversationComposer', () => {
     );
 
     it('renders nothing when the feature is off', async () => {
-      mockTheme.currentThemeWelcomeIcon = 'welcome.svg';
+      mockTheme.currentThemeWelcomeIconUrl = WELCOME_ICON_URL;
       await renderComposer();
+
+      expect(screen.queryByRole('presentation')).toBeNull();
+    });
+
+    it('hides a welcome icon that fails to load', async () => {
+      mockTheme.currentThemeWelcomeIconUrl = WELCOME_ICON_URL;
+      mockUseUiFeature.mockImplementation(
+        (feature) => feature === OverlayFeature.ShowWelcomeIcon,
+      );
+      await renderComposer();
+
+      fireEvent.error(screen.getByRole('presentation'));
 
       expect(screen.queryByRole('presentation')).toBeNull();
     });

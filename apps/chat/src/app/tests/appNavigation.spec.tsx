@@ -47,7 +47,7 @@ vi.mock('../../context/SourcesSidebarContext', () => ({
   },
 }));
 vi.mock('../../context/ThemeContext', () => ({
-  useTheme: () => ({ currentTheme: 'dark' }),
+  useTheme: () => ({ currentTheme: 'dark', colorScheme: 'dark' }),
 }));
 vi.mock('../../context/ActiveScheduledTaskContext', () => ({
   ActiveScheduledTaskProvider: ({ children }: { children: unknown }) =>

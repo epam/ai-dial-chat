@@ -10,6 +10,7 @@ import { useCallback, useMemo } from 'react';
 import type { ConversationMessageItemProps } from '../../components/ConversationView/ConversationMessageItem';
 import { useTheme } from '../../context/ThemeContext';
 import { useApplicationVisualizers } from '../../hooks/attachment/useApplicationVisualizers';
+import { toVisualizerColorScheme } from '../../utils/color-scheme';
 import { resolveAbsoluteDialUrl } from '../../utils/dial-file';
 import type { useMessageAttachments } from './useMessageAttachments';
 
@@ -36,7 +37,7 @@ export const useGroupedVisualizer = ({
   index,
   nonReferenceDisplayAttachments,
 }: UseGroupedVisualizerParams) => {
-  const { currentTheme } = useTheme();
+  const { currentTheme, colorScheme } = useTheme();
   const applicationVisualizers = useApplicationVisualizers();
   const isMobile = useIsMobile();
   const { openCanvas } = useAttachmentCanvas();
@@ -67,6 +68,7 @@ export const useGroupedVisualizer = ({
       resolveAbsoluteDialUrl,
       entry,
       currentTheme,
+      toVisualizerColorScheme(colorScheme),
     );
     if (content == null) return null;
 
@@ -95,6 +97,7 @@ export const useGroupedVisualizer = ({
     applicationVisualizers,
     nonReferenceDisplayAttachments,
     currentTheme,
+    colorScheme,
     isMobile,
   ]);
 

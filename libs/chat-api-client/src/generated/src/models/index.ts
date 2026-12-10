@@ -10415,11 +10415,103 @@ export type TextRefinementPurpose =
   (typeof TextRefinementPurpose)[keyof typeof TextRefinementPurpose];
 
 /**
+ * Media type the asset is served with.
+ * @export
+ */
+export const ThemeAssetMediaType = {
+  ImageSvgxml: 'image/svg+xml',
+  ImagePng: 'image/png',
+} as const;
+export type ThemeAssetMediaType =
+  (typeof ThemeAssetMediaType)[keyof typeof ThemeAssetMediaType];
+
+/**
+ *
+ * @export
+ * @interface ThemeCatalogAssetDto
+ */
+export interface ThemeCatalogAssetDto {
+  /**
+   * Media type the asset is served with.
+   * @type {ThemeAssetMediaType}
+   * @memberof ThemeCatalogAssetDto
+   */
+  mediaType: ThemeAssetMediaType;
+  /**
+   * Exact byte length of the asset.
+   * @type {number}
+   * @memberof ThemeCatalogAssetDto
+   */
+  bytes: number;
+  /**
+   * Lowercase hex SHA-256 of the asset bytes.
+   * @type {string}
+   * @memberof ThemeCatalogAssetDto
+   */
+  sha256: string;
+}
+
+/**
+ *
+ * @export
+ * @interface ThemeCatalogBrandingDto
+ */
+export interface ThemeCatalogBrandingDto {
+  /**
+   * Asset ID of the header logo for this theme.
+   * @type {string}
+   * @memberof ThemeCatalogBrandingDto
+   */
+  logoAssetId?: string;
+  /**
+   * Asset ID of the favicon for this theme.
+   * @type {string}
+   * @memberof ThemeCatalogBrandingDto
+   */
+  faviconAssetId?: string;
+  /**
+   * Asset ID of the empty-chat welcome icon for this theme.
+   * @type {string}
+   * @memberof ThemeCatalogBrandingDto
+   */
+  welcomeIconAssetId?: string;
+}
+/**
  *
  * @export
  * @interface ThemeCatalogDto
  */
 export interface ThemeCatalogDto {
+  /**
+   * Catalog schema version. Absent: a legacy catalog.
+   * @type {number}
+   * @memberof ThemeCatalogDto
+   */
+  schemaVersion?: number;
+  /**
+   * Catalog revision published by the themes host.
+   * @type {string}
+   * @memberof ThemeCatalogDto
+   */
+  revision?: string;
+  /**
+   * Theme a user who has never chosen gets. Always names a served theme.
+   * @type {string}
+   * @memberof ThemeCatalogDto
+   */
+  defaultThemeId?: string;
+  /**
+   * Themes the System option follows. Both name served themes and differ.
+   * @type {ThemeCatalogSystemThemeIdsDto}
+   * @memberof ThemeCatalogDto
+   */
+  systemThemeIds?: ThemeCatalogSystemThemeIdsDto;
+  /**
+   * Registered branding assets keyed by asset ID. Upstream paths are not exposed.
+   * @type {{ [key: string]: ThemeCatalogAssetDto; }}
+   * @memberof ThemeCatalogDto
+   */
+  assets?: { [key: string]: ThemeCatalogAssetDto };
   /**
    * Every valid configured theme, in configuration order.
    * @type {Array<ThemeCatalogThemeDto>}
@@ -10485,6 +10577,44 @@ export interface ThemeCatalogImagesDto {
 /**
  *
  * @export
+ * @interface ThemeCatalogPackRefDto
+ */
+export interface ThemeCatalogPackRefDto {
+  /**
+   * Pack ID, lowercase kebab-case.
+   * @type {string}
+   * @memberof ThemeCatalogPackRefDto
+   */
+  packId: string;
+  /**
+   * Pack version, strict semver.
+   * @type {string}
+   * @memberof ThemeCatalogPackRefDto
+   */
+  version: string;
+}
+/**
+ *
+ * @export
+ * @interface ThemeCatalogSystemThemeIdsDto
+ */
+export interface ThemeCatalogSystemThemeIdsDto {
+  /**
+   * Theme ID used while the OS prefers a light scheme.
+   * @type {string}
+   * @memberof ThemeCatalogSystemThemeIdsDto
+   */
+  light: string;
+  /**
+   * Theme ID used while the OS prefers a dark scheme.
+   * @type {string}
+   * @memberof ThemeCatalogSystemThemeIdsDto
+   */
+  dark: string;
+}
+/**
+ *
+ * @export
  * @interface ThemeCatalogThemeDto
  */
 export interface ThemeCatalogThemeDto {
@@ -10512,7 +10642,37 @@ export interface ThemeCatalogThemeDto {
    * @memberof ThemeCatalogThemeDto
    */
   appLogo?: string;
+  /**
+   * Whether the theme paints light or dark surfaces. Absent: the client infers it.
+   * @type {ThemeColorScheme}
+   * @memberof ThemeCatalogThemeDto
+   */
+  colorScheme?: ThemeColorScheme;
+  /**
+   * Theme-specific branding. Only references to registered assets are kept.
+   * @type {ThemeCatalogBrandingDto}
+   * @memberof ThemeCatalogThemeDto
+   */
+  branding?: ThemeCatalogBrandingDto;
+  /**
+   * Preferred celebration pack per event ID. Shape-checked only; the client uses a binding only when the celebration index lists it.
+   * @type {{ [key: string]: ThemeCatalogPackRefDto; }}
+   * @memberof ThemeCatalogThemeDto
+   */
+  celebrationPacks?: { [key: string]: ThemeCatalogPackRefDto };
 }
+
+/**
+ * Whether the theme paints light or dark surfaces. Absent: the client infers it.
+ * @export
+ */
+export const ThemeColorScheme = {
+  Light: 'light',
+  Dark: 'dark',
+} as const;
+export type ThemeColorScheme =
+  (typeof ThemeColorScheme)[keyof typeof ThemeColorScheme];
+
 /**
  *
  * @export

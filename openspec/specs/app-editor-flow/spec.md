@@ -76,10 +76,12 @@ The editor SHALL read all params exclusively via `useSearchParams` from `react-r
 
 `apps/chat/src/pages/ApplicationEditor/setup/AppEditorIframe.tsx` SHALL:
 
-- Build the iframe URL with encoded `authProvider`, `id`, `theme`, `applicationCredentials`, and `applicationName` query parameters.
+- Build the iframe URL with encoded `authProvider`, `id`, `theme`, `colorScheme`, `applicationCredentials`, and `applicationName` query parameters.
   - `applicationName` SHALL be `schema.displayName`, URL-encoded (e.g. `Quick app 2.0` becomes `Quick+app+2.0`), and SHALL be omitted entirely when `schema.displayName` is missing or empty. It is the same value used as the `${displayName}/` prefix when matching incoming postMessage types, so the embedded editor can name its own messages with it instead of being configured separately.
   - `providerId` from `useUser().user?.providerId`
   - `theme` from `useTheme().currentTheme`
+  - `colorScheme` from `useTheme().colorScheme` (`light` or `dark`)
+  - While `useTheme().isLoading` is `true` there is no URL and no `<iframe>`: a custom theme's scheme is only guessed from its ID until the catalog arrives, and correcting it would load the editor twice. The spinner covers the wait; the response timeout and `onLoadStart` start only once the URL exists.
   - `applicationCredentials` SHALL be `true` only when both `useFeatureFlag('liveChatInteraction')` and `useUiFeature(OverlayFeature.LiveChatInteraction)` are enabled, otherwise `false`
 - Render a full-height `<iframe>` (`className="size-full border-none"`) with `allow="local-network-access=*"` so the embedded app — and any window it opens via `window.open` (e.g. an identity-provider login popup) — can request and receive the Local Network Access permission when the embedded app's or its identity provider's origin resolves to a private/internal IP address.
 - Show a `<Spinner />` overlay until the iframe dispatches `load` or fires a `readyToInteract` postMessage event; after either, hide the spinner.
@@ -126,6 +128,11 @@ interface Props {
 - **WHEN** `AppEditorIframe` renders with `schema.displayName = "Quick app 2.0"`
 - **THEN** the iframe URL carries `applicationName=Quick+app+2.0`, which decodes to `Quick app 2.0` via `URLSearchParams`
 
+#### Scenario: Cold load with a stored custom dark theme
+
+- **WHEN** `acme-night` is stored and `AppEditorIframe` renders before `GET /api/v1/themes` answers
+- **THEN** no `<iframe>` is rendered and `onLoadStart` is not called until the catalog arrives; the editor then loads once, with `colorScheme=dark`
+
 #### Scenario: applicationName omitted when displayName is empty
 
 - **WHEN** `AppEditorIframe` renders with `schema.displayName` empty or undefined
@@ -139,7 +146,7 @@ interface Props {
 #### Scenario: Iframe src includes auth params
 
 - **WHEN** `AppEditorIframe` renders with `schema.editorUrl = "https://editor.example.com"`, `appId = "abc"`, `providerId = "local"`, `themeId = "dark"` and both credential capability gates enabled
-- **THEN** the iframe URL contains `authProvider=local`, `id=abc`, `theme=dark`, and `applicationCredentials=true`
+- **THEN** the iframe URL contains `authProvider=local`, `id=abc`, `theme=dark`, `colorScheme=dark`, and `applicationCredentials=true`
 - **AND** if either gate is disabled, `applicationCredentials=false` is supplied
 
 #### Scenario: Iframe delegates Local Network Access to the embedded app
@@ -206,6 +213,11 @@ interface Props {
 
 - **WHEN** a `message` event arrives with `data = { type: 'SAVE_ERROR' }`
 - **THEN** `onSaveError('')` is called
+
+#### Scenario: Custom dark theme reaches the editor as dark
+
+- **WHEN** the resolved theme is `acme-night` with `colorScheme: "dark"`
+- **THEN** the iframe URL contains `theme=acme-night` and `colorScheme=dark`
 
 ### Requirement: Server-api wrapper for createApplication
 

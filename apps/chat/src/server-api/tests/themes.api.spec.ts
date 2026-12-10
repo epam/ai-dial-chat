@@ -1,6 +1,6 @@
 import { ResponseError } from '@epam/ai-dial-chat-api-client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getThemeCatalog } from '../themes.api';
+import { getThemeAssetUrl, getThemeCatalog } from '../themes.api';
 
 const mockFetch = (body: unknown, status = 200) => {
   const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
@@ -37,5 +37,17 @@ describe('getThemeCatalog', () => {
     mockFetch({ statusCode: 503 }, 503);
 
     await expect(getThemeCatalog()).rejects.toBeInstanceOf(ResponseError);
+  });
+});
+
+describe('getThemeAssetUrl', () => {
+  it('builds the versioned asset URL', () => {
+    expect(getThemeAssetUrl('acme-logo-3f9a1c2b7d4e5f60')).toBe(
+      '/api/v1/themes/assets/acme-logo-3f9a1c2b7d4e5f60',
+    );
+  });
+
+  it('encodes the asset ID as one path segment', () => {
+    expect(getThemeAssetUrl('a/../b')).toBe('/api/v1/themes/assets/a%2F..%2Fb');
   });
 });

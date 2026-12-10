@@ -44,8 +44,8 @@ import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeav
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { createScheduledTask } from '../../server-api/scheduled-tasks.api';
 import { ROUTES } from '../../types/routes';
-import { ThemeId } from '../../types/theme-id';
 import { UserConfigStatus } from '../../types/user-config-status';
+import { toEditorTheme } from '../../utils/color-scheme';
 import {
   getLiveScheduledTaskFieldError,
   mapScheduledTaskValidationErrors,
@@ -66,11 +66,10 @@ const ScheduledTaskCreatePage: FC = () => {
   const navigate = useNavigate();
   const { key: draftKey } = useLocation();
   const { showSuccessNotification } = useNotification();
-  const { currentTheme } = useTheme();
+  const { colorScheme } = useTheme();
   const modelLabelId = useId();
 
-  const markdownEditorTheme: EditorThemes =
-    currentTheme === ThemeId.Dark ? EditorThemes.dark : EditorThemes.light;
+  const markdownEditorTheme: EditorThemes = toEditorTheme(colorScheme);
 
   const { browserTimezone, timezone } = useScheduledTaskTimezone();
   /* A new task starts in the viewer's own zone; the guard below compares against the same start. */

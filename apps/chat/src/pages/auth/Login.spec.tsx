@@ -1,3 +1,4 @@
+import { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,6 +43,8 @@ describe('LoginPage', () => {
       selectedTheme: ThemeId.Light,
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Light,
+      systemThemePair: null,
     });
     mockUseAuthRedirect.mockReturnValue(undefined);
   });
@@ -181,13 +184,15 @@ describe('LoginPage', () => {
     ).toBeTruthy();
   });
 
-  it('renders theme favicon when currentThemeFavicon is set', () => {
+  it('renders theme favicon when currentThemeFaviconUrl is set', () => {
     mockUseTheme.mockReturnValue({
       currentTheme: ThemeId.Light,
       selectedTheme: ThemeId.Light,
-      currentThemeFavicon: '/favicon.png',
+      currentThemeFaviconUrl: '/favicon.png',
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Light,
+      systemThemePair: null,
     });
     mockGetProviders.mockReturnValue(neverResolvingProviders);
 

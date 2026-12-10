@@ -93,9 +93,17 @@ const setConfig = (
   } as ReturnType<typeof useAppConfig>);
 };
 
-const setTheme = (currentTheme: string) => {
+const setTheme = (
+  currentTheme: string,
+  colorScheme = currentTheme === 'dark' ? 'dark' : 'light',
+  themes?: ReturnType<typeof useTheme>['themes'],
+  isLoading = false,
+) => {
   vi.mocked(useTheme).mockReturnValue({
     currentTheme,
+    colorScheme,
+    themes,
+    isLoading,
   } as ReturnType<typeof useTheme>);
 };
 
@@ -364,6 +372,28 @@ describe('CelebrationHost', () => {
       expect(lastProps().resetKey).not.toBe(initialKey);
     });
 
+    it('takes the scheme from the theme model, not the theme ID', () => {
+      setTheme('acme-night', 'dark');
+
+      renderHost();
+
+      expect(String(lastProps().resetKey).split('|')).toEqual(
+        expect.arrayContaining(['acme-night', 'dark']),
+      );
+    });
+
+    /* The ID stays fixed, so only the scheme can change the key. */
+    it('changes the reset key when only the scheme changes', () => {
+      setTheme('acme', 'light');
+      const { rerender } = renderHost();
+      const initialKey = lastProps().resetKey;
+
+      setTheme('acme', 'dark');
+      rerender(hostTree('/'));
+
+      expect(lastProps().resetKey).not.toBe(initialKey);
+    });
+
     it('keeps the reset key when only the language changes', () => {
       const { rerender } = renderHost();
       const initialKey = lastProps().resetKey;
@@ -372,6 +402,91 @@ describe('CelebrationHost', () => {
       rerender(hostTree('/'));
 
       expect(lastProps().resetKey).toBe(initialKey);
+    });
+  });
+
+  describe('theme pack bindings', () => {
+    const BOUND_THEMES = [
+      {
+        id: 'acme-night',
+        displayName: 'Acme Night',
+        colors: {},
+        colorScheme: 'dark' as const,
+        celebrationPacks: {
+          'new-year': { packId: 'new-year-default', version: '0.9.0' },
+        },
+      },
+    ];
+    const BINDING_CATALOG = {
+      ...CATALOG,
+      packs: [
+        ...CATALOG.packs,
+        { packId: 'new-year-default', version: '0.9.0', eventId: 'new-year' },
+      ],
+    };
+
+    beforeEach(() => {
+      vi.mocked(getCelebrationCatalog).mockResolvedValue(BINDING_CATALOG);
+      vi.mocked(getCelebrationPack).mockImplementation(
+        async (_packId, version) => ({ ...newYearPack(), version }),
+      );
+    });
+
+    it('requests nothing for UI_EVENT=none even when the theme binds a pack', () => {
+      setConfig(null, UserConfigStatus.Ready, true, PILOT_DELIVERY);
+      setTheme('acme-night', 'dark', BOUND_THEMES);
+
+      renderHost();
+
+      expect(getCelebrationCatalog).not.toHaveBeenCalled();
+      expect(getCelebrationPack).not.toHaveBeenCalled();
+    });
+
+    it('waits for the theme catalog and requests only the bound pack', async () => {
+      setConfig('new-year', UserConfigStatus.Ready, true, PILOT_DELIVERY);
+      setTheme('acme-night', 'dark', undefined, true);
+      const { rerender } = renderHost();
+
+      expect(lastProps().activeEventId).toBeNull();
+      expect(getCelebrationCatalog).not.toHaveBeenCalled();
+
+      setTheme('acme-night', 'dark', BOUND_THEMES);
+      rerender(hostTree('/'));
+
+      await waitFor(() =>
+        expect(lastProps().resetKey).toContain('new-year-default@0.9.0'),
+      );
+      expect(getCelebrationCatalog).toHaveBeenCalledOnce();
+      expect(getCelebrationPack).toHaveBeenCalledOnce();
+    });
+
+    it('switches to the bound pack and a new reset key with the theme', async () => {
+      setConfig('new-year', UserConfigStatus.Ready, true, PILOT_DELIVERY);
+      setTheme('light', 'light', [
+        { id: 'light', displayName: 'Light', colors: {} },
+        ...BOUND_THEMES,
+      ]);
+      const { rerender } = renderHost();
+      await waitFor(() =>
+        expect(lastProps().resetKey).toContain('new-year-default@1.0.0'),
+      );
+      const lightKey = lastProps().resetKey;
+
+      setTheme('acme-night', 'dark', [
+        { id: 'light', displayName: 'Light', colors: {} },
+        ...BOUND_THEMES,
+      ]);
+      rerender(hostTree('/'));
+
+      await waitFor(() =>
+        expect(lastProps().resetKey).toContain('new-year-default@0.9.0'),
+      );
+      expect(lastProps().resetKey).not.toBe(lightKey);
+      expect(getCelebrationPack).toHaveBeenLastCalledWith(
+        'new-year-default',
+        '0.9.0',
+        expect.any(AbortSignal),
+      );
     });
   });
 });

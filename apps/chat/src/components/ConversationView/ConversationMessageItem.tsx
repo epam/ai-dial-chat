@@ -15,7 +15,6 @@ import {
   type Annotation,
   type Attachment,
   type AttachmentErrorReason,
-  CodeBlockTheme,
   type DisplayAttachment,
   isStatusMessage,
   mergeClasses,
@@ -74,8 +73,8 @@ import { useMessageAttachments } from '../../hooks/conversation/useMessageAttach
 import { useMessageCitations } from '../../hooks/conversation/useMessageCitations';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useUiFeature } from '../../hooks/useUiFeature';
-import { ThemeId } from '../../types/theme-id';
 import { attachmentDisplayResolvers } from '../../utils/attachment-display-resolvers';
+import { toCodeBlockTheme } from '../../utils/color-scheme';
 import { loadConversationInput } from '../../utils/conversation-input-loader';
 import {
   isAttachmentDownloadable,
@@ -358,7 +357,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
 }) => {
   const { t } = useTranslation();
   const { language } = useLanguage();
-  const { currentTheme } = useTheme();
+  const { colorScheme } = useTheme();
   const { openCanvas, isOpen: isCanvasOpen } = useAttachmentCanvas();
   const isLikesEnabled = useUiFeature(OverlayFeature.Likes);
   const isEditUserMessageHidden = useUiFeature(
@@ -373,8 +372,7 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   const isCitationCardAlwaysShown = useUiFeature(
     OverlayFeature.AlwaysShowCitationCard,
   );
-  const codeBlockTheme =
-    currentTheme === ThemeId.Light ? CodeBlockTheme.Light : CodeBlockTheme.Dark;
+  const codeBlockTheme = toCodeBlockTheme(colorScheme);
   const handleTableOpenInCanvas = useCallback(
     (text: string) =>
       openCanvas(

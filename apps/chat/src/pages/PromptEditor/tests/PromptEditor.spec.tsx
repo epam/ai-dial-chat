@@ -144,7 +144,7 @@ vi.mock('../../../hooks/useCanEditUnitEntity', () => ({
 }));
 
 vi.mock('../../../context/ThemeContext', () => ({
-  useTheme: () => ({ currentTheme: 'light' }),
+  useTheme: () => ({ currentTheme: 'light', colorScheme: 'light' }),
 }));
 
 vi.mock('../../../hooks/useUiFeature', () => ({

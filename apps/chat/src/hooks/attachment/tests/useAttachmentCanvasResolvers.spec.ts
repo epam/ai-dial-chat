@@ -18,7 +18,7 @@ vi.mock('../../../context/ConversationPanelContext', () => ({
 }));
 
 vi.mock('../../../context/ThemeContext', () => ({
-  useTheme: () => ({ currentTheme: 'dark' }),
+  useTheme: () => ({ currentTheme: 'acme-night', colorScheme: 'dark' }),
 }));
 
 vi.mock('../useCustomVisualizers', () => ({
@@ -36,6 +36,17 @@ describe('useAttachmentCanvasResolvers', () => {
     result.current.options.onBeforeOpen?.();
 
     expect(mocks.closeSourcesPanel).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the resolvers identity across re-renders with the same scheme', () => {
+    const { result, rerender } = renderHook(() =>
+      useAttachmentCanvasResolvers(),
+    );
+    const initial = result.current.resolvers;
+
+    rerender();
+
+    expect(result.current.resolvers).toBe(initial);
   });
 
   it('leaves the navigation sidebar as the user set it', () => {
@@ -76,5 +87,35 @@ describe('useAttachmentCanvasResolvers', () => {
         text: '# Report',
       });
     });
+  });
+
+  it('sends the resolved scheme to a custom visualizer with the theme id', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}', { status: 200 })),
+    );
+    const { result } = renderHook(() => useAttachmentCanvasResolvers());
+
+    const content = await result.current.resolvers.resolveVisualizerContent?.(
+      {
+        id: 'attachment-2',
+        name: 'chart.viz',
+        contentType: 'application/x-viz',
+        type: AttachmentType.File,
+        status: RequestStatus.Idle,
+        url: 'files/bucket/chart.viz',
+      },
+      {
+        title: 'viz',
+        contentType: 'application/x-viz',
+        url: 'https://viz.test',
+      },
+      result.current.options.themeId,
+    );
+
+    expect(content?.layout).toEqual(
+      expect.objectContaining({ themeId: 'acme-night', colorScheme: 'dark' }),
+    );
+    vi.unstubAllGlobals();
   });
 });

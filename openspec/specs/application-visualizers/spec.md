@@ -243,7 +243,7 @@ list from the full attachment list minus those. When the callback resolves none 
 them, no inline surface renders and every attachment stays a tile.
 
 The top-level `layout` SHALL carry `width`, `height`, and `mobileHeight` from the
-registry entry plus the active `themeId`. As with `SEND_VISUALIZE_DATA`,
+registry entry plus the active `themeId` and its resolved `colorScheme`. As with `SEND_VISUALIZE_DATA`,
 `CustomVisualizerDataLayout` MUST NOT carry `accessToken`, `providerId`, or
 `logInHint`.
 
@@ -279,6 +279,7 @@ during streaming.
 
 - **WHEN** the host sends `SEND_GROUPED_VISUALIZE_DATA`
 - **THEN** `payload.layout.themeId` equals the current theme id from the host's theme context
+- **AND** `payload.layout.colorScheme` equals the resolved scheme from the host's theme context
 - **AND** `payload.layout` contains no `accessToken`, `providerId`, or `logInHint` field
 
 #### Scenario: Streaming does not re-send
@@ -286,8 +287,6 @@ during streaming.
 - **WHEN** further attachments are appended to the message while the response streams
 - **THEN** the mounted frame is not torn down
 - **AND** no second `SEND_GROUPED_VISUALIZE_DATA` is sent
-
----
 
 ### Requirement: `useApplicationVisualizers` client hook
 

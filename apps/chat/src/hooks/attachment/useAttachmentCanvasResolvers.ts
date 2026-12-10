@@ -19,15 +19,20 @@ import { useMemo } from 'react';
 import { useSourcesSidebar } from '../../context/SourcesSidebarContext';
 import { useTheme } from '../../context/ThemeContext';
 import { attachmentCanvasUrlResolvers } from '../../utils/attachment-display-resolvers';
+import { toVisualizerColorScheme } from '../../utils/color-scheme';
 import { resolveDialUrl } from '../../utils/dial-file';
 import { useCustomVisualizers } from './useCustomVisualizers';
 
 /*
  * Every resolver wraps the shared content resolver with the app's injected
- * DIAL-URL resolution (`attachmentCanvasUrlResolvers`); none of it depends on
- * per-render state, so the object is built once at module scope.
+ * DIAL-URL resolution (`attachmentCanvasUrlResolvers`). Only the visualizer
+ * resolver depends on render state (the colour scheme), so the rest is built
+ * once at module scope.
  */
-const resolvers: UseOpenAttachmentCanvasResolvers = {
+const baseResolvers: Omit<
+  UseOpenAttachmentCanvasResolvers,
+  'resolveVisualizerContent'
+> = {
   resolveImageContent: (attachment) =>
     resolveImageCanvasContent(attachment, attachmentCanvasUrlResolvers),
   resolveTextContent: (attachment) =>
@@ -48,15 +53,6 @@ const resolvers: UseOpenAttachmentCanvasResolvers = {
     resolveOoxmlCanvasContent(attachment, attachmentCanvasUrlResolvers, format),
   resolveJsonContent: (attachment) =>
     resolveJsonCanvasContent(attachment, attachmentCanvasUrlResolvers),
-  /* The app resolver's `themeId` is required; the lib's contract allows it to
-   * be omitted, so a missing theme falls back to an empty string. */
-  resolveVisualizerContent: (attachment, visualizer, themeId) =>
-    resolveVisualizerCanvasContent(
-      attachment,
-      attachmentCanvasUrlResolvers,
-      visualizer,
-      themeId ?? '',
-    ),
   /* `referenceAttachmentToPdfCanvasContent` takes an `AttachmentResource`
    * (type/url/title), not a `DisplayAttachment` — the hook only calls this
    * resolver when `attachment.referenceUrl` is set, so the reference URL
@@ -91,13 +87,34 @@ export const useAttachmentCanvasResolvers = (): {
      sidebar is left as the user set it. */
   const { handleClose: onBeforeOpen } = useSourcesSidebar();
   const customVisualizers = useCustomVisualizers();
-  const { currentTheme: themeId } = useTheme();
+  const { currentTheme: themeId, colorScheme } = useTheme();
+
+  /* Rebuilt only when the scheme changes: a new resolvers identity makes the
+     canvas reload its content. */
+  const resolvers = useMemo<UseOpenAttachmentCanvasResolvers>(() => {
+    const visualizerScheme = toVisualizerColorScheme(colorScheme);
+    return {
+      ...baseResolvers,
+      /* The app resolver's `themeId` is required; the lib's contract allows
+       * it to be omitted, so a missing theme falls back to an empty string.
+       * The scheme is the app's own, so a visualizer that does not know a
+       * custom theme id can still match it. */
+      resolveVisualizerContent: (attachment, visualizer, visualizerThemeId) =>
+        resolveVisualizerCanvasContent(
+          attachment,
+          attachmentCanvasUrlResolvers,
+          visualizer,
+          visualizerThemeId ?? '',
+          visualizerScheme,
+        ),
+    };
+  }, [colorScheme]);
 
   return useMemo(
     () => ({
       resolvers,
       options: { customVisualizers, themeId, onBeforeOpen },
     }),
-    [customVisualizers, themeId, onBeforeOpen],
+    [resolvers, customVisualizers, themeId, onBeforeOpen],
   );
 };

@@ -10,7 +10,7 @@ Specifies `ThemesModule`, the NestJS module wrapper around the existing `ThemeCo
 
 ### Requirement: ThemesModule wraps the themes domain
 
-`apps/chat-api/src/themes/themes.module.ts` SHALL declare a NestJS `@Module` with `controllers: [ThemeController, ThemeCatalogController]` and `providers: [ThemeService]`, following the same pattern as `apps/chat-api/src/deployments/deployments.module.ts`. `ThemeController` serves the unversioned legacy routes. `ThemeCatalogController` (`apps/chat-api/src/themes/theme-catalog.controller.ts`) serves the versioned canonical catalog defined in `themes-catalog-api`. `AppModule` SHALL import `ThemesModule` instead of registering `ThemeController`/`ThemeService` directly, and SHALL no longer import `ThemeController`/`ThemeService` itself.
+`apps/chat-api/src/themes/themes.module.ts` SHALL declare a NestJS `@Module` with `controllers: [ThemeController, ThemeCatalogController, ThemeAssetController]` and `providers: [ThemeService, ThemeAssetService]`, following the same pattern as `apps/chat-api/src/deployments/deployments.module.ts`. `ThemeController` serves the unversioned legacy routes. `ThemeCatalogController` (`apps/chat-api/src/themes/theme-catalog.controller.ts`) serves the versioned canonical catalog defined in `themes-catalog-api`. `ThemeAssetController` (`apps/chat-api/src/themes/theme-asset.controller.ts`) serves the versioned branding asset route defined in `themes-catalog-api`. `AppModule` SHALL import `ThemesModule` instead of registering `ThemeController`/`ThemeService` directly, and SHALL no longer import `ThemeController`/`ThemeService` itself. `ThemesModule` SHALL NOT import `CelebrationsModule`, and neither module SHALL export a provider for the other.
 
 #### Scenario: Themes routes remain reachable through the module
 
@@ -20,7 +20,7 @@ Specifies `ThemesModule`, the NestJS module wrapper around the existing `ThemeCo
 #### Scenario: Canonical catalog route is registered alongside the legacy routes
 
 - **WHEN** the application boots with `ThemesModule`
-- **THEN** `GET /api/v1/themes` resolves to `ThemeCatalogController`, `GET /api/themes` and `GET /api/themes/icon` still resolve to `ThemeController`, and no `GET /api/v1/themes/icon` route exists
+- **THEN** `GET /api/v1/themes` resolves to `ThemeCatalogController`, `GET /api/v1/themes/assets/{assetId}` resolves to `ThemeAssetController`, `GET /api/themes` and `GET /api/themes/icon` still resolve to `ThemeController`, and no `GET /api/v1/themes/icon` route exists
 
 #### Scenario: ThemeService is still injectable where currently used
 
@@ -31,6 +31,11 @@ Specifies `ThemesModule`, the NestJS module wrapper around the existing `ThemeCo
 
 - **WHEN** `ThemesModule` is created and no other module currently imports `ThemesModule` to use `ThemeService`
 - **THEN** `ThemesModule` SHALL NOT declare `exports: [ThemeService]` until an actual cross-module consumer exists
+
+#### Scenario: Theme bindings need no celebrations module edge
+
+- **WHEN** a theme in the catalog binds a celebration pack
+- **THEN** `ThemesModule` serves the binding without injecting any provider from `CelebrationsModule`, and `CelebrationsModule` still declares no `exports`
 
 #### Scenario: Existing theme specs pass unchanged
 

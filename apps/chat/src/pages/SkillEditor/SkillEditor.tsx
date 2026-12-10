@@ -39,7 +39,6 @@ import {
   ConfirmationPopupVariant,
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
-  EditorThemes,
   NotificationVariant,
   PrimaryButton,
   StateScreen,
@@ -100,7 +99,7 @@ import {
   NotifiableEntity,
 } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
-import { ThemeId } from '../../types/theme-id';
+import { toEditorTheme } from '../../utils/color-scheme';
 import { ENTITY_OPERATION_NOTIFICATIONS } from '../../utils/entity-notification';
 
 const skillEditorLoadClient: SkillEditorLoadClient = {
@@ -155,7 +154,7 @@ const SkillEditorPage: FC = () => {
   const [searchParams] = useSearchParams();
   const { user } = useUser();
   const { refetchSkills } = useSkills();
-  const { currentTheme } = useTheme();
+  const { colorScheme } = useTheme();
   const { closeCanvas } = useAttachmentCanvas();
   const { showSuccessNotification, showErrorNotification } = useNotification();
 
@@ -758,11 +757,7 @@ const SkillEditorPage: FC = () => {
               ? t(SkillEditorI18nKeys.EditTitle)
               : t(SkillEditorI18nKeys.Title)
           }
-          instructionsEditorTheme={
-            currentTheme === ThemeId.Dark
-              ? EditorThemes.dark
-              : EditorThemes.light
-          }
+          instructionsEditorTheme={toEditorTheme(colorScheme)}
         />
 
         <ConfirmationPopup
