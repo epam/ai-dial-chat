@@ -12,9 +12,10 @@ import {
   GhostButton,
   PrimaryButton,
   Search,
-  Spinner,
+  SkeletonShimmer,
   LiveRegion,
   LiveRegionElement,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconPlus } from '@tabler/icons-react';
 import {
@@ -26,6 +27,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { DEFAULT_LIST_LOADING_LABEL } from '../../constants/loading-labels';
 import { SCHEDULED_TASKS_GRID_DEFAULT_MAX_WIDTH } from '../../models/scheduled-task-card-grid-props';
 import { ScheduledTasksProps } from '../../models/scheduled-tasks-props';
 import { ScheduledTasksSortKey } from '../../types/scheduled-tasks-sort-key';
@@ -33,18 +35,26 @@ import { ScheduledTaskCardGrid } from '../ScheduledTaskCardGrid/ScheduledTaskCar
 import styles from './ScheduledTasks.module.scss';
 
 const getStatusMessage = (
-  isLoading: boolean,
-  isLoadingMore: boolean,
+  isSkeletonShown: boolean,
+  isPlaceholderMounted: boolean,
+  isLoadMoreSkeletonShown: boolean,
   hasError: boolean,
   itemCount: number,
   hasSearchQuery: boolean,
   labels: Pick<
     ScheduledTasksProps['labels'],
-    'errorLabel' | 'emptyStateLabel' | 'noResultsLabel' | 'loadingMoreLabel'
+    | 'errorLabel'
+    | 'emptyStateLabel'
+    | 'noResultsLabel'
+    | 'loadingMoreLabel'
+    | 'loadingAriaLabel'
   >,
 ): string | undefined => {
-  if (isLoading) return undefined;
-  if (isLoadingMore) return labels.loadingMoreLabel;
+  /* Silent during the skeleton delay, so a fast load announces only its result. */
+  if (isSkeletonShown)
+    return labels.loadingAriaLabel ?? DEFAULT_LIST_LOADING_LABEL;
+  if (isPlaceholderMounted) return undefined;
+  if (isLoadMoreSkeletonShown) return labels.loadingMoreLabel;
   if (hasError) return labels.errorLabel;
   if (itemCount > 0) return `${itemCount}`;
   return hasSearchQuery ? labels.noResultsLabel : labels.emptyStateLabel;
@@ -70,7 +80,7 @@ const findScrollParent = (el: Element | null): Element | null => {
 /**
  * Scheduled Tasks page shell: header with title/subtitle/create action, a
  * search + sort toolbar, an optional `banner` slot, and a content region
- * that shows a loading spinner, an error with retry, the empty state, a
+ * that shows placeholder cards, an error with retry, the empty state, a
  * no-results state, or a flat card grid, depending on
  * `isLoading`/`error`/`items`.
  */
@@ -152,19 +162,44 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     [colors?.sortButtonText],
   );
 
+  /* The first page replaces the content region; a load-more appends cards to the grid. */
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading, { crossfade: true });
+  /*
+   * A load-more has its own timing, so a page that arrives within the kit's
+   * delay draws no cards and announces nothing. Nothing replaces the trailing
+   * cards — the new cards append before them — so there is no crossfade.
+   */
+  const {
+    showPlaceholder: showLoadMorePlaceholder,
+    showSkeleton: showLoadMoreSkeleton,
+    placeholderClassName: loadMorePlaceholderClassName,
+  } = useSkeletonTiming(isLoadingMore);
+
   const statusMessage = getStatusMessage(
-    isLoading,
-    isLoadingMore,
+    showSkeleton,
+    !showContent,
+    showLoadMoreSkeleton,
     Boolean(error),
     items.length,
     searchQuery.trim().length > 0,
     labels,
   );
 
-  const sentinelRef = useRef<HTMLDivElement>(null);
+  /*
+   * A callback ref kept in state, so the effect below runs again when the
+   * sentinel mounts. It mounts with the loaded content, which a drawn
+   * first-load skeleton holds back for its minimum display time — after
+   * `isLoading` has already turned false, so no other dependency changes then.
+   */
+  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const sentinel = sentinelRef.current;
     if (!sentinel || !onLoadMore) return;
 
     const scrollRoot = findScrollParent(sentinel.parentElement);
@@ -187,22 +222,15 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
     return () => scrollRoot.removeEventListener('scroll', checkVisibility);
     /*
      * `items.length` is intentionally not a dependency here: whenever a page
-     * finishes loading and `items` grows, `isLoadingMore` (or `isLoading` for
-     * the first page) flips in the same render, which already re-runs this
-     * effect and re-checks the newly taller layout. Listing `items.length`
-     * too would only force a redundant teardown/re-attach of the listener.
+     * finishes loading and `items` grows, `isLoadingMore` (or, for the first
+     * page, `isLoading` or the sentinel mounting once the skeleton is gone)
+     * changes, which already re-runs this effect and re-checks the newly
+     * taller layout. Listing `items.length` too would only force a redundant
+     * teardown/re-attach of the listener.
      */
-  }, [hasMore, isLoadingMore, isLoading, loadMoreError, onLoadMore]);
+  }, [sentinel, hasMore, isLoadingMore, isLoading, loadMoreError, onLoadMore]);
 
   const renderContent = () => {
-    if (isLoading) {
-      return (
-        <Spinner
-          ariaLabel={labels.loadingAriaLabel ?? 'Loading scheduled tasks'}
-        />
-      );
-    }
-
     if (error) {
       return (
         <div className="flex flex-col items-center gap-3">
@@ -238,10 +266,8 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
           searchQuery={searchQuery}
           onCardClick={onCardClick}
           labels={labels.cardLabels}
-          trailingSkeletonCount={isLoadingMore ? skeletonCount : 0}
-          skeletonStyles={{
-            colors: { skeletonColor: colors?.skeletonColor },
-          }}
+          trailingSkeletonCount={showLoadMorePlaceholder ? skeletonCount : 0}
+          trailingSkeletonClassName={loadMorePlaceholderClassName}
           cardStyles={cardStyles}
           layout={gridLayout}
         />
@@ -260,12 +286,12 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
           />
         )}
 
-        <div ref={sentinelRef} aria-hidden className="h-px w-full" />
+        <div ref={setSentinel} aria-hidden className="h-px w-full" />
       </div>
     );
   };
 
-  const isCentered = isLoading || Boolean(error) || items.length === 0;
+  const isCentered = Boolean(error) || items.length === 0;
 
   return (
     <div
@@ -370,13 +396,32 @@ export const ScheduledTasks: FC<ScheduledTasksProps> = ({
         {statusMessage}
       </LiveRegion>
 
-      <div
-        className={mergeClasses(
-          'mx-auto flex size-full w-full min-w-0 flex-col',
-          isCentered && 'items-center justify-center',
+      {/* The content slot holds the first-page skeleton and the content, so the leaving skeleton fades out over it; it is `relative` and unpadded. */}
+      <div className="relative mx-auto flex size-full w-full min-w-0 flex-col">
+        {showPlaceholder && (
+          /* The page-level status region announces the load, so the shimmer takes no label. */
+          <SkeletonShimmer
+            className={mergeClasses('w-full', placeholderClassName)}
+          >
+            <ScheduledTaskCardGrid
+              items={[]}
+              trailingSkeletonCount={skeletonCount}
+              layout={gridLayout}
+            />
+          </SkeletonShimmer>
         )}
-      >
-        {renderContent()}
+        {/* The error, empty, no-results and loaded states wait until the skeleton is gone or leaving. */}
+        {showContent && (
+          <div
+            className={mergeClasses(
+              'flex w-full min-w-0 flex-1 flex-col',
+              isCentered && 'items-center justify-center',
+              contentClassName,
+            )}
+          >
+            {renderContent()}
+          </div>
+        )}
       </div>
     </div>
   );

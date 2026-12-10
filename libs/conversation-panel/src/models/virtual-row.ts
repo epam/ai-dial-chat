@@ -55,6 +55,16 @@ interface ProjectSeeAllRow extends NestedRowPosition {
   projectId: string;
 }
 
+/** The placeholder rows holding the pinned projects' place while their trees first load. */
+interface ProjectPlaceholderRow {
+  /** Row discriminant. */
+  kind: VirtualRowKind.ProjectPlaceholder;
+  /** Number of placeholder rows. */
+  rowCount: number;
+  /** Timing class of the placeholders: `useSkeletonTiming`'s `placeholderClassName`. */
+  className: string;
+}
+
 /** The Show more / Show less row closing a group whose chats are limited. */
 interface GroupFooterRow {
   /** Row discriminant. */
@@ -76,6 +86,7 @@ export type VirtualRow =
   | ProjectRow
   | ProjectConversationRow
   | ProjectSeeAllRow
+  | ProjectPlaceholderRow
   | GroupFooterRow;
 
 /** Typography/class overrides applied to virtual row elements. */

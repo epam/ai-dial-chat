@@ -2860,11 +2860,12 @@ const CatalogCard = ({
 
 **Returns** (`UseFavoriteEntitiesStateResult`):
 
-| Name             | Type                                                                                  | Description                                                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `favoriteIds`    | `ReadonlySet<string>`                                                                 | Current set of favorited IDs across all entity types.                                                                                                |
-| `isLoading`      | `boolean`                                                                             | `true` while the initial load is in flight.                                                                                                          |
-| `toggleFavorite` | `(id: string, isFavorite: boolean, entityType?: FavoriteEntityType) => Promise<void>` | Optimistically updates `favoriteIds`, calls `updateFavorite`, and rolls back on rejection. `entityType` defaults to `FavoriteEntityType.Deployment`. |
+| Name                | Type                                                                                  | Description                                                                                                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `favoriteIds`       | `ReadonlySet<string>`                                                                 | Current set of favorited IDs across all entity types.                                                                                                                                                                                                             |
+| `favoriteIdsByType` | `Readonly<Record<FavoriteEntityType, ReadonlySet<string>>>`                           | The favorited IDs of each entity type, e.g. to count only the favorites a single-type picker can show.                                                                                                                                                            |
+| `isLoading`         | `boolean`                                                                             | `true` while the initial load is in flight.                                                                                                                                                                                                                       |
+| `toggleFavorite`    | `(id: string, isFavorite: boolean, entityType?: FavoriteEntityType) => Promise<void>` | Optimistically updates `favoriteIds` and `favoriteIdsByType`, calls `updateFavorite`, and rolls back on rejection. An added ID goes into its `entityType` category; a removed ID leaves every category. `entityType` defaults to `FavoriteEntityType.Deployment`. |
 
 ### resolveFavoriteEntityType
 
@@ -2874,6 +2875,19 @@ Returns the `FavoriteEntityType` — the user-config section — a catalog item'
 import { resolveFavoriteEntityType } from '@epam/ai-dial-chat-hooks/catalog';
 
 await updateFavorite(item.id, isFavorite, resolveFavoriteEntityType(item.type));
+```
+
+### hasFavoritesOfTypes
+
+Whether `favoriteIdsByType` (from `useFavoriteEntitiesState`) holds a favorite in a user-config section one of the given catalog types is stored in, e.g. whether a prompt-only picker has favorites to show. Models and agents share the deployments section, so it counts for either. Available from the root and `./catalog`.
+
+```ts
+import { hasFavoritesOfTypes } from '@epam/ai-dial-chat-hooks/catalog';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
+
+const hasPromptFavorites = hasFavoritesOfTypes(favoriteIdsByType, [
+  CatalogEntityType.Prompt,
+]);
 ```
 
 ### resolveCatalogSortKey / parseCatalogFilterTopics / resolveCatalogActiveTab

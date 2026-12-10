@@ -1,4 +1,3 @@
-import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   CardShell,
   SKELETON_BAR_CLASS_NAME,
@@ -15,7 +14,11 @@ import { FC, Ref } from 'react';
 import { CARD_HEIGHT, SKELETON_ROW_COUNT } from '../../constants/virtual-grid';
 import { useScrollVirtualizer } from '../../utils/use-scroll-virtualizer';
 
-/** Widths of the two description lines: a full-width line, then a shorter one from the kit scale. */
+/*
+ * Widths of the two description lines: a full-width line, then the kit
+ * scale's middle width. Only indexes 0–2 exist from ui-kit 0.17.5, whose
+ * scale is 40% / 70% / 100%.
+ */
 const DESCRIPTION_LINE_WIDTHS = ['100%', SKELETON_BAR_WIDTHS[1]];
 
 /** Props for CardGridSkeleton. */
@@ -28,7 +31,7 @@ export interface CardGridSkeletonProps {
   cardHeight?: number;
   /** Text announced while the placeholders are shown; omitted when the host announces loading. */
   loadingLabel?: string;
-  /** Timing class applied to the placeholder grid. */
+  /** Timing and spacing classes for the loading region, the one `SkeletonShimmer` around every placeholder card. */
   className?: string;
 }
 
@@ -84,23 +87,20 @@ const CardGridSkeletonCards: FC<CardGridSkeletonCardsProps> = ({
   const count = columnCount * SKELETON_ROW_COUNT;
 
   return (
-    <div
-      ref={containerRef}
-      className={mergeClasses('grid gap-5', className)}
-      style={{
-        gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
-      }}
-    >
-      {Array.from({ length: count }, (_, index) => (
-        <CardShell
-          key={index}
-          className="box-border p-3"
-          style={{ height: cardHeight }}
-        >
-          {/* One shimmer per card keeps the wave on the placeholders, off the gaps between cards. The label sits on the first card so it is announced once. */}
-          <SkeletonShimmer
-            label={index === 0 ? loadingLabel : undefined}
-            className="flex flex-col gap-3"
+    /* One shimmer for the whole grid, so the region has a single motion source; its wave crosses the gaps between cards too. */
+    <SkeletonShimmer label={loadingLabel} className={className}>
+      <div
+        ref={containerRef}
+        className="grid gap-5"
+        style={{
+          gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))`,
+        }}
+      >
+        {Array.from({ length: count }, (_, index) => (
+          <CardShell
+            key={index}
+            className="box-border p-3"
+            style={{ height: cardHeight }}
           >
             <SkeletonListRow
               iconSize={SKELETON_CIRCLE_SIZE_CARD}
@@ -121,9 +121,9 @@ const CardGridSkeletonCards: FC<CardGridSkeletonCardsProps> = ({
                 />
               ))}
             </div>
-          </SkeletonShimmer>
-        </CardShell>
-      ))}
-    </div>
+          </CardShell>
+        ))}
+      </div>
+    </SkeletonShimmer>
   );
 };

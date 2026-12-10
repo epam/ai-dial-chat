@@ -75,6 +75,7 @@ export const Input = forwardRef<InputHandle, InputProps>(
       removeLabel,
       retryLabel,
       uploadingLabel,
+      imageLoadingLabel,
       expandLabel,
       clickLabel,
       sendLabel,
@@ -600,6 +601,7 @@ export const Input = forwardRef<InputHandle, InputProps>(
               removeLabel,
               retryLabel,
               uploadingLabel,
+              loadingLabel: imageLoadingLabel,
               expandLabel,
               clickLabel,
             }}

@@ -42,7 +42,7 @@ One `SkeletonShimmer` SHALL wrap each loading region, in the same slot as the re
 
 Bar widths SHALL vary from row to row and SHALL be fixed, not random: they cycle through `SKELETON_BAR_WIDTHS` by row index. Consecutive rows SHALL alternate dark (`SkeletonTone.Sunken`) and light (`SkeletonTone.Base`) bars, so the result reads like real text; `SkeletonListRows` does both. Within one item the title or name uses `SkeletonTone.Sunken` and its subtitle or description uses `SkeletonTone.Base`.
 
-The design's width rhythm is about 40% / 70% / 100%. The kit's `SKELETON_BAR_WIDTHS` does not follow it today, and that disagreement is open: the fix belongs in `@epam/ai-dial-ui-kit`, and a surface keeps using the constant rather than hardcoding the design widths.
+`SKELETON_BAR_WIDTHS` is the design's rhythm of 40% / 70% / 100% (from `@epam/ai-dial-ui-kit` 0.17.5). A surface cycles it or reads only an index it has, and never hardcodes the design widths.
 
 #### Scenario: Rows cycle widths deterministically
 
@@ -91,15 +91,15 @@ A load SHALL have one primary indicator. A spinner and a shimmer SHALL NOT both 
 
 ### Requirement: Timing follows `useSkeletonTiming`
 
-Every skeleton SHALL take its timing from `useSkeletonTiming` with the kit defaults and SHALL NOT override them. The one exception is the fallback of a `Suspense` boundary inside an already-open popup, dropdown or overlay, which SHALL pass `{ delay: 0 }` as the kit guide requires, because a blank open surface for `SKELETON_DELAY_MS` reads as broken:
+Every skeleton SHALL take its timing from `useSkeletonTiming` with the kit defaults and SHALL NOT override them. The one exception is the fallback of a `Suspense` boundary inside an already-open popup, dropdown or overlay, which SHALL pass `{ delay: 0 }` as the kit guide requires, because a blank open surface for `SKELETON_DELAY_MS` reads as broken. The component that takes over from such a fallback MAY pass `{ delay: 0 }` too, but only when that fallback actually drew its skeleton on this open (the catalog pickers' `isFallbackSkeletonDrawn`, see `catalog-loading-state`), so the two read as one skeleton; when no fallback was drawn it keeps the kit delay:
 
 - the skeleton is drawn only when loading outlasts `SKELETON_DELAY_MS`, inside the design's 300–500 ms; during the delay the area keeps its space and draws nothing (`placeholderClassName` is `invisible`);
 - once drawn it stays at least `SKELETON_MIN_DURATION_MS`, the design's 500 ms floor;
-- when the content is ready the shimmer stops and the content fades in through `contentClassName`, within the design's 150–200 ms, whether the content is a list, an empty state or a no-results state. The design asks for a crossfade; the kit removes the skeleton at once and fades in only the content. That disagreement is open, the fix belongs in the kit, and no surface adds a fade-out of its own;
+- when the content is ready the shimmer stops and the content fades in through `contentClassName`, within the design's 150–200 ms, whether the content is a list, an empty state or a no-results state. The design asks for a crossfade: with the `crossfade` option of `useSkeletonTiming` the skeleton fades out over the content during the same reveal, and the element that holds both is `relative` with no padding of its own. Every compliant surface below whose skeleton and content share one slot passes it. `Suspense` fallbacks, the model selector's dropdown items, trigger icon and chip name, its bottom sheet, and the kit `Grid` table skeleton (the Usage page's model limits), whose timing the kit owns, do not; on them the skeleton is removed at once and only the content fades in. No surface adds a fade-out of its own;
 - the empty, no-results and error states wait until the skeleton is gone, because content that has not loaded is unknown, not empty. A failed load replaces the skeleton with the surface's error state, with the same fade-in;
 - with `prefers-reduced-motion: reduce` the shimmer does not run and the fade-in is off.
 
-The skeleton markup SHALL be mounted for the whole load (`showPlaceholder`) and hidden with `placeholderClassName`, not mounted only once drawn (`showSkeleton`), when its container is sized by its content. A fade-in class SHALL be applied to a wrapper that stays mounted, or be dropped once it has played, so that remounting rows (a menu that reopens, a search filter) does not replay it.
+The skeleton markup SHALL be mounted for the whole load (`showPlaceholder`) and hidden with `placeholderClassName`, not mounted only once drawn (`showSkeleton`), when its container is sized by its content. A fade-in class SHALL be applied to a wrapper that stays mounted, or be dropped once it has played (after the kit's `SKELETON_REVEAL_DURATION_MS`), so that remounting rows (a menu that reopens, a search filter) does not replay it.
 
 A skeleton used as a `Suspense` fallback unmounts as soon as the chunk resolves, so `SKELETON_MIN_DURATION_MS` cannot apply; the component that renders it states that trade-off in a comment (`apps/chat/src/components/DeploymentSelector/DeploymentSelectorSkeleton.tsx`).
 
@@ -135,7 +135,26 @@ The loading container SHALL be `aria-busy="true"` and the attribute SHALL be rem
 
 ### Requirement: Each surface is checked against these rules
 
-A surface SHALL count as covered only when it meets every requirement above; having some skeleton is not enough. Compliant surfaces: the model selector (dropdown and trigger icon: `libs/conversation-input/src/hooks/useModelSelector.tsx`; bottom sheet: `libs/conversation-input/src/components/ModelSelectorBottomSheet/ModelSelectorBottomSheet.tsx`; chunk-loading fallback: `apps/chat/src/components/DeploymentSelector/DeploymentSelectorSkeleton.tsx`) and the sidebar conversation list (`libs/conversation-panel/src/components/ConversationList/ConversationList.tsx`). Each of the following has not yet been checked against, or does not yet have, a skeleton and is tracked in issue #9927: PDF preview, the catalog card grid and details tabs, scheduled tasks (cards, run history, conversation banner), the share dialog, publish-panel version history, image attachments, sidebar navigation, the conversation message list, conversation action dialogs, the new-conversation input area, the model and prompt catalog dialogs, the prompt selector, the file manager dialogs, pinned project action dialogs, the application, prompt and skill editors, and the message editor.
+A surface SHALL count as covered only when it meets every requirement above; having some skeleton is not enough. Compliant surfaces:
+
+- the model selector: dropdown, trigger icon and chip name (`libs/conversation-input/src/hooks/useModelSelector.tsx`, `libs/conversation-input/src/components/Input/ModelSelectorControl.tsx`), bottom sheet (`libs/conversation-input/src/components/ModelSelectorBottomSheet/ModelSelectorBottomSheet.tsx`), chunk-loading fallback (`apps/chat/src/components/DeploymentSelector/DeploymentSelectorSkeleton.tsx`) and the deployment selector panel (`libs/catalog/src/components/DeploymentSelectorPanel/DeploymentSelectorPanel.tsx`);
+- the sidebar conversation list, including the first load of pinned project trees (`libs/conversation-panel/src/components/ConversationList/ConversationList.tsx`);
+- the catalog: the Browse grid and Favorites (`libs/catalog/src/components/Catalog/Catalog.tsx`), the details tabs and content preview (`libs/catalog/src/components/Details/DetailsTabs.tsx`), application credentials (`libs/catalog/src/components/ApplicationCredentials/ApplicationCredentials.tsx`), and the model and prompt catalog dialogs (`apps/chat/src/components/CatalogView/CatalogViewSkeleton.tsx`);
+- the prompt selector (`libs/prompts/src/components/FavoritePromptsPanel/FavoritePromptsPanel.tsx`);
+- Settings → Extensions (`libs/settings-panel/src/components/ExtensionsSection/ExtensionsSection.tsx`);
+- the file manager dialogs: the grid, tree and metadata skeletons of the file manager package, with translated announcements (`libs/chat-shared/src/file-manager/DialFileManagerShell/DialFileManagerShell.tsx`);
+- the share dialog (`libs/share/src/components/SharePopover/SharePopover.tsx`);
+- publish-panel version history and existing access rules (`libs/publish-panel/src/components/VersionHistorySection/VersionHistorySection.tsx`, `libs/publish-panel/src/components/PublishAccessRules/PublishAccessRules.tsx`);
+- image attachments (`libs/attachment-input/src/components/AttachmentCard/Attachments/Image.tsx`);
+- the attachment canvas while its content loads, PDF included (`libs/attachment-canvas/src/components/CanvasLoadingSkeleton/CanvasLoadingSkeleton.tsx`);
+- opening a conversation, in a project too (`apps/chat/src/components/ConversationView/ConversationViewSkeleton.tsx`);
+- the prompt, skill, application and toolset editors, through the `EntityEditor` loading skeleton (`libs/builder-form/src/components/EntityEditor/EntityEditor.tsx`);
+- scheduled tasks: the task list (`libs/scheduled-tasks/src/components/ScheduledTasks/ScheduledTasks.tsx`), the detail view with its title, details and configuration values (`libs/scheduled-tasks/src/components/ScheduledTaskDetailView/ScheduledTaskDetailView.tsx`) and the run history (`libs/scheduled-tasks/src/components/ScheduledTaskRunHistoryList/ScheduledTaskRunHistoryList.tsx`). The list's load-more placeholder cards fill the last row of the loaded grid and stay static, because a shimmer over them would also sweep the loaded cards;
+- the Usage page: cost limit cards (`libs/usage-dashboard/src/components/UsageLimitCardGroup/UsageLimitCardGroup.tsx`), spending budgets (`libs/usage-dashboard/src/components/SpendingBudgetsSection/SpendingBudgetsSection.tsx`) and the model limits table, through the kit `Grid` skeleton (`libs/usage-dashboard/src/components/ModelLimitsSection/ModelLimitsSection.tsx`).
+
+These need no skeleton, because nothing on them loads from the server or their only wait is an action in progress: sidebar navigation, the conversation and pinned project action dialogs, and the message editor. The new-conversation starters have none by decision: many deployments have no starters, so a placeholder would show and collapse.
+
+Still pending and tracked in issue #9927: the scheduled-task conversation banner; the agent description and the usage gauge in the new-conversation input area; HTML, OOXML and MCP App content in the attachment canvas and its code and MCP chunk fallbacks, which still show a spinner; and the PDF viewer's own loader inside the PDF highlighter package.
 
 #### Scenario: A new skeleton is added
 

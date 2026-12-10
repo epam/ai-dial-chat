@@ -52,6 +52,7 @@
     "deleteMessageDescription": "Are you sure that you want to delete the message?",
     "starterConfirmTitle": "Confirm action",
     "conversationMessages": "Conversation messages",
+    "loadingConversation": "Loading conversation",
     "scrollToBottom": "Scroll to bottom",
     "messageInput": "Message input",
     "welcomeScreen": "Welcome screen",
@@ -310,6 +311,7 @@
         "allowedTools": "Allowed tools",
         "bundledResources": "Bundled resources"
       },
+      "loading": "Loading details",
       "contentFileSelectorAriaLabel": "Select file",
       "contentFileCount": "{{count}} files",
       "contentFileLoading": "Loading file",
@@ -347,6 +349,7 @@
     "skillsLoadError": "Failed to load skills",
     "promptsLoadError": "Failed to load prompts",
     "scrollToTop": "Scroll to top",
+    "loading": "Loading catalog",
     "tab": {
       "models": "Models",
       "applications": "Agents",
@@ -403,6 +406,7 @@
     "myCollectionLabel": "My Collection",
     "browseLabel": "Catalog",
     "emptyHint": "Star a prompt to pin it here",
+    "loading": "Loading prompts",
     "modalTitle": "Use prompt",
     "parametersTitle": "Prompt parameters",
     "parametersLabel": "Parameters",
@@ -543,6 +547,8 @@
   },
   "conversationPanel": {
     "updatingTitles": "Updating conversation names…",
+    "loading": "Loading conversations",
+    "pinnedProjectsLoading": "Loading pinned projects",
     "chatsAndTasks": "Chats and tasks",
     "seeAll": "See all",
     "seeAllProjectChats": "See all chats in {{name}}",
@@ -841,6 +847,7 @@
     "removeLabel": "Remove attachment",
     "retryLabel": "Retry upload",
     "uploadingLabel": "Uploading",
+    "imageLoadingLabel": "Loading image",
     "expandPastedText": "Expand pasted text",
     "unsupportedType": {
       "title": "File extension not supported",
@@ -1099,6 +1106,7 @@
     "list": {
       "noResultsLabel": "No scheduled tasks found",
       "errorLabel": "Failed to load scheduled tasks",
+      "loadingLabel": "Loading scheduled tasks",
       "loadingMoreLabel": "Loading more scheduled tasks…",
       "loadMoreErrorLabel": "Failed to load more scheduled tasks"
     },
@@ -1185,7 +1193,11 @@
       "historyEmptyDescription": "Runs will appear here once the task starts.",
       "historyErrorLabel": "Failed to load history",
       "tabsAriaLabel": "Scheduled task sections",
+      "loadingLabel": "Loading scheduled task",
       "historyLoadingMoreLabel": "Loading more runs…",
+      "historyLoadingLabel": "Loading run history",
+      "modelLoadingLabel": "Loading model or agent",
+      "skillsLoadingLabel": "Loading skills",
       "historyTodayAt": "today at {{time}}",
       "historyDateAt": "{{date}} at {{time}}",
       "historyDurationSuffix": "({{duration}})",
@@ -1454,6 +1466,9 @@
     "metadataModifiedDateLabel": "Modified Date:",
     "metadataSizeLabel": "Size:",
     "metadataAuthorLabel": "Author:",
+    "metadataLoading": "Loading file information",
+    "filesLoading": "Loading files",
+    "foldersLoading": "Loading folders",
     "uploadArchiveAction": "Archive",
     "uploadArchiveError": "Failed to upload the archive",
     "uploadArchiveFilesError_one": "Failed to upload this archive file: {{files}}",
@@ -1492,7 +1507,8 @@
     "pdfShowThumbnailsLabel": "Show thumbnails",
     "pdfHideThumbnailsLabel": "Hide thumbnails",
     "pdfPageNumberLabel": "Page number",
-    "pdfContentLoadingLabel": "Loading the PDF viewer…",
+    "previewLoadingLabel": "Loading preview",
+    "pdfContentLoadingLabel": "Loading PDF",
     "pdfContentErrorLabel": "Failed to load the PDF viewer",
     "xlsxFormulaLabel": "Formula",
     "codeContentLoadingLabel": "Loading syntax highlighting…",
@@ -1612,6 +1628,7 @@
     "createTitle": "Create {{type}}",
     "editTitle": "Edit {{type}}",
     "defaultTypeName": "quick app",
+    "pendingTypeName": "application",
     "savingOverlay": "Saving in progress…",
     "previewChat": {
       "placeholder": "Send a test message",
@@ -1646,12 +1663,14 @@
     "schemaForm": {
       "loadFailed": "Failed to load the application settings. Please try again.",
       "requiredMissing": "Fill in all required settings.",
-      "empty": "This application type has no settings to configure."
+      "empty": "This application type has no settings to configure.",
+      "loadingLabel": "Loading application settings"
     }
   },
   "toolsetEditor": {
     "createTitle": "Create toolset",
     "editTitle": "Edit toolset",
+    "loadingLabel": "Loading toolset",
     "general": {
       "namePlaceholder": "Enter name",
       "descriptionPlaceholder": "Describe what this toolset does",
@@ -1856,7 +1875,7 @@
       "description": "Some fields are invalid or required fields are missing. Changes in those fields will not be saved. Exit and save only valid information?"
     },
     "savingOverlay": "Saving in progress…",
-    "loadingOverlay": "Loading…",
+    "loadingOverlay": "Loading custom app…",
     "error": {
       "createFailed": "Failed to create custom app. Please try again.",
       "saveFailed": "Failed to save custom app. Please try again.",
@@ -1903,7 +1922,7 @@
     "instructionsPlaceholder": "Write the skill instructions in Markdown",
     "loadError": "Couldn't load this skill. Please try again.",
     "loadingAriaLabel": "Loading skill",
-    "instructionsLoadingAriaLabel": "Loading",
+    "instructionsLoadingAriaLabel": "Loading instructions editor",
     "supportingFileNote": "This supporting file is included in the skill package as-is. Remove it from the Files panel to replace its content.",
     "folderPreview": {
       "rootLabel": "Skill",
@@ -2157,8 +2176,9 @@
     "resetsAtLabel": "Resets {{dateTime}}",
     "resetsAtAriaLabel": "Usage resets {{dateTime}}",
     "fullLoadError": "We couldn't load your usage data. Please try again later.",
-    "loading": "Loading usage data…",
     "loaded": "Usage data loaded.",
+    "loadingCostLimits": "Loading cost limits",
+    "loadingModelLimits": "Loading model limits",
     "modelLimitsHeading": "Model tokens limits",
     "modelLimitsEmptyState": "No models to show yet.",
     "spentLabel": "{{amount}} spent",
@@ -2182,7 +2202,8 @@
       "shadowNotice": "These budgets are being tested and don't limit your requests yet. The limits above still apply.",
       "enforceEmpty": "No budget is assigned to you, so requests to models are rejected. Contact your administrator to get a budget.",
       "allModels": "All models",
-      "coveredModels": "Models: {{models}}"
+      "coveredModels": "Models: {{models}}",
+      "loading": "Loading spending budgets"
     }
   },
   "halloween": {
@@ -2217,6 +2238,7 @@
   },
   "applicationCredentials": {
     "title": "Application credentials",
+    "loading": "Loading credentials",
     "loadError": "Failed to load application credentials.",
     "signedIn": "You are logged in.",
     "signedOut": "You are not logged in.",

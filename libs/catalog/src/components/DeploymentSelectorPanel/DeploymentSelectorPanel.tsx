@@ -95,10 +95,10 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     addToFavoritesLabel = 'Add to favorites',
     listAriaLabel = 'Select model',
     unavailableLabel = 'Unavailable',
-    loadingLabel = 'Loading…',
+    loadingLabel = 'Loading models…',
   } = labels;
   const isSectioned = layout === DeploymentSelectorLayout.Sectioned;
-  const loading = useSkeletonTiming(isLoading);
+  const loading = useSkeletonTiming(isLoading, { crossfade: true });
 
   const [localQuery, setLocalQuery] = useState('');
   const query = searchQuery ?? localQuery;
@@ -189,6 +189,8 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
     filteredExtraOptions,
     showSelected,
     loading.showPlaceholder,
+    /* The rows arrive while the crossfading skeleton is still mounted. */
+    loading.showContent,
   ]);
 
   /*
@@ -521,15 +523,21 @@ export const DeploymentSelectorPanel: FC<DeploymentSelectorPanelProps> = ({
               {filteredExtraOptions.map(renderExtraRow)}
             </ul>
           )}
-          {loading.showPlaceholder && (
-            /* No label: the persistent panel live region owns the announcement. */
-            <DeploymentListSkeleton className={loading.placeholderClassName} />
-          )}
-          {loading.showContent && (
-            <div className={loading.contentClassName}>
-              {isSectioned ? renderSectionedList() : renderFlatList()}
-            </div>
-          )}
+          {/* The skeleton's slot, below the extra rows: `relative` and without
+              padding, so the crossfading skeleton lies exactly over the rows. */}
+          <div className="relative">
+            {loading.showPlaceholder && (
+              /* No label: the persistent panel live region owns the announcement. */
+              <DeploymentListSkeleton
+                className={loading.placeholderClassName}
+              />
+            )}
+            {loading.showContent && (
+              <div className={loading.contentClassName}>
+                {isSectioned ? renderSectionedList() : renderFlatList()}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

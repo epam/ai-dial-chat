@@ -138,6 +138,8 @@ export interface ModelLimitsLabels {
   unavailableBadgeLabel: string;
   /** Message shown in place of the table when `rows` is empty, e.g. `'No models to show yet.'`. */
   emptyStateLabel: string;
+  /** Text announced while the table draws its loading skeleton. Defaults to `'Loading model limits'`. */
+  loadingLabel?: string;
 }
 
 /** Color overrides for `ModelLimitsSection` content, applied as CSS custom properties; the table chrome is the ui-kit `Grid` theme. */
@@ -226,4 +228,6 @@ export interface ModelLimitsSectionProps {
   periodStatuses: ModelLimitPeriodStatuses;
   /** Style overrides applied as CSS custom properties and typography class overrides. */
   styles?: ModelLimitsStyles;
+  /** Whether the host is loading the rows for the first time; the table draws its skeleton rows and the heading hides the row count. Keep it `false` while refreshing rows already shown, which it would hide. Defaults to `false`. */
+  isLoading?: boolean;
 }

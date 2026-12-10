@@ -8,7 +8,7 @@ import {
   DIAL_KIT_ICON_STROKE,
   GhostButton,
   LiveRegion,
-  Spinner,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconAlertTriangle, IconLock } from '@tabler/icons-react';
 import {
@@ -28,12 +28,14 @@ import type { AttachmentCanvasBodyProps } from '../../models/attachment-canvas';
 import {
   AttachmentContentType,
   AttachmentErrorType,
+  CanvasSkeletonKind,
 } from '../../types/attachment-canvas';
+import { getCanvasSkeletonKind } from '../../utils/content';
+import { CanvasLoadingSkeleton } from '../CanvasLoadingSkeleton/CanvasLoadingSkeleton';
 import { CodeContent } from '../CodeContent/CodeContent';
 import { HtmlContent } from '../HtmlContent/HtmlContent';
 import { LazyContentBoundary } from '../LazyContentBoundary/LazyContentBoundary';
 import { OoxmlContent } from '../OoxmlContent/OoxmlContent';
-import { PdfLoadingSkeleton } from '../PdfLoadingSkeleton/PdfLoadingSkeleton';
 import { VisualizerCanvasRenderer } from '../VisualizerCanvasRenderer/VisualizerCanvasRenderer';
 import styles from './AttachmentCanvasBody.module.scss';
 
@@ -109,6 +111,32 @@ const ImageContent: FC<ImageContentProps> = ({
   );
 };
 
+/*
+ * The skeleton keeps the kind, and with it the label, it was drawn with. Once
+ * the request ends it can stay for its minimum time, a PDF viewer's stages and
+ * the crossfade while `content` already names what arrived (an image, or the
+ * error a failed PDF became); switching then would reshape it and announce a
+ * second label after loading has ended. The kind follows the request while
+ * one runs, and is computed afresh whenever no skeleton is shown.
+ */
+const useHeldSkeletonKind = (
+  kind: CanvasSkeletonKind,
+  isPlaceholderShown: boolean,
+  isRequestRunning: boolean,
+): CanvasSkeletonKind => {
+  const [heldKind, setHeldKind] = useState<CanvasSkeletonKind>();
+
+  if (!isPlaceholderShown) {
+    if (heldKind != null) setHeldKind(undefined);
+    return kind;
+  }
+  if (isRequestRunning || heldKind == null) {
+    if (heldKind !== kind) setHeldKind(kind);
+    return kind;
+  }
+  return heldKind;
+};
+
 const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
   content,
   isLoading = false,
@@ -127,8 +155,8 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
     pdfShowThumbnailsLabel,
     pdfHideThumbnailsLabel,
     pdfPageNumberLabel,
-    pdfContentLoadingLabel,
-    pdfContentErrorLabel,
+    pdfContentLoadingLabel = 'Loading PDF',
+    pdfContentErrorLabel = 'Failed to load content',
     pdfContentRetryLabel,
     xlsxFormulaLabel = 'Formula',
     codeContentLoadingLabel,
@@ -144,7 +172,7 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
     mathScrollRegionAriaLabel,
     ooxmlHighlightsLabel,
     ooxmlHighlightNavigatedLabel,
-    loadingLabel = 'Loading…',
+    loadingLabel = 'Loading preview',
   } = {},
   styles: stylesProp,
   codeBlockTheme,
@@ -201,6 +229,49 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
     if (content.type === AttachmentContentType.Pdf && content.url === failedUrl)
       setPdfReloadKey((key) => key + 1);
   }, [content]);
+
+  /*
+   * A PDF takes three waits: the content request (`isLoading`), the viewer's
+   * dynamic import and the host's runtime preparation. One skeleton and one
+   * timing span all three, so the shimmer does not restart between them. The
+   * viewer is pending until `PdfContent` reports its runtime settled, or
+   * the import fails, for the mount the key names.
+   */
+  const pdfViewerKey =
+    !isLoading && content.type === AttachmentContentType.Pdf
+      ? `${content.url}#${pdfReloadKey}#${pdfRetryKey}`
+      : undefined;
+  const [settledPdfViewerKey, setSettledPdfViewerKey] = useState<string>();
+  /*
+   * The viewer stays under the hidden wrapper until the skeleton leaves, so a
+   * failed import or runtime preparation is announced from the body's own
+   * region, not from one inside the viewer (see the region below).
+   */
+  const [failedPdfViewerKey, setFailedPdfViewerKey] = useState<string>();
+  /* What a viewer reported says nothing about the next one, even when a file reopened later yields the same key. */
+  const [reportedPdfViewerKey, setReportedPdfViewerKey] =
+    useState(pdfViewerKey);
+  if (reportedPdfViewerKey !== pdfViewerKey) {
+    setReportedPdfViewerKey(pdfViewerKey);
+    setSettledPdfViewerKey(undefined);
+    setFailedPdfViewerKey(undefined);
+  }
+  const isPdfViewerPending =
+    pdfViewerKey != null && settledPdfViewerKey !== pdfViewerKey;
+  const hasPdfViewerFailed =
+    pdfViewerKey != null && failedPdfViewerKey === pdfViewerKey;
+  const handlePdfPendingChange = useCallback(
+    (isPending: boolean) => {
+      setSettledPdfViewerKey(isPending ? undefined : pdfViewerKey);
+      /* A retried runtime preparation reports itself pending again. */
+      if (isPending) setFailedPdfViewerKey(undefined);
+    },
+    [pdfViewerKey],
+  );
+  const handlePdfViewerError = useCallback(() => {
+    setSettledPdfViewerKey(pdfViewerKey);
+    setFailedPdfViewerKey(pdfViewerKey);
+  }, [pdfViewerKey]);
 
   /* A `fontClassName` replaces the individual typography fields, so their vars
    * are skipped entirely when one is supplied. */
@@ -435,10 +506,10 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
             key={`${content.url}#${pdfReloadKey}`}
             retryKey={pdfRetryKey}
             onRetry={handleRetryPdf}
-            pendingContent={<PdfLoadingSkeleton />}
+            hasExternalStatus
+            onError={handlePdfViewerError}
             errorLabelClassName={typography?.errorMessageClassName}
             labels={{
-              loadingLabel: pdfContentLoadingLabel,
               errorLabel: pdfContentErrorLabel,
               retryLabel: pdfContentRetryLabel,
             }}
@@ -451,6 +522,8 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
               selectedPageNumber={content.page}
               loadPdf={loadPdf}
               onLoadError={handlePdfLoadError}
+              onPendingChange={handlePdfPendingChange}
+              onPreparationError={handlePdfViewerError}
               hideHeader={hidePdfToolbar}
               configurePdfWorker={configurePdfWorker}
               errorLabelClassName={typography?.errorMessageClassName}
@@ -459,7 +532,6 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
                 showThumbnailsLabel: pdfShowThumbnailsLabel,
                 hideThumbnailsLabel: pdfHideThumbnailsLabel,
                 pageNumberLabel: pdfPageNumberLabel,
-                loadingLabel: pdfContentLoadingLabel,
                 errorLabel: pdfContentErrorLabel,
                 retryLabel: pdfContentRetryLabel,
               }}
@@ -578,7 +650,6 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
     pdfShowThumbnailsLabel,
     pdfHideThumbnailsLabel,
     pdfPageNumberLabel,
-    pdfContentLoadingLabel,
     pdfContentErrorLabel,
     pdfContentRetryLabel,
     xlsxFormulaLabel,
@@ -593,6 +664,8 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
     handleRetryPdf,
     pdfReloadKey,
     handlePdfLoadError,
+    handlePdfPendingChange,
+    handlePdfViewerError,
     tableCopyLabel,
     tableCopiedLabel,
     tableDownloadCsvLabel,
@@ -606,30 +679,64 @@ const AttachmentCanvasBodyBase: FC<AttachmentCanvasBodyProps> = ({
     loadingLabel,
   ]);
 
-  const isPdfLoading =
-    isLoading && loadingContentType === AttachmentContentType.Pdf;
-  const loadingClassName = isPdfLoading
-    ? 'h-full'
-    : 'flex h-full items-center justify-center';
-  const containerClassName = isLoading
-    ? loadingClassName
-    : bodyContainerClassName;
-  const loadingBody = isPdfLoading ? (
-    <PdfLoadingSkeleton />
-  ) : (
-    <Spinner ariaLabel={loadingLabel} />
+  const {
+    showSkeleton,
+    showPlaceholder,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading || isPdfViewerPending, { crossfade: true });
+  /* While the request runs, `content` is still the previous attachment, so the shape comes from the type being loaded. */
+  const skeletonKind = useHeldSkeletonKind(
+    getCanvasSkeletonKind(isLoading ? loadingContentType : content.type),
+    showPlaceholder,
+    isLoading,
   );
-  const bodyContent = isLoading ? loadingBody : renderedContent;
+  /* A PDF viewer has to mount to load and prepare, so it renders, hidden, under its skeleton. */
+  const isContentMounted = !isLoading && (showContent || pdfViewerKey != null);
+  const skeletonLabel =
+    skeletonKind === CanvasSkeletonKind.Document
+      ? pdfContentLoadingLabel
+      : loadingLabel;
+  let announcement = '';
+  if (hasPdfViewerFailed) {
+    announcement = pdfContentErrorLabel;
+  } else if (showSkeleton) {
+    announcement = skeletonLabel;
+  }
 
   return (
-    <div
-      /* Every renderer reads `--ac-*` vars (status, error, JSON, code, MCP App), and
-       * `buildCssVars` drops unset fields, so the root carries them for all types. */
-      style={isLoading ? undefined : cssVars}
-      className={mergeClasses(containerClassName, bodyClassName)}
-    >
-      {bodyContent}
-      <LiveRegion visuallyHidden>{isPdfLoading ? loadingLabel : ''}</LiveRegion>
+    /*
+     * The slot that holds the skeleton and the content: padding-free, so the
+     * leaving skeleton lies exactly over the content. Every renderer reads
+     * `--ac-*` vars (status, error, JSON, code, MCP App), and `buildCssVars`
+     * drops unset fields, so the slot carries them for all types.
+     */
+    <div style={cssVars} className="relative h-full">
+      {showPlaceholder && (
+        <CanvasLoadingSkeleton
+          kind={skeletonKind}
+          className={mergeClasses('absolute inset-0', placeholderClassName)}
+        />
+      )}
+      {isContentMounted && (
+        <div
+          className={mergeClasses(
+            bodyContainerClassName,
+            bodyClassName,
+            showContent ? contentClassName : 'invisible',
+          )}
+        >
+          {renderedContent}
+        </div>
+      )}
+      {/*
+       * Mounted with the body, before its text, and outside the hidden
+       * wrapper: the loading label is set only once the skeleton is drawn, so
+       * a fast load announces nothing, and a failed PDF viewer is announced
+       * as it fails, while the retry state still waits under the skeleton.
+       */}
+      <LiveRegion visuallyHidden>{announcement}</LiveRegion>
     </div>
   );
 };

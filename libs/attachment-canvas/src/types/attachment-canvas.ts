@@ -64,3 +64,13 @@ export enum OoxmlNavigationOutcome {
   /** The location could not be resolved to a page, slide, sheet, or cell at all. */
   Unresolved = 'unresolved',
 }
+
+/** Shape of the placeholder the canvas body draws while its content loads. */
+export enum CanvasSkeletonKind {
+  /** A document page: a centered title over paragraphs (PDF). */
+  Document = 'document',
+  /** Lines of text, for text, code, data and document content. */
+  Text = 'text',
+  /** One block filling the body, for images and visualizers. */
+  Media = 'media',
+}

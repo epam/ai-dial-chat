@@ -12,7 +12,6 @@ import {
   ElementSize,
   FabButton,
   Input,
-  LiveRegion,
 } from '@epam/ai-dial-ui-kit';
 import type { InputHighlightData } from '@epam/pdf-highlighter-kit';
 import { IconMenu2, IconX } from '@tabler/icons-react';
@@ -27,11 +26,7 @@ import {
   useState,
 } from 'react';
 import { fetchBlobFromUrl } from '../../utils/download';
-import {
-  LazyContentError,
-  LazyContentPending,
-} from '../LazyContentBoundary/LazyContentBoundary';
-import { PdfLoadingSkeleton } from '../PdfLoadingSkeleton/PdfLoadingSkeleton';
+import { LazyContentError } from '../LazyContentBoundary/LazyContentBoundary';
 import styles from './PdfContent.module.scss';
 /*
  * These stylesheets are only needed once a PDF is actually being rendered.
@@ -134,9 +129,7 @@ export interface PdfContentLabels {
   hideThumbnailsLabel?: string;
   /** Accessible label for the current-page number input at the top of the thumbnails panel. Defaults to `'Page number'`. */
   pageNumberLabel?: string;
-  /** Accessible status text announced while the host prepares the PDF runtime. Defaults to `'Loading…'`. */
-  loadingLabel?: string;
-  /** Message shown when the host fails to prepare the PDF runtime. Defaults to `'Failed to load content'`. */
+  /** Message shown when the host fails to prepare the PDF runtime; the host announces it (see `onPreparationError`). Defaults to `'Failed to load content'`. */
   errorLabel?: string;
   /** Label and accessible name for retrying PDF runtime preparation. Defaults to `'Retry'`. */
   retryLabel?: string;
@@ -190,6 +183,23 @@ export interface PdfContentProps {
   onLoadError?: (url: string) => void;
   /** Typography class of the worker-preparation error message. Defaults to `'dial-body-text'`. */
   errorLabelClassName?: string;
+  /**
+   * Called with `true` while the host prepares the PDF runtime and `false`
+   * once it is ready or has failed. `PdfContent` draws nothing while it
+   * prepares: the canvas body keeps one skeleton, and one announcement, up
+   * from the content request through the viewer's import to this step.
+   */
+  onPendingChange?: (isPending: boolean) => void;
+  /**
+   * Called when the host's runtime preparation fails, while `PdfContent`
+   * draws the error and its retry. `PdfContent` announces nothing itself: it
+   * stays mounted under the canvas body's hidden content wrapper until the
+   * skeleton leaves, and a region there would enter the accessibility tree
+   * together with its text, so the body announces the failure from the
+   * region it keeps mounted outside that wrapper. A retry reports
+   * `onPendingChange(true)` again.
+   */
+  onPreparationError?: () => void;
 }
 
 /** Renders a PDF with highlight annotations, a floating collapsible thumbnails panel, and page navigation. */
@@ -203,12 +213,13 @@ export const PdfContent: FC<PdfContentProps> = ({
   hideHeader = false,
   onLoadError,
   errorLabelClassName,
+  onPendingChange,
+  onPreparationError,
   labels: {
     thumbnailsLabel = 'Thumbnails',
     showThumbnailsLabel = 'Show thumbnails',
     hideThumbnailsLabel = 'Hide thumbnails',
     pageNumberLabel = 'Page number',
-    loadingLabel = 'Loading…',
     errorLabel = 'Failed to load content',
     retryLabel = 'Retry',
   } = {},
@@ -261,6 +272,16 @@ export const PdfContent: FC<PdfContentProps> = ({
   const handleRetryPreparation = useCallback(() => {
     setPreparationRetryKey((key) => key + 1);
   }, []);
+
+  const isPreparing = preparationState === PdfWorkerPreparationState.Preparing;
+  const hasPreparationFailed =
+    preparationState === PdfWorkerPreparationState.Error;
+  useEffect(() => {
+    onPendingChange?.(isPreparing);
+  }, [isPreparing, onPendingChange]);
+  useEffect(() => {
+    if (hasPreparationFailed) onPreparationError?.();
+  }, [hasPreparationFailed, onPreparationError]);
 
   const thumbnailsRegionId = useId();
   const [totalPages, setTotalPages] = useState(0);
@@ -593,36 +614,18 @@ export const PdfContent: FC<PdfContentProps> = ({
 
   if (!url) return null;
 
-  /* First child of every branch below, so the worker failure is announced when it replaces the pending state. */
-  const errorRegion = (
-    <LiveRegion visuallyHidden>
-      {preparationState === PdfWorkerPreparationState.Error ? errorLabel : ''}
-    </LiveRegion>
-  );
+  /* The host's skeleton covers this step (see `onPendingChange`). */
+  if (isPreparing) return null;
 
-  if (preparationState === PdfWorkerPreparationState.Preparing) {
+  /* The host announces the failure (see `onPreparationError`). */
+  if (hasPreparationFailed) {
     return (
-      <>
-        {errorRegion}
-        <LazyContentPending
-          loadingLabel={loadingLabel}
-          pendingContent={<PdfLoadingSkeleton />}
-        />
-      </>
-    );
-  }
-
-  if (preparationState === PdfWorkerPreparationState.Error) {
-    return (
-      <>
-        {errorRegion}
-        <LazyContentError
-          errorLabel={errorLabel}
-          retryLabel={retryLabel}
-          onRetry={handleRetryPreparation}
-          errorLabelClassName={errorLabelClassName}
-        />
-      </>
+      <LazyContentError
+        errorLabel={errorLabel}
+        retryLabel={retryLabel}
+        onRetry={handleRetryPreparation}
+        errorLabelClassName={errorLabelClassName}
+      />
     );
   }
 
@@ -653,111 +656,106 @@ export const PdfContent: FC<PdfContentProps> = ({
     Math.max(0, totalPages - endIndex - 1) * itemHeight;
 
   return (
-    <>
-      {errorRegion}
-      <div className="relative flex h-full overflow-hidden">
-        {totalPages > 0 && (
-          <div className="absolute inset-s-3 top-3 z-10">
-            <Dropdown
-              open={isThumbnailsOpen}
-              onOpenChange={setIsThumbnailsOpen}
-              /* The only allowed placement, so the panel never flips above the
-               * button; the list below caps itself to the room that is left. */
-              allowedPlacements={['bottom-start']}
-              matchReferenceWidth={false}
-              // Opening by click must not focus the page input: the overlay is
-              // still unpositioned at that moment, and focusing it scrolls the
-              // page to the overlay's initial spot (and raises the mobile
-              // keyboard).
-              initialFocus={-1}
-              /* A page field and thumbnails, not menu items. */
-              overlayRole={DropdownOverlayRole.Dialog}
-              overlayAriaLabel={thumbnailsLabel}
-              renderOverlay={() => (
-                <div className="flex w-36 flex-col">
-                  {/* An 80px field plus the 4px padding on each side. */}
-                  <div className="w-[88px] shrink-0 p-1">
-                    <Input
-                      size={ElementSize.Small}
-                      aria-label={pageNumberLabel}
-                      value={pageInputValue}
-                      postfix={`/ ${totalPages}`}
-                      inputMode="numeric"
-                      onChange={(value) => setPageInputValue(value ?? '')}
-                      onBlur={() => commitPageInput(pageInputValue)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') commitPageInput(pageInputValue);
-                      }}
-                    />
-                  </div>
-                  <div
-                    ref={setPanelRef}
-                    id={thumbnailsRegionId}
-                    role="region"
-                    aria-label={thumbnailsLabel}
-                    onScroll={handlePanelScroll}
-                    className="max-h-[min(70vh,calc(var(--fui-available-height,70vh)-2.5rem))] min-h-0 scrollbar-gutter-both overflow-x-hidden overflow-y-auto p-1"
-                  >
-                    <div style={{ height: topSpacerHeight }} />
-                    {thumbnailItems}
-                    <div style={{ height: bottomSpacerHeight }} />
-                  </div>
+    <div className="relative flex h-full overflow-hidden">
+      {totalPages > 0 && (
+        <div className="absolute inset-s-3 top-3 z-10">
+          <Dropdown
+            open={isThumbnailsOpen}
+            onOpenChange={setIsThumbnailsOpen}
+            /* The only allowed placement, so the panel never flips above the
+             * button; the list below caps itself to the room that is left. */
+            allowedPlacements={['bottom-start']}
+            matchReferenceWidth={false}
+            // Opening by click must not focus the page input: the overlay is
+            // still unpositioned at that moment, and focusing it scrolls the
+            // page to the overlay's initial spot (and raises the mobile
+            // keyboard).
+            initialFocus={-1}
+            /* A page field and thumbnails, not menu items. */
+            overlayRole={DropdownOverlayRole.Dialog}
+            overlayAriaLabel={thumbnailsLabel}
+            renderOverlay={() => (
+              <div className="flex w-36 flex-col">
+                {/* An 80px field plus the 4px padding on each side. */}
+                <div className="w-[88px] shrink-0 p-1">
+                  <Input
+                    size={ElementSize.Small}
+                    aria-label={pageNumberLabel}
+                    value={pageInputValue}
+                    postfix={`/ ${totalPages}`}
+                    inputMode="numeric"
+                    onChange={(value) => setPageInputValue(value ?? '')}
+                    onBlur={() => commitPageInput(pageInputValue)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitPageInput(pageInputValue);
+                    }}
+                  />
                 </div>
-              )}
-            >
-              <FabButton
-                icon={
-                  isThumbnailsOpen ? (
-                    <IconX
-                      size={DIAL_ICON_SIZE.LG}
-                      stroke={DIAL_KIT_ICON_STROKE}
-                      aria-hidden
-                    />
-                  ) : (
-                    <IconMenu2
-                      size={DIAL_ICON_SIZE.LG}
-                      stroke={DIAL_KIT_ICON_STROKE}
-                      aria-hidden
-                    />
-                  )
-                }
-                aria-label={
-                  isThumbnailsOpen ? hideThumbnailsLabel : showThumbnailsLabel
-                }
-                aria-expanded={isThumbnailsOpen}
-                aria-controls={
-                  isThumbnailsOpen ? thumbnailsRegionId : undefined
-                }
-              />
-            </Dropdown>
-          </div>
-        )}
-        <div
-          ref={viewerContainerRef}
-          className={mergeClasses(
-            'min-w-0 flex-1 overflow-hidden',
-            styles.viewer,
-          )}
-        >
-          <DocumentPreview
-            fileUrl={url}
-            loadFileCb={loadPdfFile}
-            highlights={highlights}
-            selectedHighlightId={selectedHighlightId}
-            selectedPageNumber={selectedPageNumber}
-            showOccurrences={false}
-            onTotalPagesChange={setTotalPages}
-            thumbnailPageNumbers={requestedThumbnailPages}
-            onThumbnailsLoaded={handleThumbnailsLoaded}
-            onViewerReady={handleViewerReady}
-            onCurrentPageChange={handleCurrentPageChange}
-            viewerOptions={{ enableVirtualScrolling: true }}
-            containerClassName={
-              hideHeader ? '[&>div:first-child]:hidden' : undefined
-            }
-          />
+                <div
+                  ref={setPanelRef}
+                  id={thumbnailsRegionId}
+                  role="region"
+                  aria-label={thumbnailsLabel}
+                  onScroll={handlePanelScroll}
+                  className="max-h-[min(70vh,calc(var(--fui-available-height,70vh)-2.5rem))] min-h-0 scrollbar-gutter-both overflow-x-hidden overflow-y-auto p-1"
+                >
+                  <div style={{ height: topSpacerHeight }} />
+                  {thumbnailItems}
+                  <div style={{ height: bottomSpacerHeight }} />
+                </div>
+              </div>
+            )}
+          >
+            <FabButton
+              icon={
+                isThumbnailsOpen ? (
+                  <IconX
+                    size={DIAL_ICON_SIZE.LG}
+                    stroke={DIAL_KIT_ICON_STROKE}
+                    aria-hidden
+                  />
+                ) : (
+                  <IconMenu2
+                    size={DIAL_ICON_SIZE.LG}
+                    stroke={DIAL_KIT_ICON_STROKE}
+                    aria-hidden
+                  />
+                )
+              }
+              aria-label={
+                isThumbnailsOpen ? hideThumbnailsLabel : showThumbnailsLabel
+              }
+              aria-expanded={isThumbnailsOpen}
+              aria-controls={isThumbnailsOpen ? thumbnailsRegionId : undefined}
+            />
+          </Dropdown>
         </div>
+      )}
+      <div
+        ref={viewerContainerRef}
+        className={mergeClasses(
+          'min-w-0 flex-1 overflow-hidden',
+          styles.viewer,
+        )}
+      >
+        <DocumentPreview
+          fileUrl={url}
+          loadFileCb={loadPdfFile}
+          highlights={highlights}
+          selectedHighlightId={selectedHighlightId}
+          selectedPageNumber={selectedPageNumber}
+          showOccurrences={false}
+          onTotalPagesChange={setTotalPages}
+          thumbnailPageNumbers={requestedThumbnailPages}
+          onThumbnailsLoaded={handleThumbnailsLoaded}
+          onViewerReady={handleViewerReady}
+          onCurrentPageChange={handleCurrentPageChange}
+          viewerOptions={{ enableVirtualScrolling: true }}
+          containerClassName={
+            hideHeader ? '[&>div:first-child]:hidden' : undefined
+          }
+        />
       </div>
-    </>
+    </div>
   );
 };

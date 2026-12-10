@@ -29,16 +29,18 @@ The forms SHALL be usable before any conversation completion or client-channel s
 - **WHEN** either backend capability or the overlay UI setting is disabled
 - **THEN** `CatalogView` does not mount the application credential forms
 
-### Requirement: Initial credential metadata uses the shared details skeleton
+### Requirement: Initial credential metadata uses a service-row skeleton
 
-When `ApplicationCredentials` in `libs/catalog/src/components/ApplicationCredentials/ApplicationCredentials.tsx` is loading and has no service presentations yet, it SHALL reuse `DetailsTabSkeleton` from `libs/catalog/src/components/Details/DetailsTabSkeleton.tsx`, rather than rendering a spinner. `useSkeletonTiming` SHALL apply the kit defaults: invisible placeholders reserve the section during the delay, fast requests do not flash a skeleton, and a visible skeleton remains for its minimum display duration before forms, empty content or retry errors appear.
+When `ApplicationCredentials` in `libs/catalog/src/components/ApplicationCredentials/ApplicationCredentials.tsx` is loading and has no service presentations yet, it SHALL render `ApplicationCredentialsSkeleton` (`libs/catalog/src/components/ApplicationCredentials/ApplicationCredentialsSkeleton.tsx`) rather than a spinner: the section heading as real text above one service row, a `SkeletonListRow` with a circle the size of the row's 32 px identity chip and a name bar over a description bar, under one `SkeletonShimmer`. It renders one row because most agents call one or two authenticated services and, without `showEmptyState`, an agent with none renders no section once loaded, so a single row keeps both the growth and that collapse small. `useSkeletonTiming` SHALL apply the kit delay and minimum duration: invisible placeholders, heading included, reserve the section during the delay, fast requests do not flash a skeleton, and a visible skeleton remains for its minimum display duration before forms, empty content or retry errors appear.
 
-The existing always-mounted `LiveRegion` SHALL announce `texts.loading` only while the skeleton is visible. The skeleton SHALL have no label of its own. Already-loaded service forms SHALL remain mounted and usable during metadata refreshes, preserving their drafts. Close and other panel controls SHALL remain outside the loading placeholder.
+The component SHALL hold the skeleton and the loaded content (forms, retry error or empty message) as sibling conditionals in a `relative`, unpadded slot of its own, gated on `showContent`, so it does not depend on the details column for positioning. The slot SHALL be rendered only while there is a skeleton or content to show, so an agent without credentials adds no gap to the details column. When there is content, the skeleton SHALL crossfade into it, `aria-hidden` and inert while it fades so its heading is not read twice; with nothing to show it SHALL be removed at once.
+
+The existing always-mounted `LiveRegion` SHALL announce `texts.loading` (default `'Loading credentials'`) only while the skeleton is visible. The skeleton SHALL have no label of its own. Already-loaded service forms SHALL remain mounted and usable during metadata refreshes, preserving their drafts. Close and other panel controls SHALL remain outside the loading placeholder.
 
 #### Scenario: Initial metadata is still pending
 
 - **WHEN** an agent's credentials section opens with no services and metadata loading is pending
-- **THEN** the shared details skeleton reserves the section during the delay and is shown afterwards
+- **THEN** the heading and one service-row skeleton reserve the section during the delay and are shown afterwards
 - **AND** no loading spinner is rendered in that section
 - **AND** the loading message is added to the same live region that was mounted before the delay
 
@@ -50,7 +52,12 @@ The existing always-mounted `LiveRegion` SHALL announce `texts.loading` only whi
 #### Scenario: Metadata resolves after the skeleton appears
 
 - **WHEN** metadata succeeds or fails after the skeleton becomes visible
-- **THEN** forms, empty content or the retry error are deferred until the minimum skeleton display duration ends
+- **THEN** forms, empty content or the retry error are deferred until the minimum skeleton display duration ends, and the skeleton then fades out over them
+
+#### Scenario: An agent without credentials collapses at once
+
+- **WHEN** metadata resolves with no authenticated services after the skeleton appears and `showEmptyState` is not set
+- **THEN** once the minimum display duration ends the skeleton and its slot are removed without a fade, leaving no gap in the details column
 
 #### Scenario: A background refresh preserves an existing form
 
@@ -145,7 +152,7 @@ The host's memoized callback SHALL decide which items and feature settings quali
 
 ### Requirement: Proactive credential forms are localized and accessible
 
-New strings SHALL use `applicationCredentials.title`, `applicationCredentials.loadError`, `applicationCredentials.signedIn`, `applicationCredentials.signedOut`, `applicationCredentials.sharedCredentials`, and `applicationCredentials.confirmLogout` from the app's English locale. The app SHALL resolve these strings and pass them as props; the libraries SHALL not use i18n. Button labels, loading text, API-key labels, configured-key copy, validation, no-credentials text, offline-consent captions and login/logout errors SHALL reuse the existing `ButtonsI18nKeys`, `BasicI18nKeys`, `CatalogI18nKeys`, `ToolsetSigninI18nKeys`, and `ToolsetEditorI18nKeys` keys.
+New strings SHALL use `applicationCredentials.title`, `applicationCredentials.loading`, `applicationCredentials.loadError`, `applicationCredentials.signedIn`, `applicationCredentials.signedOut`, `applicationCredentials.sharedCredentials`, and `applicationCredentials.confirmLogout` from the app's English locale. The app SHALL resolve these strings and pass them as props; the libraries SHALL not use i18n. Button labels, API-key labels, configured-key copy, validation, no-credentials text, offline-consent captions and login/logout errors SHALL reuse the existing `ButtonsI18nKeys`, `BasicI18nKeys`, `CatalogI18nKeys`, `ToolsetSigninI18nKeys`, and `ToolsetEditorI18nKeys` keys.
 
 The surface SHALL have a localized section label; each row SHALL have a service-name group label, labelled password/checkbox controls and `aria-busy` during mutation. Loading and signed-in/out feedback SHALL use `role="status"`; errors SHALL use `role="alert"`. Actions SHALL be reachable by keyboard, and application-form action buttons SHALL have a minimum 44px height. Text SHALL wrap at mobile and desktop widths, spacing SHALL use logical properties, and inherited RTL direction SHALL be preserved. This requirement does not change existing Quick app chip styles. No new analytics events or credential logging are introduced.
 

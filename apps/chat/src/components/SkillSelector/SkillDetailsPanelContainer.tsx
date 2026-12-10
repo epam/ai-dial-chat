@@ -84,6 +84,7 @@ const SkillDetailsPanelContainer: FC<Props> = ({ skillId, onClose }) => {
   const texts = useMemo<ItemDetailsTexts>(
     () => ({
       tabContentLabel: t(CatalogI18nKeys.DetailsTabContent),
+      detailsLoadingAriaLabel: t(CatalogI18nKeys.DetailsLoading),
       contentFileSelectorAriaLabel: t(
         CatalogI18nKeys.DetailsContentFileSelectorAriaLabel,
       ),

@@ -10,7 +10,7 @@
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { createProjectGraphAsync, readCachedProjectGraph } from '@nx/devkit';
@@ -226,6 +226,55 @@ test('the chat-hooks importer guard applies when lint runs from a feature lib', 
     ['getApiErrorDetails'],
   );
   assert.equal(errors.length, 1);
+});
+
+/*
+ * `tools/testing/*.mjs` holds test-only helpers (`skeleton.mjs`). The Nx rule
+ * allows importing them, and an `import/no-restricted-paths` block keeps them
+ * out of the source that ships. Lint the probe from the given cwd, so the
+ * project-folder case proves that block sets `basePath`.
+ */
+const TESTING_HELPERS_RULES = new Set([RULE, 'import/no-restricted-paths']);
+const testingHelperErrors = async (cwd, relativeFilePath) => {
+  const filePath = join(workspaceRoot, relativeFilePath);
+  const specifier = relative(
+    dirname(filePath),
+    join(workspaceRoot, 'tools/testing/skeleton.mjs'),
+  ).replaceAll('\\', '/');
+  const probeEslint = new ESLint({ cwd: join(workspaceRoot, cwd) });
+  const [result] = await probeEslint.lintText(
+    `import { advancePastSkeletonDelay } from '${specifier}';\n\nexport { advancePastSkeletonDelay };\n`,
+    { filePath },
+  );
+  return result.messages.filter((message) =>
+    TESTING_HELPERS_RULES.has(message.ruleId),
+  );
+};
+
+test('lib source cannot import the test-only helpers in tools/testing', async () => {
+  const errors = await testingHelperErrors(
+    '.',
+    'libs/catalog/src/__module-boundaries-probe__.ts',
+  );
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].ruleId, 'import/no-restricted-paths');
+});
+
+test('the tools/testing guard applies when lint runs from the project folder', async () => {
+  const errors = await testingHelperErrors(
+    'apps/chat',
+    'apps/chat/src/__module-boundaries-probe__.ts',
+  );
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].ruleId, 'import/no-restricted-paths');
+});
+
+test('a spec may import the test-only helpers in tools/testing', async () => {
+  const errors = await testingHelperErrors(
+    'libs/catalog',
+    'libs/catalog/src/tests/__module-boundaries-probe__.spec.ts',
+  );
+  assert.deepEqual(errors, []);
 });
 
 test('chat-hooks has no .tsx file outside its tests', () => {

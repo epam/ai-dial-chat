@@ -286,4 +286,64 @@ describe('useApplicationSetupState', () => {
     expect(result.current.handleSetupChange).toBe(handleSetupChange);
     expect(result.current.rebaselineSetup).toBe(rebaselineSetup);
   });
+
+  describe('while the kind is pending', () => {
+    const PROVISIONAL_SETUP = { placeholder: true };
+    /* A provisional kind with defaults of its own and no setup to load. */
+    const provisionalDefinition: ApplicationEditorFormDefinition<object> = {
+      ...buildDefinition(),
+      defaultSetup: PROVISIONAL_SETUP,
+    };
+
+    const renderPendingSetupState = (
+      definition: ApplicationEditorFormDefinition<object>,
+    ) =>
+      renderHook(
+        (props: {
+          definition: ApplicationEditorFormDefinition<object>;
+          isKindPending: boolean;
+        }) =>
+          useApplicationSetupState({
+            appId: APP_ID,
+            isEditMode: true,
+            deployment: DEPLOYMENT,
+            ...props,
+          }),
+        { initialProps: { definition, isKindPending: true } },
+      );
+
+    it('starts no load until the kind is resolved', async () => {
+      const definition = buildDefinition({ loadSetup: mockLoadSetup });
+      const { result, rerender } = renderPendingSetupState(definition);
+
+      expect(mockLoadSetup).not.toHaveBeenCalled();
+
+      rerender({ definition, isKindPending: false });
+
+      await waitFor(() => expect(result.current.isLoadingSetup).toBe(false));
+      expect(mockLoadSetup).toHaveBeenCalledOnce();
+      expect(mockLoadSetup).toHaveBeenCalledWith(APP_ID, DEPLOYMENT);
+      expect(result.current.setup).toEqual(LOADED_SETUP);
+    });
+
+    it('re-seeds for the definition the kind resolves to and loads its setup', async () => {
+      const { result, rerender } = renderPendingSetupState(
+        provisionalDefinition,
+      );
+      expect(result.current.setup).toEqual(PROVISIONAL_SETUP);
+      expect(result.current.isLoadingSetup).toBe(false);
+
+      rerender({
+        definition: buildDefinition({ loadSetup: mockLoadSetup }),
+        isKindPending: false,
+      });
+
+      /* Loading again in the same render, so the editor's skeleton never lapses. */
+      expect(result.current.isLoadingSetup).toBe(true);
+      expect(result.current.setup).toEqual(DEFAULT_SETUP);
+      await waitFor(() => expect(result.current.isLoadingSetup).toBe(false));
+      expect(result.current.setup).toEqual(LOADED_SETUP);
+      expect(result.current.isSetupDirty).toBe(false);
+    });
+  });
 });

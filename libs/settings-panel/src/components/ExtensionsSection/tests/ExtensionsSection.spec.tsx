@@ -1,8 +1,9 @@
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   ExtensionServiceItem,
@@ -231,6 +232,37 @@ describe('ExtensionsSection', () => {
       expect(getBusyRegions()).toHaveLength(0);
       expect(screen.queryByRole('status')).toBeNull();
       expect(screen.getByText('DIAL Scheduler')).toBeTruthy();
+    });
+
+    it('crossfades: the service row arrives under the leaving skeleton after its minimum time, which then goes', () => {
+      const { rerender } = render(
+        <ExtensionsSection rows={[makeRow()]} labels={labels} isLoading />,
+      );
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      rerender(<ExtensionsSection rows={[makeRow()]} labels={labels} />);
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1);
+      });
+      expect(screen.queryByText('DIAL Scheduler')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByText('DIAL Scheduler')).toBeTruthy();
+      expect(getBusyRegions()).toHaveLength(1);
+      expect(getAnnouncements()).not.toContain('Loading extensions');
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+      });
+      expect(getBusyRegions()).toHaveLength(0);
+      /* The reveal wrapper is presentational, so the row group still owns the row. */
+      expect(
+        within(screen.getByRole('rowgroup')).getAllByRole('row'),
+      ).toHaveLength(1);
     });
   });
 });

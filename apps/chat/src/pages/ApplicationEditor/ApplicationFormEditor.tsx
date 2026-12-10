@@ -1,4 +1,8 @@
-import { EntityEditor, MetadataForm } from '@epam/ai-dial-builder-form';
+import {
+  EntityEditor,
+  MetadataForm,
+  MetadataFormSkeleton,
+} from '@epam/ai-dial-builder-form';
 import { CatalogEntityType, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ConfirmationPopup,
@@ -23,6 +27,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
+  AppsEditorI18nKeys,
   ButtonsI18nKeys,
   EditorI18nKeys,
   ResourceSavePanelI18nKeys,
@@ -67,12 +72,24 @@ interface Props {
   definition: ApplicationEditorFormDefinition<ApplicationSetupValues>;
   /** What creating a new application is checked against, re-read right before each create. */
   creationCheck: CatalogCreationCheck;
+  /**
+   * Whether the schema list that decides the route's kind is still loading,
+   * so `definition` is provisional: the editor shows its header over the
+   * loading skeleton and starts none of the kind's loads. The page then hands
+   * this same mount the resolved definition, so one skeleton covers both
+   * loads. Defaults to `false`.
+   */
+  isKindPending?: boolean;
 }
 
 /* Matches the fixed Metadata column width the editor had before it became resizable. */
 const DEFAULT_METADATA_COLUMN_WIDTH = 400;
 
-const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
+const ApplicationFormEditor: FC<Props> = ({
+  definition,
+  creationCheck,
+  isKindPending = false,
+}) => {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -130,10 +147,31 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
     handleSetupChange,
     handleSetupInitialize,
     handleSetupFieldBlur,
-  } = useApplicationSetupState({ definition, appId, isEditMode, deployment });
+  } = useApplicationSetupState({
+    definition,
+    appId,
+    isEditMode,
+    deployment,
+    isKindPending,
+  });
+  /* The kind, the edited deployment or its setup is still loading: the form slots show a skeleton. */
+  const isLoading = isKindPending || isLoadingSetup || isResolving;
 
   const [isSaving, setIsSaving] = useState(false);
   const setupRef = useRef<ApplicationSetupHandle>(null);
+  /*
+   * Whether the mounted Setup can start a preview. The Setup mounts only once
+   * the skeleton has had its minimum time, after `isLoading` is already
+   * `false`, so Preview waits for the Setup's handle rather than the load.
+   */
+  const [canSetupStartPreview, setCanSetupStartPreview] = useState(false);
+  const handleSetupRef = useCallback(
+    (handle: ApplicationSetupHandle | null) => {
+      setupRef.current = handle;
+      setCanSetupStartPreview(Boolean(handle?.startPreview));
+    },
+    [],
+  );
 
   const { avatarPicker, avatarPickerLabels } = useApplicationAvatarPicker();
   /* View preference only: it is not persisted, so every editor open starts at the default. */
@@ -157,6 +195,12 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
   const localeOptions = useMemo(
     () => buildAdditionalLocaleOptions(additionalContentLocales),
     [additionalContentLocales],
+  );
+  /* Without offered locales `MetadataForm` renders no Locales row, so its skeleton draws none either. */
+  const hasLocaleOptions = localeOptions.length > 0;
+  const metadataSkeleton = useMemo(
+    () => <MetadataFormSkeleton hasLocales={hasLocaleOptions} />,
+    [hasLocaleOptions],
   );
 
   const { descriptionRefinement, renderRefinableDescription } =
@@ -284,20 +328,27 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
             aria-hidden
           />
         }
-        disabled={!isSetupReady || isSaveBlocked}
+        disabled={!canSetupStartPreview || !isSetupReady || isSaveBlocked}
         onClick={handlePreview}
       />
     ) : undefined;
 
   const metadataFieldState = definition.getMetadataFieldState?.(isEditMode);
-  const isLoading = isLoadingSetup || isResolving;
-  const isBusy = isSaving || isLoading;
-  const overlayLabel = t(
-    isSaving
-      ? definition.messageKeys.savingOverlay
-      : definition.messageKeys.loadingOverlay,
-  );
+  const savingLabel = t(definition.messageKeys.savingOverlay);
+  /* Until the schema list names the kind, the provisional definition would
+     title the page after the wrong kind (a schema form as "quick app"). */
+  const pendingTitle = isKindPending
+    ? t(
+        isEditMode
+          ? AppsEditorI18nKeys.EditTitle
+          : AppsEditorI18nKeys.CreateTitle,
+        {
+          type: t(AppsEditorI18nKeys.PendingTypeName),
+        },
+      )
+    : undefined;
   const title =
+    pendingTitle ??
     definition.getTitle?.(context, isEditMode) ??
     t(
       isEditMode
@@ -313,8 +364,9 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
           isPreviewing ? 'hidden' : 'flex',
         )}
         hidden={isPreviewing}
-        inert={isBusy || isPreviewing}
+        inert={isSaving || isPreviewing}
       >
+        {/* While loading, the header, Back and Cancel stay usable; only the form slots are skeletons. */}
         <EntityEditor
           title={title}
           onBack={handleCancel}
@@ -323,6 +375,8 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
           submitLabel={t(
             isEditMode ? ButtonsI18nKeys.Save : ButtonsI18nKeys.Create,
           )}
+          isLoading={isLoading}
+          metadataSkeleton={metadataSkeleton}
           isSubmitting={isSaving}
           isSubmitDisabled={
             !isSetupReady || descriptionRefinement.isPending || isSaveBlocked
@@ -332,6 +386,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
           labels={{
             backAriaLabel: t(EditorI18nKeys.BackAriaLabel),
             savingStatusLabel: t(ButtonsI18nKeys.Saving),
+            loadingLabel: t(definition.messageKeys.loadingOverlay),
             metadataTitle: t(EditorI18nKeys.MetadataSectionTitle),
             setupTitle: t(EditorI18nKeys.SetupSectionTitle),
             resizeHandleLabel: t(EditorI18nKeys.ResizeHandleAriaLabel),
@@ -370,7 +425,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
           }
           setup={
             <Setup
-              ref={setupRef}
+              ref={handleSetupRef}
               value={setup}
               errors={setupErrors}
               onChange={handleSetupChange}
@@ -397,7 +452,7 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
             isPreviewing ? 'flex' : 'hidden',
           )}
           hidden={!isPreviewing}
-          inert={isBusy || !isPreviewing}
+          inert={isSaving || !isPreviewing}
         >
           <Preview
             key={previewResetKey}
@@ -410,12 +465,12 @@ const ApplicationFormEditor: FC<Props> = ({ definition, creationCheck }) => {
       )}
       {/* Always mounted so screen readers announce the label when it is filled in. */}
       <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-        {isBusy ? overlayLabel : ''}
+        {isSaving ? savingLabel : ''}
       </LiveRegion>
-      {isBusy && (
-        /* The LiveRegion above announces the state, so the overlay is visual only. */
+      {isSaving && (
+        /* A save is an action in progress, so it keeps a spinner; the LiveRegion above announces it, so the overlay is visual only. */
         <div className="absolute inset-0 bg-backdrop" aria-hidden="true">
-          <Spinner fullWidth ariaLabel={overlayLabel} />
+          <Spinner fullWidth ariaLabel={savingLabel} />
         </div>
       )}
       {saveAdapter && definition.savePanel && (

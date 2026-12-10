@@ -11,14 +11,14 @@ import { OpenResolverName } from '../types/open-resolver';
 import { getOoxmlFileType } from './content';
 import { findVisualizerForMime } from './visualizer';
 
-/** Returns `Pdf` when the attachment routes to the PDF resolver, otherwise `undefined`, following the same MIME-then-extension precedence as `useOpenAttachmentCanvas`. */
+/** Returns the type a file attachment opens as when it is known before the content loads — `Visualizer` for a custom visualizer, `Pdf` when it routes to the PDF resolver — otherwise `undefined`, following the same MIME-then-extension precedence as `useOpenAttachmentCanvas`. The canvas draws its loading skeleton in that shape. */
 export const getLoadingContentType = (
   attachment: DisplayAttachment,
   customVisualizers: CustomVisualizer[],
 ): AttachmentContentType | undefined => {
   const contentType = attachment.contentType.toLowerCase();
   if (findVisualizerForMime(contentType, customVisualizers) != null) {
-    return undefined;
+    return AttachmentContentType.Visualizer;
   }
   if (getOoxmlFileType('', contentType) != null) return undefined;
 

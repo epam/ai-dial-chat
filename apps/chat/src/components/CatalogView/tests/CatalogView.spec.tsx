@@ -128,6 +128,9 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
     hideCreateButton,
     items,
     favorites,
+    isLoading,
+    isFavoritesLoading,
+    isSkeletonDelayed,
     onToggleFavorite,
     onUseInChat,
     onCardClick,
@@ -188,6 +191,9 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
     hideCreateButton?: boolean;
     items?: CatalogItem[];
     favorites?: CatalogItem[];
+    isLoading?: boolean;
+    isFavoritesLoading?: boolean;
+    isSkeletonDelayed?: boolean;
     onToggleFavorite?: (id: string, isFavorite: boolean) => void;
     onUseInChat?: (item: CatalogItem) => void;
     onCardClick?: (item: CatalogItem) => void;
@@ -237,7 +243,10 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
     onPublishOpenChange?: (isOpen: boolean, item: CatalogItem) => void;
     ruleSourceOptions?: string[];
     onFetchExistingRules?: (folderPath: string[]) => Promise<unknown[]>;
-    detailsTexts?: { apiKeyHeaderHint?: (header: string) => string };
+    detailsTexts?: {
+      apiKeyHeaderHint?: (header: string) => string;
+      detailsLoadingAriaLabel?: string;
+    };
     detailsLimitsFooterNote?: ReactNode;
     publishLabels?: {
       credentialsLabel?: string;
@@ -254,7 +263,11 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
       root?: string;
       path: string[];
     }) => void;
-    titles?: { browseTitle?: string; folders?: Record<string, string> };
+    titles?: {
+      browseTitle?: string;
+      loadingLabel?: string;
+      folders?: Record<string, string>;
+    };
     activeTab?: string;
     onActiveTabChange?: (tabId: string) => void;
   }) => {
@@ -302,6 +315,21 @@ vi.mock('@epam/ai-dial-catalog', async (importOriginal) => ({
           {(items ?? [])
             .map((item) => `${item.id}:${(item.catalogTabs ?? []).join('+')}`)
             .join(',')}
+        </output>
+        <output aria-label="Results loading">
+          {String(Boolean(isLoading))}
+        </output>
+        <output aria-label="Favorites loading">
+          {String(Boolean(isFavoritesLoading))}
+        </output>
+        <output aria-label="Skeleton delayed">
+          {String(isSkeletonDelayed ?? true)}
+        </output>
+        <output aria-label="Loading announcement">
+          {titles?.loadingLabel ?? ''}
+        </output>
+        <output aria-label="Details loading announcement">
+          {detailsTexts?.detailsLoadingAriaLabel ?? ''}
         </output>
         <output aria-label="Is full width">
           {String(Boolean(isFullWidth))}
@@ -1778,6 +1806,180 @@ describe('CatalogView', () => {
       );
       expect(showNotification).toHaveBeenCalledOnce();
       expect(screen.getByLabelText('Catalog item ids')).toBeTruthy();
+    });
+
+    it('keeps the results loading until the prompt listing settles', () => {
+      enablePrompts();
+      mockPrompts({ prompts: [], publicPrompts: [], isLoading: true });
+
+      /* The contexts are mocked hooks and the view is memoised, so each state is a fresh render. */
+      const { unmount } = render(<CatalogView />);
+      expect(screen.getByLabelText('Results loading').textContent).toBe('true');
+      unmount();
+
+      mockPrompts();
+      render(<CatalogView />);
+      expect(screen.getByLabelText('Results loading').textContent).toBe(
+        'false',
+      );
+    });
+
+    it('keeps the favourites loading while prompts load for a user with favourites', () => {
+      enablePrompts();
+      mockPrompts({ prompts: [], publicPrompts: [], isLoading: true });
+      vi.mocked(useFavoriteApplications).mockReturnValue({
+        favoriteIds: new Set([personalPrompt.id]),
+        isLoading: false,
+        toggleFavorite: vi.fn(),
+      });
+
+      render(<CatalogView />);
+
+      expect(screen.getByLabelText('Favorites loading').textContent).toBe(
+        'true',
+      );
+    });
+
+    it('does not wait for prompts while the feature is off', () => {
+      setFeatures([], [OverlayFeature.Prompts]);
+      mockPrompts({ isLoading: true });
+
+      render(<CatalogView />);
+
+      expect(screen.getByLabelText('Results loading').textContent).toBe(
+        'false',
+      );
+    });
+
+    it('waits for prompts only in a picker that lists them', () => {
+      enablePrompts();
+      mockPrompts({ isLoading: true });
+
+      const { rerender } = render(<CatalogView isSelectorMode />);
+      expect(screen.getByLabelText('Results loading').textContent).toBe(
+        'false',
+      );
+
+      rerender(
+        <CatalogView
+          isSelectorMode
+          visibleTypes={new Set([CatalogEntityType.Prompt])}
+        />,
+      );
+      expect(screen.getByLabelText('Results loading').textContent).toBe('true');
+    });
+
+    describe('listings a picker never shows', () => {
+      const mockDeploymentsLoading = () =>
+        vi.mocked(useDeployments).mockReturnValue({
+          ...vi.mocked(useDeployments)(),
+          isLoading: true,
+        });
+      const mockSkillsLoading = () =>
+        vi.mocked(useSkills).mockReturnValue({
+          ...vi.mocked(useSkills)(),
+          isLoading: true,
+        });
+      const mockFavoriteIds = () =>
+        vi.mocked(useFavoriteApplications).mockReturnValue({
+          favoriteIds: new Set([personalPrompt.id]),
+          isLoading: false,
+          toggleFavorite: vi.fn(),
+        });
+      const getLoadingFlags = () => ({
+        results: screen.getByLabelText('Results loading').textContent,
+        favorites: screen.getByLabelText('Favorites loading').textContent,
+      });
+
+      it('keeps the model picker and its favourites from waiting for the skill listing', () => {
+        mockSkillsLoading();
+        mockFavoriteIds();
+
+        render(<CatalogView isSelectorMode />);
+
+        expect(getLoadingFlags()).toEqual({
+          results: 'false',
+          favorites: 'false',
+        });
+      });
+
+      it('keeps the model picker waiting for the deployment listing it shows', () => {
+        mockDeploymentsLoading();
+        mockFavoriteIds();
+
+        render(<CatalogView isSelectorMode />);
+
+        expect(getLoadingFlags()).toEqual({
+          results: 'true',
+          favorites: 'true',
+        });
+      });
+
+      it('keeps the prompt picker and its favourites from waiting for the deployment and skill listings', () => {
+        enablePrompts();
+        mockPrompts();
+        mockDeploymentsLoading();
+        mockSkillsLoading();
+        mockFavoriteIds();
+
+        render(
+          <CatalogView
+            isSelectorMode
+            visibleTypes={new Set([CatalogEntityType.Prompt])}
+          />,
+        );
+
+        expect(getLoadingFlags()).toEqual({
+          results: 'false',
+          favorites: 'false',
+        });
+      });
+
+      it('keeps the full catalog waiting for the skill listing', () => {
+        mockSkillsLoading();
+
+        render(<CatalogView />);
+
+        expect(getLoadingFlags().results).toBe('true');
+      });
+    });
+
+    it('skips the show delay only to carry on a drawn dialog fallback, and keeps it otherwise', () => {
+      const { unmount } = render(
+        <CatalogView isSelectorMode isFallbackSkeletonDrawn />,
+      );
+      expect(screen.getByLabelText('Skeleton delayed').textContent).toBe(
+        'false',
+      );
+      unmount();
+
+      /* A picker whose chunk was cached drew no fallback, so a fast listing must not flash a skeleton. */
+      const view = render(<CatalogView isSelectorMode />);
+      expect(screen.getByLabelText('Skeleton delayed').textContent).toBe(
+        'true',
+      );
+      view.unmount();
+
+      render(<CatalogView />);
+      expect(screen.getByLabelText('Skeleton delayed').textContent).toBe(
+        'true',
+      );
+    });
+
+    it('names the catalog in its loading announcement', () => {
+      render(<CatalogView />);
+
+      expect(screen.getByLabelText('Loading announcement').textContent).toBe(
+        CatalogI18nKeys.Loading,
+      );
+    });
+
+    it('names the details in their loading announcement', () => {
+      render(<CatalogView />);
+
+      expect(
+        screen.getByLabelText('Details loading announcement').textContent,
+      ).toBe(CatalogI18nKeys.DetailsLoading);
     });
 
     it('offers both a favourite and an unshare control for a prompt', () => {

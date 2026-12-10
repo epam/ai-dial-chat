@@ -15,6 +15,8 @@ export interface AttachmentTrayLabels {
   expandLabel?: string;
   /** Accessible label for each card's in-progress upload progress bar. Defaults to `'Uploading'`. */
   uploadingLabel?: string;
+  /** Announced once an image tile's preview skeleton is drawn (a preview that loads within the kit's show delay announces nothing). Defaults to `'Loading image'`. */
+  loadingLabel?: string;
 }
 
 /** Style overrides for the `AttachmentTray` component. */

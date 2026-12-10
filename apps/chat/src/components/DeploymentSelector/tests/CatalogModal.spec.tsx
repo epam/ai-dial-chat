@@ -26,7 +26,18 @@ vi.mock('../../CatalogView/CatalogView', () => ({
   ),
 }));
 
+/* The kit shimmer marks the loading region `aria-busy`; it has no role or text of its own. */
+const getBusyRegions = () => document.querySelectorAll('[aria-busy="true"]'); // eslint-disable-line testing-library/no-node-access
+
 describe('CatalogModal', () => {
+  it('shows the catalog results skeleton while the catalog chunk loads', async () => {
+    render(<CatalogModal isOpen onClose={vi.fn()} />);
+
+    expect(getBusyRegions()).toHaveLength(1);
+    expect(await screen.findByLabelText('isSelectorMode')).toBeTruthy();
+    expect(getBusyRegions()).toHaveLength(0);
+  });
+
   it('renders nothing when closed', () => {
     render(<CatalogModal isOpen={false} onClose={vi.fn()} />);
     expect(screen.queryByLabelText('isSelectorMode')).toBeNull();

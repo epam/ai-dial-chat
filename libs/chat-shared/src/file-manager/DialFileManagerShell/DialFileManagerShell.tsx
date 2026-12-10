@@ -361,10 +361,12 @@ export const DialFileManagerShell: FC<DialFileManagerShellProps> = ({
       loadingPaths: folderPopupLoadingPaths,
       onExpandedPathsChange,
       actionLabels,
+      loadingLabel: labels.foldersLoadingLabel,
     }),
     [
       labels.treeHeader,
       labels.treeHeaderByTab,
+      labels.foldersLoadingLabel,
       treeContainerClassName,
       variant,
       tabs,
@@ -580,6 +582,7 @@ export const DialFileManagerShell: FC<DialFileManagerShellProps> = ({
       modifiedDateLabel: labels.metadataModifiedDateLabel,
       sizeLabel: labels.metadataSizeLabel,
       authorLabel: labels.metadataAuthorLabel,
+      loadingLabel: labels.metadataLoadingLabel,
     }),
     [
       fileMetadata,
@@ -591,6 +594,7 @@ export const DialFileManagerShell: FC<DialFileManagerShellProps> = ({
       labels.metadataModifiedDateLabel,
       labels.metadataSizeLabel,
       labels.metadataAuthorLabel,
+      labels.metadataLoadingLabel,
     ],
   );
 
@@ -668,6 +672,7 @@ export const DialFileManagerShell: FC<DialFileManagerShellProps> = ({
             onPathChange={onPathChange}
             onGridApiChange={handleGridApiChange}
             filesLoading={isLoading}
+            filesLoadingLabel={labels.filesLoadingLabel}
             allowedFileTypes={allowedFileTypes}
             maxSelectableFileSize={maxSelectableFileSize}
             maxFileSize={maxSelectableFileSize}

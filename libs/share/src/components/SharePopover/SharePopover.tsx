@@ -3,7 +3,15 @@ import {
   mergeClasses,
   useCodeCopy,
 } from '@epam/ai-dial-chat-shared';
-import { LiveRegion, LiveRegionPoliteness } from '@epam/ai-dial-ui-kit';
+import {
+  LiveRegion,
+  LiveRegionPoliteness,
+  Skeleton,
+  SkeletonShimmer,
+  SkeletonTone,
+  SkeletonVariant,
+  useSkeletonTiming,
+} from '@epam/ai-dial-ui-kit';
 import {
   type FC,
   type KeyboardEvent,
@@ -23,7 +31,6 @@ import { AccessControl } from '../AccessControl/AccessControl';
 import { LinkView } from '../LinkView/LinkView';
 import { QrActions } from '../QrActions/QrActions';
 import { QrCode } from '../QrCode/QrCode';
-import { LoadingSkeleton } from './LoadingSkeleton';
 import styles from './SharePopover.module.scss';
 import {
   LINK_BUTTON_ID,
@@ -69,7 +76,6 @@ const SharePopover: FC<SharePopoverProps> = ({
     '--shp-error-text': colors?.errorText,
     '--shp-note-text': colors?.noteText,
     '--shp-divider': colors?.divider,
-    '--shp-skeleton-color': colors?.skeletonColor,
     '--shp-bg': colors?.background,
   });
   /*
@@ -108,6 +114,34 @@ const SharePopover: FC<SharePopoverProps> = ({
   const [view, setView] = useState(SharePopoverView.Link);
   const { isCopied, copy } = useCodeCopy(url ?? '');
   const qrSvgRef = useRef<SVGSVGElement>(null);
+
+  /* Only the link (its URL, its QR code and its expiry) is loaded data; the
+     access control, the notes and the actions stay real while it loads. */
+  const timing = useSkeletonTiming(isLoading, { crossfade: true });
+  const {
+    showSkeleton,
+    showPlaceholder,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = timing;
+  const hasError = showContent && error != null;
+  const isLinkReady = showContent && url != null;
+
+  /* A new access level creates a new link. Until it arrives the trigger and
+     the note follow the user's choice, not the link being replaced. */
+  const [requestedAccess, setRequestedAccess] = useState<
+    ShareLinkAccess[] | null
+  >(null);
+  useEffect(() => {
+    if (!isLoading) setRequestedAccess(null);
+  }, [isLoading]);
+  const shownAccess =
+    isLoading && requestedAccess != null ? requestedAccess : access;
+  const handleAccessChange = (next: ShareLinkAccess[]) => {
+    setRequestedAccess(next);
+    onAccessChange(next);
+  };
 
   /* Focus returns to the trigger on close without help: the kit's focus
      manager moves it to the first tabbable element of the dropdown anchor. */
@@ -216,19 +250,107 @@ const SharePopover: FC<SharePopoverProps> = ({
 
       <div className={mergeClasses('-mt-1.5 h-px w-full', styles.divider)} />
 
-      {/* Mounted with the popover rather than with the skeleton, so the loading text lands in a region that already exists and is announced. */}
-      <LiveRegion visuallyHidden>{isLoading ? loadingLabel : null}</LiveRegion>
+      {/* Mounted with the popover rather than with the skeleton, so the loading text lands in a region that already exists and is announced; set only once the skeleton is drawn, so a fast link announces nothing. */}
+      <LiveRegion visuallyHidden>
+        {showSkeleton ? loadingLabel : null}
+      </LiveRegion>
 
-      {isLoading && <LoadingSkeleton skeletonColor={colors?.skeletonColor} />}
+      <AccessControl
+        anyoneWithLinkTitle={anyoneWithLinkTitle}
+        anyoneWithLinkSubtitle={anyoneWithLinkSubtitle}
+        access={shownAccess}
+        canEditAccess={canEditAccess}
+        accessViewLabel={accessViewLabel}
+        accessEditLabel={accessEditLabel}
+        accessAriaLabel={accessAriaLabel}
+        isOpen={isAccessOpen}
+        onOpenChange={handleAccessOpenChange}
+        onAccessChange={handleAccessChange}
+        menuStyle={accessMenuStyle}
+        titleClassName={typography?.anyoneTitleClassName}
+        subtitleClassName={typography?.anyoneSubtitleClassName}
+        accessTriggerLabelClassName={typography?.accessTriggerLabelClassName}
+      />
+      <p
+        className={mergeClasses(
+          typography?.noteClassName ?? 'dial-tiny-text',
+          styles.note,
+        )}
+      >
+        {canEditAccess && shownAccess.includes(ShareLinkAccess.Edit)
+          ? visibilityNoteEdit
+          : visibilityNote}
+      </p>
+
+      {nestedItemsNote != null && (
+        <p
+          className={mergeClasses(
+            typography?.nestedItemsNoteClassName ?? 'dial-tiny-semi-text',
+            styles.note,
+          )}
+        >
+          {nestedItemsNote}
+        </p>
+      )}
+
+      {!hasError &&
+        (view === SharePopoverView.Qr ? (
+          <>
+            {/* The QR code is the link drawn as an image; the slot is padding-free so the leaving skeleton lies exactly over it. */}
+            <div className="relative self-center">
+              {showPlaceholder && (
+                <SkeletonShimmer
+                  className={mergeClasses('rounded-lg', placeholderClassName)}
+                >
+                  {/* `size-40` and `rounded-lg` are the frame of `QrCode`, which the block stands in for. */}
+                  <Skeleton
+                    variant={SkeletonVariant.Rectangular}
+                    tone={SkeletonTone.Sunken}
+                    className="size-40 rounded-lg"
+                  />
+                </SkeletonShimmer>
+              )}
+              {showContent && url != null && (
+                <div className={contentClassName}>
+                  <QrCode
+                    value={url}
+                    labels={{ ariaLabel: qrCodeAriaLabel }}
+                    svgRef={qrSvgRef}
+                  />
+                </div>
+              )}
+            </div>
+            <QrActions
+              url={url ?? ''}
+              getSvg={() => qrSvgRef.current}
+              copyLabel={qrCopyButtonLabel}
+              copiedLabel={qrCopiedButtonLabel}
+              downloadLabel={qrDownloadButtonLabel}
+              downloadFileName={qrDownloadFileName}
+              disabled={!isLinkReady}
+            />
+          </>
+        ) : (
+          <LinkView
+            url={url}
+            linkAriaLabel={linkAriaLabel}
+            isCopied={isCopied}
+            copyButtonLabel={copyButtonLabel}
+            copiedButtonLabel={copiedButtonLabel}
+            onCopy={copy}
+            timing={timing}
+          />
+        ))}
 
       {/* Mounted with the popover, before the link request fails, so the failure is announced; out of the column gap while empty. */}
       <LiveRegion politeness={LiveRegionPoliteness.Assertive}>
-        {!isLoading && error != null && (
+        {hasError && (
           <p
             className={mergeClasses(
               typography?.errorClassName ?? 'dial-tiny-text',
               'py-6 text-center',
               styles.errorText,
+              contentClassName,
             )}
           >
             {errorTitle}
@@ -236,85 +358,17 @@ const SharePopover: FC<SharePopoverProps> = ({
         )}
       </LiveRegion>
 
-      {!isLoading && error == null && url != null && (
-        <>
-          <AccessControl
-            anyoneWithLinkTitle={anyoneWithLinkTitle}
-            anyoneWithLinkSubtitle={anyoneWithLinkSubtitle}
-            access={access}
-            canEditAccess={canEditAccess}
-            accessViewLabel={accessViewLabel}
-            accessEditLabel={accessEditLabel}
-            accessAriaLabel={accessAriaLabel}
-            isOpen={isAccessOpen}
-            onOpenChange={handleAccessOpenChange}
-            onAccessChange={onAccessChange}
-            menuStyle={accessMenuStyle}
-            titleClassName={typography?.anyoneTitleClassName}
-            subtitleClassName={typography?.anyoneSubtitleClassName}
-            accessTriggerLabelClassName={
-              typography?.accessTriggerLabelClassName
-            }
-          />
-          <p
-            className={mergeClasses(
-              typography?.noteClassName ?? 'dial-tiny-text',
-              styles.note,
-            )}
-          >
-            {canEditAccess && access.includes(ShareLinkAccess.Edit)
-              ? visibilityNoteEdit
-              : visibilityNote}
-          </p>
-
-          {nestedItemsNote != null && (
-            <p
-              className={mergeClasses(
-                typography?.nestedItemsNoteClassName ?? 'dial-tiny-semi-text',
-                styles.note,
-              )}
-            >
-              {nestedItemsNote}
-            </p>
+      {/* The expiry comes with the link, so it waits for it. */}
+      {showContent && error == null && expiryNote != null && (
+        <p
+          className={mergeClasses(
+            typography?.noteClassName ?? 'dial-tiny-text',
+            styles.note,
+            contentClassName,
           )}
-
-          {view === SharePopoverView.Qr ? (
-            <>
-              <QrCode
-                value={url}
-                labels={{ ariaLabel: qrCodeAriaLabel }}
-                svgRef={qrSvgRef}
-              />
-              <QrActions
-                url={url}
-                getSvg={() => qrSvgRef.current}
-                copyLabel={qrCopyButtonLabel}
-                copiedLabel={qrCopiedButtonLabel}
-                downloadLabel={qrDownloadButtonLabel}
-                downloadFileName={qrDownloadFileName}
-              />
-            </>
-          ) : (
-            <LinkView
-              url={url}
-              linkAriaLabel={linkAriaLabel}
-              isCopied={isCopied}
-              copyButtonLabel={copyButtonLabel}
-              copiedButtonLabel={copiedButtonLabel}
-              onCopy={copy}
-            />
-          )}
-          {expiryNote != null && (
-            <p
-              className={mergeClasses(
-                typography?.noteClassName ?? 'dial-tiny-text',
-                styles.note,
-              )}
-            >
-              {expiryNote}
-            </p>
-          )}
-        </>
+        >
+          {expiryNote}
+        </p>
       )}
     </div>
   );

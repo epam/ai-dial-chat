@@ -1,6 +1,10 @@
-import { AttachmentCard } from '@epam/ai-dial-attachment-input';
+import {
+  AttachmentCard,
+  usePreviewSkeletonAnnouncement,
+} from '@epam/ai-dial-attachment-input';
 import type { DisplayAttachment } from '@epam/ai-dial-chat-shared';
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
+import { LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
 import { memo, type FC } from 'react';
 
 /** Props for the FilesSection component. */
@@ -21,6 +25,8 @@ interface FilesSectionProps {
   onAttachmentClick?: (attachment: DisplayAttachment) => void;
   /** Accessible label for the attachment click action, forwarded to `AttachmentCard`. */
   attachmentClickLabel?: string;
+  /** Announced once for the section while any image tile's preview skeleton is drawn. Defaults to `'Loading image'`. */
+  attachmentImageLoadingLabel?: string;
 }
 
 /** Attachment grid section (uploaded or generated files) rendered inside `ConversationSourcesPanel`. Renders nothing when `attachments` is empty. */
@@ -33,7 +39,10 @@ const FilesSection: FC<FilesSectionProps> = ({
   listClassName,
   onAttachmentClick,
   attachmentClickLabel,
+  attachmentImageLoadingLabel = 'Loading image',
 }) => {
+  const { hasDrawnPreviewSkeleton, handlePreviewSkeletonChange } =
+    usePreviewSkeletonAnnouncement();
   if (attachments.length === 0) {
     return null;
   }
@@ -41,6 +50,10 @@ const FilesSection: FC<FilesSectionProps> = ({
   return (
     <section className={mergeClasses('mb-6', className)}>
       <h2 className={mergeClasses(titleClassName, 'mb-3')}>{title}</h2>
+      {/* The section announces its images' loading once, not one announcement per tile. */}
+      <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+        {hasDrawnPreviewSkeleton ? attachmentImageLoadingLabel : ''}
+      </LiveRegion>
       <div
         role="list"
         className={mergeClasses(
@@ -57,6 +70,7 @@ const FilesSection: FC<FilesSectionProps> = ({
                 onAttachmentClick ? () => onAttachmentClick(att) : undefined
               }
               labels={{ clickLabel: attachmentClickLabel }}
+              onPreviewSkeletonChange={handlePreviewSkeletonChange}
             />
           </div>
         ))}

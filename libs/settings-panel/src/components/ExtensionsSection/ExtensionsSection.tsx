@@ -26,7 +26,7 @@ export const ExtensionsSection: FC<ExtensionsSectionProps> = ({
     placeholderClassName,
     showContent,
     contentClassName,
-  } = useSkeletonTiming(isLoading);
+  } = useSkeletonTiming(isLoading, { crossfade: true });
   const typography = {
     columnHeaderClassName: 'dial-caption-lead-semi-text',
     ...stylesProp?.typography,
@@ -85,7 +85,9 @@ export const ExtensionsSection: FC<ExtensionsSectionProps> = ({
           <span className="sr-only">{labels.actionsColumnLabel}</span>
         </span>
       </div>
-      <div role="rowgroup">
+      {/* The skeleton's slot: `relative` and without padding, so the
+          crossfading skeleton lies exactly over the rows that replace it. */}
+      <div role="rowgroup" className="relative">
         {showPlaceholder && (
           <ExtensionsSkeletonRows
             rowCount={skeletonRowCount}
@@ -97,15 +99,20 @@ export const ExtensionsSection: FC<ExtensionsSectionProps> = ({
             className={placeholderClassName}
           />
         )}
-        {showContent &&
-          rows.map((row) => (
-            <ExtensionServiceRow
-              key={row.id}
-              row={row}
-              typography={typography}
-              className={contentClassName}
-            />
-          ))}
+        {showContent && (
+          /* The reveal sits on one wrapper that stays mounted, so a row added
+             later does not replay it. `role="none"` keeps the rows owned by
+             the row group. */
+          <div role="none" className={contentClassName}>
+            {rows.map((row) => (
+              <ExtensionServiceRow
+                key={row.id}
+                row={row}
+                typography={typography}
+              />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

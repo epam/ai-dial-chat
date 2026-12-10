@@ -59,6 +59,33 @@ The message list SHALL render in `ConversationView` inside a container with `rol
 
 ---
 
+### Requirement: Opening a conversation shows a skeleton of its messages
+
+While `ConversationPage` cannot show the route's conversation yet, it SHALL render `ConversationViewSkeleton` (`apps/chat/src/components/ConversationView/ConversationViewSkeleton.tsx`) in place of the conversation, and no `Spinner`. That is the case while the host is still resolving (`isHostLoading`, see `project-conversations-ui`), while `isOpenConversationLoaded` is false for a route id (which includes the first commit after a route switch, when the previous conversation is still in state), and while the loaded conversation's Custom Viewer is still resolving (see `custom-viewers`). The skeleton follows `loading-skeletons`:
+
+- it is the message column of `ConversationView`: both take their width, padding and gap from `CONVERSATION_MESSAGE_COLUMN_CLASS` (`apps/chat/src/constants/layout.ts`). It holds four pairs of a user message and an assistant reply under one `SkeletonShimmer`. A user message is a `SkeletonTone.Sunken` bar at the inline end, 40% or 70% wide from `SKELETON_BAR_WIDTHS`, with the user bubble's vertical padding. An assistant reply is a `SKELETON_CIRCLE_SIZE_LIST` circle beside a paragraph of three or two bars that shorten through `SKELETON_BAR_WIDTHS` and alternate `SkeletonTone.Sunken` and `SkeletonTone.Base`;
+- its timing comes from `useSkeletonTiming(…, { crossfade: true })`. The skeleton is mounted for the whole load with `placeholderClassName`; `ConversationView` or `CustomViewerFrame` mounts on `showContent` inside a wrapper with `contentClassName`; both are siblings in one `relative` slot without padding, so a drawn skeleton fades out over the arriving content. The delete and starter confirmations and the negative-feedback dialog mount only with `ConversationView`;
+- its `label` is the translation key `chat.loadingConversation` ("Loading conversation"), passed only while `showSkeleton` is `true`.
+
+The composer is not part of the loading state: its model, tools, chat settings, read-only footer and draft belong to the loaded conversation, and a Custom Viewer conversation has no composer at all, so it appears with the conversation. The layout around the page (header, sidebar) stays real and usable.
+
+#### Scenario: A slow load shows the skeleton, not a spinner
+
+- **WHEN** the conversation's request is still pending after `SKELETON_DELAY_MS`
+- **THEN** the page shows the message-column skeleton in an `aria-busy` region, a status region that was mounted with the skeleton reads "Loading conversation", no spinner and no conversation view are rendered, and the conversation appears only once the skeleton has been shown for `SKELETON_MIN_DURATION_MS`
+
+#### Scenario: A fast load shows no skeleton
+
+- **WHEN** the conversation's request settles within `SKELETON_DELAY_MS`
+- **THEN** nothing is announced and the conversation appears without a fade
+
+#### Scenario: Opening another conversation takes the previous one down at once
+
+- **WHEN** conversation A is shown and the user opens conversation B, whose request is pending
+- **THEN** A's view is removed in the same commit and the page shows B's loading state until B has loaded
+
+---
+
 ### Requirement: Subsequent messages in a conversation append to the existing conversation
 
 After the first message creates the conversation, every additional message sent on the `/conversations/<id>` page SHALL be appended to the loaded conversation without navigation. `handleSend` from `useConversationHandlers` (`libs/chat-hooks/src/conversation/useConversationHandlers/useConversationHandlers.ts`), wrapped in `useCallback`, SHALL append the new user message and an assistant placeholder to the page's conversation state and start a streamed completion with `CompletionMode.Append`. The assistant response SHALL come from the streamed completion, not from a simulated reply.

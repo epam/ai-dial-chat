@@ -51,7 +51,7 @@ It introduces no endpoint, cache, feature gate, telemetry, user-visible string o
 
 ### Requirement: One loaded check gates the route-owned effects
 
-`ConversationPage` SHALL derive `isOpenConversationLoaded` once, as `!isFetching && !!conversation && loadedConversationId === conversationId`, and pass it to `useMarkOpenChatViewed`, `useConversationDisplayNameWatch` and `useOverlayConversationLoadedNotice`. `isFetching` alone does not identify the route's conversation: the first commit after a route switch still shows the previous conversation with `isFetching` false. These hooks SHALL NOT take `isFetching` or `loadedConversationId` and SHALL NOT re-derive the check.
+`ConversationPage` SHALL derive `isOpenConversationLoaded` once, as `!isFetching && !!conversation && loadedConversationId === conversationId`, and pass it to `useMarkOpenChatViewed`, `useConversationDisplayNameWatch` and `useOverlayConversationLoadedNotice`. `isFetching` alone does not identify the route's conversation: the first commit after a route switch still holds the previous conversation with `isFetching` false. These hooks SHALL NOT take `isFetching` or `loadedConversationId` and SHALL NOT re-derive the check. The page's own loading state reads the same check: for a route id it shows its loading skeleton while `isOpenConversationLoaded` is false (`conversation-routing` "Opening a conversation shows a skeleton of its messages"), so the previous conversation is not rendered under the new route.
 
 - `useMarkOpenChatViewed` marks the chat viewed only while `isOpenConversationLoaded` is true.
 - `useConversationDisplayNameWatch` stops the running watch while `isOpenConversationLoaded` is false, and starts `watchTitle` only with the id and name of the conversation loaded for the route.
@@ -86,7 +86,7 @@ These memoization constraints SHALL hold:
 #### Scenario: A client-channel reconnect does not reload the conversation
 
 - **WHEN** the `channelId` changes after the conversation has loaded
-- **THEN** `getConversation` is not called again and the page does not show the loading spinner, as the existing client-channel demand case asserts
+- **THEN** `getConversation` is not called again and the page does not show its loading skeleton, as the existing client-channel demand case asserts
 
 #### Scenario: A form_schema value from the loaded conversation is applied once
 

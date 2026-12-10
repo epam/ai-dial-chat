@@ -9,6 +9,10 @@ export interface ScheduledTaskConfigurationSectionProps {
   skillDisplayNames?: string[];
   /** Optional host renderer for a skill name and its availability, in selection order. */
   renderSkillName?: (name: string, index: number) => ReactNode;
+  /** When `true`, the skill field keeps its label and shows a placeholder bar in place of `skillDisplayNames` while the host resolves the skill names. Defaults to `false`. */
+  isSkillsLoading?: boolean;
+  /** Announced while the skill placeholder bar is shown. Defaults to `'Loading skills'`. */
+  loadingLabel?: string;
   /** Label for the instructions field. */
   instructionsLabel: string;
   /** Raw instructions markdown, passed to `renderInstructions` when supplied, or rendered via `MDMessageViewer` otherwise. Omit to hide the field entirely. */

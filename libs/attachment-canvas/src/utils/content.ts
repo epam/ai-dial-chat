@@ -12,6 +12,7 @@ import type {
 import {
   AttachmentContentType,
   AttachmentErrorType,
+  CanvasSkeletonKind,
   OoxmlFileType,
 } from '../types/attachment-canvas';
 
@@ -190,4 +191,20 @@ export const releaseCanvasContent = (
 ): void => {
   const url = getRevocableObjectUrl(content);
   if (url != null) URL.revokeObjectURL(url);
+};
+
+/** Returns the placeholder shape for content of the given type; a type not known yet draws text lines. */
+export const getCanvasSkeletonKind = (
+  type: AttachmentContentType | undefined,
+): CanvasSkeletonKind => {
+  switch (type) {
+    case AttachmentContentType.Pdf:
+      return CanvasSkeletonKind.Document;
+    case AttachmentContentType.Image:
+    case AttachmentContentType.Visualizer:
+    case AttachmentContentType.GroupedVisualizer:
+      return CanvasSkeletonKind.Media;
+    default:
+      return CanvasSkeletonKind.Text;
+  }
 };

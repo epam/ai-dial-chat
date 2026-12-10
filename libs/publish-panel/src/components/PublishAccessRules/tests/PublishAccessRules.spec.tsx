@@ -1,6 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   PublicationRule,
   PublicationRuleFunction,
@@ -20,12 +25,18 @@ vi.mock('../../PublishAccessRuleEditor/PublishAccessRuleEditor', () => ({
   PublishAccessRuleEditor: ({
     onSave,
     onCancel,
+    isSaveDisabled,
   }: {
     onSave: (rule: PublicationRule) => void;
     onCancel: () => void;
+    isSaveDisabled?: boolean;
   }) => (
     <div>
-      <button onClick={() => onSave(mockRule)}>Save mock rule</button>
+      <button onClick={() => onSave(mockRule)} disabled={isSaveDisabled}>
+        Save mock rule
+      </button>
+      {/* Reaches `onSave` whatever `isSaveDisabled` says, to prove the section ignores it too. */}
+      <button onClick={() => onSave(mockRule)}>Force save</button>
       <button onClick={onCancel}>Cancel editor</button>
     </div>
   ),
@@ -192,11 +203,20 @@ describe('PublishAccessRules', () => {
     ).toBe(true);
   });
 
-  it('shows a non-blocking loading indicator without disabling Add rule', () => {
-    renderRules({ isLoading: true });
-    expect(screen.getByText('Loading existing rules…')).toBeTruthy();
+  it('draws the rules list as a skeleton while loading, without a spinner, and keeps Add rule rendered but disabled', () => {
+    renderRules({ isLoading: true, folderName: 'Published models' });
+
+    expect(
+      // eslint-disable-next-line testing-library/no-node-access -- the busy container has no role of its own
+      document.querySelector('[aria-busy="true"]'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('img', { name: /loading/i })).toBeNull();
+    expect(screen.queryByText('Loading existing rules…')).toBeNull();
+    expect(
+      screen.getByRole('group', { name: 'Allow access if all match' }),
+    ).toBeTruthy();
     expect(isDisabled(screen.getByRole('button', { name: 'Add rule' }))).toBe(
-      false,
+      true,
     );
   });
 
@@ -320,5 +340,161 @@ describe('PublishAccessRules', () => {
     );
 
     expect(addRuleButton.matches(':focus')).toBe(true);
+  });
+});
+
+describe('PublishAccessRules — loading existing rules', () => {
+  const LOADING_TEXT = 'Loading existing rules…';
+  const getBusyRegion = () =>
+    // eslint-disable-next-line testing-library/no-node-access -- the busy container has no role of its own
+    document.querySelector('[aria-busy="true"]');
+  const getAnnouncements = () =>
+    screen.getAllByRole('status').map((region) => region.textContent);
+  const renderLoading = (
+    props: Partial<Parameters<typeof PublishAccessRules>[0]> = {},
+  ) => (
+    <PublishAccessRules
+      rules={[]}
+      onRulesChange={vi.fn()}
+      sourceOptions={['title']}
+      folderName="Published models"
+      isLoading
+      {...props}
+    />
+  );
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('announces the load once the skeleton is drawn and nothing for rules that arrive within the show delay', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(renderLoading());
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS - 1);
+    });
+    expect(getAnnouncements()).not.toContain(LOADING_TEXT);
+
+    rerender(renderLoading({ isLoading: false, rules: [existingRule] }));
+
+    expect(getBusyRegion()).toBeNull();
+    expect(getAnnouncements()).not.toContain(LOADING_TEXT);
+    expect(screen.getByText(/Internal Tools/)).toBeTruthy();
+  });
+
+  it('keeps a drawn skeleton for its minimum time, then crossfades the rules in and announces them', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(renderLoading());
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+    expect(getAnnouncements()).toContain(LOADING_TEXT);
+
+    rerender(renderLoading({ isLoading: false, rules: [existingRule] }));
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1);
+    });
+
+    expect(screen.queryByText(/Internal Tools/)).toBeNull();
+    expect(getAnnouncements()).not.toContain(
+      'Existing rules loaded for the selected folder.',
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    /* The crossfade: the rules are in while the leaving skeleton still lies over them. */
+    expect(screen.getByText(/Internal Tools/)).toBeTruthy();
+    expect(getBusyRegion()).toBeTruthy();
+    expect(getAnnouncements()).toContain(
+      'Existing rules loaded for the selected folder.',
+    );
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+    });
+
+    expect(getBusyRegion()).toBeNull();
+  });
+
+  it('keeps Add rule disabled until the loaded rules are shown, so a new rule is never added behind the skeleton', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(renderLoading());
+    const getAddRule = () => screen.getByRole('button', { name: 'Add rule' });
+    expect(isDisabled(getAddRule())).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+    rerender(renderLoading({ isLoading: false, rules: [existingRule] }));
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1);
+    });
+
+    expect(screen.queryByText(/Internal Tools/)).toBeNull();
+    expect(isDisabled(getAddRule())).toBe(true);
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    expect(screen.getByText(/Internal Tools/)).toBeTruthy();
+    expect(isDisabled(getAddRule())).toBe(false);
+  });
+
+  it("disables Save of an editor opened before another folder's rules start loading, and adds no rule meanwhile", async () => {
+    const onRulesChange = vi.fn();
+    const { rerender } = render(
+      renderLoading({ isLoading: false, rules: [existingRule], onRulesChange }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Add rule' }));
+    const getSave = () =>
+      screen.getByRole('button', { name: 'Save mock rule' });
+    expect(isDisabled(getSave())).toBe(false);
+
+    rerender(renderLoading({ isLoading: true, rules: [], onRulesChange }));
+
+    expect(isDisabled(getSave())).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Force save' }));
+    expect(onRulesChange).not.toHaveBeenCalled();
+    expect(getAnnouncements()).not.toContain('Rule added.');
+    expect(screen.getByRole('button', { name: 'Cancel editor' })).toBeTruthy();
+  });
+
+  it('enables Add rule at once for rules that arrive within the show delay', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(renderLoading());
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS - 1);
+    });
+
+    rerender(renderLoading({ isLoading: false, rules: [existingRule] }));
+
+    expect(isDisabled(screen.getByRole('button', { name: 'Add rule' }))).toBe(
+      false,
+    );
+  });
+
+  it('keeps the load error back until a drawn skeleton has met its minimum time', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(renderLoading());
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    rerender(renderLoading({ isLoading: false, hasLoadError: true }));
+
+    expect(
+      screen.queryByText(/Couldn't load existing rules for this folder/),
+    ).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+    });
+
+    expect(
+      screen.getByText(/Couldn't load existing rules for this folder/),
+    ).toBeTruthy();
   });
 });

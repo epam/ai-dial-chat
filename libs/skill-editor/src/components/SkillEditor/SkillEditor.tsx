@@ -1,7 +1,10 @@
 import {
   EntityEditor,
+  FormFieldSkeleton,
+  FormFieldSkeletonControl,
   MetadataField,
   MetadataForm,
+  MetadataFormSkeleton,
 } from '@epam/ai-dial-builder-form';
 import {
   mergeClasses,
@@ -21,7 +24,6 @@ import {
   ErrorText,
   GhostButton,
   PrimaryButton,
-  Spinner,
 } from '@epam/ai-dial-ui-kit';
 /*
  * Only needed once `LazyMarkdownEditor` actually renders (in
@@ -32,7 +34,7 @@ import {
  */
 import '@uiw/react-markdown-preview/markdown.css';
 import '@uiw/react-md-editor/markdown-editor.css';
-import { FC, useId, useState } from 'react';
+import { FC, useEffect, useId, useState } from 'react';
 import { SKILL_EDITOR_CLASS } from '../../constants/public-class-names';
 import { useSkillEditorRefinement } from '../../hooks/useSkillEditorRefinement';
 import { useSkillEditorStyles } from '../../hooks/useSkillEditorStyles';
@@ -49,10 +51,14 @@ import { SkillFileNodeKind } from '../../types/skill-file-node-kind';
 import { SkillFilesPane } from '../../types/skill-files-pane';
 import { SkillCreateFolderDialog } from '../SkillCreateFolderDialog/SkillCreateFolderDialog';
 import { SkillFileDropOverlay } from '../SkillFileDropOverlay/SkillFileDropOverlay';
+import { SkillFilesPaneSkeleton } from '../SkillFilesPaneSkeleton/SkillFilesPaneSkeleton';
 import { SkillFilesSummary } from '../SkillFilesSummary/SkillFilesSummary';
 import { SkillFileUploadDialog } from '../SkillFileUploadDialog/SkillFileUploadDialog';
 import { SkillFolderPreview } from '../SkillFolderPreview/SkillFolderPreview';
-import { SkillInstructionsField } from '../SkillInstructionsField/SkillInstructionsField';
+import {
+  preloadSkillInstructionsEditor,
+  SkillInstructionsField,
+} from '../SkillInstructionsField/SkillInstructionsField';
 import styles from './SkillEditor.module.scss';
 
 const METADATA_FIELDS = [MetadataField.Name, MetadataField.Description];
@@ -68,6 +74,15 @@ const ASIDE_SECTION_CLASS_NAME = 'desktop:px-8 desktop:py-6';
 /* In the stacked mobile column the Files card sits 20px above the selected file's heading: no bottom padding on the Files section, `pt-5` here. */
 const SETUP_SECTION_CLASS_NAME =
   'gap-4 px-4 pt-5 pb-6 desktop:gap-5 desktop:px-8 desktop:py-6';
+
+/* SKILL.md's Name and Description above the Instructions editor, as the Setup section shows it first. */
+const SETUP_SKELETON = (
+  <>
+    <MetadataFormSkeleton fields={METADATA_FIELDS} />
+    <FormFieldSkeleton control={FormFieldSkeletonControl.Editor} />
+  </>
+);
+const FILES_SKELETON = <SkillFilesPaneSkeleton />;
 
 /** Host-agnostic form for authoring a DIAL Skill's manifest and supporting files. */
 export const SkillEditor: FC<SkillEditorProps> = ({
@@ -141,6 +156,11 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     onCancel,
     onBack,
   });
+
+  /* The instructions editor chunk loads alongside the skill, so the two waits overlap instead of following each other. */
+  useEffect(() => {
+    if (isLoading) void preloadSkillInstructionsEditor();
+  }, [isLoading]);
 
   const {
     selectedPath,
@@ -307,54 +327,27 @@ export const SkillEditor: FC<SkillEditorProps> = ({
       cancelLabel: t.cancelLabel ?? 'Cancel',
       backAriaLabel: backAriaLabel ?? 'Back',
       savingStatusLabel: t.savingStatusLabel ?? 'Saving',
+      loadingLabel: t.loadingAriaLabel ?? 'Loading skill',
     },
     styles: editorStyles,
     metadataTitle: null,
   };
 
-  if (isLoading) {
-    return (
-      <div dir={dir} className="relative flex min-h-0 flex-1 flex-col">
-        <EntityEditor
-          {...editorProps}
-          metadata={
-            /* The kit Spinner is the status region; a labelled wrapper would nest a second one. */
-            <div className="flex flex-1 items-center justify-center p-8">
-              <Spinner ariaLabel={t.loadingAriaLabel ?? 'Loading skill'} />
-            </div>
-          }
-        />
-      </div>
-    );
-  }
+  /* The form is shown only once the skill has loaded; until then file drops and the aside wait. */
+  const isFormAvailable = !isLoading && !hasLoadError;
 
-  if (hasLoadError) {
-    return (
-      <div dir={dir} className="relative flex min-h-0 flex-1 flex-col">
-        <EntityEditor
-          {...editorProps}
-          metadata={
-            /* The kit error section message is an assertive `alert` live region, with Retry in its `action` slot. */
-            <div className="p-8">
-              <ErrorMessageNotification
-                message={
-                  t.loadErrorMessage ??
-                  "Couldn't load this skill. Please try again."
-                }
-                iconStroke={DIAL_KIT_ICON_STROKE}
-                action={
-                  <PrimaryButton
-                    label={t.retryLabel ?? 'Retry'}
-                    onClick={onRetry}
-                  />
-                }
-              />
-            </div>
-          }
-        />
-      </div>
-    );
-  }
+  /* The kit error section message is an assertive `alert` live region, with Retry in its `action` slot. */
+  const loadError = (
+    <ErrorMessageNotification
+      message={
+        t.loadErrorMessage ?? "Couldn't load this skill. Please try again."
+      }
+      iconStroke={DIAL_KIT_ICON_STROKE}
+      action={
+        <PrimaryButton label={t.retryLabel ?? 'Retry'} onClick={onRetry} />
+      }
+    />
+  );
 
   const isManifestSelected = selectedPath === SKILL_MANIFEST_PATH;
   /* An implicit folder has no node, so its name is the last segment of the path, not the whole path. */
@@ -411,6 +404,63 @@ export const SkillEditor: FC<SkillEditorProps> = ({
     />
   );
 
+  /* The Setup section shows SKILL.md's fields, or the selected folder or supporting file. */
+  const selectedSetup = isManifestSelected ? (
+    <>
+      <MetadataForm
+        values={metadataValues}
+        errors={metadataErrors}
+        onChange={handleMetadataChange}
+        fields={METADATA_FIELDS}
+        isDescriptionRequired
+        isNameReadOnly={isNameReadOnly}
+        nameReadOnlyTooltip={
+          t.nameReadOnlyTooltip ??
+          "The skill name can't be changed after creation"
+        }
+        nameCaption={
+          errors?.name
+            ? undefined
+            : (t.nameCaption ??
+              "Lowercase letters and hyphens only, no spaces. We'll reformat automatically if needed.")
+        }
+        renderDescription={renderRefinableDescription}
+        labels={metadataLabels}
+      />
+      {instructionsEditor}
+    </>
+  ) : (
+    <>
+      {isFolderSelected && selectedPath !== draftPath && (
+        <SkillFolderPreview
+          folderPath={selectedPath}
+          entries={selectedFolderEntries}
+          onOpen={handleOpenFromPreview}
+          rootLabel={t.folderPreviewRootLabel}
+          breadcrumbAriaLabel={t.folderPreviewBreadcrumbAriaLabel}
+          overflowAriaLabel={t.folderPreviewOverflowAriaLabel}
+          listAriaLabel={t.folderPreviewListAriaLabel}
+          emptyTitle={t.folderEmptyTitle}
+          emptyDescription={t.folderEmptyDescription}
+          itemCountLabel={t.folderItemCountLabel}
+          itemCountClassName={folderItemCountClassName}
+        />
+      )}
+      {selectedNode?.kind === SkillFileNodeKind.File && (
+        <div className="flex h-[max(320px,60dvh)] min-h-0 min-w-0 flex-none flex-col desktop:h-auto desktop:flex-1">
+          {supportingFileContent ?? (
+            <CaptionText
+              text={
+                t.supportingFileNote ??
+                'This supporting file is included in the skill package as-is. Remove it from the Files panel to replace its content.'
+              }
+            />
+          )}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div
       dir={dir}
@@ -419,7 +469,7 @@ export const SkillEditor: FC<SkillEditorProps> = ({
         SKILL_EDITOR_CLASS.root,
       )}
       style={cssVars}
-      {...surfaceDropZoneHandlers}
+      {...(isFormAvailable ? surfaceDropZoneHandlers : undefined)}
     >
       <SkillFileDropOverlay
         isVisible={isSurfaceDragActive && !isUploadDialogOpen}
@@ -427,95 +477,49 @@ export const SkillEditor: FC<SkillEditorProps> = ({
         {...dropOverlayTypography}
       />
 
+      {/*
+       * One editor for every state, so the skeleton keeps its timing as the
+       * load settles. A failed load replaces the Setup content, keeping both
+       * columns, and leaves the Files section empty.
+       */}
       <EntityEditor
         {...editorProps}
-        asideData={asideData}
+        isLoading={isLoading}
+        metadataSkeleton={FILES_SKELETON}
+        setupSkeleton={SETUP_SKELETON}
+        asideData={isFormAvailable ? asideData : undefined}
         asideSectionClassName={ASIDE_SECTION_CLASS_NAME}
         isSubmitting={isSubmitting}
         metadataSectionClassName={FILES_SECTION_CLASS_NAME}
         metadata={
-          <>
-            {/* Mobile: collapsible file-list summary, collapsed by default. */}
-            <div className="desktop:hidden">
-              <SkillFilesSummary
-                label={t.editingFileLabel ?? 'Editing file'}
-                fileName={
-                  isManifestSelected ? SKILL_MANIFEST_PATH : selectedName
-                }
-                isExpanded={isFilesExpanded}
-                onToggle={setIsFilesExpanded}
-                {...filesSummaryTypography}
-              >
-                {renderFilesPane(SkillFilesPane.Mobile)}
-              </SkillFilesSummary>
-            </div>
+          !hasLoadError && (
+            <>
+              {/* Mobile: collapsible file-list summary, collapsed by default. */}
+              <div className="desktop:hidden">
+                <SkillFilesSummary
+                  label={t.editingFileLabel ?? 'Editing file'}
+                  fileName={
+                    isManifestSelected ? SKILL_MANIFEST_PATH : selectedName
+                  }
+                  isExpanded={isFilesExpanded}
+                  onToggle={setIsFilesExpanded}
+                  {...filesSummaryTypography}
+                >
+                  {renderFilesPane(SkillFilesPane.Mobile)}
+                </SkillFilesSummary>
+              </div>
 
-            {/* Desktop: always-visible Files panel. */}
-            <div className="hidden desktop:block">
-              {renderFilesPane(SkillFilesPane.Desktop)}
-            </div>
-          </>
-        }
-        alert={alert}
-        setupTitle={setupTitle}
-        setupSectionClassName={SETUP_SECTION_CLASS_NAME}
-        setup={
-          isManifestSelected ? (
-            <>
-              <MetadataForm
-                values={metadataValues}
-                errors={metadataErrors}
-                onChange={handleMetadataChange}
-                fields={METADATA_FIELDS}
-                isDescriptionRequired
-                isNameReadOnly={isNameReadOnly}
-                nameReadOnlyTooltip={
-                  t.nameReadOnlyTooltip ??
-                  "The skill name can't be changed after creation"
-                }
-                nameCaption={
-                  errors?.name
-                    ? undefined
-                    : (t.nameCaption ??
-                      "Lowercase letters and hyphens only, no spaces. We'll reformat automatically if needed.")
-                }
-                renderDescription={renderRefinableDescription}
-                labels={metadataLabels}
-              />
-              {instructionsEditor}
-            </>
-          ) : (
-            <>
-              {isFolderSelected && selectedPath !== draftPath && (
-                <SkillFolderPreview
-                  folderPath={selectedPath}
-                  entries={selectedFolderEntries}
-                  onOpen={handleOpenFromPreview}
-                  rootLabel={t.folderPreviewRootLabel}
-                  breadcrumbAriaLabel={t.folderPreviewBreadcrumbAriaLabel}
-                  overflowAriaLabel={t.folderPreviewOverflowAriaLabel}
-                  listAriaLabel={t.folderPreviewListAriaLabel}
-                  emptyTitle={t.folderEmptyTitle}
-                  emptyDescription={t.folderEmptyDescription}
-                  itemCountLabel={t.folderItemCountLabel}
-                  itemCountClassName={folderItemCountClassName}
-                />
-              )}
-              {selectedNode?.kind === SkillFileNodeKind.File && (
-                <div className="flex h-[max(320px,60dvh)] min-h-0 min-w-0 flex-none flex-col desktop:h-auto desktop:flex-1">
-                  {supportingFileContent ?? (
-                    <CaptionText
-                      text={
-                        t.supportingFileNote ??
-                        'This supporting file is included in the skill package as-is. Remove it from the Files panel to replace its content.'
-                      }
-                    />
-                  )}
-                </div>
-              )}
+              {/* Desktop: always-visible Files panel. */}
+              <div className="hidden desktop:block">
+                {renderFilesPane(SkillFilesPane.Desktop)}
+              </div>
             </>
           )
         }
+        alert={alert}
+        setupTitle={hasLoadError ? null : setupTitle}
+        setupSectionClassName={SETUP_SECTION_CLASS_NAME}
+        setup={hasLoadError ? loadError : selectedSetup}
       />
 
       <SkillFileUploadDialog

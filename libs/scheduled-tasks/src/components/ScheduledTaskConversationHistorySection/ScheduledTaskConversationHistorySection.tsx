@@ -22,6 +22,8 @@ export interface ScheduledTaskConversationHistorySectionLabels {
   title: string;
   /** Message shown when the schedule has no runs yet. */
   emptyLabel: string;
+  /** Announced while the first-page skeleton is shown. Defaults to `'Loading run history'`. */
+  loadingLabel?: string;
   /** Message shown alongside the retry action when `error` is set. */
   errorLabel: string;
   /** Label for the retry action shown alongside `error`. */
@@ -170,6 +172,7 @@ export const ScheduledTaskConversationHistorySection: FC<
           labels={{
             historyTitle: labels.title,
             emptyLabel: labels.emptyLabel,
+            loadingLabel: labels.loadingLabel,
             errorLabel: labels.errorLabel,
             retryLabel: labels.retryLabel,
             runStatusLabels: labels.runStatusLabels,

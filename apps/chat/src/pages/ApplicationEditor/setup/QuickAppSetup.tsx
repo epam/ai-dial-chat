@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -83,7 +84,8 @@ const QuickAppSetup: FC<Props> = ({
   // Without an app there is nothing to save yet, so the page's Create stays available.
   // An invalid form (e.g. blank Instructions) gates Save/Preview like a not-ready editor.
   const isReady = appId ? hasEditor && isEditorReady && isEditorValid : true;
-  useEffect(() => {
+  /* Reported before paint: the Setup mounts only once the page has loaded, and Save must not show enabled in between. */
+  useLayoutEffect(() => {
     onReadyChange(isReady);
   }, [isReady, onReadyChange]);
 

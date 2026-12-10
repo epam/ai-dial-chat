@@ -64,6 +64,9 @@ export const getRowHeight = (
   rowProps: RowRendererData,
 ): number => {
   const row = rowProps.rows[index];
+  if (row.kind === VirtualRowKind.ProjectPlaceholder) {
+    return row.rowCount * INDICATOR_ITEM_ROW_HEIGHT;
+  }
   if (
     row.kind === VirtualRowKind.ProjectConversation &&
     rowProps.projectConversationVariant === ConversationRowVariant.Avatar

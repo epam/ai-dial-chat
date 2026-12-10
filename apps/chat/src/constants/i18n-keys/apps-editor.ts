@@ -2,6 +2,7 @@ export enum AppsEditorI18nKeys {
   CreateTitle = 'appsEditor.createTitle',
   EditTitle = 'appsEditor.editTitle',
   DefaultTypeName = 'appsEditor.defaultTypeName',
+  PendingTypeName = 'appsEditor.pendingTypeName',
   GeneralFormNamePlaceholder = 'appsEditor.generalForm.namePlaceholder',
   GeneralFormDescriptionPlaceholder = 'appsEditor.generalForm.descriptionPlaceholder',
   GeneralFormNameInvalid = 'appsEditor.generalForm.nameInvalid',
@@ -28,4 +29,5 @@ export enum AppsEditorI18nKeys {
   SchemaFormLoadFailed = 'appsEditor.schemaForm.loadFailed',
   SchemaFormRequiredMissing = 'appsEditor.schemaForm.requiredMissing',
   SchemaFormEmpty = 'appsEditor.schemaForm.empty',
+  SchemaFormLoadingLabel = 'appsEditor.schemaForm.loadingLabel',
 }

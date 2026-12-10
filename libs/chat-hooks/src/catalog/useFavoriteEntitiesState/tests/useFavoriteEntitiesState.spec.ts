@@ -49,6 +49,56 @@ describe('useFavoriteEntitiesState', () => {
     ).toBe(true);
   });
 
+  it('keeps the ids of each category apart in favoriteIdsByType, following toggles', async () => {
+    const { result } = renderHook(() =>
+      useFavoriteEntitiesState({ loadFavorites, updateFavorite }),
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    const { favoriteIdsByType } = result.current;
+    expect([...favoriteIdsByType[FavoriteEntityType.Deployment]]).toContain(
+      'gpt-4o',
+    );
+    expect([...favoriteIdsByType[FavoriteEntityType.Prompt]]).toEqual([
+      'Work/AI/summarize',
+    ]);
+    expect(favoriteIdsByType[FavoriteEntityType.Prompt].has('gpt-4o')).toBe(
+      false,
+    );
+
+    await act(async () => {
+      await result.current.toggleFavorite(
+        'p-2',
+        true,
+        FavoriteEntityType.Prompt,
+      );
+    });
+    expect(
+      result.current.favoriteIdsByType[FavoriteEntityType.Prompt].has('p-2'),
+    ).toBe(true);
+    expect(
+      result.current.favoriteIdsByType[FavoriteEntityType.Deployment].has(
+        'p-2',
+      ),
+    ).toBe(false);
+  });
+
+  it('removes an id from favoriteIds even when the removal names another category', async () => {
+    const { result } = renderHook(() =>
+      useFavoriteEntitiesState({ loadFavorites, updateFavorite }),
+    );
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    await act(async () => {
+      await result.current.toggleFavorite('Work/AI/summarize', false);
+    });
+
+    expect(result.current.favoriteIds.has('Work/AI/summarize')).toBe(false);
+    expect(
+      result.current.favoriteIdsByType[FavoriteEntityType.Prompt].size,
+    ).toBe(0);
+  });
+
   it('falls back to an empty set and settles loading when loadFavorites rejects', async () => {
     loadFavorites.mockRejectedValueOnce(new Error('network error'));
 
