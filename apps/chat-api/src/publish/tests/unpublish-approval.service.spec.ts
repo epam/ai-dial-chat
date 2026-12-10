@@ -45,6 +45,7 @@ const makeService = () => {
   const adminRoleService = { isAdmin: vi.fn().mockReturnValue(false) };
   const orgUnitsService = {
     canApprovePublications: vi.fn().mockResolvedValue(false),
+    isInsideOrgUnit: vi.fn().mockResolvedValue(true),
   };
   const featureFlags = { isEnabled: vi.fn().mockResolvedValue(true) };
   const userRoles = { getRoles: vi.fn().mockReturnValue([]) };
@@ -87,7 +88,7 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
   });
 
   describe('who may approve', () => {
-    it('approves for a chat admin without reading the flag or the rights', async () => {
+    it('approves for a chat admin inside an org unit without reading the flag or the rights', async () => {
       const t = makeService();
       t.adminRoleService.isAdmin.mockReturnValue(true);
       t.approvePublication.mockResolvedValue(approvedResponse());
@@ -100,6 +101,17 @@ describe('UnpublishApprovalService.completeUnpublication', () => {
       );
       expect(t.featureFlags.isEnabled).not.toHaveBeenCalled();
       expect(t.orgUnitsService.canApprovePublications).not.toHaveBeenCalled();
+    });
+
+    it('only files a request for a chat admin outside every org unit', async () => {
+      const t = makeService();
+      t.adminRoleService.isAdmin.mockReturnValue(true);
+      t.orgUnitsService.isInsideOrgUnit.mockResolvedValue(false);
+
+      await expect(t.service.completeUnpublication(input())).resolves.toBe(
+        UnpublishOutcome.Requested,
+      );
+      expect(t.approvePublication).not.toHaveBeenCalled();
     });
 
     it.each([

@@ -120,6 +120,28 @@ export class OrgUnitsService {
   }
 
   /**
+   * Whether `folderPath` lies inside a listed org unit. Answers `false` when
+   * org units are off or the caller's rights cannot be read, so a caller is
+   * never treated as inside a unit on missing data.
+   * @param userSub - caller's session subject
+   * @param accessToken - caller's bearer token
+   * @param folderPath - plain folder relative to the public bucket
+   */
+  async isInsideOrgUnit(
+    userSub: string,
+    accessToken: string,
+    folderPath: string,
+  ): Promise<boolean> {
+    const rights = await this.readRights(
+      userSub,
+      accessToken,
+      'org-unit scope',
+    );
+    if (rights == null || !rights.enabled) return false;
+    return findOwningOrgUnit(rights.units, folderPath) != null;
+  }
+
+  /**
    * Whether the caller may approve publications into `folderPath`: a DIAL admin,
    * or the unit owning the folder grants `read` and `write` on `publications`.
    * Answers `false` when org units are off or the caller's rights cannot be read.

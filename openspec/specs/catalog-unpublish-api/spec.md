@@ -384,13 +384,15 @@ Generated-client impact: OpenAPI `operationId: getCatalogUnpublishAccess`; no re
 
 After `createPublication` succeeds, the service SHALL approve the new publication itself when the caller may approve publications into `folderPath`, so the removal takes effect without the Admin Panel. The same rule applies to every catalog entity type the endpoint accepts, `project` included.
 
-The caller may approve when **any** of these holds:
+The approval step SHALL run only when `folderPath` lies inside a listed org unit (`OrgUnitsService.isInsideOrgUnit`, backed by `findOwningOrgUnit`). A plain public folder, outside every unit, is never approved in the same call, even for an administrator: nothing can be published there directly either, so the removal stays a `PENDING` request for the Admin Panel (`outcome: requested`). The same holds while org units are off for the caller or the listing cannot be read. This scope check applies only to the approval step; who may *ask* (`canUnpublish`) is unchanged.
+
+Inside an org unit, the caller may approve when **any** of these holds:
 
 1. **Chat administrator.** `AdminRoleService.isAdmin(user)` (`apps/chat-api/src/auth/admin-role.service.ts`), the rule `/auth/me` reports as `isAdmin`.
 2. **DIAL Core administrator**, only while `features.orgUnitsEnabled` is on for the caller. The caller's org-unit listing reports full admin access (`OrgUnitsService`, `adminAccess === 'FULL'`, `apps/chat-api/src/org-units/org-units.service.ts`).
 3. **Org-unit approver**, only while `features.orgUnitsEnabled` is on for the caller. The org unit that owns `folderPath` grants the caller both `read` and `write` on the `publications` namespace. This is the backend counterpart of `canApprovePublicationsAt` (`libs/chat-shared/src/utils/org-unit.ts`), kept in `apps/chat-api/src/org-units/org-unit-rights.util.ts` and pinned by tests that mirror the frontend cases. A parent unit's grants do not extend to a child unit, and a folder under no unit gives a non-administrator nothing.
 
-The flag SHALL be evaluated per caller exactly as `PublishRulesGate` (`apps/chat-api/src/publish/publish-rules.gate.ts`) evaluates it. Checks 2 and 3 SHALL answer "no" while the flag is off for the caller, while Core has org units off (it answers 404), and while the listing cannot be read. Only check 1 then applies, which is the same rule the client uses to choose the copy (see `catalog-unpublish-flow`). The listing is read through the existing `org-units:list:{userSub}` cache (`OrgUnitsService.listOrgUnits`, 60 s TTL, no event invalidation); this change adds no cache.
+The flag SHALL be evaluated per caller exactly as `PublishRulesGate` (`apps/chat-api/src/publish/publish-rules.gate.ts`) evaluates it. Checks 2 and 3 SHALL answer "no" while the flag is off for the caller, while Core has org units off (it answers 404), and while the listing cannot be read. The org-unit scope check above answers "no" in the same cases, so nothing is approved in the same call then, including for a chat administrator; the client uses the same rule to choose the copy (see `catalog-unpublish-flow`). The listing is read through the existing `org-units:list:{userSub}` cache (`OrgUnitsService.listOrgUnits`, 60 s TTL, no event invalidation); this change adds no cache.
 
 Approval SHALL call Core's `approvePublication` through `DialClientService` with body `{ "url": <the url of the publication createPublication returned> }`. DIAL Core stays the authority:
 

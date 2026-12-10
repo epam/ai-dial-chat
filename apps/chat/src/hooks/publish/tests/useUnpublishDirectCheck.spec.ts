@@ -2,14 +2,12 @@ import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useFeatureFlag } from '../../../context/AppConfigContext';
-import { useUser } from '../../../context/auth/UserContext';
 import { useOrgUnitsContext } from '../../../context/OrgUnitsContext';
 import { useUnpublishDirectCheck } from '../useUnpublishDirectCheck';
 
 vi.mock('../../../context/AppConfigContext', () => ({
   useFeatureFlag: vi.fn(),
 }));
-vi.mock('../../../context/auth/UserContext', () => ({ useUser: vi.fn() }));
 vi.mock('../../../context/OrgUnitsContext', () => ({
   useOrgUnitsContext: vi.fn(),
 }));
@@ -24,6 +22,7 @@ const mockOrgUnits = (overrides: Record<string, unknown> = {}) => {
     refreshUnits,
     hasAdminAccess: false,
     canApprovePublicationsAt: (path: string) => path.startsWith('Delivery'),
+    canCreatePublicFolderIn: (path: string) => path.startsWith('Delivery'),
     ...overrides,
   } as unknown as ReturnType<typeof useOrgUnitsContext>);
 };
@@ -37,9 +36,6 @@ describe('useUnpublishDirectCheck', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useFeatureFlag).mockReturnValue(true);
-    vi.mocked(useUser).mockReturnValue({
-      user: { isAdmin: false },
-    } as unknown as ReturnType<typeof useUser>);
     mockOrgUnits();
   });
 
@@ -52,7 +48,7 @@ describe('useUnpublishDirectCheck', () => {
     expect(ensureUnits).toHaveBeenCalled();
   });
 
-  it('loads nothing while the flag is off, and a non-administrator gets the request copy', () => {
+  it('loads nothing while the flag is off, and the user gets the request copy', () => {
     vi.mocked(useFeatureFlag).mockReturnValue(false);
 
     const { result } = renderCheck({ isActive: true });
@@ -61,18 +57,19 @@ describe('useUnpublishDirectCheck', () => {
     expect(result.current(['Delivery/Teams'])).toBe(false);
   });
 
-  it('treats an administrator as direct even before the rights load', () => {
-    vi.mocked(useUser).mockReturnValue({
-      user: { isAdmin: true },
-    } as unknown as ReturnType<typeof useUser>);
-    mockOrgUnits({ status: OrgUnitsStatus.Idle });
+  it('is not direct for a plain public folder, even for a DIAL admin', () => {
+    mockOrgUnits({
+      hasAdminAccess: true,
+      canApprovePublicationsAt: () => true,
+      canCreatePublicFolderIn: () => false,
+    });
 
     const { result } = renderCheck({ isActive: true });
 
-    expect(result.current(['Anything'])).toBe(true);
+    expect(result.current(['Plain/Folder'])).toBe(false);
   });
 
-  it('gives a non-administrator the request copy until the rights are ready', () => {
+  it('gives the user the request copy until the rights are ready', () => {
     mockOrgUnits({ status: OrgUnitsStatus.Loading });
 
     const { result } = renderCheck({ isActive: true });

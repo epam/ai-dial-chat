@@ -77,13 +77,34 @@ export class UnpublishApprovalService {
       this.logger.debug(`Core already approved the unpublish of ${context}`);
       return UnpublishOutcome.Removed;
     }
-    if (!(await this.canApprove(user, folderPath))) {
+    if (!(await this.canApproveDirectly(user, folderPath))) {
       return UnpublishOutcome.Requested;
     }
     if (publicationUrl == null) {
       return this.readOutcomeFromCopy(user, publishedCopy, context);
     }
     return this.approve(user, publicationUrl, context);
+  }
+
+  /**
+   * Whether an unpublish from `folderPath` is approved in the same call: the
+   * folder must lie inside an org unit and the caller must be an approver of it
+   * (see `canApprove`). A plain public folder is never direct, even for an
+   * administrator, because nothing can be published there directly either; the
+   * removal stays a request for the Admin Panel.
+   * @param user - the caller
+   * @param folderPath - plain folder relative to the public bucket
+   */
+  async canApproveDirectly(
+    user: SessionUser,
+    folderPath: string,
+  ): Promise<boolean> {
+    const isInsideOrgUnit = await this.orgUnitsService.isInsideOrgUnit(
+      user.sub,
+      user.at,
+      folderPath,
+    );
+    return isInsideOrgUnit && (await this.canApprove(user, folderPath));
   }
 
   /**

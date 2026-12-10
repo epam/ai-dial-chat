@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { OrgUnitsStatus } from '../types';
 import {
   canUnpublishDirectly,
@@ -10,6 +10,7 @@ const orgUnits = (
 ): UnpublishDirectOrgUnits => ({
   status: OrgUnitsStatus.Ready,
   canApprovePublicationsAt: (path) => path.startsWith('Delivery'),
+  canCreatePublicFolderIn: (path) => path.startsWith('Delivery'),
   ...overrides,
 });
 
@@ -17,7 +18,6 @@ const check = (
   overrides: Partial<Parameters<typeof canUnpublishDirectly>[0]> = {},
 ) =>
   canUnpublishDirectly({
-    isAdmin: false,
     isOrgUnitsEnabled: true,
     orgUnits: orgUnits(),
     folderPaths: ['Delivery/Teams'],
@@ -25,23 +25,19 @@ const check = (
   });
 
 describe('canUnpublishDirectly', () => {
-  it('is true for an administrator without reading the rights', () => {
-    const canApprovePublicationsAt = vi.fn(() => false);
-
+  it('is false for a plain public folder even when the user may approve there', () => {
     expect(
       check({
-        isAdmin: true,
-        isOrgUnitsEnabled: false,
         orgUnits: orgUnits({
-          status: OrgUnitsStatus.Idle,
-          canApprovePublicationsAt,
+          canApprovePublicationsAt: () => true,
+          canCreatePublicFolderIn: () => false,
         }),
+        folderPaths: ['Plain/Folder'],
       }),
-    ).toBe(true);
-    expect(canApprovePublicationsAt).not.toHaveBeenCalled();
+    ).toBe(false);
   });
 
-  it('is false for a non-administrator while the flag is off', () => {
+  it('is false for the user while the flag is off', () => {
     expect(check({ isOrgUnitsEnabled: false })).toBe(false);
   });
 
@@ -62,7 +58,7 @@ describe('canUnpublishDirectly', () => {
     expect(check({ folderPaths: ['Delivery/A', 'Finance/B'] })).toBe(false);
   });
 
-  it('is false for a non-administrator with no folders', () => {
+  it('is false with no folders', () => {
     expect(check({ folderPaths: [] })).toBe(false);
   });
 });
