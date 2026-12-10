@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BackgroundGenerationStatus } from '../dto/background-generation.dto';
+import { BackgroundGenerationStatus } from '../../dto/background-generation.dto';
 import {
   ConversationMessageRole,
   type ConversationMessageDto,
-} from '../dto/conversation-message.dto';
+} from '../../dto/conversation-message.dto';
 import {
   FOREGROUND_EXPIRY_GRACE_MS,
   FOREGROUND_REREAD_INTERVAL_MS,
@@ -14,7 +14,7 @@ import {
   findLiveForegroundMessage,
   isLiveForegroundMarker,
   neutralizeForegroundMarkers,
-} from './foreground-generation';
+} from '../foreground-generation';
 
 const NOW = 1_793_875_200_000;
 const GEN = '4b2c8f1e-7d3a-4c5b-9e2f-0a1b2c3d4e5f';

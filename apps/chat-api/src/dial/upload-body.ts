@@ -7,4 +7,5 @@
  * passed through unchanged.
  */
 export const toUploadBody = (formData: FormData): string =>
+  // eslint-disable-next-line no-restricted-syntax -- SDK gap: the upload body is typed string but must be FormData for a multipart boundary
   formData as unknown as string;

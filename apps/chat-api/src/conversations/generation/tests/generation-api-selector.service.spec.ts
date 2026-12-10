@@ -1,11 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
-import { FeatureKey } from '../../app-config/feature-flags/feature-key.enum';
-import type { DeploymentsService } from '../../deployments/deployments.service';
-import { DeploymentItemType } from '../../deployments/dto/deployment-item.dto';
-import { GenerationApi } from './generation-api';
-import { GenerationApiSelector } from './generation-api-selector.service';
+import type { FeatureFlagsService } from '../../../app-config/feature-flags/feature-flags.service';
+import { FeatureKey } from '../../../app-config/feature-flags/feature-key.enum';
+import type { DeploymentsService } from '../../../deployments/deployments.service';
+import { DeploymentItemType } from '../../../deployments/dto/deployment-item.dto';
+import { GenerationApi } from '../generation-api';
+import { GenerationApiSelector } from '../generation-api-selector.service';
 
 describe('GenerationApiSelector', () => {
   let getDeploymentDetails: ReturnType<typeof vi.fn>;

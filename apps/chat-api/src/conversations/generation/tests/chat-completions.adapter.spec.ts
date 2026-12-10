@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DialClientService } from '../../dial/dial-client.service';
+import type { DialClientService } from '../../../dial/dial-client.service';
 import {
   ConversationMessageRole,
   type ConversationMessageDto,
-} from '../dto/conversation-message.dto';
-import { ChatCompletionsAdapter } from './chat-completions.adapter';
-import type { GenerationRelayOutcome } from './generation.types';
+} from '../../dto/conversation-message.dto';
+import { ChatCompletionsAdapter } from '../chat-completions.adapter';
+import type { GenerationRelayOutcome } from '../generation.types';
 
 const textToStream = (chunks: string[]): ReadableStream<Uint8Array> => {
   const encoder = new TextEncoder();
