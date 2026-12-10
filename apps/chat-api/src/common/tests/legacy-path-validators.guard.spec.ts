@@ -33,10 +33,6 @@ const ALLOWED: Record<string, string> = {
     'IsSafeDeploymentId already follows the Core rules (no allowlist)',
   'toolsets/dto/mcp-app.dto.ts':
     'IsSafeDeploymentId already follows the Core rules (no allowlist)',
-  'applications/dto/application-version.dto.ts': 'to migrate: phase 2',
-  'applications/dto/create-application.dto.ts': 'to migrate: phase 2',
-  'applications/dto/get-application.dto.ts': 'to migrate: phase 2',
-  'common/dto/resource-folder.dto.ts': 'to migrate: phase 2',
   'scheduled-tasks/dto/create-scheduled-task.dto.ts': 'to migrate: phase 3',
   'skills/dto/skill-file-path.dto.ts': 'to migrate: phase 3',
   'skills/dto/skill-list-query.dto.ts': 'to migrate: phase 3',

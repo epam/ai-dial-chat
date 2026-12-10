@@ -20,6 +20,9 @@ describe('GetApplicationDto', () => {
     'applications/bucket/folder/My%20App__1.0.0',
     'applications%2Fbucket%2Fmy-app__1.0.0',
     'applications/bucket/a..b',
+    'applications/bucket/AI & Data/agent__1.0.0',
+    'bad;app',
+    'bad app',
   ])('accepts the valid application id %s', async (value) => {
     expect(await validateDto(value)).toHaveLength(0);
   });
@@ -38,8 +41,7 @@ describe('GetApplicationDto', () => {
     'applications/b/%2e/x',
     'applications%2Fb%2F..%2Fx',
     'applications/b/%2e%2e%2Fx',
-    'bad;app',
-    'bad app',
+    'bad{app}',
     'bad%GGapp',
   ])('rejects the unsafe application id %s', async (value) => {
     const errors = await validateDto(value);
