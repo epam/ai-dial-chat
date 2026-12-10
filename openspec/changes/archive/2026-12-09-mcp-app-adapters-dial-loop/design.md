@@ -62,3 +62,12 @@ DIAL Core will support MCP Apps natively later, so everything added for loops, a
 ## Migration Plan
 
 Frontend-only; no data, API or config migration. Rollback is reverting the change. Quick-app and direct paths are covered by the unchanged discovery and matching tests.
+
+## Follow-ups
+
+Open when this change was archived; not done here.
+
+- 6.1 Ask the loop team for a structured tool-call record in `custom_content.state` (`tool_execution_history` shape), so the stage adapter can be deleted. Verification: the loop emits the record and the DIAL loop adapter folders are removed with the quick-app path unchanged.
+- 6.2 Decide, with the loop team, whether the widget needs a live re-call once the loop reports arguments reliably. Verification: a recorded decision; the live re-call rule in `mcp-app-trigger` is updated if it changes.
+- 6.4 Stop a quick-app discovery result that resolves after a deployment switch from being appended to the new deployment's tools (existing behavior, noted in review). A plain cancel flag cannot be used because the effect re-runs on every message update; use a generation counter bumped on deployment change. Verification: a hook test switches deployment while a listing is pending and the late result is ignored.
+- 6.6 Make the preview reload safe when the chosen tool changes for any reason: cache the `toolInput` with the `toolResult` and key the effect on the tool's identity (toolset, resource, tool name) rather than the object, in `libs/mcp-apps/src/hooks/useMcpAppInlinePreview/useMcpAppInlinePreview.ts`. Verification: a hook test re-renders with an equal match object and the app receives `tool-input` and `tool-result` together.

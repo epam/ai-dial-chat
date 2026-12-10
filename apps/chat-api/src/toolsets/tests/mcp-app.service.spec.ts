@@ -472,6 +472,55 @@ describe('mcp-app', () => {
     });
   });
 
+  describe('McpAppService — listAppTools required arguments', () => {
+    const listTools = async (tools: unknown[]) => {
+      const { service, postToolSetMcp } = makeService();
+      postToolSetMcp.mockResolvedValueOnce(
+        ok({ jsonrpc: '2.0', id: 1, result: { tools } }),
+      );
+      return service.listAppTools(
+        TOOLSET_ID,
+        McpDeploymentKindDto.Toolset,
+        TOKEN,
+      );
+    };
+    const ui = { ui: { resourceUri: 'ui://widget/1' } };
+
+    it('lists the names from inputSchema.required', async () => {
+      const tools = await listTools([
+        { name: 'query', _meta: ui, inputSchema: { required: ['query'] } },
+      ]);
+
+      expect(tools).toEqual([
+        {
+          toolName: 'query',
+          resourceUri: 'ui://widget/1',
+          requiredArguments: ['query'],
+        },
+      ]);
+    });
+
+    it('omits the field when the tool has no inputSchema or no required array', async () => {
+      const tools = await listTools([
+        { name: 'a', _meta: ui },
+        { name: 'b', _meta: ui, inputSchema: { type: 'object' } },
+      ]);
+
+      expect(tools.map((tool) => 'requiredArguments' in tool)).toEqual([
+        false,
+        false,
+      ]);
+    });
+
+    it('drops non-string entries of required', async () => {
+      const tools = await listTools([
+        { name: 'a', _meta: ui, inputSchema: { required: ['q', 1, null] } },
+      ]);
+
+      expect(tools[0].requiredArguments).toEqual(['q']);
+    });
+  });
+
   describe('McpAppService — getResource', () => {
     it('fetches through the SDK and forwards the allowed headers', async () => {
       const { service, getApplicationMcpResources } = makeService();

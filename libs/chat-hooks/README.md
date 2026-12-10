@@ -7236,16 +7236,16 @@ export const mcpAppsApiClient = createMcpAppsApiClient(toolsetsApi);
 
 #### API
 
-| Name                | Type                                                                                                       | Description                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `fetchResourceHtml` | `(toolsetId: string, resourceUri: string) => Promise<string>`                                              | Fetches a toolset's MCP Apps `ui://` resource HTML. Throws `McpAppResourceFetchError` on a non-OK response. |
-| `callTool`          | `(toolsetId: string, toolName: string, args: unknown, kind: McpDeploymentKind) => Promise<CallToolResult>` | Forwards a tool call through chat-api.                                                                      |
-| `listAppTools`      | `(deploymentId: string, kind: McpDeploymentKind) => Promise<McpAppToolSummary[]>`                          | Lists a deployment's tools that declare an MCP Apps UI resource.                                            |
-| `listToolNames`     | `(deploymentId: string, kind: McpDeploymentKind) => Promise<string[]>`                                     | Lists every tool name a deployment's `tools/list` exposes, unfiltered.                                      |
+| Name                | Type                                                                                                       | Description                                                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fetchResourceHtml` | `(toolsetId: string, resourceUri: string) => Promise<string>`                                              | Fetches a toolset's MCP Apps `ui://` resource HTML. Throws `McpAppResourceFetchError` on a non-OK response.                                                |
+| `callTool`          | `(toolsetId: string, toolName: string, args: unknown, kind: McpDeploymentKind) => Promise<CallToolResult>` | Forwards a tool call through chat-api.                                                                                                                     |
+| `listAppTools`      | `(deploymentId: string, kind: McpDeploymentKind) => Promise<McpAppToolSummary[]>`                          | Lists a deployment's tools that declare an MCP Apps UI resource, each with an optional `requiredArguments` (names from the tool's `inputSchema.required`). |
+| `listToolNames`     | `(deploymentId: string, kind: McpDeploymentKind) => Promise<string[]>`                                     | Lists every tool name a deployment's `tools/list` exposes, unfiltered.                                                                                     |
 
 ### useMcpAppTools
 
-Discovers the active conversation's MCP-Apps-capable tools: the deployment's own capability, the toolset a quick app delegates to (found by tool-call name), and the toolsets configured on a DIAL loop application (read from `deploymentDetails`, queried once a message reports a tool call as a stage). Each source is a temporary adapter; see `docs/mcp-apps.md`, "Temporary adapters".
+Discovers the active conversation's MCP-Apps-capable tools: the deployment's own capability, the toolset a quick app delegates to (found by tool-call name), and the toolsets configured on a DIAL loop application (read from `deploymentDetails`, queried once a message reports a tool call as a stage). The direct source is permanent: an application or toolset with `features.mcp` lists its own UI tools. An application with `features.mcp` also gets a `<display name>_<tool>` alias ref for each tool (one per distinct localized name), because a quick app that declares `features.mcp` records its own tools under that prefixed name; these alias refs are temporary and are skipped when a known toolset in `toolsets` has the same name, since a call with that prefix may belong to that toolset. The quick-app and DIAL loop sources are temporary adapters; see `docs/mcp-apps.md`, "Temporary adapters".
 
 ```tsx
 import { useMcpAppTools } from '@epam/ai-dial-chat-hooks/mcp-apps';
