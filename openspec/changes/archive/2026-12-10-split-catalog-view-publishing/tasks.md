@@ -113,6 +113,7 @@ Compare runs by test name with `compare-names.cjs`. The full run is sharded into
   - typecheck is clean.
 - [x] 4.2 Run `npm run validate:specs` and `openspec validate split-catalog-view-publishing --strict`. Commit the change folder.
 - [ ] 4.3 Run the five-axis review (`code-review-and-quality` skill) on the diff before merge.
+  - Not run before archiving (archived 2026-12-10 at the user's request); the review happens on PR #10270.
 
 Result: `CatalogView.tsx` 1351 → 551 lines with no `server-api` import. Full `apps/chat` run: 5301 tests, all passing — the 5275 baseline names plus 26 hook-spec cases (12 publish controller, 8 labels, 6 edit controller); the 122 `CatalogView/tests` cases `SAME` after every slice; the translation keys used by `CatalogView.tsx` and the hooks equal the original file key for key. Typecheck: 0 errors in the changed code; two `UsePublishDependenciesResult` errors in `PublishConversationPanelContainer`/`PublishProjectPanelContainer` come from uncommitted work in the main checkout leaking through the `node_modules` junction and are not part of this branch.
 
