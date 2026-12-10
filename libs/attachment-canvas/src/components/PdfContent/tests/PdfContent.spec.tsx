@@ -27,14 +27,7 @@ interface FabButtonMockProps {
   'aria-label': string;
   'aria-expanded'?: boolean;
   'aria-controls'?: string;
-}
-
-interface DropdownMockProps {
-  children: ReactNode;
-  open?: boolean;
-  onOpenChange?: (open: boolean) => void;
-  renderOverlay?: () => ReactNode;
-  initialFocus?: 0 | -1;
+  onClick?: () => void;
 }
 
 interface InputMockProps {
@@ -55,7 +48,6 @@ interface ButtonMockProps {
 const documentPreviewState = vi.hoisted(() => {
   return {
     props: undefined as DocumentPreviewMockProps | undefined,
-    dropdownInitialFocus: undefined as 0 | -1 | undefined,
   };
 });
 
@@ -103,7 +95,6 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
     )),
   DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },
   DIAL_KIT_ICON_STROKE: 1.5,
-  DropdownOverlayRole: { Menu: 'menu', Dialog: 'dialog', None: 'none' },
   ElementSize: { Small: 'small', Medium: 'medium', Large: 'large' },
   Button: ({ label, 'aria-label': ariaLabel, onClick }: ButtonMockProps) => (
     <button aria-label={ariaLabel} onClick={onClick}>
@@ -116,8 +107,10 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
     'aria-label': ariaLabel,
     'aria-expanded': ariaExpanded,
     'aria-controls': ariaControls,
+    onClick,
   }: FabButtonMockProps) => (
     <button
+      onClick={onClick}
       aria-label={ariaLabel}
       aria-expanded={ariaExpanded}
       aria-controls={ariaControls}
@@ -125,30 +118,6 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
       {icon}
     </button>
   ),
-  Dropdown: ({
-    children,
-    open,
-    onOpenChange,
-    renderOverlay,
-    initialFocus,
-  }: DropdownMockProps) => {
-    documentPreviewState.dropdownInitialFocus = initialFocus;
-    return (
-      <div>
-        <span
-          role="button"
-          tabIndex={0}
-          onClick={() => onOpenChange?.(!open)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') onOpenChange?.(!open);
-          }}
-        >
-          {children}
-        </span>
-        {open && renderOverlay?.()}
-      </div>
-    );
-  },
   Input: ({
     value,
     onChange,
@@ -200,7 +169,6 @@ const getThumbnailPageNumbers = (): number[] => {
 describe('PdfContent', () => {
   beforeEach(() => {
     documentPreviewState.props = undefined;
-    documentPreviewState.dropdownInitialFocus = undefined;
     vi.useFakeTimers();
     // Run rAF callbacks synchronously so a scroll's setScrollTop lands
     // before the test's next assertion, without depending on whether this
@@ -432,11 +400,13 @@ describe('PdfContent', () => {
   });
 
   describe('page navigator input', () => {
-    it('does not focus the page input when the thumbnails panel opens', () => {
+    it('closes the thumbnails panel from the toggle button', () => {
       render(<PdfContent url="doc.pdf" highlights={[]} />);
       setTotalPages(50);
+      openThumbnailsPanel();
+      fireEvent.click(screen.getByLabelText('Hide thumbnails'));
 
-      expect(documentPreviewState.dropdownInitialFocus).toBe(-1);
+      expect(screen.queryByRole('region', { name: 'Thumbnails' })).toBeNull();
     });
 
     it('navigates to a valid committed page number on Enter', () => {
