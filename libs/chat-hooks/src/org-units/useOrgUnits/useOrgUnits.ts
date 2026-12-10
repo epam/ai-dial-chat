@@ -51,6 +51,8 @@ export interface UseOrgUnitsResult {
   isPublicFolderVisible: OrgUnitPathCheck;
   /** Whether a new public folder created inside the path would stay listed by `isPublicFolderVisible`: the path lies inside an org unit. `false` for the public root and an ancestor-only folder once the status is `Ready`; `true` until then. */
   canCreatePublicFolderIn: OrgUnitPathCheck;
+  /** Whether the path lies inside a listed org unit; the public root and an ancestor-only folder are outside. `false` until the status is `Ready`. */
+  isInsideOrgUnit: OrgUnitPathCheck;
 }
 
 const NO_UNITS: OrgUnitAccess = { hasAdminAccess: false, units: [] };
@@ -59,7 +61,7 @@ const NO_UNITS: OrgUnitAccess = { hasAdminAccess: false, units: [] };
  * Loads the current user's org units once, on demand, and answers save, direct-save,
  * direct-publish, publication-approval and publication-request rights per path. Until the status is `Ready`
  * (and in `Disabled` and `Error`) every answer is `true` except `canSaveDirectlyAt`,
- * `canPublishDirectlyAt` and `canApprovePublicationsAt`, so missing data never disables
+ * `canPublishDirectlyAt`, `canApprovePublicationsAt` and `isInsideOrgUnit`, so missing data never disables
  * a folder, selects a write or claims an approval right.
  * @param options - the host-supplied `listOrgUnits` read
  */
@@ -170,6 +172,12 @@ export const useOrgUnits = ({
     [isReady, access],
   );
 
+  const isInsideOrgUnit = useCallback(
+    (publicPath: string): boolean =>
+      isReady && findOwningOrgUnit(access.units, publicPath) != null,
+    [isReady, access],
+  );
+
   return useMemo(
     () => ({
       status,
@@ -183,6 +191,7 @@ export const useOrgUnits = ({
       hasAdminAccess: isReady && access.hasAdminAccess,
       isPublicFolderVisible,
       canCreatePublicFolderIn,
+      isInsideOrgUnit,
     }),
     [
       status,
@@ -197,6 +206,7 @@ export const useOrgUnits = ({
       access.hasAdminAccess,
       isPublicFolderVisible,
       canCreatePublicFolderIn,
+      isInsideOrgUnit,
     ],
   );
 };

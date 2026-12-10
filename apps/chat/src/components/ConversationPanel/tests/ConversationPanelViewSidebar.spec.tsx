@@ -420,6 +420,7 @@ vi.mock('../../../context/OrgUnitsContext', () => ({
     ensureUnits: vi.fn(),
     refreshUnits: vi.fn(),
     canApprovePublicationsAt: () => false,
+    isInsideOrgUnit: () => false,
   }),
 }));
 vi.mock('../get-conversation-source', () => ({
