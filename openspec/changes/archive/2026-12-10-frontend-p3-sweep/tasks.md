@@ -88,4 +88,5 @@ Result: `apps/chat` 5278 tests, the base names plus the 3 `fetchPdfPreviewBlob` 
 - [x] 7.2 Update the local `refactoring-frontend.md`:
   - F19 done, with `scheduled-task-display.ts` closed as not applicable (proposal F19.4);
   - F22 done, with the `--production` gap pointed to B23.
-- [ ] 7.3 Follow-up, out of scope: CI's `test-packed` job confirms the consumer fixtures without Monaco. If it fails, restore the two names in `UI_KIT_EDITOR_PEERS` and the root manifest.
+- [x] 7.3 Follow-up, out of scope: CI's `test-packed` job confirms the consumer fixtures without Monaco. If it fails, restore the two names in `UI_KIT_EDITOR_PEERS` and the root manifest.
+  - PR #10268: the "Packed library checks" job passed, including `test-packed-smoke`, whose three packed `chat-hooks` consumers install `UI_KIT_EDITOR_PEERS` without Monaco and typecheck with `skipLibCheck: false`. CI does not run the full `test-packed` matrix or the `tools/*-consumer-fixture` runs; a failure there means restoring the two names.
