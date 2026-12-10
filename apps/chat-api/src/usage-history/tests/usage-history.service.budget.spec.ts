@@ -16,6 +16,7 @@ import {
   NOW,
   OWN_ROWS,
   pricedRow,
+  queryKind,
   ROOT_NESTED_EXAMPLE,
   ROOT_QUERIES,
   rows,
@@ -103,7 +104,7 @@ describe('UsageHistoryService', () => {
         ],
       });
       expect(executed(analytics).sort()).toEqual(
-        ['clients', 'daily', 'dailyModels', 'ranking'].sort(),
+        ['clients', 'daily', 'dailyClients', 'dailyModels', 'ranking'].sort(),
       );
       for (const filter of filters()) {
         expect(filter).toContain(
@@ -416,7 +417,43 @@ describe('UsageHistoryService', () => {
       }
     });
 
-    it('makes at most eight calls in three steps in root_nested mode', async () => {
+    it.each(['root', 'root_nested'] as const)(
+      'sends the per-day client split of %s mode exactly as in model mode',
+      async (mode) => {
+        const dailyClientsBody = (): string =>
+          JSON.stringify(
+            analytics.requests.find(
+              (request) =>
+                request.path === '/v1/queries/execute' &&
+                queryKind(request.body) === 'dailyClients',
+            )?.body,
+          );
+        analytics.setHandler(adas({ schema: SCHEMA_WITH_BUDGET }));
+        await budgetHistory();
+        const modelBody = dailyClientsBody();
+        analytics.requests.length = 0;
+
+        useMode(mode);
+        analytics.setHandler(
+          adas({
+            schema: withTokenColumns(SCHEMA_WITH_ROOT, [
+              'usage_client_identity.client_type',
+            ]),
+            queries: ROOT_QUERIES,
+          }),
+        );
+        const body = await budgetHistory();
+
+        expect(dailyClientsBody()).toBe(modelBody);
+        expect(modelBody).not.toContain('root_deployment');
+        expect(body.daily?.[2].byClient).toEqual({
+          chat: 0.1,
+          claudecode: 0.134568,
+        });
+      },
+    );
+
+    it('makes at most nine calls in three steps in root_nested mode', async () => {
       useMode('root_nested');
       analytics.setHandler(
         adas({
@@ -430,7 +467,7 @@ describe('UsageHistoryService', () => {
 
       await budgetHistory();
 
-      expect(analytics.requests).toHaveLength(8);
+      expect(analytics.requests).toHaveLength(9);
       expect(analytics.requests[0].path).toBe(
         '/v1/queries/entities/schema/dial_usage_log',
       );
@@ -442,11 +479,13 @@ describe('UsageHistoryService', () => {
       for (const kind of ['dailyModels', 'unattributed', 'servedBy'] as const) {
         expect(order.indexOf(kind)).toBeGreaterThan(lastOfStep2);
       }
-      expect(order).toContain('clients');
+      expect(order.indexOf('dailyClients')).toBeGreaterThan(
+        order.indexOf('clients'),
+      );
       expect(order).toContain('tokens');
     });
 
-    it('makes at most seven calls in three steps in root mode', async () => {
+    it('makes at most eight calls in three steps in root mode', async () => {
       useMode('root');
       analytics.setHandler(
         adas({
@@ -460,7 +499,7 @@ describe('UsageHistoryService', () => {
 
       await budgetHistory();
 
-      expect(analytics.requests).toHaveLength(7);
+      expect(analytics.requests).toHaveLength(8);
       const order = executed(analytics);
       const lastOfStep2 = Math.max(
         order.indexOf('daily'),
@@ -469,7 +508,9 @@ describe('UsageHistoryService', () => {
       for (const kind of ['dailyModels', 'unattributed'] as const) {
         expect(order.indexOf(kind)).toBeGreaterThan(lastOfStep2);
       }
-      expect(order).toEqual(expect.arrayContaining(['clients', 'tokens']));
+      expect(order).toEqual(
+        expect.arrayContaining(['clients', 'dailyClients', 'tokens']),
+      );
     });
 
     it.each([503, 400])(

@@ -9,6 +9,7 @@ import {
   needsUnattributedQuery,
   parseSpend,
   rankDeployments,
+  selectTopClients,
   toRoundedSpend,
   UsageHistoryMappingError,
 } from '../usage-history.mapper';
@@ -90,6 +91,25 @@ const servedRow = (
   usage_requests: requests,
 });
 
+const clientRow = (client: string | null, spend: string, requests: number) => ({
+  usage_client: client,
+  usage_spend: spend,
+  usage_spend_rank: Number(spend),
+  usage_requests: requests,
+});
+
+const dailyClientRow = (
+  date: string,
+  client: string | null,
+  spend: string,
+  requests: number,
+) => ({
+  usage_day: day(date),
+  usage_client: client,
+  usage_spend: spend,
+  usage_requests: requests,
+});
+
 const BUDGET: UsageBudget = {
   costObject: 'engineering',
   policy: 'policies/company/pro',
@@ -108,6 +128,21 @@ const ROOT_NESTED_BUDGET: UsageBudget = {
 
 type Rows = Record<string, unknown>[];
 
+/* The client breakdown as the service hands it over: Q4 mapped and ranked once. */
+const clientBreakdownOf = (
+  clients: Rows | undefined,
+  dailyClients: Rows | undefined,
+) => {
+  if (clients === undefined) return undefined;
+  const byClient = mapClientSplit({ rows: clients });
+  return {
+    byClient,
+    top: selectTopClients(byClient),
+    dailyClientSplit:
+      dailyClients === undefined ? undefined : { rows: dailyClients },
+  };
+};
+
 const build = ({
   window = WEEK,
   budget,
@@ -117,6 +152,7 @@ const build = ({
   dailyUnattributed,
   servedBy,
   clients,
+  dailyClients,
   tokens,
 }: {
   window?: UsageWindow;
@@ -127,6 +163,7 @@ const build = ({
   dailyUnattributed?: Rows;
   servedBy?: Rows;
   clients?: Rows;
+  dailyClients?: Rows;
   tokens?: Parameters<typeof buildAvailableHistory>[0]['tokens'];
 }) =>
   buildAvailableHistory({
@@ -140,7 +177,7 @@ const build = ({
     dailyUnattributed:
       dailyUnattributed === undefined ? undefined : { rows: dailyUnattributed },
     servedBy: servedBy === undefined ? undefined : { rows: servedBy },
-    clientSplit: clients === undefined ? undefined : { rows: clients },
+    clientBreakdown: clientBreakdownOf(clients, dailyClients),
     tokens,
   });
 
@@ -648,6 +685,7 @@ describe('usage history mapper', () => {
         clients: [
           { usage_client: 'chat', usage_spend: '0', usage_requests: 0 },
         ],
+        dailyClients: [],
       });
 
       expect(history.byClient).toEqual([
@@ -661,6 +699,177 @@ describe('usage history mapper', () => {
           rows: [{ usage_client: 42, usage_spend: '1', usage_requests: 1 }],
         }),
       ).toThrow(UsageHistoryMappingError);
+    });
+  });
+
+  describe('daily client split', () => {
+    const TWELVE_CLIENTS = [
+      'c-01',
+      'c-02',
+      'other',
+      'c-03',
+      'c-04',
+      'c-05',
+      'c-06',
+      'c-07',
+      'c-08',
+      'c-09',
+      'c-10',
+      'c-11',
+    ];
+    /* Spend 12, 11, … 1 in that order, so the order above is the ranking. */
+    const twelveClientRows = TWELVE_CLIENTS.map((client, index) =>
+      clientRow(client, String(12 - index), 1),
+    );
+
+    it('splits each day by the listed clients and leaves a day without usage empty', () => {
+      const history = build({
+        daily: [
+          dailyRow('2026-11-17', '1', 30),
+          dailyRow('2026-11-18', '0.234568', 12),
+        ],
+        clients: [
+          clientRow('chat', '1', 35),
+          clientRow('claudecode', '0.234568', 7),
+        ],
+        dailyClients: [
+          dailyClientRow('2026-11-17', 'chat', '0.9', 26),
+          dailyClientRow('2026-11-17', 'claudecode', '0.1', 4),
+          dailyClientRow('2026-11-18', 'chat', '0.1', 9),
+          dailyClientRow('2026-11-18', 'claudecode', '0.134568', 3),
+        ],
+      });
+
+      expect(history.daily?.map((entry) => entry.byClient)).toEqual([
+        {},
+        { chat: 0.9, claudecode: 0.1 },
+        { chat: 0.1, claudecode: 0.134568 },
+        {},
+      ]);
+      for (const entry of history.daily ?? []) {
+        const sum = Object.values(entry.byClient ?? {}).reduce(
+          (total, spend) => total + spend,
+          0,
+        );
+        expect(sum).toBeCloseTo(entry.spend, 6);
+      }
+    });
+
+    it('omits a client with no spend and no requests that day, and keeps one with requests', () => {
+      const history = build({
+        daily: [dailyRow('2026-11-17', '0', 2)],
+        clients: [clientRow('chat', '0', 0), clientRow('claudecode', '0', 2)],
+        dailyClients: [
+          dailyClientRow('2026-11-17', 'chat', '0', 0),
+          dailyClientRow('2026-11-17', 'claudecode', '0', 2),
+        ],
+      });
+
+      expect(history.daily?.[1].byClient).toEqual({ claudecode: 0 });
+    });
+
+    it('lists the enrichment own other label by name when ten or fewer clients have usage', () => {
+      const history = build({
+        daily: [dailyRow('2026-11-17', '3', 3)],
+        clients: [clientRow('chat', '2', 2), clientRow('other', '1', 1)],
+        dailyClients: [
+          dailyClientRow('2026-11-17', 'chat', '2', 2),
+          dailyClientRow('2026-11-17', 'other', '1', 1),
+        ],
+      });
+
+      expect(history.daily?.[1].byClient).toEqual({ chat: 2, other: 1 });
+    });
+
+    it('folds every client beyond the ten listed, the enrichment own other included, into other', () => {
+      const listed = TWELVE_CLIENTS.filter((client) => client !== 'other');
+      const history = build({
+        daily: [
+          dailyRow('2026-11-17', '12', 12),
+          dailyRow('2026-11-18', '0.5', 1),
+        ],
+        clients: twelveClientRows,
+        dailyClients: listed
+          .slice(0, 10)
+          .map((client) => dailyClientRow('2026-11-17', client, '1', 1)),
+      });
+
+      expect(selectTopClients(history.byClient ?? [])).toEqual({
+        listed: listed.slice(0, 10),
+        hasOther: true,
+      });
+      expect(Object.keys(history.daily?.[1].byClient ?? {})).toEqual([
+        ...listed.slice(0, 10),
+        'other',
+      ]);
+      expect(history.daily?.[1].byClient?.['other']).toBe(2);
+      expect(history.daily?.[2].byClient).toEqual({ other: 0.5 });
+    });
+
+    it('reads unknown per day from the rows without an enrichment value', () => {
+      const history = build({
+        daily: [dailyRow('2026-11-17', '3', 3)],
+        clients: [clientRow('chat', '1', 1), clientRow('', '2', 2)],
+        dailyClients: [
+          dailyClientRow('2026-11-17', 'chat', '1', 1),
+          dailyClientRow('2026-11-17', '', '2', 2),
+        ],
+      });
+
+      expect(history.byClient).toEqual([
+        { client: 'unknown', spend: 2, requests: 2 },
+        { client: 'chat', spend: 1, requests: 1 },
+      ]);
+      expect(history.daily?.[1].byClient).toEqual({ unknown: 2, chat: 1 });
+    });
+
+    it('never reports a negative other when the per-day split saw later rows than the day total', () => {
+      const history = build({
+        daily: [dailyRow('2026-11-17', '1', 2)],
+        clients: twelveClientRows,
+        dailyClients: [dailyClientRow('2026-11-17', 'c-01', '1.5', 5)],
+      });
+
+      expect(history.daily?.[1].byClient).toEqual({ 'c-01': 1.5 });
+    });
+
+    it('leaves byClient out of every day when the client breakdown was not read', () => {
+      const history = build({ daily: [dailyRow('2026-11-17', '1', 1)] });
+
+      expect(history.byClient).toBeUndefined();
+      for (const entry of history.daily ?? []) {
+        expect(entry).not.toHaveProperty('byClient');
+      }
+    });
+
+    it.each([
+      [
+        'a client that was not requested',
+        dailyClientRow('2026-11-17', 'codex', '1', 1),
+      ],
+      [
+        'a day outside the window',
+        dailyClientRow('2026-11-21', 'chat', '1', 1),
+      ],
+      ['a malformed spend cell', dailyClientRow('2026-11-17', 'chat', 'x', 1)],
+      [
+        'a client cell that is not a name',
+        { ...dailyClientRow('2026-11-17', 'chat', '1', 1), usage_client: 7 },
+      ],
+    ])('rejects a per-day client row with %s', (_label, row) => {
+      expect(() =>
+        build({
+          daily: [dailyRow('2026-11-17', '1', 1)],
+          clients: [clientRow('chat', '1', 1)],
+          dailyClients: [row],
+        }),
+      ).toThrow(UsageHistoryMappingError);
+    });
+
+    it('rejects a client split that lists clients without its per-day split', () => {
+      expect(() => build({ clients: [clientRow('chat', '1', 1)] })).toThrow(
+        UsageHistoryMappingError,
+      );
     });
   });
 

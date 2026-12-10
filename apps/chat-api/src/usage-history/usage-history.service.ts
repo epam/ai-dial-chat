@@ -2,9 +2,13 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { EnvironmentVariables } from '../config/environment.config';
 import { DialAnalyticsClientService } from '../dial/dial-analytics-client.service';
-import type { UserUsageHistoryResponseDto } from './dto/user-usage-history-response.dto';
+import type {
+  UsageHistoryClientEntryDto,
+  UserUsageHistoryResponseDto,
+} from './dto/user-usage-history-response.dto';
 import {
   buildClientSplitQuery,
+  buildDailyClientSplitQuery,
   buildDailyTopModelsQuery,
   buildDailyTotalsQuery,
   buildDailyUnattributedQuery,
@@ -36,11 +40,14 @@ import {
 } from './usage-analytics';
 import {
   buildAvailableHistory,
+  mapClientSplit,
   mapTokenTotals,
   needsUnattributedQuery,
   rankDeployments,
+  selectTopClients,
   selectTopDeployments,
   UsageHistoryMappingError,
+  type UsageClientBreakdownSources,
   type UsageTokens,
 } from './usage-history.mapper';
 import { resolveUsageWindow, type UsageWindow } from './usage-period';
@@ -158,11 +165,12 @@ export class UsageHistoryService {
 
     /*
      * Step 2: daily totals and the model ranking start at once; the optional
-     * client split and token totals follow discovery on their own. Without a
+     * client split and token totals follow discovery on their own, and the
+     * per-day client split follows the client split, in Step 3. Without a
      * budget a slow schema endpoint therefore never delays the required
      * queries; in budget scope Step 1 has already awaited it.
      */
-    const clientSplit = this.queryClientSplit(
+    const clientBreakdown = this.queryClientBreakdown(
       accessToken,
       period,
       window,
@@ -215,6 +223,10 @@ export class UsageHistoryService {
           : undefined,
       ]);
 
+      const clientBreakdownSources = await clientBreakdown;
+      if (clientBreakdownSources instanceof UsageHistoryMappingError) {
+        throw clientBreakdownSources;
+      }
       return buildAvailableHistory({
         period,
         window,
@@ -224,7 +236,7 @@ export class UsageHistoryService {
         dailyTopModels,
         dailyUnattributed,
         servedBy,
-        clientSplit: await clientSplit,
+        clientBreakdown: clientBreakdownSources,
         tokens: await tokens,
       });
     } catch (error) {
@@ -251,16 +263,24 @@ export class UsageHistoryService {
   }
 
   /*
-   * The optional client split: never rejects, resolving to undefined (and
-   * logging why) when discovery failed, the field is absent or its query failed.
+   * The optional client breakdown: the client split (Q4), mapped and ranked
+   * once here, then its per-day split (Q8) of the listed client types. Never
+   * rejects: it resolves to undefined (and logs why) when discovery failed,
+   * the field is absent or either query failed, so `byClient` and
+   * `daily[].byClient` are left out together; and to the mapping error of a
+   * malformed Q4 row, which getUsageHistory rethrows, so the history is
+   * unavailable as for any malformed row
+   * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D3).
    */
-  private async queryClientSplit(
+  private async queryClientBreakdown(
     accessToken: string,
     period: UsageHistoryPeriod,
     window: UsageWindow,
     discovery: Promise<SchemaDiscovery>,
     budget: UsageBudget | undefined,
-  ): Promise<StructuredQueryResultDto | undefined> {
+  ): Promise<
+    UsageClientBreakdownSources | UsageHistoryMappingError | undefined
+  > {
     const { exposed, error } = await discovery;
     if (error !== undefined) {
       this.logger.warn(
@@ -269,14 +289,40 @@ export class UsageHistoryService {
       return undefined;
     }
     if (!exposed) return undefined;
+    let clientSplit: StructuredQueryResultDto;
     try {
-      return await this.runQuery(
+      clientSplit = await this.runQuery(
         accessToken,
         buildClientSplitQuery(window, budget),
       );
     } catch (queryError) {
       this.logger.warn(
         `Usage history (${period}): client breakdown omitted, its query failed with ${describeError(queryError)}`,
+      );
+      return undefined;
+    }
+    let byClient: UsageHistoryClientEntryDto[];
+    try {
+      byClient = mapClientSplit(clientSplit);
+    } catch (mappingError) {
+      return mappingError instanceof UsageHistoryMappingError
+        ? mappingError
+        : new UsageHistoryMappingError('The client split could not be read');
+    }
+    const top = selectTopClients(byClient);
+    if (top.listed.length === 0) return { byClient, top };
+    try {
+      return {
+        byClient,
+        top,
+        dailyClientSplit: await this.runQuery(
+          accessToken,
+          buildDailyClientSplitQuery(window, top.listed, budget),
+        ),
+      };
+    } catch (queryError) {
+      this.logger.warn(
+        `Usage history (${period}): client breakdown omitted, its per-day query failed with ${describeError(queryError)}`,
       );
       return undefined;
     }

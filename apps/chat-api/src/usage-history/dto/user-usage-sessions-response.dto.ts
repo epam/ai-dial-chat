@@ -111,6 +111,18 @@ export class UsageSessionsDailyEntryDto {
     example: 2,
   })
   sessions!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    description:
+      'Time in sessions on that date, in milliseconds: for each session counted on that date, the ' +
+      'time from its first to its last counted request on that date (pauses included), summed over ' +
+      'those sessions. It covers every session of the window, not only the listed ones; a session ' +
+      'active across midnight adds its span on each date, never the gap across midnight.',
+    example: 8731698,
+  })
+  durationMs!: number;
 }
 
 export class UsageSessionEntryDto {

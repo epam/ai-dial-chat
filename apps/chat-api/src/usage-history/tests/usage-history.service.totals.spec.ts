@@ -84,11 +84,13 @@ describe('UsageHistoryService', () => {
       },
       currency: 'USD',
       totals: { spend: 0, requests: 0 },
-      daily: [
-        { date: '2026-11-01', spend: 0, requests: 0, byModel: {} },
-        { date: '2026-11-02', spend: 0, requests: 0, byModel: {} },
-        { date: '2026-11-03', spend: 0, requests: 0, byModel: {} },
-      ],
+      daily: ['2026-11-01', '2026-11-02', '2026-11-03'].map((date) => ({
+        date,
+        spend: 0,
+        requests: 0,
+        byModel: {},
+        byClient: {},
+      })),
       byModel: [],
       byClient: [],
     };
@@ -185,14 +187,14 @@ describe('UsageHistoryService', () => {
       expect(tokenWarnings()).toEqual([]);
     });
 
-    it('makes exactly six calls in three steps for a whole history', async () => {
+    it('makes exactly seven calls in three steps for a whole history', async () => {
       analytics.setHandler(
         adas({ schema: withTokenColumns(SCHEMA_WITH_CLIENT) }),
       );
 
       await history();
 
-      expect(analytics.requests).toHaveLength(6);
+      expect(analytics.requests).toHaveLength(7);
       expect(analytics.requests[0].path).toBe(
         '/v1/queries/entities/schema/dial_usage_log',
       );
@@ -200,8 +202,18 @@ describe('UsageHistoryService', () => {
       expect(order.indexOf('dailyModels')).toBeGreaterThan(
         Math.max(order.indexOf('daily'), order.indexOf('ranking')),
       );
+      expect(order.indexOf('dailyClients')).toBeGreaterThan(
+        order.indexOf('clients'),
+      );
       expect(order.sort()).toEqual(
-        ['clients', 'daily', 'dailyModels', 'ranking', 'tokens'].sort(),
+        [
+          'clients',
+          'daily',
+          'dailyClients',
+          'dailyModels',
+          'ranking',
+          'tokens',
+        ].sort(),
       );
     });
 
@@ -244,7 +256,7 @@ describe('UsageHistoryService', () => {
       expect(body.available).toBe(true);
       expect('tokens' in body).toBe(false);
       expect(executed(analytics)).not.toContain('tokens');
-      expect(analytics.requests).toHaveLength(5);
+      expect(analytics.requests).toHaveLength(6);
       expect(tokenWarnings()).toHaveLength(1);
       expect(tokenWarnings()[0]).toContain('cache_creation_tokens');
       expect(tokenWarnings()[0]).toContain('(month)');

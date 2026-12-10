@@ -207,4 +207,14 @@ describe('UserUsageSessionsResponseDto OpenAPI schema', () => {
       required: ['requests', 'spend'],
     });
   });
+
+  it('types each date of the daily series with a required count of sessions and time in sessions', () => {
+    expect(schemas['UsageSessionsDailyEntryDto']).toMatchObject({
+      required: ['date', 'sessions', 'durationMs'],
+      properties: {
+        sessions: { type: 'integer', minimum: 0 },
+        durationMs: { type: 'integer', minimum: 0 },
+      },
+    });
+  });
 });

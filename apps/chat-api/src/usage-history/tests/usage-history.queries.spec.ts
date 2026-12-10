@@ -3,6 +3,7 @@ import { join } from 'path';
 import { describe, expect, it } from 'vitest';
 import {
   buildClientSplitQuery,
+  buildDailyClientSplitQuery,
   buildDailyTopModelsQuery,
   buildDailyTotalsQuery,
   buildDailyUnattributedQuery,
@@ -126,6 +127,9 @@ const ROOT_NESTED_BUDGET: UsageBudget = {
   breakdown: UsageHistoryBudgetBreakdown.RootNested,
 };
 
+/* The ranked client types of the per-day client split examples. */
+const TOP_CLIENTS = ['chat', 'unknown', 'claudecode'];
+
 /*
  * The four documents as JSON, captured from the builders before the root
  * breakdown existed: user scope and `model` must stay byte-identical.
@@ -142,6 +146,9 @@ const goldenDocuments = (budget?: UsageBudget) => ({
   ),
   clientSplit: JSON.stringify(buildClientSplitQuery(MONTH, budget)),
   tokenTotals: JSON.stringify(buildTokenTotalsQuery(MONTH, budget)),
+  dailyClientSplit: JSON.stringify(
+    buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, budget),
+  ),
 });
 
 /* The paid-row predicates of BUDGET, after the window and own-rows conjuncts. */
@@ -179,6 +186,7 @@ const ALL_QUERIES = (window = MONTH, budget?: UsageBudget) => [
   buildModelRankingQuery(window, budget),
   buildDailyTopModelsQuery(window, ['gpt-4o'], budget),
   buildClientSplitQuery(window, budget),
+  buildDailyClientSplitQuery(window, TOP_CLIENTS, budget),
 ];
 
 /* Every `eq`/`ne` that compares `user_hash` with anything, at any depth. */
@@ -292,6 +300,83 @@ describe('usage history queries', () => {
     });
   });
 
+  it('builds the per-day client split query with the ranked client types as string literals', () => {
+    const stringValue = (value: string) => ({
+      type: 'value',
+      value_type: 'string',
+      value,
+    });
+
+    expect(buildDailyClientSplitQuery(MONTH, TOP_CLIENTS)).toEqual({
+      entity: 'dial_usage_log',
+      mode: 'aggregate',
+      filter: {
+        op: 'and',
+        args: [
+          ...USER_FILTER,
+          {
+            op: 'in',
+            args: [
+              field('usage_client_identity.client_type'),
+              {
+                type: 'array',
+                items: [
+                  stringValue('chat'),
+                  stringValue(''),
+                  stringValue('claudecode'),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      select: [
+        DAY,
+        {
+          expr: field('usage_client_identity.client_type'),
+          as: 'usage_client',
+        },
+        SPEND,
+        REQUESTS,
+      ],
+      group_by: ['usage_day', 'usage_client'],
+      sort: [
+        { field: 'usage_day', dir: 'asc' },
+        { field: 'usage_client', dir: 'asc' },
+      ],
+      page: { type: 'offset', offset: 0, limit: 310 },
+    });
+  });
+
+  it.each([0, 11])(
+    'refuses a per-day client query for %i client types',
+    (count) => {
+      const clients = Array.from({ length: count }, (_, index) => `c-${index}`);
+
+      expect(() => buildDailyClientSplitQuery(MONTH, clients)).toThrow(
+        /1 to 10 client types/,
+      );
+    },
+  );
+
+  it('sends one literal per client type, unknown as the empty value, so a month stays within 310 rows', () => {
+    const clients = [
+      'unknown',
+      ...Array.from({ length: 9 }, (_, index) => `c-${index}`),
+    ];
+    const [, list] = buildDailyClientSplitQuery(MONTH, clients).filter.args.at(
+      -1,
+    )!.args as [unknown, { items: { value: string }[] }];
+
+    expect(list.items.map((item) => item.value)).toEqual([
+      '',
+      ...clients.slice(1),
+    ]);
+    expect(list.items.length * 31).toBeLessThanOrEqual(
+      buildDailyClientSplitQuery(MONTH, clients).page.limit,
+    );
+  });
+
   it('differs between periods only in the timestamp literal values', () => {
     const today = resolveUsageWindow(UsageHistoryPeriod.Today, NOW);
     const stripTimestamps = (query: object) =>
@@ -391,6 +476,23 @@ describe('usage history queries', () => {
       'keeps every document of %s byte-identical to before the root breakdown',
       (_label, key, budget) => {
         expect(goldenDocuments(budget)).toEqual(GOLDEN[key]);
+      },
+    );
+
+    it.each([
+      ['a budget in root mode', ROOT_BUDGET],
+      ['a budget in root_nested mode', ROOT_NESTED_BUDGET],
+    ])(
+      'sends the per-day client split of %s exactly as in model mode',
+      (_label, budget) => {
+        expect(buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, budget)).toEqual(
+          buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, BUDGET),
+        );
+        expect(
+          JSON.stringify(
+            buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, budget),
+          ),
+        ).not.toContain('root_deployment');
       },
     );
 
@@ -666,6 +768,8 @@ describe('usage history queries', () => {
         buildDailyTopModelsQuery(MONTH, ['pro-tier'], ROOT_BUDGET),
         buildDailyUnattributedQuery(MONTH, ROOT_BUDGET),
         buildServedByQuery(MONTH, ['pro-tier'], ROOT_NESTED_BUDGET),
+        buildDailyClientSplitQuery(MONTH, TOP_CLIENTS),
+        buildDailyClientSplitQuery(MONTH, TOP_CLIENTS, BUDGET),
       ];
 
       for (const query of extras) {
