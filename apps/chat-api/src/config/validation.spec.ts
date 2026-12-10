@@ -263,3 +263,37 @@ describe('validate - DIAL Analytics', () => {
     },
   );
 });
+
+describe('validate - AUTH_<PROVIDER>_REUSABLE_REFRESH_TOKEN', () => {
+  it.each([
+    ['true', true],
+    ['TRUE', true],
+    ['false', false],
+    [' False ', false],
+  ])('reads %j as %s', (raw, expected) => {
+    const config = validate({
+      ...validBaseConfig,
+      AUTH_KEYCLOAK_REUSABLE_REFRESH_TOKEN: raw,
+    });
+
+    expect(config.AUTH_KEYCLOAK_REUSABLE_REFRESH_TOKEN).toBe(expected);
+  });
+
+  it('leaves the variable unset by default', () => {
+    expect(validate(validBaseConfig).AUTH_OKTA_REUSABLE_REFRESH_TOKEN).toBe(
+      undefined,
+    );
+  });
+
+  it.each(['yes', '1', 'on'])(
+    'fails boot for %j, naming the variable and the accepted values',
+    (raw) => {
+      expect(() =>
+        validate({
+          ...validBaseConfig,
+          AUTH_OKTA_REUSABLE_REFRESH_TOKEN: raw,
+        }),
+      ).toThrow(/AUTH_OKTA_REUSABLE_REFRESH_TOKEN must be true or false/);
+    },
+  );
+});

@@ -9,6 +9,7 @@ import type { Request } from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
+import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
 import { CsrfGuard } from '../../auth/csrf/csrf.guard';
 import { SessionGuard } from '../../auth/session/session.guard';
 import type { SessionUser } from '../../auth/session/session.types';
@@ -144,6 +145,7 @@ describe('POST /conversations/titles/stream (integration)', () => {
       controllers: [ConversationTitlesController],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         ConversationTitleCacheService,
         ConversationTitlesService,
         ConversationTitleStreamService,

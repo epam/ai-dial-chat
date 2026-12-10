@@ -9,6 +9,7 @@ import type {
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth/auth-source.enum';
+import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
 import { resolvePrincipalKey } from '../../auth/session/principal-key';
 import type { DialClientService } from '../../dial/dial-client.service';
 import { ConversationGenerationController } from '../conversation-generation.controller';
@@ -153,6 +154,7 @@ describe('POST /conversations/completions/attach — background generations', ()
       controllers: [ConversationController, ConversationGenerationController],
       providers: [
         ConversationCompletionsResponder,
+        generationCredentialsTestProvider,
         {
           provide: ConversationService,
           useValue: {

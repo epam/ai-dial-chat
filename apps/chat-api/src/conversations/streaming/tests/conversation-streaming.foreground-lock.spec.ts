@@ -1,5 +1,9 @@
 import { ConflictException, Logger } from '@nestjs/common';
+import type { Request } from 'express';
 import { afterEach, describe, expect, it, beforeEach, vi } from 'vitest';
+import type { GenerationCredentials } from '../../../auth/credentials/generation-credentials.types';
+import { createGenerationCredentialsService } from '../../../auth/credentials/tests/generation-credentials.fixtures';
+import type { SessionPayload } from '../../../auth/session/session.types';
 import type { DialClientService } from '../../../dial/dial-client.service';
 import { ConversationMessageRole } from '../../dto/conversation-message.dto';
 import { CompletionMode } from '../../dto/send-completion.dto';
@@ -13,6 +17,10 @@ import {
   buildForegroundStopReleaseMs,
 } from '../../generation/foreground-generation';
 import { ForegroundStopResult } from '../../generation/foreground-message';
+import {
+  ForegroundGenerationOutcome,
+  foregroundGenerationOutcomesTotal,
+} from '../../generation/generation-metrics';
 import { ConversationPersistenceService } from '../../persistence/conversation-persistence.service';
 import { ConversationStreamingService } from '../conversation-streaming.service';
 import {
@@ -21,6 +29,7 @@ import {
   makeMockRes,
   textToStream,
   setupStreamingService,
+  staticCredentials,
 } from './conversation-streaming.fixtures';
 
 vi.mock(
@@ -62,16 +71,45 @@ describe('ConversationStreamingService', () => {
       body: Record<string, unknown> | undefined;
       version: number;
       beforeSave?: () => void;
+      /* Bearer tokens DIAL Core rejects with 401, as it does an expired one. */
+      rejectedTokens: Set<string>;
+      /* The bearer token of every storage call, in order. */
+      tokens: string[];
+      /* Runs before a call is rejected with 401. */
+      onReject?: () => void;
+      /* A status the next conversation write fails with, once. */
+      failNextSave?: number;
     }
+
+    const unauthorized = () => ({
+      error: { message: 'Unauthorized' },
+      response: new Response(null, { status: 401 }),
+    });
+    const bearerOf = (init: unknown): string =>
+      String(
+        (init as { headers?: Record<string, string> } | undefined)?.headers
+          ?.Authorization ?? '',
+      ).replace(/^Bearer /, '');
 
     /* DIAL Core's compare-and-set: a write with a stale If-Match is a 412. */
     const installCoreStorage = (
       initial: Record<string, unknown>,
     ): CoreState => {
-      const state: CoreState = { body: structuredClone(initial), version: 1 };
+      const state: CoreState = {
+        body: structuredClone(initial),
+        version: 1,
+        rejectedTokens: new Set(),
+        tokens: [],
+      };
       vi.spyOn(mockDialClient.client, 'getConversation').mockImplementation(
-        (async () =>
-          state.body
+        (async (_bucket: string, _path: string, init: unknown) => {
+          const token = bearerOf(init);
+          state.tokens.push(token);
+          if (state.rejectedTokens.has(token)) {
+            state.onReject?.();
+            return unauthorized();
+          }
+          return state.body
             ? {
                 data: structuredClone(state.body),
                 response: new Response(null, {
@@ -82,7 +120,8 @@ describe('ConversationStreamingService', () => {
             : {
                 error: { message: 'Not found' },
                 response: new Response(null, { status: 404 }),
-              }) as never,
+              };
+        }) as never,
       );
       vi.spyOn(mockDialClient.client, 'saveConversation').mockImplementation(
         (async (_bucket: string, _path: string, init: never) => {
@@ -90,6 +129,20 @@ describe('ConversationStreamingService', () => {
             headers: Record<string, string>;
             body: Record<string, unknown>;
           };
+          const token = bearerOf(init);
+          state.tokens.push(token);
+          if (state.rejectedTokens.has(token)) {
+            state.onReject?.();
+            return unauthorized();
+          }
+          if (state.failNextSave != null) {
+            const failedStatus = state.failNextSave;
+            state.failNextSave = undefined;
+            return {
+              error: { message: 'Storage unavailable' },
+              response: new Response(null, { status: failedStatus }),
+            };
+          }
           const hook = state.beforeSave;
           state.beforeSave = undefined;
           hook?.();
@@ -417,6 +470,239 @@ describe('ConversationStreamingService', () => {
           vi.mocked(mockDialClient.client.getConversation).mock.calls,
         ).toHaveLength(reads);
         expect(mockGenerationService.requestUserStop).not.toHaveBeenCalled();
+      });
+
+      describe('the freshest credential of the session', () => {
+        const SID = 'sid-1';
+        const nowSeconds = () => Math.floor(Date.now() / 1000);
+        const sessionCredentials = () => {
+          const credentialsService = createGenerationCredentialsService();
+          const req = { user: { at: 'start-token' } } as unknown as Request;
+          credentialsService.bind(req, {
+            sid: SID,
+            at: 'start-token',
+            at_exp: nowSeconds() + 60,
+          } as SessionPayload);
+          return {
+            credentialsService,
+            credentials: credentialsService.acquire(req),
+          };
+        };
+        const runWith = (
+          credentials: GenerationCredentials,
+          res = makeMockRes(),
+        ) =>
+          runStreamCompletion(
+            PATH,
+            credentials,
+            'test-bucket',
+            GEN,
+            CompletionMode.Append,
+            'Hello',
+            undefined,
+            'gpt-4o',
+            undefined,
+            'test-session-id',
+            res as never,
+          ).then(
+            () => undefined,
+            (err: unknown) => err,
+          );
+
+        it('stores the final answer with a token the session refreshed during the stream', async () => {
+          const state = installCoreStorage({
+            ...TEST_CONVERSATION,
+            messages: [],
+          });
+          const { credentialsService, credentials } = sessionCredentials();
+          mockRelay(() => {
+            state.rejectedTokens.add('start-token');
+            credentialsService.offer(
+              `c:${SID}`,
+              'fresh-token',
+              nowSeconds() + 300,
+            );
+          });
+
+          await runWith(credentials);
+
+          expect(lastMessage(state)).toMatchObject({ content: 'Hello' });
+          expect(lastMessage(state)?.foregroundGeneration).toBeUndefined();
+          expect(state.tokens.at(-1)).toBe('fresh-token');
+          expect(
+            vi.mocked(mockDialClient.client.sendChatCompletionRequest),
+          ).toHaveBeenCalledOnce();
+          /* The upstream request keeps the start token. */
+          expect(
+            JSON.stringify(
+              vi.mocked(mockDialClient.client.sendChatCompletionRequest).mock
+                .calls[0],
+            ),
+          ).toContain('Bearer start-token');
+        });
+
+        it('retries a credentials-rejected terminal write once with a token offered meanwhile', async () => {
+          const outcomes = vi.spyOn(foregroundGenerationOutcomesTotal, 'add');
+          const state = installCoreStorage({
+            ...TEST_CONVERSATION,
+            messages: [],
+          });
+          const { credentialsService, credentials } = sessionCredentials();
+          mockRelay(() => {
+            state.rejectedTokens.add('start-token');
+            state.onReject = () =>
+              credentialsService.offer(
+                `c:${SID}`,
+                'fresh-token',
+                nowSeconds() + 300,
+              );
+          });
+          const res = makeMockRes();
+
+          await runWith(credentials, res);
+
+          expect(lastMessage(state)).toMatchObject({ content: 'Hello' });
+          expect(res.getWritten()).not.toContain('conversation_save_failed');
+          expect(outcomes).toHaveBeenCalledWith(1, {
+            outcome: ForegroundGenerationOutcome.TerminalCredentialsRetried,
+          });
+          outcomes.mockRestore();
+        });
+
+        it('makes no second attempt when no fresher token is known', async () => {
+          const state = installCoreStorage({
+            ...TEST_CONVERSATION,
+            messages: [],
+          });
+          const { credentials } = sessionCredentials();
+          let callsBeforeTerminal = 0;
+          mockRelay(() => {
+            state.rejectedTokens.add('start-token');
+            callsBeforeTerminal = state.tokens.length;
+          });
+          const res = makeMockRes();
+
+          await runWith(credentials, res);
+
+          expect(state.tokens.slice(callsBeforeTerminal)).toEqual([
+            'start-token',
+          ]);
+          expect(res.getWritten()).toContain('conversation_save_failed');
+          expect(res.getWritten()).toContain('"status":401');
+        });
+
+        it('never retries a terminal write that failed for another reason', async () => {
+          const state = installCoreStorage({
+            ...TEST_CONVERSATION,
+            messages: [],
+          });
+          const { credentialsService, credentials } = sessionCredentials();
+          let callsBeforeTerminal = 0;
+          mockRelay(() => {
+            credentialsService.offer(
+              `c:${SID}`,
+              'fresh-token',
+              nowSeconds() + 300,
+            );
+            state.failNextSave = 503;
+            callsBeforeTerminal = state.tokens.length;
+          });
+          const res = makeMockRes();
+
+          await runWith(credentials, res);
+
+          expect(state.tokens.slice(callsBeforeTerminal)).toEqual([
+            'fresh-token',
+            'fresh-token',
+          ]);
+          expect(res.getWritten()).toContain('"status":502');
+        });
+
+        it('defers a still-rejected terminal write and stores it with the next fresh token', async () => {
+          const state = installCoreStorage({
+            ...TEST_CONVERSATION,
+            messages: [],
+          });
+          const { credentialsService, credentials } = sessionCredentials();
+          mockRelay(() => state.rejectedTokens.add('start-token'));
+          const res = makeMockRes();
+
+          await runWith(credentials, res);
+
+          expect(res.getWritten()).toContain('"status":401');
+          expect(
+            mockGenerationService.persistenceFailed,
+          ).toHaveBeenCalledOnce();
+          expect(lastMessage(state)?.foregroundGeneration).toBeDefined();
+
+          /* The responder's own handle ends with the request; the deferred write holds its own. */
+          credentials.release();
+          credentialsService.offer(
+            `c:${SID}`,
+            'fresh-token',
+            nowSeconds() + 300,
+          );
+
+          await vi.waitFor(() =>
+            expect(lastMessage(state)).toMatchObject({ content: 'Hello' }),
+          );
+          expect(lastMessage(state)?.foregroundGeneration).toBeUndefined();
+          expect(state.tokens.at(-1)).toBe('fresh-token');
+        });
+
+        it('does not defer the rejected terminal write of a header-token generation', async () => {
+          const outcomes = vi.spyOn(foregroundGenerationOutcomesTotal, 'add');
+          const state = installCoreStorage({
+            ...TEST_CONVERSATION,
+            messages: [],
+          });
+          mockRelay(() => state.rejectedTokens.add('start-token'));
+          const res = makeMockRes();
+
+          await runWith(staticCredentials('start-token'), res);
+
+          expect(res.getWritten()).toContain('"status":401');
+          expect(outcomes).not.toHaveBeenCalledWith(1, {
+            outcome: ForegroundGenerationOutcome.TerminalDeferred,
+          });
+          outcomes.mockRestore();
+        });
+
+        it('honours a stored Stop after the start token expired', async () => {
+          vi.useFakeTimers();
+          const state = installCoreStorage({
+            ...TEST_CONVERSATION,
+            messages: [],
+          });
+          const { credentialsService, credentials } = sessionCredentials();
+          const release = mockHeldRelay();
+          const outcome = runWith(credentials);
+          await vi.waitFor(() =>
+            expect(
+              mockDialClient.client.sendChatCompletionRequest,
+            ).toHaveBeenCalled(),
+          );
+          state.rejectedTokens.add('start-token');
+          const message = lastMessage(state) as {
+            foregroundGeneration: Record<string, unknown>;
+          };
+          message.foregroundGeneration.stopRequestedAt = Date.now();
+          state.version += 1;
+
+          await vi.advanceTimersByTimeAsync(FOREGROUND_REREAD_INTERVAL_MS);
+          expect(mockGenerationService.requestUserStop).not.toHaveBeenCalled();
+
+          credentialsService.offer(
+            `c:${SID}`,
+            'fresh-token',
+            nowSeconds() + 300,
+          );
+          await vi.advanceTimersByTimeAsync(FOREGROUND_REREAD_INTERVAL_MS);
+
+          expect(mockGenerationService.requestUserStop).toHaveBeenCalledOnce();
+          release();
+          await outcome;
+        });
       });
     });
 

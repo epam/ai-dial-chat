@@ -12,6 +12,7 @@ import { Test } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAppCacheOptions } from '../../app/cache.config';
 import { BucketService } from '../../auth/bucket/bucket.service';
+import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
 import { RefreshService } from '../../auth/refresh/refresh.service';
 import { SessionGuard } from '../../auth/session/session.guard';
 import { SessionService } from '../../auth/session/session.service';
@@ -63,6 +64,7 @@ const sessionGuardProviders = [
   },
   { provide: RefreshService, useValue: { refresh: vi.fn() } },
   { provide: BucketService, useValue: { getUserBucket: vi.fn() } },
+  generationCredentialsTestProvider,
   CookieSessionStrategy,
   {
     provide: AUTH_STRATEGIES,

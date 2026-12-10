@@ -30,7 +30,7 @@
   },
   "peerDependencies": {
     "@epam/ai-dial-chat-shared": "*",
-    "@epam/ai-dial-ui-kit": "^0.17.5",
+    "@epam/ai-dial-ui-kit": "^0.17.7",
     "react": "^19.2.8"
   },
   "nx": {

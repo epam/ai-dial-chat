@@ -1,10 +1,14 @@
 import { ServiceUnavailableException } from '@nestjs/common';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BackgroundGenerationStatus } from '../../dto/background-generation.dto';
 import {
   ConversationMessageRole,
   type ConversationMessageDto,
 } from '../../dto/conversation-message.dto';
+import {
+  ForegroundGenerationOutcome,
+  foregroundGenerationOutcomesTotal,
+} from '../generation-metrics';
 import {
   GEN,
   RESPONSE_ID,
@@ -405,5 +409,116 @@ describe('BackgroundGenerationService.saveClientConversation', () => {
       } as never),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
     expect(store.mocks.saveConversation).not.toHaveBeenCalled();
+  });
+});
+
+describe('BackgroundGenerationService.saveClientConversation — settling a foreground generation', () => {
+  const context = { conversationPath: 'conv', token: 'tok', bucket: 'bucket' };
+  const FG = '4b2c8f1e-7d3a-4c5b-9e2f-0a1b2c3d4e5f';
+  const question: ConversationMessageDto = {
+    role: ConversationMessageRole.User,
+    content: 'q1',
+    timestamp: 't0',
+  };
+  const placeholder = (): ConversationMessageDto => ({
+    role: ConversationMessageRole.Assistant,
+    content: '',
+    timestamp: 't1',
+    foregroundGeneration: {
+      generationId: FG,
+      startedAt: 1,
+      expiresAt: Date.now() + 3_600_000,
+    },
+  });
+  const recovered = {
+    id: 'bucket/conv',
+    messages: [
+      question,
+      {
+        role: ConversationMessageRole.Assistant,
+        content: 'Final answer',
+        timestamp: 't1',
+      },
+    ],
+  } as never;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('stores the recovered answer over the live marker it settles and counts it', async () => {
+    const outcomes = vi.spyOn(foregroundGenerationOutcomesTotal, 'add');
+    const store = makeStore([question, placeholder()]);
+    const { service } = makeService({ store });
+
+    await service.saveClientConversation(context, recovered, {
+      settlesGenerationId: FG,
+    });
+
+    expect(store.messages[1]).toEqual({
+      role: ConversationMessageRole.Assistant,
+      content: 'Final answer',
+      timestamp: 't1',
+    });
+    expect(outcomes).toHaveBeenCalledWith(1, {
+      outcome: ForegroundGenerationOutcome.ClientSettled,
+    });
+  });
+
+  it('keeps the placeholder of a generation this instance still runs', async () => {
+    const outcomes = vi.spyOn(foregroundGenerationOutcomesTotal, 'add');
+    const store = makeStore([question, placeholder()]);
+    const { service, generationService } = makeService({ store });
+    vi.mocked(generationService.isForegroundGenerationRunning).mockReturnValue(
+      true,
+    );
+
+    await service.saveClientConversation(context, recovered, {
+      settlesGenerationId: FG,
+    });
+
+    expect(
+      generationService.isForegroundGenerationRunning,
+    ).toHaveBeenCalledWith('bucket/conv', FG);
+    expect(store.messages[1]).toMatchObject({
+      content: '',
+      foregroundGeneration: { generationId: FG },
+    });
+    expect(outcomes).not.toHaveBeenCalled();
+  });
+
+  it('keeps the placeholder for a save without a settlement', async () => {
+    const store = makeStore([question, placeholder()]);
+    const { service } = makeService({ store });
+
+    await service.saveClientConversation(context, recovered);
+
+    expect(store.messages[1]).toMatchObject({
+      content: '',
+      foregroundGeneration: { generationId: FG },
+    });
+  });
+
+  it('keeps an already stored answer over a stale settlement', async () => {
+    const outcomes = vi.spyOn(foregroundGenerationOutcomesTotal, 'add');
+    const finished: ConversationMessageDto = {
+      role: ConversationMessageRole.Assistant,
+      content: 'Stored answer',
+      timestamp: 't1',
+    };
+    const store = makeStore([question, finished]);
+    const { service } = makeService({ store });
+
+    await service.saveClientConversation(
+      context,
+      {
+        id: 'bucket/conv',
+        messages: [question, { ...placeholder(), content: 'Stale text' }],
+      } as never,
+      { settlesGenerationId: FG },
+    );
+
+    expect(store.messages[1]).toEqual(finished);
+    expect(outcomes).not.toHaveBeenCalled();
   });
 });

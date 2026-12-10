@@ -4,9 +4,7 @@ paths:
   - 'libs/**/*.tsx'
   - 'libs/*/package.json'
   - 'libs/*/README.md'
-globs: 'libs/**/*.ts,libs/**/*.tsx,libs/*/package.json,libs/*/README.md'
 applyTo: 'libs/**/*.ts,libs/**/*.tsx,libs/*/package.json,libs/*/README.md'
-alwaysApply: false
 ---
 
 # Libs coding conventions

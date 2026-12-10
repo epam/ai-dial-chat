@@ -56,17 +56,17 @@ Apply in order, stop at the first match:
 
 ## Technical / cross-cutting areas
 
-| Scope      | Use when changes are limited to…                                                         |
-| ---------- | ---------------------------------------------------------------------------------------- |
-| `i18n`     | Locale files / translation wiring (`apps/chat/src/i18n/**`)                              |
-| `ci`       | CI/CD pipelines, GitHub workflows, Nx Cloud config (`.github/workflows/**`)              |
-| `infra`    | Helm, Docker, deployment, runtime/env config                                             |
-| `deps`     | Dependency bumps only (`package.json` / `package-lock.json`)                             |
-| `openspec` | OpenSpec changes and specs (`openspec/**`)                                               |
-| `docs`     | Design docs and Markdown documentation (`docs/**`, README)                               |
-| `agents`   | Agent config: `.agents/**`, `.claude/**`, `.cursor/**`, `AGENTS.md`, `CLAUDE.md`, skills |
-| `e2e`      | End-to-end tests                                                                         |
-| `styles`   | Styling, theming, and shadow token configuration (`tools/tailwind/`, theme variables)    |
+| Scope      | Use when changes are limited to…                                                      |
+| ---------- | ------------------------------------------------------------------------------------- |
+| `i18n`     | Locale files / translation wiring (`apps/chat/src/i18n/**`)                           |
+| `ci`       | CI/CD pipelines, GitHub workflows, Nx Cloud config (`.github/workflows/**`)           |
+| `infra`    | Helm, Docker, deployment, runtime/env config                                          |
+| `deps`     | Dependency bumps only (`package.json` / `package-lock.json`)                          |
+| `openspec` | OpenSpec changes and specs (`openspec/**`)                                            |
+| `docs`     | Design docs and Markdown documentation (`docs/**`, README)                            |
+| `agents`   | Agent config: `.agents/**`, `.claude/**`, `AGENTS.md`, `CLAUDE.md`, skills            |
+| `e2e`      | End-to-end tests                                                                      |
+| `styles`   | Styling, theming, and shadow token configuration (`tools/tailwind/`, theme variables) |
 
 ## Self-extend (append-only)
 

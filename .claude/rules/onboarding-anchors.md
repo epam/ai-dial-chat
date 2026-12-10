@@ -4,9 +4,7 @@ paths:
   - 'libs/onboarding-tour/**'
   - 'apps/chat-api/src/app-config/types/onboarding-hint-target.ts'
   - 'apps/chat-api/src/app-config/onboarding-hints.normalizer.ts'
-globs: 'apps/chat/src/components/OnboardingHints/**,libs/onboarding-tour/**,apps/chat-api/src/app-config/types/onboarding-hint-target.ts,apps/chat-api/src/app-config/onboarding-hints.normalizer.ts'
 applyTo: 'apps/chat/src/components/OnboardingHints/**,libs/onboarding-tour/**,apps/chat-api/src/app-config/types/onboarding-hint-target.ts,apps/chat-api/src/app-config/onboarding-hints.normalizer.ts'
-alwaysApply: false
 ---
 
 # Onboarding anchors

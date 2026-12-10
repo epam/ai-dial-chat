@@ -32,7 +32,11 @@ const FIXTURES = {
   'broken/.claude/settings.json': '{ "permissions": { "allow": [ }\n',
   'broken/.mcp.json':
     '{\n  "mcpServers": {\n    "demo": {\n      "command": "npx",\n      "args": [\n        "-y",\n        "some-package@latest"\n      ]\n    }\n  }\n}\n',
-  'broken/.claude/rules/npx-nx.md': '# Rule\n\nRun `npx nx build app` to build.\n',
+  'broken/.claude/rules/npx-nx.md':
+    '# Rule\n\nRun `npx nx build app` to build.\n',
+  // Cursor is not supported, so its scoping keys must not come back.
+  'broken/.claude/rules/cursor-keys.md':
+    "---\npaths:\n  - '**/*.tsx'\nglobs: '**/*.tsx'\nalwaysApply: false\n---\n\n# Rule\n",
   'broken/.claude/skills/dup-a/SKILL.md':
     '---\nname: duplicate-name\ndescription: first skill with this name\n---\n\nBody.\n',
   'broken/.claude/skills/dup-b/SKILL.md':
@@ -106,6 +110,14 @@ test('rejects a floating @latest MCP version', () =>
 
 test('rejects `npx nx` usage', () =>
   rejects('broken/.claude/rules/npx-nx.md', /npm exec nx/));
+
+test('rejects the Cursor scoping keys', () => {
+  rejects('broken/.claude/rules/cursor-keys.md', /`globs` is a Cursor key/);
+  rejects(
+    'broken/.claude/rules/cursor-keys.md',
+    /`alwaysApply` is a Cursor key/,
+  );
+});
 
 test('rejects duplicate Claude skill names', () => {
   const result = run(

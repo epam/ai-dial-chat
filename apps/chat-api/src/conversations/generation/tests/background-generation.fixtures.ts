@@ -233,6 +233,7 @@ export const makeService = (options: {
   const generationService = {
     complete: vi.fn(),
     beginFinalizing: vi.fn(),
+    isForegroundGenerationRunning: vi.fn(() => false),
     applyChunk: vi.fn(),
     getCancellation: vi.fn(() =>
       options.cancelReason

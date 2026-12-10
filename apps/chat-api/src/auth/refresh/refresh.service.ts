@@ -24,6 +24,9 @@ export interface SessionRefreshResult {
   refreshed: boolean;
 }
 
+/** The identity provider rejected the refresh token (`invalid_grant`), so exchanging it again cannot succeed. */
+export class RefreshTokenRejectedException extends UnauthorizedException {}
+
 @Injectable()
 export class RefreshService {
   private readonly logger = new Logger(RefreshService.name);
@@ -116,7 +119,9 @@ export class RefreshService {
           return { payload, refreshed: false };
         }
         record(AuthRefreshOutcome.InvalidGrant);
-        throw new UnauthorizedException('Refresh token expired or revoked');
+        throw new RefreshTokenRejectedException(
+          'Refresh token expired or revoked',
+        );
       }
       /* Provider error messages can contain tokens or request bodies. */
       this.logger.error(

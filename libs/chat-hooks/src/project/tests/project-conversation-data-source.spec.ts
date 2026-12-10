@@ -82,10 +82,54 @@ describe('createProjectConversationDataSource', () => {
     });
     await source.handlersApi.deleteConversation({ path: PATH });
 
-    expect(client.saveProjectConversation).toHaveBeenNthCalledWith(1, ID, body);
-    expect(client.saveProjectConversation).toHaveBeenNthCalledWith(2, ID, body);
-    expect(client.saveProjectConversation).toHaveBeenNthCalledWith(3, ID, body);
+    expect(client.saveProjectConversation).toHaveBeenNthCalledWith(
+      1,
+      ID,
+      body,
+      undefined,
+    );
+    expect(client.saveProjectConversation).toHaveBeenNthCalledWith(
+      2,
+      ID,
+      body,
+      undefined,
+    );
+    expect(client.saveProjectConversation).toHaveBeenNthCalledWith(
+      3,
+      ID,
+      body,
+      {
+        settlesGenerationId: undefined,
+      },
+    );
     expect(client.deleteProjectConversation).toHaveBeenCalledWith(ID);
+  });
+
+  it('forwards the generation a recovery save settles', async () => {
+    const source = create();
+    const body = { id: ID } as never;
+    const options = {
+      settlesGenerationId: 'cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8',
+    };
+
+    await source.transport.saveConversation?.(PATH, body, options);
+    await source.handlersApi.saveConversation({
+      path: PATH,
+      saveConversationBodyDto: { conversation: body, ...options },
+    });
+
+    expect(client.saveProjectConversation).toHaveBeenNthCalledWith(
+      1,
+      ID,
+      body,
+      options,
+    );
+    expect(client.saveProjectConversation).toHaveBeenNthCalledWith(
+      2,
+      ID,
+      body,
+      options,
+    );
   });
 
   it('attaches through the project endpoint', async () => {

@@ -25,6 +25,7 @@ import { AuthSource } from '../auth-source.enum';
 import type { AuthController as AuthControllerClass } from '../auth.controller';
 import type { BucketService } from '../bucket/bucket.service';
 import { AuthCallbackService } from '../callback/auth-callback.service';
+import type { GenerationCredentialsService as GenerationCredentialsServiceClass } from '../credentials/generation-credentials.service';
 import { AuthLoginService } from '../login/auth-login.service';
 import type { AuthLogoutService as AuthLogoutServiceClass } from '../logout/auth-logout.service';
 import type { ProviderRegistryService } from '../providers/provider-registry.service';
@@ -109,6 +110,7 @@ describe('auth and session metrics', () => {
   let authMetrics: typeof AuthMetricsModule;
   let AuthController: typeof AuthControllerClass;
   let AuthLogoutService: typeof AuthLogoutServiceClass;
+  let GenerationCredentialsService: typeof GenerationCredentialsServiceClass;
   let RefreshService: typeof RefreshServiceClass;
   let SessionGuard: typeof SessionGuardClass;
 
@@ -119,6 +121,8 @@ describe('auth and session metrics', () => {
     authMetrics = await import('../auth-metrics');
     ({ AuthController } = await import('../auth.controller'));
     ({ AuthLogoutService } = await import('../logout/auth-logout.service'));
+    ({ GenerationCredentialsService } =
+      await import('../credentials/generation-credentials.service'));
     ({ RefreshService } = await import('../refresh/refresh.service'));
     ({ SessionGuard } = await import('../session/session.guard'));
   });
@@ -170,6 +174,10 @@ describe('auth and session metrics', () => {
         (overrides.registry ?? {}) as ProviderRegistryService,
         (overrides.session ?? {}) as SessionService,
         configStub,
+        new GenerationCredentialsService(
+          {} as RefreshServiceClass,
+          (overrides.registry ?? {}) as ProviderRegistryService,
+        ),
       ),
       new AuthLoginService(
         (overrides.registry ?? {}) as ProviderRegistryService,

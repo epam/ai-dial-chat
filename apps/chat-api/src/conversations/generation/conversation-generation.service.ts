@@ -33,7 +33,10 @@ import {
   type GenerationTerminalEvent,
 } from './generation-registry.types';
 import type { GenerationPreparationStep } from './generation.types';
-import { GENERATION_PERSISTENCE_ERROR } from './persistence-error';
+import {
+  GENERATION_PERSISTENCE_ERROR,
+  type GenerationPersistenceFailureDetails,
+} from './persistence-error';
 
 /* Enough digest to correlate one principal's entries across log lines. */
 const OWNER_DIGEST_LENGTH = 12;
@@ -600,6 +603,32 @@ export class ConversationGenerationService implements OnModuleDestroy {
   }
 
   /**
+   * Whether this instance still runs the foreground generation `generationId` for the
+   * conversation resource `resourcePath`, whatever principal owns it, and has not yet
+   * dispatched its terminal write. A client save never settles such a generation's
+   * marker (`foreground-generation-lock`).
+   * @param resourcePath - bucket-qualified conversation path, as passed to `register`
+   * @param generationId - client-supplied generation id
+   */
+  isForegroundGenerationRunning(
+    resourcePath: string,
+    generationId: string,
+  ): boolean {
+    for (const entry of this.leases.entries()) {
+      if (
+        entry.resourcePath === resourcePath &&
+        entry.generationId === generationId &&
+        !entry.isBackground &&
+        (entry.lifecycleState === GenerationLifecycleState.Active ||
+          entry.lifecycleState === GenerationLifecycleState.CancelRequested)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Lease-scoped user stop, for a Stop the worker found stored on its marker. A no-op
    * unless `stopByUser` records it.
    * @param lease - the generation's lease
@@ -702,14 +731,28 @@ export class ConversationGenerationService implements OnModuleDestroy {
     this.settle(entry, { type: 'done' });
   }
 
-  /** Storage failure must be visible even when the model was stopped by the user. */
-  persistenceFailed(lease: GenerationLease): void {
+  /**
+   * Storage failure must be visible even when the model was stopped by the user. The
+   * attach event carries the rejected write's status and terminal markers, as the
+   * completion stream's envelope does (`generation-live-replay`).
+   * @param lease - the generation's lease
+   * @param failure - the rejected write's HTTP status and terminal markers, if any
+   */
+  persistenceFailed(
+    lease: GenerationLease,
+    failure?: GenerationPersistenceFailureDetails,
+  ): void {
     const entry = this.resolveByLease(lease);
     if (!entry) return;
     this.settle(entry, {
       type: 'error',
       errorType: GENERATION_PERSISTENCE_ERROR.type,
       message: GENERATION_PERSISTENCE_ERROR.message,
+      ...(failure?.status != null ? { status: failure.status } : {}),
+      ...(failure?.marker?.streamErrorMessage != null
+        ? { streamErrorMessage: failure.marker.streamErrorMessage }
+        : {}),
+      ...(failure?.marker?.wasStoppedByUser ? { wasStoppedByUser: true } : {}),
     });
   }
 

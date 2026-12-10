@@ -12,6 +12,7 @@ import {
   DEFAULT_GENERATION_INTERRUPTED_ERROR_MESSAGE,
   DEFAULT_GENERATION_PERSISTENCE_ERROR_MESSAGE,
   GenerationPersistenceError,
+  type GenerationPersistenceTerminalMarker,
 } from '../create-chat-stream-api';
 import { applyChunkToMessages } from './apply-chunk';
 import {
@@ -21,6 +22,11 @@ import {
 import { getConversationPath } from './conversation-path';
 import type { ConversationStreamTransport } from './conversation-stream.types';
 import type { FrameScheduler } from './frame-scheduler';
+import {
+  saveUnsavedAnswer,
+  UNAUTHORIZED_STATUS,
+  UnsavedAnswerRecoveryStatus,
+} from './unsaved-answer-recovery';
 
 /**
  * True when the assistant message carries anything the backend's finalize save
@@ -176,12 +182,35 @@ export const fetchConversationForRecovery = async (
 };
 
 /** One event on the `attachToGeneration` SSE stream (`generation-live-replay`). */
+interface GenerationAttachErrorEvent {
+  type: 'error';
+  message?: string;
+  errorType?: string;
+  /** HTTP status of a rejected terminal save, when it raised one. */
+  status?: number;
+  /** Error text the rejected save of a failed answer carried. */
+  streamErrorMessage?: string;
+  /** Set when the rejected save recorded a user stop. */
+  wasStoppedByUser?: boolean;
+}
+
 type GenerationAttachEvent =
   | { type: 'snapshot'; message: Message; generationId?: string }
   | { type: 'chunk'; chunk: StreamChunk }
   | { type: 'done' }
-  | { type: 'error'; message?: string; errorType?: string }
+  | GenerationAttachErrorEvent
   | { type: 'stopped' };
+
+/** The terminal markers a rejected save of an unfinished answer carried, if any. */
+const terminalMarkerOf = (
+  event: GenerationAttachErrorEvent,
+): GenerationPersistenceTerminalMarker | undefined => {
+  if (event.wasStoppedByUser) return { wasStoppedByUser: true };
+  if (event.streamErrorMessage != null) {
+    return { streamErrorMessage: event.streamErrorMessage };
+  }
+  return undefined;
+};
 
 /** Internal options a resume started by the stream hook itself passes; the public API passes none. */
 export interface ResumeGenerationOptions {
@@ -642,6 +671,49 @@ export const createResumeIfAwaitingGeneration = ({
     };
 
     /*
+     * A save the backend's credentials could not store gets one recovery save from
+     * here, as a stream started in this tab does (`chat-hooks-conversation-stream`);
+     * any other persistence failure keeps the answer with the warning.
+     */
+    const settlePersistenceFailure = async (
+      event: GenerationAttachErrorEvent,
+      generationId: string | undefined,
+    ) => {
+      const { saveConversation } = transport;
+      /* `finish` alone may settle a buffer a newer generation took over: it never touches that one's path state. */
+      if (
+        event.status !== UNAUTHORIZED_STATUS ||
+        generationId == null ||
+        !saveConversation ||
+        !ownsBuffer()
+      ) {
+        finish(undefined, true);
+        return;
+      }
+      /* Streaming ends now; the answer stays buffered and displayed while it saves. */
+      frameScheduler?.flush(conversationPath);
+      resumingPathsRef.current.delete(conversationPath);
+      removeStreamingPath(conversationPath);
+      const result = await saveUnsavedAnswer({
+        conversationId: safeDecodeURI(currentConversationId),
+        conversationPath,
+        generationId,
+        buffered: resumedBuffer,
+        terminalMarker: terminalMarkerOf(event),
+        getConversation: (conversationId) =>
+          transport.getConversation(conversationId),
+        saveConversation: saveConversation.bind(transport),
+        isAwaitingResume: isAwaitingGenerationResume,
+        isCurrent: ownsBuffer,
+      });
+      if (result.status === UnsavedAnswerRecoveryStatus.Saved) {
+        finish(result.conversation);
+        return;
+      }
+      finish(undefined, result.status === UnsavedAnswerRecoveryStatus.Failed);
+    };
+
+    /*
      * Attaches to the backend's live replay of the in-flight generation, if
      * one is available. Waits indefinitely for a genuine terminal event —
      * see the note on `GENERATION_RESUME_WATCH_TIMEOUT_MS` above for why no
@@ -663,11 +735,13 @@ export const createResumeIfAwaitingGeneration = ({
       }
 
       let sawTerminal = false;
-      let persistenceFailed = false;
+      let persistenceError: GenerationAttachErrorEvent | undefined;
+      let snapshotGenerationId: string | undefined;
       await readSseEvents<GenerationAttachEvent>(stream, (event) => {
         if (!ownsBuffer()) return true;
         switch (event.type) {
           case 'snapshot':
+            snapshotGenerationId = event.generationId;
             rememberAttachGenerationId(event.generationId);
             applySnapshot(event.message);
             return false;
@@ -677,17 +751,26 @@ export const createResumeIfAwaitingGeneration = ({
           case 'done':
           case 'error':
           case 'stopped':
-            persistenceFailed =
+            if (
               event.type === 'error' &&
-              event.errorType === GenerationPersistenceError.type;
+              event.errorType === GenerationPersistenceError.type
+            ) {
+              persistenceError = event;
+            }
             sawTerminal = true;
             return true;
         }
       });
 
       if (sawTerminal) {
-        if (persistenceFailed) finish(undefined, true);
-        else await finalCheck();
+        if (persistenceError) {
+          await settlePersistenceFailure(
+            persistenceError,
+            snapshotGenerationId,
+          );
+        } else {
+          await finalCheck();
+        }
         return true;
       }
       /* The watch fallback cannot prove this instance still runs the generation, so Stop goes away. */

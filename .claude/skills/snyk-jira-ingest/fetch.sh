@@ -9,7 +9,7 @@
 # WHY INLINE THE ISSUES: the platform uploads ONLY stage-output.json as the
 # upstream artifact, so jira-export.xml does NOT travel to a downstream
 # agent. The consumable findings therefore live inline under
-# `payload.issues` (mirroring how snyk-scan-stub inlines `payload.sarif`).
+# `payload.issues`.
 #
 # WHY A COMMITTED SCRIPT: the agent-wrapper forbids shell variable
 # expansion / pipes / redirections in commands Claude types into its Bash

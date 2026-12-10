@@ -1,3 +1,4 @@
+import { createGenerationCredentialsService } from '../../auth/credentials/tests/generation-credentials.fixtures';
 import { ConversationGenerationController } from '../conversation-generation.controller';
 import { ConversationWatchController } from '../conversation-watch.controller';
 import type { ConversationService } from '../conversation.service';
@@ -17,6 +18,7 @@ export const createConversationGenerationController = (
     new ConversationCompletionsResponder(
       conversationService as ConversationService,
       generationService as ConversationGenerationService,
+      createGenerationCredentialsService(),
     ),
   );
 

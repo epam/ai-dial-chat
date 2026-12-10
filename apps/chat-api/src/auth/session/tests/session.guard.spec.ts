@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthSource } from '../../auth-source.enum';
 import { AUTH_STRATEGIES } from '../../strategies/auth-strategies.token';
 import type { AuthStrategy } from '../../strategies/auth-strategy.interface';
+import { REQUIRE_ACCESS_TOKEN_HEADROOM_KEY } from '../access-token-headroom.decorator';
 import { AuthErrorCode } from '../auth-error-code.enum';
 import { SessionGuard } from '../session.guard';
 import type { SessionUser } from '../session.types';
@@ -125,6 +126,46 @@ describe('SessionGuard', () => {
       UnauthorizedException,
     );
     expect(cookie.authenticate).not.toHaveBeenCalled();
+  });
+
+  describe('access-token headroom', () => {
+    const decorated = (key: string) =>
+      key === REQUIRE_ACCESS_TOKEN_HEADROOM_KEY;
+
+    it('asks the strategy for headroom on a decorated handler', async () => {
+      reflector.getAllAndOverride.mockImplementation(decorated);
+      const cookie = makeStrategy({
+        source: AuthSource.Cookie,
+        supports: vi.fn().mockReturnValue(true),
+        authenticate: vi.fn().mockResolvedValue(SESSION_USER),
+      });
+      const guard = await buildGuard([cookie]);
+      const { context, req } = makeContext();
+
+      await guard.canActivate(context);
+
+      expect(cookie.authenticate).toHaveBeenCalledWith(
+        req,
+        {},
+        {
+          requireAccessTokenHeadroom: true,
+        },
+      );
+    });
+
+    it('passes no options to a handler without the decorator', async () => {
+      const cookie = makeStrategy({
+        source: AuthSource.Cookie,
+        supports: vi.fn().mockReturnValue(true),
+        authenticate: vi.fn().mockResolvedValue(SESSION_USER),
+      });
+      const guard = await buildGuard([cookie]);
+      const { context, req } = makeContext();
+
+      await guard.canActivate(context);
+
+      expect(cookie.authenticate).toHaveBeenCalledWith(req, {});
+    });
   });
 
   it('throws UnauthorizedException with AUTH_NO_CREDENTIALS when no strategy supports the request', async () => {
