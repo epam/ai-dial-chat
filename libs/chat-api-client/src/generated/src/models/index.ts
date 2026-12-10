@@ -2801,6 +2801,12 @@ export interface ConversationMessageDto {
    * @memberof ConversationMessageDto
    */
   deploymentId?: string;
+  /**
+   * Raw custom fields in the DIAL wire format. `configuration` carries a key-value dictionary an assistant message uses to set tools-menu toggle values.
+   * @type {{ [key: string]: unknown }}
+   * @memberof ConversationMessageDto
+   */
+  customFields?: { [key: string]: unknown };
 }
 
 /**

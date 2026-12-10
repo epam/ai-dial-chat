@@ -56,8 +56,12 @@ interface Params {
   resumeIfAwaitingGeneration: UseConversationStreamResult['resumeIfAwaitingGeneration'];
   restoreBufferedGeneration: UseConversationStreamResult['restoreBufferedGeneration'];
   getGeneration: GenerationRegistry['getGeneration'];
-  /** The load-time tool restore `useFormSchemaToolSync` returns. */
-  restoreToolsForLoadedConversation: (id: string, messages: Message[]) => void;
+  /** The load-time tool restore `useCustomFieldsToolSync` returns. */
+  restoreToolsForLoadedConversation: (
+    id: string,
+    messages: Message[],
+    deploymentId: string | null,
+  ) => void;
   setConversation: Dispatch<SetStateAction<Conversation | null>>;
   setIsFetching: Dispatch<SetStateAction<boolean>>;
   setLoadedConversationId: Dispatch<SetStateAction<string | undefined>>;
@@ -143,6 +147,19 @@ export const useConversationLoader = ({
         const lastDeploymentId = getLastDeploymentId(result.messages);
         const modelToSelect =
           lastDeploymentId ?? (result.assistantModelId || result.model.id);
+        /*
+         * Normalise to the catalog id exactly like restoreSelectedItemId does:
+         * a conversation may address an application by its short reference
+         * (e.g. `toggle_button_2`) while the selection holds the full
+         * `applications/<bucket>/...` id, and the tool-config restore is bound
+         * to the selection by that id.
+         */
+        const selectedDeploymentId = modelToSelect
+          ? (findDeploymentByIdOrReference(
+              viewerLookupRef.current.deployments,
+              modelToSelect,
+            )?.id ?? modelToSelect)
+          : null;
         if (modelToSelect) {
           restoreSelectedItemId(modelToSelect);
         }
@@ -168,7 +185,11 @@ export const useConversationLoader = ({
           return;
         }
 
-        restoreToolsForLoadedConversation(id, result.messages);
+        restoreToolsForLoadedConversation(
+          id,
+          result.messages,
+          selectedDeploymentId,
+        );
 
         const lastMsg = result.messages[result.messages.length - 1];
 

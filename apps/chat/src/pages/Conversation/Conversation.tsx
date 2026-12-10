@@ -57,7 +57,7 @@ import { useActiveConversationBridge } from '../../hooks/conversation/useActiveC
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useConversationDisplayNameWatch } from '../../hooks/conversation/useConversationDisplayNameWatch';
 import { useConversationLoader } from '../../hooks/conversation/useConversationLoader';
-import { useFormSchemaToolSync } from '../../hooks/conversation/useFormSchemaToolSync';
+import { useCustomFieldsToolSync } from '../../hooks/conversation/useCustomFieldsToolSync';
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
 import { useOverlayConversationLoadedNotice } from '../../hooks/conversation/useOverlayConversationLoadedNotice';
 import { usePendingComposerInput } from '../../hooks/conversation/usePendingComposerInput';
@@ -297,7 +297,7 @@ export const ConversationPage: FC<Props> = ({
 
   useSourcesSidebarConversationSync({ conversation });
 
-  const restoreToolsForLoadedConversation = useFormSchemaToolSync({
+  const restoreToolsForLoadedConversation = useCustomFieldsToolSync({
     conversationId,
     conversation,
     toolIds,
