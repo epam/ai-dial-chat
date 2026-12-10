@@ -187,7 +187,9 @@ The function SHALL reuse the per-`units`-array normalisation memo of `findOwning
 - when the status is `Ready`, it returns whether `findOwningOrgUnit(units, publicPath)` finds an owner, so it is `false` for the public root and for an ancestor-only folder;
 - before `Ready`, it returns `true`.
 
-`useOrgUnitsContext()` (`apps/chat/src/context/OrgUnitsContext.tsx`) SHALL forward both answers in its memoised value. While `features.orgUnitsEnabled` is off, it SHALL answer `true` for every path.
+`useOrgUnits` SHALL also return `isInsideOrgUnit(publicPath: string): boolean`, a `useCallback` that is the strict form of the same inside-a-unit test: `true` only when the status is `Ready` and `findOwningOrgUnit(units, publicPath)` finds an owner, and `false` before `Ready`, for the public root and for an ancestor-only folder. It never answers `true` on missing data, so a decision that must not assume a unit (the direct-unpublish copy, `canUnpublishDirectly`) uses it instead of `canCreatePublicFolderIn`.
+
+`useOrgUnitsContext()` (`apps/chat/src/context/OrgUnitsContext.tsx`) SHALL forward all three answers in its memoised value. While `features.orgUnitsEnabled` is off, `canCreatePublicFolderIn` and `isPublicFolderVisible` SHALL answer `true` for every path, and `isInsideOrgUnit` SHALL answer `false` for every path, because the units are never read and the status never reaches `Ready`.
 
 The existing answers of the hook are unchanged. No new state, request or cache is introduced: the answer reads the units `ensureUnits` and `refreshUnits` already load.
 
@@ -214,3 +216,4 @@ The existing answers of the hook are unchanged. No new state, request or cache i
 #### Scenario: Where a new folder stays listed
 - **WHEN** the status is `Ready` and the only unit is `public/Acme/Risk/`
 - **THEN** `canCreatePublicFolderIn` is `true` for `Acme/Risk` and `Acme/Risk/Q1`, and `false` for `Acme`, `Shared` and the public root `''`
+- **AND** `isInsideOrgUnit` gives the same answers, and is `false` for every path before the status is `Ready`

@@ -516,6 +516,7 @@ export const mockOrgUnitsState = {
   ensureUnits: vi.fn(),
   refreshUnits: vi.fn(),
   canApprovePublicationsAt: vi.fn((_path: string) => false),
+  isInsideOrgUnit: vi.fn((_path: string) => false),
 };
 
 export const mockOrgUnitsContext = () => ({
