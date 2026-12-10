@@ -7,8 +7,6 @@ import {
 import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
-  Dropdown,
-  DropdownOverlayRole,
   ElementSize,
   FabButton,
   Input,
@@ -342,11 +340,8 @@ export const PdfContent: FC<PdfContentProps> = ({
    * Scroll to the selected page, computed purely from page index * item
    * height rather than looking up the thumbnail's DOM node — with
    * virtualization the target page may not be mounted yet.
-   * (`Element.scrollIntoView()` is also unusable here: the panel is
-   * rendered through the `Dropdown`'s portal with floating-ui's
-   * `position: fixed` placement, which isn't anchored to any ancestor's
-   * scroll offset, so `scrollIntoView`'s ancestor walk falls through to
-   * scrolling the real `<html>` root instead.)
+   * (`Element.scrollIntoView()` is also unusable here: it would scroll
+   * every scrollable ancestor, not only the panel.)
    *
    * Both `scrollTop` React state and the container's real `scrollTop` are
    * set here directly, synchronously, rather than animated with
@@ -374,8 +369,8 @@ export const PdfContent: FC<PdfContentProps> = ({
 
   /*
    * Applied through a callback ref, not only the effect below: the
-   * `Dropdown` portal tears down and recreates the panel's DOM node every
-   * time it closes and reopens, and on a reopen no dependency of the
+   * panel is unmounted while closed, so its DOM node is recreated every
+   * time it reopens, and on a reopen no dependency of the
    * effect necessarily changes (the reader may not have scrolled the
    * document while the panel was closed) — so the effect alone would not
    * re-run in time for the freshly mounted node. Attaching the sync to
@@ -657,54 +652,8 @@ export const PdfContent: FC<PdfContentProps> = ({
       {errorRegion}
       <div className="relative flex h-full overflow-hidden">
         {totalPages > 0 && (
-          <div className="absolute inset-s-3 top-3 z-10">
-            <Dropdown
-              open={isThumbnailsOpen}
-              onOpenChange={setIsThumbnailsOpen}
-              /* The only allowed placement, so the panel never flips above the
-               * button; the list below caps itself to the room that is left. */
-              allowedPlacements={['bottom-start']}
-              matchReferenceWidth={false}
-              // Opening by click must not focus the page input: the overlay is
-              // still unpositioned at that moment, and focusing it scrolls the
-              // page to the overlay's initial spot (and raises the mobile
-              // keyboard).
-              initialFocus={-1}
-              /* A page field and thumbnails, not menu items. */
-              overlayRole={DropdownOverlayRole.Dialog}
-              overlayAriaLabel={thumbnailsLabel}
-              renderOverlay={() => (
-                <div className="flex w-36 flex-col">
-                  {/* An 80px field plus the 4px padding on each side. */}
-                  <div className="w-[88px] shrink-0 p-1">
-                    <Input
-                      size={ElementSize.Small}
-                      aria-label={pageNumberLabel}
-                      value={pageInputValue}
-                      postfix={`/ ${totalPages}`}
-                      inputMode="numeric"
-                      onChange={(value) => setPageInputValue(value ?? '')}
-                      onBlur={() => commitPageInput(pageInputValue)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') commitPageInput(pageInputValue);
-                      }}
-                    />
-                  </div>
-                  <div
-                    ref={setPanelRef}
-                    id={thumbnailsRegionId}
-                    role="region"
-                    aria-label={thumbnailsLabel}
-                    onScroll={handlePanelScroll}
-                    className="max-h-[min(70vh,calc(var(--fui-available-height,70vh)-2.5rem))] min-h-0 scrollbar-gutter-both overflow-x-hidden overflow-y-auto p-1"
-                  >
-                    <div style={{ height: topSpacerHeight }} />
-                    {thumbnailItems}
-                    <div style={{ height: bottomSpacerHeight }} />
-                  </div>
-                </div>
-              )}
-            >
+          <>
+            <div className="absolute inset-s-3 top-3 z-10">
               <FabButton
                 icon={
                   isThumbnailsOpen ? (
@@ -728,9 +677,44 @@ export const PdfContent: FC<PdfContentProps> = ({
                 aria-controls={
                   isThumbnailsOpen ? thumbnailsRegionId : undefined
                 }
+                onClick={() => setIsThumbnailsOpen((prev) => !prev)}
               />
-            </Dropdown>
-          </div>
+            </div>
+            {isThumbnailsOpen && (
+              /* A column beside the viewer, not an overlay: the page shifts
+               * aside instead of being covered. The top inset keeps the
+               * toggle button above the page field. */
+              <div className="flex h-full w-36 shrink-0 flex-col pt-16">
+                {/* An 80px field plus the 4px padding on each side. */}
+                <div className="w-[88px] shrink-0 p-1">
+                  <Input
+                    size={ElementSize.Small}
+                    aria-label={pageNumberLabel}
+                    value={pageInputValue}
+                    postfix={`/ ${totalPages}`}
+                    inputMode="numeric"
+                    onChange={(value) => setPageInputValue(value ?? '')}
+                    onBlur={() => commitPageInput(pageInputValue)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') commitPageInput(pageInputValue);
+                    }}
+                  />
+                </div>
+                <div
+                  ref={setPanelRef}
+                  id={thumbnailsRegionId}
+                  role="region"
+                  aria-label={thumbnailsLabel}
+                  onScroll={handlePanelScroll}
+                  className="min-h-0 flex-1 scrollbar-gutter-both overflow-x-hidden overflow-y-auto p-1"
+                >
+                  <div style={{ height: topSpacerHeight }} />
+                  {thumbnailItems}
+                  <div style={{ height: bottomSpacerHeight }} />
+                </div>
+              </div>
+            )}
+          </>
         )}
         <div
           ref={viewerContainerRef}
