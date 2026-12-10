@@ -1,4 +1,7 @@
-import { BuilderFormContainer } from '@epam/ai-dial-builder-form';
+import {
+  BuilderFormActionsOrder,
+  BuilderFormContainer,
+} from '@epam/ai-dial-builder-form';
 import {
   buildCssVars,
   ConfirmationDialog,
@@ -378,6 +381,7 @@ export const ScheduledTaskCreateForm: FC<ScheduledTaskCreateFormProps> = ({
   return (
     <>
       <BuilderFormContainer
+        footerActionsOrder={BuilderFormActionsOrder.SubmitFirst}
         labels={{
           title: labels.pageTitle,
           backButtonLabel: labels.backButtonLabel,
