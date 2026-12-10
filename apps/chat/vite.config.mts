@@ -56,7 +56,7 @@ export default defineConfig(() => ({
         import.meta.dirname,
         '../../libs/chat-shared/src/index.ts',
       ),
-      /* `@epam/ai-dial-chat-hooks` ships one root barrel plus 18 dependency-scoped
+      /* `@epam/ai-dial-chat-hooks` ships one root barrel plus 24 dependency-scoped
        * subpaths (see `libs/chat-hooks/package.json#exports`). Vite's alias matcher
        * treats a plain string `find` as a prefix match (`importee === find ||
        * importee.startsWith(find + '/')`), so a bare `@epam/ai-dial-chat-hooks`
@@ -139,6 +139,26 @@ export default defineConfig(() => ({
       '@epam/ai-dial-chat-hooks/mcp-apps': path.resolve(
         import.meta.dirname,
         '../../libs/chat-hooks/src/entry-points/mcp-apps.ts',
+      ),
+      '@epam/ai-dial-chat-hooks/source-content': path.resolve(
+        import.meta.dirname,
+        '../../libs/chat-hooks/src/entry-points/source-content.ts',
+      ),
+      '@epam/ai-dial-chat-hooks/external-services': path.resolve(
+        import.meta.dirname,
+        '../../libs/chat-hooks/src/entry-points/external-services.ts',
+      ),
+      '@epam/ai-dial-chat-hooks/offline-credentials': path.resolve(
+        import.meta.dirname,
+        '../../libs/chat-hooks/src/entry-points/offline-credentials.ts',
+      ),
+      '@epam/ai-dial-chat-hooks/preferences': path.resolve(
+        import.meta.dirname,
+        '../../libs/chat-hooks/src/entry-points/preferences.ts',
+      ),
+      '@epam/ai-dial-chat-hooks/usage-limits': path.resolve(
+        import.meta.dirname,
+        '../../libs/chat-hooks/src/entry-points/usage-limits.ts',
       ),
       '@epam/ai-dial-chat-hooks': path.resolve(
         import.meta.dirname,

@@ -85,15 +85,31 @@ export interface AnnouncementContent {
   items?: readonly AnnouncementListItem[];
 }
 
-DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-  if (node.tagName === 'A' && node.getAttribute('target') === '_blank') {
-    node.setAttribute('rel', 'noopener noreferrer');
+let announcementPurifier: ReturnType<typeof DOMPurify> | undefined;
+
+/*
+ * A private DOMPurify instance, created on first use, carries the new-tab
+ * `rel` hook. Hooking the shared default instance would run at import and
+ * leak the hook into every other DOMPurify user in the page.
+ */
+const getAnnouncementPurifier = (): ReturnType<typeof DOMPurify> => {
+  if (!announcementPurifier) {
+    announcementPurifier = DOMPurify();
+    announcementPurifier.addHook('afterSanitizeAttributes', (node) => {
+      if (node.tagName === 'A' && node.getAttribute('target') === '_blank') {
+        node.setAttribute('rel', 'noopener noreferrer');
+      }
+    });
   }
-});
+  return announcementPurifier;
+};
 
 /** Sanitizes announcement HTML to the allowed inline tag/attribute set. */
 export const sanitizeAnnouncementHtml = (html: string): string =>
-  DOMPurify.sanitize(html, ANNOUNCEMENT_HTML_SANITIZE_OPTIONS) as string;
+  getAnnouncementPurifier().sanitize(
+    html,
+    ANNOUNCEMENT_HTML_SANITIZE_OPTIONS,
+  ) as string;
 
 /**
  * Sanitizes the legacy `ANNOUNCEMENT_HTML_MESSAGE` banner, which permits the
@@ -101,7 +117,10 @@ export const sanitizeAnnouncementHtml = (html: string): string =>
  * `ANNOUNCEMENT_MESSAGE_SANITIZE_OPTIONS` for why the two lists differ.
  */
 export const sanitizeAnnouncementMessageHtml = (html: string): string =>
-  DOMPurify.sanitize(html, ANNOUNCEMENT_MESSAGE_SANITIZE_OPTIONS) as string;
+  getAnnouncementPurifier().sanitize(
+    html,
+    ANNOUNCEMENT_MESSAGE_SANITIZE_OPTIONS,
+  ) as string;
 
 const isNonEmpty = (value: string | null): value is string =>
   typeof value === 'string' && value.length > 0;
