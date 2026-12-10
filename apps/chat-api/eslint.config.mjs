@@ -56,7 +56,8 @@ export default [
          * a rule's options, so a second entry for these files would drop one.
          */
         {
-          selector: "TSAsExpression[typeAnnotation.type='TSStringKeyword']",
+          selector:
+            ":matches(TSAsExpression, TSTypeAssertion)[typeAnnotation.type='TSStringKeyword']",
           message:
             'Do not assert `as string`: narrow with a type predicate, an assertion function, a typed local or String(…). An SDK type gap keeps its cast in one named helper (openspec chat-api-code-conventions "chat-api production code has no `as string`").',
         },

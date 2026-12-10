@@ -21,22 +21,6 @@ describe('PublishService', () => {
   });
 
   describe('publish', () => {
-    it('does not read the entity for a non-application publish', async () => {
-      const { service, dialClient } = makeService();
-      vi.spyOn(dialClient.client, 'createPublication').mockResolvedValue(
-        okResponse({}),
-      );
-
-      await service.publish(
-        buildPublishRequest({
-          entityId: 'toolsets/bucket-123/tool__1.0.0',
-          folderPath: 'Team',
-        }),
-      );
-
-      expect(dialClient.client.getCustomApplication).not.toHaveBeenCalled();
-    });
-
     it('uses a bare "public/" targetFolder when publishing to the public root (no subfolder)', async () => {
       const { service, dialClient } = makeService();
       vi.spyOn(dialClient.client, 'createPublication').mockResolvedValue(
@@ -91,50 +75,6 @@ describe('PublishService', () => {
                   'applications/public/test%2014.04/Untitled%20app123123123123__0.0.1',
               }),
             ],
-          }),
-        }),
-      );
-    });
-
-    it('builds the request title as "{entity name} {version}", without the author, and sets displayAuthor separately', async () => {
-      const { service, dialClient } = makeService();
-      vi.spyOn(dialClient.client, 'createPublication').mockResolvedValue(
-        okResponse({}),
-      );
-
-      await service.publish(
-        buildPublishRequest({ version: '1.2.0', author: 'Unknown Author' }),
-      );
-
-      expect(dialClient.client.createPublication).toHaveBeenCalledWith(
-        expect.objectContaining({
-          body: expect.objectContaining({
-            name: 'tool-abc123 1.2.0',
-            displayAuthor: 'Unknown Author',
-          }),
-        }),
-      );
-    });
-
-    it('URL-decodes the entity name in the request title', async () => {
-      const { service, dialClient } = makeService();
-      vi.spyOn(dialClient.client, 'createPublication').mockResolvedValue(
-        okResponse({}),
-      );
-
-      await service.publish(
-        buildPublishRequest({
-          entityType: CatalogEntityType.Application,
-          entityId: 'applications/bucket-123/Untitled%20app%202222232__0.0.1',
-          folderPath: 'folder02',
-          version: '0.0.1',
-        }),
-      );
-
-      expect(dialClient.client.createPublication).toHaveBeenCalledWith(
-        expect.objectContaining({
-          body: expect.objectContaining({
-            name: 'Untitled app 2222232 0.0.1',
           }),
         }),
       );

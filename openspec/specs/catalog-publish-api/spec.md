@@ -608,7 +608,7 @@ The `PublishService` cases SHALL live in per-concern spec files in `apps/chat-ap
 
 | File | Describe blocks |
 | --- | --- |
-| `publish.service.publish-request.spec.ts` | `PublishService` › `publish`: request shape, rules, credentials, versions, icons |
+| `publish.service.publish-request.spec.ts` | `PublishService` › `publish`: request shape and title, rules, credentials, versions, the application read and its icons |
 | `publish.service.publish-target.spec.ts` | `PublishService` › `publish`: target folder and URL encoding, Core errors, `when Core rejects because the target exists` |
 | `publish.service.check-target.spec.ts` | `PublishService` › `checkPublishTarget` |
 | `publish.service.dependencies.spec.ts` | `PublishService, publishing an application with its dependencies` |
