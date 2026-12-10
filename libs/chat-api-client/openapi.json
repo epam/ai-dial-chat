@@ -17919,6 +17919,10 @@
           "authSettings": {
             "$ref": "#/components/schemas/DialToolsetAuthSettingsDto"
           },
+          "isHidden": {
+            "type": "boolean",
+            "description": "Whether this toolset is hidden (its description keywords carry a HIDDEN_ENTITY_TAGS tag)"
+          },
           "isInstalled": {
             "type": "boolean",
             "description": "Whether this toolset is installed by the current user"

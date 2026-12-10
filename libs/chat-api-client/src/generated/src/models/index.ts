@@ -5683,6 +5683,12 @@ export interface DialToolsetDto {
    */
   authSettings?: DialToolsetAuthSettingsDto;
   /**
+   * Whether this toolset is hidden (its description keywords carry a HIDDEN_ENTITY_TAGS tag)
+   * @type {boolean}
+   * @memberof DialToolsetDto
+   */
+  isHidden?: boolean;
+  /**
    * Whether this toolset is installed by the current user
    * @type {boolean}
    * @memberof DialToolsetDto
