@@ -122,7 +122,7 @@ The `Input` component SHALL prevent message submission when `deployments` is def
 
 The `isStreaming === true` stop-button path is unaffected — stopping always works regardless of selection state.
 
-Loading, error, and empty states SHALL NOT widen the toolbar with visible text. While loading, the trigger SHALL render the kit's circular `Skeleton` directly, and the opened menu SHALL render one `DropdownItemType.PlainText` item holding the kit's `SkeletonListRows`; the mobile bottom sheet SHALL render `SkeletonListRows` directly with the same `MODEL_SELECTOR_SKELETON_ROW_COUNT` from `libs/conversation-input/src/constants/skeleton.ts`. The skeleton SHALL follow `useSkeletonTiming`: it is mounted but invisible (holding its space) during the kit's show delay, so a load that ends within the delay never flashes it; it stays for the kit's minimum display time; and the real items, and the search header, replace it only after that, the items carrying the kit's `contentClassName` fade-in once, for the length of that fade, so reopening the menu or filtering the rows does not replay it. The loading text SHALL be announced from an always-mounted live region outside the menu (`useModelSelector`'s `loadingAnnouncement`, rendered by `ModelSelectorControl`; the sheet's own region on mobile) and only once the skeleton is drawn. Error and empty states SHALL be represented by a disabled menu item carrying the corresponding label.
+Loading, error, and empty states SHALL NOT widen the toolbar with visible text. While loading, the trigger SHALL render the kit's circular `Skeleton` directly; the desktop chip that opens a host `modelPickerOverlay` SHALL also render a `SKELETON_SHORT_BAR_WIDTH` bar in place of the selected name (and no version), from the same `useSkeletonTiming` as the icon, so the chip keeps a name-sized slot instead of growing from an empty label when the name arrives. The opened menu SHALL render one `DropdownItemType.PlainText` item holding the kit's `SkeletonListRows`; the mobile bottom sheet SHALL render `SkeletonListRows` directly with the same `MODEL_SELECTOR_SKELETON_ROW_COUNT` from `libs/conversation-input/src/constants/skeleton.ts`. The skeleton SHALL follow `useSkeletonTiming`: it is mounted but invisible (holding its space) during the kit's show delay, so a load that ends within the delay never flashes it; it stays for the kit's minimum display time; and the real items, and the search header, replace it only after that, the items carrying the kit's `contentClassName` fade-in once, for the length of that fade, so reopening the menu or filtering the rows does not replay it. The loading text SHALL be announced from an always-mounted live region outside the menu (`useModelSelector`'s `loadingAnnouncement`, rendered by `ModelSelectorControl` beside every trigger presentation; the sheet's own region on mobile) and only once the skeleton is drawn. Beside a trigger whose picker is a host `modelPickerOverlay` or the mobile sheet, that region stays empty while the picker is open, because the open picker announces its own loading. Error and empty states SHALL be represented by a disabled menu item carrying the corresponding label.
 
 #### Scenario: Send button disabled when no selection
 
@@ -137,7 +137,7 @@ Loading, error, and empty states SHALL NOT widen the toolbar with visible text. 
 #### Scenario: Loading skeletons displayed
 
 - **WHEN** the loading label is supplied, including on a reload where `deployments` still holds previously loaded items
-- **THEN** the trigger renders a circular skeleton, the opened menu renders one skeleton block of icon-and-label rows, and the loading label is announced through a live region once the skeleton is drawn
+- **THEN** the trigger renders a circular skeleton (and, on the desktop `modelPickerOverlay` chip, a short name bar), the opened menu renders one skeleton block of icon-and-label rows, and the loading label is announced through a live region once the skeleton is drawn
 
 #### Scenario: Error and empty states stay inside the menu
 
@@ -175,9 +175,9 @@ Both surfaces that render a conversation input — `ConversationView` and `NewCo
 
 ### Requirement: Picker data loading uses the kit timing
 
-`DeploymentSelectorPanel` (`libs/catalog/src/components/DeploymentSelectorPanel/DeploymentSelectorPanel.tsx`) SHALL drive its data-loading placeholder through `useSkeletonTiming` with the kit defaults. It SHALL mount `DeploymentListSkeleton` invisibly during the delay, keep a visible skeleton for the minimum duration, and defer deployment rows and empty hints until `showContent` is true. Search, non-deployment `extraOptions` and the Catalog footer button SHALL remain rendered and usable.
+`DeploymentSelectorPanel` (`libs/catalog/src/components/DeploymentSelectorPanel/DeploymentSelectorPanel.tsx`) SHALL drive its data-loading placeholder through `useSkeletonTiming` with the kit defaults and the `crossfade` option. It SHALL mount `DeploymentListSkeleton` invisibly during the delay, keep a visible skeleton for the minimum duration, and defer deployment rows and empty hints until `showContent` is true. The skeleton and the rows SHALL share one padding-free `relative` slot below the `extraOptions` rows, so when the content arrives the leaving skeleton fades out exactly over the rows fading in. Search, non-deployment `extraOptions` and the Catalog footer button SHALL remain rendered and usable.
 
-An always-mounted panel `LiveRegion` SHALL announce `labels.loadingLabel` only while `showSkeleton` is true. The shared skeleton SHALL receive an empty loading label so it does not duplicate that announcement. The zero-delay exception for a chunk-loading `Suspense` fallback SHALL NOT override the mounted panel's data-loading timing.
+An always-mounted panel `LiveRegion` SHALL announce `labels.loadingLabel` (default `'Loading models…'`; the app passes the `deploymentSelector.loading` translation key, the same text as the chunk-loading fallback and the field trigger) only while `showSkeleton` is true. The shared skeleton SHALL receive an empty loading label so it does not duplicate that announcement. The zero-delay exception for a chunk-loading `Suspense` fallback SHALL NOT override the mounted panel's data-loading timing.
 
 #### Scenario: A fast picker data response
 
@@ -189,6 +189,11 @@ An always-mounted panel `LiveRegion` SHALL announce `labels.loadingLabel` only w
 - **WHEN** loading finishes after the skeleton becomes visible
 - **THEN** rows or the empty hint stay hidden until the minimum skeleton duration ends
 - **AND** the loading message is added to the same live region that was mounted before the delay
+
+#### Scenario: Picker rows crossfade with the skeleton
+
+- **WHEN** the minimum skeleton duration ends with rows loaded
+- **THEN** the rows are rendered while the skeleton stays over them for the kit's reveal duration, and the skeleton is removed after it
 
 ### Requirement: Only conversational favorites populate the selector
 

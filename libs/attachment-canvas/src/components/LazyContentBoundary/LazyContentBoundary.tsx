@@ -1,6 +1,13 @@
 import { mergeClasses } from '@epam/ai-dial-chat-shared';
 import { Button, LiveRegion, Spinner } from '@epam/ai-dial-ui-kit';
-import { Component, Suspense, useState, type FC, type ReactNode } from 'react';
+import {
+  Component,
+  Suspense,
+  useEffect,
+  useState,
+  type FC,
+  type ReactNode,
+} from 'react';
 import styles from './LazyContentBoundary.module.scss';
 
 /** User-visible strings for {@link LazyContentBoundary}. All fields have English defaults. */
@@ -32,11 +39,24 @@ export interface LazyContentBoundaryProps {
    */
   onRetry: () => void;
   /**
-   * Rendered inside the `role="status"` region while the lazy import is
-   * pending, alongside the accessible `loadingLabel`. Defaults to a
+   * Rendered while the lazy import is pending; the boundary announces
+   * `loadingLabel` through its own live region meanwhile. Defaults to a
    * centered `Spinner`.
    */
   pendingContent?: ReactNode;
+  /**
+   * Whether the caller draws the pending state and announces both the
+   * pending import and its failure. The canvas body's PDF skeleton spans this
+   * import and later stages while the viewer is mounted under a hidden
+   * wrapper, where a region would enter the accessibility tree together with
+   * its text, so the body announces from a region it keeps mounted outside.
+   * The boundary then renders nothing while the import is pending and no
+   * live region of its own; a failed import still renders the retry state
+   * and calls `onError`. Defaults to `false`.
+   */
+  hasExternalStatus?: boolean;
+  /** Called when the lazy import fails, before its retry state renders. */
+  onError?: () => void;
   /**
    * Rendered above the retry message when the lazy import
    * fails — e.g. a plain-text fallback that stays usable while retry is
@@ -50,30 +70,36 @@ export interface LazyContentBoundaryProps {
 }
 
 interface LazyContentPendingProps {
-  loadingLabel: string;
   pendingContent?: ReactNode;
+  /** Called with `true` once the pending state has mounted and `false` when it unmounts. */
+  onPendingChange: (isPending: boolean) => void;
 }
 
-/** Accessible pending state shared by lazy imports and asynchronous runtime preparation. */
-export const LazyContentPending: FC<LazyContentPendingProps> = ({
-  loadingLabel,
+/*
+ * A region inside a Suspense fallback would mount in the same commit as its
+ * text, so the fallback only reports itself, from an effect: the boundary's
+ * always-mounted region is already in the DOM when the loading text arrives.
+ */
+const LazyContentPending: FC<LazyContentPendingProps> = ({
   pendingContent,
-}) => (
-  <div
-    // eslint-disable-next-line no-restricted-syntax -- the pending state is the first thing mounted in its slot; a Suspense fallback cannot host a region mounted earlier
-    role="status"
-    aria-live="polite"
-    className="flex h-full items-center justify-center"
-  >
-    {/* The kit Spinner is a status region of its own; hidden so regions don't nest. */}
-    {pendingContent ?? (
-      <span aria-hidden>
-        <Spinner />
-      </span>
-    )}
-    <span className="sr-only">{loadingLabel}</span>
-  </div>
-);
+  onPendingChange,
+}) => {
+  useEffect(() => {
+    onPendingChange(true);
+    return () => onPendingChange(false);
+  }, [onPendingChange]);
+
+  return (
+    <div className="flex h-full items-center justify-center">
+      {/* The kit Spinner is a status region of its own; hidden so it does not repeat the boundary's announcement. */}
+      {pendingContent ?? (
+        <span aria-hidden>
+          <Spinner />
+        </span>
+      )}
+    </div>
+  );
+};
 
 interface LazyContentErrorProps {
   errorLabel: string;
@@ -161,15 +187,17 @@ class LazyContentErrorCatcher extends Component<
 }
 
 /**
- * Wraps a `lazy()`-loaded component with an accessible pending state
- * (`role="status"`) and a retryable failure state announced through an
- * always-mounted `LiveRegion`.
+ * Wraps a `lazy()`-loaded component with a pending state and a retryable
+ * failure state, both announced through an always-mounted `LiveRegion` —
+ * the boundary's own, or the caller's with `hasExternalStatus`.
  */
 export const LazyContentBoundary: FC<LazyContentBoundaryProps> = ({
   children,
   retryKey,
   onRetry,
   pendingContent,
+  hasExternalStatus = false,
+  onError,
   errorContent,
   errorLabelClassName,
   labels: {
@@ -180,14 +208,27 @@ export const LazyContentBoundary: FC<LazyContentBoundaryProps> = ({
 }) => {
   const [failedRetryKey, setFailedRetryKey] = useState<number | null>(null);
   const hasError = failedRetryKey === retryKey;
+  const [isPending, setIsPending] = useState(false);
+
+  let announcement = '';
+  if (hasError) {
+    announcement = errorLabel;
+  } else if (isPending) {
+    announcement = loadingLabel;
+  }
 
   return (
     <>
-      {/* Mounted while the import is pending or rendered, so a later failure is announced. */}
-      <LiveRegion visuallyHidden>{hasError ? errorLabel : ''}</LiveRegion>
+      {/* Mounted while the import is pending or rendered, so the pending text and a later failure are announced; absent when the caller announces both. */}
+      {!hasExternalStatus && (
+        <LiveRegion visuallyHidden>{announcement}</LiveRegion>
+      )}
       <LazyContentErrorCatcher
         retryKey={retryKey}
-        onError={() => setFailedRetryKey(retryKey)}
+        onError={() => {
+          setFailedRetryKey(retryKey);
+          onError?.();
+        }}
         errorFallback={
           <LazyContentError
             errorLabel={errorLabel}
@@ -200,10 +241,12 @@ export const LazyContentBoundary: FC<LazyContentBoundaryProps> = ({
       >
         <Suspense
           fallback={
-            <LazyContentPending
-              loadingLabel={loadingLabel}
-              pendingContent={pendingContent}
-            />
+            hasExternalStatus ? null : (
+              <LazyContentPending
+                pendingContent={pendingContent}
+                onPendingChange={setIsPending}
+              />
+            )
           }
         >
           {children}

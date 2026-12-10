@@ -23,3 +23,18 @@ export const resolveFavoriteEntityType = (
     FAVORITE_ENTITY_TYPE_BY_CATALOG_TYPE[type] ?? FavoriteEntityType.Deployment
   );
 };
+
+/**
+ * Whether any favorite is stored in a section one of `types` is stored in,
+ * e.g. whether a prompt-only picker has favorites to show. Models and agents
+ * share the deployments section, so it counts for either.
+ */
+export const hasFavoritesOfTypes = (
+  favoriteIdsByType: Readonly<Record<FavoriteEntityType, ReadonlySet<string>>>,
+  types: Iterable<CatalogEntityType>,
+): boolean => {
+  const sections = new Set(
+    [...types].map((type) => resolveFavoriteEntityType(type)),
+  );
+  return [...sections].some((section) => favoriteIdsByType[section].size > 0);
+};

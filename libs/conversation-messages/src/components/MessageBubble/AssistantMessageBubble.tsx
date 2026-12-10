@@ -79,6 +79,7 @@ export const AssistantMessageBubble: FC<AssistantMessageBubbleProps> = ({
     attachmentDownloadLabel,
     attachmentRetryLabel,
     attachmentOpenInNewTabLabel,
+    attachmentImageLoadingLabel,
     startersAriaLabel = 'Quick reply buttons',
     thinkingLabel,
     codeBlockCopyLabel,
@@ -266,6 +267,7 @@ export const AssistantMessageBubble: FC<AssistantMessageBubbleProps> = ({
               downloadLabel: attachmentDownloadLabel,
               retryLabel: attachmentRetryLabel,
               openInNewTabLabel: attachmentOpenInNewTabLabel,
+              loadingLabel: attachmentImageLoadingLabel,
             }}
             styles={attachmentGroupStyles}
             selectedAttachmentId={selectedAttachmentId}

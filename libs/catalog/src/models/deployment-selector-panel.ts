@@ -24,7 +24,7 @@ export interface DeploymentSelectorPanelLabels {
   listAriaLabel?: string;
   /** Note on a selected row whose deployment the operator has hidden. Default: `'Unavailable'`. */
   unavailableLabel?: string;
-  /** Text announced while the list is loading. Default: `'Loading…'`. */
+  /** Text announced while the list is loading. Default: `'Loading models…'`. */
   loadingLabel?: string;
 }
 

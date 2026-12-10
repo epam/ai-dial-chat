@@ -18,5 +18,13 @@ export const FILE_MANAGER_CANVAS_DEFAULT_MAX_WIDTH = 640;
  */
 export const PAGE_HEADER_ROW_CLASS = 'min-h-[72px] py-4';
 
+/**
+ * The message column of `ConversationView` and of its loading skeleton
+ * (`ConversationViewSkeleton`): one width, padding and gap, so the skeleton's
+ * bubbles sit where the messages appear.
+ */
+export const CONVERSATION_MESSAGE_COLUMN_CLASS =
+  'mx-auto flex w-full max-w-[760px] min-w-0 shrink-0 flex-col gap-[26px] px-6 pt-7';
+
 /** `id` of the mobile sidebar drawer, referenced by the header toggle's `aria-controls`. */
 export const MOBILE_SIDEBAR_ID = 'mobile-sidebar';

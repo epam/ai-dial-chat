@@ -13,10 +13,15 @@ import {
   describe,
   expect,
   it,
+  type Mock,
   vi,
 } from 'vitest';
 import type { FeatureFlagsService } from '../../app-config/feature-flags/feature-flags.service';
 import { AuthSource } from '../../auth/auth-source.enum';
+import { GenerationCredentialsService } from '../../auth/credentials/generation-credentials.service';
+import { ProviderRegistryService } from '../../auth/providers/provider-registry.service';
+import { RefreshService } from '../../auth/refresh/refresh.service';
+import type { SessionPayload } from '../../auth/session/session.types';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import type { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -32,12 +37,17 @@ import {
 } from '../generation/conversation-generation.service';
 import { CoreResponsesClient } from '../generation/core-responses.client';
 import { GenerationApiSelector } from '../generation/generation-api-selector.service';
+import {
+  ForegroundGenerationOutcome,
+  foregroundGenerationOutcomesTotal,
+} from '../generation/generation-metrics';
 import { ResponsesAdapter } from '../generation/responses.adapter';
 import { ConversationTitleCacheService } from '../listing/conversation-title-cache.service';
 import { ConversationPersistenceService } from '../persistence/conversation-persistence.service';
 import { ProjectConversationStore } from '../persistence/project-conversation.store';
 import { ConversationCompletionsResponder } from '../streaming/conversation-completions.responder';
 import { ConversationStreamingService } from '../streaming/conversation-streaming.service';
+import { ForegroundDeferredWrites } from '../streaming/foreground-deferred-writes';
 
 /*
  * Actual loopback HTTP, installed SDK, persistence, relay and Nest controller.
@@ -62,6 +72,19 @@ describe('completion persistence over HTTP', () => {
   let holdConversationWrites: boolean;
   let holdModelResponse: boolean;
   let heldRequests: (() => void)[];
+  /* The session's current access token, as the cookie strategy would offer it. */
+  let sessionToken: string;
+  let sessionId: string;
+  /* Expiry (Unix seconds) the cookie strategy would report for `sessionToken`, when set. */
+  let sessionTokenExp: number | undefined;
+  /* Whether the fixture provider declares reusable refresh tokens. */
+  let isReusableProvider: boolean;
+  let refreshExchange: Mock<
+    (session: SessionPayload) => Promise<{
+      payload: SessionPayload;
+      refreshed: boolean;
+    }>
+  >;
   /* Lowered only by the bounded-preparation tests, before the app is built. */
   let preparationTimeoutMs = 30_000;
   const tokenExpiresAt = 120;
@@ -99,6 +122,18 @@ describe('completion persistence over HTTP', () => {
     holdConversationWrites = false;
     holdModelResponse = false;
     heldRequests = [];
+    sessionToken = 'expiring-token';
+    sessionId = 'test-session';
+    sessionTokenExp = undefined;
+    isReusableProvider = false;
+    refreshExchange = vi.fn(async (session: SessionPayload) => ({
+      payload: {
+        ...session,
+        at: 'renewed-token',
+        at_exp: Math.floor(Date.now() / 1000) + 7200,
+      },
+      refreshed: true,
+    }));
     stored = {
       id: 'bucket/test-path',
       folderId: 'bucket',
@@ -233,11 +268,27 @@ describe('completion persistence over HTTP', () => {
         registry,
       ),
       config,
+      new ForegroundDeferredWrites(persistence),
     );
     const module = await Test.createTestingModule({
       controllers: [ConversationController, ConversationGenerationController],
       providers: [
         ConversationCompletionsResponder,
+        GenerationCredentialsService,
+        {
+          provide: RefreshService,
+          useValue: {
+            refresh: (session: SessionPayload) => refreshExchange(session),
+          },
+        },
+        {
+          provide: ProviderRegistryService,
+          useValue: {
+            getProvider: () => ({
+              config: { reusableRefreshToken: isReusableProvider },
+            }),
+          },
+        },
         {
           provide: ConversationService,
           useValue: {
@@ -246,6 +297,8 @@ describe('completion persistence over HTTP', () => {
               streaming.resolveBackgroundAttach.bind(streaming),
             stopBackgroundGeneration:
               streaming.stopBackgroundGeneration.bind(streaming),
+            saveClientConversation:
+              streaming.saveClientConversation.bind(streaming),
             markConversationUnviewed: vi.fn().mockResolvedValue(undefined),
           },
         },
@@ -253,17 +306,30 @@ describe('completion persistence over HTTP', () => {
       ],
     }).compile();
     app = module.createNestApplication();
+    const credentials = module.get(GenerationCredentialsService);
     app.use((req: Request, _res: Response, next: NextFunction) => {
       req.user = {
-        sid: 'test-session',
+        sid: sessionId,
         sub: 'user',
         providerId: 'test',
-        at: 'expiring-token',
+        at: sessionToken,
         bucket: 'bucket',
         claims: {},
         csrf: 'csrf',
       };
       req.authSource = AuthSource.Cookie;
+      /* What `CookieSessionStrategy` does for every accepted cookie request. */
+      const tokenExp =
+        sessionTokenExp ?? (sessionToken === 'expiring-token' ? 100 : 10_000);
+      credentials.bind(req, {
+        sid: sessionId,
+        providerId: 'test',
+        at: sessionToken,
+        rt: 'refresh-token',
+        at_exp: tokenExp,
+        session_exp: Math.floor(Date.now() / 1000) + 86_400,
+      } as SessionPayload);
+      credentials.offer(`c:${sessionId}`, sessionToken, tokenExp);
       next();
     });
     await app.init();
@@ -298,6 +364,135 @@ describe('completion persistence over HTTP', () => {
         generationId: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
       })
       .expect(200);
+
+  it('stores the answer with the token a later request of the same session refreshed', async () => {
+    holdModelResponse = true;
+    /* `then` sends the request; supertest is lazy until then. */
+    const completion = complete().then((response) => response);
+    await vi.waitFor(() => expect(heldRequests).toHaveLength(1));
+
+    /* The tab's own request after a transparent refresh on this instance. */
+    sessionToken = 'fresh-token';
+    await request(app.getHttpServer()).get('/conversations/not-a-route');
+    coreTime = tokenExpiresAt;
+    heldRequests.forEach((release) => release());
+    const response = await completion;
+
+    expect(response.text).toContain('Visible answer');
+    expect(response.text).not.toContain('conversation_save_failed');
+    expect(writes.map((write) => write.authorization)).toEqual([
+      'Bearer expiring-token',
+      'Bearer fresh-token',
+    ]);
+    expect(stored.messages.at(-1)?.content).toBe('Visible answer');
+    expect(stored.messages.at(-1)).not.toHaveProperty('foregroundGeneration');
+  });
+
+  it('renews in-stream for an opted-in provider when no other session request arrives', async () => {
+    isReusableProvider = true;
+    sessionTokenExp = Math.floor(Date.now() / 1000) + 3600;
+    holdModelResponse = true;
+    const completion = complete().then((response) => response);
+    await vi.waitFor(() => expect(heldRequests).toHaveLength(1));
+    coreTime = tokenExpiresAt;
+    heldRequests.forEach((release) => release());
+    const response = await completion;
+
+    expect(response.text).not.toContain('conversation_save_failed');
+    expect(refreshExchange).toHaveBeenCalledOnce();
+    expect(writes.map((write) => write.authorization)).toEqual([
+      'Bearer expiring-token',
+      'Bearer renewed-token',
+    ]);
+    expect(stored.messages.at(-1)?.content).toBe('Visible answer');
+    expect(response.headers['set-cookie']).toBeUndefined();
+  });
+
+  describe('a terminal write rejected for its credentials', () => {
+    /* Streams one answer whose token expires before the terminal write. */
+    const completeWithExpiredToken = async () => {
+      holdModelResponse = true;
+      const completion = complete().then((response) => response);
+      await vi.waitFor(() => expect(heldRequests).toHaveLength(1));
+      coreTime = tokenExpiresAt;
+      holdModelResponse = false;
+      heldRequests.forEach((release) => release());
+      heldRequests = [];
+      return completion;
+    };
+    const answerOf = () => stored.messages.at(-1);
+
+    it('stores the answer when the session returns, and admits the next message', async () => {
+      const response = await completeWithExpiredToken();
+      expect(response.text).toContain('"status":401');
+      expect(answerOf()?.foregroundGeneration).toBeDefined();
+
+      /* The user reopens the chat: a refreshed request of the same session reaches this instance. */
+      sessionToken = 'fresh-token';
+      await request(app.getHttpServer()).get('/conversations/not-a-route');
+
+      await vi.waitFor(() =>
+        expect(answerOf()?.content).toBe('Visible answer'),
+      );
+      expect(answerOf()).not.toHaveProperty('foregroundGeneration');
+      expect(writes.at(-1)?.authorization).toBe('Bearer fresh-token');
+      const terminalWrites = writes.length;
+
+      await request(app.getHttpServer())
+        .post('/conversations/completions')
+        .send({
+          path: 'test-path',
+          model: 'model',
+          message: 'next question',
+          mode: 'append',
+          generationId: 'bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb',
+        })
+        .expect(200);
+      expect(writes.length).toBeGreaterThan(terminalWrites);
+    });
+
+    it("lets the client's settling save win, after which the deferred write stores nothing", async () => {
+      const outcomes = vi.spyOn(foregroundGenerationOutcomesTotal, 'add');
+      await completeWithExpiredToken();
+      const recovered = {
+        ...stored,
+        messages: [
+          ...stored.messages.slice(0, -1),
+          {
+            ...answerOf(),
+            content: 'Visible answer',
+            foregroundGeneration: undefined,
+          },
+        ],
+      };
+
+      /* Another tab of the user, under another session, sends the recovery save. */
+      sessionId = 'other-session';
+      sessionToken = 'other-token';
+      await request(app.getHttpServer())
+        .put('/conversations?path=test-path')
+        .send({
+          conversation: recovered,
+          settlesGenerationId: 'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',
+        })
+        .expect(200);
+      expect(answerOf()?.content).toBe('Visible answer');
+      expect(answerOf()).not.toHaveProperty('foregroundGeneration');
+      const writesAfterSettlement = writes.length;
+
+      sessionId = 'test-session';
+      sessionToken = 'fresh-token';
+      await request(app.getHttpServer()).get('/conversations/not-a-route');
+
+      await vi.waitFor(() =>
+        expect(outcomes).toHaveBeenCalledWith(1, {
+          outcome: ForegroundGenerationOutcome.TerminalDeferredSkipped,
+        }),
+      );
+      expect(writes).toHaveLength(writesAfterSettlement);
+      outcomes.mockRestore();
+    });
+  });
 
   /*
    * The terminal write re-reads the conversation before writing it, so an expired token

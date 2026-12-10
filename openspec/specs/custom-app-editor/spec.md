@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Custom App editor page: its settings form, create and edit flows, validation, and the loading and saving overlays.
+The Custom App editor page: its settings form, create and edit flows, validation, the loading skeleton and the saving overlay.
 ## Requirements
 ### Requirement: Custom App editor page
 The system SHALL render the Custom App editor through the generic `ApplicationEditorPage` with `kind = ApplicationEditorKind.CustomApp` (see `application-editor-registry`), on the unchanged route `ROUTES.CustomAppEditor` (`/custom-app-editor`). There is no dedicated `CustomAppEditor` component: the behaviour below is the shared `ApplicationFormEditor` (`apps/chat/src/pages/ApplicationEditor/ApplicationFormEditor.tsx`) driven by `customAppDefinition` (`apps/chat/src/pages/ApplicationEditor/definitions/customAppDefinition.tsx`); "`CustomAppEditor`" in this spec names that combination.
@@ -136,18 +136,18 @@ Settings-form fields fetched directly from `GET /api/v1/deployments/:id/details`
 
 #### Scenario: Resolution gives up once the list finishes loading with no match
 - **WHEN** `useDeployments().isLoading` transitions to `false` and no entry in `items` matches the edited deployment id
-- **THEN** `CustomAppEditor` stops waiting and does not show the loading overlay indefinitely
+- **THEN** `CustomAppEditor` stops waiting and does not show the loading skeleton indefinitely
 
-### Requirement: Loading overlay while resolving edit-mode context
-While the edit-mode `GET /api/v1/deployments/:id/details` request is pending, or the matching deployment entry has not yet been resolved from `useDeployments().items` (`useEditedApplication().isResolving`), `CustomAppEditor` SHALL render the same blocking overlay pattern used for saving (spinner plus a translated "Loading…" label, `customApp.loadingOverlay`) over the editor content and mark the underlying form `inert`, instead of showing the editor with incomplete fields.
+### Requirement: Loading skeleton while resolving edit-mode context
+While the edit-mode `GET /api/v1/deployments/:id/details` request is pending, or the matching deployment entry has not yet been resolved from `useDeployments().items` (`useEditedApplication().isResolving`), `CustomAppEditor` SHALL show the loading skeleton of `EntityEditor` (see `builder-form` "EntityEditor — loading skeleton" and the `loading-skeletons` capability) in the Metadata and Setup sections instead of the editor with incomplete fields. The title, Back and Cancel SHALL stay usable and nothing SHALL be `inert`; Save is disabled. The skeleton announces `customApp.loadingOverlay` ("Loading custom app…") once it is drawn. No spinner or overlay is shown for loading.
 
-#### Scenario: Overlay shown while deployment match is still resolving
+#### Scenario: Skeleton shown while the deployment match is still resolving
 - **WHEN** edit mode is still fetching the details, or has finished it but the deployment entry has not yet been resolved from the deployments list
-- **THEN** a spinner overlay with an `aria-live` status label and a "Loading…" message is shown, and the editor form beneath it is `inert`
+- **THEN** the Metadata and Setup sections are `aria-busy` skeletons, Cancel and Back work, and once the skeleton is drawn its status region announces "Loading custom app…"
 
-#### Scenario: Overlay hidden once resolved
+#### Scenario: Form shown once resolved
 - **WHEN** the deployment entry is resolved and applied to the General step, or resolution gives up because the deployments list finished loading with no match
-- **THEN** the loading overlay is removed and the editor form is interactive again
+- **THEN** the skeleton gives way to the form once its minimum display time has passed, and Save follows the form state again
 
 ### Requirement: Edit mode — save settings
 On save in edit mode, `CustomAppEditor` SHALL call `PATCH /api/v1/applications/:id` with the General and Settings fields. The `UpdateApplicationBodyDto` accepts optional `version`, `endpoint`, `features`, `inputAttachmentTypes`, and `maxInputAttachments` in addition to the existing general fields. The Custom App editor never sends `type` or `applicationProperties` in the update body.

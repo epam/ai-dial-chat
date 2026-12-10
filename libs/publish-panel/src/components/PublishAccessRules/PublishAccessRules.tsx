@@ -8,9 +8,16 @@ import {
   Notification,
   NotificationType,
   NotificationVariant,
-  Spinner,
   LiveRegion,
   LiveRegionElement,
+  SKELETON_BAR_CLASS_NAME,
+  SKELETON_BAR_HEIGHT,
+  SKELETON_BAR_WIDTHS,
+  Skeleton,
+  SkeletonShimmer,
+  SkeletonTone,
+  SkeletonVariant,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { IconPlus, IconTrashX } from '@tabler/icons-react';
 import { FC, useEffect, useId, useRef, useState } from 'react';
@@ -21,6 +28,8 @@ import { PublishAccessRuleEditor } from '../PublishAccessRuleEditor/PublishAcces
 import styles from './PublishAccessRules.module.scss';
 
 const MAX_RULES_DEFAULT = 20;
+/* Rows the rules skeleton draws: the count is unknown while loading, and three lines keep the section from collapsing. */
+const SKELETON_RULE_ROW_COUNT = 3;
 
 /** Text overrides for all user-visible strings in {@link PublishAccessRules}. */
 export interface PublishAccessRulesLabels {
@@ -48,7 +57,7 @@ export interface PublishAccessRulesLabels {
   containFunctionLabel?: string;
   /** Chip label for a `REGEX` rule. Default: `'Regex'`. */
   regexFunctionLabel?: string;
-  /** Shown while existing rules are being fetched for the selected folder. Default: `'Loading existing rules…'`. */
+  /** Announced to screen readers once the skeleton of the existing rules is drawn (rules that arrive within the kit's show delay announce nothing). Default: `'Loading existing rules…'`. */
   loadingLabel?: string;
   /** Shown when fetching existing rules for the selected folder failed. Default: `"Couldn't load existing rules for this folder. You can still add rules manually."`. */
   loadErrorLabel?: string;
@@ -76,7 +85,7 @@ export interface PublishAccessRulesProps {
   folderName?: string;
   /** Disables every control in the section, e.g. while a publish request is in flight. Default: `false`. */
   disabled?: boolean;
-  /** Whether existing rules are currently being fetched for the selected folder. Default: `false`. */
+  /** Whether existing rules are currently being fetched for the selected folder; the rules list is drawn as a skeleton meanwhile and "Add rule" stays disabled until the loaded rules are shown. Default: `false`. */
   isLoading?: boolean;
   /** Whether the most recent existing-rules fetch failed. Default: `false`. */
   hasLoadError?: boolean;
@@ -90,8 +99,6 @@ export interface PublishAccessRulesProps {
   headingClassName?: string;
   /** Typography class for the folder-scope and rule-limit hints. Default: `'dial-small-text'`. */
   hintClassName?: string;
-  /** Typography class for the loading message. Default: `'dial-small-text'`. */
-  loadingClassName?: string;
   /** Typography class for each rule chip's text. Default: `'dial-small-text'`. */
   ruleTextClassName?: string;
   /** Typography class for the emphasised rule source inside each chip. Default: `'dial-small-semi-text'`. */
@@ -123,7 +130,6 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
   labels = {},
   headingClassName = 'dial-body-semi-text',
   hintClassName = 'dial-small-text',
-  loadingClassName = 'dial-small-text',
   ruleTextClassName = 'dial-small-text',
   ruleSourceClassName = 'dial-small-semi-text',
   styles: stylesProp = {},
@@ -133,7 +139,6 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
       '--par-rule-bg': stylesProp.colors?.ruleBackground,
       '--par-heading-text': stylesProp.colors?.headingText,
       '--par-hint-text': stylesProp.colors?.hintText,
-      '--par-loading-text': stylesProp.colors?.loadingText,
       '--par-rule-text': stylesProp.colors?.ruleText,
     }),
     ...stylesProp.cssVars,
@@ -172,13 +177,23 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
    */
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
-  const wasLoadingRef = useRef(isLoading);
+  /* The folder's existing rules are the loaded data: only the list is a skeleton. */
+  const {
+    showSkeleton,
+    showPlaceholder,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading, { crossfade: true });
+
+  /* Announced when the loaded rules are shown, not while a drawn skeleton still covers them. */
+  const wasHiddenRef = useRef(!showContent);
   useEffect(() => {
-    if (wasLoadingRef.current && !isLoading && rules.length > 0) {
+    if (wasHiddenRef.current && showContent && rules.length > 0) {
       setStatusMessage(rulesLoadedAnnouncement);
     }
-    wasLoadingRef.current = isLoading;
-  }, [isLoading, rules, rulesLoadedAnnouncement]);
+    wasHiddenRef.current = !showContent;
+  }, [showContent, rules, rulesLoadedAnnouncement]);
 
   const handleOpenEditor = () => {
     previousFocusRef.current = document.activeElement as HTMLElement | null;
@@ -191,6 +206,8 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
   };
 
   const handleAddRule = (rule: PublicationRule) => {
+    /* An editor left open while another folder's rules load must not add a rule behind the skeleton. */
+    if (!showContent) return;
     onRulesChange([...rules, rule]);
     setStatusMessage(ruleAddedAnnouncement);
     handleCloseEditor();
@@ -213,7 +230,8 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
   };
 
   const isMaxRulesReached = rules.length >= maxRules;
-  const isAddDisabled = disabled || isMaxRulesReached;
+  /* A rule added before the folder's rules are shown would sit hidden behind the skeleton, then be replaced by the loaded rules. */
+  const isAddDisabled = disabled || isMaxRulesReached || !showContent;
   const hasFolder = folderName != null && folderName !== '';
 
   return (
@@ -260,21 +278,8 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
         </div>
       )}
 
-      {isLoading && (
-        <div
-          className={mergeClasses(
-            'mb-2 flex items-center gap-2',
-            loadingClassName,
-            styles.loading,
-          )}
-        >
-          <Spinner size={16} ariaLabel={loadingLabel} />
-          <span>{loadingLabel}</span>
-        </div>
-      )}
-
-      {hasLoadError && (
-        <div className="mb-2">
+      {showContent && hasLoadError && (
+        <div className={mergeClasses('mb-2', contentClassName)}>
           <Notification
             type={NotificationType.SectionMessage}
             variant={NotificationVariant.Warning}
@@ -283,48 +288,77 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
         </div>
       )}
 
-      {rules.length > 0 && (
-        <ul className="mb-3 flex flex-col gap-2">
-          {rules.map((rule, index) => {
-            const targetsText = rule.targets.join(` ${orSeparatorLabel} `);
-            const removeAriaLabel = removeRuleAriaLabelTemplate
-              .replace('{source}', rule.source)
-              .replace('{targets}', targetsText);
-            return (
-              <li
+      {/* The list slot is padding-free, so the leaving skeleton lies exactly over the loaded rules. */}
+      <div className="relative">
+        {showPlaceholder && (
+          <SkeletonShimmer
+            label={showSkeleton ? loadingLabel : undefined}
+            className={mergeClasses(
+              'mb-3 flex flex-col gap-4',
+              placeholderClassName,
+            )}
+          >
+            {Array.from({ length: SKELETON_RULE_ROW_COUNT }, (_, index) => (
+              <Skeleton
                 key={index}
-                className={mergeClasses(
-                  'flex items-center justify-between gap-2 rounded-lg px-3 py-2',
-                  styles.ruleRow,
-                )}
-              >
-                <span
+                variant={SkeletonVariant.Text}
+                tone={index % 2 === 0 ? SkeletonTone.Sunken : SkeletonTone.Base}
+                width={SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length]}
+                height={SKELETON_BAR_HEIGHT}
+                className={SKELETON_BAR_CLASS_NAME}
+              />
+            ))}
+          </SkeletonShimmer>
+        )}
+        {showContent && rules.length > 0 && (
+          <ul
+            className={mergeClasses(
+              'mb-3 flex flex-col gap-2',
+              contentClassName,
+            )}
+          >
+            {rules.map((rule, index) => {
+              const targetsText = rule.targets.join(` ${orSeparatorLabel} `);
+              const removeAriaLabel = removeRuleAriaLabelTemplate
+                .replace('{source}', rule.source)
+                .replace('{targets}', targetsText);
+              return (
+                <li
+                  key={index}
                   className={mergeClasses(
-                    'truncate',
-                    ruleTextClassName,
-                    styles.ruleText,
+                    'flex items-center justify-between gap-2 rounded-lg px-3 py-2',
+                    styles.ruleRow,
                   )}
                 >
-                  <span className={ruleSourceClassName}>{rule.source}</span>{' '}
-                  {functionLabel(rule.function, functionLabels)}: {targetsText}
-                </span>
-                <GhostIconButton
-                  icon={
-                    <IconTrashX
-                      size={DIAL_ICON_SIZE.SM}
-                      aria-hidden
-                      stroke={DIAL_KIT_ICON_STROKE}
-                    />
-                  }
-                  aria-label={removeAriaLabel}
-                  onClick={() => handleRemoveRule(index)}
-                  disabled={disabled}
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  <span
+                    className={mergeClasses(
+                      'truncate',
+                      ruleTextClassName,
+                      styles.ruleText,
+                    )}
+                  >
+                    <span className={ruleSourceClassName}>{rule.source}</span>{' '}
+                    {functionLabel(rule.function, functionLabels)}:{' '}
+                    {targetsText}
+                  </span>
+                  <GhostIconButton
+                    icon={
+                      <IconTrashX
+                        size={DIAL_ICON_SIZE.SM}
+                        aria-hidden
+                        stroke={DIAL_KIT_ICON_STROKE}
+                      />
+                    }
+                    aria-label={removeAriaLabel}
+                    onClick={() => handleRemoveRule(index)}
+                    disabled={disabled}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
 
       {isEditorOpen && (
         <PublishAccessRuleEditor
@@ -332,6 +366,7 @@ export const PublishAccessRules: FC<PublishAccessRulesProps> = ({
           onSave={handleAddRule}
           onCancel={handleCloseEditor}
           disabled={disabled}
+          isSaveDisabled={!showContent}
           maxTargets={maxTargetsPerRule}
           labels={editorLabels}
           styles={stylesProp.editor}

@@ -7,11 +7,14 @@ import {
   DIAL_ICON_SIZE,
   DIAL_KIT_ICON_STROKE,
   Skeleton,
+  SkeletonShimmer,
+  SkeletonTone,
   SkeletonVariant,
   Spinner,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
-import { IconPhoto } from '@tabler/icons-react';
-import { CSSProperties, type FC, useMemo } from 'react';
+import { IconPhotoOff } from '@tabler/icons-react';
+import { CSSProperties, type FC, useEffect, useMemo } from 'react';
 import {
   ATTACHMENT_TILE_BASE_CLASS,
   ATTACHMENT_TILE_FOCUS_RING_CLASS,
@@ -40,6 +43,8 @@ interface ImageAttachmentProps {
   onDownload?: (id: string) => void;
   /** Whether this attachment is the one currently open in the canvas panel. Renders the tile's selected visual state. */
   isSelected?: boolean;
+  /** Reports whether the preview skeleton is drawn; when given, the tile announces nothing itself. */
+  onPreviewSkeletonChange?: (id: string, isShown: boolean) => void;
 }
 
 /** Square tile for a single image attachment inside the composer tray. */
@@ -53,6 +58,7 @@ export const ImageAttachment: FC<ImageAttachmentProps> = ({
   onDownload,
   styles: cardStyles,
   isSelected,
+  onPreviewSkeletonChange,
 }) => {
   const {
     clickLabel = 'Open attachment',
@@ -60,6 +66,7 @@ export const ImageAttachment: FC<ImageAttachmentProps> = ({
     removeLabel = 'Remove attachment',
     downloadLabel = 'Download attachment',
     uploadingLabel = 'Uploading',
+    loadingLabel = 'Loading image',
   } = labels ?? {};
   const { className } = cardStyles ?? {};
   const { id, name } = attachment;
@@ -88,6 +95,29 @@ export const ImageAttachment: FC<ImageAttachmentProps> = ({
     enabled: isImage,
     src: imageSrc,
   });
+  /* Each tile is its own load. A cached image settles within the show delay, so it never flashes the skeleton. */
+  const isPreviewLoading =
+    isImage &&
+    imageLoadStatus !== LazyImageLoadStatus.Loaded &&
+    imageLoadStatus !== LazyImageLoadStatus.Error;
+  const {
+    showSkeleton,
+    showPlaceholder,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isPreviewLoading, { crossfade: true });
+  /* Reported while drawn and withdrawn on unmount, so a removed tile never keeps its list announcing. */
+  useEffect(() => {
+    if (!onPreviewSkeletonChange || !showSkeleton) return;
+    onPreviewSkeletonChange(id, true);
+    return () => onPreviewSkeletonChange(id, false);
+  }, [id, onPreviewSkeletonChange, showSkeleton]);
+  const isLoadingAnnounced = showSkeleton && !onPreviewSkeletonChange;
+  const isPreviewShown =
+    showContent && imageLoadStatus === LazyImageLoadStatus.Loaded;
+  const isPreviewFailed =
+    showContent && imageLoadStatus === LazyImageLoadStatus.Error;
 
   const handleCardClick = (): void => {
     if (isExpandable && onExpand) {
@@ -133,23 +163,35 @@ export const ImageAttachment: FC<ImageAttachmentProps> = ({
             />
           )}
         </div>
-        {imageLoadStatus !== LazyImageLoadStatus.Loaded && (
-          <Skeleton
-            variant={SkeletonVariant.Rectangular}
-            width="100%"
-            height="100%"
-            active={imageLoadStatus === LazyImageLoadStatus.Loading}
-            overlay={
-              <IconPhoto
-                size={DIAL_ICON_SIZE.LG}
-                className={styles.placeholderIcon}
-                aria-hidden
-                stroke={DIAL_KIT_ICON_STROKE}
-              />
-            }
-            className="absolute inset-0 rounded-xl"
-          />
+        {showPlaceholder && (
+          /* The tile is the image's slot, so the block fills it. While the file uploads the spinner below is the one moving indicator, so the shimmer holds still. */
+          <SkeletonShimmer
+            active={!isLoading}
+            label={isLoadingAnnounced ? loadingLabel : undefined}
+            className={mergeClasses(
+              'absolute inset-0 rounded-xl',
+              placeholderClassName,
+            )}
+          >
+            <Skeleton
+              variant={SkeletonVariant.Rectangular}
+              tone={SkeletonTone.Sunken}
+              className="size-full rounded-xl"
+            />
+          </SkeletonShimmer>
         )}
+        {isPreviewFailed && (
+          /* A broken preview is a settled state, not a skeleton: the tile shows a crossed-out photo. */
+          <div className="absolute inset-0 flex items-center justify-center">
+            <IconPhotoOff
+              size={DIAL_ICON_SIZE.LG}
+              className={styles.placeholderIcon}
+              aria-hidden
+              stroke={DIAL_KIT_ICON_STROKE}
+            />
+          </div>
+        )}
+        {/* Mounted for the whole load, because the browser loads only an image in the DOM; it stays transparent until the preview is shown, then fades in. */}
         <img
           ref={imageRef}
           src={imageSrc}
@@ -157,10 +199,8 @@ export const ImageAttachment: FC<ImageAttachmentProps> = ({
           loading="lazy"
           decoding="async"
           className={mergeClasses(
-            'h-full w-full rounded-xl object-cover transition-opacity duration-200',
-            imageLoadStatus === LazyImageLoadStatus.Loaded
-              ? 'opacity-100'
-              : 'opacity-0',
+            'h-full w-full rounded-xl object-cover',
+            isPreviewShown ? contentClassName : 'opacity-0',
           )}
         />
         {/* A sibling of the corner actions rather than a role on the tile, so

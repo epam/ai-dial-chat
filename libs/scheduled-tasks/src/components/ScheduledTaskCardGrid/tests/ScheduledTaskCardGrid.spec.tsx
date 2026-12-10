@@ -6,7 +6,8 @@ import { SCHEDULED_TASKS_CLASS } from '../../../constants/public-class-names';
 import type { ScheduledTaskItem } from '../../../models/scheduled-task-item';
 import { ScheduledTaskCardGrid } from '../ScheduledTaskCardGrid';
 
-vi.mock('@epam/ai-dial-ui-kit', () => ({
+vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@epam/ai-dial-ui-kit')>()),
   DIAL_KIT_ICON_STROKE: 1.5,
   FolderPath: ({ segments }: { segments: string[] }) => (
     <>{segments.join(' / ')}</>
@@ -19,10 +20,6 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
     <article {...rest}>{children}</article>
   ),
   DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },
-  Skeleton: ({ color }: { color?: string }) => (
-    <div data-skeleton data-color={color} />
-  ),
-  SkeletonVariant: { Default: 'default', Rectangular: 'rectangular' },
   Dropdown: ({ children }: { children: ReactNode }) => <>{children}</>,
   IconButton: ({
     icon,
@@ -92,24 +89,6 @@ describe('ScheduledTaskCardGrid', () => {
     );
 
     expect(onCardClick).toHaveBeenCalledWith('1');
-  });
-
-  it('forwards skeletonStyles to every trailing skeleton card', () => {
-    render(
-      <ScheduledTaskCardGrid
-        items={[buildItem()]}
-        trailingSkeletonCount={2}
-        skeletonStyles={{ colors: { skeletonColor: '#ff00ff' } }}
-      />,
-    );
-
-    const skeletonCards = screen
-      .getAllByRole('article', { hidden: true })
-      .filter((card) => card.getAttribute('aria-hidden') === 'true');
-    expect(skeletonCards.length).toBeGreaterThan(0);
-    skeletonCards.forEach((card) => {
-      expect(card.style.getPropertyValue('--stcs-skeleton-bg')).toBe('#ff00ff');
-    });
   });
 });
 

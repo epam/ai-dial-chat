@@ -24,7 +24,7 @@ The Settings panel SHALL expose an "Extensions" tab (`SettingsTabs.Extensions = 
 
 The Extensions tab SHALL render a page heading "Extensions" (the `dial-h1-text` page-heading pattern used by the Usage tab) and a description "Access additional tools and capabilities through extensions." (the `dial-small-text` pattern), followed by a table listing the connected external services, built with ARIA table semantics (`role="table"`/`role="row"`/`role="columnheader"`/`role="cell"`). The table shell — the `role="table"` container, the header row, and the shared desktop grid template — SHALL render through the presentational `ExtensionsSection` component from `@epam/ai-dial-settings-panel` (the `ModelLimitsSection` pattern in `libs/usage-dashboard`), with the tab passing labels, the service row, the warning flag, and the trailing action as props: column headers in the section's caption-style class, the header row hidden below the `desktop:` breakpoint with rows stacking, and grid-template columns Name / Description / trailing action on `desktop:`.
 
-The table SHALL have exactly three columns: **Name**, **Description**, and a visually empty trailing action column whose header carries an `sr-only` localized label (visually empty, still announced to screen readers). While the deployment has the service configured (the gate reports `Available` — configured and disconnected — or `Hidden` — connected), the table SHALL render exactly one row — the external Scheduler auth service. A Spinner SHALL stand in for the whole table while the check is in flight, and no row SHALL render while the deployment reports the service unconfigured (`Unavailable`) or the check errored (`Error`). The section heading and description render in every state.
+The table SHALL have exactly three columns: **Name**, **Description**, and a visually empty trailing action column whose header carries an `sr-only` localized label (visually empty, still announced to screen readers). While the deployment has the service configured (the gate reports `Available` — configured and disconnected — or `Hidden` — connected), the table SHALL render exactly one row — the external Scheduler auth service. While the check is in flight the tab SHALL pass `isLoading` to `ExtensionsSection`, which keeps the table, its accessible name and its header row real and replaces only the service rows with one `SkeletonShimmer` of placeholder rows (avatar circle, name bar, two description bars, empty action cell; the name bars cycle `SKELETON_BAR_WIDTHS` and alternate `SkeletonTone.Sunken` and `SkeletonTone.Base` row by row). The skeleton follows `useSkeletonTiming` with the `crossfade` option: nothing is drawn during the kit's delay, a drawn skeleton stays its minimum time, and the rows then fade in on one wrapper that stays mounted while the skeleton fades out over them, both inside the `role="rowgroup"` slot, which is `relative` and has no padding. The shimmer announces the translated `extensions.loading` label once drawn. No row SHALL render while the deployment reports the service unconfigured (`Unavailable`) or the check errored (`Error`). The section heading and description render in every state.
 
 #### Scenario: Section renders heading, description, and column headers
 
@@ -41,10 +41,15 @@ The table SHALL have exactly three columns: **Name**, **Description**, and a vis
 - **WHEN** the gate reports `Unavailable` (the deployment has no configured offline OAuth client) or `Error`
 - **THEN** the table renders no service rows, while the section heading and description remain
 
-#### Scenario: In-flight check shows a Spinner in place of the table
+#### Scenario: In-flight check shows skeleton rows inside the table
 
-- **WHEN** the gate reports the check as in flight (`Checking`)
-- **THEN** the section renders a Spinner instead of the table, with the heading and description still present
+- **WHEN** the gate reports the check as in flight (`Checking`) for longer than the kit's show delay
+- **THEN** the table and its header row stay, the row group shows skeleton rows instead of the service row, the loading label is announced, and the heading and description are still present
+
+#### Scenario: The service row crossfades with the skeleton
+
+- **WHEN** the check settles after the skeleton was drawn
+- **THEN** the service row appears once the skeleton's minimum time has passed, while the skeleton stays over it for the kit's reveal duration and is then removed
 
 ### Requirement: Service row renders the fixed service with the localized default name
 

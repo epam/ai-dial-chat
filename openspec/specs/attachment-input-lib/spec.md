@@ -254,3 +254,28 @@ When `AttachmentCard` (and so `FileAttachment` and `ImageAttachment`) receives b
 
 - **WHEN** a pasted-text `AttachmentCard` renders with `onExpand`, `onClick` and `isSelected={true}`
 - **THEN** its interactive element is the expand button and has no `aria-pressed` attribute
+
+### Requirement: An image tile shows a kit skeleton while its preview loads
+
+`ImageAttachment` (`libs/attachment-input/src/components/AttachmentCard/Attachments/Image.tsx`) SHALL follow the `loading-skeletons` capability for its preview. Each tile is its own load: the tile, which is the image's slot, SHALL hold one kit `SkeletonShimmer` around a `SkeletonTone.Sunken` block that fills it, timed by `useSkeletonTiming(isPreviewLoading, { crossfade: true })`, where the preview is loading until `useLazyImageLoad` reports `LazyImageLoadStatus.Loaded` or `LazyImageLoadStatus.Error`. A preview that settles within `SKELETON_DELAY_MS`, as a cached one does, SHALL draw no skeleton. The `<img>` SHALL stay mounted for the whole load (the browser loads only an image in the DOM), transparent until the preview is shown and then faded in with `contentClassName` while the leaving skeleton fades out over it; the tile SHALL add no transition of its own. While the file uploads, the upload spinner is the primary indicator and the shimmer SHALL be static (`active={false}`). A preview that fails to load SHALL settle on a crossed-out photo icon (`IconPhotoOff`, coloured by `AttachmentCardColors.placeholderIcon`), not on the skeleton. `AttachmentCardLabels.loadingLabel` (default `'Loading image'`, forwarded by `AttachmentTray` labels and by `conversation-input`'s `imageLoadingLabel` in the composers, which the app fills with `t(AttachmentsI18nKeys.ImageLoadingLabel)`) SHALL be the shimmer's announcement, set only while the skeleton is drawn. A list of many tiles SHALL announce once instead: when `AttachmentCardProps.onPreviewSkeletonChange` is given, the tile reports whether its skeleton is drawn and announces nothing itself, and the list announces its label from one always-mounted status region while `usePreviewSkeletonAnnouncement` (`libs/attachment-input/src/hooks/usePreviewSkeletonAnnouncement.ts`) reports a drawn skeleton. `AttachmentGroup` does so with `AttachmentGroupLabels.loadingLabel` (filled in message history from `conversation-messages`' `MessageBubbleLabels.attachmentImageLoadingLabel`), a stage's attachment row with `StagesPanelLabels.attachmentImageLoadingLabel`, and each files section of the sources panel with `ConversationSourcesPanelLabels.attachmentImageLoadingLabel`; the app fills all of them with `t(AttachmentsI18nKeys.ImageLoadingLabel)`, so opening a conversation with many images queues one announcement per message, stage or section, not one per tile.
+
+#### Scenario: A cached preview does not flash a skeleton
+
+- **WHEN** an image tile's preview loads within `SKELETON_DELAY_MS`
+- **THEN** no skeleton is drawn and nothing is announced
+
+#### Scenario: A slow preview crossfades in
+
+- **GIVEN** an image tile's skeleton has been drawn
+- **WHEN** the preview loads
+- **THEN** the skeleton stays for `SKELETON_MIN_DURATION_MS`, then fades out over the preview as it fades in
+
+#### Scenario: A broken preview is not a skeleton
+
+- **WHEN** an image tile's preview fails to load
+- **THEN** the tile shows the broken-image icon and no busy skeleton
+
+#### Scenario: One moving indicator during upload
+
+- **WHEN** an image is uploading and its preview has not loaded
+- **THEN** the upload spinner moves and the skeleton under it is static

@@ -30,6 +30,7 @@ export enum ChatI18nKeys {
   DeleteMessageDescription = 'chat.deleteMessageDescription',
   StarterConfirmTitle = 'chat.starterConfirmTitle',
   ConversationMessages = 'chat.conversationMessages',
+  LoadingConversation = 'chat.loadingConversation',
   ScrollToBottom = 'chat.scrollToBottom',
   MessageInput = 'chat.messageInput',
   WelcomeScreen = 'chat.welcomeScreen',

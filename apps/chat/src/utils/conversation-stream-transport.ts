@@ -47,10 +47,12 @@ export const conversationStreamTransport: ConversationStreamTransport = {
   attachToGeneration: (path, signal) => attachToGeneration(path, signal),
   getConversation: async (conversationId, signal) =>
     (await getConversation(conversationId, signal)) as Conversation,
-  saveConversation: async (path, conversation) =>
+  saveConversation: async (path, conversation, options) =>
     (await saveConversation(
       path,
       conversation as unknown as ConversationResponseDto,
+      undefined,
+      options,
     )) as Conversation,
 };
 

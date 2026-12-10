@@ -42,7 +42,7 @@ export interface SharePopoverLabels {
   qrDownloadButtonLabel?: string;
   /** File name for the downloaded QR code PNG. Defaults to `"share-qr-code.png"`. */
   qrDownloadFileName?: string;
-  /** Text announced through the popover's always-mounted status region while `isLoading` is `true`; the skeleton itself is `aria-hidden`. Defaults to `"Creating share link…"`. */
+  /** Text announced through the popover's always-mounted status region once the link skeleton is drawn (a link that arrives within the kit's show delay announces nothing); the skeleton itself is `aria-hidden`. Defaults to `"Creating share link…"`. */
   loadingLabel?: string;
   /** Error message shown when share-link creation fails. */
   errorTitle?: string;
@@ -84,8 +84,6 @@ export interface SharePopoverColors {
   noteText?: string;
   /** Divider line color below the header. */
   divider?: string;
-  /** Loading-skeleton bar/shape color. */
-  skeletonColor?: string;
   /** Popover surface background color. Defaults to `--bg-layer-raised`. */
   background?: string;
 }
@@ -118,7 +116,7 @@ export interface SharePopoverStyles {
 export interface SharePopoverProps {
   /** Resolved share URL; `undefined` while loading. */
   url: string | undefined;
-  /** Whether the share link is still being fetched. */
+  /** Whether the share link is still being created. Only the link (URL, QR code, expiry note) is drawn as a skeleton; the access control and the actions stay rendered, the actions disabled. */
   isLoading: boolean;
   /** Set when the share link could not be created. */
   error: Error | null;

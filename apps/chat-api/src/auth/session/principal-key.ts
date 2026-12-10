@@ -24,6 +24,14 @@ const reject = (message: string): never => {
 };
 
 /**
+ * The principal key of a cookie session (`c:<sid>`), as {@link resolvePrincipalKey}
+ * derives it for a cookie-authenticated caller.
+ * @param sid - the decrypted session's id
+ */
+export const cookiePrincipalKey = (sid: string): string =>
+  `${NAMESPACE_COOKIE}:${encodeURIComponent(sid)}`;
+
+/**
  * Derives the stable **principal key** that owns a generation, from
  * server-verified identity only — the decrypted session payload's `sid` for a
  * cookie caller, and the verified (`providerId`, `sub`) pair for a header
@@ -53,7 +61,7 @@ export const resolvePrincipalKey = (
       if (!user?.sid) {
         return reject('Cookie-authenticated session carries no session id');
       }
-      return `${NAMESPACE_COOKIE}:${encodeURIComponent(user.sid)}`;
+      return cookiePrincipalKey(user.sid);
     }
     case AuthSource.Header: {
       if (!user?.providerId || !user?.sub) {

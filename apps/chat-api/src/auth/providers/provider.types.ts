@@ -1,8 +1,9 @@
 import {
   IsArray,
+  IsBoolean,
+  IsNotEmpty,
   IsOptional,
   IsString,
-  IsNotEmpty,
   Matches,
 } from 'class-validator';
 
@@ -62,4 +63,8 @@ export class ProviderConfig {
   @IsString()
   @IsNotEmpty()
   postLogoutRedirectUri!: string;
+
+  /** Whether the IdP keeps a used refresh token valid, so a generation may renew in-stream. */
+  @IsBoolean()
+  reusableRefreshToken = false;
 }

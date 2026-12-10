@@ -2,10 +2,19 @@ import type { UseConversationHandlersParams } from '@epam/ai-dial-chat-hooks';
 import * as chatHooksModule from '@epam/ai-dial-chat-hooks';
 import { NO_CONVERSATION_LIST_SYNC } from '@epam/ai-dial-chat-hooks/conversation';
 import type { Conversation, ToolMenuItem } from '@epam/ai-dial-chat-shared';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, type ReactNode, useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  BasicI18nKeys,
+  ChatI18nKeys,
+} from '../../../constants/translation-keys';
 import * as ClientChannelContextModule from '../../../context/ClientChannelContext';
 import {
   ConversationDataSourceContext,
@@ -1671,6 +1680,134 @@ describe('Conversation', () => {
 
       await screen.findByText('conversation-view');
       expect(overlayContentMocks.mountedRevisions).toEqual([1]);
+    });
+  });
+
+  describe('ConversationPage — loading skeleton', () => {
+    const OTHER_ID = 'conversations/bucket/claude__Small';
+
+    /* Holds the next load until the returned callback releases it. */
+    const holdNextLoad = () => {
+      let release: (conversation: Conversation) => void = () => undefined;
+      mockGetConversation.mockReturnValueOnce(
+        new Promise((resolve) => {
+          release = resolve as typeof release;
+        }) as never,
+      );
+      return (conversation: Conversation) =>
+        act(async () => release(conversation));
+    };
+
+    const advance = (ms: number) =>
+      act(() => {
+        vi.advanceTimersByTime(ms);
+      });
+
+    const getBusyRegion = () =>
+      // eslint-disable-next-line testing-library/no-node-access -- `aria-busy` has no role to query by
+      document.querySelector('[aria-busy="true"]');
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('shows the conversation without announcing a load that ends within the show delay', async () => {
+      const finishLoad = holdNextLoad();
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+
+      expect(getBusyRegion()).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toBe('');
+      expect(screen.queryByText('conversation-view')).toBeNull();
+
+      advance(SKELETON_DELAY_MS - 1);
+      expect(screen.getByRole('status').textContent).toBe('');
+      await finishLoad(makeConversation());
+
+      expect(screen.getByText('conversation-view')).toBeTruthy();
+      expect(getBusyRegion()).toBeNull();
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('announces a drawn skeleton from a region mounted before it, and keeps the conversation out until its minimum time has passed', async () => {
+      const finishLoad = holdNextLoad();
+      render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
+      const region = screen.getByRole('status');
+
+      advance(SKELETON_DELAY_MS);
+
+      expect(screen.getByRole('status')).toBe(region);
+      expect(region.textContent).toBe(ChatI18nKeys.LoadingConversation);
+      expect(getBusyRegion()).toBeTruthy();
+      expect(
+        screen.queryByRole('img', { name: BasicI18nKeys.Loading }),
+      ).toBeNull();
+
+      await finishLoad(makeConversation());
+      advance(SKELETON_MIN_DURATION_MS - 1);
+
+      expect(screen.queryByText('conversation-view')).toBeNull();
+      expect(region.textContent).toBe(ChatI18nKeys.LoadingConversation);
+
+      advance(1);
+
+      /* The skeleton fades out over the conversation, and is gone after it. */
+      expect(screen.getByText('conversation-view')).toBeTruthy();
+      expect(region.textContent).toBe('');
+
+      advance(SKELETON_REVEAL_DURATION_MS);
+
+      expect(getBusyRegion()).toBeNull();
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.getByText('conversation-view')).toBeTruthy();
+    });
+
+    it('takes the previous conversation down as soon as another one is opened', async () => {
+      mockGetConversation.mockResolvedValueOnce(makeConversation() as never);
+      const { rerender } = render(<ConversationPage />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      await act(async () => undefined);
+      expect(screen.getByText('conversation-view')).toBeTruthy();
+
+      const finishLoad = holdNextLoad();
+      routerMocks.conversationId = OTHER_ID;
+      rerender(<ConversationPage />);
+
+      expect(screen.queryByText('conversation-view')).toBeNull();
+      expect(getBusyRegion()).toBeTruthy();
+
+      await finishLoad({ ...makeConversation(), id: OTHER_ID });
+
+      expect(screen.getByText('conversation-view')).toBeTruthy();
+      expect(getBusyRegion()).toBeNull();
+    });
+
+    it('loads nothing while the host is loading, and keeps the same skeleton through the load that follows', async () => {
+      const { rerender } = render(<ConversationPage isHostLoading />, {
+        wrapper: ConversationDataSourceProvider,
+      });
+      advance(SKELETON_DELAY_MS);
+      const region = screen.getByRole('status');
+
+      expect(region.textContent).toBe(ChatI18nKeys.LoadingConversation);
+      expect(mockGetConversation).not.toHaveBeenCalled();
+
+      const finishLoad = holdNextLoad();
+      rerender(<ConversationPage />);
+
+      expect(mockGetConversation).toHaveBeenCalledOnce();
+      expect(screen.getByRole('status')).toBe(region);
+      expect(region.textContent).toBe(ChatI18nKeys.LoadingConversation);
+
+      await finishLoad(makeConversation());
+      advance(SKELETON_MIN_DURATION_MS);
+
+      expect(screen.getByText('conversation-view')).toBeTruthy();
+      expect(region.textContent).toBe('');
     });
   });
 });

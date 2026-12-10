@@ -8,8 +8,8 @@ import {
 } from '@epam/ai-dial-ui-kit';
 import type { FC, ReactNode } from 'react';
 import type { ApplicationCredentialsProps } from '../../models/application-credentials';
-import { DetailsTabSkeleton } from '../Details/DetailsTabSkeleton';
 import { ApplicationCredentialRow } from './ApplicationCredentialRow/ApplicationCredentialRow';
+import { ApplicationCredentialsSkeleton } from './ApplicationCredentialsSkeleton';
 
 /** Application credentials forms using the same row and status components as toolsets. */
 export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
@@ -23,24 +23,28 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
   texts,
   typography,
 }) => {
+  const title = texts?.title ?? 'Credentials';
+  const titleClassName = typography?.titleClassName ?? 'dial-h3-text';
   const loadErrorText = texts?.loadError ?? 'Unable to load credentials';
   const emptyText = texts?.empty ?? 'No credentials required';
+  /* With nothing to show once loaded there is nothing to fade over, so the skeleton goes at once. */
+  const hasLoadedContent = hasError || services.length > 0 || showEmptyState;
   /* Existing service forms stay mounted during status refreshes, preserving drafts and controls. */
-  const loading = useSkeletonTiming(isLoading && !services.length);
-  const isLoadingShown = loading.showPlaceholder;
-  const isErrorShown = !isLoadingShown && hasError;
+  const loading = useSkeletonTiming(isLoading && !services.length, {
+    crossfade: hasLoadedContent,
+  });
+  const isErrorShown = loading.showContent && hasError;
   const isEmptyStateShown =
-    !isLoadingShown && !hasError && !services.length && showEmptyState;
+    loading.showContent && !hasError && !services.length && showEmptyState;
 
   let statusText = '';
-  if (loading.showSkeleton) statusText = texts?.loading ?? 'Loading…';
+  if (loading.showSkeleton)
+    statusText = texts?.loading ?? 'Loading credentials';
   else if (isErrorShown) statusText = loadErrorText;
   else if (isEmptyStateShown) statusText = emptyText;
 
   let content: ReactNode = null;
-  if (isLoadingShown) {
-    content = <DetailsTabSkeleton className={loading.placeholderClassName} />;
-  } else if (isErrorShown) {
+  if (isErrorShown) {
     content = (
       <div
         className={mergeClasses(
@@ -64,18 +68,16 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
         text={emptyText}
       />
     );
-  } else if (services.length) {
+  } else if (loading.showContent && services.length) {
     content = (
       <section
-        aria-label={texts?.title ?? 'Credentials'}
+        aria-label={title}
         className={mergeClasses(
           'flex min-w-0 flex-col gap-5 px-6 py-4',
           loading.contentClassName,
         )}
       >
-        <h2 className={typography?.titleClassName ?? 'dial-h3-text'}>
-          {texts?.title ?? 'Credentials'}
-        </h2>
+        <h2 className={titleClassName}>{title}</h2>
         <div className="flex min-w-0 flex-col">
           {services.map((service) => (
             <ApplicationCredentialRow
@@ -96,7 +98,23 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
     <>
       {/* Mounted before the skeleton, so loading, failure and empty messages update the same region. */}
       <LiveRegion visuallyHidden>{statusText}</LiveRegion>
-      {content}
+      {/* The slot holds the skeleton and the loaded content, so the leaving
+          skeleton fades out over them. It is `relative` and unpadded; each
+          carries its own padding. With nothing to show it is not rendered,
+          so it adds no gap to the details column. */}
+      {(loading.showPlaceholder || content != null) && (
+        <div className="relative min-w-0">
+          {loading.showPlaceholder && (
+            <ApplicationCredentialsSkeleton
+              title={title}
+              titleClassName={titleClassName}
+              className={loading.placeholderClassName}
+              isLeaving={loading.showContent}
+            />
+          )}
+          {content}
+        </div>
+      )}
     </>
   );
 };

@@ -11,11 +11,11 @@ import {
   GhostButton,
   GhostIconButton,
   NeutralButton,
-  Spinner,
   Switch,
   Tabs,
   LiveRegion,
   LiveRegionElement,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import type { TabItem } from '@epam/ai-dial-ui-kit';
 import {
@@ -28,13 +28,18 @@ import {
   type CSSProperties,
   type FC,
   type ReactNode,
+  useEffect,
   useId,
+  useRef,
   useState,
 } from 'react';
+import { DEFAULT_DETAIL_LOADING_LABEL } from '../../constants/loading-labels';
 import type { ScheduledTaskDetailViewProps } from '../../models/scheduled-task-detail-view-props';
 import { ScheduledTaskDetailTab } from '../../types/scheduled-task-detail-tab';
 import { ScheduledTaskHistorySectionVariant } from '../../types/scheduled-task-history-section-variant';
 import { ScheduledTaskConfigurationSection } from '../ScheduledTaskConfigurationSection/ScheduledTaskConfigurationSection';
+import { ScheduledTaskFieldsSkeleton } from '../ScheduledTaskDetailSkeleton/ScheduledTaskFieldsSkeleton';
+import { ScheduledTaskTitleSkeleton } from '../ScheduledTaskDetailSkeleton/ScheduledTaskTitleSkeleton';
 import { ScheduledTaskDetailsSection } from '../ScheduledTaskDetailsSection/ScheduledTaskDetailsSection';
 import { ScheduledTaskHistorySection } from '../ScheduledTaskHistorySection/ScheduledTaskHistorySection';
 import styles from './ScheduledTaskDetailView.module.scss';
@@ -48,6 +53,16 @@ import styles from './ScheduledTaskDetailView.module.scss';
  * line from sprawling past 600px.
  */
 const TITLE_WIDTH_CLASS_NAME = 'min-w-0 max-w-[600px]';
+/*
+ * While the title is unknown its slot takes the whole 600px cap (shrinking
+ * with the row on narrow screens), so the placeholder bar, a kit share of the
+ * slot, keeps one width; the loaded title sizes the slot to its text again.
+ */
+const TITLE_SKELETON_WIDTH_CLASS_NAME = 'w-[600px]';
+
+/* Placeholder shape of the Details fields (description, model, repeats, window) and the Instructions paragraph. */
+const DETAILS_SKELETON_FIELD_COUNT = 4;
+const INSTRUCTIONS_SKELETON_LINE_COUNT = 4;
 
 /**
  * Presentational Scheduled Task detail page: a back-navigable header, a
@@ -57,7 +72,8 @@ const TITLE_WIDTH_CLASS_NAME = 'min-w-0 max-w-[600px]';
  * in standard top-to-bottom page flow; at desktop they render as the
  * three-column layout. Field values, runs, and markdown rendering are all
  * supplied by the host app; this component performs no routing, i18n, or
- * network calls, and its only internal state is the selected mobile tab.
+ * network calls. Its internal state is the selected mobile tab, whether the
+ * reveal fade is done, and the kit's skeleton timing.
  */
 export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   labels,
@@ -83,6 +99,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   description,
   modelLabel,
   renderModelName,
+  isModelLoading = false,
   repeatsLabel,
   activeWindowLabel,
   completedLabel,
@@ -90,6 +107,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   instructionsMarkdown,
   skillDisplayNames,
   renderSkillName,
+  isSkillsLoading = false,
   renderInstructions,
   runs,
   runsIsLoading = false,
@@ -129,6 +147,62 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   });
 
   const isMobile = useIsMobile();
+  const loadingLabel = labels.loadingAriaLabel ?? DEFAULT_DETAIL_LOADING_LABEL;
+  /*
+   * The task's own fields (title, Details, Configuration) wait on one timing;
+   * History has its own, because runs load independently of the task.
+   */
+  const {
+    showPlaceholder,
+    showSkeleton,
+    placeholderClassName,
+    showContent,
+    contentClassName,
+  } = useSkeletonTiming(isLoading, { crossfade: true });
+  /* The page-level error, like the content, waits until a drawn skeleton is gone. */
+  const isErrorShown = showContent && Boolean(error);
+  /*
+   * A retry clears `error` and starts loading at once, but nothing is drawn
+   * until the show delay passes. The shown error is held over that delay, so a
+   * retry that fails fast keeps the same error block and its focused Retry
+   * button instead of flashing the page frame; it is released once the
+   * skeleton is drawn or the task arrives.
+   */
+  const [isErrorHeld, setIsErrorHeld] = useState(false);
+  if (isErrorShown && !isErrorHeld) {
+    setIsErrorHeld(true);
+  }
+  if (isErrorHeld && !isErrorShown && (showSkeleton || !isLoading)) {
+    setIsErrorHeld(false);
+  }
+  const isErrorBlockShown = isErrorShown || isErrorHeld;
+  /* A drawn skeleton unmounts the Retry button; focus returns to it if the retry fails too. */
+  const errorBlockRef = useRef<HTMLDivElement>(null);
+  const isRetryFocusPendingRef = useRef(false);
+  const handleRetry = () => {
+    isRetryFocusPendingRef.current =
+      errorBlockRef.current?.contains(document.activeElement) ?? false;
+    onRetry?.();
+  };
+  useEffect(() => {
+    if (!isRetryFocusPendingRef.current) return;
+    if (isErrorShown) {
+      isRetryFocusPendingRef.current = false;
+      errorBlockRef.current?.querySelector<HTMLElement>('button')?.focus();
+    } else if (showContent) {
+      /* The retry loaded the task: there is no Retry to return to. */
+      isRetryFocusPendingRef.current = false;
+    }
+  }, [isErrorShown, showContent]);
+  const getTaskStatusMessage = (): string => {
+    if (showSkeleton) return loadingLabel;
+    return isErrorShown ? labels.errorLabel : '';
+  };
+  const taskStatusMessage = getTaskStatusMessage();
+  /* While the task loads, header actions render disabled rather than absent. */
+  const isHeaderDisabled = isDeleting || isLoading;
+  const isActiveSwitchShown =
+    !isDeleted && !isCompleted && (isActive !== undefined || isLoading);
   /*
    * Keyed as a plain string so the kit's `onTabChange(tabId: string)` maps
    * straight onto the state setter; the only ids ever stored are the
@@ -139,6 +213,19 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   const [activeTabId, setActiveTabId] = useState<string>(
     ScheduledTaskDetailTab.Details,
   );
+  /*
+   * A section's reveal fade plays once, on the panel shown when the task
+   * arrives. Mobile tab panels remount on every switch while the reveal class
+   * stays set, so a switch turns the fade off until the next load.
+   */
+  const [isRevealFadeDone, setIsRevealFadeDone] = useState(false);
+  if (isLoading && isRevealFadeDone) {
+    setIsRevealFadeDone(false);
+  }
+  const handleTabChange = (tabId: string) => {
+    setActiveTabId(tabId);
+    setIsRevealFadeDone(true);
+  };
   const startNowBusyReasonId = useId();
   /* The "Starting…" label already explains the pending POST, so the busy
    * reason applies only to an already-running task. */
@@ -175,6 +262,8 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
       description={description}
       modelLabel={modelLabel}
       renderModelName={renderModelName}
+      isModelLoading={isModelLoading}
+      loadingLabel={labels.modelLoadingLabel}
       repeatsLabel={repeatsLabel}
       activeWindowLabel={activeWindowLabel}
       completedLabel={completedLabel}
@@ -189,6 +278,8 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
       skillLabel={labels.skillLabel}
       skillDisplayNames={skillDisplayNames}
       renderSkillName={renderSkillName}
+      isSkillsLoading={isSkillsLoading}
+      loadingLabel={labels.skillsLoadingLabel}
       instructionsMarkdown={instructionsMarkdown}
       renderInstructions={renderInstructions}
       markdownLabels={{
@@ -215,6 +306,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
         historyLoadMoreErrorLabel: labels.historyLoadMoreErrorLabel,
         historyRetryLabel: labels.historyRetryLabel,
         historyLoadingMoreLabel: labels.historyLoadingMoreLabel,
+        historyLoadingLabel: labels.historyLoadingLabel,
         historyShowMoreLabel: labels.historyShowMoreLabel,
         runStatusLabels: labels.runStatusLabels,
         unreadIndicatorLabel: labels.unreadIndicatorLabel,
@@ -240,18 +332,84 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
   );
 
   /*
+   * Details and Configuration show placeholder fields while the task loads,
+   * in the same slot their content takes, so nothing moves when it arrives.
+   * Only these task slots fade in: History loads on its own and may already
+   * be on screen when the task arrives.
+   */
+  const sectionContentClassName = isRevealFadeDone
+    ? undefined
+    : contentClassName;
+  /* Each slot holds its skeleton and its content, so the leaving skeleton fades out over the content; it is `relative` and unpadded. */
+  const renderTaskSlot = (
+    content: ReactNode,
+    skeleton: ReactNode,
+  ): ReactNode => (
+    <div className="relative min-w-0">
+      {showPlaceholder && skeleton}
+      {showContent && (
+        <div
+          className={mergeClasses(
+            'flex min-w-0 flex-col gap-5',
+            sectionContentClassName,
+          )}
+        >
+          {content}
+        </div>
+      )}
+    </div>
+  );
+  /* The title slot: the width contract, and the full cap while the title is unknown. */
+  const renderTitleSlot = (slotClassName?: string): ReactNode => (
+    <div
+      className={mergeClasses(
+        'relative',
+        TITLE_WIDTH_CLASS_NAME,
+        slotClassName,
+        !showContent && TITLE_SKELETON_WIDTH_CLASS_NAME,
+      )}
+    >
+      {showPlaceholder && (
+        <ScheduledTaskTitleSkeleton
+          titleClassName={titleClassName}
+          className={placeholderClassName}
+        />
+      )}
+      {showContent && (
+        <h1 className={contentClassName}>
+          <EllipsisTooltip text={displayName} className={titleClassName} />
+        </h1>
+      )}
+    </div>
+  );
+  const detailsSlot = renderTaskSlot(
+    detailsSection,
+    <ScheduledTaskFieldsSkeleton
+      fieldCount={DETAILS_SKELETON_FIELD_COUNT}
+      className={placeholderClassName}
+    />,
+  );
+  const configurationSlot = renderTaskSlot(
+    configurationSection,
+    <ScheduledTaskFieldsSkeleton
+      linesPerField={INSTRUCTIONS_SKELETON_LINE_COUNT}
+      className={placeholderClassName}
+    />,
+  );
+
+  /*
    * Exactly one panel renders at a time. The tab row replaces the section
    * titles below the desktop breakpoint, so the panels carry no headings of
    * their own — the tab is the section's accessible name.
    */
   const renderActiveTabPanel = (): ReactNode => {
     if (activeTabId === ScheduledTaskDetailTab.Configuration) {
-      return configurationSection;
+      return configurationSlot;
     }
     if (activeTabId === ScheduledTaskDetailTab.History) {
       return buildHistorySection(ScheduledTaskHistorySectionVariant.Flow);
     }
-    return detailsSection;
+    return detailsSlot;
   };
 
   return (
@@ -289,21 +447,14 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
           {/*
            * Hidden below the desktop breakpoint, where the standalone title
            * row after the header renders its own copy — exactly one copy of
-           * the title is visible at any width. The h1 carries only the
-           * shared width contract (TITLE_WIDTH_CLASS_NAME); the text itself
+           * the title is visible at any width. The title slot carries only
+           * the shared width contract (TITLE_WIDTH_CLASS_NAME); the text itself
            * goes through the kit's EllipsisTooltip — the same mechanism as
            * the card title — so a long title ellipsizes and reveals the
            * full name in a tooltip only when actually clipped, instead of
            * running to the action buttons.
            */}
-          <h1
-            className={mergeClasses(
-              TITLE_WIDTH_CLASS_NAME,
-              styles.desktopTitle,
-            )}
-          >
-            <EllipsisTooltip text={displayName} className={titleClassName} />
-          </h1>
+          {renderTitleSlot(styles.desktopTitle)}
           {isDeleted && (
             <span
               className={mergeClasses(
@@ -324,13 +475,15 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
             styles.headerActions,
           )}
         >
-          {!isDeleted && !isCompleted && isActive !== undefined && (
+          {isActiveSwitchShown && (
             <>
               <Switch
                 id="scheduled-task-active-switch"
                 labelProps={{ label: labels.activeStatusLabel }}
-                isOn={isActive}
-                disabled={isActiveUpdating || isActiveDisabled || isDeleting}
+                isOn={isActive ?? false}
+                disabled={
+                  isActiveUpdating || isActiveDisabled || isHeaderDisabled
+                }
                 onChange={(value) => onActiveChange?.(value)}
               />
               {isActiveDisabled && activeDisabledReason && (
@@ -358,7 +511,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
                 />
               }
               onClick={onDelete}
-              disabled={isDeleting}
+              disabled={isHeaderDisabled}
               textClassName={styles.actionLabel}
               className={mergeClasses('min-h-11 shrink-0', styles.actionButton)}
             />
@@ -375,7 +528,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
                 />
               }
               onClick={onEdit}
-              disabled={isDeleting}
+              disabled={isHeaderDisabled}
               textClassName={styles.actionLabel}
               className={mergeClasses(
                 'min-h-11 shrink-0',
@@ -406,7 +559,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
                 }
                 onClick={onStartNow}
                 disabled={
-                  isDeleting ||
+                  isHeaderDisabled ||
                   isStarting ||
                   isStartNowDisabled ||
                   isStartNowBusy
@@ -444,10 +597,8 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
       >
         {/* The shared width contract caps the line here too — see
          * TITLE_WIDTH_CLASS_NAME; the Deleted badge stays adjacent since
-         * the h1 sizes to its content up to the cap. */}
-        <h1 className={TITLE_WIDTH_CLASS_NAME}>
-          <EllipsisTooltip text={displayName} className={titleClassName} />
-        </h1>
+         * the loaded title slot sizes to its content up to the cap. */}
+        {renderTitleSlot()}
         {isDeleted && (
           <span
             className={mergeClasses(
@@ -472,25 +623,28 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
         </LiveRegion>
       )}
 
-      {isLoading && (
-        <div className="flex flex-1 items-center justify-center">
-          <Spinner
-            ariaLabel={labels.loadingAriaLabel ?? 'Loading scheduled task'}
-          />
-        </div>
-      )}
+      {/* Mounted in every state, so the drawn skeleton and then a failed load are each announced. */}
+      <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+        {taskStatusMessage}
+      </LiveRegion>
 
-      {!isLoading && error && (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3">
-          <p className={mergeClasses(fieldValueClassName, styles.subtitleText)}>
+      {isErrorBlockShown && (
+        <div
+          ref={errorBlockRef}
+          className="flex flex-1 flex-col items-center justify-center gap-3"
+        >
+          {/* The status region above reads the error, so the visible copy is hidden from assistive technology. */}
+          <p
+            aria-hidden
+            className={mergeClasses(fieldValueClassName, styles.subtitleText)}
+          >
             {labels.errorLabel}
           </p>
-          <GhostButton label={labels.retryLabel} onClick={onRetry} />
+          <GhostButton label={labels.retryLabel} onClick={handleRetry} />
         </div>
       )}
 
-      {!isLoading &&
-        !error &&
+      {!isErrorBlockShown &&
         (isMobile ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             {/* Pinned to the top of the scroller so the section switch stays
@@ -503,7 +657,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
                 className="px-4"
                 tabs={detailTabs}
                 activeTabId={activeTabId}
-                onTabChange={setActiveTabId}
+                onTabChange={handleTabChange}
               />
             </div>
             {/*
@@ -549,7 +703,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
               )}
             >
               <h2 className={sectionTitleClassName}>{labels.detailsTitle}</h2>
-              {detailsSection}
+              {detailsSlot}
             </div>
 
             <div
@@ -562,7 +716,7 @@ export const ScheduledTaskDetailView: FC<ScheduledTaskDetailViewProps> = ({
               <h2 className={sectionTitleClassName}>
                 {labels.configurationTitle}
               </h2>
-              {configurationSection}
+              {configurationSlot}
             </div>
 
             <div

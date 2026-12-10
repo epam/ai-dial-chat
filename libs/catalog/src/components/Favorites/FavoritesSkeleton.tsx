@@ -27,6 +27,8 @@ export interface FavoritesSkeletonProps {
   className?: string;
   /** Typography class for the heading. Default: `'dial-body-semi-text'`. */
   titleClassName?: string;
+  /** Whether the skeleton is fading out over the loaded strip, which then owns the heading for assistive technology. Default: `false`. */
+  isLeaving?: boolean;
 }
 
 /** Placeholder for the Favorites strip while the favorites load: one row of card-shaped skeletons. */
@@ -35,6 +37,7 @@ export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
   loadingLabel,
   className,
   titleClassName = 'dial-body-semi-text',
+  isLeaving = false,
 }) => {
   const isRow = useIsMobile();
   const favColumns = useFavColumns();
@@ -42,6 +45,8 @@ export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
 
   return (
     <section
+      aria-hidden={isLeaving || undefined}
+      inert={isLeaving || undefined}
       className={mergeClasses(
         'flex shrink-0 flex-col gap-4 pt-2 pb-2',
         className,
@@ -51,12 +56,14 @@ export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
         title={title}
         titleClassName={mergeClasses(titleClassName, styles.titleText)}
       />
-      <div
+      {/* One shimmer for the whole row, so the region has a single motion source; its wave crosses the gaps between cards too.
+          The shimmer clips its content, so the padding keeps the card shadows inside it and the negative margin keeps the cards
+          where the strip draws them. */}
+      <SkeletonShimmer
+        label={loadingLabel}
         className={mergeClasses(
-          'grid content-start',
-          isRow
-            ? 'auto-cols-[328px] grid-flow-col gap-2 overflow-hidden'
-            : 'gap-5',
+          '-m-4 grid content-start p-4',
+          isRow ? 'auto-cols-[328px] grid-flow-col gap-2' : 'gap-5',
         )}
         style={{
           gridTemplateColumns: isRow
@@ -69,23 +76,17 @@ export const FavoritesSkeleton: FC<FavoritesSkeletonProps> = ({
             key={index}
             className="box-border min-w-0 flex-row items-center p-5"
           >
-            {/* One shimmer per card keeps the wave on the placeholders, off the gaps between cards. The label sits on the first card so it is announced once. */}
-            <SkeletonShimmer
-              label={index === 0 ? loadingLabel : undefined}
-              className="flex min-w-0 flex-1"
-            >
-              <SkeletonListRow
-                iconSize={SKELETON_CIRCLE_SIZE_CARD}
-                textWidth={
-                  SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length]
-                }
-                showSecondaryLine
-                className="min-w-0 flex-1"
-              />
-            </SkeletonShimmer>
+            <SkeletonListRow
+              iconSize={SKELETON_CIRCLE_SIZE_CARD}
+              textWidth={
+                SKELETON_BAR_WIDTHS[index % SKELETON_BAR_WIDTHS.length]
+              }
+              showSecondaryLine
+              className="min-w-0 flex-1"
+            />
           </CardShell>
         ))}
-      </div>
+      </SkeletonShimmer>
     </section>
   );
 };

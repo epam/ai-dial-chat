@@ -1,5 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   VersionHistoryStatus,
   type VersionHistoryRow,
@@ -71,17 +76,6 @@ describe('VersionHistorySection', () => {
     expect(within(second).getByText('Published by Jane Doe')).toBeTruthy();
   });
 
-  it('keeps the loading message out of the list while statuses load', () => {
-    renderSection({
-      rows: [{ id: 'a', version: '1.0.0' }],
-      isLoading: true,
-    });
-
-    const item = screen.getByRole('listitem');
-    expect(within(item).queryByText(/Loading publication statuses/)).toBeNull();
-    expect(screen.getByText('Loading publication statuses…')).toBeTruthy();
-  });
-
   it('offers no action on a row', () => {
     renderSection();
 
@@ -135,25 +129,6 @@ describe('VersionHistorySection', () => {
     expect(screen.queryByRole('list')).toBeNull();
   });
 
-  it('announces loading when the section opens already loading, after the region is mounted', () => {
-    renderSection({ isLoading: true });
-
-    const region = screen.getAllByRole('status')[0];
-    expect(region.textContent).toBe('Loading publication statuses…');
-  });
-
-  it('announces loading through a live region that was mounted before its text', () => {
-    const { rerender } = renderSection();
-    const regions = screen.getAllByRole('status');
-    const region = regions[0];
-    expect(region.textContent).toBe('');
-
-    rerender(<VersionHistorySection rows={rows} isLoading />);
-
-    expect(screen.getAllByRole('status')[0]).toBe(region);
-    expect(region.textContent).toBe('Loading publication statuses…');
-  });
-
   it('keeps the rows on error and retries through the host callback', () => {
     const onRetry = vi.fn();
     renderSection({ hasError: true, onRetry });
@@ -183,5 +158,122 @@ describe('VersionHistorySection', () => {
 
     const item = screen.getAllByRole('listitem')[0];
     expect(item.getAttribute('style')).toBeNull();
+  });
+});
+
+describe('VersionHistorySection — loading statuses', () => {
+  const LOADING_TEXT = 'Loading publication statuses…';
+  const pendingRows: VersionHistoryRow[] = rows.map(
+    ({ status: _status, ...row }) => row,
+  );
+
+  const getBusyRegions = () =>
+    // eslint-disable-next-line testing-library/no-node-access -- a busy container has no role of its own
+    Array.from(document.querySelectorAll('[aria-busy="true"]'));
+  /* The section's own region comes first; each placeholder adds an empty one of its own. */
+  const getSectionRegion = () => screen.getAllByRole('status')[0];
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('announces the load once the placeholders are drawn, through a region mounted before its text, and outside the list', () => {
+    vi.useFakeTimers();
+    renderSection({ rows: pendingRows, isLoading: true });
+    const region = getSectionRegion();
+    expect(region.textContent).toBe('');
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    expect(getSectionRegion()).toBe(region);
+    expect(region.textContent).toBe(LOADING_TEXT);
+    expect(screen.getAllByText(LOADING_TEXT)).toHaveLength(1);
+    screen.getAllByRole('listitem').forEach((item) => {
+      expect(within(item).queryByText(LOADING_TEXT)).toBeNull();
+    });
+  });
+
+  it('draws one static placeholder in each status slot, keeping the rows themselves', () => {
+    vi.useFakeTimers();
+    renderSection({ rows: pendingRows, isLoading: true });
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    expect(getBusyRegions()).toHaveLength(pendingRows.length);
+    const items = screen.getAllByRole('listitem');
+    expect(within(items[0]).getByText('beta-2')).toBeTruthy();
+    expect(within(items[0]).getByText('20 Jul 2026')).toBeTruthy();
+  });
+
+  it('announces nothing and draws no placeholder for statuses that arrive within the show delay', () => {
+    vi.useFakeTimers();
+    const { rerender } = renderSection({ rows: pendingRows, isLoading: true });
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS - 1);
+    });
+
+    rerender(<VersionHistorySection rows={rows} />);
+
+    expect(getBusyRegions()).toHaveLength(0);
+    expect(getSectionRegion().textContent).toBe('');
+    expect(screen.getByText('Published')).toBeTruthy();
+  });
+
+  it('keeps drawn placeholders for their minimum time, then crossfades the badges in', () => {
+    vi.useFakeTimers();
+    const { rerender } = renderSection({ rows: pendingRows, isLoading: true });
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+    rerender(<VersionHistorySection rows={rows} />);
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1);
+    });
+
+    expect(screen.queryByText('Published')).toBeNull();
+    expect(getSectionRegion().textContent).toBe(LOADING_TEXT);
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    /* The crossfade: the badges are in while the leaving placeholders still lie over them. */
+    expect(screen.getByText('Published')).toBeTruthy();
+    expect(screen.getByText('In review')).toBeTruthy();
+    expect(getBusyRegions()).toHaveLength(pendingRows.length);
+    expect(getSectionRegion().textContent).toBe('');
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+    });
+
+    expect(getBusyRegions()).toHaveLength(0);
+    expect(screen.getByText('Published')).toBeTruthy();
+  });
+
+  it('keeps the error back until drawn placeholders have met their minimum time', () => {
+    vi.useFakeTimers();
+    const { rerender } = renderSection({ rows: pendingRows, isLoading: true });
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    rerender(<VersionHistorySection rows={pendingRows} hasError />);
+
+    expect(
+      screen.queryByText('Could not load publication statuses.'),
+    ).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+    });
+
+    expect(
+      screen.getByText('Could not load publication statuses.'),
+    ).toBeTruthy();
+    expect(screen.getAllByRole('listitem')).toHaveLength(pendingRows.length);
   });
 });

@@ -2,6 +2,7 @@ export enum ToolsetEditorI18nKeys {
   // Page header
   CreateTitle = 'toolsetEditor.createTitle',
   EditTitle = 'toolsetEditor.editTitle',
+  LoadingLabel = 'toolsetEditor.loadingLabel',
   // General form
   NamePlaceholder = 'toolsetEditor.general.namePlaceholder',
   DescriptionPlaceholder = 'toolsetEditor.general.descriptionPlaceholder',

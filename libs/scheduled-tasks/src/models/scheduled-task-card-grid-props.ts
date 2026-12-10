@@ -2,7 +2,6 @@ import type {
   ScheduledTaskCardLabels,
   ScheduledTaskCardStyles,
 } from './scheduled-task-card-props';
-import type { ScheduledTaskCardSkeletonStyles } from './scheduled-task-card-skeleton-props';
 import type { ScheduledTaskItem } from './scheduled-task-item';
 
 /** Localized labels for the {@link ScheduledTaskCardGrid} component's cards. All have English defaults. */
@@ -20,10 +19,10 @@ export interface ScheduledTaskCardGridProps {
   labels?: ScheduledTaskCardGridLabels;
   /** Style overrides forwarded to each card. */
   cardStyles?: ScheduledTaskCardStyles;
-  /** Number of placeholder cards rendered after `items`, inside the same grid, so they continue filling the current row instead of starting a new one. */
+  /** Number of placeholder cards rendered after `items`, inside the same grid, so they continue filling the current row instead of starting a new one. Their bars are static; wrap the grid in one kit `SkeletonShimmer` when it holds only placeholders. */
   trailingSkeletonCount?: number;
-  /** Style overrides forwarded to each trailing skeleton card. */
-  skeletonStyles?: ScheduledTaskCardSkeletonStyles;
+  /** Extra classes on each trailing placeholder card, such as the `placeholderClassName` of `useSkeletonTiming`, so the cards hold their space invisibly during the kit's delay. */
+  trailingSkeletonClassName?: string;
   layout?: ScheduledTaskCardGridLayout;
 }
 

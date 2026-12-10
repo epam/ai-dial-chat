@@ -229,6 +229,87 @@ describe('UserUsageHistoryController (integration)', () => {
       }
     });
 
+    it('returns each day split by client type when the client-identity enrichment is exposed', async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const usage = { usage_spend: '0.25', usage_requests: 2 };
+      analytics.setHandler((recorded) => {
+        if (recorded.path === '/v1/queries/entities/schema/dial_usage_log') {
+          return ok({
+            fields: [
+              { name: 'deployment' },
+              { name: 'usage_client_identity.client_type' },
+            ],
+          });
+        }
+        const groupBy = (recorded.body as { group_by: string[] }).group_by;
+        switch (groupBy.join()) {
+          case 'deployment':
+            return ok({ rows: [{ deployment: 'gpt-4o', ...usage }] });
+          case 'usage_client':
+            return ok({ rows: [{ usage_client: 'claudecode', ...usage }] });
+          case 'usage_day,usage_client':
+            return ok({
+              rows: [
+                {
+                  usage_day: `${today} 00:00:00.000`,
+                  usage_client: 'claudecode',
+                  ...usage,
+                },
+              ],
+            });
+          case 'usage_day,deployment':
+            return ok({
+              rows: [
+                {
+                  usage_day: `${today} 00:00:00.000`,
+                  deployment: 'gpt-4o',
+                  ...usage,
+                },
+              ],
+            });
+          default:
+            return ok({
+              rows: [
+                {
+                  usage_day: `${today} 00:00:00.000`,
+                  usage_latest_request: `${today} 00:00:00.000`,
+                  ...usage,
+                },
+              ],
+            });
+        }
+      });
+
+      const response = await request(app?.getHttpServer())
+        .get(`${HISTORY_PATH}?period=today`)
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        available: true,
+        daily: [
+          {
+            date: today,
+            spend: 0.25,
+            byModel: { 'gpt-4o': 0.25 },
+            byClient: { claudecode: 0.25 },
+          },
+        ],
+        byClient: [{ client: 'claudecode', spend: 0.25, requests: 2 }],
+      });
+      const perDayClients = analytics.requests.find(
+        (recorded) =>
+          recorded.path === '/v1/queries/execute' &&
+          (recorded.body as { group_by: string[] }).group_by.join() ===
+            'usage_day,usage_client',
+      );
+      expect(perDayClients?.headers.authorization).toBe(
+        'Bearer test-access-token',
+      );
+      expect(JSON.stringify(perDayClients?.body)).toContain(
+        '{"op":"eq","args":[{"type":"field","name":"user_hash"},{"type":"param","name":"caller.user_hash"}]}',
+      );
+    });
+
     it('confines every query to the caller own rows without a permissions pre-check', async () => {
       analytics.setHandler(adas());
 

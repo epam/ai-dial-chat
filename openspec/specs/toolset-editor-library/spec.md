@@ -52,7 +52,13 @@ This is the first `libs/*` (besides the `chat-hooks` exception) dependency on `@
 - **THEN** none are found; every chat-hooks import is from `@epam/ai-dial-chat-hooks`
 
 ### Requirement: Form state ownership and re-seeding
-`ToolsetEditor` SHALL own the form state (`ToolsetFormData`, including the nested `auth` block), the field-error state, and the dirty-field set as internal state, seeded from the `initialForm` prop and re-seeded — resetting form values, errors, dirty fields, and the draft toolset id — whenever `initialForm`'s identity changes, mirroring `libs/skill-editor`'s `initialValues` pattern. The host loads the entity (route id, DTO-to-form mapping, redirect-on-missing, loading fallback) and passes the loaded form; the lib derives edit mode from the `toolsetId` prop (empty string = create mode) and owns the draft id created by the first persist during a create session.
+`ToolsetEditor` SHALL own the form state (`ToolsetFormData`, including the nested `auth` block), the field-error state, and the dirty-field set as internal state, seeded from the `initialForm` prop and re-seeded — resetting form values, the unsaved-changes baseline, errors, dirty fields, and the draft toolset id in the render that receives the new object, not in a later effect — whenever `initialForm`'s identity changes, mirroring `libs/skill-editor`'s `initialValues` pattern. The host loads the entity (route id, DTO-to-form mapping, redirect-on-missing) and passes the loaded form; the lib derives edit mode from the `toolsetId` prop (empty string = create mode) and owns the draft id created by the first persist during a create session.
+
+While the host loads, it SHALL render `ToolsetEditor` with `isLoading` and a stable placeholder `initialForm` (`apps/chat` passes a memoized `getDefaultToolsetForm()`), not a route-level spinner, and pass the loaded form, a new identity, when it arrives. `ToolsetEditor` forwards `isLoading` to `EntityEditor` (see `builder-form` "EntityEditor — loading skeleton" and the `loading-skeletons` capability): the Metadata section draws `MetadataFormSkeleton` (with `hasLocales={false}` when `availableLocaleOptions` is empty, since `MetadataForm` then renders no Locales row for a toolset without saved locales) and the Setup section three `FormFieldSkeleton` inputs, the title, Back and Cancel stay usable, Save is disabled, and `labels.layout.loadingLabel` (default `'Loading toolset'`; `apps/chat` fills `toolsetEditor.loadingLabel`) is announced once the skeleton is drawn. The form, seeded from the loaded `initialForm`, replaces the skeleton once its minimum display time has passed.
+
+#### Scenario: Title and Cancel stay while the toolset loads
+- **WHEN** the host renders `ToolsetEditor` with `isLoading`
+- **THEN** the title, Back and Cancel are rendered and call `onBack`, both sections are `aria-busy` skeletons, Save is disabled and no field is rendered
 
 #### Scenario: Editing a field updates local state
 - **WHEN** a user types into any Metadata or Setup field
@@ -61,6 +67,11 @@ This is the first `libs/*` (besides the `chat-hooks` exception) dependency on `@
 #### Scenario: Host-supplied initialForm re-seeds the editor
 - **WHEN** the host supplies a differently-identified `initialForm` object
 - **THEN** the editor resets its form values, errors, dirty fields, and draft toolset id to a fresh-edit state
+
+#### Scenario: A loaded toolset replaces the placeholder without reading as an edit
+- **GIVEN** the host rendered `ToolsetEditor` with `isLoading` and a placeholder `initialForm`
+- **WHEN** it passes the loaded form, whose Setup differs from the placeholder
+- **THEN** `onDirtyChange(true)` is never called, and the Setup renders the loaded endpoint from its first render, so `listToolNames` is called once
 
 ### Requirement: Validation and dirty-field error surfacing
 `ToolsetEditor` SHALL validate the form through the lib's own `isToolsetFormValid`/`isValidEndpointUrl` utils (which delegate the name/version/description checks to `builder-form`'s `validateDeploymentCreationFields` with `validateVersionPattern: true` in create mode, i.e. the default `VERSION_PATTERN`, and `STORED_VERSION_PATTERN` in edit mode, the shared resource version rule (`resource-version-pattern`)), building error messages from the `labels.validation` group. That group SHALL include `nameTooLong`, `nameControlCharacters` and `descriptionTooLong`, which default to `Use 256 characters or fewer.`, `Remove line breaks, tabs and other control characters.` and `Use 2000 characters or fewer.` respectively. Field errors SHALL surface only for fields the user has touched — Metadata fields through `useMetadataForm`'s touched state (`name`/`version` are marked touched on edit, and too-long or control-character codes show at once), Setup fields (`endpoint` and the auth fields) through the editor's own dirty-field set — and SHALL be recomputed on every change, so an over-limit name or description is flagged while the user types. Patches that change `authenticationType`, `withLogin`, or `isLoggedIn` SHALL clear all auth-field errors at once. The Save action SHALL stay disabled until `isToolsetFormValid` passes.

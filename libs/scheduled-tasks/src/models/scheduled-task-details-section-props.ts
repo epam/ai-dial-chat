@@ -24,6 +24,10 @@ export interface ScheduledTaskDetailsSectionProps {
   modelLabel?: string;
   /** Optional host renderer for model availability and its explanation. */
   renderModelName?: (name: string) => ReactNode;
+  /** When `true`, the model/agent field keeps its label and shows a placeholder bar in place of `modelLabel` while the host resolves its display name. Defaults to `false`. */
+  isModelLoading?: boolean;
+  /** Announced while the model/agent placeholder bar is shown. Defaults to `'Loading model or agent'`. */
+  loadingLabel?: string;
   /** Pre-formatted recurrence label, e.g. "Every Monday 12:00". Omit to hide the field. */
   repeatsLabel?: string;
   /** Pre-formatted activity-window label, e.g. "Aug 1, 2026 – Dec 31, 2026". Omit to hide the field (unbounded or one-shot schedule). */

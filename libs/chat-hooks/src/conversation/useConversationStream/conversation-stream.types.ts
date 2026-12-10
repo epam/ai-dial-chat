@@ -79,12 +79,20 @@ export interface ConversationStreamTransport {
    * Saves `conversation` at the bucket-stripped `path`, resolving with the saved
    * conversation. Used only for the single recovery save after the backend's
    * terminal save was rejected with `401`; without it that failure shows the
-   * persistence warning immediately.
+   * persistence warning immediately. `options.settlesGenerationId` is the id of the
+   * generation whose rejected save this call recovers; the host sends it with the save.
    */
   saveConversation?(
     path: string,
     conversation: Conversation,
+    options?: ConversationSaveOptions,
   ): Promise<Conversation>;
+}
+
+/** Options of the recovery save a `ConversationStreamTransport` performs. */
+export interface ConversationSaveOptions {
+  /** Id of the generation whose rejected terminal save this save recovers. */
+  settlesGenerationId?: string;
 }
 
 /** Host-owned generation lifecycle, backing cross-navigation `AbortController` ownership. */

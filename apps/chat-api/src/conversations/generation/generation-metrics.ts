@@ -102,6 +102,12 @@ export enum ForegroundGenerationOutcome {
   LockLost = 'lock_lost',
   ReleasedBeforeStream = 'released_before_stream',
   ReleaseFailed = 'release_failed',
+  TerminalCredentialsRetried = 'terminal_credentials_retried',
+  TerminalDeferred = 'terminal_deferred',
+  TerminalDeferredApplied = 'terminal_deferred_applied',
+  TerminalDeferredSkipped = 'terminal_deferred_skipped',
+  TerminalDeferredDropped = 'terminal_deferred_dropped',
+  ClientSettled = 'client_settled',
 }
 
 /*

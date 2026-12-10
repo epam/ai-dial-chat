@@ -44,6 +44,20 @@ The shell SHALL NOT render `DialPopup`, any attach footer, or accept attach-only
 - **WHEN** the shell module is statically analyzed
 - **THEN** it contains no import of `useTranslation` from `react-i18next`
 
+### Requirement: The shell forwards translated loading announcements
+
+`DialFileManagerShellLabels` SHALL carry the optional `filesLoadingLabel`, `foldersLoadingLabel` and `metadataLoadingLabel`. The shell SHALL pass them to `DialFileManager` as `filesLoadingLabel`, `treeOptions.loadingLabel` and `fileMetadataPopupOptions.loadingLabel`, the text the file manager announces while its grid, folder tree and Info popup show their loading skeletons. An unset label SHALL reach the file manager as `undefined`, so its English default applies. Both hosts, `DialFileManagerPage` and `DialFileManagerModal`, SHALL fill all three with `t()` and the `dialFileManager.filesLoading`, `dialFileManager.foldersLoading` and `dialFileManager.metadataLoading` translation keys, so no locale hears the package's English defaults.
+
+#### Scenario: Loading announcements reach the file manager
+
+- **WHEN** the shell is rendered with the three loading labels
+- **THEN** `DialFileManager` receives them as `filesLoadingLabel`, `treeOptions.loadingLabel` and `fileMetadataPopupOptions.loadingLabel`
+
+#### Scenario: Unset loading labels keep the package defaults
+
+- **WHEN** the shell is rendered without the loading labels
+- **THEN** the three props reach `DialFileManager` as `undefined`
+
 ### Requirement: useDialFileManager variant and actionProfile options
 
 `UseDialFileManagerOptions` (in `libs/chat-hooks/src/files/useDialFileManager/useDialFileManager.ts (@epam/ai-dial-chat-hooks)`) SHALL accept an optional `variant: DialFileManagerVariant` (`Attach = 'attach'`, `Standalone = 'standalone'`, `FolderPicker = 'folder-picker'`; default `Attach`) and an optional `actionProfile: DialFileManagerActionProfile` (`Attach = 'attach'`, `Browse = 'browse'`, `Full = 'full'`). Both enums live in `libs/chat-shared/src/file-manager/file-manager-variant.ts`. When `actionProfile` is omitted it is derived by `deriveActionProfile` (`libs/chat-hooks/src/files/file-manager-variant.ts`): `Attach` → `Attach`, `Standalone` → `Browse`, `FolderPicker` → `Full`.

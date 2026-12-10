@@ -181,6 +181,26 @@ describe('createProjectsApiClient', () => {
     });
   });
 
+  it('sends settlesGenerationId in the save body only when the save settles a generation', async () => {
+    const { client, generated } = makeClient();
+    const body = { id: CHAT_ID } as never;
+    const settlesGenerationId = 'cfeaf733-4ecd-4898-ad3b-d6835c0b5fc8';
+
+    await client.saveProjectConversation(CHAT_ID, body, {
+      settlesGenerationId,
+    });
+    await client.saveProjectConversation(CHAT_ID, body, {});
+
+    expect(generated.saveProjectConversation).toHaveBeenNthCalledWith(1, {
+      ...PARTS,
+      saveConversationBodyDto: { conversation: body, settlesGenerationId },
+    });
+    expect(generated.saveProjectConversation).toHaveBeenNthCalledWith(2, {
+      ...PARTS,
+      saveConversationBodyDto: { conversation: body },
+    });
+  });
+
   it('addresses a project conversation by project and file name', async () => {
     const { client, generated } = makeClient();
     const body = { id: CHAT_ID } as never;

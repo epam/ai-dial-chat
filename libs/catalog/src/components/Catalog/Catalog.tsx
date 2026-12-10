@@ -22,6 +22,15 @@ import {
   ALL_ENTITIES_FOLDER_SELECTION,
   DEFAULT_CATALOG_FOLDER_ROOTS,
 } from '../../constants/catalog-folders';
+import {
+  CATALOG_ROOT_LAYOUT_CLASS,
+  CATALOG_SCROLL_BODY_CLASS,
+  FAVORITES_ROW_CLASS,
+  RESULTS_PADDING_CLASS,
+  RESULTS_SLOT_CLASS,
+  RESULTS_WIDTH_CAP_CLASS,
+  TOOLBAR_ROW_CLASS,
+} from '../../constants/catalog-layout';
 import { CATALOG_CLASS } from '../../constants/public-class-names';
 import { useCatalogScrollToTop } from '../../hooks/useCatalogScrollToTop/useCatalogScrollToTop';
 import { CatalogItem } from '../../models/catalog-item';
@@ -67,6 +76,7 @@ import { ScrollToTopButton } from '../ScrollToTopButton/ScrollToTopButton';
 import { Toolbar } from '../Toolbar/Toolbar';
 import styles from './Catalog.module.scss';
 import { CreateButton, type CreateButtonProps } from './CreateButton';
+import { TabRowPlaceholder } from './TabRowPlaceholder';
 
 /**
  * How many times the post-login/post-logout details refetch retries before
@@ -80,12 +90,6 @@ import { CreateButton, type CreateButtonProps } from './CreateButton';
  */
 const POST_AUTH_REFRESH_ATTEMPTS = 3;
 const POST_AUTH_REFRESH_DELAY_MS = 300;
-
-/* Id of the lone tab in the invisible row that holds the tab-row height on the first load. */
-const TAB_ROW_PLACEHOLDER_ID = 'placeholder';
-/* A non-breaking space gives that tab a full line box, so the row matches a real tab row's height. */
-const TAB_ROW_PLACEHOLDER_LABEL = String.fromCharCode(0xa0);
-const ignoreTabChange = () => undefined;
 
 enum ListMountState {
   Unmounted = 'unmounted',
@@ -183,6 +187,8 @@ export const Catalog: FC<CatalogProps> = ({
   onCardClick,
   isLoading,
   isFavoritesLoading = false,
+  isSkeletonDelayed = true,
+  isTabRowHeld = true,
   styles: catalogStyles,
   detailsTexts,
   detailsLimitsFooterNote,
@@ -221,9 +227,13 @@ export const Catalog: FC<CatalogProps> = ({
   const viewToggleLabel = titles?.viewToggleLabel ?? 'View mode';
   const resolvedAriaLabel = titles?.ariaLabel ?? 'Catalog';
   const scrollToTopLabel = titles?.scrollToTopLabel ?? 'Scroll to top';
-  const loadingLabel = titles?.loadingLabel ?? 'Loading…';
-  const browseLoading = useSkeletonTiming(isLoading ?? false);
-  const favoritesLoading = useSkeletonTiming(isFavoritesLoading && !isReadonly);
+  const loadingLabel = titles?.loadingLabel ?? 'Loading catalog';
+  /* `undefined` keeps the kit's show delay; `0` draws at once, carrying on a fallback that already drew the skeleton. */
+  const skeletonDelay = isSkeletonDelayed ? undefined : 0;
+  const browseLoading = useSkeletonTiming(isLoading ?? false, {
+    crossfade: true,
+    delay: skeletonDelay,
+  });
 
   const sortLabel = titles?.sortLabel ?? 'Sort';
 
@@ -301,6 +311,13 @@ export const Catalog: FC<CatalogProps> = ({
   const favorites = useMemo(
     () => favoritesProp.filter((item) => !item.isHidden),
     [favoritesProp],
+  );
+
+  /* With no favorites there is no strip to fade over, and a leaving skeleton
+     laid over an empty slot would cover the toolbar, so it goes at once. */
+  const favoritesLoading = useSkeletonTiming(
+    isFavoritesLoading && !isReadonly,
+    { crossfade: favorites.length > 0, delay: skeletonDelay },
   );
 
   const allFilterValues = useMemo(
@@ -780,10 +797,13 @@ export const Catalog: FC<CatalogProps> = ({
       ? { ...createButtonProps, ...tabCreateButton }
       : undefined;
 
-  /* Nothing is settled while the results placeholder is up: a partial first
-     response would show partial counts, and the tab row would be inserted on
-     reveal. */
-  const isInitialBrowseLoad = browseLoading.showPlaceholder;
+  /* Nothing is settled until the results are shown: a partial first response
+     would show partial counts, and the tab row would be inserted on reveal.
+     The counts arrive with the results, not after the skeleton has faded. */
+  const isInitialBrowseLoad = !browseLoading.showContent;
+  /* Until the results are known the slot keeps the grid's width cap, so the
+     skeleton and the results it crossfades into share one box. */
+  const isResultsSlotCapped = tabFiltered.length > 0 || isInitialBrowseLoad;
 
   const toolbarProps: ToolbarProps = {
     totalCount: isInitialBrowseLoad ? undefined : folderFiltered.length,
@@ -823,7 +843,7 @@ export const Catalog: FC<CatalogProps> = ({
     <section
       aria-label={resolvedAriaLabel}
       className={mergeClasses(
-        'relative flex size-full min-h-0 flex-1 flex-col',
+        CATALOG_ROOT_LAYOUT_CLASS,
         styles.root,
         CATALOG_CLASS.root,
       )}
@@ -889,43 +909,59 @@ export const Catalog: FC<CatalogProps> = ({
       <div
         ref={setScrollBody}
         className={mergeClasses(
-          'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto',
+          CATALOG_SCROLL_BODY_CLASS,
           isFloatingCreateVisible && 'pb-16',
         )}
       >
         {isFavoritesVisible && (
-          <div className="w-full px-4 desktop:px-8">
-            {favoritesLoading.showPlaceholder ? (
-              <FavoritesSkeleton
-                title={favoritesTitle}
-                className={favoritesLoading.placeholderClassName}
-              />
-            ) : (
-              <Favorites
-                items={favorites}
-                totalCount={favorites.length}
-                title={favoritesTitle}
-                onToggleFavorite={onToggleFavorite}
-                isFavoriteVisible={isFavoriteVisible}
-                onItemClick={onCardClick ?? handleOpenDetails}
-                isEnterAnimationEnabled={!isFavoritesSkeletonHandoff}
-                isLeaving={isFavoritesLeaving}
-                onExitComplete={handleFavoritesExitComplete}
-                selectedItemId={selectedItemId}
-                credentialsBadgeLoggedOutLabel={
-                  detailsTexts?.credentialsBadgeLoggedOutLabel
-                }
-                addToFavoritesAriaLabel={detailsTexts?.addToFavoritesAriaLabel}
-                removeFromFavoritesAriaLabel={
-                  detailsTexts?.removeFromFavoritesAriaLabel
-                }
-                isPaginationHidden={isFavoritesPaginationHidden}
-              />
-            )}
+          <div className={FAVORITES_ROW_CLASS}>
+            {/* The slot holds both so the leaving skeleton fades out over the strip. */}
+            <div className="relative">
+              {favoritesLoading.showPlaceholder && (
+                <FavoritesSkeleton
+                  title={favoritesTitle}
+                  className={favoritesLoading.placeholderClassName}
+                  isLeaving={favoritesLoading.showContent}
+                />
+              )}
+              {favoritesLoading.showContent &&
+                (favorites.length > 0 || isFavoritesRendered) && (
+                  <div className={favoritesLoading.contentClassName}>
+                    <Favorites
+                      items={favorites}
+                      totalCount={favorites.length}
+                      title={favoritesTitle}
+                      onToggleFavorite={onToggleFavorite}
+                      isFavoriteVisible={isFavoriteVisible}
+                      onItemClick={onCardClick ?? handleOpenDetails}
+                      /* The placeholder already holds the strip's height, so a strip
+                         that takes over from it, during the crossfade included,
+                         skips its zero-height entrance. */
+                      isEnterAnimationEnabled={
+                        !isFavoritesSkeletonHandoff &&
+                        !favoritesLoading.showPlaceholder
+                      }
+                      isLeaving={isFavoritesLeaving}
+                      onExitComplete={handleFavoritesExitComplete}
+                      selectedItemId={selectedItemId}
+                      credentialsBadgeLoggedOutLabel={
+                        detailsTexts?.credentialsBadgeLoggedOutLabel
+                      }
+                      addToFavoritesAriaLabel={
+                        detailsTexts?.addToFavoritesAriaLabel
+                      }
+                      removeFromFavoritesAriaLabel={
+                        detailsTexts?.removeFromFavoritesAriaLabel
+                      }
+                      isPaginationHidden={isFavoritesPaginationHidden}
+                    />
+                  </div>
+                )}
+            </div>
           </div>
         )}
 
-        <div className="w-full pt-6 desktop:px-4">
+        <div className={TOOLBAR_ROW_CLASS}>
           {renderToolbar ? (
             renderToolbar(toolbarProps)
           ) : (
@@ -970,128 +1006,119 @@ export const Catalog: FC<CatalogProps> = ({
         )}
         {/* The tabs are built from the items, so on the first load an invisible
             row holds their height and the skeleton does not shift down on reveal. */}
-        {tabs.length <= 1 && isInitialBrowseLoad && (
-          <div
-            aria-hidden
-            inert
-            className="invisible mx-4 shrink-0 desktop:mx-8"
-          >
-            <Tabs
-              tabs={[
-                {
-                  id: TAB_ROW_PLACEHOLDER_ID,
-                  label: TAB_ROW_PLACEHOLDER_LABEL,
-                },
-              ]}
-              activeTabId={TAB_ROW_PLACEHOLDER_ID}
-              onTabChange={ignoreTabChange}
-            />
-          </div>
+        {tabs.length <= 1 && isInitialBrowseLoad && isTabRowHeld && (
+          <TabRowPlaceholder />
         )}
+        {/* The results slot holds the skeleton and the results. It is
+            `relative` and unpadded, so the leaving skeleton is laid exactly
+            over the results it crossfades into; each carries the padding. */}
         <div
           className={mergeClasses(
-            tabFiltered.length > 0 || browseLoading.showPlaceholder
-              ? [
-                  /* `flex-1`, not `min-h-full`: 100% of the scroll body plus
-                     the Favorites/Toolbar/Tabs above it always overflowed, so
-                     a lone result still showed a scrollbar (#9325). */
-                  'w-full flex-1 px-4 py-6 desktop:px-8',
-                  /* Tailwind's JIT cannot scan a variable, so the cap is a
-                     literal here and `CONTENT_MAX_WIDTH` in
-                     `constants/virtual-grid.ts` — which the virtualizer reads
-                     to guess the column count. Change both together. */
-                  !isFullWidth && 'mx-auto max-w-[1180px]',
-                ]
-              : 'min-h-[180px] flex-1',
-            tabFiltered.length === 0 && 'px-4 py-6 desktop:px-8',
-            browseLoading.showContent && browseLoading.contentClassName,
+            RESULTS_SLOT_CLASS,
+            isResultsSlotCapped
+              ? !isFullWidth && RESULTS_WIDTH_CAP_CLASS
+              : 'min-h-[180px]',
           )}
         >
           {browseLoading.showPlaceholder && (
             <CardGridSkeleton
-              className={browseLoading.placeholderClassName}
+              className={mergeClasses(
+                RESULTS_PADDING_CLASS,
+                browseLoading.placeholderClassName,
+              )}
               isFullWidth={isFullWidth}
               cardHeight={cardHeight}
             />
           )}
-          {customEmptyState != null && customEmptyState}
-          {customEmptyState == null && isPersonalEmptyStateVisible && (
-            <PersonalEmptyState
-              title={myAppsEmptyTitle(activeTab)}
-              description={myAppsEmptyDescription}
-              createButton={emptyStateCreateButton}
-            />
-          )}
-          {browseLoading.showContent &&
-            customEmptyState == null &&
-            !isPersonalEmptyStateVisible && (
-              <>
-                <div
-                  inert={viewMode !== CatalogViewMode.Grid}
-                  className={mergeClasses(
-                    tabFiltered.length > 0 ? 'pb-8' : 'size-full flex-1',
-                    viewMode !== CatalogViewMode.Grid && 'hidden',
-                  )}
-                >
-                  <CardGrid
-                    items={tabFiltered}
-                    query={query}
-                    onToggleFavorite={onToggleFavorite}
-                    isFavoriteVisible={isFavoriteVisible}
-                    onItemClick={onCardClick ?? handleOpenDetails}
-                    titles={cardGridTitles}
-                    selectedItemId={selectedItemId}
-                    isReadonly={isReadonly}
-                    isFullWidth={isFullWidth}
-                    featuredChipStyle={catalogStyles?.colors?.featuredChipStyle}
-                    markdownLabels={cardMarkdownLabels}
-                    activeTab={activeTab as CatalogEntityType}
-                    renderCard={renderCard}
-                    cardHeight={cardHeight}
-                  />
-                </div>
-
-                {listMountState !== ListMountState.Unmounted && (
-                  /* The first preparation needs real width for ag-grid's
-                   layout, but must not add height to the card view. Shown,
-                   the box takes the height left in the scroll body, since the
-                   grid scrolls its own rows; the floor keeps a short viewport
-                   usable, the scroll body scrolling first. */
+          {browseLoading.showContent && (
+            /* Full slot height, so an empty grid centres its message and the list view takes the height left. */
+            <div
+              className={mergeClasses(
+                'h-full',
+                RESULTS_PADDING_CLASS,
+                browseLoading.contentClassName,
+              )}
+            >
+              {customEmptyState != null && customEmptyState}
+              {customEmptyState == null && isPersonalEmptyStateVisible && (
+                <PersonalEmptyState
+                  title={myAppsEmptyTitle(activeTab)}
+                  description={myAppsEmptyDescription}
+                  createButton={emptyStateCreateButton}
+                />
+              )}
+              {customEmptyState == null && !isPersonalEmptyStateVisible && (
+                <>
                   <div
-                    inert={viewMode !== CatalogViewMode.Cards}
+                    inert={viewMode !== CatalogViewMode.Grid}
                     className={mergeClasses(
-                      viewMode === CatalogViewMode.Cards &&
-                        'h-full min-h-[360px] pb-8',
-                      viewMode !== CatalogViewMode.Cards &&
-                        (listMountState === ListMountState.Prepared
-                          ? 'invisible h-0 overflow-hidden'
-                          : 'hidden'),
+                      tabFiltered.length > 0 ? 'pb-8' : 'size-full flex-1',
+                      viewMode !== CatalogViewMode.Grid && 'hidden',
                     )}
                   >
-                    <ListView
-                      ref={listViewRef}
-                      onRowsScroll={handleRowsScroll}
-                      type={activeTab as CatalogEntityType}
+                    <CardGrid
                       items={tabFiltered}
                       query={query}
-                      ariaLabel={resolvedAriaLabel}
-                      emptyStateTitle={emptyTitle}
-                      emptyStateDescription={emptyDescription}
-                      isEmptyStateLive={isNarrowed}
                       onToggleFavorite={onToggleFavorite}
                       isFavoriteVisible={isFavoriteVisible}
-                      columnVisibility={columnVisibility}
                       onItemClick={onCardClick ?? handleOpenDetails}
+                      titles={cardGridTitles}
                       selectedItemId={selectedItemId}
-                      credentialsBadgeLoggedOutLabel={
-                        detailsTexts?.credentialsBadgeLoggedOutLabel
-                      }
                       isReadonly={isReadonly}
+                      isFullWidth={isFullWidth}
+                      featuredChipStyle={
+                        catalogStyles?.colors?.featuredChipStyle
+                      }
+                      markdownLabels={cardMarkdownLabels}
+                      activeTab={activeTab as CatalogEntityType}
+                      renderCard={renderCard}
+                      cardHeight={cardHeight}
                     />
                   </div>
-                )}
-              </>
-            )}
+
+                  {listMountState !== ListMountState.Unmounted && (
+                    /* The first preparation needs real width for ag-grid's
+                       layout, but must not add height to the card view. Shown,
+                       the box takes the height left in the scroll body, since
+                       the grid scrolls its own rows; the floor keeps a short
+                       viewport usable, the scroll body scrolling first. */
+                    <div
+                      inert={viewMode !== CatalogViewMode.Cards}
+                      className={mergeClasses(
+                        viewMode === CatalogViewMode.Cards &&
+                          'h-full min-h-[360px] pb-8',
+                        viewMode !== CatalogViewMode.Cards &&
+                          (listMountState === ListMountState.Prepared
+                            ? 'invisible h-0 overflow-hidden'
+                            : 'hidden'),
+                      )}
+                    >
+                      <ListView
+                        ref={listViewRef}
+                        onRowsScroll={handleRowsScroll}
+                        type={activeTab as CatalogEntityType}
+                        items={tabFiltered}
+                        query={query}
+                        ariaLabel={resolvedAriaLabel}
+                        emptyStateTitle={emptyTitle}
+                        emptyStateDescription={emptyDescription}
+                        isEmptyStateLive={isNarrowed}
+                        onToggleFavorite={onToggleFavorite}
+                        isFavoriteVisible={isFavoriteVisible}
+                        columnVisibility={columnVisibility}
+                        onItemClick={onCardClick ?? handleOpenDetails}
+                        selectedItemId={selectedItemId}
+                        credentialsBadgeLoggedOutLabel={
+                          detailsTexts?.credentialsBadgeLoggedOutLabel
+                        }
+                        isReadonly={isReadonly}
+                      />
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
 

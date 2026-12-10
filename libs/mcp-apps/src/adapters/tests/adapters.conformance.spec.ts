@@ -233,13 +233,13 @@ describe('matching across adapters', () => {
       ).toBe(directQuickAppTool);
     });
 
-    it('falls back to the direct tool when no call matches', () => {
+    it('does not match the direct tool when no call matches', () => {
       expect(
         findMcpAppForMessage(makeAssistantMessage(), [
           ...allTools,
           DIRECT_TOOL,
         ]),
-      ).toBe(DIRECT_TOOL);
+      ).toBeUndefined();
     });
   });
 });

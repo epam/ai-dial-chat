@@ -3,12 +3,12 @@ import {
   DropdownItemType,
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook } from '@testing-library/react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CONVERSATION_INPUT_CLASS } from '../../constants/public-class-names';
-import { SKELETON_REVEAL_DURATION_MS } from '../../constants/skeleton';
 import { useModelSelector } from '../useModelSelector';
 
 /* The kit's reveal class, which the hook must drop once the reveal has played. */
@@ -216,6 +216,49 @@ describe('useModelSelector — menuItems', () => {
       expect(result.current.menuItems.map((item) => item.key)).toEqual(
         mockDeployments.map((item) => item.id),
       );
+    });
+
+    it('holds a name placeholder for the trigger with the same timing as its icon skeleton', () => {
+      vi.useFakeTimers();
+      const { result, rerender } = renderLoadingHook();
+      /* Mounted (invisible) from the start, so the name slot keeps its width during the delay. */
+      expect(result.current.selectedLabelPlaceholder).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      rerender({ isLoading: false });
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1);
+      });
+      expect(result.current.selectedLabelPlaceholder).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(result.current.selectedLabelPlaceholder).toBeUndefined();
+    });
+
+    it('draws the trigger placeholders static, since no shimmer guards their motion', () => {
+      vi.useFakeTimers();
+      const { result } = renderLoadingHook();
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      const { container } = render(
+        <>
+          {result.current.selectorIcon}
+          {result.current.selectedLabelPlaceholder}
+        </>,
+      );
+      /* The placeholders are aria-hidden, so no Testing Library query reaches them. */
+      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+      const placeholders = container.querySelectorAll('[aria-hidden="true"]');
+      expect(placeholders).toHaveLength(2);
+      for (const placeholder of placeholders) {
+        expect(placeholder.className).not.toContain('animate-pulse');
+      }
     });
 
     it('fades the rows in once after the skeleton, not again on later renders', () => {

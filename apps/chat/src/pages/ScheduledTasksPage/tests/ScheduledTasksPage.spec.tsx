@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { NotFoundI18nKeys } from '../../../constants/translation-keys';
+import {
+  NotFoundI18nKeys,
+  ScheduledTasksI18nKeys,
+} from '../../../constants/translation-keys';
 import {
   useAppConfig as useAppConfigMock,
   useFeatureFlag as useFeatureFlagMock,
@@ -108,6 +111,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
       title: string;
       createButtonLabel: string;
       retryLabel: string;
+      loadingAriaLabel?: string;
       loadMoreErrorLabel?: string;
       cardLabels?: {
         newBadgeLabel?: string;
@@ -138,6 +142,7 @@ vi.mock('@epam/ai-dial-scheduled-tasks', async (importOriginal) => ({
       </span>
       <span>hasMore:{String(hasMore)}</span>
       <span>isLoadingMore:{String(isLoadingMore)}</span>
+      <span>loadingAriaLabel:{labels.loadingAriaLabel}</span>
       {error && <button onClick={onRetry}>{labels.retryLabel}</button>}
       {onCreateClick != null && (
         <button onClick={onCreateClick}>{labels.createButtonLabel}</button>
@@ -260,6 +265,17 @@ describe('ScheduledTasksPage', () => {
       screen.queryByRole('region', { name: NotFoundI18nKeys.Title }),
     ).toBeNull();
     expect(useScheduledTasksMock).toHaveBeenCalledWith(true);
+  });
+
+  it('names the scheduled tasks in the list loading announcement', () => {
+    useFeatureFlagMock.mockReturnValue(true);
+    renderScheduledTasksPage();
+
+    expect(
+      screen.getByText(
+        `loadingAriaLabel:${ScheduledTasksI18nKeys.ListLoadingLabel}`,
+      ),
+    ).toBeTruthy();
   });
 
   it('queries the flag by its short key', () => {

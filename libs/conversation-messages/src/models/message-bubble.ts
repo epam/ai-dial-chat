@@ -73,6 +73,8 @@ export interface MessageBubbleLabels {
   attachmentRetryLabel?: string;
   /** aria-label for the attachment open-in-new-tab button. */
   attachmentOpenInNewTabLabel?: string;
+  /** Announced while an image tile's preview skeleton is drawn (a preview that loads within the kit's show delay announces nothing). Defaults to `'Loading image'`. */
+  attachmentImageLoadingLabel?: string;
   /** Bold prefix for the status banner. Used when `role === MessageRole.Status`. Defaults to `"Model switched."`. */
   statusTitleText?: string;
   /** Body text for the status banner. Required when `role === MessageRole.Status`. */

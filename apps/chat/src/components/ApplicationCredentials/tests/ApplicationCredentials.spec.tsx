@@ -2,7 +2,11 @@ import type { ApplicationExternalServiceDto } from '@epam/ai-dial-chat-api-clien
 import { ExternalServiceLoginOutcomeType } from '@epam/ai-dial-chat-hooks';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  getStatusRegions,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import {
   ApplicationCredentialsI18nKeys as Labels,
   ButtonsI18nKeys,
@@ -58,6 +62,24 @@ describe('ApplicationCredentials', () => {
       oauthService,
     ]);
     login.mockResolvedValue({ type: ExternalServiceLoginOutcomeType.Success });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('announces the credentials loading with its translated label once the skeleton is drawn', () => {
+    vi.useFakeTimers();
+    vi.mocked(listExternalServices).mockReturnValue(
+      new Promise(() => undefined),
+    );
+    render(<ApplicationCredentials appId="agent" />);
+    const regionsBeforeText = getStatusRegions();
+    expect(screen.queryByText(Labels.Loading)).toBeNull();
+
+    advancePastSkeletonDelay();
+
+    expect(regionsBeforeText).toContain(screen.getByText(Labels.Loading));
   });
 
   it('loads each authenticated service and omits services needing no credentials', async () => {

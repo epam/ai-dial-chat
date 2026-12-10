@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProviderRegistryService } from '../providers/provider-registry.service';
 import { SessionExpiredDuringRefreshException } from '../session/session-expiration';
 import { SessionPayload } from '../session/session.types';
-import { RefreshService } from './refresh.service';
+import {
+  RefreshService,
+  RefreshTokenRejectedException,
+} from './refresh.service';
 
 function makePayload(overrides?: Partial<SessionPayload>): SessionPayload {
   const now = Math.floor(Date.now() / 1000);
@@ -158,14 +161,15 @@ describe('RefreshService', () => {
     ).rejects.toThrow(SessionExpiredDuringRefreshException);
   });
 
-  it('throws UnauthorizedException on invalid_grant when the access token has already expired', async () => {
+  it('throws RefreshTokenRejectedException, an UnauthorizedException, on invalid_grant when the access token has already expired', async () => {
     const now = Math.floor(Date.now() / 1000);
     const payload = makePayload({ at_exp: now - 10 });
     mockClient.refresh.mockRejectedValue({ error: 'invalid_grant' });
 
-    await expect(service.refresh(payload)).rejects.toThrow(
-      UnauthorizedException,
-    );
+    const rejection = service.refresh(payload);
+
+    await expect(rejection).rejects.toThrow(RefreshTokenRejectedException);
+    await expect(rejection).rejects.toThrow(UnauthorizedException);
   });
 
   it('absorbs invalid_grant as a lost refresh-token race when the access token is still valid', async () => {

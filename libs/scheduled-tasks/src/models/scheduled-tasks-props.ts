@@ -42,7 +42,7 @@ export interface ScheduledTasksLabels {
   errorLabel: string;
   /** Label for the retry action shown when `error` is set. */
   retryLabel: string;
-  /** Accessible label of the first-page loading spinner shown while `isLoading` is `true`. Defaults to `'Loading scheduled tasks'`. */
+  /** Announced through the page's status region while the first-page placeholder cards are shown. Defaults to `'Loading scheduled tasks'`. */
   loadingAriaLabel?: string;
   /** Announced via `aria-live` while a load-more fetch is in flight (`isLoadingMore`). Optional — no announcement is made when omitted. */
   loadingMoreLabel?: string;
@@ -62,8 +62,6 @@ export interface ScheduledTasksColors {
   subtitleText?: string;
   /** Sort button glyph color. Fallback: `--text-secondary`. */
   sortButtonText?: string;
-  /** Background color of the load-more placeholder skeleton bars. Fallback: `--bg-control-disable-primary`. */
-  skeletonColor?: string;
 }
 
 /** Typography overrides for the {@link ScheduledTasks} component. */
@@ -98,7 +96,7 @@ export interface ScheduledTasksProps {
   onSortChange: (key: ScheduledTasksSortKey) => void;
   /** Tasks to render as cards, already search-matched and sorted server-side; rendered in the order received. */
   items: ScheduledTaskItem[];
-  /** When `true`, the content region shows a loading spinner instead of `items`. Defaults to `false`. */
+  /** When `true`, the content region shows `skeletonCount` placeholder cards under one shimmer instead of `items`, timed by the kit's `useSkeletonTiming`. Defaults to `false`. */
   isLoading?: boolean;
   /** When set, the content region shows an error message and retry action instead of `items`. */
   error?: Error | null;
@@ -108,7 +106,7 @@ export interface ScheduledTasksProps {
   hasMore?: boolean;
   /** When `true`, `skeletonCount` placeholder cards render below the loaded cards while the next page is fetched. Defaults to `false`. */
   isLoadingMore?: boolean;
-  /** Number of placeholder cards shown while `isLoadingMore` is `true`. Defaults to `6`. */
+  /** Number of placeholder cards shown while `isLoading` or `isLoadingMore` is `true`. Defaults to `6`. */
   skeletonCount?: number;
   /** Called when the trailing scroll sentinel becomes visible and `hasMore && !isLoadingMore && !isLoading`. */
   onLoadMore?: () => void;

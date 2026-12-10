@@ -40,6 +40,10 @@ export const visibleIdsCallbacks: Array<(ids: string[]) => void> = [];
 export const panelPropsLog: Array<{
   conversations?: unknown;
   getActions?: unknown;
+  isLoading?: boolean;
+  loadingLabel?: string;
+  pinnedProjectsLoadingLabel?: string;
+  pinnedProjects?: { isLoading?: boolean };
 }> = [];
 export const getShareRecipientsCount = vi.fn();
 /* A stable value, like the provider's state-backed `items`. */
@@ -72,7 +76,13 @@ export const mockConversationPanel = async (
         listClassName: className,
         headerActions,
         onVisibleConversationIdsChange,
+        isLoading,
+        labels,
+        pinnedProjects,
       }: {
+        isLoading?: boolean;
+        labels?: { loadingLabel?: string; pinnedProjectsLoadingLabel?: string };
+        pinnedProjects?: { isLoading?: boolean };
         onVisibleConversationIdsChange?: (ids: string[]) => void;
         headerActions?: ReactNode;
         listClassName?: string;
@@ -97,7 +107,14 @@ export const mockConversationPanel = async (
         ) => void;
       }) => {
         panelRenderCount.current += 1;
-        panelPropsLog.push({ conversations: panelConversations, getActions });
+        panelPropsLog.push({
+          conversations: panelConversations,
+          getActions,
+          isLoading,
+          loadingLabel: labels?.loadingLabel,
+          pinnedProjectsLoadingLabel: labels?.pinnedProjectsLoadingLabel,
+          pinnedProjects,
+        });
         if (
           onVisibleConversationIdsChange &&
           !visibleIdsCallbacks.includes(onVisibleConversationIdsChange)
@@ -419,10 +436,22 @@ export const mockConversationPublishApi = () => ({
   }),
 });
 
-/* The pinned-project tree has its own adapter spec; here it stays empty. */
+/* Whether the mocked pinned-project adapter reports its first load as pending. */
+export const pinnedProjectsPanelState = { isLoading: false };
+
+/* The pinned-project tree has its own adapter spec; here it stays empty, or holds its first load. */
 export const mockUsePinnedProjectsPanel = () => ({
   usePinnedProjectsPanel: () => ({
-    pinnedProjects: undefined,
+    pinnedProjects: pinnedProjectsPanelState.isLoading
+      ? {
+          projects: [],
+          onSelectProject: () => undefined,
+          onSelectConversation: () => undefined,
+          onSeeAll: () => undefined,
+          isLoading: true,
+          loadingCount: 1,
+        }
+      : undefined,
     activeConversationId: undefined,
     actionOverlay: {},
   }),

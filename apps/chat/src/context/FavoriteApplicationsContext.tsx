@@ -23,6 +23,8 @@ const INSTALL_BY_ENTITY_TYPE: Record<
 
 export interface FavoriteApplicationsContextType {
   favoriteIds: ReadonlySet<string>;
+  /** The favorite ids of each entity type, for a picker that shows only some types; the provider always sets it. */
+  favoriteIdsByType?: Readonly<Record<FavoriteEntityType, ReadonlySet<string>>>;
   isLoading: boolean;
   toggleFavorite: (
     id: string,

@@ -86,8 +86,8 @@ describe('findMcpAppForMessage', () => {
     expect(findMcpAppForMessage(message, [indirectTool])).toBeUndefined();
   });
 
-  it('always matches a directly discovered tool, since a self-hosted app reports no tool calls', () => {
-    expect(findMcpAppForMessage(makeMessage(), [directTool])).toBe(directTool);
+  it('does not match a directly discovered tool when the message carries no tool call', () => {
+    expect(findMcpAppForMessage(makeMessage(), [directTool])).toBeUndefined();
   });
 
   it('ignores non-assistant messages and an empty tool list', () => {

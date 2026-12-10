@@ -38,7 +38,7 @@ export interface VersionHistoryLabels {
   publishedLabel?: string;
   /** Status of a version whose publication state cannot be read. Defaults to `'Status unavailable'`. */
   unknownLabel?: string;
-  /** Message announced to screen readers while statuses load; a placeholder is drawn in each status slot. Defaults to `'Loading publication statuses…'`. */
+  /** Message announced to screen readers once the status placeholders are drawn (statuses that arrive within the kit's show delay announce nothing). Defaults to `'Loading publication statuses…'`. */
   loadingLabel?: string;
   /** Message shown when the group lists no version. Defaults to `'No saved versions yet.'`. */
   emptyLabel?: string;
@@ -58,8 +58,6 @@ export interface VersionHistoryColors {
   dateText?: string;
   /** Folder and author text color. Defaults to `--text-secondary`. */
   metaText?: string;
-  /** Fill of the status placeholder shown while statuses load. Defaults to `--bg-control-disable-primary`. */
-  skeleton?: string;
   /** Border color between rows. Defaults to `--stroke-tertiary`. */
   rowBorder?: string;
 }

@@ -2,6 +2,7 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -49,6 +50,16 @@ vi.mock('../ApiDetails', async () =>
 vi.mock('@epam/ai-dial-publish-panel', async (importOriginal) =>
   (await import('./details-panel-mocks')).mockPublishPanel(importOriginal),
 );
+vi.mock('../TabsContent/ContentPreviewSkeleton', () => ({
+  ContentPreviewSkeleton: ({ className }: { className?: string }) => (
+    <div aria-busy="true" className={className}>
+      text lines placeholder
+    </div>
+  ),
+}));
+
+/* The kit shimmer marks the loading region `aria-busy`; it has no role or text of its own. */
+const getBusyRegions = () => document.querySelectorAll('[aria-busy]'); // eslint-disable-line testing-library/no-node-access
 
 /*
  * Switches the details tab under Vitest fake timers. `userEvent` cannot be used
@@ -194,6 +205,29 @@ describe('DetailsPanel — details loading skeleton', () => {
     expect(screen.getByText('Work')).toBeTruthy();
     expect(screen.queryByText('Loading details')).toBeNull();
   });
+
+  it('crossfades the body skeleton into the fetched values', () => {
+    const { rerender } = renderPanel({
+      item: modelWithOverview,
+      isDetailsLoading: true,
+    });
+    clickTabUnderFakeTimers('Overview');
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(getBusyRegions()).toHaveLength(1);
+    rerender(
+      <DetailsPanel item={modelWithOverview} isOpen onClose={vi.fn()} />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+    /* Both are mounted while the skeleton fades out over the values. */
+    expect(screen.getByText('Work')).toBeTruthy();
+    expect(getBusyRegions()).toHaveLength(1);
+    expect(screen.queryByText('Loading details')).toBeNull();
+
+    act(() => vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS));
+    expect(getBusyRegions()).toHaveLength(0);
+    expect(screen.getByText('Work')).toBeTruthy();
+  });
 });
 
 describe('DetailsPanel — Content tab loading skeleton', () => {
@@ -209,6 +243,18 @@ describe('DetailsPanel — Content tab loading skeleton', () => {
     expect(screen.queryByText('Loading details')).toBeNull();
     act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
     expect(screen.getByText('Loading details')).toBeTruthy();
+  });
+
+  it('draws text lines, not label and value groups, while a skill waits for its instructions', () => {
+    renderPanel({
+      item: makeItem({ type: CatalogEntityType.Skill, description: '' }),
+      isDetailsLoading: true,
+    });
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+
+    expect(screen.getByText('text lines placeholder')).toBeTruthy();
+    expect(screen.queryAllByText('skeleton')).toHaveLength(0);
+    expect(getBusyRegions()).toHaveLength(1);
   });
 
   it('does not mask instructions that were available before the details refresh', () => {

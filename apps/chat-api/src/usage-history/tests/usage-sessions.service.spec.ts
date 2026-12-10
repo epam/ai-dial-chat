@@ -55,11 +55,11 @@ const FULL_SCHEMA = schemaOf([
 const occurrences = (line: string, text: string): number =>
   line.split(text).length - 1;
 
-type Doc = 'page' | 'totals' | 'daily' | 'mcp';
+type Doc = 'page' | 'totals' | 'daily' | 'bounds' | 'mcp';
 
 /*
- * Tells the documents apart by their only group key, and the MCP count from
- * the page, which share it, by its count alias.
+ * Tells the documents apart by their group keys, and the MCP count from the
+ * page, which share them, by its count alias.
  */
 const docOf = (body: unknown): Doc => {
   const { group_by, select } = body as {
@@ -67,6 +67,7 @@ const docOf = (body: unknown): Doc => {
     select: { as: string }[];
   };
   if (select.some((column) => column.as === 'usage_mcp_calls')) return 'mcp';
+  if (group_by.join() === 'usage_day,usage_session_id') return 'bounds';
   const [key] = group_by;
   if (key === 'usage_session_id') return 'page';
   if (key === 'usage_has_session') return 'totals';
@@ -109,6 +110,12 @@ const EXAMPLE: Record<Doc, FakeResponse> = {
     },
   ),
   daily: rows({ usage_day: '2026-12-02', usage_sessions: 1 }),
+  bounds: rows({
+    usage_day: '2026-12-02 00:00:00.000',
+    usage_session_id: SESSION_ID,
+    usage_first_request: '2026-12-02 08:11:03.120',
+    usage_latest_request: '2026-12-02 09:58:41.007',
+  }),
   mcp: rows({ usage_session_id: SESSION_ID, usage_mcp_calls: 14 }),
 };
 
@@ -199,9 +206,9 @@ describe('UsageSessionsService', () => {
         totals: { sessions: 1, turns: 27, requests: 96, spend: 3.912 },
         withoutSession: { requests: 6, spend: 0.052 },
         daily: [
-          { date: '2026-11-30', sessions: 0 },
-          { date: '2026-12-01', sessions: 0 },
-          { date: '2026-12-02', sessions: 1 },
+          { date: '2026-11-30', sessions: 0, durationMs: 0 },
+          { date: '2026-12-01', sessions: 0, durationMs: 0 },
+          { date: '2026-12-02', sessions: 1, durationMs: 6457887 },
         ],
         sessions: [
           {
@@ -224,7 +231,7 @@ describe('UsageSessionsService', () => {
       expect(logs.error).not.toHaveBeenCalled();
     });
 
-    it('reads the schema, sends the three queries before any is answered, then the MCP count', async () => {
+    it('reads the schema, sends the three queries before any is answered, then the MCP count and the day bounds', async () => {
       let queriesSeenAtFirstAnswer = 0;
       let release: () => void = () => undefined;
       const allArrived = new Promise<void>((resolve) => {
@@ -233,7 +240,9 @@ describe('UsageSessionsService', () => {
       analytics.setHandler(async (request) => {
         if (request.path === SCHEMA_PATH) return FULL_SCHEMA;
         if (executed(analytics).length >= 3) release();
-        if (docOf(request.body) === 'mcp') return EXAMPLE.mcp;
+        if (['mcp', 'bounds'].includes(docOf(request.body))) {
+          return EXAMPLE[docOf(request.body)];
+        }
         /* Hold every answer until all three arrived, or a short fallback. */
         await Promise.race([
           allArrived,
@@ -251,11 +260,12 @@ describe('UsageSessionsService', () => {
         QUERY_PATH,
         QUERY_PATH,
         QUERY_PATH,
+        QUERY_PATH,
       ]);
       expect(queriesSeenAtFirstAnswer).toBe(3);
       const docs = executed(analytics).map((r) => docOf(r.body));
       expect(docs.slice(0, 3).sort()).toEqual(['daily', 'page', 'totals']);
-      expect(docs[3]).toBe('mcp');
+      expect(docs.slice(3).sort()).toEqual(['bounds', 'mcp']);
     });
 
     it('sends the session token on every call and the own-rows and priced predicates in every query', async () => {
@@ -265,7 +275,7 @@ describe('UsageSessionsService', () => {
         expect(request.headers.authorization).toBe(`Bearer ${TOKEN}`);
       }
       const queries = executed(analytics);
-      expect(queries).toHaveLength(4);
+      expect(queries).toHaveLength(5);
       for (const request of queries) {
         const filter = JSON.stringify(
           (request.body as { filter: unknown }).filter,
@@ -423,7 +433,7 @@ describe('UsageSessionsService', () => {
         const result = await sessions();
 
         expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
-        expect(analytics.requests).toHaveLength(4);
+        expect(analytics.requests).toHaveLength(5);
         expect(logs.warn).toHaveBeenCalledOnce();
         const line = String(logs.warn.mock.calls[0][0]);
         expect(line).toContain('mcpCalls');
@@ -441,7 +451,7 @@ describe('UsageSessionsService', () => {
 
         expect(result.sessions?.[0]).toMatchObject({ promptTokens: 2840000 });
         expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
-        expect(analytics.requests).toHaveLength(4);
+        expect(analytics.requests).toHaveLength(5);
         expect(logs.warn).toHaveBeenCalledOnce();
         const line = String(logs.warn.mock.calls[0][0]);
         expect(line).toContain('mcpCalls omitted');
@@ -542,11 +552,170 @@ describe('UsageSessionsService', () => {
       });
     });
 
+    describe('time in sessions', () => {
+      const boundsRequests = (): RecordedRequest[] =>
+        executed(analytics).filter(
+          (request) => docOf(request.body) === 'bounds',
+        );
+
+      /* The window bounds of each day-bounds read, as ISO instants, in order. */
+      const boundsRanges = (): [string, string][] =>
+        boundsRequests()
+          .map((request) => {
+            const { filter } = request.body as {
+              filter: { args: { args: [unknown, { value: string }] }[] };
+            };
+            return [0, 1].map((index) =>
+              new Date(Number(filter.args[index].args[1].value)).toISOString(),
+            ) as [string, string];
+          })
+          .sort(([a], [b]) => a.localeCompare(b));
+
+      /* A week whose three dates hold the given (day, session) pairs. */
+      const dailyOf = (...sessions: number[]): FakeResponse =>
+        rows(
+          ...['2026-11-30', '2026-12-01', '2026-12-02'].map((date, index) => ({
+            usage_day: date,
+            usage_sessions: sessions[index] ?? 0,
+          })),
+        );
+
+      it('sends no day-bounds read and reads zero for a window without sessions', async () => {
+        analytics.setHandler(
+          adas({ queries: { page: rows(), totals: rows(), daily: rows() } }),
+        );
+
+        const result = await sessions();
+
+        expect(boundsRequests()).toEqual([]);
+        expect(result.daily?.map((entry) => entry.durationMs)).toEqual([
+          0, 0, 0,
+        ]);
+      });
+
+      it('reads an ordinary week in one range, sent beside the MCP count', async () => {
+        analytics.setHandler(adas({ queries: { daily: dailyOf(300, 0, 1) } }));
+
+        await expect(sessions()).resolves.toMatchObject({ available: true });
+
+        expect(boundsRanges()).toEqual([
+          ['2026-11-30T00:00:00.000Z', '2026-12-02T10:00:00.000Z'],
+        ]);
+        const docs = executed(analytics).map((r) => docOf(r.body));
+        expect(docs.slice(3).sort()).toEqual(['bounds', 'mcp']);
+      });
+
+      it('reads a busy week in ranges of whole days that never overlap, each one page at offset 0', async () => {
+        const base = adas({ queries: { daily: dailyOf(700, 700, 1) } });
+        /* The example pair of 2026-12-02 only for the range that holds that date. */
+        analytics.setHandler((request) => {
+          if (request.path === QUERY_PATH && docOf(request.body) === 'bounds') {
+            const { filter } = request.body as {
+              filter: { args: { args: [unknown, { value: string }] }[] };
+            };
+            const to = Number(filter.args[1].args[1].value);
+            if (to <= Date.parse('2026-12-02T00:00:00.000Z')) return rows();
+          }
+          return base(request);
+        });
+
+        await expect(sessions()).resolves.toMatchObject({
+          available: true,
+          daily: [{}, {}, { durationMs: 6457887 }],
+        });
+
+        expect(boundsRanges()).toEqual([
+          ['2026-11-30T00:00:00.000Z', '2026-12-01T00:00:00.000Z'],
+          ['2026-12-01T00:00:00.000Z', '2026-12-02T10:00:00.000Z'],
+        ]);
+        for (const request of boundsRequests()) {
+          expect((request.body as { page: unknown }).page).toEqual({
+            type: 'offset',
+            offset: 0,
+            limit: 1000,
+          });
+        }
+      });
+
+      it('answers unavailable for a date of 1000 pairs, reads no range and logs the count and the limit', async () => {
+        analytics.setHandler(adas({ queries: { daily: dailyOf(1000, 0, 1) } }));
+
+        await expect(sessions()).resolves.toEqual({
+          available: false,
+          reason: 'unavailable',
+        });
+
+        expect(boundsRequests()).toEqual([]);
+        expect(executed(analytics).map((r) => docOf(r.body))).not.toContain(
+          'mcp',
+        );
+        expect(logs.error).toHaveBeenCalledOnce();
+        const line = String(logs.error.mock.calls[0][0]);
+        expect(line).toContain('1001 (day, session) pairs');
+        expect(line).toContain('5 ranges');
+        expect(line).toContain('1000 pairs');
+        expect(line).toContain('(week)');
+      });
+
+      it('answers unavailable when a range comes back full', async () => {
+        const fullPage = Array.from({ length: 1000 }, (_, index) => ({
+          usage_day: '2026-12-02 00:00:00.000',
+          usage_session_id: `s-${index}`,
+          usage_first_request: '2026-12-02 08:00:00.000',
+          usage_latest_request: '2026-12-02 08:00:01.000',
+        }));
+        analytics.setHandler(adas({ queries: { bounds: rows(...fullPage) } }));
+
+        await expect(sessions()).resolves.toEqual({
+          available: false,
+          reason: 'unavailable',
+        });
+      });
+
+      it.each([503, 400])(
+        'answers unavailable, never forbidden, when a day-bounds read answers %i',
+        async (status) => {
+          analytics.setHandler(adas({ queries: { bounds: { status } } }));
+
+          await expect(sessions()).resolves.toEqual({
+            available: false,
+            reason: 'unavailable',
+          });
+          expect(logs.error).toHaveBeenCalledOnce();
+          expect(String(logs.error.mock.calls[0][0])).toContain('(week)');
+        },
+      );
+
+      it('keeps the MCP count optional while the day bounds are required', async () => {
+        analytics.setHandler(adas({ queries: { mcp: { status: 503 } } }));
+
+        const result = await sessions();
+
+        expect(result).toMatchObject({ available: true });
+        expect(result.daily?.[2].durationMs).toBe(6457887);
+        expect(result.sessions?.[0]).not.toHaveProperty('mcpCalls');
+      });
+
+      it('narrows the day bounds to the budget', async () => {
+        await service.getUsageSessions(TOKEN, UsageHistoryPeriod.Week, BUDGET);
+
+        const [bounds] = boundsRequests();
+        const filter = JSON.stringify(
+          (bounds?.body as { filter: unknown }).filter,
+        );
+        expect(filter).toContain('"value":"engineering"');
+        expect(filter).toContain('"value":"policies/company/pro"');
+        expect(filter).toContain('"value":"paid"');
+        expect(filter).toContain(OWN_ROWS);
+        expect(filter).toContain(PRICED);
+      });
+    });
+
     it('queries ADAS again for every request', async () => {
       await sessions(UsageHistoryPeriod.Today);
       await sessions(UsageHistoryPeriod.Today);
 
-      expect(analytics.requests).toHaveLength(10);
+      expect(analytics.requests).toHaveLength(12);
     });
 
     it('never logs the token, a session id or row values', async () => {

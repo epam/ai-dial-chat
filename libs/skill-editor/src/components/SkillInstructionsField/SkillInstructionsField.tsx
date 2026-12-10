@@ -1,3 +1,4 @@
+import { FormControlSkeletonFallback } from '@epam/ai-dial-builder-form';
 import {
   MARKDOWN_EDITOR_FILL_HEIGHT_CLASS_NAME,
   MARKDOWN_EDITOR_MAX_HEIGHT_CLASS_NAME,
@@ -5,7 +6,7 @@ import {
   mergeClasses,
   TextRefinementField,
 } from '@epam/ai-dial-chat-shared';
-import { EditorThemes, ErrorText, Label, Spinner } from '@epam/ai-dial-ui-kit';
+import { EditorThemes, ErrorText, Label } from '@epam/ai-dial-ui-kit';
 import { LazyMarkdownEditor } from '@epam/ai-dial-ui-kit/editors';
 import { ComponentType, FC, Suspense, lazy } from 'react';
 import type { SkillInstructionsFieldProps } from '../../models/skill-instructions-field-props';
@@ -26,6 +27,15 @@ const LazyMarkdown = lazy(async () => {
   const { MarkdownEditor } = await LazyMarkdownEditor();
   return { default: MarkdownEditor as MarkdownEditorComponent };
 });
+
+/** Starts fetching the instructions editor chunk ahead of the field; a failure is left to the field's own lazy load to report. */
+export const preloadSkillInstructionsEditor = async () => {
+  try {
+    await LazyMarkdownEditor();
+  } catch {
+    // `LazyMarkdown` retries the import and surfaces the failure when it renders.
+  }
+};
 
 /** The skill's Instructions field: a lazily loaded Markdown editor with its label, refinement actions and error. */
 export const SkillInstructionsField: FC<SkillInstructionsFieldProps> = ({
@@ -73,7 +83,11 @@ export const SkillInstructionsField: FC<SkillInstructionsFieldProps> = ({
       >
         <Suspense
           fallback={
-            <Spinner ariaLabel={t.instructionsLoadingAriaLabel ?? 'Loading'} />
+            <FormControlSkeletonFallback
+              loadingLabel={
+                t.instructionsLoadingAriaLabel ?? 'Loading instructions editor'
+              }
+            />
           }
         >
           <LazyMarkdown

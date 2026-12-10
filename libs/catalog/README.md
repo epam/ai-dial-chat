@@ -171,9 +171,11 @@ import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
   every section, such as "Default agent" modes.
 - `isLoading` — replaces only the deployment rows with a timed skeleton. The
   kit's default delay and minimum duration apply; search, extra options and the
-  Catalog button stay real. `labels.loadingLabel` is announced by a persistent
-  panel live region only once the skeleton is visible. Empty hints and loaded
-  rows wait until the placeholder is gone.
+  Catalog button stay real. `labels.loadingLabel` (default `'Loading models…'`)
+  is announced by a persistent panel live region only once the skeleton is
+  visible. Empty hints and loaded rows wait until the skeleton has met its
+  minimum duration, then fade in while the skeleton fades out over them (the
+  kit's crossfade).
 - `labels` (`DeploymentSelectorPanelLabels`) — every string, English defaults.
 - `colors` (`DeploymentSelectorPanelColors`) — `surface`, `sectionHeading`,
   `emptyHint`, `footerBorder`, `starFilled`, set as `--ds-*` custom properties.
@@ -698,9 +700,11 @@ const searchInputRef = useRef<HTMLInputElement>(null);
 
 #### Loading
 
-While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then reveals the results; fast responses never flash a skeleton. On the first load, while the results placeholder is up, the toolbar and tabs show no counts, even for a partial response, and an invisible tab row holds the tab-row height while fewer than two tabs are known. `isFavoritesLoading` independently applies the same timing to the Favorites strip; its heading is hidden together with the placeholders during the delay. Empty states are deferred until the placeholder is gone.
+While `isLoading` is set, `Catalog` keeps its heading, toolbar and tabs and reserves the results slot with an invisible card-grid skeleton. `useSkeletonTiming` applies the kit's delay and minimum display duration, then crossfades into the results: the leaving skeleton fades out over them while they fade in, inside one results slot. Fast responses never flash a skeleton. On the first load, while the results placeholder is up, the toolbar and tabs show no counts, even for a partial response, and an invisible tab row holds the tab-row height while fewer than two tabs are known. Pass `isTabRowHeld={false}` (default `true`) when the host shows a single entity type: its catalog never builds a tab row, so none is held. `isFavoritesLoading` independently applies the same timing to the Favorites strip; its heading is hidden together with the placeholders during the delay, and the skeleton crossfades into the strip when there are favorites. Each skeleton is one shimmering region, not one per card. Empty states are deferred until the results are shown.
 
-An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading…'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the four-column full-width layout.
+An always-mounted `LiveRegion` announces `titles.loadingLabel` (default `'Loading catalog'`) only once a skeleton is visible, and only once when results and favorites load together. Browse placeholders use the loaded grid's container-width column calculation and the same width cap, including the four-column full-width layout.
+
+`isSkeletonDelayed` (default `true`) makes both skeletons wait for the kit's show delay. Pass `false` only for a catalog inside an already-open dialog whose `Suspense` fallback, [`CatalogSelectorSkeleton`](#catalogselectorskeleton), was actually drawn before the catalog mounted: the catalog then draws its skeletons at once, carrying on the fallback's, instead of leaving the slots blank for the delay and drawing them a second time. When the chunk was already loaded and no fallback was drawn, keep the delay, or a fast load flashes the skeleton. A drawn skeleton still keeps its minimum display duration.
 
 The Favorites handoff does not replay the section's zero-height entrance or
 fade its heading. `Catalog` disables that mount animation only when the strip
@@ -713,8 +717,11 @@ and Content that was already available before the details refresh is not
 masked. `Catalog` sets `isDetailsLoading` only for a fetch with nothing fetched
 yet, so the re-fetches after a login or logout keep the shown tabs readable.
 A visible body skeleton completes its minimum duration before new
-content or empty states appear. Loading is announced only while that body
-skeleton is visible; switching to another item resets its timing.
+content or empty states appear, then crossfades into them. A structured tab
+waits behind label and value bars, the Content tab behind text lines. Loading
+is announced, through `texts.detailsLoadingAriaLabel` (default
+`'Loading details'`), only while that body skeleton is visible; switching to
+another item resets its timing.
 
 ### CardGrid
 
@@ -748,6 +755,71 @@ Pass `query` so each card highlights the matched text — the grid forwards it t
 Set `isFullWidth` when the grid is rendered without the 1180 px content cap. It
 only sharpens the column-count guess used for the first paint; the measured
 container width always wins afterwards.
+
+### CardGridSkeleton
+
+The card-shaped placeholder `Catalog` and `CardGrid` draw while the results
+load: rows of `CardShell` cards under one `SkeletonShimmer`, with as many
+columns as the loaded grid would measure. Export it for a loading state the
+catalog cannot draw itself, so the chunk wait and the data wait read as one
+skeleton; for the `Suspense` fallback of a dialog that lazy-loads a
+selector-mode catalog, use `CatalogSelectorSkeleton`, which also holds the
+toolbar and tab rows above it. The caller owns the timing and the padding through `className`, and
+passes `loadingLabel` only while the skeleton is visible; omit it when the
+host already announces loading.
+
+```tsx
+import { CardGridSkeleton } from '@epam/ai-dial-catalog';
+import { useSkeletonTiming } from '@epam/ai-dial-ui-kit';
+
+const { showSkeleton, placeholderClassName } = useSkeletonTiming(true, {
+  delay: 0,
+});
+
+<CardGridSkeleton
+  loadingLabel={showSkeleton ? 'Loading catalog' : undefined}
+  className={`px-4 py-6 ${placeholderClassName}`}
+/>;
+```
+
+`columnCount` skips the measurement when the caller already knows the columns;
+`isFullWidth` and `cardHeight` match the grid it stands in for.
+
+### CatalogSelectorSkeleton
+
+The loading layout of a selector-mode `Catalog` (`hidePageTitle` and
+`hideCreateButton`, as in a model or prompt picker) for the `Suspense` fallback
+of a dialog that lazy-loads the catalog. It stacks the rows the catalog draws
+while it loads, from the same layout classes: the Favorites skeleton when
+`isFavoritesLoading` is set, the toolbar row and the tab row held at their
+height (invisible, inert and hidden from assistive technology, because their
+controls work only once the catalog is there), then `CardGridSkeleton` with the
+results padding and width cap. When the catalog takes over with
+`isSkeletonDelayed={false}`, nothing moves and the skeleton is not drawn twice.
+
+The caller owns the timing: pass `useSkeletonTiming`'s `placeholderClassName`
+and `showSkeleton` (as `isLoadingAnnounced`). The results region announces
+`labels.loadingLabel` (default `'Loading catalog'`) only while
+`isLoadingAnnounced` is `true`; `labels.favoritesTitle` (default
+`'Your favorites'`) heads the Favorites skeleton. `isFullWidth`,
+`cardHeight` and `isTabRowHeld` (default `true`; pass `false` for a
+single-type picker) match the catalog it stands in for.
+
+```tsx
+import { CatalogSelectorSkeleton } from '@epam/ai-dial-catalog';
+import { useSkeletonTiming } from '@epam/ai-dial-ui-kit';
+
+const { showSkeleton, placeholderClassName } = useSkeletonTiming(true, {
+  delay: 0,
+});
+
+<CatalogSelectorSkeleton
+  labels={{ loadingLabel: 'Loading catalog', favoritesTitle: 'Your favorites' }}
+  isLoadingAnnounced={showSkeleton}
+  placeholderClassName={placeholderClassName}
+  isFavoritesLoading={hasFavorites}
+/>;
+```
 
 ### Card
 
@@ -2033,10 +2105,12 @@ For hosts that already own a complete file-preview surface,
 It takes precedence over both loading callbacks. The catalog still owns the
 tree and selection, and exposes only the opaque id plus the tree node's
 basename; fetching, MIME handling, state, and rendering remain host-owned.
-The resolved renderer stays a direct child of the existing preview slot: the
-reveal animation is applied to that slot, not an extra auto-height wrapper.
-This preserves full-height host viewers and the direct-child Markdown spacing
-rules used by ordinary prompt and skill bodies.
+The resolved renderer sits in a preview wrapper that carries the reveal, so a
+picked file's skeleton can crossfade into it inside the preview slot. The slot
+is a one-column grid that keeps its full tab height for a host preview and
+stretches the wrapper across it, so a full-height host viewer still gets a
+definite height; ordinary prompt and skill bodies keep their direct-child
+Markdown spacing.
 
 ```tsx
 <DetailsPanel
@@ -2456,9 +2530,12 @@ callbacks refresh and supply new service data. Key the component by application
 identity to reset drafts when switching applications.
 
 `isLoading` and `hasError` expose metadata loading/retry states. The initial
-metadata request reuses the details-tab skeleton with the kit's delay and
-minimum display duration; `texts.loading` is announced through an always-mounted
-live region only when that skeleton becomes visible. Loaded service forms remain
+metadata request shows the section title above one service-row skeleton, with
+the kit's delay and minimum display duration, then crossfades into the forms,
+the retry error or the empty message; with nothing to show it goes at once. One
+row keeps the change small both when an agent has more services and when it has
+none. `texts.loading` (default `'Loading credentials'`) is announced through an
+always-mounted live region only when that skeleton becomes visible. Loaded service forms remain
 mounted during background refreshes, preserving drafts and usable controls.
 With no services, the default is no content; `showEmptyState` enables an explicit
 empty message after loading and any minimum skeleton duration end.

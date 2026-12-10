@@ -10,6 +10,7 @@ import {
   CACHE_CREATION_TOKENS_ALIAS,
   CACHED_TOKENS_ALIAS,
   CLIENT_ALIAS,
+  DAILY_TOP_CLIENT_COUNT,
   DAY_ALIAS,
   DEPLOYMENT_FIELD,
   groupField,
@@ -23,6 +24,7 @@ import {
   SPEND_ALIAS,
   TOKEN_TOTALS_LIMIT,
   TOP_MODEL_COUNT,
+  UNKNOWN_CLIENT,
   type UsageBudget,
 } from './queries/usage-history.queries';
 import type { UsageHistoryPeriod } from './types/usage-history-period';
@@ -32,8 +34,9 @@ import type { UsageWindow } from './usage-period';
 export const OTHER_DEPLOYMENT = 'other';
 /** Name of the entry for a budget's paid rows without a root (root breakdown only). */
 export const UNATTRIBUTED_DEPLOYMENT = 'unattributed';
-/** Client name for root spans the client-identity enrichment has no value for. */
-export const UNKNOWN_CLIENT = 'unknown';
+export { UNKNOWN_CLIENT };
+/** Name of the per-day remainder beyond the listed client types. */
+export const OTHER_CLIENT = 'other';
 export const USAGE_CURRENCY = 'USD';
 
 /** An ADAS response that does not have the shape the fixed queries produce. */
@@ -387,6 +390,16 @@ export const mapTokenTotals = (body: StructuredQueryResultDto): UsageTokens => {
   };
 };
 
+/** The client split (Q4), already mapped and ranked, and its per-day split (Q8). */
+export interface UsageClientBreakdownSources {
+  /** Q4 rows, mapped: the top-level `byClient`. */
+  byClient: UsageHistoryClientEntryDto[];
+  /** The client types Q8 was sent for, chosen from `byClient` by selectTopClients. */
+  top: TopClients;
+  /** Q8 response; absent only when `top` lists no client type. */
+  dailyClientSplit?: StructuredQueryResultDto;
+}
+
 export interface UsageHistorySources {
   period: UsageHistoryPeriod;
   window: UsageWindow;
@@ -402,8 +415,8 @@ export interface UsageHistorySources {
   dailyUnattributed?: StructuredQueryResultDto;
   /** Q6 response (root_nested only); absent when no root is listed by name. */
   servedBy?: StructuredQueryResultDto;
-  /** Q4 response; absent when the enrichment is unavailable. */
-  clientSplit?: StructuredQueryResultDto;
+  /** Q4 and Q8 responses; absent when the enrichment is unavailable or either query failed. */
+  clientBreakdown?: UsageClientBreakdownSources;
   /** Q7's sums, already mapped; absent when they were not read. */
   tokens?: UsageTokens;
 }
@@ -550,6 +563,114 @@ export const mapClientSplit = (
     }));
 };
 
+/** The client types the per-day client split lists by name, and whether an `other` remainder follows them. */
+export interface TopClients {
+  listed: string[];
+  hasOther: boolean;
+}
+
+/**
+ * The client types Q8 lists by name: every one of `byClient` when there are at
+ * most 10, else the first 10 other than the enrichment's own `other`, which
+ * then lands in the remainder of that name, as `selectTopDeployments` folds a
+ * deployment called `other`.
+ */
+export const selectTopClients = (
+  clients: readonly UsageHistoryClientEntryDto[],
+): TopClients => {
+  if (clients.length <= DAILY_TOP_CLIENT_COUNT) {
+    return { listed: clients.map((entry) => entry.client), hasOther: false };
+  }
+  return {
+    listed: clients
+      .map((entry) => entry.client)
+      .filter((client) => client !== OTHER_CLIENT)
+      .slice(0, DAILY_TOP_CLIENT_COUNT),
+    hasOther: true,
+  };
+};
+
+/**
+ * Q8 rows → the usage of each listed client type per date. A row of a client
+ * that was not requested, a date outside the window or a malformed cell is an
+ * unexpected response; the empty value and the `unknown` label add to `unknown`.
+ */
+export const mapDailyClientSplit = (
+  body: StructuredQueryResultDto,
+  dates: ReadonlySet<string>,
+  listed: ReadonlySet<string>,
+): Map<string, Map<string, Usage>> => {
+  const byDate = new Map<string, Map<string, Usage>>();
+  for (const row of readRows(body)) {
+    const date = parseDay(row[DAY_ALIAS], dates);
+    const client = parseClientName(row[CLIENT_ALIAS]);
+    if (!listed.has(client)) {
+      throw new UsageHistoryMappingError(
+        'A per-day client row names a client type that was not requested',
+      );
+    }
+    const day = byDate.get(date) ?? new Map<string, Usage>();
+    day.set(client, addUsage(day.get(client) ?? ZERO, parseUsage(row)));
+    byDate.set(date, day);
+  }
+  return byDate;
+};
+
+/** The client split of the window and of each of its dates. */
+interface ClientBreakdown {
+  byClient: UsageHistoryClientEntryDto[];
+  top: TopClients;
+  byDate: Map<string, Map<string, Usage>>;
+}
+
+const mapClientBreakdown = (
+  { byClient, top, dailyClientSplit }: UsageClientBreakdownSources,
+  dates: ReadonlySet<string>,
+): ClientBreakdown => {
+  if (top.listed.length === 0) {
+    return { byClient, top, byDate: new Map() };
+  }
+  if (dailyClientSplit === undefined) {
+    throw new UsageHistoryMappingError(
+      'The client split lists client types but its per-day split is missing',
+    );
+  }
+  return {
+    byClient,
+    top,
+    byDate: mapDailyClientSplit(dailyClientSplit, dates, new Set(top.listed)),
+  };
+};
+
+/*
+ * One date's `byClient`: the listed client types with usage that date, then
+ * the remainder of the day total as `other` when more types exist.
+ */
+const dailyClientsOf = (
+  breakdown: ClientBreakdown,
+  date: string,
+  dayTotal: Usage,
+): Record<string, number> => {
+  const dayClients = breakdown.byDate.get(date) ?? new Map<string, Usage>();
+  const byClientOfDay: Record<string, number> = {};
+  for (const client of breakdown.top.listed) {
+    const usage = dayClients.get(client);
+    if (usage && !isEmptyUsage(usage)) {
+      byClientOfDay[client] = toRoundedSpend(usage.spend);
+    }
+  }
+  if (breakdown.top.hasOther) {
+    const other = remainder(
+      dayTotal,
+      [...dayClients.values()].reduce(addUsage, ZERO),
+    );
+    if (!isEmptyUsage(other)) {
+      byClientOfDay[OTHER_CLIENT] = toRoundedSpend(other.spend);
+    }
+  }
+  return byClientOfDay;
+};
+
 /** Builds the `available: true` response from the ADAS query results. */
 export const buildAvailableHistory = (
   sources: UsageHistorySources,
@@ -558,6 +679,10 @@ export const buildAvailableHistory = (
   const dailyTotals = mapDailyTotals(sources.dailyTotals, dates);
   const totals = [...dailyTotals.values()].reduce(addUsage, ZERO);
   const latestRequest = latestRequestOf(sources.dailyTotals, dates);
+  const clientBreakdown =
+    sources.clientBreakdown === undefined
+      ? undefined
+      : mapClientBreakdown(sources.clientBreakdown, dates);
 
   const { top, hasOther } = selectTopDeployments(
     sources.ranked,
@@ -651,6 +776,9 @@ export const buildAvailableHistory = (
         spend: toRoundedSpend(dayTotal.spend),
         requests: dayTotal.requests,
         byModel: byModelOfDay,
+        ...(clientBreakdown === undefined
+          ? {}
+          : { byClient: dailyClientsOf(clientBreakdown, date, dayTotal) }),
       };
     },
   );
@@ -679,8 +807,8 @@ export const buildAvailableHistory = (
     ...(sources.tokens === undefined ? {} : { tokens: { ...sources.tokens } }),
     daily,
     byModel,
-    ...(sources.clientSplit === undefined
+    ...(clientBreakdown === undefined
       ? {}
-      : { byClient: mapClientSplit(sources.clientSplit) }),
+      : { byClient: clientBreakdown.byClient }),
   };
 };

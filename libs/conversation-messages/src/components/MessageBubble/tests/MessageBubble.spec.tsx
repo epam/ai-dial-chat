@@ -5,6 +5,7 @@ import {
   RequestStatus,
   ResponseFormat,
 } from '@epam/ai-dial-chat-shared';
+import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
 import {
   act,
   fireEvent,
@@ -430,6 +431,58 @@ describe('MessageBubble', () => {
       ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Download file' }));
       expect(onDownloadAll).toHaveBeenCalledWith([ATTACHMENT]);
+    });
+  });
+
+  describe('MessageBubble — image tile loading announcement', () => {
+    const IMAGE_ATTACHMENT: DisplayAttachment = {
+      id: 'dog.png',
+      name: 'dog.png',
+      contentType: 'image/png',
+      type: AttachmentType.Image,
+      status: RequestStatus.Idle,
+      url: 'https://example.com/dog.png',
+    };
+    const getAnnouncements = () =>
+      screen.getAllByRole('status').map((region) => region.textContent);
+
+    it.each([MessageRole.User, MessageRole.Assistant])(
+      'announces labels.attachmentImageLoadingLabel once the %s image tile draws its skeleton',
+      (role) => {
+        vi.useFakeTimers();
+        render(
+          <MessageBubble
+            role={role}
+            text="Look at this"
+            attachments={[IMAGE_ATTACHMENT]}
+            labels={{ attachmentImageLoadingLabel: 'Chargement de l’image' }}
+          />,
+        );
+        expect(getAnnouncements()).not.toContain('Chargement de l’image');
+
+        act(() => {
+          vi.advanceTimersByTime(SKELETON_DELAY_MS);
+        });
+
+        expect(getAnnouncements()).toContain('Chargement de l’image');
+        expect(getAnnouncements()).not.toContain('Loading image');
+      },
+    );
+
+    it('falls back to the English default when the host passes no label', () => {
+      vi.useFakeTimers();
+      render(
+        <UserMessageBubble
+          text="Look at this"
+          attachments={[IMAGE_ATTACHMENT]}
+        />,
+      );
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+
+      expect(getAnnouncements()).toContain('Loading image');
     });
   });
 

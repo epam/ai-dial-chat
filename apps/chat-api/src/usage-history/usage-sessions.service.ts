@@ -3,9 +3,12 @@ import { DialAnalyticsClientService } from '../dial/dial-analytics-client.servic
 import type { UserUsageSessionsResponseDto } from './dto/user-usage-sessions-response.dto';
 import {
   buildSessionDailyQuery,
+  buildSessionDayBoundsQuery,
   buildSessionMcpCallsQuery,
   buildSessionPageQuery,
   buildSessionTotalsQuery,
+  SESSION_DAY_BOUNDS_LIMIT,
+  SESSION_DAY_BOUNDS_MAX_RANGES,
   type UsageBudgetRequest,
   type UsageQuery,
 } from './queries/usage-history.queries';
@@ -24,13 +27,22 @@ import {
   type StructuredQueryResultDto,
 } from './usage-analytics';
 import { UsageHistoryMappingError } from './usage-history.mapper';
-import { resolveUsageWindow, type UsageInterval } from './usage-period';
+import {
+  resolveUsageWindow,
+  type UsageInterval,
+  type UsageWindow,
+} from './usage-period';
 import {
   buildAvailableSessions,
   mapMcpCalls,
   mapSessionDaily,
+  mapSessionDayBounds,
   mapSessionPage,
   mapSessionTotals,
+  planSessionDayBounds,
+  type SessionDayCount,
+  type SessionPage,
+  type SessionTotals,
 } from './usage-sessions.mapper';
 
 const unavailable = (
@@ -134,9 +146,11 @@ export class UsageSessionsService {
      * Step 2: the page, the window totals and the daily series at once. All
      * three are first queries, so a 400 to any of them means ADAS cannot run
      * the own-rows filter; any failure, or an unexpected row, makes the whole
-     * answer unavailable. Step 3, the optional MCP count, needs the page's
-     * ids, so it follows.
+     * answer unavailable.
      */
+    let page: SessionPage;
+    let totals: SessionTotals;
+    let daily: SessionDayCount[];
     try {
       const [pageBody, totalsBody, dailyBody] = await Promise.all([
         this.runQuery(
@@ -146,23 +160,9 @@ export class UsageSessionsService {
         this.runQuery(accessToken, buildSessionTotalsQuery(window, budget)),
         this.runQuery(accessToken, buildSessionDailyQuery(window, budget)),
       ]);
-      const page = mapSessionPage(pageBody, window, hasTokens);
-      const totals = mapSessionTotals(totalsBody);
-      const daily = mapSessionDaily(dailyBody, window);
-      const sessionIds = page.sessions.map((session) => session.id);
-      const mcpCalls =
-        hasMcp && sessionIds.length > 0
-          ? await this.queryMcpCalls(accessToken, subject, window, sessionIds)
-          : undefined;
-      return buildAvailableSessions({
-        period,
-        window,
-        budget,
-        page,
-        totals,
-        daily,
-        mcpCalls,
-      });
+      page = mapSessionPage(pageBody, window, hasTokens);
+      totals = mapSessionTotals(totalsBody);
+      daily = mapSessionDaily(dailyBody, window);
     } catch (error) {
       return unavailable(
         toSessionsReason(
@@ -170,6 +170,67 @@ export class UsageSessionsService {
         ),
       );
     }
+
+    /*
+     * Step 3: the day-bounds ranges the daily series plans, together with the
+     * optional MCP count, which needs the page's ids. When the pairs do not
+     * fit, the answer is unavailable before any range is read
+     * (openspec/changes/archive/2026-12-10-add-daily-usage-groups/design.md, D5).
+     */
+    const { pairs, ranges } = planSessionDayBounds(daily, window);
+    if (ranges === undefined) {
+      this.logger.error(
+        `${subject} unavailable: the window has ${pairs} (day, session) pairs, more than its ` +
+          `day-bounds reads hold (at most ${SESSION_DAY_BOUNDS_MAX_RANGES} ranges of whole days, ` +
+          `each under ${SESSION_DAY_BOUNDS_LIMIT} pairs)`,
+      );
+      return unavailable(UsageSessionsUnavailableReason.Unavailable);
+    }
+    const sessionIds = page.sessions.map((session) => session.id);
+    const mcpCalls =
+      hasMcp && sessionIds.length > 0
+        ? this.queryMcpCalls(accessToken, subject, window, sessionIds)
+        : Promise.resolve(undefined);
+    let durations: Map<string, number>;
+    try {
+      durations = await this.queryDayBounds(accessToken, budget, ranges);
+    } catch (error) {
+      /* S1-S3 have run the own-rows filter, so a 400 here is not `forbidden`. */
+      return unavailable(
+        toSessionsReason(reportQueryFailure(this.logger, subject, error, true)),
+      );
+    }
+    return buildAvailableSessions({
+      period,
+      window,
+      budget,
+      page,
+      totals,
+      daily,
+      durations,
+      mcpCalls: await mcpCalls,
+    });
+  }
+
+  /*
+   * The time in sessions per date: every planned range at once, mapped
+   * together. Rejects on any failed read or unexpected row.
+   */
+  private async queryDayBounds(
+    accessToken: string,
+    budget: UsageBudgetRequest | undefined,
+    ranges: readonly UsageWindow[],
+  ): Promise<Map<string, number>> {
+    const reads = await Promise.all(
+      ranges.map(async (range) => ({
+        range,
+        body: await this.runQuery(
+          accessToken,
+          buildSessionDayBoundsQuery(range, budget),
+        ),
+      })),
+    );
+    return mapSessionDayBounds(reads);
   }
 
   /*

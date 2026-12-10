@@ -174,4 +174,14 @@ describe('UserUsageHistoryResponseDto OpenAPI schema', () => {
       expect.arrayContaining(['date', 'spend', 'requests', 'byModel']),
     );
   });
+
+  it('types the optional per-date client map as numbers keyed by client type', () => {
+    const daily = schemas['UsageHistoryDailyEntryDto'];
+
+    expect(daily.properties?.['byClient']).toMatchObject({
+      type: 'object',
+      additionalProperties: { type: 'number' },
+    });
+    expect(daily.required).not.toContain('byClient');
+  });
 });

@@ -11,8 +11,8 @@ Defines how `ApplicationFormEditor` is split into focused hooks under `apps/chat
 
 | Hook | Owns |
 | --- | --- |
-| `useApplicationMetadataForm` | `wasCreatedThisSession`, the edited deployment from `useEditedApplication`, the metadata initial values and validation options, and `useMetadataForm` with a reseed key frozen once a metadata-first create switched the session to edit mode; returns `markCreatedThisSession` |
-| `useApplicationSetupState` | the Setup values, their baseline and `latestSetupRef`, the Setup errors, `isLoadingSetup`, `isSetupReady`, `isEmbeddedEditorLoaded`, the Setup editor's own dirty flag, `isSetupDirty`, the `deploymentRef` layout effect, the one-shot `loadSetup` effect, the change, initialise and field-blur handlers, `validateSetupForSubmit` (the submit-time Setup validation, so the Setup errors have one writer), and `rebaselineSetup` |
+| `useApplicationMetadataForm` | `wasCreatedThisSession`, the edited deployment from `useEditedApplication`, the metadata initial values and validation options, and `useMetadataForm` with a reseed key whose deployment part is frozen once a metadata-first create switched the session to edit mode and which also changes with a new `defaultMetadata` (a pending kind resolved on the same mount); returns `markCreatedThisSession` |
+| `useApplicationSetupState` | the Setup values, their baseline and `latestSetupRef`, the Setup errors, `isLoadingSetup`, `isSetupReady`, `isEmbeddedEditorLoaded`, the Setup editor's own dirty flag, `isSetupDirty`, the `deploymentRef` layout effect, the one-shot `loadSetup` effect (deferred while `isKindPending`), the re-seed of all of these for a new `definition` on the same mount, the change, initialise and field-blur handlers, `validateSetupForSubmit` (the submit-time Setup validation, so the Setup errors have one writer), and `rebaselineSetup` |
 | `useApplicationDescriptionRefinement` | the description refinement callback and labels, `useTextRefinement`, and `renderRefinableDescription` |
 | `useApplicationNameConflict` | the conflicted name/version identity, the derived Metadata errors with the conflict message on Name, and the Name and Version blur handlers |
 | `useApplicationPersist` | `switchToCreatedApp`, `isCreationBlocked` and `persist` |
@@ -23,12 +23,12 @@ Defines how `ApplicationFormEditor` is split into focused hooks under `apps/chat
 `ApplicationFormEditor` SHALL keep:
 
 - the route and context reads its own render, `handleCancel` and the editor context need, and the derived `appId`, `isEditMode`, `isMetadataFirst`, creation decision, editor context and notification target;
-- `isSaving` and the Setup handle ref `setupRef`, which several hooks share;
+- `isSaving` and the Setup handle ref `setupRef`, which several hooks share, set through a callback ref that also records whether the mounted Setup can start a preview;
 - the Metadata column width state, avatar picker, labels and locale options;
 - `useBuilderLeaveGuard` with `isDirty` as the OR of the metadata, Setup and Setup-editor dirty flags, and `handleCancel`;
 - the render, including the lazy `ResourceSavePanelContainer` and its mount condition.
 
-It SHALL keep its `Props` (`definition`, `creationCheck`) and its default export `memo(ApplicationFormEditor)`.
+It SHALL keep its `Props` (`definition`, `creationCheck`, and the later optional `isKindPending` — see `schema-app-editor`) and its default export `memo(ApplicationFormEditor)`.
 
 Each hook SHALL read the router, `t` and the app contexts it uses itself, and SHALL return to `ROUTES.Catalog` by importing it; its `Params` SHALL carry only editor state — values the component derives or owns, and the seams one hook hands another.
 
@@ -36,7 +36,7 @@ A spec that names a member of `ApplicationFormEditor`, such as `switchToCreatedA
 
 The hooks SHALL NOT create a React context, SHALL NOT change `ApplicationEditorFormDefinition` or `ApplicationSetupProps` (`apps/chat/src/models/application-editor.ts`), and SHALL NOT change any lib. No hook moves to `libs/chat-hooks`: each one reads the app's editor definition, `t`, routing, app contexts or `server-api`.
 
-The split SHALL NOT change props, the DOM, i18n keys, notifications, navigation, API calls and their arguments, effect timing or memo behaviour. It introduces no endpoint, cache, feature gate, telemetry, user-visible string or direction-dependent UI. RTL impact: none. Accessibility impact: none; the always-mounted busy `LiveRegion`, the `inert` wrappers and the Preview focus return are unchanged.
+The split SHALL NOT change props, the DOM, i18n keys, notifications, navigation, API calls and their arguments, effect timing or memo behaviour. It introduces no endpoint, cache, feature gate, telemetry, user-visible string or direction-dependent UI. RTL impact: none. Accessibility impact: none; the always-mounted busy `LiveRegion`, the `inert` wrappers and the Preview focus return are unchanged. (Later, the loading overlay gave way to `EntityEditor`'s loading skeleton: the busy region announces only the saving label and only a save makes the editor `inert` — see `application-editor-registry`.)
 
 #### Scenario: The component becomes a composer
 
@@ -80,7 +80,7 @@ Before any code moves, a new characterization spec `apps/chat/src/pages/Applicat
 - a Setup change clears the patched field's error only;
 - field-blur validation uses the value from the same event cycle;
 - `loadSetup` runs once per edited id;
-- the busy `status` region announces the loading and saving labels from one node while the editor is `inert`;
+- the busy `status` region announces the saving label while the editor is `inert`, and loading draws skeletons in the form slots with the editor still usable;
 - a failed edit-mode update falls back to the `saveFailed` message with the trace id;
 - a metadata-first create without an id raises the thrown error's own message, not the `createFailed` fallback, and stays in create mode;
 - after a metadata-first create, leaving does not prompt and the next Save opens the Save panel;
