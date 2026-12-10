@@ -364,6 +364,7 @@ export const ConversationPage: FC<Props> = ({
     overlay,
     onStopError: handleStopError,
     generationConflictMessage: t(ChatI18nKeys.GenerationConflict),
+    deploymentUnavailableMessage: t(ChatI18nKeys.DeploymentUnavailable),
     generationPersistenceErrorMessage: t(
       ChatI18nKeys.GenerationPersistenceError,
     ),

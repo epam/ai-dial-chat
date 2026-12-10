@@ -15,6 +15,7 @@ export enum ChatI18nKeys {
   StreamErrorTitle = 'chat.streamErrorTitle',
   StreamError = 'chat.streamError',
   GenerationConflict = 'chat.generationConflict',
+  DeploymentUnavailable = 'chat.deploymentUnavailable',
   GenerationPersistenceError = 'chat.generationPersistenceError',
   GenerationInterrupted = 'chat.generationInterrupted',
   ConversationReloadErrorTitle = 'chat.conversationReloadErrorTitle',

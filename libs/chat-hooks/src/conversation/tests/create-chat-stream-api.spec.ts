@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createChatStreamApi,
+  DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE,
   DEFAULT_GENERATION_CONFLICT_MESSAGE,
+  DeploymentUnavailableError,
   GenerationConflictError,
   GenerationPersistenceError,
   StopCompletionError,
@@ -127,6 +129,27 @@ describe('createChatStreamApi', () => {
 
     expect(error).toBeInstanceOf(GenerationConflictError);
     expect(error.message).toBe(DEFAULT_GENERATION_CONFLICT_MESSAGE);
+  });
+
+  /* An agent that was unpublished or deleted makes the backend answer the
+   * completion with 404. */
+  it('reports a 404 completion response as a DeploymentUnavailableError', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 }));
+
+    const error = await failStreamRequest();
+
+    expect(error).toBeInstanceOf(DeploymentUnavailableError);
+    expect(error.message).toBe(DEFAULT_DEPLOYMENT_UNAVAILABLE_MESSAGE);
+  });
+
+  /* The CSRF guard answers 403 too, so it must not read as an unavailable agent. */
+  it('keeps a 403 completion response a generic failure', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 403 }));
+
+    const error = await failStreamRequest();
+
+    expect(error).not.toBeInstanceOf(DeploymentUnavailableError);
+    expect(error.message).toBe('Stream request failed with status 403');
   });
 
   it('reports persistence failure after upstream DONE without completing successfully or exposing raw error text', async () => {
