@@ -21081,8 +21081,7 @@
             "type": "string",
             "description": "Model deployment ID that produced the response",
             "example": "anthropic.claude-v3-sonnet",
-            "maxLength": 256,
-            "pattern": "^(?:[\\w.\\-:@/()+]|%[\\dA-Fa-f]{2})+$"
+            "maxLength": 256
           },
           "rate": {
             "type": "number",
