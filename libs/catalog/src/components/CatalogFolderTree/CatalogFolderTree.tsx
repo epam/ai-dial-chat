@@ -230,7 +230,7 @@ export const CatalogFolderTree: FC<CatalogFolderTreeProps> = ({
     };
 
     return (
-      <div key={id} role="none">
+      <div key={id} role="none" className="flex flex-col gap-0.5">
         {/* Keyboard activation bubbles into the tree's onKeyDown. */}
         {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events */}
         <div
