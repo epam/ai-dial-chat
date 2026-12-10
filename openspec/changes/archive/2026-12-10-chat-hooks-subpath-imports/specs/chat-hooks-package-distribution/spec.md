@@ -8,10 +8,10 @@ The root entry SHALL remain published unchanged for external hosts.
 
 #### Scenario: A root import in the app fails lint
 
-- **WHEN** a file under `apps/chat/src` adds `import { useAutoScroll } from '@epam/ai-dial-chat-hooks';`
+- **WHEN** a file under `apps/chat/src` adds `import { useMessageSelectionReply } from '@epam/ai-dial-chat-hooks';`
 - **THEN** `eslint` reports `no-restricted-imports` with a message that names the scoped entries
 
 #### Scenario: A scoped import is allowed
 
-- **WHEN** the same file imports `useAutoScroll` from `@epam/ai-dial-chat-hooks/conversation`
+- **WHEN** the same file imports `useMessageSelectionReply` from `@epam/ai-dial-chat-hooks/conversation`
 - **THEN** `eslint` reports nothing for that import
