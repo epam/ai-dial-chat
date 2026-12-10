@@ -43,7 +43,7 @@ Core call made by the service (via `DialClientService.client.createPublication`)
 ```
 `name` SHALL be the conversation's current title, re-fetched server-side via `ConversationService` at publish time (not accepted from the request body) so a stale or client-forged title cannot be sent to Core — see design.md's Open Questions for the rationale. `targetUrl`'s final segment SHALL be the conversation resource path's own last segment (its resource name), not its title, so the destination path stays stable across renames. `displayAuthor` SHALL be resolved by `ConversationPublishController.publish` through `resolveDisplayAuthor(author, claims)` (`apps/chat-api/src/common/utils/user-display-name.ts`, i.e. `author?.trim() || getUserDisplayName(claims)`) and passed as the existing single `author` string parameter to `ConversationPublishService.publish`, whose signature and its `displayAuthor: author` line SHALL remain unchanged — identical in shape to catalog publish (see `catalog-publish-api`). The `createPublication` body SHALL NOT contain a `rules` key, so DIAL Core leaves the target folder's existing publication rules untouched.
 
-`folderPath` is validated with `class-validator` reusing `IsValidFilePath` (blocks `..`/absolute-path escapes) exactly as `PublishCatalogEntityDto` does. `path` (the conversation path) reuses `ConversationPathDto`'s existing validation. `PublishConversationDto` SHALL NOT declare `rules`; a body that still sends it is rejected with 400 by the `forbidNonWhitelisted` pipe. `author` is validated exactly as in `PublishCatalogEntityDto`, through the shared constants in `apps/chat-api/src/publish/dto/publish-author.ts`: `@IsOptional()`, `@IsString()`, `@MaxLength(DISPLAY_AUTHOR_MAX_LENGTH)` (200), `@Matches(NO_CONTROL_CHARACTERS)` (`/^[^\p{Cc}]*$/u`).
+`folderPath` is validated with `class-validator` reusing `IsPublishFolderPath` (blocks `.`/`..` segments and absolute-path escapes, accepts every folder name DIAL Core accepts, such as `AI & Data`) exactly as `PublishCatalogEntityDto` does. `path` (the conversation path) reuses `ConversationPathDto`'s existing validation. `PublishConversationDto` SHALL NOT declare `rules`; a body that still sends it is rejected with 400 by the `forbidNonWhitelisted` pipe. `author` is validated exactly as in `PublishCatalogEntityDto`, through the shared constants in `apps/chat-api/src/publish/dto/publish-author.ts`: `@IsOptional()`, `@IsString()`, `@MaxLength(DISPLAY_AUTHOR_MAX_LENGTH)` (200), `@Matches(NO_CONTROL_CHARACTERS)` (`/^[^\p{Cc}]*$/u`).
 
 Before creating the publication the service SHALL reject a conversation that still has a pending background-generated message (`findPendingBackgroundMessage`) with `ConflictException` (409, `PUBLISH_WHILE_GENERATING_MESSAGE`), because Core copies the stored file and the published copy would keep a `pending` message no viewer can resolve.
 
@@ -101,7 +101,7 @@ Authorization: caller SHALL be authenticated (existing session guard). The servi
 - **THEN** Core returns 403 and the service throws `ForbiddenException` (403) via `handleDialSdkError`
 
 #### Scenario: Invalid folder path
-- **WHEN** `folderPath` fails `IsValidFilePath` validation (e.g. contains `..`)
+- **WHEN** `folderPath` fails `IsPublishFolderPath` validation (e.g. contains a `..` segment)
 - **THEN** the request is rejected at the `ValidationPipe` with 400 before reaching the service or Core
 
 #### Scenario: Upstream failure

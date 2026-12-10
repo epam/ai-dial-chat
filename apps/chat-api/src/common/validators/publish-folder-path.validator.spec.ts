@@ -9,6 +9,12 @@ describe('isPublishFolderPath', () => {
     'Organization/Q1: plan, v=2; draft',
     'Organization/v1..2',
     'Organization/Data Science',
+    'Organization/Ünï çödé/日本語',
+    'Organization/a%5cb',
+    'Organization/100%',
+    'Organization/%252e%252e/x',
+    'Organization/\u007f',
+    'Organization//double',
   ])('accepts %s', (value) => {
     expect(isPublishFolderPath(value)).toBe(true);
   });
@@ -25,6 +31,11 @@ describe('isPublishFolderPath', () => {
     'Organization/"quoted"',
     'Organization\\secret',
     'Organization/tab\there',
+    'Organization/a\u0000b',
+    'Organization/a\u001fb',
+    'Organization/new\nline',
+    '%2e%2e',
+    'a/%2E/b',
   ])('rejects %s', (value) => {
     expect(isPublishFolderPath(value)).toBe(false);
   });
