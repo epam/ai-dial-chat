@@ -60,7 +60,7 @@ const DeploymentSelectorOverlay: FC<Props> = ({
     addToFavoritesLabel: t(FavoritesI18nKeys.AddToFavorites),
     listAriaLabel: t(DeploymentSelectorI18nKeys.AriaLabel),
     unavailableLabel: t(DeploymentSelectorI18nKeys.UnavailableLabel),
-    loadingLabel: t(BasicI18nKeys.Loading),
+    loadingLabel: t(DeploymentSelectorI18nKeys.Loading),
   };
 
   return (

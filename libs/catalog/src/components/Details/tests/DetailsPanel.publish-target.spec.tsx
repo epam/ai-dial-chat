@@ -295,6 +295,121 @@ describe('DetailsPanel — private dependencies', () => {
     expect(getPublishDependencies).toHaveBeenCalledWith(item);
   });
 
+  it('asks the host for a blocked reason with the settled dependencies and hands it to the panel', async () => {
+    const getPublishBlockedReason = vi.fn().mockReturnValue({
+      title: 'Personal skills',
+      message: 'Publish them first.',
+    });
+    renderPanel({
+      getPublishDependencies: vi.fn().mockResolvedValue([dependency('Skill')]),
+      getPublishBlockedReason,
+    });
+
+    await openPublish();
+
+    expect(
+      await screen.findByText('blocked:Personal skills|Publish them first.'),
+    ).toBeTruthy();
+    expect(getPublishBlockedReason).toHaveBeenCalledWith(item, [
+      dependency('Skill'),
+    ]);
+    expect(getPublishBlockedReason).not.toHaveBeenCalledWith(item, undefined);
+  });
+
+  it('hands the panel no blocked reason when the host returns none', async () => {
+    renderPanel({
+      getPublishDependencies: vi.fn().mockResolvedValue([dependency('Skill')]),
+      getPublishBlockedReason: () => undefined,
+    });
+
+    await openPublish();
+
+    expect(await screen.findByText('dependencies:Skill')).toBeTruthy();
+    expect(screen.queryByText(/^blocked:/)).toBeNull();
+  });
+
+  describe('while the dependency lookup is pending', () => {
+    const deferredLookup = () => {
+      let resolve: (list: PublishDependency[]) => void = () => {
+        /* replaced synchronously by the promise executor below */
+      };
+      const getPublishDependencies = vi.fn(
+        () =>
+          new Promise<PublishDependency[]>((done) => {
+            resolve = done;
+          }),
+      );
+      return {
+        getPublishDependencies,
+        resolve: (list: PublishDependency[]) => resolve(list),
+      };
+    };
+
+    it('keeps Publish disabled for a selected folder until the host has judged the dependencies', async () => {
+      const { getPublishDependencies, resolve } = deferredLookup();
+      renderPanel({
+        getPublishDependencies,
+        getPublishBlockedReason: () => undefined,
+      });
+
+      await openPublish();
+      await selectSharedFolder();
+
+      expect(screen.getByText('submitDisabled:true')).toBeTruthy();
+      expect(screen.getByText('targetChecking:true')).toBeTruthy();
+
+      await act(async () => resolve([dependency('Greeting')]));
+
+      expect(screen.getByText('submitDisabled:false')).toBeTruthy();
+      expect(screen.getByText('targetChecking:false')).toBeTruthy();
+    });
+
+    it('does not submit while the check is pending', async () => {
+      const { getPublishDependencies } = deferredLookup();
+      const onPublish = vi.fn().mockResolvedValue(undefined);
+      renderPanel({
+        getPublishDependencies,
+        getPublishBlockedReason: () => undefined,
+        onPublish,
+      });
+
+      await openPublish();
+      await selectSharedFolder();
+      await userEvent.click(screen.getByText('Submit'));
+
+      expect(onPublish).not.toHaveBeenCalled();
+    });
+
+    it('keeps Publish disabled once the host blocks the settled list', async () => {
+      const { getPublishDependencies, resolve } = deferredLookup();
+      renderPanel({
+        getPublishDependencies,
+        getPublishBlockedReason: () => ({
+          title: 'Blocked',
+          message: 'Fix it.',
+        }),
+      });
+
+      await openPublish();
+      await selectSharedFolder();
+      await act(async () => resolve([dependency('Skill')]));
+
+      expect(screen.getByText('submitDisabled:true')).toBeTruthy();
+      expect(screen.getByText('blocked:Blocked|Fix it.')).toBeTruthy();
+    });
+
+    it('does not wait for a lookup when the host has no check to make', async () => {
+      const { getPublishDependencies } = deferredLookup();
+      renderPanel({ getPublishDependencies });
+
+      await openPublish();
+      await selectSharedFolder();
+
+      expect(screen.getByText('submitDisabled:false')).toBeTruthy();
+      expect(screen.getByText('targetChecking:false')).toBeTruthy();
+    });
+  });
+
   it('does not look dependencies up before Publish opens', () => {
     const getPublishDependencies = vi.fn().mockResolvedValue([]);
     renderPanel({ getPublishDependencies });

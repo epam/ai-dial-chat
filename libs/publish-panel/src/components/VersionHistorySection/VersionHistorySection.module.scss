@@ -23,11 +23,3 @@
     border-block-end: 0;
   }
 }
-
-/* Read from TSX as `styles.skeletonColor` — Skeleton takes a color value, not a class. */
-:export {
-  skeletonColor: var(
-    --pp-vh-skeleton,
-    var(--bg-control-disable-primary, #dce0e8)
-  );
-}

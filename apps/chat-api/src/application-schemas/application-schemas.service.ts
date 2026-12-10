@@ -59,7 +59,7 @@ export class ApplicationSchemasService {
         );
         return {
           schemas: items.map((rawItem): ApplicationSchemaSummaryDto => {
-            const id = rawItem['$id'] as string | undefined;
+            const id = rawItem['$id'];
             const isQuickApp = isQuickAppSchema(id);
             const isDialLoop = isDialLoopSchema(id);
             let devEditorUrl: string | undefined;

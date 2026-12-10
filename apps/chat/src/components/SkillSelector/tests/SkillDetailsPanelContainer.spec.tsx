@@ -7,7 +7,11 @@ import type { SkillMetadataItemDto } from '@epam/ai-dial-chat-api-client';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  getStatusRegions,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import { CatalogI18nKeys } from '../../../constants/translation-keys';
 import { useFavoriteApplications } from '../../../context/FavoriteApplicationsContext';
 import { useSkills } from '../../../context/SkillsContext';
@@ -87,6 +91,10 @@ const ConversationPreviewHarness = ({ loading }: { loading: boolean }) => {
 };
 
 describe('SkillDetailsPanelContainer', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
 
@@ -147,6 +155,27 @@ describe('SkillDetailsPanelContainer', () => {
       await screen.findByText(CatalogI18nKeys.DetailsSkillAuthor),
     ).toBeTruthy();
     expect(screen.getByText('jane.doe@example.com')).toBeTruthy();
+  });
+
+  it('announces the details loading with its translated label once the skeleton is drawn', () => {
+    vi.useFakeTimers();
+    vi.mocked(downloadSkillFile).mockReturnValue(new Promise(() => undefined));
+    vi.mocked(getSkillMetadata).mockReturnValue(new Promise(() => undefined));
+    render(
+      <SkillDetailsPanelContainer
+        skillId={SPARSE_SHARED_SKILL.url}
+        onClose={vi.fn()}
+      />,
+      { wrapper: AttachmentCanvasProvider },
+    );
+    const regionsBeforeText = getStatusRegions();
+    expect(screen.queryByText(CatalogI18nKeys.DetailsLoading)).toBeNull();
+
+    advancePastSkeletonDelay();
+
+    expect(regionsBeforeText).toContain(
+      screen.getByText(CatalogI18nKeys.DetailsLoading),
+    );
   });
 
   it.each([false, true])(

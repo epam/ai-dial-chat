@@ -146,6 +146,9 @@ const MessageEditMode: FC<MessageEditModeProps> = ({
               attachmentClickLabel,
               attachmentDownloadLabel,
               attachmentOpenInNewTabLabel: t(AttachmentsI18nKeys.OpenInNewTab),
+              attachmentImageLoadingLabel: t(
+                AttachmentsI18nKeys.ImageLoadingLabel,
+              ),
             }}
             onAttachmentClick={handleAttachmentClick}
             onDownloadAll={handleDownloadAll}
@@ -166,6 +169,7 @@ const MessageEditMode: FC<MessageEditModeProps> = ({
           removeLabel={t(AttachmentsI18nKeys.RemoveLabel)}
           retryLabel={t(AttachmentsI18nKeys.RetryLabel)}
           uploadingLabel={t(AttachmentsI18nKeys.UploadingLabel)}
+          imageLoadingLabel={t(AttachmentsI18nKeys.ImageLoadingLabel)}
           expandLabel={t(AttachmentsI18nKeys.ExpandPastedText)}
           clickLabel={attachmentClickLabel}
           saveLabel={saveLabel}

@@ -52,7 +52,6 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
-import RouteFallback from '../../../components/RouteFallback/RouteFallback';
 import {
   ApiI18nKeys,
   AuthI18nKeys,
@@ -164,9 +163,12 @@ const ToolsetApplicationEditor: FC = () => {
     isEditMode,
   );
 
+  /* A new toolset starts from the defaults at once, so create mode never shows a loading state. */
   const [initialForm, setInitialForm] = useState<ToolsetFormData | undefined>(
-    undefined,
+    () => (isEditMode ? undefined : getDefaultToolsetForm()),
   );
+  /* What the editor holds while the toolset loads; the loaded form, a new identity, re-seeds it. */
+  const pendingForm = useMemo(() => getDefaultToolsetForm(), []);
   const [isLoading, setIsLoading] = useState(isEditMode);
   /* Only the user's own toolset saves through the Save panel: moving and forking act on the caller's bucket. */
   const [isOwnToolset, setIsOwnToolset] = useState(false);
@@ -489,6 +491,7 @@ const ToolsetApplicationEditor: FC = () => {
         cancelLabel: t(ButtonsI18nKeys.Cancel),
         saveLabel: t(ButtonsI18nKeys.Save),
         createLabel: t(ButtonsI18nKeys.Create),
+        loadingLabel: t(ToolsetEditorI18nKeys.LoadingLabel),
       },
       validation: {
         nameRequired: t(EditorI18nKeys.NameRequired),
@@ -596,14 +599,12 @@ const ToolsetApplicationEditor: FC = () => {
     [t, metadataFormLabels, avatarPickerLabels, refinementLabels],
   );
 
-  if (isLoading || !initialForm) {
-    return <RouteFallback />;
-  }
-
   return (
     <>
+      {/* While the toolset loads, the editor keeps its title and Cancel over form skeletons. */}
       <ToolsetEditor
-        initialForm={initialForm}
+        initialForm={initialForm ?? pendingForm}
+        isLoading={isLoading || !initialForm}
         toolsetId={routeToolsetId}
         onPersist={handlePersist}
         onPostSaveLogin={handlePostSaveLogin}

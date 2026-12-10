@@ -48,7 +48,6 @@ import {
   getScheduledTaskEditRoute,
 } from '../../constants/routes';
 import {
-  BasicI18nKeys,
   ButtonsI18nKeys,
   ChatI18nKeys,
   ConversationPanelI18nKeys,
@@ -130,9 +129,11 @@ const ScheduledTaskDetailPage: FC = () => {
   const { conversations, refreshConversations } = useConversations();
 
   const [task, setTask] = useState<ScheduledTaskDto | null>(null);
-  const { skillDisplayNames, renderSkillName } = useScheduledTaskSkillPreview(
-    task?.skillUrls,
-  );
+  const {
+    skillDisplayNames,
+    renderSkillName,
+    isLoading: isSkillsLoading,
+  } = useScheduledTaskSkillPreview(task?.skillUrls);
   const [isTaskLoading, setIsTaskLoading] = useState(true);
   const [taskError, setTaskError] = useState<Error | null>(null);
   const [isNotFound, setIsNotFound] = useState(false);
@@ -377,9 +378,14 @@ const ScheduledTaskDetailPage: FC = () => {
    * unresolved check fails open (the gate defaults to `unknown`).
    */
   const isLimitedAccess = isSchedulerConsentMissing(schedulerServiceConsent);
-  /* Edit needs a loaded, non-deleted task AND a present scheduler service
-   * consent — an unloaded or deleted task renders no header actions at all. */
-  const isTaskEditable = Boolean(task) && !isTaskDeleted && !isLimitedAccess;
+  /*
+   * While the task loads, the header actions render (disabled by the view)
+   * instead of appearing only once it arrives; once loaded, a deleted task
+   * renders none, and a failed load renders none either.
+   */
+  const hasHeaderActions = task ? !isTaskDeleted : isTaskLoading;
+  /* Edit also needs a present scheduler service consent. */
+  const isTaskEditable = hasHeaderActions && !isLimitedAccess;
   const credentialsBannerState = resolveCredentialsBannerState({
     isCredentialsRequired,
     isLoggingIn,
@@ -395,8 +401,12 @@ const ScheduledTaskDetailPage: FC = () => {
     [navigate],
   );
 
-  const { modelDisplayName: modelLabel, renderModelName } =
-    useScheduledTaskModelPreview(task?.model);
+  const {
+    modelDisplayName: modelLabel,
+    renderModelName,
+    isLoading: isDeploymentsLoading,
+  } = useScheduledTaskModelPreview(task?.model);
+  const isModelLoading = Boolean(task?.model) && isDeploymentsLoading;
 
   const repeatsLabel = useMemo(
     () =>
@@ -429,7 +439,9 @@ const ScheduledTaskDetailPage: FC = () => {
       deleteButtonLabel: t(ButtonsI18nKeys.Delete),
       deletedStateLabel: t(ScheduledTasksI18nKeys.DetailDeletedStateLabel),
       errorLabel: t(ScheduledTasksI18nKeys.DetailErrorLabel),
-      loadingAriaLabel: t(BasicI18nKeys.Loading),
+      loadingAriaLabel: t(ScheduledTasksI18nKeys.DetailLoadingLabel),
+      modelLoadingLabel: t(ScheduledTasksI18nKeys.DetailModelLoadingLabel),
+      skillsLoadingLabel: t(ScheduledTasksI18nKeys.DetailSkillsLoadingLabel),
       detailsTitle: t(ScheduledTasksI18nKeys.CreateDetailsSectionTitle),
       descriptionLabel: t(ScheduledTasksI18nKeys.CreateDescriptionLabel),
       modelLabel: t(ScheduledTasksI18nKeys.CreateModelOrAgentLabel),
@@ -452,6 +464,7 @@ const ScheduledTaskDetailPage: FC = () => {
       historyLoadingMoreLabel: t(
         ScheduledTasksI18nKeys.DetailHistoryLoadingMoreLabel,
       ),
+      historyLoadingLabel: t(ScheduledTasksI18nKeys.DetailHistoryLoadingLabel),
       historyShowMoreLabel: t(ButtonsI18nKeys.ShowMore),
       runStatusLabels,
       activeStatusLabel: t(ScheduledTasksI18nKeys.DetailActiveStatusLabel),
@@ -695,14 +708,15 @@ const ScheduledTaskDetailPage: FC = () => {
   ]);
 
   /*
-   * Start now needs a loaded, non-deleted task AND a present scheduler
-   * service consent — the BFF asserts the consent on the start mutation, so
-   * an absent consent resolves to no handler and the view renders no Start
-   * now button. Pause and Delete check no consent, so their handlers resolve
-   * independently of the limited-access state.
+   * Start now needs a non-deleted task AND a present scheduler service
+   * consent — the BFF asserts the consent on the start mutation, so an absent
+   * consent resolves to no handler and the view renders no Start now button.
+   * While the task loads it renders disabled (`isStartNowDisabled`). Pause
+   * and Delete check no consent, so their handlers resolve independently of
+   * the limited-access state.
    */
   const resolveStartNowHandler = () =>
-    task && !isTaskDeleted && !isLimitedAccess ? handleStartNow : undefined;
+    hasHeaderActions && !isLimitedAccess ? handleStartNow : undefined;
 
   const handleOfflineCredentialsLogin = useCallback(() => {
     if (!offlineCredentialsConnect) return;
@@ -751,7 +765,7 @@ const ScheduledTaskDetailPage: FC = () => {
         onBack={handleBack}
         onEdit={isTaskEditable ? handleEdit : undefined}
         onStartNow={resolveStartNowHandler()}
-        onDelete={task && !isTaskDeleted ? handleDeleteClick : undefined}
+        onDelete={hasHeaderActions ? handleDeleteClick : undefined}
         isDeleting={isDeleting}
         isStarting={isStarting}
         isStartNowDisabled={
@@ -775,6 +789,7 @@ const ScheduledTaskDetailPage: FC = () => {
         description={task?.description}
         modelLabel={modelLabel}
         renderModelName={renderModelName}
+        isModelLoading={isModelLoading}
         repeatsLabel={repeatsLabel}
         activeWindowLabel={activeWindowLabel}
         completedLabel={completedLabel}
@@ -782,6 +797,7 @@ const ScheduledTaskDetailPage: FC = () => {
         instructionsMarkdown={task?.prompt}
         skillDisplayNames={skillDisplayNames}
         renderSkillName={renderSkillName}
+        isSkillsLoading={isSkillsLoading}
         runs={runItems}
         runsIsLoading={runsIsLoading && mergedRunDtos.length === 0}
         runsIsLoadingMore={runsIsLoadingMore}

@@ -4,6 +4,7 @@ export enum AttachmentsI18nKeys {
   RemoveLabel = 'attachments.removeLabel',
   RetryLabel = 'attachments.retryLabel',
   UploadingLabel = 'attachments.uploadingLabel',
+  ImageLoadingLabel = 'attachments.imageLoadingLabel',
   ExpandPastedText = 'attachments.expandPastedText',
   UnsupportedTypeTitle = 'attachments.unsupportedType.title',
   UnsupportedTypeMessage = 'attachments.unsupportedType.message',

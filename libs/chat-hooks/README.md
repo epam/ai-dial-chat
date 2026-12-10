@@ -172,10 +172,10 @@ cross-tab synchronization is chosen by the library.
 ## Installation
 
 The package declares a single, audited `sideEffects` array — not `sideEffects: false` —
-covering exactly four compiled files: the two that actually retain observable module-scope
-state, `./dist/shared/toolset-login-events.js` (`./oauth`'s module-scope `EventTarget`
-singleton) and `./dist/files/attachment-canvas.js` (`./file-manager-canvas`'s DIAL-file
-blob/text LRU fetch caches), plus their own two subpath **entry facades**, `./dist/oauth.js` and
+covering exactly four compiled files: the two leaf modules whose module-scope singletons the
+packed-package audit verifies, `./dist/shared/toolset-login-events.js` (`./oauth`'s
+`EventTarget` singleton) and `./dist/files/attachment-canvas.js` (`./file-manager-canvas`'s
+DIAL-file blob/text LRU fetch caches), plus their own two subpath **entry facades**, `./dist/oauth.js` and
 `./dist/file-manager-canvas.js`. The entry facades are listed because a bare `import
 '@epam/ai-dial-chat-hooks/oauth'` (no named binding used) is otherwise eligible for whole-file
 elimination once the entry file itself carries no side-effect marking — dropping the deeper
@@ -185,7 +185,10 @@ no named binding, and marking it forced Rollup to retain the entire root `export
 _any_ root import (a real regression this repo's own `chat-hooks-root-safedecodeuricomponent`
 cold-load probe catches). Every other compiled file — including the root barrel and every other
 subpath — is tree-shakeable: importing a hook or a data helper from one of them does not
-initialize unrelated feature UI. The build emits one file per source module
+initialize unrelated feature UI. No module runs an effect at import time: modules that keep
+module-scope stores (the usage-limit banner dismissal, the send-on-Enter preference, project
+sharing, theme colours) only allocate state, and the announcement sanitizers hook a private
+DOMPurify instance created on first use, never the shared one. The build emits one file per source module
 (`rollupOptions.output.preserveModules`) rather than merging unrelated modules into shared
 hashed chunks, so a downstream bundler can drop exactly the files a given import doesn't reach.
 `./source-content`'s classifiers (`resolveExternalSourceContentType`,
@@ -230,7 +233,7 @@ Full peer set (the root `.` entry needs all of them; a subpath needs only its ow
 - `@epam/ai-dial-share` \*
 - `@epam/ai-dial-skill-editor` \*
 - `@epam/ai-dial-source-panel` \*
-- `@epam/ai-dial-ui-kit` ^0.17.3
+- `@epam/ai-dial-ui-kit` ^0.17.7
 - `@epam/ai-dial-usage-dashboard` \*
 - `@modelcontextprotocol/sdk` ^1.32.2
 - `@epam/pdf-highlighter-kit` ^0.0.23
@@ -712,7 +715,8 @@ conversation that has no sidebar row.
 contract for a chat stored inside a project. It reads, saves, deletes, streams and
 attaches through the `client` you pass (`getProjectConversation`,
 `saveProjectConversation`, `deleteProjectConversation`,
-`attachToProjectGeneration`); maps a stream path to a conversation id by adding
+`attachToProjectGeneration`), passing a recovery save's
+`options.settlesGenerationId` on to `saveProjectConversation`; maps a stream path to a conversation id by adding
 `projects/` only when it is missing; opens read-only unless `canEdit`; offers no
 Duplicate; marks the open chat viewed through your `viewedWriter` (a
 `SerializedKeyedWriter` you share with the project pages) and drops a waiting mark
@@ -2269,7 +2273,7 @@ const ChatPage = ({
 | `onStreamError`                | `(error: Error) => void`            | Optional. Receives the original error of every failed or interrupted stream, once. The bubble's `streamErrorMessage` carries the host conflict/persistence warning or a `StreamUpstreamError`'s text; other errors set it to `''` so the host shows its localized fallback, and this callback is where the host can log the raw error.                                                   |
 | `batchChunksPerFrame`          | `boolean`                           | Optional, default `false`. Publishes streamed chunks to `setConversation` at most once per animation frame (a 16 ms timer where `requestAnimationFrame` is unavailable). Every chunk still reaches the per-path buffer immediately, and a pending update is flushed before completion, error, stop and a superseding `startStream`, and dropped when the displayed conversation changes. |
 
-`ConversationStreamTransport` has five methods the host implements: `streamCompletion(path, message, model, options, customContent?, generationId?, mode?, messageIndex?, clientChannelId?)`, `stopCompletion({ generationId, path, content? })`, `watchConversation(path, signal)`, `attachToGeneration(path, signal)`, and `getConversation(conversationId, signal?)`. A sixth, optional `saveConversation(path, conversation)` saves a conversation at the bucket-stripped `path` and resolves with the saved copy; the hook uses it only for the recovery save described below.
+`ConversationStreamTransport` has five methods the host implements: `streamCompletion(path, message, model, options, customContent?, generationId?, mode?, messageIndex?, clientChannelId?)`, `stopCompletion({ generationId, path, content? })`, `watchConversation(path, signal)`, `attachToGeneration(path, signal)`, and `getConversation(conversationId, signal?)`. A sixth, optional `saveConversation(path, conversation, options?)` saves a conversation at the bucket-stripped `path` and resolves with the saved copy; the hook uses it only for the recovery save described below. `options.settlesGenerationId` (`ConversationSaveOptions`) is the id of the generation whose rejected save the call recovers: the host sends it with its save so the backend stores the answer over that generation's live placeholder.
 
 **Returns** (`UseConversationStreamResult`): `{ startStream, handleStop, resumeIfAwaitingGeneration, restoreBufferedGeneration, isStreaming, canStopStreaming }`. `restoreBufferedGeneration(conversationId, conversation)` reapplies the full in-memory assistant message accumulated by an active stream when the host reloads that conversation during navigation; this includes text and merged `custom_content.stages` received before and while the conversation was hidden. `resumeIfAwaitingGeneration(conversationId, conversation)` detects a hard-refresh-mid-generation conversation and first attaches to the backend's live replay of it via `transport.attachToGeneration` — showing the assistant message populate progressively — falling back to watching for its terminal resolution via `transport.watchConversation` when attach is unavailable or ends without a terminal event. Once that watch is open, the hook re-reads the conversation once, so a generation that finished just before the subscription settles without waiting for the watch timeout. While the conversation holds a live `foregroundGeneration` marker, the hook also re-reads it when the marker expires (a Stop shortens that expiry), instead of waiting for the watch timeout.
 
@@ -2354,12 +2358,21 @@ and the transport implements `saveConversation`, the backend's terminal save
 was refused for its credentials, which can expire during a long generation.
 The hook then makes one recovery save instead of showing the warning: it reads
 the conversation through `getConversation`, restores the received answer at its
-index with the error's `terminalMarker` applied, and saves it once. A stopped or
+index with the error's `terminalMarker` applied, and saves it once with
+`{ settlesGenerationId }` set to the generation's id. A stopped or
 failed answer is therefore stored as stopped or failed, not left as a
-placeholder that reads as a running generation after a reload. The warning is
-shown only if that read or save fails. Any other status, a missing status, an
-attached generation, or a transport without `saveConversation` shows the
-warning immediately, as before.
+placeholder that reads as a running generation after a reload. When the read
+finds the answer already stored, because the backend's deferred terminal write
+landed first, the hook shows the stored copy and saves nothing. The warning is
+shown only if that read or save fails, or the stored copy is neither this
+turn's placeholder nor an assistant message with the received answer's content.
+A generation joined through
+`completions/attach` gets the same single recovery save when its attach
+`error` event carries `errorType: 'conversation_save_failed'` and `status: 401`
+and its `snapshot` carried a `generationId`; the replayed answer is saved with
+that id. Any other status, a missing status, a generation joined without a
+snapshot id, or a transport without `saveConversation` shows the warning
+immediately, as before.
 
 #### applyChunkToMessages / mergeStages
 
@@ -2847,11 +2860,12 @@ const CatalogCard = ({
 
 **Returns** (`UseFavoriteEntitiesStateResult`):
 
-| Name             | Type                                                                                  | Description                                                                                                                                          |
-| ---------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `favoriteIds`    | `ReadonlySet<string>`                                                                 | Current set of favorited IDs across all entity types.                                                                                                |
-| `isLoading`      | `boolean`                                                                             | `true` while the initial load is in flight.                                                                                                          |
-| `toggleFavorite` | `(id: string, isFavorite: boolean, entityType?: FavoriteEntityType) => Promise<void>` | Optimistically updates `favoriteIds`, calls `updateFavorite`, and rolls back on rejection. `entityType` defaults to `FavoriteEntityType.Deployment`. |
+| Name                | Type                                                                                  | Description                                                                                                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `favoriteIds`       | `ReadonlySet<string>`                                                                 | Current set of favorited IDs across all entity types.                                                                                                                                                                                                             |
+| `favoriteIdsByType` | `Readonly<Record<FavoriteEntityType, ReadonlySet<string>>>`                           | The favorited IDs of each entity type, e.g. to count only the favorites a single-type picker can show.                                                                                                                                                            |
+| `isLoading`         | `boolean`                                                                             | `true` while the initial load is in flight.                                                                                                                                                                                                                       |
+| `toggleFavorite`    | `(id: string, isFavorite: boolean, entityType?: FavoriteEntityType) => Promise<void>` | Optimistically updates `favoriteIds` and `favoriteIdsByType`, calls `updateFavorite`, and rolls back on rejection. An added ID goes into its `entityType` category; a removed ID leaves every category. `entityType` defaults to `FavoriteEntityType.Deployment`. |
 
 ### resolveFavoriteEntityType
 
@@ -2861,6 +2875,19 @@ Returns the `FavoriteEntityType` — the user-config section — a catalog item'
 import { resolveFavoriteEntityType } from '@epam/ai-dial-chat-hooks/catalog';
 
 await updateFavorite(item.id, isFavorite, resolveFavoriteEntityType(item.type));
+```
+
+### hasFavoritesOfTypes
+
+Whether `favoriteIdsByType` (from `useFavoriteEntitiesState`) holds a favorite in a user-config section one of the given catalog types is stored in, e.g. whether a prompt-only picker has favorites to show. Models and agents share the deployments section, so it counts for either. Available from the root and `./catalog`.
+
+```ts
+import { hasFavoritesOfTypes } from '@epam/ai-dial-chat-hooks/catalog';
+import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
+
+const hasPromptFavorites = hasFavoritesOfTypes(favoriteIdsByType, [
+  CatalogEntityType.Prompt,
+]);
 ```
 
 ### resolveCatalogSortKey / parseCatalogFilterTopics / resolveCatalogActiveTab
@@ -2890,6 +2917,32 @@ import { canEditShareAccess } from '@epam/ai-dial-chat-hooks/catalog';
   itemId={item.id}
   canEditAccess={canEditShareAccess(item.type)}
 />;
+```
+
+### canRepairToolset
+
+`canRepairToolset(access)` is `true` when the current user may re-register a toolset's dynamically registered OAuth client: the toolset authenticates with OAuth, `isDynamicallyRegistered` is `true`, and the user is an administrator of a public toolset, an editor of a public toolset (`canEditPublic`, such as a writing role in its org unit) while it is not signed in at the global level, the owner of a toolset that is signed out at every level, or a user the toolset is shared with for writing. `mapToolsetToCatalogItem` and `mapToolsetCredentials` (given `ownership`) store the answer as `credentials.isRepairable`, which drives the catalog's "Repair" entry. Available from the root and `./catalog`.
+
+```ts
+import { ToolsetAuthenticationType } from '@epam/ai-dial-catalog';
+import {
+  canRepairToolset,
+  type ToolsetRepairAccess,
+} from '@epam/ai-dial-chat-hooks/catalog';
+
+const access: ToolsetRepairAccess = {
+  authenticationType: ToolsetAuthenticationType.OAuth,
+  isDynamicallyRegistered: true,
+  isAdmin: false,
+  isPublic: false,
+  canEditPublic: false,
+  isMy: true,
+  hasSharedWriteAccess: false,
+  isSignedIn: false,
+  isGlobalSignedIn: false,
+};
+
+canRepairToolset(access); // true
 ```
 
 ### findSkillByUrl
@@ -5070,6 +5123,18 @@ const limits = mapDeploymentLimitsDtoToCatalogLimits(dto, labels);
 
 Converts a backend `DeploymentDetailsDto` (model/application/toolset) into the strongly-typed `EntitySpecificDetails` domain model, then into the catalog UI's `CatalogItemTabData`; `mapToolsetCredentials` maps a toolset's specification into the credential-status shape used to refresh the details panel after login/logout.
 
+The details response does not say how the user relates to the toolset, so `mapToolsetCredentials(toolsetId, data, isAdmin, ownership?)` takes that as an optional `ToolsetCredentialsOwnership` (`isMy`, `hasSharedWriteAccess`, `canEditPublic`). Given it, the result carries `isRepairable: true` when `canRepairToolset` allows a repair; without it the flag is never set.
+
+```ts
+import { mapToolsetCredentials } from '@epam/ai-dial-chat-hooks/catalog';
+
+const credentials = mapToolsetCredentials(item.id, toolsetDetails, isAdmin, {
+  isMy: item.isMyApp === true,
+  hasSharedWriteAccess: item.sharedWithMe === true && item.isEditable === true,
+  canEditPublic: item.isEditable === true,
+});
+```
+
 ```ts
 import {
   mapDeploymentDetailsDtoToEntityDetails,
@@ -6175,22 +6240,25 @@ Owns the catalog's toolset credential login/logout flow: wires `useToolsetLogin`
 | `loginToolset`    | `(toolsetId: string, body: ToolsetLoginBodyDto) => Promise<unknown>`  | Submits credentials at one level.                                |
 | `logoutToolset`   | `(toolsetId: string, body: ToolsetLogoutBodyDto) => Promise<unknown>` | Clears credentials at one level.                                 |
 | `getToolset`      | `(toolsetId: string) => Promise<DialToolsetDto>`                      | Re-reads a toolset to verify a reported OAuth cancellation.      |
+| `repair`          | `ToolsetRepairOptions` (optional)                                     | The repair operation (`repairToolset`) and its copy (`labels`).  |
 | `labels`          | `ToolsetCredentialsLabels`                                            | Localized notification copy, resolved by the host.               |
 | `onNotify`        | `(notification: ToolsetCredentialsNotification) => void`              | Called to surface a host notification.                           |
 
-`ToolsetCredentialsLabels` holds a title plus a `ToolsetCredentialsMessageLabels` (`user` / `org` / `global` formatter functions, each `(params: { name: string; version?: string }) => string`) for each of four outcomes — `loginSuccess`, `apiKeyAddedSuccess`, `logoutSuccess`, `apiKeyDeletedSuccess` — plus three flat error strings: `popupBlockedError`, `loginFailedError`, `logoutFailedError`.
+`ToolsetCredentialsLabels` holds a title plus a `ToolsetCredentialsMessageLabels` (`user` / `org` / `global` formatter functions, each `(params: { name: string; version?: string }) => string`) for each of four outcomes — `loginSuccess`, `apiKeyAddedSuccess`, `logoutSuccess`, `apiKeyDeletedSuccess` — plus three flat error strings: `popupBlockedError`, `loginFailedError`, `logoutFailedError`. The optional `repair` (`ToolsetRepairOptions`) pairs `repairToolset: (toolsetId: string) => Promise<unknown>` with its `labels` (`ToolsetRepairLabels`): `success`, `authServerUnavailableError` (shown when the API answers 424) and `failedError`. Passing both together keeps a host from wiring the operation without its copy.
 
 **Returns** (`UseCatalogToolsetCredentialsResult`):
 
-| Name           | Type                                                                                         | Description                                      |
-| -------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| `handleLogin`  | `(item: CatalogItem, params: { level: CredentialsLevel; apiKey?: string }) => Promise<void>` | Runs one login attempt and notifies the outcome. |
-| `handleLogout` | `(item: CatalogItem, params: { level: CredentialsLevel }) => Promise<void>`                  | Clears credentials and notifies the outcome.     |
+| Name           | Type                                                                                         | Description                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `handleLogin`  | `(item: CatalogItem, params: { level: CredentialsLevel; apiKey?: string }) => Promise<void>` | Runs one login attempt and notifies the outcome.                                                                                |
+| `handleLogout` | `(item: CatalogItem, params: { level: CredentialsLevel }) => Promise<void>`                  | Clears credentials and notifies the outcome.                                                                                    |
+| `handleRepair` | `((item: CatalogItem) => Promise<void>) \| undefined`                                        | Repairs the toolset, notifies the outcome and refetches; rejects after notifying a failed repair; `undefined` without `repair`. |
 
 ```tsx
 import {
   useCatalogToolsetCredentials,
   type ToolsetCredentialsLabels,
+  type ToolsetRepairOptions,
 } from '@epam/ai-dial-chat-hooks';
 
 const labels: ToolsetCredentialsLabels = {
@@ -6209,17 +6277,32 @@ const labels: ToolsetCredentialsLabels = {
   logoutFailedError: t('catalog.credentials.logoutFailedError'),
 };
 
-const { handleLogin, handleLogout } = useCatalogToolsetCredentials({
-  isAdmin,
-  toolsets,
-  refetchToolsets,
-  callbackPath: ROUTES.ToolsetSignIn,
-  loginToolset,
-  logoutToolset,
-  getToolset,
-  labels,
-  onNotify: showNotification,
-});
+const repair: ToolsetRepairOptions = {
+  repairToolset,
+  labels: {
+    success: t('catalog.details.repair.success'),
+    authServerUnavailableError: t(
+      'catalog.details.repair.authServerUnavailableError',
+    ),
+    failedError: t('catalog.details.repair.error'),
+  },
+};
+
+const { handleLogin, handleLogout, handleRepair } =
+  useCatalogToolsetCredentials({
+    isAdmin,
+    toolsets,
+    refetchToolsets,
+    callbackPath: ROUTES.ToolsetSignIn,
+    loginToolset,
+    logoutToolset,
+    getToolset,
+    repair,
+    labels,
+    onNotify: showNotification,
+  });
+
+<Catalog onRepair={handleRepair} /* ... */ />;
 ```
 
 ## Skill Utilities
@@ -7170,16 +7253,16 @@ export const mcpAppsApiClient = createMcpAppsApiClient(toolsetsApi);
 
 #### API
 
-| Name                | Type                                                                                                       | Description                                                                                                 |
-| ------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `fetchResourceHtml` | `(toolsetId: string, resourceUri: string) => Promise<string>`                                              | Fetches a toolset's MCP Apps `ui://` resource HTML. Throws `McpAppResourceFetchError` on a non-OK response. |
-| `callTool`          | `(toolsetId: string, toolName: string, args: unknown, kind: McpDeploymentKind) => Promise<CallToolResult>` | Forwards a tool call through chat-api.                                                                      |
-| `listAppTools`      | `(deploymentId: string, kind: McpDeploymentKind) => Promise<McpAppToolSummary[]>`                          | Lists a deployment's tools that declare an MCP Apps UI resource.                                            |
-| `listToolNames`     | `(deploymentId: string, kind: McpDeploymentKind) => Promise<string[]>`                                     | Lists every tool name a deployment's `tools/list` exposes, unfiltered.                                      |
+| Name                | Type                                                                                                       | Description                                                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fetchResourceHtml` | `(toolsetId: string, resourceUri: string) => Promise<string>`                                              | Fetches a toolset's MCP Apps `ui://` resource HTML. Throws `McpAppResourceFetchError` on a non-OK response.                                                |
+| `callTool`          | `(toolsetId: string, toolName: string, args: unknown, kind: McpDeploymentKind) => Promise<CallToolResult>` | Forwards a tool call through chat-api.                                                                                                                     |
+| `listAppTools`      | `(deploymentId: string, kind: McpDeploymentKind) => Promise<McpAppToolSummary[]>`                          | Lists a deployment's tools that declare an MCP Apps UI resource, each with an optional `requiredArguments` (names from the tool's `inputSchema.required`). |
+| `listToolNames`     | `(deploymentId: string, kind: McpDeploymentKind) => Promise<string[]>`                                     | Lists every tool name a deployment's `tools/list` exposes, unfiltered.                                                                                     |
 
 ### useMcpAppTools
 
-Discovers the active conversation's MCP-Apps-capable tools: the deployment's own capability, the toolset a quick app delegates to (found by tool-call name), and the toolsets configured on a DIAL loop application (read from `deploymentDetails`, queried once a message reports a tool call as a stage). Each source is a temporary adapter; see `docs/mcp-apps.md`, "Temporary adapters".
+Discovers the active conversation's MCP-Apps-capable tools: the deployment's own capability, the toolset a quick app delegates to (found by tool-call name), and the toolsets configured on a DIAL loop application (read from `deploymentDetails`, queried once a message reports a tool call as a stage). The direct source is permanent: an application or toolset with `features.mcp` lists its own UI tools. An application with `features.mcp` also gets a `<display name>_<tool>` alias ref for each tool (one per distinct localized name), because a quick app that declares `features.mcp` records its own tools under that prefixed name; these alias refs are temporary and are skipped when a known toolset in `toolsets` has the same name, since a call with that prefix may belong to that toolset. The quick-app and DIAL loop sources are temporary adapters; see `docs/mcp-apps.md`, "Temporary adapters".
 
 ```tsx
 import { useMcpAppTools } from '@epam/ai-dial-chat-hooks/mcp-apps';

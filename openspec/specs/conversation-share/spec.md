@@ -34,7 +34,7 @@ The container SHALL:
 #### Scenario: Loading state is shown while the link is being created
 
 - **WHEN** `useShareLink` reports `isLoading: true`
-- **THEN** `SharePopover` renders its loading state (no URL, no error)
+- **THEN** `SharePopover` renders its loading state (no URL, no error), as described in "`SharePopover` draws only the link as a skeleton while it is created" below
 
 #### Scenario: Error state is shown when link creation fails
 
@@ -45,6 +45,26 @@ The container SHALL:
 
 - **WHEN** the popover's close control is activated
 - **THEN** the `onClose` prop is called
+
+### Requirement: `SharePopover` draws only the link as a skeleton while it is created
+
+`SharePopover` (`libs/share/src/components/SharePopover/SharePopover.tsx`), for a conversation and for a catalog entity alike, SHALL follow the `loading-skeletons` capability while `isLoading` is `true`. The loaded data is the link: the URL field in the link view (`LinkView`), the QR code in the QR view and the expiry note. Each view's link slot SHALL hold one kit `SkeletonShimmer` timed by `useSkeletonTiming(isLoading, { crossfade: true })` — a full-width `SkeletonTone.Sunken` bar the height of the URL field, or a block the size of the `QrCode` frame — with the link crossfading in once loading ends; the expiry note SHALL appear only with the link. The header, the access control, the visibility and nested-items notes, the link pill and the Copy and QR action buttons SHALL stay rendered, the buttons disabled until the link is there. While a link for a newly selected access level is created, the access trigger and the visibility note SHALL show the level the user selected, not the link being replaced. The loading text (`labels.loadingLabel`, filled by the app with `t(ShareI18nKeys.LoadingLabel)`) SHALL be set in the popover's always-mounted status region only while the skeleton is drawn (`showSkeleton`). The error SHALL replace the link only once a drawn skeleton has met its minimum time. The popover SHALL expose no skeleton colour (`SharePopoverColors` has no `skeletonColor`).
+
+#### Scenario: The access control stays usable while the link loads
+
+- **WHEN** `SharePopover` renders with `isLoading: true`
+- **THEN** the access control and the notes are rendered, Copy is disabled, the URL field is absent and only the link slot is busy
+
+#### Scenario: Changing the access level keeps the control and shows the choice
+
+- **GIVEN** a loaded link with view access
+- **WHEN** the user selects "Can edit" and the host starts creating the new link
+- **THEN** the access control stays mounted and reads "Can edit", and the previous URL is not shown
+
+#### Scenario: A fast link is not announced
+
+- **WHEN** the link arrives within `SKELETON_DELAY_MS`
+- **THEN** no skeleton is drawn and the loading text is never set
 
 ### Requirement: Conversation share reuses the existing generic share-link endpoint
 

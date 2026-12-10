@@ -122,6 +122,15 @@ expiry metadata is available, its known deadline is preserved. Without a refresh
 token, the proactive 60-second refresh window is skipped: authorization lasts
 until the earlier of access-token or session expiry.
 
+A route marked `@RequireAccessTokenHeadroom()` — today
+`POST /api/v1/conversations/completions` and
+`POST /api/v1/projects/:id/conversations/completions` — also refreshes once more than half of
+the access token's lifetime (`at_exp - iat`) has passed, so a long-running
+generation starts with nearly a full lifetime (§5.2.3). A refresh triggered only
+by this rule never rejects the request: when it fails while more than 60 seconds
+of the token remain, the request is authorized with the current token and the
+failure is logged.
+
 `CookieSessionStrategy` rejects invalid, legacy, or expired sessions before any
 refresh/bucket calls, then rechecks expiration after asynchronous work. Equality
 with the deadline is expired. Required authentication responds with 401 and
@@ -286,6 +295,22 @@ As defense in depth for the residual window this can miss (the access token expi
 #### 5.2.2 Reused Verbatim by Other Domains — Custom Core API Bridge
 
 This flow is not auth-specific plumbing — every non-public route goes through the same global `SessionGuard`/`CsrfGuard` pair and the same `req.user.at` access token, regardless of domain. The disabled-by-default custom Core API bridge (`GET /api/v1/custom-api/:operationId`, `apps/chat-api/src/custom-api/`, see `apps/chat-api/README.md#custom-core-api-operations` and `openspec/changes/add-configured-core-api-operations/design.md`) is a concrete example: it introduces no new authentication mechanism, no browser-readable token endpoint, and no service/admin credential fallback. It calls Core with exactly the caller's own `req.user.at`, the same as any other authenticated BFF route, and a Core 401/403 is propagated as a sanitized error rather than retried with an elevated identity.
+
+#### 5.2.3 Long-Running Generations and Access-Token Expiry
+
+A foreground generation (`POST /api/v1/conversations/completions`) outlives the request that started it: the SSE headers are sent before the model answers, so that response can never carry a refreshed cookie, and the generation keeps running after the browser disconnects. DIAL Core checks the upstream completion's token once, when the request opens, but the generation also re-reads its conversation every 10 s and writes the final answer at the end — with a token that may have expired by then ([#10244](https://github.com/epam/ai-dial-chat/issues/10244)).
+
+`GenerationCredentialsService` (`apps/chat-api/src/auth/credentials/`) closes that gap without a shared store:
+
+- **What is remembered.** While a cookie session has a running generation on an instance, that instance keeps the latest access token and its expiry for the session's principal key (`c:<sid>`), in memory only. `CookieSessionStrategy` offers the token of every request it accepts (after any refresh); an offer replaces the known token only when it expires later. Nothing is kept for a session without a generation, and the entry, with its token, is dropped when the session's last generation settles.
+- **Headroom at the start.** `POST /api/v1/conversations/completions` and `POST /api/v1/projects/:id/conversations/completions` refresh the session once half of the access token's lifetime is spent (§3.5), so the new cookie is set before the SSE headers and the generation starts with nearly a full lifetime.
+- **How a generation uses it.** The generation's marker re-reads and its terminal write ask for the freshest unexpired token known for the session, falling back to the start token; the upstream completion request keeps the start token. A terminal write that DIAL Core still rejects with `401` is repeated once when a fresher token is known (`foreground-generation-lock`).
+- **Deferred terminal write.** When a cookie session's terminal write is still rejected with `401`, the stream reports `conversation_save_failed` with `status: 401` as before, and the instance also keeps one deferred write (`ForegroundDeferredWrites`, `apps/chat-api/src/conversations/streaming/`). It runs once, as the same conditional update, with the first token the session presents to this instance that expires later than the rejected one — typically when the user reopens the chat — and is dropped when the generation's marker expires (about `MAX_GENERATION_DURATION_MS` after the start), on shutdown, or beyond 100 per instance. Deferred writes live in memory only, so an instance restart loses them. A client recovery save that settles the marker first (`PUT /api/v1/conversations` or `PUT /api/v1/projects/:id/conversations/:conversationName` with `settlesGenerationId`) makes the deferred write a no-op.
+- **Logout.** `POST /api/v1/auth/logout` makes the instance forget the session's known token; its running generations keep only their start tokens.
+- **Scope.** The registry is per instance. With one replica, or sticky sessions, the browser's own requests (`/auth/me`, usage, the conversation watch) refresh the generation's credential as a side effect. With several replicas and no affinity, the generating instance may never see a fresh token; the browser's recovery save (`chat-hooks-conversation-stream`) then stores the answer and releases the conversation. Header-token callers own their token's lifetime, so their generations keep the token they started with.
+- **Opt-in in-stream renewal.** For a provider whose operator sets `AUTH_<PROVIDER>_REUSABLE_REFRESH_TOKEN=true` (see `apps/chat-api/README.md` "Reusable refresh tokens"), a generation whose known tokens all expire within 60 seconds — or whose write was just rejected with `401` — renews its access token from the session's refresh token through `RefreshService`, sharing that service's per-`sid` mutex with the browser's own requests on the instance. The renewal never sets a cookie itself. Because `RefreshService` hands one in-flight exchange to every caller with the same `sid`, a browser request that refreshes on the instance while a renewal is in flight receives that renewal's result, and `CookieSessionStrategy` writes it as the session cookie: the generation's copy of the session with the renewed tokens, the same CSRF token and a fresh `session_exp`. With a reusable refresh token that cookie is as valid as the one the browser's own exchange would have produced. Otherwise the renewed tokens stay in the instance's memory for that session's generations; the rolling `session_exp` is not extended, an identity-provider failure is retried no sooner than 30 seconds later, and the exchange is recorded by the refresh-duration metric. A refresh token the IdP rejects (`invalid_grant`, `RefreshTokenRejectedException`, or a race `RefreshService` absorbs) or a session that is no longer valid ends renewal for that session on the instance: the in-memory refresh token is dropped and never exchanged again, and a later generation of the session renews from its own request's session. This is safe only for an IdP that keeps a used refresh token valid (Keycloak with "Revoke Refresh Token" off, Entra ID, Google): the browser's cookie still holds the refresh token it had, so on an IdP that revokes a used refresh token the browser's next refresh fails and the user is signed out.
+- **Deployment guidance.** Without the opt-in, long-running agents on several replicas without session affinity need either sticky sessions or an access-token lifetime above `MAX_GENERATION_DURATION_MS`; otherwise the answer is stored only by the browser's recovery save or a deferred write.
+- **No new cookie path.** The registry and the opt-in renewal never set or clear a cookie and never expose a token to the browser; only the opt-in renewal uses the refresh token. Its result reaches a cookie only through the existing refresh path, when a browser refresh shares its exchange (above).
 
 ### 5.3 Logout (Federated)
 
@@ -456,6 +481,9 @@ apps/chat-api/src/auth/
 │   └── auth-transaction.ts             # AuthTransaction + sealAuthTransaction/openAuthTransaction: the tx cookie envelope (10 min)
 ├── cookies/
 │   └── cookie-options.ts               # cookie names, chunking, read/write helpers
+├── credentials/
+│   ├── generation-credentials.service.ts # per-instance latest access token per cookie session while a generation needs it (§5.2.3)
+│   └── generation-credentials.types.ts   # GenerationCredentials: the source a generation's storage calls ask for a token
 ├── csrf/
 │   └── csrf.guard.ts                   # double-submit CSRF guard; skipped entirely for header-authenticated requests
 ├── dto/

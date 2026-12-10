@@ -33,7 +33,7 @@ import '@epam/ai-dial-source-panel/styles.css';
 
 ### ConversationSourcesPanel
 
-Root component. Renders both the uploaded files section and the generated sources section inside a `SidebarPanel` shell.
+Root component. Renders both the uploaded files section and the generated sources section inside a `SidebarPanel` shell. While any image tile of a files section draws its preview skeleton, that section announces `labels.attachmentImageLoadingLabel` (default `'Loading image'`) once, from one status region, instead of each tile announcing its own.
 
 ```tsx
 import { ConversationSourcesPanel } from '@epam/ai-dial-source-panel';
@@ -102,6 +102,7 @@ const labels: ConversationSourcesPanelLabels = {
   copySourceLabel: t('Copy link'),
   sourceCopiedLabel: t('Copied!'),
   attachmentClickLabel: t('Download'),
+  attachmentImageLoadingLabel: t('Loading image'),
   // Optional: name the controls of code blocks, tables and block formulas
   // inside a source quote. Default to 'Copy code' / 'Copied!' /
   // 'Download code' / 'Scrollable table' / 'Scrollable formula'.

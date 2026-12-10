@@ -39,6 +39,7 @@ const mocks = vi.hoisted(() => ({
   isEnabled: true,
   pinnedProjectIds: [] as string[],
   status: 'ready' as string,
+  appConfigStatus: 'ready' as string,
   setPinnedProject: vi.fn(),
   replacePinnedProjectId: vi.fn(),
   showErrorNotification: vi.fn(),
@@ -59,6 +60,7 @@ vi.mock('../projects-client', () => ({
   },
 }));
 vi.mock('../../../context/AppConfigContext', () => ({
+  useAppConfig: () => ({ status: mocks.appConfigStatus }),
   useFeatureFlag: (key: string) =>
     key === 'projectsEnabled' ? mocks.isEnabled : false,
 }));
@@ -152,6 +154,7 @@ describe('usePinnedProjectsPanel', () => {
     mocks.isEnabled = true;
     mocks.pinnedProjectIds = [P];
     mocks.status = UserConfigStatus.Ready;
+    mocks.appConfigStatus = UserConfigStatus.Ready;
     localStorage.clear();
     mocks.viewedListeners.clear();
     mocks.client.getProject.mockResolvedValue(details());
@@ -290,6 +293,80 @@ describe('usePinnedProjectsPanel', () => {
       rerender();
 
       expect(result.current.pinnedProjects).toBe(pinned);
+    });
+  });
+
+  describe('loading', () => {
+    it('holds the Pinned section until the pinned trees have first loaded', async () => {
+      const { result } = renderPanel();
+
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(true);
+      /* One placeholder row per pinned project id. */
+      expect(result.current.pinnedProjects?.loadingCount).toBe(
+        mocks.pinnedProjectIds.length,
+      );
+      await loadedProjects(result);
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(false);
+    });
+
+    it('does not report loading again for a project pinned after the first load', async () => {
+      const { result, rerender } = renderPanel();
+      await loadedProjects(result);
+      mocks.client.getProject.mockReturnValue(new Promise(() => undefined));
+
+      mocks.pinnedProjectIds = [P, 'projects/bucket/sales'];
+      rerender();
+
+      expect(mocks.client.getProject).toHaveBeenCalledWith(
+        'projects/bucket/sales',
+        expect.anything(),
+      );
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(false);
+    });
+
+    it('holds the first load of the trees when the app config resolves after the user config', async () => {
+      /* While the app config loads, `projectsEnabled` reads `false`. */
+      mocks.appConfigStatus = UserConfigStatus.Loading;
+      mocks.isEnabled = false;
+      let resolveProject: (value: ProjectDetailsDto) => void = () => undefined;
+      mocks.client.getProject.mockReturnValue(
+        new Promise<ProjectDetailsDto>((resolve) => {
+          resolveProject = resolve;
+        }),
+      );
+      const { result, rerender } = renderPanel();
+
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(false);
+      expect(mocks.client.getProject).not.toHaveBeenCalled();
+
+      mocks.appConfigStatus = UserConfigStatus.Ready;
+      mocks.isEnabled = true;
+      rerender();
+
+      expect(mocks.client.getProject).toHaveBeenCalledWith(
+        P,
+        expect.anything(),
+      );
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(true);
+
+      await act(async () => {
+        resolveProject(details());
+      });
+      await loadedProjects(result);
+      expect(result.current.pinnedProjects?.isLoading ?? false).toBe(false);
+    });
+
+    it('reports no loading without pins or with projects off', () => {
+      mocks.pinnedProjectIds = [];
+      expect(
+        renderPanel().result.current.pinnedProjects?.isLoading ?? false,
+      ).toBe(false);
+
+      mocks.pinnedProjectIds = [P];
+      mocks.isEnabled = false;
+      expect(
+        renderPanel().result.current.pinnedProjects?.isLoading ?? false,
+      ).toBe(false);
     });
   });
 

@@ -19,6 +19,7 @@ export enum AttachmentCanvasI18nKeys {
   PdfShowThumbnailsLabel = 'attachmentCanvas.pdfShowThumbnailsLabel',
   PdfHideThumbnailsLabel = 'attachmentCanvas.pdfHideThumbnailsLabel',
   PdfPageNumberLabel = 'attachmentCanvas.pdfPageNumberLabel',
+  PreviewLoadingLabel = 'attachmentCanvas.previewLoadingLabel',
   PdfContentLoadingLabel = 'attachmentCanvas.pdfContentLoadingLabel',
   PdfContentErrorLabel = 'attachmentCanvas.pdfContentErrorLabel',
   XlsxFormulaLabel = 'attachmentCanvas.xlsxFormulaLabel',

@@ -138,6 +138,11 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
         LiveRegionPoliteness,
       }),
     )),
+  ...(await import('./kit-skeleton-mock')).pickKitSkeletonExports(
+    await vi.importActual<typeof import('@epam/ai-dial-ui-kit')>(
+      '@epam/ai-dial-ui-kit',
+    ),
+  ),
   ButtonDropdown: ({
     label,
     items,

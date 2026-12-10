@@ -1,7 +1,7 @@
 # NestJS Best Practices — `apps/chat-api`
 
 > Source of truth for NestJS conventions in this app. Read by Claude Code (per-folder
-> `AGENTS.md`) and by Cursor (proxied via `.cursor/rules/nestjs-best-practices.mdc`).
+> `AGENTS.md`).
 >
 > Reference implementations live in this codebase — do not invent new patterns when one
 > already exists. When this file says "follow X pattern", read X first and mirror it.

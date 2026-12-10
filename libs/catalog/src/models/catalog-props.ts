@@ -2,6 +2,7 @@ import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type {
   FolderDestination,
   PublicationRule,
+  PublishBlockedReason,
   PublishDependenciesLabels,
   PublishDependency,
   PublishFolderNode,
@@ -106,7 +107,7 @@ export interface CatalogTitles {
   ariaLabel?: string;
   /** Accessible name and tooltip of the button that returns a scrolled catalog to its top. Default: 'Scroll to top'. */
   scrollToTopLabel?: string;
-  /** Accessible name of the spinner shown while `isLoading` is set. Default: 'Loading…'. */
+  /** Text announced while the results or Favorites skeleton is shown. Default: 'Loading catalog'. */
   loadingLabel?: string;
   /**
    * Display labels for entity-type filter tabs. Only types present in `items`
@@ -236,6 +237,10 @@ export interface CatalogProps {
   isLoading?: boolean;
   /** Whether the favorites are loading; a timed skeleton strip stands in for the Favorites section. Default: false. */
   isFavoritesLoading?: boolean;
+  /** Whether the results and Favorites skeletons wait for the kit's show delay. Pass `false` only when an already-open dialog's `Suspense` fallback actually drew `CatalogSelectorSkeleton` before this catalog mounted, so the fallback and the catalog's own skeleton read as one; a catalog whose chunk was cached keeps the delay. Default: true. */
+  isSkeletonDelayed?: boolean;
+  /** Whether the first load holds the tab row's height while the tabs are still unknown. Pass `false` when the host shows a single entity type, so no tab row is ever built and none is held. Default: true. */
+  isTabRowHeld?: boolean;
   /** Error to display if data loading failed (reserved for future error state). */
   error?: Error | null;
   /** Called when any item's star is toggled. */
@@ -435,6 +440,17 @@ export interface CatalogProps {
     folderPath: string[],
     dependencies: PublishDependency[],
   ) => string | undefined;
+  /**
+   * A title and a message shown as a warning in the publish panel when the item
+   * cannot be published yet (for example it depends on a resource that has to
+   * be published first). Publish stays disabled while it is returned. Called
+   * with the loaded dependencies once the list has settled; return `undefined`
+   * to allow publishing. Omit it for no check.
+   */
+  getPublishBlockedReason?: (
+    item: CatalogItem,
+    dependencies: PublishDependency[],
+  ) => PublishBlockedReason | undefined;
   /** Called when the "Edit" button is clicked in the details panel. Shown only when the item's `isEditable` is `true`. */
   onEdit?: (item: CatalogItem) => void;
   /**
@@ -610,6 +626,13 @@ export interface CatalogProps {
     item: CatalogItem,
     params: { level: CredentialsLevel },
   ) => Promise<void> | void;
+  /**
+   * Called when "Repair" is confirmed in the details panel, for an OAuth item
+   * whose `credentials.isRepairable` is `true`; the entry is hidden when this
+   * is absent. May return a promise; awaited before refreshing via
+   * `onFetchDetails`.
+   */
+  onRepair?: (item: CatalogItem) => Promise<void> | void;
   /**
    * Called when the details panel opens for an item. Use this to fetch
    * structured tab data (Overview/Pricing/API/Tools) from an API and pass it

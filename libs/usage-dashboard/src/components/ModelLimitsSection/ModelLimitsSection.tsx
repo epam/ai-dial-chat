@@ -2,9 +2,11 @@ import { buildCssVars, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   Grid,
   GridAppearance,
+  GridLoadingAppearance,
   type GridProps,
 } from '@epam/ai-dial-ui-kit/grid';
 import { FC, useMemo } from 'react';
+import { DEFAULT_MODEL_LIMITS_LOADING_LABEL } from '../../constants/loading-labels';
 import {
   ModelLimitPeriodCell,
   ModelLimitRow,
@@ -62,6 +64,7 @@ export const ModelLimitsSection: FC<ModelLimitsSectionProps> = ({
   labels,
   periodStatuses,
   styles: stylesProp,
+  isLoading = false,
 }) => {
   const { colors, typography = {} } = stylesProp ?? {};
   const {
@@ -170,11 +173,17 @@ export const ModelLimitsSection: FC<ModelLimitsSectionProps> = ({
           <span className={mergeClasses(headingClassName, styles.heading)}>
             {labels.headingLabel}
           </span>
-          <span
-            className={mergeClasses(headingCountClassName, styles.headingCount)}
-          >
-            {rows.length}
-          </span>
+          {/* The row count is data: unknown, so not shown, while loading. */}
+          {!isLoading && (
+            <span
+              className={mergeClasses(
+                headingCountClassName,
+                styles.headingCount,
+              )}
+            >
+              {rows.length}
+            </span>
+          )}
         </h3>
       </div>
 
@@ -188,9 +197,18 @@ export const ModelLimitsSection: FC<ModelLimitsSectionProps> = ({
         wrapCustomCellRenderers={false}
         emptyStateTitle={labels.emptyStateLabel}
         emptyStateDescription=""
-        className={mergeClasses(rows.length === 0 && styles.emptyGrid)}
+        className={mergeClasses(
+          !isLoading && rows.length === 0 && styles.emptyGrid,
+        )}
         additionalGridOptions={GRID_OPTIONS}
-        ariaLabel={`${labels.headingLabel} ${rows.length}`}
+        loading={isLoading}
+        loadingAppearance={GridLoadingAppearance.Skeleton}
+        loadingLabel={labels.loadingLabel ?? DEFAULT_MODEL_LIMITS_LOADING_LABEL}
+        ariaLabel={
+          isLoading
+            ? labels.headingLabel
+            : `${labels.headingLabel} ${rows.length}`
+        }
       />
     </div>
   );

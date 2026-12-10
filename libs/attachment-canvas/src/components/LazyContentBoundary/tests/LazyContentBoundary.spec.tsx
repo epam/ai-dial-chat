@@ -4,6 +4,12 @@ import { lazy, useMemo, useState, type FC } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { LazyContentBoundary } from '../LazyContentBoundary';
 
+interface TestHarnessProps {
+  factory: () => Promise<{ default: FC }>;
+  hasExternalStatus?: boolean;
+  onError?: () => void;
+}
+
 /*
  * `lazy()` calls its factory at most once and caches a rejected promise
  * forever, so recreating the `lazy()` reference (not just resetting the
@@ -11,8 +17,10 @@ import { LazyContentBoundary } from '../LazyContentBoundary';
  * import. This harness mirrors how `AttachmentCanvasBody`/`CodeContent`
  * recreate their `lazy()` reference from a `retryKey`-keyed `useMemo`.
  */
-const TestHarness: FC<{ factory: () => Promise<{ default: FC }> }> = ({
+const TestHarness: FC<TestHarnessProps> = ({
   factory,
+  hasExternalStatus,
+  onError,
 }) => {
   const [retryKey, setRetryKey] = useState(0);
   const LazyChild = useMemo(() => lazy(factory), [retryKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -22,6 +30,8 @@ const TestHarness: FC<{ factory: () => Promise<{ default: FC }> }> = ({
     <LazyContentBoundary
       retryKey={retryKey}
       onRetry={handleRetry}
+      hasExternalStatus={hasExternalStatus}
+      onError={onError}
       labels={{
         loadingLabel: 'Loading…',
         errorLabel: 'Failed to load content',
@@ -34,27 +44,23 @@ const TestHarness: FC<{ factory: () => Promise<{ default: FC }> }> = ({
 };
 
 describe('LazyContentBoundary', () => {
-  it('renders a role="status" pending state while the import is in flight', () => {
+  it('announces the pending import through its one always-mounted status region', () => {
     const neverResolves = () => new Promise<{ default: FC }>(() => undefined);
     render(<TestHarness factory={neverResolves} />);
 
-    // `Spinner` itself also renders a nested `role="status"`; asserting at
-    // least one confirms the pending region is announced without depending
-    // on that implementation detail.
-    expect(screen.getAllByRole('status').length).toBeGreaterThan(0);
+    /* The spinner is hidden, so the boundary's region is the only one read. */
+    expect(screen.getByRole('status').textContent).toBe('Loading…');
   });
 
-  it('announces the failure through the status region mounted while pending, with a retry control', async () => {
+  it('announces the failure through the region that announced the pending import, with a retry control', async () => {
     const factory = vi.fn(() => Promise.reject(new Error('boom')));
     render(<TestHarness factory={factory} />);
-    const region = screen
-      .getAllByRole('status')
-      .find((node) => node.textContent === '');
-    expect(region).toBeTruthy();
+    const region = screen.getByRole('status');
+    expect(region.textContent).toBe('Loading…');
 
     await screen.findByRole('button', { name: 'Retry' });
-    expect(region?.isConnected).toBe(true);
-    expect(region?.textContent).toBe('Failed to load content');
+    expect(region.isConnected).toBe(true);
+    expect(region.textContent).toBe('Failed to load content');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
@@ -75,5 +81,25 @@ describe('LazyContentBoundary', () => {
 
     expect(await screen.findByText('Loaded content')).toBeTruthy();
     expect(factory).toHaveBeenCalledTimes(2);
+  });
+
+  it('draws and announces nothing when the caller owns the status, and reports a failed import for the caller to announce', async () => {
+    const onError = vi.fn();
+    const factory = vi.fn(() => Promise.reject(new Error('boom')));
+    render(
+      <TestHarness factory={factory} hasExternalStatus onError={onError} />,
+    );
+
+    expect(screen.queryByRole('status')).toBeNull();
+
+    await screen.findByRole('button', { name: 'Retry' });
+    expect(onError).toHaveBeenCalledOnce();
+    /* The caller's region carries the failure; the drawn message is not read a second time. */
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText('Failed to load content')).toBeTruthy();
+    expect(
+      screen.queryByText('Failed to load content', { ignore: '[aria-hidden]' }),
+    ).toBeNull();
   });
 });

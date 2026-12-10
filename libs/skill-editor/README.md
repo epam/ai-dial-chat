@@ -46,7 +46,7 @@ import '@epam/ai-dial-skill-editor/styles.css';
 ## Peer Dependencies
 
 - `react` `^19.2.8`
-- `@epam/ai-dial-ui-kit` `^0.17.3`
+- `@epam/ai-dial-ui-kit` `^0.17.7`
 - `@epam/ai-dial-react-file-manager` `^0.5.6`
 - `@epam/ai-dial-chat-shared` `*`
 
@@ -146,6 +146,20 @@ host that loads asynchronously should memoise it and produce a new object only
 once the data has arrived. The root `SKILL.md` node is synthesised internally
 and is always present, first, and selected by default — it never appears in
 the `files` prop and never exposes a rename/move/delete affordance.
+
+While `isLoading`, the Files section and the Setup section each show a
+skeleton in place of their content — the file tree, and `SKILL.md`'s Name,
+Description and Instructions — so the two-column layout holds (the shared
+`EntityEditor` loading state of `@epam/ai-dial-builder-form`). The title,
+Back and Cancel stay usable, Create is disabled, and `labels.loadingAriaLabel`
+(default `'Loading skill'`) is announced once the skeleton is drawn. A fast
+load draws nothing; a drawn skeleton stays its minimum time before the form
+fades in. `hasLoadError` puts the load error with its Retry in the Setup
+section, also only after the skeleton. The Instructions editor's chunk is
+requested as soon as `isLoading` is set, so it loads alongside the skill;
+while it is still loading once the form shows, its area shows a skeleton
+announced with `labels.instructionsLoadingAriaLabel` (default
+`'Loading instructions editor'`).
 
 `isNameReadOnly` renders the Name field disabled (its value is still submitted unchanged). It defaults to `false` and the lib infers no policy from it.
 

@@ -31,6 +31,7 @@ interface ThemeContextType {
   selectedTheme: string;
   currentThemeLogo?: string;
   currentThemeFavicon?: string;
+  currentThemeWelcomeIcon?: string;
   themes?: ThemeCatalogThemeDto[];
   setTheme: (themeId: string) => void;
   isLoading: boolean;
@@ -198,6 +199,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
           selectedTheme: selectedThemeId,
           currentThemeLogo: currentLogo,
           currentThemeFavicon: config?.images?.chatFavicon,
+          currentThemeWelcomeIcon: config?.images?.chatWelcomeIcon,
           setTheme,
           themes: config?.themes,
           isLoading,

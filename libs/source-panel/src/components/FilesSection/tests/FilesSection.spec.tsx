@@ -4,7 +4,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import FilesSection from '../FilesSection';
 
-vi.mock('@epam/ai-dial-ui-kit', () => ({
+vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => ({
+  LiveRegion: (await importOriginal<typeof import('@epam/ai-dial-ui-kit')>())
+    .LiveRegion,
+  LiveRegionElement: { Span: 'span' },
   DIAL_KIT_ICON_STROKE: 1.5,
   DIAL_ICON_SIZE: { SM: 16, MD: 20, LG: 24 },
   mergeClasses: (...classes: (string | undefined)[]) =>
@@ -12,6 +15,11 @@ vi.mock('@epam/ai-dial-ui-kit', () => ({
 }));
 
 vi.mock('@epam/ai-dial-attachment-input', () => ({
+  /* The real hook only collects which tiles draw a skeleton; the stub tiles draw none. */
+  usePreviewSkeletonAnnouncement: () => ({
+    hasDrawnPreviewSkeleton: false,
+    handlePreviewSkeletonChange: () => undefined,
+  }),
   AttachmentCard: ({
     attachment,
     onClick,

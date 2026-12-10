@@ -1,7 +1,7 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import { AuthSource } from '../../auth-source.enum';
-import { resolvePrincipalKey } from '../principal-key';
+import { cookiePrincipalKey, resolvePrincipalKey } from '../principal-key';
 import type { SessionUser } from '../session.types';
 
 const makeUser = (overrides: Partial<SessionUser>): SessionUser => ({
@@ -111,6 +111,16 @@ describe('resolvePrincipalKey', () => {
   ])('throws UnauthorizedException for %s', (_case, user, authSource) => {
     expect(() => resolvePrincipalKey(user, authSource)).toThrow(
       UnauthorizedException,
+    );
+  });
+});
+
+describe('cookiePrincipalKey', () => {
+  it('builds the same key resolvePrincipalKey derives for a cookie caller', () => {
+    const sid = 'sid:with%chars';
+
+    expect(cookiePrincipalKey(sid)).toBe(
+      resolvePrincipalKey(makeUser({ sid }), AuthSource.Cookie),
     );
   });
 });

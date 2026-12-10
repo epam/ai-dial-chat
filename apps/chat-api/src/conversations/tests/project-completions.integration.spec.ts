@@ -26,6 +26,8 @@ import {
   type ConversationPersistenceService,
 } from '../persistence/conversation-persistence.service';
 import { ConversationStreamingService } from '../streaming/conversation-streaming.service';
+import { ForegroundDeferredWrites } from '../streaming/foreground-deferred-writes';
+import { staticCredentials } from '../streaming/tests/conversation-streaming.fixtures';
 
 const LOCATOR = 'projects/a1b2c3/support-quality/conversations/gpt-4o__Hi__1';
 const TOP_LEVEL = 'a1b2c3/gpt-4o__Hi__1';
@@ -126,11 +128,12 @@ const makeHarness = () => {
     } as unknown as FeatureFlagsService),
     {} as BackgroundGenerationService,
     config,
+    new ForegroundDeferredWrites(persistence),
   );
   const run = async (path: string, budget?: string) => {
     const stream = streaming.streamCompletion({
       conversationPath: path,
-      token: 'token',
+      credentials: staticCredentials('token'),
       bucket: 'a1b2c3',
       generationId: GEN,
       mode: CompletionMode.Append,
@@ -383,12 +386,13 @@ describe('two instances sending into one conversation', () => {
       } as unknown as FeatureFlagsService),
       {} as BackgroundGenerationService,
       config,
+      new ForegroundDeferredWrites(persistence),
     );
     let headersSent = false;
     const send = async (path: string, generationId: string, text: string) => {
       const stream = streaming.streamCompletion({
         conversationPath: path,
-        token: 'token',
+        credentials: staticCredentials('token'),
         bucket: 'a1b2c3',
         generationId,
         mode: CompletionMode.Append,

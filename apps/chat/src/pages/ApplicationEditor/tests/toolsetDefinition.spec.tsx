@@ -149,10 +149,6 @@ vi.mock('../../../hooks/useOperationNotification', () => ({
   }),
 }));
 
-vi.mock('../../../components/RouteFallback/RouteFallback', () => ({
-  default: () => <div>Loading</div>,
-}));
-
 /*
  * Swaps the composed lib editor for a stub that exposes every host-injected
  * callback as a button, so the adapter test can drive each wiring directly.
@@ -168,9 +164,10 @@ vi.mock('@epam/ai-dial-toolset-editor', async (importOriginal) => {
 
   interface StubProps {
     initialForm: { name: string; version: string };
+    isLoading?: boolean;
     toolsetId: string;
     onOAuthLogin: unknown;
-    labels?: { layout?: { createLabel?: string } };
+    labels?: { layout?: { createLabel?: string; loadingLabel?: string } };
     buildMcpUrl?: (toolsetId: string) => string;
     onRefineDescription?: (
       value: string,
@@ -213,6 +210,9 @@ vi.mock('@epam/ai-dial-toolset-editor', async (importOriginal) => {
     const [persistResult, setPersistResult] = useState<string | null>(null);
     return (
       <div>
+        {props.isLoading && (
+          <span>{`editor-loading-${props.labels?.layout?.loadingLabel}`}</span>
+        )}
         <span>{props.initialForm.name}</span>
         <span>{`seeded-version-${props.initialForm.version}`}</span>
         <span>{props.toolsetId}</span>
@@ -460,7 +460,7 @@ describe('ApplicationEditorPage — toolset', () => {
     expect(toolsetsApi.getToolset).not.toHaveBeenCalled();
   });
 
-  it('shows the route fallback while the edit target is still loading', () => {
+  it('keeps the editor in its loading state while the edit target is still loading', () => {
     vi.mocked(toolsetsApi.getToolset).mockImplementation(
       () =>
         new Promise(() => {
@@ -471,7 +471,10 @@ describe('ApplicationEditorPage — toolset', () => {
       `${ROUTES.ToolsetEditor}?id=${encodeURIComponent(EDIT_TOOLSET_ID)}`,
     );
 
-    expect(screen.getByText('Loading')).toBeTruthy();
+    expect(
+      screen.getByText(`editor-loading-${ToolsetEditorI18nKeys.LoadingLabel}`),
+    ).toBeTruthy();
+    expect(screen.getByText(EDIT_TOOLSET_ID)).toBeTruthy();
   });
 
   it('loads the persisted toolset into the editor in edit mode', async () => {
@@ -482,6 +485,7 @@ describe('ApplicationEditorPage — toolset', () => {
 
     expect(await screen.findByText('My toolset')).toBeTruthy();
     expect(screen.getByText(EDIT_TOOLSET_ID)).toBeTruthy();
+    expect(screen.queryByText(/editor-loading/)).toBeNull();
     expect(toolsetsApi.getToolset).toHaveBeenCalledWith(EDIT_TOOLSET_ID);
   });
 

@@ -1,6 +1,7 @@
 import type { DisplayAttachment } from '@epam/ai-dial-chat-shared';
 import { AttachmentType, RequestStatus } from '@epam/ai-dial-chat-shared';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ATTACHMENT_COLLAPSE_THRESHOLD } from '../../../constants/attachment-group';
 import { AttachmentGroup } from '../AttachmentGroup';
@@ -30,6 +31,46 @@ describe('AttachmentGroup', () => {
   it('renders nothing for an empty attachment list', () => {
     render(<AttachmentGroup attachments={[]} />);
     expect(document.body.textContent).toBe('');
+  });
+
+  describe('image loading announcement', () => {
+    it('announces the loading of several drawn image previews once, from one region mounted with the group', () => {
+      vi.useFakeTimers();
+      try {
+        render(
+          <AttachmentGroup
+            attachments={[makeImage('a'), makeImage('b'), makeImage('c')]}
+            labels={{ loadingLabel: 'Bild wird geladen' }}
+          />,
+        );
+        const regionsBefore = screen.getAllByRole('status');
+        const getAnnouncing = () =>
+          screen
+            .getAllByRole('status')
+            .filter((region) => region.textContent !== '');
+        expect(getAnnouncing()).toEqual([]);
+
+        act(() => {
+          vi.advanceTimersByTime(SKELETON_DELAY_MS);
+        });
+
+        /* One announcing region, mounted before its text; the tiles' own shimmers stay silent. */
+        const announcing = getAnnouncing();
+        expect(announcing).toHaveLength(1);
+        expect(announcing[0].textContent).toBe('Bild wird geladen');
+        expect(regionsBefore).toContain(announcing[0]);
+
+        for (const id of ['a', 'b', 'c']) {
+          fireEvent.load(screen.getByRole('img', { name: `${id}.png` }));
+        }
+        act(() => {
+          vi.runOnlyPendingTimers();
+        });
+        expect(getAnnouncing()).toEqual([]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   describe('images', () => {

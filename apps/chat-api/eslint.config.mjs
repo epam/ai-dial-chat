@@ -1,5 +1,16 @@
 import baseConfig from '../../eslint.config.mjs';
 
+/*
+ * A `Logger` call: `this.logger.x(...)`, `logger.x(...)`, `logger?.x(...)` or
+ * the static `Logger.x(...)`.
+ */
+const LOGGER_CALL =
+  "CallExpression[callee.property.name=/^(log|warn|error|fatal|debug|verbose)$/]:matches([callee.object.name=/^(logger|Logger)$/], [callee.object.property.name='logger'])";
+/* A name that holds a caught error or an SDK error result. */
+const ERROR_NAME = '/^(e|err|error|exception)$|(Err|Error)$/';
+const LOG_SAFE_HINT =
+  'describe it with describeErrorForLog / describeUpstreamErrorBodyForLog / describeUpstreamFailureForLog and pass a stack only as redactStackForLog(err), from src/common/utils/log-safe.ts (openspec observability-telemetry "chat-api logs failures as one safe string")';
+
 export default [
   ...baseConfig,
   {
@@ -7,6 +18,40 @@ export default [
     rules: {
       // Nested conditionals read as early returns, `if`/`else` or named helpers.
       'no-nested-ternary': 'error',
+    },
+  },
+  {
+    /*
+     * `ConsoleLogger` prints every enumerable property of an object argument,
+     * and an error's message or stack can carry a token, so a failure reaches
+     * the logger only through the `log-safe.ts` summaries.
+     */
+    files: ['src/**/*.ts'],
+    ignores: ['src/**/*.spec.ts', 'src/**/tests/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: `${LOGGER_CALL} MemberExpression[property.name=/^(message|stack)$/]`,
+          message: `Do not log a raw \`.message\` or \`.stack\`: ${LOG_SAFE_HINT}.`,
+        },
+        {
+          selector: `${LOGGER_CALL} CallExpression[callee.name='String'][arguments.0.name=${ERROR_NAME}]`,
+          message: `Do not log \`String(err)\`: ${LOG_SAFE_HINT}.`,
+        },
+        {
+          selector: `${LOGGER_CALL} TemplateLiteral > Identifier[name=${ERROR_NAME}]`,
+          message: `Do not interpolate an error into a log line: ${LOG_SAFE_HINT}.`,
+        },
+        {
+          selector: `${LOGGER_CALL} CallExpression[callee.object.name='JSON'][callee.property.name='stringify']:matches([arguments.0.name=${ERROR_NAME}], [arguments.0.property.name='error'])`,
+          message: `Do not log a JSON.stringify of an error or error body: ${LOG_SAFE_HINT}.`,
+        },
+        {
+          selector: `${LOGGER_CALL} > :matches(:nth-child(2), :nth-child(3)):not(Literal, TemplateLiteral, CallExpression[callee.name='redactStackForLog'])`,
+          message: `Pass the logger one string message, then at most redactStackForLog(err): ${LOG_SAFE_HINT}.`,
+        },
+      ],
     },
   },
 ];

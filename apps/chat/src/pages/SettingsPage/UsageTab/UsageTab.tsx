@@ -11,7 +11,7 @@ import {
   mapUsageDataToDashboard,
   mapUserUsageToModelLimits,
 } from '@epam/ai-dial-chat-hooks/usage';
-import { Spinner, LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
+import { LiveRegion, LiveRegionElement } from '@epam/ai-dial-ui-kit';
 import {
   ModelLimitsSection,
   SpendingBudgetsSection,
@@ -25,7 +25,6 @@ import {
   useRef,
   useState,
   type FC,
-  type ReactNode,
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { UsageI18nKeys } from '../../../constants/translation-keys';
@@ -88,10 +87,18 @@ const UsageTab: FC = () => {
     [effectiveMode, usage],
   );
   /*
-   * Keyed on the initial load only: a boundary-triggered refresh must not
-   * replace the whole tab with a spinner, which would flash the figures away.
+   * Keyed on the initial load only: a boundary-triggered refresh keeps the
+   * figures on screen instead of showing the skeletons again.
    */
-  const isLoading = (isUsageLoading && usage == null) || isDeploymentsLoading;
+  const isUsageInitialLoading = isUsageLoading && usage == null;
+  /* The budgets and the model table also show deployment names. */
+  const isModelDataLoading = isUsageInitialLoading || isDeploymentsLoading;
+  /*
+   * The effective mode is unknown until usage arrives, so the skeletons follow
+   * the configured mode; otherwise an enforce page would swap the card
+   * skeleton for the budgets when the response lands.
+   */
+  const layoutMode = isUsageInitialLoading ? spendingLimitsMode : effectiveMode;
 
   const requestRefresh = useCallback(() => {
     setRefreshToken((token) => token + 1);
@@ -114,6 +121,7 @@ const UsageTab: FC = () => {
         t(UsageI18nKeys.RemainingCaptionLabel, { remaining }),
       usedPercentLabel: ({ percent }: { percent: number }) =>
         t(UsageI18nKeys.UsedPercentLabel, { percent: Math.round(percent) }),
+      loadingLabel: t(UsageI18nKeys.LoadingCostLimits),
     }),
     [t],
   );
@@ -251,6 +259,7 @@ const UsageTab: FC = () => {
       noLimitBadgeLabel: t(UsageI18nKeys.NoLimitLabel),
       unavailableBadgeLabel: t(UsageI18nKeys.UnavailableBadgeLabel),
       emptyStateLabel: t(UsageI18nKeys.ModelLimitsEmptyState),
+      loadingLabel: t(UsageI18nKeys.LoadingModelLimits),
     }),
     [t],
   );
@@ -283,56 +292,53 @@ const UsageTab: FC = () => {
     () => ({
       headingLabel: t(UsageI18nKeys.BudgetsHeading),
       descriptionLabel: t(UsageI18nKeys.BudgetsDescription),
-      ...(effectiveMode === SpendingLimitsMode.Shadow
+      loadingLabel: t(UsageI18nKeys.BudgetsLoading),
+      ...(layoutMode === SpendingLimitsMode.Shadow
         ? { noticeLabel: t(UsageI18nKeys.BudgetsShadowNotice) }
         : {}),
-      ...(effectiveMode === SpendingLimitsMode.Enforce
+      ...(layoutMode === SpendingLimitsMode.Enforce
         ? { emptyStateLabel: t(UsageI18nKeys.BudgetsEnforceEmpty) }
         : {}),
     }),
-    [effectiveMode, t],
+    [layoutMode, t],
   );
 
   /*
    * Off renders today's page, and shadow adds the budgets below the role cost
    * cards, which still decide. Enforce shows the budgets only: model calls are
    * limited by them, not by the role cost limit.
+   *
+   * Each section keeps its own slot in every mode, so when a configured shadow
+   * page falls back to off the cards are not remounted and a drawn skeleton
+   * still holds for its minimum time.
    */
-  const renderCostSections = (): ReactNode => {
-    if (effectiveMode === SpendingLimitsMode.Off) {
-      return <UsageLimitCardGroup cards={cards} labels={labels} />;
-    }
-
-    const budgetsSection = (
-      <SpendingBudgetsSection
-        budgets={budgets}
-        labels={budgetsLabels}
-        cardLabels={labels}
-      />
-    );
-
-    if (effectiveMode === SpendingLimitsMode.Enforce) {
-      return budgetsSection;
-    }
-
-    return (
-      <>
-        <UsageLimitCardGroup cards={cards} labels={labels} />
-        {budgetsSection}
-      </>
-    );
-  };
+  const costSections = (
+    <>
+      {layoutMode !== SpendingLimitsMode.Enforce && (
+        <UsageLimitCardGroup
+          cards={cards}
+          labels={labels}
+          isLoading={isUsageInitialLoading}
+        />
+      )}
+      {layoutMode !== SpendingLimitsMode.Off && (
+        <SpendingBudgetsSection
+          budgets={budgets}
+          labels={budgetsLabels}
+          cardLabels={labels}
+          isLoading={isModelDataLoading}
+        />
+      )}
+    </>
+  );
 
   /*
-   * The one live region for this tab. It stays mounted so every change is
-   * announced; the kit Spinner (itself a status region) is hidden from
-   * assistive tech below so the loading text is announced only once. A fetch
-   * failure clears it: the error notification already carries that message.
+   * The page live region. It stays mounted so every change is announced. It is
+   * empty while loading — each section's skeleton announces what it loads —
+   * and after a fetch failure, whose error notification carries the message.
    */
   let statusMessage = '';
-  if (isLoading) {
-    statusMessage = t(UsageI18nKeys.Loading);
-  } else if (usageError == null) {
+  if (!isModelDataLoading && usageError == null) {
     statusMessage =
       modelLimitRows.length === 0
         ? `${t(UsageI18nKeys.Loaded)} ${t(UsageI18nKeys.ModelLimitsEmptyState)}`
@@ -354,20 +360,13 @@ const UsageTab: FC = () => {
         {statusMessage}
       </LiveRegion>
       <div className="flex flex-1 flex-col gap-6 overflow-y-auto px-8 py-4">
-        {isLoading ? (
-          <div className="flex flex-1 items-center justify-center" aria-hidden>
-            <Spinner fullWidth={false} ariaLabel={t(UsageI18nKeys.Loading)} />
-          </div>
-        ) : (
-          <>
-            {renderCostSections()}
-            <ModelLimitsSection
-              rows={modelLimitRows}
-              labels={modelLimitsLabels}
-              periodStatuses={modelLimitPeriodStatuses}
-            />
-          </>
-        )}
+        {costSections}
+        <ModelLimitsSection
+          rows={modelLimitRows}
+          labels={modelLimitsLabels}
+          periodStatuses={modelLimitPeriodStatuses}
+          isLoading={isModelDataLoading}
+        />
       </div>
     </div>
   );

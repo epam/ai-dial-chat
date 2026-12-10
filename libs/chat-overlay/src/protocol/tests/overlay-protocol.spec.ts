@@ -165,10 +165,10 @@ describe('isOverlayMessageResponse', () => {
 });
 
 describe('OverlayFeature', () => {
-  it('has exactly 58 unique members', () => {
+  it('has exactly 59 unique members', () => {
     const values = Object.values(OverlayFeature);
-    expect(values).toHaveLength(58);
-    expect(new Set(values).size).toBe(58);
+    expect(values).toHaveLength(59);
+    expect(new Set(values).size).toBe(59);
   });
 
   it.each([
@@ -190,6 +190,7 @@ describe('OverlayFeature', () => {
     'hide-settings-page',
     'hide-usage-page',
     'show-header-logo',
+    'show-welcome-icon',
     'conversation-drafts',
     'hide-starter-icon',
     'show-mobile-header-full-logo',

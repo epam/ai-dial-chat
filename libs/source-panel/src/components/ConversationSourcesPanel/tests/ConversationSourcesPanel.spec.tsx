@@ -119,6 +119,11 @@ vi.mock('@epam/ai-dial-ui-kit', async () => ({
 }));
 
 vi.mock('@epam/ai-dial-attachment-input', () => ({
+  /* The real hook only collects which tiles draw a skeleton; the stub tiles draw none. */
+  usePreviewSkeletonAnnouncement: () => ({
+    hasDrawnPreviewSkeleton: false,
+    handlePreviewSkeletonChange: () => undefined,
+  }),
   AttachmentCard: ({
     attachment,
     onClick,

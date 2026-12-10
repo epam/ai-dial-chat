@@ -1,5 +1,9 @@
 import type { DeploymentItem } from '@epam/ai-dial-chat-shared';
-import { render, screen } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelSelectorControl } from '../ModelSelectorControl';
@@ -114,6 +118,68 @@ describe('ModelSelectorControl — desktop modelPickerOverlay', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Select model' });
     expect(dialog.contains(screen.getByLabelText('Search models'))).toBe(true);
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  describe('while the deployments load', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    const renderOverlayChip = (isLoading: boolean) => (
+      <ModelSelectorControl
+        deployments={isLoading ? [] : makeDeployments()}
+        selectedDeploymentId="gpt-4o"
+        onDeploymentChange={vi.fn()}
+        modelSelectorLabels={{
+          ariaLabel: 'Select model',
+          loading: isLoading ? 'Loading models…' : undefined,
+        }}
+        isStreaming={false}
+        isMobile={false}
+        style={{}}
+        modelPickerOverlay={() => <div>overlay content</div>}
+      />
+    );
+
+    it('announces loading from a region mounted before the text, and shows the name once loaded', () => {
+      const { rerender } = render(renderOverlayChip(true));
+      const region = screen.getByRole('status');
+      expect(region.textContent).toBe('');
+
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      expect(screen.getByRole('status')).toBe(region);
+      expect(region.textContent).toBe('Loading models…');
+      expect(screen.queryByText('GPT-4o')).toBeNull();
+
+      rerender(renderOverlayChip(false));
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+      });
+      expect(region.textContent).toBe('');
+      expect(
+        screen.getByRole('button', { name: 'Select model: GPT-4o' }),
+      ).toBeTruthy();
+      expect(screen.getByText('GPT-4o')).toBeTruthy();
+    });
+
+    it('leaves the announcement to the opened picker panel', () => {
+      render(renderOverlayChip(true));
+      act(() => {
+        vi.advanceTimersByTime(SKELETON_DELAY_MS);
+      });
+      const region = screen.getByRole('status');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Select model' }));
+
+      expect(screen.getByText('overlay content')).toBeTruthy();
+      expect(region.textContent).toBe('');
+    });
   });
 });
 

@@ -8,6 +8,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { Cache } from 'cache-manager';
 import { resolveAppVersion } from '../common/utils/app-version';
+import {
+  describeErrorForLog,
+  redactStackForLog,
+} from '../common/utils/log-safe';
 import { DEFAULT_CLIENT_CONFIG_APP_IDS } from '../config/env/client-ui.env';
 import { EnvironmentVariables } from '../config/environment.config';
 import { resolveModelCatalogApiKey } from '../models/catalog/model-catalog-key';
@@ -236,7 +240,8 @@ export class AppConfigService {
       return value === true;
     } catch (err) {
       this.logger.error(
-        `Failed to resolve feature key "${key}", failing closed: ${String(err)}`,
+        `Failed to resolve feature key "${key}", failing closed: ${describeErrorForLog(err)}`,
+        redactStackForLog(err),
       );
       return false;
     }

@@ -179,6 +179,26 @@ typography classes (applied as CSS custom properties and class overrides):
 />
 ```
 
+#### Loading
+
+Pass `isLoading` (default `false`) only while the host fetches the cards for the first time. Keep
+it `false` while refreshing cards that are already shown: while it is `true` the group hides them
+behind the skeleton. After the kit's show delay the group draws three placeholder cards in the same grid, with the cards' padding,
+background and typography line heights, under one `SkeletonShimmer`, and announces
+`labels.loadingLabel` (default `'Loading cost limits'`). A load that ends within the delay draws
+nothing. Once the skeleton has met its minimum display time the cards fade in while the skeleton
+fades out over them; for an empty `cards` the skeleton goes at once and the group renders nothing.
+The library never decides that data is loading.
+
+```tsx
+<UsageLimitCardGroup
+  cards={cards}
+  labels={{ ...labels, loadingLabel: 'Loading cost limits' }}
+  // The first load only: a refresh keeps the loaded cards on screen.
+  isLoading={isUsageLoading && usage == null}
+/>
+```
+
 ### UsageLimitCard
 
 Renders a single card:
@@ -282,6 +302,32 @@ import {
 `'dial-h3-text'`), `descriptionClassName` (`'dial-small-text'`), `titleClassName`
 (`'dial-body-semi-text'`), `coverageClassName` (`'dial-small-text'`). `styles.cards` is a
 `UsageLimitCardGroupStyles` forwarded to every card.
+
+#### Loading
+
+Pass `isLoading` (default `false`) only while the budgets load for the first time. Keep it `false`
+while refreshing budgets that are already shown: while it is `true` the section hides them behind
+the skeleton. With `labels.emptyStateLabel` set the section always renders, so its heading,
+description and notice stay rendered. Without it the section disappears for an empty list, which is
+not yet known, so the heading, description and notice keep their space but are neither drawn nor
+exposed to assistive technology until the budgets load; they then fade in with the budgets, so
+nothing below them moves, and never appear for an empty list. The budget list is replaced, after the
+kit's show delay, by one placeholder budget (a title bar above a shorter, lighter coverage bar, and
+three placeholder cards) announced as `labels.loadingLabel`
+(default `'Loading spending budgets'`). The empty-state text, the budgets, and the
+render-nothing outcome for an empty list without `emptyStateLabel` wait until the skeleton has met
+its minimum display time; the empty text or the budgets then fade in while the skeleton fades out
+over them, and when the section renders nothing the skeleton goes at once. `cardLabels.loadingLabel`
+is not announced here.
+
+```tsx
+<SpendingBudgetsSection
+  budgets={budgets}
+  labels={{ headingLabel: 'Budgets', loadingLabel: 'Loading spending budgets' }}
+  cardLabels={cardLabels}
+  isLoading={isUsageLoading && usage == null}
+/>
+```
 
 ### ModelLimitsSection
 
@@ -422,19 +468,38 @@ const agentRow: ModelLimitRow = {
 The heading and row count remain visible when `rows` is empty; the grid shows its empty state
 with `labels.emptyStateLabel`.
 
+#### Loading
+
+Pass `isLoading` (default `false`) only while the rows load for the first time. Keep it `false`
+while refreshing rows that are already shown: while it is `true` the table hides them behind its
+skeleton. The section hands it to the kit
+`Grid` with `GridLoadingAppearance.Skeleton`, so the grid owns the skeleton rows, their timing,
+the empty-state suppression and the announcement of `labels.loadingLabel` (default
+`'Loading model limits'`). The heading stays visible; the row count — in the heading and in the
+grid's accessible name — is omitted while loading.
+
+```tsx
+<ModelLimitsSection
+  rows={rows}
+  labels={{ ...labels, loadingLabel: 'Loading model limits' }}
+  periodStatuses={periodStatuses}
+  isLoading={(isUsageLoading && usage == null) || isDeploymentsLoading}
+/>
+```
+
 ## Types
 
 - `UsageLimitStatus` — `Default | RunningLow | LimitReached`
 - `UsageLimitCardData` — `{ title, periodDescription, used, total, usedLabel, totalLabel?, remainingLabel?, isUnlimited?, usedPercent?, status, progressAriaLabel, resetLabel?, resetIsoValue?, resetAriaLabel? }`
-- `UsageLimitCardGroupLabels` — `{ defaultBadgeLabel, runningLowBadgeLabel, limitReachedBadgeLabel, usedOfTotalLabel, remainingCaptionLabel, usedPercentLabel }`
-- `UsageLimitCardGroupProps` — `{ cards, labels, styles? }`
+- `UsageLimitCardGroupLabels` — `{ defaultBadgeLabel, runningLowBadgeLabel, limitReachedBadgeLabel, usedOfTotalLabel, remainingCaptionLabel, usedPercentLabel, loadingLabel? }`
+- `UsageLimitCardGroupProps` — `{ cards, labels, styles?, isLoading? }`
 - `UsageLimitCardProps` — `{ data, labels, styles? }`
 - `UsageLimitCardGroupStyles` — `{ colors?, typography? }`
 - `UsageLimitCardGroupColors` — CSS-custom-property color overrides
 - `UsageLimitCardGroupTypography` — typography class overrides
 - `SpendingBudgetData` — `{ id, title, coverageLabel?, cards }`
-- `SpendingBudgetsSectionLabels` — `{ headingLabel, descriptionLabel?, noticeLabel?, emptyStateLabel? }`
-- `SpendingBudgetsSectionProps` — `{ budgets, labels, cardLabels, styles? }`
+- `SpendingBudgetsSectionLabels` — `{ headingLabel, descriptionLabel?, noticeLabel?, emptyStateLabel?, loadingLabel? }`
+- `SpendingBudgetsSectionProps` — `{ budgets, labels, cardLabels, styles?, isLoading? }`
 - `SpendingBudgetsSectionStyles` — `{ colors?, typography?, cards? }`
 - `SpendingBudgetsSectionColors` — CSS-custom-property color overrides for the heading, description, budget titles and coverage lines
 - `SpendingBudgetsSectionTypography` — typography class overrides
@@ -445,8 +510,8 @@ with `labels.emptyStateLabel`.
 - `ModelLimitPeriodStatus` — `{ status, tooltipLabel?, resetLabel?, resetIsoValue?, resetAriaLabel? }`
 - `ModelLimitPeriodStatuses` — `{ day, week, month }`
 - `ModelLimitRow` — `{ id, name, version?, avatarSrc?, typeLabel?, day, week, month, status }`
-- `ModelLimitsLabels` — `{ headingLabel, itemColumnLabel, dayColumnLabel, weekColumnLabel, monthColumnLabel, statusColumnLabel, tokensLabel, costLabel, modelTypeLabel, noLimitLabel, unavailableLabel, withinLimitsBadgeLabel, runningLowBadgeLabel, limitReachedBadgeLabel, noLimitBadgeLabel, unavailableBadgeLabel, emptyStateLabel }`
-- `ModelLimitsSectionProps` — `{ rows, labels, periodStatuses, styles? }`
+- `ModelLimitsLabels` — `{ headingLabel, itemColumnLabel, dayColumnLabel, weekColumnLabel, monthColumnLabel, statusColumnLabel, tokensLabel, costLabel, modelTypeLabel, noLimitLabel, unavailableLabel, withinLimitsBadgeLabel, runningLowBadgeLabel, limitReachedBadgeLabel, noLimitBadgeLabel, unavailableBadgeLabel, emptyStateLabel, loadingLabel? }`
+- `ModelLimitsSectionProps` — `{ rows, labels, periodStatuses, styles?, isLoading? }`
 - `ModelLimitsStyles` — `{ colors?, typography? }`
 - `ModelLimitsColors` — CSS-custom-property color overrides for cell content: heading, heading count, name, model type, version, value, secondary value, progress, indicator, badge and neutral status colors
 - `ModelLimitsTypography` — typography class overrides

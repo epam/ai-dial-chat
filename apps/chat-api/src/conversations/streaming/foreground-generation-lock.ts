@@ -4,7 +4,10 @@ import {
   Logger,
   NotFoundException,
   ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
+import type { GenerationCredentials } from '../../auth/credentials/generation-credentials.types';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import type { ConversationResponseDto } from '../../openapi/openapi-response.dto';
 import {
   ConditionalUpdateStatus,
@@ -13,6 +16,7 @@ import {
 import { GENERATION_ACTIVE_MESSAGE } from '../generation/background-generation.service';
 import {
   BackgroundWriteResult,
+  type ServerOwnedMessageFields,
   type StoredMessage,
 } from '../generation/background-message';
 import {
@@ -40,24 +44,39 @@ import {
   ForegroundGenerationOutcome,
   foregroundGenerationOutcomesTotal,
 } from '../generation/generation-metrics';
-import type { GenerationPersistenceTerminalMarker } from '../generation/persistence-error';
+import type {
+  GenerationPersistenceFailureDetails,
+  GenerationPersistenceTerminalMarker,
+} from '../generation/persistence-error';
 import { ConversationPersistenceService } from '../persistence/conversation-persistence.service';
 import type { buildConversationHistory } from '../utils/conversation-history-builder';
 import { mergeHtmlTagAnnotationsIntoViewState } from '../utils/conversation-view-state.server';
+import type { ForegroundDeferredWrites } from './foreground-deferred-writes';
 
 /** Start state of a foreground generation: the conversation and its placeholder's index. */
 export type ForegroundStartState = ReturnType<typeof buildConversationHistory>;
 
 /** Where one foreground generation's marker lives. */
-export interface ForegroundMarkerLocation {
+interface ForegroundMarkerAddress {
   conversationPath: string;
-  token: string;
   bucket: string;
   generationId: string;
 }
 
-/** A start-state write: the marker location plus the history builder run on the stored version. */
-export interface ForegroundStartWrite extends ForegroundMarkerLocation {
+/** A marker address with the bearer token of another request acting on it (a Stop). */
+export interface ForegroundMarkerLocation extends ForegroundMarkerAddress {
+  token: string;
+}
+
+/** A marker address with the generation's own credentials (`generation-credential-freshness`). */
+export interface ForegroundGenerationLocation extends ForegroundMarkerAddress {
+  credentials: GenerationCredentials;
+  /** The stored marker's `expiresAt` (epoch ms), once the start state holds it. */
+  markerExpiresAt?: number;
+}
+
+/** A start-state write: the generation's location plus the history builder run on the stored version. */
+export interface ForegroundStartWrite extends ForegroundGenerationLocation {
   build: (conversation: ConversationResponseDto) => ForegroundStartState;
 }
 
@@ -66,10 +85,7 @@ export type ForegroundTerminalStatus =
   GenerationStatus.Done | GenerationStatus.Stopped | GenerationStatus.Error;
 
 /** Why the terminal write did not persist; reported to the client after the stream. */
-export interface ForegroundPersistenceFailure {
-  status: number | undefined;
-  marker: GenerationPersistenceTerminalMarker | undefined;
-}
+export type ForegroundPersistenceFailure = GenerationPersistenceFailureDetails;
 
 /** Timing bounds stored on the foreground marker. */
 export interface ForegroundLockBounds {
@@ -89,6 +105,7 @@ export class ForegroundGenerationLock {
     private readonly generationService: ConversationGenerationService,
     private readonly logger: Logger,
     private readonly bounds: ForegroundLockBounds,
+    private readonly deferredWrites: ForegroundDeferredWrites,
   ) {}
 
   /**
@@ -107,7 +124,7 @@ export class ForegroundGenerationLock {
     let isExpiredTakeover = false;
     const result = await this.persistenceService.updateConversation(
       params.conversationPath,
-      params.token,
+      await params.credentials.current(),
       params.bucket,
       (stored) => {
         if (!stored) throw new NotFoundException('Conversation not found');
@@ -171,16 +188,18 @@ export class ForegroundGenerationLock {
    * marker was never stored. Never throws.
    * @param params - conversation location and generation id
    */
-  async releaseMarker(params: ForegroundMarkerLocation): Promise<void> {
+  async releaseMarker(params: ForegroundGenerationLocation): Promise<void> {
     try {
-      const outcome = await updateForegroundMessage({
-        persistence: this.persistenceService,
-        conversationPath: params.conversationPath,
-        token: params.token,
-        bucket: params.bucket,
-        generationId: params.generationId,
-        mutate: releasedForegroundFields,
-      });
+      const outcome = await this.withCredentialRetry(params, (token) =>
+        updateForegroundMessage({
+          persistence: this.persistenceService,
+          conversationPath: params.conversationPath,
+          token,
+          bucket: params.bucket,
+          generationId: params.generationId,
+          mutate: releasedForegroundFields,
+        }),
+      );
       if (outcome.result === BackgroundWriteResult.Applied) {
         foregroundGenerationOutcomesTotal.add(1, {
           outcome: ForegroundGenerationOutcome.ReleasedBeforeStream,
@@ -244,7 +263,7 @@ export class ForegroundGenerationLock {
    */
   startRereads(
     lease: GenerationLease,
-    location: ForegroundMarkerLocation,
+    location: ForegroundGenerationLocation,
   ): () => void {
     let isReading = false;
     let isStopped = false;
@@ -252,7 +271,7 @@ export class ForegroundGenerationLock {
       try {
         const stored = await this.persistenceService.readConversationWithEtag(
           location.conversationPath,
-          location.token,
+          await location.credentials.current(),
           location.bucket,
         );
         if (isStopped) return;
@@ -301,7 +320,7 @@ export class ForegroundGenerationLock {
    */
   async writeTerminalState(
     lease: GenerationLease,
-    location: ForegroundMarkerLocation,
+    location: ForegroundGenerationLocation,
     status: ForegroundTerminalStatus,
     partialMessage: StoredMessage,
   ): Promise<ForegroundPersistenceFailure | undefined> {
@@ -323,51 +342,69 @@ export class ForegroundGenerationLock {
      * cancels this — the only — write operation.
      */
     this.generationService.beginFinalizing(lease);
+    const mutate = (): ServerOwnedMessageFields => ({
+      content: partialMessage.content,
+      custom_content: partialMessage.custom_content,
+      responseId: partialMessage.responseId,
+      streamErrorMessage: partialMessage.streamErrorMessage,
+      wasStoppedByUser: partialMessage.wasStoppedByUser,
+    });
+    const mutateConversation = (
+      conversation: ConversationResponseDto,
+    ): ConversationResponseDto => {
+      try {
+        const customViewState = mergeHtmlTagAnnotationsIntoViewState(
+          conversation.customViewState,
+          annotations,
+        );
+        return customViewState !== undefined
+          ? { ...conversation, customViewState }
+          : conversation;
+      } catch (err) {
+        this.logger.warn(
+          `Failed to merge annotations into customViewState: ${describeErrorForLog(err)}`,
+        );
+        return conversation;
+      }
+    };
     let outcome: Awaited<ReturnType<typeof updateForegroundMessage>>;
+    let lastToken: string | undefined;
     try {
       /*
        * Applies only to this generation's own marked message, on the latest stored
        * version, so whatever was written meanwhile — a rename, a rating, a takeover
        * after expiry — is kept (`foreground-generation-lock`).
        */
-      outcome = await updateForegroundMessage({
-        persistence: this.persistenceService,
-        conversationPath: location.conversationPath,
-        token: location.token,
-        bucket: location.bucket,
-        generationId: location.generationId,
-        mutate: () => ({
-          content: partialMessage.content,
-          custom_content: partialMessage.custom_content,
-          responseId: partialMessage.responseId,
-          streamErrorMessage: partialMessage.streamErrorMessage,
-          wasStoppedByUser: partialMessage.wasStoppedByUser,
-        }),
-        mutateConversation: (conversation) => {
-          try {
-            const customViewState = mergeHtmlTagAnnotationsIntoViewState(
-              conversation.customViewState,
-              annotations,
-            );
-            return customViewState !== undefined
-              ? { ...conversation, customViewState }
-              : conversation;
-          } catch (err) {
-            this.logger.warn(
-              'Failed to merge annotations into customViewState',
-              err,
-            );
-            return conversation;
-          }
-        },
+      outcome = await this.withCredentialRetry(location, (token) => {
+        lastToken = token;
+        return updateForegroundMessage({
+          persistence: this.persistenceService,
+          conversationPath: location.conversationPath,
+          token,
+          bucket: location.bucket,
+          generationId: location.generationId,
+          mutate,
+          mutateConversation,
+        });
       });
     } catch (err) {
-      this.logger.warn(`Failed to save ${status} conversation`, err);
-      this.generationService.persistenceFailed(lease);
-      return {
+      this.logger.warn(
+        `Failed to save ${status} conversation: ${describeErrorForLog(err)}`,
+      );
+      const failure: ForegroundPersistenceFailure = {
         status: err instanceof HttpException ? err.getStatus() : undefined,
         marker: terminalMarker,
       };
+      this.generationService.persistenceFailed(lease, failure);
+      if (err instanceof UnauthorizedException && lastToken != null) {
+        this.deferTerminalWrite(
+          location,
+          lastToken,
+          mutate,
+          mutateConversation,
+        );
+      }
+      return failure;
     }
     if (outcome.result !== BackgroundWriteResult.Applied) {
       foregroundGenerationOutcomesTotal.add(1, {
@@ -378,8 +415,12 @@ export class ForegroundGenerationLock {
       this.logger.warn(
         `Terminal ${status} write did not apply — generationId: ${location.generationId}, conflict: ${outcome.isConflict === true}`,
       );
-      this.generationService.persistenceFailed(lease);
-      return { status: undefined, marker: terminalMarker };
+      const failure: ForegroundPersistenceFailure = {
+        status: undefined,
+        marker: terminalMarker,
+      };
+      this.generationService.persistenceFailed(lease, failure);
+      return failure;
     }
     if (status === GenerationStatus.Done) {
       this.generationService.complete(lease);
@@ -387,5 +428,62 @@ export class ForegroundGenerationLock {
       this.generationService.error(lease, partialMessage.streamErrorMessage);
     }
     return undefined;
+  }
+
+  /**
+   * Keeps a credentials-rejected terminal write of a cookie session for its next fresh
+   * token on this instance, until the marker expires (`foreground-generation-lock`).
+   * Header-token generations and a generation without a stored marker are not deferred.
+   */
+  private deferTerminalWrite(
+    location: ForegroundGenerationLocation,
+    rejectedToken: string,
+    mutate: () => ServerOwnedMessageFields,
+    mutateConversation: (
+      conversation: ConversationResponseDto,
+    ) => ConversationResponseDto,
+  ): void {
+    if (!location.credentials.canWait || location.markerExpiresAt == null) {
+      return;
+    }
+    this.deferredWrites.defer({
+      conversationPath: location.conversationPath,
+      bucket: location.bucket,
+      generationId: location.generationId,
+      credentials: location.credentials.retain(),
+      rejectedToken,
+      expiresAt: location.markerExpiresAt,
+      mutate,
+      mutateConversation,
+    });
+  }
+
+  /**
+   * Runs one write operation of the generation with its current token and, when DIAL
+   * Core rejects that token with `401`, once more with a token that expires later, if one
+   * is known (`foreground-generation-lock`). A `401` stored nothing, so the repeat cannot
+   * duplicate a write; any other failure is rethrown as is.
+   * @param location - the generation's location and credentials
+   * @param write - the operation, run with the token to authorize it
+   */
+  private async withCredentialRetry<T>(
+    location: ForegroundGenerationLocation,
+    write: (token: string) => Promise<T>,
+  ): Promise<T> {
+    const token = await location.credentials.current();
+    try {
+      return await write(token);
+    } catch (err) {
+      if (!(err instanceof UnauthorizedException)) throw err;
+      const fresher = await location.credentials.fresherThan(token);
+      if (fresher == null) throw err;
+      foregroundGenerationOutcomesTotal.add(1, {
+        outcome: ForegroundGenerationOutcome.TerminalCredentialsRetried,
+      });
+      this.logger.log(
+        `Retrying a credentials-rejected write with a fresher token — generationId: ${location.generationId}`,
+      );
+      return write(fresher);
+    }
   }
 }

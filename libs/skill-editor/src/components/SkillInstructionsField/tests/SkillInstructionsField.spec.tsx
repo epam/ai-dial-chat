@@ -2,10 +2,10 @@ import {
   type TextRefinementResult,
   TextRefinementState,
 } from '@epam/ai-dial-chat-shared';
-import { EditorThemes } from '@epam/ai-dial-ui-kit';
+import { EditorThemes, SKELETON_DELAY_MS } from '@epam/ai-dial-ui-kit';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { createRef } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SkillInstructionsFieldProps } from '../../../models/skill-instructions-field-props';
 import { SkillInstructionsField } from '../SkillInstructionsField';
 
@@ -74,23 +74,37 @@ const buildProps = (
 });
 
 describe('SkillInstructionsField', () => {
-  it('shows the loading label while the editor loads, then the editor', async () => {
+  /* Restored here rather than in a `finally`: a test that times out never reaches its own cleanup. */
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('draws a skeleton of the editor while it loads, announced after the delay, then the editor', async () => {
+    vi.useFakeTimers();
     const { rerender } = render(<SkillInstructionsField {...buildProps()} />);
-    expect(screen.getByLabelText('Loading')).toBeTruthy();
+    const regions = screen.getAllByRole('status');
+    /* The kit shimmer marks the loading region `aria-busy`; it has no role or text of its own. */
+    // eslint-disable-next-line testing-library/no-node-access -- see above
+    expect(document.querySelectorAll('[aria-busy="true"]')).toHaveLength(1);
+    expect(screen.queryByText('Loading instructions editor')).toBeNull();
+
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    expect(regions).toContain(screen.getByText('Loading instructions editor'));
 
     rerender(
       <SkillInstructionsField
         {...buildProps({ labels: { instructionsLoadingAriaLabel: 'Laden' } })}
       />,
     );
-    expect(screen.getByLabelText('Laden')).toBeTruthy();
+    expect(regions).toContain(screen.getByText('Laden'));
 
+    vi.useRealTimers();
     await act(async () => releaseEditor());
 
     expect(
       await screen.findByRole('textbox', { name: 'Instructions' }),
     ).toBeTruthy();
-    expect(screen.queryByLabelText('Laden')).toBeNull();
+    expect(screen.queryByText('Laden')).toBeNull();
   });
 
   it('gives the editor the field id, the English label and placeholder', async () => {

@@ -1,11 +1,13 @@
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getSkeletonRevealClassName } from '../../../../../../../tools/testing/skeleton.mjs';
 import type {
   CatalogContentFilePreview,
   CatalogContentTreeNode,
@@ -591,7 +593,7 @@ describe('ContentTab — file preview', () => {
     expect(screen.queryByText('built-in preview')).toBeNull();
   });
 
-  it('keeps a full-height host viewer directly inside the sized preview slot', () => {
+  it('stretches a full-height host viewer wrapper across the sized preview slot', () => {
     render(
       <ContentTab
         content="Base"
@@ -605,13 +607,21 @@ describe('ContentTab — file preview', () => {
       />,
     );
     const preview = screen.getByRole('region', { name: 'Host file preview' });
+    /* Layout classes on unlabeled wrappers: jsdom does no layout, so the sizing basis is asserted from them. */
+    // eslint-disable-next-line testing-library/no-node-access
+    const wrapper = preview.parentElement;
+    // eslint-disable-next-line testing-library/no-node-access
+    const slot = wrapper?.parentElement;
 
-    /* Percentage-height viewers need the sized flex item as their direct parent. */
-    expect(preview.parentElement?.className).toContain('min-h-full');
+    /* A percentage-height viewer needs a definite parent: the grid slot's one row fills its minimum height and stretches the wrapper. */
+    expect(slot?.className).toContain('min-h-full');
+    expect(slot?.className).toContain('grid');
+    expect(wrapper?.className).not.toContain('min-h-full');
   });
 
-  it('applies reveal animation to the sized slot without wrapping the host viewer', () => {
+  it('applies the reveal to the preview wrapper, never to the sized slot', () => {
     vi.useFakeTimers();
+    const revealClassName = getSkeletonRevealClassName();
     const previewContent = (
       <div role="region" aria-label="Host file preview" className="h-full" />
     );
@@ -628,9 +638,39 @@ describe('ContentTab — file preview', () => {
 
     const preview = screen.getByRole('region', { name: 'Host file preview' });
     // eslint-disable-next-line testing-library/no-node-access
-    const slot = preview.parentElement;
-    expect(slot?.className).toContain('min-h-full');
-    expect(slot?.className).toContain('animate-skeleton-reveal');
+    const wrapper = preview.parentElement;
+    // eslint-disable-next-line testing-library/no-node-access
+    const slot = wrapper?.parentElement;
+    expect(wrapper?.className).toContain(revealClassName);
+    expect(slot?.className).not.toContain(revealClassName);
+  });
+
+  it('crossfades the file skeleton into the loaded preview', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(
+      <ContentTab
+        content="## Body"
+        isFileLoading
+        fileLoadingLabel="Loading file"
+      />,
+    );
+    act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+    /* The kit shimmer marks the loading region `aria-busy`; it has no role or text of its own. */
+    // eslint-disable-next-line testing-library/no-node-access
+    const getBusyRegions = () => document.querySelectorAll('[aria-busy]');
+    expect(getBusyRegions()).toHaveLength(1);
+
+    rerender(<ContentTab content="## Body" fileLoadingLabel="Loading file" />);
+    act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+    /* Both are mounted while the skeleton fades out over the preview. */
+    expect(screen.getByRole('heading', { name: 'Body' })).toBeTruthy();
+    expect(getBusyRegions()).toHaveLength(1);
+    expect(screen.queryByText('Loading file')).toBeNull();
+
+    act(() => vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS));
+    expect(getBusyRegions()).toHaveLength(0);
+    expect(screen.getByRole('heading', { name: 'Body' })).toBeTruthy();
   });
 
   it('renders a markdown preview through the safe markdown path', () => {

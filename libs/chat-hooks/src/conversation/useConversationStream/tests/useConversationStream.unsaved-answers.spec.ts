@@ -830,8 +830,12 @@ describe('useConversationStream', () => {
         expect(transport.getConversation).toHaveBeenCalledOnce();
         expect(transport.getConversation).toHaveBeenCalledWith('bucket/conv');
         expect(saveConversation).toHaveBeenCalledOnce();
-        const [path, body] = saveConversation.mock.calls[0];
+        const [path, body, options] = saveConversation.mock.calls[0];
         expect(path).toBe('conv');
+        const sentGenerationId = vi.mocked(transport.streamCompletion).mock
+          .calls[0][5];
+        expect(sentGenerationId).toEqual(expect.any(String));
+        expect(options).toEqual({ settlesGenerationId: sentGenerationId });
         expect(body.messages[1]).toMatchObject({
           content: 'Visible answer',
           custom_content: { state: { result: 'preserve me' } },
@@ -965,6 +969,29 @@ describe('useConversationStream', () => {
           ).toBe('Visible answer');
         },
       );
+
+      it('shows the stored answer without saving or warning when the backend stored it first', async () => {
+        const saveConversation = vi.fn();
+        const { result, initial } = renderWithSave(saveConversation);
+        const stored = savedConversation();
+        vi.mocked(transport.getConversation).mockResolvedValue(stored);
+
+        await streamAnswerThenFail(result);
+
+        await waitFor(() =>
+          expect(result.current.conversation).toEqual(stored),
+        );
+        expect(saveConversation).not.toHaveBeenCalled();
+        expect(
+          result.current.conversation?.messages[1].streamErrorMessage,
+        ).toBeUndefined();
+        expect(
+          result.current.stream.restoreBufferedGeneration(
+            'bucket/conv',
+            initial,
+          ),
+        ).toEqual(initial);
+      });
 
       it.each([502, undefined])(
         'shows the warning immediately without saving when the status is %s',

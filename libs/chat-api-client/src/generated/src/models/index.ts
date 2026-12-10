@@ -7001,6 +7001,12 @@ export interface McpAppToolSummaryDto {
    * @memberof McpAppToolSummaryDto
    */
   resourceUri: string;
+  /**
+   * Names listed in the tool's `inputSchema.required`; omitted when the tool declares none.
+   * @type {Array<string>}
+   * @memberof McpAppToolSummaryDto
+   */
+  requiredArguments?: Array<string>;
 }
 /**
  *
@@ -9598,6 +9604,12 @@ export interface SaveConversationBodyDto {
    * @memberof SaveConversationBodyDto
    */
   conversation: ConversationResponseDto;
+  /**
+   * Id of the generation whose rejected terminal save this request recovers. When the stored conversation still holds that generation's live foreground marker, the body's copy of the marked message is stored and the marker is removed; otherwise the field is ignored.
+   * @type {string}
+   * @memberof SaveConversationBodyDto
+   */
+  settlesGenerationId?: string;
 }
 /**
  *
@@ -10559,6 +10571,12 @@ export interface ThemeCatalogImagesDto {
    * @memberof ThemeCatalogImagesDto
    */
   chatFavicon?: string;
+  /**
+   * Icon file name shown above the greeting on the empty-chat screen. From `chat-welcome-icon`.
+   * @type {string}
+   * @memberof ThemeCatalogImagesDto
+   */
+  chatWelcomeIcon?: string;
   /**
    * Fallback add-on icon file name. From `default-addon`.
    * @type {string}

@@ -21,6 +21,8 @@ export interface McpAppToolRef {
   kind: McpDeploymentKind;
   /** How this tool was discovered — see `McpAppToolDiscovery`. */
   discovery: McpAppToolDiscovery;
+  /** Names the tool's `inputSchema` declares as required; set for `Direct` tools only. A live re-call needs every one of them in its arguments. */
+  requiredArguments?: string[];
 }
 
 /** Original tool call's arguments/result, seeded into the mounted app so it renders that invocation immediately instead of an empty initial state. */

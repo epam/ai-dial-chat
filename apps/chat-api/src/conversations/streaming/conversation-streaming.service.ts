@@ -3,6 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { handleDialSdkError } from '../../common/dial/dial-error.mapper';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { encodeDialResourcePath } from '../../common/utils/encode-dial-path';
+import {
+  describeErrorForLog,
+  describeUpstreamFailureForLog,
+  redactStackForLog,
+} from '../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../config/environment.config';
 import { DeploymentsService } from '../../deployments/deployments.service';
 import { DialClientService } from '../../dial/dial-client.service';
@@ -19,7 +24,10 @@ import {
   type BackgroundAttachPlan,
   type BackgroundStopResult,
 } from '../generation/background-generation.service';
-import type { StoredMessage } from '../generation/background-message';
+import type {
+  ClientSaveOptions,
+  StoredMessage,
+} from '../generation/background-message';
 import { ChatCompletionsAdapter } from '../generation/chat-completions.adapter';
 import {
   ConversationGenerationService,
@@ -58,9 +66,10 @@ import {
   resolveConversationLocation,
 } from '../utils/conversation.utils';
 import { assertModelNotHidden } from '../utils/hidden-model';
+import { ForegroundDeferredWrites } from './foreground-deferred-writes';
 import {
   ForegroundGenerationLock,
-  type ForegroundMarkerLocation,
+  type ForegroundGenerationLocation,
   type ForegroundPersistenceFailure,
   type ForegroundStartState,
   type ForegroundStartWrite,
@@ -123,6 +132,7 @@ export class ConversationStreamingService {
     private readonly generationApiSelector: GenerationApiSelector,
     private readonly backgroundGeneration: BackgroundGenerationService,
     configService: ConfigService<EnvironmentVariables>,
+    deferredWrites: ForegroundDeferredWrites,
   ) {
     this.preparation = new GenerationPreparation(
       generationService,
@@ -143,6 +153,7 @@ export class ConversationStreamingService {
             infer: true,
           }) ?? DEFAULT_GENERATION_FINALIZE_TIMEOUT_MS,
       },
+      deferredWrites,
     );
   }
 
@@ -200,16 +211,19 @@ export class ConversationStreamingService {
    * @param token - saving request's bearer token
    * @param bucket - caller's session bucket
    * @param conversation - body sent by the client
+   * @param options - client save options, such as the generation this save settles
    */
   saveClientConversation(
     conversationPath: string,
     token: string,
     bucket: string,
     conversation: ConversationResponseDto,
+    options?: ClientSaveOptions,
   ): Promise<ConversationResponseDto> {
     return this.backgroundGeneration.saveClientConversation(
       { conversationPath, token, bucket },
       conversation,
+      options,
     );
   }
 
@@ -276,7 +290,10 @@ export class ConversationStreamingService {
       }
       return result.response.body;
     } catch (error) {
-      this.logger.error('DIAL Core subscribeToResources failed', error);
+      this.logger.error(
+        `DIAL Core subscribeToResources failed: ${describeErrorForLog(error)}`,
+        redactStackForLog(error),
+      );
       return handleDialSdkError(
         error,
         'conversations.watchConversation',
@@ -322,7 +339,7 @@ export class ConversationStreamingService {
         backgroundResult = yield* this.backgroundGeneration.startAndRelay({
           lease,
           conversationPath,
-          token: request.token,
+          token: request.credentials.initialToken,
           bucket,
           generationId,
           mode,
@@ -378,7 +395,8 @@ export class ConversationStreamingService {
     lease: GenerationLease,
     preparation: PreparationDeadline,
   ): Promise<PreparedGeneration> {
-    const { conversationPath, token, bucket, model } = request;
+    const { conversationPath, bucket, model } = request;
+    const token = request.credentials.initialToken;
     try {
       /*
        * `model` is the one the user has selected now, so switching a
@@ -484,7 +502,7 @@ export class ConversationStreamingService {
   ): Promise<ForegroundStartState> {
     const startWrite: ForegroundStartWrite = {
       conversationPath: request.conversationPath,
-      token: request.token,
+      credentials: request.credentials,
       bucket: request.bucket,
       generationId: request.generationId,
       build: (conversation) => this.buildHistory(request, conversation),
@@ -564,11 +582,14 @@ export class ConversationStreamingService {
       `streamCompletion sending ${sentMessageCount} message(s) to model: ${request.model}`,
     );
 
-    const location: ForegroundMarkerLocation = {
+    const location: ForegroundGenerationLocation = {
       conversationPath: request.conversationPath,
-      token: request.token,
+      credentials: request.credentials,
       bucket: request.bucket,
       generationId: request.generationId,
+      markerExpiresAt:
+        startConversation.messages[assistantMessageIndex]?.foregroundGeneration
+          ?.expiresAt,
     };
     preparation.end();
     request.onReadyToStream();
@@ -681,8 +702,10 @@ export class ConversationStreamingService {
     assembledMessage: ConversationMessageDto,
     timing: GenerationRelayTiming,
   ): AsyncGenerator<Uint8Array | string, GenerationRelayOutcome, void> {
-    const { model, token, clientChannelId, timezone, lang, jobTitle, budget } =
+    const { model, clientChannelId, timezone, lang, jobTitle, budget } =
       request;
+    /* DIAL Core checks the upstream request's token once, when it opens. */
+    const token = request.credentials.initialToken;
     const requestContext = {
       clientChannelId,
       timezone,
@@ -801,8 +824,7 @@ export class ConversationStreamingService {
         );
       case 'error':
         this.logger.error(
-          'DIAL Core streamCompletion failed',
-          relayResult.error,
+          `DIAL Core streamCompletion failed: ${describeUpstreamFailureForLog(relayResult.error)}`,
         );
         /*
          * Only upstream-supplied text reaches the user. A thrown error's

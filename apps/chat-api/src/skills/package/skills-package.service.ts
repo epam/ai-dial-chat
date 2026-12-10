@@ -5,13 +5,13 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { EnvironmentVariables } from '../../config/environment.config';
-import { MARKER_NAME } from '../../files/files.constants';
+import { HIDDEN_FILE } from '../../constants/dial.constants';
 import {
   SKILL_MANIFEST_FILE,
   isValidSkillRelativePath,
 } from '../utils/skill-path.util';
 
-const MARKER_PATH_SUFFIX = `/${MARKER_NAME}`;
+const MARKER_PATH_SUFFIX = `/${HIDDEN_FILE}`;
 
 /**
  * Applies the shared skill path-safety rules to a supporting path, plus the
@@ -25,7 +25,7 @@ const isValidSupportingPath = (
   byteLength: number,
 ): boolean => {
   const segments = relativePath.split('/');
-  const markerIndex = segments.indexOf(MARKER_NAME);
+  const markerIndex = segments.indexOf(HIDDEN_FILE);
   if (markerIndex === -1) return isValidSkillRelativePath(relativePath);
   if (markerIndex !== segments.length - 1 || markerIndex === 0) return false;
   if (byteLength !== 0) return false;

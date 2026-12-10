@@ -17,6 +17,7 @@ export const TileAttachmentCard: FC<AttachmentCardProps> = ({
   labels,
   styles: cardStyles,
   isSelected,
+  onPreviewSkeletonChange,
 }) => {
   const { colors } = cardStyles ?? {};
   const isPasted = attachment.type === AttachmentType.Pasted;
@@ -58,6 +59,7 @@ export const TileAttachmentCard: FC<AttachmentCardProps> = ({
         cssVars={cssVars}
         onDownload={onDownload}
         isSelected={isSelected}
+        onPreviewSkeletonChange={onPreviewSkeletonChange}
       />
     );
   }

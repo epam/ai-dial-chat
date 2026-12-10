@@ -1,8 +1,12 @@
 import {
   DEFAULT_METADATA_FORM_LABELS,
   EntityEditor,
+  FormControlSkeletonFallback,
+  FormFieldSkeleton,
+  FormFieldSkeletonControl,
   MetadataField,
   MetadataForm,
+  MetadataFormSkeleton,
   type DeploymentCreationFormValues,
   type MetadataFormLabels,
 } from '@epam/ai-dial-builder-form';
@@ -27,7 +31,6 @@ import {
   ErrorText,
   Label,
   NeutralButton,
-  Spinner,
   LiveRegion,
   LiveRegionElement,
 } from '@epam/ai-dial-ui-kit';
@@ -64,6 +67,15 @@ const MarkdownEditor = lazy(async () => {
   return { default: module.MarkdownEditor };
 });
 
+/** Starts fetching the editor chunk; a failure is left to the editor's own lazy load to report. */
+const preloadMarkdownEditor = async () => {
+  try {
+    await LazyMarkdownEditor();
+  } catch {
+    // `MarkdownEditor` retries the import and surfaces the failure when it renders.
+  }
+};
+
 const EMPTY_VALUES: PromptEditorValues = {
   name: '',
   description: '',
@@ -71,6 +83,14 @@ const EMPTY_VALUES: PromptEditorValues = {
 };
 
 const METADATA_FIELDS = [MetadataField.Name, MetadataField.Description];
+
+/* Name, Description and the Instructions editor, in the slot the form fills. */
+const METADATA_SKELETON = (
+  <>
+    <MetadataFormSkeleton fields={METADATA_FIELDS} />
+    <FormFieldSkeleton control={FormFieldSkeletonControl.Editor} />
+  </>
+);
 
 const DEFAULT_DESCRIPTION_MAX_LENGTH = 2000;
 const DEFAULT_CONTENT_MAX_LENGTH = 50000;
@@ -322,11 +342,13 @@ export const PromptEditor: FC<PromptEditorProps> = ({
       cancelLabel: labels?.cancelLabel ?? 'Cancel',
       backAriaLabel: labels?.backButtonAriaLabel ?? 'Back to prompts',
       savingStatusLabel: labels?.savingStatusLabel ?? 'Saving',
+      loadingLabel: labels?.loadingAriaLabel ?? 'Loading prompt',
     }),
     [
       labels?.cancelLabel,
       labels?.backButtonAriaLabel,
       labels?.savingStatusLabel,
+      labels?.loadingAriaLabel,
     ],
   );
 
@@ -335,57 +357,10 @@ export const PromptEditor: FC<PromptEditorProps> = ({
     '--pe-content-invalid-border': colors?.contentInvalidBorder,
   });
 
-  const editorProps = {
-    title,
-    onBack,
-    onCancel,
-    onSubmit: handleSubmit,
-    submitLabel,
-    labels: editorLabels,
-    metadataTitle: null,
-  };
-
-  if (isLoading) {
-    return (
-      <EntityEditor
-        {...editorProps}
-        isSubmitting={isSaving}
-        metadata={
-          /* The kit Spinner is the status region; a labelled wrapper would nest a second one. */
-          <div className="flex flex-1 items-center justify-center p-8">
-            <Spinner ariaLabel={labels?.loadingAriaLabel ?? 'Loading prompt'} />
-          </div>
-        }
-      />
-    );
-  }
-
-  if (hasLoadError) {
-    return (
-      <EntityEditor
-        {...editorProps}
-        metadata={
-          /* The kit error section message is an assertive `alert` live region, with Retry in its `action` slot. */
-          <ErrorMessageNotification
-            message={
-              labels?.loadErrorMessage ??
-              "Couldn't load this prompt. Please try again."
-            }
-            textClassName={helperTextClassName}
-            iconStroke={DIAL_KIT_ICON_STROKE}
-            action={
-              onRetry != null && (
-                <NeutralButton
-                  label={labels?.retryLabel ?? 'Retry'}
-                  onClick={onRetry}
-                />
-              )
-            }
-          />
-        }
-      />
-    );
-  }
+  /* The editor chunk loads alongside the prompt, so the two waits overlap instead of following each other. */
+  useEffect(() => {
+    if (isLoading) void preloadMarkdownEditor();
+  }, [isLoading]);
 
   const descriptionRemaining = getRemainingCharacters(
     values.description,
@@ -413,8 +388,8 @@ export const PromptEditor: FC<PromptEditorProps> = ({
     >
       <Suspense
         fallback={
-          <Spinner
-            ariaLabel={
+          <FormControlSkeletonFallback
+            loadingLabel={
               labels?.contentLoadingAriaLabel ?? 'Loading prompt editor'
             }
           />
@@ -442,82 +417,113 @@ export const PromptEditor: FC<PromptEditorProps> = ({
     />
   );
 
+  const form = (
+    <>
+      <MetadataForm
+        values={metadataValues}
+        errors={metadataErrors}
+        onChange={handleMetadataChange}
+        fields={METADATA_FIELDS}
+        isNameReadOnly={isNameReadOnly}
+        renderDescription={renderRefinableDescription}
+        labels={metadataLabels}
+        descriptionCaption={
+          values.description
+            ? `${values.description.length}/${descriptionMaxLength}`
+            : undefined
+        }
+      />
+      {onRefineInstructions ? (
+        <div className="flex flex-1 flex-col" style={cssVars}>
+          <TextRefinementField
+            isEnabled
+            fieldId={contentEditorId}
+            label={contentLabel}
+            labelClassName={contentLabelClassName}
+            required
+            labels={labels}
+            refinement={contentRefinement}
+            disabled={isRefining || isSaving}
+          >
+            <div className="flex flex-col gap-2">
+              {contentEditor}
+              {contentError}
+            </div>
+          </TextRefinementField>
+        </div>
+      ) : (
+        <div
+          role="group"
+          aria-labelledby={contentLabelId}
+          className="flex flex-1 flex-col gap-2"
+          style={cssVars}
+        >
+          {/*
+           * htmlFor is what names the editor's textarea; without it the
+           * label is only visible text sitting above an unnamed control.
+           */}
+          <Label
+            id={contentLabelId}
+            htmlFor={contentEditorId}
+            label={contentLabel}
+            required
+            className={contentLabelClassName}
+          />
+          {contentEditor}
+          {contentError}
+        </div>
+      )}
+      <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
+        {descriptionRemaining != null &&
+          buildCounterMessage(descriptionRemaining)}
+        {contentRemaining != null && buildCounterMessage(contentRemaining)}
+      </LiveRegion>
+    </>
+  );
+
+  /* The kit error section message is an assertive `alert` live region, with Retry in its `action` slot. */
+  const loadError = (
+    <ErrorMessageNotification
+      message={
+        labels?.loadErrorMessage ??
+        "Couldn't load this prompt. Please try again."
+      }
+      textClassName={helperTextClassName}
+      iconStroke={DIAL_KIT_ICON_STROKE}
+      action={
+        onRetry != null && (
+          <NeutralButton
+            label={labels?.retryLabel ?? 'Retry'}
+            onClick={onRetry}
+          />
+        )
+      }
+    />
+  );
+
+  /*
+   * One editor for every state, so the skeleton keeps its timing as the load
+   * settles: the form, or the load error, replaces it in the same slot.
+   */
   return (
     <>
       <EntityEditor
-        {...editorProps}
+        title={title}
         onBack={handleBack}
         onCancel={handleCancel}
+        onSubmit={handleSubmit}
+        submitLabel={submitLabel}
+        labels={editorLabels}
+        metadataTitle={null}
+        isLoading={isLoading}
         isSubmitting={isSaving}
-        isSubmitDisabled={isRefining || isSaveDisabled}
+        isSubmitDisabled={isRefining || hasLoadError || isSaveDisabled}
         metadataSectionClassName={mergeClasses(
           FORM_CLASS_NAME,
           PROMPT_EDITOR_CLASS.form,
         )}
-        metadata={
-          <>
-            <MetadataForm
-              values={metadataValues}
-              errors={metadataErrors}
-              onChange={handleMetadataChange}
-              fields={METADATA_FIELDS}
-              isNameReadOnly={isNameReadOnly}
-              renderDescription={renderRefinableDescription}
-              labels={metadataLabels}
-              descriptionCaption={
-                values.description
-                  ? `${values.description.length}/${descriptionMaxLength}`
-                  : undefined
-              }
-            />
-            {onRefineInstructions ? (
-              <div className="flex flex-1 flex-col" style={cssVars}>
-                <TextRefinementField
-                  isEnabled
-                  fieldId={contentEditorId}
-                  label={contentLabel}
-                  labelClassName={contentLabelClassName}
-                  required
-                  labels={labels}
-                  refinement={contentRefinement}
-                  disabled={isRefining || isSaving}
-                >
-                  <div className="flex flex-col gap-2">
-                    {contentEditor}
-                    {contentError}
-                  </div>
-                </TextRefinementField>
-              </div>
-            ) : (
-              <div
-                role="group"
-                aria-labelledby={contentLabelId}
-                className="flex flex-1 flex-col gap-2"
-                style={cssVars}
-              >
-                {/*
-                 * htmlFor is what names the editor's textarea; without it the
-                 * label is only visible text sitting above an unnamed control.
-                 */}
-                <Label
-                  id={contentLabelId}
-                  htmlFor={contentEditorId}
-                  label={contentLabel}
-                  required
-                  className={contentLabelClassName}
-                />
-                {contentEditor}
-                {contentError}
-              </div>
-            )}
-            <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-              {descriptionRemaining != null &&
-                buildCounterMessage(descriptionRemaining)}
-              {contentRemaining != null &&
-                buildCounterMessage(contentRemaining)}
-            </LiveRegion>
-          </>
-        }
+        metadataSkeleton={METADATA_SKELETON}
+        metadata={hasLoadError ? loadError : form}
       />
       {leaveGuard.isConfirmOpen && (
         <ConfirmationDialog

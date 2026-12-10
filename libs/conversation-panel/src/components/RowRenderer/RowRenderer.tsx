@@ -1,4 +1,5 @@
-import { FilterTab } from '@epam/ai-dial-chat-shared';
+import { FilterTab, mergeClasses } from '@epam/ai-dial-chat-shared';
+import { SkeletonListRows } from '@epam/ai-dial-ui-kit';
 import type { RowComponentProps } from 'react-window';
 import type { RowRendererData } from '../../models/virtual-row';
 import { ConversationRowVariant } from '../../types/conversation-row-variant';
@@ -105,6 +106,23 @@ export const RowRenderer = ({
           showMoreLabel={showMoreLabel}
           showLessLabel={showLessLabel}
           listId={listId}
+        />
+      </div>
+    );
+  }
+
+  if (row.kind === VirtualRowKind.ProjectPlaceholder) {
+    /* One shimmer for every placeholder row; the list's status region announces it. */
+    return (
+      <div
+        role="listitem"
+        aria-hidden="true"
+        style={style}
+        className="overflow-hidden pt-0.5"
+      >
+        <SkeletonListRows
+          rowCount={row.rowCount}
+          className={mergeClasses('px-2', row.className)}
         />
       </div>
     );

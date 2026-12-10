@@ -32,6 +32,7 @@ import { PUBLISH_PANEL_CLASS } from '../../constants/public-class-names';
 import type { FolderDestination } from '../../models/folder-destination';
 import {
   PublicationRule,
+  PublishBlockedReason,
   PublishCalloutKind,
   PublishFolderNode,
   PublishResourceSummary,
@@ -257,6 +258,8 @@ export interface PublishPanelProps {
   hasRulesLoadError?: boolean;
   /** A finished sentence for when the host knows why a direct write is unavailable (a request is filed instead). It continues the text of the admin-approval callout while that callout shows. When another callout replaces it and submit is still possible (a retry, or a replace that is allowed) it is an information callout of its own; when submit is blocked it is hidden. Never rendered for a direct write. Default: none. */
   directUnavailableNote?: string;
+  /** The title and the finished sentences for when the host knows why the item cannot be published yet. They are shown as a warning callout in place of the others and keeps submit disabled whatever the folder is. Default: none. */
+  blockedReason?: PublishBlockedReason;
   /** Text overrides for all user-visible strings. */
   labels?: PublishPanelLabels;
   /** Typography class for the default summary title (unused when `renderSummary` or `resource.type` is passed). Default: `'dial-body-semi-text'`. */
@@ -309,6 +312,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
   isRulesLoading = false,
   hasRulesLoadError = false,
   directUnavailableNote,
+  blockedReason,
   labels = {},
   summaryTitleClassName = 'dial-body-semi-text',
   headingClassName = 'dial-body-semi-text',
@@ -417,6 +421,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
         isTargetChecking,
         isRulesLoading,
         allowReplace,
+        isBlocked: blockedReason != null,
       }),
     [
       isFolderSelected,
@@ -428,6 +433,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
       isTargetChecking,
       isRulesLoading,
       allowReplace,
+      blockedReason,
     ],
   );
 
@@ -649,6 +655,11 @@ export const PublishPanel: FC<PublishPanelProps> = ({
               <Notification
                 type={NotificationType.SectionMessage}
                 variant={calloutVariant(derived.calloutKind)}
+                title={
+                  derived.calloutKind === PublishCalloutKind.Blocked
+                    ? blockedReason?.title
+                    : undefined
+                }
                 message={calloutMessage(derived.calloutKind, {
                   replaceWarning,
                   targetTaken: resource?.version
@@ -656,6 +667,7 @@ export const PublishPanel: FC<PublishPanelProps> = ({
                     : targetTakenLabel,
                   noAccessError,
                   submitError,
+                  blockedReason,
                   folderName,
                   version: resource?.version,
                   folderNameClassName: calloutFolderNameClassName,
@@ -768,11 +780,13 @@ const calloutVariant = (
   kind:
     | PublishCalloutKind.ReplaceWarning
     | PublishCalloutKind.TargetTaken
+    | PublishCalloutKind.Blocked
     | PublishCalloutKind.NoAccess
     | PublishCalloutKind.SubmitError,
 ): NotificationVariant =>
   kind === PublishCalloutKind.ReplaceWarning ||
-  kind === PublishCalloutKind.TargetTaken
+  kind === PublishCalloutKind.TargetTaken ||
+  kind === PublishCalloutKind.Blocked
     ? NotificationVariant.Warning
     : NotificationVariant.Error;
 
@@ -798,6 +812,7 @@ const calloutMessage = (
   kind:
     | PublishCalloutKind.ReplaceWarning
     | PublishCalloutKind.TargetTaken
+    | PublishCalloutKind.Blocked
     | PublishCalloutKind.NoAccess
     | PublishCalloutKind.SubmitError,
   strings: {
@@ -805,11 +820,15 @@ const calloutMessage = (
     targetTaken: string;
     noAccessError: string;
     submitError: string;
+    blockedReason?: PublishBlockedReason;
     folderName: string;
     version?: string;
     folderNameClassName: string;
   },
 ): ReactNode => {
+  if (kind === PublishCalloutKind.Blocked) {
+    return strings.blockedReason?.message;
+  }
   if (kind === PublishCalloutKind.ReplaceWarning) {
     return withBoldFolderName(
       strings.replaceWarning.replace('{version}', strings.version ?? ''),

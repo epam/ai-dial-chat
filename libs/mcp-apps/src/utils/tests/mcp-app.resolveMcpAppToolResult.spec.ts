@@ -179,12 +179,25 @@ describe('resolveMcpAppToolResult', () => {
     expect(result).toBe(seedResult);
   });
 
-  it('re-calls a direct match with empty input when the seed arguments are display-derived', async () => {
+  it('does not re-call a direct match with no seed', async () => {
+    const callTool = vi.fn();
+
+    const result = await resolveMcpAppToolResult(
+      makeMatch(),
+      undefined,
+      callTool,
+    );
+
+    expect(callTool).not.toHaveBeenCalled();
+    expect(result).toBeUndefined();
+  });
+
+  it('re-calls a direct match with exactly the recorded arguments', async () => {
     const callTool = vi.fn().mockResolvedValue(liveResult);
 
     const result = await resolveMcpAppToolResult(
       makeMatch(),
-      { ...seed, isDisplayDerived: true },
+      { ...seed, toolInput: { query: 'a' } },
       callTool,
     );
 
@@ -192,10 +205,23 @@ describe('resolveMcpAppToolResult', () => {
     expect(callTool).toHaveBeenCalledWith(
       'toolsets/public/entity-lookup',
       'show_entity_card',
-      {},
+      { query: 'a' },
       McpDeploymentKind.Toolset,
     );
     expect(result).toBe(liveResult);
+  });
+
+  it('does not re-call a direct match whose seed arguments are display-derived', async () => {
+    const callTool = vi.fn();
+
+    const result = await resolveMcpAppToolResult(
+      makeMatch(),
+      { ...seed, isDisplayDerived: true },
+      callTool,
+    );
+
+    expect(callTool).not.toHaveBeenCalled();
+    expect(result).toBe(seedResult);
   });
 
   it('does not re-call an indirect match whose seed arguments are display-derived', async () => {

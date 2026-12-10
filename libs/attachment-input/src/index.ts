@@ -49,6 +49,10 @@ export {
   useLazyImageLoad,
   LazyImageLoadStatus,
 } from './hooks/useLazyImageLoad';
+export {
+  usePreviewSkeletonAnnouncement,
+  type PreviewSkeletonAnnouncement,
+} from './hooks/usePreviewSkeletonAnnouncement';
 
 export {
   generateAttachmentId,

@@ -32,15 +32,12 @@ export interface ExtensionServiceRowProps {
   row: ExtensionServiceItem;
   /** Typography class overrides. */
   typography: ExtensionsTypography;
-  /** Extra class on the row, e.g. the skeleton reveal class from `useSkeletonTiming`. */
-  className?: string;
 }
 
 /** One service row of the Extensions table: an avatar with an optional corner warning badge, the service name, the description, and the host-supplied trailing action or limited-access badge. */
 export const ExtensionServiceRow: FC<ExtensionServiceRowProps> = ({
   row,
   typography,
-  className,
 }) => {
   const {
     nameClassName = 'dial-small-semi-text',
@@ -72,7 +69,6 @@ export const ExtensionServiceRow: FC<ExtensionServiceRowProps> = ({
         'grid grid-cols-1 gap-2 px-4 py-3 desktop:min-h-16 desktop:items-center desktop:gap-4 desktop:px-6',
         EXTENSIONS_GRID_COLUMNS,
         styles.row,
-        className,
       )}
     >
       <div role="cell" className="flex min-w-0 items-center gap-3">

@@ -3,6 +3,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import {
   ConversationGenerationService,
   GenerationCancelReason,
@@ -187,7 +188,9 @@ export class GenerationPreparation {
       this.logger.debug(`Abandoned preparation step settled: ${step}`);
     } catch (err) {
       failure = err;
-      this.logger.warn(`Abandoned preparation step failed: ${step}`, err);
+      this.logger.warn(
+        `Abandoned preparation step failed: ${step}: ${describeErrorForLog(err)}`,
+      );
     }
     try {
       await afterAbandoned?.(failure);

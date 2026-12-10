@@ -8,7 +8,6 @@ import { useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ApplicationCredentialsI18nKeys,
-  BasicI18nKeys,
   ButtonsI18nKeys,
   CatalogI18nKeys,
   ToolsetEditorI18nKeys,
@@ -77,7 +76,7 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
       onLogout={onLogout}
       texts={{
         title: t(ApplicationCredentialsI18nKeys.Title),
-        loading: t(BasicI18nKeys.Loading),
+        loading: t(ApplicationCredentialsI18nKeys.Loading),
         loadError: t(ApplicationCredentialsI18nKeys.LoadError),
         retry: t(ButtonsI18nKeys.Retry),
         empty: t(ToolsetSigninI18nKeys.NoCredentialsRequired),

@@ -21,6 +21,7 @@ import { generationCapabilityResolutionTotal } from '../../generation/generation
 import { ResponsesAdapter } from '../../generation/responses.adapter';
 import { ConversationPersistenceService } from '../../persistence/conversation-persistence.service';
 import { ConversationStreamingService } from '../conversation-streaming.service';
+import { ForegroundDeferredWrites } from '../foreground-deferred-writes';
 import {
   createRunStreamCompletion,
   TEST_CONVERSATION,
@@ -100,6 +101,7 @@ describe('ConversationStreamingService', () => {
           realGenerationService,
         ),
         configService,
+        new ForegroundDeferredWrites(persistenceService),
       );
       return realGenerationService;
     };
@@ -750,12 +752,11 @@ describe('ConversationStreamingService', () => {
         read.reject(new Error('late Core failure'));
         await vi.advanceTimersByTimeAsync(0);
 
+        expect(warn).toHaveBeenCalledWith(
+          'Abandoned preparation step failed: conversation_read: BadGatewayException: Unexpected response from DIAL Core [status=502]',
+        );
         expect(
-          warn.mock.calls.some(([line]) =>
-            String(line).includes(
-              'Abandoned preparation step failed: conversation_read',
-            ),
-          ),
+          warn.mock.calls.flat().every((arg) => typeof arg === 'string'),
         ).toBe(true);
         expect(() =>
           realGenerationService.register(

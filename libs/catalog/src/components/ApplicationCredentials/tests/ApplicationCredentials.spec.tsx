@@ -1,6 +1,7 @@
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
 } from '@epam/ai-dial-ui-kit';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -23,6 +24,9 @@ const service: ApplicationCredential = {
   canLogout: true,
   canConsentToOfflineUsage: true,
 };
+/* The kit shimmer marks the loading region `aria-busy`; it has no role or text of its own. */
+const getBusyRegions = () => document.querySelectorAll('[aria-busy="true"]'); // eslint-disable-line testing-library/no-node-access
+
 const props = (): ApplicationCredentialsProps => ({
   services: [service],
   onRetry: vi.fn(),
@@ -35,18 +39,29 @@ describe('ApplicationCredentials', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
-    it('reserves space with an invisible details skeleton instead of a spinner during the delay', () => {
-      const { container } = render(
-        <ApplicationCredentials {...props()} services={[]} isLoading />,
-      );
+    it('reserves space with the row skeleton under its title from the first render, announcing nothing and drawing no spinner during the delay', () => {
+      render(<ApplicationCredentials {...props()} services={[]} isLoading />);
 
-      /* The timing class belongs to an unnamed decorative container, so this is a CSS-level assertion. */
-      // eslint-disable-next-line testing-library/no-node-access, testing-library/no-container
-      const placeholder = container.querySelector('[aria-busy="true"]');
-      expect(placeholder).toBeTruthy();
-      expect(placeholder?.className).toContain('invisible');
-      expect(screen.queryByRole('img', { name: 'Loading…' })).toBeNull();
-      expect(screen.queryByText('Loading…')).toBeNull();
+      expect(getBusyRegions()).toHaveLength(1);
+      expect(screen.getByRole('heading', { name: 'Credentials' })).toBeTruthy();
+      expect(
+        screen.getAllByRole('status').map((region) => region.textContent),
+      ).not.toContain('Loading credentials');
+      expect(
+        screen.queryByRole('img', { name: 'Loading credentials' }),
+      ).toBeNull();
+      expect(screen.queryByText('Loading credentials')).toBeNull();
+    });
+
+    it('mirrors one service row under the real title once the skeleton is drawn', () => {
+      render(<ApplicationCredentials {...props()} services={[]} isLoading />);
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Credentials' }),
+      ).toBeTruthy();
+      expect(getBusyRegions()).toHaveLength(1);
+      expect(screen.queryByRole('group')).toBeNull();
     });
 
     it('announces localized loading only after the skeleton delay using the same live region', () => {
@@ -55,17 +70,52 @@ describe('ApplicationCredentials', () => {
           {...props()}
           services={[]}
           isLoading
-          texts={{ loading: 'Loading credentials' }}
+          texts={{ loading: 'Chargement des identifiants' }}
         />,
       );
       const region = screen.getAllByRole('status')[0];
       expect(region.textContent).toBe('');
 
       act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
-      expect(screen.getByText('Loading credentials')).toBe(region);
+      expect(screen.getByText('Chargement des identifiants')).toBe(region);
       expect(
-        screen.queryByRole('img', { name: 'Loading credentials' }),
+        screen.queryByRole('img', { name: 'Chargement des identifiants' }),
       ).toBeNull();
+    });
+
+    it('crossfades the skeleton into the service forms, hiding the leaving copy of the title', () => {
+      const options = props();
+      const { rerender } = render(
+        <ApplicationCredentials {...options} services={[]} isLoading />,
+      );
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      rerender(<ApplicationCredentials {...options} />);
+      act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+      /* Both are mounted while the skeleton fades out over the forms. */
+      expect(screen.getByRole('group', { name: 'Finance' })).toBeTruthy();
+      expect(getBusyRegions()).toHaveLength(1);
+      expect(
+        screen.getAllByRole('heading', { name: 'Credentials' }),
+      ).toHaveLength(1);
+
+      act(() => vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS));
+      expect(getBusyRegions()).toHaveLength(0);
+      expect(screen.getByRole('group', { name: 'Finance' })).toBeTruthy();
+    });
+
+    it('removes the skeleton at once when an agent has no credentials to show', () => {
+      const options = props();
+      const { rerender } = render(
+        <ApplicationCredentials {...options} services={[]} isLoading />,
+      );
+      act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS));
+      rerender(<ApplicationCredentials {...options} services={[]} />);
+      act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
+
+      expect(getBusyRegions()).toHaveLength(0);
+      expect(screen.queryByRole('heading', { name: 'Credentials' })).toBeNull();
+      expect(screen.getAllByRole('status')[0].textContent).toBe('');
     });
 
     it('reveals metadata that arrives quickly without a loading announcement', () => {
@@ -76,7 +126,7 @@ describe('ApplicationCredentials', () => {
       act(() => vi.advanceTimersByTime(SKELETON_DELAY_MS - 1));
       rerender(<ApplicationCredentials {...options} />);
 
-      expect(screen.queryByText('Loading…')).toBeNull();
+      expect(screen.queryByText('Loading credentials')).toBeNull();
       expect(screen.getByRole('group', { name: 'Finance' })).toBeTruthy();
     });
 
@@ -90,10 +140,10 @@ describe('ApplicationCredentials', () => {
 
       act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1));
       expect(screen.queryByRole('group', { name: 'Finance' })).toBeNull();
-      expect(screen.getByText('Loading…')).toBeTruthy();
+      expect(screen.getByText('Loading credentials')).toBeTruthy();
       act(() => vi.advanceTimersByTime(1));
       expect(screen.getByRole('group', { name: 'Finance' })).toBeTruthy();
-      expect(screen.queryByText('Loading…')).toBeNull();
+      expect(screen.queryByText('Loading credentials')).toBeNull();
     });
 
     it('defers a load error until the minimum skeleton duration ends', () => {
@@ -106,7 +156,7 @@ describe('ApplicationCredentials', () => {
       rerender(<ApplicationCredentials {...options} services={[]} hasError />);
 
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
-      expect(region.textContent).toBe('Loading…');
+      expect(region.textContent).toBe('Loading credentials');
       act(() => vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS));
       expect(region.textContent).toBe('Unable to load credentials');
       expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
@@ -132,7 +182,7 @@ describe('ApplicationCredentials', () => {
       expect(screen.getAllByRole('status')[0].textContent).toBe(
         'No credentials required',
       );
-      expect(screen.queryByText('Loading…')).toBeNull();
+      expect(screen.queryByText('Loading credentials')).toBeNull();
     });
 
     it('keeps loaded service controls mounted and usable during a background refresh', () => {
@@ -146,7 +196,7 @@ describe('ApplicationCredentials', () => {
       expect(screen.getByLabelText('API key')).toBe(input);
       expect(screen.getByRole('button', { name: 'Add' })).toBe(addButton);
       expect(addButton).toHaveProperty('disabled', false);
-      expect(screen.queryByText('Loading…')).toBeNull();
+      expect(screen.queryByText('Loading credentials')).toBeNull();
     });
   });
 

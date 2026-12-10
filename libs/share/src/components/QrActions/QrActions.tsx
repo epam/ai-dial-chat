@@ -34,6 +34,8 @@ interface QrActionsProps {
   downloadLabel: string;
   /** File name for the downloaded PNG. */
   downloadFileName: string;
+  /** Disables both actions, e.g. while the link the code encodes is still being created. Defaults to `false`. */
+  disabled?: boolean;
 }
 
 /** Copy-as-image and download-as-PNG actions shown under the share popover's QR code. */
@@ -44,6 +46,7 @@ export const QrActions: FC<QrActionsProps> = ({
   copiedLabel,
   downloadLabel,
   downloadFileName,
+  disabled = false,
 }) => {
   const [isCopied, setIsCopied] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -119,6 +122,7 @@ export const QrActions: FC<QrActionsProps> = ({
               />
             )
           }
+          disabled={disabled}
           onClick={() => void handleCopy()}
         />
         <GhostButton
@@ -130,6 +134,7 @@ export const QrActions: FC<QrActionsProps> = ({
               stroke={DIAL_KIT_ICON_STROKE}
             />
           }
+          disabled={disabled}
           onClick={() => void handleDownload()}
         />
       </div>

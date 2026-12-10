@@ -144,6 +144,28 @@ describe('ConversationMessageItem', () => {
         attachmentDownloadLabel: AttachmentsI18nKeys.Download,
       });
     });
+
+    it('translates the image tile loading announcement', () => {
+      render(<ConversationMessageItem {...defaultProps} />);
+
+      expect(capturedLabels?.attachmentImageLoadingLabel).toBe(
+        AttachmentsI18nKeys.ImageLoadingLabel,
+      );
+    });
+
+    it('translates the image tile loading announcement of a message being edited', () => {
+      render(
+        <ConversationMessageItem
+          {...defaultProps}
+          editingMessageIndexes={new Set([defaultProps.index])}
+        />,
+      );
+
+      /* The edit composer suspends in these tests, so the bubble rendered is its fallback. */
+      expect(capturedLabels?.attachmentImageLoadingLabel).toBe(
+        AttachmentsI18nKeys.ImageLoadingLabel,
+      );
+    });
   });
 
   describe('ConversationMessageItem — reference-only attachments', () => {

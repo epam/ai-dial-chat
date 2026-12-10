@@ -10,6 +10,8 @@ export interface FavoritePromptsPanelLabels {
   browseLabel?: string;
   /** Accessible label for a row's remove-from-favorites star button. Defaults to `'Remove from favorites'`. */
   removeFromFavoritesLabel?: string;
+  /** Text announced once the loading skeleton is drawn. Defaults to `'Loading prompts'`. */
+  loadingLabel?: string;
 }
 
 /** CSS custom-property overrides for the favorites panel. */
@@ -28,6 +30,8 @@ export interface FavoritePromptsPanelColors {
 export interface FavoritePromptsPanelProps {
   /** The user's favorited prompts, already resolved by the host. */
   favorites: FavoritePromptItem[];
+  /** Whether the prompts or the favorites are still loading; skeleton rows replace the list, and no empty hint shows. Defaults to `false`. */
+  isLoading?: boolean;
   /** Called when a row is activated (click, Enter, or Space). */
   onSelect: (item: FavoritePromptItem) => void;
   /** Called with a prompt's id when its row's star button is clicked to remove it from favorites. */

@@ -1,7 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import {
+  SKELETON_DELAY_MS,
+  SKELETON_MIN_DURATION_MS,
+  SKELETON_REVEAL_DURATION_MS,
+} from '@epam/ai-dial-ui-kit';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SHARE_CLASS } from '../../../constants/public-class-names';
 import type { SharePopoverProps } from '../../../models/share-popover-props';
 import { ShareLinkAccess } from '../../../types/share';
@@ -420,37 +425,6 @@ describe('SharePopover', () => {
     );
   });
 
-  it('shows a skeleton loading state while the link is not ready', () => {
-    const { container } = render(
-      <SharePopover
-        {...makeProps({ onClose, url: undefined, isLoading: true })}
-      />,
-    );
-
-    expect(screen.getByRole('status').textContent).toBe('Creating share link…');
-    expect(
-      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- checking for decorative aria-hidden skeleton placeholders, which by definition carry no accessible role/name
-      container.querySelectorAll('[aria-hidden]').length,
-    ).toBeGreaterThan(0);
-    expect(screen.queryByDisplayValue(ITEM_URL)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
-  });
-
-  it('keeps the loading status region mounted and empties it once the link is ready', () => {
-    const { rerender } = render(
-      <SharePopover
-        {...makeProps({ onClose, url: undefined, isLoading: true })}
-      />,
-    );
-    const region = screen.getByRole('status');
-    expect(region.textContent).toBe('Creating share link…');
-
-    rerender(<SharePopover {...makeProps({ onClose })} />);
-
-    expect(screen.getAllByRole('status')).toContain(region);
-    expect(region.textContent).toBe('');
-  });
-
   it('shows an error state when the link could not be created', () => {
     render(
       <SharePopover
@@ -524,14 +498,24 @@ describe('SharePopover — QR actions', () => {
     expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
   });
 
-  it('renders no QR actions while the link is loading', () => {
+  it('keeps the QR actions, disabled, while the link is loading', async () => {
     render(
       <SharePopover
         {...makeProps({ onClose, url: undefined, isLoading: true })}
       />,
     );
 
-    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'QR' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Copy' }).matches(':disabled'),
+    ).toBe(true);
+    expect(
+      screen.getByRole('button', { name: 'Download' }).matches(':disabled'),
+    ).toBe(true);
+    expect(
+      screen.queryByRole('img', { name: 'QR code for the share link' }),
+    ).toBeNull();
   });
 
   it('renders no QR actions when the link could not be created', () => {
@@ -597,5 +581,181 @@ describe('SharePopover — QR actions', () => {
     expect(screen.getByRole('textbox', { name: 'Share link' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('SharePopover — loading', () => {
+  const user = userEvent.setup({ delay: null });
+  const LOADING_TEXT = 'Creating share link…';
+
+  const loadingProps = (overrides: Partial<SharePopoverProps> = {}) =>
+    makeProps({ url: undefined, isLoading: true, ...overrides });
+  const getBusyRegion = () =>
+    // eslint-disable-next-line testing-library/no-node-access -- the busy container has no role of its own
+    document.querySelector('[aria-busy="true"]');
+  const getAnnouncements = () =>
+    screen.getAllByRole('status').map((region) => region.textContent);
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the access control, the notes and Copy while the link loads, and draws only the link as a skeleton', () => {
+    render(<SharePopover {...loadingProps()} />);
+
+    expect(screen.getByRole('button', { name: 'Can view' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'This deployment and its updates will be visible to users with the link.',
+      ),
+    ).toBeTruthy();
+    /* A tooltip button stays focusable when disabled, so the kit marks it with aria-disabled. */
+    expect(
+      screen
+        .getByRole('button', { name: 'Copy' })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(screen.queryByRole('textbox', { name: 'Share link' })).toBeNull();
+    expect(screen.queryByText(EXPIRY_NOTE)).toBeNull();
+    expect(getBusyRegion()).toBeTruthy();
+  });
+
+  it('announces the loading text once the skeleton is drawn, in a region mounted before it, and clears it when the link arrives', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<SharePopover {...loadingProps()} />);
+    const regions = screen.getAllByRole('status');
+    expect(getAnnouncements()).not.toContain(LOADING_TEXT);
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    const region = regions.find(
+      (candidate) => candidate.textContent === LOADING_TEXT,
+    );
+    expect(region).toBeTruthy();
+
+    rerender(<SharePopover {...makeProps()} />);
+    act(() => {
+      vi.advanceTimersByTime(
+        SKELETON_MIN_DURATION_MS + SKELETON_REVEAL_DURATION_MS,
+      );
+    });
+
+    expect(screen.getAllByRole('status')).toContain(region);
+    expect(region?.textContent).toBe('');
+  });
+
+  it('announces nothing and draws no skeleton for a link that arrives within the show delay', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<SharePopover {...loadingProps()} />);
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS - 1);
+    });
+
+    rerender(<SharePopover {...makeProps()} />);
+
+    expect(getBusyRegion()).toBeNull();
+    expect(getAnnouncements().every((text) => text === '')).toBe(true);
+    expect(screen.getByRole('textbox', { name: 'Share link' })).toBeTruthy();
+  });
+
+  it('keeps a drawn skeleton for its minimum time, then crossfades the link in', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<SharePopover {...loadingProps()} />);
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+    rerender(<SharePopover {...makeProps()} />);
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS - 1);
+    });
+
+    expect(screen.queryByRole('textbox', { name: 'Share link' })).toBeNull();
+    expect(screen.queryByText(EXPIRY_NOTE)).toBeNull();
+    expect(getAnnouncements()).toContain(LOADING_TEXT);
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+
+    /* The crossfade: the link is in while the leaving skeleton still lies over it. */
+    expect(screen.getByRole('textbox', { name: 'Share link' })).toBeTruthy();
+    expect(screen.getByText(EXPIRY_NOTE)).toBeTruthy();
+    expect(getBusyRegion()).toBeTruthy();
+    expect(getAnnouncements()).not.toContain(LOADING_TEXT);
+    const copyButton = screen.getByRole('button', { name: 'Copy' });
+    expect(copyButton.hasAttribute('aria-disabled')).toBe(false);
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_REVEAL_DURATION_MS);
+    });
+
+    expect(getBusyRegion()).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'Share link' })).toBeTruthy();
+  });
+
+  it('keeps the error back until a drawn skeleton has met its minimum time, then shows it with the access control still there', () => {
+    vi.useFakeTimers();
+    const { rerender } = render(<SharePopover {...loadingProps()} />);
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_DELAY_MS);
+    });
+
+    rerender(
+      <SharePopover
+        {...loadingProps({ isLoading: false, error: new Error('down') })}
+      />,
+    );
+
+    expect(screen.getByRole('alert').textContent).toBe('');
+
+    act(() => {
+      vi.advanceTimersByTime(SKELETON_MIN_DURATION_MS);
+    });
+
+    expect(screen.getByRole('alert').textContent).not.toBe('');
+    expect(screen.getByRole('button', { name: 'Can view' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+  });
+
+  it('keeps the access control and shows the chosen level while the link for it is created', async () => {
+    const onAccessChange = vi.fn();
+    const { rerender } = render(
+      <SharePopover {...makeProps({ onAccessChange })} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Can view' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Can edit' }));
+    /* The host re-creates the link; until it arrives it still holds the previous one. */
+    rerender(
+      <SharePopover {...makeProps({ onAccessChange, isLoading: true })} />,
+    );
+
+    expect(onAccessChange).toHaveBeenCalledWith([
+      ShareLinkAccess.View,
+      ShareLinkAccess.Edit,
+    ]);
+    expect(screen.getByRole('button', { name: 'Can edit' })).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Anyone with the link will be able to view and edit this deployment.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByDisplayValue(ITEM_URL)).toBeNull();
+
+    const editUrl = `${ITEM_URL}?edit`;
+    rerender(
+      <SharePopover
+        {...makeProps({
+          onAccessChange,
+          url: editUrl,
+          access: [ShareLinkAccess.View, ShareLinkAccess.Edit],
+        })}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: 'Can edit' })).toBeTruthy();
+    expect(screen.getByDisplayValue(editUrl)).toBeTruthy();
   });
 });

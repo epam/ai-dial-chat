@@ -16,6 +16,7 @@ import {
   type KeyLike,
 } from 'jose';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { redactStackForLog } from '../../../common/utils/log-safe';
 import type { EnvironmentVariables } from '../../../config/environment.config';
 import { BucketService } from '../../bucket/bucket.service';
 import { ProviderRegistryService } from '../../providers/provider-registry.service';
@@ -417,11 +418,11 @@ describe('HeaderTokenStrategy', () => {
           .spyOn(Logger.prototype, 'error')
           .mockImplementation(() => undefined);
         const token = await makeToken(privateKey, kid);
-        bucketService.getUserBucket.mockRejectedValue(
-          Object.assign(new Error(`DIAL Core refused Bearer ${token}`), {
-            token,
-          }),
+        const failure = Object.assign(
+          new Error(`DIAL Core refused Bearer ${token}`),
+          { token },
         );
+        bucketService.getUserBucket.mockRejectedValue(failure);
 
         await expect(
           strategy.authenticate(makeReq({ authorization: `Bearer ${token}` })),
@@ -430,6 +431,7 @@ describe('HeaderTokenStrategy', () => {
         expect(errorSpy.mock.calls).toEqual([
           [
             'Bucket resolution failed for header-authenticated request: Error: DIAL Core refused Bearer [redacted]',
+            redactStackForLog(failure),
           ],
         ]);
         expect(JSON.stringify(errorSpy.mock.calls)).not.toContain(token);

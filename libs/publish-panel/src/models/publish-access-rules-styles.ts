@@ -9,8 +9,6 @@ export interface PublishAccessRulesColors {
   headingText?: string;
   /** Hint text color. Defaults to `--text-primary`. */
   hintText?: string;
-  /** Loading message text color. Defaults to `--text-primary`. */
-  loadingText?: string;
   /** Rule chip text color. Defaults to `--text-primary`. */
   ruleText?: string;
 }

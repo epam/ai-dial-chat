@@ -40,6 +40,7 @@ import type { FC } from 'react';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { PICKER_VISIBLE_TYPES } from '../../constants/catalog';
 import { CONFIRMATION_BOLD_COMPONENTS } from '../../constants/confirmation-copy';
 import { PAGE_HEADER_ROW_CLASS } from '../../constants/layout';
 import {
@@ -93,6 +94,7 @@ import {
   getToolset,
   loginToolset,
   logoutToolset,
+  repairToolset,
 } from '../../server-api/toolsets';
 import { AppsEditorQuery } from '../../types/apps-editor';
 import { CatalogQuery } from '../../types/catalog';
@@ -129,11 +131,12 @@ const renderContentFileTree = (props: CatalogContentFileTreeRenderProps) => (
   <SkillContentFileTree {...props} />
 );
 
-/** Entity types shown in the catalog picker modal: models and agents only. */
-const PICKER_VISIBLE_TYPES = new Set<CatalogEntityType>([
+/* Entity types built from the deployments listing (`useDeployments`): models, applications, and toolsets with MCP applications. */
+const DEPLOYMENT_LISTING_TYPES: readonly CatalogEntityType[] = [
   CatalogEntityType.Model,
   CatalogEntityType.Agent,
-]);
+  CatalogEntityType.Toolset,
+];
 
 /** Props for `CatalogView`. */
 interface Props {
@@ -157,7 +160,15 @@ interface Props {
    * `PICKER_VISIBLE_TYPES` (models and agents only), matching the existing
    * model/agent picker.
    */
-  visibleTypes?: Set<CatalogEntityType>;
+  visibleTypes?: ReadonlySet<CatalogEntityType>;
+  /**
+   * Whether the dialog's `Suspense` fallback (`CatalogViewSkeleton`) was
+   * drawn before this catalog mounted. Only then does the catalog draw its own
+   * skeleton without the show delay, carrying the fallback's on; a catalog
+   * whose chunk was already loaded keeps the delay, so a fast load never
+   * flashes a skeleton. Default: false.
+   */
+  isFallbackSkeletonDrawn?: boolean;
   /**
    * Renders the Browse cards and list across the full width of the content
    * area instead of the centered 1180 px column, so wide screens show no
@@ -172,6 +183,7 @@ const CatalogView: FC<Props> = ({
   onSelect,
   visibleTypes = PICKER_VISIBLE_TYPES,
   isFullWidth = false,
+  isFallbackSkeletonDrawn = false,
 }) => {
   const { t } = useTranslation();
   const { language } = useLanguage();
@@ -272,6 +284,7 @@ const CatalogView: FC<Props> = ({
     prompts,
     sharedWithMe: sharedPrompts,
     publicPrompts,
+    isLoading: isPromptsLoading,
     error: promptsError,
     refetchPrompts,
   } = usePrompts();
@@ -296,8 +309,22 @@ const CatalogView: FC<Props> = ({
     handleFilesRejected: handleSkillArchiveFilesRejected,
   } = useSkillArchiveImport();
 
-  const isLoading =
-    isDeploymentsLoading || isFavoritesLoading || isSkillsLoading;
+  /* A picker waits only for the listings whose types it shows; the full catalog waits for all of them. */
+  const isDeploymentsListShown =
+    !isSelectorMode ||
+    DEPLOYMENT_LISTING_TYPES.some((type) => visibleTypes.has(type));
+  const isSkillsListShown =
+    !isSelectorMode || visibleTypes.has(CatalogEntityType.Skill);
+  /* Prompts are listed only when the feature is on. */
+  const isPromptsListShown =
+    isPromptsEnabled &&
+    (!isSelectorMode || visibleTypes.has(CatalogEntityType.Prompt));
+  /* Every listing the items are built from; until all have settled, an empty tab is unknown, not empty. */
+  const isItemsLoading =
+    (isDeploymentsLoading && isDeploymentsListShown) ||
+    (isSkillsLoading && isSkillsListShown) ||
+    (isPromptsLoading && isPromptsListShown);
+  const isLoading = isItemsLoading || isFavoritesLoading;
 
   /* Labelled like the items' own folder paths, so an item's first segment
      matches its root. Personal is dropped while owned items are hidden. */
@@ -501,17 +528,33 @@ const CatalogView: FC<Props> = ({
     };
   }, [t]);
 
-  const { handleLogin, handleLogout } = useCatalogToolsetCredentials({
-    isAdmin,
-    toolsets,
-    refetchToolsets,
-    callbackPath: ROUTES.ToolsetSignIn,
-    loginToolset,
-    logoutToolset,
-    getToolset,
-    labels: toolsetCredentialsLabels,
-    onNotify: showNotification,
-  });
+  const toolsetRepair = useMemo(
+    () => ({
+      repairToolset,
+      labels: {
+        success: t(CatalogI18nKeys.DetailsRepairSuccess),
+        authServerUnavailableError: t(
+          CatalogI18nKeys.DetailsRepairAuthServerUnavailableError,
+        ),
+        failedError: t(CatalogI18nKeys.DetailsRepairError),
+      },
+    }),
+    [t],
+  );
+
+  const { handleLogin, handleLogout, handleRepair } =
+    useCatalogToolsetCredentials({
+      isAdmin,
+      toolsets,
+      refetchToolsets,
+      callbackPath: ROUTES.ToolsetSignIn,
+      loginToolset,
+      logoutToolset,
+      getToolset,
+      repair: toolsetRepair,
+      labels: toolsetCredentialsLabels,
+      onNotify: showNotification,
+    });
 
   const {
     onToggleFavorite,
@@ -824,10 +867,14 @@ const CatalogView: FC<Props> = ({
       </LiveRegion>
       <Catalog
         items={visibleCatalogItems}
-        isLoading={isDeploymentsLoading || isSkillsLoading}
+        isLoading={isItemsLoading}
         isFavoritesLoading={
-          isFavoritesLoading || (isDeploymentsLoading && favoriteIds.size > 0)
+          isFavoritesLoading || (isItemsLoading && favoriteIds.size > 0)
         }
+        /* Drawn at once only to carry on a fallback skeleton the dialog already drew. */
+        isSkeletonDelayed={!isFallbackSkeletonDrawn}
+        /* A single-type picker builds no tab row, so none is held while it loads. */
+        isTabRowHeld={!isSelectorMode || visibleTypes.size > 1}
         favorites={favorites}
         createOptions={createOptions}
         createSearch={createSearch}
@@ -857,6 +904,7 @@ const CatalogView: FC<Props> = ({
         onLogin={handleLogin}
         renderCredentials={renderCredentials}
         onLogout={handleLogout}
+        onRepair={handleRepair}
         onEdit={handleEdit}
         onDownload={handleDownload}
         isDownloadVisible={isDownloadVisible}
@@ -1013,7 +1061,7 @@ const CatalogView: FC<Props> = ({
           },
           ariaLabel: t(NavigationI18nKeys.Catalog),
           scrollToTopLabel: t(CatalogI18nKeys.ScrollToTop),
-          loadingLabel: t(BasicI18nKeys.Loading),
+          loadingLabel: t(CatalogI18nKeys.Loading),
           tabLabels: {
             [CatalogEntityType.Model]: t(CatalogI18nKeys.TabModels),
             [CatalogEntityType.Agent]: t(CatalogI18nKeys.TabApplications),
@@ -1053,6 +1101,7 @@ const CatalogView: FC<Props> = ({
           tabContentLabel: t(CatalogI18nKeys.DetailsTabContent),
           tabLimitsLabel: t(CatalogI18nKeys.DetailsTabLimits),
           emptyTabLabel: t(BasicI18nKeys.Empty),
+          detailsLoadingAriaLabel: t(CatalogI18nKeys.DetailsLoading),
           contentFileSelectorAriaLabel: t(
             CatalogI18nKeys.DetailsContentFileSelectorAriaLabel,
           ),
@@ -1286,6 +1335,12 @@ const CatalogView: FC<Props> = ({
             CatalogI18nKeys.DetailsUnpublishRequestingStatus,
           ),
           loggingOutStatusLabel: t(AuthI18nKeys.LoggingOutStatus),
+          repairActionLabel: t(CatalogI18nKeys.DetailsRepairActionLabel),
+          repairConfirmMessage: t(CatalogI18nKeys.DetailsRepairConfirmMessage),
+          repairForAllUsersConfirmMessage: t(
+            CatalogI18nKeys.DetailsRepairConfirmMessageAllUsers,
+          ),
+          repairingStatusLabel: t(CatalogI18nKeys.DetailsRepairRepairingStatus),
           cancelLabel: t(ButtonsI18nKeys.Cancel),
         }}
       />

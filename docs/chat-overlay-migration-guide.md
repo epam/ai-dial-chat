@@ -806,6 +806,7 @@ hide-conversation-import
 hide-settings-page
 hide-usage-page
 show-header-logo
+show-welcome-icon
 hide-starter-icon
 show-mobile-header-full-logo
 always-show-citation-card
@@ -960,6 +961,12 @@ shows it whenever `header` is on; with `header` off, `show-header-logo` still
 renders that header row, carrying only the logo and none of its buttons. The
 mobile header shows the theme's `favicon`, or a smaller full `logo` when the
 theme defines no `favicon`.
+
+`show-welcome-icon` renders the theme's welcome icon at the top of the
+empty-chat screen, above the agent description and the greeting. The image comes from the theme configuration's
+`images.chat-welcome-icon` entry (an SVG or PNG served by the themes host);
+nothing renders when the active theme does not define it. The icon is
+decorative (`alt=""`) and is shown independently of `hide-greeting`.
 
 `show-mobile-header-full-logo` shows the theme's full `logo` in the mobile
 header instead of its `favicon`. A theme that defines no `logo` keeps the

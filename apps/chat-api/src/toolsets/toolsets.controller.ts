@@ -442,4 +442,53 @@ export class ToolsetsController {
     );
     return { success: true };
   }
+
+  @Post(':toolsetName/repair')
+  @HttpCode(200)
+  @ApiOperation({
+    operationId: 'repairToolset',
+    summary: "Re-register a toolset's OAuth client",
+    description:
+      "Re-registers a toolset's dynamically registered OAuth client with its Authorization Server " +
+      'by proxying DIAL Core (POST /v1/ops/toolset/{bucket}/{path}/repair). DIAL Core issues a new ' +
+      "client id and clears the caller's own and the toolset's global credentials; other users sign in " +
+      'again once their credentials stop working. Only a toolset ' +
+      'stored in a bucket can be repaired. Invalidates the toolset caches on success.',
+  })
+  @ApiDialCoreErrors()
+  @ApiResponse({
+    status: 200,
+    description: 'Toolset repaired; its users must sign in again',
+    type: ToolsetAuthResultDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid toolset name, or a toolset with no bucket',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Not authenticated — valid session cookie required',
+  })
+  @ApiResponse({ status: 403, description: 'Caller lacks permission' })
+  @ApiResponse({ status: 404, description: 'Toolset not found' })
+  @ApiResponse({
+    status: 424,
+    description: "The toolset's Authorization Server is unavailable",
+  })
+  @ApiResponse({
+    status: 502,
+    description: 'DIAL Core returned an error response',
+  })
+  @ApiResponse({
+    status: 503,
+    description: 'DIAL Core is unavailable or timed out',
+  })
+  async repairToolset(
+    @Req() req: Request,
+    @Param() params: GetToolsetDto,
+  ): Promise<ToolsetAuthResultDto> {
+    const { sub, at } = req.user as SessionUser;
+    await this.toolsetsService.repairToolset(sub, at, params.toolsetName);
+    return { success: true };
+  }
 }

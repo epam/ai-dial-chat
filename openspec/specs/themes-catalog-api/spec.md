@@ -70,15 +70,15 @@ For each upstream theme the catalog SHALL emit only `id`, `displayName` and `col
 
 ### Requirement: Image keys are normalized by an allowlist
 
-The catalog SHALL rename the upstream `images` keys `chat-logo-light`, `chat-logo-dark`, `chat-favicon`, `default-addon` and `default-model` to `chatLogoLight`, `chatLogoDark`, `chatFavicon`, `defaultAddon` and `defaultModel`, and SHALL keep `favicon` as `favicon`. Values SHALL be copied unchanged; each one is a file name usable with `GET /api/themes/icon`.
+The catalog SHALL rename the upstream `images` keys `chat-logo-light`, `chat-logo-dark`, `chat-favicon`, `chat-welcome-icon`, `default-addon` and `default-model` to `chatLogoLight`, `chatLogoDark`, `chatFavicon`, `chatWelcomeIcon`, `defaultAddon` and `defaultModel`, and SHALL keep `favicon` as `favicon`. Values SHALL be copied unchanged; each one is a file name usable with `GET /api/themes/icon`.
 
 #### Scenario: Kebab-case logo normalized
 - **WHEN** upstream `images` contains `"chat-logo-dark": "chat-logo-dark.svg"`
 - **THEN** the response's `images.chatLogoDark` equals `"chat-logo-dark.svg"`, and the response has no `chat-logo-dark` key
 
 #### Scenario: Every image row renamed
-- **WHEN** upstream `images` contains all six allowlisted keys
-- **THEN** the response's `images` contains exactly `chatLogoLight`, `chatLogoDark`, `chatFavicon`, `defaultAddon`, `defaultModel` and `favicon`, each with its upstream value
+- **WHEN** upstream `images` contains all seven allowlisted keys
+- **THEN** the response's `images` contains exactly `chatLogoLight`, `chatLogoDark`, `chatFavicon`, `chatWelcomeIcon`, `defaultAddon`, `defaultModel` and `favicon`, each with its upstream value
 
 ### Requirement: Other applications' image keys are dropped
 

@@ -30,7 +30,7 @@ import '@epam/ai-dial-prompts/styles.css';
 ## Peer Dependencies
 
 - `react` `^19.2.8`
-- `@epam/ai-dial-ui-kit` `^0.17.3`
+- `@epam/ai-dial-ui-kit` `^0.17.7`
 - `@epam/ai-dial-chat-shared` `*`
 
 ## Components
@@ -54,6 +54,14 @@ Renders the header, the favorite rows (icon, name, filled star, description
 tooltip), and the "Browse" button. When `favorites` is empty, the list area is
 replaced with an empty-state hint; the header and "Browse" button still
 render.
+
+While `isLoading` is `true`, the list area shows one shimmering block of
+skeleton rows (`SkeletonListRows`) timed by the kit's `useSkeletonTiming`, and
+the empty-state hint waits: a list that has not loaded is unknown, not empty.
+The header and "Browse" stay real. Once the skeleton is drawn, the shimmer's
+status region announces `labels.loadingLabel` (default `'Loading prompts'`).
+When the data arrives after the skeleton's minimum time, the rows (or the hint)
+fade in while the skeleton fades out over them.
 
 The panel is built for the conversation input's Add-menu overlay, which mounts
 it inside a `role="menu"` container: every row and the "Browse" action are
@@ -144,10 +152,14 @@ const {
   isEnabled: isPromptsFeatureEnabled,
   prompts: mergedPromptListing, // FavoritePromptItem[] — id/name/content/description
   favoriteIds,
+  isLoading: isPromptListingLoading || isFavoritesLoading,
   onToggleFavorite: (id) => removeFavorite(id),
   onInsertText: (text) => insertIntoComposer(text),
   labels: {
-    panelLabels: { myCollectionLabel: 'My Collection' },
+    panelLabels: {
+      myCollectionLabel: 'My Collection',
+      loadingLabel: 'Loading prompts',
+    },
     parametersLabels: { title: 'Prompt parameters' },
   },
   renderCatalog: ({ isOpen, onSelect, onClose }) => (
@@ -174,7 +186,8 @@ host already resolved from its own sources), favorites state, an `isEnabled` pol
 structural prompt so this hook never fetches or imports a generated DTO. `renderOverlay` is
 `undefined` while disabled, and `openParametersPopup` is then a no-op — a host wires
 `openParametersPopup` to a route-level "Use in chat" action to open the popup directly, with no
-Back action offered. `isRowTooltipHidden` is forwarded to the rendered `FavoritePromptsPanel`.
+Back action offered. `isRowTooltipHidden` and `isLoading` (pass `true` until the prompt listing
+and the favorites have loaded) are forwarded to the rendered `FavoritePromptsPanel`.
 
 `parametersPopup` renders `PromptParametersPopup` behind a `React.lazy()`/`Suspense` boundary
 internally, so a host that only calls this hook never pulls the popup's `@epam/ai-dial-catalog`

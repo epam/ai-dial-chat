@@ -119,9 +119,21 @@ destination row, with the folder name in bold, and keeps Publish disabled, whate
 `'Version {version} of a resource with this name already exists in {folder}. Rename it, change its version or choose another folder.'`)
 and `labels.targetTakenLabel` otherwise (`{folder}` is replaced; default
 `'A resource with this name already exists in {folder}. Rename it or choose another folder.'`).
-Precedence among the callouts: no access, then the check in flight, then submit error,
+Precedence among the callouts: a blocked reason from the host, then no access, then the check in flight, then submit error,
 then the item's own publication in the folder, then a taken target, then the info callout.
 Pass `usePublishFlow`'s `isTargetTaken` and `isTargetChecking` straight through.
+
+`blockedReason` (a `PublishBlockedReason`, `{ title, message }`; default none) lets the
+host say the item cannot be published yet, for example because it depends on a
+resource that has to be published first. While it is set the panel shows a warning
+callout under the destination row, with `title` as its heading and `message` as its body,
+and keeps Publish disabled, whatever the folder is: the callout shows before a
+folder is selected too, and it takes the place of every other callout (a request in
+flight still shows its loading state). Both texts come ready from the host, so the
+library has no label for them. `derivePublishState` takes the same decision as
+`isBlocked`, which the panel sets from `blockedReason != null`; a host that renders its
+own footer passes `isBlocked` to `derivePublishState` to keep the button in step.
+`StandalonePublishPanel` takes `blockedReason` too and forwards it.
 
 Typography comes from four class props: `summaryTitleClassName` and
 `headingClassName` (both `'dial-body-semi-text'`), `destinationClassName`
@@ -192,7 +204,7 @@ replaces the default title-only row and is ignored once `resource.type` is set.
 
 Standalone end-edge slide-in shell for the Publish flow: backdrop, header with Close, the `PublishPanel` body, and a pinned `PublishFooter`. It drives the drill-in itself through `usePublishFolderView`: pressing the destination field opens the folder view titled `labels.changeFolderTitle` with a Back button, the footer turns into Cancel and Select, and only Select calls `onSelectedFolderPathChange`. The shell is the UI kit's `SideDrawer`, so focus is kept inside while it is open and Escape or a backdrop press closes it; `returnFocusRef` still decides where focus lands afterwards, and `colors` themes the backdrop, panel, divider, scrollbar and title.
 
-While open it behaves as a modal dialog: it takes focus on mount, cycles Tab and Shift+Tab within itself, closes on Escape, and returns focus to `returnFocusRef` on close. Tab is left alone while focus sits outside the panel, so the folder-row menus and the rule source picker it renders through portals stay keyboard-operable. It forwards `rules`, `onRulesChange`, `ruleSourceOptions`, `isRulesLoading` and `hasRulesLoadError` to `PublishPanel` unchanged, and keeps Publish disabled while `isRulesLoading` is `true`. While closed it is `inert`, so nothing inside it is reachable.
+While open it behaves as a modal dialog: it takes focus on mount, cycles Tab and Shift+Tab within itself, closes on Escape, and returns focus to `returnFocusRef` on close. Tab is left alone while focus sits outside the panel, so the folder-row menus and the rule source picker it renders through portals stay keyboard-operable. It forwards `rules`, `onRulesChange`, `ruleSourceOptions`, `isRulesLoading` and `hasRulesLoadError` to `PublishPanel` unchanged, and keeps Publish disabled while `isRulesLoading` is `true`. It takes `blockedReason` (a `PublishBlockedReason`) as well: the panel body shows it as a warning and the footer's Publish stays disabled, see `PublishPanel`. While closed it is `inert`, so nothing inside it is reachable.
 
 ```tsx
 import { StandalonePublishPanel } from '@epam/ai-dial-publish-panel';
@@ -229,9 +241,24 @@ import { PublishAccessRules } from '@epam/ai-dial-publish-panel';
 />;
 ```
 
+While `isLoading` is `true` (the host is fetching the selected folder's
+existing rules) the rules list is a kit skeleton of three bars timed by
+`useSkeletonTiming`; the heading and the hints stay usable, and "Add rule" stays
+rendered but disabled until the loaded rules are shown, so a rule is never added
+behind the skeleton and then replaced by the folder's own rules. A rule editor
+that was already open when the load started keeps its fields and Cancel, but
+its Save is disabled until the rules are shown too. Rules
+that arrive within the kit's show delay draw no skeleton; a drawn one stays for
+the kit's minimum time and the rules then crossfade in, followed by
+`labels.rulesLoadedAnnouncement`. `labels.loadingLabel` is announced once the
+skeleton is drawn and is no longer shown as visible text, and the load error
+notice waits for the skeleton to leave. The former `loadingClassName` prop and
+`styles.colors.loadingText` field (`--par-loading-text`) styled the visible
+loading message and have been removed.
+
 ### PublishAccessRuleEditor
 
-The single-rule editor `PublishAccessRules` opens: a source picker (searchable above eight options, matches drawn with `Highlight`), a function picker (`PublicationRuleFunction.Equal`, `Contain`, `Regex`) and a tag input for targets, or one pattern input for `Regex`. It validates on Save and reports the new rule through `onSave`.
+The single-rule editor `PublishAccessRules` opens: a source picker (searchable above eight options, matches drawn with `Highlight`), a function picker (`PublicationRuleFunction.Equal`, `Contain`, `Regex`) and a tag input for targets, or one pattern input for `Regex`. It validates on Save and reports the new rule through `onSave`. `disabled` disables every control; `isSaveDisabled` disables only Save, leaving the fields and Cancel usable.
 
 ```tsx
 import { PublishAccessRuleEditor } from '@epam/ai-dial-publish-panel';
@@ -407,9 +434,9 @@ const versionHistory: VersionHistorySectionProps = {
 <PublishPanel {...publishProps} versionHistory={versionHistory} />;
 ```
 
-The library renders the rows it is given, in the given order; the host sorts them (the hook `useVersionHistory` from `@epam/ai-dial-chat-hooks` sorts by last modified time, newest first) and formats the folder, date and author text. Each row has the version and, for a published or in-review version, the status badge on the first line (a not published version has no badge, and the line keeps the badge height so rows do not change height when statuses load) with the date at the far end; the folder (with the kit folder icon) and the author on the second line. A row's `status` is left out while it loads; `VersionHistoryStatus.Unknown` (a version the user does not own) reads as "Status unavailable", never as Not published. `isLoading` draws a placeholder in the status slot of every row whose status has not loaded, so the layout does not shift when the badge arrives, and announces `loadingLabel` to screen readers without showing it; `hasError` shows the error message while the rows stay visible; `onRetry` backs the Retry link. The loading and error messages sit in live regions that are always mounted, so a change after the first render is announced (the error, and the loading message when `isLoading` turns on later); a section that mounts with `isLoading` already `true` announces the loading text one commit after it mounts, so the region exists before its text. With no rows the section shows its own empty message; a host that has nothing to show yet should leave `versionHistory` out instead.
+The library renders the rows it is given, in the given order; the host sorts them (the hook `useVersionHistory` from `@epam/ai-dial-chat-hooks` sorts by last modified time, newest first) and formats the folder, date and author text. Each row has the version and, for a published or in-review version, the status badge on the first line (a not published version has no badge, and the line keeps the badge height so rows do not change height when statuses load) with the date at the far end; the folder (with the kit folder icon) and the author on the second line. A row's `status` is left out while it loads; `VersionHistoryStatus.Unknown` (a version the user does not own) reads as "Status unavailable", never as Not published. While `isLoading` is `true` every status slot holds a static kit skeleton bar (one `useSkeletonTiming` for the whole section, no shimmer per row), so the layout does not shift when the badge arrives; statuses that arrive within the kit's show delay draw no placeholder, and a drawn one stays for the kit's minimum time before the badges crossfade in. Once the placeholders are drawn the section announces `loadingLabel` to screen readers without showing it. `hasError` shows the error message while the rows stay visible (after a drawn placeholder has met its minimum time); `onRetry` backs the Retry link. The loading and error messages sit in live regions that are mounted with the section, before their text. With no rows the section shows its own empty message; a host that has nothing to show yet should leave `versionHistory` out instead.
 
-Copy comes from `labels` (`VersionHistoryLabels`): `heading` (default `'Versions history'`), `inReviewLabel` (`'In review'`), `publishedLabel` (`'Published'`, the badge), `unknownLabel` (`'Status unavailable'`), `loadingLabel`, `emptyLabel` (`'No saved versions yet.'`), `errorLabel` and `retryLabel` (`'Retry'`). Colors come from `styles.colors` (`VersionHistoryColors`: `headingText`, `versionText` and `dateText` falling back to `--text-primary`; `metaText` falling back to `--text-secondary`; `skeleton` falling back to `--bg-control-disable-primary`; `rowBorder` falling back to `--stroke-tertiary`). Typography comes from `headingClassName` (default `'dial-body-semi-text'`, or the panel's own heading class), `versionClassName` (default `'dial-small-semi-text'`), `dateClassName` (default `'dial-small-text'`) and `metaClassName` (default `'dial-tiny-text'`). `VersionHistorySection` can also be used on its own.
+Copy comes from `labels` (`VersionHistoryLabels`): `heading` (default `'Versions history'`), `inReviewLabel` (`'In review'`), `publishedLabel` (`'Published'`, the badge), `unknownLabel` (`'Status unavailable'`), `loadingLabel`, `emptyLabel` (`'No saved versions yet.'`), `errorLabel` and `retryLabel` (`'Retry'`). The placeholders take their tone from the kit (the former `skeleton` colour field and its `--pp-vh-skeleton` property have been removed). Colors come from `styles.colors` (`VersionHistoryColors`: `headingText`, `versionText` and `dateText` falling back to `--text-primary`; `metaText` falling back to `--text-secondary`; `rowBorder` falling back to `--stroke-tertiary`). Typography comes from `headingClassName` (default `'dial-body-semi-text'`, or the panel's own heading class), `versionClassName` (default `'dial-small-semi-text'`), `dateClassName` (default `'dial-small-text'`) and `metaClassName` (default `'dial-tiny-text'`). `VersionHistorySection` can also be used on its own.
 
 ### UnpublishConfirmationDialog
 
@@ -606,7 +633,7 @@ const {
 
 ### PublishCalloutKind
 
-`None`, `Info`, `ReplaceWarning`, `TargetTaken`, `NoAccess` and `SubmitError`: the callout `derivePublishState` picks for the panel. `TargetTaken` means another resource already holds the published path in the selected folder.
+`None`, `Info`, `ReplaceWarning`, `TargetTaken`, `Blocked`, `NoAccess` and `SubmitError`: the callout `derivePublishState` picks for the panel. `TargetTaken` means another resource already holds the published path in the selected folder. `Blocked` means the host gave a `blockedReason`: it wins over every other kind, apart from a request in flight, and disables Publish.
 
 ### PublicationRuleFunction
 

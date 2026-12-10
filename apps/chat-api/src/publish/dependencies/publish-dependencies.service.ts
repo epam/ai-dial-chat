@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { describeErrorForLog } from '../../common/utils/log-safe';
 import { CatalogEntityType } from '../dto/catalog-entity-params.dto';
 import {
   ResourceDependenciesResultDto,
@@ -52,9 +53,7 @@ export class PublishDependenciesService {
       );
     } catch (err) {
       this.logger.warn(
-        `Could not resolve the publish dependencies of ${entityType} "${entityId}": ${
-          err instanceof Error ? err.message : 'unknown error'
-        }`,
+        `Could not resolve the publish dependencies of ${entityType} "${entityId}": ${describeErrorForLog(err)}`,
       );
       return { dependencies: [] };
     }
@@ -112,9 +111,7 @@ export class PublishDependenciesService {
       );
     } catch (err) {
       this.logger.warn(
-        `Could not resolve the publish dependencies of application values for schema "${schemaId}": ${
-          err instanceof Error ? err.message : 'unknown error'
-        }`,
+        `Could not resolve the publish dependencies of application values for schema "${schemaId}": ${describeErrorForLog(err)}`,
       );
     }
     return {

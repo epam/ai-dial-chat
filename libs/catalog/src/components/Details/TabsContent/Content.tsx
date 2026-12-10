@@ -150,8 +150,9 @@ export const ContentTab: FC<ContentTabProps> = ({
     showPlaceholder,
     showSkeleton,
     placeholderClassName,
+    showContent,
     contentClassName,
-  } = useSkeletonTiming(isFileLoading);
+  } = useSkeletonTiming(isFileLoading, { crossfade: true });
 
   const previewToRender: CatalogContentFilePreview = filePreview ?? {
     type: CatalogContentPreviewType.Markdown,
@@ -272,28 +273,44 @@ export const ContentTab: FC<ContentTabProps> = ({
        * the trigger, which already carries the selected file name, so the
        * preview is identifiable without duplicating that text.
        */}
+      {/*
+       * The preview slot holds the skeleton and the preview. It is `relative`
+       * and unpadded, so the leaving skeleton is laid exactly over the preview
+       * it crossfades into; each carries its own padding. As a one-column grid
+       * its single row fills the slot's minimum height, and the stretched
+       * preview wrapper gives a full-height host viewer a definite height.
+       */}
       <div
         role={hasFileChoice ? 'region' : undefined}
         aria-labelledby={hasFileChoice ? fileSelectorTriggerId : undefined}
         className={mergeClasses(
-          'min-w-0 shrink-0 px-6 text-start',
+          'relative grid min-w-0 shrink-0 grid-cols-1 text-start',
           /* Viewport-based viewers still get a full tab-height surface, but
            * it scrolls with the description instead of shrinking below it. */
           filePreviewContent != null && 'min-h-full',
-          filePreviewContent == null && 'wrap-break-word',
-          filePreviewContent == null && styles.body,
-          filePreviewContent == null && bodyClassName,
-          !showPlaceholder && contentClassName,
         )}
       >
         {/* Always mounted so the region exists before the file starts loading; the text waits until the skeleton is drawn. */}
         <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
           {showSkeleton ? fileLoadingLabel : ''}
         </LiveRegion>
-        {showPlaceholder ? (
-          <ContentPreviewSkeleton className={placeholderClassName} />
-        ) : (
-          renderPreview()
+        {showPlaceholder && (
+          <ContentPreviewSkeleton
+            className={mergeClasses('px-6', placeholderClassName)}
+          />
+        )}
+        {showContent && (
+          <div
+            className={mergeClasses(
+              'min-w-0 px-6',
+              filePreviewContent == null && 'wrap-break-word',
+              filePreviewContent == null && styles.body,
+              filePreviewContent == null && bodyClassName,
+              contentClassName,
+            )}
+          >
+            {renderPreview()}
+          </div>
         )}
       </div>
     </div>

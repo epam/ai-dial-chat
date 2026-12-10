@@ -55,6 +55,13 @@ export class ThemeCatalogImagesDto {
   chatFavicon?: string;
 
   @ApiPropertyOptional({
+    description:
+      'Icon file name shown above the greeting on the empty-chat screen. From `chat-welcome-icon`.',
+    example: 'chat-welcome-icon.svg',
+  })
+  chatWelcomeIcon?: string;
+
+  @ApiPropertyOptional({
     description: 'Fallback add-on icon file name. From `default-addon`.',
     example: 'default-addon.svg',
   })

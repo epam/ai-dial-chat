@@ -619,7 +619,7 @@ When `onPublish` rejects and the host reports the rejection as a taken target, t
 
 ### Requirement: derivePublishState and PublishPanel show a target-taken callout and disable Publish
 
-`derivePublishState` SHALL accept `isTargetTaken` and `isTargetChecking` and return a new callout kind for a taken target. The order of the outcomes SHALL be: submitting; no folder selected; no write access; target check in flight (submit disabled, no callout); the last submit failed (`SubmitError`); the item's own publication already in the folder (`ReplaceWarning`); target taken (the new kind); then the informational callout. A taken target SHALL disable submit regardless of `allowReplace`.
+`derivePublishState` SHALL accept `isTargetTaken` and `isTargetChecking` and return a new callout kind for a taken target. The order of the outcomes SHALL be: submitting; blocked by the host (see "PublishPanel shows a host-supplied blocked reason and disables Publish"); no folder selected; no write access; target check in flight (submit disabled, no callout); the last submit failed (`SubmitError`); the item's own publication already in the folder (`ReplaceWarning`); target taken (the new kind); then the informational callout. A taken target SHALL disable submit regardless of `allowReplace`.
 
 `PublishPanel` SHALL render the new kind in the same slot and warning style as `ReplaceWarning`, with the folder name emphasised the same way, using host-supplied labels `targetTakenLabel` and `targetTakenVersionedLabel`, each with an English default and a `{folder}` placeholder (the versioned one also `{version}`). The panel SHALL use the versioned label when the resource has a version and the plain one otherwise, so a host does not choose between them. The callout SHALL be the same kit notification the panel's other callouts use. The label, like every other text of the library, SHALL come from the host. `README.md` SHALL list the new option, result fields and label.
 
@@ -646,6 +646,35 @@ When `onPublish` rejects and the host reports the rejection as a taken target, t
 - **WHEN** `isTargetTaken` is `true`
 - **THEN** the no-access callout is shown, not the target-taken one
 
+### Requirement: PublishPanel shows a host-supplied blocked reason and disables Publish
+
+`PublishPanel` and `StandalonePublishPanel` SHALL accept an optional `blockedReason?: PublishBlockedReason` (default none), where `PublishBlockedReason` is `{ title: string; message: string }`, exported as a type from `libs/publish-panel/src/index.ts`. It is for a host that knows the item cannot be published yet (for example it depends on a resource that has to be published first); the library decides nothing about when that is and has no label of its own for it. `derivePublishState` SHALL accept an optional `isBlocked` (the panels pass `blockedReason != null`) and, when it is `true`, return the new callout kind `PublishCalloutKind.Blocked` with submit disabled, ahead of every outcome except a request in flight (which keeps its loading state, `PublishCalloutKind.None`). It SHALL hold whether or not a folder is selected, whether or not the user has write access, and whatever `allowReplace` says.
+
+`PublishPanel` SHALL render `Blocked` in the callout slot of the other kinds as a ui-kit `Notification` (`NotificationType.SectionMessage`, `NotificationVariant.Warning`) with `blockedReason.title` as its title and `blockedReason.message` as its message, and SHALL NOT render the admin-approval callout or any other callout beside it. `StandalonePublishPanel` SHALL forward `blockedReason` to `PublishPanel` and use the same `isBlocked` for the footer's Publish. `README.md` SHALL describe `blockedReason`, `PublishBlockedReason`, `isBlocked` and the `Blocked` kind.
+
+#### Scenario: Blocked before a folder is selected
+- **GIVEN** the host supplies `blockedReason` and no folder is selected
+- **WHEN** the panel renders
+- **THEN** the warning with the title and the message is shown and the submit button is disabled
+
+#### Scenario: Blocked wins over folder callouts
+- **GIVEN** the host supplies `blockedReason`, a folder is selected and `hasExistingPublicationInFolder` is `true`
+- **WHEN** the panel renders
+- **THEN** only the blocked warning is shown, not the replace warning or the admin-approval callout, and submit is disabled
+
+#### Scenario: Request in flight
+- **GIVEN** the host supplies `blockedReason` and `isSubmitting` is `true`
+- **WHEN** `derivePublishState` runs
+- **THEN** the callout kind is `None` and submit is disabled and loading
+
+#### Scenario: Standalone shell
+- **WHEN** `StandalonePublishPanel` receives `blockedReason`
+- **THEN** the panel body receives it unchanged and the footer's Publish is disabled
+
+#### Scenario: Default
+- **WHEN** `blockedReason` is omitted
+- **THEN** the panel renders exactly as before
+
 ### Requirement: The Save and Publish panels render an optional Versions history section
 
 The package SHALL export a versions history section component that renders rows handed to it. Each row carries the version, a flag for the current version, the status (Not published, which draws no badge, In review, Published or unknown), the folder text, the last modified date and the author line. The section SHALL take every string through a `*Labels` prop with an English default, every color through a `*Colors` prop as `var(--<prefix>-x, fallback)` set with `buildCssVars`, and typography through a `*ClassName` prop. It SHALL render loading, empty, error and retry states from props, announce loading and error through the kit `LiveRegion`, use logical properties, and import no host module. It SHALL NOT build REST paths, call an API client, read app storage or navigate.
@@ -667,3 +696,16 @@ The package SHALL export a versions history section component that renders rows 
 #### Scenario: Both panels share one component
 - **WHEN** the Save panel and the Publish panel are rendered with the same rows
 - **THEN** the sections look and read the same
+
+### Requirement: The access-rules section draws its rules list as a skeleton while existing rules load
+
+While `isLoading` is `true` (the host is fetching the selected folder's existing rules), `PublishAccessRules` (`libs/publish-panel/src/components/PublishAccessRules/PublishAccessRules.tsx`) SHALL follow the `loading-skeletons` capability: the rules list slot SHALL hold one kit `SkeletonShimmer` of three `Skeleton` bars (widths cycling `SKELETON_BAR_WIDTHS`, tones alternating `SkeletonTone.Sunken` and `SkeletonTone.Base`) timed by `useSkeletonTiming(isLoading, { crossfade: true })`, and the loaded rules SHALL crossfade in. The section SHALL NOT render a spinner or visible loading text for this load; `labels.loadingLabel` SHALL be the shimmer's announcement, set only while the skeleton is drawn. The heading and the folder hints SHALL stay rendered and usable. "Add rule" SHALL stay rendered but disabled until the loaded rules are shown (`showContent`), because a rule added meanwhile would be hidden behind the skeleton and then replaced by the folder's loaded rules. A `PublishAccessRuleEditor` already open when the load starts SHALL keep its fields and Cancel usable, but its Save SHALL be disabled (`isSaveDisabled`) and `PublishAccessRules` SHALL ignore a save until the loaded rules are shown. The load-error notice and `labels.rulesLoadedAnnouncement` SHALL wait until the loaded state is shown (`showContent`). The section SHALL expose no typography or colour for a loading message: the former `loadingClassName` prop and `PublishAccessRulesColors.loadingText` field were removed.
+
+#### Scenario: Existing rules load slowly
+- **WHEN** the existing rules take longer than `SKELETON_DELAY_MS`
+- **THEN** the rules list is a skeleton, "Add rule" is disabled, the loading label is announced, and the rules replace the skeleton once loading ends and the skeleton has shown for `SKELETON_MIN_DURATION_MS`
+- **AND** "Add rule" is enabled once the rules are shown
+
+#### Scenario: Existing rules load fast
+- **WHEN** the existing rules arrive within `SKELETON_DELAY_MS`
+- **THEN** no skeleton is drawn, nothing is announced for the load, and "Add rule" is enabled as soon as the rules arrive

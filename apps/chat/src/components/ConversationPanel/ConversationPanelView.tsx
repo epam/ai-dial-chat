@@ -360,6 +360,10 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       emptyLabel: t(ConversationPanelI18nKeys.Empty),
       emptyDescription: t(ConversationPanelI18nKeys.EmptyDescription),
       noResultsLabel: t(ConversationPanelI18nKeys.NoResults),
+      loadingLabel: t(ConversationPanelI18nKeys.Loading),
+      pinnedProjectsLoadingLabel: t(
+        ConversationPanelI18nKeys.PinnedProjectsLoading,
+      ),
       updatingTitlesLabel: t(ConversationPanelI18nKeys.UpdatingTitles),
       noResultsDescription: t(BasicI18nKeys.NoResultsDescription),
       tabEmptyLabels: {
@@ -393,6 +397,8 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
   const sidebarBlock = (
     <ConversationListSection
       conversations={displayedConversations}
+      /* Only the conversations hold the list; the pinned project trees hold
+         just the Pinned section, through `pinnedProjects.isLoading`. */
       isLoading={isLoading}
       isUpdatingTitles={isUpdatingTitles}
       preserveActiveSearchResult

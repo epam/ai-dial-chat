@@ -17,6 +17,7 @@ import {
 import { isPublicToolsetId } from '../oauth/toolset-id';
 import { resolveLocalizedText } from '../shared/locale';
 import { safeDecodeURIComponent } from '../shared/string-utils';
+import { canRepairToolset } from './catalog-derivations';
 import type { EntitySpecificDetails } from './entity-details';
 import {
   type EntityDetailsLabels,
@@ -351,6 +352,32 @@ export const mapToolsetToCatalogItem = (
     toolset.reference ||
     toolset.id;
   const allowedTools = toolset.allowedTools ?? [];
+  const credentials = mapDeploymentToolsetCredentials(
+    toolset.id,
+    toolset.authSettings,
+    isAdmin,
+  );
+  const authSettings = toolset.authSettings;
+  /* Read off the raw auth type: `credentials` reports `None` for a public
+   * toolset that org-wide credentials already cover for a non-admin. */
+  const isRepairable =
+    credentials != null &&
+    authSettings != null &&
+    canRepairToolset({
+      authenticationType:
+        AUTHENTICATION_TYPE_MAP[authSettings.authenticationType],
+      isDynamicallyRegistered: authSettings.dynamicallyRegistered,
+      isAdmin,
+      isPublic: credentials.isPublic === true,
+      canEditPublic: canEditPublicToolset?.(toolset) === true,
+      isMy: toolset.isMy === true,
+      hasSharedWriteAccess:
+        toolset.sharedWithMe === true && toolset.canEdit === true,
+      isSignedIn:
+        credentials.userStatus === CredentialStatus.SignedIn ||
+        credentials.globalStatus === CredentialStatus.SignedIn,
+      isGlobalSignedIn: credentials.globalStatus === CredentialStatus.SignedIn,
+    });
 
   return {
     id: toolset.id,
@@ -378,11 +405,7 @@ export const mapToolsetToCatalogItem = (
       (isPublicToolsetId(toolset.id) &&
         canEditPublicToolset?.(toolset) === true),
     folder: resolveToolsetFolder(toolset, folderLabels),
-    credentials: mapDeploymentToolsetCredentials(
-      toolset.id,
-      toolset.authSettings,
-      isAdmin,
-    ),
+    credentials: isRepairable ? { ...credentials, isRepairable } : credentials,
     details:
       allowedTools.length > 0
         ? {

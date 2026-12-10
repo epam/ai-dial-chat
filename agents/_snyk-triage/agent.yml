@@ -19,7 +19,8 @@ model: claude-sonnet-4-6
 phase: sandbox
 cost_class: medium
 timeout_minutes: 30
-# The lean skill (envelope-only, full version kept at SKILL.full.md) plus a
+# The lean skill (envelope-only; the former full version is in git history at
+# 2780fad28f, .claude/skills/snyk-triage/SKILL.full.md) plus a
 # strict "be decisive, write before the limit" directive fixed the recurring
 # error_max_turns: triage now writes its output instead of over-analyzing
 # forever. Cap=3 passed comfortably at 25 turns. With the ingest cap removed
@@ -33,9 +34,9 @@ max_turns: 60
 # upstream/snyk-jira-ingest/stage-output.json. The findings are inlined under
 # .payload.issues[] (each a Jira issue: key/title/labels/status plus raw
 # `description`/`environment` carrying the SAST file/line/Issue Hash). The
-# synthetic snyk-scan-stub producer is disabled for now (its agent dir is
-# underscore-prefixed); to fall back to it, re-enable the stub and point this
-# `needs:` at snyk-scan-stub (findings under .payload.sarif).
+# synthetic snyk-scan-stub producer (fixed SARIF under .payload.sarif) was
+# removed; restore it from git history at f638f51439 if a deterministic
+# fixture is needed again.
 needs: [snyk-jira-ingest]
 
 # The Snyk findings were scanned against `development` (verified: the findings'

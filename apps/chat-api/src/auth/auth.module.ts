@@ -4,6 +4,7 @@ import { AdminRoleService } from './admin-role.service';
 import { AuthController } from './auth.controller';
 import { BucketService } from './bucket/bucket.service';
 import { AuthCallbackService } from './callback/auth-callback.service';
+import { GenerationCredentialsService } from './credentials/generation-credentials.service';
 import { CsrfGuard } from './csrf/csrf.guard';
 import { KeysService } from './keys/keys.service';
 import { AuthLoginService } from './login/auth-login.service';
@@ -21,6 +22,7 @@ import { UserRolesService } from './user-roles.service';
 @Module({
   controllers: [AuthController],
   providers: [
+    GenerationCredentialsService,
     KeysService,
     OptionalSessionGuard,
     SessionService,
@@ -53,6 +55,7 @@ import { UserRolesService } from './user-roles.service';
   ],
   exports: [
     BucketService,
+    GenerationCredentialsService,
     OptionalSessionGuard,
     SessionService,
     KeysService,

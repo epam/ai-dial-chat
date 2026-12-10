@@ -3,6 +3,7 @@ import {
   EntityEditor,
   MetadataField,
   MetadataForm,
+  MetadataFormSkeleton,
   useMetadataForm,
 } from '@epam/ai-dial-builder-form';
 import {
@@ -73,6 +74,7 @@ const getDirtyFieldsFromPatch = (patch: object): ToolsetDirtyFields => {
 /** Host-agnostic composed editor for authoring a DIAL MCP toolset: metadata form, Setup section, validation, and save/persist orchestration via injected callbacks. */
 export const ToolsetEditor: FC<ToolsetEditorProps> = ({
   initialForm,
+  isLoading = false,
   toolsetId,
   onPersist,
   onPostSaveLogin,
@@ -113,13 +115,26 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
   const [seed, setSeed] = useState({ initialForm, key: 0 });
   /*
    * The values unsaved changes are measured against: the seeded form, then
-   * whatever was last persisted. Reset in the same render as the re-seed so a
-   * new load never reads as an edit.
+   * whatever was last persisted.
    */
   const [baselineForm, setBaselineForm] = useState(initialForm);
+  // Holds the Setup fields; its Metadata fields are superseded by `metadataValues`.
+  const [setupForm, setSetupForm] = useState<ToolsetFormData>(initialForm);
+  const [errors, setErrors] = useState<ToolsetFormErrors>({});
+  const [dirtyFields, setDirtyFields] = useState<ToolsetDirtyFields>({});
+  /*
+   * Re-seeds every piece of edit-session state in the render that receives a
+   * new `initialForm`, so a reused mount behaves like a fresh one: the loaded
+   * form never renders against the placeholder Setup, whose endpoint the
+   * Setup would list tools for, and a new load never reads as an edit.
+   */
   if (seed.initialForm !== initialForm) {
     setSeed({ initialForm, key: seed.key + 1 });
     setBaselineForm(initialForm);
+    setSetupForm(initialForm);
+    setErrors({});
+    setDirtyFields({});
+    setDraftToolsetId('');
   }
 
   const metadataInitialValues = useMemo(
@@ -143,8 +158,6 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
     attemptSubmit: attemptMetadataSubmit,
   } = metadata;
 
-  // Holds the Setup fields; its Metadata fields are superseded by `metadataValues`.
-  const [setupForm, setSetupForm] = useState<ToolsetFormData>(initialForm);
   const form = useMemo<ToolsetFormData>(
     () => ({ ...setupForm, ...metadataValues }),
     [setupForm, metadataValues],
@@ -168,21 +181,11 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
   );
 
   const [isSaving, setIsSaving] = useState(false);
-  const [errors, setErrors] = useState<ToolsetFormErrors>({});
-  const [dirtyFields, setDirtyFields] = useState<ToolsetDirtyFields>({});
   const lastPersistedFormRef = useRef<ToolsetFormData | null>(null);
 
-  /*
-   * Re-seeds the editor whenever the host supplies a differently-identified
-   * `initialForm` (a new load), resetting every piece of edit-session state
-   * so a reused mount behaves like a fresh one.
-   */
+  /* A re-seeded form counts as persisted; a ref, so it is written after the render that re-seeded. */
   useEffect(() => {
-    setSetupForm(initialForm);
     lastPersistedFormRef.current = initialForm;
-    setErrors({});
-    setDirtyFields({});
-    setDraftToolsetId('');
   }, [initialForm]);
 
   const handleChange = useCallback(
@@ -466,6 +469,13 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
     [labels?.general?.form, labels?.general?.avatarPicker],
   );
 
+  /* Without offered locales `MetadataForm` renders no Locales row, so its skeleton draws none either. */
+  const hasLocaleOptions = availableLocaleOptions.length > 0;
+  const metadataSkeleton = useMemo(
+    () => <MetadataFormSkeleton hasLocales={hasLocaleOptions} />,
+    [hasLocaleOptions],
+  );
+
   const isSaveDisabled = useMemo(
     () => !isToolsetFormValid(form, isEditMode, savedAuth),
     [form, isEditMode, savedAuth],
@@ -541,6 +551,8 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
           ? (labels?.layout?.saveLabel ?? 'Save')
           : (labels?.layout?.createLabel ?? 'Create')
       }
+      isLoading={isLoading}
+      metadataSkeleton={metadataSkeleton}
       isSubmitting={isSaving}
       isSubmitDisabled={
         isSaveDisabled ||
@@ -555,6 +567,7 @@ export const ToolsetEditor: FC<ToolsetEditorProps> = ({
         metadataTitle: labels?.layout?.metadataSectionTitle ?? 'Metadata',
         setupTitle: labels?.layout?.setupSectionTitle ?? 'Setup',
         cancelLabel: labels?.layout?.cancelLabel ?? 'Cancel',
+        loadingLabel: labels?.layout?.loadingLabel ?? 'Loading toolset',
       }}
       metadata={
         <MetadataForm

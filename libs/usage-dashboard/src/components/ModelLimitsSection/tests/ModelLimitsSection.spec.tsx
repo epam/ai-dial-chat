@@ -1,6 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  advancePastSkeletonDelay,
+  advancePastSkeletonMinDuration,
+  expectDrawnSkeletonLifecycle,
+  expectFastLoadWithoutSkeleton,
+  queryBusyRegion,
+} from '../../../../../../tools/testing/skeleton.mjs';
 import {
   ModelLimitMetricCell,
   ModelLimitMetricKind,
@@ -626,6 +633,111 @@ describe('ModelLimitsSection', () => {
       expect(
         within(header).getByRole('img', { name: DAY_SPOKEN_LABEL }),
       ).toBeTruthy();
+    });
+  });
+});
+
+describe('ModelLimitsSection — loading skeleton', () => {
+  const LOADING_LABEL = 'Loading the models table';
+  const loadingLabels: ModelLimitsLabels = {
+    ...labels,
+    loadingLabel: LOADING_LABEL,
+  };
+  const renderLoading = (sectionLabels: ModelLimitsLabels = loadingLabels) =>
+    render(
+      <ModelLimitsSection
+        rows={[]}
+        labels={sectionLabels}
+        periodStatuses={periodStatuses}
+        isLoading
+      />,
+    );
+  const settled = (
+    rows: ModelLimitRow[],
+    sectionLabels: ModelLimitsLabels = loadingLabels,
+  ) => (
+    <ModelLimitsSection
+      rows={rows}
+      labels={sectionLabels}
+      periodStatuses={periodStatuses}
+    />
+  );
+  const queryEmptyState = () => screen.queryByText('No models to show yet.');
+  let rerenderSection: (ui: ReactElement) => void = () => undefined;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the heading and hides the row count while loading', async () => {
+    renderLoading();
+    await screen.findAllByRole('columnheader');
+
+    expect(
+      screen.getByRole('heading', { name: 'Model tokens limits' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('region', { name: 'Model tokens limits' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('region', { name: 'Model tokens limits' }).className,
+    ).not.toMatch(/emptyGrid/);
+  });
+
+  it('holds the empty state behind the skeleton until it has met its minimum time', () => {
+    vi.useFakeTimers();
+
+    expectDrawnSkeletonLifecycle({
+      renderLoading: () => {
+        rerenderSection = renderLoading().rerender;
+      },
+      settle: () => rerenderSection(settled([])),
+      loadingLabel: LOADING_LABEL,
+      querySettled: queryEmptyState,
+    });
+  });
+
+  it('shows the loaded rows and clears the busy state once the skeleton has met its minimum time', () => {
+    vi.useFakeTimers();
+    const { rerender } = renderLoading();
+    advancePastSkeletonDelay();
+
+    expect(screen.getByText(LOADING_LABEL)).toBeTruthy();
+
+    rerender(settled([baseRow]));
+    advancePastSkeletonMinDuration();
+
+    expect(screen.queryByText(LOADING_LABEL)).toBeNull();
+    expect(queryBusyRegion()).toBeNull();
+    expect(screen.getByText('GPT-4o')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Model tokens limits 1' }),
+    ).toBeTruthy();
+  });
+
+  it('announces nothing for a load that ends within the show delay', () => {
+    vi.useFakeTimers();
+
+    expectFastLoadWithoutSkeleton({
+      renderLoading: () => {
+        rerenderSection = renderLoading().rerender;
+      },
+      settle: () => rerenderSection(settled([])),
+      loadingLabel: LOADING_LABEL,
+      querySettled: queryEmptyState,
+    });
+  });
+
+  it('announces the English default label when the host passes none', () => {
+    vi.useFakeTimers();
+
+    expectDrawnSkeletonLifecycle({
+      renderLoading: () => {
+        rerenderSection = renderLoading(labels).rerender;
+      },
+      settle: () => rerenderSection(settled([], labels)),
+      loadingLabel: 'Loading model limits',
+      querySettled: queryEmptyState,
     });
   });
 });

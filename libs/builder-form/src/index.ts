@@ -44,7 +44,16 @@ export { AvatarPickerModal } from './components/AvatarPickerModal/AvatarPickerMo
 export { DeploymentCreationForm } from './components/DeploymentCreationForm/DeploymentCreationForm';
 export { DeploymentLocalesField } from './components/DeploymentLocalesField/DeploymentLocalesField';
 export { EntityEditor } from './components/EntityEditor/EntityEditor';
+export { FormControlSkeletonFallback } from './components/FormControlSkeletonFallback/FormControlSkeletonFallback';
+export { FormFieldSkeleton } from './components/FormFieldSkeleton/FormFieldSkeleton';
 export { MetadataForm } from './components/MetadataForm/MetadataForm';
+export { MetadataFormSkeleton } from './components/MetadataFormSkeleton/MetadataFormSkeleton';
+export { FormFieldSkeletonControl } from './models/form-field-skeleton';
+export type {
+  FormControlSkeletonFallbackProps,
+  FormFieldSkeletonProps,
+  MetadataFormSkeletonProps,
+} from './models/form-field-skeleton';
 export { useMetadataForm } from './hooks/useMetadataForm';
 export { MetadataField } from './models/metadata-field';
 export type {

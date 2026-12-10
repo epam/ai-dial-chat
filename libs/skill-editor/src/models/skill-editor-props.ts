@@ -234,9 +234,9 @@ export interface SkillEditorLabels extends TextRefinementLabels {
   loadErrorMessage?: string;
   /** Status announced while a save is in flight. Defaults to `'Saving'`. */
   savingStatusLabel?: string;
-  /** Accessible label of the top-level loading spinner shown while `isLoading` is `true`. Defaults to `'Loading skill'`. */
+  /** Announced once the skeleton shown while `isLoading` is `true` is drawn. Defaults to `'Loading skill'`. */
   loadingAriaLabel?: string;
-  /** Accessible label of the spinner shown while the Instructions Markdown editor's chunk is loading. Defaults to `'Loading'`. */
+  /** Announced once the skeleton shown while the Instructions Markdown editor's chunk loads is drawn. Defaults to `'Loading instructions editor'`. */
   instructionsLoadingAriaLabel?: string;
   /** Label of the folder preview's root breadcrumb, which returns to `SKILL.md`. Defaults to `'Skill'`. */
   folderPreviewRootLabel?: string;
@@ -408,9 +408,9 @@ export interface SkillEditorProps {
   expandedPaths?: string[];
   /** Called when the set of expanded folder paths changes. */
   onExpandedPathsChange?: (paths: string[]) => void;
-  /** Whether the skill being edited is still loading. Defaults to `false`. */
+  /** Whether the skill being edited is still loading; the Files and Setup sections show a skeleton and Create is disabled. Defaults to `false`. */
   isLoading?: boolean;
-  /** Whether loading the skill failed; renders an error state with a retry instead of the form. Defaults to `false`. */
+  /** Whether loading the skill failed; renders an error state with a retry in the Setup section instead of the form. Defaults to `false`. */
   hasLoadError?: boolean;
   /** Whether a save is in flight; disables submission and Cancel. Defaults to `false`. */
   isSubmitting?: boolean;

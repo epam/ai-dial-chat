@@ -18,6 +18,8 @@ export interface ScheduledTaskHistorySectionLabels {
   historyRetryLabel: string;
   /** Announced via `aria-live` while a load-more runs fetch is in flight. */
   historyLoadingMoreLabel?: string;
+  /** Announced while the first-page skeleton is shown. Defaults to `'Loading run history'`. */
+  historyLoadingLabel?: string;
   /** Label for the "Show more" button rendered below the loaded runs when `hasMore` is `true`. Required when `onLoadMore` is supplied. */
   historyShowMoreLabel?: string;
   /** Per-status label used to build each run row's accessible name, e.g. `{ success: 'Succeeded', ... }`. */
@@ -72,7 +74,7 @@ export interface ScheduledTaskHistorySectionProps {
   items: ScheduledTaskRunItem[];
   /** When `true` and `items` is empty, shows `skeletonCount` placeholder rows instead of `labels.historyEmptyLabel`. Defaults to `false`. */
   isLoading?: boolean;
-  /** When `true`, `skeletonCount` placeholder rows render below the loaded rows while the next page is fetched. Defaults to `false`. */
+  /** When `true`, `skeletonCount` placeholder rows render below the loaded rows while the next page is fetched, timed by the kit's `useSkeletonTiming` (none drawn for a page that arrives within its delay). Defaults to `false`. */
   isLoadingMore?: boolean;
   /** Number of placeholder rows shown during `isLoading`/`isLoadingMore`. Defaults to `6`. */
   skeletonCount?: number;

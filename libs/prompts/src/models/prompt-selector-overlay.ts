@@ -29,6 +29,8 @@ export interface UsePromptSelectorOverlayOptions {
   prompts: FavoritePromptItem[];
   /** Ids of the user's favorited prompts. */
   favoriteIds: ReadonlySet<string>;
+  /** Whether the prompt listing or the favorites are still loading; forwarded to the favorites panel's `isLoading`. Defaults to `false`. */
+  isLoading?: boolean;
   /** Called with a prompt's id to remove it from favorites. */
   onToggleFavorite: (id: string) => void;
   /** Called with the resolved prompt text (parameters already substituted, if any). */

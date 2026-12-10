@@ -597,11 +597,12 @@ describe('ApplicationEditorPage — custom app', () => {
 
       it('renders the Version read-only', async () => {
         renderPage(editEntry);
+        /* The Metadata form replaces the loading skeleton once the setup has loaded. */
         expect(
           (
-            screen.getByLabelText(
+            (await screen.findByLabelText(
               EditorI18nKeys.VersionLabel,
-            ) as HTMLInputElement
+            )) as HTMLInputElement
           ).readOnly,
         ).toBe(true);
       });

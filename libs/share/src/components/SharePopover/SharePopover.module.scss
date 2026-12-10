@@ -113,7 +113,3 @@ button.accessTriggerBtn {
 .divider {
   background: var(--shp-divider, var(--stroke-tertiary, #e0e6f0));
 }
-
-:export {
-  skeletonColor: var(--shp-skeleton-color, var(--bg-layer-sunken, #eef1f7));
-}
