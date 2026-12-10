@@ -1,32 +1,24 @@
 import { registerDecorator, type ValidationOptions } from 'class-validator';
-import { safeDecodeURIComponent } from '../utils/uri';
-
-/* eslint-disable-next-line no-control-regex */
-const CONTROL_CHARACTERS = /[\u0000-\u001f]/;
-const FORBIDDEN_CHARACTERS = /[{}"\\]/;
+import { hasDotSegment, hasForbiddenNameChar } from './dial-core-rules';
 
 /**
  * Returns `true` when `value` is a plain-text path to an existing DIAL Core
  * folder or file (a publish target, a file to read or list) that DIAL Core
  * accepts: it does not start with `/`, has no `.` or `..` segment (raw or
- * percent-encoded) and no control character, `{`, `}`, `"` or `\`. Unlike
- * `IsValidFilePath`, which guards file transfer query strings, it allows
- * folder names such as `AI & Data`: DIAL Core only rejects `/ { } "`, control
- * characters and dot segments, and the folder travels in a JSON body or an
- * encoded query value.
+ * percent-encoded) and no control character, `{`, `}`, `"` or `\`.
+ *
+ * The value is plain text, not a URL: it may be empty (the bucket root), end
+ * with `/`, and carry `& : ; , = ?`, `#` or a literal `%`, because the caller
+ * percent-encodes it per segment before it reaches DIAL Core. Use
+ * `isDialResourceId` for a full id in URL form.
  * @param value - candidate path
  */
 export const isDialCorePath = (value: unknown): value is string => {
   if (typeof value !== 'string') return false;
   if (value.startsWith('/')) return false;
-  if (CONTROL_CHARACTERS.test(value) || FORBIDDEN_CHARACTERS.test(value)) {
-    return false;
-  }
+  if (hasForbiddenNameChar(value)) return false;
 
-  return !value
-    .split('/')
-    .flatMap((segment) => safeDecodeURIComponent(segment).split('/'))
-    .some((segment) => segment === '.' || segment === '..');
+  return !hasDotSegment(value);
 };
 
 /** Message of the 400 answered when a path is refused. */
