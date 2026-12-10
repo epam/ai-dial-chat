@@ -292,6 +292,23 @@ describe('getPublishedDependencyTargetUrl', () => {
     );
   });
 
+  it('encodes a folder name with an ampersand and a space, as the application target does', () => {
+    const folder = 'Organization/AI & Data';
+
+    expect(
+      getPublishedDependencyTargetUrl(
+        folder,
+        APP,
+        'prompts/bucket-123/Support/Greeting',
+      ),
+    ).toBe(
+      'prompts/public/Organization/AI%20%26%20Data/.Helper__1.0.0.deps/bucket-123/Support/Greeting',
+    );
+    expect(getPublishedTargetUrl('applications', folder, APP)).toBe(
+      'applications/public/Organization/AI%20%26%20Data/Helper__1.0.0',
+    );
+  });
+
   it('places a dependency application beside the application, not under it', () => {
     const target = getPublishedDependencyTargetUrl(
       FOLDER,
