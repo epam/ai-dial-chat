@@ -31,6 +31,14 @@ describe('parseSkillResourceUrl', () => {
       { url: 'skills//docs-helper' },
     ],
     ['returns null for an empty string', { url: '' }],
+    [
+      'returns null for a bucket the SDK would put into the URL as a query',
+      { url: 'skills/my-bucket?x=1/docs-helper' },
+    ],
+    [
+      'returns null for a bucket with a fragment marker',
+      { url: 'skills/my-bucket#/docs-helper' },
+    ],
   ])('%s', (_name, { url }) => {
     expect(parseSkillResourceUrl(url)).toBeNull();
   });

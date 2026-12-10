@@ -10,6 +10,7 @@ import { DEFAULT_RESOURCE_VERSION } from '../../common/utils/resource-identity';
 import { getResourceDisplayNameFallback } from '../../common/utils/resource-name';
 import { safeDecodeURIComponent } from '../../common/utils/uri';
 import { getVersionGroupId } from '../../common/utils/version-group';
+import { BUCKET_URL_SEGMENT_PATTERN } from '../../common/validators/bucket-name.pattern';
 import { HIDDEN_FILE } from '../../constants/dial.constants';
 import { hasHiddenEntityTag } from '../../deployments/utils/hidden-entity-tags.util';
 import type {
@@ -138,6 +139,9 @@ export const parseDialToolsetResource = (
   const path = pathSegments.join('/');
   if (!bucket || !path) {
     throw new BadRequestException('Toolset id must include bucket and path');
+  }
+  if (!BUCKET_URL_SEGMENT_PATTERN.test(bucket)) {
+    throw new BadRequestException('Toolset id has an invalid bucket');
   }
 
   return { bucket, path: encodeDialResourcePath(path) };

@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { ToolsetsListingService } from '../listing/toolsets-listing.service';
 
@@ -41,6 +42,19 @@ const getToolset = async (
 };
 
 describe('ToolsetsListingService — toolset name reaching Core', () => {
+  it.each(['toolsets/b?x=1/t', 'toolsets/b#/t'])(
+    'refuses %s before any Core call, because the bucket would rewrite the URL',
+    async (badName) => {
+      const { service, client } = makeService();
+
+      await expect(
+        service.getToolset('sub', 'token', 'bucket-1', badName),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(client.getCustomToolSet).not.toHaveBeenCalled();
+      expect(client.getToolset).not.toHaveBeenCalled();
+    },
+  );
+
   it('percent-encodes a plain toolset name before the OpenAI toolset call', async () => {
     const { service, client } = makeService();
 
