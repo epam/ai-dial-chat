@@ -372,8 +372,8 @@ The Projects lib and page SHALL meet the layout, RTL, accessibility and memoisat
 **Layout:**
 
 - The lib layout SHALL be mobile-first. Cards use one column with a 16px gap by default and, under the `desktop:` variant from `tools/tailwind/theme.css`, three columns with a 20px gap in a centred grid at most 1116px wide.
-- Under `desktop:`, the header, the toolbar and the content area have 32px inline padding; the header has 16px block padding, the toolbar 16px above and 20px below, and the content area 24px above. On mobile, the toolbar has 16px padding on every side, the content area 16px inline padding and none above, and 80px below so the floating **New project** button never covers the last card.
-- On mobile, the toolbar keeps the search and the sort button on one row with an 8px gap: the search at `ElementSize.Standard` and the sort button at `ElementSize.Small` with a 16px icon. Under `desktop:`, the gap is 12px, the search is `ElementSize.Large`, and the sort button is `ElementSize.Standard` with a 20px icon. The sort glyph's colour is `ProjectsColors.sortButtonText`, passed to `SortMenuButton` as `colors.icon` (fallback `--text-secondary`). The component branches with `useIsMobile` from `@epam/ai-dial-chat-shared`.
+- Under `desktop:`, the header, the toolbar and the content area have 32px inline padding; the header has 16px padding above and none below (the toolbar supplies the gap), the toolbar 16px above and 20px below, and the content area 24px above. On mobile, the header has 16px inline padding and 16px above, the toolbar has 16px padding on every side, the content area 16px inline padding and none above, and 80px below so the floating **New project** button never covers the last card.
+- On mobile, the toolbar keeps the search and the sort button on one row with an 8px gap: the search at `ElementSize.Standard` and the sort button at its default size and icon size, the same as Scheduled tasks. Under `desktop:`, the gap is 12px, the search is `ElementSize.Large`, and the sort button keeps the same default size and icon. The sort glyph's colour is `ProjectsColors.sortButtonText`, passed to `SortMenuButton` as `colors.icon` (fallback `--text-secondary`). The component branches with `useIsMobile` from `@epam/ai-dial-chat-shared`.
 - No `sm:`/`md:`/`lg:`/`xl:` prefixes are used.
 - Long names truncate to one line with a tooltip, and the folder path collapses or truncates inside the card, so the page never scrolls horizontally at a 320 px viewport.
 
@@ -385,7 +385,7 @@ The Projects lib and page SHALL meet the layout, RTL, accessibility and memoisat
 
 **Accessibility:**
 
-- The title is the page's `<h1>`, styled `dial-h1-text` by default. On mobile it is visually hidden, because the design shows no title row there.
+- The title is the page's `<h1>`, styled `dial-h1-text` by default. It stays visible on mobile, as on Scheduled tasks; the subtitle shows with it.
 - The search is inside `role="search"`.
 - Each card is an `<article>` named by its project, and its folder path is a `<nav>` named by `labels.folderPathLabel`.
 - A visually hidden `<span role="status" aria-live="polite">` announces each of these states:
@@ -424,16 +424,16 @@ The Projects lib and page SHALL meet the layout, RTL, accessibility and memoisat
 - **WHEN** `<html dir="rtl">` is set
 - **THEN** the toolbar and card content align to the inline start in RTL order, and no physical left/right class is present in the lib's source
 
-#### Scenario: Mobile keeps the title for assistive tech only
+#### Scenario: Mobile keeps the title visible
 
 - **WHEN** the page renders on mobile with a subtitle label
-- **THEN** the `<h1>` is visually hidden, and the subtitle is not rendered
+- **THEN** the `<h1>` is visible (not `sr-only`), and the subtitle is rendered under it
 
 ### Requirement: Projects page offers New project in the header and the empty state
 
 When `onCreateProject` is supplied, the `Projects` lib component SHALL render two **New project** buttons, both labelled `labels.createProjectLabel` and both calling `onCreateProject`:
 
-- **Header button:** under `desktop:`, a primary kit `Button` without an icon, on the inline end of the title row. On mobile, where there is no title row, it is a round 40px primary kit `Button` showing only an `IconPlus`, named by `labels.createProjectLabel` through `aria-label`, floating 16px from the bottom inline-end corner of the page. The page root is `size-full min-h-0 flex-1` (like the catalog root), so it never grows past the space its parent gives it: a long list scrolls inside the page and the floating button stays inside the viewport. Either form is rendered in every content state.
+- **Header button:** under `desktop:`, a primary kit `Button` without an icon, on the inline end of the title row. On mobile, where the title row holds no button, it is a round 40px primary kit `Button` showing only an `IconPlus`, named by `labels.createProjectLabel` through `aria-label`, floating 16px from the bottom inline-end corner of the page. The page root is `size-full min-h-0 flex-1` (like the catalog root), so it never grows past the space its parent gives it: a long list scrolls inside the page and the floating button stays inside the viewport. Either form is rendered in every content state.
 - **Empty-state button:** a secondary kit `Button` without an icon, passed as the `action` of the empty-state `PanelEmptyState`, so it renders only in the Empty state. It does not render in the no-results, error or incomplete states.
 
 When `onCreateProject` is omitted, neither button renders.

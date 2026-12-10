@@ -53,13 +53,12 @@ const renderProjects = (onCreateProject?: () => void) =>
   );
 
 describe('Projects on mobile', () => {
-  it('keeps the title for assistive tech only and drops the subtitle', () => {
+  it('keeps the title visible', () => {
     renderProjects();
 
     expect(
       screen.getByRole('heading', { level: 1, name: 'Projects' }).className,
-    ).toContain('sr-only');
-    expect(screen.queryByText('All projects available to you')).toBeNull();
+    ).not.toContain('sr-only');
   });
 
   it('keeps the icon-only sort button beside the search', () => {

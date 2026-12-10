@@ -197,26 +197,21 @@ export const Projects: FC<ProjectsProps> = ({
       )}
     >
       <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto">
-        {isMobile ? (
-          /* The mobile design has no page header: the app bar names the
-           * page and New project floats, so the title stays for assistive
-           * tech only. */
-          <h1 className="sr-only">{labels.title}</h1>
-        ) : (
-          <div className="flex min-w-0 items-start gap-2 px-8 py-4">
-            <div className="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5">
-              <h1 className={mergeClasses('wrap-break-word', titleClassName)}>
-                {labels.title}
-              </h1>
-              {labels.subtitle && (
-                <p className={mergeClasses(subtitleClassName, styles.subtitle)}>
-                  {labels.subtitle}
-                </p>
-              )}
-            </div>
-            {renderCreateButton(ButtonVariant.Primary)}
+        {/* The title stays on mobile too, as on Scheduled tasks; only the header's
+         * New project button gives way to the floating one. */}
+        <div className="flex min-w-0 items-start gap-2 px-4 pt-4 desktop:px-8">
+          <div className="flex min-h-10 min-w-0 flex-1 flex-col justify-center gap-0.5">
+            <h1 className={mergeClasses('wrap-break-word', titleClassName)}>
+              {labels.title}
+            </h1>
+            {labels.subtitle && (
+              <p className={mergeClasses(subtitleClassName, styles.subtitle)}>
+                {labels.subtitle}
+              </p>
+            )}
           </div>
-        )}
+          {!isMobile && renderCreateButton(ButtonVariant.Primary)}
+        </div>
 
         <div className="flex items-center gap-2 p-4 desktop:gap-3 desktop:px-8 desktop:pt-4 desktop:pb-5">
           <div role="search" className="min-w-0 flex-1">
@@ -234,8 +229,6 @@ export const Projects: FC<ProjectsProps> = ({
             value={sortKey}
             onChange={handleSortChange}
             label={labels.sortLabel}
-            size={isMobile ? ElementSize.Small : ElementSize.Standard}
-            iconSize={isMobile ? DIAL_ICON_SIZE.SM : DIAL_ICON_SIZE.MD}
             colors={sortColors}
           />
         </div>
