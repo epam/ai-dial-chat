@@ -33,7 +33,6 @@ const ALLOWED: Record<string, string> = {
     'IsSafeDeploymentId already follows the Core rules (no allowlist)',
   'toolsets/dto/mcp-app.dto.ts':
     'IsSafeDeploymentId already follows the Core rules (no allowlist)',
-  'publish/dto/catalog-entity-params.dto.ts': 'to migrate: phase 1',
   'applications/dto/application-version.dto.ts': 'to migrate: phase 2',
   'applications/dto/create-application.dto.ts': 'to migrate: phase 2',
   'applications/dto/get-application.dto.ts': 'to migrate: phase 2',
