@@ -15,7 +15,6 @@ import {
   getApiErrorDetails,
   getTimeOfDayGreeting,
   isQuickAppSchema,
-  useAttachmentUpload,
   useAttachmentValidation,
   useChatSettingsFormConfig,
 } from '@epam/ai-dial-chat-hooks';
@@ -56,6 +55,7 @@ import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useAttachmentCanvasResolvers } from '../../hooks/attachment/useAttachmentCanvasResolvers';
+import { useAttachmentUpload } from '../../hooks/conversation/useAttachmentUpload';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useChatSettingsFormLabels } from '../../hooks/conversation/useChatSettingsFormLabels';
 import { useModelSelectorLabels } from '../../hooks/conversation/useModelSelectorLabels';
@@ -64,7 +64,6 @@ import { useKeyboardShortcutPreference } from '../../hooks/keyboard-shortcut/use
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useUserProfile } from '../../hooks/user-profile/useUserProfile';
 import { useUiFeature } from '../../hooks/useUiFeature';
-import { filesApi } from '../../server-api/api-client';
 import { ComposerLayout } from '../../types/conversation-composer';
 import { buildNetworkUploadErrorNotification } from '../../utils/attachment-network-error-notification';
 import { buildAttachmentValidationNotification } from '../../utils/attachment-validation-notification';
@@ -310,7 +309,6 @@ const NewConversationComposer: FC<Props> = ({
   );
 
   const { handleUploadAttachment } = useAttachmentUpload({
-    filesApi,
     bucket,
     onNetworkError: handleNetworkUploadError,
   });

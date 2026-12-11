@@ -12,7 +12,6 @@ import {
   SigninInterruptAnnouncementKind,
   SigninInterruptRowError,
   SigninInterruptRunPhase,
-  useSigninInterrupt,
 } from '@epam/ai-dial-chat-hooks';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { memo, useMemo, type FC } from 'react';
@@ -26,10 +25,9 @@ import { useClientChannel } from '../../context/ClientChannelContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useExternalServiceLogin } from '../../hooks/externalServices/useExternalServiceLogin';
 import { useLanguage } from '../../hooks/language/useLanguage';
+import { useSigninInterrupt } from '../../hooks/toolsets/useSigninInterrupt';
 import { useToolsetLogin } from '../../hooks/toolsets/useToolsetLogin';
 import { useUiFeature } from '../../hooks/useUiFeature';
-import { getExternalService } from '../../server-api/external-services';
-import { getToolset } from '../../server-api/toolsets';
 import { PRIMARY_LOCALE } from '../../utils/locale';
 import { toSigninDialogAuthType } from '../../utils/toolsets';
 
@@ -105,8 +103,6 @@ const SigninInterruptDialog: FC = () => {
     toolsets,
     activeLocale: language,
     primaryLocale: PRIMARY_LOCALE,
-    getToolset,
-    getExternalService,
     loginToolset,
     loginExternalService,
     refetchToolsets,

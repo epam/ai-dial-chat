@@ -368,6 +368,59 @@ export default [
   },
   {
     /*
+     * apps/chat views reach the backend through hooks (app hooks under
+     * `hooks/`, providers under `context/`): components and pages may import
+     * only types from `server-api`. A rule name of its own, so it does not
+     * replace the core `no-restricted-imports` options set above. The files
+     * still listed in `ignores` are waiting for server-api-container-hooks;
+     * remove an entry once its file is migrated, never add one.
+     */
+    basePath: workspaceRoot,
+    files: ['apps/chat/src/{components,pages}/**/*.{ts,tsx}'],
+    ignores: [
+      '**/*.spec.ts',
+      '**/*.spec.tsx',
+      '**/tests/**',
+      // Cleared by split-catalog-view-publishing (#10270).
+      'apps/chat/src/components/CatalogView/CatalogView.tsx',
+      'apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx',
+      'apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx',
+      'apps/chat/src/components/ResourceSavePanelContainer/ResourceSavePanelContainer.tsx',
+      'apps/chat/src/pages/ApplicationEditor/ApplicationFormEditor.tsx',
+      'apps/chat/src/pages/ApplicationEditor/definitions/customAppDefinition.tsx',
+      'apps/chat/src/pages/ApplicationEditor/definitions/quickAppDefinition.tsx',
+      'apps/chat/src/pages/ApplicationEditor/definitions/schemaAppDefinition.tsx',
+      'apps/chat/src/pages/ApplicationEditor/setup/AppEditorIframe.tsx',
+      'apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx',
+      'apps/chat/src/pages/ApplicationEditor/setup/application-schema-request.ts',
+      'apps/chat/src/pages/ApplicationEditor/toolset/ToolsetApplicationEditor.tsx',
+      'apps/chat/src/pages/Conversation/Conversation.tsx',
+      'apps/chat/src/pages/ConversationRoute/ConversationRoute.tsx',
+      'apps/chat/src/pages/PromptEditor/PromptEditor.tsx',
+      'apps/chat/src/pages/ScheduledTaskCreatePage/ScheduledTaskCreatePage.tsx',
+      'apps/chat/src/pages/ScheduledTaskDetailPage/ScheduledTaskDetailPage.tsx',
+      'apps/chat/src/pages/ScheduledTaskEditPage/ScheduledTaskEditPage.tsx',
+      'apps/chat/src/pages/SkillEditor/SkillEditor.tsx',
+      'apps/chat/src/pages/ToolsetAuthCallback/ToolsetAuthCallback.tsx',
+    ],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/server-api', '**/server-api/*'],
+              allowTypeImports: true,
+              message:
+                'Views call the backend through an app hook in apps/chat/src/hooks (or a context provider); import only types from server-api here.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    /*
      * Consumer fixtures install packed lib tarballs into their own
      * node_modules, so their imports resolve to no Nx project or npm node and
      * `@nx/enforce-module-boundaries` skips them. Like any external host, a

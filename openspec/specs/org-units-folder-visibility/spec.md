@@ -54,7 +54,7 @@ When the flag is off, or the status is `Idle`, `Loading`, `Disabled` or `Error`,
 
 `useDialFileListing` (`libs/chat-hooks/src/files/useDialFileListing/useDialFileListing.ts`) SHALL apply its optional `isPublicFolderVisible(publicPath: string)` only to the Organization tab. When the current path lies inside a hidden folder, for example after a deep link, a breadcrumb or a stale selection, the section SHALL show its root instead of an empty folder.
 
-The `useOrgUnits` / `OrgUnitsContext` answer is the predicate's single source: `apps/chat/src/hooks/publish/usePublishFolders.ts` passes `isFolderVisible`, and `apps/chat/src/components/DialFileManagerShell/useDialFileManagerHostOptions.ts` passes `isPublicFolderVisible`. Both are wrapped in `useCallback` over the context answer. The pruned `folderItems` and `items` SHALL be memoised on the listing and the predicate identity, so an unrelated render does not rebuild the tree.
+The `useOrgUnits` / `OrgUnitsContext` answer is the predicate's single source: `apps/chat/src/hooks/publish/usePublishFolders.ts` passes `isFolderVisible`, and `apps/chat/src/hooks/files/useDialFileManagerHostOptions.ts` passes `isPublicFolderVisible`. Both are wrapped in `useCallback` over the context answer. The pruned `folderItems` and `items` SHALL be memoised on the listing and the predicate identity, so an unrelated render does not rebuild the tree.
 
 #### Scenario: Remembered destination in a plain folder
 - **WHEN** `localStorage` remembers the destination `Shared/Reports` and `Shared/` lies under no unit

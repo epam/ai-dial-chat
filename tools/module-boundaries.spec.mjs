@@ -277,6 +277,46 @@ test('a spec may import the test-only helpers in tools/testing', async () => {
   assert.deepEqual(errors, []);
 });
 
+/*
+ * apps/chat views import only types from server-api; hooks and context
+ * providers own the calls. Lint from the project folder, as `nx lint` does.
+ */
+const SERVER_API_RULE = '@typescript-eslint/no-restricted-imports';
+
+const serverApiErrors = async (filePath, source) => {
+  const projectEslint = new ESLint({ cwd: join(workspaceRoot, 'apps/chat') });
+  const [result] = await projectEslint.lintText(source, {
+    filePath: join(workspaceRoot, filePath),
+  });
+  return result.messages.filter(
+    (message) => message.ruleId === SERVER_API_RULE,
+  );
+};
+
+test('an apps/chat page cannot import a server-api function', async () => {
+  const errors = await serverApiErrors(
+    'apps/chat/src/pages/Probe/__module-boundaries-probe__.tsx',
+    "import { getToolset } from '../../server-api/toolsets';\n\nexport { getToolset };\n",
+  );
+  assert.equal(errors.length, 1);
+});
+
+test('an apps/chat component may import a server-api type', async () => {
+  const errors = await serverApiErrors(
+    'apps/chat/src/components/Probe/__module-boundaries-probe__.tsx',
+    "import type { ClientChannelReportResult } from '../../server-api/client-channel';\n\nexport type Probe = ClientChannelReportResult;\n",
+  );
+  assert.deepEqual(errors, []);
+});
+
+test('an apps/chat hook may import a server-api function', async () => {
+  const errors = await serverApiErrors(
+    'apps/chat/src/hooks/probe/__module-boundaries-probe__.ts',
+    "import { getToolset } from '../../server-api/toolsets';\n\nexport { getToolset };\n",
+  );
+  assert.deepEqual(errors, []);
+});
+
 test('chat-hooks has no .tsx file outside its tests', () => {
   const collectTsx = (dir) =>
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

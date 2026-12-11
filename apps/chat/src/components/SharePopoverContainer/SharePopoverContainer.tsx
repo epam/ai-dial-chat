@@ -1,4 +1,3 @@
-import { useShareLink } from '@epam/ai-dial-chat-hooks';
 import { ShareLinkAccess, SharePopover } from '@epam/ai-dial-share';
 import type { FC } from 'react';
 import { memo } from 'react';
@@ -8,7 +7,7 @@ import {
   ButtonsI18nKeys,
   ShareI18nKeys,
 } from '../../constants/translation-keys';
-import { shareApi } from '../../server-api/api-client';
+import { useShareLink } from '../../hooks/sharing/useShareLink';
 import { formatShareExpiryNote } from '../../utils/share';
 
 /** Props for `SharePopoverContainer`. */
@@ -41,7 +40,7 @@ const SharePopoverContainer: FC<Props> = ({
   onClose,
 }) => {
   const { t } = useTranslation();
-  const { data, isLoading, error, setAccess } = useShareLink(shareApi, itemId);
+  const { data, isLoading, error, setAccess } = useShareLink(itemId);
 
   return (
     <SharePopover
