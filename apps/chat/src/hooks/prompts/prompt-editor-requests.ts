@@ -13,7 +13,9 @@ import { publishApiClient } from '../../server-api/publish.api';
  */
 export { updatePrompt } from '../../server-api/prompts.api';
 
-type CreateAdapterBody = Parameters<typeof createPromptCreateAdapter>[0]['body'];
+type CreateAdapterBody = Parameters<
+  typeof createPromptCreateAdapter
+>[0]['body'];
 
 type SaveAdapterBody = Parameters<typeof createPromptSaveAdapter>[0]['body'];
 

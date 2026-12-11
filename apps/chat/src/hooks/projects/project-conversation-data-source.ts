@@ -5,12 +5,13 @@ import {
   getProjectViewRoute,
 } from '../../constants/routes';
 import { ProjectsI18nKeys } from '../../constants/translation-keys';
-import { ApiEndpoints, getCsrfToken, setCsrfToken } from '../../server-api/base';
-import { getSelectedBudget } from '../../server-api/budget-header';
 import {
-  projectsClient,
-  projectViewedWriter,
-} from './projects-client';
+  ApiEndpoints,
+  getCsrfToken,
+  setCsrfToken,
+} from '../../server-api/base';
+import { getSelectedBudget } from '../../server-api/budget-header';
+import { projectsClient, projectViewedWriter } from './projects-client';
 
 /**
  * The data source of a conversation stored inside a project, bound to the

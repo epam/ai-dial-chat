@@ -99,9 +99,7 @@ describe('fetchToolsetAuthSettings', () => {
 
     const auth = await fetchToolsetAuthSettings('toolsets/b/newly-created');
 
-    expect(getToolset).toHaveBeenCalledWith(
-      'toolsets/b/newly-created',
-    );
+    expect(getToolset).toHaveBeenCalledWith('toolsets/b/newly-created');
     expect(auth).toEqual(toolsetDtoToForm(dto, dto.toolset).auth);
     expect(auth.clientId).toBe('dcr-client-id');
     expect(auth.authorizationEndpoint).toBe(
