@@ -219,7 +219,7 @@ OVERLAY_SANDBOX_ENABLED=false
 | `AUTH_SESSION_SECRET`    | 32-byte session encryption key encoded as 64 hex chars | `<64-character-hex-secret>` |
 | `AUTH_CALLBACK_BASE_URL` | Public API base URL used for OIDC redirect URIs        | `http://localhost:5000`     |
 
-At least one identity provider (see [Auth provider environment variables](#auth-provider-environment-variables) below) must also be configured for login to work; the application otherwise boots with no providers registered. The exception is [anonymous mode](#anonymous-mode-no-identity-provider).
+At least one identity provider (see [Auth provider environment variables](#auth-provider-environment-variables) below) must also be configured for login to work; the application otherwise boots with no providers registered. The exceptions are [anonymous mode](#anonymous-mode-no-identity-provider) and [no-sign-in mode](#no-sign-in-mode-public-routes-only), which needs neither variable.
 
 #### Anonymous mode (no identity provider)
 
@@ -262,6 +262,35 @@ part of the callback is the `AUTH_CALLBACK_PATH` constant
 (`/api/v1/auth/callback`) in `src/auth/utils/public-base-url.util.ts` and does not
 follow `API_PREFIX`, so a deployment that overrides `API_PREFIX` sends the IdP a
 `redirect_uri` that no longer resolves to a route.
+
+#### No-sign-in mode (public routes only)
+
+For a deployment that serves only a static page and its public routes
+(`/api/health`, `/api/v1/client-config`, themes), with no sign-in and no
+DIAL Core calls, set:
+
+```bash
+AUTH_SIGN_IN_DISABLED=true
+```
+
+`AUTH_SESSION_SECRET`, `AUTH_CALLBACK_BASE_URL`, `CORS_ORIGIN` and
+`DIAL_CORE_URL` then become optional. An unset one gets a placeholder:
+
+| Variable                 | Placeholder                                                 |
+| ------------------------ | ----------------------------------------------------------- |
+| `AUTH_SESSION_SECRET`    | A random key, new on every start                            |
+| `AUTH_CALLBACK_BASE_URL` | `http://localhost:{PORT}`; `CORS_ORIGIN` falls back to it   |
+| `DIAL_CORE_URL`          | `http://dial-core.invalid`, which never resolves (RFC 6761) |
+
+A value you set is used as is. Every route that needs a signed-in user answers
+`401`, and a Core call fails at once. The application fails to start when
+`AUTH_SIGN_IN_DISABLED=true` is combined with a configured identity provider,
+`AUTH_ANONYMOUS_ENABLED` or `AUTH_HEADER_TOKEN_ENABLED`. Only `true` and
+`false` are accepted, so a typo fails at boot.
+
+With `MANAGED_CONFIG_MODE` set to `shadow` or `active`, `DIAL_CORE_URL` stays
+required: managed values are read from DIAL Core, so the application fails to
+start instead of polling the placeholder.
 
 #### More than one public URL
 
