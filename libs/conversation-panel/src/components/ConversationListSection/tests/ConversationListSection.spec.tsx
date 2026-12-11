@@ -112,7 +112,6 @@ const LABELS = {
   searchOpenLabel: 'Search chats',
   searchCloseLabel: 'Close search',
   searchPlaceholder: 'Search...',
-  searchClearLabel: 'Clear search',
   filterLabels: {
     all: 'All',
     myChats: 'My chats',

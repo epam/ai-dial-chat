@@ -13,8 +13,6 @@ export interface ConversationListHeaderLabels {
   searchCloseLabel: string;
   /** Placeholder and accessible name of the search field. */
   searchPlaceholder: string;
-  /** Accessible name of the search field's clear button. */
-  searchClearLabel: string;
   /** Labels of the filter options; `groupAriaLabel` names the filter trigger. */
   filterLabels: FilterLabels;
   /** Description announced on the filter trigger while a filter is applied. Defaults to `'Filters applied'`. */
@@ -31,6 +29,8 @@ export interface ConversationListHeaderColors {
   filterIndicator?: string;
   /** Color of each filter row's current value in the filter menu. Defaults to `--text-secondary`. */
   filterValue?: string;
+  /** Color of the magnifier icon in the open search field. Defaults to `--text-secondary`. */
+  searchIcon?: string;
 }
 
 /** Typography overrides for `ConversationListHeader`. */
