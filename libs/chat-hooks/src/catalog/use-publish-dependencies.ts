@@ -13,6 +13,14 @@ export interface UsePublishDependenciesOptions {
   loadDependencies: (entityId: string) => Promise<PublishDependency[]>;
 }
 
+/** Result of {@link usePublishDependencies}. */
+export interface UsePublishDependenciesResult {
+  /** The entity's private dependencies; empty until they load or when the read fails. */
+  dependencies: PublishDependency[];
+  /** Whether the first read for this entity is still running while the panel is open. */
+  isLoading: boolean;
+}
+
 interface LoadedDependencies {
   /** The entity the dependencies belong to. */
   entityId: string;
@@ -23,7 +31,8 @@ interface LoadedDependencies {
 /**
  * Returns the private dependencies of an entity for a publish panel, read again
  * on every open so a dependency published since the last one drops off the
- * list. The list is advisory: a failed read leaves it empty, a read that
+ * list. `isLoading` is true from the open until the first read for the entity
+ * settles. The list is advisory: a failed read leaves it empty, a read that
  * finishes after the panel closed or the entity changed is ignored, and another
  * entity's list is never returned.
  */
@@ -31,7 +40,7 @@ export const usePublishDependencies = ({
   isOpen,
   entityId,
   loadDependencies,
-}: UsePublishDependenciesOptions): PublishDependency[] => {
+}: UsePublishDependenciesOptions): UsePublishDependenciesResult => {
   const [loaded, setLoaded] = useState<LoadedDependencies | undefined>();
   /* The host may pass a new function each render; only an open or an entity change reads. */
   const loadDependenciesRef = useRef(loadDependencies);
@@ -57,7 +66,9 @@ export const usePublishDependencies = ({
     };
   }, [isOpen, entityId]);
 
-  return loaded?.entityId === entityId
-    ? loaded.dependencies
-    : EMPTY_DEPENDENCIES;
+  const isLoaded = loaded?.entityId === entityId;
+  return {
+    dependencies: isLoaded ? loaded.dependencies : EMPTY_DEPENDENCIES,
+    isLoading: isOpen && !isLoaded,
+  };
 };

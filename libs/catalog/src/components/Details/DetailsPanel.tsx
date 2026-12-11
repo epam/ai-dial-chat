@@ -137,6 +137,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
     requestPublishHistory,
     publishFlow,
     publishDependencies,
+    isPublishDependenciesLoading,
     publishDirectUnavailableNote,
     publishBlockedReason,
     isPublishChecking,
@@ -438,6 +439,7 @@ export const DetailsPanel: FC<DetailsPanelProps> = ({
             item={item}
             publishFlow={publishFlow}
             publishDependencies={publishDependencies}
+            isPublishDependenciesLoading={isPublishDependenciesLoading}
             publishDirectUnavailableNote={publishDirectUnavailableNote}
             publishBlockedReason={publishBlockedReason}
             isPublishChecking={isPublishChecking}
