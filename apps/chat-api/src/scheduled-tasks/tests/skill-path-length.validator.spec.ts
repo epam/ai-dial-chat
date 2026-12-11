@@ -21,12 +21,27 @@ describe('scheduled skill path length', () => {
     },
   );
 
-  it.each([42, null, 'skills/public/%', 'skills/public/%FF'])(
-    'rejects unmeasurable reference %j without throwing',
+  it.each([42, null])(
+    'rejects the non-string reference %j without throwing',
     (skillUrls) => {
       const reference = new SkillReference();
       reference.skillUrls = skillUrls;
       expect(validateSync(reference)).toHaveLength(1);
     },
   );
+
+  it.each(['skills/public/%', 'skills/public/%FF', 'skills/b/100% done'])(
+    'measures %s as written, because a lone percent sign is a name character',
+    (skillUrls) => {
+      const reference = new SkillReference();
+      reference.skillUrls = skillUrls;
+      expect(validateSync(reference)).toEqual([]);
+    },
+  );
+
+  it('still refuses a path that is too long when it is not valid percent-encoding', () => {
+    const reference = new SkillReference();
+    reference.skillUrls = `skills/public/${'%'.repeat(1025)}`;
+    expect(validateSync(reference)).toHaveLength(1);
+  });
 });

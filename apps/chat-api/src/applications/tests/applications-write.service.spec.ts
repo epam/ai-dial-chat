@@ -781,6 +781,22 @@ describe('ApplicationsWriteService', () => {
   describe('deleteApplication', () => {
     const id = 'applications/test-bucket/My%20App__0.0.1';
 
+    it.each(['applications/b?admin=1/app', 'applications/b#/app'])(
+      'refuses %s before any Core call, because the bucket would rewrite the URL',
+      async (badId) => {
+        const { dialClient, service } = makeService();
+        const deleteSpy = vi.spyOn(
+          dialClient.client,
+          'deleteCustomApplication',
+        );
+
+        await expect(
+          service.deleteApplication('user1', 'token', badId),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(deleteSpy).not.toHaveBeenCalled();
+      },
+    );
+
     it('DELETEs the application id path and invalidates cache', async () => {
       const { dialClient, service, cacheManager } = makeService();
       const deleteSpy = vi

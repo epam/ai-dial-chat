@@ -69,6 +69,7 @@ export interface AppConfigState {
   config: {
     activeEventId: string | null;
     aiTextRefinementAvailable?: boolean;
+    iconGenerationAvailable?: boolean;
     projectContextMaxFiles?: number;
     skillUploadMaxFiles?: number;
     skillFileUploadMaxBytes?: number;
@@ -159,6 +160,7 @@ const INITIAL_STATE: ProviderState = {
   config: {
     activeEventId: null,
     aiTextRefinementAvailable: false,
+    iconGenerationAvailable: false,
     appVersion: '',
     asrModelId: null,
     transcribeSizeLimitBytes: DEFAULT_TRANSCRIBE_SIZE_LIMIT,
@@ -223,6 +225,8 @@ const toProviderState = (
       skillUploadMaxTotalBytes: response.config?.skillUploadMaxTotalBytes,
       aiTextRefinementAvailable:
         response.config?.aiTextRefinementAvailable ?? false,
+      iconGenerationAvailable:
+        response.config?.iconGenerationAvailable ?? false,
       appVersion: response.config?.appVersion ?? '',
       asrModelId: response.config?.asrModelId ?? null,
       transcribeSizeLimitBytes:

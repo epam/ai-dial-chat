@@ -1,5 +1,7 @@
 import {
   CatalogCreationType,
+  MetadataGenerationEntityType,
+  MetadataGenerationIconEntityType,
   TextRefinementPurpose,
 } from '@epam/ai-dial-chat-api-client';
 import type {
@@ -69,6 +71,8 @@ import { useApplicationAvatarPicker } from '../../../hooks/application-editor/us
 import { useMetadataLabels } from '../../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationBlockedMessage } from '../../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../../hooks/catalog/useCatalogCreationDecision';
+import { useDescriptionGeneration } from '../../../hooks/metadata-generation/useDescriptionGeneration';
+import { useIconGeneration } from '../../../hooks/metadata-generation/useIconGeneration';
 import { useToolsetEditorOAuthLogin } from '../../../hooks/toolsets/useToolsetEditorOAuthLogin';
 import { useBuilderLeaveGuard } from '../../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../../hooks/useOperationNotification';
@@ -465,6 +469,14 @@ const ToolsetApplicationEditor: FC = () => {
   );
   const refinementLabels = useTextRefinementLabels();
 
+  const onGenerateDescription = useDescriptionGeneration(
+    MetadataGenerationEntityType.Toolset,
+  );
+  const avatarGeneration = useIconGeneration(
+    MetadataGenerationIconEntityType.Toolset,
+    isSavePanelOpen,
+  );
+
   const labels = useMemo<ToolsetEditorLabels>(
     () => ({
       versionReadOnlyTooltip: t(
@@ -614,6 +626,8 @@ const ToolsetApplicationEditor: FC = () => {
         availableLocaleOptions={localeOptions}
         formatLocaleLabel={getLocaleDisplayName}
         onRefineDescription={onRefineDescription}
+        onGenerateDescription={onGenerateDescription}
+        avatarGeneration={avatarGeneration}
         labels={labels}
         isVersionReadOnly={isEditMode}
         isNameReadOnly={isUnitEdit || isSaveBlocked}

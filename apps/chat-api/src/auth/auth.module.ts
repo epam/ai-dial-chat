@@ -54,6 +54,7 @@ import { UserRolesService } from './user-roles.service';
     },
   ],
   exports: [
+    BucketService,
     GenerationCredentialsService,
     OptionalSessionGuard,
     SessionService,

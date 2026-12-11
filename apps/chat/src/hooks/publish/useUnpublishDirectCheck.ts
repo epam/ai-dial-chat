@@ -4,7 +4,6 @@ import {
 } from '@epam/ai-dial-chat-hooks/utils';
 import { useCallback } from 'react';
 import { useFeatureFlag } from '../../context/AppConfigContext';
-import { useUser } from '../../context/auth/UserContext';
 import { useOrgUnitsContext } from '../../context/OrgUnitsContext';
 
 interface Options {
@@ -17,8 +16,8 @@ interface Options {
 /**
  * Answers, for the unpublish confirmation copy, whether an unpublish from the
  * given folders is approved in the same call (the client half of the server's
- * approver rule). Starts the org-unit read while `isActive`; until the rights
- * load, a non-administrator is told the removal is a request.
+ * rule: inside an org unit and an approver of it). Starts the org-unit read
+ * while `isActive`; until the rights load, the removal is described as a request.
  * @param options - activity of the surface and whether to refresh loaded rights on activation
  */
 export const useUnpublishDirectCheck = ({
@@ -26,10 +25,13 @@ export const useUnpublishDirectCheck = ({
   shouldRefreshOnOpen = false,
 }: Options): ((folderPaths: readonly string[]) => boolean) => {
   const isOrgUnitsEnabled = useFeatureFlag('orgUnitsEnabled');
-  const { user } = useUser();
-  const isAdmin = user?.isAdmin ?? false;
-  const { status, ensureUnits, refreshUnits, canApprovePublicationsAt } =
-    useOrgUnitsContext();
+  const {
+    status,
+    ensureUnits,
+    refreshUnits,
+    canApprovePublicationsAt,
+    isInsideOrgUnit,
+  } = useOrgUnitsContext();
 
   useOrgUnitsActivation({
     isActive,
@@ -41,11 +43,10 @@ export const useUnpublishDirectCheck = ({
   return useCallback(
     (folderPaths: readonly string[]) =>
       canUnpublishDirectly({
-        isAdmin,
         isOrgUnitsEnabled,
-        orgUnits: { status, canApprovePublicationsAt },
+        orgUnits: { status, canApprovePublicationsAt, isInsideOrgUnit },
         folderPaths,
       }),
-    [isAdmin, isOrgUnitsEnabled, status, canApprovePublicationsAt],
+    [isOrgUnitsEnabled, status, canApprovePublicationsAt, isInsideOrgUnit],
   );
 };

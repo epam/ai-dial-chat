@@ -4,6 +4,7 @@ import {
   DEPLOYMENT_ID_PATTERN,
   DEPLOYMENT_ID_VALIDATION_MESSAGE,
 } from '../../common/validators/deployment-id.pattern';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 
 export class ListExternalServicesDto {
   @ApiProperty({
@@ -11,12 +12,9 @@ export class ListExternalServicesDto {
       'Application identifier the external service belongs to. Slash-separated ' +
       'paths must be percent-encoded in the URL (%2F).',
     example: 'applications%2Fpublic%2Ffinhub-via-openapi__1.0.0',
-    pattern: DEPLOYMENT_ID_PATTERN.source,
   })
   @IsString()
-  @Matches(DEPLOYMENT_ID_PATTERN, {
-    message: DEPLOYMENT_ID_VALIDATION_MESSAGE,
-  })
+  @IsPlainDialResourceId()
   appId!: string;
 }
 

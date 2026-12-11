@@ -3,7 +3,6 @@ import {
   BadRequestException,
   ForbiddenException,
   HttpException,
-  HttpStatus,
   Injectable,
   Logger,
   ServiceUnavailableException,
@@ -14,8 +13,12 @@ import { FeatureFlagsService } from '../app-config/feature-flags/feature-flags.s
 import { FeatureKey } from '../app-config/feature-flags/feature-key.enum';
 import type { SessionUser } from '../auth/session/session.types';
 import { UserRolesService } from '../auth/user-roles.service';
-import { getBearerAuthHeaders } from '../common/utils/auth-header';
-import { buildBudgetHeaders } from '../common/utils/header-value';
+import {
+  assertUpstreamCompletion,
+  callDialModel,
+  readFirstChoice,
+} from '../common/dial/dial-model-call';
+import { runWithDeadline } from '../common/utils/request-abort';
 import { resolvePrompt } from '../common/utils/resolve-prompt';
 import { CHAT_APP_ID } from '../config/env/app-ids';
 import { EnvironmentVariables } from '../config/environment.config';
@@ -156,75 +159,29 @@ export class TextRefinementService {
       defaultPrompt,
     );
 
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    signal.addEventListener('abort', abort, { once: true });
-    if (signal.aborted) abort();
-    const timeout = setTimeout(abort, 30_000);
-    let rejectAborted: (() => void) | undefined;
     try {
-      const aborted = new Promise<never>((_resolve, reject) => {
-        rejectAborted = () =>
-          reject(
-            new ServiceUnavailableException('Text refinement is unavailable'),
-          );
-        controller.signal.addEventListener('abort', rejectAborted, {
-          once: true,
-        });
-        if (controller.signal.aborted) rejectAborted();
-      });
-      if (controller.signal.aborted) return await aborted;
-      const result = await Promise.race([
-        this.dialClient.client.sendChatCompletionRequest(model, {
-          /* The SDK schema marks optional sampling controls as required; use the same
-           * request-body boundary as conversation naming and leave model defaults intact. */
-          body: {
+      const result = await runWithDeadline(
+        signal,
+        30_000,
+        'Text refinement is unavailable',
+        (deadlineSignal) =>
+          callDialModel(this.dialClient, {
+            model,
             messages: [
               { role: 'system', content: prompt },
               { role: 'user', content: wrapRefinementDraft(dto.text) },
             ],
-            stream: false,
-          } as Parameters<
-            DialClientService['client']['sendChatCompletionRequest']
-          >[1]['body'],
-          headers: {
-            ...getBearerAuthHeaders(user.at),
-            ...buildBudgetHeaders(budget),
-          },
-          params: { query: { 'api-version': this.dialClient.dialApiVersion } },
-          signal: controller.signal,
-        }),
-        aborted,
-      ]);
-      if (result.response.status === 403)
-        throw new ForbiddenException('Text refinement is not permitted');
-      if (result.response.status === 429)
-        throw new HttpException(
-          {
-            statusCode: 429,
-            error: 'Too Many Requests',
-            message: 'Text refinement quota exceeded',
-          },
-          HttpStatus.TOO_MANY_REQUESTS,
-        );
-      if (!result.response.ok || result.error != null)
-        throw new BadGatewayException('Text refinement failed');
-      const data: unknown = result.data;
-      const choices =
-        typeof data === 'object' && data !== null && 'choices' in data
-          ? data.choices
-          : undefined;
-      const choice = (Array.isArray(choices) ? choices[0] : undefined) as
-        | {
-            finish_reason?: unknown;
-            message?: { content?: unknown };
-          }
-        | undefined;
-      const content = choice?.message?.content;
+            token: user.at,
+            budget,
+            signal: deadlineSignal,
+          }),
+      );
+      assertUpstreamCompletion(result, 'Text refinement');
+      const { finishReason, content } = readFirstChoice(result.data);
       const text =
         typeof content === 'string' ? unwrapRefinementDraft(content) : content;
       if (
-        choice?.finish_reason !== 'stop' ||
+        finishReason !== 'stop' ||
         typeof text !== 'string' ||
         !text.trim() ||
         [...text].length > limit
@@ -240,11 +197,6 @@ export class TextRefinementService {
       );
       if (error instanceof HttpException) throw error;
       throw new ServiceUnavailableException('Text refinement is unavailable');
-    } finally {
-      clearTimeout(timeout);
-      signal.removeEventListener('abort', abort);
-      if (rejectAborted)
-        controller.signal.removeEventListener('abort', rejectAborted);
     }
   }
 }

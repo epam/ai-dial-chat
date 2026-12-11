@@ -1,3 +1,5 @@
+import { BUCKET_URL_SEGMENT_PATTERN } from '../../common/validators/bucket-name.pattern';
+
 // eslint-disable-next-line no-control-regex -- intentional: rejects NUL/control characters in a skill path
 const CONTROL_CHAR_PATTERN = /[\x00-\x1f]/;
 const RESERVED_ENTRY_NAMES = new Set(['.dial-resource', '.dial-folder']);
@@ -18,7 +20,8 @@ export interface ParsedSkillResourceUrl {
  * Parses a full `skills/{bucket}/{path}` DIAL Core resource URL into its
  * `{ bucket, path }` parts, for `SkillsLookupService.resolveSkillItem`.
  * Returns `null` for anything that isn't a well-formed skill resource URL
- * (wrong prefix, missing bucket, or missing path) — callers treat that as
+ * (wrong prefix, missing bucket, missing path, or a bucket with a raw
+ * `?`, `#`, space or malformed `%`, because the Core SDK puts `bucket` into the URL as it stands) — callers treat that as
  * "not a skill URL" rather than throwing.
  */
 export const parseSkillResourceUrl = (
@@ -31,6 +34,7 @@ export const parseSkillResourceUrl = (
   const bucket = rest.slice(0, slashIndex);
   const path = rest.slice(slashIndex + 1);
   if (bucket === '' || path === '') return null;
+  if (!BUCKET_URL_SEGMENT_PATTERN.test(bucket)) return null;
   return { bucket, path };
 };
 

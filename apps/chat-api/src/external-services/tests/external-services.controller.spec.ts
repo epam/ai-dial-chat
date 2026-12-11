@@ -112,10 +112,24 @@ describe('ExternalServicesController (integration)', () => {
     it('rejects malformed application ids', async () => {
       app = await buildApp(service);
       const res = await request(app.getHttpServer()).get(
-        '/api/v1/external-services/bad%20id',
+        '/api/v1/external-services/bad%7Bid%7D',
       );
       expect(res.status).toBe(400);
       expect(service.listExternalServices).not.toHaveBeenCalled();
+    });
+
+    it('accepts the id of an application published into a folder with an ampersand', async () => {
+      app = await buildApp(service);
+      service.listExternalServices.mockResolvedValue([]);
+      const appId = 'applications/public/team/AI & Data/agent__1.0.0';
+      const res = await request(app.getHttpServer()).get(
+        `/api/v1/external-services/${encodeURIComponent(appId)}`,
+      );
+      expect(res.status).toBe(200);
+      expect(service.listExternalServices).toHaveBeenCalledWith(
+        TEST_USER.at,
+        appId,
+      );
     });
 
     it('requires the liveChatInteraction capability', async () => {

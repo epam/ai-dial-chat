@@ -1,5 +1,11 @@
 import type { AttachResult } from '@epam/ai-dial-chat-shared';
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Ref } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -290,5 +296,257 @@ describe('MetadataForm', () => {
     expect(screen.getByLabelText('Skill description')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Refine' })).toBeTruthy();
     expect(screen.queryByLabelText('Description')).toBeNull();
+  });
+
+  describe('avatar generation', () => {
+    const deferred = () => {
+      let resolve!: (value: string) => void;
+      let reject!: (error: Error) => void;
+      const promise = new Promise<string>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    };
+    const generateButton = () =>
+      screen.getByRole<HTMLButtonElement>('button', { name: 'Generate icon' });
+
+    it('calls the host with the current values and applies the returned icon', async () => {
+      const onChange = vi.fn();
+      const onGenerate = vi.fn().mockResolvedValue('files/b/icon.png');
+      renderForm({ onChange, avatarGeneration: { onGenerate } });
+
+      await user.click(generateButton());
+
+      expect(onGenerate).toHaveBeenCalledWith(values, expect.any(AbortSignal));
+      await waitFor(() =>
+        expect(onChange).toHaveBeenCalledWith({ iconUrl: 'files/b/icon.png' }),
+      );
+      expect(screen.getByRole('status').textContent).toBe('Icon generated');
+    });
+
+    it('shows the pending state with a busy preview and a usable avatar picker', async () => {
+      const pending = deferred();
+      const { container } = renderForm({
+        avatarGeneration: { onGenerate: () => pending.promise },
+      });
+
+      await user.click(generateButton());
+
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Generating icon',
+        }).disabled,
+      ).toBe(true);
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', { name: 'Add avatar' })
+          .disabled,
+      ).toBe(false);
+      // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access -- the preview box has no role
+      expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
+      await act(async () => pending.resolve('files/b/icon.png'));
+    });
+
+    it('keeps the icon and links the error text to the action when generation fails', async () => {
+      const onChange = vi.fn();
+      renderForm({
+        onChange,
+        avatarGeneration: {
+          onGenerate: vi.fn().mockRejectedValue(new Error('down')),
+        },
+      });
+
+      await user.click(generateButton());
+
+      const error = await screen.findByText(
+        'Could not generate the icon. Please try again.',
+      );
+      expect(generateButton().getAttribute('aria-describedby')).toBe(error.id);
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('keeps an avatar picked while the request runs and drops the generated one', async () => {
+      const pending = deferred();
+      const onChange = vi.fn();
+      const avatarGeneration = { onGenerate: () => pending.promise };
+      const { rerender } = renderForm({ onChange, avatarGeneration });
+      await user.click(generateButton());
+
+      rerender(
+        <MetadataForm
+          values={{ ...values, iconUrl: 'files/bucket/picked.png' }}
+          errors={{}}
+          onChange={onChange}
+          avatarPicker={makeAvatarPicker()}
+          avatarGeneration={avatarGeneration}
+        />,
+      );
+      await act(async () => pending.resolve('files/b/generated.png'));
+
+      expect(onChange).not.toHaveBeenCalled();
+      expect(generateButton().disabled).toBe(false);
+      expect(screen.getByRole('status').textContent).toBe('');
+    });
+
+    it('clears the error once the icon changes from elsewhere', async () => {
+      const avatarGeneration = {
+        onGenerate: vi.fn().mockRejectedValue(new Error('down')),
+      };
+      const { rerender } = renderForm({ avatarGeneration });
+      await user.click(generateButton());
+      await screen.findByText('Could not generate the icon. Please try again.');
+
+      rerender(
+        <MetadataForm
+          values={{ ...values, iconUrl: 'files/bucket/picked.png' }}
+          errors={{}}
+          onChange={vi.fn()}
+          avatarPicker={makeAvatarPicker()}
+          avatarGeneration={avatarGeneration}
+        />,
+      );
+
+      expect(
+        screen.queryByText('Could not generate the icon. Please try again.'),
+      ).toBeNull();
+    });
+
+    it('disables the action while the Name is blank or the host disables it', () => {
+      const { rerender } = renderForm({
+        values: { ...values, name: '  ' },
+        avatarGeneration: { onGenerate: vi.fn() },
+      });
+      expect(generateButton().disabled).toBe(true);
+
+      rerender(
+        <MetadataForm
+          values={values}
+          errors={{}}
+          onChange={vi.fn()}
+          avatarPicker={makeAvatarPicker()}
+          avatarGeneration={{ onGenerate: vi.fn(), isDisabled: true }}
+        />,
+      );
+      expect(generateButton().disabled).toBe(true);
+    });
+
+    it('uses the host labels', () => {
+      renderForm({
+        avatarGeneration: {
+          onGenerate: vi.fn(),
+          labels: { generateLabel: 'Icon erzeugen' },
+        },
+      });
+
+      expect(
+        screen.getByRole('button', { name: 'Icon erzeugen' }),
+      ).toBeTruthy();
+    });
+
+    it('cancels a running request and drops its result when the host removes the wiring', async () => {
+      const first = deferred();
+      const onChange = vi.fn();
+      const onGenerate = vi.fn().mockReturnValueOnce(first.promise);
+      const { rerender } = renderForm({
+        onChange,
+        avatarGeneration: { onGenerate },
+      });
+      await user.click(generateButton());
+      const [, firstSignal] = onGenerate.mock.calls[0];
+
+      rerender(
+        <MetadataForm
+          values={values}
+          errors={{}}
+          onChange={onChange}
+          avatarPicker={makeAvatarPicker()}
+        />,
+      );
+      expect((firstSignal as AbortSignal).aborted).toBe(true);
+      await act(async () => first.resolve('files/b/late.png'));
+      expect(onChange).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: /Generat/ })).toBeNull();
+    });
+
+    it('cancels a running request and drops its result when the host disables the action', async () => {
+      const pending = deferred();
+      const onChange = vi.fn();
+      const onGenerate = vi.fn().mockReturnValueOnce(pending.promise);
+      const { rerender } = renderForm({
+        onChange,
+        avatarGeneration: { onGenerate },
+      });
+      await user.click(generateButton());
+
+      rerender(
+        <MetadataForm
+          values={values}
+          errors={{}}
+          onChange={onChange}
+          avatarPicker={makeAvatarPicker()}
+          avatarGeneration={{ onGenerate, isDisabled: true }}
+        />,
+      );
+
+      expect((onGenerate.mock.calls[0][1] as AbortSignal).aborted).toBe(true);
+      await act(async () => pending.resolve('files/b/late.png'));
+      expect(onChange).not.toHaveBeenCalled();
+      expect(generateButton().disabled).toBe(true);
+    });
+
+    it('cancels a running request on unmount', async () => {
+      const onGenerate = vi.fn(() => new Promise<string>(() => undefined));
+      const { unmount } = renderForm({ avatarGeneration: { onGenerate } });
+      await user.click(generateButton());
+
+      unmount();
+
+      expect((onGenerate.mock.calls[0] as unknown[])[1]).toHaveProperty(
+        'aborted',
+        true,
+      );
+    });
+
+    it('renders no action without an avatar picker', () => {
+      renderForm({
+        avatarPicker: undefined,
+        avatarGeneration: { onGenerate: vi.fn() },
+      });
+
+      expect(
+        screen.queryByRole('button', { name: 'Generate icon' }),
+      ).toBeNull();
+    });
+
+    it('renders no action when the fields exclude Avatar', () => {
+      renderForm({
+        fields: [MetadataField.Name, MetadataField.Description],
+        avatarGeneration: { onGenerate: vi.fn() },
+      });
+
+      expect(
+        screen.queryByRole('button', { name: 'Generate icon' }),
+      ).toBeNull();
+    });
+
+    it('renders the Avatar field as before without generation wiring', () => {
+      renderForm();
+
+      expect(
+        screen.getAllByRole('button', { name: /avatar|icon/i }),
+      ).toHaveLength(1);
+      expect(screen.queryByRole('status')).toBeNull();
+    });
+
+    it('uses logical spacing and wraps the action under the preview', () => {
+      renderForm({ avatarGeneration: { onGenerate: vi.fn() } });
+
+      const row =
+        // eslint-disable-next-line testing-library/no-node-access -- layout classes have no role
+        generateButton().parentElement;
+      expect(row?.className).toContain('flex-wrap');
+      expect(row?.className).toContain('gap-1');
+      expect(row?.outerHTML).not.toMatch(/\b(?:ml|mr|pl|pr)-\d/);
+    });
   });
 });

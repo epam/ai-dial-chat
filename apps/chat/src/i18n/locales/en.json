@@ -39,6 +39,7 @@
     "streamErrorTitle": "Couldn't finish this response",
     "streamError": "Something went wrong while generating the response. Try again in a moment.",
     "generationConflict": "A response is already being generated in this conversation. Wait for it to finish before sending another message.",
+    "deploymentUnavailable": "This agent is no longer available. It may have been unpublished or deleted.",
     "generationPersistenceError": "The response could not be saved. It is still shown here, but may be lost if you reload or leave this page. Copy it before continuing.",
     "generationInterrupted": "No answer was received for this message. The response may have been interrupted. Try again.",
     "conversationReloadErrorTitle": "Couldn't refresh this conversation",
@@ -1602,6 +1603,10 @@
     "avatarLabel": "Avatar",
     "addAvatarButtonLabel": "Add avatar",
     "avatarCaption": "PNG, JPG or SVG (max 1 MB)",
+    "generateIconButtonLabel": "Generate icon",
+    "generateIconPending": "Generating icon",
+    "generateIconSuccess": "Icon generated",
+    "generateIconError": "Could not generate the icon. Please try again.",
     "versionLabel": "Version",
     "versionPlaceholder": "e.g. 1.0.0",
     "topicsLabel": "Tags",
@@ -2253,7 +2258,12 @@
     "pending": "Refining text",
     "success": "Text refined",
     "restored": "Original text restored.",
-    "unchanged": "No changes were needed."
+    "unchanged": "No changes were needed.",
+    "generateAction": "Generate with AI",
+    "generating": "Generating",
+    "generateError": "Could not generate this text. Please try again.",
+    "generatePending": "Generating text",
+    "generateSuccess": "Text generated"
   },
   "customViewer": {
     "startWorking": "Start working with the {{viewerTitle}}",

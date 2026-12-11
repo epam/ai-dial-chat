@@ -1,6 +1,7 @@
 import { useAttachmentCanvas } from '@epam/ai-dial-attachment-canvas';
 import {
   CatalogCreationType,
+  MetadataGenerationEntityType,
   TextRefinementPurpose,
 } from '@epam/ai-dial-chat-api-client';
 import {
@@ -80,6 +81,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useSkillFilePreviewSync } from '../../hooks/attachment/useSkillFilePreviewSync';
 import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
+import { useDescriptionGeneration } from '../../hooks/metadata-generation/useDescriptionGeneration';
 import { useSkillFileSystemPicker } from '../../hooks/skills/useSkillFileSystemPicker';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
@@ -145,6 +147,9 @@ const SkillEditorPage: FC = () => {
   const { t } = useTranslation();
   const onRefineDescription = useTextRefinementCallback(
     TextRefinementPurpose.SkillDescription,
+  );
+  const onGenerateDescription = useDescriptionGeneration(
+    MetadataGenerationEntityType.Skill,
   );
   const onRefineInstructions = useTextRefinementCallback(
     TextRefinementPurpose.SkillInstructions,
@@ -721,6 +726,7 @@ const SkillEditorPage: FC = () => {
         <SkillEditorForm
           key={`${bucket}/${skillPath ?? NEW_SKILL_CANVAS_SCOPE}`}
           onRefineDescription={onRefineDescription}
+          onGenerateDescription={onGenerateDescription}
           onRefineInstructions={onRefineInstructions}
           initialValues={loadedValues}
           files={files}

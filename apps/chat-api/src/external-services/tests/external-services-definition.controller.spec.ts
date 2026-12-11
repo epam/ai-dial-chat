@@ -104,6 +104,35 @@ describe('ExternalServicesController — PUT/DELETE (integration)', () => {
     );
   });
 
+  it('declares a service of an app whose folder name has an ampersand and a space', async () => {
+    app = await buildApp(service);
+    await request(app.getHttpServer())
+      .put(
+        `/api/v1/external-services/${encodeURIComponent('applications/bkt/AI & Data/C# loop__1.0.0')}/${SERVICE_ID}`,
+      )
+      .send(API_KEY_SERVICE)
+      .expect(200);
+
+    expect(service.putExternalService).toHaveBeenCalledWith(
+      'test-access-token',
+      'applications/bkt/AI & Data/C# loop__1.0.0',
+      SERVICE_ID,
+      API_KEY_SERVICE,
+    );
+  });
+
+  it('refuses an app id with a traversal segment', async () => {
+    app = await buildApp(service);
+    await request(app.getHttpServer())
+      .put(
+        `/api/v1/external-services/${encodeURIComponent('applications/bkt/../loop__1.0.0')}/${SERVICE_ID}`,
+      )
+      .send(API_KEY_SERVICE)
+      .expect(400);
+
+    expect(service.putExternalService).not.toHaveBeenCalled();
+  });
+
   it('refuses a service kind that cannot be declared', async () => {
     app = await buildApp(service);
     await request(app.getHttpServer())

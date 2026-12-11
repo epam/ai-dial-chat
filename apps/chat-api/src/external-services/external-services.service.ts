@@ -89,7 +89,7 @@ export class ExternalServicesService {
 
     try {
       const response = await this.dialClient.client.getExternalService(
-        toDialExternalServiceAppId(appId),
+        encodeDialResourcePath(toDialExternalServiceAppId(appId)),
         serviceId,
         { headers: authHeaders, ...(signal != null && { signal }) },
       );
@@ -317,7 +317,7 @@ export class ExternalServicesService {
     );
     try {
       const response = await this.dialClient.client.putExternalService(
-        toDialExternalServiceAppId(appId),
+        encodeDialResourcePath(toDialExternalServiceAppId(appId)),
         serviceId,
         {
           headers: getBearerAuthHeaders(accessToken),
@@ -358,7 +358,7 @@ export class ExternalServicesService {
     );
     try {
       const response = await this.dialClient.client.deleteExternalService(
-        toDialExternalServiceAppId(appId),
+        encodeDialResourcePath(toDialExternalServiceAppId(appId)),
         serviceId,
         { headers: getBearerAuthHeaders(accessToken) },
       );

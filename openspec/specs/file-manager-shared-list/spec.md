@@ -16,7 +16,7 @@ The system SHALL expose `GET /api/v1/files/shared` in `apps/chat-api/src/files/f
 - **Request content-type**: none (query params only)
 - **Response content-type**: `application/json`
 
-Query parameters are validated by `ListSharedFilesQueryDto` (`path`: `@IsValidFilePath`, max 1024; `token`: max 1024; `limit`: integer 1-1000).
+Query parameters are validated by `ListSharedFilesQueryDto` (`path`: `@IsDialCorePath`, max 1024; `token`: max 1024; `limit`: integer 1-1000).
 
 **Query parameters:**
 
@@ -79,7 +79,7 @@ The system SHALL expose `GET /api/v1/files/public` in `apps/chat-api/src/files/f
 - **Request content-type**: none (query params only)
 - **Response content-type**: `application/json`
 
-Query parameters are validated by `ListPublicFilesQueryDto` (`path`: `@IsValidFilePath`, max 1024; `token`: max 1024; `limit`: integer 1-1000; `recursive`: boolean).
+Query parameters are validated by `ListPublicFilesQueryDto` (`path`: `@IsDialCorePath`, max 1024; `token`: max 1024; `limit`: integer 1-1000; `recursive`: boolean).
 
 **Query parameters:**
 

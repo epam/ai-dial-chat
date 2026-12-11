@@ -170,6 +170,21 @@ describe('Card — favorite visibility', () => {
       screen.getByRole('button', { name: 'Add to favorites' }),
     ).toBeTruthy();
   });
+
+  it('reserves the star button height in the footer row whether or not the star renders', () => {
+    // Without the star the row would shrink to the folder path's line height
+    // and the divider would sit lower than on cards that keep the star.
+    const { unmount } = render(<Card item={makeItem()} />);
+    expect(screen.getByRole('article', { hidden: true }).innerHTML).toContain(
+      'min-h-6',
+    );
+    unmount();
+
+    render(<Card item={makeItem()} isFavoriteVisible={() => false} />);
+    expect(screen.getByRole('article', { hidden: true }).innerHTML).toContain(
+      'min-h-6',
+    );
+  });
 });
 
 describe('Card — favorite revert', () => {

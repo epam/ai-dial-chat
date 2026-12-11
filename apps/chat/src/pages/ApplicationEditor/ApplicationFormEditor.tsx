@@ -3,6 +3,7 @@ import {
   MetadataForm,
   MetadataFormSkeleton,
 } from '@epam/ai-dial-builder-form';
+import { MetadataGenerationIconEntityType } from '@epam/ai-dial-chat-api-client';
 import { CatalogEntityType, mergeClasses } from '@epam/ai-dial-chat-shared';
 import {
   ConfirmationPopup,
@@ -45,6 +46,7 @@ import { useApplicationSetupState } from '../../hooks/application-editor/useAppl
 import { useApplicationSubmit } from '../../hooks/application-editor/useApplicationSubmit';
 import { useMetadataLabels } from '../../hooks/application-editor/useMetadataLabels';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
+import { useIconGeneration } from '../../hooks/metadata-generation/useIconGeneration';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useUnitEntityEditGate } from '../../hooks/useUnitEntityEditGate';
 import type {
@@ -210,6 +212,11 @@ const ApplicationFormEditor: FC<Props> = ({
       appId,
       descriptionLabel: metadataFormLabels.description.label,
     });
+
+  const avatarGeneration = useIconGeneration(
+    MetadataGenerationIconEntityType.Application,
+    isSaving,
+  );
 
   const {
     metadataErrors,
@@ -416,6 +423,7 @@ const ApplicationFormEditor: FC<Props> = ({
                 ResourceSavePanelI18nKeys.VersionReadOnlyTooltip,
               )}
               avatarPicker={avatarPicker}
+              avatarGeneration={avatarGeneration}
               availableLocaleOptions={localeOptions}
               formatLocaleLabel={getLocaleDisplayName}
               renderDescription={renderRefinableDescription}

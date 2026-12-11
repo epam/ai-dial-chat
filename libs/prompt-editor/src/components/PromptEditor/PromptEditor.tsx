@@ -19,6 +19,7 @@ import {
   mergeClasses,
   TextRefinementField,
   useAvailableHeightCap,
+  bindDescriptionGeneration,
   useTextRefinement,
   useUnsavedChangesGuard,
   useControlErrorAssociation,
@@ -138,6 +139,7 @@ export const PromptEditor: FC<PromptEditorProps> = ({
   onDirtyChange,
   onRetry,
   onRefineDescription,
+  onGenerateDescription,
   onRefineInstructions,
   labels,
   markdownEditorTheme,
@@ -248,6 +250,10 @@ export const PromptEditor: FC<PromptEditorProps> = ({
     value: values.description,
     onChange: (description) => setField('description', description),
     onRefine: onRefineDescription,
+    ...bindDescriptionGeneration(onGenerateDescription, {
+      name: values.name,
+      topics: [],
+    }),
     disabled: isSaving,
     resetKey: initialValues,
   });
@@ -261,20 +267,21 @@ export const PromptEditor: FC<PromptEditorProps> = ({
   /* One refinement per form: while either field refines, both actions and Save are disabled. */
   const isRefining =
     descriptionRefinement.isPending || contentRefinement.isPending;
-  const renderRefinableDescription = onRefineDescription
-    ? (textarea: ReactNode, fieldId: string) => (
-        <TextRefinementField
-          isEnabled
-          fieldId={fieldId}
-          label={labels?.descriptionLabel ?? 'Description'}
-          labels={labels}
-          refinement={descriptionRefinement}
-          disabled={isRefining || isSaving}
-        >
-          {textarea}
-        </TextRefinementField>
-      )
-    : undefined;
+  const renderRefinableDescription =
+    onRefineDescription || onGenerateDescription
+      ? (textarea: ReactNode, fieldId: string) => (
+          <TextRefinementField
+            isEnabled
+            fieldId={fieldId}
+            label={labels?.descriptionLabel ?? 'Description'}
+            labels={labels}
+            refinement={descriptionRefinement}
+            disabled={isRefining || isSaving}
+          >
+            {textarea}
+          </TextRefinementField>
+        )
+      : undefined;
 
   const isDirty =
     values.name !== seededValues.name ||

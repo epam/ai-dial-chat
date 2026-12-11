@@ -385,3 +385,38 @@ describe('OrgUnitsService.canApprovePublications', () => {
     ).resolves.toBe(false);
   });
 });
+
+describe('OrgUnitsService.isInsideOrgUnit', () => {
+  it('is true for a folder inside a listed unit and false outside every unit', async () => {
+    const { service, getUserRoleAssignments } = makeService();
+    getUserRoleAssignments.mockResolvedValue(
+      ok({ adminAccess: 'FULL', items: [ACME] }),
+    );
+
+    await expect(
+      service.isInsideOrgUnit('user-1', 'token-1', 'Acme/Teams'),
+    ).resolves.toBe(true);
+    await expect(
+      service.isInsideOrgUnit('user-1', 'token-1', 'Finance/Reports'),
+    ).resolves.toBe(false);
+  });
+
+  it('is false while org units are off', async () => {
+    const { service, getUserRoleAssignments } = makeService();
+    getUserRoleAssignments.mockResolvedValue(err(404));
+
+    await expect(
+      service.isInsideOrgUnit('user-1', 'token-1', 'Acme/Teams'),
+    ).resolves.toBe(false);
+  });
+
+  it('is false when the rights cannot be read', async () => {
+    const { service, getUserRoleAssignments } = makeService();
+    getUserRoleAssignments.mockResolvedValue(err(500));
+    vi.spyOn(Logger.prototype, 'warn').mockReturnValue(undefined);
+
+    await expect(
+      service.isInsideOrgUnit('user-1', 'token-1', 'Acme/Teams'),
+    ).resolves.toBe(false);
+  });
+});

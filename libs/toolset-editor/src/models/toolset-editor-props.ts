@@ -1,9 +1,11 @@
 import type {
   DeploymentCreationFormLocaleOption,
+  MetadataFormAvatarGeneration,
   MetadataFormAvatarPicker,
 } from '@epam/ai-dial-builder-form';
 import type { ToolsetCredentialsLevel } from '@epam/ai-dial-chat-hooks/oauth';
 import type {
+  DescriptionGenerationCallback,
   TextRefinementCallback,
   TextRefinementLabels,
 } from '@epam/ai-dial-chat-shared';
@@ -199,6 +201,14 @@ export interface ToolsetEditorProps {
   formatLocaleLabel?: (code: string) => string;
   /** Optional Description rewrite callback; omission hides the Refine with AI action. */
   onRefineDescription?: TextRefinementCallback;
+  /**
+   * Optional Description generation callback. When set, an empty Description
+   * shows the generate wording from `labels.refinement` and calls it with the
+   * current Name and tags; the action is disabled while the Name is blank.
+   */
+  onGenerateDescription?: DescriptionGenerationCallback;
+  /** "Generate icon" beside the Avatar control, forwarded unchanged to the editor's `MetadataForm`. */
+  avatarGeneration?: MetadataFormAvatarGeneration;
   /** Pre-translated labels; each group falls back to English defaults. */
   labels?: ToolsetEditorLabels;
   /** Renders the Version field read-only, e.g. while editing, where the host changes versions another way. Defaults to `false`. */

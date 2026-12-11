@@ -1915,6 +1915,12 @@ export interface ClientConfigDto {
    */
   aiTextRefinementAvailable?: boolean;
   /**
+   * Whether an icon generation model is configured. Independent of the text refinement model. Missing means unavailable.
+   * @type {boolean}
+   * @memberof ClientConfigDto
+   */
+  iconGenerationAvailable?: boolean;
+  /**
    * Maximum files per skill, including the root SKILL.md.
    * @type {number}
    * @memberof ClientConfigDto
@@ -5683,6 +5689,12 @@ export interface DialToolsetDto {
    */
   authSettings?: DialToolsetAuthSettingsDto;
   /**
+   * Whether this toolset is hidden (its description keywords carry a HIDDEN_ENTITY_TAGS tag)
+   * @type {boolean}
+   * @memberof DialToolsetDto
+   */
+  isHidden?: boolean;
+  /**
    * Whether this toolset is installed by the current user
    * @type {boolean}
    * @memberof DialToolsetDto
@@ -6375,6 +6387,70 @@ export interface ForkApplicationVersionDto {
 /**
  *
  * @export
+ * @interface GenerateDescriptionRequestDto
+ */
+export interface GenerateDescriptionRequestDto {
+  /**
+   * Kind of entity the Description is for
+   * @type {MetadataGenerationEntityType}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  entityType: MetadataGenerationEntityType;
+  /**
+   * Nonblank entity name as typed in the editor, at most 256 Unicode code points
+   * @type {string}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  name: string;
+  /**
+   * Tags as typed in the editor: at most 20 items of at most 64 Unicode code points each
+   * @type {Array<string>}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  topics?: Array<string>;
+  /**
+   * BCP 47 tag of the language to write in, usually the editor UI language. Missing means the language of the name, else English
+   * @type {string}
+   * @memberof GenerateDescriptionRequestDto
+   */
+  language?: string;
+}
+
+/**
+ *
+ * @export
+ * @interface GenerateIconRequestDto
+ */
+export interface GenerateIconRequestDto {
+  /**
+   * Kind of entity the icon is for; prompts and skills have no icon
+   * @type {MetadataGenerationIconEntityType}
+   * @memberof GenerateIconRequestDto
+   */
+  entityType: MetadataGenerationIconEntityType;
+  /**
+   * Nonblank entity name as typed in the editor, at most 256 Unicode code points
+   * @type {string}
+   * @memberof GenerateIconRequestDto
+   */
+  name: string;
+  /**
+   * Description as typed in the editor, at most 2000 Unicode code points
+   * @type {string}
+   * @memberof GenerateIconRequestDto
+   */
+  description?: string;
+  /**
+   * Tags as typed in the editor: at most 20 items of at most 64 Unicode code points each
+   * @type {Array<string>}
+   * @memberof GenerateIconRequestDto
+   */
+  topics?: Array<string>;
+}
+
+/**
+ *
+ * @export
  * @interface GenerateTitleResponseDto
  */
 export interface GenerateTitleResponseDto {
@@ -6384,6 +6460,32 @@ export interface GenerateTitleResponseDto {
    * @memberof GenerateTitleResponseDto
    */
   name: string;
+}
+/**
+ *
+ * @export
+ * @interface GeneratedDescriptionDto
+ */
+export interface GeneratedDescriptionDto {
+  /**
+   * Plain-text, single-line Description of at most 500 characters
+   * @type {string}
+   * @memberof GeneratedDescriptionDto
+   */
+  description: string;
+}
+/**
+ *
+ * @export
+ * @interface GeneratedIconDto
+ */
+export interface GeneratedIconDto {
+  /**
+   * DIAL file reference of the newly written icon in the caller bucket, in the form an entity icon field stores
+   * @type {string}
+   * @memberof GeneratedIconDto
+   */
+  iconUrl: string;
 }
 /**
  *
@@ -7021,6 +7123,30 @@ export const MessageDtoRoleEnum = {
 } as const;
 export type MessageDtoRoleEnum =
   (typeof MessageDtoRoleEnum)[keyof typeof MessageDtoRoleEnum];
+
+/**
+ * Kind of entity the Description is for
+ * @export
+ */
+export const MetadataGenerationEntityType = {
+  Application: 'application',
+  Toolset: 'toolset',
+  Prompt: 'prompt',
+  Skill: 'skill',
+} as const;
+export type MetadataGenerationEntityType =
+  (typeof MetadataGenerationEntityType)[keyof typeof MetadataGenerationEntityType];
+
+/**
+ * Kind of entity the icon is for; prompts and skills have no icon
+ * @export
+ */
+export const MetadataGenerationIconEntityType = {
+  Application: 'application',
+  Toolset: 'toolset',
+} as const;
+export type MetadataGenerationIconEntityType =
+  (typeof MetadataGenerationIconEntityType)[keyof typeof MetadataGenerationIconEntityType];
 
 /**
  *
