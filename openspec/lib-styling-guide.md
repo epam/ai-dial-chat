@@ -96,10 +96,13 @@ Every lib component exposes a single optional `styles` prop that groups colors a
 
 ```ts
 export interface <Name>Colors {
+  /** Root background. Sets `--ci-bg`; the SCSS fallback is the kit surface token. */
   background?: string;
+  /** Primary text color. Sets `--ci-text`; the SCSS fallback is the kit primary text token. */
   text?: string;
+  /** Root border color. Sets `--ci-border`; the SCSS fallback is the kit primary border token. */
   border?: string;
-  // ... only what the component actually uses
+  // ... only what the component actually uses, each with its own JSDoc
 }
 
 export interface <Name>Typography {
@@ -150,10 +153,10 @@ In the component, use `buildCssVars` from `@epam/ai-dial-chat-shared` to convert
 ```tsx
 import { buildCssVars, mergeClasses } from '@epam/ai-dial-chat-shared';
 
-const noCustomClass = !typography?.fontClassName;
 const cssVars = buildCssVars({
   '--ci-bg': colors?.background,
   '--ci-text': colors?.text,
+  '--ci-border': colors?.border,
 });
 
 return <div style={cssVars} className={mergeClasses(styles.wrapper, 'flex w-full ...', className)}>
@@ -161,10 +164,10 @@ return <div style={cssVars} className={mergeClasses(styles.wrapper, 'flex w-full
 
 ### When `fontClassName` is provided
 
-Apply it alongside the SCSS class. The SCSS class handles color; the font class handles typography:
+Apply it alongside the SCSS class, falling back to the default its JSDoc states. The SCSS class handles color; the font class handles typography:
 
 ```tsx
-<h1 className={mergeClasses(styles.welcome, 'text-center', typography?.fontClassName)}>
+<h1 className={mergeClasses(styles.welcome, 'text-center', typography?.fontClassName ?? 'dial-body-text')}>
 ```
 
 ### SCSS wiring for typography CSS vars
