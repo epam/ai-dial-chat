@@ -28,7 +28,7 @@ Every lib under `libs/` must have these three fields in its `package.json`:
 
 ### Nx `type:*` tag
 
-Every lib must carry exactly one `type:*` tag in `nx.tags`. New feature libs take `type:ui`, and the tag sits alongside `publishable`, which `scripts/validate-docs.mjs` reads. `@nx/enforce-module-boundaries` rejects any import from a lib with no matching constraint. The tag decides what the lib may import: a `type:ui` lib may not import `@epam/ai-dial-chat-api-client`, and `type:shared` libs import only each other. The full table is in `docs/architecture.md` "Module boundary rules". Never widen a constraint or add an `eslint-disable` to land an import; propose the boundary change instead. `libs/chat-hooks` holds hooks, functions, types and enums but never a component, and among feature libs only `toolset-editor` may import it.
+Every lib must carry exactly one `type:*` tag in `nx.tags`. New feature libs take `type:ui`, and the tag sits alongside `publishable`, which `scripts/validate-docs.mjs` reads. `@nx/enforce-module-boundaries` rejects any import from a lib with no matching constraint. The tag decides what the lib may import: a `type:ui` lib may not import `@epam/ai-dial-chat-api-client`, and `type:shared` libs import only each other. The full table is in `docs/architecture.md` "Module boundary rules". Never widen a constraint or add an `eslint-disable` to land an import; propose the boundary change instead. What `libs/chat-hooks` may hold and who may import it is in `AGENTS.md` "Library isolation".
 
 ```json
 {
@@ -271,23 +271,7 @@ selectors — as `libs/attachment-canvas/tests/package-boundary/` does.
 
 ## README.md requirements
 
-Every lib under `libs/` must have a `README.md` at its root. The README must include:
-
-1. **H1 heading** — the npm package name (e.g. `# @epam/ai-dial-example`).
-2. **Overview** — a detailed paragraph explaining the lib's purpose, what problems it solves, and when to use it.
-3. **Installation** — a `package.json` snippet showing how to add the dependency, followed by the stylesheet import when the lib ships one (see above).
-4. **Peer Dependencies** — a list of required peer deps.
-5. **Components / Hooks / Utilities** — one subsection per major export with a minimal usage example.
-
-Do not copy Nx scaffold content (`This library was generated with Nx`) into the README — replace it entirely.
-
-**Usage examples must compile against the current API.** Every component name, prop name, and type name in a README example must exist with that exact spelling and shape. When a prop is renamed, removed, or a required prop is added, update the README in the same change. A README that documents a prop the component never had is worse than no README — treat it as part of the public contract, not prose.
-
-```tsx
-// Wrong — `buttons` and `StarterButtonsAriaLabels` do not exist; the real API is
-// `starters` / `onSelect` / `StarterButtonsLabels`
-<StarterButtons buttons={buttons} ariaLabels={ariaLabels} />
-```
+Every lib under `libs/` must have a `README.md` at its root. Its shape (H1 = package name, Overview, Installation, Peer Dependencies, one subsection per major export), the rule that examples compile against the current API, and the ban on Nx scaffold text are in [`docs.md`](docs.md) "Every lib README has the same shape". The lib-specific part: the Installation snippet is followed by the stylesheet import when the lib ships one (see above).
 
 ## No i18n inside libs
 
@@ -303,7 +287,7 @@ export const MyComponent: FC<MyComponentProps> = ({ ... }) => { ... };
 
 ## Component folder structure
 
-Component folders under `src/components/` must use PascalCase and match the component name (e.g., `RequireAuth/RequireAuth.tsx`). Tests go in a `tests/` subfolder inside the component folder.
+Folder naming and the `tests/` subfolder are in [`all-ts.md`](all-ts.md) "Component folder structure".
 
 `libs/chat-hooks` is organised by domain rather than by kind: a domain folder (`src/oauth/`, `src/share-invitation/`, `src/signin-interrupt/`) keeps its interfaces in a `models.ts` and its enums in a `types.ts` next to the hooks and functions that use them, instead of separate `models/` and `types/` directories. Follow the folder you are adding to.
 
@@ -322,7 +306,7 @@ export const StarterButtons: FC<StarterButtonsProps> = ({ ... }) => { ... };
 export const StarterButtons: FC<StarterButtonsProps> = ({ ... }) => { ... };
 ```
 
-When a prop has a default value (via destructuring default or `defaultProps`), its doc comment must state the default, e.g. `/** CSS class applied to the title. Defaults to \`'dial-h1-text'\`. \*/`. A doc that describes the prop's purpose but omits its default is incomplete.
+When a prop has a default value (via destructuring default or `defaultProps`), its doc comment must state the default **verbatim**, e.g. ``/** CSS class applied to the title. Defaults to `'dial-h1-text'`. */``. A doc that describes the prop's purpose but omits its default is incomplete, and one that names a different value than the code is worse than none: it is the string a caller copies into their own override, which is exactly how `dial-body-semi-bold-text` spread through `libs/conversation-input`.
 
 **The doc must match what the code does.** Read the implementation before writing or editing a doc — a stated default, target element, or behaviour that the code does not implement is a defect, not a wording nit, because callers act on it. When you change behaviour, update the doc in the same edit.
 
@@ -448,32 +432,7 @@ const ActionButton: FC<ActionProps> = ({ ... }) => { ... };
 
 ## CSS custom property theming with `buildCssVars`
 
-Lib components expose color overrides as CSS custom properties set via `buildCssVars` from `@epam/ai-dial-chat-shared`. The pattern has three parts.
-
-### Colors interface
-
-Define a `*Colors` interface whose properties map one-to-one to the CSS vars used in the component's `.module.scss`. The mapping must hold in **both** directions: every `--var-name` read in the SCSS needs an interface entry, and every entry passed to `buildCssVars` needs a stylesheet that reads it. A var set from TypeScript that no SCSS consumes is a prop that silently does nothing — see the dead-style checks in `openspec/lib-styling-guide.md`.
-
-```ts
-export interface StagesPanelColors {
-  /** Text color of each stage name. Defaults to `--text-secondary`. */
-  stageTextColor?: string;
-  /** Border color of table cells and blockquotes. Defaults to `--stroke-secondary`. */
-  borderColor?: string;
-  // … one property per --var in .module.scss
-}
-```
-
-### buildCssVars mapping
-
-In the component, map every interface property to its CSS var name. The call must stay in sync with the SCSS — add an entry whenever a new `var(--cs-*)` appears in the stylesheet.
-
-```ts
-const cssVars = buildCssVars({
-  '--cs-stage-text': colors?.stageTextColor,
-  '--cs-border': colors?.borderColor,
-});
-```
+Lib components expose color overrides as CSS custom properties set via `buildCssVars` from `@epam/ai-dial-chat-shared`. The base pattern — a `*Colors` interface with one field per `--<prefix>-*` var, the three-tier `var(--prefix-x, var(--token, #hex))` fallback in `.module.scss`, the `buildCssVars` call, and the rule that every var is wired at both ends — is in `openspec/lib-styling-guide.md` ("CSS Variables pattern", "Props API", "Dead-style checks"). This section adds the cases the guide does not cover.
 
 ### Wrapper components forwarding inner colors
 
@@ -600,7 +559,3 @@ badgeClassName = 'dial-caption-lead-semi-text',
 // Wrong — redundant tracking and a class the kit no longer ships
 badgeClassName = 'dial-caption-semi-text uppercase tracking-[0.6px]',
 ```
-
-### Keep the doc comment and the default in sync
-
-The doc comment must quote the default **verbatim** (see _JSDoc on all exported symbols_ above). A comment that names a different class than the destructuring default is worse than no comment: it is the string a caller copies into their own override, which is exactly how `dial-body-semi-bold-text` spread through `libs/conversation-input`.

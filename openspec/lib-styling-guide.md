@@ -257,13 +257,7 @@ A raw typography field is never a template to copy. A declared `fontFamily` / `f
 
 ## Class merging
 
-Use `mergeClasses` from `@epam/ai-dial-chat-shared` (wraps `classnames`):
-
-```tsx
-import { mergeClasses } from '@epam/ai-dial-chat-shared';
-
-className={mergeClasses(styles.wrapper, 'flex w-full gap-2', className)}
-```
+Compose classes with `mergeClasses` from `@epam/ai-dial-chat-shared` — the rule (and why never at module scope) is in `.claude/rules/all-tsx.md` "Conditional class composition".
 
 ---
 
