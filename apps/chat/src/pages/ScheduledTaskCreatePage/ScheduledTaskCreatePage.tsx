@@ -37,12 +37,12 @@ import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useScheduledTaskFormLabels } from '../../hooks/scheduled-tasks/useScheduledTaskFormLabels';
+import { useCreateScheduledTaskRequest } from '../../hooks/scheduled-tasks/useScheduledTaskSaveRequest';
 import { useScheduledTaskSkillSupport } from '../../hooks/scheduled-tasks/useScheduledTaskSkillSupport';
 import { useScheduledTaskSubmit } from '../../hooks/scheduled-tasks/useScheduledTaskSubmit';
 import { useScheduledTaskTimezone } from '../../hooks/scheduled-tasks/useScheduledTaskTimezone';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
-import { createScheduledTask } from '../../server-api/scheduled-tasks.api';
 import { ROUTES } from '../../types/routes';
 import { UserConfigStatus } from '../../types/user-config-status';
 import { toEditorTheme } from '../../utils/color-scheme';
@@ -173,9 +173,10 @@ const ScheduledTaskCreatePage: FC = () => {
     navigate(returnUrl, { state: { refresh: true } });
   }, [showSuccessNotification, t, allowNextNavigation, navigate, returnUrl]);
 
+  const createTask = useCreateScheduledTaskRequest();
   const { isSubmitting, handleSubmit } = useScheduledTaskSubmit({
     prepare: prepareCreateBody,
-    save: createScheduledTask,
+    save: createTask,
     onSuccess: handleCreateSuccess,
     onFieldErrors: setErrors,
     errorKey: ScheduledTasksI18nKeys.CreateErrorNotification,

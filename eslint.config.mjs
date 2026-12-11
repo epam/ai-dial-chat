@@ -383,9 +383,6 @@ export default [
       '**/tests/**',
       // Cleared by split-catalog-view-publishing (#10270).
       'apps/chat/src/components/CatalogView/CatalogView.tsx',
-      'apps/chat/src/components/PublishConversationPanelContainer/PublishConversationPanelContainer.tsx',
-      'apps/chat/src/components/PublishProjectPanelContainer/PublishProjectPanelContainer.tsx',
-      'apps/chat/src/components/ResourceSavePanelContainer/ResourceSavePanelContainer.tsx',
       'apps/chat/src/pages/ApplicationEditor/ApplicationFormEditor.tsx',
       'apps/chat/src/pages/ApplicationEditor/definitions/customAppDefinition.tsx',
       'apps/chat/src/pages/ApplicationEditor/definitions/quickAppDefinition.tsx',
@@ -397,11 +394,7 @@ export default [
       'apps/chat/src/pages/Conversation/Conversation.tsx',
       'apps/chat/src/pages/ConversationRoute/ConversationRoute.tsx',
       'apps/chat/src/pages/PromptEditor/PromptEditor.tsx',
-      'apps/chat/src/pages/ScheduledTaskCreatePage/ScheduledTaskCreatePage.tsx',
-      'apps/chat/src/pages/ScheduledTaskDetailPage/ScheduledTaskDetailPage.tsx',
-      'apps/chat/src/pages/ScheduledTaskEditPage/ScheduledTaskEditPage.tsx',
       'apps/chat/src/pages/SkillEditor/SkillEditor.tsx',
-      'apps/chat/src/pages/ToolsetAuthCallback/ToolsetAuthCallback.tsx',
     ],
     rules: {
       '@typescript-eslint/no-restricted-imports': [
