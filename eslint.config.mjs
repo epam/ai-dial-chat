@@ -334,8 +334,9 @@ export default [
   {
     /*
      * HTTP calls in the chat app go through `apps/chat/src/server-api`, which
-     * owns request options, credentials and error mapping; hooks and
-     * components call a server-api function instead of `fetch`.
+     * owns request options, credentials and error mapping; app hooks and
+     * context providers call a server-api function instead of `fetch`, and
+     * components and pages reach it through a hook.
      */
     basePath: workspaceRoot,
     files: ['apps/chat/src/**/*.{ts,tsx}'],
@@ -346,7 +347,7 @@ export default [
         {
           name: 'fetch',
           message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
         },
       ],
       'no-restricted-properties': [
@@ -355,13 +356,13 @@ export default [
           object: 'window',
           property: 'fetch',
           message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
         },
         {
           object: 'globalThis',
           property: 'fetch',
           message:
-            'Call a server-api function; app hooks and components do not fetch directly.',
+            'Call a server-api function from an app hook or context provider; do not fetch directly.',
         },
       ],
     },

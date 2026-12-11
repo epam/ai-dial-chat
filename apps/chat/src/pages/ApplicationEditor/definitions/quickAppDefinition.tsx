@@ -18,6 +18,7 @@ import { NotifiableEntity } from '../../../types/entity-notification';
 import {
   defineApplicationEditor,
   resolveSchemaNotificationTarget,
+  getSchemaId,
 } from '../../../utils/application-editor';
 import QuickAppPreview from '../setup/QuickAppPreview';
 import QuickAppSetup from '../setup/QuickAppSetup';
@@ -26,7 +27,6 @@ import {
   getSchemaAppMetadataLabelOverrides,
   getSchemaAppTitle,
   getSchemaAppTypeName,
-  getSchemaId,
   getVersionLockedInEditMode,
 } from './schemaDefinitionHelpers';
 

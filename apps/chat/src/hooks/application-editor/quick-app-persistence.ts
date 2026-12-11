@@ -5,12 +5,12 @@ import type {
   ApplicationEditorContext,
   EmptyApplicationSetup,
 } from '../../models/application-editor';
+import { createApplication } from '../../server-api/applications';
 import {
   getSchemaId,
+  toFolderPathField,
   toLocaleFields,
-} from '../../pages/ApplicationEditor/definitions/schemaDefinitionHelpers';
-import { createApplication } from '../../server-api/applications';
-import { toFolderPathField } from '../../utils/application-editor';
+} from '../../utils/application-editor';
 
 /**
  * Creates a schema application from its Metadata (the Quick App editor's

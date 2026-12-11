@@ -183,3 +183,15 @@ export const toTriggerSaveGeneral = (
     primaryLocale: locales ? PRIMARY_LOCALE : undefined,
   };
 };
+
+/** Returns the schema id of the edited application from the page's query. */
+export const getSchemaId = ({
+  searchParams,
+}: ApplicationEditorContext): string =>
+  searchParams.get(AppsEditorQuery.Schema) ?? '';
+
+/** Returns the `locales` and `primaryLocale` request fields of the Metadata's other locales. */
+export const toLocaleFields = (metadata: DeploymentCreationFormValues) => {
+  const locales = composeLocalePayload(metadata.otherLocales, PRIMARY_LOCALE);
+  return { locales, primaryLocale: locales ? PRIMARY_LOCALE : undefined };
+};

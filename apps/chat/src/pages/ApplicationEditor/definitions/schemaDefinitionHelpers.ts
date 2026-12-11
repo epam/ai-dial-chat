@@ -2,17 +2,14 @@ import {
   DEFAULT_DEPLOYMENT_VERSION,
   type DeploymentCreationFormValues,
 } from '@epam/ai-dial-builder-form';
-import {
-  appendLocaleCode,
-  composeLocalePayload,
-} from '@epam/ai-dial-chat-hooks';
+import { appendLocaleCode } from '@epam/ai-dial-chat-hooks';
 import type { TFunction } from 'i18next';
 import {
   AppsEditorI18nKeys,
   EditorI18nKeys,
 } from '../../../constants/translation-keys';
 import type { ApplicationEditorContext } from '../../../models/application-editor';
-import { AppsEditorQuery } from '../../../types/apps-editor';
+import { getSchemaId } from '../../../utils/application-editor';
 import { PRIMARY_LOCALE } from '../../../utils/locale';
 
 /* Shared by the schema-based kinds (the embedded-editor quick app and the
@@ -39,12 +36,6 @@ export const getSchemaAppMetadataLabelOverrides = (t: TFunction) => ({
   },
 });
 
-/** Returns the schema id of the edited application from the page's query. */
-export const getSchemaId = ({
-  searchParams,
-}: ApplicationEditorContext): string =>
-  searchParams.get(AppsEditorQuery.Schema) ?? '';
-
 /** Returns the schema's display name, or the default type name when it is unknown. */
 export const getSchemaAppTypeName = (ctx: ApplicationEditorContext): string => {
   const schemaId = getSchemaId(ctx);
@@ -66,10 +57,4 @@ export const getSchemaAppTitle = (
   return isEditMode
     ? ctx.t(AppsEditorI18nKeys.EditTitle, { type })
     : ctx.t(AppsEditorI18nKeys.CreateTitle, { type });
-};
-
-/** Returns the `locales` and `primaryLocale` request fields of the Metadata's other locales. */
-export const toLocaleFields = (metadata: DeploymentCreationFormValues) => {
-  const locales = composeLocalePayload(metadata.otherLocales, PRIMARY_LOCALE);
-  return { locales, primaryLocale: locales ? PRIMARY_LOCALE : undefined };
 };

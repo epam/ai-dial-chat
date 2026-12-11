@@ -21,6 +21,7 @@ import {
   defineApplicationEditor,
   getMissingRequiredProperties,
   resolveSchemaNotificationTarget,
+  getSchemaId,
 } from '../../../utils/application-editor';
 import SchemaAppSetup from '../setup/SchemaAppSetup';
 import {
@@ -28,7 +29,6 @@ import {
   getSchemaAppMetadataLabelOverrides,
   getSchemaAppTitle,
   getSchemaAppTypeName,
-  getSchemaId,
   getVersionLockedInEditMode,
 } from './schemaDefinitionHelpers';
 

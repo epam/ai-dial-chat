@@ -6,15 +6,15 @@ import type {
   SchemaApplicationSetup,
 } from '../../models/application-editor';
 import {
-  getSchemaId,
-  toLocaleFields,
-} from '../../pages/ApplicationEditor/definitions/schemaDefinitionHelpers';
-import {
   createApplication,
   updateApplication,
 } from '../../server-api/applications';
 import { getDeploymentDetails } from '../../server-api/deployments';
-import { toFolderPathField } from '../../utils/application-editor';
+import {
+  getSchemaId,
+  toFolderPathField,
+  toLocaleFields,
+} from '../../utils/application-editor';
 import { loadApplicationSchema } from './application-schema-request';
 
 /*

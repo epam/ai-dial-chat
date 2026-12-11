@@ -3,10 +3,7 @@ import type {
   CreateApplicationBodyDto,
   DeploymentItemDto,
 } from '@epam/ai-dial-chat-api-client';
-import {
-  composeLocalePayload,
-  parseFeaturesData,
-} from '@epam/ai-dial-chat-hooks';
+import { parseFeaturesData } from '@epam/ai-dial-chat-hooks';
 import type {
   ApplicationCreateOptions,
   ApplicationEditorContext,
@@ -17,8 +14,10 @@ import {
   updateApplication,
 } from '../../server-api/applications';
 import { getDeploymentDetails } from '../../server-api/deployments';
-import { toFolderPathField } from '../../utils/application-editor';
-import { PRIMARY_LOCALE } from '../../utils/locale';
+import {
+  toFolderPathField,
+  toLocaleFields,
+} from '../../utils/application-editor';
 
 /*
  * The custom application editor's requests: `customAppDefinition` passes them
@@ -47,11 +46,6 @@ export const loadCustomAppSetup = async (
       deployment?.maxInputAttachments ??
       '',
   };
-};
-
-const toLocaleFields = (metadata: DeploymentCreationFormValues) => {
-  const locales = composeLocalePayload(metadata.otherLocales, PRIMARY_LOCALE);
-  return { locales, primaryLocale: locales ? PRIMARY_LOCALE : undefined };
 };
 
 /** Creates a custom app from the Metadata and Setup values. */
