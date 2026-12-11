@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SKILLS_CLASS } from '../../../constants/public-class-names';
 import type { FavoriteSkillItem } from '../../../models/favorite-skill-item';
 import type { FavoriteSkillsPanelProps } from '../../../models/favorite-skills-panel-props';
 import { FavoriteSkillsPanel } from '../FavoriteSkillsPanel';
@@ -242,5 +243,18 @@ describe('FavoriteSkillsPanel — catalog skills in search mode', () => {
     renderSearch('zzz');
 
     expect(screen.getByRole('status').textContent).toBe('No matching skills');
+  });
+});
+
+describe('FavoriteSkillsPanel — public class name', () => {
+  it('stamps the panel root', () => {
+    renderPanel({ favorites: [], onViewDetails: vi.fn() });
+
+    /* The panel root carries no role of its own, so the assertion walks up from
+       its heading; querying *by* the class would pass with it on the wrong node. */
+    const heading = screen.getByText('My Collection');
+    // eslint-disable-next-line testing-library/no-node-access -- see above
+    const root = heading.closest(`.${SKILLS_CLASS.favoritesPanel}`);
+    expect(root).toBeTruthy();
   });
 });

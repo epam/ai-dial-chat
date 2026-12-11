@@ -1,16 +1,51 @@
+/*
+ * The public class cases guard this package's `dial-*` class contract — see
+ * the "Public class names" section of openspec/lib-styling-guide.md.
+ *
+ * A styling hook sits on an unlabeled wrapper with no accessible role or text
+ * of its own, so asserting one is inherently a DOM-level check and Testing
+ * Library has no semantic equivalent of "is this class on that element's
+ * ancestor". Every test still locates a real element by role, label or text
+ * first and only then walks to the container under test, so a class landing on
+ * the wrong node fails rather than passes. Hence the rule exemption below.
+ */
+/* eslint-disable testing-library/no-container, testing-library/no-node-access */
 import type { DisplayAttachment } from '@epam/ai-dial-chat-shared';
 import { AttachmentType, RequestStatus } from '@epam/ai-dial-chat-shared';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { ATTACHMENT_INPUT_CLASS } from '../../../constants/public-class-names';
 import { AttachmentTray } from '../AttachmentTray';
 
-const makeAttachment = (id: string, name = 'file.pdf'): DisplayAttachment => ({
+const makeFile = (
+  id: string,
+  overrides: Partial<DisplayAttachment> = {},
+): DisplayAttachment => ({
   id,
-  name,
+  name: `${id}.pdf`,
   contentType: 'application/pdf',
   type: AttachmentType.File,
   status: RequestStatus.Idle,
+  ...overrides,
 });
+
+const makeImage = (id: string): DisplayAttachment => ({
+  id,
+  name: `${id}.png`,
+  contentType: 'image/png',
+  type: AttachmentType.Image,
+  status: RequestStatus.Idle,
+  previewUrl: 'blob:preview',
+});
+
+/*
+ * The public classes are host styling hooks, so a test must never find an
+ * element *by* the class — that would still pass with the class on the wrong
+ * node. Locate by role or label first, then walk up to the container under
+ * test and assert the hook is on it.
+ */
+const closestWithClass = (from: Element, className: string): Element | null =>
+  from.closest(`.${className}`);
 
 describe('AttachmentTray', () => {
   it('returns null when attachments list is empty', () => {
@@ -20,8 +55,8 @@ describe('AttachmentTray', () => {
 
   it('renders a card for each attachment', () => {
     const attachments = [
-      makeAttachment('1', 'a.pdf'),
-      makeAttachment('2', 'b.pdf'),
+      makeFile('1', { name: 'a.pdf' }),
+      makeFile('2', { name: 'b.pdf' }),
     ];
     render(<AttachmentTray attachments={attachments} onRemove={vi.fn()} />);
     expect(screen.getByText('a')).toBeTruthy();
@@ -29,7 +64,7 @@ describe('AttachmentTray', () => {
   });
 
   it('renders cards as read-only when no remove handler is provided', () => {
-    render(<AttachmentTray attachments={[makeAttachment('1', 'a.pdf')]} />);
+    render(<AttachmentTray attachments={[makeFile('1', { name: 'a.pdf' })]} />);
     expect(screen.queryByLabelText('Remove attachment')).toBeNull();
   });
 
@@ -37,7 +72,7 @@ describe('AttachmentTray', () => {
     const onAttachmentClick = vi.fn();
     render(
       <AttachmentTray
-        attachments={[makeAttachment('1', 'a.pdf')]}
+        attachments={[makeFile('1', { name: 'a.pdf' })]}
         onAttachmentClick={onAttachmentClick}
         labels={{ clickLabel: 'Download file' }}
       />,
@@ -46,7 +81,7 @@ describe('AttachmentTray', () => {
   });
 
   it('renders inert cards when no click or expand handler is provided', () => {
-    render(<AttachmentTray attachments={[makeAttachment('1', 'a.pdf')]} />);
+    render(<AttachmentTray attachments={[makeFile('1', { name: 'a.pdf' })]} />);
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
@@ -55,7 +90,7 @@ describe('AttachmentTray', () => {
       <AttachmentTray
         attachments={[
           {
-            ...makeAttachment('p', 'Pasted text'),
+            ...makeFile('p', { name: 'Pasted text' }),
             type: AttachmentType.Pasted,
           },
         ]}
@@ -70,11 +105,174 @@ describe('AttachmentTray', () => {
 
   it('disappears when last card is removed (empty list passed)', () => {
     const { rerender } = render(
-      <AttachmentTray attachments={[makeAttachment('1')]} onRemove={vi.fn()} />,
+      <AttachmentTray
+        attachments={[makeFile('1', { name: 'file.pdf' })]}
+        onRemove={vi.fn()}
+      />,
     );
     expect(screen.getByText('file')).toBeTruthy();
     rerender(<AttachmentTray attachments={[]} onRemove={vi.fn()} />);
     expect(screen.queryByText('file')).toBeNull();
     expect(document.body.textContent).toBe('');
+  });
+
+  describe('public class names', () => {
+    it('marks the tray root and one item per attachment', () => {
+      const { container } = render(
+        <AttachmentTray
+          attachments={[makeFile('a'), makeFile('b'), makeFile('c')]}
+          onRemove={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen.getByRole('list', { name: 'Attached files' }).classList,
+      ).toContain(ATTACHMENT_INPUT_CLASS.tray);
+      expect(
+        container.querySelectorAll(`.${ATTACHMENT_INPUT_CLASS.trayItem}`),
+      ).toHaveLength(3);
+    });
+
+    it('keeps the tray addressable when the host localises its label', () => {
+      render(
+        <AttachmentTray
+          attachments={[makeFile('a')]}
+          labels={{ ariaLabel: 'Вложения' }}
+          onRemove={vi.fn()}
+        />,
+      );
+
+      expect(
+        screen.getByRole('list', { name: 'Вложения' }).classList,
+      ).toContain(ATTACHMENT_INPUT_CLASS.tray);
+    });
+
+    it('emits nothing at all for an empty list', () => {
+      const { container } = render(
+        <AttachmentTray attachments={[]} onRemove={vi.fn()} />,
+      );
+
+      expect(container.innerHTML).toBe('');
+    });
+
+    it('marks both the file tile and the image tile', () => {
+      const { container } = render(
+        <AttachmentTray
+          attachments={[makeFile('doc'), makeImage('pic')]}
+          onRemove={vi.fn()}
+        />,
+      );
+
+      expect(
+        container.querySelectorAll(`.${ATTACHMENT_INPUT_CLASS.tile}`),
+      ).toHaveLength(2);
+    });
+
+    it('marks the tile name and type row', () => {
+      render(<AttachmentTray attachments={[makeFile('doc')]} />);
+
+      const tile = closestWithClass(
+        screen.getByText('doc'),
+        ATTACHMENT_INPUT_CLASS.tile,
+      );
+
+      expect(tile).toBeTruthy();
+      expect(
+        tile!.querySelector(`.${ATTACHMENT_INPUT_CLASS.tileName}`),
+      ).toBeTruthy();
+      expect(
+        tile!.querySelector(`.${ATTACHMENT_INPUT_CLASS.tileType}`),
+      ).toBeTruthy();
+    });
+
+    it('keeps the tile marked while the upload is in progress', () => {
+      render(
+        <AttachmentTray
+          attachments={[makeFile('doc', { status: RequestStatus.Loading })]}
+        />,
+      );
+
+      expect(
+        closestWithClass(
+          screen.getByRole('progressbar', { name: 'Uploading' }),
+          ATTACHMENT_INPUT_CLASS.tile,
+        ),
+      ).toBeTruthy();
+    });
+
+    it('emits the same classes under rtl as under ltr', () => {
+      const readTileClasses = (): string[] =>
+        Array.from(
+          closestWithClass(
+            screen.getByText('doc'),
+            ATTACHMENT_INPUT_CLASS.tile,
+          )!.classList,
+        ).filter((name) => name.startsWith('dial-ai-'));
+
+      const view = render(<AttachmentTray attachments={[makeFile('doc')]} />);
+      const ltrClasses = readTileClasses();
+      view.unmount();
+
+      document.documentElement.dir = 'rtl';
+      try {
+        render(<AttachmentTray attachments={[makeFile('doc')]} />);
+        expect(readTileClasses()).toEqual(ltrClasses);
+      } finally {
+        document.documentElement.dir = 'ltr';
+      }
+    });
+  });
+
+  describe('card style forwarding', () => {
+    it('forwards styles.card.className onto every tile', () => {
+      const { container } = render(
+        <AttachmentTray
+          attachments={[makeFile('a'), makeFile('b')]}
+          styles={{ card: { className: 'host-tile' } }}
+        />,
+      );
+
+      expect(container.querySelectorAll('.host-tile')).toHaveLength(2);
+    });
+
+    it('forwards styles.card.typography onto the tile type row', () => {
+      render(
+        <AttachmentTray
+          attachments={[makeFile('doc')]}
+          styles={{ card: { typography: { metaClassName: 'dial-tiny-text' } } }}
+        />,
+      );
+
+      const tile = closestWithClass(
+        screen.getByText('doc'),
+        ATTACHMENT_INPUT_CLASS.tile,
+      );
+
+      expect(
+        tile!.querySelector(
+          `.${ATTACHMENT_INPUT_CLASS.tileType} .dial-tiny-text`,
+        ),
+      ).toBeTruthy();
+    });
+
+    it('leaves the card on its own defaults when styles.card is absent', () => {
+      render(
+        <AttachmentTray
+          attachments={[makeFile('doc')]}
+          styles={{ className: 'gap-4' }}
+        />,
+      );
+
+      const tile = closestWithClass(
+        screen.getByText('doc'),
+        ATTACHMENT_INPUT_CLASS.tile,
+      );
+
+      expect(
+        tile!.querySelector(
+          `.${ATTACHMENT_INPUT_CLASS.tileType} .dial-tiny-text`,
+        ),
+      ).toBeTruthy();
+    });
   });
 });
