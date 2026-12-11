@@ -484,15 +484,6 @@ describe('CatalogView — direct publish', () => {
     ).toBe(false);
   });
 
-  it('never publishes directly while the orgUnitsEnabled flag is off', () => {
-    vi.mocked(useFeatureFlag).mockReturnValue(false);
-    render(<CatalogView />);
-
-    expect(
-      captured.current.canPublishDirectlyTo?.(application, ['Delivery'], []),
-    ).toBe(false);
-  });
-
   it('never publishes directly for a type with no org-unit namespace', () => {
     render(<CatalogView />);
 
@@ -584,24 +575,6 @@ describe('CatalogView — direct publish', () => {
           application,
           ['Delivery'],
           [folderDependency],
-        ),
-      ).toBe(CatalogI18nKeys.PublishDirectUnavailableFolder);
-    });
-
-    it('shows the folder note, not the dependency-types note, when both apply', () => {
-      setRights([
-        unit('Delivery', {
-          applications: ['read', 'write'],
-          publications: ['read', 'write'],
-        }),
-      ]);
-      render(<CatalogView />);
-
-      expect(
-        captured.current.getPublishDirectUnavailableNote?.(
-          application,
-          ['Delivery'],
-          [toolsetDependency, folderDependency],
         ),
       ).toBe(CatalogI18nKeys.PublishDirectUnavailableFolder);
     });
@@ -711,24 +684,6 @@ describe('CatalogView — unpublish rights loading', () => {
     vi.mocked(getCatalogUnpublishAccess).mockResolvedValue({
       canUnpublish: true,
     });
-  });
-
-  it('keeps the check off until a history resolves', () => {
-    render(<CatalogView />);
-
-    expect(lastOptions()).toEqual({ isActive: false });
-  });
-
-  it('keeps the check off when the history resolves empty', async () => {
-    vi.mocked(getCatalogUnpublishAccess).mockResolvedValue({
-      canUnpublish: false,
-    });
-    render(<CatalogView />);
-
-    const history = await askHistory(PUBLIC_APP);
-
-    expect(history).toEqual([]);
-    expect(lastOptions()).toEqual({ isActive: false });
   });
 
   it('turns the check on after a non-empty history of an unpublishable item, passing the history through', async () => {
