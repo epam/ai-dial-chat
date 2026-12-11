@@ -576,14 +576,17 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
   const isGroupedVisualizerOpenedInCanvas =
     groupedVisualizerKey != null &&
     selectedAttachmentKey === groupedVisualizerKey;
-  const { starters: activeStarters, onSelectStarter: handleSelectStarter } =
-    getMessageStarterProps(
-      msg,
-      index,
-      totalCount,
-      isAssistantTyping,
-      onSelectStarter,
-    );
+  const {
+    starters: activeStarters,
+    errorActions: activeErrorActions,
+    onSelectStarter: handleSelectStarter,
+  } = getMessageStarterProps(
+    msg,
+    index,
+    totalCount,
+    isAssistantTyping,
+    onSelectStarter,
+  );
   const deploymentEntry =
     effectiveDeploymentId != null
       ? deploymentLookup[effectiveDeploymentId]
@@ -742,6 +745,9 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
                   isAssistantTyping={isAssistantTyping}
                   isStreamErrorRetryShown={isStreamErrorRetryShown}
                   handleStreamErrorRetry={handleStreamErrorRetry}
+                  errorActions={activeErrorActions}
+                  onSelectErrorAction={handleSelectStarter}
+                  isErrorActionDisabled={isStarterSelectionDisabled}
                 />
               )}
             </>
