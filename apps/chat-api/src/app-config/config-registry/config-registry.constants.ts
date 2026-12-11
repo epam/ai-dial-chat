@@ -28,6 +28,12 @@ import {
 import { FILE_MANAGER_ALLOWED_TABS } from '../types/file-manager-tabs';
 import { OnboardingHintTarget } from '../types/onboarding-hint-target';
 import { SpendingLimitsMode } from '../types/spending-limits-mode';
+import {
+  DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES,
+  DEFAULT_PUBLICATION_FILTER_SOURCES,
+  DEFAULT_TRANSCRIBE_SIZE_LIMIT_BYTES,
+  DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT,
+} from './client-config-defaults';
 
 /* Non-blank: at least one non-whitespace character. */
 const NON_BLANK_PATTERN = '\\S';
@@ -221,7 +227,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     type: 'config',
     valueType: 'number',
     visibility: 'client',
-    defaultValue: 5 * 1024 * 1024,
+    defaultValue: DEFAULT_TRANSCRIBE_SIZE_LIMIT_BYTES,
     critical: false,
     description:
       'Maximum audio file size in bytes accepted by the transcription endpoint.',
@@ -927,7 +933,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     type: 'config',
     valueType: 'json',
     visibility: 'client',
-    defaultValue: ['title', 'role', 'dial_roles'],
+    defaultValue: [...DEFAULT_PUBLICATION_FILTER_SOURCES],
     critical: false,
     description:
       "Allowed claim/category names selectable as a publication access rule's source. Sourced from PUBLICATION_FILTER_SOURCES (comma-separated); falls back to the legacy default when unset or empty.",
@@ -952,7 +958,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     type: 'config',
     valueType: 'number',
     visibility: 'client',
-    defaultValue: 536_870_912,
+    defaultValue: DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES,
     critical: false,
     description:
       'Maximum attachment/upload file size in bytes, surfaced to the client so it can reject an oversized file before attempting to upload it. Sourced from FILE_UPLOAD_MAX_BYTES — the same variable that already bounds the POST /api/v1/files Multer limit — so the frontend pre-check and the backend enforcement can never diverge.',
@@ -1004,7 +1010,7 @@ export const CONFIG_DEFINITIONS: ConfigDefinition[] = [
     type: 'config',
     valueType: 'number',
     visibility: 'client',
-    defaultValue: 75,
+    defaultValue: DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT,
     critical: false,
     description:
       'Percentage (1–99) of a capped day/week/month token or cost limit at which the composer shows its usage banner above the input. Governs the banner only — the usage dial and the Settings → Usage page keep their fixed 75% running-low mark.',

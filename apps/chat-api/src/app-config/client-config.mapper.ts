@@ -4,6 +4,13 @@ import {
   DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
 } from '../projects/constants/project-context.constants';
 import { normalizeAnnouncements } from './announcements.normalizer';
+import {
+  DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES,
+  DEFAULT_PUBLICATION_FILTER_SOURCES,
+  DEFAULT_TRANSCRIBE_SIZE_LIMIT_BYTES,
+  DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT,
+} from './config-registry/client-config-defaults';
+import { CONFIG_DEFINITIONS } from './config-registry/config-registry.constants';
 import type { ApplicationVisualizerDto } from './dto/application-visualizer.dto';
 import type {
   CelebrationDeliveryDto,
@@ -19,17 +26,7 @@ import {
   CELEBRATION_EVENT_NONE,
   CelebrationDeliveryMode,
 } from './types/celebration-delivery';
-import { FILE_MANAGER_ALLOWED_TABS } from './types/file-manager-tabs';
 import { SpendingLimitsMode } from './types/spending-limits-mode';
-
-const DEFAULT_TRANSCRIBE_SIZE_LIMIT_BYTES = 5 * 1024 * 1024;
-const DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES = 536_870_912;
-const DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT = 75;
-const DEFAULT_PUBLICATION_FILTER_SOURCES: readonly string[] = [
-  'title',
-  'role',
-  'dial_roles',
-];
 
 const SPENDING_LIMITS_MODES: ReadonlySet<unknown> = new Set(
   Object.values(SpendingLimitsMode),
@@ -131,13 +128,6 @@ const toExternalScenes = (value: unknown): CelebrationExternalSceneDto[] =>
       })
     : [];
 
-const createDefaultCelebrationDelivery = (): CelebrationDeliveryDto => ({
-  mode: CelebrationDeliveryMode.Bundled,
-  revision: '0',
-  externalScenes: [],
-  externalEvents: [],
-});
-
 const toNullableString = (value: unknown): string | null =>
   typeof value === 'string' ? value : null;
 
@@ -156,57 +146,13 @@ const isCustomVariables = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
- * Returns a fresh accumulator holding every mapped field's default, so no
- * response ever shares a default array or object with another one. Property
- * order is the response's `config` key order, after `aiTextRefinementAvailable`
- * and `appVersion`.
- */
-export const createDefaultClientConfig = (): MappedClientConfig => ({
-  activeEventId: null,
-  asrModelId: null,
-  transcribeSizeLimitBytes: DEFAULT_TRANSCRIBE_SIZE_LIMIT_BYTES,
-  defaultDeploymentId: null,
-  dialCoreExternalUrl: null,
-  mcpAppSandboxUrl: null,
-  mcpAppTheme: null,
-  mcpAppUserAgent: null,
-  mcpAppHostName: null,
-  fileManagerTabs: [...FILE_MANAGER_ALLOWED_TABS],
-  overlayEnabled: false,
-  overlayAllowedOrigins: [],
-  allowedConnectOrigins: [],
-  announcementHtml: null,
-  announcementTitle: null,
-  announcementDescription: null,
-  announcements: [],
-  onboardingHints: [],
-  welcomeScreenDescription: null,
-  footerHtmlMessage: '',
-  enabledUiFeatures: null,
-  customVisualizers: [],
-  applicationVisualizers: {},
-  customVariables: {},
-  publicationFilterSources: [...DEFAULT_PUBLICATION_FILTER_SOURCES],
-  additionalContentLocales: [],
-  maxAttachmentFileSizeBytes: DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES,
-  usageLimitsWarningThresholdPercent:
-    DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT,
-  spendingLimitsMode: SpendingLimitsMode.Off,
-  celebrationsEnabledByDefault: true,
-  celebrationDelivery: createDefaultCelebrationDelivery(),
-  projectContextFileMaxBytes: DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
-  projectContextTotalMaxBytes: DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
-  projectContextAllowedExtensions: [
-    ...DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
-  ],
-});
-
-/**
  * One entry per client-visible, non-feature registry key except `app.version`,
  * which `AppConfigService` resolves ahead of the loop. A `Map` rather than an
  * object literal, so a lookup never reaches `Object.prototype`.
  * `tests/client-config.mapper.spec.ts` keeps this table in sync with
- * `CONFIG_DEFINITIONS`.
+ * `CONFIG_DEFINITIONS`. Entry order is the response's `config` field order,
+ * because `createDefaultClientConfig` builds the defaults in this order; the
+ * defaults themselves are the registry `defaultValue`s run through each entry.
  */
 export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
   new Map<string, ClientConfigMapping>([
@@ -347,12 +293,6 @@ export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
       ),
     ],
     [
-      'customVariables',
-      defineMapping('customVariables', ({ resolved }) =>
-        isCustomVariables(resolved) ? resolved : {},
-      ),
-    ],
-    [
       'customVisualizers',
       defineMapping('customVisualizers', ({ resolved }) =>
         Array.isArray(resolved) ? resolved : [],
@@ -362,6 +302,12 @@ export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
       'applicationVisualizers',
       defineMapping('applicationVisualizers', ({ resolved }) =>
         isApplicationVisualizerRegistry(resolved) ? resolved : {},
+      ),
+    ],
+    [
+      'customVariables',
+      defineMapping('customVariables', ({ resolved }) =>
+        isCustomVariables(resolved) ? resolved : {},
       ),
     ],
     [
@@ -469,6 +415,32 @@ export const CLIENT_CONFIG_MAPPINGS: ReadonlyMap<string, ClientConfigMapping> =
       ),
     ],
   ]);
+
+/* Registry definitions by key, for the default values of the mapped fields. */
+const DEFINITIONS_BY_KEY = new Map(
+  CONFIG_DEFINITIONS.map((definition) => [definition.key, definition]),
+);
+
+/**
+ * Returns a fresh accumulator holding every mapped field's default: each
+ * registry key's `defaultValue` run through its mapping entry, as
+ * `AppConfigService` does when no provider resolves the key. Property order
+ * follows `CLIENT_CONFIG_MAPPINGS` and is the response's `config` key order,
+ * after `aiTextRefinementAvailable` and `appVersion`. The registry defaults are
+ * cloned first, so no response shares a default array or object with another.
+ */
+export const createDefaultClientConfig = (): MappedClientConfig => {
+  const config = {} as MappedClientConfig;
+  for (const [key, mapping] of CLIENT_CONFIG_MAPPINGS) {
+    mapping.apply(config, {
+      resolved: structuredClone(DEFINITIONS_BY_KEY.get(key)?.defaultValue),
+      appVersion: '',
+      warn: () => undefined,
+      onboardingHintExtraTargets: new Set(),
+    });
+  }
+  return config;
+};
 
 /**
  * Writes the field mapped to `key` into `config`. A key without an entry
