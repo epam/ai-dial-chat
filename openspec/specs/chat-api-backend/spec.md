@@ -14,6 +14,8 @@ responses follow the error mapping defined by each domain.
 
 The application SHALL validate required environment variables at bootstrap using a `class-validator`-decorated `EnvironmentVariables` class passed to `ConfigModule.forRoot({ validate })`. The application SHALL fail fast with a clear `Environment validation failed` error if a required variable — `DIAL_CORE_URL`, `AUTH_SESSION_SECRET` (a 64-character hex string), or `AUTH_CALLBACK_BASE_URL` (a URL) — is missing or invalid, or if an optional variable that is set is invalid (for example `THEMES_CONFIG_URL`, which is optional but must be a URL when present). `DIAL_API_KEY` is optional.
 
+When `AUTH_SIGN_IN_DISABLED` is `true`, `DIAL_CORE_URL`, `AUTH_SESSION_SECRET` and `AUTH_CALLBACK_BASE_URL` SHALL NOT be required: an unset one SHALL get a placeholder (`http://dial-core.invalid`, a random per-process secret, `http://localhost:{PORT}` with `PORT` parsed as an integer). Startup SHALL still fail when `AUTH_SIGN_IN_DISABLED` is combined with an identity provider, `AUTH_ANONYMOUS_ENABLED` or `AUTH_HEADER_TOKEN_ENABLED`, or with `MANAGED_CONFIG_MODE` other than `off` and no explicit `DIAL_CORE_URL`.
+
 #### Scenario: Valid environment starts the application
 
 - **WHEN** all required environment variables are present and valid
@@ -22,7 +24,18 @@ The application SHALL validate required environment variables at bootstrap using
 #### Scenario: Missing required variable prevents startup
 
 - **WHEN** a required environment variable is absent
+- **AND** `AUTH_SIGN_IN_DISABLED` is not `true`
 - **THEN** the application throws a validation error and exits before accepting requests
+
+#### Scenario: No-sign-in mode starts without sign-in or DIAL Core variables
+
+- **WHEN** `AUTH_SIGN_IN_DISABLED=true` and `DIAL_CORE_URL`, `AUTH_SESSION_SECRET` and `AUTH_CALLBACK_BASE_URL` are unset
+- **THEN** the application bootstraps with placeholders for them
+
+#### Scenario: No-sign-in mode with managed config needs a DIAL Core URL
+
+- **WHEN** `AUTH_SIGN_IN_DISABLED=true`, `MANAGED_CONFIG_MODE` is `shadow` or `active` and `DIAL_CORE_URL` is unset
+- **THEN** the application throws a validation error naming `DIAL_CORE_URL` and exits before accepting requests
 
 ---
 

@@ -1,7 +1,11 @@
+import { randomBytes } from 'crypto';
 import { plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 import { validateManagedRuntimeEnvironment } from '../app-config/managed-runtime/managed-runtime.settings';
+import { ManagedConfigMode } from '../app-config/managed-runtime/managed-runtime.types';
+import { buildProviderConfigs } from '../auth/providers/provider-builders';
 import { PROJECT_MANIFEST_MAX_BYTES } from '../projects/constants/project-context.constants';
+import { parseAuthSignInDisabled } from './env/auth.env';
 import { EnvironmentVariables } from './environment.config';
 import {
   attachExplicitEnvironment,
@@ -26,9 +30,78 @@ const withCallbackBaseUrlFallback = (
   return { ...config, [key]: config['AUTH_CALLBACK_BASE_URL'] };
 };
 
+const isBlank = (value: unknown): boolean =>
+  value == null || String(value).trim() === '';
+
+const isAuthSignInDisabled = (config: Record<string, unknown>): boolean =>
+  parseAuthSignInDisabled(config['AUTH_SIGN_IN_DISABLED']) === true;
+
+/* Parsed like ServerEnv.PORT, so `PORT=' 5100 '` gives `localhost:5100`. */
+const placeholderPort = (raw: unknown): number => {
+  const port = parseInt(String(raw), 10);
+  return Number.isNaN(port) ? 5000 : port;
+};
+
+/*
+ * `.invalid` never resolves (RFC 6761), so a Core call made without a real
+ * DIAL_CORE_URL fails at once instead of reaching some other host.
+ */
+export const AUTH_SIGN_IN_DISABLED_DIAL_CORE_URL = 'http://dial-core.invalid';
+
+/*
+ * AUTH_SIGN_IN_DISABLED: placeholders for the variables only sign-in and DIAL Core
+ * need. The session secret is random per process: nothing is signed in, so
+ * there is no session to keep across restarts. A value the operator set wins.
+ */
+const withAuthSignInDisabledDefaults = (
+  config: Record<string, unknown>,
+): Record<string, unknown> => {
+  if (!isAuthSignInDisabled(config)) return config;
+  const port = placeholderPort(config['PORT']);
+  const defaults: Record<string, string> = {
+    AUTH_SESSION_SECRET: randomBytes(32).toString('hex'),
+    AUTH_CALLBACK_BASE_URL: `http://localhost:${port}`,
+    DIAL_CORE_URL: AUTH_SIGN_IN_DISABLED_DIAL_CORE_URL,
+  };
+  const result = { ...config };
+  for (const [key, value] of Object.entries(defaults)) {
+    if (isBlank(result[key])) result[key] = value;
+  }
+  return result;
+};
+
+/*
+ * AUTH_ANONYMOUS_ENABLED and AUTH_HEADER_TOKEN_ENABLED count an empty value
+ * (`AUTH_HEADER_TOKEN_ENABLED=`, as Helm renders an unset value) as `true`, so
+ * the error says so rather than naming a flag the operator believes is off.
+ */
+const signInFlagLabel = (
+  rawConfig: Record<string, unknown>,
+  key: string,
+): string =>
+  rawConfig[key] === '' ? `${key} (empty, which turns it on)` : key;
+
+const listSignInMethods = (
+  config: EnvironmentVariables,
+  rawConfig: Record<string, unknown>,
+): string[] => [
+  ...buildProviderConfigs(config).map(
+    (provider) => `the ${provider.id} identity provider`,
+  ),
+  ...(config.AUTH_ANONYMOUS_ENABLED
+    ? [signInFlagLabel(rawConfig, 'AUTH_ANONYMOUS_ENABLED')]
+    : []),
+  ...(config.AUTH_HEADER_TOKEN_ENABLED
+    ? [signInFlagLabel(rawConfig, 'AUTH_HEADER_TOKEN_ENABLED')]
+    : []),
+];
+
 export const validate = (rawConfig: Record<string, unknown>) => {
   const config = withCallbackBaseUrlFallback(
-    withCallbackBaseUrlFallback(rawConfig, 'CORS_ORIGIN'),
+    withCallbackBaseUrlFallback(
+      withAuthSignInDisabledDefaults(rawConfig),
+      'CORS_ORIGIN',
+    ),
     'AUTH_POST_LOGOUT_REDIRECT_URI',
   );
 
@@ -45,6 +118,28 @@ export const validate = (rawConfig: Record<string, unknown>) => {
       `Environment validation failed:\n${errors
         .map((error) => Object.values(error.constraints || {}).join(', '))
         .join('\n')}`,
+    );
+  }
+
+  if (validatedConfig.AUTH_SIGN_IN_DISABLED) {
+    const signInMethods = listSignInMethods(validatedConfig, rawConfig);
+    if (signInMethods.length > 0) {
+      throw new Error(
+        `Environment validation failed:\nAUTH_SIGN_IN_DISABLED cannot be combined with ${signInMethods.join(', ')}`,
+      );
+    }
+    /* Managed config reads from DIAL Core; the placeholder URL never answers. */
+    if (
+      validatedConfig.MANAGED_CONFIG_MODE != null &&
+      validatedConfig.MANAGED_CONFIG_MODE !== ManagedConfigMode.Off &&
+      isBlank(rawConfig['DIAL_CORE_URL'])
+    ) {
+      throw new Error(
+        'Environment validation failed:\nDIAL_CORE_URL must be set when AUTH_SIGN_IN_DISABLED is true and MANAGED_CONFIG_MODE is not off',
+      );
+    }
+    console.warn(
+      '[Config] AUTH_SIGN_IN_DISABLED is on: sign-in is off and only public routes can succeed',
     );
   }
 
