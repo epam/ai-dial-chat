@@ -18,4 +18,28 @@ export interface TextRefinementLabels {
   refineUndoAriaLabel?: string;
   /** Refinement copy. Defaults to 'No changes were needed.'. */
   refineUnchangedAriaLabel?: string;
+  /** Generate copy for an empty field. Defaults to 'Generate with AI'. */
+  generateWithAiLabel?: string;
+  /** Label of the action while a generation is pending. Defaults to 'Generating'. */
+  generateGeneratingLabel?: string;
+  /** Error copy after a failed generation. Defaults to 'Could not generate this text. Please try again.'. */
+  generateErrorLabel?: string;
+  /** Announcement while a generation is pending. Defaults to 'Generating text'. */
+  generatePendingAriaLabel?: string;
+  /** Announcement after a generation succeeds. Defaults to 'Text generated'. */
+  generateSuccessAriaLabel?: string;
 }
+
+/** The editor's current, possibly unsaved, metadata a Description is generated from. */
+export interface DescriptionGenerationInputs {
+  /** Name as typed in the editor. */
+  name: string;
+  /** Tags as typed in the editor; empty for entities without tags. */
+  topics: string[];
+}
+
+/** Host callback that writes a Description for an empty field from the editor's current metadata. */
+export type DescriptionGenerationCallback = (
+  inputs: DescriptionGenerationInputs,
+  signal: AbortSignal,
+) => Promise<string>;

@@ -1603,6 +1603,10 @@
     "avatarLabel": "Avatar",
     "addAvatarButtonLabel": "Add avatar",
     "avatarCaption": "PNG, JPG or SVG (max 1 MB)",
+    "generateIconButtonLabel": "Generate icon",
+    "generateIconPending": "Generating icon",
+    "generateIconSuccess": "Icon generated",
+    "generateIconError": "Could not generate the icon. Please try again.",
     "versionLabel": "Version",
     "versionPlaceholder": "e.g. 1.0.0",
     "topicsLabel": "Tags",
@@ -2254,7 +2258,12 @@
     "pending": "Refining text",
     "success": "Text refined",
     "restored": "Original text restored.",
-    "unchanged": "No changes were needed."
+    "unchanged": "No changes were needed.",
+    "generateAction": "Generate with AI",
+    "generating": "Generating",
+    "generateError": "Could not generate this text. Please try again.",
+    "generatePending": "Generating text",
+    "generateSuccess": "Text generated"
   },
   "customViewer": {
     "startWorking": "Start working with the {{viewerTitle}}",

@@ -6,6 +6,9 @@ export type TextRefinementCallback = (
   signal: AbortSignal,
 ) => Promise<string>;
 
+/** Asynchronous callback that writes text for an empty field, supplied by the consuming host. */
+export type TextGenerationCallback = (signal: AbortSignal) => Promise<string>;
+
 /** Field-local refinement feedback state. */
 export enum TextRefinementState {
   Idle = 'idle',
@@ -28,6 +31,17 @@ export interface UseTextRefinementOptions {
   disabled?: boolean;
   /** Draft identity; changing it resets state even when text is equal. */
   resetKey?: unknown;
+  /**
+   * Host callback that writes text for an empty field. When set, an empty or
+   * whitespace-only field is in generate mode and its action calls this
+   * instead of `onRefine`. Omission keeps the field refine-only.
+   */
+  onGenerate?: TextGenerationCallback;
+  /**
+   * Whether generating is possible right now, for example `false` while the
+   * Name it is generated from is blank. Affects generate mode only. Defaults to true.
+   */
+  canGenerate?: boolean;
 }
 
 /** Controls and feedback for a single field. */
@@ -36,8 +50,18 @@ export interface TextRefinementResult {
   state: TextRefinementState;
   /** Whether this field has a request in progress. */
   isPending: boolean;
-  /** Whether the current value can be refined. */
+  /** Whether the action can run: refining a nonblank value, or generating in generate mode while `canGenerate` holds. */
   canRefine: boolean;
+  /** Whether the current mode has a callback to run: `onGenerate` in generate mode, `onRefine` otherwise. Absent means true. */
+  hasAction?: boolean;
+  /**
+   * Whether the field is in generate mode: `onGenerate` is set and the Undo
+   * baseline, or the value when there is none, is empty. Absent means false
+   * (refine mode).
+   */
+  isGenerateMode?: boolean;
+  /** Whether the latest request started in generate mode; selects the generate or refine copy for its feedback. Absent means false (refine mode). */
+  isGenerateRequest?: boolean;
   /** Whether an original baseline can be restored. */
   canUndo: boolean;
   /** Refines the latest committed value, or the Undo baseline when one exists; duplicate activation is ignored. */
@@ -54,6 +78,8 @@ export const useTextRefinement = (
 ): TextRefinementResult => {
   const [state, setState] = useState(TextRefinementState.Idle);
   const [canUndo, setCanUndo] = useState(false);
+  const [baselineBlank, setBaselineBlank] = useState(false);
+  const [isGenerateRequest, setIsGenerateRequest] = useState(false);
   const latest = useRef(options);
   const mounted = useRef(false);
   const lifecycle = useRef({
@@ -79,6 +105,8 @@ export const useTextRefinement = (
     if (mounted.current) {
       setState(TextRefinementState.Idle);
       setCanUndo(false);
+      setBaselineBlank(false);
+      setIsGenerateRequest(false);
     }
   }, [invalidate]);
 
@@ -99,6 +127,7 @@ export const useTextRefinement = (
     if (
       current.resetKey !== options.resetKey ||
       (previous.onRefine && !options.onRefine) ||
+      (previous.onGenerate && !options.onGenerate) ||
       (!previous.disabled && options.disabled) ||
       (changed && !acknowledged)
     ) {
@@ -113,29 +142,34 @@ export const useTextRefinement = (
   const refine = useCallback(async () => {
     const input = latest.current;
     const current = lifecycle.current;
+    const original = input.value;
+    // After a result, regenerating rewrites the author's draft, not the previous result.
+    const source = current.baseline ?? original;
+    const { onGenerate, onRefine } = input;
+    const isGenerate = Boolean(onGenerate) && !source.trim();
     if (
       !mounted.current ||
-      !input.onRefine ||
       input.disabled ||
-      !input.value.trim() ||
       current.controller ||
       current.expected !== undefined
     )
       return;
+    if (isGenerate ? input.canGenerate === false : !onRefine || !source.trim())
+      return;
     const controller = new AbortController();
     current.controller = controller;
     const generation = ++current.generation;
-    const original = input.value;
-    // After a result, regenerating rewrites the author's draft, not the previous result.
-    const source = current.baseline ?? original;
     const isCurrent = () =>
       mounted.current &&
       generation === current.generation &&
       !controller.signal.aborted &&
       latest.current.value === original;
+    setIsGenerateRequest(isGenerate);
     setState(TextRefinementState.Pending);
     try {
-      const text = await input.onRefine(source, controller.signal);
+      const text = isGenerate
+        ? await onGenerate?.(controller.signal)
+        : await onRefine?.(source, controller.signal);
       if (!isCurrent()) return;
       if (typeof text !== 'string' || !text.trim())
         throw new Error('Empty refinement');
@@ -146,6 +180,7 @@ export const useTextRefinement = (
       current.baseline ??= original;
       current.expected = text;
       setCanUndo(true);
+      setBaselineBlank(!current.baseline.trim());
       setState(TextRefinementState.Success);
       latest.current.onChange(text);
     } catch (error) {
@@ -178,19 +213,27 @@ export const useTextRefinement = (
     current.baseline = undefined;
     current.expected = original;
     setCanUndo(false);
+    setBaselineBlank(false);
     setState(TextRefinementState.Restored);
     latest.current.onChange(original);
   }, []);
 
+  const isGenerateMode = Boolean(
+    options.onGenerate && (canUndo ? baselineBlank : !options.value.trim()),
+  );
+  const canRunAction = isGenerateMode
+    ? options.canGenerate !== false
+    : Boolean(options.onRefine && options.value.trim());
   return {
     state,
     isPending: state === TextRefinementState.Pending,
-    canRefine: Boolean(
-      options.onRefine &&
+    canRefine:
+      canRunAction &&
       !options.disabled &&
-      options.value.trim() &&
       state !== TextRefinementState.Pending,
-    ),
+    hasAction: isGenerateMode || Boolean(options.onRefine),
+    isGenerateMode,
+    isGenerateRequest,
     canUndo,
     refine,
     undo,

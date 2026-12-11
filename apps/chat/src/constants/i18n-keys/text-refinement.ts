@@ -7,4 +7,9 @@ export enum TextRefinementI18nKeys {
   Success = 'textRefinement.success',
   Restored = 'textRefinement.restored',
   Unchanged = 'textRefinement.unchanged',
+  GenerateAction = 'textRefinement.generateAction',
+  Generating = 'textRefinement.generating',
+  GenerateError = 'textRefinement.generateError',
+  GeneratePending = 'textRefinement.generatePending',
+  GenerateSuccess = 'textRefinement.generateSuccess',
 }
