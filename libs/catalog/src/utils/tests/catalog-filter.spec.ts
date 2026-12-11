@@ -1,13 +1,13 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
-import type { CatalogItem } from '../models/catalog-item';
-import { CatalogFolderRootKind } from '../types/catalog-folders';
-import { CatalogSortKey } from '../types/sort';
+import type { CatalogItem } from '../../models/catalog-item';
+import { CatalogFolderRootKind } from '../../types/catalog-folders';
+import { CatalogSortKey } from '../../types/sort';
 import {
   filterCatalogItems,
   filterCatalogItemsByQuery,
   getTopicOptions,
-} from './catalog-filter';
+} from '../catalog-filter';
 
 const makeItem = (
   overrides: Partial<CatalogItem> & Pick<CatalogItem, 'id' | 'name'>,

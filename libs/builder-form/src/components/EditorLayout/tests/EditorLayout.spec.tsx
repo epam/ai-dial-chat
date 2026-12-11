@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { BUILDER_FORM_CLASS } from '../../../constants/public-class-names';
 import type { EditorLayoutProps } from '../../../models/editor-layout-props';
 import { EditorLayout } from '../EditorLayout';
 
@@ -220,5 +221,20 @@ describe('EditorLayout resizableLeftColumn', () => {
 
     const utilityClasses = handle.className.replace(/\[[^\]]*\]/g, '');
     expect(utilityClasses).not.toMatch(PHYSICAL_DIRECTION_CLASS);
+  });
+});
+
+describe('EditorLayout public class name', () => {
+  /*
+   * The layout root has no role of its own, so the case walks up from the left
+   * column's content; a lost public class would otherwise fail silently.
+   */
+  it('stamps the editor layout root', () => {
+    renderLayout({ centerContent: undefined, leftContent: <p>Left column</p> });
+
+    expect(
+      // eslint-disable-next-line testing-library/no-node-access -- see above
+      screen.getByText('Left column').closest(`.${BUILDER_FORM_CLASS.layout}`),
+    ).toBeTruthy();
   });
 });

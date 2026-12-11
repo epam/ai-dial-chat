@@ -1,8 +1,8 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
-import type { CatalogItem } from '../models/catalog-item';
-import { CatalogSortKey } from '../types/sort';
-import { sortCatalogItems } from './catalog-sort';
+import type { CatalogItem } from '../../models/catalog-item';
+import { CatalogSortKey } from '../../types/sort';
+import { sortCatalogItems } from '../catalog-sort';
 
 const makeItem = (
   overrides: Partial<CatalogItem> & Pick<CatalogItem, 'id' | 'name'>,

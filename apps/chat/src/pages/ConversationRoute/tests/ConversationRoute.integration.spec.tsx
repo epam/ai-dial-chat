@@ -5,25 +5,25 @@ import userEvent from '@testing-library/user-event';
 import { type Context, type ReactNode, useEffect, useState } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import * as UserContextModule from '../../context/auth/UserContext';
+import * as UserContextModule from '../../../context/auth/UserContext';
 import {
   DeploymentsProvider,
   useDeployments,
-} from '../../context/DeploymentsContext';
-import * as NotificationContextModule from '../../context/NotificationContext';
-import * as OverlayContextMock from '../../context/overlay/OverlayContext';
-import { useAppConfig as mockUseAppConfig } from '../../context/tests/app-config-context-mock';
-import { createNotificationContextValue } from '../../context/tests/notification-context-mock';
-import * as KeyboardShortcutModule from '../../hooks/keyboard-shortcut/useKeyboardShortcutPreference';
-import { useOverlayPendingModel } from '../../hooks/overlay/useOverlayPendingModel';
-import * as apiClient from '../../server-api/api-client';
-import * as applicationSchemasApi from '../../server-api/application-schemas';
-import * as conversationsApi from '../../server-api/conversations.api';
-import * as deploymentConfigurationApi from '../../server-api/deployments';
-import * as deploymentsApi from '../../server-api/deployments.api';
-import * as toolsetsApi from '../../server-api/toolsets';
-import { AuthStatus } from '../../types/auth-status';
-import ConversationRoute from './ConversationRoute';
+} from '../../../context/DeploymentsContext';
+import * as NotificationContextModule from '../../../context/NotificationContext';
+import * as OverlayContextMock from '../../../context/overlay/OverlayContext';
+import { useAppConfig as mockUseAppConfig } from '../../../context/tests/app-config-context-mock';
+import { createNotificationContextValue } from '../../../context/tests/notification-context-mock';
+import * as KeyboardShortcutModule from '../../../hooks/keyboard-shortcut/useKeyboardShortcutPreference';
+import { useOverlayPendingModel } from '../../../hooks/overlay/useOverlayPendingModel';
+import * as apiClient from '../../../server-api/api-client';
+import * as applicationSchemasApi from '../../../server-api/application-schemas';
+import * as conversationsApi from '../../../server-api/conversations.api';
+import * as deploymentConfigurationApi from '../../../server-api/deployments';
+import * as deploymentsApi from '../../../server-api/deployments.api';
+import * as toolsetsApi from '../../../server-api/toolsets';
+import { AuthStatus } from '../../../types/auth-status';
+import ConversationRoute from '../ConversationRoute';
 
 /*
  * Reproduces [#8150](https://github.com/epam/ai-dial-chat/issues/8150) Case 3 end to end against the real
@@ -39,8 +39,8 @@ const contextMocks = vi.hoisted(() => ({
   setSelectedDeployment: vi.fn(),
 }));
 
-vi.mock('../../context/ThemeContext', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../context/ThemeContext')>()),
+vi.mock('../../../context/ThemeContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../context/ThemeContext')>()),
   useTheme: () => ({ currentThemeWelcomeIconUrl: undefined }),
 }));
 vi.mock('@epam/ai-dial-attachment-canvas', async (importOriginal) => {
@@ -52,11 +52,11 @@ vi.mock('@epam/ai-dial-attachment-canvas', async (importOriginal) => {
   };
 });
 
-vi.mock('../../hooks/attachment/useAttachmentCanvasResolvers', () => ({
+vi.mock('../../../hooks/attachment/useAttachmentCanvasResolvers', () => ({
   useAttachmentCanvasResolvers: () => ({ resolvers: {}, options: {} }),
 }));
 vi.mock(
-  '../../components/DeploymentSelector/useDeploymentSelectorOverlay',
+  '../../../components/DeploymentSelector/useDeploymentSelectorOverlay',
   () => ({
     useDeploymentSelectorOverlay: () => ({
       renderOverlay: vi.fn(),
@@ -64,7 +64,7 @@ vi.mock(
     }),
   }),
 );
-vi.mock('../../components/PromptSelector/usePromptSelectorOverlay', () => ({
+vi.mock('../../../components/PromptSelector/usePromptSelectorOverlay', () => ({
   usePromptSelectorOverlay: () => ({
     renderOverlay: vi.fn(),
     promptCatalogModal: null,
@@ -73,7 +73,7 @@ vi.mock('../../components/PromptSelector/usePromptSelectorOverlay', () => ({
 }));
 /* The real hook needs SkillsProvider/FavoriteApplicationsContext, which this
  * harness does not mount; the stub mirrors its flag-off shape. */
-vi.mock('../../components/SkillSelector/useSkillSelectorOverlay', () => ({
+vi.mock('../../../components/SkillSelector/useSkillSelectorOverlay', () => ({
   useSkillSelectorOverlay: () => ({
     skillMenuOverlay: undefined,
     commandMenu: undefined,
@@ -95,8 +95,8 @@ vi.mock('../../components/SkillSelector/useSkillSelectorOverlay', () => ({
   }),
 }));
 vi.mock(
-  '../../context/AppConfigContext',
-  async () => import('../../context/tests/app-config-context-mock'),
+  '../../../context/AppConfigContext',
+  async () => import('../../../context/tests/app-config-context-mock'),
 );
 mockUseAppConfig.mockImplementation(() => ({
   status: 'ready',
@@ -107,13 +107,13 @@ mockUseAppConfig.mockImplementation(() => ({
     defaultDeploymentId: contextMocks.defaultDeploymentId,
   },
 }));
-vi.mock('../../context/UserConfigContext', () => ({
+vi.mock('../../../context/UserConfigContext', () => ({
   useUserConfig: () => ({
     selectedDeploymentId: contextMocks.selectedDeploymentId,
     setSelectedDeployment: contextMocks.setSelectedDeployment,
   }),
 }));
-vi.mock('../../context/IsolatedModelViewContext', () => ({
+vi.mock('../../../context/IsolatedModelViewContext', () => ({
   useIsolatedModelView: () => ({
     isActive: false,
     isNotFound: false,
@@ -121,16 +121,16 @@ vi.mock('../../context/IsolatedModelViewContext', () => ({
   }),
 }));
 vi.mock(
-  '../../context/SkillsContext',
-  async () => import('../../context/tests/skills-context-mock'),
+  '../../../context/SkillsContext',
+  async () => import('../../../context/tests/skills-context-mock'),
 );
-vi.mock('../../context/ConversationsContext', () => ({
+vi.mock('../../../context/ConversationsContext', () => ({
   useConversations: () => ({ refreshConversations: vi.fn() }),
 }));
-vi.mock('../../context/auth/UserContext');
-vi.mock('../../context/NotificationContext');
+vi.mock('../../../context/auth/UserContext');
+vi.mock('../../../context/NotificationContext');
 /* Non-overlay tests render without a provider, so the context stays undefined. */
-vi.mock('../../context/overlay/OverlayContext', async () => {
+vi.mock('../../../context/overlay/OverlayContext', async () => {
   const { createContext, useContext } = await import('react');
   const _OverlayTestCtx = createContext<unknown>(undefined);
   return {
@@ -138,23 +138,23 @@ vi.mock('../../context/overlay/OverlayContext', async () => {
     _OverlayTestCtx,
   };
 });
-vi.mock('../../hooks/keyboard-shortcut/useKeyboardShortcutPreference');
-vi.mock('../../hooks/useUiFeature', async () => {
+vi.mock('../../../hooks/keyboard-shortcut/useKeyboardShortcutPreference');
+vi.mock('../../../hooks/useUiFeature', async () => {
   const { DEFAULT_ENABLED_UI_FEATURES } =
-    await import('../../constants/ui-features');
+    await import('../../../constants/ui-features');
   return {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     useUiFeature: (feature: any) => DEFAULT_ENABLED_UI_FEATURES.has(feature),
   };
 });
-vi.mock('../../server-api/deployments.api');
-vi.mock('../../server-api/application-schemas');
-vi.mock('../../server-api/toolsets');
-vi.mock('../../server-api/deployments');
-vi.mock('../../server-api/conversations.api');
-vi.mock('../../server-api/api-client', async (importOriginal) => {
+vi.mock('../../../server-api/deployments.api');
+vi.mock('../../../server-api/application-schemas');
+vi.mock('../../../server-api/toolsets');
+vi.mock('../../../server-api/deployments');
+vi.mock('../../../server-api/conversations.api');
+vi.mock('../../../server-api/api-client', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('../../server-api/api-client')>();
+    await importOriginal<typeof import('../../../server-api/api-client')>();
   return { ...actual, filesApi: { ...actual.filesApi, uploadFile: vi.fn() } };
 });
 vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
@@ -162,7 +162,7 @@ vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
     await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
   return { ...actual, attachmentsToDtos: vi.fn(), useToolsMenu: vi.fn() };
 });
-vi.mock('../../components/StarterButtons/StarterButtons', () => ({
+vi.mock('../../../components/StarterButtons/StarterButtons', () => ({
   default: () => <div />,
 }));
 vi.mock('@epam/ai-dial-conversation-input', async (importOriginal) => {
