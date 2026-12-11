@@ -1068,8 +1068,12 @@ describe('Conversation', () => {
       render(<ConversationPage />, { wrapper: ConversationDataSourceProvider });
       await screen.findByText('conversation-view');
 
-      expect(sourcesSidebarMocks.setMessages).toHaveBeenLastCalledWith(
-        conversation.messages,
+      /* The sync publishes from an effect once the loaded conversation is in
+       * state, which can be a commit after the view first renders. */
+      await waitFor(() =>
+        expect(sourcesSidebarMocks.setMessages).toHaveBeenLastCalledWith(
+          conversation.messages,
+        ),
       );
       expect(
         sourcesSidebarMocks.setConversationModelId,
