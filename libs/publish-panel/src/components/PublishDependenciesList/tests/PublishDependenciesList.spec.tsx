@@ -284,7 +284,12 @@ describe('PublishDependenciesList — loading', () => {
     rerender(
       <PublishDependenciesList
         dependencies={[
-          { id: 'a', type: PublishDependencyType.Skill, name: 'Alpha', location: 'Mine' },
+          {
+            id: 'a',
+            type: PublishDependencyType.Skill,
+            name: 'Alpha',
+            location: 'Mine',
+          },
         ]}
       />,
     );
