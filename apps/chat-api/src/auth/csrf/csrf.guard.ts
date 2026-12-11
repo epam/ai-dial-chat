@@ -55,6 +55,15 @@ export class CsrfGuard implements CanActivate {
       return true;
     }
 
+    /*
+     * An anonymous request carries no credential at all, so there is nothing
+     * ambient for a forged request to borrow: any page can already make the
+     * same call as itself.
+     */
+    if (req.authSource === AuthSource.Anonymous) {
+      return true;
+    }
+
     this.validateOrigin(req);
     this.validateToken(req);
     return true;

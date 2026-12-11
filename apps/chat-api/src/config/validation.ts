@@ -48,6 +48,15 @@ export const validate = (rawConfig: Record<string, unknown>) => {
     );
   }
 
+  if (
+    validatedConfig.AUTH_ANONYMOUS_ENABLED &&
+    !validatedConfig.DIAL_API_KEY?.trim()
+  ) {
+    throw new Error(
+      'Environment validation failed:\nDIAL_API_KEY must be set when AUTH_ANONYMOUS_ENABLED is true',
+    );
+  }
+
   const projectFileMaxBytes = validatedConfig.PROJECT_CONTEXT_FILE_MAX_BYTES;
   const projectTotalMaxBytes = validatedConfig.PROJECT_CONTEXT_TOTAL_MAX_BYTES;
   if (
