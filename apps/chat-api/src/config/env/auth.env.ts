@@ -18,6 +18,21 @@ import {
   normalizeDeploymentTypesInput,
 } from '../../deployments/dto/deployment-type';
 
+/*
+ * The one AUTH_SIGN_IN_DISABLED parser, shared by the `@Transform` below and the
+ * placeholder defaults in `validate()`. Unset or empty is `undefined`; only
+ * `true` and `false` (any case, padded) are booleans; any other value is
+ * returned as is, so `@IsBoolean` rejects it.
+ */
+export const parseAuthSignInDisabled = (raw: unknown): unknown => {
+  if (raw == null || raw === '') return undefined;
+  if (typeof raw === 'boolean') return raw;
+  const normalized = String(raw).trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  return raw;
+};
+
 /** Session, cookie, role and header-token authentication settings. */
 export class AuthEnv {
   // Auth / session
@@ -188,17 +203,11 @@ export class AuthEnv {
    * are accepted, so a typo fails at boot instead of switching auth off.
    */
   @IsOptional()
-  @Transform(({ obj, key }) => {
-    const raw = (obj as Record<string, unknown>)[key];
-    if (raw == null || raw === '') return undefined;
-    if (typeof raw === 'boolean') return raw;
-    const normalized = String(raw).trim().toLowerCase();
-    if (normalized === 'true') return true;
-    if (normalized === 'false') return false;
-    return raw;
-  })
+  @Transform(({ obj, key }) =>
+    parseAuthSignInDisabled((obj as Record<string, unknown>)[key]),
+  )
   @IsBoolean()
-  AUTH_DISABLED?: boolean = false;
+  AUTH_SIGN_IN_DISABLED?: boolean = false;
 
   @IsOptional()
   @Transform(({ value }) => {
