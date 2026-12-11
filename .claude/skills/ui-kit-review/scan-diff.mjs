@@ -146,9 +146,16 @@ const SIGNALS = [
   },
 ];
 
-/* Typography must come from the kit's `dial-*-text` scale only. A value read
-   through `var(--…)` is the caller-driven CSS-var channel and is left to the
-   reviewer. */
+/* Typography must come from the kit's `dial-*-text` scale only. A stylesheet
+   may still declare what `.claude/rules/libs.md` allows: a caller-driven var
+   with no fallback or an `inherit` fallback, plain `inherit`, and `em`-relative
+   sizing (the pseudo-element glyph case, which needs its own comment). A var
+   with any other fallback (`var(--x, 14px)`) is reported. */
+const isAllowedTypographyValue = (value) =>
+  /^var\(--[\w-]+(,\s*inherit)?\)$/.test(value) ||
+  value === 'inherit' ||
+  /^[\d.]+em$/.test(value);
+
 const CUSTOM_TYPOGRAPHY_SIGNALS = [
   {
     id: 'custom-typography-class',
@@ -166,8 +173,9 @@ const CUSTOM_TYPOGRAPHY_SIGNALS = [
   {
     id: 'custom-typography-css',
     test: (path) => /\.s?css$/.test(path),
-    re: /^\s*(font-size|line-height|font-weight|letter-spacing|font-family|font)\s*:(?![^;]*var\(--)/,
-    hint: 'typography declared in a stylesheet — only em-relative pseudo-element glyphs may do this, with a comment',
+    re: /^\s*((?:font-size|line-height|font-weight|letter-spacing|font-family|font)\s*:\s*([^;{}]*?))\s*(?:;|$)/,
+    allow: (match) => isAllowedTypographyValue(match[2]),
+    hint: 'typography declared in a stylesheet — only a fallback-free (or `inherit`) caller var, `inherit`, or an em-relative pseudo-element glyph with a comment',
   },
   {
     id: 'redefined-kit-typography',
@@ -407,7 +415,7 @@ const scan = (diff, typography, readFileLines) => {
       : CUSTOM_TYPOGRAPHY_SIGNALS;
     for (const signal of typographySignals) {
       const match = signal.test(path) && text.match(signal.re);
-      if (match) {
+      if (match && !signal.allow?.(match)) {
         add(
           signal.id,
           signal.hint,
