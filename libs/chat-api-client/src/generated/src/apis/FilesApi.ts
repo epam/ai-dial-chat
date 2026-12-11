@@ -30,6 +30,7 @@ import type {
   MoveFilesResponseDto,
   RenameFilesDto,
   RenameFilesResponseDto,
+  ResourceFoldersResponseDto,
   RevokeAccessDto,
   RevokeAccessResponseDto,
   UploadArchiveResponseDto,
@@ -63,6 +64,10 @@ export interface DownloadFileRequest {
 export interface GetFileMetadataRequest {
   bucket: string;
   path: string;
+}
+
+export interface ListFileFoldersRequest {
+  path?: string;
 }
 
 export interface ListFilesRequest {
@@ -607,6 +612,61 @@ export class FilesApi extends runtime.BaseAPI {
     initOverrides?: RequestInit | runtime.InitOverrideFunction,
   ): Promise<string> {
     const response = await this.getHtmlPreviewFrameRaw(initOverrides);
+    return await response.value();
+  }
+
+  /**
+   * Lists the folders directly under `path` in the caller\'s own files bucket, without files and without the reserved root folders the file listing hides. A folder that does not exist yet lists as empty. Not cached.
+   * List the caller\'s file folders
+   */
+  async listFileFoldersRaw(
+    requestParameters: ListFileFoldersRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<ResourceFoldersResponseDto>> {
+    const queryParameters: runtime.HTTPQuery = {};
+
+    if (requestParameters['path'] != null) {
+      queryParameters['path'] = requestParameters['path'];
+    }
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    if (this.configuration && this.configuration.accessToken) {
+      const token = this.configuration.accessToken;
+      const tokenString = await token('bearer', []);
+
+      if (tokenString) {
+        headerParameters['Authorization'] = `Bearer ${tokenString}`;
+      }
+    }
+
+    let urlPath = `/api/v1/files/folders`;
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.JSONApiResponse<ResourceFoldersResponseDto>(response);
+  }
+
+  /**
+   * Lists the folders directly under `path` in the caller\'s own files bucket, without files and without the reserved root folders the file listing hides. A folder that does not exist yet lists as empty. Not cached.
+   * List the caller\'s file folders
+   */
+  async listFileFolders(
+    requestParameters: ListFileFoldersRequest = {},
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<ResourceFoldersResponseDto> {
+    const response = await this.listFileFoldersRaw(
+      requestParameters,
+      initOverrides,
+    );
     return await response.value();
   }
 

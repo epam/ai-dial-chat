@@ -6401,6 +6401,126 @@
         "tags": ["files"]
       }
     },
+    "/api/v1/files/folders": {
+      "get": {
+        "description": "Lists the folders directly under `path` in the caller's own files bucket, without files and without the reserved root folders the file listing hides. A folder that does not exist yet lists as empty. Not cached.",
+        "operationId": "listFileFolders",
+        "parameters": [
+          {
+            "name": "path",
+            "required": false,
+            "in": "query",
+            "description": "Plain-text folder path to list, relative to the caller's bucket. Omit or leave empty for the root.",
+            "schema": {
+              "example": "Design",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Folders under the requested path",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResourceFoldersResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid folder path"
+          },
+          "401": {
+            "description": "Not authenticated — valid session cookie required"
+          },
+          "403": {
+            "description": "DIAL Core denied access to the resource"
+          },
+          "404": {
+            "description": "DIAL Core resource not found"
+          },
+          "409": {
+            "description": "DIAL Core reported a conflict with the current resource state"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core returned an error response"
+          },
+          "503": {
+            "description": "DIAL Core is unavailable or timed out"
+          }
+        },
+        "summary": "List the caller's file folders",
+        "tags": ["files"]
+      },
+      "post": {
+        "operationId": "createFolder",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFolderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateFolderResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid bucket, path, or name"
+          },
+          "401": {
+            "description": "Not authenticated"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Bucket or parent path not found"
+          },
+          "409": {
+            "description": "Folder already exists"
+          },
+          "413": {
+            "description": "DIAL Core rejected the payload as too large"
+          },
+          "422": {
+            "description": "DIAL Core could not process the request"
+          },
+          "429": {
+            "description": "DIAL Core rate-limited the request"
+          },
+          "502": {
+            "description": "DIAL Core returned an error"
+          },
+          "503": {
+            "description": "DIAL Core unreachable or timed out"
+          }
+        },
+        "summary": "Create a folder",
+        "tags": ["files"]
+      }
+    },
     "/api/v1/files/public": {
       "get": {
         "description": "Returns files from the fixed public bucket. Permissions are always false — users cannot write to the public bucket.",
@@ -6703,66 +6823,6 @@
           }
         },
         "summary": "Get file metadata",
-        "tags": ["files"]
-      }
-    },
-    "/api/v1/files/folders": {
-      "post": {
-        "operationId": "createFolder",
-        "parameters": [],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateFolderDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreateFolderResponseDto"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid bucket, path, or name"
-          },
-          "401": {
-            "description": "Not authenticated"
-          },
-          "403": {
-            "description": "Forbidden"
-          },
-          "404": {
-            "description": "Bucket or parent path not found"
-          },
-          "409": {
-            "description": "Folder already exists"
-          },
-          "413": {
-            "description": "DIAL Core rejected the payload as too large"
-          },
-          "422": {
-            "description": "DIAL Core could not process the request"
-          },
-          "429": {
-            "description": "DIAL Core rate-limited the request"
-          },
-          "502": {
-            "description": "DIAL Core returned an error"
-          },
-          "503": {
-            "description": "DIAL Core unreachable or timed out"
-          }
-        },
-        "summary": "Create a folder",
         "tags": ["files"]
       }
     },

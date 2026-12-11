@@ -62,9 +62,12 @@ const getMetadata = (
     ) as Promise<MetadataListPage>;
   }
   if (type === DialResourceType.Files) {
-    return client.getFileMetadata(bucket, path, {
-      headers,
-    }) as Promise<MetadataListPage>;
+    // Probes send no token and keep their headers-only request; a paged folder listing forwards it.
+    return client.getFileMetadata(
+      bucket,
+      path,
+      token == null ? { headers } : init,
+    ) as Promise<MetadataListPage>;
   }
   if (type === DialResourceType.Skills) {
     return client.listSkillMetadata(

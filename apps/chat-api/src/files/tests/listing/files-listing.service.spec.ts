@@ -530,6 +530,75 @@ describe('FilesListingService', () => {
     });
   });
 
+  describe('listFileFolders', () => {
+    const folderPage = (items: { name: string; nodeType: string }[]) => ({
+      error: undefined,
+      response: { status: 200 },
+      data: { items, nextToken: undefined },
+    });
+
+    it('lists only the root folders and hides the reserved ones', async () => {
+      const { service, sdkClient } = makeService();
+      sdkClient.getFileMetadata.mockResolvedValue(
+        folderPage([
+          { name: '.client_data', nodeType: 'FOLDER' },
+          { name: 'clientdata', nodeType: 'FOLDER' },
+          { name: 'Reports', nodeType: 'FOLDER' },
+          { name: 'notes.txt', nodeType: 'ITEM' },
+        ]),
+      );
+
+      const result = await service.listFileFolders('my-bucket', '', 'tok');
+
+      expect(result).toEqual({
+        folders: [{ name: 'Reports', path: 'Reports' }],
+      });
+      expect(sdkClient.getFileMetadata).toHaveBeenCalledWith('my-bucket', '', {
+        headers: { Authorization: 'Bearer tok' },
+      });
+    });
+
+    it('keeps a folder named like a reserved one below the root', async () => {
+      const { service, sdkClient } = makeService();
+      sdkClient.getFileMetadata.mockResolvedValue(
+        folderPage([{ name: 'clientdata', nodeType: 'FOLDER' }]),
+      );
+
+      const result = await service.listFileFolders(
+        'my-bucket',
+        'My Design',
+        'tok',
+      );
+
+      expect(result).toEqual({
+        folders: [{ name: 'clientdata', path: 'My Design/clientdata' }],
+      });
+      expect(sdkClient.getFileMetadata).toHaveBeenCalledWith(
+        'my-bucket',
+        'My%20Design/',
+        expect.anything(),
+      );
+    });
+
+    it('lists a missing folder as empty', async () => {
+      const { service, sdkClient } = makeService();
+      sdkClient.getFileMetadata.mockResolvedValue(errResponse(404));
+
+      await expect(
+        service.listFileFolders('my-bucket', 'Nope', 'tok'),
+      ).resolves.toEqual({ folders: [] });
+    });
+
+    it('maps an upstream failure to a typed HTTP error', async () => {
+      const { service, sdkClient } = makeService();
+      sdkClient.getFileMetadata.mockResolvedValue(errResponse(403));
+
+      await expect(
+        service.listFileFolders('my-bucket', '', 'tok'),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    });
+  });
+
   describe('listPublicFiles', () => {
     it('lists from the public bucket without requesting permissions', async () => {
       const { service, sdkClient } = makeService();
