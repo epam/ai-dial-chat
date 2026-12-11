@@ -1,101 +1,36 @@
-import {
-  CatalogEntityType,
-  mergeClasses,
-  useIsPhone,
-} from '@epam/ai-dial-chat-shared';
-import {
-  LiveRegion,
-  SelectOption,
-  Tabs,
-  useSkeletonTiming,
-} from '@epam/ai-dial-ui-kit';
-import {
-  FC,
-  startTransition,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import {
-  ALL_ENTITIES_FOLDER_SELECTION,
-  DEFAULT_CATALOG_FOLDER_ROOTS,
-} from '../../constants/catalog-folders';
+import { mergeClasses, useIsPhone } from '@epam/ai-dial-chat-shared';
+import { LiveRegion, Tabs, useSkeletonTiming } from '@epam/ai-dial-ui-kit';
+import { FC, useEffect, useRef, useState } from 'react';
+import { DEFAULT_CATALOG_FOLDER_ROOTS } from '../../constants/catalog-folders';
 import {
   CATALOG_ROOT_LAYOUT_CLASS,
   CATALOG_SCROLL_BODY_CLASS,
   FAVORITES_ROW_CLASS,
-  RESULTS_PADDING_CLASS,
-  RESULTS_SLOT_CLASS,
-  RESULTS_WIDTH_CAP_CLASS,
   TOOLBAR_ROW_CLASS,
 } from '../../constants/catalog-layout';
 import { CATALOG_CLASS } from '../../constants/public-class-names';
 import { useCatalogScrollToTop } from '../../hooks/useCatalogScrollToTop/useCatalogScrollToTop';
-import { CatalogItem } from '../../models/catalog-item';
 import type { CatalogProps } from '../../models/catalog-props';
-import type { CatalogItemDetailsFetchResult } from '../../models/item-details-data';
 import type { ListViewHandle } from '../../models/list-props';
 import type { ToolbarProps } from '../../models/toolbar-props';
-import {
-  CatalogFolderRootKind,
-  type CatalogFolderSelection,
-} from '../../types/catalog-folders';
-import { CatalogSortKey } from '../../types/sort';
-import { CredentialsLevel } from '../../types/toolset-auth';
 import { CatalogViewMode } from '../../types/view-mode';
-import {
-  filterByTopics,
-  filterCatalogItems,
-  getTopicOptions,
-} from '../../utils/catalog-filter';
-import {
-  buildCatalogFolderTree,
-  filterByFolder,
-} from '../../utils/catalog-folders';
-import { sortCatalogItems } from '../../utils/catalog-sort';
-import {
-  buildCatalogTabs,
-  getCatalogItemTabs,
-  resolveTabText,
-  scrollSelectedTabIntoView,
-} from '../../utils/catalog-tabs';
-import { getTabCreateButtonConfig } from '../../utils/create-menu';
-import { getCatalogMarkdownLabels } from '../../utils/item-details-texts';
+import { scrollSelectedTabIntoView } from '../../utils/catalog-tabs';
+import { resolveCatalogTitles } from '../../utils/catalog-titles';
 import { getStyles } from '../../utils/styles';
-import { isLevelSignedIn, sleep } from '../../utils/toolset-credentials';
-import { CardGrid } from '../CardGrid/CardGrid';
-import { CardGridSkeleton } from '../CardGrid/CardGridSkeleton';
 import { DetailsPanel } from '../Details/DetailsPanel';
 import { Favorites } from '../Favorites/Favorites';
 import { FavoritesSkeleton } from '../Favorites/FavoritesSkeleton';
-import { ListView } from '../ListView/ListView';
-import { PersonalEmptyState } from '../PersonalEmptyState/PersonalEmptyState';
 import { ScrollToTopButton } from '../ScrollToTopButton/ScrollToTopButton';
 import { Toolbar } from '../Toolbar/Toolbar';
 import styles from './Catalog.module.scss';
+import { CatalogResults } from './CatalogResults';
 import { CreateButton, type CreateButtonProps } from './CreateButton';
+import { useCatalogBrowseState } from './hooks/useCatalogBrowseState';
+import { useCatalogDetails } from './hooks/useCatalogDetails';
+import { useCatalogFavoritesStrip } from './hooks/useCatalogFavoritesStrip';
+import { useCatalogResults } from './hooks/useCatalogResults';
+import { useCatalogViewMode } from './hooks/useCatalogViewMode';
 import { TabRowPlaceholder } from './TabRowPlaceholder';
-
-/**
- * How many times the post-login/post-logout details refetch retries before
- * giving up, and the delay between attempts. A successful login/logout call
- * has already completed against DIAL Core by the time this runs, but DIAL
- * Core's own credential propagation (and, separately, this app's short-lived
- * details cache) can lag the write by a beat — so a single immediate refetch
- * occasionally still reports the pre-change status. Retrying briefly at this
- * layer is scoped to the auth-confirmation flow only; ordinary item selection
- * still does a single fetch for responsiveness.
- */
-const POST_AUTH_REFRESH_ATTEMPTS = 3;
-const POST_AUTH_REFRESH_DELAY_MS = 300;
-
-enum ListMountState {
-  Unmounted = 'unmounted',
-  Prepared = 'prepared',
-  Shown = 'shown',
-}
 
 /** Root catalog component: entity browsing with tabs, search, sort, filter, favorites strip, and details panel. */
 export const Catalog: FC<CatalogProps> = ({
@@ -209,25 +144,22 @@ export const Catalog: FC<CatalogProps> = ({
 
   const isPhone = useIsPhone();
 
-  const pageTitle = titles?.pageTitle ?? 'Catalog';
-  const createLabel = titles?.createLabel ?? 'Create';
-  const favoritesTitle = titles?.favoritesTitle ?? 'Your favorites';
-  const browseTitle = titles?.browseTitle || 'All entities';
-  const searchPlaceholder =
-    titles?.searchPlaceholder ?? 'Search models, tools, agents…';
-  const noResultsTitle = titles?.noResultsTitle ?? (() => 'No items found');
-  const myAppsEmptyTitle =
-    titles?.myAppsEmptyTitle ?? (() => 'No personal items yet');
-  const myAppsEmptyDescription =
-    titles?.myAppsEmptyDescription ??
-    "Create your first one, it'll show up right here.";
-  const featuredLabel = titles?.featuredLabel ?? 'Featured';
-  const gridViewLabel = titles?.gridViewLabel ?? 'Grid view';
-  const listViewLabel = titles?.listViewLabel ?? 'List view';
-  const viewToggleLabel = titles?.viewToggleLabel ?? 'View mode';
-  const resolvedAriaLabel = titles?.ariaLabel ?? 'Catalog';
-  const scrollToTopLabel = titles?.scrollToTopLabel ?? 'Scroll to top';
-  const loadingLabel = titles?.loadingLabel ?? 'Loading catalog';
+  const resolvedTitles = resolveCatalogTitles(titles);
+  const {
+    pageTitle,
+    createLabel,
+    favoritesTitle,
+    browseTitle,
+    searchPlaceholder,
+    gridViewLabel,
+    listViewLabel,
+    viewToggleLabel,
+    ariaLabel: resolvedAriaLabel,
+    scrollToTopLabel,
+    loadingLabel,
+    sortLabel,
+    sortOptions,
+  } = resolvedTitles;
   /* `undefined` keeps the kit's show delay; `0` draws at once, carrying on a fallback that already drew the skeleton. */
   const skeletonDelay = isSkeletonDelayed ? undefined : 0;
   const browseLoading = useSkeletonTiming(isLoading ?? false, {
@@ -235,109 +167,36 @@ export const Catalog: FC<CatalogProps> = ({
     delay: skeletonDelay,
   });
 
-  const sortLabel = titles?.sortLabel ?? 'Sort';
-
-  const sortOptions: SelectOption[] = [
-    {
-      value: CatalogSortKey.RecentlyUpdated,
-      label: titles?.sortRecentlyUpdatedLabel ?? 'Recently Updated',
-    },
-    {
-      value: CatalogSortKey.Newest,
-      label: titles?.sortNewestLabel ?? 'Newest',
-    },
-    {
-      value: CatalogSortKey.NameAZ,
-      label: titles?.sortNameAZLabel ?? 'Name A-Z',
-    },
-  ];
-
-  const [query, setQuery] = useState('');
-  const [viewMode, setViewMode] = useState<CatalogViewMode>(initialViewMode);
-  const [listMountState, setListMountState] = useState(
-    initialViewMode === CatalogViewMode.Cards
-      ? ListMountState.Shown
-      : ListMountState.Unmounted,
-  );
-  const [internalSortKey, setInternalSortKey] = useState<CatalogSortKey>(
-    CatalogSortKey.RecentlyUpdated,
-  );
-  const [internalFilters, setInternalFilters] = useState<Set<string>>(
-    new Set(),
-  );
-  const [internalFolderSelection, setInternalFolderSelection] =
-    useState<CatalogFolderSelection>(ALL_ENTITIES_FOLDER_SELECTION);
-
-  const sortKey = controlledSortKey ?? internalSortKey;
-  const filters = controlledFilterTopics ?? internalFilters;
-  const folderSelection = controlledFolderSelection ?? internalFolderSelection;
-
-  const handleSortChange = useCallback(
-    (key: string) => {
-      const nextSortKey = key as CatalogSortKey;
-      setInternalSortKey(nextSortKey);
-      onSortChange?.(nextSortKey);
-    },
-    [onSortChange],
-  );
-
-  const handleFiltersChange = useCallback(
-    (topics: Set<string>) => {
-      setInternalFilters(topics);
-      onFilterTopicsChange?.(topics);
-    },
-    [onFilterTopicsChange],
-  );
-
-  const handleFolderSelectionChange = useCallback(
-    (selection: CatalogFolderSelection) => {
-      setInternalFolderSelection(selection);
-      onFolderSelectionChange?.(selection);
-    },
-    [onFolderSelectionChange],
-  );
-
-  // Built from every item, hidden ones included, so it holds still while the user searches or filters.
-  const folderTree = useMemo(
-    () => buildCatalogFolderTree(items, folderRoots),
-    [items, folderRoots],
-  );
-
-  const filteredItems = useMemo(
-    () => items.filter((item) => !item.isHidden),
-    [items],
-  );
-
-  const favorites = useMemo(
-    () => favoritesProp.filter((item) => !item.isHidden),
-    [favoritesProp],
-  );
-
-  /* With no favorites there is no strip to fade over, and a leaving skeleton
-     laid over an empty slot would cover the toolbar, so it goes at once. */
-  const favoritesLoading = useSkeletonTiming(
-    isFavoritesLoading && !isReadonly,
-    { crossfade: favorites.length > 0, delay: skeletonDelay },
-  );
-
-  const allFilterValues = useMemo(
-    () => controlledTopicOptions ?? getTopicOptions(filteredItems),
-    [controlledTopicOptions, filteredItems],
-  );
-
-  const tabs = useMemo(
-    () => controlledTabs ?? buildCatalogTabs(filteredItems, titles?.tabLabels),
-    [controlledTabs, filteredItems, titles?.tabLabels],
-  );
-
-  const firstTabId = tabs[0]?.id ?? '';
-  const [internalActiveTab, setInternalActiveTab] = useState(firstTabId);
-
-  useEffect(() => {
-    setInternalActiveTab((prev) => prev || firstTabId);
-  }, [firstTabId]);
-
-  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const {
+    query,
+    setQuery,
+    sortKey,
+    handleSortChange,
+    filters,
+    handleFiltersChange,
+    folderSelection,
+    handleFolderSelectionChange,
+    folderTree,
+    visibleItems,
+    topicOptions: allFilterValues,
+    tabs,
+    activeTab,
+    handleActiveTabChange,
+  } = useCatalogBrowseState({
+    items,
+    folderRoots,
+    tabs: controlledTabs,
+    topicOptions: controlledTopicOptions,
+    tabLabels: titles?.tabLabels,
+    sortKey: controlledSortKey,
+    onSortChange,
+    filterTopics: controlledFilterTopics,
+    onFilterTopicsChange,
+    folderSelection: controlledFolderSelection,
+    onFolderSelectionChange,
+    activeTab: controlledActiveTab,
+    onActiveTabChange,
+  });
 
   /* The tab row scrolls sideways on narrow screens, so a selected tab past
      its end (restored on load, or picked from the host) is brought into view. */
@@ -348,316 +207,61 @@ export const Catalog: FC<CatalogProps> = ({
     }
   }, [activeTab, tabs.length]);
 
-  const handleActiveTabChange = useCallback(
-    (tabId: string) => {
-      setInternalActiveTab(tabId);
-      onActiveTabChange?.(tabId);
-    },
-    [onActiveTabChange],
-  );
+  const {
+    favorites,
+    favoritesLoading,
+    isFavoritesRendered,
+    isFavoritesSkeletonHandoff,
+    isFavoritesLeaving,
+    isFavoritesVisible,
+    handleFavoritesExitComplete,
+  } = useCatalogFavoritesStrip({
+    favorites: favoritesProp,
+    isFavoritesLoading,
+    isReadonly,
+    skeletonDelay,
+  });
 
-  const [isFavoritesRendered, setIsFavoritesRendered] = useState(
-    favorites.length > 0,
-  );
+  const {
+    detailsPanelItem,
+    isDetailsOpen,
+    isDetailsLoading,
+    isSelectedItemStarred,
+    handleOpenDetails,
+    handleCloseDetails,
+    handleLogin,
+    handleLogout,
+    handleRepair,
+  } = useCatalogDetails({
+    items,
+    favorites,
+    initialDetailsItemId,
+    onFetchDetails,
+    onLogin,
+    onLogout,
+    onRepair,
+  });
 
-  useEffect(() => {
-    if (favorites.length > 0 && !isFavoritesRendered) {
-      setIsFavoritesRendered(true);
-    }
-  }, [favorites.length, isFavoritesRendered]);
+  const { folderFiltered, tabFiltered, tabCounts } = useCatalogResults({
+    visibleItems,
+    sortKey,
+    query,
+    filters,
+    folderSelection,
+    folderRoots,
+    activeTab,
+    tabs,
+  });
 
-  /*
-   * The strip skips its entrance only when it takes over from the favorites
-   * placeholder, which already holds its height. A first favorite starred
-   * later still animates in, matching the exit collapse.
-   */
-  const [isFavoritesSkeletonHandoff, setIsFavoritesSkeletonHandoff] =
-    useState(false);
-  const [wasFavoritesPlaceholder, setWasFavoritesPlaceholder] = useState(
-    favoritesLoading.showPlaceholder,
-  );
-  if (wasFavoritesPlaceholder !== favoritesLoading.showPlaceholder) {
-    setWasFavoritesPlaceholder(favoritesLoading.showPlaceholder);
-    setIsFavoritesSkeletonHandoff(
-      wasFavoritesPlaceholder && favorites.length > 0,
-    );
-  }
-
-  const handleFavoritesExitComplete = useCallback(() => {
-    setIsFavoritesRendered(false);
-    setIsFavoritesSkeletonHandoff(false);
-  }, []);
-
-  const isFavoritesLeaving = isFavoritesRendered && favorites.length === 0;
-
-  const [selectedItem, setSelectedItem] = useState<CatalogItem | null>(null);
-  const [isDetailsOpen, setIsDetailsOpen] = useState(false);
-  const [fetchedDetails, setFetchedDetails] = useState<
-    CatalogItemDetailsFetchResult | undefined
-  >(undefined);
-  const [isDetailsLoading, setIsDetailsLoading] = useState(false);
-  const detailsCloseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
-
-  useEffect(
-    () => () => {
-      if (detailsCloseTimeoutRef.current !== null) {
-        clearTimeout(detailsCloseTimeoutRef.current);
-      }
-    },
-    [],
-  );
-
-  const pendingItemIdRef = useRef<string | null>(null);
-  /*
-   * Identifies each in-flight `onFetchDetails` call by a monotonically
-   * increasing token, so state is applied only while the captured token is
-   * still current. `pendingItemIdRef` alone cannot tell two requests for the
-   * *same* item apart: closing the panel clears it and reopening the same
-   * item re-assigns the same id, so a still-pending earlier response would
-   * pass an id-only guard and overwrite the newer request's result.
-   */
-  const pendingRequestIdRef = useRef(0);
-
-  const fetchDetails = useCallback(
-    async (
-      item: CatalogItem,
-    ): Promise<CatalogItemDetailsFetchResult | undefined> => {
-      pendingItemIdRef.current = item.id;
-      const requestId = ++pendingRequestIdRef.current;
-
-      if (!onFetchDetails) return undefined;
-
-      setIsDetailsLoading(true);
-      try {
-        const details = await onFetchDetails(item);
-        if (pendingRequestIdRef.current === requestId) {
-          setFetchedDetails(details);
-        }
-        return details;
-      } finally {
-        if (pendingRequestIdRef.current === requestId) {
-          setIsDetailsLoading(false);
-        }
-      }
-    },
-    [onFetchDetails],
-  );
-
-  const handleOpenDetails = useCallback(
-    async (
-      item: CatalogItem,
-    ): Promise<CatalogItemDetailsFetchResult | undefined> => {
-      if (detailsCloseTimeoutRef.current !== null) {
-        clearTimeout(detailsCloseTimeoutRef.current);
-        detailsCloseTimeoutRef.current = null;
-        /* The panel is still mounted, including when reopening the same item. */
-        setIsDetailsOpen(true);
-      }
-      setSelectedItem(item);
-      setFetchedDetails(undefined);
-      return fetchDetails(item);
-    },
-    [fetchDetails],
-  );
-
-  /**
-   * Re-fetches details for the item already open in the panel, retrying up
-   * to `POST_AUTH_REFRESH_ATTEMPTS` times until `isExpectedState` reports
-   * true, or leaving the last attempt's result once attempts run out.
-   * Unlike `handleOpenDetails`, this never clears `fetchedDetails` between
-   * attempts, so the panel keeps showing the previous (pre-action) snapshot
-   * instead of flashing back to the unenriched base item on every retry.
-   */
-  const retryDetailsUntil = useCallback(
-    async (
-      item: CatalogItem,
-      isExpectedState: (
-        details: CatalogItemDetailsFetchResult | undefined,
-      ) => boolean,
-    ): Promise<void> => {
-      for (let attempt = 0; attempt < POST_AUTH_REFRESH_ATTEMPTS; attempt++) {
-        /* The user may close the panel (or open a different item) while a
-         * login/logout call or an inter-attempt sleep is in flight —
-         * `pendingItemIdRef` is cleared/reassigned synchronously by those
-         * actions, so bail out rather than resurrecting a closed panel. */
-        if (pendingItemIdRef.current !== item.id) return;
-        const details = await fetchDetails(item);
-        if (isExpectedState(details)) return;
-        if (attempt < POST_AUTH_REFRESH_ATTEMPTS - 1) {
-          await sleep(POST_AUTH_REFRESH_DELAY_MS);
-        }
-      }
-    },
-    [fetchDetails],
-  );
-
-  const appliedInitialDetailsItemIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!initialDetailsItemId) {
-      appliedInitialDetailsItemIdRef.current = null;
-      return;
-    }
-    if (appliedInitialDetailsItemIdRef.current === initialDetailsItemId) {
-      return;
-    }
-    const item = items.find(
-      (catalogItem) => catalogItem.id === initialDetailsItemId,
-    );
-    if (!item) return;
-    appliedInitialDetailsItemIdRef.current = initialDetailsItemId;
-    void handleOpenDetails(item);
-  }, [initialDetailsItemId, items, handleOpenDetails]);
-
-  /*
-   * Keeps the open details panel in sync with later corrections to `items`
-   * (e.g. share-invitation resolution upgrading isMy/canEdit/sharedWithMe
-   * from the owner-context placeholder to the real shared-context values).
-   * Without this, selectedItem stays frozen on whatever snapshot was current
-   * when the panel first opened, so the Edit button and bucket label never
-   * update until the page is refreshed.
-   */
-  useEffect(() => {
-    if (selectedItem == null) return;
-    const updated = items.find(
-      (catalogItem) => catalogItem.id === selectedItem.id,
-    );
-    if (updated && updated !== selectedItem) {
-      setSelectedItem(updated);
-    }
-  }, [items, selectedItem]);
-
-  const handleLogin = useCallback(
-    async (
-      item: CatalogItem,
-      params: { level: CredentialsLevel; apiKey?: string },
-    ) => {
-      await onLogin?.(item, params);
-      if (!onFetchDetails) return;
-      await retryDetailsUntil(item, (details) =>
-        isLevelSignedIn(details?.credentials, params.level),
-      );
-    },
-    [onLogin, onFetchDetails, retryDetailsUntil],
-  );
-
-  const handleLogout = useCallback(
-    async (item: CatalogItem, params: { level: CredentialsLevel }) => {
-      await onLogout?.(item, params);
-      if (!onFetchDetails) return;
-      await retryDetailsUntil(
-        item,
-        (details) => !isLevelSignedIn(details?.credentials, params.level),
-      );
-    },
-    [onLogout, onFetchDetails, retryDetailsUntil],
-  );
-
-  /* Repair clears the caller's own and the item's global credentials, so the refresh waits until neither level reads as signed in. */
-  const handleRepair = useCallback(
-    async (item: CatalogItem) => {
-      await onRepair?.(item);
-      if (!onFetchDetails) return;
-      await retryDetailsUntil(
-        item,
-        (details) =>
-          !isLevelSignedIn(details?.credentials, CredentialsLevel.User) &&
-          !isLevelSignedIn(details?.credentials, CredentialsLevel.Global),
-      );
-    },
-    [onRepair, onFetchDetails, retryDetailsUntil],
-  );
-
-  const handleCloseDetails = useCallback(() => {
-    setIsDetailsOpen(false);
-    pendingItemIdRef.current = null;
-    /* Invalidates the in-flight request's token, so a response arriving after close cannot resurrect the closed panel. */
-    pendingRequestIdRef.current += 1;
-    if (detailsCloseTimeoutRef.current !== null) {
-      clearTimeout(detailsCloseTimeoutRef.current);
-    }
-    detailsCloseTimeoutRef.current = setTimeout(() => {
-      detailsCloseTimeoutRef.current = null;
-      setSelectedItem(null);
-      setFetchedDetails(undefined);
-      setIsDetailsLoading(false);
-    }, 300);
-  }, []);
-
-  const detailsPanelItem = useMemo<CatalogItem | null>(() => {
-    if (selectedItem == null) return null;
-    if (fetchedDetails == null) return selectedItem;
-    const { credentials, ...tabData } = fetchedDetails;
-    return {
-      ...selectedItem,
-      details: tabData,
-      credentials: credentials ?? selectedItem.credentials,
-    };
-  }, [selectedItem, fetchedDetails]);
-
-  const sorted = useMemo(
-    () => sortCatalogItems(filteredItems, sortKey),
-    [filteredItems, sortKey],
-  );
-
-  const filtered = useMemo(
-    () => filterCatalogItems(sorted, query),
-    [sorted, query],
-  );
-
-  const topicFiltered = useMemo(
-    () => (filters.size > 0 ? filterByTopics(filtered, filters) : filtered),
-    [filtered, filters],
-  );
-
-  const folderFiltered = useMemo(
-    () => filterByFolder(topicFiltered, folderSelection, folderRoots),
-    [topicFiltered, folderSelection, folderRoots],
-  );
-
-  const tabFiltered = useMemo(
-    () =>
-      activeTab
-        ? folderFiltered.filter((item) =>
-            getCatalogItemTabs(item).includes(activeTab as CatalogEntityType),
-          )
-        : folderFiltered,
-    [folderFiltered, activeTab],
-  );
-
-  const canPrepareList = browseLoading.showContent && tabFiltered.length > 0;
-
-  /*
-   * Mount the hidden list table when the user reaches for the view toggle,
-   * so the first list-view click can reveal an existing instance. Preparing
-   * it during idle time right after load mounted AG Grid inside the page-load
-   * window: on /catalog that was a ~1 s long task and most of the page's
-   * Total Blocking Time, paid by every visitor whether or not they ever
-   * opened the list. The transition lets the click itself take priority.
-   */
-  const handleViewModeIntent = useCallback(() => {
-    if (!canPrepareList) return;
-    startTransition(() => {
-      setListMountState((state) =>
-        state === ListMountState.Unmounted ? ListMountState.Prepared : state,
-      );
-    });
-  }, [canPrepareList]);
-
-  const isSelectedItemStarred =
-    selectedItem != null && favorites.some((f) => f.id === selectedItem.id);
-
-  useEffect(() => {
-    if (selectedItem == null) return;
-    const rafId = requestAnimationFrame(() => setIsDetailsOpen(true));
-    return () => cancelAnimationFrame(rafId);
-  }, [selectedItem]);
-
-  const handleViewModeChange = useCallback((mode: CatalogViewMode) => {
-    if (mode === CatalogViewMode.Cards) setListMountState(ListMountState.Shown);
-    setViewMode(mode);
-  }, []);
+  const {
+    viewMode,
+    listMountState,
+    handleViewModeIntent,
+    handleViewModeChange,
+  } = useCatalogViewMode({
+    initialViewMode,
+    canPrepareList: browseLoading.showContent && tabFiltered.length > 0,
+  });
 
   const isCreateButtonVisible = !hideCreateButton && !isReadonly;
   /* On phones the header's Create button becomes a round
@@ -678,100 +282,6 @@ export const Catalog: FC<CatalogProps> = ({
     listViewRef,
     isListView: viewMode === CatalogViewMode.Cards,
   });
-  /* A read-only catalog cannot favorite anything, so the strip has no way to
-   * gain or lose entries and is dropped rather than shown frozen. Favorites
-   * that arrive inside the skeleton delay keep the slot mounted in the render
-   * before the effect sets `isFavoritesRendered`, so the strip never drops
-   * to zero height in between. */
-  const isFavoritesVisible =
-    (isFavoritesRendered ||
-      favorites.length > 0 ||
-      favoritesLoading.showPlaceholder) &&
-    !isReadonly;
-
-  /* A search or a topic filter narrowed the tab to nothing, so the empty
-   * state explains how to widen it; otherwise the tab itself is empty. */
-  const isNarrowed = query !== '' || filters.size > 0;
-  const emptyTitle = isNarrowed
-    ? noResultsTitle(query, activeTab)
-    : (resolveTabText(titles?.emptyTitle, activeTab) ?? 'No items yet');
-  const emptyDescription = isNarrowed
-    ? (titles?.noResultsDescription ??
-      'Try a different search term or check your filters.')
-    : resolveTabText(titles?.emptyDescription, activeTab);
-  /* Keyed on the strings, not `detailsTexts`, which hosts often pass inline;
-   * a fresh object here would invalidate every virtual grid row. */
-  const {
-    copyCodeAriaLabel,
-    copiedCodeStatusLabel,
-    downloadCodeAriaLabel,
-    tableScrollRegionAriaLabel,
-    mathScrollRegionAriaLabel,
-  } = detailsTexts ?? {};
-  const cardMarkdownLabels = useMemo(
-    () =>
-      getCatalogMarkdownLabels({
-        copyCodeAriaLabel,
-        copiedCodeStatusLabel,
-        downloadCodeAriaLabel,
-        tableScrollRegionAriaLabel,
-        mathScrollRegionAriaLabel,
-      }),
-    [
-      copyCodeAriaLabel,
-      copiedCodeStatusLabel,
-      downloadCodeAriaLabel,
-      tableScrollRegionAriaLabel,
-      mathScrollRegionAriaLabel,
-    ],
-  );
-  const cardGridTitles = useMemo(
-    () => ({
-      noResultsTitle: emptyTitle,
-      noResultsDescription: emptyDescription,
-      featuredLabel,
-      noFolderLabel: titles?.noFolderLabel,
-      credentialsBadgeLoggedOutLabel:
-        detailsTexts?.credentialsBadgeLoggedOutLabel,
-      /* The card stars read the same labels as the details panel's star. */
-      addToFavoritesAriaLabel: detailsTexts?.addToFavoritesAriaLabel,
-      removeFromFavoritesAriaLabel: detailsTexts?.removeFromFavoritesAriaLabel,
-    }),
-    [
-      emptyTitle,
-      emptyDescription,
-      featuredLabel,
-      titles?.noFolderLabel,
-      detailsTexts?.credentialsBadgeLoggedOutLabel,
-      detailsTexts?.addToFavoritesAriaLabel,
-      detailsTexts?.removeFromFavoritesAriaLabel,
-    ],
-  );
-
-  /*
-   * Built from the same resolved locals the rest of Catalog already renders
-   * from, so the reported context is correct whether each value is managed
-   * internally or externally controlled.
-   */
-  const isResultSetEmpty =
-    browseLoading.showContent && tabFiltered.length === 0;
-  const customEmptyState = isResultSetEmpty
-    ? renderEmptyState?.({
-        query,
-        activeTab,
-        hasTopicFilters: filters.size > 0,
-        folderSelection,
-      })
-    : undefined;
-  /* A tab missing from `createMenuByTab` has no personal entities at all
-     (models), so it keeps the default empty state. */
-  const isPersonalEmptyStateVisible =
-    isResultSetEmpty &&
-    folderSelection.root === CatalogFolderRootKind.Personal &&
-    !query &&
-    filters.size === 0 &&
-    (createMenuByTab == null ||
-      createMenuByTab[activeTab as CatalogEntityType] != null);
 
   const createButtonProps: CreateButtonProps = {
     label: createLabel,
@@ -787,23 +297,11 @@ export const Catalog: FC<CatalogProps> = ({
     colors: catalogStyles?.colors?.createMenu,
     sectionHeaderClassName: typography?.createMenuSectionHeaderClassName,
   };
-  /* The empty state creates only the active tab's type; without a per-tab
-     menu it falls back to the header's full menu. */
-  const tabCreateButton = createMenuByTab
-    ? getTabCreateButtonConfig(createMenuByTab[activeTab as CatalogEntityType])
-    : createButtonProps;
-  const emptyStateCreateButton: CreateButtonProps | undefined =
-    isCreateButtonVisible && tabCreateButton != null
-      ? { ...createButtonProps, ...tabCreateButton }
-      : undefined;
 
   /* Nothing is settled until the results are shown: a partial first response
      would show partial counts, and the tab row would be inserted on reveal.
      The counts arrive with the results, not after the skeleton has faded. */
   const isInitialBrowseLoad = !browseLoading.showContent;
-  /* Until the results are known the slot keeps the grid's width cap, so the
-     skeleton and the results it crossfades into share one box. */
-  const isResultsSlotCapped = tabFiltered.length > 0 || isInitialBrowseLoad;
 
   const toolbarProps: ToolbarProps = {
     totalCount: isInitialBrowseLoad ? undefined : folderFiltered.length,
@@ -991,13 +489,7 @@ export const Catalog: FC<CatalogProps> = ({
                 id: tab.id,
                 label:
                   typeof tab.label === 'string' ? tab.label : String(tab.label),
-                count: isInitialBrowseLoad
-                  ? undefined
-                  : folderFiltered.filter((item) =>
-                      getCatalogItemTabs(item).includes(
-                        tab.id as CatalogEntityType,
-                      ),
-                    ).length,
+                count: isInitialBrowseLoad ? undefined : tabCounts[tab.id],
               }))}
               activeTabId={activeTab}
               onTabChange={handleActiveTabChange}
@@ -1009,117 +501,35 @@ export const Catalog: FC<CatalogProps> = ({
         {tabs.length <= 1 && isInitialBrowseLoad && isTabRowHeld && (
           <TabRowPlaceholder />
         )}
-        {/* The results slot holds the skeleton and the results. It is
-            `relative` and unpadded, so the leaving skeleton is laid exactly
-            over the results it crossfades into; each carries the padding. */}
-        <div
-          className={mergeClasses(
-            RESULTS_SLOT_CLASS,
-            isResultsSlotCapped
-              ? !isFullWidth && RESULTS_WIDTH_CAP_CLASS
-              : 'min-h-[180px]',
-          )}
-        >
-          {browseLoading.showPlaceholder && (
-            <CardGridSkeleton
-              className={mergeClasses(
-                RESULTS_PADDING_CLASS,
-                browseLoading.placeholderClassName,
-              )}
-              isFullWidth={isFullWidth}
-              cardHeight={cardHeight}
-            />
-          )}
-          {browseLoading.showContent && (
-            /* Full slot height, so an empty grid centres its message and the list view takes the height left. */
-            <div
-              className={mergeClasses(
-                'h-full',
-                RESULTS_PADDING_CLASS,
-                browseLoading.contentClassName,
-              )}
-            >
-              {customEmptyState != null && customEmptyState}
-              {customEmptyState == null && isPersonalEmptyStateVisible && (
-                <PersonalEmptyState
-                  title={myAppsEmptyTitle(activeTab)}
-                  description={myAppsEmptyDescription}
-                  createButton={emptyStateCreateButton}
-                />
-              )}
-              {customEmptyState == null && !isPersonalEmptyStateVisible && (
-                <>
-                  <div
-                    inert={viewMode !== CatalogViewMode.Grid}
-                    className={mergeClasses(
-                      tabFiltered.length > 0 ? 'pb-8' : 'size-full flex-1',
-                      viewMode !== CatalogViewMode.Grid && 'hidden',
-                    )}
-                  >
-                    <CardGrid
-                      items={tabFiltered}
-                      query={query}
-                      onToggleFavorite={onToggleFavorite}
-                      isFavoriteVisible={isFavoriteVisible}
-                      onItemClick={onCardClick ?? handleOpenDetails}
-                      titles={cardGridTitles}
-                      selectedItemId={selectedItemId}
-                      isReadonly={isReadonly}
-                      isFullWidth={isFullWidth}
-                      featuredChipStyle={
-                        catalogStyles?.colors?.featuredChipStyle
-                      }
-                      markdownLabels={cardMarkdownLabels}
-                      activeTab={activeTab as CatalogEntityType}
-                      renderCard={renderCard}
-                      cardHeight={cardHeight}
-                    />
-                  </div>
-
-                  {listMountState !== ListMountState.Unmounted && (
-                    /* The first preparation needs real width for ag-grid's
-                       layout, but must not add height to the card view. Shown,
-                       the box takes the height left in the scroll body, since
-                       the grid scrolls its own rows; the floor keeps a short
-                       viewport usable, the scroll body scrolling first. */
-                    <div
-                      inert={viewMode !== CatalogViewMode.Cards}
-                      className={mergeClasses(
-                        viewMode === CatalogViewMode.Cards &&
-                          'h-full min-h-[360px] pb-8',
-                        viewMode !== CatalogViewMode.Cards &&
-                          (listMountState === ListMountState.Prepared
-                            ? 'invisible h-0 overflow-hidden'
-                            : 'hidden'),
-                      )}
-                    >
-                      <ListView
-                        ref={listViewRef}
-                        onRowsScroll={handleRowsScroll}
-                        type={activeTab as CatalogEntityType}
-                        items={tabFiltered}
-                        query={query}
-                        ariaLabel={resolvedAriaLabel}
-                        emptyStateTitle={emptyTitle}
-                        emptyStateDescription={emptyDescription}
-                        isEmptyStateLive={isNarrowed}
-                        onToggleFavorite={onToggleFavorite}
-                        isFavoriteVisible={isFavoriteVisible}
-                        columnVisibility={columnVisibility}
-                        onItemClick={onCardClick ?? handleOpenDetails}
-                        selectedItemId={selectedItemId}
-                        credentialsBadgeLoggedOutLabel={
-                          detailsTexts?.credentialsBadgeLoggedOutLabel
-                        }
-                        isReadonly={isReadonly}
-                      />
-                    </div>
-                  )}
-                </>
-              )}
-            </div>
-          )}
-        </div>
+        <CatalogResults
+          titles={titles}
+          resolvedTitles={resolvedTitles}
+          detailsTexts={detailsTexts}
+          renderEmptyState={renderEmptyState}
+          createMenuByTab={createMenuByTab}
+          renderCard={renderCard}
+          cardHeight={cardHeight}
+          onToggleFavorite={onToggleFavorite}
+          isFavoriteVisible={isFavoriteVisible}
+          columnVisibility={columnVisibility}
+          selectedItemId={selectedItemId}
+          browseLoading={browseLoading}
+          items={tabFiltered}
+          query={query}
+          filters={filters}
+          activeTab={activeTab}
+          folderSelection={folderSelection}
+          viewMode={viewMode}
+          listMountState={listMountState}
+          listViewRef={listViewRef}
+          onRowsScroll={handleRowsScroll}
+          onItemClick={onCardClick ?? handleOpenDetails}
+          isReadonly={isReadonly}
+          isFullWidth={isFullWidth}
+          isCreateButtonVisible={isCreateButtonVisible}
+          createButtonProps={createButtonProps}
+          featuredChipStyle={catalogStyles?.colors?.featuredChipStyle}
+        />
       </div>
 
       {detailsPanelItem != null && (
@@ -1128,7 +538,7 @@ export const Catalog: FC<CatalogProps> = ({
           item={detailsPanelItem}
           isOpen={isDetailsOpen}
           isStarred={isSelectedItemStarred}
-          isDetailsLoading={isDetailsLoading && fetchedDetails == null}
+          isDetailsLoading={isDetailsLoading}
           isReadonly={isReadonly}
           onClose={handleCloseDetails}
           onToggleFavorite={onToggleFavorite}
@@ -1191,7 +601,7 @@ export const Catalog: FC<CatalogProps> = ({
           isUnpublishDirect={isUnpublishDirect}
           onLogin={handleLogin}
           onLogout={handleLogout}
-          onRepair={onRepair ? handleRepair : undefined}
+          onRepair={handleRepair}
           texts={detailsTexts}
           limitsFooterNote={detailsLimitsFooterNote}
           styles={{
