@@ -2,8 +2,9 @@
  * Members tagged `@public` mirror keys that `@epam/ai-dial-chat-hooks`'s
  * usage mappers (`USAGE_DATA_I18N_KEYS`, the model-limits and reset-time
  * keys) pass to the host's `t()`. The app never reads them, so Knip would
- * report them unused; the tag keeps each key listed beside its siblings, and
- * specs use them to assert the mapped labels.
+ * report them unused; the tag keeps each key listed beside its siblings.
+ * `tests/usage-key-maps.spec.ts` asserts that every value of those maps is a
+ * member here and exists in en.json, so the mirrors cannot drift.
  */
 export enum UsageI18nKeys {
   PageTitle = 'usage.pageTitle',

@@ -293,7 +293,7 @@ test('chat-hooks has no .tsx file outside its tests', () => {
 
 /*
  * HTTP calls in `apps/chat` go through `server-api`: a hook or component
- * that calls `fetch` (bare or through `window`) is reported, a server-api
+ * that calls `fetch` (bare or through `window`, `globalThis` or `self`) is reported, a server-api
  * module is not. Linted from the project folder, as `nx lint` does.
  */
 const FETCH_RULES = new Set([
@@ -310,7 +310,12 @@ const appFetchErrors = async (relativeFilePath, call) => {
 };
 
 test('an app hook cannot call fetch directly', async () => {
-  for (const call of ['fetch', 'window.fetch']) {
+  for (const call of [
+    'fetch',
+    'window.fetch',
+    'globalThis.fetch',
+    'self.fetch',
+  ]) {
     const errors = await appFetchErrors(
       'apps/chat/src/hooks/__module-boundaries-probe__.ts',
       call,
