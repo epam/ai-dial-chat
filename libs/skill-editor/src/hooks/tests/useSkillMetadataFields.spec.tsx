@@ -27,7 +27,7 @@ const renderFields = (options?: Partial<UseSkillMetadataFieldsOptions>) =>
       labels: {},
       updateValues: vi.fn(),
       descriptionRefinement: buildRefinement(),
-      onRefineDescription: undefined,
+      hasDescriptionAction: false,
       isRefining: false,
       isSubmitting: false,
       refinementStyles: {
@@ -40,7 +40,7 @@ const renderFields = (options?: Partial<UseSkillMetadataFieldsOptions>) =>
 
 const renderDescription = (options: Partial<UseSkillMetadataFieldsOptions>) => {
   const { result } = renderFields({
-    onRefineDescription: vi.fn(async () => 'Refined'),
+    hasDescriptionAction: true,
     ...options,
   });
   const { renderRefinableDescription } = result.current;
@@ -105,7 +105,7 @@ describe('useSkillMetadataFields', () => {
     expect(updateValues).toHaveBeenCalledWith({ description: 'New' });
   });
 
-  it('offers no description renderer without onRefineDescription', () => {
+  it('offers no description renderer without a description action', () => {
     const { result } = renderFields();
 
     expect(result.current.renderRefinableDescription).toBeUndefined();

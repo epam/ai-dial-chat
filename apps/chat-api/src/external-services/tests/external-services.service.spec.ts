@@ -211,6 +211,28 @@ describe('ExternalServicesService', () => {
       );
     });
 
+    it('percent-encodes an app id with reserved characters before it reaches Core', async () => {
+      const { service, dialClient } = makeService();
+      vi.mocked(dialClient.client.getExternalService).mockResolvedValue(
+        okResponse({
+          display_name: 'x',
+          auth_settings: { authentication_type: 'API_KEY' },
+        }),
+      );
+
+      await service.getExternalService(
+        'token',
+        'applications/public/C# Expert?x=1',
+        SERVICE_ID,
+      );
+
+      expect(dialClient.client.getExternalService).toHaveBeenCalledWith(
+        'public/C%23%20Expert%3Fx%3D1',
+        SERVICE_ID,
+        { headers: { Authorization: 'Bearer token' } },
+      );
+    });
+
     it('throws NotFoundException on a 404 from Core', async () => {
       const { service, dialClient } = makeService();
       vi.mocked(dialClient.client.getExternalService).mockResolvedValue(

@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  TextGenerationCallback,
   TextRefinementCallback,
   TextRefinementState,
   useTextRefinement,
@@ -270,5 +271,206 @@ describe('useTextRefinement', () => {
       await aborted.current.refine();
     });
     expect(aborted.current.state).toBe(TextRefinementState.Idle);
+  });
+});
+
+describe('useTextRefinement with onGenerate', () => {
+  const generating = (
+    onGenerate: TextGenerationCallback | undefined,
+    {
+      initialValue = '',
+      onRefine = vi.fn(async (value: string) => `${value} refined`),
+      canGenerate,
+    }: {
+      initialValue?: string;
+      onRefine?: TextRefinementCallback;
+      canGenerate?: boolean;
+    } = {},
+  ) =>
+    renderHook(
+      (props: { canGenerate?: boolean }) => {
+        const [value, setValue] = useState(initialValue);
+        const refinement = useTextRefinement({
+          value,
+          onChange: setValue,
+          onRefine,
+          onGenerate,
+          canGenerate: props.canGenerate,
+        });
+        return { value, setValue, ...refinement };
+      },
+      { initialProps: { canGenerate } },
+    );
+
+  it('enables the action on an empty field and calls onGenerate, not onRefine', async () => {
+    const onGenerate = vi.fn(async () => 'Generated');
+    const onRefine = vi.fn(async () => 'Refined');
+    const { result } = generating(onGenerate, { onRefine });
+    expect(result.current.canRefine).toBe(true);
+    expect(result.current.isGenerateMode).toBe(true);
+    await act(async () => {
+      await result.current.refine();
+    });
+    expect(onGenerate).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(onRefine).not.toHaveBeenCalled();
+    expect(result.current.value).toBe('Generated');
+    expect(result.current.state).toBe(TextRefinementState.Success);
+  });
+
+  it('reports an action only in the mode whose callback is set', () => {
+    const { result } = renderHook(() => {
+      const [value, setValue] = useState('Draft');
+      return {
+        setValue,
+        ...useTextRefinement({
+          value,
+          onChange: setValue,
+          onGenerate: async () => 'Generated',
+        }),
+      };
+    });
+    expect(result.current.hasAction).toBe(false);
+    act(() => result.current.setValue(''));
+    expect(result.current.hasAction).toBe(true);
+  });
+
+  it('treats a whitespace-only value as empty', async () => {
+    const onGenerate = vi.fn(async () => 'Generated');
+    const { result } = generating(onGenerate, { initialValue: '  \n' });
+    expect(result.current.isGenerateMode).toBe(true);
+    await act(async () => {
+      await result.current.refine();
+    });
+    expect(onGenerate).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the action disabled and sends nothing for an empty field without onGenerate', async () => {
+    const onRefine = vi.fn(async () => 'Refined');
+    const { result } = generating(undefined, { onRefine });
+    expect(result.current.canRefine).toBe(false);
+    expect(result.current.isGenerateMode).toBe(false);
+    await act(async () => {
+      await result.current.refine();
+    });
+    expect(onRefine).not.toHaveBeenCalled();
+    expect(result.current.state).toBe(TextRefinementState.Idle);
+  });
+
+  it('disables generating while canGenerate is false and enables it again when it turns true', async () => {
+    const onGenerate = vi.fn(async () => 'Generated');
+    const { result, rerender } = generating(onGenerate, {
+      canGenerate: false,
+    });
+    expect(result.current.isGenerateMode).toBe(true);
+    expect(result.current.canRefine).toBe(false);
+    await act(async () => {
+      await result.current.refine();
+    });
+    expect(onGenerate).not.toHaveBeenCalled();
+    rerender({ canGenerate: true });
+    expect(result.current.canRefine).toBe(true);
+  });
+
+  it('ignores canGenerate while refining a filled field', () => {
+    const { result } = generating(vi.fn(), {
+      initialValue: 'Text',
+      canGenerate: false,
+    });
+    expect(result.current.isGenerateMode).toBe(false);
+    expect(result.current.canRefine).toBe(true);
+  });
+
+  it('refines a filled field with onRefine', async () => {
+    const onGenerate = vi.fn(async () => 'Generated');
+    const onRefine = vi.fn(async () => 'Refined');
+    const { result } = generating(onGenerate, {
+      initialValue: 'Text',
+      onRefine,
+    });
+    await act(async () => {
+      await result.current.refine();
+    });
+    expect(onRefine).toHaveBeenCalledWith('Text', expect.any(AbortSignal));
+    expect(onGenerate).not.toHaveBeenCalled();
+  });
+
+  it('stays in generate mode after a result and returns the empty value with Restore original', async () => {
+    const { result } = generating(vi.fn(async () => 'Generated'));
+    await act(async () => {
+      await result.current.refine();
+    });
+    expect(result.current.canUndo).toBe(true);
+    expect(result.current.isGenerateMode).toBe(true);
+    act(() => result.current.undo());
+    expect(result.current.value).toBe('');
+    expect(result.current.state).toBe(TextRefinementState.Restored);
+    expect(result.current.isGenerateMode).toBe(true);
+  });
+
+  it('generates again on Regenerate', async () => {
+    const onGenerate = vi
+      .fn()
+      .mockResolvedValueOnce('First')
+      .mockResolvedValueOnce('Second');
+    const { result } = generating(onGenerate);
+    for (let i = 0; i < 2; i++)
+      await act(async () => {
+        await result.current.refine();
+      });
+    expect(onGenerate).toHaveBeenCalledTimes(2);
+    expect(result.current.value).toBe('Second');
+    act(() => result.current.undo());
+    expect(result.current.value).toBe('');
+  });
+
+  it('fails a blank result and keeps the field empty', async () => {
+    const { result } = generating(vi.fn(async () => '   '));
+    await act(async () => {
+      await result.current.refine();
+    });
+    expect(result.current.state).toBe(TextRefinementState.Error);
+    expect(result.current.isGenerateRequest).toBe(true);
+    expect(result.current.value).toBe('');
+    expect(result.current.canUndo).toBe(false);
+  });
+
+  it('marks a request made on a filled field as a refinement', async () => {
+    const { result } = generating(vi.fn(), {
+      initialValue: 'Text',
+      onRefine: vi.fn(async () => {
+        throw new Error('unavailable');
+      }),
+    });
+    await act(async () => {
+      await result.current.refine();
+    });
+    expect(result.current.state).toBe(TextRefinementState.Error);
+    expect(result.current.isGenerateRequest).toBe(false);
+  });
+
+  it('keeps the one-pending rule', async () => {
+    const pending = deferred();
+    const onGenerate = vi.fn(() => pending.promise);
+    const { result } = generating(onGenerate);
+    act(() => {
+      void result.current.refine();
+      void result.current.refine();
+    });
+    expect(onGenerate).toHaveBeenCalledOnce();
+    expect(result.current.isPending).toBe(true);
+    expect(result.current.canRefine).toBe(false);
+    await act(async () => pending.resolve('Generated'));
+  });
+
+  it('aborts and drops a late result when the user types', async () => {
+    const pending = deferred();
+    const { result } = generating(() => pending.promise);
+    act(() => {
+      void result.current.refine();
+    });
+    act(() => result.current.setValue('Typed'));
+    await act(async () => pending.resolve('Late'));
+    expect(result.current.value).toBe('Typed');
+    expect(result.current.canUndo).toBe(false);
   });
 });

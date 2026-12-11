@@ -63,4 +63,5 @@ export const toLocalizedValue = (text: LocalizedText): LocalizedValue => text;
  * (`chat-api-code-conventions`); the value is passed through unchanged.
  */
 export const toDialDescription = (text: LocalizedText): string =>
+  // eslint-disable-next-line no-restricted-syntax -- SDK gap: Application.description is typed string but DIAL Core takes a locale map
   text as unknown as string;

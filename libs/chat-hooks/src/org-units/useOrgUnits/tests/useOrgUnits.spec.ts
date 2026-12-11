@@ -451,6 +451,30 @@ describe('useOrgUnits', () => {
       expect(result.current.canCreatePublicFolderIn('Shared')).toBe(false);
     });
   });
+  describe('isInsideOrgUnit', () => {
+    it('is true only inside a unit and only once the units are ready', async () => {
+      const unit = {
+        ...ACME,
+        folder: 'public/Acme/Risk/',
+        path: 'public/Acme/Risk',
+      };
+      const listOrgUnits = vi.fn().mockResolvedValue(listResult([unit]));
+      const { result } = renderHook(() => useOrgUnits({ listOrgUnits }));
+      expect(result.current.isInsideOrgUnit('Acme/Risk')).toBe(false);
+
+      act(() => result.current.ensureUnits());
+      await waitFor(() =>
+        expect(result.current.status).toBe(OrgUnitsStatus.Ready),
+      );
+
+      expect(result.current.isInsideOrgUnit('Acme/Risk')).toBe(true);
+      expect(result.current.isInsideOrgUnit('Acme/Risk/Q1')).toBe(true);
+      expect(result.current.isInsideOrgUnit('Acme')).toBe(false);
+      expect(result.current.isInsideOrgUnit('')).toBe(false);
+      expect(result.current.isInsideOrgUnit('Shared')).toBe(false);
+    });
+  });
+
   describe('canApprovePublicationsAt', () => {
     const ready = async (
       units: unknown[],

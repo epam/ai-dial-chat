@@ -62,6 +62,7 @@ export interface StreamSessionContext {
   conversationRef: ConversationStateAccessor['conversationRef'];
   generationConflictMessage: string;
   generationPersistenceErrorMessage: string;
+  deploymentUnavailableMessage: string;
   onStreamErrorRef: MutableRefObject<((error: Error) => void) | undefined>;
   batchChunksPerFrameRef: MutableRefObject<boolean>;
   mountedRef: MutableRefObject<boolean>;
@@ -101,6 +102,7 @@ export const runStreamSession = (
     conversationRef,
     generationConflictMessage,
     generationPersistenceErrorMessage,
+    deploymentUnavailableMessage,
     onStreamErrorRef,
     batchChunksPerFrameRef,
     mountedRef,
@@ -442,6 +444,7 @@ export const runStreamSession = (
       error,
       generationConflictMessage,
       generationPersistenceErrorMessage,
+      deploymentUnavailableMessage,
     );
     setConversation((prev) => {
       if (!prev || isSuperseded() || !isPathDisplayed(conversationPath))

@@ -28,6 +28,14 @@ export class ClientConfigDto {
   aiTextRefinementAvailable?: boolean;
 
   @ApiPropertyOptional({
+    type: Boolean,
+    description:
+      'Whether an icon generation model is configured. Independent of the text refinement model. Missing means unavailable.',
+    example: false,
+  })
+  iconGenerationAvailable?: boolean;
+
+  @ApiPropertyOptional({
     type: Number,
     minimum: 1,
     description: 'Maximum files per skill, including the root SKILL.md.',

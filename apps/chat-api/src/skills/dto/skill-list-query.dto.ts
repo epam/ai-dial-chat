@@ -15,7 +15,7 @@ import {
   BUCKET_NAME_PATTERN,
   BUCKET_NAME_VALIDATION_MESSAGE,
 } from '../../common/validators/bucket-name.pattern';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
+import { IsDialCorePath } from '../../common/validators/dial-core-path.validator';
 
 export class SkillListQueryDto {
   @IsString()
@@ -27,7 +27,7 @@ export class SkillListQueryDto {
 
   @IsOptional()
   @IsString()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @MaxLength(1024)
   @ApiPropertyOptional({
     description:
@@ -68,7 +68,7 @@ export class SkillListQueryDto {
 
 export class SkillFileListQueryDto extends SkillListQueryDto {
   @IsString()
-  @IsValidFilePath()
+  @IsDialCorePath()
   @MaxLength(1024)
   @ApiProperty({
     description:

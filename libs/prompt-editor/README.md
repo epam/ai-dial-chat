@@ -158,6 +158,18 @@ time — while either request is pending both actions and Save are disabled.
 `refineUndoLabel`, …) is passed through `labels`. A new `initialValues`
 identity clears Restore original.
 
+`onGenerateDescription` (a `DescriptionGenerationCallback` from `@epam/ai-dial-chat-shared`) writes a Description for an empty field: the action then reads `generateWithAiLabel` ("Generate with AI") from the refinement labels and calls it with `{ name, topics: [] }` from the current form; a filled Description is still refined by `onRefineDescription`. The generate action is disabled while the Name is blank; Refine on a filled Description is not. It never touches Instructions refinement, and the library holds no endpoint, model, translation or feature-flag knowledge.
+
+```tsx
+<PromptEditor
+  {...editorProps}
+  onRefineDescription={refineDescription}
+  onGenerateDescription={({ name }, signal) =>
+    generateDescription(name, signal)
+  }
+/>
+```
+
 ### `PromptFolderField`
 
 ```tsx

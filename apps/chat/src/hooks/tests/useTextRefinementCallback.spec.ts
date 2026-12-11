@@ -4,7 +4,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAppConfig } from '../../context/AppConfigContext';
 import { refineText } from '../../server-api/text-refinement.api';
 import { UserConfigStatus } from '../../types/user-config-status';
-import { useTextRefinementCallback } from '../useTextRefinementCallback';
+import {
+  useIsTextRefinementAvailable,
+  useTextRefinementCallback,
+} from '../useTextRefinementCallback';
 
 vi.mock('../../context/AppConfigContext', () => ({ useAppConfig: vi.fn() }));
 vi.mock('../../server-api/text-refinement.api', () => ({
@@ -55,6 +58,28 @@ describe('Host refinement capability', () => {
       configure(false);
       rerender();
       expect(result.current).toBeUndefined();
+    },
+  );
+});
+
+describe('Host AI text capability', () => {
+  beforeEach(() => vi.resetAllMocks());
+  it.each([
+    [true, UserConfigStatus.Ready, true],
+    [false, UserConfigStatus.Ready, false],
+    [undefined, UserConfigStatus.Ready, false],
+    [true, UserConfigStatus.Loading, false],
+  ])(
+    'is %s with config status %s: available=%s',
+    (available, status, expected) => {
+      vi.mocked(useAppConfig).mockReturnValue({
+        status,
+        config: { aiTextRefinementAvailable: available },
+      } as ReturnType<typeof useAppConfig>);
+
+      const { result } = renderHook(() => useIsTextRefinementAvailable());
+
+      expect(result.current).toBe(expected);
     },
   );
 });

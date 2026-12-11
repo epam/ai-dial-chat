@@ -1,5 +1,6 @@
 import {
   CatalogCreationType,
+  MetadataGenerationEntityType,
   TextRefinementPurpose,
 } from '@epam/ai-dial-chat-api-client';
 import {
@@ -52,6 +53,7 @@ import { usePrompts } from '../../context/PromptsContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
+import { useDescriptionGeneration } from '../../hooks/metadata-generation/useDescriptionGeneration';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
@@ -383,6 +385,9 @@ const PromptEditorPage: FC = () => {
   const onRefineDescription = useTextRefinementCallback(
     TextRefinementPurpose.PromptDescription,
   );
+  const onGenerateDescription = useDescriptionGeneration(
+    MetadataGenerationEntityType.Prompt,
+  );
   const onRefineInstructions = useTextRefinementCallback(
     TextRefinementPurpose.PromptInstructions,
   );
@@ -442,6 +447,7 @@ const PromptEditorPage: FC = () => {
         onDirtyChange={setIsDirty}
         onRetry={handleRetry}
         onRefineDescription={onRefineDescription}
+        onGenerateDescription={onGenerateDescription}
         onRefineInstructions={onRefineInstructions}
       />
       {saveRequest && (

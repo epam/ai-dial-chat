@@ -280,10 +280,15 @@ The direct copy and status are the shared `publish.unpublishConfirmMessageDirect
 
 Direction, accessibility and gating are unchanged: the same dialog, the same polite status region, the same feature flag.
 
-#### Scenario: Administrator sees the direct copy
-- **GIVEN** `isAdmin` is `true`
+#### Scenario: Approver inside an org unit sees the direct copy
+- **GIVEN** the caller approves publications in the org unit that owns the project's folder
 - **WHEN** the project unpublish dialog opens
 - **THEN** the message does not mention admin approval
+
+#### Scenario: Administrator outside every org unit keeps the request copy
+- **GIVEN** the caller is an administrator and the project's folder lies under no org unit
+- **WHEN** the dialog opens
+- **THEN** the message ends with "The request is submitted for admin approval."
 
 #### Scenario: A non-approver keeps the request copy
 - **GIVEN** the caller is the publisher and approves no publications

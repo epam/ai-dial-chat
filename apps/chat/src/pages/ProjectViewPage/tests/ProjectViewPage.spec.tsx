@@ -90,6 +90,7 @@ const orgUnits = vi.hoisted(() => ({
   ensureUnits: vi.fn(),
   refreshUnits: vi.fn(),
   canApprovePublicationsAt: vi.fn((_path: string) => false),
+  isInsideOrgUnit: vi.fn((_path: string) => false),
 }));
 vi.mock('../../../context/OrgUnitsContext', () => ({
   useOrgUnitsContext: () => orgUnits,
@@ -254,6 +255,7 @@ describe('ProjectViewPage', () => {
     session.user.isAdmin = false;
     orgUnits.status = 'idle';
     orgUnits.canApprovePublicationsAt.mockImplementation(() => false);
+    orgUnits.isInsideOrgUnit.mockImplementation(() => false);
     vi.mocked(getCatalogPublishHistory).mockResolvedValue([]);
   });
 
@@ -701,6 +703,9 @@ describe('ProjectViewPage', () => {
     it('confirms and requests unpublish of the project from its folder', async () => {
       session.user.isAdmin = true;
       givenPublicCopy();
+      orgUnits.status = 'ready';
+      orgUnits.canApprovePublicationsAt.mockImplementation(() => true);
+      orgUnits.isInsideOrgUnit.mockImplementation(() => true);
       vi.mocked(unpublishCatalogEntity).mockResolvedValue({} as never);
       renderAt('/projects/view/public/Data/q4');
 
@@ -770,6 +775,9 @@ describe('ProjectViewPage', () => {
       orgUnits.canApprovePublicationsAt.mockImplementation((path) =>
         path.startsWith('Data'),
       );
+      orgUnits.isInsideOrgUnit.mockImplementation((path) =>
+        path.startsWith('Data'),
+      );
 
       const dialog = await openUnpublishDialog();
 
@@ -777,6 +785,22 @@ describe('ProjectViewPage', () => {
         within(dialog).getByText(PublishI18nKeys.UnpublishConfirmMessageDirect),
       ).toBeTruthy();
       expect(orgUnits.refreshUnits).toHaveBeenCalled();
+    });
+
+    it('keeps the request copy for an administrator on a folder outside every org unit', async () => {
+      session.user.isAdmin = true;
+      givenPublicCopy();
+      orgUnits.status = 'ready';
+      orgUnits.canApprovePublicationsAt.mockImplementation(() => true);
+      orgUnits.isInsideOrgUnit.mockImplementation(() => false);
+
+      const dialog = await openUnpublishDialog();
+
+      expect(
+        within(dialog).queryByText(
+          PublishI18nKeys.UnpublishConfirmMessageDirect,
+        ),
+      ).toBeNull();
     });
 
     it('leaves for the projects list after a removal', async () => {
