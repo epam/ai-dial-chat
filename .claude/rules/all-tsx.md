@@ -185,6 +185,6 @@ When a kit upgrade breaks a build or a prop disappears:
 
 The MCP server (`node_modules/@epam/ai-dial-ui-kit/dist/mcp-server.cjs`) reads the kit manifest once, at startup. After bumping the kit in a running session, reconnect it (`/mcp` → `ai-dial-ui-kit`) before trusting a "not found" — a stale process still answers for the previous version.
 
-## aria-label values go through i18n
+## User-visible strings go through i18n
 
-All `aria-label` values must go through i18n: in apps use `t()` with a key from `translation-keys.ts`; in libs expose an `ariaLabel`/`ariaLabels` prop with an English default string. Never hardcode English `aria-label` text in apps, and never use `useTranslation` in libs.
+Every user-visible string — `aria-label`, `title`, `placeholder`, `alt` and visible text alike — is translated. In apps use `t()` with a key from `translation-keys.ts`; in libs take it from a field of the component's `*Labels` prop with an English default (see `libs.md` "No i18n inside libs"). A text-labelled kit button needs no `aria-label` field at all (`a11y.md`). Audit with the `i18n-strings` skill.

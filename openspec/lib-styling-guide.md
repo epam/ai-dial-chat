@@ -9,8 +9,9 @@ Libs must work in any project — with or without this app's theme. The styling 
 | What                           | Where                                           |
 | ------------------------------ | ----------------------------------------------- |
 | Layout, spacing, border-radius | Tailwind classes in JSX                         |
-| Colors, typography (themed)    | CSS custom properties in `.module.scss`         |
-| User overrides                 | `colors` / `typography` props → inline CSS vars |
+| Colors (themed)                | CSS custom properties in `.module.scss`         |
+| Typography                     | Kit `dial-*-text` class from a `*ClassName` prop / `fontClassName` default |
+| User overrides                 | `colors` props → inline CSS vars; typography → a class prop |
 | Dynamic computed values        | Inline `style` prop (only when no Tailwind class exists for the value) |
 
 ---
@@ -47,7 +48,7 @@ conversation-messages → --cm-*
 
 Allowed in SCSS:
 
-- Color and typography via `var()`
+- Color via `var()` (typography vars only for the caller-driven channel, see *SCSS wiring for typography CSS vars*)
 - Pseudo-elements: `::placeholder`, `::selection`
 - State selectors that change colors: `&:focus-within`, `&:disabled`
 
@@ -102,12 +103,7 @@ export interface <Name>Colors {
 }
 
 export interface <Name>Typography {
-  fontFamily?: string;
-  fontSize?: string;
-  fontWeight?: string | number;
-  lineHeight?: string | number;
-  letterSpacing?: string;
-  // pass a single CSS utility class instead of explicit fields
+  /** Kit `dial-*-text` class applied to the text. Defaults to `'dial-body-text'`. */
   fontClassName?: string;
 }
 
@@ -130,7 +126,11 @@ export interface <Name>Styles {
 }
 ```
 
-### Interfaces live in `src/models/`
+Raw `fontFamily` / `fontSize` / `fontWeight` / `lineHeight` / `letterSpacing` fields are not part of the default shape. They are the caller-driven CSS-var channel that `.claude/rules/libs.md` ("The default must be a real class from the kit's type scale") allows only for a surface that cannot take a class — a third-party viewer's inline style API, a canvas, an iframe — and always alongside `fontClassName`.
+
+### Shared interfaces live in `src/models/`
+
+The `*Colors` / `*Typography` / `*Styles` interfaces and any props interface another module imports go in `src/models/`. A props interface used only by its own component may stay in the component file (`.claude/rules/all-ts.md`); its naming and the `FC<…>` syntax are in `.claude/rules/libs.md` "Component syntax".
 
 ```
 src/
@@ -169,7 +169,7 @@ Apply it alongside the SCSS class. The SCSS class handles color; the font class 
 
 ### SCSS wiring for typography CSS vars
 
-Wire the typography vars in `.module.scss` on the element(s) where font styles apply. Omit fallbacks — an unset var on an inherited property resolves to `inherit`, so the font class on the parent still applies:
+Only for the caller-driven channel above. Wire the typography vars in `.module.scss` on the element(s) where font styles apply. Omit fallbacks — an unset var on an inherited property resolves to `inherit`, so the font class on the parent still applies:
 
 ```scss
 // ✅ correct — no fallback needed; unset var inherits from parent
@@ -251,7 +251,7 @@ buildCssVars({ '--sb-border': colors?.border });
 
 ### Typography fields are subject to all four
 
-The six-field `*Typography` shape above is a template, not a licence to declare fields the component ignores. A declared `fontFamily` / `fontSize` / `fontWeight` / `lineHeight` / `letterSpacing` must be wired as a CSS var on the element where font styles apply (see *SCSS wiring for typography CSS vars*). If the component only ever applies `fontClassName`, declare only `fontClassName`.
+A raw typography field is never a template to copy. A declared `fontFamily` / `fontSize` / `fontWeight` / `lineHeight` / `letterSpacing` must be wired as a CSS var on the element where font styles apply (see *SCSS wiring for typography CSS vars*). If the component only ever applies `fontClassName`, declare only `fontClassName`.
 
 ---
 
@@ -524,15 +524,3 @@ Two caveats:
   `var(--token, #hex)` values, so they render, but a host cannot generate new
   ones — `@epam/ai-dial-chat-shared/tailwind-preset` was built and then reverted
   (`f5c6ce8ea4`).
-
----
-
-## Component type convention
-
-All lib components use `FC<Props>` syntax:
-
-```tsx
-export const MyComponent: FC<MyComponentProps> = ({ ... }) => { ... };
-```
-
-Props interfaces are named `<ComponentName>Props` and live in `src/models/`.
