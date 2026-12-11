@@ -11,19 +11,17 @@ Each step is one commit, compared against the baseline by full test names.
 
 ## Standard checks
 
-**Worktree.** The worktree is junctioned, so never run `nx` or `npm install` here, and never touch `c:\projects\ai-dial-chat`.
-
-**`<scratch>`** is `C:/Users/PalinaKryvasheyeva/AppData/Local/Temp/claude/3435ff383a8556b9/a288437a-62a5-487b-b273-e64431bdd926/scratchpad`.
+**Worktree.** The work ran in a separate git worktree that shared the main checkout's `node_modules`, so `nx` and `npm install` were not run there.
 
 **Tests:**
 
-- `apps/chat` runs from `C:\tmp\f16b\apps\chat` with `node C:/projects/ai-dial-chat/node_modules/vitest/vitest.mjs run --config vite.config.mts --reporter=json --outputFile=<scratch>/f16b-<step>.json`. Shard into 3 if the process crashes.
+- `apps/chat` runs from its folder with `vitest run --config vite.config.mts --reporter=json`, writing the report outside the repo. Shard into 3 if the process crashes.
 - `toolset-editor` runs from its folder in the same way.
-- Compare runs with `compare-names.cjs`.
+- Compare runs by full test names and results against the baseline report.
 
 **Typecheck:**
 
-- `apps/chat` uses a git-ignored config with `noEmitOnError: false`, `declaration: true` and `outDir` in the scratchpad.
+- `apps/chat` uses a git-ignored config with `noEmitOnError: false`, `declaration: true` and `outDir` outside the repo.
 - `toolset-editor` uses a git-ignored config of the same shape.
 - After each typecheck, delete any stray `*.d.ts` that tsc writes next to the sources.
 

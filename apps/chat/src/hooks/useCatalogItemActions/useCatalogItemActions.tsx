@@ -16,7 +16,8 @@ import {
   getApiErrorDetails,
   parsePromptResourceUrl,
   serializePromptExport,
- triggerBrowserDownload } from '@epam/ai-dial-chat-hooks/utils';
+  triggerBrowserDownload,
+} from '@epam/ai-dial-chat-hooks/utils';
 import {
   CatalogEntityType,
   triggerBlobDownload,

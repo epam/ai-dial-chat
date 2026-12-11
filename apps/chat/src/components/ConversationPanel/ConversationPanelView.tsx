@@ -8,7 +8,8 @@ import {
   useConversationLookupMaps,
   useConversationPanelItems,
   useVisibleConversationIdsReporter,
- applyActiveScheduledTaskRun } from '@epam/ai-dial-chat-hooks/conversation';
+  applyActiveScheduledTaskRun,
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { FilterTab } from '@epam/ai-dial-chat-shared';
 import { ConversationListSection } from '@epam/ai-dial-conversation-panel';

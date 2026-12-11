@@ -46,6 +46,21 @@ const relativeImportExtensionPattern = {
     'Omit JavaScript and TypeScript extensions from relative source imports.',
 };
 
+const rawLiveRegionRoleRestriction = {
+  selector:
+    "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'] Literal[value=/^(status|alert)$/]",
+  message:
+    'Use the kit LiveRegion (always mounted, condition on its children) instead of a raw role="status"/"alert" element. See .claude/rules/a11y.md.',
+};
+
+const CHAT_HOOKS_ROOT_MESSAGE =
+  'Use a chat-hooks scoped entry (@epam/ai-dial-chat-hooks/<entry>), not the root barrel.';
+const chatHooksRootSyntaxRestrictions = [
+  "CallExpression[callee.object.name='vi'] > Literal[value='@epam/ai-dial-chat-hooks']",
+  "ImportExpression > Literal[value='@epam/ai-dial-chat-hooks']",
+  "TSImportType Literal[value='@epam/ai-dial-chat-hooks']",
+].map((selector) => ({ selector, message: CHAT_HOOKS_ROOT_MESSAGE }));
+
 export default [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],
@@ -278,6 +293,41 @@ export default [
   },
   {
     /*
+     * `toolset-editor` takes only the `/oauth` and `/utils` entries (AGENTS.md
+     * "Library isolation"). Replaces the block above for this lib, so it
+     * repeats the root and relative-extension entries.
+     */
+    basePath: workspaceRoot,
+    files: ['libs/toolset-editor/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            relativeImportExtensionPattern,
+            {
+              group: [
+                '@epam/ai-dial-chat-hooks/*',
+                '!@epam/ai-dial-chat-hooks/oauth',
+                '!@epam/ai-dial-chat-hooks/utils',
+              ],
+              message:
+                'toolset-editor imports only the chat-hooks /oauth and /utils entries.',
+            },
+          ],
+          paths: [
+            {
+              name: '@epam/ai-dial-chat-hooks',
+              message:
+                'Import chat-hooks through its scoped entry (@epam/ai-dial-chat-hooks/<entry>), not the root barrel.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    /*
      * `.claude/rules/all-ts.md`: never a ternary inside a ternary. The glob is
      * project-relative (`**\/src/**`) so it also applies under each project's
      * own `eslint .`; `libs/celebrations` turns it off in its own config,
@@ -313,15 +363,50 @@ export default [
       '**/*.stories.tsx',
     ],
     rules: {
+      'no-restricted-syntax': ['error', rawLiveRegionRoleRestriction],
+    },
+  },
+  {
+    /*
+     * `no-restricted-imports` sees only import/export declarations, so the
+     * chat-hooks root guard is repeated here for `vi.mock`-style calls,
+     * `import()` and `typeof import()`. This block comes after the
+     * `role="status"` block and repeats its selector, because a later block
+     * replaces the rule's options for the files both match.
+     */
+    basePath: workspaceRoot,
+    files: [
+      'apps/chat/src/**/*.{ts,tsx}',
+      'libs/toolset-editor/src/**/*.{ts,tsx}',
+    ],
+    ignores: [
+      '**/*.spec.tsx',
+      '**/tests/**',
+      '**/stories/**',
+      '**/*.stories.tsx',
+    ],
+    rules: {
       'no-restricted-syntax': [
         'error',
-        {
-          selector:
-            "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='role'] Literal[value=/^(status|alert)$/]",
-          message:
-            'Use the kit LiveRegion (always mounted, condition on its children) instead of a raw role="status"/"alert" element. See .claude/rules/a11y.md.',
-        },
+        rawLiveRegionRoleRestriction,
+        ...chatHooksRootSyntaxRestrictions,
       ],
+    },
+  },
+  {
+    basePath: workspaceRoot,
+    files: [
+      'apps/chat/src/**/*.spec.tsx',
+      'apps/chat/src/**/tests/**/*.{ts,tsx}',
+      'apps/chat/src/**/stories/**/*.{ts,tsx}',
+      'apps/chat/src/**/*.stories.tsx',
+      'libs/toolset-editor/src/**/*.spec.tsx',
+      'libs/toolset-editor/src/**/tests/**/*.{ts,tsx}',
+      'libs/toolset-editor/src/**/stories/**/*.{ts,tsx}',
+      'libs/toolset-editor/src/**/*.stories.tsx',
+    ],
+    rules: {
+      'no-restricted-syntax': ['error', ...chatHooksRootSyntaxRestrictions],
     },
   },
   {

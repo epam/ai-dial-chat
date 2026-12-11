@@ -6,9 +6,9 @@ import {
   getLastDeploymentId,
   isAwaitingGenerationResume,
   type UseConversationStreamResult,
-
   ClientGenerationStatus,
-  type GenerationRegistry} from '@epam/ai-dial-chat-hooks/conversation';
+  type GenerationRegistry,
+} from '@epam/ai-dial-chat-hooks/conversation';
 import {
   getApiErrorDetails,
   isConversationNotFoundError,

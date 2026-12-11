@@ -35,7 +35,9 @@ vi.mock('@epam/ai-dial-share', () => ({
 }));
 
 const mockUseShareLink = (
-  overrides: Partial<ReturnType<typeof chatHooksModuleSharing.useShareLink>> = {},
+  overrides: Partial<
+    ReturnType<typeof chatHooksModuleSharing.useShareLink>
+  > = {},
 ) => {
   vi.mocked(chatHooksModuleSharing.useShareLink).mockReturnValue({
     data: undefined,

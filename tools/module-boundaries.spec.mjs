@@ -234,6 +234,77 @@ for (const project of ['apps/chat', 'libs/toolset-editor']) {
   });
 }
 
+/*
+ * `no-restricted-imports` sees only declarations; a `no-restricted-syntax`
+ * block covers the call and type forms. The spec probe proves it also reaches
+ * spec files, where a stale root `vi.mock` would otherwise stop applying.
+ */
+const ROOT_SYNTAX_RULE = 'no-restricted-syntax';
+const rootSyntaxErrors = async (projectRoot, fileName, source) => {
+  const [result] = await eslint.lintText(source, {
+    filePath: join(workspaceRoot, projectRoot, 'src', fileName),
+  });
+  return result.messages.filter(
+    (message) => message.ruleId === ROOT_SYNTAX_RULE,
+  );
+};
+
+for (const project of ['apps/chat', 'libs/toolset-editor']) {
+  for (const [form, fileName, source] of [
+    [
+      'vi.mock',
+      '__probe__.spec.tsx',
+      "import { vi } from 'vitest';\n\nvi.mock('@epam/ai-dial-chat-hooks', () => ({}));\n",
+    ],
+    [
+      'import()',
+      '__probe__.ts',
+      "export const probe = () => import('@epam/ai-dial-chat-hooks');\n",
+    ],
+    [
+      'typeof import()',
+      '__probe__.ts',
+      "export type Probe = typeof import('@epam/ai-dial-chat-hooks');\n",
+    ],
+  ]) {
+    test(`${project} cannot reach the chat-hooks root through ${form}`, async () => {
+      const errors = await rootSyntaxErrors(project, fileName, source);
+      assert.equal(errors.length, 1);
+      assert.match(errors[0].message, /scoped entry/);
+    });
+  }
+
+  test(`${project} may vi.mock a chat-hooks scoped entry`, async () => {
+    const errors = await rootSyntaxErrors(
+      project,
+      '__probe__.spec.tsx',
+      "import { vi } from 'vitest';\n\nvi.mock('@epam/ai-dial-chat-hooks/utils', () => ({}));\n",
+    );
+    assert.deepEqual(errors, []);
+  });
+}
+
+test('a raw role="status" element is still reported in apps/chat', async () => {
+  const errors = await rootSyntaxErrors(
+    'apps/chat',
+    '__probe__.tsx',
+    'export const Probe = () => <div role="status" />;\n',
+  );
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /LiveRegion/);
+});
+
+test('toolset-editor cannot import a chat-hooks entry other than /oauth and /utils', async () => {
+  const errors = await boundaryErrors(
+    'libs/toolset-editor',
+    '@epam/ai-dial-chat-hooks/viewport-layout',
+    RESTRICTED_RULE,
+    ['usePanelMaxWidth'],
+  );
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /\/oauth and \/utils/);
+});
+
 test('apps/chat may import a chat-hooks scoped entry', async () => {
   const errors = await boundaryErrors(
     'apps/chat',

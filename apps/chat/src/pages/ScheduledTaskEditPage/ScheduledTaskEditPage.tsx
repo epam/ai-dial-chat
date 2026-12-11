@@ -6,7 +6,10 @@ import type {
   ScheduledTaskDto,
   UpdateScheduledTaskBodyDto,
 } from '@epam/ai-dial-chat-api-client';
-import { mapScheduledTaskDtoToFormValues , prepareScheduledTaskUpdateBody } from '@epam/ai-dial-chat-hooks/scheduled-tasks';
+import {
+  mapScheduledTaskDtoToFormValues,
+  prepareScheduledTaskUpdateBody,
+} from '@epam/ai-dial-chat-hooks/scheduled-tasks';
 import {
   getApiErrorStatus,
   type ApiErrorDetails,

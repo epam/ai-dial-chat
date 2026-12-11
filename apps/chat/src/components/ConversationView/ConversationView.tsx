@@ -15,7 +15,8 @@ import {
   getEffectiveDeploymentIds,
   normalizeResponseFormat,
   useChatSettingsFormConfig,
- useMessageSelectionReply } from '@epam/ai-dial-chat-hooks/conversation';
+  useMessageSelectionReply,
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { useConversationAnnotationPool } from '@epam/ai-dial-chat-hooks/conversation-sources';
 import { referenceAttachmentToPdfCanvasContent } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
 import { useConversationScroll } from '@epam/ai-dial-chat-hooks/scroll-anchoring';

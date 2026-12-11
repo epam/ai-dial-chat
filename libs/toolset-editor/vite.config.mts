@@ -4,6 +4,19 @@ import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 import { createLibTailwindUtilities } from '../../tools/vite-lib-tailwind-utilities.mjs';
 import * as path from 'path';
+import { createIsExternalPeerImport } from '../../tools/vite-external-matcher.mjs';
+
+/* Every chat-hooks subpath stays external, so the lib never bundles a copy of its module state. */
+const EXTERNAL_PEER_NAMES = [
+  'react',
+  'react-dom',
+  '@epam/ai-dial-ui-kit',
+  '@epam/ai-dial-builder-form',
+  '@epam/ai-dial-chat-hooks',
+  '@epam/ai-dial-chat-shared',
+  '@tabler/icons-react',
+];
+const isExternalPeerImport = createIsExternalPeerImport(EXTERNAL_PEER_NAMES);
 
 export default defineConfig(() => ({
   root: import.meta.dirname,
@@ -66,17 +79,7 @@ export default defineConfig(() => ({
       formats: ['es' as const],
     },
     rolldownOptions: {
-      external: [
-        'react',
-        'react-dom',
-        'react/jsx-runtime',
-        '@epam/ai-dial-ui-kit',
-        '@epam/ai-dial-builder-form',
-        '@epam/ai-dial-chat-hooks/oauth',
-        '@epam/ai-dial-chat-hooks/utils',
-        '@epam/ai-dial-chat-shared',
-        '@tabler/icons-react',
-      ],
+      external: isExternalPeerImport,
     },
   },
   test: {

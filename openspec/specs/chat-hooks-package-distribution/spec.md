@@ -272,7 +272,7 @@ be removed.
 
 ### Requirement: In-repo consumers import scoped entries only
 
-Code under `apps/chat/src` and `libs/toolset-editor/src`, tests included, SHALL import `@epam/ai-dial-chat-hooks` only through its scoped entries (`@epam/ai-dial-chat-hooks/<entry>`), never through the bare root specifier. This covers static imports, `vi.mock`, namespace imports and `typeof import(…)`. A `no-restricted-imports` `paths` entry in `eslint.config.mjs` SHALL reject the bare root in those files, and `tools/module-boundaries.spec.mjs` SHALL prove it.
+Code under `apps/chat/src` and `libs/toolset-editor/src`, tests included, SHALL import `@epam/ai-dial-chat-hooks` only through its scoped entries (`@epam/ai-dial-chat-hooks/<entry>`), never through the bare root specifier. This covers static imports, `vi.mock`, namespace imports and `typeof import(…)`. In `eslint.config.mjs`, a `no-restricted-imports` `paths` entry SHALL reject the bare root in import and export declarations, and a `no-restricted-syntax` entry SHALL reject it as the argument of a `vi.*` call, an `import()` expression and a `typeof import()` type in those files. `tools/module-boundaries.spec.mjs` SHALL prove each form.
 
 The root entry SHALL remain published unchanged for external hosts.
 

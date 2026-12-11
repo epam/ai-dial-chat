@@ -1,7 +1,7 @@
 ## Context
 
-- **Baseline.** `origin/development` at `a52e646d1`, in worktree `C:\tmp\f16b`.
-- **Map.** `<scratch>/f16b-map.json` was built by `<scratch>/f16b-map.cjs` with the TypeScript checker.
+- **Baseline.** `origin/development` at `a52e646d1`.
+- **Map.** A name-to-entry map was built with the TypeScript checker by a one-off script that is not kept in the repo.
   - 24 entries export 1205 names.
   - Four names come from two entries each: `SaveDestinationRoot` (`catalog`, `utils`), and `getUrlFileName`, `resolveExternalSourceContentType` and `isExternalSourcePreviewable` (`file-manager`, `source-content`).
   - All 767 named root imports resolve.
@@ -14,7 +14,7 @@
 
 ### D1 — The import codemod
 
-The codemod is a scratch script driven by the map.
+The codemod is a one-off script driven by the map; it is not kept in the repo.
 
 - For each import declaration from the root, it groups the specifiers by entry and replaces the declaration with one import per entry.
 - It keeps `type` modifiers, aliases (`a as b`) and the order of names.
@@ -69,7 +69,7 @@ A new block follows the base block:
 ## Risks / Trade-offs
 
 - **[A mock stops applying silently]** → Every spec that mocked the root was split per entry in the same commit as the import rewrite (see the D3 deviation). Every step compares the full `apps/chat` run by test names and results against the baseline. Each spec that had a root mock is also reviewed for factories that override nothing on an entry.
-- **[A large diff conflicts with parallel work]** → The diff is import lines and mock factories only, and is easy to redo with the codemod and the mock script after a rebase.
+- **[A large diff conflicts with parallel work]** → The diff is import lines and mock factories only,. A conflicting rebase is resolved by hand; the `no-restricted-imports` and `no-restricted-syntax` guards in `eslint.config.mjs` flag any root import it brings back.
 - **[The `toolset-editor` alias trim breaks its tests or build]** → Its spec suite and `vite build` run after the trim. Aliases are dropped only when the suite stays green.
 - **[A bundle regression in `apps/chat`]** → `vite build` is run once on the base and once at the end, and the chunk count and first-load JS size are compared. The partition is expected to be unchanged.
 
