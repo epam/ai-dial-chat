@@ -14,6 +14,7 @@ import { RefreshService } from './refresh/refresh.service';
 import { OptionalSessionGuard } from './session/optional-session.guard';
 import { SessionGuard } from './session/session.guard';
 import { SessionService } from './session/session.service';
+import { AnonymousStrategy } from './strategies/anonymous.strategy';
 import { AUTH_STRATEGIES } from './strategies/auth-strategies.token';
 import { CookieSessionStrategy } from './strategies/cookie-session.strategy';
 import { HeaderTokenStrategy } from './strategies/header-token.strategy';
@@ -36,13 +37,16 @@ import { UserRolesService } from './user-roles.service';
     AuthLogoutService,
     HeaderTokenStrategy,
     CookieSessionStrategy,
+    AnonymousStrategy,
     {
       provide: AUTH_STRATEGIES,
+      /* Anonymous goes last: it claims only what no credential claimed. */
       useFactory: (
         headerStrategy: HeaderTokenStrategy,
         cookieStrategy: CookieSessionStrategy,
-      ) => [headerStrategy, cookieStrategy],
-      inject: [HeaderTokenStrategy, CookieSessionStrategy],
+        anonymousStrategy: AnonymousStrategy,
+      ) => [headerStrategy, cookieStrategy, anonymousStrategy],
+      inject: [HeaderTokenStrategy, CookieSessionStrategy, AnonymousStrategy],
     },
     {
       provide: APP_GUARD,

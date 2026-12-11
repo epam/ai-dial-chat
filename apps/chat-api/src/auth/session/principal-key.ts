@@ -13,6 +13,7 @@ import type { SessionUser } from './session.types';
  */
 const NAMESPACE_COOKIE = 'c';
 const NAMESPACE_HEADER = 'h';
+const NAMESPACE_ANONYMOUS = 'a';
 
 const reject = (message: string): never => {
   throw new UnauthorizedException({
@@ -73,6 +74,12 @@ export const resolvePrincipalKey = (
         user.providerId,
       )}:${encodeURIComponent(user.sub)}`;
     }
+    /*
+     * Anonymous mode has one shared identity, so every anonymous caller owns
+     * the same generations — the same way they share one DIAL Core bucket.
+     */
+    case AuthSource.Anonymous:
+      return `${NAMESPACE_ANONYMOUS}:${encodeURIComponent(user.sub)}`;
     default:
       return reject('Request has no recognised authentication source');
   }

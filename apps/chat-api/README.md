@@ -219,7 +219,34 @@ OVERLAY_SANDBOX_ENABLED=false
 | `AUTH_SESSION_SECRET`    | 32-byte session encryption key encoded as 64 hex chars | `<64-character-hex-secret>` |
 | `AUTH_CALLBACK_BASE_URL` | Public API base URL used for OIDC redirect URIs        | `http://localhost:5000`     |
 
-At least one identity provider (see [Auth provider environment variables](#auth-provider-environment-variables) below) must also be configured for login to work; the application otherwise boots with no providers registered.
+At least one identity provider (see [Auth provider environment variables](#auth-provider-environment-variables) below) must also be configured for login to work; the application otherwise boots with no providers registered. The exception is [anonymous mode](#anonymous-mode-no-identity-provider).
+
+#### Anonymous mode (no identity provider)
+
+For a demo or an isolated environment with no identity provider, set:
+
+```bash
+AUTH_ANONYMOUS_ENABLED=true
+DIAL_API_KEY=<a DIAL Core API key>
+AUTH_SESSION_SECRET=<64-character-hex-secret>   # still required: openssl rand -hex 32
+AUTH_CALLBACK_BASE_URL=https://chat.example.com # the public URL of the deployment
+```
+
+A request with neither a session cookie nor a bearer token is then served as
+one shared user, `anonymous`, and every DIAL Core call it makes carries
+`DIAL_API_KEY` in the `Api-Key` header. The application fails to start when
+`AUTH_ANONYMOUS_ENABLED=true` and `DIAL_API_KEY` is unset or blank.
+
+> **Warning:** every visitor shares that key's DIAL Core bucket, so every
+> conversation, file, prompt and project in it is visible to, and editable by,
+> everyone who can reach the deployment. Every visitor also spends that key's
+> limits and has its roles. Enable anonymous mode only behind a network
+> boundary where that is acceptable.
+
+Configured identity providers keep working next to it: a visitor who signs in
+gets their own session, and a session cookie or bearer token always decides
+the request before anonymous mode does. Anonymous requests skip the CSRF
+check, because they carry no credential a forged request could borrow.
 
 Each configured provider needs two URLs registered in its own client
 configuration on the identity provider side:
