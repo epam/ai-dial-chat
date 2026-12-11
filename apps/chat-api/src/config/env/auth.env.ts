@@ -179,6 +179,27 @@ export class AuthEnv {
   @IsBoolean()
   AUTH_ANONYMOUS_ENABLED?: boolean = false;
 
+  /*
+   * No-sign-in mode, for a deployment that serves only public routes (a
+   * static page and its client config). AUTH_SESSION_SECRET,
+   * AUTH_CALLBACK_BASE_URL, CORS_ORIGIN and DIAL_CORE_URL become optional:
+   * `validate()` fills in placeholders for the unset ones and refuses to start
+   * when any sign-in method is configured next to it. Only `true` and `false`
+   * are accepted, so a typo fails at boot instead of switching auth off.
+   */
+  @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = (obj as Record<string, unknown>)[key];
+    if (raw == null || raw === '') return undefined;
+    if (typeof raw === 'boolean') return raw;
+    const normalized = String(raw).trim().toLowerCase();
+    if (normalized === 'true') return true;
+    if (normalized === 'false') return false;
+    return raw;
+  })
+  @IsBoolean()
+  AUTH_DISABLED?: boolean = false;
+
   @IsOptional()
   @Transform(({ value }) => {
     if (value == null || value === '') return undefined;
