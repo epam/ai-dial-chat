@@ -213,7 +213,7 @@ Docs drift silently — no build breaks when a README documents a component that
 was renamed two releases ago. Nothing in `lint`/`test`/`build` covers it, so the
 review is the only gate.
 
-- `npm run validate:docs` is green. It checks README coverage and H1/package identity, lib `package.json` metadata (`description`, `license`), that every relative markdown link resolves, and that every name a lib README imports from its own package is actually exported. Treat a failure as `required`.
+- `npm run validate:docs` is green (what it checks is listed in `.claude/rules/docs.md`). Treat a failure as `required`.
 - A change to a lib's `src/index.ts` — added, renamed, or removed export — carries a matching README change in the same diff.
 - A renamed prop, a changed prop type, or a newly required prop is reflected in every README example that passes it.
 - README code fences name only symbols that exist, with the required props present, the right value types, and imports from the package that actually exports the name (`CatalogEntityType` is `@epam/ai-dial-chat-shared`, not `@epam/ai-dial-catalog`).

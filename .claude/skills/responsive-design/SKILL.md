@@ -82,7 +82,7 @@ When implementing or modifying a component:
 - [ ] Base classes describe the **mobile** layout — overrides target larger breakpoints
 - [ ] Touch targets are at least 44×44 CSS px on mobile (use `mobile:` to bump a desktop-sized control when needed)
 - [ ] No horizontal scroll at 360px width (test in DevTools device emulation)
-- [ ] Long text wraps (`break-words` / `min-w-0` on flex children) rather than overflowing
+- [ ] Long text wraps (`wrap-break-word` / `min-w-0` on flex children) rather than overflowing
 - [ ] Modals, popovers, and dropdowns are reachable and dismissable on touch (no `:hover`-only affordances)
 - [ ] Inputs use the correct `inputmode` / `type` so mobile keyboards show the right layout
 - [ ] Sticky and fixed elements account for mobile browser chrome (`dvh`/`svh` over `vh` when relevant)

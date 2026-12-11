@@ -42,7 +42,7 @@ Do only as much as the verdict requires:
    OSV's batch already filters this, but confirm — odd range types produce false
    matches.
 2. **Locate usage.** `Grep`/`Glob` for the package's import specifier across the
-   monorepo (`apps/*`, `libs/*`, `packages/*`). Distinguish a **direct** dependency
+   monorepo (`apps/*`, `libs/*`). Distinguish a **direct** dependency
    from a **transitive** one (only reachable through a direct dep). If the package
    is never imported in production code, that is decisive.
 3. **Reachability — the most error-prone step.** For the _specific_ vulnerable
@@ -66,8 +66,10 @@ Do only as much as the verdict requires:
   context (transitive-only, operator-controlled input, strong existing mitigation,
   autoscaled availability impact). Give the calibrated severity.
 - **FALSE_POSITIVE** — proven not applicable: version doesn't actually match,
-  package unused in production, dev/build-only, or the vulnerable path is
-  unreachable. Requires proof, not "looks unlikely".
+  package unused in production, or the vulnerable path is unreachable.
+  Requires proof, not "looks unlikely".
+- **NOT_APPLICABLE** — a dev-only / test / build-tooling dependency reached only
+  at build or test time (step 4), with evidence.
 - **NEEDS_REVIEW** — can't prove exploitability _or_ safety statically (ambiguous
   dataflow, runtime/deploy-dependent). State what's missing.
 

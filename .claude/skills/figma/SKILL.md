@@ -38,10 +38,10 @@ Before writing any new code, check whether ui-kit or existing project components
 | ------------------------------ | ------------------------------------ |
 | Buttons, inputs, modals, icons | `@epam/ai-dial-ui-kit`               |
 | Generic icons                  | `@tabler/icons-react`                |
-| Layout, spacing, color         | Tailwind CSS classes                 |
+| Layout, spacing                | Tailwind CSS classes                 |
 | Project-specific patterns      | `libs/` and `apps/` in this monorepo |
 
-Grep the codebase before building from scratch:
+Look up kit components only through the `@epam/ai-dial-ui-kit` MCP tools (`searchEntity`, `getEntityDetails`) and use 2.0 components over legacy `Dial*` (`.claude/rules/all-tsx.md`). Grep the monorepo for project components before building from scratch:
 
 ```
 Grep("ComponentName", path="libs/")
@@ -51,8 +51,9 @@ Grep("ComponentName", path="libs/")
 
 - Write TypeScript + JSX; no plain JS
 - Use `async`/`await` with `try`/`catch`/`finally` for frontend async flows; avoid Promise chains with `.then()`/`.catch()`
-- Use Tailwind for all styling — no inline styles, no CSS modules unless they already exist in the target file
-- Do not copy raw hex colors from Figma; map to Tailwind tokens or CSS variables already in the project
+- Use Tailwind for layout and spacing; no inline styles except dynamic computed values
+- Do not copy raw hex colors or font sizes from Figma. In `apps/*` map a color to a theme token; in `libs/*` every color is a `*Colors` field read as `var(--<prefix>-x, fallback)` in the component's `.module.scss` (`lib-theming` skill). Typography is a kit `dial-*-text` class — look it up with `getEntityDetails("typography")`; in `libs/*` it is the default of a `*ClassName` prop
+- Every user-visible string goes through i18n: `t()` in the app, a `*Labels` prop with an English default in a lib (`i18n-strings` skill)
 - Match the naming conventions of surrounding files (PascalCase components, kebab-case files)
 - Name React event callback props `onEvent` and component-local handlers `handleEvent`
 - Keep components small and focused — split at logical boundaries, not at line count
@@ -68,7 +69,7 @@ After implementation:
 
 1. Run `npm exec nx lint <project>` — fix any lint errors before reporting done
 2. If the component has logic, add a unit test in the same lib
-3. If the dev server is running, open the component in the browser and compare with the Figma screenshot at each breakpoint the design covers (360 / 768 / 1024 / 1280 / 2560 as applicable)
+3. If the dev server is running, open the component in the browser and compare with the Figma screenshot at the widths the `responsive-design` skill's Verification section lists
 
 ## Constraints
 
