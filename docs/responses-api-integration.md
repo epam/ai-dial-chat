@@ -172,11 +172,14 @@ The streaming frontend deliberately continues to use raw `fetch` for
 response body needed by the existing SSE reader.
 
 `ConversationGenerationController` validates a present header before generation starts.
-It must be a single IANA timezone string, no longer than 255 characters, match
-the safe timezone-segment syntax, and be accepted by `Intl.DateTimeFormat`.
-Malformed, unknown, oversized, or multi-value input returns `400 Bad Request`
-without calling DIAL Core. An absent header is accepted for backward
-compatibility.
+It must be a single IANA timezone string, no longer than 255 characters, and
+match the safe timezone-segment syntax. Malformed, oversized, or multi-value
+input returns `400 Bad Request` without calling DIAL Core. A well-formed name
+that `Intl.DateTimeFormat` does not accept (ICU's `Etc/Unknown` placeholder, or
+a zone newer than the server's tz data) is dropped, and the completion runs with
+no timezone: the header is optional context and never blocks generation. An
+absent header is accepted for backward compatibility. The browser never sends
+`Etc/Unknown`: `getBrowserTimezone` resolves it to `undefined`.
 
 The validated value stays request-local. The BFF forwards it unchanged as
 `X-Timezone` through both active upstream paths:

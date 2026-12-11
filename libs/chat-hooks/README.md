@@ -4027,7 +4027,7 @@ formatCalendarDate(Date.now()); // e.g. '26/8/2026'
 
 ### getBrowserTimezone
 
-Resolves the browser's current IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), or `undefined` if detection fails.
+Resolves the browser's current IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), or `undefined` if detection fails or the browser reports ICU's `Etc/Unknown` placeholder (a system zone it cannot map to an IANA name).
 
 ```ts
 import { getBrowserTimezone } from '@epam/ai-dial-chat-hooks';
