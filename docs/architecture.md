@@ -301,13 +301,13 @@ apps/chat/src/
 ├── app-routes.tsx         # The splat route object; wraps AppRoot in RootErrorBoundary
 ├── AppRoot.tsx            # The provider stack + top-level <Routes>, the splat route's element
 ├── app/app.tsx            # Root routing component, lazy-loads all routes
-├── components/            # ~39 PascalCase folders, each with a tests/ subfolder
+├── components/            # ~39 PascalCase folders, each with a tests/ subfolder; import only types from server-api
 ├── context/               # React Context providers + consumer hooks
 │   ├── auth/              # UserContext
 │   ├── overlay/           # OverlayContext — embedded-mode protocol handling; handlers/ holds the request routes and bridge handler tables
 │   └── *.tsx              # AppConfig, Theme, UiFeatures, Conversations, …
-├── hooks/                 # Custom hooks, grouped by domain folder
-├── pages/                 # Route-level screens
+├── hooks/                 # Custom hooks, grouped by domain folder; own the views' server-api calls
+├── pages/                 # Route-level screens; import only types from server-api
 ├── server-api/            # Typed fetch helpers + endpoint constants, one file per domain
 ├── models/  types/  utils/  constants/
 └── i18n/                  # i18next config + locale JSON files
@@ -1254,7 +1254,7 @@ Import direction is enforced by lint. Every Nx project carries exactly one `type
 - Nx itself forbids importing an app and relative imports that cross a project boundary.
 - A kind that may import nothing lists only its own tag, because Nx reads an empty `onlyDependOnLibsWithTags` as "anything".
 - `tools/*-consumer-fixture` install packed tarballs into their own `node_modules`, which the Nx rule cannot see. A separate `no-restricted-imports` block bans `@epam/ai-dial-chat-api-client` there.
-- **Root-relative guards set `basePath`.** `nx lint` runs `eslint .` from each project folder, where a root block's `libs/*` or `apps/*` glob would match nothing. The blocks written that way (the raw `role="status"`/`"alert"` guard, the app `fetch` guard, the consumer-fixture guard, the two hooks/UI guards and the `tools/testing` guard) set `basePath` to the workspace root. `tools/module-boundaries.spec.mjs` lints from a project folder to prove it.
+- **Root-relative guards set `basePath`.** `nx lint` runs `eslint .` from each project folder, where a root block's `libs/*` or `apps/*` glob would match nothing. The blocks written that way (the raw `role="status"`/`"alert"` guard, the app `fetch` guard, the consumer-fixture guard, the two hooks/UI guards, the `tools/testing` guard and the `apps/chat` views guard) set `basePath` to the workspace root. `tools/module-boundaries.spec.mjs` lints from a project folder to prove it.
 - **`chat-hooks` holds non-rendering code only** — hooks, functions, types and enums, never a component. `tools/module-boundaries.spec.mjs` fails if `libs/chat-hooks/src` gains a `.tsx` outside its tests.
 - **Test-only helpers in `tools/testing/`.** `tools/testing/*.mjs` (today `skeleton.mjs`, the loading-skeleton lifecycle helpers) holds unpublished helpers that specs across apps and libs share. The Nx rule's `allow` list admits these files, and an `import/no-restricted-paths` block (with `basePath`) keeps them out of shipping source: only specs, `tests/` folders, stories and test setup may import them. `tools/module-boundaries.spec.mjs` proves that lib or app source importing them fails, from the root and from a project folder, and that a spec may.
 - **HTTP calls in `apps/chat` go through `server-api`.** A `no-restricted-globals`/`no-restricted-properties` block (with `basePath`) reports `fetch` and `window.fetch` in `apps/chat/src` outside `server-api/`, specs and `tests/` folders. `tools/module-boundaries.spec.mjs` proves a hook calling either fails and a `server-api` module may.
@@ -1262,6 +1262,7 @@ Import direction is enforced by lint. Every Nx project carries exactly one `type
   - `type:hooks` → `type:ui`: `chat-hooks` adapts DIAL Core data into feature libs' props, so it may import their types, enums and pure functions (today from `catalog`, `skill-editor`, `scheduled-tasks`, `settings-panel`, `conversation-input`, `attachment-input`, `mcp-apps`, `publish-panel`, `usage-dashboard`, `projects`), never a `use*` hook. The list of `type:ui` packages is read from the Nx tags. The data-shape packages `chat-hooks` may depend on (`chat-shared`, `share`, `quotations`, `source-panel`, `attachment-canvas`) are outside this limit, so it may call `useAttachmentCanvas` and `useHtmlTagAnnotationGroups`.
   - `type:ui` → `type:hooks`: only `libs/toolset-editor` imports `chat-hooks` (`getApiErrorDetails` and the toolset-auth enums); any other feature lib importing it fails lint.
 - Feature libs also import each other (for example `catalog` → `publish-panel`, `skills` → `catalog`); that is allowed.
+- **`apps/chat` views reach the backend through hooks.** Modules under `apps/chat/src/components` and `apps/chat/src/pages` import only types from `server-api`; the calls and configured clients live in app hooks under `apps/chat/src/hooks` (app-edge wrappers that bind a client to a `chat-hooks` hook, loaders and controllers), in the context providers under `apps/chat/src/context`, or in `server-api` itself. A `@typescript-eslint/no-restricted-imports` block (with `basePath`, `allowTypeImports: true`) enforces it, ignoring specs and `tests/`; its `ignores` list names the views not migrated yet, which only shrinks. `tools/module-boundaries.spec.mjs` proves a page's value import fails, a component's type import passes and a hook's value import passes.
 
 ---
 
