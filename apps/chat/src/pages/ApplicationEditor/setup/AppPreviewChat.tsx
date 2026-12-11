@@ -1,6 +1,6 @@
-import type {
-  ConversationResponseDto,
-  DeploymentDetailsDto,
+import {
+  type ConversationResponseDto,
+  SendCompletionDtoModeEnum,
 } from '@epam/ai-dial-chat-api-client';
 import {
   attachmentsToDtos,
@@ -10,7 +10,6 @@ import {
   getConversationPath,
   getQuickAppConversationStarters,
   getStarterPopulateText,
-  useConversationHandlers,
   useConversationStream,
 } from '@epam/ai-dial-chat-hooks';
 import {
@@ -64,20 +63,11 @@ import { useClientChannel } from '../../../context/ClientChannelContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useGeneration } from '../../../context/GenerationContext';
 import { useNotification } from '../../../context/NotificationContext';
+import { useAppDeploymentDetails } from '../../../hooks/application-editor/useAppDeploymentDetails';
+import { useAppPreviewConversationRequests } from '../../../hooks/application-editor/useAppPreviewConversationRequests';
 import { useNotifyBudgetsAfterGeneration } from '../../../hooks/budgets/useNotifyBudgetsAfterGeneration';
 import { useAudioTranscription } from '../../../hooks/conversation/useAudioTranscription';
-import {
-  conversationsApi as configuredConversationsApi,
-  filesApi as configuredFilesApi,
-  rateApi as configuredRateApi,
-} from '../../../server-api/api-client';
-import { CompletionMode } from '../../../server-api/chat-stream.api';
-import {
-  createConversation as apiCreateConversation,
-  deleteConversation as apiDeleteConversation,
-  saveConversation,
-} from '../../../server-api/conversations.api';
-import { getDeploymentDetails } from '../../../server-api/deployments';
+import { useConversationHandlers } from '../../../hooks/conversation/useConversationHandlers';
 import { ComposerLayout } from '../../../types/conversation-composer';
 import { buildNetworkUploadErrorNotification } from '../../../utils/attachment-network-error-notification';
 import {
@@ -169,27 +159,13 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
    * deployments list (`items` above), so skills-support gating below doesn't
    * have to wait for that list to resolve `appId`.
    */
-  const [appDeploymentDetails, setAppDeploymentDetails] =
-    useState<DeploymentDetailsDto | null>(null);
-  const [isAppDetailsLoading, setIsAppDetailsLoading] = useState(true);
-  useEffect(() => {
-    let isCancelled = false;
-    setAppDeploymentDetails(null);
-    setIsAppDetailsLoading(true);
-    getDeploymentDetails(appId)
-      .then((details) => {
-        if (!isCancelled) setAppDeploymentDetails(details);
-      })
-      .catch(() => {
-        // Best-effort early fallback — appDeployment (from the full list) still resolves normally.
-      })
-      .finally(() => {
-        if (!isCancelled) setIsAppDetailsLoading(false);
-      });
-    return () => {
-      isCancelled = true;
-    };
-  }, [appId]);
+  const { appDeploymentDetails, isAppDetailsLoading } =
+    useAppDeploymentDetails(appId);
+  const {
+    createConversation: apiCreateConversation,
+    deleteConversation: apiDeleteConversation,
+    saveConversation,
+  } = useAppPreviewConversationRequests();
   const appDeploymentDetailsEntity =
     appDeploymentDetails?.modelDetails ??
     appDeploymentDetails?.applicationDetails;
@@ -226,7 +202,7 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
         });
       }
     },
-    [],
+    [apiDeleteConversation],
   );
 
   const handleNetworkUploadError = useCallback(
@@ -404,14 +380,21 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
               }
             : undefined,
           generateUUID(),
-          CompletionMode.ContinueLastUser,
+          SendCompletionDtoModeEnum.ContinueLastUser,
         );
       } catch (err) {
         seedSkillMentions(message, skills);
         throw err;
       }
     },
-    [appId, startStream, resetSkillMentions, seedSkillMentions],
+    [
+      appId,
+      startStream,
+      resetSkillMentions,
+      seedSkillMentions,
+      apiCreateConversation,
+      saveConversation,
+    ],
   );
 
   /*
@@ -492,9 +475,6 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
     isStreaming,
     startStream,
     state: { setConversation, conversationRef },
-    filesApi: configuredFilesApi,
-    conversationsApi: configuredConversationsApi,
-    rateApi: configuredRateApi,
     resolveModelId,
     onConversationDeleted: handleConversationDeleted,
     showNetworkError: handleNetworkUploadError,
@@ -511,7 +491,7 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
         );
       }
     },
-    [conversationId],
+    [conversationId, saveConversation],
   );
 
   const handleRate = useCallback(

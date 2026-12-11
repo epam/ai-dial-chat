@@ -55,14 +55,10 @@ import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogIconUrl';
 import { useComposerMenus } from '../../hooks/conversation/useComposerMenus';
+import { useConversationRouteRequests } from '../../hooks/conversation/useConversationRouteRequests';
 import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useUrlEntityPreselection } from '../../hooks/useUrlEntityPreselection/useUrlEntityPreselection';
-import {
-  createConversation as apiCreateConversation,
-  renameConversation,
-  saveConversation,
-} from '../../server-api/conversations.api';
 import { ROUTES } from '../../types/routes';
 import { resolveLocalizedText } from '../../utils/locale';
 
@@ -74,6 +70,11 @@ const ConversationRoute: FC = () => {
   const { t } = useTranslation();
   const { language } = useLanguage();
   const navigate = useNavigate();
+  const {
+    createConversation: apiCreateConversation,
+    renameConversation,
+    saveConversation,
+  } = useConversationRouteRequests();
   const { state, key: locationKey } = useLocation();
   const routeDeploymentId = (state as { deploymentId?: string } | null)
     ?.deploymentId;
@@ -471,6 +472,9 @@ const ConversationRoute: FC = () => {
       selectedSkills,
       resetSkillMentions,
       seedSkillMentions,
+      apiCreateConversation,
+      renameConversation,
+      saveConversation,
     ],
   );
 
@@ -533,6 +537,8 @@ const ConversationRoute: FC = () => {
       toolConfigurationValue,
       isIsolatedView,
       isolatedModelId,
+      apiCreateConversation,
+      renameConversation,
     ],
   );
 

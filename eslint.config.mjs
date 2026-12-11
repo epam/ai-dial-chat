@@ -383,10 +383,6 @@ export default [
       '**/tests/**',
       // Cleared by split-catalog-view-publishing (#10270).
       'apps/chat/src/components/CatalogView/CatalogView.tsx',
-      'apps/chat/src/pages/ApplicationEditor/setup/AppEditorIframe.tsx',
-      'apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx',
-      'apps/chat/src/pages/Conversation/Conversation.tsx',
-      'apps/chat/src/pages/ConversationRoute/ConversationRoute.tsx',
     ],
     rules: {
       '@typescript-eslint/no-restricted-imports': [

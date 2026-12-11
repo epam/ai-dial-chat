@@ -58,11 +58,9 @@ import { useFeatureFlag } from '../../../context/AppConfigContext';
 import { useUser } from '../../../context/auth/UserContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useTheme } from '../../../context/ThemeContext';
+import { useAppEditorIframeRequests } from '../../../hooks/application-editor/useAppEditorIframeRequests';
 import { useExternalServiceLogin } from '../../../hooks/externalServices/useExternalServiceLogin';
 import { useUiFeature } from '../../../hooks/useUiFeature';
-import { getDeploymentDetails } from '../../../server-api/deployments';
-import { listExternalServices } from '../../../server-api/external-services';
-import { getToolset, logoutToolset } from '../../../server-api/toolsets';
 import type {
   ExternalServiceLoginResultPayload,
   ToolsetLoginResultPayload,
@@ -188,6 +186,12 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
   ) {
     const { t } = useTranslation();
     const { user } = useUser();
+    const {
+      getDeploymentDetails,
+      getToolset,
+      logoutToolset,
+      listExternalServices,
+    } = useAppEditorIframeRequests();
     const { currentTheme, colorScheme, isLoading: isThemeLoading } = useTheme();
     const isApplicationAuthCapable = useFeatureFlag('liveChatInteraction');
     const isApplicationAuthEnabled = useUiFeature(
@@ -335,7 +339,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
           return undefined;
         }
       },
-      [user?.isAdmin],
+      [user?.isAdmin, getDeploymentDetails],
     );
 
     /**
@@ -480,7 +484,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
           reason: 'cancelled',
         });
       },
-      [fetchToolsetCredentials, syncToolsets],
+      [fetchToolsetCredentials, syncToolsets, getToolset],
     );
 
     /**
@@ -517,7 +521,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
           });
         }
       },
-      [fetchToolsetCredentials, syncToolsets],
+      [fetchToolsetCredentials, syncToolsets, logoutToolset],
     );
 
     const postExternalServiceLoginResult = (
@@ -609,7 +613,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
           reply(false, ExternalServiceLoginFailureReason.Failure);
         }
       },
-      [loginExternalService],
+      [loginExternalService, listExternalServices],
     );
 
     const handleMessage = useCallback(
