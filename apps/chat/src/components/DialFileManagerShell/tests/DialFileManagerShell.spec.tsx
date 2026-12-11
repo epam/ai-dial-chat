@@ -1373,16 +1373,26 @@ describe('DialFileManagerShell', () => {
       expect(props?.className?.split(' ')).toContain('p-0');
     });
 
-    it('gates on activeTab when the controller has no sectionTab', () => {
-      renderShell({ uploadEnabled: true }, new Set(), {
-        activeTab: DialFileManagerTabs.Shared,
-        variant: DialFileManagerVariant.Standalone,
-        actionProfile: DialFileManagerActionProfile.Full,
-      });
-      expect(
+    it('gates on activeTab only when the controller has no sectionTab', () => {
+      const renderOnMyFiles = (sectionTab?: DialFileManagerTabs) =>
+        renderShell({ uploadEnabled: true, sectionTab }, new Set(), {
+          activeTab: DialFileManagerTabs.MyFiles,
+          variant: DialFileManagerVariant.Standalone,
+          actionProfile: DialFileManagerActionProfile.Full,
+        });
+      const uploadArchive = () =>
         capturedDialFileManagerProps.current?.toolbarOptions?.newActions
-          ?.uploadArchive,
-      ).toBeUndefined();
+          ?.uploadArchive;
+
+      const { unmount } = renderOnMyFiles();
+      expect(uploadArchive()).toEqual({
+        label: baseLabels.uploadArchiveAction,
+        icon: null,
+      });
+      unmount();
+
+      renderOnMyFiles(DialFileManagerTabs.Organization);
+      expect(uploadArchive()).toBeUndefined();
     });
   });
 
