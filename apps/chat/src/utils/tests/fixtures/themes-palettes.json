@@ -1,0 +1,29 @@
+{
+  "source": "epam/ai-dial-chat-themes static/config.json at 4c67fc8, text and background tokens only",
+  "dark": {
+    "text-primary": "#FCFCFC",
+    "text-secondary": "#ACB3C3",
+    "text-tertiary": "#848E9C",
+    "text-accent": "#6E8AF7",
+    "text-error": "#F76464",
+    "text-success": "#3EBB8E",
+    "text-warning": "#EEC840",
+    "text-info": "#6E8AF7",
+    "bg-layer-base": "#10151E",
+    "bg-layer-raised": "#1B212D",
+    "bg-layer-sunken": "#242A38"
+  },
+  "light": {
+    "text-primary": "#1B212D",
+    "text-secondary": "#57647A",
+    "text-tertiary": "#848E9C",
+    "text-accent": "#1D4ED8",
+    "text-error": "#AE2F2F",
+    "text-success": "#007274",
+    "text-warning": "#7F6300",
+    "text-info": "#1D4ED8",
+    "bg-layer-base": "#F5F7FA",
+    "bg-layer-raised": "#FCFCFC",
+    "bg-layer-sunken": "#EEF1F7"
+  }
+}

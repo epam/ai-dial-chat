@@ -1,18 +1,22 @@
-import type { Theme } from '@epam/ai-dial-chat-shared';
+import type {
+  ThemeCatalogSystemThemeIdsDto,
+  ThemeCatalogThemeDto,
+} from '@epam/ai-dial-chat-api-client';
+import { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SettingsI18nKeys } from '../../../constants/translation-keys';
 import * as ThemeContextModule from '../../../context/ThemeContext';
 import { ThemeId } from '../../../types/theme-id';
+import { getSystemThemePair } from '../../../utils/theme-resolution';
 import { useThemeOptions } from '../useThemeOptions';
 
 vi.mock('../../../context/ThemeContext');
 
-const makeTheme = (id: string, displayName?: string): Theme => ({
+const makeTheme = (id: string, displayName?: string): ThemeCatalogThemeDto => ({
   id,
   displayName: displayName ?? '',
   colors: {},
-  'app-logo': '',
 });
 
 describe('useThemeOptions', () => {
@@ -20,14 +24,19 @@ describe('useThemeOptions', () => {
   const setTheme = vi.fn();
 
   const renderWithThemes = (
-    themes?: Theme[],
-    selectedTheme = ThemeId.Light,
+    themes?: ThemeCatalogThemeDto[],
+    selectedTheme: string = ThemeId.Light,
+    systemThemeIds?: ThemeCatalogSystemThemeIdsDto,
   ) => {
     mockUseTheme.mockReturnValue({
       themes,
       selectedTheme,
       setTheme,
       currentTheme: selectedTheme,
+      colorScheme: ColorScheme.Light,
+      systemThemePair: themes
+        ? getSystemThemePair({ themes, images: {}, systemThemeIds })
+        : null,
       isLoading: false,
     });
     return renderHook(() => useThemeOptions());
@@ -118,5 +127,36 @@ describe('useThemeOptions', () => {
 
     result.current.setTheme('contoso-night');
     expect(setTheme).toHaveBeenCalledWith('contoso-night');
+  });
+
+  it('puts a custom system pair first and offers System for it', () => {
+    const { result } = renderWithThemes(
+      [
+        makeTheme(ThemeId.Light, 'Light Theme'),
+        makeTheme('acme-night', 'Acme Night'),
+        makeTheme('acme-day', 'Acme Day'),
+      ],
+      ThemeId.Light,
+      { light: 'acme-day', dark: 'acme-night' },
+    );
+
+    expect(result.current.options).toEqual([
+      { value: 'acme-day', label: 'Acme Day' },
+      { value: 'acme-night', label: 'Acme Night' },
+      { value: ThemeId.Light, label: SettingsI18nKeys.ThemeLight },
+      { value: ThemeId.System, label: SettingsI18nKeys.ThemeSystem },
+    ]);
+  });
+
+  it('offers no System when there is neither a pair nor light and dark', () => {
+    const { result } = renderWithThemes([
+      makeTheme('acme-day', 'Acme Day'),
+      makeTheme('acme-night', 'Acme Night'),
+    ]);
+
+    expect(result.current.options).toEqual([
+      { value: 'acme-day', label: 'Acme Day' },
+      { value: 'acme-night', label: 'Acme Night' },
+    ]);
   });
 });

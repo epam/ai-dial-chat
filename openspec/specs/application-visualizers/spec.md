@@ -243,9 +243,15 @@ list from the full attachment list minus those. When the callback resolves none 
 them, no inline surface renders and every attachment stays a tile.
 
 The top-level `layout` SHALL carry `width`, `height`, and `mobileHeight` from the
-registry entry plus the active `themeId`. As with `SEND_VISUALIZE_DATA`,
+registry entry plus the active `themeId` and its resolved `colorScheme`. As with `SEND_VISUALIZE_DATA`,
 `CustomVisualizerDataLayout` MUST NOT carry `accessToken`, `providerId`, or
 `logInHint`.
+
+The frame reads its payload once, after the handshake, and a custom theme's
+`colorScheme` is only guessed from its ID until the theme catalog arrives. So
+`useGroupedVisualizer` in `apps/chat/src/hooks/conversation/useGroupedVisualizer.ts`
+SHALL return no grouped visualizer while `useTheme().isLoading` is `true`, as
+`CustomViewerFrame` waits for the catalog before it constructs its connector.
 
 The grouped request SHALL be sent exactly once per mounted frame, after
 `READY_TO_INTERACT` resolves. It SHALL NOT be re-sent when attachments are appended
@@ -279,15 +285,20 @@ during streaming.
 
 - **WHEN** the host sends `SEND_GROUPED_VISUALIZE_DATA`
 - **THEN** `payload.layout.themeId` equals the current theme id from the host's theme context
+- **AND** `payload.layout.colorScheme` equals the resolved scheme from the host's theme context
 - **AND** `payload.layout` contains no `accessToken`, `providerId`, or `logInHint` field
+
+#### Scenario: The frame waits for the theme catalog
+
+- **WHEN** a message's deployment matches an entry while the theme catalog is still loading
+- **THEN** no inline visualizer mounts until the catalog has loaded
+- **AND** the mounted frame's `payload.layout.colorScheme` is the scheme the catalog resolves
 
 #### Scenario: Streaming does not re-send
 
 - **WHEN** further attachments are appended to the message while the response streams
 - **THEN** the mounted frame is not torn down
 - **AND** no second `SEND_GROUPED_VISUALIZE_DATA` is sent
-
----
 
 ### Requirement: `useApplicationVisualizers` client hook
 

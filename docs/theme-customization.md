@@ -82,14 +82,96 @@ tab then shows no theme row at all.
 }
 ```
 
-Each entry in `colors` is applied verbatim as a CSS custom property on the
-`<html>` element: key `bg-layer-base` becomes `--bg-layer-base`. Do not write
-the `--` prefix in the file.
+Each entry in `colors` is applied as a CSS custom property on the `<html>`
+element: key `bg-layer-base` becomes `--bg-layer-base`. Do not write the `--`
+prefix in the file.
 
-Keys are not validated. An unrecognized key is set as a CSS variable that
-nothing reads — the theme still loads, and the misspelled color silently has no
-effect. A recognized key that a theme omits falls back to the built-in light
-value. This is the single most common way a theme "half applies".
+`chat-api` drops a colour value that is not a string, is longer than 128
+characters, contains a character other than letters, digits, space and
+`# , . % ( ) / + -`, or contains `url(`. This keeps a value from breaking out of
+its CSS declaration; `#0C101D`, `rgba(22, 27, 45, 0.8)` and
+`color-mix(in oklch, #2D6CDF 80%, white)` all pass. Each drop is logged once per
+fetched `config.json` by theme position, never with the value.
+
+Token names are not checked against the list of tokens the application reads.
+An unrecognized key is set as a CSS variable that nothing reads — the theme
+still loads, and the misspelled color silently has no effect.
+
+The browser checks each token again before writing it: a name that is not
+lowercase kebab-case, a value outside the same character allowlist, a value
+that uses `var()`, `env()`, `attr()` or `url()`, or a value the browser does
+not accept as a CSS colour (`CSS.supports('color', value)`) is skipped with one
+console warning naming the theme and the token. `var()` is refused because the
+browser accepts any value that contains it, so a token cannot point at another
+token. A skipped token falls back as if the theme omitted it.
+
+#### Sparse themes paint over a base theme
+
+A theme does not need to declare every token. The application paints the
+theme's colours over the **base theme** of its scheme: the dark or light theme
+of `systemThemeIds`, or the `dark`/`light` theme when there is no such pair.
+So a custom dark theme that declares only its accent colours still gets every
+other token from the dark base, instead of the built-in light values. A token
+that neither the theme nor its base declares falls back to the built-in light
+value. Switching themes removes every token the previous palette wrote, so
+nothing from the old theme lingers. The page also gets the CSS `color-scheme`
+of the resolved theme, so native scrollbars and form controls match it.
+
+#### Optional catalog metadata
+
+A `config.json` may also carry the following fields. All of them are optional:
+a file without any of them keeps today's behaviour. `chat-api` validates each
+one, drops an invalid value or reference with a logged warning, and serves the
+rest of the catalog.
+
+```json
+{
+  "schemaVersion": 1,
+  "revision": "2026-12-10.1",
+  "defaultThemeId": "light",
+  "systemThemeIds": { "light": "light", "dark": "acme-night" },
+  "themes": [
+    {
+      "id": "light",
+      "displayName": "Light",
+      "colors": {},
+      "colorScheme": "light"
+    },
+    {
+      "id": "acme-night",
+      "displayName": "Acme Night",
+      "colors": { "bg-layer-base": "#0C101D" },
+      "colorScheme": "dark",
+      "branding": { "logoAssetId": "acme-logo-3f9a1c2b7d4e5f60" },
+      "celebrationPacks": {
+        "new-year": { "packId": "new-year-default", "version": "1.5.1" }
+      }
+    }
+  ],
+  "assets": {
+    "acme-logo-3f9a1c2b7d4e5f60": {
+      "path": "brands/acme/1.0.0/logo.3f9a1c2b7d4e5f60.svg",
+      "mediaType": "image/svg+xml",
+      "bytes": 6287,
+      "sha256": "3f9a1c2b7d4e5f60…(64 lowercase hex characters)"
+    }
+  }
+}
+```
+
+| Field                       | Rule                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`             | `1`. Any other value drops every field in this table and serves the legacy `themes` and `images` only.                                                                                                                                                                                                                                                                                                                                       |
+| `revision`                  | 1–64 characters of `A-Z a-z 0-9 . _ -`.                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `defaultThemeId`            | Must name a served theme. The theme a user who has never chosen gets.                                                                                                                                                                                                                                                                                                                                                                        |
+| `systemThemeIds`            | `{ light, dark }`: two different served themes, neither declaring the opposite `colorScheme` of its slot. The pair the **System** option follows.                                                                                                                                                                                                                                                                                            |
+| `themes[].colorScheme`      | `light` or `dark`. Tells the application whether the theme paints light or dark surfaces.                                                                                                                                                                                                                                                                                                                                                    |
+| `assets`                    | Branding files keyed by asset ID. The ID matches `^[a-z0-9][a-z0-9-]{0,95}$` and ends with the first 16 characters of `sha256`. `mediaType` is `image/svg+xml` or `image/png`, `bytes` is the exact size (at most 102,400), `sha256` the lowercase hex hash, and `path` a relative path under the directory of `config.json` without `.` or `..` segments. The path is never sent to the browser. At most 16 assets are kept, in file order. |
+| `themes[].branding`         | `logoAssetId`, `faviconAssetId`, `welcomeIconAssetId`; each must name an `assets` entry.                                                                                                                                                                                                                                                                                                                                                     |
+| `themes[].celebrationPacks` | Up to 16 `eventId → { packId, version }` bindings, kebab-case IDs and strict `MAJOR.MINOR.PATCH`. Whether the pack is published is checked by the application against `celebrations/index.json`.                                                                                                                                                                                                                                             |
+
+The legacy `GET /api/themes` keeps returning the file unchanged, including
+asset paths and any field the catalog drops.
 
 ### Seasonal start-page branding
 
@@ -110,27 +192,27 @@ page; it is independent of the light/dark theme choice.
 ### Theme ids and the theme picker
 
 The picker lives on **Settings → Preferences** and offers **every theme in the
-configuration**, whatever ids they use. `light` and `dark` always come first, in
-that order, wherever the file lists them; any other theme follows in the order
-the file lists it:
+configuration**, whatever ids they use. The two themes the **System** option
+follows lead the list, light one first, wherever the file lists them; any other
+theme follows in the order the file lists it.
 
-| Configured themes                | Picker shows                           |
-| -------------------------------- | -------------------------------------- |
-| `light` and `dark` (any order)   | Light, Dark, System                    |
-| `light`, `dark`, `contoso-night` | Light, Dark, Contoso Night, System     |
-| `light` and `contoso-night`      | Light, Contoso Night (no System entry) |
-| one theme only                   | no picker at all                       |
-| none                             | no picker at all                       |
+**System** is not a theme in the file — it is a synthetic entry that follows
+`prefers-color-scheme` and re-resolves when the OS setting changes. It follows
+the pair named by `systemThemeIds` when the catalog declares one, and otherwise
+the themes with ids `light` and `dark`. Without either, there is no **System**
+entry.
+
+| Configured themes                                                                                  | Picker shows                           |
+| -------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| `light` and `dark` (any order)                                                                     | Light, Dark, System                    |
+| `light`, `dark`, `contoso-night`                                                                   | Light, Dark, Contoso Night, System     |
+| `light` and `contoso-night`                                                                        | Light, Contoso Night (no System entry) |
+| `light`, `acme-night`, `acme-day` with `systemThemeIds: { light: "acme-day", dark: "acme-night" }` | Acme Day, Acme Night, Light, System    |
+| one theme only                                                                                     | no picker at all                       |
+| none                                                                                               | no picker at all                       |
 
 The row is hidden entirely below two options: a select whose only action is to
 reselect the current value is noise, not a choice.
-
-`System` is not a theme in the file — it is a synthetic entry that follows
-`prefers-color-scheme`, so it is offered only when **both** `light` and `dark`
-are configured, and it re-resolves when the OS setting changes. A stored
-`system` preference is likewise honoured only while both still exist; if one is
-removed from the configuration the user falls back to `light` rather than to a
-theme that is not there.
 
 Labels come from the application's translations for `light`, `dark`, and
 `system`. Any other id is labelled with its own `displayName` from the
@@ -138,19 +220,58 @@ configuration file (falling back to the raw id when `displayName` is empty) —
 those labels are **not** translatable, which is the trade-off for supporting
 arbitrary ids.
 
+#### Which theme a user gets
+
 The selection is stored in the browser's local storage, so it is per user and
-per device, and it survives a reload. A user who has never chosen gets `light`,
-regardless of which theme the file lists first. A deployment that configures no
-`light` theme therefore renders in the built-in Tailwind light palette until the
-user picks something.
+per device, and it survives a reload. Once the catalog loads, the application
+resolves:
+
+1. the stored id, when the catalog serves that theme — or `system`, when the
+   catalog has a system pair;
+2. otherwise the catalog's `defaultThemeId`;
+3. otherwise `light`.
+
+A user who has never chosen therefore gets `defaultThemeId`, or `light` when the
+catalog names none, regardless of which theme the file lists first. A
+deployment that configures neither a `light` theme nor `defaultThemeId` renders
+in the built-in Tailwind light palette until the user picks something. Neither
+the default nor the fallback is ever written to storage, and a stored id the
+catalog does not currently serve is kept: when a later catalog serves the theme
+again, the user gets it back.
+
+#### Light or dark
+
+Every resolved theme is either light or dark. The theme's `colorScheme` decides;
+a theme without one is dark when its id is `dark` or it is the dark theme of
+`systemThemeIds`, and light otherwise. Code blocks, editors, the skill file
+preview, celebration variants and embedded applications follow this scheme, so
+a custom dark theme such as `acme-night` needs `"colorScheme": "dark"` to look
+dark everywhere, not only in its own colours.
+
+Embedded applications get the scheme next to the theme id:
+
+| Surface                                               | Receives                                                                 |
+| ----------------------------------------------------- | ------------------------------------------------------------------------ |
+| MCP Apps (host context `theme`)                       | `light` or `dark` only; the operator's `mcpAppTheme` still wins when set |
+| Custom viewers (URL and `SEND_VISUALIZE_DATA` layout) | `theme`/`themeId` as before, plus `colorScheme`                          |
+| Application and custom visualizers (`layout`)         | `themeId` as before, plus `colorScheme`                                  |
+| The application editor iframe (URL)                   | `theme` as before, plus `colorScheme`                                    |
+
+The custom viewer and application editor iframes, and the celebration pack
+request, wait for `/api/v1/themes`: before it answers, a stored custom theme's
+scheme is only guessed from its ID, and correcting it afterwards would load the
+iframe twice or fetch a pack the theme's binding replaces.
 
 ### First paint on reload
 
 The configuration arrives only after the bundle has loaded and `/api/v1/themes`
 has answered, so painting from it alone flashed the built-in light palette on
 every reload for a user on a dark theme. To avoid that, the app keeps the
-colours of every configured theme in local storage (`themeColors`, written each
-time the configuration loads), and `apps/chat/public/theme-init.js` — a
+palette of every configured theme in local storage (`themeColors`, written each
+time the configuration loads). Each entry is the composed palette the app
+paints — the scheme's base theme with the theme's own valid colours on top — so
+a sparse custom theme reloads with the same colours it ended with, not its few
+raw tokens over the light defaults. Then `apps/chat/public/theme-init.js` — a
 synchronous classic script in the `index.html` head — writes the stored theme's
 colours onto `<html>` before the bundle runs, resolving `system` against
 `prefers-color-scheme` itself. It lists the properties it wrote in
@@ -176,8 +297,8 @@ The application reads exactly four image fields. Authors write the
 
 | `config.json` field        | Catalog field            | Used for                                                                                                                                 |
 | -------------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `images.chat-logo-light`   | `images.chatLogoLight`   | Header logo while the resolved theme is not `dark`                                                                                       |
-| `images.chat-logo-dark`    | `images.chatLogoDark`    | Header logo while the resolved theme is `dark`                                                                                           |
+| `images.chat-logo-light`   | `images.chatLogoLight`   | Header logo while the resolved theme is light (see [Light or dark](#light-or-dark))                                                      |
+| `images.chat-logo-dark`    | `images.chatLogoDark`    | Header logo while the resolved theme is dark                                                                                             |
 | `images.chat-welcome-icon` | `images.chatWelcomeIcon` | Optional icon above the greeting on the empty-chat screen; rendered only when the `show-welcome-icon` overlay feature is on (SVG or PNG) |
 | `images.chat-favicon`      | `images.chatFavicon`     | Browser tab favicon, brand icon on the Sign In page, and the navigation icon slot (SVG, or PNG 32×32 recommended)                        |
 
@@ -186,8 +307,22 @@ Every image is served through `/api/themes/icon`, which derives the
 `type` (`image/svg+xml` for `.svg`), so an SVG favicon works in browsers that
 support SVG favicons; older Safari releases do not render an SVG favicon — use
 a PNG if they matter. SVG responses carry their own sandboxed
-`Content-Security-Policy` (`default-src 'none'; sandbox`), so scripts inside an
-SVG never run, even when the file is opened directly.
+`Content-Security-Policy` (`default-src 'none'; style-src 'unsafe-inline'; sandbox`),
+so scripts inside an SVG never run, even when the file is opened directly.
+
+A theme's own `branding` asset replaces the matching global image for that
+theme only. Each slot falls back in this order:
+
+| Slot         | 1st                           | 2nd                                                              | 3rd                                             |
+| ------------ | ----------------------------- | ---------------------------------------------------------------- | ----------------------------------------------- |
+| Logo         | `branding.logoAssetId`        | `chatLogoDark` for a dark theme, `chatLogoLight` for a light one | no logo; the header shows the favicon slot only |
+| Favicon      | `branding.faviconAssetId`     | `chatFavicon`                                                    | the page keeps its current favicon              |
+| Welcome icon | `branding.welcomeIconAssetId` | `chatWelcomeIcon`                                                | no icon                                         |
+
+A dark theme never falls back to the light logo, which may be invisible on a
+dark header. An image that fails to load fails quietly: the favicon keeps its
+previous value, the welcome icon is hidden instead of shown broken, and the
+header logo slot stays empty.
 
 The remaining fields carried by the configuration contract — `themes[].app-logo`,
 `images.favicon`, `images.default-addon`, `images.default-model` — are passed
@@ -210,6 +345,39 @@ in-cluster address the browser never sees. Leave `THEMES_PUBLIC_URL` unset and
 absolute icon URLs load as listed. Only a file directly under the public base
 URL whose name passes the proxy's validation is rewritten; every other absolute
 URL loads as listed.
+
+#### Branding assets per theme
+
+A theme can carry its own logo, favicon and welcome icon through `branding`,
+which names entries of the top-level `assets` registry (see
+[Optional catalog metadata](#optional-catalog-metadata)). An asset is uploaded
+to the themes host under its `path`, with its exact size and SHA-256 declared
+in `config.json`. The browser never sees the path: it loads the file from
+`GET /api/v1/themes/assets/{assetId}`, which `chat-api` serves only for an ID
+the current catalog registers, only after the bytes match the declared size and
+hash, with the same sandboxed `Content-Security-Policy` as `/api/themes/icon`
+and a one-year immutable cache (the ID carries the hash). Publish a changed
+file under a new ID; never overwrite one.
+
+#### Celebration packs per theme
+
+A theme's `celebrationPacks` names the celebration pack version it prefers for
+an event, for example
+`"celebrationPacks": { "new-year": { "packId": "acme-new-year", "version": "1.0.0" } }`.
+It only chooses visuals: the event still has to be enabled (`UI_EVENT`), the
+delivery policy still has to admit external scenes
+(`UI_EVENT_DELIVERY_MODE=prefer-external` and `UI_EVENT_EXTERNAL_SCENES`), and
+the user still has to keep celebrations on. With `UI_EVENT=none`, the bundled
+policy or an event the deployment does not run, a binding causes no request at
+all.
+
+The binding is used only when `celebrations/index.json` lists that exact
+`packId@version` for the same event; otherwise the index default applies. A
+bound version that fails to load falls back to the index default once, then to
+the bundled scenes. A binding pins its version: rolling a pack back by changing
+the index default does **not** affect a theme that binds another version, so
+roll such a theme back by changing or removing its binding in `config.json` as
+well.
 
 ### Setting the theme from an embedding host
 
@@ -235,6 +403,18 @@ The id must exist in the deployment's configuration file. See the
 `<html>` only and is shadowed for everything inside `#root`, so it has no
 practical effect. Changing the application font currently requires editing that
 stylesheet.
+
+### Contrast
+
+The application targets WCAG 2.1 AAA: 7:1 for normal text. A test in the chat
+repository measures the text tokens (`text-primary`, `text-secondary`,
+`text-tertiary` on `bg-layer-base`, `bg-layer-raised` and `bg-layer-sunken`, and
+`text-accent`, `text-error`, `text-success`, `text-warning`, `text-info` on
+`bg-layer-base`) in the published light and dark palettes. Several pairs are
+below 7:1 today, mostly muted and status text; the measured list lives in
+`apps/chat/src/utils/tests/theme-contrast.spec.ts`. The application never
+rejects a theme for contrast — check your own palette against these pairs when
+you publish it.
 
 ## Color tokens
 

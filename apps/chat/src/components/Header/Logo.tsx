@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next';
 import { ChatI18nKeys } from '../../constants/translation-keys';
 import { useTheme } from '../../context/ThemeContext';
 import { useUiFeature } from '../../hooks/useUiFeature';
-import { getIconPath } from '../../utils/icon-path';
 
 /**
  * Logo component that displays the theme-specific logo image or fallback text.
@@ -18,31 +17,32 @@ import { getIconPath } from '../../utils/icon-path';
 const Logo: FC = () => {
   const { t } = useTranslation();
   const { event } = useCelebration();
-  const { currentThemeLogo, currentThemeFavicon } = useTheme();
+  const { currentThemeLogoUrl, currentThemeFaviconUrl } = useTheme();
   const isFullLogoOnMobile =
-    useUiFeature(OverlayFeature.ShowMobileHeaderFullLogo) && !!currentThemeLogo;
+    useUiFeature(OverlayFeature.ShowMobileHeaderFullLogo) &&
+    !!currentThemeLogoUrl;
 
-  if (!currentThemeLogo && !currentThemeFavicon) {
+  if (!currentThemeLogoUrl && !currentThemeFaviconUrl) {
     return null;
   }
 
   return (
     <a href="/" aria-label={t(ChatI18nKeys.Logo)} className="flex items-center">
-      {currentThemeFavicon && !isFullLogoOnMobile && (
+      {currentThemeFaviconUrl && !isFullLogoOnMobile && (
         <span
           style={{
             // Quoted: an inlined SVG data URL breaks an unquoted `url()`.
-            backgroundImage: `url("${event?.iconUrl ?? getIconPath(currentThemeFavicon)}")`,
+            backgroundImage: `url("${event?.iconUrl ?? currentThemeFaviconUrl}")`,
           }}
           className="h-[32px] w-[32px] bg-contain bg-center bg-no-repeat desktop:hidden"
         />
       )}
-      {currentThemeLogo && (
+      {currentThemeLogoUrl && (
         <span
-          style={{ backgroundImage: `url("${getIconPath(currentThemeLogo)}")` }}
+          style={{ backgroundImage: `url("${currentThemeLogoUrl}")` }}
           className={mergeClasses(
             'min-w-[125px] bg-contain bg-center bg-no-repeat desktop:block desktop:h-[48px]',
-            currentThemeFavicon && !isFullLogoOnMobile
+            currentThemeFaviconUrl && !isFullLogoOnMobile
               ? 'hidden'
               : 'block h-[32px]',
           )}

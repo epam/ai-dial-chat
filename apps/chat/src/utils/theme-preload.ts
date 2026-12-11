@@ -10,13 +10,18 @@ import { setToLocalStorage } from './local-storage';
 export const THEME_PRELOAD_ATTRIBUTE = 'data-theme-preload';
 
 /**
- * Stores every configured theme's colours by id, so `public/theme-init.js`
+ * Stores every configured theme's palette by id, so `public/theme-init.js`
  * can paint the stored theme on the next load before `/api/v1/themes` answers.
+ * `ThemeContext` passes the composed palette (`resolveThemePalette`), not the
+ * raw catalog colours, so first paint matches the final paint.
  * All themes are kept, not just the selected one: `system` needs both `light`
  * and `dark`, and resolves only when the script runs.
  */
 export const cacheThemeColors = (
-  themes: readonly Pick<ThemeCatalogThemeDto, 'id' | 'colors'>[] = [],
+  themes: readonly {
+    id: ThemeCatalogThemeDto['id'];
+    colors?: Readonly<Record<string, string>>;
+  }[] = [],
 ): void => {
   const colorsById = Object.fromEntries(
     themes

@@ -564,7 +564,10 @@ describe('ScheduledTaskEditPage', () => {
         },
       ],
     });
-    useThemeMock.mockReturnValue({ currentTheme: 'light' });
+    useThemeMock.mockReturnValue({
+      currentTheme: 'light',
+      colorScheme: 'light',
+    });
     useAppConfigMock.mockReturnValue({ status: 'ready', config: {} });
     getApiErrorStatusMock.mockReturnValue(undefined);
     getApiErrorDetailsMock.mockResolvedValue({ traceId: undefined });

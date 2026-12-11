@@ -3,7 +3,10 @@ import type {
   CelebrationEventLoader,
   CelebrationTextDirection,
 } from '@epam/ai-dial-celebrations';
-import type { CelebrationDeliveryDto } from '@epam/ai-dial-chat-api-client';
+import type {
+  CelebrationDeliveryDto,
+  CelebrationPackRefDto,
+} from '@epam/ai-dial-chat-api-client';
 import type { CelebrationPackTarget } from '../types/celebration-pack';
 
 /** What the app may request a pack for once an event has passed eligibility. */
@@ -30,6 +33,8 @@ export interface CelebrationPacksOptions {
   direction: CelebrationTextDirection;
   /** Resolved UI language, used to localize pack labels. */
   language: string;
+  /** Pack the resolved theme binds for the active event, or `null`; used only when the index lists it. */
+  themePackRef?: CelebrationPackRefDto | null;
 }
 
 /** What `useCelebrationPacks` hands to `CelebrationProvider`. */

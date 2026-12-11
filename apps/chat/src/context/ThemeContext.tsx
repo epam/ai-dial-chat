@@ -4,6 +4,7 @@ import type {
 } from '@epam/ai-dial-chat-api-client';
 import {
   applyThemeColors,
+  ColorScheme,
   getOsPreferredTheme,
 } from '@epam/ai-dial-chat-hooks/utils';
 import {
@@ -16,6 +17,7 @@ import {
   useState,
 } from 'react';
 import { useFavicon } from '../hooks/favicon/useFavicon';
+import type { SystemThemePair, ThemeBranding } from '../models/theme';
 import { getThemeCatalog } from '../server-api/themes.api';
 import { StorageKey } from '../types/storage-key';
 import { ThemeId } from '../types/theme-id';
@@ -25,13 +27,32 @@ import {
   clearPreloadedThemeColors,
   resolveInitialThemeId,
 } from '../utils/theme-preload';
+import {
+  getSystemThemePair,
+  resolveColorScheme,
+  resolveSelectedThemeId,
+  resolveThemeBranding,
+  resolveThemeId,
+  resolveThemePalette,
+} from '../utils/theme-resolution';
 
 interface ThemeContextType {
+  /** The resolved theme ID: `system` already replaced by a concrete theme. */
   currentTheme: string;
+  /** The user's choice, which may be `system`. */
   selectedTheme: string;
-  currentThemeLogo?: string;
-  currentThemeFavicon?: string;
-  currentThemeWelcomeIcon?: string;
+  /** Whether the resolved theme paints light or dark surfaces. */
+  colorScheme: ColorScheme;
+  /** The themes `system` follows, or `null` when the catalog offers no `system`. */
+  systemThemePair: SystemThemePair | null;
+  /** Header logo URL of the resolved theme. */
+  currentThemeLogoUrl?: string;
+  /** Favicon URL of the resolved theme; also the Sign In brand icon. */
+  currentThemeFaviconUrl?: string;
+  /** Media type of the favicon, when known. */
+  currentThemeFaviconType?: string;
+  /** Welcome icon URL of the resolved theme. */
+  currentThemeWelcomeIconUrl?: string;
   themes?: ThemeCatalogThemeDto[];
   setTheme: (themeId: string) => void;
   isLoading: boolean;
@@ -39,50 +60,52 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+/*
+ * A stored id only means something once the configuration is known, since a
+ * theme the configuration no longer serves cannot be applied. The stored value
+ * is read from storage rather than from state, so a choice made while the
+ * catalog loaded (an embedding host's `setTheme`) wins over the default. It is
+ * deliberately left in place when it does not match: a theme missing from one
+ * load of the configuration should not erase a preference that the next load
+ * would honour again. Neither the catalog's `defaultThemeId` nor the `light`
+ * fallback is ever written to storage.
+ */
+const resolveStoredSelection = (catalog: ThemeCatalogDto): string =>
+  resolveSelectedThemeId(
+    typeof window !== 'undefined'
+      ? getFromLocalStorage(StorageKey.Theme)
+      : null,
+    catalog,
+    getSystemThemePair(catalog),
+  );
+
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const [config, setConfig] = useState<ThemeCatalogDto | null>(null);
-  /*
-   * Starts from the stored preference, which `public/theme-init.js` has
-   * already painted, so consumers keyed on the theme (celebrations, logo
-   * choice) do not render one light frame before the configuration loads.
-   */
-  const [currentThemeId, setCurrentThemeId] = useState<string>(() =>
-    resolveInitialThemeId(
-      getFromLocalStorage(StorageKey.Theme),
-      getOsPreferredTheme,
-    ),
-  );
   const [selectedThemeId, setSelectedThemeId] = useState<string>(
     () => getFromLocalStorage(StorageKey.Theme) ?? ThemeId.Light,
   );
-  const [currentLogo, setCurrentLogo] = useState<string | undefined>(void 0);
+  const [osScheme, setOsScheme] = useState<ColorScheme>(getOsPreferredTheme);
   const [isLoading, setIsLoading] = useState(true);
 
-  const applyResolvedTheme = useCallback(
-    (resolvedId: string) => {
-      const theme = config?.themes.find((t) => t.id === resolvedId);
-      const root = document.documentElement;
-      clearPreloadedThemeColors(root);
-      applyThemeColors(root, theme?.colors);
-      setCurrentThemeId(resolvedId);
-      const updatedLogo =
-        resolvedId === ThemeId.Dark
-          ? config?.images.chatLogoDark
-          : config?.images.chatLogoLight;
-      setCurrentLogo(updatedLogo);
-    },
-    [config],
-  );
+  const systemPair = useMemo(() => getSystemThemePair(config), [config]);
 
-  const updateTheme = useCallback(
-    (themeId: string) => {
-      if (themeId === ThemeId.System) {
-        applyResolvedTheme(getOsPreferredTheme());
-      } else {
-        applyResolvedTheme(themeId);
-      }
-    },
-    [applyResolvedTheme],
+  /*
+   * Before the configuration loads, the stored preference stands in for the
+   * resolved theme, because `public/theme-init.js` has already painted it;
+   * consumers keyed on the theme (celebrations, logo choice) then do not
+   * render one light frame first. Afterwards `system` resolves through the
+   * system pair the catalog allows.
+   */
+  const currentThemeId = useMemo(
+    () =>
+      config
+        ? resolveThemeId(selectedThemeId, systemPair, osScheme)
+        : resolveInitialThemeId(selectedThemeId, () => osScheme),
+    [config, selectedThemeId, systemPair, osScheme],
+  );
+  const colorScheme = useMemo(
+    () => resolveColorScheme(currentThemeId, config, systemPair),
+    [currentThemeId, config, systemPair],
   );
 
   useEffect(() => {
@@ -95,8 +118,23 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
         try {
           const data = await getThemeCatalog();
           if (cancelled) return;
+          /*
+           * The selection is resolved in the same update as the catalog, so
+           * no render ever pairs the new catalog with a stored id it does not
+           * serve (which would clear the painted colours for a frame).
+           */
+          setSelectedThemeId(resolveStoredSelection(data));
+          setOsScheme(getOsPreferredTheme());
           setConfig(data);
-          cacheThemeColors(data.themes);
+          /* The cache holds the composed palette, so the next load's first
+             paint matches what this load paints (sparse themes included). */
+          const pair = getSystemThemePair(data);
+          cacheThemeColors(
+            data.themes.map(({ id }) => ({
+              id,
+              colors: resolveThemePalette(id, data, pair),
+            })),
+          );
         } catch (err) {
           console.error('Failed to fetch theme configuration:', err);
         } finally {
@@ -117,79 +155,67 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   /*
-   * `system` is not a configured theme — it resolves to `light` or `dark` at
-   * runtime — so it is only usable when the configuration serves both. A
-   * deployment offering, say, `light` plus a custom theme would otherwise
-   * apply nothing at all whenever the OS asked for dark. This mirrors
-   * `useThemeOptions`, which offers `system` in the picker on the same
-   * condition.
-   */
-  const isSystemAvailable = useMemo(
-    () =>
-      config?.themes?.some((theme) => theme.id === ThemeId.Light) === true &&
-      config?.themes?.some((theme) => theme.id === ThemeId.Dark) === true,
-    [config],
-  );
-
-  /*
-   * A stored id only means something once the configuration is known, since a
-   * theme the configuration no longer serves cannot be applied. The stored
-   * value is deliberately left in place when it does not match: a theme
-   * missing from one load of the configuration should not erase a preference
-   * that the next load would honour again.
-   *
-   * Light is the default for a user who has never chosen, regardless of the
-   * order the themes host lists its themes in — configuration order is not a
-   * statement about which theme a first-time visitor should get. A deployment
-   * that serves no `light` theme therefore renders in the built-in Tailwind
-   * light palette until the user picks something, which is what it does today.
-   */
-  useEffect(() => {
-    if (!config) return;
-
-    const storedTheme =
-      typeof window !== 'undefined'
-        ? getFromLocalStorage(StorageKey.Theme)
-        : null;
-    const isStoredThemeAvailable =
-      storedTheme === ThemeId.System
-        ? isSystemAvailable
-        : config.themes?.some((theme) => theme.id === storedTheme);
-    const resolvedTheme =
-      storedTheme && isStoredThemeAvailable ? storedTheme : ThemeId.Light;
-
-    setSelectedThemeId(resolvedTheme);
-    updateTheme(resolvedTheme);
-  }, [config, isSystemAvailable, updateTheme]);
-
-  /*
    * Subscribe to OS colour-scheme changes only once `system` is the
-   * *resolved* selection, not merely the stored one. The effect above admits
-   * `system` only where the configuration serves both `light` and `dark`, so
-   * keying off `selectedThemeId` means an OS flip can never apply a theme the
-   * configuration does not have — which reading localStorage directly did.
+   * *resolved* selection and the catalog offers a system pair, so an OS flip
+   * can never apply a theme the configuration does not have.
    */
   useEffect(() => {
-    if (!isSystemAvailable || selectedThemeId !== ThemeId.System) return;
+    if (!systemPair || selectedThemeId !== ThemeId.System) return;
 
     const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
-    const handleChange = () => applyResolvedTheme(getOsPreferredTheme());
+    const handleChange = () => setOsScheme(getOsPreferredTheme());
     mediaQuery.addEventListener('change', handleChange);
     return () => mediaQuery.removeEventListener('change', handleChange);
-  }, [applyResolvedTheme, isSystemAvailable, selectedThemeId]);
+  }, [systemPair, selectedThemeId]);
 
+  /*
+   * A custom theme sits on the base theme of its scheme, so a sparse dark
+   * theme paints every token the dark base declares instead of falling back
+   * to the stylesheet's light values. Invalid tokens are dropped first.
+   */
+  const palette = useMemo(
+    () => resolveThemePalette(currentThemeId, config, systemPair),
+    [config, currentThemeId, systemPair],
+  );
+
+  const applyResolvedTheme = useCallback(
+    (colors: Record<string, string> | undefined, scheme: ColorScheme) => {
+      const root = document.documentElement;
+      clearPreloadedThemeColors(root);
+      applyThemeColors(root, colors);
+      root.style.colorScheme = scheme;
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!config) return;
+    applyResolvedTheme(palette, colorScheme);
+  }, [config, palette, colorScheme, applyResolvedTheme]);
+
+  /*
+   * The raw choice is stored, so a theme one catalog lacks is honoured by the
+   * next. Once the catalog is known the selection is resolved the same way as
+   * on load: `system` without a pair, or an ID the catalog does not serve,
+   * falls back to the default instead of leaking into consumers.
+   */
   const setTheme = useCallback(
     (themeId: string) => {
       setToLocalStorage(StorageKey.Theme, themeId);
-      setSelectedThemeId(themeId);
-      updateTheme(themeId);
+      setSelectedThemeId(
+        config ? resolveSelectedThemeId(themeId, config, systemPair) : themeId,
+      );
+      setOsScheme(getOsPreferredTheme());
     },
-    [updateTheme],
+    [config, systemPair],
   );
 
-  // Extract favicon URL from theme configuration and apply it
-  const faviconUrl = config?.images?.chatFavicon;
-  useFavicon(faviconUrl);
+  const branding = useMemo<ThemeBranding>(
+    () => resolveThemeBranding(currentThemeId, colorScheme, config),
+    [currentThemeId, colorScheme, config],
+  );
+
+  useFavicon(branding.faviconUrl, branding.faviconType);
 
   return (
     <ThemeContext.Provider
@@ -197,9 +223,12 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
         () => ({
           currentTheme: currentThemeId,
           selectedTheme: selectedThemeId,
-          currentThemeLogo: currentLogo,
-          currentThemeFavicon: config?.images?.chatFavicon,
-          currentThemeWelcomeIcon: config?.images?.chatWelcomeIcon,
+          colorScheme,
+          systemThemePair: systemPair,
+          currentThemeLogoUrl: branding.logoUrl,
+          currentThemeFaviconUrl: branding.faviconUrl,
+          currentThemeFaviconType: branding.faviconType,
+          currentThemeWelcomeIconUrl: branding.welcomeIconUrl,
           setTheme,
           themes: config?.themes,
           isLoading,
@@ -207,9 +236,11 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
         [
           currentThemeId,
           selectedThemeId,
+          colorScheme,
+          systemPair,
           setTheme,
           config,
-          currentLogo,
+          branding,
           isLoading,
         ],
       )}

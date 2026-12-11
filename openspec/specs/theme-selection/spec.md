@@ -44,25 +44,37 @@ SHALL restore it from `localStorage` under `StorageKey.Theme` once the canonical
 `apps/chat/src/server-api/themes.api.ts`, has resolved. The provider SHALL NOT call the legacy
 `GET /api/themes`.
 
-Resolution order for the initially selected theme id:
+The **system pair** is the catalog's `systemThemeIds` when present; otherwise `{ light: 'light',
+dark: 'dark' }` when the catalog serves both of those IDs; otherwise there is none.
 
-1. the stored value, when it names a theme present in `config.themes`, or when it is `system` **and
-   the configuration contains both `light` and `dark`**;
-2. otherwise `ThemeId.Light`.
+Resolution order for the selected theme id:
 
-`ThemeId.Light` is the default for a user who has never chosen, regardless of the order the themes
-host lists its themes in. Configuration order is not a statement about which theme a first-time
-visitor should get, and making it one would silently flip every such user on a deployment whose
-`config.json` happens to list `dark` first. A deployment that serves no `light` theme therefore
-renders in the built-in Tailwind light palette until the user picks something — unchanged from
-today's behaviour.
+1. the stored value, when it names a theme present in the catalog, or when it is `system` **and a
+   system pair exists**;
+2. otherwise the catalog's `defaultThemeId`, when present;
+3. otherwise `ThemeId.Light`.
+
+`ThemeId.Light` is the default for a user who has never chosen on a catalog without
+`defaultThemeId`, regardless of the order the themes host lists its themes in. Configuration order
+is not a statement about which theme a first-time visitor should get. A deployment that serves no
+`light` theme and no `defaultThemeId` therefore renders in the built-in Tailwind light palette until
+the user picks something — unchanged from today's behaviour.
+
+The resolved theme id is the system pair member for the OS preference when the selection is
+`system`, and the selected id otherwise.
 
 The stored value SHALL NOT be used merely as a presence gate. A stored id that the configuration no
-longer contains SHALL be discarded silently and SHALL NOT be written back over the user's stored
-value, so that a theme temporarily missing from the configuration does not permanently erase the
-preference.
+longer contains SHALL be discarded silently for this load and SHALL NOT be written back over the
+user's stored value, so that a theme temporarily missing from the configuration does not permanently
+erase the preference. Neither `defaultThemeId` nor the fallback SHALL ever be written to storage.
 
-The provider SHALL NOT fall back to `config.themes[0].id`; the only fallback is `ThemeId.Light`.
+The provider SHALL NOT fall back to `config.themes[0].id`.
+
+A selection made through `setTheme` before the catalog resolves SHALL be stored and SHALL win over
+`defaultThemeId` once the catalog arrives. After the catalog has resolved, `setTheme` SHALL store the
+raw value and resolve the selection through the same order, so `system` without a system pair, or an
+ID the catalog does not serve, selects the default instead of reaching consumers as `currentTheme`.
+Only the most recent catalog request SHALL apply its result.
 
 **State ownership**: `ThemeContext` — no new context is introduced.
 **Memoisation**: the context value stays wrapped in `useMemo`; `setTheme` stays wrapped in
@@ -89,10 +101,28 @@ The provider SHALL NOT fall back to `config.themes[0].id`; the only fallback is 
 - **THEN** the `light` theme is applied, and the value stored under `StorageKey.Theme` is left as
   `contoso-night`
 
+#### Scenario: A temporarily missing theme comes back
+
+- **WHEN** the stored value is `contoso-night`, one page load's catalog omits it, and a later load's
+  catalog serves it again
+- **THEN** the first load applies the fallback and leaves storage unchanged, and the later load
+  restores `contoso-night`
+
 #### Scenario: Nothing stored yet, on a configuration that lists dark first
 
-- **WHEN** no value is stored and `config.themes` is `[dark, light]`
+- **WHEN** no value is stored, `config.themes` is `[dark, light]` and there is no `defaultThemeId`
 - **THEN** the `light` theme is applied, not the first entry
+
+#### Scenario: The catalog names a default
+
+- **WHEN** no value is stored and the catalog has `defaultThemeId: "acme-night"`
+- **THEN** `selectedTheme` and `currentTheme` are `acme-night`, and nothing is written to
+  `StorageKey.Theme`
+
+#### Scenario: A stored theme wins over the default
+
+- **WHEN** the stored value is `light` and the catalog has `defaultThemeId: "acme-night"`
+- **THEN** `light` is applied
 
 #### Scenario: `system` is restored and tracks the OS
 
@@ -101,18 +131,34 @@ The provider SHALL NOT fall back to `config.themes[0].id`; the only fallback is 
 - **THEN** the `dark` colors are applied, `selectedTheme` is `system`, `currentTheme` is `dark`, and
   a later change of the OS preference to light re-resolves to the `light` colors without a reload
 
+#### Scenario: `system` with a custom system pair
+
+- **WHEN** the stored value is `system`, the catalog has
+  `systemThemeIds: { "light": "acme-day", "dark": "acme-night" }` and serves no `light` or `dark`,
+  and the OS preference is dark
+- **THEN** `currentTheme` is `acme-night`, and an OS change to light resolves to `acme-day`
+
 #### Scenario: `system` is stored but the configuration cannot honour it
 
 - **WHEN** the stored value is `system`, the configuration contains `light` and a custom theme but
-  no `dark`, and the OS preference is dark
+  no `dark` and no `systemThemeIds`, and the OS preference is dark
 - **THEN** the `light` theme is applied rather than an id the configuration does not contain, and
   the provider does not subscribe to OS colour-scheme changes
 
 #### Scenario: No theme configuration is available
 
-- **WHEN** `GET /api/v1/themes` fails (`404`, `502`, `503` or a network error) or returns no themes
+- **WHEN** no theme is stored and `GET /api/v1/themes` fails (`404`, `502`, `503` or a network
+  error) or returns no themes
 - **THEN** no custom properties are written, the built-in Tailwind light palette remains in effect,
-  `isLoading` becomes `false`, and the application renders without an error
+  `colorScheme` is `light`, `isLoading` becomes `false`, and the application renders without an
+  error
+
+#### Scenario: The catalog fails with a stored theme
+
+- **WHEN** `dark` is stored and `GET /api/v1/themes` fails
+- **THEN** `ThemeContext` writes no custom properties, so the palette `public/theme-init.js`
+  preloaded from the cache stays; `currentTheme` stays `dark`, `colorScheme` follows the ID rule
+  (`dark`), and `isLoading` becomes `false`
 
 #### Scenario: Catalog request goes through the wrapper
 
@@ -125,7 +171,24 @@ The provider SHALL NOT fall back to `config.themes[0].id`; the only fallback is 
 - **WHEN** `ThemeProvider` unmounts before the catalog request settles
 - **THEN** the late result updates no state and applies no colors
 
----
+#### Scenario: A selection made while the catalog loads
+
+- **WHEN** an embedding host calls `setTheme('dark')` before the catalog resolves, and the catalog
+  then arrives with `defaultThemeId: "acme-night"`
+- **THEN** `dark` is applied once the catalog arrives, and `StorageKey.Theme` holds `dark`
+
+#### Scenario: A selection the loaded catalog cannot serve
+
+- **WHEN** the catalog serves only `light`, and an embedding host then calls `setTheme('system')` or
+  `setTheme('ghost')`
+- **THEN** `currentTheme` and `selectedTheme` are `light`, and `StorageKey.Theme` holds the raw value
+
+#### Scenario: Removing the metadata rolls back
+
+- **WHEN** a catalog that had `defaultThemeId`, `systemThemeIds` and `colorScheme` is republished
+  without them, and the stored value is `acme-night`
+- **THEN** `acme-night` is still restored, its scheme falls back to the ID rule, and `system`
+  is offered only when `light` and `dark` are both served
 
 ### Requirement: Applying a theme clears the previously applied custom properties
 
@@ -159,17 +222,18 @@ nothing, returning the element to the stylesheet's own values.
 `{ options, selectedTheme, setTheme }`, where `options` is an ordered list of
 `{ value: string; label: string }`:
 
-- one entry per theme in `config.themes`, with `light` first and `dark` second whenever they are
-  configured — regardless of where the configuration lists them — and every other theme after them
-  in configuration order;
-- followed by a synthetic `{ value: 'system' }` entry **only when** the configuration contains both
-  `light` and `dark`.
+- one entry per theme in `config.themes`, with the system pair's light member first and its dark
+  member second when a system pair exists, otherwise `light` first and `dark` second whenever they
+  are configured — regardless of where the configuration lists them — and every other theme after
+  them in configuration order;
+- followed by a synthetic `{ value: 'system' }` entry **only when** a system pair exists, as defined
+  in "The stored theme preference is restored on load".
 
 Labels SHALL resolve as: `settings.themeLight` for id `light`, `settings.themeDark` for id `dark`,
 `settings.themeSystem` for the synthetic `system` entry, and the theme's own `displayName` for any
 other id. A theme with no `displayName` SHALL fall back to its `id`.
 
-`options` SHALL be memoised on `config.themes` and the translation function.
+`options` SHALL be memoised on `config.themes`, the system pair and the translation function.
 
 #### Scenario: Only light and dark are configured
 
@@ -190,16 +254,21 @@ other id. A theme with no `displayName` SHALL fall back to its `id`.
 
 #### Scenario: System is withheld when only one of light/dark exists
 
-- **WHEN** the configuration contains `light` and `contoso-night` but no `dark`
+- **WHEN** the configuration contains `light` and `contoso-night` but no `dark` and no
+  `systemThemeIds`
 - **THEN** `options` is `[Light, Contoso Night]` with no `System` entry
+
+#### Scenario: A custom system pair leads and enables System
+
+- **WHEN** the configuration lists `light`, `acme-night`, `acme-day` and has
+  `systemThemeIds: { "light": "acme-day", "dark": "acme-night" }`
+- **THEN** `options` is `[Acme Day, Acme Night, Light, System]`
 
 #### Scenario: Selecting an option persists and applies it
 
 - **WHEN** `setTheme('contoso-night')` is called
 - **THEN** `contoso-night` is written to `StorageKey.Theme`, its colors are applied to `<html>`, and
   `selectedTheme` becomes `contoso-night`
-
----
 
 ### Requirement: The Preferences tab renders the theme picker
 
@@ -246,11 +315,16 @@ inherits direction from the document. No physical-direction classes are introduc
 
 ### Requirement: Logo and favicon come from the canonical catalog images
 
-`ThemeProvider` SHALL take `currentThemeLogo` from `images.chatLogoDark` for a resolved `dark`
-theme and from `images.chatLogoLight` otherwise, and take `currentThemeFavicon` and the document
-favicon from `images.chatFavicon`, and take `currentThemeWelcomeIcon` from `images.chatWelcomeIcon`. It SHALL expose `themes` as the catalog's `ThemeCatalogThemeDto`
-list and SHALL read no kebab-case key. Its context fields and its selection behaviour SHALL stay
-unchanged.
+`ThemeProvider` SHALL resolve each branding image for the resolved theme and expose it as a ready
+URL: `currentThemeLogoUrl`, `currentThemeFaviconUrl` (with `currentThemeFaviconType`) and
+`currentThemeWelcomeIconUrl`. Each SHALL come from the resolved theme's `branding` asset when it has
+one, otherwise from the catalog `images` entry, otherwise be `undefined`. The logo entry is
+`images.chatLogoDark` for a dark resolved scheme and `images.chatLogoLight` for a light one, with
+no cross-scheme fallback. The favicon entry is `images.chatFavicon` and the welcome icon entry
+`images.chatWelcomeIcon`. A branding asset URL SHALL come from `getThemeAssetUrl` and its type
+from the asset's `mediaType`; an `images` URL SHALL come from `getIconPath` and its type from the
+file extension. Consumers SHALL use these URLs and build no icon path themselves. The provider SHALL
+expose `themes` as the catalog's `ThemeCatalogThemeDto` list and SHALL read no kebab-case key.
 
 #### Scenario: Context ownership and memoisation unchanged
 
@@ -263,25 +337,134 @@ unchanged.
 
 - **WHEN** the catalog has `images.chatLogoDark: "chat-logo-dark.svg"` and the resolved theme is
   `dark`
-- **THEN** `currentThemeLogo` is `"chat-logo-dark.svg"`
+- **THEN** `currentThemeLogoUrl` is the `getIconPath` URL of `"chat-logo-dark.svg"`
+
+#### Scenario: Custom dark theme uses the dark logo
+
+- **WHEN** the resolved theme is `acme-night` with `colorScheme: "dark"` and no `branding`
+- **THEN** `currentThemeLogoUrl` is the URL of `images.chatLogoDark`
 
 #### Scenario: Custom theme uses the light logo
 
-- **WHEN** the resolved theme is `contoso-night`
-- **THEN** `currentThemeLogo` is `images.chatLogoLight`, as before the migration
+- **WHEN** the resolved theme is `contoso-night`, which has no `colorScheme` and is not the system
+  pair's dark member
+- **THEN** `currentThemeLogoUrl` is the URL of `images.chatLogoLight`, as before this change
+
+#### Scenario: Theme branding wins over global images
+
+- **WHEN** the resolved theme `acme-night` has `branding.logoAssetId: "acme-logo-3f9a1c2b7d4e5f60"`
+  and the catalog has `images.chatLogoDark`
+- **THEN** `currentThemeLogoUrl` is `getThemeAssetUrl("acme-logo-3f9a1c2b7d4e5f60")`
+
+#### Scenario: Missing dark logo
+
+- **WHEN** the resolved scheme is dark, the theme has no `branding.logoAssetId`, and the catalog has
+  `images.chatLogoLight` but no `images.chatLogoDark`
+- **THEN** `currentThemeLogoUrl` is `undefined`, and the header shows the favicon slot only, as it
+  does today for a missing logo
 
 #### Scenario: Favicon applied from the catalog
 
-- **WHEN** the catalog has `images.chatFavicon: "chat-favicon.png"`
-- **THEN** `currentThemeFavicon` is `"chat-favicon.png"` and the document favicon is set from it
+- **WHEN** the catalog has `images.chatFavicon: "chat-favicon.png"` and the theme has no
+  `branding.faviconAssetId`
+- **THEN** `currentThemeFaviconUrl` is the `getIconPath` URL of `"chat-favicon.png"`, its type is
+  `image/png`, and the document favicon is set from it
 
 #### Scenario: Catalog without a favicon
 
-- **WHEN** the catalog `images` has no `chatFavicon`
-- **THEN** `currentThemeFavicon` is `undefined` and the document favicon is left unchanged
+- **WHEN** the catalog `images` has no `chatFavicon` and the theme has no `branding.faviconAssetId`
+- **THEN** `currentThemeFaviconUrl` is `undefined` and the document favicon is left unchanged
+
+#### Scenario: Welcome icon from branding
+
+- **WHEN** the resolved theme has `branding.welcomeIconAssetId` and the catalog has
+  `images.chatWelcomeIcon`
+- **THEN** `currentThemeWelcomeIconUrl` is the asset URL
+
+#### Scenario: A branding image fails to load
+
+- **WHEN** the welcome icon or favicon URL answers with an error
+- **THEN** no broken-image glyph is shown, the document favicon keeps its previous value, and the
+  rest of the page renders normally
 
 #### Scenario: Picker options unchanged
 
 - **WHEN** the catalog serves `light`, `dark` and `contoso-night`
 - **THEN** `useThemeOptions` offers the same options in the same order as it did for the legacy
   configuration with the same themes
+
+### Requirement: The resolved theme has one colour scheme
+
+`ThemeContext` SHALL expose `colorScheme` (`ColorScheme.Light` | `ColorScheme.Dark`) for the resolved theme. It is the theme's `colorScheme` when the catalog declares one. Otherwise it is `dark` when the resolved ID is `dark` or is the system pair's dark member, and `light` in every other case, including when no catalog is loaded. No other module SHALL derive a scheme from a theme ID.
+
+#### Scenario: Arbitrary dark ID
+- **WHEN** the resolved theme is `acme-night` with `colorScheme: "dark"`
+- **THEN** `colorScheme` is `dark`
+
+#### Scenario: Custom system dark member without a declared scheme
+- **WHEN** `systemThemeIds.dark` is `acme-night`, which declares no `colorScheme`, and it is resolved
+- **THEN** `colorScheme` is `dark`
+
+#### Scenario: Declared scheme overrides the ID
+- **WHEN** a theme with ID `dark` declares `colorScheme: "light"`
+- **THEN** `colorScheme` is `light`
+
+#### Scenario: OS flip under system
+- **WHEN** the selection is `system` with the pair `light`/`dark` and the OS switches to dark
+- **THEN** `currentTheme` becomes `dark` and `colorScheme` becomes `dark` in the same render
+
+### Requirement: Scheme-dependent UI reads the resolved scheme
+
+Code-block themes, code and prompt editors, and the skill file preview SHALL choose their light or dark variant from `useTheme().colorScheme`. This covers `apps/chat/src/app/app.tsx`, `ConversationMessageItem`, `SkillFilePreview`, `PromptEditor`, `SkillEditor`, `ScheduledTaskCreatePage`, `ScheduledTaskEditPage`, `ProjectCreatePage` and `ProjectEditPage`.
+
+#### Scenario: Light custom theme
+- **WHEN** the resolved theme is `acme-day` with `colorScheme: "light"`
+- **THEN** message code blocks use `CodeBlockTheme.Light` and editors use `EditorThemes.light`
+
+#### Scenario: Dark custom theme
+- **WHEN** the resolved theme is `acme-night` with `colorScheme: "dark"`
+- **THEN** message code blocks use `CodeBlockTheme.Dark`, editors use `EditorThemes.dark`, and the skill file preview uses its dark variant
+
+### Requirement: A custom theme is applied over its scheme's base palette
+
+The colours applied to `<html>` SHALL be the validated colours of the base theme with the resolved theme's validated colours on top. The base theme is the system pair member for the resolved scheme; without a system pair, the served `light` or `dark` theme matching the scheme. When the resolved theme is the base, or no base is served, only its own colours apply. `<html>` SHALL get the CSS `color-scheme` of the resolved scheme. The first-paint cache (`themeColors`, `cacheThemeColors` in `apps/chat/src/utils/theme-preload.ts`) SHALL store this composed palette for every served theme (`resolveThemePalette` in `apps/chat/src/utils/theme-resolution.ts`), not the raw catalog colours, so the next load's first paint matches the palette this load applied.
+
+#### Scenario: Sparse dark theme
+- **WHEN** `acme-night` (`colorScheme: "dark"`) declares only `bg-accent-primary`, and `dark` declares `bg-layer-0` and `text-primary`
+- **THEN** `--bg-layer-0` and `--text-primary` come from `dark`, `--bg-accent-primary` from `acme-night`, and `color-scheme` on `<html>` is `dark`
+
+#### Scenario: Sparse theme in the first-paint cache
+- **WHEN** the catalog with that `acme-night` loads
+- **THEN** the `themeColors` entry for `acme-night` holds `bg-layer-0` and `text-primary` from `dark` and `bg-accent-primary` from `acme-night`, without the tokens the browser validator drops
+
+#### Scenario: Switching to a theme without a token
+- **WHEN** `acme-night` wrote `--bg-accent-primary`, and the user switches to `light`, which does not declare it
+- **THEN** `--bg-accent-primary` is removed from `<html>`, and the stylesheet value applies
+
+#### Scenario: No base theme served
+- **WHEN** the catalog serves only `acme-night` (`colorScheme: "dark"`)
+- **THEN** only `acme-night`'s colours are written, and omitted tokens use the stylesheet values
+
+### Requirement: Theme token values are validated in the browser
+
+Before any colour is written, the app SHALL drop a token whose name does not match `^[a-z][a-z0-9-]{0,63}$`, whose value falls outside the server's colour-value character allowlist, uses `var()`, `env()`, `attr()` or `url()`, or is not accepted by the browser as a CSS colour. The allowlist and the function blocklist SHALL apply whatever `CSS.supports` answers, because the browser accepts any value containing `var()`. The validator SHALL be app-owned and reusable for host-supplied overrides. A dropped token SHALL be reported with `console.warn` naming the theme and token, not the value.
+
+#### Scenario: Invalid value
+- **WHEN** `acme-night` declares `text-primary: "not-a-colour"` and `bg-layer-0: "#0C101D"`
+- **THEN** `--bg-layer-0` is written, `--text-primary` keeps the base theme's value, and one warning names `acme-night` and `text-primary`
+
+#### Scenario: Invalid name
+- **WHEN** a theme declares the key `--bg-layer-0`
+- **THEN** the key is dropped
+
+#### Scenario: Token that refers to another token
+- **WHEN** a theme declares `bg-layer-0: "var(--text-primary)"` and the browser's `CSS.supports` accepts it
+- **THEN** the token is dropped and one warning names the theme and `bg-layer-0`
+
+### Requirement: Text colour pairs are checked against the AAA target
+
+The app SHALL keep a list of the text and background token pairs the UI renders, and a test SHALL compute their contrast for the published `light` and `dark` palettes. Normal text pairs SHALL reach 7:1 and large-text pairs 4.5:1. A pair below the target SHALL be listed with the measured ratio and a reason, and reported to the Themes repository; Chat SHALL NOT reject a theme at runtime for contrast.
+
+#### Scenario: Published palettes
+- **WHEN** the contrast test runs against the published light and dark fixtures
+- **THEN** every listed pair meets its target or appears in the recorded exception list
