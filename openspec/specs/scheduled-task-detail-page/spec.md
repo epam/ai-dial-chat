@@ -61,7 +61,7 @@ The detail page header SHALL render a back-navigation control and the task's `di
 3. a `NeutralButton` (`@epam/ai-dial-ui-kit`) with a pencil icon (`IconPencilMinus` from `@tabler/icons-react`) and a localized "Edit" label, rendered only when the route-scoped offline-credentials status check does not report `schedulerServiceConsent: 'signed_out'`. Activating Edit SHALL navigate to `getScheduledTaskEditRoute(scheduleId)` for the task currently being viewed;
 4. a localized **Start now** button with a decorative play icon, invoking the manual-run action described above.
 
-When `task.isDeleted` is `true`, the header SHALL render none of the Active switch, Delete action, Edit button, or Start now button — only the back control, title, and the read-only deleted-state indicator described in the "Soft-deleted task renders as a read-only deleted state" requirement. The header SHALL render a localized Start now button after Edit as specified by the manual-run requirements, and SHALL NOT render Start now, the Edit button, Active switch, or Delete action while the task is loading or failed to load. While a delete request is in flight (`isDeleting` is `true`), the Active switch, Delete action, Edit button, and Start now button SHALL all render disabled rather than absent. The Edit button and the Start now button SHALL also not render while `schedulerServiceConsent` is `signed_out` — an absent consent makes editing and starting pointless (the BFF rejects each with `scheduledTaskAdminConsentRequired`), and hiding the affordances matches the list page's withdrawn "New task" button. While the consent is `signed_out`, the Active switch of a paused task (`isActive: false`) SHALL render disabled with no reason label of its own — just the disabled control (the limited-access reason label is a product decision not to render), while an active task's switch stays enabled — pausing and deleting still work (the BFF checks consent on neither), so a user can always stop, remove, or inspect a schedule. A `schedulerServiceConsent` of `signed_in` or `unknown` (including a not-yet-resolved check, which the page treats as fail-open) changes nothing.
+When `task.isDeleted` is `true`, the header SHALL render none of the Active switch, Delete action, Edit button, or Start now button — only the back control, title, and the read-only deleted-state indicator described in the "Soft-deleted task renders as a read-only deleted state" requirement. The header SHALL render a localized Start now button after Edit as specified by the manual-run requirements. While the task is loading (no task yet), the Active switch, Delete action, Edit button, and Start now button SHALL render disabled rather than absent, so the header keeps its final layout and none of their activation handlers fire; when the task fetch has failed, the header SHALL NOT render any of them. While a delete request is in flight (`isDeleting` is `true`), the Active switch, Delete action, Edit button, and Start now button SHALL all render disabled rather than absent. The Edit button and the Start now button SHALL also not render while `schedulerServiceConsent` is `signed_out` — an absent consent makes editing and starting pointless (the BFF rejects each with `scheduledTaskAdminConsentRequired`), and hiding the affordances matches the list page's withdrawn "New task" button. While the consent is `signed_out`, the Active switch of a paused task (`isActive: false`) SHALL render disabled with no reason label of its own — just the disabled control (the limited-access reason label is a product decision not to render), while an active task's switch stays enabled — pausing and deleting still work (the BFF checks consent on neither), so a user can always stop, remove, or inspect a schedule. A `schedulerServiceConsent` of `signed_in` or `unknown` (including a not-yet-resolved check, which the page treats as fail-open) changes nothing.
 
 #### Scenario: Back control returns to the list
 
@@ -78,10 +78,12 @@ When `task.isDeleted` is `true`, the header SHALL render none of the Active swit
 - **WHEN** the loaded task's `displayName` is longer than the title's 600px cap (or longer than the width remaining in a narrower header)
 - **THEN** the title renders on one line with an ellipsis, the action buttons stay in place, and hovering the clipped title shows the full name in a tooltip — while a title that fits its line shows no tooltip
 
-#### Scenario: Edit, Active, and Delete are absent while loading or on error
+#### Scenario: Header actions are disabled while loading and absent on error
 
-- **WHEN** the detail page is still fetching the task, or the task fetch has failed
-- **THEN** the header does not render the Edit button, the Active switch, or the Delete action
+- **WHEN** the detail page is still fetching the task
+- **THEN** the header renders the Active switch, the Delete action, the Edit button, and the Start now button in a disabled state, and none of their activation handlers fire
+- **WHEN** the task fetch has failed
+- **THEN** the header does not render the Active switch, the Delete action, the Edit button, or the Start now button
 
 #### Scenario: Revoked consent hides the Edit and Start now buttons and disables a paused task's Active switch
 
@@ -123,9 +125,11 @@ When `task.isDeleted` is `true`, the header SHALL render none of the Active swit
 - **WHEN** the loaded task is not deleted, `schedulerServiceConsent` is `signed_in` or `unknown`, and the host supplies the start action
 - **THEN** the header displays Start now after Edit, with eligibility and pending behavior defined by the manual-run requirements
 
-#### Scenario: Start now is absent during task load failure or deletion
+#### Scenario: Start now is disabled while loading and absent on load failure or for a soft-deleted task
 
-- **WHEN** task details are loading, failed, or soft-deleted
+- **WHEN** task details are loading
+- **THEN** Start now renders disabled along with the other header actions
+- **WHEN** task details failed to load, or the loaded task is soft-deleted
 - **THEN** Start now is absent along with the other unavailable task actions
 
 ### Requirement: Details and Configuration sections render read-only task metadata
@@ -497,7 +501,7 @@ When `item.isUnread` is `true`, the row SHALL additionally render the shared unr
 
 `libs/scheduled-tasks` SHALL export a presentational `ScheduledTaskDetailView` component accepting only props: localized label strings (including Edit and Delete button labels, the Active switch's label/status announcements, a deleted-state label, and the History panel's `unreadIndicatorLabel`), detail field values (`description`, model display value, schedule label), either `instructionsMarkdown: string` or a `renderInstructions: (markdown: string) => ReactNode` callback, a runs list (each item optionally carrying `conversationId` and `isUnread`) plus `{ runsHasMore, runsIsLoadingMore, runsSkeletonCount, onRunsLoadMore, onRunClick? }`, top-level `isLoading`/`error` flags and their History-scoped counterparts, an `onBack` callback, an optional `onEdit?: () => void` callback, optional `isActive?: boolean`/`isActiveUpdating?: boolean`/`isActiveDisabled?: boolean`/`isCompleted?: boolean`/`onActiveChange?: (nextActive: boolean) => void` for the Active switch (no switch renders when `isCompleted` is `true`), an optional `onDelete?: () => void` callback, an optional `isDeleting?: boolean` flag, and an optional `isDeleted?: boolean` flag.
 
-When `onEdit` is supplied, the component SHALL render the Edit button; when omitted, no Edit button renders. When `onDelete` is supplied, the component SHALL render the Delete action; when omitted, no Delete action renders. When `isActive` is `undefined`, no Active switch SHALL render. When `isDeleted` is `true`, the component SHALL render its read-only deleted-state indicator and SHALL NOT render the Edit button, Delete action, or Active switch regardless of whether `onEdit`/`onDelete`/`isActive` are supplied — `isDeleted` takes precedence over the presence of those callbacks. When `isDeleting` is `true`, the component SHALL render the Edit button, Delete action, and Active switch (whichever are otherwise eligible to render) in a disabled state rather than omitting them. `onRunClick`, when supplied, SHALL be invoked by the History panel only for a row whose run carries a non-empty `conversationId`, per the "History rows show skeleton loading, status icon, timestamp, and duration" requirement; the component SHALL NOT itself navigate, resolve routes, or call `markConversationViewed`. The component SHALL NOT import `@epam/chat-api-client`, any routing module, i18n, or auth/env/analytics modules, and SHALL NOT render any confirmation dialog itself — activating Delete only invokes `onDelete`; the host page owns opening/closing the confirmation dialog, the API call, and all post-delete navigation.
+When `onEdit` is supplied, the component SHALL render the Edit button; when omitted, no Edit button renders. When `onDelete` is supplied, the component SHALL render the Delete action; when omitted, no Delete action renders. When `isActive` is `undefined`, no Active switch SHALL render unless `isLoading` is `true`. When `isDeleted` is `true`, the component SHALL render its read-only deleted-state indicator and SHALL NOT render the Edit button, Delete action, or Active switch regardless of whether `onEdit`/`onDelete`/`isActive` are supplied — `isDeleted` takes precedence over the presence of those callbacks. When `isDeleting` or `isLoading` is `true`, the component SHALL render the Edit button, Delete action, Start now button, and Active switch (whichever are otherwise eligible to render — the Active switch is eligible while `isLoading` even with `isActive` left `undefined`) in a disabled state rather than omitting them. `onRunClick`, when supplied, SHALL be invoked by the History panel only for a row whose run carries a non-empty `conversationId`, per the "History rows show skeleton loading, status icon, timestamp, and duration" requirement; the component SHALL NOT itself navigate, resolve routes, or call `markConversationViewed`. The component SHALL NOT import `@epam/chat-api-client`, any routing module, i18n, or auth/env/analytics modules, and SHALL NOT render any confirmation dialog itself — activating Delete only invokes `onDelete`; the host page owns opening/closing the confirmation dialog, the API call, and all post-delete navigation.
 
 #### Scenario: Lib has no host or integration imports
 
@@ -545,10 +549,15 @@ When `onEdit` is supplied, the component SHALL render the Edit button; when omit
 - **WHEN** `ScheduledTaskDetailView` renders with `isDeleted: true` and `onEdit`, `onDelete`, and `isActive` all supplied with defined values
 - **THEN** none of the Edit button, Delete action, or Active switch render; only the deleted-state indicator renders in their place
 
-#### Scenario: Active switch renders only when isActive is defined
+#### Scenario: Active switch is absent when isActive is undefined outside loading
 
-- **WHEN** `ScheduledTaskDetailView` renders with `isActive` left `undefined` (loading, error, or an upstream response with no basis to decide)
+- **WHEN** `ScheduledTaskDetailView` renders with `isActive` left `undefined` and `isLoading` not `true` (error, or an upstream response with no basis to decide)
 - **THEN** no Active switch is present in the header
+
+#### Scenario: Active switch renders disabled while the task loads
+
+- **WHEN** `ScheduledTaskDetailView` renders with `isLoading: true`, `isActive` left `undefined`, and neither `isDeleted` nor `isCompleted` set
+- **THEN** the Active switch renders in a disabled state and does not call `onActiveChange` when interacted with
 
 #### Scenario: onActiveChange is invoked with the requested value without the lib calling any API
 
