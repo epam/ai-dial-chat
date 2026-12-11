@@ -583,12 +583,12 @@ const ConversationMessageItem: FC<ConversationMessageItemProps> = ({
     errorActions: activeErrorActions,
     onSelectStarter: handleSelectStarter,
   } = getMessageStarterProps(
-      msg,
-      index,
-      totalCount,
-      isAssistantTyping,
-      onSelectStarter,
-    );
+    msg,
+    index,
+    totalCount,
+    isAssistantTyping,
+    onSelectStarter,
+  );
   const deploymentEntry =
     effectiveDeploymentId != null
       ? deploymentLookup[effectiveDeploymentId]
