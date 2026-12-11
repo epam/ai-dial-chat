@@ -4,9 +4,6 @@ import {
   TextRefinementPurpose,
 } from '@epam/ai-dial-chat-api-client';
 import {
-  createPromptCreateAdapter,
-  createPromptFolderLister,
-  createPromptSaveAdapter,
   getApiErrorDetails,
   PROMPT_CONTENT_MAX_LENGTH,
   PROMPT_DESCRIPTION_MAX_LENGTH,
@@ -53,15 +50,19 @@ import { useTheme } from '../../context/ThemeContext';
 import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useDescriptionGeneration } from '../../hooks/metadata-generation/useDescriptionGeneration';
+import {
+  buildPromptCreateAdapter,
+  buildPromptSaveAdapter,
+  listPromptFolders,
+  updatePrompt,
+} from '../../hooks/prompts/prompt-editor-requests';
+import { usePromptEditorLoader } from '../../hooks/prompts/usePromptEditorLoader';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { useTextRefinementLabels } from '../../hooks/useTextRefinementLabels';
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { useUnitEntityEditGate } from '../../hooks/useUnitEntityEditGate';
-import { promptsApi } from '../../server-api/api-client';
-import { getPrompt, updatePrompt } from '../../server-api/prompts.api';
-import { publishApiClient } from '../../server-api/publish.api';
 import { EditorQuery } from '../../types/editor-query';
 import {
   EntityOperation,
@@ -69,8 +70,6 @@ import {
 } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
 import { toEditorTheme } from '../../utils/color-scheme';
-
-const listPromptFolders = createPromptFolderLister(promptsApi);
 
 /* Loaded on the first Save of an edit session, so opening the editor fetches no folder listing. */
 const ResourceSavePanelContainer = lazy(
@@ -110,17 +109,9 @@ const PromptEditorPage: FC = () => {
     isEditMode,
   );
 
-  const [loadedValues, setLoadedValues] = useState<PromptEditorValues>();
   const [errors, setErrors] = useState<PromptFieldErrors>({});
-  const [isLoading, setIsLoading] = useState(isEditMode);
-  const [loadError, setLoadError] = useState<unknown>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  /* Only the user's own prompt saves through the Save panel: moving acts on the caller's bucket. */
-  const [loadedPrompt, setLoadedPrompt] = useState<{
-    isMy: boolean;
-    folderPath: string[];
-  }>();
   const [saveRequest, setSaveRequest] = useState<PromptSaveRequest>();
   const [isSavePanelOpen, setIsSavePanelOpen] = useState(false);
   /* Reported by the form; passing `onDirtyChange` also turns its own guard off. */
@@ -136,40 +127,11 @@ const PromptEditorPage: FC = () => {
   /*
    * Loads the prompt being edited. A failure surfaces an explicit error state
    * with a retry rather than an empty create form, which would silently invite
-   * the user to author a duplicate.
+   * the user to author a duplicate. Only the user's own prompt saves through
+   * the Save panel: moving acts on the caller's bucket.
    */
-  useEffect(() => {
-    if (!isPromptsEnabled || promptId == null) return;
-    const cancelled = { value: false };
-
-    const load = async () => {
-      setIsLoading(true);
-      setLoadError(null);
-      try {
-        const dto = await getPrompt(promptId);
-        if (cancelled.value) return;
-        setLoadedValues({
-          name: dto.name,
-          description: dto.description ?? '',
-          content: dto.content,
-        });
-        setLoadedPrompt({
-          isMy: dto.isMy === true,
-          folderPath: dto.folderId ? dto.folderId.split('/') : [],
-        });
-      } catch (err) {
-        if (!cancelled.value) setLoadError(err);
-      } finally {
-        if (!cancelled.value) setIsLoading(false);
-      }
-    };
-
-    load();
-
-    return () => {
-      cancelled.value = true;
-    };
-  }, [promptId, isPromptsEnabled, loadAttempt]);
+  const { loadedValues, loadedPrompt, isLoading, loadError } =
+    usePromptEditorLoader({ isPromptsEnabled, promptId, loadAttempt });
 
   const resolveNameError = useCallback(
     (error?: PromptFieldError) => {
@@ -285,14 +247,10 @@ const PromptEditorPage: FC = () => {
         setSaveRequest({
           /* Permission may be lost while the panel is open; its Save re-checks it. */
           adapter: withResourceCreateGuard(
-            createPromptCreateAdapter({
-              promptsApi,
-              publishClient: publishApiClient,
-              body: {
-                name: trimmedName,
-                description: description || undefined,
-                content,
-              },
+            buildPromptCreateAdapter({
+              name: trimmedName,
+              description: description || undefined,
+              content,
             }),
             getCreationBlockedMessage,
           ),
@@ -303,11 +261,10 @@ const PromptEditorPage: FC = () => {
       }
       if (promptId != null && loadedPrompt?.isMy) {
         setSaveRequest({
-          adapter: createPromptSaveAdapter({
-            promptsApi,
-            publishClient: publishApiClient,
-            promptId,
-            body: { name: nameToSend, description, content },
+          adapter: buildPromptSaveAdapter(promptId, {
+            name: nameToSend,
+            description,
+            content,
           }),
           name: trimmedName,
         });

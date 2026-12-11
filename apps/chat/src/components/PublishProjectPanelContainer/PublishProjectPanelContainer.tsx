@@ -1,10 +1,4 @@
 import {
-  toPublishRuleDto,
-  mapPublishHistoryEntryDto,
-  mapResourceDependencyDto,
-  usePublishDependencies,
-  usePublishTargetGuard,
-  usePublishHistory,
   OrgUnitFolderGuardPurpose,
   toPublishDisabledReason,
 } from '@epam/ai-dial-chat-hooks';
@@ -20,7 +14,7 @@ import {
   NotificationVariant,
 } from '@epam/ai-dial-ui-kit';
 import type { FC, RefObject } from 'react';
-import { memo, useCallback, useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BasicI18nKeys,
@@ -34,19 +28,11 @@ import {
   usePublishAccessRulesEnabled,
 } from '../../context/AppConfigContext';
 import { useOrgUnitFolderGuards } from '../../hooks/publish/useOrgUnitFolderGuards';
-import { usePublishDependencyIconResolver } from '../../hooks/publish/usePublishDependencyIconResolver';
 import { usePublishErrorNotification } from '../../hooks/publish/usePublishErrorNotification';
 import { usePublishFolders } from '../../hooks/publish/usePublishFolders';
+import { usePublishProjectController } from '../../hooks/publish/usePublishProjectController';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useUserProfile } from '../../hooks/user-profile/useUserProfile';
-import { getPublishRules } from '../../server-api/publish-rules.api';
-import {
-  CatalogPublishEntityType,
-  getCatalogPublishDependencies,
-  getCatalogPublishHistory,
-  publishApiClient,
-  publishCatalogEntity,
-} from '../../server-api/publish.api';
 import {
   EntityOperation,
   NotifiableEntity,
@@ -154,50 +140,14 @@ const PublishProjectPanelContainer: FC<Props> = ({
     [conversationCount, projectName, t],
   );
 
-  const loadHistory = useCallback(
-    async (id: string) =>
-      (
-        await getCatalogPublishHistory(CatalogPublishEntityType.Project, id)
-      ).map(mapPublishHistoryEntryDto),
-    [],
-  );
-  const history = usePublishHistory({
-    isOpen,
-    entityId: projectId,
-    loadHistory,
-  });
-
-  const resolveDependencyIcon = usePublishDependencyIconResolver();
-  const loadDependencies = useCallback(
-    async (id: string) =>
-      (
-        await getCatalogPublishDependencies(
-          CatalogPublishEntityType.Project,
-          id,
-        )
-      ).dependencies.map((dependency) =>
-        mapResourceDependencyDto(dependency, resolveDependencyIcon),
-      ),
-    [resolveDependencyIcon],
-  );
-  const { dependencies, isLoading: isDependenciesLoading } =
-    usePublishDependencies({
-      isOpen,
-      entityId: projectId,
-      loadDependencies,
-    });
-
-  const getPublishTargetEntity = useCallback(
-    () => ({
-      entityType: CatalogPublishEntityType.Project,
-      entityId: projectId,
-    }),
-    [projectId],
-  );
-  const targetGuard = usePublishTargetGuard<PublishResourceSummary>({
-    client: publishApiClient,
-    getEntity: getPublishTargetEntity,
-  });
+  const {
+    history,
+    dependencies,
+    isDependenciesLoading,
+    targetGuard,
+    publishProject,
+    fetchExistingRules,
+  } = usePublishProjectController({ isOpen, projectId });
 
   const publishFlow = usePublishFlow<PublishResourceSummary>({
     item: resource,
@@ -207,22 +157,11 @@ const PublishProjectPanelContainer: FC<Props> = ({
     onCreateFolder: onCreatePublishFolder,
     defaultAuthor: displayName,
     onPublish: targetGuard.wrapPublish(
-      async (_item, folderPath, author, _publishCredentials, rules) => {
-        const trimmedAuthor = author?.trim();
-        await publishCatalogEntity(
-          CatalogPublishEntityType.Project,
-          projectId,
-          {
-            folderPath: folderPath.join('/'),
-            ...(trimmedAuthor ? { author: trimmedAuthor } : {}),
-            /* Omitted when undefined, so the folder keeps the rules DIAL Core already stores. */
-            ...(rules ? { rules: rules.map(toPublishRuleDto) } : {}),
-          },
-        );
-      },
+      (_item, folderPath, author, _publishCredentials, rules) =>
+        publishProject(folderPath, author, rules),
     ),
     onFetchExistingRules: arePublishAccessRulesEnabled
-      ? (folderPath) => getPublishRules(folderPath.join('/'))
+      ? fetchExistingRules
       : undefined,
     onPublishSuccess: (_item, folderPath) => {
       rememberPublishFolder(folderPath);

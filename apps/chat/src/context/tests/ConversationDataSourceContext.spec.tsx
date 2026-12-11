@@ -2,9 +2,9 @@ import type { ConversationDataSource } from '@epam/ai-dial-chat-hooks/conversati
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { conversationStreamTransport } from '../../hooks/conversation/conversation-stream-transport';
 import { conversationsApi } from '../../server-api/api-client';
 import { ROUTES } from '../../types/routes';
-import { conversationStreamTransport } from '../../utils/conversation-stream-transport';
 import {
   ConversationDataSourceContext,
   ConversationDataSourceProvider,

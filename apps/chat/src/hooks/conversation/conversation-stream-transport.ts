@@ -4,13 +4,13 @@ import type { Conversation } from '@epam/ai-dial-chat-shared';
 import {
   streamCompletion,
   stopCompletion,
-} from '../server-api/chat-stream.api';
+} from '../../server-api/chat-stream.api';
 import {
   attachToGeneration,
   getConversation,
   saveConversation,
   watchConversation,
-} from '../server-api/conversations.api';
+} from '../../server-api/conversations.api';
 
 /**
  * App-owned implementation of the library's `ConversationStreamTransport`

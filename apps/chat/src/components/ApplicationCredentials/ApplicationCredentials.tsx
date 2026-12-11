@@ -1,9 +1,5 @@
 import { ApplicationCredentials as CredentialsForms } from '@epam/ai-dial-catalog';
-import {
-  mapApplicationCredentials,
-  useApplicationCredentialActions,
-  useApplicationCredentials,
-} from '@epam/ai-dial-chat-hooks';
+import { mapApplicationCredentials } from '@epam/ai-dial-chat-hooks';
 import { useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,12 +9,9 @@ import {
   ToolsetEditorI18nKeys,
   ToolsetSigninI18nKeys,
 } from '../../constants/translation-keys';
+import { useApplicationCredentialActions } from '../../hooks/externalServices/useApplicationCredentialActions';
+import { useApplicationCredentials } from '../../hooks/externalServices/useApplicationCredentials';
 import { useExternalServiceLogin } from '../../hooks/externalServices/useExternalServiceLogin';
-import {
-  externalServicesApi,
-  offlineCredentialsApi,
-} from '../../server-api/api-client';
-import { signOutExternalService } from '../../server-api/external-services';
 
 interface ApplicationCredentialsProps {
   appId: string;
@@ -33,17 +26,12 @@ export const ApplicationCredentials: FC<ApplicationCredentialsProps> = ({
   const { t } = useTranslation();
   const { login } = useExternalServiceLogin();
   const { services, isLoading, hasError, isOfflineConnected, refresh } =
-    useApplicationCredentials({
-      appId,
-      externalServicesClient: externalServicesApi,
-      offlineCredentialsClient: offlineCredentialsApi,
-    });
+    useApplicationCredentials(appId);
 
   const { onLogin, onLogout } = useApplicationCredentialActions({
     appId,
     services,
     login,
-    signOutExternalService,
     refresh,
     labels: {
       loginFailed: t(ToolsetSigninI18nKeys.ErrorLoginFailed),

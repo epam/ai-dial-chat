@@ -3,14 +3,15 @@ import { createProjectConversationDataSource as createSharedProjectConversationD
 import {
   getProjectConversationRoute,
   getProjectViewRoute,
-} from '../constants/routes';
-import { ProjectsI18nKeys } from '../constants/translation-keys';
+} from '../../constants/routes';
+import { ProjectsI18nKeys } from '../../constants/translation-keys';
 import {
-  projectsClient,
-  projectViewedWriter,
-} from '../hooks/projects/projects-client';
-import { ApiEndpoints, getCsrfToken, setCsrfToken } from '../server-api/base';
-import { getSelectedBudget } from '../server-api/budget-header';
+  ApiEndpoints,
+  getCsrfToken,
+  setCsrfToken,
+} from '../../server-api/base';
+import { getSelectedBudget } from '../../server-api/budget-header';
+import { projectsClient, projectViewedWriter } from './projects-client';
 
 /**
  * The data source of a conversation stored inside a project, bound to the

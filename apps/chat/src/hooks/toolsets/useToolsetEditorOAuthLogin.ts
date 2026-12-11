@@ -20,7 +20,7 @@ import type {
 import { ToolsetOAuthLoginStatus } from '@epam/ai-dial-toolset-editor';
 import { useCallback } from 'react';
 import { ROUTES } from '../../types/routes';
-import { fetchToolsetAuthSettings } from '../../utils/toolsets';
+import { fetchToolsetAuthSettings } from './toolset-requests';
 
 /**
  * Waits for an already-started authorization to settle and translates the

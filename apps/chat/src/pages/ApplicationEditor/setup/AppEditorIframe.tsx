@@ -58,11 +58,14 @@ import { useFeatureFlag } from '../../../context/AppConfigContext';
 import { useUser } from '../../../context/auth/UserContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useTheme } from '../../../context/ThemeContext';
+import {
+  getDeploymentDetails,
+  getToolset,
+  listExternalServices,
+  logoutToolset,
+} from '../../../hooks/application-editor/app-editor-iframe-requests';
 import { useExternalServiceLogin } from '../../../hooks/externalServices/useExternalServiceLogin';
 import { useUiFeature } from '../../../hooks/useUiFeature';
-import { getDeploymentDetails } from '../../../server-api/deployments';
-import { listExternalServices } from '../../../server-api/external-services';
-import { getToolset, logoutToolset } from '../../../server-api/toolsets';
 import type {
   ExternalServiceLoginResultPayload,
   ToolsetLoginResultPayload,

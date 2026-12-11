@@ -1,7 +1,4 @@
-import {
-  useAcceptShareInvitation,
-  type AcceptShareInvitationErrorLabels,
-} from '@epam/ai-dial-chat-hooks';
+import { type AcceptShareInvitationErrorLabels } from '@epam/ai-dial-chat-hooks';
 import { FC, memo, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
@@ -11,7 +8,7 @@ import { useDeployments } from '../../context/DeploymentsContext';
 import { useNotification } from '../../context/NotificationContext';
 import { usePrompts } from '../../context/PromptsContext';
 import { useSkills } from '../../context/SkillsContext';
-import { acceptInvitation } from '../../server-api/share.api';
+import { useAcceptShareInvitation } from '../../hooks/sharing/useAcceptShareInvitation';
 import { CatalogQuery } from '../../types/catalog';
 import { ROUTES } from '../../types/routes';
 
@@ -87,7 +84,6 @@ const SharedInvitationPage: FC<Props> = ({
 
   useAcceptShareInvitation({
     invitationId,
-    acceptInvitation,
     refreshLists: shouldRefreshCatalog ? refreshCatalog : undefined,
     onSharedItem: mergeSharedItem,
     onSharedSkill: mergeSharedSkill,

@@ -168,18 +168,26 @@ export const deploymentToMetadata = (
   ),
 });
 
+/** Returns the `locales` and `primaryLocale` request fields of the Metadata's other locales. */
+export const toLocaleFields = (metadata: DeploymentCreationFormValues) => {
+  const locales = composeLocalePayload(metadata.otherLocales, PRIMARY_LOCALE);
+  return { locales, primaryLocale: locales ? PRIMARY_LOCALE : undefined };
+};
+
 /** Returns the trimmed Metadata payload a quick app's embedded editor persists on save; carries `display_version`, never the backend `version`. */
 export const toTriggerSaveGeneral = (
   metadata: DeploymentCreationFormValues,
-): TriggerSaveGeneralPayload => {
-  const locales = composeLocalePayload(metadata.otherLocales, PRIMARY_LOCALE);
-  return {
-    name: metadata.name.trim(),
-    description: metadata.description.trim() || undefined,
-    iconUrl: metadata.iconUrl.trim() || undefined,
-    topics: metadata.topics.length > 0 ? metadata.topics : undefined,
-    display_version: metadata.version.trim() || undefined,
-    locales,
-    primaryLocale: locales ? PRIMARY_LOCALE : undefined,
-  };
-};
+): TriggerSaveGeneralPayload => ({
+  name: metadata.name.trim(),
+  description: metadata.description.trim() || undefined,
+  iconUrl: metadata.iconUrl.trim() || undefined,
+  topics: metadata.topics.length > 0 ? metadata.topics : undefined,
+  display_version: metadata.version.trim() || undefined,
+  ...toLocaleFields(metadata),
+});
+
+/** Returns the schema id of the edited application from the page's query. */
+export const getSchemaId = ({
+  searchParams,
+}: ApplicationEditorContext): string =>
+  searchParams.get(AppsEditorQuery.Schema) ?? '';

@@ -10,8 +10,6 @@ import type {
 } from '@epam/ai-dial-chat-api-client';
 import {
   buildToolsetMcpUrl,
-  createToolsetCreateAdapter,
-  createToolsetSaveAdapter,
   getApiErrorDetails,
   parseResourceFolderPath,
   resolveToolsetCredentialsLevel,
@@ -26,7 +24,6 @@ import {
   ENTITY_DESCRIPTION_MAX_LENGTH,
   ENTITY_NAME_MAX_LENGTH,
 } from '@epam/ai-dial-chat-shared';
-import { McpDeploymentKind } from '@epam/ai-dial-mcp-apps';
 import type {
   ToolsetAuthActions,
   ToolsetAuthFormData,
@@ -71,22 +68,24 @@ import { useCatalogCreationBlockedMessage } from '../../../hooks/catalog/useCata
 import { useCatalogCreationDecision } from '../../../hooks/catalog/useCatalogCreationDecision';
 import { useDescriptionGeneration } from '../../../hooks/metadata-generation/useDescriptionGeneration';
 import { useIconGeneration } from '../../../hooks/metadata-generation/useIconGeneration';
+import {
+  buildToolsetCreateAdapter,
+  buildToolsetSaveAdapter,
+  createToolset,
+  fetchToolsetAuthSettings,
+  getToolset,
+  listToolsetFolders,
+  listToolsetToolNames,
+  loginToolset,
+  logoutToolset,
+  updateToolset,
+} from '../../../hooks/toolsets/toolset-requests';
 import { useToolsetEditorOAuthLogin } from '../../../hooks/toolsets/useToolsetEditorOAuthLogin';
 import { useBuilderLeaveGuard } from '../../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../../hooks/useTextRefinementCallback';
 import { useTextRefinementLabels } from '../../../hooks/useTextRefinementLabels';
 import { useUnitEntityEditGate } from '../../../hooks/useUnitEntityEditGate';
-import { toolsetsApi } from '../../../server-api/api-client';
-import { mcpAppsApiClient } from '../../../server-api/mcp-apps';
-import { publishApiClient } from '../../../server-api/publish.api';
-import {
-  getToolset,
-  listToolsetFolders,
-  loginToolset,
-  logoutToolset,
-  updateToolset,
-} from '../../../server-api/toolsets';
 import { EditorQuery } from '../../../types/editor-query';
 import {
   EntityOperation,
@@ -100,7 +99,6 @@ import {
 import {
   buildPostSaveLoginBody,
   extractToolsetApiErrorMessage,
-  fetchToolsetAuthSettings,
   formToToolsetBody,
   getToolsetRedirectUri,
   toolsetDtoToForm,
@@ -242,11 +240,9 @@ const ToolsetApplicationEditor: FC = () => {
        */
       if (!toolsetId && reason === ToolsetPersistReason.LogIn) {
         try {
-          const result = await toolsetsApi.createToolset({
-            createToolsetBodyDto: {
-              ...formToToolsetBody(form, getToolsetRedirectUri()),
-              createOnly: true,
-            },
+          const result = await createToolset({
+            ...formToToolsetBody(form, getToolsetRedirectUri()),
+            createOnly: true,
           });
           setCreatedToolsetId(result.id);
           setIsOwnToolset(true);
@@ -284,19 +280,10 @@ const ToolsetApplicationEditor: FC = () => {
             /* A permission lost while the panel is open is re-checked on its Save. */
             adapter: isCreate
               ? withResourceCreateGuard(
-                  createToolsetCreateAdapter({
-                    toolsetsApi,
-                    body,
-                    publishClient: publishApiClient,
-                  }),
+                  buildToolsetCreateAdapter(body),
                   getCreationBlockedMessage,
                 )
-              : createToolsetSaveAdapter({
-                  toolsetsApi,
-                  toolsetId,
-                  body,
-                  publishClient: publishApiClient,
-                }),
+              : buildToolsetSaveAdapter(toolsetId, body),
             name: form.name.trim(),
             version: form.version.trim(),
             iconUrl: avatarPicker.resolveIconUrl?.(form.iconUrl),
@@ -438,12 +425,6 @@ const ToolsetApplicationEditor: FC = () => {
           buildToolsetMcpUrl(dialCoreExternalUrl, toolsetId)
       : undefined;
   }, [config.dialCoreExternalUrl]);
-
-  const listToolNames = useCallback(
-    (toolsetId: string) =>
-      mcpAppsApiClient.listToolNames(toolsetId, McpDeploymentKind.Toolset),
-    [],
-  );
 
   const notifySuccess = useCallback(
     (message: string) => showSuccessNotification({ message }),
@@ -615,7 +596,7 @@ const ToolsetApplicationEditor: FC = () => {
         onBack={handleBack}
         onDirtyChange={setIsDirty}
         buildMcpUrl={buildMcpUrl}
-        listToolNames={listToolNames}
+        listToolNames={listToolsetToolNames}
         authActions={authActions}
         onOAuthLogin={handleOAuthLogin}
         onNotifySuccess={notifySuccess}

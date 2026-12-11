@@ -24,6 +24,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 import { AppsEditorI18nKeys } from '../../../constants/translation-keys';
+import { requestApplicationSchema } from '../../../hooks/application-editor/application-schema-request';
 import type {
   ApplicationSetupProps,
   SchemaApplicationSetup,
@@ -33,7 +34,6 @@ import {
   getSchemaTopLevelDefaults,
   hasVisibleSchemaProperties,
 } from '../../../utils/application-editor';
-import { requestApplicationSchema } from './application-schema-request';
 
 type Props = ApplicationSetupProps<SchemaApplicationSetup>;
 

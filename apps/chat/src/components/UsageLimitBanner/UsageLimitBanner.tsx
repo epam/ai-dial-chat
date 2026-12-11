@@ -1,4 +1,3 @@
-import { useUsageLimitBanner } from '@epam/ai-dial-chat-hooks';
 import { UsageLimitBannerView } from '@epam/ai-dial-conversation-input';
 import { LiveRegion } from '@epam/ai-dial-ui-kit';
 import { type FC, memo, useMemo } from 'react';
@@ -6,8 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAppConfig } from '../../context/AppConfigContext';
 import { useUserBudgetsContext } from '../../context/UserBudgetsContext';
 import { useLanguage } from '../../hooks/language/useLanguage';
-import { getDeploymentUsage } from '../../server-api/deployment-limits';
-import { getUserUsage } from '../../server-api/user-limits';
+import { useUsageLimitBanner } from '../../hooks/usage/useUsageLimitBanner';
 
 interface Props {
   /** ID of the currently selected deployment. */
@@ -39,8 +37,6 @@ const UsageLimitBanner: FC<Props> = ({
   const { banner } = useUsageLimitBanner({
     deploymentId,
     isGenerationInProgress,
-    getDeploymentUsage,
-    getAccountUsage: getUserUsage,
     warningThresholdPercent: usageLimitsWarningThresholdPercent,
     activeLocale,
     t,

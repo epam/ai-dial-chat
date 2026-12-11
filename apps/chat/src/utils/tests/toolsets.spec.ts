@@ -10,22 +10,17 @@ import {
 } from '@epam/ai-dial-chat-hooks';
 import type { ToolsetFormData } from '@epam/ai-dial-toolset-editor';
 import { ToolsetTransportType } from '@epam/ai-dial-toolset-editor';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { ToolsetSigninI18nKeys } from '../../constants/translation-keys';
-import * as toolsetsApi from '../../server-api/toolsets';
 import {
   buildPostSaveLoginBody,
   extractToolsetApiErrorMessage,
-  fetchToolsetAuthSettings,
   formToToolsetBody,
   getToolsetOAuthBatchWindowMessageKey,
   getToolsetOAuthFailureMessageKey,
+  toolsetAuthSettingsFromDto,
   toolsetDtoToForm,
 } from '../toolsets';
-
-vi.mock('../../server-api/toolsets', () => ({
-  getToolset: vi.fn(),
-}));
 
 const baseForm = (): ToolsetFormData => ({
   name: 'My toolset',
@@ -509,59 +504,23 @@ describe('toolsetDtoToForm', () => {
   });
 });
 
-describe('fetchToolsetAuthSettings', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('fetches the toolset and maps its authSettings the same way toolsetDtoToForm does', async () => {
+describe('toolsetAuthSettingsFromDto', () => {
+  it('maps authSettings the same way toolsetDtoToForm does', () => {
     const dto: DialToolsetDto = {
       id: 'toolsets/b/newly-created',
       toolset: 'toolsets/b/newly-created',
-      displayName: 'My toolset',
-      endpoint: 'https://my-toolset.example.com/mcp',
       authSettings: {
         authenticationType: 'OAUTH',
         dynamicallyRegistered: true,
         clientId: 'dcr-client-id',
-        authorizationEndpoint: 'https://auth.example.com/authorize',
-      },
-    };
-    vi.mocked(toolsetsApi.getToolset).mockResolvedValue(dto);
-
-    const auth = await fetchToolsetAuthSettings('toolsets/b/newly-created');
-
-    expect(toolsetsApi.getToolset).toHaveBeenCalledWith(
-      'toolsets/b/newly-created',
-    );
-    expect(auth).toEqual(toolsetDtoToForm(dto, dto.toolset).auth);
-    expect(auth.clientId).toBe('dcr-client-id');
-    expect(auth.authorizationEndpoint).toBe(
-      'https://auth.example.com/authorize',
-    );
-  });
-
-  it('reads the login status at the level the toolset id resolves to', async () => {
-    vi.mocked(toolsetsApi.getToolset).mockResolvedValue({
-      id: 'toolsets/b/newly-created',
-      toolset: 'toolsets/b/newly-created',
-      authSettings: {
-        authenticationType: 'OAUTH',
         globalAuthStatus: ToolsetAuthStatus.SignedIn,
       },
-    });
+    };
 
-    const auth = await fetchToolsetAuthSettings('toolsets/b/newly-created');
+    const auth = toolsetAuthSettingsFromDto(dto, 'toolsets/b/newly-created');
 
+    expect(auth).toEqual(toolsetDtoToForm(dto, dto.toolset).auth);
     expect(auth.isLoggedIn).toBe(true);
-  });
-
-  it('propagates a fetch failure to the caller', async () => {
-    vi.mocked(toolsetsApi.getToolset).mockRejectedValue(new Error('fail'));
-
-    await expect(
-      fetchToolsetAuthSettings('toolsets/b/newly-created'),
-    ).rejects.toThrow('fail');
   });
 });
 

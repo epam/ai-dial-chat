@@ -9,17 +9,13 @@
  * `useOAuthCallbackCompletion` then exposes success/failure through the popup
  * URL and a flow-scoped `BroadcastChannel`, closing the popup once the opener
  * acknowledges, and `createOAuthCallbackExchange` dispatches the code to the
- * sign-in call for the stored resource kind. All this page owns is the
- * server-api adapters that dispatch calls, the fallback callback route, and
- * what the user sees meanwhile: a polite in-progress status, then a success
- * status or a failure alert, each with a Close button for a popup the opener
- * never acknowledged.
+ * sign-in call for the stored resource kind (bound to this app's server-api
+ * adapters by `hooks/toolsets/useOAuthCallbackCompletion`). All this page
+ * owns is the fallback callback route and what the user sees meanwhile: a
+ * polite in-progress status, then a success status or a failure alert, each
+ * with a Close button for a popup the opener never acknowledged.
  */
-import {
-  createOAuthCallbackExchange,
-  ToolsetOAuthBatchWindowPhase,
-  useOAuthCallbackCompletion,
-} from '@epam/ai-dial-chat-hooks';
+import { ToolsetOAuthBatchWindowPhase } from '@epam/ai-dial-chat-hooks';
 import {
   Button,
   ButtonAppearance,
@@ -39,21 +35,12 @@ import {
   ButtonsI18nKeys,
   ToolsetSigninI18nKeys,
 } from '../../constants/translation-keys';
-import { signInExternalService } from '../../server-api/external-services';
-import { signInOfflineCredentials } from '../../server-api/offline-credentials';
-import { loginToolset } from '../../server-api/toolsets';
+import { useOAuthCallbackCompletion } from '../../hooks/toolsets/useOAuthCallbackCompletion';
 import { ROUTES } from '../../types/routes';
 import {
   getToolsetOAuthBatchWindowMessageKey,
   getToolsetOAuthFailureMessageKey,
 } from '../../utils/toolsets';
-
-/* Stateless, so built once rather than per render. */
-const exchange = createOAuthCallbackExchange({
-  loginToolset,
-  signInExternalService,
-  signInOfflineCredentials,
-});
 
 /**
  * Runs inside the popup window the popup login flow opened — it never
@@ -72,7 +59,6 @@ const ToolsetAuthCallback: FC = () => {
        * `redirect_uri`.
        */
       callbackPath: ROUTES.ToolsetEditorCallback,
-      exchange,
     });
 
   const handleClose = useCallback(() => {

@@ -8,8 +8,6 @@ import {
   formatUsageResetTime,
   getGaugeNeedleAngle,
   mapDeploymentLimitsToInput,
-  type UsageLimitsApi,
-  useDeploymentUsageLimits,
   useRefreshUsageAfterGeneration,
   withholdAccountCostInEnforce,
 } from '@epam/ai-dial-chat-hooks';
@@ -42,19 +40,11 @@ import { ConversationInputI18nKeys } from '../../constants/translation-keys';
 import { useAppConfig } from '../../context/AppConfigContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useLanguage } from '../../hooks/language/useLanguage';
+import { useDeploymentUsageLimits } from '../../hooks/usage/useDeploymentUsageLimits';
 import { useUiFeature } from '../../hooks/useUiFeature';
-import { getDeploymentUsage } from '../../server-api/deployment-limits';
-import { getUserUsage } from '../../server-api/user-limits';
 import { ROUTES } from '../../types/routes';
 import { resolveLocalizedText } from '../../utils/locale';
 import styles from './UsageLimitsControl.module.scss';
-
-/* The deployment's own token stats and the account's cost budget, each from
-   the endpoint that scopes it; `/limits` would count an agent's spend twice. */
-const USAGE_LIMITS_API: UsageLimitsApi = {
-  getDeploymentUsage,
-  getAccountUsage: getUserUsage,
-};
 
 interface Props {
   /** ID of the currently selected deployment. */
@@ -78,10 +68,8 @@ const UsageLimitsControl: FC<Props> = ({
   const {
     config: { spendingLimitsMode },
   } = useAppConfig();
-  const { sources, isLoading, hasError, refresh } = useDeploymentUsageLimits(
-    deploymentId,
-    USAGE_LIMITS_API,
-  );
+  const { sources, isLoading, hasError, refresh } =
+    useDeploymentUsageLimits(deploymentId);
   const [isOpen, setIsOpen] = useState(false);
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);

@@ -6,7 +6,6 @@ import {
   findDeploymentByIdOrReference,
   getApiErrorDetails,
   getConversationPath,
-  useConversationHandlers,
   useConversationStream,
   useToolsMenu,
 } from '@epam/ai-dial-chat-hooks';
@@ -53,9 +52,11 @@ import { useGeneration } from '../../context/GenerationContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useNotifyBudgetsAfterGeneration } from '../../hooks/budgets/useNotifyBudgetsAfterGeneration';
+import { logConversationStreamError } from '../../hooks/conversation/conversation-stream-transport';
 import { useActiveConversationBridge } from '../../hooks/conversation/useActiveConversationBridge';
 import { useAudioTranscription } from '../../hooks/conversation/useAudioTranscription';
 import { useConversationDisplayNameWatch } from '../../hooks/conversation/useConversationDisplayNameWatch';
+import { useConversationHandlers } from '../../hooks/conversation/useConversationHandlers';
 import { useConversationLoader } from '../../hooks/conversation/useConversationLoader';
 import { useFormSchemaToolSync } from '../../hooks/conversation/useFormSchemaToolSync';
 import { useMarkOpenChatViewed } from '../../hooks/conversation/useMarkOpenChatViewed';
@@ -66,13 +67,8 @@ import { useVisualizerMessageSendHandler } from '../../hooks/conversation/useVis
 import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import { useDeploymentChangeEffect } from '../../hooks/useDeploymentChangeEffect';
-import {
-  filesApi as configuredFilesApi,
-  rateApi as configuredRateApi,
-} from '../../server-api/api-client';
 import { ROUTES } from '../../types/routes';
 import { buildNetworkUploadErrorNotification } from '../../utils/attachment-network-error-notification';
-import { logConversationStreamError } from '../../utils/conversation-stream-transport';
 
 interface Props {
   onDuplicateReadonly?: () => void;
@@ -492,9 +488,7 @@ export const ConversationPage: FC<Props> = ({
     isStreaming,
     startStream,
     state: { setConversation, conversationRef },
-    filesApi: configuredFilesApi,
     conversationsApi: handlersApi,
-    rateApi: configuredRateApi,
     resolveModelId,
     onConversationDeleted: handleConversationDeleted,
     showNetworkError: handleNetworkUploadError,

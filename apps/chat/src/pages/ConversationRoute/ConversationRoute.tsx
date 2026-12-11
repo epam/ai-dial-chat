@@ -54,15 +54,15 @@ import {
 import { useNotification } from '../../context/NotificationContext';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';
 import { useResolveCatalogIconUrl } from '../../hooks/catalog/useResolveCatalogIconUrl';
-import { useComposerMenus } from '../../hooks/conversation/useComposerMenus';
-import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
-import { useLanguage } from '../../hooks/language/useLanguage';
-import { useUrlEntityPreselection } from '../../hooks/useUrlEntityPreselection/useUrlEntityPreselection';
 import {
   createConversation as apiCreateConversation,
   renameConversation,
   saveConversation,
-} from '../../server-api/conversations.api';
+} from '../../hooks/conversation/conversation-requests';
+import { useComposerMenus } from '../../hooks/conversation/useComposerMenus';
+import { useCustomViewer } from '../../hooks/custom-viewer/useCustomViewer';
+import { useLanguage } from '../../hooks/language/useLanguage';
+import { useUrlEntityPreselection } from '../../hooks/useUrlEntityPreselection/useUrlEntityPreselection';
 import { ROUTES } from '../../types/routes';
 import { resolveLocalizedText } from '../../utils/locale';
 

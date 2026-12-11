@@ -2,10 +2,6 @@ import {
   TextRefinementPurpose,
   ScheduledTaskErrorCode,
 } from '@epam/ai-dial-chat-api-client';
-import type {
-  ScheduledTaskDto,
-  UpdateScheduledTaskBodyDto,
-} from '@epam/ai-dial-chat-api-client';
 import {
   getApiErrorStatus,
   mapScheduledTaskDtoToFormValues,
@@ -54,18 +50,16 @@ import {
 import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useNotification } from '../../context/NotificationContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useScheduledTaskDetail } from '../../hooks/scheduled-tasks/useScheduledTaskDetail';
 import { useScheduledTaskFormLabels } from '../../hooks/scheduled-tasks/useScheduledTaskFormLabels';
 import { useScheduledTaskModelPreview } from '../../hooks/scheduled-tasks/useScheduledTaskModelPreview';
+import { useUpdateScheduledTaskRequest } from '../../hooks/scheduled-tasks/useScheduledTaskSaveRequest';
 import { useScheduledTaskSkillSupport } from '../../hooks/scheduled-tasks/useScheduledTaskSkillSupport';
 import { useScheduledTaskSubmit } from '../../hooks/scheduled-tasks/useScheduledTaskSubmit';
 import { useScheduledTaskTimezone } from '../../hooks/scheduled-tasks/useScheduledTaskTimezone';
 import { useScheduledTaskSkillDetails } from '../../hooks/scheduled-tasks/useUnavailableScheduledTaskSkills';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
-import {
-  getScheduledTask,
-  updateScheduledTask,
-} from '../../server-api/scheduled-tasks.api';
 import { UserConfigStatus } from '../../types/user-config-status';
 import { toEditorTheme } from '../../utils/color-scheme';
 import {
@@ -93,13 +87,8 @@ const ScheduledTaskEditPage: FC = () => {
 
   const markdownEditorTheme: EditorThemes = toEditorTheme(colorScheme);
 
-  const [task, setTask] = useState<ScheduledTaskDto | null>(null);
-  const [isTaskLoading, setIsTaskLoading] = useState(true);
-  const [taskError, setTaskError] = useState<Error | null>(null);
-  const [isNotFound, setIsNotFound] = useState(false);
   const [isUnsupported, setIsUnsupported] = useState(false);
   const [taskFetchToken, setTaskFetchToken] = useState(0);
-
   const [values, setValues] = useState<ScheduledTaskCreateFormValues | null>(
     null,
   );
@@ -114,6 +103,31 @@ const ScheduledTaskEditPage: FC = () => {
     startDate?: string;
     endDate?: string;
   }>({});
+  const { task, isTaskLoading, taskError, isNotFound, setIsNotFound } =
+    useScheduledTaskDetail({
+      isEnabled,
+      scheduleId,
+      fetchToken: taskFetchToken,
+      onLoadStart: () => setIsUnsupported(false),
+      onLoaded: (result) => {
+        const mapped = mapScheduledTaskDtoToFormValues(result);
+        if (!mapped.ok) {
+          setIsUnsupported(true);
+          return;
+        }
+        const hydratedValues = {
+          minute: '0',
+          ...mapped.values,
+        };
+        setValues(hydratedValues);
+        setInitialValues(hydratedValues);
+        setOriginalWindowDates({
+          startDate: mapped.values.startDate,
+          endDate: mapped.values.endDate,
+        });
+      },
+    });
+
   const [errors, setErrors] = useState<ScheduledTaskCreateFormErrors>({});
   const isSkillsSupported = useScheduledTaskSkillSupport(values?.modelId);
   const selectedSkills = useScheduledTaskSkillDetails(values?.skillUrls);
@@ -156,66 +170,6 @@ const ScheduledTaskEditPage: FC = () => {
     () => getScheduledTaskDetailRoute(scheduleId),
     [scheduleId],
   );
-
-  useEffect(() => {
-    if (!isEnabled || !scheduleId) {
-      setIsTaskLoading(false);
-      return;
-    }
-
-    const cancelled = { value: false };
-
-    const load = async () => {
-      setIsTaskLoading(true);
-      setTaskError(null);
-      setIsNotFound(false);
-      setIsUnsupported(false);
-      try {
-        const result = await getScheduledTask(scheduleId);
-        if (cancelled.value) return;
-
-        const mapped = mapScheduledTaskDtoToFormValues(result);
-        if (!mapped.ok) {
-          setTask(result);
-          setIsUnsupported(true);
-          return;
-        }
-        setTask(result);
-        const hydratedValues = {
-          minute: '0',
-          ...mapped.values,
-        };
-        setValues(hydratedValues);
-        setInitialValues(hydratedValues);
-        setOriginalWindowDates({
-          startDate: mapped.values.startDate,
-          endDate: mapped.values.endDate,
-        });
-      } catch (err) {
-        if (!cancelled.value) {
-          if (getApiErrorStatus(err) === 404) {
-            setIsNotFound(true);
-          } else {
-            setTaskError(
-              err instanceof Error
-                ? err
-                : new Error('Failed to load the scheduled task'),
-            );
-          }
-        }
-      } finally {
-        if (!cancelled.value) {
-          setIsTaskLoading(false);
-        }
-      }
-    };
-
-    load();
-
-    return () => {
-      cancelled.value = true;
-    };
-  }, [isEnabled, scheduleId, taskFetchToken]);
 
   const { timezone } = useScheduledTaskTimezone();
   const labels = useScheduledTaskFormLabels('edit');
@@ -299,10 +253,7 @@ const ScheduledTaskEditPage: FC = () => {
   ]);
 
   /** Performs the update request for this task. */
-  const saveTaskUpdate = useCallback(
-    (body: UpdateScheduledTaskBodyDto) => updateScheduledTask(scheduleId, body),
-    [scheduleId],
-  );
+  const saveTaskUpdate = useUpdateScheduledTaskRequest(scheduleId);
 
   /** Runs the normal update success path (success toast + navigation back to the task detail). */
   const handleUpdateSuccess = useCallback(() => {
@@ -330,7 +281,7 @@ const ScheduledTaskEditPage: FC = () => {
       }
       return false;
     },
-    [],
+    [setIsNotFound],
   );
 
   const { isSubmitting, handleSubmit } = useScheduledTaskSubmit({
