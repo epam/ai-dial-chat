@@ -69,11 +69,8 @@ Re-declaring the theme per lib would duplicate ~150 lines of tokens and drift th
 
 The Vite configs import `tools/vite-lib-tailwind-utilities.mjs`, and the theme is read from `tools/tailwind/`, outside any Nx project. The `@nx/enforce-module-boundaries` rule is scoped in `eslint.config.mjs` to source files only (`**/src/**/*.{ts,tsx,js,jsx,…}`). Project-root build configs (`vite.config.mts`, `eslint.config.mjs`) are workspace-level tooling, not application source code, so the boundary rule does not police them — which matches what that rule was designed to enforce.
 
-This tooling exception does not weaken source-code isolation. Hand-authored files under `libs/*/src`
-must still avoid host-owned integration knowledge (API/server-api/generated-client/auth/session/env/
-feature flags/routing/storage/analytics/telemetry/SDKs/platform bridges/etc.) and receive app
-behavior through props, callbacks, or resolved values. `libs/chat-api-client/src/generated` is the
-generated OpenAPI-client exception.
+This tooling exception does not weaken source-code isolation: hand-authored files under `libs/*/src`
+still follow `AGENTS.md` "Library isolation".
 
 ## Mobile-first authoring checklist
 

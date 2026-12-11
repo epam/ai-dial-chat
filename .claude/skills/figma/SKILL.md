@@ -28,7 +28,7 @@ URL parsing rules:
 
 If the design context includes **Code Connect** snippets, prefer those — they map directly to codebase components.
 
-**Responsive variants.** Before fetching, scan the file for sibling frames at mobile vs. desktop sizes (typically `375`/`390` and `1280`/`1440`/`1920`). When both exist, fetch both node IDs and reconcile the divergences (layout swaps, hidden sections, drawer vs. sidebar) **before** writing code. When only desktop is provided, ask the user before deriving a mobile version rather than guessing. See `.claude/skills/responsive-design/SKILL.md` for the breakpoint mapping and decision rubric.
+**Responsive variants.** Before writing code, look for separate mobile and desktop frames and follow "Figma alignment" in the `responsive-design` skill: fetch both, reconcile the divergences, and ask before deriving a missing mobile version.
 
 ### Step 2 — Map to project components
 
@@ -54,14 +54,9 @@ Grep("ComponentName", path="libs/")
 - Use Tailwind for layout and spacing; no inline styles except dynamic computed values
 - Do not copy raw hex colors or font sizes from Figma. In `apps/*` map a color to a theme token; in `libs/*` every color is a `*Colors` field read as `var(--<prefix>-x, fallback)` in the component's `.module.scss` (`lib-theming` skill). Typography is a kit `dial-*-text` class — look it up with `getEntityDetails("typography")`; in `libs/*` it is the default of a `*ClassName` prop
 - Every user-visible string goes through i18n: `t()` in the app, a `*Labels` prop with an English default in a lib (`i18n-strings` skill)
-- Match the naming conventions of surrounding files (PascalCase components, kebab-case files)
-- Name React event callback props `onEvent` and component-local handlers `handleEvent`
+- Match the naming conventions of surrounding files; the path-scoped `.claude/rules/*.md` (TypeScript, TSX, event-handler naming, a11y, RTL) apply as usual
 - Keep components small and focused — split at logical boundaries, not at line count
-- When implementing under `libs/*`, keep the component host-agnostic: no host-owned integration
-  details such as `/api` URLs, generated clients, server-api imports, app contexts,
-  auth/session/cookie/env access, feature flags, route/navigation knowledge, analytics/telemetry,
-  SDK setup, platform bridges, app-specific URL schemes, or storage keys/schemas. Expose
-  props/callbacks/resolved values for app behavior instead.
+- Under `libs/*`, keep the component host-agnostic (`AGENTS.md` "Library isolation"): app behavior arrives through props, callbacks and resolved values
 
 ### Step 4 — Verify
 
