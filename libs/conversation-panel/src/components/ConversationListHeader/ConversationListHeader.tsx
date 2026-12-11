@@ -9,8 +9,8 @@ import {
   Dropdown,
   ElementSize,
   GhostIconButton,
+  Input,
   MenuItemMark,
-  Search,
   type DropdownItem,
 } from '@epam/ai-dial-ui-kit';
 import {
@@ -231,11 +231,13 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
           '--cp-list-header-title-focus': headerStyles?.colors?.titleFocus,
           '--cp-list-header-filter-indicator':
             headerStyles?.colors?.filterIndicator,
+          '--cp-list-header-search-icon': headerStyles?.colors?.searchIcon,
         }),
       [
         headerStyles?.colors?.title,
         headerStyles?.colors?.titleFocus,
         headerStyles?.colors?.filterIndicator,
+        headerStyles?.colors?.searchIcon,
       ],
     );
 
@@ -257,17 +259,27 @@ export const ConversationListHeader: FC<ConversationListHeaderProps> = memo(
           className={getRootClassName('gap-2')}
           onKeyDown={handleSearchKeyDown}
         >
-          <Search
+          {/* A plain `Input`, not the kit `Search`: the Close search button
+              beside it already clears the query, and a second × reads as a
+              duplicate (DS rule, Issue #10239). */}
+          <Input
             containerClassName="min-w-0 flex-1"
             wrapperClassName={mergeClasses(
               'h-6! min-h-0! py-1! pe-2! [&_svg]:size-4!',
               searchTextClassName,
             )}
+            iconBefore={
+              <IconSearch
+                size={DIAL_ICON_SIZE.SM}
+                stroke={DIAL_KIT_ICON_STROKE}
+                className={styles.searchIcon}
+                aria-hidden
+              />
+            }
             inputRef={searchInputRef}
             value={searchQuery}
             onChange={handleSearchChange}
             placeholder={labels.searchPlaceholder}
-            clearLabel={labels.searchClearLabel}
             aria-label={labels.searchPlaceholder}
           />
           <GhostIconButton

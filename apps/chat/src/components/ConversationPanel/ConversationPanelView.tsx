@@ -354,7 +354,6 @@ const ConversationPanelView: FC<ConversationPanelViewProps> = ({
       searchOpenLabel: t(ConversationPanelI18nKeys.SearchOpen),
       searchCloseLabel: t(ConversationPanelI18nKeys.SearchClose),
       searchPlaceholder: t(BasicI18nKeys.SearchPlaceholder),
-      searchClearLabel: t(BasicI18nKeys.ClearSearch),
       filterLabels,
       filterActiveLabel: t(ConversationPanelI18nKeys.FilterApplied),
       emptyLabel: t(ConversationPanelI18nKeys.Empty),

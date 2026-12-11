@@ -11,6 +11,10 @@
   }
 }
 
+.searchIcon {
+  color: var(--cp-list-header-search-icon, var(--text-secondary, #57647a));
+}
+
 .filterValue {
   color: var(--cp-list-header-filter-value, var(--text-secondary, #57647a));
 }

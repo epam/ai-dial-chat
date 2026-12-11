@@ -205,7 +205,6 @@ import { ConversationListHeader } from '@epam/ai-dial-conversation-panel';
     searchOpenLabel: 'Search chats',
     searchCloseLabel: 'Close search',
     searchPlaceholder: 'Search...',
-    searchClearLabel: 'Clear search',
     filterLabels: {
       all: 'All',
       myChats: 'My chats',
@@ -229,8 +228,9 @@ import { ConversationListHeader } from '@epam/ai-dial-conversation-panel';
 Each control renders only when its props are present: the search control needs
 both `onSearchChange` and `onSearchOpenChange`, the filter menu needs
 `onFilterChange` (its "Origin" submenu) or `onTypeFilterChange` (its "Type"
-submenu). While the search is open it replaces the row, with a separate
-Close search button. Closing — by that button or Escape — calls
+submenu). While the search is open it replaces the row: a search field with a
+leading magnifier and no clear button of its own, followed by a Close search
+button, the only × in the row. Closing — by that button or Escape — calls
 `onSearchChange('')` and returns focus to the search toggle. The filter menu has two rows, each showing its current value and opening a
 single-select submenu: "Type" (All, Chat, Task; `activeTypeFilter`) and "Origin"
 (All, Personal, Shared, Organization; `activeFilter`, omitting `hiddenSources`).
@@ -241,7 +241,9 @@ The filter trigger is named by `labels.filterLabels.groupAriaLabel` (default
 `styles.typography.searchTextClassName` set the title and search text
 typography; `styles.colors.title` and `styles.colors.titleFocus` recolor the
 title at rest and under keyboard focus (`--cp-list-header-title`,
-`--cp-list-header-title-focus`).
+`--cp-list-header-title-focus`), and `styles.colors.searchIcon` recolors the
+search field's magnifier (`--cp-list-header-search-icon`, defaults to
+`--text-secondary`).
 While `activeFilter` or `activeTypeFilter` is not `All`, the filter trigger
 carries a dot and is described by `labels.filterActiveLabel` (default
 `'Filters applied'`) for assistive tech; `styles.colors.filterIndicator`
@@ -269,7 +271,6 @@ import { ConversationListSection } from '@epam/ai-dial-conversation-panel';
     searchOpenLabel: 'Search chats',
     searchCloseLabel: 'Close search',
     searchPlaceholder: 'Search...',
-    searchClearLabel: 'Clear search',
     filterLabels: {
       all: 'All',
       myChats: 'My chats',
