@@ -290,3 +290,40 @@ test('chat-hooks has no .tsx file outside its tests', () => {
     });
   assert.deepEqual(collectTsx(join(workspaceRoot, 'libs/chat-hooks/src')), []);
 });
+
+/*
+ * HTTP calls in `apps/chat` go through `server-api`: a hook or component
+ * that calls `fetch` (bare or through `window`) is reported, a server-api
+ * module is not. Linted from the project folder, as `nx lint` does.
+ */
+const FETCH_RULES = new Set([
+  'no-restricted-globals',
+  'no-restricted-properties',
+]);
+const appFetchErrors = async (relativeFilePath, call) => {
+  const probeEslint = new ESLint({ cwd: join(workspaceRoot, 'apps/chat') });
+  const [result] = await probeEslint.lintText(
+    `export const probe = () => ${call}('/probe');\n`,
+    { filePath: join(workspaceRoot, relativeFilePath) },
+  );
+  return result.messages.filter((message) => FETCH_RULES.has(message.ruleId));
+};
+
+test('an app hook cannot call fetch directly', async () => {
+  for (const call of ['fetch', 'window.fetch']) {
+    const errors = await appFetchErrors(
+      'apps/chat/src/hooks/__module-boundaries-probe__.ts',
+      call,
+    );
+    assert.equal(errors.length, 1, call);
+    assert.match(errors[0].message, /server-api/);
+  }
+});
+
+test('a server-api module may call fetch', async () => {
+  const errors = await appFetchErrors(
+    'apps/chat/src/server-api/__module-boundaries-probe__.ts',
+    'fetch',
+  );
+  assert.deepEqual(errors, []);
+});

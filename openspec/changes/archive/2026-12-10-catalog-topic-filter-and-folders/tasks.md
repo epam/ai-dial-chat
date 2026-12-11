@@ -159,4 +159,5 @@ Every slice leaves `apps/chat` compiling. Removed props are dropped in the same 
   - every example that passed `isMyAppsActive` or `filterFromLabel`.
 
   Then run `npm run validate:docs`.
-- [ ] 7.4 Run `npm run validate:specs`. Close with a single `npm run verify:full`, run through the `lean-verification` skill, plus `npm run build:quiet`, because the lib's public entry points change.
+- [x] 7.4 Run `npm run validate:specs`. Close with a single `npm run verify:full`, run through the `lean-verification` skill, plus `npm run build:quiet`, because the lib's public entry points change.
+  - Closed 2026-12-10: #10066 passed CI (including `verify:full` and the build) when it merged, and `npm run validate:specs` was run after this archive in `frontend-p3-sweep`.
