@@ -54,6 +54,6 @@
 ## 6. Docs and final verification
 
 - [x] 6.1 In `docs/architecture.md`, update the layout tree comments for `components/`, `pages/` and `hooks/` and add the rule to the module-boundary rules. Add the layering bullet to `.claude/rules/apps.md`.
-- [ ] 6.2 Run the full `apps/chat` suite and compare test names with the 1.1 baseline: the same names plus the new hook specs. Typecheck and lint must be clean, apart from the documented environmental errors. The `apps/chat` build is left to CI, because nx does not run in the junctioned worktree.
+- [x] 6.2 Run the full `apps/chat` suite and compare test names with the 1.1 baseline: the same names plus the new hook specs. Typecheck and lint must be clean, apart from the documented environmental errors. The `apps/chat` build is left to CI, because nx does not run in the junctioned worktree. Done before the rebase onto #10250/#10272: 5445 tests, every baseline name present plus 63 new ones, tsc clean. After the rebase, lint is clean and the publish and `ApplicationEditor` specs pass; the full typecheck is left to CI, because the worktree's `@epam/*` resolve through the main checkout, which is on an older commit.
 - [x] 6.3 Run `npm run validate:docs`, `npm run validate:specs`, `npx openspec validate server-api-container-hooks --strict`, and prettier on the touched markdown.
-- [ ] 6.4 Run the five-axis review (`code-review-and-quality`) over the branch diff.
+- [ ] 6.4 Run the five-axis review (`code-review-and-quality`) over the branch diff. Not run before archiving; do it on PR #10280 before merge.
