@@ -83,8 +83,6 @@ import {
 
 `searchEntity` ranks 2.0 results first, and a 1.0 result carries an explicit "Use instead" pointer — follow it. When migrating an existing `Dial*` call site, confirm the 2.0 prop signature with `getEntityDetails("component", "<Name>")` first; props are not always identical between generations.
 
-````
-
 ### `Dropdown` overlay roles
 
 A `Dropdown` overlay is `role="menu"` by default, and the trigger gets `aria-haspopup="menu"`. That is right only for `items` or a `renderOverlay` made of menu items. Set `overlayRole` whenever `renderOverlay` holds anything else:
@@ -131,7 +129,7 @@ const Outer: FC<OuterProps> = ({
   bar,
   baz,
 }) => <Inner foo={foo} bar={bar} baz={baz} derivedProp={derived(stylesProp)} />;
-````
+```
 
 Props with non-trivial defaults that are also needed locally must still be destructured with their defaults; pass them explicitly to the inner component before `{...innerProps}` so that caller-supplied values in the spread override the defaults correctly. Derived or locally-managed props (e.g. state, computed values) go after `{...innerProps}` so they always take precedence.
 

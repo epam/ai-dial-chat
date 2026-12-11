@@ -342,7 +342,7 @@ fontClassName?: string;
 
 ### JSDoc brevity rules
 
-**Use inline `/** ... _/`, not multi-line blocks, for simple descriptions.** A multi-line `/\*\* ... _/` block is only warranted when the text genuinely needs multiple sentences.
+**Use inline `/** ... */`, not multi-line blocks, for simple descriptions.** A multi-line `/** ... */` block is only warranted when the text genuinely needs multiple sentences.
 
 ```ts
 // Correct — inline
