@@ -28,7 +28,7 @@ import {
   it,
   vi,
 } from 'vitest';
-import { NestOtelLogger } from '../nestjs-otel-logger';
+import { LOG_REDACT_KEYS, NestOtelLogger } from '../nestjs-otel-logger';
 
 const ALL_LEVELS: LogLevel[] = [
   'verbose',
@@ -375,7 +375,8 @@ describe('NestOtelLogger', () => {
           new ConsoleLogger({
             logLevels: ALL_LEVELS,
             structuredParams: false,
-          } as never)[method](message, ...params);
+            redact: [...LOG_REDACT_KEYS],
+          })[method](message, ...params);
 
           expect(bridged.length).toBeGreaterThan(0);
           expect(bridged).toEqual(writes);
@@ -384,6 +385,115 @@ describe('NestOtelLogger', () => {
         }
       },
     );
+
+    describe('redaction of secrets in logged objects', () => {
+      const BEARER = 'Bearer opaque-upstream-token';
+      const SECRETS = [BEARER, ID_TOKEN, 'session=abc123', 'dial-api-key'];
+
+      /* An upstream failure as HTTP clients throw it: the request config and response headers on the error. */
+      class UpstreamRequestError extends Error {
+        readonly config = {
+          url: 'https://core.example/openai/models',
+          headers: { Authorization: BEARER, 'Api-Key': 'dial-api-key' },
+        };
+        readonly response = {
+          status: 401,
+          headers: new Headers({ 'set-cookie': 'session=abc123' }),
+          data: { error: { message: 'unauthorized' }, id_token: ID_TOKEN },
+        };
+
+        constructor() {
+          super('Request failed with status code 401');
+          this.name = 'UpstreamRequestError';
+        }
+      }
+
+      const expectNoSecret = (text: string) => {
+        for (const secret of SECRETS) expect(text).not.toContain(secret);
+      };
+
+      it.each([
+        [
+          'warn',
+          'a structured parameter',
+          () => [{ headers: { Authorization: BEARER } }],
+        ],
+        [
+          'error',
+          'an error that wraps an upstream response',
+          () => [new UpstreamRequestError()],
+        ],
+        [
+          'warn',
+          'an error cause that wraps an upstream response',
+          () => [
+            new Error('DIAL Core call failed', {
+              cause: new UpstreamRequestError(),
+            }),
+          ],
+        ],
+        [
+          'error',
+          'an openid-client RPError carrying the ID token',
+          () => [
+            new oidcErrors.RPError({ message: 'bad signature', jwt: ID_TOKEN }),
+          ],
+        ],
+      ] as const)(
+        'masks secrets in the console line and the exported record for %s(message, %s, context)',
+        (method, _label, makeParams) => {
+          const writes = captureWrites();
+          const logger = new NestOtelLogger(ALL_LEVELS);
+
+          logger[method](
+            'Upstream call failed',
+            ...makeParams(),
+            'DialService',
+          );
+
+          const consoleText = writes.join('');
+          expect(consoleText).toContain('[REDACTED]');
+          expect(consoleText).toContain('[DialService]');
+          expectNoSecret(consoleText);
+          const [record] = logExporter.getFinishedLogRecords();
+          expect(record.attributes['logger.name']).toBe('DialService');
+          expectNoSecret(JSON.stringify([record.body, record.attributes]));
+        },
+      );
+
+      it('masks a non-string message and keeps everything else in it', () => {
+        const writes = captureWrites();
+        const logger = new NestOtelLogger(ALL_LEVELS);
+
+        logger.log({ refreshToken: 'refresh-secret', userId: 'user-1' }, 'Svc');
+
+        const consoleText = writes.join('');
+        expect(consoleText).toContain('user-1');
+        expect(consoleText).not.toContain('refresh-secret');
+        const [record] = logExporter.getFinishedLogRecords();
+        expect(JSON.stringify(record.body)).not.toContain('refresh-secret');
+      });
+
+      it('does not mutate the logged value', () => {
+        captureWrites();
+        const logger = new NestOtelLogger(ALL_LEVELS);
+        const error = new UpstreamRequestError();
+
+        logger.error('Upstream call failed', error, 'Svc');
+
+        expect(error.config.headers.Authorization).toBe(BEARER);
+        expect(error.response.data.id_token).toBe(ID_TOKEN);
+      });
+
+      it('leaves secrets interpolated into a string message as they are', () => {
+        const writes = captureWrites();
+        const logger = new NestOtelLogger(ALL_LEVELS);
+
+        logger.warn(`authorization: ${BEARER}`, 'Svc');
+
+        expect(writes.join('')).toContain(BEARER);
+      });
+    });
 
     describe('through Nest `Logger`, with the bridge installed by `Logger.overrideLogger`', () => {
       const nestLoggerStatics = Logger as unknown as {

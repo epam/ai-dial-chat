@@ -24,6 +24,35 @@ const SEVERITY_BY_METHOD: Record<
 
 const getOtelLogger = () => logs.getLogger('chat-api', packageJson.version);
 
+/**
+ * Property names `ConsoleLogger` masks as `"[REDACTED]"` wherever they occur
+ * in a logged object, error, `Headers` or URL (its `redact` option; matched at
+ * any depth and case-insensitively, so `Authorization` and `authorization`
+ * are one entry). The case-insensitive match does not join `snake_case` and
+ * `camelCase`, so both spellings are listed. String messages and stacks are
+ * not touched: a secret interpolated into a message is still printed.
+ */
+export const LOG_REDACT_KEYS: readonly string[] = [
+  'authorization',
+  'proxy-authorization',
+  'cookie',
+  'set-cookie',
+  'api-key',
+  'apiKey',
+  'x-api-key',
+  'access_token',
+  'accessToken',
+  'refresh_token',
+  'refreshToken',
+  'id_token',
+  'idToken',
+  'client_secret',
+  'clientSecret',
+  'password',
+  /* `openid-client`'s `RPError` copies the rejected ID token onto itself as `jwt`. */
+  'jwt',
+];
+
 /* `ConsoleLogger.isStackFormat`: a first line, then an indented `at file:line:col` frame. */
 const STACK_FORMAT = /^(.)+\n\s+at .+:\d+:\d+/;
 
@@ -112,16 +141,27 @@ export class NestOtelLogger extends ConsoleLogger {
    * `structuredParams: false` keeps the NestJS 11 console format: a plain object passed after the
    * message is printed as its own entry instead of being merged into the message line (the v12
    * default). The exported OTel record does not depend on this option.
+   *
+   * `redact` masks `LOG_REDACT_KEYS` in every object the console line prints,
+   * so a header or token inside an error or a structured parameter never
+   * reaches stdout even if a call site passes one.
    */
   constructor(logLevels: LogLevel[]) {
-    super({ logLevels, structuredParams: false });
+    super({
+      logLevels,
+      structuredParams: false,
+      redact: [...LOG_REDACT_KEYS],
+    });
   }
 
   /*
    * The OTel record carries the message, the string context and the
    * exception fields (`readExceptionFields`). Other optional parameters, and
    * every property of an error but its name, message and stack, reach only the
-   * console, exactly as `ConsoleLogger` prints them.
+   * console, exactly as `ConsoleLogger` prints them, masked by `redact`. The
+   * record therefore holds no object property that `redact` could mask; one
+   * that starts exporting an object property must pass it through
+   * `this.redact` first.
    */
   private emitLogRecord(
     method: NestLogMethod,
