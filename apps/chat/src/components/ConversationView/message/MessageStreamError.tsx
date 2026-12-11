@@ -1,3 +1,4 @@
+import type { StarterOption } from '@epam/ai-dial-chat-shared';
 import {
   Button,
   ButtonAppearance,
@@ -5,7 +6,6 @@ import {
   ElementSize,
   ErrorMessageNotification,
 } from '@epam/ai-dial-ui-kit';
-import type { StarterOption } from '@epam/ai-dial-chat-shared';
 import { FC } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
