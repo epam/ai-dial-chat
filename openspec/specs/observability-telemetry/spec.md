@@ -229,7 +229,28 @@ exception fields — never another property of the error and never another param
 
 #### Scenario: Console output identical to ConsoleLogger
 - **WHEN** any level is called with a message, object parameters and a trailing context
-- **THEN** the console output equals what `ConsoleLogger` writes for the same arguments
+- **THEN** the console output equals what a `ConsoleLogger` with the same `redact` option writes
+  for the same arguments
+
+### Requirement: Logged objects are redacted
+`NestOtelLogger` SHALL construct `ConsoleLogger` with the `redact` option set to `LOG_REDACT_KEYS`
+(`apps/chat-api/src/telemetry/nestjs-otel-logger.ts`), which lists header, token, secret and
+password property names in each spelling the code base meets. Every such property in a non-string
+message or an optional parameter — at any depth, case-insensitively, including in an error, its
+`cause` and a `Headers` instance — SHALL be printed as `[REDACTED]`, and the logged value SHALL NOT
+be mutated. String messages and stacks are out of scope of this masking, so the "chat-api logs
+failures as one safe string" requirement still applies. The exported OTel record SHALL carry no
+object property; a change that exports one SHALL pass it through the same masking first.
+
+#### Scenario: Error wrapping an upstream response
+- **WHEN** `error(message, err, context)` is called with an error whose request config carries an
+  `Authorization` header and whose response carries `set-cookie` and an `id_token`
+- **THEN** the console line prints `[REDACTED]` for each of them, and neither the console line nor
+  the exported record contains any of the secrets
+
+#### Scenario: Logged value unchanged
+- **WHEN** an error carrying an `Authorization` header is logged
+- **THEN** the error still carries the original header value afterwards
 
 ### Requirement: chat-api logs failures as one safe string
 Every `Logger` call in `apps/chat-api/src` that reports a thrown error, a DIAL SDK error result or an upstream error body SHALL describe it only through `apps/chat-api/src/common/utils/log-safe.ts`: its
