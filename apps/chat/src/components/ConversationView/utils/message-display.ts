@@ -86,17 +86,31 @@ export const getMessageStarterProps = (
   ) => void,
 ): {
   starters: StarterOption[] | undefined;
+  errorActions: StarterOption[] | undefined;
   onSelectStarter: ((starter: StarterOption) => void) | undefined;
 } => {
   const { starters, propertyKey, description } = getStartersFromSchema(
     msg.custom_content?.form_schema,
   );
   const canShow = shouldShowStarters(msg, index, totalCount, isAssistantTyping);
-  const activeStarters = canShow && starters.length > 0 ? starters : undefined;
+  /* `oneOf` comes from the app unvalidated, so an entry may lack `dial:widgetOptions`. */
+  const regularStarters: StarterOption[] = [];
+  const errorStarters: StarterOption[] = [];
+  for (const s of starters) {
+    (s['dial:widgetOptions']?.isErrorAction === true
+      ? errorStarters
+      : regularStarters
+    ).push(s);
+  }
+  const activeStarters =
+    canShow && regularStarters.length > 0 ? regularStarters : undefined;
+  const activeErrorActions =
+    canShow && errorStarters.length > 0 ? errorStarters : undefined;
   return {
     starters: activeStarters,
+    errorActions: activeErrorActions,
     onSelectStarter:
-      activeStarters && onSelectStarter
+      (activeStarters || activeErrorActions) && onSelectStarter
         ? (s) => onSelectStarter(s, propertyKey, description)
         : undefined,
   };

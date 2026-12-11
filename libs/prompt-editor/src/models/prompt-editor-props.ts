@@ -1,4 +1,5 @@
 import type {
+  DescriptionGenerationCallback,
   TextRefinementCallback,
   TextRefinementLabels,
 } from '@epam/ai-dial-chat-shared';
@@ -183,6 +184,12 @@ export interface PromptEditorProps {
   onRetry?: () => void;
   /** Optional Description rewrite callback; omission hides the Refine with AI action. */
   onRefineDescription?: TextRefinementCallback;
+  /**
+   * Optional Description generation callback. When set, an empty Description
+   * shows the generate wording from the refinement labels and calls it with
+   * the current Name; the action is disabled while the Name is blank.
+   */
+  onGenerateDescription?: DescriptionGenerationCallback;
   /** Optional Instructions rewrite callback; omission hides the Refine with AI action. */
   onRefineInstructions?: TextRefinementCallback;
   /** Text overrides. */

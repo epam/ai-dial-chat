@@ -27,7 +27,7 @@ Folder = 'folder'
 | Field | Type | Constraints | Description |
 |-------|------|-------------|-------------|
 | `bucket` | `string` | `@IsString @IsNotEmpty @Matches(/^[\w.-]+$/) @MaxLength(256)` | DIAL Core bucket |
-| `path` | `string` | `@IsString @IsNotEmpty @IsValidFilePath() @MaxLength(1024)` | Relative file/folder path within bucket |
+| `path` | `string` | `@IsString @IsNotEmpty @IsDialCorePath() @MaxLength(1024)` | Relative file/folder path within bucket; an existing item, so held to DIAL Core's rules (a name with `&` is accepted) |
 | `name` | `string` | `@IsString @IsNotEmpty @MaxLength(255)` | Display name (used in error messages) |
 | `nodeType` | `DeleteItemNodeType` | `@IsEnum(DeleteItemNodeType)` | `'item'` or `'folder'` |
 

@@ -133,11 +133,12 @@ const PublishConversationPanelContainer: FC<Props> = ({
       ),
     [resolveDependencyIcon],
   );
-  const dependencies = usePublishDependencies({
-    isOpen,
-    entityId: conversationPath,
-    loadDependencies,
-  });
+  const { dependencies, isLoading: isDependenciesLoading } =
+    usePublishDependencies({
+      isOpen,
+      entityId: conversationPath,
+      loadDependencies,
+    });
 
   const publishFlow = usePublishFlow<PublishResourceSummary>({
     item: resource,
@@ -197,6 +198,7 @@ const PublishConversationPanelContainer: FC<Props> = ({
       isOpen={isOpen}
       resource={resource}
       dependencies={dependencies}
+      isDependenciesLoading={isDependenciesLoading}
       folderItems={publishFlow.folderItems}
       selectedFolderPath={publishFlow.selectedFolderPath}
       onSelectedFolderPathChange={publishFlow.setSelectedFolderPath}

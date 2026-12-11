@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum, IsString } from 'class-validator';
-import { IsValidFilePath } from '../../files/dto/file-path.validator';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 
 /** Catalog entity kinds that can be published (resource-backed only — excludes built-in Models). */
 export enum CatalogEntityType {
@@ -28,6 +28,6 @@ export class CatalogEntityParamsDto {
     example: 'tool-abc123',
   })
   @IsString()
-  @IsValidFilePath()
+  @IsPlainDialResourceId()
   entityId!: string;
 }

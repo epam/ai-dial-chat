@@ -226,7 +226,7 @@ An intermediate `UpdatedSuccess` message from the embedded editor SHALL also ref
 
 `AppPreviewChat` SHALL use the raw `appId` as-is for `fixedModel.id`, the deployment lookup, `startStream`'s `model` argument, `useAudioTranscription`'s `selectedDeploymentId`, the composer's `selectedDeploymentId`, and the `resolveModelId` callback it passes to `useConversationHandlers`.
 
-The one exception is `apiCreateConversation`'s `deploymentId` argument: `AppPreviewChat` SHALL pass `normalizeDeploymentId(appId)` there, which decodes and then `encodeURIComponent`-encodes each `/`-separated segment, so a raw (`My App`) or an already-encoded (`My%20App`) segment both produce `My%20App`. `CreateConversationDto.deploymentId` is validated against `DEPLOYMENT_ID_PATTERN` (`apps/chat-api/src/common/validators/deployment-id.pattern.ts`), which rejects whitespace and accepts only valid `%XX` escapes, so a raw id with a space would fail creation with 400 (fix #8526).
+The one exception is `apiCreateConversation`'s `deploymentId` argument: `AppPreviewChat` SHALL pass `normalizeDeploymentId(appId)` there, which decodes and then `encodeURIComponent`-encodes each `/`-separated segment, so a raw (`My App`) or an already-encoded (`My%20App`) segment both produce `My%20App`. `CreateConversationDto.deploymentId` is validated with `IsDialResourceId` (`apps/chat-api/src/common/validators/dial-resource-id.validator.ts`), which accepts a raw or percent-encoded id as DIAL Core emits it (including `&`, spaces and `:`) but rejects malformed `%XX` escapes. The normalization stays so the id reaches Core in one canonical, encoded form (fix #8526).
 
 #### Scenario: Preview resolves the deployment for an app id containing reserved characters
 
@@ -236,7 +236,7 @@ The one exception is `apiCreateConversation`'s `deploymentId` argument: `AppPrev
 #### Scenario: Conversation creation from preview sends a percent-encoded deployment id
 
 - **WHEN** the user selects a submit-enabled starter (or sends a manually typed first message) in the preview pane for `appId: "applications/bucket/My App"`
-- **THEN** `apiCreateConversation` is called with `deploymentId: "applications/bucket/My%20App"`, which passes `DEPLOYMENT_ID_PATTERN`
+- **THEN** `apiCreateConversation` is called with `deploymentId: "applications/bucket/My%20App"`, which passes `IsDialResourceId`
 - **AND** `startStream` receives the raw `"applications/bucket/My App"` as its model id
 
 #### Scenario: An already-encoded app id is not double-encoded

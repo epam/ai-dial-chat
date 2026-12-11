@@ -33,6 +33,8 @@ export interface DetailsPublishContentProps extends Pick<
   publishFlow: DetailsPublishState['publishFlow'];
   /** Private dependencies to list, from `useDetailsPublish`; `undefined` when the host supplies no lookup. */
   publishDependencies?: PublishDependency[];
+  /** Whether the dependencies lookup is still running, from `useDetailsPublish`. */
+  isPublishDependenciesLoading?: boolean;
   /** Host sentence naming why a request is filed instead of a direct write, from `useDetailsPublish`; `undefined` for none. */
   publishDirectUnavailableNote?: string;
   /** Host sentence naming why the item cannot be published yet, from `useDetailsPublish`; `undefined` when publishing is allowed. */
@@ -50,6 +52,7 @@ export const DetailsPublishContent: FC<DetailsPublishContentProps> = ({
   item,
   publishFlow,
   publishDependencies,
+  isPublishDependenciesLoading,
   publishDirectUnavailableNote,
   publishBlockedReason,
   isPublishChecking,
@@ -128,6 +131,7 @@ export const DetailsPublishContent: FC<DetailsPublishContentProps> = ({
         }),
       }}
       dependencies={publishDependencies}
+      isDependenciesLoading={isPublishDependenciesLoading}
       versionHistory={publishVersionHistory}
     />
   </div>

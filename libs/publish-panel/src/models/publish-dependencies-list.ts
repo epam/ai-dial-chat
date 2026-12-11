@@ -28,6 +28,8 @@ export interface PublishDependenciesLabels {
   typeLabels?: Partial<Record<PublishDependencyType, string>>;
   /** Text announced to screen readers when the section appears or its count changes; receives the count. */
   getAnnouncement?: (count: number) => string;
+  /** Text announced to screen readers while the dependencies load. Default: `'Loading dependencies…'`. */
+  loadingLabel?: string;
 }
 
 /** Color overrides for the private-dependencies section. */
@@ -58,6 +60,8 @@ export interface PublishDependenciesStyles {
 export interface PublishDependenciesListProps {
   /** Dependencies to list. The list is hidden while this is empty. */
   dependencies: PublishDependency[];
+  /** Whether the dependencies are still loading; the section shows a skeleton of its final layout in place of the list. Default: `false`. */
+  isLoading?: boolean;
   /** Text overrides. */
   labels?: PublishDependenciesLabels;
   /** Typography class for the heading. Default: `'dial-body-semi-text'`. */

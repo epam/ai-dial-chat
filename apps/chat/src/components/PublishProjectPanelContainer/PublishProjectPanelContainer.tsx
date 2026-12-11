@@ -180,11 +180,12 @@ const PublishProjectPanelContainer: FC<Props> = ({
       ),
     [resolveDependencyIcon],
   );
-  const dependencies = usePublishDependencies({
-    isOpen,
-    entityId: projectId,
-    loadDependencies,
-  });
+  const { dependencies, isLoading: isDependenciesLoading } =
+    usePublishDependencies({
+      isOpen,
+      entityId: projectId,
+      loadDependencies,
+    });
 
   const getPublishTargetEntity = useCallback(
     () => ({
@@ -259,6 +260,7 @@ const PublishProjectPanelContainer: FC<Props> = ({
       resource={resource}
       renderSummary={renderSummary}
       dependencies={dependencies}
+      isDependenciesLoading={isDependenciesLoading}
       folderItems={publishFlow.folderItems}
       selectedFolderPath={publishFlow.selectedFolderPath}
       onSelectedFolderPathChange={publishFlow.setSelectedFolderPath}

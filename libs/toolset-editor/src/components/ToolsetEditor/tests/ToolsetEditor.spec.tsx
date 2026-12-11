@@ -73,6 +73,7 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
       onChange,
       renderDescription,
       avatarPicker,
+      avatarGeneration,
       labels,
       isVersionReadOnly,
       isNameReadOnly,
@@ -92,6 +93,22 @@ vi.mock('@epam/ai-dial-builder-form', async (importOriginal) => {
         )}
         <span>{`name-read-only-${String(Boolean(isNameReadOnly))}`}</span>
         <span>{`metadata-name-${values.name}`}</span>
+        <span>{`metadata-icon-${values.iconUrl}`}</span>
+        {avatarGeneration && (
+          <button
+            type="button"
+            onClick={async () =>
+              onChange({
+                iconUrl: await avatarGeneration.onGenerate(
+                  values,
+                  new AbortController().signal,
+                ),
+              })
+            }
+          >
+            generate-icon
+          </button>
+        )}
         <span>{`name-label-${labels?.form?.name.label}`}</span>
         {errors.name && <p className="field-error">{errors.name}</p>}
         {errors.version && <p className="field-error">{errors.version}</p>}
@@ -1339,6 +1356,151 @@ describe('ToolsetEditor — public class names', () => {
       expect(
         screen.getByRole('button', { name: 'Restore original' }),
       ).toBeTruthy();
+    });
+  });
+
+  describe('description generation', () => {
+    const user = userEvent.setup({ delay: null });
+    const emptyForm = makeForm({
+      name: 'My toolset',
+      description: '',
+      endpoint: 'https://example.com/mcp',
+    });
+    const descriptionBox = () =>
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' });
+
+    it('offers Generate with AI on an empty Description and passes the current Name and tags to the host', async () => {
+      const onRefineDescription = vi.fn();
+      const onGenerateDescription = vi.fn(async () => 'Generated');
+      renderEditor({
+        initialForm: emptyForm,
+        onRefineDescription,
+        onGenerateDescription,
+      });
+
+      await user.click(
+        screen.getByRole('button', { name: 'Generate with AI' }),
+      );
+
+      expect(onGenerateDescription).toHaveBeenCalledWith(
+        { name: 'My toolset', topics: [] },
+        expect.any(AbortSignal),
+      );
+      expect(onRefineDescription).not.toHaveBeenCalled();
+      await waitFor(() => expect(descriptionBox().value).toBe('Generated'));
+      expect(
+        screen.getByRole('button', { name: 'Restore original' }),
+      ).toBeTruthy();
+    });
+
+    it('uses the host generate labels', () => {
+      renderEditor({
+        initialForm: emptyForm,
+        onRefineDescription: vi.fn(),
+        onGenerateDescription: vi.fn(),
+        labels: { refinement: { generateWithAiLabel: 'Draft with AI' } },
+      });
+
+      expect(
+        screen.getByRole('button', { name: 'Draft with AI' }),
+      ).toBeTruthy();
+    });
+
+    it('keeps the empty Description action disabled when generation is off', () => {
+      renderEditor({
+        initialForm: emptyForm,
+        onRefineDescription: vi.fn(),
+      });
+
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Refine with AI',
+        }).disabled,
+      ).toBe(true);
+      expect(
+        screen.queryByRole('button', { name: 'Generate with AI' }),
+      ).toBeNull();
+    });
+
+    it('disables Generate while the Name is blank and enables it again with a Name', async () => {
+      renderEditor({
+        initialForm: emptyForm,
+        onRefineDescription: vi.fn(),
+        onGenerateDescription: vi.fn(),
+      });
+
+      await user.click(screen.getByRole('button', { name: 'clear-name' }));
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Generate with AI',
+        }).disabled,
+      ).toBe(true);
+
+      await user.click(screen.getByRole('button', { name: 'restore-name' }));
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Generate with AI',
+        }).disabled,
+      ).toBe(false);
+    });
+
+    it('keeps Refine with AI enabled for a filled Description with a blank Name', async () => {
+      renderEditor({
+        initialForm: makeForm({
+          name: 'My toolset',
+          description: 'Draft',
+          endpoint: 'https://example.com/mcp',
+        }),
+        onRefineDescription: vi.fn(),
+        onGenerateDescription: vi.fn(),
+      });
+
+      await user.click(screen.getByRole('button', { name: 'clear-name' }));
+
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Refine with AI',
+        }).disabled,
+      ).toBe(false);
+    });
+
+    it('offers Generate with AI with a generation callback alone', () => {
+      renderEditor({ initialForm: emptyForm, onGenerateDescription: vi.fn() });
+
+      expect(
+        screen.getByRole('button', { name: 'Generate with AI' }),
+      ).toBeTruthy();
+    });
+  });
+
+  describe('avatar generation', () => {
+    const user = userEvent.setup({ delay: null });
+
+    it('forwards the generation wiring to the metadata form, which applies the icon like a picked file', async () => {
+      const onDirtyChange = vi.fn();
+      const onGenerate = vi.fn(async () => 'files/b/generated/icon.svg');
+      renderEditor({ avatarGeneration: { onGenerate }, onDirtyChange });
+      onDirtyChange.mockClear();
+
+      await user.click(screen.getByRole('button', { name: 'generate-icon' }));
+
+      expect(onGenerate).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'My toolset' }),
+        expect.any(AbortSignal),
+      );
+      expect(
+        await screen.findByText('metadata-icon-files/b/generated/icon.svg'),
+      ).toBeTruthy();
+      expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+      expect(onPersist).not.toHaveBeenCalled();
+    });
+
+    it('renders no generation action when none is passed', () => {
+      renderEditor();
+
+      expect(
+        screen.queryByRole('button', { name: 'generate-icon' }),
+      ).toBeNull();
     });
   });
 });

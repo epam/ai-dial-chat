@@ -19,6 +19,11 @@ export const useTextRefinementLabels = () => {
       refineSuccessAriaLabel: t(TextRefinementI18nKeys.Success),
       refineUndoAriaLabel: t(TextRefinementI18nKeys.Restored),
       refineUnchangedAriaLabel: t(TextRefinementI18nKeys.Unchanged),
+      generateWithAiLabel: t(TextRefinementI18nKeys.GenerateAction),
+      generateGeneratingLabel: t(TextRefinementI18nKeys.Generating),
+      generateErrorLabel: t(TextRefinementI18nKeys.GenerateError),
+      generatePendingAriaLabel: t(TextRefinementI18nKeys.GeneratePending),
+      generateSuccessAriaLabel: t(TextRefinementI18nKeys.GenerateSuccess),
     }),
     [t],
   );

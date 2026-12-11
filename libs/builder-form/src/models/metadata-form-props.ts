@@ -1,5 +1,6 @@
 import type { AttachResult } from '@epam/ai-dial-chat-shared';
 import type { ComponentType, ReactNode } from 'react';
+import type { MetadataFormAvatarGeneration } from './avatar-generation';
 import type {
   AvatarPickerFileManagerModalProps,
   AvatarPickerModalLabels,
@@ -53,6 +54,8 @@ export interface MetadataFormProps {
   onVersionBlur?: () => void;
   /** Avatar picker wiring. The Avatar field renders only when this is set and `fields` includes `Avatar`. */
   avatarPicker?: MetadataFormAvatarPicker;
+  /** "Generate icon" beside the Avatar control. Renders only when the Avatar field renders; see `MetadataFormAvatarGeneration`. */
+  avatarGeneration?: MetadataFormAvatarGeneration;
   /** Locale options offered by the "Add locale" popup. Defaults to an empty list. */
   availableLocaleOptions?: DeploymentCreationFormLocaleOption[];
   /** Labels a stored locale code that is not in `availableLocaleOptions`. Defaults to `code.toUpperCase()`. */

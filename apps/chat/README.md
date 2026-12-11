@@ -677,6 +677,10 @@ and while any unavailable selection remains; submission also validates this
 state before calling the API. Removing the skill or replacing the model restores
 saving once the remaining form values are valid.
 
+## AI metadata generation
+
+The application (Quick, Custom and Schema App), toolset, prompt and skill editors can write an empty Description from the Name and tags in the form: the Description action reads "Generate with AI" while the field is empty and calls `POST /api/v1/metadata-generation/description` with the UI language (`hooks/metadata-generation/useDescriptionGeneration.ts`). It is offered under the same `config.aiTextRefinementAvailable` flag as refinement. The application and toolset editors also offer "Generate icon" beside the avatar (`hooks/metadata-generation/useIconGeneration.ts`, `POST /api/v1/metadata-generation/icon`) while `config.iconGenerationAvailable` is true; the libraries run the request and apply the returned file reference to the form, and nothing is saved until the author saves. Both actions are disabled while the Name is blank and work on create forms too.
+
 ## Tablet menus and right panels
 
 From 768px menus use anchored dropdown/popover presentation and Catalog uses its normal labeled header Create button; below 768px Create remains a floating icon-only button. At 768-1279px sources, attachment previews, catalog/skill details and publication drawers overlay the page with bounded widths; navigation and conversation-panel layout retain their 1280px boundary. The app owns route-specific canvas defaults and sources-width persistence.

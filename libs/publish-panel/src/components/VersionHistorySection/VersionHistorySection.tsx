@@ -17,7 +17,7 @@ import {
   SkeletonVariant,
   useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
-import { useId, type FC } from 'react';
+import { useId, type FC, type ReactNode } from 'react';
 import {
   VersionHistoryStatus,
   type VersionHistoryLabels,
@@ -53,6 +53,24 @@ const getStatusLabel = (
   }
 };
 
+interface LoadingListShellProps {
+  isLoading: boolean;
+  isActive: boolean;
+  children: ReactNode;
+}
+
+/* The one shimmer of the section, mounted only while the statuses load; a settled list is bare. */
+const LoadingListShell: FC<LoadingListShellProps> = ({
+  isLoading,
+  isActive,
+  children,
+}) =>
+  isLoading ? (
+    <SkeletonShimmer active={isActive}>{children}</SkeletonShimmer>
+  ) : (
+    <>{children}</>
+  );
+
 /** Read-only list of the saved versions of a resource with their publication status, shown at the bottom of the Save and Publish panels. */
 export const VersionHistorySection: FC<VersionHistorySectionProps> = ({
   rows,
@@ -68,9 +86,10 @@ export const VersionHistorySection: FC<VersionHistorySectionProps> = ({
 }) => {
   const headingId = useId();
   /*
-   * One timing for the whole section: every status slot shows a static
-   * placeholder (no shimmer per row) and the section announces the load once.
-   * The rows themselves are not loading, only their statuses.
+   * One timing for the whole section: every status slot shows a placeholder
+   * bar, one shimmer wave crosses the whole list while it loads, and the
+   * section announces the load once. The rows themselves are not loading, only
+   * their statuses, so their text stays drawn under the shimmer.
    */
   const {
     showSkeleton,
@@ -78,7 +97,7 @@ export const VersionHistorySection: FC<VersionHistorySectionProps> = ({
     placeholderClassName,
     showContent,
     contentClassName,
-  } = useSkeletonTiming(isLoading && !hasError, { crossfade: true });
+  } = useSkeletonTiming(isLoading && !hasError);
   const isErrorShown = hasError && showContent;
   const text = { ...DEFAULT_LABELS, ...labels };
   const { colors } = stylesProp;
@@ -134,85 +153,89 @@ export const VersionHistorySection: FC<VersionHistorySectionProps> = ({
           {text.emptyLabel}
         </p>
       ) : (
-        <ul>
-          {rows.map((row) => {
-            const statusLabel = getStatusLabel(row, text);
-            return (
-              <li
-                key={row.id}
-                className={mergeClasses('flex flex-col gap-1 py-2', styles.row)}
-              >
-                <div className="flex min-h-6 min-w-0 items-center gap-2">
-                  <EllipsisTooltip
-                    text={row.version}
-                    className={mergeClasses(
-                      'flex-initial!',
-                      versionClassName,
-                      styles.version,
-                    )}
-                  />
-                  {/* The status slot holds the placeholder and the badge; padding-free, so the leaving placeholder lies over the badge. */}
-                  <div className="relative flex shrink-0 items-center">
-                    {showPlaceholder && (
-                      <SkeletonShimmer
-                        active={false}
-                        className={mergeClasses(
-                          'flex items-center',
-                          placeholderClassName,
-                        )}
-                      >
+        <LoadingListShell isLoading={showPlaceholder} isActive={showSkeleton}>
+          <ul>
+            {rows.map((row) => {
+              const statusLabel = getStatusLabel(row, text);
+              return (
+                <li
+                  key={row.id}
+                  className={mergeClasses(
+                    'flex flex-col gap-1 py-2',
+                    styles.row,
+                  )}
+                >
+                  <div className="flex min-h-6 min-w-0 items-center gap-2">
+                    <EllipsisTooltip
+                      text={row.version}
+                      className={mergeClasses(
+                        'flex-initial!',
+                        versionClassName,
+                        styles.version,
+                      )}
+                    />
+                    {/* The status slot holds the placeholder and the badge; padding-free, so the leaving placeholder lies over the badge. */}
+                    <div className="relative flex shrink-0 items-center">
+                      {showPlaceholder && (
                         <Skeleton
                           variant={SkeletonVariant.Text}
                           tone={SkeletonTone.Sunken}
                           width={SKELETON_SHORT_BAR_WIDTH}
                           height={SKELETON_BAR_HEIGHT}
-                          className={SKELETON_BAR_CLASS_NAME}
+                          className={mergeClasses(
+                            SKELETON_BAR_CLASS_NAME,
+                            placeholderClassName,
+                          )}
+                          aria-hidden
                         />
-                      </SkeletonShimmer>
-                    )}
-                    {showContent && statusLabel && (
-                      <div className={contentClassName}>
-                        <Badge label={statusLabel} />
-                      </div>
-                    )}
-                  </div>
-                  {row.modifiedAt && (
-                    <span
-                      className={mergeClasses(
-                        'ms-auto shrink-0',
-                        dateClassName,
-                        styles.date,
                       )}
-                    >
-                      {row.modifiedAt}
-                    </span>
-                  )}
-                </div>
-                {(row.folder || row.author) && (
-                  <div className="flex min-w-0 items-center justify-between gap-2">
-                    {row.folder && (
-                      <FolderName
-                        name={row.folder}
-                        nameClassName={mergeClasses(metaClassName, styles.meta)}
-                      />
-                    )}
-                    {row.author && (
+                      {showContent && statusLabel && (
+                        <div className={contentClassName}>
+                          <Badge label={statusLabel} />
+                        </div>
+                      )}
+                    </div>
+                    {row.modifiedAt && (
                       <span
                         className={mergeClasses(
                           'ms-auto shrink-0',
-                          metaClassName,
-                          styles.meta,
+                          dateClassName,
+                          styles.date,
                         )}
                       >
-                        {row.author}
+                        {row.modifiedAt}
                       </span>
                     )}
                   </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                  {(row.folder || row.author) && (
+                    <div className="flex min-w-0 items-center justify-between gap-2">
+                      {row.folder && (
+                        <FolderName
+                          name={row.folder}
+                          nameClassName={mergeClasses(
+                            metaClassName,
+                            styles.meta,
+                          )}
+                        />
+                      )}
+                      {row.author && (
+                        <span
+                          className={mergeClasses(
+                            'ms-auto shrink-0',
+                            metaClassName,
+                            styles.meta,
+                          )}
+                        >
+                          {row.author}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </LoadingListShell>
       )}
     </section>
   );

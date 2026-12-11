@@ -1,4 +1,5 @@
 import type { EntityEditorProps } from '@epam/ai-dial-builder-form';
+import { RESIZABLE_FIELD_MAX_HEIGHT_CSS_VARIABLE } from '@epam/ai-dial-chat-shared';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
@@ -563,6 +564,138 @@ describe('PromptEditor', () => {
     });
   });
 
+  describe('description generation', () => {
+    const filledValues = {
+      name: 'summarize',
+      description: 'Draft',
+      content: 'Summarize:',
+    };
+    const emptyDescription = {
+      name: 'summarize',
+      description: '',
+      content: 'Summarize:',
+    };
+    const description = () =>
+      screen.getByRole<HTMLTextAreaElement>('textbox', {
+        name: /Description/,
+      });
+    const nameInput = () =>
+      screen.getByRole<HTMLInputElement>('textbox', { name: /Name/ });
+
+    it('offers Generate with AI on an empty Description and calls the host with the current Name', async () => {
+      const onRefineDescription = vi.fn();
+      const onGenerateDescription = vi.fn().mockResolvedValue('Generated');
+      renderEditor({
+        initialValues: emptyDescription,
+        onRefineDescription,
+        onGenerateDescription,
+      });
+
+      await user.click(
+        await screen.findByRole('button', { name: 'Generate with AI' }),
+      );
+
+      expect(onGenerateDescription).toHaveBeenCalledWith(
+        { name: 'summarize', topics: [] },
+        expect.any(AbortSignal),
+      );
+      expect(onRefineDescription).not.toHaveBeenCalled();
+      await waitFor(() => expect(description().value).toBe('Generated'));
+      expect(
+        screen.getByRole('button', { name: 'Restore original' }),
+      ).toBeTruthy();
+    });
+
+    it('keeps the empty Description action disabled when generation is off', async () => {
+      renderEditor({
+        initialValues: emptyDescription,
+        onRefineDescription: vi.fn(),
+      });
+
+      expect(
+        (
+          await screen.findByRole<HTMLButtonElement>('button', {
+            name: 'Refine with AI',
+          })
+        ).disabled,
+      ).toBe(true);
+      expect(
+        screen.queryByRole('button', { name: 'Generate with AI' }),
+      ).toBeNull();
+    });
+
+    it('disables Generate while the Name is blank and enables it with a Name', async () => {
+      renderEditor({
+        initialValues: emptyDescription,
+        onRefineDescription: vi.fn(),
+        onGenerateDescription: vi.fn(),
+      });
+      await screen.findByRole('button', { name: 'Generate with AI' });
+
+      await user.clear(nameInput());
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Generate with AI',
+        }).disabled,
+      ).toBe(true);
+
+      await user.type(nameInput(), 'a');
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Generate with AI',
+        }).disabled,
+      ).toBe(false);
+    });
+
+    it('keeps Refine with AI enabled for a filled Description with a blank Name', async () => {
+      renderEditor({
+        initialValues: filledValues,
+        onRefineDescription: vi.fn(),
+        onGenerateDescription: vi.fn(),
+      });
+      await screen.findByRole('button', { name: 'Refine with AI' });
+
+      await user.clear(nameInput());
+
+      expect(
+        screen.getByRole<HTMLButtonElement>('button', {
+          name: 'Refine with AI',
+        }).disabled,
+      ).toBe(false);
+    });
+
+    it('leaves Instructions refinement unchanged when generation is on', async () => {
+      const onRefineInstructions = vi.fn().mockResolvedValue('Better');
+      renderEditor({
+        initialValues: filledValues,
+        onRefineInstructions,
+        onRefineDescription: vi.fn(),
+        onGenerateDescription: vi.fn(),
+      });
+
+      const buttons = await screen.findAllByRole('button', {
+        name: 'Refine with AI',
+      });
+      await user.click(buttons[buttons.length - 1]);
+
+      expect(onRefineInstructions).toHaveBeenCalledWith(
+        'Summarize:',
+        expect.any(AbortSignal),
+      );
+    });
+
+    it('offers Generate with AI with a generation callback alone', async () => {
+      renderEditor({
+        initialValues: emptyDescription,
+        onGenerateDescription: vi.fn(),
+      });
+
+      expect(
+        await screen.findByRole('button', { name: 'Generate with AI' }),
+      ).toBeTruthy();
+    });
+  });
+
   describe('instructions refinement', () => {
     const initialValues = {
       name: 'summarize',
@@ -625,5 +758,41 @@ describe('PromptEditor', () => {
       expect(onSubmit).not.toHaveBeenCalled();
       expect(onRefineDescription).not.toHaveBeenCalled();
     });
+  });
+});
+
+/** The height cap `useAvailableHeightCap` wrote on the nearest ancestor of `element`. */
+const readHeightCap = (element: HTMLElement): string => {
+  for (
+    let node: HTMLElement | null = element;
+    node;
+    // eslint-disable-next-line testing-library/no-node-access -- the cap is a custom property on the editor's role-less wrapper
+    node = node.parentElement
+  ) {
+    const cap = node.style.getPropertyValue(
+      RESIZABLE_FIELD_MAX_HEIGHT_CSS_VARIABLE,
+    );
+    if (cap) return cap;
+  }
+  return '';
+};
+
+describe('PromptEditor height cap', () => {
+  it('caps the Instructions editor height when the form appears after loading', async () => {
+    const { rerender } = render(
+      <PromptEditor
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+        isEditMode
+        isLoading
+      />,
+    );
+    rerender(<PromptEditor onSubmit={vi.fn()} onCancel={vi.fn()} isEditMode />);
+
+    const editor = await screen.findByRole('textbox', {
+      name: /Instructions/,
+    });
+
+    expect(readHeightCap(editor)).not.toBe('');
   });
 });

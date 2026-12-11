@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsString } from 'class-validator';
-import { IsSafeToolsetName } from '../../common/validators/safe-toolset-name.validator';
+import { IsPlainDialResourceId } from '../../common/validators/dial-resource-id.validator';
 
 export class GetToolsetDto {
   @ApiProperty({
@@ -9,6 +9,6 @@ export class GetToolsetDto {
     example: 'my-toolset',
   })
   @IsString()
-  @IsSafeToolsetName()
+  @IsPlainDialResourceId()
   toolsetName!: string;
 }
