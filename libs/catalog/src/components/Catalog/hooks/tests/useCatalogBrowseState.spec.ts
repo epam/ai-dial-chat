@@ -11,16 +11,17 @@ const makeItem = (
   id: string,
   type: CatalogEntityType,
   flags: Partial<CatalogItem> = {},
-): CatalogItem => ({
-  id,
-  type,
-  name: id,
-  version: '1',
-  lastUsed: '',
-  description: '',
-  topics: [],
-  ...flags,
-});
+) =>
+  ({
+    id,
+    type,
+    name: id,
+    version: '1',
+    lastUsed: '',
+    description: '',
+    topics: [],
+    ...flags,
+  }) as CatalogItem;
 
 const ITEMS = [
   makeItem('agent', CatalogEntityType.Agent, { topics: ['coding'] }),
