@@ -1,6 +1,6 @@
 ---
 name: lib-theming
-description: Audit and fix colors and typography in libs/* so the host controls both through props. Colors come from a `*Colors` prop as `var(--<prefix>-x, fallback)` in the component's .module.scss, set with `buildCssVars`; typography comes from a `*ClassName` prop (or `*Typography` field) whose default is a kit `dial-*-text` class. Finds Tailwind color utilities in lib JSX, literal colors in lib stylesheets, vars no prop sets, `dial-*-text` classes hardcoded in JSX or constants, raw Tailwind font utilities, and font CSS. Use to check all libs, one lib, or the current branch, or when converting a lib color or type style to a prop.
+description: Audit and fix colors and typography props in libs/* so the host controls both. Colors come from a `*Colors` prop as `var(--<prefix>-x, fallback)` in the component's .module.scss, set with `buildCssVars`; typography comes from a `*ClassName` prop (or `*Typography` field) whose default is a kit `dial-*-text` class. Finds Tailwind color utilities in lib JSX, literal colors in lib stylesheets, vars no prop sets, and `dial-*-text` classes hardcoded in JSX or constants instead of a prop. Typography outside the kit scale (raw font utilities, font CSS) is checked by `ui-kit-review` for apps and libs. Use to check all libs, one lib, or the current branch, or when converting a lib color or type style to a prop.
 ---
 
 # Lib theming
@@ -45,11 +45,10 @@ export const Card: FC<CardProps> = ({
   memory.
 - No `dial-*-text` written straight into JSX, a module constant, or a
   `*ClassName` value passed to a child component: each needs its own prop.
-- No raw Tailwind size/weight/leading/tracking utility (`text-sm`,
-  `font-semibold`, `leading-5`), and no `font-size`/`font-weight`/
-  `line-height`/`letter-spacing`/`font-family` in lib CSS — except the two
-  narrow cases `libs.md` allows: `em`-relative pseudo-element glyphs with a
-  comment, and a caller-driven var channel with no fallback (or `inherit`).
+- Whether a value is on the kit scale at all — raw Tailwind size/weight/
+  leading/tracking utilities, font CSS, unknown `dial-*-text` names — is
+  checked by the `ui-kit-review` skill for apps and libs alike; this skill
+  checks only that the class reaches the element through a prop.
 - Markdown/element maps (`MarkdownRendererClassNames` and similar) are one
   prop: the host passes the whole map or a partial override merged over the
   lib default.
@@ -83,8 +82,9 @@ Passing its name explicitly does not scan it either.
 | `literal-color`          | a color property in a lib stylesheet uses a hex/`rgb()`/named color with no `var()` around it                                                                                                                                                                       |
 | `var-not-set-from-props` | the outermost `var()` of a color declaration is never set by any `buildCssVars`/style object in that lib — either a bare theme token (`var(--text-primary, …)`) or a dead lib var                                                                                   |
 | `hardcoded-typography`   | a `dial-*-text` class on a line that is not a `*ClassName` prop default (`titleClassName = '…'`), a `*ClassName:` styles key, or a `??`/`\|\|` fallback — so JSX `className="dial-…"`, a SCREAMING_CASE constant, or a hardcoded `*ClassName="…"` passed to a child |
-| `raw-font-utility`       | `text-xs`…`text-9xl`, `text-[13px]`, `font-medium`/`semibold`/`bold`…, `leading-*`, `tracking-*` in a lib `.tsx`                                                                                                                                                    |
-| `font-css`               | `font`, `font-size`, `font-weight`, `font-family`, `line-height` or `letter-spacing` in lib CSS, other than `var(--x)`, `var(--x, inherit)`, `inherit` or an `em` value                                                                                             |
+
+Raw Tailwind font utilities and font CSS are `ui-kit-review` signals
+(`custom-typography-class`, `custom-typography-css`); run that scanner for them.
 
 `transparent`, `inherit`, `current` and `none` color utilities are never
 reported.
@@ -102,7 +102,6 @@ reported.
    - a `var-not-set-from-props` var is set by a parent component in another
      file through a computed key or a spread the regex missed. Search the lib
      for the var name before reporting it.
-   - an `em` `font-size` is a pseudo-element glyph with its comment.
    - the color is part of a decorative illustration (SVG artwork) with no
      themable meaning in another lib. Report it as a group instead of line by
      line, and ask before converting it.
@@ -146,8 +145,9 @@ reported.
       default is that map, merged with a partial host override.
    4. Thread the prop through every intermediate layer to where the host
       renders the lib (see `libs.md` "Every declared prop must be read").
-   5. Replace a raw Tailwind font utility or font CSS with the nearest scale
-      class — look it up with `getEntityDetails("typography")`.
+   5. When the hardcoded value is off the kit scale (a `ui-kit-review`
+      typography finding), default the new prop to the nearest scale class —
+      look it up with `getEntityDetails("typography")`.
 
    For both:
    - Export any new type reachable from a public prop from `src/index.ts`.

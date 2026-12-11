@@ -79,6 +79,10 @@ the user explicitly asks; otherwise the report goes to the chat.
 
 ## Typography: the kit scale only
 
+This skill owns the kit-scale check for `apps/*` and `libs/*` alike;
+`lib-theming` only checks that a lib's scale class arrives through a
+`*ClassName` prop.
+
 Every font size, weight, line height and letter spacing comes from a kit
 `dial-*-text` class — in JSX, in a lib's `*ClassName` default, and in every
 value an app passes to a lib. Look the name up with
