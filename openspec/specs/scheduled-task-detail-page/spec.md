@@ -52,16 +52,16 @@ The application SHALL expose a lazy-loaded Scheduled Task Detail page at `ROUTES
 - **WHEN** `ScheduledTaskDetailPage` unmounts (or `scheduleId` changes) while either fetch is still in flight
 - **THEN** the in-flight runs request is aborted via `AbortController`, the task request's resolution is ignored through an effect-scoped cancellation flag (`getScheduledTask` takes no abort signal), and no state update is attempted after unmount/supersession
 
-### Requirement: Detail page header shows back navigation and title, plus Active/Delete/Edit actions once loaded
+### Requirement: Detail page header shows back navigation and title, plus Active/Delete/Edit actions
 
 The detail page header SHALL render a back-navigation control and the task's `displayName` as its title on the start side. The title SHALL ellipsize instead of stretching the header: capped at 600px on every breakpoint (phones never reach the cap and truncate at the row edge; tablets and the desktop header stop the line at 600px), shrinking below the cap on narrower viewports, and rendering its text through the kit's `EllipsisTooltip` (`@epam/ai-dial-ui-kit`) so the full name appears in a tooltip only when actually clipped and remains the heading's accessible name while clipped. Exactly one copy of the title is visible at any width — inline in the header at the desktop breakpoint, in a standalone row below it on mobile/tablet. Activating the back control SHALL navigate to `ROUTES.ScheduledTasks`. Once the task has loaded successfully and `task.isDeleted` is not `true`, the header SHALL additionally render, on the inline-end side, in this order:
 
-1. an **Active** switch (`Switch` from `@epam/ai-dial-ui-kit`) with a visible localized "Active" label, rendered only when `isActive !== undefined` on the loaded task, never an unchecked switch while the active state is unknown;
+1. an **Active** switch (`Switch` from `@epam/ai-dial-ui-kit`) with a visible localized "Active" label, rendered when `isActive !== undefined` on the loaded task, and rendered disabled and off while the task is still loading; once loading has ended, never an unchecked switch while the active state is unknown;
 2. a destructive **Delete** action (`GhostButton` from `@epam/ai-dial-ui-kit` with `variant={ButtonVariant.Danger}`, a leading `IconTrashX` marked `aria-hidden`, and a visible localized "Delete" label). Activating Delete SHALL open the confirmation dialog described in the "Delete confirmation dialog gates the delete request" requirement — it SHALL NOT call any API directly;
 3. a `NeutralButton` (`@epam/ai-dial-ui-kit`) with a pencil icon (`IconPencilMinus` from `@tabler/icons-react`) and a localized "Edit" label, rendered only when the route-scoped offline-credentials status check does not report `schedulerServiceConsent: 'signed_out'`. Activating Edit SHALL navigate to `getScheduledTaskEditRoute(scheduleId)` for the task currently being viewed;
 4. a localized **Start now** button with a decorative play icon, invoking the manual-run action described above.
 
-When `task.isDeleted` is `true`, the header SHALL render none of the Active switch, Delete action, Edit button, or Start now button — only the back control, title, and the read-only deleted-state indicator described in the "Soft-deleted task renders as a read-only deleted state" requirement. The header SHALL render a localized Start now button after Edit as specified by the manual-run requirements. While the task is loading (no task yet), the Active switch, Delete action, Edit button, and Start now button SHALL render disabled rather than absent, so the header keeps its final layout and none of their activation handlers fire; when the task fetch has failed, the header SHALL NOT render any of them. While a delete request is in flight (`isDeleting` is `true`), the Active switch, Delete action, Edit button, and Start now button SHALL all render disabled rather than absent. The Edit button and the Start now button SHALL also not render while `schedulerServiceConsent` is `signed_out` — an absent consent makes editing and starting pointless (the BFF rejects each with `scheduledTaskAdminConsentRequired`), and hiding the affordances matches the list page's withdrawn "New task" button. While the consent is `signed_out`, the Active switch of a paused task (`isActive: false`) SHALL render disabled with no reason label of its own — just the disabled control (the limited-access reason label is a product decision not to render), while an active task's switch stays enabled — pausing and deleting still work (the BFF checks consent on neither), so a user can always stop, remove, or inspect a schedule. A `schedulerServiceConsent` of `signed_in` or `unknown` (including a not-yet-resolved check, which the page treats as fail-open) changes nothing.
+When `task.isDeleted` is `true`, the header SHALL render none of the Active switch, Delete action, Edit button, or Start now button — only the back control, title, and the read-only deleted-state indicator described in the "Soft-deleted task renders as a read-only deleted state" requirement. The header SHALL render a localized Start now button after Edit as specified by the manual-run requirements. While the task is loading (no task yet), the Active switch (off), Delete action, Edit button, and Start now button SHALL render disabled rather than absent, so the header keeps its final layout and none of their activation handlers fire — subject to the same consent rule for Edit and Start now; when the task fetch has failed, the header SHALL NOT render any of them. While a delete request is in flight (`isDeleting` is `true`), the Active switch, Delete action, Edit button, and Start now button SHALL all render disabled rather than absent. The Edit button and the Start now button SHALL also not render while `schedulerServiceConsent` is `signed_out` — an absent consent makes editing and starting pointless (the BFF rejects each with `scheduledTaskAdminConsentRequired`), and hiding the affordances matches the list page's withdrawn "New task" button. While the consent is `signed_out`, the Active switch of a paused task (`isActive: false`) SHALL render disabled with no reason label of its own — just the disabled control (the limited-access reason label is a product decision not to render), while an active task's switch stays enabled — pausing and deleting still work (the BFF checks consent on neither), so a user can always stop, remove, or inspect a schedule. A `schedulerServiceConsent` of `signed_in` or `unknown` (including a not-yet-resolved check, which the page treats as fail-open) changes nothing.
 
 #### Scenario: Back control returns to the list
 
@@ -290,7 +290,7 @@ Below the desktop breakpoint (mobile and tablet, where the body renders as tabs)
 
 ### Requirement: History rows show skeleton loading, status icon, timestamp, and duration
 
-While the initial runs page is loading (`isLoading === true`, no items yet), the History panel SHALL render exactly 6 skeleton run rows. While a subsequent page is loading (`isLoadingMore === true`), the History panel SHALL render exactly 6 skeleton run rows appended below the already-loaded rows.
+While the initial runs page is loading (`isLoading === true`, no items yet), the History panel SHALL render exactly 6 skeleton run rows under one kit `SkeletonShimmer`, timed by the kit's `useSkeletonTiming` (nothing drawn within its delay, a drawn skeleton kept for its minimum display time, the empty and error states held until it is gone), announcing the run list's `loadingLabel` (`scheduledTasks.detail.historyLoadingLabel` translation key, English default "Loading run history") through the shimmer's status region once drawn, and crossfading into the runs, the empty state or the error in one `relative`, unpadded slot. While a subsequent page is loading (`isLoadingMore === true`), the History panel SHALL render exactly 6 skeleton run rows appended below the already-loaded rows, as one `aria-hidden` list item holding the rows under one `SkeletonShimmer`, so the list keeps `listitem` children and the region one motion source. These rows SHALL take their own `useSkeletonTiming`: they are mounted invisibly from the start of the request, so they hold their space, are drawn only once the request outlasts the kit's delay, and once drawn stay for the kit's minimum display time while the newly loaded runs append above them; they are then removed without a crossfade, because nothing replaces them. Each skeleton row mirrors a run row's start — a status-icon circle, then a timestamp bar whose width cycles through `SKELETON_BAR_WIDTHS` — and consecutive rows SHALL alternate the bar between `SkeletonTone.Sunken` and `SkeletonTone.Base`.
 
 Each loaded run row SHALL show:
 
@@ -362,12 +362,22 @@ When `item.isUnread` is `true`, the row SHALL additionally render the shared unr
 #### Scenario: Initial load shows 6 skeleton rows
 
 - **WHEN** the History panel is in its initial load (`isLoading === true`, no items yet)
-- **THEN** exactly 6 skeleton run rows render, each marked `aria-hidden="true"`
+- **THEN** exactly 6 skeleton run rows render inside one `aria-busy` shimmer that hides them from assistive technology
 
 #### Scenario: Load-more shows 6 skeleton rows below existing rows
 
-- **WHEN** `isLoadingMore` becomes `true` after the user activates the "Show more" button
-- **THEN** exactly 6 skeleton run rows render below the already-loaded rows, each marked `aria-hidden="true"`, and disappear once the request resolves and are replaced by the newly appended real rows
+- **WHEN** `isLoadingMore` becomes `true` after the user activates the "Show more" button and the request outlasts the kit's skeleton delay
+- **THEN** exactly 6 skeleton run rows are drawn below the already-loaded rows, inside one `aria-hidden="true"` list item under one shimmer, and once the request resolves the newly appended real rows render above them while they stay for the rest of the kit's minimum display time, then disappear
+
+#### Scenario: A fast load-more draws no skeleton rows
+
+- **WHEN** the next runs page resolves within the kit's skeleton delay
+- **THEN** the load-more rows are never drawn — they hold their space invisibly until the new runs replace them
+
+#### Scenario: Skeleton rows alternate dark and light
+
+- **WHEN** the History panel renders its skeleton rows
+- **THEN** consecutive rows' timestamp bars alternate `SkeletonTone.Sunken` and `SkeletonTone.Base`
 
 #### Scenario: Status icon and accessible name reflect each status value
 
@@ -499,7 +509,7 @@ When `item.isUnread` is `true`, the row SHALL additionally render the shared unr
 
 ### Requirement: Presentational ScheduledTaskDetailView stays host-agnostic
 
-`libs/scheduled-tasks` SHALL export a presentational `ScheduledTaskDetailView` component accepting only props: localized label strings (including Edit and Delete button labels, the Active switch's label/status announcements, a deleted-state label, and the History panel's `unreadIndicatorLabel`), detail field values (`description`, model display value, schedule label), either `instructionsMarkdown: string` or a `renderInstructions: (markdown: string) => ReactNode` callback, a runs list (each item optionally carrying `conversationId` and `isUnread`) plus `{ runsHasMore, runsIsLoadingMore, runsSkeletonCount, onRunsLoadMore, onRunClick? }`, top-level `isLoading`/`error` flags and their History-scoped counterparts, an `onBack` callback, an optional `onEdit?: () => void` callback, optional `isActive?: boolean`/`isActiveUpdating?: boolean`/`isActiveDisabled?: boolean`/`isCompleted?: boolean`/`onActiveChange?: (nextActive: boolean) => void` for the Active switch (no switch renders when `isCompleted` is `true`), an optional `onDelete?: () => void` callback, an optional `isDeleting?: boolean` flag, and an optional `isDeleted?: boolean` flag.
+`libs/scheduled-tasks` SHALL export a presentational `ScheduledTaskDetailView` component accepting only props: localized label strings (including Edit and Delete button labels, the Active switch's label/status announcements, a deleted-state label, and the History panel's `unreadIndicatorLabel`), detail field values (`description`, model display value, schedule label), either `instructionsMarkdown: string` or a `renderInstructions: (markdown: string) => ReactNode` callback, a runs list (each item optionally carrying `conversationId` and `isUnread`) plus `{ runsHasMore, runsIsLoadingMore, runsSkeletonCount, onRunsLoadMore, onRunClick? }`, top-level `isLoading`/`error` flags and their History-scoped counterparts, an `onBack` callback, an optional `onEdit?: () => void` callback, optional `isActive?: boolean`/`isActiveUpdating?: boolean`/`isActiveDisabled?: boolean`/`isCompleted?: boolean`/`onActiveChange?: (nextActive: boolean) => void` for the Active switch (no switch renders when `isCompleted` is `true`), an optional `onDelete?: () => void` callback, an optional `isDeleting?: boolean` flag, an optional `isDeleted?: boolean` flag, and optional `isModelLoading?: boolean` / `isSkillsLoading?: boolean` flags for the field placeholders.
 
 When `onEdit` is supplied, the component SHALL render the Edit button; when omitted, no Edit button renders. When `onDelete` is supplied, the component SHALL render the Delete action; when omitted, no Delete action renders. When `isActive` is `undefined`, no Active switch SHALL render unless `isLoading` is `true`. When `isDeleted` is `true`, the component SHALL render its read-only deleted-state indicator and SHALL NOT render the Edit button, Delete action, or Active switch regardless of whether `onEdit`/`onDelete`/`isActive` are supplied — `isDeleted` takes precedence over the presence of those callbacks. When `isDeleting` or `isLoading` is `true`, the component SHALL render the Edit button, Delete action, Start now button, and Active switch (whichever are otherwise eligible to render — the Active switch is eligible while `isLoading` even with `isActive` left `undefined`) in a disabled state rather than omitting them. `onRunClick`, when supplied, SHALL be invoked by the History panel only for a row whose run carries a non-empty `conversationId`, per the "History rows show skeleton loading, status icon, timestamp, and duration" requirement; the component SHALL NOT itself navigate, resolve routes, or call `markConversationViewed`. The component SHALL NOT import `@epam/chat-api-client`, any routing module, i18n, or auth/env/analytics modules, and SHALL NOT render any confirmation dialog itself — activating Delete only invokes `onDelete`; the host page owns opening/closing the confirmation dialog, the API call, and all post-delete navigation.
 
@@ -898,7 +908,7 @@ The app SHALL use trigger-only descriptions and host-resolved model display name
 #### Scenario: Model name is resolved for display
 
 - **WHEN** a task model id resolves to a deployment with a display name
-- **THEN** details show that name; catalog loading hides the field, a confirmed missing model uses unavailable presentation, and catalog failure preserves the raw-id fallback.
+- **THEN** details show that name; while the catalog loads the field shows its label over a placeholder value bar, a confirmed missing model uses unavailable presentation, and catalog failure preserves the raw-id fallback.
 
 #### Scenario: Task not-found never becomes a blank page
 
@@ -962,7 +972,7 @@ The full detail page SHALL render Skill above Instructions in Configuration on d
 #### Scenario: Deleted unreadable or loading skill metadata
 
 - **WHEN** the saved reference cannot be resolved because it is deleted, unreadable, loading, or lookup failed
-- **THEN** pending skill metadata hides the Skill field; HTTP 400/403/404 produces the unavailable presentation; other settled failures retain the full-reference fallback; other task metadata remains visible and no broken details link appears
+- **THEN** pending skill metadata shows the Skill label over a placeholder value bar on the detail page and hides the Skill field in the conversation sources panel; HTTP 400/403/404 produces the unavailable presentation; other settled failures retain the full-reference fallback; other task metadata remains visible and no broken details link appears
 
 #### Scenario: No skill preserves the established view
 
@@ -1208,3 +1218,43 @@ The page SHALL hold no formatting logic of its own for these values, and SHALL d
 - **WHEN** the task's cron trigger has no `endDate`
 - **THEN** no Active value is rendered
 
+### Requirement: Detail page shows a skeleton while the task loads
+
+While `getScheduledTask` is in flight, `ScheduledTaskDetailView` (`isLoading`) SHALL replace only the task's own data with kit skeleton placeholders, each in the slot its content takes: a title bar in both title copies, four label-and-value placeholder fields in Details, and a label with paragraph lines in Configuration (`libs/scheduled-tasks/src/components/ScheduledTaskDetailSkeleton/`). The back control, section titles, the mobile/tablet tab row and the History panel SHALL stay rendered and usable, and no spinner SHALL render for this load. Timing SHALL come from the kit's `useSkeletonTiming`: a load that ends within the kit's delay draws nothing (the placeholders hold the space invisibly), a drawn skeleton stays for the kit's minimum display time, and the page-level error and the content wait until it is gone. An always-mounted polite status region SHALL announce `labels.loadingAriaLabel` only from the moment the skeleton is drawn, and `labels.errorLabel` once the page-level error is shown, whether or not a skeleton was drawn first; the visible error message SHALL be `aria-hidden`, so the error is read once. After the task arrives, while the deployments list still resolves the task's model (`isModelLoading`) or the skill metadata is still loading (`isSkillsLoading`), the matching field SHALL keep its label and show a placeholder value bar, timed the same way, instead of being hidden; each field SHALL announce its own label (`labels.modelLoadingLabel` / `labels.skillsLoadingLabel`), never the task loading label, so two fields resolving in parallel are told apart. When a drawn skeleton gives way to the content, the skeleton SHALL crossfade into it (`useSkeletonTiming` with `crossfade`): in each title slot, the Details and Configuration slots and the model and skill value slots, the skeleton and the content are sibling conditionals in a `relative` slot with no padding of its own, and the reveal class sits on the content (the title heading, the section content wrapper, the field value), never on the slot. A model or skill placeholder with no name to show once loaded is removed at once. Only the title and the Details and Configuration content SHALL fade in; the History panel, which loads on its own and may already be on screen, SHALL NOT fade, and switching a mobile tab SHALL NOT replay the fade. The title placeholder bar SHALL take the kit's shortest `SKELETON_BAR_WIDTHS` share of its slot, which the view widens to the title's 600px cap while the title is unknown; a loaded title sizes the slot to its text again, so the Deleted badge stays beside it.
+
+The page state lives in `ScheduledTaskDetailPage` (`apps/chat/src/pages/ScheduledTaskDetailPage/ScheduledTaskDetailPage.tsx`): `isLoading` is the task fetch, `isModelLoading` is `useScheduledTaskModelPreview`'s catalog loading for a task that names a model, and `isSkillsLoading` is `useScheduledTaskSkillPreview`'s pending skill metadata. The lib only renders what it is given. Strings: the app passes `t()` values for the translation keys `scheduledTasks.detail.historyLoadingLabel` ("Loading run history"), `scheduledTasks.detail.modelLoadingLabel` ("Loading model or agent") and `scheduledTasks.detail.skillsLoadingLabel` ("Loading skills"); and the task label is the translation key `scheduledTasks.detail.loadingLabel` ("Loading scheduled task"). The lib carries the same English defaults. RTL: placeholders use logical layout only and contain no directional icon. Not gated by `ENABLED_FEATURES` beyond the existing `scheduledTasksEnabled` flag.
+
+#### Scenario: Task loading shows placeholders, not a spinner
+
+- **WHEN** `getScheduledTask` is still in flight and the kit's skeleton delay has passed
+- **THEN** the title and the Details and Configuration fields render as placeholder bars, the section titles and tab row stay rendered, no spinner renders, and the status region announces the loading label
+
+#### Scenario: The task skeleton crossfades into the content
+
+- **WHEN** the task arrives after its skeleton was drawn and the minimum display time ends
+- **THEN** both title copies and the Details and Configuration content are rendered while their placeholders fade out over them for `SKELETON_REVEAL_DURATION_MS`, and the placeholders are then removed
+
+#### Scenario: A fast load draws no skeleton
+
+- **WHEN** `getScheduledTask` resolves within the kit's skeleton delay
+- **THEN** no placeholder is ever drawn and nothing is announced; the content replaces the invisible placeholders without a reveal fade
+
+#### Scenario: A failed task load is announced
+
+- **WHEN** `getScheduledTask` fails, after a drawn skeleton has met its minimum display time or within the kit's skeleton delay
+- **THEN** the status region that was mounted before the failure announces `labels.errorLabel`, and the visible error message beside the retry action is hidden from assistive technology
+
+#### Scenario: Model name resolving after the task arrives
+
+- **WHEN** the task has loaded but the deployments list is still loading
+- **THEN** the "Model or Agent" field keeps its label and shows a placeholder value bar until the display name resolves, announced as "Loading model or agent"
+
+#### Scenario: Model and skills resolving together are announced apart
+
+- **WHEN** the task has loaded and both the model display name and the skill metadata are still pending past the skeleton delay
+- **THEN** the two placeholders announce "Loading model or agent" and "Loading skills", and the task loading label is not announced again
+
+#### Scenario: History already on screen does not fade back in
+
+- **WHEN** on mobile the History tab is open, its runs are on screen, and the task skeleton then gives way to the content
+- **THEN** the History runs stay on screen without a reveal fade, and later tab switches show Details and Configuration without replaying it
