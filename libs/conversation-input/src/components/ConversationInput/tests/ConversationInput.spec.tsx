@@ -2,8 +2,8 @@ import { AttachmentType, RequestStatus } from '@epam/ai-dial-chat-shared';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONVERSATION_INPUT_CLASS } from '../../constants/public-class-names';
-import { ConversationInput } from './ConversationInput';
+import { CONVERSATION_INPUT_CLASS } from '../../../constants/public-class-names';
+import { ConversationInput } from '../ConversationInput';
 
 describe('ConversationInput', () => {
   it('forwards focus requests without replacing the draft or its caret', () => {

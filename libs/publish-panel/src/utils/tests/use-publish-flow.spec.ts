@@ -5,8 +5,8 @@ import {
   PublicationRuleFunction,
   PublishFolderNode,
   PublishHistoryEntry,
-} from '../models/publish';
-import { PublishFlowItem, usePublishFlow } from './use-publish-flow';
+} from '../../models/publish';
+import { PublishFlowItem, usePublishFlow } from '../use-publish-flow';
 
 const item: PublishFlowItem = {
   version: '4.0.1',

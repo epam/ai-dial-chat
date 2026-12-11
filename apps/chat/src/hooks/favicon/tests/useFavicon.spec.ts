@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-empty-function */
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { useFavicon } from './useFavicon';
+import { useFavicon } from '../useFavicon';
 
 describe('useFavicon', () => {
   let mockLink: HTMLLinkElement;

@@ -1,14 +1,14 @@
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CATALOG_FOLDER_ROOTS } from '../constants/catalog-folders';
-import type { CatalogItem } from '../models/catalog-item';
-import { CatalogFolderRootKind } from '../types/catalog-folders';
+import { DEFAULT_CATALOG_FOLDER_ROOTS } from '../../constants/catalog-folders';
+import type { CatalogItem } from '../../models/catalog-item';
+import { CatalogFolderRootKind } from '../../types/catalog-folders';
 import {
   buildCatalogFolderTree,
   filterByFolder,
   getCatalogItemFolderPath,
   isFolderSelectionValid,
-} from './catalog-folders';
+} from '../catalog-folders';
 
 const roots = DEFAULT_CATALOG_FOLDER_ROOTS;
 

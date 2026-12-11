@@ -3,14 +3,14 @@ import {
   ENTITY_NAME_MAX_LENGTH,
 } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
-import type { DeploymentCreationFormValues } from '../models/deployment-creation-form';
-import { DeploymentCreationFieldErrorCode } from '../models/validation';
+import type { DeploymentCreationFormValues } from '../../models/deployment-creation-form';
+import { DeploymentCreationFieldErrorCode } from '../../models/validation';
 import {
   DEFAULT_DEPLOYMENT_VERSION,
   STORED_VERSION_PATTERN,
   validateDeploymentCreationFields,
   withStoredVersionRule,
-} from './validate-deployment-creation-fields';
+} from '../validate-deployment-creation-fields';
 
 const baseValues: DeploymentCreationFormValues = {
   name: 'My Entity',
