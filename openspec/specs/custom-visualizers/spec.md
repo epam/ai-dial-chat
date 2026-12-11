@@ -423,6 +423,12 @@ enum VisualizerColorScheme {
 - **WHEN** the host sends `SEND_VISUALIZE_DATA` while the resolved theme is `acme-night` with `colorScheme: "dark"`
 - **THEN** `payload.visualizerData.layout.themeId` is `acme-night` and `payload.visualizerData.layout.colorScheme` is `dark`
 
+#### Scenario: a visualizer opened before the theme catalog waits for it
+
+- **WHEN** an attachment opens in a custom visualizer while `useTheme().isLoading` is `true`
+- **THEN** the visualizer resolver in `apps/chat/src/hooks/attachment/useAttachmentCanvasResolvers.ts` waits for the catalog before it builds the payload
+- **AND** `payload.visualizerData.layout.colorScheme` is the scheme the catalog resolves, not the one guessed from the theme ID
+
 ### Requirement: Deferred features
 
 The following features SHALL NOT be implemented **on the host side**:

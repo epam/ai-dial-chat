@@ -39,7 +39,11 @@ type ModuleMock = Promise<Record<string, unknown>>;
 export const mockHandleAttachmentClick = vi.fn();
 export const mockOpenCanvas = vi.fn();
 
-const DEFAULT_THEME_STATE = { currentTheme: 'dark', colorScheme: 'dark' };
+const DEFAULT_THEME_STATE = {
+  currentTheme: 'dark',
+  colorScheme: 'dark',
+  isLoading: false,
+};
 
 /* What the mocked `useTheme` returns; reset by `resetCapturedMessageItemProps`. */
 export const mockThemeState = { ...DEFAULT_THEME_STATE };
