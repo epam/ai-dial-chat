@@ -98,8 +98,10 @@ value an app passes to a lib. Look the name up with
 | `lead-text-double-case`    | `uppercase`, `tracking-*` or `.toUpperCase()` next to a `*-lead-*` class                                                                      | drop them: `*-lead-*` classes uppercase and track themselves, and a pre-uppercased string is spelled out by screen readers                                                                           |
 | `unknown-typography`       | a `dial-*-text` the installed kit CSS lacks                                                                                                   | see the table above                                                                                                                                                                                  |
 
-Declarations that read `var(--…)` are skipped by the scanner: they are the
-CSS-var channel, which is allowed only when the lib also exposes a
+`custom-typography-css` skips what `.claude/rules/libs.md` allows: a
+declaration whose whole value is `var(--x)` or `var(--x, inherit)`, plain
+`inherit`, or an `em` size. A var with any other fallback (`var(--x, 14px)`)
+is reported. The CSS-var channel is allowed only when the lib also exposes a
 `*ClassName` prop defaulting to a scale class — check that by hand.
 
 Also look, without a scanner signal, for:

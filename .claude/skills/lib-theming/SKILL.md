@@ -84,7 +84,10 @@ Passing its name explicitly does not scan it either.
 | `hardcoded-typography`   | a `dial-*-text` class on a line that is not a `*ClassName` prop default (`titleClassName = '…'`), a `*ClassName:` styles key, or a `??`/`\|\|` fallback — so JSX `className="dial-…"`, a SCREAMING_CASE constant, or a hardcoded `*ClassName="…"` passed to a child |
 
 Raw Tailwind font utilities and font CSS are `ui-kit-review` signals
-(`custom-typography-class`, `custom-typography-css`); run that scanner for them.
+(`custom-typography-class`, `custom-typography-css`). That scanner reads a diff,
+not a lib, so for an all-libs or one-lib audit run
+`node .claude/skills/ui-kit-review/scan-diff.mjs --all` and keep only the
+`libs/<name>/` entries of those two signals.
 
 `transparent`, `inherit`, `current` and `none` color utilities are never
 reported.

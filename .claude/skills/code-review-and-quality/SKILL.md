@@ -96,7 +96,7 @@ Fail the pipeline for:
 - OpenSpec drift: implementation materially diverges from proposal/design/tasks/specs.
 - API/OpenAPI/generated-client contract mismatch.
 - Hand-authored `libs/*` leaking host/external integration details.
-- A confirmed `lib-theming`, `i18n-strings` or `ui-kit-review` typography finding on an added line (see the Architecture axis below).
+- A confirmed `lib-theming` or `i18n-strings` finding, or a `ui-kit-review` typography finding in `libs/*`, on an added line (see the Architecture axis below).
 - Security, authz, secret exposure, data loss, or broken public contract risks.
 - `npm run validate:docs` failure, or a lib's public API changing without its README, when the diff touches `libs/*/src/index.ts`, any README, or `docs/**`.
 
@@ -174,7 +174,7 @@ Block merge for OpenSpec-backed work when code behavior materially diverges from
 - Fits existing Nx boundaries (`apps/*`, `libs/*`) and import direction
 - Libraries stay host-agnostic and receive host behavior through props, callbacks, resolved values or narrow interfaces — check the change against `AGENTS.md` "Library isolation", including its `chat-api-client` / `chat-hooks` exceptions and the narrow ones in `.claude/rules/libs.md`; block hand-authored behavior in the generated `libs/chat-api-client`
 - Every color in `libs/*` comes from a `*Colors` prop through a CSS custom property — `var(--<prefix>-x, var(--theme-token, #hex))` in the component's `.module.scss`, set with `buildCssVars` — never a Tailwind color utility in lib JSX (`text-secondary`, `bg-layer-raised`, `border-tertiary`, `hover:bg-*`), a literal hex in lib CSS, or a bare theme token no prop can override. Typography follows the same rule: every `dial-*-text` class comes from a `*ClassName` prop (or `*Typography` field) default, never written straight into JSX, a module constant, or a hardcoded `*ClassName` passed to a child. Run `node .claude/skills/lib-theming/scan.mjs --base <base>` on any diff that touches `libs/*` and verify each hit per `.claude/skills/lib-theming/SKILL.md`. An added line is `required`; a pre-existing hit in a touched file is `optional`.
-- Typography stays on the kit `dial-*-text` scale in `apps/*` and `libs/*` alike — no raw Tailwind font utilities, font CSS or unknown scale classes. That check belongs to `ui-kit-review` (`node .claude/skills/ui-kit-review/scan-diff.mjs --base <base>`); a confirmed hit on an added line is `required`.
+- Typography stays on the kit `dial-*-text` scale in `apps/*` and `libs/*` alike — no raw Tailwind font utilities, font CSS or unknown scale classes. That check belongs to `ui-kit-review` (`node .claude/skills/ui-kit-review/scan-diff.mjs --base <base>`); a confirmed hit on an added line is `required` in `libs/*` and `warning` in `apps/*`.
 - Every user-visible string is translated: in `libs/*` it comes from a `*Labels` prop with an English default (no `react-i18next` in libs), and `apps/chat` passes every `*Labels` field of a lib component it renders, built with `t()` and a `translation-keys.ts` enum member. Run `node .claude/skills/i18n-strings/scan.mjs --base <base>` and verify each hit per `.claude/skills/i18n-strings/SKILL.md`. A literal string or an untranslated label on an added line is `required`.
 - No unjustified new patterns; justified new ones are called out
 - No sneaky circular deps or leaky module APIs
@@ -361,7 +361,7 @@ Use as a literal template when writing a review:
 
 - [ ] Fits monorepo boundaries and patterns
 - [ ] Hand-authored `libs/*` remain isolated from host/external integration details
-- [ ] Every lib color added in the diff comes from a `*Colors` prop as `var(--<prefix>-x, fallback)` and every lib typography class from a `*ClassName` prop default (`lib-theming` scanner run, hits verified)
+- [ ] Every lib color added in the diff comes from a `*Colors` prop as `var(--<prefix>-x, fallback)` and every lib typography class from a `*ClassName` prop default (`lib-theming` scanner run, hits verified), and all typography added in the diff stays on the kit `dial-*-text` scale (`ui-kit-review` `scan-diff.mjs` run, typography hits verified)
 - [ ] Every user-visible string added in the diff is translated (`i18n-strings` scanner run, hits verified)
 - [ ] `libs/chat-api-client` changes, if any, are generated OpenAPI client changes
 - [ ] MCP App adapter changes, if any, follow `.claude/rules/mcp-apps-adapters.md` (kind-specific code stays in its adapter, conformance suite passes, `docs/mcp-apps.md` row updated)
