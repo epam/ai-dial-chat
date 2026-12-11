@@ -2,13 +2,13 @@ import { renderHook } from '@testing-library/react';
 import { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import * as UserContextModule from '../../context/auth/UserContext';
-import * as authApi from '../../server-api/auth.api';
-import { AuthStatus } from '../../types/auth-status';
+import * as UserContextModule from '../../../context/auth/UserContext';
+import * as authApi from '../../../server-api/auth.api';
+import { AuthStatus } from '../../../types/auth-status';
 import {
   AUTH_REDIRECT_ATTEMPT_STORAGE_KEY,
   useAuthRedirect,
-} from './useAuthRedirect';
+} from '../useAuthRedirect';
 
 const mockNavigate = vi.fn();
 
@@ -17,7 +17,7 @@ vi.mock('react-router', async (importOriginal) => {
   return { ...actual, useNavigate: () => mockNavigate };
 });
 
-vi.mock('../../context/auth/UserContext');
+vi.mock('../../../context/auth/UserContext');
 
 const makeWrapper =
   (initialPath = '/conversation') =>
