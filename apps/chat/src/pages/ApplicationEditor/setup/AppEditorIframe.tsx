@@ -58,7 +58,12 @@ import { useFeatureFlag } from '../../../context/AppConfigContext';
 import { useUser } from '../../../context/auth/UserContext';
 import { useDeployments } from '../../../context/DeploymentsContext';
 import { useTheme } from '../../../context/ThemeContext';
-import { useAppEditorIframeRequests } from '../../../hooks/application-editor/useAppEditorIframeRequests';
+import {
+  getDeploymentDetails,
+  getToolset,
+  listExternalServices,
+  logoutToolset,
+} from '../../../hooks/application-editor/app-editor-iframe-requests';
 import { useExternalServiceLogin } from '../../../hooks/externalServices/useExternalServiceLogin';
 import { useUiFeature } from '../../../hooks/useUiFeature';
 import type {
@@ -186,12 +191,6 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
   ) {
     const { t } = useTranslation();
     const { user } = useUser();
-    const {
-      getDeploymentDetails,
-      getToolset,
-      logoutToolset,
-      listExternalServices,
-    } = useAppEditorIframeRequests();
     const { currentTheme, colorScheme, isLoading: isThemeLoading } = useTheme();
     const isApplicationAuthCapable = useFeatureFlag('liveChatInteraction');
     const isApplicationAuthEnabled = useUiFeature(
@@ -339,7 +338,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
           return undefined;
         }
       },
-      [user?.isAdmin, getDeploymentDetails],
+      [user?.isAdmin],
     );
 
     /**
@@ -484,7 +483,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
           reason: 'cancelled',
         });
       },
-      [fetchToolsetCredentials, syncToolsets, getToolset],
+      [fetchToolsetCredentials, syncToolsets],
     );
 
     /**
@@ -521,7 +520,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
           });
         }
       },
-      [fetchToolsetCredentials, syncToolsets, logoutToolset],
+      [fetchToolsetCredentials, syncToolsets],
     );
 
     const postExternalServiceLoginResult = (
@@ -613,7 +612,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
           reply(false, ExternalServiceLoginFailureReason.Failure);
         }
       },
-      [loginExternalService, listExternalServices],
+      [loginExternalService],
     );
 
     const handleMessage = useCallback(

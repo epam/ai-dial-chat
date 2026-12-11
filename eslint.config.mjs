@@ -369,16 +369,19 @@ export default [
   },
   {
     /*
-     * apps/chat views reach the backend through hooks (app hooks under
-     * `hooks/`, providers under `context/`): components and pages may import
-     * only types from `server-api`. A rule name of its own, so it does not
-     * replace the core `no-restricted-imports` options set above. The files
-     * still listed in `ignores` are waiting for server-api-container-hooks;
-     * remove an entry once its file is migrated, never add one.
+     * apps/chat reaches the backend only from app hooks (`hooks/`) and context
+     * providers (`context/`): every other module (components, pages, utils,
+     * the app shell) may import only types from `server-api`, plus the two
+     * URL builders that make no request (`ApiEndpoints`, `getThemeAssetUrl`).
+     * A rule name of its own, so it does not replace the core
+     * `no-restricted-imports` options set above. The files still listed in
+     * `ignores` are waiting for server-api-container-hooks; remove an entry
+     * once its file is migrated, never add one.
      */
     basePath: workspaceRoot,
-    files: ['apps/chat/src/{components,pages}/**/*.{ts,tsx}'],
+    files: ['apps/chat/src/**/*.{ts,tsx}'],
     ignores: [
+      'apps/chat/src/{hooks,context,server-api}/**',
       '**/*.spec.ts',
       '**/*.spec.tsx',
       '**/tests/**',
@@ -391,10 +394,24 @@ export default [
         {
           patterns: [
             {
-              group: ['**/server-api', '**/server-api/*'],
+              regex: String.raw`(^|/)server-api(/(?!(base|themes\.api)$)[^/]+)?$`,
               allowTypeImports: true,
               message:
-                'Views call the backend through an app hook in apps/chat/src/hooks (or a context provider); import only types from server-api here.',
+                'Call the backend from an app hook in apps/chat/src/hooks (or a context provider); import only types from server-api here.',
+            },
+            {
+              regex: String.raw`(^|/)server-api/base$`,
+              allowImportNames: ['ApiEndpoints'],
+              allowTypeImports: true,
+              message:
+                'Only the ApiEndpoints URL constants may be imported from server-api/base outside hooks and contexts.',
+            },
+            {
+              regex: String.raw`(^|/)server-api/themes\.api$`,
+              allowImportNames: ['getThemeAssetUrl'],
+              allowTypeImports: true,
+              message:
+                'Only the getThemeAssetUrl URL builder may be imported from server-api/themes.api outside hooks and contexts.',
             },
           ],
         },

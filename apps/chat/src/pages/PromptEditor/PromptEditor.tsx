@@ -50,8 +50,13 @@ import { useTheme } from '../../context/ThemeContext';
 import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useDescriptionGeneration } from '../../hooks/metadata-generation/useDescriptionGeneration';
+import {
+  buildPromptCreateAdapter,
+  buildPromptSaveAdapter,
+  listPromptFolders,
+  updatePrompt,
+} from '../../hooks/prompts/prompt-editor-requests';
 import { usePromptEditorLoader } from '../../hooks/prompts/usePromptEditorLoader';
-import { usePromptEditorRequests } from '../../hooks/prompts/usePromptEditorRequests';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
@@ -127,12 +132,6 @@ const PromptEditorPage: FC = () => {
    */
   const { loadedValues, loadedPrompt, isLoading, loadError } =
     usePromptEditorLoader({ isPromptsEnabled, promptId, loadAttempt });
-  const {
-    listPromptFolders,
-    createCreateAdapter,
-    createSaveAdapter,
-    updatePrompt,
-  } = usePromptEditorRequests();
 
   const resolveNameError = useCallback(
     (error?: PromptFieldError) => {
@@ -248,7 +247,7 @@ const PromptEditorPage: FC = () => {
         setSaveRequest({
           /* Permission may be lost while the panel is open; its Save re-checks it. */
           adapter: withResourceCreateGuard(
-            createCreateAdapter({
+            buildPromptCreateAdapter({
               name: trimmedName,
               description: description || undefined,
               content,
@@ -262,7 +261,7 @@ const PromptEditorPage: FC = () => {
       }
       if (promptId != null && loadedPrompt?.isMy) {
         setSaveRequest({
-          adapter: createSaveAdapter(promptId, {
+          adapter: buildPromptSaveAdapter(promptId, {
             name: nameToSend,
             description,
             content,
@@ -323,9 +322,6 @@ const PromptEditorPage: FC = () => {
       t,
       navigate,
       returnUrl,
-      createCreateAdapter,
-      createSaveAdapter,
-      updatePrompt,
     ],
   );
 

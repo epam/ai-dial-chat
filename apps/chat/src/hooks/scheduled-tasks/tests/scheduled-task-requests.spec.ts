@@ -10,11 +10,9 @@ import {
   startScheduledTask,
   updateScheduledTask,
 } from '../../../server-api/scheduled-tasks.api';
+import { createScheduledTask as createRequest } from '../scheduled-task-requests';
 import { useScheduledTaskDetailActions } from '../useScheduledTaskDetailActions';
-import {
-  useCreateScheduledTaskRequest,
-  useUpdateScheduledTaskRequest,
-} from '../useScheduledTaskSaveRequest';
+import { useUpdateScheduledTaskRequest } from '../useScheduledTaskSaveRequest';
 import { useStartScheduledTask } from '../useStartScheduledTask';
 
 vi.mock('@epam/ai-dial-chat-hooks', () => ({
@@ -63,15 +61,12 @@ describe('scheduled task requests', () => {
   });
 
   it('creates through the create request and updates the bound schedule', async () => {
-    const { result: create } = renderHook(() =>
-      useCreateScheduledTaskRequest(),
-    );
     const { result: update } = renderHook(() =>
       useUpdateScheduledTaskRequest('task-1'),
     );
     const body = { name: 'Daily' } as never;
 
-    await create.current(body);
+    await createRequest(body);
     await update.current(body);
 
     expect(createScheduledTask).toHaveBeenCalledWith(body);

@@ -138,4 +138,39 @@ describe('useScheduledTaskDetail', () => {
 
     expect(result.current.isNotFound).toBe(true);
   });
+  it('neither reloads on new callback identities nor reports to a stale callback', async () => {
+    let resolveTask: (task: ScheduledTaskDto) => void = () => undefined;
+    vi.mocked(getScheduledTask).mockImplementation(
+      () =>
+        new Promise<ScheduledTaskDto>((resolve) => {
+          resolveTask = resolve;
+        }),
+    );
+    const firstOnLoaded = vi.fn();
+    const latestOnLoaded = vi.fn();
+    const options = {
+      isEnabled: true,
+      scheduleId: 'task-1',
+      fetchToken: 0,
+    };
+
+    const { result, rerender } = renderHook(
+      ({ onLoadStart, onLoaded }) =>
+        useScheduledTaskDetail({ ...options, onLoadStart, onLoaded }),
+      { initialProps: { onLoadStart: vi.fn(), onLoaded: firstOnLoaded } },
+    );
+    /* An edit page passes inline closures, so every render brings new ones. */
+    rerender({ onLoadStart: vi.fn(), onLoaded: vi.fn() });
+    rerender({ onLoadStart: vi.fn(), onLoaded: latestOnLoaded });
+
+    await act(async () => {
+      resolveTask(TASK);
+    });
+    await waitFor(() => expect(result.current.task).toBe(TASK));
+    rerender({ onLoadStart: vi.fn(), onLoaded: vi.fn() });
+
+    expect(getScheduledTask).toHaveBeenCalledTimes(1);
+    expect(latestOnLoaded).toHaveBeenCalledWith(TASK);
+    expect(firstOnLoaded).not.toHaveBeenCalled();
+  });
 });

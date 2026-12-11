@@ -64,16 +64,20 @@ import { useDeployments } from '../../../context/DeploymentsContext';
 import { useGeneration } from '../../../context/GenerationContext';
 import { useNotification } from '../../../context/NotificationContext';
 import { useAppDeploymentDetails } from '../../../hooks/application-editor/useAppDeploymentDetails';
-import { useAppPreviewConversationRequests } from '../../../hooks/application-editor/useAppPreviewConversationRequests';
 import { useNotifyBudgetsAfterGeneration } from '../../../hooks/budgets/useNotifyBudgetsAfterGeneration';
+import {
+  createConversation as apiCreateConversation,
+  deleteConversation as apiDeleteConversation,
+  saveConversation,
+} from '../../../hooks/conversation/conversation-requests';
+import {
+  conversationStreamTransport,
+  logConversationStreamError,
+} from '../../../hooks/conversation/conversation-stream-transport';
 import { useAudioTranscription } from '../../../hooks/conversation/useAudioTranscription';
 import { useConversationHandlers } from '../../../hooks/conversation/useConversationHandlers';
 import { ComposerLayout } from '../../../types/conversation-composer';
 import { buildNetworkUploadErrorNotification } from '../../../utils/attachment-network-error-notification';
-import {
-  conversationStreamTransport,
-  logConversationStreamError,
-} from '../../../utils/conversation-stream-transport';
 import { resolveCatalogIconUrl } from '../../../utils/icon-path';
 
 /*
@@ -161,11 +165,6 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
    */
   const { appDeploymentDetails, isAppDetailsLoading } =
     useAppDeploymentDetails(appId);
-  const {
-    createConversation: apiCreateConversation,
-    deleteConversation: apiDeleteConversation,
-    saveConversation,
-  } = useAppPreviewConversationRequests();
   const appDeploymentDetailsEntity =
     appDeploymentDetails?.modelDetails ??
     appDeploymentDetails?.applicationDetails;
@@ -202,7 +201,7 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
         });
       }
     },
-    [apiDeleteConversation],
+    [],
   );
 
   const handleNetworkUploadError = useCallback(
@@ -387,14 +386,7 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
         throw err;
       }
     },
-    [
-      appId,
-      startStream,
-      resetSkillMentions,
-      seedSkillMentions,
-      apiCreateConversation,
-      saveConversation,
-    ],
+    [appId, startStream, resetSkillMentions, seedSkillMentions],
   );
 
   /*
@@ -491,7 +483,7 @@ const AppPreviewChat: FC<Props> = ({ appId, appDisplayName, appIconUrl }) => {
         );
       }
     },
-    [conversationId, saveConversation],
+    [conversationId],
   );
 
   const handleRate = useCallback(

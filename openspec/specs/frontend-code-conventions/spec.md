@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Conventions the frontend sources follow that lint or the TypeScript compiler enforce: no nested conditional expressions in production code outside libs/celebrations, string enums rather than literal unions for named value sets in lib public APIs, HTTP calls in `apps/chat` only through `server-api`, and `apps/chat` views that reach the backend only through hooks and context providers.
+Conventions the frontend sources follow that lint or the TypeScript compiler enforce: no nested conditional expressions in production code outside libs/celebrations, string enums rather than literal unions for named value sets in lib public APIs, HTTP calls in `apps/chat` only through `server-api`, and an `apps/chat` that reaches the backend only from app hooks and context providers.
 ## Requirements
 ### Requirement: Production frontend code has no nested ternaries
 
@@ -32,7 +32,7 @@ The following exported types SHALL be string enums with unchanged member values,
 
 ### Requirement: App HTTP calls go through server-api
 
-Production code under `apps/chat/src` SHALL make HTTP requests only from modules under `apps/chat/src/server-api/`. Hooks, contexts and utils SHALL call a `server-api` function instead of the global `fetch`; components and pages reach it through a hook (see "apps/chat views reach the backend through hooks"). A hook may still decide request policy and pass it to that function as a plain value, such as whether a request carries browser credentials.
+Production code under `apps/chat/src` SHALL make HTTP requests only from modules under `apps/chat/src/server-api/`. Hooks and contexts SHALL call a `server-api` function instead of the global `fetch`; every other module reaches it through a hook (see "apps/chat reaches the backend only from hooks and context providers"). A hook may still decide request policy and pass it to that function as a plain value, such as whether a request carries browser credentials.
 
 `eslint.config.mjs` SHALL enforce this with `no-restricted-globals` for `fetch` on `apps/chat/src/**/*.{ts,tsx}`. The rule SHALL NOT apply to `apps/chat/src/server-api/**`, spec files or `tests/` folders.
 
@@ -65,14 +65,24 @@ It SHALL throw `HTTP <status>` on a non-OK response.
 - **WHEN** the PDF response is not OK, for example with status 404
 - **THEN** the loader rejects with `HTTP 404` and the preview shows its existing load error
 
-### Requirement: apps/chat views reach the backend through hooks
+### Requirement: apps/chat reaches the backend only from hooks and context providers
 
-Non-test modules under `apps/chat/src/components` and `apps/chat/src/pages` SHALL NOT import a runtime value from `apps/chat/src/server-api`. Calls to `server-api` functions and configured clients SHALL live in app hooks under `apps/chat/src/hooks`, in context providers under `apps/chat/src/context`, or in `apps/chat/src/server-api` itself. Type-only imports from `server-api` remain allowed in views. `eslint.config.mjs` SHALL enforce this with `@typescript-eslint/no-restricted-imports` (`allowTypeImports: true`), excluding spec files and `tests/` folders, and `tools/module-boundaries.spec.mjs` SHALL prove both the rejection and the allowed type import.
+Non-test modules under `apps/chat/src` outside `apps/chat/src/hooks`, `apps/chat/src/context` and `apps/chat/src/server-api` (components, pages, utils, the app shell) SHALL NOT import a runtime value from `apps/chat/src/server-api`, except the two URL builders that send no request: `ApiEndpoints` from `server-api/base` and `getThemeAssetUrl` from `server-api/themes.api`. Calls to `server-api` functions and configured clients SHALL live in app hooks under `apps/chat/src/hooks`, in context providers under `apps/chat/src/context`, or in `apps/chat/src/server-api` itself. Type-only imports from `server-api` remain allowed everywhere. A stateless set of bound requests is a plain module under `apps/chat/src/hooks/<domain>/`, not a `use*` function; the `use` prefix is kept for code that holds state or reads context. `eslint.config.mjs` SHALL enforce this with `@typescript-eslint/no-restricted-imports` (`allowTypeImports: true`, `allowImportNames` for the two URL builders), excluding spec files and `tests/` folders, and `tools/module-boundaries.spec.mjs` SHALL prove the rejection in a page, a util and the app shell, the allowed URL builders and the allowed type import.
 
 #### Scenario: A view imports a server-api function
 
 - **WHEN** a non-test `.tsx` file under `apps/chat/src/pages` imports `getScheduledTask` from `server-api/scheduled-tasks.api`
 - **THEN** ESLint reports `@typescript-eslint/no-restricted-imports` as an error
+
+#### Scenario: A util or the app shell imports a server-api function
+
+- **WHEN** a non-test file under `apps/chat/src/utils` or `apps/chat/src/app` imports a `server-api` function other than `ApiEndpoints` or `getThemeAssetUrl`
+- **THEN** ESLint reports `@typescript-eslint/no-restricted-imports` as an error
+
+#### Scenario: A util imports a URL builder
+
+- **WHEN** a non-test file under `apps/chat/src/utils` imports `ApiEndpoints` from `server-api/base` or `getThemeAssetUrl` from `server-api/themes.api`
+- **THEN** ESLint reports nothing
 
 #### Scenario: A view imports a server-api type
 

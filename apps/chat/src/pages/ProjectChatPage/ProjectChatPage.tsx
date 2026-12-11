@@ -33,6 +33,7 @@ import { ProjectsI18nKeys } from '../../constants/translation-keys';
 import { useAppConfig, useFeatureFlag } from '../../context/AppConfigContext';
 import { useChatLayoutHeaderSlot } from '../../context/ChatLayoutHeaderSlotContext';
 import { ConversationDataSourceContext } from '../../context/ConversationDataSourceContext';
+import { createProjectConversationDataSource } from '../../hooks/projects/project-conversation-data-source';
 import { projectsClient } from '../../hooks/projects/projects-client';
 import type {
   ProjectChatNavigationState,
@@ -40,7 +41,6 @@ import type {
 } from '../../models/project-chat';
 import { ROUTES } from '../../types/routes';
 import { UserConfigStatus } from '../../types/user-config-status';
-import { createProjectConversationDataSource } from '../../utils/project-conversation-data-source';
 import { ConversationPage } from '../Conversation/Conversation';
 import NotFoundPage from '../NotFound/NotFound';
 import ProjectChatHeaderSkeleton from './ProjectChatHeaderSkeleton';

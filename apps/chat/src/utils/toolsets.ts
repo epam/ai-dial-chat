@@ -30,7 +30,6 @@ import type {
   ToolsetFormData,
 } from '@epam/ai-dial-toolset-editor';
 import { ToolsetSigninI18nKeys } from '../constants/translation-keys';
-import { getToolset } from '../server-api/toolsets';
 import { ROUTES } from '../types/routes';
 import { PRIMARY_LOCALE, resolveLocalizedText } from './locale';
 
@@ -128,22 +127,20 @@ export const toolsetDtoToForm = (
 });
 
 /**
- * Fetches a toolset by id and maps its stored `authSettings` into an auth
- * form-state patch, reusing `authSettingsDtoToForm`'s mapping directly rather
- * than building and discarding a full `ToolsetFormData`. Shared by the OAuth
- * `Cancelled`-result reconciliation and the dynamic-client-registration login
- * path, both of which need the server's current auth config rather than
- * stale pre-save form state.
+ * Maps a loaded toolset's stored `authSettings` into an auth form-state patch,
+ * reusing `authSettingsDtoToForm`'s mapping directly rather than building and
+ * discarding a full `ToolsetFormData`.
+ * @param dto - the toolset as DIAL Core returned it
+ * @param toolsetId - the toolset's id, which decides the credentials level
  */
-export const fetchToolsetAuthSettings = async (
+export const toolsetAuthSettingsFromDto = (
+  dto: DialToolsetDto,
   toolsetId: string,
-): Promise<ToolsetAuthFormData> => {
-  const dto = await getToolset(toolsetId);
-  return authSettingsDtoToForm(
+): ToolsetAuthFormData =>
+  authSettingsDtoToForm(
     dto.authSettings,
     resolveToolsetCredentialsLevel(toolsetId),
   );
-};
 
 /**
  * Builds the API-key login request sent after a save, at the level the toolset's id resolves to.

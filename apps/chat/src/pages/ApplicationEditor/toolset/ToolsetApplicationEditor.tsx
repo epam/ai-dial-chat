@@ -68,8 +68,19 @@ import { useCatalogCreationBlockedMessage } from '../../../hooks/catalog/useCata
 import { useCatalogCreationDecision } from '../../../hooks/catalog/useCatalogCreationDecision';
 import { useDescriptionGeneration } from '../../../hooks/metadata-generation/useDescriptionGeneration';
 import { useIconGeneration } from '../../../hooks/metadata-generation/useIconGeneration';
+import {
+  buildToolsetCreateAdapter,
+  buildToolsetSaveAdapter,
+  createToolset,
+  fetchToolsetAuthSettings,
+  getToolset,
+  listToolsetFolders,
+  listToolsetToolNames,
+  loginToolset,
+  logoutToolset,
+  updateToolset,
+} from '../../../hooks/toolsets/toolset-requests';
 import { useToolsetEditorOAuthLogin } from '../../../hooks/toolsets/useToolsetEditorOAuthLogin';
-import { useToolsetEditorRequests } from '../../../hooks/toolsets/useToolsetEditorRequests';
 import { useBuilderLeaveGuard } from '../../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useOperationNotification } from '../../../hooks/useOperationNotification';
 import { useTextRefinementCallback } from '../../../hooks/useTextRefinementCallback';
@@ -88,7 +99,6 @@ import {
 import {
   buildPostSaveLoginBody,
   extractToolsetApiErrorMessage,
-  fetchToolsetAuthSettings,
   formToToolsetBody,
   getToolsetRedirectUri,
   toolsetDtoToForm,
@@ -163,17 +173,6 @@ const ToolsetApplicationEditor: FC = () => {
   /* Set once this session creates the toolset through the Save panel, so later Saves edit that toolset where it lives. */
   const [createdToolsetId, setCreatedToolsetId] = useState<string>();
   const editedToolsetId = routeToolsetId || createdToolsetId || '';
-  const {
-    getToolset,
-    createToolset,
-    updateToolset,
-    createCreateAdapter,
-    createSaveAdapter,
-    loginToolset,
-    logoutToolset,
-    listToolsetFolders,
-    listToolNames,
-  } = useToolsetEditorRequests();
 
   useEffect(() => {
     let cancelled = false;
@@ -204,7 +203,7 @@ const ToolsetApplicationEditor: FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [isEditMode, routeToolsetId, navigate, returnUrl, getToolset]);
+  }, [isEditMode, routeToolsetId, navigate, returnUrl]);
 
   const { avatarPicker, avatarPickerLabels } = useApplicationAvatarPicker();
   const [saveRequest, setSaveRequest] = useState<ToolsetSaveRequest>();
@@ -281,10 +280,10 @@ const ToolsetApplicationEditor: FC = () => {
             /* A permission lost while the panel is open is re-checked on its Save. */
             adapter: isCreate
               ? withResourceCreateGuard(
-                  createCreateAdapter(body),
+                  buildToolsetCreateAdapter(body),
                   getCreationBlockedMessage,
                 )
-              : createSaveAdapter(toolsetId, body),
+              : buildToolsetSaveAdapter(toolsetId, body),
             name: form.name.trim(),
             version: form.version.trim(),
             iconUrl: avatarPicker.resolveIconUrl?.(form.iconUrl),
@@ -316,10 +315,6 @@ const ToolsetApplicationEditor: FC = () => {
       refetchToolsets,
       t,
       showErrorNotification,
-      createToolset,
-      updateToolset,
-      createCreateAdapter,
-      createSaveAdapter,
     ],
   );
 
@@ -365,7 +360,7 @@ const ToolsetApplicationEditor: FC = () => {
         await loginToolset(toolsetId, buildPostSaveLoginBody(toolsetId, auth));
       }
     },
-    [loginToolset],
+    [],
   );
 
   /* The OAuth popup flow, its callback route and credentials level are owned here, not by the editor library. */
@@ -392,7 +387,7 @@ const ToolsetApplicationEditor: FC = () => {
         }),
       fetchAuthSettings: fetchToolsetAuthSettings,
     }),
-    [loginToolset, logoutToolset],
+    [],
   );
 
   const handleSaveSuccess = useCallback(
@@ -601,7 +596,7 @@ const ToolsetApplicationEditor: FC = () => {
         onBack={handleBack}
         onDirtyChange={setIsDirty}
         buildMcpUrl={buildMcpUrl}
-        listToolNames={listToolNames}
+        listToolNames={listToolsetToolNames}
         authActions={authActions}
         onOAuthLogin={handleOAuthLogin}
         onNotifySuccess={notifySuccess}

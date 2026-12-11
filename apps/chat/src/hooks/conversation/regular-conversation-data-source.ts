@@ -3,13 +3,13 @@ import type {
   ConversationDataSource,
   ConversationListSync,
 } from '@epam/ai-dial-chat-hooks/conversation';
-import { getConversationRoute } from '../constants/routes';
-import { conversationsApi } from '../server-api/api-client';
+import { getConversationRoute } from '../../constants/routes';
+import { conversationsApi } from '../../server-api/api-client';
 import {
   getConversation,
   saveConversation,
-} from '../server-api/conversations.api';
-import { ROUTES } from '../types/routes';
+} from '../../server-api/conversations.api';
+import { ROUTES } from '../../types/routes';
 import { conversationStreamTransport } from './conversation-stream-transport';
 
 /**

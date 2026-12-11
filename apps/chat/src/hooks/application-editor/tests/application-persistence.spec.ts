@@ -4,7 +4,6 @@ import type { ApplicationEditorContext } from '../../../models/application-edito
 import { getApplicationSchema } from '../../../server-api/application-schemas';
 import {
   createApplication,
-  listApplicationFolders,
   updateApplication,
 } from '../../../server-api/applications';
 import { getDeploymentDetails } from '../../../server-api/deployments';
@@ -20,7 +19,6 @@ import {
   loadSchemaAppSetup,
   updateSchemaApp,
 } from '../schema-app-persistence';
-import { useApplicationFolderLister } from '../useApplicationFolderLister';
 
 vi.mock('../../../server-api/applications', () => ({
   createApplication: vi.fn(),
@@ -151,9 +149,5 @@ describe('application editor persistence', () => {
       tool_sets: [],
     });
     expect(other[0].applicationProperties).toBeUndefined();
-  });
-
-  it('lists Personal application folders for the Save panel', () => {
-    expect(useApplicationFolderLister()).toBe(listApplicationFolders);
   });
 });

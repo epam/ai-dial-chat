@@ -169,7 +169,7 @@ The upload URL and the encoding are host-supplied values; the lib SHALL NOT hard
 - **THEN** the returned promise rejects, allowing the caller (`resumeIfAwaitingGeneration`) to fall back to `watchConversation`
 
 #### Scenario: `apps/chat` composes the concrete transport
-- **WHEN** `apps/chat/src/utils/conversation-stream-transport.ts` is inspected
+- **WHEN** `apps/chat/src/hooks/conversation/conversation-stream-transport.ts` is inspected
 - **THEN** it supplies `attachToGeneration` backed by `apps/chat/src/server-api/conversations.api.ts`'s `attachToGeneration`, which calls the generated client's `conversationsApi.attachToGenerationRaw({ attachGenerationDto: { path } }, { signal })` (so CSRF and unauthorized handling come from the generated-client middleware) and returns the raw response body, matching that module's `watchConversation`
 
 ### Requirement: API error and trace parsing are host-agnostic public exports

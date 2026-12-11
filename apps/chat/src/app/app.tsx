@@ -1,6 +1,5 @@
 import { useAttachmentCanvas } from '@epam/ai-dial-attachment-canvas';
 import { clearAttachmentCache } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
-import { useAppVersionCheck } from '@epam/ai-dial-chat-hooks/utils';
 import {
   usePanelMaxWidth,
   useViewportWidth,
@@ -53,6 +52,7 @@ import {
 import { ActiveScheduledTaskProvider } from '../context/ActiveScheduledTaskContext';
 import { useSourcesSidebar } from '../context/SourcesSidebarContext';
 import { useTheme } from '../context/ThemeContext';
+import { useAppVersionCheck } from '../hooks/app-version/useAppVersionCheck';
 import { useCanvasVisualizerMessageHandler } from '../hooks/attachment/useCanvasVisualizerMessageHandler';
 import { usePdfPreviewLoader } from '../hooks/attachment/usePdfPreviewLoader';
 import { useConversationListBridge } from '../hooks/conversation/useConversationListBridge';
@@ -62,7 +62,6 @@ import { useDeferredOverlayMount } from '../hooks/useDeferredOverlayMount';
 import { useIsAfterLoadIdle } from '../hooks/useIsAfterLoadIdle';
 import { useUiFeature } from '../hooks/useUiFeature';
 import ConversationRoute from '../pages/ConversationRoute/ConversationRoute';
-import { checkHealth } from '../server-api/health.api';
 import { ApplicationEditorKind } from '../types/application-editor';
 import { ROUTES } from '../types/routes';
 import {
@@ -201,7 +200,7 @@ const App: FC = () => {
   const viewportWidth = useViewportWidth();
   const { colorScheme } = useTheme();
   const codeBlockTheme = toCodeBlockTheme(colorScheme);
-  const { isNewVersionAvailable } = useAppVersionCheck({ checkHealth });
+  const { isNewVersionAvailable } = useAppVersionCheck();
   // TODO: remove in next release
 
   /*
