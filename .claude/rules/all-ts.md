@@ -75,7 +75,7 @@ protocol/index.ts + protocol/overlay-protocol.ts   ✓
 
 Component folders under `src/components/` must use PascalCase and match the component name (e.g., `RequireAuth/RequireAuth.tsx`). Tests go in a `tests/` subfolder inside the component folder.
 
-Don't write utility functions in the same file as a component. If a helper function is needed, place it in the utils folder of corresponding lib or app. Prefer a general utils file over a narrow one (e.g., `apps/chat/src/utils/formatting.ts` rather than `apps/chat/src/utils/format-conversation-timestamp.ts`), and export it from there.
+Don't write utility functions in the same file as a component. If a helper function is needed, place it in the utils folder of corresponding lib or app. Prefer a general utils file over a narrow one (e.g., `apps/chat/src/utils/catalog.ts` rather than a new `apps/chat/src/utils/format-catalog-title.ts`), and export it from there.
 
 Prefer using enums over union types for sets of related string or numeric constants, especially when they are used in multiple places or have associated logic. Enums provide better readability, maintainability, and type safety compared to unions of literal types. Place enums in a 'types' directory. Use string enums for named finite sets of statuses, modes, variants, or lifecycle states — `enum UploadStatus { Idle = 'idle' }`, not `type UploadStatus = 'idle' | ...` — whenever the values are reused across a module, exported, or compared in component logic/tests.
 

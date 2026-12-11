@@ -6,7 +6,7 @@ Format:
 <type>(<area>): <short description> (Issue #<ticket>)
 ```
 
-- `<area>` is the affected project or technical area — see `.agents/skills/git-ship/areas.md`.
+- `<area>` is the affected project or technical area — see `.claude/skills/git-ship/areas.md`.
 - Scope is **recommended** for `feat` / `fix` / `refactor` / `chore` that touch one project.
 - Scope may be **omitted** for repo-wide work (`chore: …`, `ci: …`) — matches repo history.
 - Breaking change → add `!` before the colon: `feat(catalog)!: …`.
