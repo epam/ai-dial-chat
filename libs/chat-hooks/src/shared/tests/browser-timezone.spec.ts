@@ -20,19 +20,25 @@ describe('getBrowserTimezone', () => {
     expect(getBrowserTimezone()).toBe('Europe/Warsaw');
   });
 
-  it('returns undefined when the browser resolves an empty timezone', () => {
-    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
-      locale: 'en-US',
-      calendar: 'gregory',
-      numberingSystem: 'latn',
-      timeZone: '',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-    });
+  it.each(['', 'Etc/Unknown'])(
+    'returns undefined when the browser resolves %j',
+    (timeZone) => {
+      vi.spyOn(
+        Intl.DateTimeFormat.prototype,
+        'resolvedOptions',
+      ).mockReturnValue({
+        locale: 'en-US',
+        calendar: 'gregory',
+        numberingSystem: 'latn',
+        timeZone,
+        year: 'numeric',
+        month: 'numeric',
+        day: 'numeric',
+      });
 
-    expect(getBrowserTimezone()).toBeUndefined();
-  });
+      expect(getBrowserTimezone()).toBeUndefined();
+    },
+  );
 
   it('returns undefined when Intl timezone detection throws', () => {
     vi.spyOn(Intl, 'DateTimeFormat').mockImplementation(() => {
