@@ -59,7 +59,7 @@ Architecture guard for every slice: the moved code stays inside `libs/catalog`. 
 
   Results:
   - `libs/catalog` Vitest: 1332 tests in 88 files pass.
-  - `tsc -p tsconfig.lib.json`: 0 errors. `tsconfig.spec.json` reports implicit-any errors in this worktree in untouched specs as well (`Catalog.spec.tsx`, `CardGrid.spec.tsx`), because workspace types are unresolved here; this is environmental.
+  - `tsc -p tsconfig.lib.json`: 0 errors. `tsc -b tsconfig.spec.json`: 0 errors. Build mode is required because the spec config references the lib config. A plain `-p` run buried errors under TS6305 noise, which is how CI caught what the first push missed: two new specs built `CatalogItem` from a `Partial` spread without the `as CatalogItem` cast the other specs use.
   - ESLint: 0 problems. Prettier: clean.
   - `validate:docs` and `validate:specs` (0 errors) pass, and `openspec validate --strict` passes.
 - [x] 7.3 Follow-up note, not done in this change: the component-level cases in `Catalog.spec.tsx` that duplicate the new hook specs (details race, controlled and uncontrolled sort, filter and tab) are candidates for the next test-cleanup pass.
