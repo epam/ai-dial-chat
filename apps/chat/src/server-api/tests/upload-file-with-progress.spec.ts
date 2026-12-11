@@ -1,5 +1,5 @@
 import type { FileUploadResponseDto } from '@epam/ai-dial-chat-api-client';
-import { DialFilesApiUploadMode } from '@epam/ai-dial-chat-hooks';
+import { DialFilesApiUploadMode } from '@epam/ai-dial-chat-hooks/file-manager';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { uploadFileWithProgress } from '../upload-file-with-progress';
 

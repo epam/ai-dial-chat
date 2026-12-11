@@ -4,7 +4,7 @@ import {
   type ResourceSaveAdapter,
   ResourceSaveOutcome,
   type ResourceSaveResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import {
   SKELETON_DELAY_MS,
   SKELETON_MIN_DURATION_MS,

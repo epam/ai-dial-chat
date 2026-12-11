@@ -1,4 +1,4 @@
-import { BUDGET_HEADER } from '@epam/ai-dial-chat-hooks';
+import { BUDGET_HEADER } from '@epam/ai-dial-chat-hooks/utils';
 import { getSelectedBudget } from './budget-header';
 
 export enum ApiEndpoints {

@@ -1,4 +1,4 @@
-import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks';
+import { OrgUnitsStatus } from '@epam/ai-dial-chat-hooks/utils';
 import { CatalogEntityType, type OrgUnit } from '@epam/ai-dial-chat-shared';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { FC, ReactNode } from 'react';

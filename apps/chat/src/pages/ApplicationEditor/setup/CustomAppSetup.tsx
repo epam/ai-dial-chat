@@ -1,4 +1,4 @@
-import { isValidFeaturesData } from '@epam/ai-dial-chat-hooks';
+import { isValidFeaturesData } from '@epam/ai-dial-chat-hooks/utils';
 import {
   RESIZABLE_TEXTAREA_CLASS_NAME,
   TAG_INPUT_TAG_CLASS_NAME,

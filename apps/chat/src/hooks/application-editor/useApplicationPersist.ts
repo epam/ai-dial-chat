@@ -2,7 +2,7 @@ import type {
   DeploymentCreationFormValues,
   UseMetadataFormResult,
 } from '@epam/ai-dial-builder-form';
-import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import {
   type Dispatch,
   type RefObject,

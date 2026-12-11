@@ -1,4 +1,4 @@
-import { toConversationListId } from '@epam/ai-dial-chat-hooks';
+import { toConversationListId } from '@epam/ai-dial-chat-hooks/conversation';
 import { describe, expect, it } from 'vitest';
 import {
   conversationIdsMatch,

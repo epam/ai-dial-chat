@@ -1,8 +1,6 @@
 import { AttachmentCanvasProvider } from '@epam/ai-dial-attachment-canvas';
-import {
-  SKILL_MANIFEST_MAX_BYTES,
-  type SkillFileContent,
-} from '@epam/ai-dial-chat-hooks';
+import { SKILL_MANIFEST_MAX_BYTES } from '@epam/ai-dial-chat-hooks/catalog';
+import { type SkillFileContent } from '@epam/ai-dial-chat-hooks/skill-editor';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { configurePdfWorker } from '../../../utils/pdf';

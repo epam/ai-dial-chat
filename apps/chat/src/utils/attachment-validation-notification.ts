@@ -1,7 +1,7 @@
 import {
   AttachmentValidationErrorReason,
   type AttachmentValidationErrorEvent,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/attachments';
 import { formatFileSize } from '@epam/ai-dial-chat-shared';
 import type { TFunction } from 'i18next';
 import { AttachmentsI18nKeys } from '../constants/translation-keys';

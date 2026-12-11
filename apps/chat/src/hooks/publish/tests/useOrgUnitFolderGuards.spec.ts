@@ -2,7 +2,7 @@ import {
   OrgUnitFolderGuardPurpose,
   OrgUnitsStatus,
   SaveDestinationRoot,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import { OrgUnitNamespace } from '@epam/ai-dial-chat-shared';
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

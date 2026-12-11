@@ -2,14 +2,14 @@ import type {
   DialToolsetDto,
   ApplicationExternalServiceDto,
 } from '@epam/ai-dial-chat-api-client';
+import { ExternalServiceLoginOutcomeType } from '@epam/ai-dial-chat-hooks/external-services';
 import {
   emitToolsetLoginSuccess,
   getToolsetOAuthChannelName,
   TOOLSET_REDIRECT_STATE_KEY,
   ToolsetCredentialsLevel,
   type ToolsetRedirectState,
-} from '@epam/ai-dial-chat-hooks';
-import { ExternalServiceLoginOutcomeType } from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import {
   decodeJsonFromBase64,

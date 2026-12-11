@@ -2,8 +2,8 @@ import {
   CatalogEntityKind,
   resolveCatalogEntityKind,
   type CatalogEntityKindDeployment,
-  type QuickAppSchemaLike,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import { type QuickAppSchemaLike } from '@epam/ai-dial-chat-hooks/utils';
 import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { EntityNotificationsI18nKeys } from '../constants/translation-keys';
 import {

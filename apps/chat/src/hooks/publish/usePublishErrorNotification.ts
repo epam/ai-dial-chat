@@ -1,8 +1,8 @@
 import {
-  getApiErrorDetails,
   isPublishInProgressDetails,
   PublishTargetTakenError,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PublishI18nKeys } from '../../constants/translation-keys';

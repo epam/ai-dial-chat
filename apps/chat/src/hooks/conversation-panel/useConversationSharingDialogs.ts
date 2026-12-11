@@ -4,9 +4,9 @@ import {
 } from '@epam/ai-dial-chat-api-client';
 import {
   type UnpublishConfirmationPayload,
-  useAsyncConfirmDialog,
   useUnpublishConfirmation,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import { useAsyncConfirmDialog } from '@epam/ai-dial-chat-hooks/conversation';
 import { useShareRecipientsCount } from '@epam/ai-dial-chat-hooks/sharing';
 import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';

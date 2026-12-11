@@ -4,7 +4,7 @@ import {
   partitionAttachmentsForApplicationVisualizer,
   useAttachmentCanvas,
 } from '@epam/ai-dial-attachment-canvas';
-import { resolveGroupedVisualizerCanvasContent } from '@epam/ai-dial-chat-hooks';
+import { resolveGroupedVisualizerCanvasContent } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
 import { useIsMobile } from '@epam/ai-dial-chat-shared';
 import { useCallback, useMemo } from 'react';
 import type { ConversationMessageItemProps } from '../../components/ConversationView/ConversationMessageItem';

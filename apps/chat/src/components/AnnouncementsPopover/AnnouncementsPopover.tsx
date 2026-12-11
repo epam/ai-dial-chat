@@ -1,7 +1,7 @@
 import {
   sanitizeAnnouncementHtml,
   type AnnouncementListItem,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import {
   Dropdown,
   DropdownOverlayRole,

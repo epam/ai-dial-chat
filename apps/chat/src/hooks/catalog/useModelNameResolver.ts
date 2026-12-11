@@ -1,4 +1,4 @@
-import { normalizeDeploymentId } from '@epam/ai-dial-chat-hooks';
+import { normalizeDeploymentId } from '@epam/ai-dial-chat-hooks/catalog';
 import { useMemo } from 'react';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { resolveLocalizedText } from '../../utils/locale';

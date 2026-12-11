@@ -1,4 +1,4 @@
-import { useVersionHistorySection } from '@epam/ai-dial-chat-hooks';
+import { useVersionHistorySection } from '@epam/ai-dial-chat-hooks/catalog';
 import type { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import type { VersionHistorySectionProps } from '@epam/ai-dial-publish-panel';
 import { useDeployments } from '../../context/DeploymentsContext';

@@ -1,7 +1,7 @@
 import {
   canUnpublishDirectly,
   useOrgUnitsActivation,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import { useCallback } from 'react';
 import { useFeatureFlag } from '../../context/AppConfigContext';
 import { useOrgUnitsContext } from '../../context/OrgUnitsContext';

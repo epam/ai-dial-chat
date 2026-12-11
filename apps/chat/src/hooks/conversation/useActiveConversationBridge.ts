@@ -1,8 +1,6 @@
 import type { ConversationResponseDto } from '@epam/ai-dial-chat-api-client';
-import {
-  getConversationPath,
-  toOverlayMessages,
-} from '@epam/ai-dial-chat-hooks';
+import { getConversationPath } from '@epam/ai-dial-chat-hooks/conversation';
+import { toOverlayMessages } from '@epam/ai-dial-chat-hooks/conversation-overlay';
 import type { Conversation } from '@epam/ai-dial-chat-shared';
 import { type MutableRefObject, useEffect } from 'react';
 import { useOptionalOverlay } from '../../context/overlay/OverlayContext';

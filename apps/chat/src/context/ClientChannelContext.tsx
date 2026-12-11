@@ -5,7 +5,7 @@ import {
   PendingSigninEvent,
   PendingSigninEventKind,
   TOOLSET_SIGNIN_METHOD,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import {
   createContext,
   type FC,

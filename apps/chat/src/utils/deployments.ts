@@ -1,5 +1,5 @@
 import type { DeploymentItemDto } from '@epam/ai-dial-chat-api-client';
-import { supportsChatInterface } from '@epam/ai-dial-chat-hooks';
+import { supportsChatInterface } from '@epam/ai-dial-chat-hooks/catalog';
 
 /**
  * Whether a deployment may be preselected for a new chat from a link: not hidden

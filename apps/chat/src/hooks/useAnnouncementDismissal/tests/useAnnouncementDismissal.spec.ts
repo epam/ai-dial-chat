@@ -1,7 +1,7 @@
 import type {
   AnnouncementContent,
   AnnouncementListItem,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StorageKey } from '../../../types/storage-key';

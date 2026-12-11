@@ -4,7 +4,7 @@ import {
   type AvatarPickerModalLabels,
   type MetadataFormAvatarPicker,
 } from '@epam/ai-dial-builder-form';
-import { dialFileToAttachment } from '@epam/ai-dial-chat-hooks';
+import { dialFileToAttachment } from '@epam/ai-dial-chat-hooks/file-manager';
 import type { AttachResult } from '@epam/ai-dial-chat-shared';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';

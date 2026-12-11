@@ -1,10 +1,12 @@
 import {
-  getApiErrorDetails,
   ResourceSaveOutcome,
-  SaveDestinationRoot,
   type ResourceSaveChoice,
   type ResourceSaveResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import {
+  getApiErrorDetails,
+  SaveDestinationRoot,
+} from '@epam/ai-dial-chat-hooks/utils';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import {

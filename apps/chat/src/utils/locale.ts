@@ -6,7 +6,7 @@ import {
   buildAdditionalLocaleOptions as buildAdditionalLocaleOptionsLib,
   resolveLocalizedText as resolveLocalizedTextLib,
   type LocalizedText,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import type { TFunction } from 'i18next';
 import { ButtonsI18nKeys, EditorI18nKeys } from '../constants/translation-keys';
 import { SUPPORTED_LANGUAGES } from '../hooks/language/useLanguage';

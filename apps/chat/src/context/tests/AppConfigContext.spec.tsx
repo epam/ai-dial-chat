@@ -3,10 +3,8 @@ import {
   CatalogCreationType,
   type ClientConfigResponseDto,
 } from '@epam/ai-dial-chat-api-client';
-import {
-  AnnouncementSeverity,
-  SpendingLimitsMode,
-} from '@epam/ai-dial-chat-hooks';
+import { AnnouncementSeverity } from '@epam/ai-dial-chat-hooks/conversation';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

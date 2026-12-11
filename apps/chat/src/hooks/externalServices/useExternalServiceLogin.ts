@@ -1,4 +1,4 @@
-import { useExternalServiceLogin as useSharedExternalServiceLogin } from '@epam/ai-dial-chat-hooks';
+import { useExternalServiceLogin as useSharedExternalServiceLogin } from '@epam/ai-dial-chat-hooks/external-services';
 import {
   getExternalService,
   signInExternalService,

@@ -2,7 +2,7 @@ import { CatalogFolderSelection, CatalogSortKey } from '@epam/ai-dial-catalog';
 import {
   parseCatalogFilterTopics,
   resolveCatalogSortKey,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { useCallback, useEffect, useMemo } from 'react';
 import { StorageKey } from '../../types/storage-key';
 import useLocalStorage from '../useLocalStorage';

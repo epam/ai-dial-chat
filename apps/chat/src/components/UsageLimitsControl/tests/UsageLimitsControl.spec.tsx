@@ -3,8 +3,8 @@ import {
   type AccountUsage,
   type UseDeploymentUsageLimitsResult,
   useDeploymentUsageLimits,
-} from '@epam/ai-dial-chat-hooks';
-import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/usage-limits';
+import { SpendingLimitsMode } from '@epam/ai-dial-chat-hooks/usage-limits';
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -48,8 +48,10 @@ vi.mock('@epam/ai-dial-ui-kit', async (importOriginal) => {
   };
 });
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>()),
+vi.mock('@epam/ai-dial-chat-hooks/usage-limits', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@epam/ai-dial-chat-hooks/usage-limits')
+  >()),
   useDeploymentUsageLimits: vi.fn(),
 }));
 
@@ -622,8 +624,8 @@ describe('UsageLimitsControl', () => {
   describe('usage sources', () => {
     beforeEach(async () => {
       const actual = await vi.importActual<
-        typeof import('@epam/ai-dial-chat-hooks')
-      >('@epam/ai-dial-chat-hooks');
+        typeof import('@epam/ai-dial-chat-hooks/usage-limits')
+      >('@epam/ai-dial-chat-hooks/usage-limits');
       mockUseDeploymentUsageLimits.mockImplementation(
         actual.useDeploymentUsageLimits,
       );

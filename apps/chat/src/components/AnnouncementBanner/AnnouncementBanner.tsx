@@ -4,7 +4,7 @@ import {
   sanitizeAnnouncementHtml,
   sanitizeAnnouncementMessageHtml,
   type AnnouncementContent,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import { mergeClasses, useIsTextClipped } from '@epam/ai-dial-chat-shared';
 import {
   DIAL_ICON_SIZE,

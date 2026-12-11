@@ -4,7 +4,7 @@ import {
   ToolsetAuthTypes,
   ToolsetCredentialsLevel,
   type ToolsetRedirectState,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/oauth';
 import { encodeJsonToBase64 } from '@epam/ai-dial-chat-shared';
 import {
   act,

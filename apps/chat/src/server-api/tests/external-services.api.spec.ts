@@ -1,7 +1,7 @@
 import {
   ExternalServiceAuthType,
   ExternalServiceCredentialsLevel,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/external-services';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   getExternalService,

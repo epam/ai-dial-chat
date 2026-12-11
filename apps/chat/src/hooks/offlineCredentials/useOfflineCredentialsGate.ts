@@ -1,4 +1,4 @@
-import { useOfflineCredentialsGate as useLibOfflineCredentialsGate } from '@epam/ai-dial-chat-hooks';
+import { useOfflineCredentialsGate as useLibOfflineCredentialsGate } from '@epam/ai-dial-chat-hooks/offline-credentials';
 import { offlineCredentialsApi } from '../../server-api/api-client';
 
 /**

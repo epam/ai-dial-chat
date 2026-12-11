@@ -1,5 +1,5 @@
-import { useOfflineCredentialsAuth as useLibOfflineCredentialsAuth } from '@epam/ai-dial-chat-hooks';
-import type { OfflineCredentialsAuthGate } from '@epam/ai-dial-chat-hooks';
+import { useOfflineCredentialsAuth as useLibOfflineCredentialsAuth } from '@epam/ai-dial-chat-hooks/offline-credentials';
+import type { OfflineCredentialsAuthGate } from '@epam/ai-dial-chat-hooks/offline-credentials';
 import { offlineCredentialsApi } from '../../server-api/api-client';
 import { ROUTES } from '../../types/routes';
 

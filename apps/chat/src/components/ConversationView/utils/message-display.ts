@@ -1,8 +1,8 @@
 import {
   getStartersFromSchema,
   isMessageStreaming,
-  safeDecodeURIComponent,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
+import { safeDecodeURIComponent } from '@epam/ai-dial-chat-hooks/utils';
 import {
   MessageRole,
   type Message,

@@ -1,11 +1,11 @@
 import type { ProjectDetailsDto } from '@epam/ai-dial-chat-api-client';
-import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks';
 import {
   getPinnedProjectMenuActions,
   mapProjectSourceToFilterTab,
   PinnedProjectMenuAction,
   usePinnedProjectChats,
 } from '@epam/ai-dial-chat-hooks/project';
+import { getApiErrorDetails } from '@epam/ai-dial-chat-hooks/utils';
 import type {
   PinnedProjectGroup,
   PinnedProjects,

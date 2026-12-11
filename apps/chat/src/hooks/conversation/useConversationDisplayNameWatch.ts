@@ -1,7 +1,7 @@
 import {
   type ConversationDataSource,
   shouldWatchForDisplayNameUpdate,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/conversation';
 import type { Conversation } from '@epam/ai-dial-chat-shared';
 import {
   type Dispatch,

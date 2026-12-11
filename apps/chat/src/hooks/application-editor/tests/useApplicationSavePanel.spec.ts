@@ -13,7 +13,7 @@ import {
   isResourceCreateAdapter,
   ResourceSaveError,
   type ResourceSaveAdapter,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { act, renderHook } from '@testing-library/react';
 import type { TFunction } from 'i18next';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,8 +35,10 @@ import { ROUTES } from '../../../types/routes';
 import { defineApplicationEditor } from '../../../utils/application-editor';
 import { useApplicationSavePanel } from '../useApplicationSavePanel';
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>()),
+vi.mock('@epam/ai-dial-chat-hooks/catalog', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@epam/ai-dial-chat-hooks/catalog')
+  >()),
   createHostApplicationSaveAdapter: vi.fn(),
   createEmbeddedApplicationSaveAdapter: vi.fn(),
 }));

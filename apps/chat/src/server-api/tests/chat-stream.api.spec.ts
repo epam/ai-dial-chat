@@ -1,12 +1,12 @@
-import { getBrowserTimezone } from '@epam/ai-dial-chat-hooks';
+import { getBrowserTimezone } from '@epam/ai-dial-chat-hooks/utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setCsrfToken } from '../base';
 import { setSelectedBudget } from '../budget-header';
 import { stopCompletion, streamCompletion } from '../chat-stream.api';
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<typeof import('@epam/ai-dial-chat-hooks/utils')>();
   return {
     ...actual,
     getBrowserTimezone: vi.fn(() => undefined),

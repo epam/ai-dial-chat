@@ -10,12 +10,12 @@ import {
   createEmbeddedApplicationSaveAdapter,
   createHostApplicationSaveAdapter,
   createOrgUnitWriter,
-  isOwnDialFileId,
   parseResourceFolderPath,
   ResourceSaveError,
   type ResourceSaveAdapter,
   withResourceCreateGuard,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import { isOwnDialFileId } from '@epam/ai-dial-chat-hooks/file-manager';
 import { type RefObject, useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';

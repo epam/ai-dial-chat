@@ -1,4 +1,4 @@
-import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks';
+import { findDeploymentByIdOrReference } from '@epam/ai-dial-chat-hooks/catalog';
 import { useDeployments } from '../../context/DeploymentsContext';
 
 /** Uses the draft model, independently of the active chat deployment. */

@@ -34,7 +34,7 @@ import {
   createCsrfMiddleware,
   createUnauthorizedMiddleware,
   type CsrfRefreshOutcome,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/utils';
 import {
   CsrfRefreshStatus,
   UnauthorizedError,

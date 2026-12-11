@@ -1,7 +1,7 @@
 import {
   getResourceNameConflictKind,
   ResourceNameConflictKind,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
 import { AppsEditorI18nKeys } from '../constants/translation-keys';
 
 /** Translation key of the message naming each kind of entity that can already hold a name and version. */

@@ -1,4 +1,4 @@
-import { useOfflineCredentialsLogin as useLibOfflineCredentialsLogin } from '@epam/ai-dial-chat-hooks';
+import { useOfflineCredentialsLogin as useLibOfflineCredentialsLogin } from '@epam/ai-dial-chat-hooks/offline-credentials';
 import { ROUTES } from '../../types/routes';
 
 /**

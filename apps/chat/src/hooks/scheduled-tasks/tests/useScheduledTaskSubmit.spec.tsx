@@ -24,12 +24,21 @@ const checkScheduledTaskAuthSessionErrorMock = vi.fn();
  * enum at runtime, so the actual module stays available and only the helpers
  * it stubs are overridden.
  */
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/utils', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
+    await importOriginal<typeof import('@epam/ai-dial-chat-hooks/utils')>();
   return {
     ...actual,
     getApiErrorDetails: (...args: unknown[]) => getApiErrorDetailsMock(...args),
+  };
+});
+vi.mock('@epam/ai-dial-chat-hooks/scheduled-tasks', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/scheduled-tasks')
+    >();
+  return {
+    ...actual,
     checkScheduledTaskAuthSessionError: (...args: unknown[]) =>
       checkScheduledTaskAuthSessionErrorMock(...args),
   };

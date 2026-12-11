@@ -1,4 +1,4 @@
-import type { VersionHistoryFormatters } from '@epam/ai-dial-chat-hooks';
+import type { VersionHistoryFormatters } from '@epam/ai-dial-chat-hooks/catalog';
 import type { VersionHistoryLabels } from '@epam/ai-dial-publish-panel';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';

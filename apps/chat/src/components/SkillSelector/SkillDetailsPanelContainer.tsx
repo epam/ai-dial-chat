@@ -1,6 +1,6 @@
 import { useAttachmentCanvas } from '@epam/ai-dial-attachment-canvas';
 import type { ItemDetailsTexts } from '@epam/ai-dial-catalog';
-import { useSkillDetailsPanelData } from '@epam/ai-dial-chat-hooks';
+import { useSkillDetailsPanelData } from '@epam/ai-dial-chat-hooks/catalog';
 import { SkillDetailsSidePanel } from '@epam/ai-dial-skills';
 import { memo, useCallback, useLayoutEffect, useMemo, type FC } from 'react';
 import { useTranslation } from 'react-i18next';

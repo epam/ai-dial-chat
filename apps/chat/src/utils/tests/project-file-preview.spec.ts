@@ -2,7 +2,7 @@ import {
   AttachmentContentType,
   AttachmentErrorType,
 } from '@epam/ai-dial-attachment-canvas';
-import { resolveTextCanvasContent } from '@epam/ai-dial-chat-hooks';
+import { resolveTextCanvasContent } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
 import {
   AttachmentType,
   RequestStatus,

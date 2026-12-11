@@ -3,7 +3,7 @@ import {
   SkillMetadataItemDtoNodeTypeEnum,
   type SkillCatalogListResponseDto,
 } from '@epam/ai-dial-chat-api-client';
-import * as chatHooksModule from '@epam/ai-dial-chat-hooks';
+import * as chatHooksModuleConversation from '@epam/ai-dial-chat-hooks/conversation';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -137,10 +137,16 @@ vi.mock('../../../server-api/api-client', async (importOriginal) => {
     await importOriginal<typeof import('../../../server-api/api-client')>();
   return { ...actual, filesApi: { ...actual.filesApi, uploadFile: vi.fn() } };
 });
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/conversation', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
-  return { ...actual, attachmentsToDtos: vi.fn(), useToolsMenu: vi.fn() };
+    await importOriginal<
+      typeof import('@epam/ai-dial-chat-hooks/conversation')
+    >();
+  return {
+    ...actual,
+    attachmentsToDtos: vi.fn(),
+    useToolsMenu: vi.fn(),
+  };
 });
 vi.mock('../../../components/StarterButtons/StarterButtons', () => ({
   default: () => <div />,
@@ -204,7 +210,7 @@ describe('ConversationRoute — route-driven skill selection (issue #9109)', () 
   const mockUseKeyboardShortcutPreference = vi.mocked(
     KeyboardShortcutModule.useKeyboardShortcutPreference,
   );
-  const mockUseToolsMenu = vi.mocked(chatHooksModule.useToolsMenu);
+  const mockUseToolsMenu = vi.mocked(chatHooksModuleConversation.useToolsMenu);
 
   beforeEach(() => {
     vi.clearAllMocks();

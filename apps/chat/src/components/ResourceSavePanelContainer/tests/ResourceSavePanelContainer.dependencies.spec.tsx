@@ -1,8 +1,8 @@
 import {
   createEmbeddedApplicationSaveAdapter,
-  SaveDestinationRoot,
   type ResourceSaveAdapter,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/catalog';
+import { SaveDestinationRoot } from '@epam/ai-dial-chat-hooks/utils';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { PublishDependenciesAppearance } from '@epam/ai-dial-publish-panel';
 import { render, waitFor } from '@testing-library/react';

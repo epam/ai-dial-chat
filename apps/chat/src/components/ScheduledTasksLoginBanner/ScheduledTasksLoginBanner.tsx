@@ -1,4 +1,4 @@
-import { ScheduledTasksLoginBannerState } from '@epam/ai-dial-chat-hooks';
+import { ScheduledTasksLoginBannerState } from '@epam/ai-dial-chat-hooks/offline-credentials';
 import { ScheduledTasksLoginBanner as LoginBanner } from '@epam/ai-dial-scheduled-tasks';
 import { memo, type FC } from 'react';
 

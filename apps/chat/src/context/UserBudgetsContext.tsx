@@ -1,7 +1,7 @@
 import {
   useUserBudgets,
   type UseUserBudgetsResult,
-} from '@epam/ai-dial-chat-hooks';
+} from '@epam/ai-dial-chat-hooks/usage-limits';
 import {
   createContext,
   FC,

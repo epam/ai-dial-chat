@@ -1,4 +1,5 @@
-import * as chatHooksModule from '@epam/ai-dial-chat-hooks';
+import * as chatHooksModuleCatalog from '@epam/ai-dial-chat-hooks/catalog';
+import * as chatHooksModuleSharing from '@epam/ai-dial-chat-hooks/sharing';
 import { CatalogEntityType } from '@epam/ai-dial-chat-shared';
 import { ShareLinkAccess, type SharePopoverProps } from '@epam/ai-dial-share';
 import { render } from '@testing-library/react';
@@ -15,10 +16,13 @@ const { mockSharePopover, mockT } = vi.hoisted(() => ({
   mockT: vi.fn((key: string, _options?: Record<string, unknown>) => key),
 }));
 
-vi.mock('@epam/ai-dial-chat-hooks', async (importOriginal) => {
+vi.mock('@epam/ai-dial-chat-hooks/sharing', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('@epam/ai-dial-chat-hooks')>();
-  return { ...actual, useShareLink: vi.fn() };
+    await importOriginal<typeof import('@epam/ai-dial-chat-hooks/sharing')>();
+  return {
+    ...actual,
+    useShareLink: vi.fn(),
+  };
 });
 
 vi.mock('react-i18next', () => ({
@@ -31,9 +35,11 @@ vi.mock('@epam/ai-dial-share', () => ({
 }));
 
 const mockUseShareLink = (
-  overrides: Partial<ReturnType<typeof chatHooksModule.useShareLink>> = {},
+  overrides: Partial<
+    ReturnType<typeof chatHooksModuleSharing.useShareLink>
+  > = {},
 ) => {
-  vi.mocked(chatHooksModule.useShareLink).mockReturnValue({
+  vi.mocked(chatHooksModuleSharing.useShareLink).mockReturnValue({
     data: undefined,
     isLoading: false,
     error: null,
@@ -59,14 +65,14 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Agent,
         )}
         onClose={vi.fn()}
       />,
     );
 
-    expect(chatHooksModule.useShareLink).toHaveBeenCalledWith(
+    expect(chatHooksModuleSharing.useShareLink).toHaveBeenCalledWith(
       shareApi,
       'item-1',
     );
@@ -96,7 +102,7 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Agent,
         )}
         onClose={vi.fn()}
@@ -128,7 +134,7 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Agent,
         )}
         onClose={vi.fn()}
@@ -151,7 +157,7 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Agent,
         )}
         onClose={vi.fn()}
@@ -172,7 +178,7 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Agent,
         )}
         onClose={vi.fn()}
@@ -190,7 +196,7 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Model,
         )}
         onClose={vi.fn()}
@@ -208,14 +214,14 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Prompt,
         )}
         onClose={vi.fn()}
       />,
     );
 
-    expect(chatHooksModule.useShareLink).toHaveBeenCalledWith(
+    expect(chatHooksModuleSharing.useShareLink).toHaveBeenCalledWith(
       shareApi,
       'item-1',
     );
@@ -226,7 +232,7 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Agent,
         )}
         onClose={vi.fn()}
@@ -246,7 +252,7 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Agent,
         )}
         isQuickApp
@@ -269,7 +275,7 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Prompt,
         )}
         onClose={vi.fn()}
@@ -287,7 +293,7 @@ describe('SharePopoverContainer', () => {
     render(
       <SharePopoverContainer
         itemId="item-1"
-        canEditAccess={chatHooksModule.canEditShareAccess(
+        canEditAccess={chatHooksModuleCatalog.canEditShareAccess(
           CatalogEntityType.Model,
         )}
         onClose={vi.fn()}
