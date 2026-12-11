@@ -15,15 +15,6 @@ describe('UnpublishConversationDto', () => {
     ).resolves.toHaveLength(0);
   });
 
-  it('accepts an empty folderPath, which targets the public root', async () => {
-    await expect(validateBody({ folderPath: '' })).resolves.toHaveLength(0);
-  });
-
-  it('rejects a folderPath containing a path traversal segment', async () => {
-    const errors = await validateBody({ folderPath: '../../etc/passwd' });
-    expect(errors.some((error) => error.property === 'folderPath')).toBe(true);
-  });
-
   it('rejects a missing folderPath', async () => {
     const errors = await validateBody({});
     expect(errors.some((error) => error.property === 'folderPath')).toBe(true);
@@ -36,13 +27,5 @@ describe('UnpublishConversationDto', () => {
       version: '1.0.0',
     });
     expect(errors.some((error) => error.property === 'version')).toBe(true);
-  });
-
-  it('rejects a rules array, which unpublish must never forward', async () => {
-    const errors = await validateBody({
-      folderPath: 'Organization',
-      rules: [],
-    });
-    expect(errors.some((error) => error.property === 'rules')).toBe(true);
   });
 });

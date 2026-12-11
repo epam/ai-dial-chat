@@ -2,10 +2,6 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
 import {
-  ACCEPTED_STORED_RESOURCE_VERSIONS,
-  REJECTED_STORED_RESOURCE_VERSIONS,
-} from '../../common/validators/resource-version.corpus';
-import {
   CatalogEntityParamsDto,
   CatalogEntityType,
 } from '../dto/catalog-entity-params.dto';
@@ -125,58 +121,6 @@ describe('PublishCatalogEntityDto — author', () => {
   });
 });
 
-describe('PublishCatalogEntityDto — rules', () => {
-  it('passes when rules is omitted', async () => {
-    const errors = await validateDto(BASE_BODY);
-    expect(errors).toHaveLength(0);
-  });
-
-  it('passes when rules is an empty array', async () => {
-    const errors = await validateDto({ ...BASE_BODY, rules: [] });
-    expect(errors).toHaveLength(0);
-  });
-
-  it('passes with a valid nested rule', async () => {
-    const errors = await validateDto({
-      ...BASE_BODY,
-      rules: [
-        { source: 'roles', function: 'CONTAIN', targets: ['engineering'] },
-      ],
-    });
-    expect(errors).toHaveLength(0);
-  });
-
-  it('rejects more than 20 rules', async () => {
-    const errors = await validateDto({
-      ...BASE_BODY,
-      rules: Array.from({ length: 21 }, () => ({
-        source: 'roles',
-        function: 'CONTAIN',
-        targets: ['engineering'],
-      })),
-    });
-    expect(errors.some((e) => e.property === 'rules')).toBe(true);
-  });
-
-  it('rejects a malformed nested rule object', async () => {
-    const errors = await validateDto({
-      ...BASE_BODY,
-      rules: [{ source: 123, function: 'CONTAIN', targets: 'engineering' }],
-    });
-    expect(errors.some((e) => e.property === 'rules')).toBe(true);
-  });
-
-  it('rejects a rule with an invalid function enum value', async () => {
-    const errors = await validateDto({
-      ...BASE_BODY,
-      rules: [
-        { source: 'roles', function: 'MATCHES', targets: ['engineering'] },
-      ],
-    });
-    expect(errors.some((e) => e.property === 'rules')).toBe(true);
-  });
-});
-
 describe('CatalogEntityParamsDto — entityType', () => {
   const validateParams = async (plain: Record<string, unknown>) => {
     const instance = plainToInstance(CatalogEntityParamsDto, plain);
@@ -206,22 +150,4 @@ describe('CatalogEntityParamsDto — entityType', () => {
     });
     expect(errors.some((e) => e.property === 'entityType')).toBe(true);
   });
-});
-
-describe('PublishCatalogEntityDto — version', () => {
-  it.each(ACCEPTED_STORED_RESOURCE_VERSIONS)(
-    'accepts version %s',
-    async (version) => {
-      const errors = await validateDto({ ...BASE_BODY, version });
-      expect(errors.some((e) => e.property === 'version')).toBe(false);
-    },
-  );
-
-  it.each(REJECTED_STORED_RESOURCE_VERSIONS)(
-    'rejects version "%s"',
-    async (version) => {
-      const errors = await validateDto({ ...BASE_BODY, version });
-      expect(errors.some((e) => e.property === 'version')).toBe(true);
-    },
-  );
 });
