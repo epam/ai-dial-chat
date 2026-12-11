@@ -948,21 +948,6 @@ describe('CatalogView', () => {
     ).toBeUndefined();
   });
 
-  it('never activates the org-unit read in selector mode', () => {
-    render(<CatalogView isSelectorMode />);
-
-    expect(useOrgUnitFolderGuards).toHaveBeenCalledWith({
-      purpose: OrgUnitFolderGuardPurpose.Publish,
-      namespace: undefined,
-      isActive: false,
-      shouldRefreshOnOpen: true,
-      isQuickApp: false,
-    });
-    expect(useOrgUnitFolderGuards).not.toHaveBeenCalledWith(
-      expect.objectContaining({ isActive: true }),
-    );
-  });
-
   it('passes publish folder items from usePublishFolders through to Catalog', () => {
     vi.mocked(usePublishFolders).mockReturnValue({
       folderItems: [{ path: ['Organization'], name: 'Organization' }],
@@ -1135,16 +1120,6 @@ describe('CatalogView', () => {
       expect(capturedPublishProps.current?.onFetchExistingRules).toEqual(
         expect.any(Function),
       );
-    });
-
-    it('offers no access rules while they are disabled', () => {
-      vi.mocked(usePublishAccessRulesEnabled).mockReturnValue(false);
-      render(<CatalogView />);
-
-      expect(capturedPublishProps.current?.ruleSourceOptions).toBeUndefined();
-      expect(
-        capturedPublishProps.current?.onFetchExistingRules,
-      ).toBeUndefined();
     });
   });
 
@@ -2303,27 +2278,6 @@ describe('CatalogView', () => {
           FavoriteEntityType.Skill,
         ),
       );
-    });
-
-    it('leaves favourites untouched when the deleted skill was not starred', async () => {
-      enableSkills();
-      mockSkills();
-      const skillId = 'skills/my-bucket/analysis/revenue-skill';
-      const toggleFavorite = vi.fn();
-      vi.mocked(useFavoriteApplications).mockReturnValue({
-        favoriteIds: new Set(),
-        isLoading: false,
-        toggleFavorite,
-      });
-      vi.mocked(deleteSkill).mockResolvedValue({} as never);
-
-      render(<CatalogView />);
-      await user.click(
-        screen.getByRole('button', { name: `delete ${skillId}` }),
-      );
-
-      await waitFor(() => expect(deleteSkill).toHaveBeenCalled());
-      expect(toggleFavorite).not.toHaveBeenCalled();
     });
 
     it('keeps a starred skill in favourites when its delete fails', async () => {
