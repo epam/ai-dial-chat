@@ -1539,3 +1539,422 @@ describe('AppConfigContext background refresh', () => {
     expect(result.current.config.features).toBe(features);
   });
 });
+
+/* Pins `useAppConfig().config` for the response shapes the provider has to
+ * absorb: none, nulls and fully populated. Key order is not part of it. */
+describe('AppConfigContext config mapping', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockSession.current = { user: null, status: AuthStatus.Authenticated };
+  });
+
+  const readConfig = async (config: unknown) => {
+    mockGetClientConfig.mockResolvedValue({
+      appId: 'ai-dial-chat',
+      features: {},
+      config,
+      metadata: { resolvedAt: '2026-06-22T00:00:00.000Z', cacheTtlSeconds: 60 },
+    } as unknown as ClientConfigResponseDto);
+    const { result } = renderHook(() => useAppConfig(), { wrapper });
+    await waitFor(() =>
+      expect(result.current.status).toBe(UserConfigStatus.Ready),
+    );
+    return result.current.config;
+  };
+
+  it('uses the defaults before the response arrives', () => {
+    mockGetClientConfig.mockReturnValue(new Promise(() => undefined));
+    const { result } = renderHook(() => useAppConfig(), { wrapper });
+
+    expect(result.current.config).toMatchInlineSnapshot(`
+      {
+        "activeEventId": null,
+        "additionalContentLocales": [],
+        "aiTextRefinementAvailable": false,
+        "allowedConnectOrigins": [],
+        "announcementDescription": null,
+        "announcementHtml": null,
+        "announcementTitle": null,
+        "announcements": [],
+        "appVersion": "",
+        "applicationVisualizers": {},
+        "asrModelId": null,
+        "celebrationDelivery": {
+          "externalEvents": [],
+          "externalScenes": [],
+          "mode": "bundled",
+          "revision": "0",
+        },
+        "celebrationsEnabledByDefault": true,
+        "customVisualizers": [],
+        "defaultDeploymentId": null,
+        "dialCoreExternalUrl": null,
+        "enabledUiFeatures": null,
+        "fileManagerTabs": [
+          "all",
+          "my_files",
+          "shared",
+          "organization",
+        ],
+        "footerHtmlMessage": "",
+        "iconGenerationAvailable": false,
+        "maxAttachmentFileSizeBytes": 536870912,
+        "mcpAppHostName": null,
+        "mcpAppSandboxUrl": null,
+        "mcpAppTheme": null,
+        "mcpAppUserAgent": null,
+        "onboardingHints": [],
+        "overlayAllowedOrigins": [],
+        "overlayEnabled": false,
+        "projectContextAllowedExtensions": [
+          "csv",
+          "pdf",
+          "xlsx",
+        ],
+        "projectContextFileMaxBytes": 1048576,
+        "projectContextTotalMaxBytes": 10485760,
+        "publicationFilterSources": [
+          "title",
+          "role",
+          "dial_roles",
+        ],
+        "spendingLimitsMode": "off",
+        "themesBaseUrl": null,
+        "transcribeSizeLimitBytes": 5242880,
+        "usageLimitsWarningThresholdPercent": 75,
+        "welcomeScreenDescription": null,
+      }
+    `);
+  });
+
+  it('falls back to every default when the response has no config', async () => {
+    expect(await readConfig(undefined)).toMatchInlineSnapshot(`
+      {
+        "activeEventId": null,
+        "additionalContentLocales": [],
+        "aiTextRefinementAvailable": false,
+        "allowedConnectOrigins": [],
+        "announcementDescription": null,
+        "announcementHtml": null,
+        "announcementTitle": null,
+        "announcements": [],
+        "appVersion": "",
+        "applicationVisualizers": {},
+        "asrModelId": null,
+        "celebrationDelivery": {
+          "externalEvents": [],
+          "externalScenes": [],
+          "mode": "bundled",
+          "revision": "0",
+        },
+        "celebrationsEnabledByDefault": true,
+        "customVisualizers": [],
+        "defaultDeploymentId": null,
+        "dialCoreExternalUrl": null,
+        "enabledUiFeatures": null,
+        "fileManagerTabs": [
+          "all",
+          "my_files",
+          "shared",
+          "organization",
+        ],
+        "footerHtmlMessage": "",
+        "iconGenerationAvailable": false,
+        "maxAttachmentFileSizeBytes": 536870912,
+        "mcpAppHostName": null,
+        "mcpAppSandboxUrl": null,
+        "mcpAppTheme": null,
+        "mcpAppUserAgent": null,
+        "onboardingHints": [],
+        "overlayAllowedOrigins": [],
+        "overlayEnabled": false,
+        "projectContextAllowedExtensions": [
+          "csv",
+          "pdf",
+          "xlsx",
+        ],
+        "projectContextFileMaxBytes": 1048576,
+        "projectContextMaxFiles": undefined,
+        "projectContextTotalMaxBytes": 10485760,
+        "publicationFilterSources": [
+          "title",
+          "role",
+          "dial_roles",
+        ],
+        "skillFileUploadMaxBytes": undefined,
+        "skillUploadMaxFiles": undefined,
+        "skillUploadMaxTotalBytes": undefined,
+        "spendingLimitsMode": "off",
+        "themesBaseUrl": null,
+        "transcribeSizeLimitBytes": 5242880,
+        "usageLimitsWarningThresholdPercent": 75,
+        "welcomeScreenDescription": null,
+      }
+    `);
+  });
+
+  it('falls back per field when every config field is null', async () => {
+    const nulls = Object.fromEntries(
+      [
+        'aiTextRefinementAvailable',
+        'iconGenerationAvailable',
+        'skillUploadMaxFiles',
+        'projectContextMaxFiles',
+        'skillFileUploadMaxBytes',
+        'skillUploadMaxTotalBytes',
+        'activeEventId',
+        'appVersion',
+        'asrModelId',
+        'transcribeSizeLimitBytes',
+        'defaultDeploymentId',
+        'dialCoreExternalUrl',
+        'mcpAppSandboxUrl',
+        'mcpAppTheme',
+        'mcpAppUserAgent',
+        'mcpAppHostName',
+        'fileManagerTabs',
+        'overlayEnabled',
+        'overlayAllowedOrigins',
+        'allowedConnectOrigins',
+        'enabledUiFeatures',
+        'announcementHtml',
+        'announcementTitle',
+        'announcementDescription',
+        'announcements',
+        'onboardingHints',
+        'welcomeScreenDescription',
+        'footerHtmlMessage',
+        'customVisualizers',
+        'applicationVisualizers',
+        'customVariables',
+        'publicationFilterSources',
+        'additionalContentLocales',
+        'maxAttachmentFileSizeBytes',
+        'usageLimitsWarningThresholdPercent',
+        'spendingLimitsMode',
+        'celebrationsEnabledByDefault',
+        'celebrationDelivery',
+        'projectContextFileMaxBytes',
+        'projectContextTotalMaxBytes',
+        'projectContextAllowedExtensions',
+        'modelCatalogAvailable',
+        'themesBaseUrl',
+      ].map((field) => [field, null]),
+    );
+
+    expect(await readConfig(nulls)).toMatchInlineSnapshot(`
+      {
+        "activeEventId": null,
+        "additionalContentLocales": [],
+        "aiTextRefinementAvailable": false,
+        "allowedConnectOrigins": [],
+        "announcementDescription": null,
+        "announcementHtml": null,
+        "announcementTitle": null,
+        "announcements": [],
+        "appVersion": "",
+        "applicationVisualizers": {},
+        "asrModelId": null,
+        "celebrationDelivery": {
+          "externalEvents": [],
+          "externalScenes": [],
+          "mode": "bundled",
+          "revision": "0",
+        },
+        "celebrationsEnabledByDefault": true,
+        "customVisualizers": [],
+        "defaultDeploymentId": null,
+        "dialCoreExternalUrl": null,
+        "enabledUiFeatures": null,
+        "fileManagerTabs": [
+          "all",
+          "my_files",
+          "shared",
+          "organization",
+        ],
+        "footerHtmlMessage": "",
+        "iconGenerationAvailable": false,
+        "maxAttachmentFileSizeBytes": 536870912,
+        "mcpAppHostName": null,
+        "mcpAppSandboxUrl": null,
+        "mcpAppTheme": null,
+        "mcpAppUserAgent": null,
+        "onboardingHints": [],
+        "overlayAllowedOrigins": [],
+        "overlayEnabled": false,
+        "projectContextAllowedExtensions": [
+          "csv",
+          "pdf",
+          "xlsx",
+        ],
+        "projectContextFileMaxBytes": 1048576,
+        "projectContextMaxFiles": null,
+        "projectContextTotalMaxBytes": 10485760,
+        "publicationFilterSources": [
+          "title",
+          "role",
+          "dial_roles",
+        ],
+        "skillFileUploadMaxBytes": null,
+        "skillUploadMaxFiles": null,
+        "skillUploadMaxTotalBytes": null,
+        "spendingLimitsMode": "off",
+        "themesBaseUrl": null,
+        "transcribeSizeLimitBytes": 5242880,
+        "usageLimitsWarningThresholdPercent": 75,
+        "welcomeScreenDescription": null,
+      }
+    `);
+  });
+
+  it('passes a fully populated config through with its transforms', async () => {
+    expect(
+      await readConfig({
+        aiTextRefinementAvailable: true,
+        iconGenerationAvailable: true,
+        skillUploadMaxFiles: 7,
+        projectContextMaxFiles: 9,
+        skillFileUploadMaxBytes: 1000,
+        skillUploadMaxTotalBytes: 5000,
+        activeEventId: 'winter',
+        appVersion: '2026.12.11',
+        asrModelId: 'whisper-1',
+        transcribeSizeLimitBytes: 0,
+        defaultDeploymentId: 'gpt-4o',
+        dialCoreExternalUrl: 'https://dial.example.com',
+        mcpAppSandboxUrl: 'https://sandbox.example.com',
+        mcpAppTheme: 'dark',
+        mcpAppUserAgent: 'agent',
+        mcpAppHostName: 'host',
+        fileManagerTabs: ['my_files'],
+        overlayEnabled: true,
+        overlayAllowedOrigins: ['https://a.example.com'],
+        allowedConnectOrigins: ['https://b.example.com'],
+        enabledUiFeatures: [],
+        announcementHtml: '',
+        announcementTitle: 'Title',
+        announcementDescription: 'Description',
+        announcements: [
+          { title: 'Warn', severity: AnnouncementSeverityDto.Warning },
+          { title: 'Plain' },
+        ],
+        onboardingHints: [{ id: 'h1', target: 'composer', title: 'Hint' }],
+        welcomeScreenDescription: 'Welcome',
+        footerHtmlMessage: 'Footer',
+        customVisualizers: [{ title: 'Viz', url: 'https://viz.example.com' }],
+        applicationVisualizers: { app: { url: 'https://app.example.com' } },
+        customVariables: { theme: 'x' },
+        publicationFilterSources: ['title'],
+        additionalContentLocales: ['de'],
+        maxAttachmentFileSizeBytes: 1024,
+        usageLimitsWarningThresholdPercent: 0,
+        spendingLimitsMode: 'unknown-mode',
+        celebrationsEnabledByDefault: false,
+        celebrationDelivery: {
+          mode: 'prefer_external',
+          revision: '3',
+          externalScenes: [{ eventId: 'winter', sceneId: 'snow' }],
+          externalEvents: ['winter'],
+        },
+        projectContextFileMaxBytes: 2048,
+        projectContextTotalMaxBytes: 4096,
+        projectContextAllowedExtensions: ['md'],
+        catalogCreationPermissions: {},
+        modelCatalogAvailable: true,
+        themesBaseUrl: 'https://themes.example.com',
+      }),
+    ).toMatchInlineSnapshot(`
+      {
+        "activeEventId": "winter",
+        "additionalContentLocales": [
+          "de",
+        ],
+        "aiTextRefinementAvailable": true,
+        "allowedConnectOrigins": [
+          "https://b.example.com",
+        ],
+        "announcementDescription": "Description",
+        "announcementHtml": "",
+        "announcementTitle": "Title",
+        "announcements": [
+          {
+            "severity": "warning",
+            "title": "Warn",
+          },
+          {
+            "severity": "info",
+            "title": "Plain",
+          },
+        ],
+        "appVersion": "2026.12.11",
+        "applicationVisualizers": {
+          "app": {
+            "url": "https://app.example.com",
+          },
+        },
+        "asrModelId": "whisper-1",
+        "celebrationDelivery": {
+          "externalEvents": [
+            "winter",
+          ],
+          "externalScenes": [
+            {
+              "eventId": "winter",
+              "sceneId": "snow",
+            },
+          ],
+          "mode": "prefer_external",
+          "revision": "3",
+        },
+        "celebrationsEnabledByDefault": false,
+        "customVisualizers": [
+          {
+            "title": "Viz",
+            "url": "https://viz.example.com",
+          },
+        ],
+        "defaultDeploymentId": "gpt-4o",
+        "dialCoreExternalUrl": "https://dial.example.com",
+        "enabledUiFeatures": [],
+        "fileManagerTabs": [
+          "my_files",
+        ],
+        "footerHtmlMessage": "Footer",
+        "iconGenerationAvailable": true,
+        "maxAttachmentFileSizeBytes": 1024,
+        "mcpAppHostName": "host",
+        "mcpAppSandboxUrl": "https://sandbox.example.com",
+        "mcpAppTheme": "dark",
+        "mcpAppUserAgent": "agent",
+        "onboardingHints": [
+          {
+            "id": "h1",
+            "target": "composer",
+            "title": "Hint",
+          },
+        ],
+        "overlayAllowedOrigins": [
+          "https://a.example.com",
+        ],
+        "overlayEnabled": true,
+        "projectContextAllowedExtensions": [
+          "md",
+        ],
+        "projectContextFileMaxBytes": 2048,
+        "projectContextMaxFiles": 9,
+        "projectContextTotalMaxBytes": 4096,
+        "publicationFilterSources": [
+          "title",
+        ],
+        "skillFileUploadMaxBytes": 1000,
+        "skillUploadMaxFiles": 7,
+        "skillUploadMaxTotalBytes": 5000,
+        "spendingLimitsMode": "off",
+        "themesBaseUrl": "https://themes.example.com",
+        "transcribeSizeLimitBytes": 0,
+        "usageLimitsWarningThresholdPercent": 0,
+        "welcomeScreenDescription": "Welcome",
+      }
+    `);
+  });
+});

@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+  DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
+  DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
+} from '../../projects/constants/project-context.constants';
+import {
   applyClientConfigValue,
   CLIENT_CONFIG_MAPPINGS,
   type ClientConfigMappingInput,
@@ -176,6 +181,58 @@ describe('CLIENT_CONFIG_MAPPINGS', () => {
         'shared',
         'organization',
       ]);
+    });
+
+    /* Pins the defaults and their order, which is the response field order. */
+    it('returns the same defaults in the same field order as the registry-derived contract', () => {
+      const expected = {
+        activeEventId: null,
+        asrModelId: null,
+        transcribeSizeLimitBytes: 5 * 1024 * 1024,
+        defaultDeploymentId: null,
+        dialCoreExternalUrl: null,
+        mcpAppSandboxUrl: null,
+        mcpAppTheme: null,
+        mcpAppUserAgent: null,
+        mcpAppHostName: null,
+        fileManagerTabs: ['all', 'my_files', 'shared', 'organization'],
+        overlayEnabled: false,
+        overlayAllowedOrigins: [],
+        allowedConnectOrigins: [],
+        announcementHtml: null,
+        announcementTitle: null,
+        announcementDescription: null,
+        announcements: [],
+        onboardingHints: [],
+        welcomeScreenDescription: null,
+        footerHtmlMessage: '',
+        enabledUiFeatures: null,
+        customVisualizers: [],
+        applicationVisualizers: {},
+        customVariables: {},
+        publicationFilterSources: ['title', 'role', 'dial_roles'],
+        additionalContentLocales: [],
+        maxAttachmentFileSizeBytes: 536_870_912,
+        usageLimitsWarningThresholdPercent: 75,
+        spendingLimitsMode: 'off',
+        celebrationsEnabledByDefault: true,
+        celebrationDelivery: {
+          mode: 'bundled',
+          revision: '0',
+          externalScenes: [],
+          externalEvents: [],
+        },
+        projectContextFileMaxBytes: DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
+        projectContextTotalMaxBytes: DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
+        projectContextAllowedExtensions: [
+          ...DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+        ],
+      };
+
+      const defaults = createDefaultClientConfig();
+
+      expect(defaults).toEqual(expected);
+      expect(Object.keys(defaults)).toEqual(Object.keys(expected));
     });
   });
 

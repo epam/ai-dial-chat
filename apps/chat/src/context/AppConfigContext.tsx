@@ -1,9 +1,8 @@
 import {
   CelebrationDeliveryMode,
   type CatalogCreationPermissionsDto,
-  type CelebrationDeliveryDto,
+  type ClientConfigDto,
   type ClientConfigResponseDto,
-  type OnboardingHintDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
   type AnnouncementListItem,
@@ -48,75 +47,103 @@ import {
 } from '../utils/catalog-creation';
 import { useUser } from './auth/UserContext';
 
-const DEFAULT_TRANSCRIBE_SIZE_LIMIT = 5 * 1024 * 1024;
-const DEFAULT_FILE_MANAGER_TABS = ['all', 'my_files', 'shared', 'organization'];
-const DEFAULT_PUBLICATION_FILTER_SOURCES = ['title', 'role', 'dial_roles'];
-const DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES = 536_870_912;
-const DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT = 75;
-/* Used until the config arrives or when it omits the policy: every scene stays bundled. */
-const DEFAULT_CELEBRATION_DELIVERY: CelebrationDeliveryDto = {
-  mode: CelebrationDeliveryMode.Bundled,
-  revision: '0',
-  externalScenes: [],
-  externalEvents: [],
+/* `config` fields the context holds in a shape of its own. Every other field
+ * is typed by the generated `ClientConfigDto`. */
+interface AppConfigOverrides {
+  aiTextRefinementAvailable?: boolean;
+  iconGenerationAvailable?: boolean;
+  projectContextMaxFiles?: number;
+  skillUploadMaxFiles?: number;
+  skillFileUploadMaxBytes?: number;
+  skillUploadMaxTotalBytes?: number;
+  mcpAppTheme: 'light' | 'dark' | null;
+  /** Base URL of the themes service; absolute icon URLs under it load through the icon proxy. */
+  themesBaseUrl: string | null;
+  announcements: AnnouncementListItem[];
+  customVisualizers: CustomVisualizer[];
+  applicationVisualizers: ApplicationVisualizerRegistry;
+  /** DIAL Core's spending limits mode as the operator declares it; `Off` before the config loads. */
+  spendingLimitsMode: SpendingLimitsMode;
+}
+
+/* Response fields the context does not expose: the provider state holds the
+ * permissions apart, and no caller reads the other two. */
+type HiddenConfigFields =
+  'catalogCreationPermissions' | 'customVariables' | 'modelCatalogAvailable';
+
+/** The `config` part of the context value. */
+export type AppConfigValues = Required<
+  Omit<ClientConfigDto, keyof AppConfigOverrides | HiddenConfigFields>
+> &
+  AppConfigOverrides;
+
+/* Every `config` default, used before the response arrives and for each field
+ * the response leaves `null` or out. A DTO field missing here fails to compile. */
+const DEFAULT_APP_CONFIG: AppConfigValues = {
+  activeEventId: null,
+  aiTextRefinementAvailable: false,
+  iconGenerationAvailable: false,
+  appVersion: '',
+  asrModelId: null,
+  transcribeSizeLimitBytes: 5 * 1024 * 1024,
+  defaultDeploymentId: null,
+  dialCoreExternalUrl: null,
+  mcpAppSandboxUrl: null,
+  mcpAppTheme: null,
+  mcpAppUserAgent: null,
+  mcpAppHostName: null,
+  themesBaseUrl: null,
+  fileManagerTabs: ['all', 'my_files', 'shared', 'organization'],
+  overlayEnabled: false,
+  overlayAllowedOrigins: [],
+  allowedConnectOrigins: [],
+  enabledUiFeatures: null,
+  announcementHtml: null,
+  announcementTitle: null,
+  announcementDescription: null,
+  announcements: [],
+  onboardingHints: [],
+  welcomeScreenDescription: null,
+  footerHtmlMessage: '',
+  customVisualizers: [],
+  applicationVisualizers: {},
+  publicationFilterSources: ['title', 'role', 'dial_roles'],
+  additionalContentLocales: [],
+  maxAttachmentFileSizeBytes: 536_870_912,
+  usageLimitsWarningThresholdPercent: 75,
+  spendingLimitsMode: SpendingLimitsMode.Off,
+  celebrationsEnabledByDefault: true,
+  /* Every scene stays bundled until the config says otherwise. */
+  celebrationDelivery: {
+    mode: CelebrationDeliveryMode.Bundled,
+    revision: '0',
+    externalScenes: [],
+    externalEvents: [],
+  },
+  projectContextFileMaxBytes: DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
+  projectContextTotalMaxBytes: DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
+  projectContextAllowedExtensions: DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
+};
+
+/* Each field of `defaults` as `source[field] ?? defaults[field]`: `null` and a
+ * missing field fall back, `0`, `false` and `''` pass through. */
+const withDefaults = <T extends object>(
+  defaults: T,
+  source: object | undefined,
+): T => {
+  const values = (source ?? {}) as Partial<Record<keyof T, unknown>>;
+  return Object.fromEntries(
+    Object.entries(defaults).map(([field, fallback]) => [
+      field,
+      values[field as keyof T] ?? fallback,
+    ]),
+  ) as T;
 };
 
 export interface AppConfigState {
   status: UserConfigStatus;
   features: Record<string, boolean>;
-  config: {
-    activeEventId: string | null;
-    aiTextRefinementAvailable?: boolean;
-    iconGenerationAvailable?: boolean;
-    projectContextMaxFiles?: number;
-    skillUploadMaxFiles?: number;
-    skillFileUploadMaxBytes?: number;
-    skillUploadMaxTotalBytes?: number;
-    appVersion: string;
-    asrModelId: string | null;
-    transcribeSizeLimitBytes: number;
-    defaultDeploymentId: string | null;
-    dialCoreExternalUrl: string | null;
-    mcpAppSandboxUrl: string | null;
-    mcpAppTheme: 'light' | 'dark' | null;
-    mcpAppUserAgent: string | null;
-    mcpAppHostName: string | null;
-    /** Base URL of the themes service; absolute icon URLs under it load through the icon proxy. */
-    themesBaseUrl: string | null;
-    fileManagerTabs: string[];
-    overlayEnabled: boolean;
-    overlayAllowedOrigins: string[];
-    allowedConnectOrigins: string[];
-    enabledUiFeatures: string[] | null;
-    announcementHtml: string | null;
-    announcementTitle: string | null;
-    announcementDescription: string | null;
-    announcements: AnnouncementListItem[];
-    /** Operator-authored first-visit hints, in configured order. */
-    onboardingHints: OnboardingHintDto[];
-    welcomeScreenDescription: string | null;
-    footerHtmlMessage: string;
-    customVisualizers: CustomVisualizer[];
-    applicationVisualizers: ApplicationVisualizerRegistry;
-    publicationFilterSources: string[];
-    /** Additional content locales (BCP-47) the editors offer for Name/Description translations; may include the primary locale. */
-    additionalContentLocales: string[];
-    maxAttachmentFileSizeBytes: number;
-    /** Percentage of a capped usage limit at which the composer banner appears. */
-    usageLimitsWarningThresholdPercent: number;
-    /** DIAL Core's spending limits mode as the operator declares it; `Off` before the config loads. */
-    spendingLimitsMode: SpendingLimitsMode;
-    /** Operator default for the celebrations switch, used while the user has saved no choice. */
-    celebrationsEnabledByDefault: boolean;
-    /** Where celebration scenes come from: the compiled modules or allowlisted packs. */
-    celebrationDelivery: CelebrationDeliveryDto;
-    /** Maximum size in bytes of one project context file. */
-    projectContextFileMaxBytes: number;
-    /** Maximum combined size in bytes of a project's context files (its capacity). */
-    projectContextTotalMaxBytes: number;
-    /** Lower-case extensions, without a dot, accepted as project context files. */
-    projectContextAllowedExtensions: string[];
-  };
+  config: AppConfigValues;
   metadata?: { resolvedAt: string; cacheTtlSeconds: number };
   /**
    * Readiness of `catalogCreationPermissions`, tracked apart from `status` so a
@@ -155,46 +182,7 @@ const INITIAL_STATE: ProviderState = {
   catalogCreationOwner: null,
   refreshSchedule: null,
   features: {},
-  config: {
-    activeEventId: null,
-    aiTextRefinementAvailable: false,
-    iconGenerationAvailable: false,
-    appVersion: '',
-    asrModelId: null,
-    transcribeSizeLimitBytes: DEFAULT_TRANSCRIBE_SIZE_LIMIT,
-    defaultDeploymentId: null,
-    dialCoreExternalUrl: null,
-    mcpAppSandboxUrl: null,
-    mcpAppTheme: null,
-    mcpAppUserAgent: null,
-    mcpAppHostName: null,
-    themesBaseUrl: null,
-    fileManagerTabs: DEFAULT_FILE_MANAGER_TABS,
-    overlayEnabled: false,
-    overlayAllowedOrigins: [],
-    allowedConnectOrigins: [],
-    enabledUiFeatures: null,
-    announcementHtml: null,
-    announcementTitle: null,
-    announcementDescription: null,
-    announcements: [],
-    onboardingHints: [],
-    welcomeScreenDescription: null,
-    footerHtmlMessage: '',
-    customVisualizers: [],
-    applicationVisualizers: {},
-    publicationFilterSources: DEFAULT_PUBLICATION_FILTER_SOURCES,
-    additionalContentLocales: [],
-    maxAttachmentFileSizeBytes: DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES,
-    usageLimitsWarningThresholdPercent:
-      DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT,
-    spendingLimitsMode: SpendingLimitsMode.Off,
-    celebrationsEnabledByDefault: true,
-    celebrationDelivery: DEFAULT_CELEBRATION_DELIVERY,
-    projectContextFileMaxBytes: DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
-    projectContextTotalMaxBytes: DEFAULT_PROJECT_CONTEXT_TOTAL_MAX_BYTES,
-    projectContextAllowedExtensions: DEFAULT_PROJECT_CONTEXT_ALLOWED_EXTENSIONS,
-  },
+  config: DEFAULT_APP_CONFIG,
 };
 
 const AppConfigContext = createContext<AppConfigState | undefined>(undefined);
@@ -216,36 +204,11 @@ const toProviderState = (
     catalogCreationOwner: requestIdentity,
     features: (response.features ?? {}) as Record<string, boolean>,
     config: {
-      activeEventId: response.config?.activeEventId ?? null,
+      ...withDefaults(DEFAULT_APP_CONFIG, response.config),
       projectContextMaxFiles: response.config?.projectContextMaxFiles,
       skillUploadMaxFiles: response.config?.skillUploadMaxFiles,
       skillFileUploadMaxBytes: response.config?.skillFileUploadMaxBytes,
       skillUploadMaxTotalBytes: response.config?.skillUploadMaxTotalBytes,
-      aiTextRefinementAvailable:
-        response.config?.aiTextRefinementAvailable ?? false,
-      iconGenerationAvailable:
-        response.config?.iconGenerationAvailable ?? false,
-      appVersion: response.config?.appVersion ?? '',
-      asrModelId: response.config?.asrModelId ?? null,
-      transcribeSizeLimitBytes:
-        response.config?.transcribeSizeLimitBytes ??
-        DEFAULT_TRANSCRIBE_SIZE_LIMIT,
-      defaultDeploymentId: response.config?.defaultDeploymentId ?? null,
-      dialCoreExternalUrl: response.config?.dialCoreExternalUrl ?? null,
-      mcpAppSandboxUrl: response.config?.mcpAppSandboxUrl ?? null,
-      mcpAppTheme: response.config?.mcpAppTheme ?? null,
-      mcpAppUserAgent: response.config?.mcpAppUserAgent ?? null,
-      mcpAppHostName: response.config?.mcpAppHostName ?? null,
-      themesBaseUrl: response.config?.themesBaseUrl ?? null,
-      fileManagerTabs:
-        response.config?.fileManagerTabs ?? DEFAULT_FILE_MANAGER_TABS,
-      overlayEnabled: response.config?.overlayEnabled ?? false,
-      overlayAllowedOrigins: response.config?.overlayAllowedOrigins ?? [],
-      allowedConnectOrigins: response.config?.allowedConnectOrigins ?? [],
-      enabledUiFeatures: response.config?.enabledUiFeatures ?? null,
-      announcementHtml: response.config?.announcementHtml ?? null,
-      announcementTitle: response.config?.announcementTitle ?? null,
-      announcementDescription: response.config?.announcementDescription ?? null,
       announcements: Array.isArray(response.config?.announcements)
         ? response.config.announcements.map((item) => ({
             ...item,
@@ -255,28 +218,9 @@ const toProviderState = (
       onboardingHints: Array.isArray(response.config?.onboardingHints)
         ? response.config.onboardingHints
         : [],
-      welcomeScreenDescription:
-        response.config?.welcomeScreenDescription ?? null,
-      footerHtmlMessage: response.config?.footerHtmlMessage ?? '',
-      customVisualizers: response.config?.customVisualizers ?? [],
-      applicationVisualizers: response.config?.applicationVisualizers ?? {},
-      publicationFilterSources:
-        response.config?.publicationFilterSources ??
-        DEFAULT_PUBLICATION_FILTER_SOURCES,
-      additionalContentLocales: response.config?.additionalContentLocales ?? [],
-      maxAttachmentFileSizeBytes:
-        response.config?.maxAttachmentFileSizeBytes ??
-        DEFAULT_MAX_ATTACHMENT_FILE_SIZE_BYTES,
-      usageLimitsWarningThresholdPercent:
-        response.config?.usageLimitsWarningThresholdPercent ??
-        DEFAULT_USAGE_LIMITS_WARNING_THRESHOLD_PERCENT,
       spendingLimitsMode: parseSpendingLimitsMode(
         response.config?.spendingLimitsMode,
       ),
-      celebrationsEnabledByDefault:
-        response.config?.celebrationsEnabledByDefault ?? true,
-      celebrationDelivery:
-        response.config?.celebrationDelivery ?? DEFAULT_CELEBRATION_DELIVERY,
       projectContextFileMaxBytes: resolveByteLimit(
         response.config?.projectContextFileMaxBytes,
         DEFAULT_PROJECT_CONTEXT_FILE_MAX_BYTES,
