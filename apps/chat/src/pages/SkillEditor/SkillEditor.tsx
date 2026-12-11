@@ -5,7 +5,6 @@ import {
   TextRefinementPurpose,
 } from '@epam/ai-dial-chat-api-client';
 import {
-  createSkillFolderLister,
   isValidSkillRelativePath,
   OrgUnitsStatus,
   parseSkillResourceUrl,
@@ -16,8 +15,6 @@ import {
   useSkillEditorLoad,
   useSkillEditorSubmit,
   useSkillFileActions,
-  type SkillEditorLoadClient,
-  type SkillEditorSubmitClient,
   type SkillEditorSubmitMessages,
   type SkillEditorSubmitNotification,
   type ResourceSaveAdapter,
@@ -79,21 +76,12 @@ import { useSkillFilePreviewSync } from '../../hooks/attachment/useSkillFilePrev
 import { useCatalogCreationBlockedMessage } from '../../hooks/catalog/useCatalogCreationBlockedMessage';
 import { useCatalogCreationDecision } from '../../hooks/catalog/useCatalogCreationDecision';
 import { useDescriptionGeneration } from '../../hooks/metadata-generation/useDescriptionGeneration';
+import { useSkillEditorClients } from '../../hooks/skills/useSkillEditorClients';
 import { useSkillFileSystemPicker } from '../../hooks/skills/useSkillFileSystemPicker';
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useCanEditUnitEntity } from '../../hooks/useCanEditUnitEntity';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { useTextRefinementLabels } from '../../hooks/useTextRefinementLabels';
-import { skillsApi } from '../../server-api/api-client';
-import { publishApiClient } from '../../server-api/publish.api';
-import {
-  createSkill,
-  downloadSkill,
-  downloadSkillFile,
-  listSkillFiles,
-  moveSkill,
-  updateSkill,
-} from '../../server-api/skills.api';
 import { CatalogCreationDecision } from '../../types/catalog-creation';
 import { EditorQuery } from '../../types/editor-query';
 import {
@@ -103,17 +91,6 @@ import {
 import { ROUTES } from '../../types/routes';
 import { toEditorTheme } from '../../utils/color-scheme';
 import { ENTITY_OPERATION_NOTIFICATIONS } from '../../utils/entity-notification';
-
-const skillEditorLoadClient: SkillEditorLoadClient = {
-  downloadSkill,
-  downloadSkillFile,
-  listSkillFiles,
-};
-
-/* Used while creation is not allowed: the reusable submit workflow (its
- * retry included) then has no way to create, without knowing why. */
-const blockedCreateSkill: SkillEditorSubmitClient['createSkill'] = () =>
-  Promise.reject(new Error('Skill creation is not allowed'));
 
 /* Loaded on the first Save, so opening the editor fetches no folder listing. */
 const ResourceSavePanelContainer = lazy(
@@ -183,14 +160,12 @@ const SkillEditorPage: FC = () => {
     creationDecision === CatalogCreationDecision.Allowed;
   const getCreationBlockedMessage =
     useCatalogCreationBlockedMessage(creationDecision);
-  const skillEditorSubmitClient = useMemo<SkillEditorSubmitClient>(
-    () => ({
-      createSkill: isCreationAllowed ? createSkill : blockedCreateSkill,
-      updateSkill,
-      moveSkill,
-    }),
-    [isCreationAllowed],
-  );
+  const {
+    loadClient: skillEditorLoadClient,
+    submitClient: skillEditorSubmitClient,
+    publishClient,
+    listSkillFolders,
+  } = useSkillEditorClients({ isCreationAllowed, personalBucket });
   const {
     canEdit: canEditUnitEntity,
     isEnabled: isUnitEditEnabled,
@@ -339,13 +314,6 @@ const SkillEditorPage: FC = () => {
     },
     [handleSubmitNavigate, returnUrl],
   );
-  const listSkillFolders = useMemo(
-    () =>
-      personalBucket
-        ? createSkillFolderLister(skillsApi, personalBucket)
-        : undefined,
-    [personalBucket],
-  );
   const [pendingReload, setPendingReload] = useState(false);
   const [hasReturnedToManifest, setHasReturnedToManifest] = useState(false);
 
@@ -481,7 +449,7 @@ const SkillEditorPage: FC = () => {
     getCreateReturnUrl,
     refetchSkills,
     client: skillEditorSubmitClient,
-    publishClient: publishApiClient,
+    publishClient,
     messages: submitMessages,
     onNavigate: handleSubmitNavigate,
     onNotify: handleSubmitNotification,

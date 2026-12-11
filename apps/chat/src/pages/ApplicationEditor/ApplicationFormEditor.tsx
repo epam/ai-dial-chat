@@ -37,6 +37,7 @@ import { useAppConfig } from '../../context/AppConfigContext';
 import { useDeployments } from '../../context/DeploymentsContext';
 import { useApplicationAvatarPicker } from '../../hooks/application-editor/useApplicationAvatarPicker';
 import { useApplicationDescriptionRefinement } from '../../hooks/application-editor/useApplicationDescriptionRefinement';
+import { useApplicationFolderLister } from '../../hooks/application-editor/useApplicationFolderLister';
 import { useApplicationMetadataForm } from '../../hooks/application-editor/useApplicationMetadataForm';
 import { useApplicationNameConflict } from '../../hooks/application-editor/useApplicationNameConflict';
 import { useApplicationPersist } from '../../hooks/application-editor/useApplicationPersist';
@@ -56,7 +57,6 @@ import type {
   ApplicationSetupValues,
 } from '../../models/application-editor';
 import type { CatalogCreationCheck } from '../../models/catalog-creation';
-import { listApplicationFolders } from '../../server-api/applications';
 import { ApplicationCreateStrategy } from '../../types/application-editor';
 import { ROUTES } from '../../types/routes';
 import {
@@ -176,6 +176,7 @@ const ApplicationFormEditor: FC<Props> = ({
   );
 
   const { avatarPicker, avatarPickerLabels } = useApplicationAvatarPicker();
+  const listApplicationFolders = useApplicationFolderLister();
   /* View preference only: it is not persisted, so every editor open starts at the default. */
   const [metadataWidth, setMetadataWidth] = useState(
     DEFAULT_METADATA_COLUMN_WIDTH,

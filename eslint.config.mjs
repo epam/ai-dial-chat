@@ -383,18 +383,10 @@ export default [
       '**/tests/**',
       // Cleared by split-catalog-view-publishing (#10270).
       'apps/chat/src/components/CatalogView/CatalogView.tsx',
-      'apps/chat/src/pages/ApplicationEditor/ApplicationFormEditor.tsx',
-      'apps/chat/src/pages/ApplicationEditor/definitions/customAppDefinition.tsx',
-      'apps/chat/src/pages/ApplicationEditor/definitions/quickAppDefinition.tsx',
-      'apps/chat/src/pages/ApplicationEditor/definitions/schemaAppDefinition.tsx',
       'apps/chat/src/pages/ApplicationEditor/setup/AppEditorIframe.tsx',
       'apps/chat/src/pages/ApplicationEditor/setup/AppPreviewChat.tsx',
-      'apps/chat/src/pages/ApplicationEditor/setup/application-schema-request.ts',
-      'apps/chat/src/pages/ApplicationEditor/toolset/ToolsetApplicationEditor.tsx',
       'apps/chat/src/pages/Conversation/Conversation.tsx',
       'apps/chat/src/pages/ConversationRoute/ConversationRoute.tsx',
-      'apps/chat/src/pages/PromptEditor/PromptEditor.tsx',
-      'apps/chat/src/pages/SkillEditor/SkillEditor.tsx',
     ],
     rules: {
       '@typescript-eslint/no-restricted-imports': [

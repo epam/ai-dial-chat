@@ -1,16 +1,14 @@
-import { type DeploymentCreationFormValues } from '@epam/ai-dial-builder-form';
 import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
 import { isQuickAppSchema } from '@epam/ai-dial-chat-hooks';
 import {
   AppsEditorI18nKeys,
   BasicI18nKeys,
 } from '../../../constants/translation-keys';
+import { createQuickApp } from '../../../hooks/application-editor/quick-app-persistence';
 import type {
-  ApplicationCreateOptions,
   ApplicationEditorContext,
   EmptyApplicationSetup,
 } from '../../../models/application-editor';
-import { createApplication } from '../../../server-api/applications';
 import {
   ApplicationCreateStrategy,
   ApplicationEditorKind,
@@ -20,7 +18,6 @@ import { NotifiableEntity } from '../../../types/entity-notification';
 import {
   defineApplicationEditor,
   resolveSchemaNotificationTarget,
-  toFolderPathField,
 } from '../../../utils/application-editor';
 import QuickAppPreview from '../setup/QuickAppPreview';
 import QuickAppSetup from '../setup/QuickAppSetup';
@@ -31,7 +28,6 @@ import {
   getSchemaAppTypeName,
   getSchemaId,
   getVersionLockedInEditMode,
-  toLocaleFields,
 } from './schemaDefinitionHelpers';
 
 const EMPTY_SETUP: EmptyApplicationSetup = {};
@@ -53,36 +49,6 @@ const isSetupEmbedded = (
   return Boolean(
     appId && ctx.schemas.find((schema) => schema.id === schemaId)?.editorUrl,
   );
-};
-
-const create = async (
-  metadata: DeploymentCreationFormValues,
-  _setup: EmptyApplicationSetup,
-  ctx: ApplicationEditorContext,
-  options?: ApplicationCreateOptions,
-) => {
-  const schemaId = getSchemaId(ctx);
-  const applicationProperties = isQuickAppSchema({ id: schemaId })
-    ? {
-        orchestrator: {
-          system_prompt: { type: 'custom', variables: {}, content: '' },
-        },
-        contexts: [],
-        tool_sets: [],
-      }
-    : undefined;
-  const result = await createApplication({
-    name: metadata.name.trim(),
-    type: schemaId,
-    description: metadata.description.trim() || undefined,
-    iconUrl: metadata.iconUrl.trim() || undefined,
-    version: metadata.version.trim() || undefined,
-    topics: metadata.topics.length > 0 ? metadata.topics : undefined,
-    applicationProperties,
-    ...toLocaleFields(metadata),
-    ...toFolderPathField(options),
-  });
-  return { id: result.id };
 };
 
 /** Schema-based application: Metadata first, then the schema's embedded editor as its Setup. */
@@ -117,7 +83,7 @@ export const quickAppDefinition =
     isSetupEmbedded,
     Preview: QuickAppPreview,
     isPreviewAvailable,
-    create,
+    create: createQuickApp,
     savePanel: {
       getTypeLabel: getSchemaAppTypeName,
       isFormStateEmbedded: true,

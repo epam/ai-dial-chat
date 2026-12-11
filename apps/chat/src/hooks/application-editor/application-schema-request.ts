@@ -1,6 +1,6 @@
 import type { JsonSchema } from '@epam/ai-dial-ui-kit';
-import type { LoadedApplicationSchema } from '../../../models/application-editor';
-import { getApplicationSchema } from '../../../server-api/application-schemas';
+import type { LoadedApplicationSchema } from '../../models/application-editor';
+import { getApplicationSchema } from '../../server-api/application-schemas';
 
 /** Requests the full JSON schema of `schemaId`. */
 export const requestApplicationSchema = async (

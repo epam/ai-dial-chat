@@ -1,21 +1,16 @@
-import { type DeploymentCreationFormValues } from '@epam/ai-dial-builder-form';
-import {
-  CatalogCreationType,
-  type DeploymentItemDto,
-} from '@epam/ai-dial-chat-api-client';
+import { CatalogCreationType } from '@epam/ai-dial-chat-api-client';
 import type { TFunction } from 'i18next';
 import { AppsEditorI18nKeys } from '../../../constants/translation-keys';
+import {
+  createSchemaApp,
+  loadSchemaAppSetup,
+  updateSchemaApp,
+} from '../../../hooks/application-editor/schema-app-persistence';
 import type {
-  ApplicationCreateOptions,
   ApplicationEditorContext,
   ApplicationSetupErrors,
   SchemaApplicationSetup,
 } from '../../../models/application-editor';
-import {
-  createApplication,
-  updateApplication,
-} from '../../../server-api/applications';
-import { getDeploymentDetails } from '../../../server-api/deployments';
 import {
   ApplicationCreateStrategy,
   ApplicationEditorKind,
@@ -26,9 +21,7 @@ import {
   defineApplicationEditor,
   getMissingRequiredProperties,
   resolveSchemaNotificationTarget,
-  toFolderPathField,
 } from '../../../utils/application-editor';
-import { loadApplicationSchema } from '../setup/application-schema-request';
 import SchemaAppSetup from '../setup/SchemaAppSetup';
 import {
   SCHEMA_APP_DEFAULT_METADATA,
@@ -37,28 +30,9 @@ import {
   getSchemaAppTypeName,
   getSchemaId,
   getVersionLockedInEditMode,
-  toLocaleFields,
 } from './schemaDefinitionHelpers';
 
 const EMPTY_SETUP: SchemaApplicationSetup = { requiredProperties: [] };
-
-/* The Setup mounts only once this load and the page's skeleton are done, so
-   the schema it renders is requested here, alongside the details, and handed
-   to the Setup in the loaded setup instead of the Setup starting its own. */
-const loadSetup = async (
-  appId: string,
-  deployment: DeploymentItemDto | undefined,
-): Promise<SchemaApplicationSetup> => {
-  const [dto, loadedSchema] = await Promise.all([
-    getDeploymentDetails(appId),
-    loadApplicationSchema(deployment?.applicationTypeSchemaId),
-  ]);
-  return {
-    properties: dto.applicationDetails?.applicationProperties ?? {},
-    requiredProperties: [],
-    ...(loadedSchema ? { loadedSchema } : {}),
-  };
-};
 
 const validateSetup = (
   setup: SchemaApplicationSetup,
@@ -79,39 +53,6 @@ const getDependencyValues = (
   if (Object.keys(setup.properties).length === 0) return undefined;
   return { schemaId, properties: setup.properties };
 };
-
-const create = (
-  metadata: DeploymentCreationFormValues,
-  setup: SchemaApplicationSetup,
-  ctx: ApplicationEditorContext,
-  options?: ApplicationCreateOptions,
-) =>
-  createApplication({
-    name: metadata.name.trim(),
-    type: getSchemaId(ctx),
-    description: metadata.description.trim() || undefined,
-    iconUrl: metadata.iconUrl.trim() || undefined,
-    version: metadata.version.trim() || undefined,
-    topics: metadata.topics.length > 0 ? metadata.topics : undefined,
-    applicationProperties: setup.properties ?? {},
-    ...toLocaleFields(metadata),
-    ...toFolderPathField(options),
-  });
-
-const update = (
-  appId: string,
-  metadata: DeploymentCreationFormValues,
-  setup: SchemaApplicationSetup,
-) =>
-  updateApplication(appId, {
-    name: metadata.name.trim(),
-    description: metadata.description.trim() || undefined,
-    iconUrl: metadata.iconUrl.trim() || undefined,
-    version: metadata.version.trim() || undefined,
-    topics: metadata.topics,
-    applicationProperties: setup.properties ?? {},
-    ...toLocaleFields(metadata),
-  });
 
 /** Schema-based application without an embedded editor: Metadata plus a form rendered from the schema, created in one request. */
 export const schemaAppDefinition =
@@ -140,11 +81,11 @@ export const schemaAppDefinition =
     getMetadataLabelOverrides: getSchemaAppMetadataLabelOverrides,
     defaultMetadata: SCHEMA_APP_DEFAULT_METADATA,
     defaultSetup: EMPTY_SETUP,
-    loadSetup,
+    loadSetup: loadSchemaAppSetup,
     validateSetup,
     Setup: SchemaAppSetup,
-    create,
-    update,
+    create: createSchemaApp,
+    update: updateSchemaApp,
     savePanel: { getTypeLabel: getSchemaAppTypeName, getDependencyValues },
     getMetadataFieldState: getVersionLockedInEditMode,
   });
