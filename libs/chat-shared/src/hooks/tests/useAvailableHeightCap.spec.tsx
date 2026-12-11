@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { type FC } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { type FC, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RESIZABLE_FIELD_MAX_HEIGHT_CSS_VARIABLE } from '../../constants/resizable-fields';
 import {
@@ -185,5 +185,162 @@ describe('useAvailableHeightCap', () => {
     );
 
     expect(readCap()).toBe('284px');
+  });
+
+  /*
+   * The owner can render the field later than its first commit — an editor
+   * that shows a spinner while it loads, or swaps the field out for another
+   * pane and back — so the cap must follow the element, not the mount.
+   */
+  const TestLateField: FC<{ isFieldShown: boolean; fieldKey?: string }> = ({
+    isFieldShown,
+    fieldKey = 'field',
+  }) => {
+    const capRef = useAvailableHeightCap<HTMLDivElement>();
+
+    return (
+      <div
+        role="region"
+        aria-label={SCROLL_CONTAINER_LABEL}
+        style={{ overflowY: 'auto' }}
+      >
+        {isFieldShown && (
+          <div
+            key={fieldKey}
+            ref={capRef}
+            role="group"
+            aria-label={CAPPED_FIELD_LABEL}
+          />
+        )}
+      </div>
+    );
+  };
+
+  it('caps a field that first renders after the owner has mounted', () => {
+    stubGeometry({ containerClientHeight: 900, elementTop: 400 });
+
+    const { rerender } = render(<TestLateField isFieldShown={false} />);
+    rerender(<TestLateField isFieldShown />);
+
+    expect(readCap()).toBe('484px');
+
+    vi.restoreAllMocks();
+    stubGeometry({ containerClientHeight: 900, elementTop: 600 });
+    getCappedField().dispatchEvent(
+      new MouseEvent('pointerdown', { bubbles: true }),
+    );
+
+    expect(readCap()).toBe('284px');
+  });
+
+  it('caps the new element when the field is replaced', () => {
+    stubGeometry({ containerClientHeight: 900, elementTop: 400 });
+
+    const { rerender } = render(<TestLateField isFieldShown fieldKey="a" />);
+    rerender(<TestLateField isFieldShown fieldKey="b" />);
+
+    expect(readCap()).toBe('484px');
+  });
+
+  describe('detaching', () => {
+    const spyOnDetach = () => {
+      const disconnect = vi.spyOn(ResizeObserverMock.prototype, 'disconnect');
+      const removeListener = vi.spyOn(window, 'removeEventListener');
+      const resizeRemovals = () =>
+        removeListener.mock.calls.filter(([type]) => type === 'resize').length;
+
+      return { disconnect, resizeRemovals };
+    };
+
+    it('detaches from the old element once when the field is replaced, and re-measures only the new one', () => {
+      stubGeometry({ containerClientHeight: 900, elementTop: 400 });
+      const { disconnect, resizeRemovals } = spyOnDetach();
+
+      const { rerender } = render(<TestLateField isFieldShown fieldKey="a" />);
+      const oldField = getCappedField();
+      rerender(<TestLateField isFieldShown fieldKey="b" />);
+
+      expect(disconnect).toHaveBeenCalledOnce();
+      expect(resizeRemovals()).toBe(1);
+
+      vi.restoreAllMocks();
+      stubGeometry({ containerClientHeight: 900, elementTop: 600 });
+      window.dispatchEvent(new Event('resize'));
+
+      expect(readCap()).toBe('284px');
+      expect(
+        oldField.style.getPropertyValue(
+          RESIZABLE_FIELD_MAX_HEIGHT_CSS_VARIABLE,
+        ),
+      ).toBe('484px');
+    });
+
+    it('detaches once when the field is hidden', () => {
+      stubGeometry({ containerClientHeight: 900, elementTop: 400 });
+      const { disconnect, resizeRemovals } = spyOnDetach();
+
+      const { rerender } = render(<TestLateField isFieldShown />);
+      rerender(<TestLateField isFieldShown={false} />);
+
+      expect(disconnect).toHaveBeenCalledOnce();
+      expect(resizeRemovals()).toBe(1);
+    });
+
+    it('detaches once when the owner unmounts', () => {
+      stubGeometry({ containerClientHeight: 900, elementTop: 400 });
+      const { disconnect, resizeRemovals } = spyOnDetach();
+
+      const { unmount } = render(<TestLateField isFieldShown />);
+      unmount();
+
+      expect(disconnect).toHaveBeenCalledOnce();
+      expect(resizeRemovals()).toBe(1);
+    });
+  });
+
+  /*
+   * The ref is threaded into a child that swaps its wrapper on its own state;
+   * the hook's owner does not re-render, yet the new element is still capped.
+   */
+  it('caps an element a child replaces without re-rendering the owner', () => {
+    stubGeometry({ containerClientHeight: 900, elementTop: 400 });
+
+    const SwappingChild: FC<{
+      capRef: (el: HTMLDivElement | null) => void;
+    }> = ({ capRef }) => {
+      const [variant, setVariant] = useState('a');
+
+      return (
+        <>
+          <button type="button" onClick={() => setVariant('b')}>
+            swap
+          </button>
+          <div
+            key={variant}
+            ref={capRef}
+            role="group"
+            aria-label={CAPPED_FIELD_LABEL}
+          />
+        </>
+      );
+    };
+    const Owner: FC = () => {
+      const capRef = useAvailableHeightCap<HTMLDivElement>();
+
+      return (
+        <div
+          role="region"
+          aria-label={SCROLL_CONTAINER_LABEL}
+          style={{ overflowY: 'auto' }}
+        >
+          <SwappingChild capRef={capRef} />
+        </div>
+      );
+    };
+
+    render(<Owner />);
+    fireEvent.click(screen.getByRole('button', { name: 'swap' }));
+
+    expect(readCap()).toBe('484px');
   });
 });

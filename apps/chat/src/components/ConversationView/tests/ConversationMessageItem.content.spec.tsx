@@ -1,5 +1,6 @@
 import { OverlayFeature } from '@epam/ai-dial-chat-overlay';
 import {
+  CodeBlockTheme,
   MessageRole,
   type ApplicationVisualizerRegistry,
   type Message,
@@ -24,8 +25,10 @@ import {
   defaultProps,
 } from './conversation-message-item-fixtures';
 import {
+  capturedCodeBlockTheme,
   capturedLabels,
   mockOpenCanvas,
+  mockThemeState,
   resetCapturedMessageItemProps,
 } from './conversation-message-item-mocks';
 
@@ -108,6 +111,22 @@ describe('ConversationMessageItem', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('ConversationMessageItem — code block scheme', () => {
+    it.each([
+      ['a light custom theme', 'acme-day', 'light', CodeBlockTheme.Light],
+      ['a dark custom theme', 'acme-night', 'dark', CodeBlockTheme.Dark],
+    ])(
+      'renders code blocks in the scheme of %s',
+      (_case, currentTheme, colorScheme, expected) => {
+        Object.assign(mockThemeState, { currentTheme, colorScheme });
+
+        render(<ConversationMessageItem {...defaultProps} />);
+
+        expect(capturedCodeBlockTheme).toBe(expected);
+      },
+    );
   });
 
   /*

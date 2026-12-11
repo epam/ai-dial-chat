@@ -15,19 +15,25 @@ import {
   resolveTextCanvasContent,
   resolveVisualizerCanvasContent,
 } from '@epam/ai-dial-chat-hooks/file-manager-canvas';
-import { useMemo } from 'react';
+import type { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSourcesSidebar } from '../../context/SourcesSidebarContext';
 import { useTheme } from '../../context/ThemeContext';
 import { attachmentCanvasUrlResolvers } from '../../utils/attachment-display-resolvers';
+import { toVisualizerColorScheme } from '../../utils/color-scheme';
 import { resolveDialUrl } from '../../utils/dial-file';
 import { useCustomVisualizers } from './useCustomVisualizers';
 
 /*
  * Every resolver wraps the shared content resolver with the app's injected
- * DIAL-URL resolution (`attachmentCanvasUrlResolvers`); none of it depends on
- * per-render state, so the object is built once at module scope.
+ * DIAL-URL resolution (`attachmentCanvasUrlResolvers`). Only the visualizer
+ * resolver depends on render state (the colour scheme), so the rest is built
+ * once at module scope.
  */
-const resolvers: UseOpenAttachmentCanvasResolvers = {
+const baseResolvers: Omit<
+  UseOpenAttachmentCanvasResolvers,
+  'resolveVisualizerContent'
+> = {
   resolveImageContent: (attachment) =>
     resolveImageCanvasContent(attachment, attachmentCanvasUrlResolvers),
   resolveTextContent: (attachment) =>
@@ -48,15 +54,6 @@ const resolvers: UseOpenAttachmentCanvasResolvers = {
     resolveOoxmlCanvasContent(attachment, attachmentCanvasUrlResolvers, format),
   resolveJsonContent: (attachment) =>
     resolveJsonCanvasContent(attachment, attachmentCanvasUrlResolvers),
-  /* The app resolver's `themeId` is required; the lib's contract allows it to
-   * be omitted, so a missing theme falls back to an empty string. */
-  resolveVisualizerContent: (attachment, visualizer, themeId) =>
-    resolveVisualizerCanvasContent(
-      attachment,
-      attachmentCanvasUrlResolvers,
-      visualizer,
-      themeId ?? '',
-    ),
   /* `referenceAttachmentToPdfCanvasContent` takes an `AttachmentResource`
    * (type/url/title), not a `DisplayAttachment` — the hook only calls this
    * resolver when `attachment.referenceUrl` is set, so the reference URL
@@ -76,6 +73,32 @@ const resolvers: UseOpenAttachmentCanvasResolvers = {
     hasAttachmentTextSource(attachment, attachmentCanvasUrlResolvers),
 };
 
+/*
+ * Before the theme catalog arrives a custom theme's scheme is only guessed
+ * from its ID, and the canvas frame reads its payload once, after the
+ * handshake. Returns a function that resolves with the scheme once the
+ * catalog has settled (or failed to load).
+ */
+const useThemeCatalogWaiter = (): (() => Promise<ColorScheme>) => {
+  const { colorScheme, isLoading } = useTheme();
+  const stateRef = useRef({ colorScheme, isLoading });
+  const waitersRef = useRef<((scheme: ColorScheme) => void)[]>([]);
+
+  useEffect(() => {
+    stateRef.current = { colorScheme, isLoading };
+    if (isLoading) return;
+    waitersRef.current.splice(0).forEach((resolve) => resolve(colorScheme));
+  }, [colorScheme, isLoading]);
+
+  return useCallback(() => {
+    const { colorScheme: scheme, isLoading: isPending } = stateRef.current;
+    if (!isPending) return Promise.resolve(scheme);
+    return new Promise<ColorScheme>((resolve) => {
+      waitersRef.current.push(resolve);
+    });
+  }, []);
+};
+
 /**
  * Bundles the resolver and options parameters
  * `@epam/ai-dial-attachment-canvas`'s `useOpenAttachmentCanvas` needs, wiring
@@ -91,13 +114,45 @@ export const useAttachmentCanvasResolvers = (): {
      sidebar is left as the user set it. */
   const { handleClose: onBeforeOpen } = useSourcesSidebar();
   const customVisualizers = useCustomVisualizers();
-  const { currentTheme: themeId } = useTheme();
+  const {
+    currentTheme: themeId,
+    colorScheme,
+    isLoading: isThemeLoading,
+  } = useTheme();
+  const waitForThemeCatalog = useThemeCatalogWaiter();
+
+  /* Rebuilt only when the scheme changes or the catalog settles: a new
+     resolvers identity makes the canvas reload its content. */
+  const resolvers = useMemo<UseOpenAttachmentCanvasResolvers>(
+    () => ({
+      ...baseResolvers,
+      /* The app resolver's `themeId` is required; the lib's contract allows
+       * it to be omitted, so a missing theme falls back to an empty string.
+       * The scheme is the app's own, so a visualizer that does not know a
+       * custom theme id can still match it. */
+      resolveVisualizerContent: async (
+        attachment,
+        visualizer,
+        visualizerThemeId,
+      ) =>
+        resolveVisualizerCanvasContent(
+          attachment,
+          attachmentCanvasUrlResolvers,
+          visualizer,
+          visualizerThemeId ?? '',
+          toVisualizerColorScheme(
+            isThemeLoading ? await waitForThemeCatalog() : colorScheme,
+          ),
+        ),
+    }),
+    [colorScheme, isThemeLoading, waitForThemeCatalog],
+  );
 
   return useMemo(
     () => ({
       resolvers,
       options: { customVisualizers, themeId, onBeforeOpen },
     }),
-    [customVisualizers, themeId, onBeforeOpen],
+    [resolvers, customVisualizers, themeId, onBeforeOpen],
   );
 };

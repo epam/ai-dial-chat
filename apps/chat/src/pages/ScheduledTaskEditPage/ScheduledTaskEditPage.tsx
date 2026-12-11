@@ -68,8 +68,8 @@ import {
   getScheduledTask,
   updateScheduledTask,
 } from '../../server-api/scheduled-tasks.api';
-import { ThemeId } from '../../types/theme-id';
 import { UserConfigStatus } from '../../types/user-config-status';
+import { toEditorTheme } from '../../utils/color-scheme';
 import {
   getLiveScheduledTaskFieldError,
   mapScheduledTaskValidationErrors,
@@ -90,11 +90,10 @@ const ScheduledTaskEditPage: FC = () => {
   const navigate = useNavigate();
   const { scheduleId = '' } = useParams<{ scheduleId: string }>();
   const { showSuccessNotification } = useNotification();
-  const { currentTheme } = useTheme();
+  const { colorScheme } = useTheme();
   const modelLabelId = useId();
 
-  const markdownEditorTheme: EditorThemes =
-    currentTheme === ThemeId.Dark ? EditorThemes.dark : EditorThemes.light;
+  const markdownEditorTheme: EditorThemes = toEditorTheme(colorScheme);
 
   const [task, setTask] = useState<ScheduledTaskDto | null>(null);
   const [isTaskLoading, setIsTaskLoading] = useState(true);

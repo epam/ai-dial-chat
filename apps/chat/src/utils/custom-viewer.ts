@@ -62,6 +62,7 @@ export const buildCustomViewerUrl = ({
   applicationId,
   conversationId,
   theme,
+  colorScheme,
   authProvider,
 }: CustomViewerUrlParams): string | undefined => {
   if (!isSafeViewerUrl(url)) return undefined;
@@ -71,6 +72,7 @@ export const buildCustomViewerUrl = ({
   if (conversationId) target.searchParams.set('conversationId', conversationId);
   target.searchParams.set('id', applicationId);
   if (theme) target.searchParams.set('theme', theme);
+  if (colorScheme) target.searchParams.set('colorScheme', colorScheme);
 
   return target.toString();
 };

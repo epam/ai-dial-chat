@@ -292,6 +292,7 @@ import type {
 - `CustomVisualizer` — one MIME → visualizer mapping. `contentType` is **required** and accepts a comma-separated MIME list. One attachment per iframe.
 - `ApplicationVisualizer` — one application → grouped visualizer mapping, keyed in `ApplicationVisualizerRegistry` by application id. `contentType` is **optional**: when omitted, the entry claims every attachment that carries a URL. Every claimed attachment goes to one iframe together. Optional `borderless` and `withoutTitle` tell the host to render the inline frame without its border chrome, or without its header title text.
 - `GroupedAttachmentsData` / `GroupedAttachmentItem` — the grouped payload the host builds from the claimed attachments. Each item's `url` is absolute, resolved by the host before sending.
+- `CustomVisualizerDataLayout` — the presentation layout sent with both payloads: suggested `width`, `height`, `mobileHeight`, the host's `themeId`, and an optional `colorScheme` (`VisualizerColorScheme.Light` or `.Dark`), the resolved scheme of that theme, so a visualizer that does not know a custom `themeId` can still pick its light or dark look.
 
 In both types, `title` is the postMessage protocol namespace rather than a display label: the iframe-side application must be constructed with the identical string as its `appName`, so it must never be localised. `passAuthInfo` and `passExplicitToken` are accepted for configuration parity and are inert — auth is server-side and the browser holds no access token.
 
@@ -1267,8 +1268,12 @@ function DescriptionField({
 Measures the height still available below an element inside its nearest
 scrollable ancestor and writes it to a CSS custom property, so a user-resizable
 control can be capped at the room its form actually has instead of a fixed
-fraction of the viewport. Returns the ref to attach; the property inherits, so
-the class that reads it may target a descendant.
+fraction of the viewport. Returns a callback ref (`RefCallback`) to pass as the
+element's `ref`; the property inherits, so the class that reads it may target a
+descendant. React attaches and detaches it on the element's own lifecycle, so
+an element that renders after the calling component has mounted (behind a
+loading state), is replaced, or is removed is followed whichever component
+re-renders it.
 
 ```tsx
 import {

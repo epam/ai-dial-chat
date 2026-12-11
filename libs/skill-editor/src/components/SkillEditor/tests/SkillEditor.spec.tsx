@@ -1,4 +1,5 @@
 import { BUILDER_FORM_CLASS } from '@epam/ai-dial-builder-form';
+import { RESIZABLE_FIELD_MAX_HEIGHT_CSS_VARIABLE } from '@epam/ai-dial-chat-shared';
 import type { DialFile } from '@epam/ai-dial-react-file-manager';
 import {
   SKELETON_DELAY_MS,
@@ -1026,7 +1027,34 @@ describe('SkillEditor — seeding and dirty state', () => {
       instructions: '',
     });
   });
+
+  it('caps the Instructions editor height when the form appears after loading', async () => {
+    const { rerender } = render(editorElement({ isLoading: true }));
+    rerender(editorElement());
+
+    const editor = await screen.findByRole('textbox', {
+      name: 'Instructions',
+    });
+
+    expect(readHeightCap(editor)).not.toBe('');
+  });
 });
+
+/** The height cap `useAvailableHeightCap` wrote on the nearest ancestor of `element`. */
+const readHeightCap = (element: HTMLElement): string => {
+  for (
+    let node: HTMLElement | null = element;
+    node;
+    // eslint-disable-next-line testing-library/no-node-access -- the cap is a custom property on the editor's role-less wrapper
+    node = node.parentElement
+  ) {
+    const cap = node.style.getPropertyValue(
+      RESIZABLE_FIELD_MAX_HEIGHT_CSS_VARIABLE,
+    );
+    if (cap) return cap;
+  }
+  return '';
+};
 
 const ROOT_COLOR_VARS: Record<string, string> = {
   title: '--se-title-color',

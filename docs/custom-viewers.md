@@ -40,11 +40,12 @@ DIAL Chat appends these query parameters to the configured URL. A query string t
 | `conversationId` | DIAL id of the open conversation                | a conversation is open |
 | `id`             | Id of the application                           | always                 |
 | `theme`          | Current theme id                                | a theme is set         |
+| `colorScheme`    | `light` or `dark`, the scheme of that theme     | a theme is set         |
 
 Example:
 
 ```
-https://viewer.example.com/?authProvider=keycloak&conversationId=conversations%2Fbucket%2FMy+chat&id=applications%2Fbucket%2Fexplorer&theme=dark
+https://viewer.example.com/?authProvider=keycloak&conversationId=conversations%2Fbucket%2FMy+chat&id=applications%2Fbucket%2Fexplorer&theme=dark&colorScheme=dark
 ```
 
 ## Data sent to the viewer
@@ -61,6 +62,7 @@ After the viewer sends `READY_TO_INTERACT`, DIAL Chat sends one `SEND_VISUALIZE_
       "width": 0,
       "height": 0,
       "themeId": "dark",
+      "colorScheme": "dark",
       "currentLocale": "en",
       "dir": "ltr"
     }
@@ -70,7 +72,9 @@ After the viewer sends `READY_TO_INTERACT`, DIAL Chat sends one `SEND_VISUALIZE_
 
 `conversationId` is absent before the viewer has created a conversation. `isPreview` is always `false`. `layout` carries no authentication fields (`logInHint`, `providerId`, `accessToken`): the browser never holds the user's access token, so the viewer signs in on its own, using the `authProvider` query parameter.
 
-A change to the conversation or theme also changes the iframe URL, so the viewer is reloaded with the new parameters as well.
+`colorScheme` is the resolved light/dark scheme of the theme `themeId` names, so a viewer that does not know a deployment's custom theme id (such as `acme-night`) can still pick its light or dark look.
+
+A change to the conversation or theme also changes the iframe URL, so the viewer is reloaded with the new parameters as well. The viewer is not loaded until the theme catalog has answered: before that, a custom theme's scheme is only a guess from its ID, and fixing it afterwards would load the viewer twice.
 
 ## Events the viewer sends
 

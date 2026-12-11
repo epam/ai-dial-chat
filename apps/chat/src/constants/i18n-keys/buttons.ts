@@ -45,8 +45,6 @@ export enum ButtonsI18nKeys {
   Save = 'buttons.save',
   Saving = 'buttons.saving',
   Close = 'buttons.close',
-  Apply = 'buttons.apply',
-  Clear = 'buttons.clear',
   Send = 'buttons.send',
   UseInChat = 'buttons.useInChat',
   NewChat = 'buttons.newChat',

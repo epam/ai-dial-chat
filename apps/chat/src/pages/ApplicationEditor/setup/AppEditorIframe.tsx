@@ -79,6 +79,7 @@ import {
   ExternalServiceLoginFailureReason,
 } from '../../../types/apps-editor';
 import { ROUTES } from '../../../types/routes';
+import { toVisualizerColorScheme } from '../../../utils/color-scheme';
 import { toolsetDtoToForm } from '../../../utils/toolsets';
 
 /**
@@ -191,7 +192,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
   ) {
     const { t } = useTranslation();
     const { user } = useUser();
-    const { currentTheme } = useTheme();
+    const { currentTheme, colorScheme, isLoading: isThemeLoading } = useTheme();
     const isApplicationAuthCapable = useFeatureFlag('liveChatInteraction');
     const isApplicationAuthEnabled = useUiFeature(
       OverlayFeature.LiveChatInteraction,
@@ -223,12 +224,20 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
      * postMessage type prefix (`${applicationName}/readyToInteract`, ...). */
     const applicationName = schema.displayName ?? '';
 
+    /*
+     * `null` until the theme catalog resolves: before it, a custom theme's
+     * scheme is only guessed from its ID, and correcting `colorScheme` in the
+     * URL afterwards would load the editor twice.
+     */
     const iframeUrl = useMemo(() => {
+      if (isThemeLoading) return null;
       const providerId = user?.providerId ?? '';
       const params = new URLSearchParams({
         [AppsEditorIframeQuery.AuthProvider]: providerId,
         [AppsEditorIframeQuery.Id]: appId,
         [AppsEditorIframeQuery.Theme]: currentTheme,
+        [AppsEditorIframeQuery.ColorScheme]:
+          toVisualizerColorScheme(colorScheme),
         [AppsEditorIframeQuery.ApplicationCredentials]: String(
           isApplicationAuthCapable && isApplicationAuthEnabled,
         ),
@@ -246,6 +255,8 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
       appId,
       user?.providerId,
       currentTheme,
+      colorScheme,
+      isThemeLoading,
       isApplicationAuthCapable,
       isApplicationAuthEnabled,
     ]);
@@ -756,6 +767,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
      * previous app don't leak into the newly loaded one — the new iframe
      * must send its own ReadyToSave/LoggedOut. */
     useEffect(() => {
+      if (!iframeUrl) return;
       onLoadStartRef.current?.();
       setIsReadyToSave(false);
       setIsLoggedOut(false);
@@ -767,7 +779,7 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
     }, [iframeUrl, reloadKey]);
 
     useEffect(() => {
-      if (hasEditorResponded) return undefined;
+      if (hasEditorResponded || !iframeUrl) return undefined;
       const timeoutId = setTimeout(
         () => setIsResponseTimedOut(true),
         EDITOR_RESPONSE_TIMEOUT_MS,
@@ -864,14 +876,16 @@ const AppEditorIframe = forwardRef<AppEditorIframeHandle, Props>(
               />
             </div>
           )}
-          <iframe
-            key={reloadKey}
-            ref={iframeRef}
-            src={iframeUrl}
-            title={schema.displayName}
-            className="size-full border-none"
-            allow="local-network-access=*"
-          />
+          {iframeUrl && (
+            <iframe
+              key={reloadKey}
+              ref={iframeRef}
+              src={iframeUrl}
+              title={schema.displayName}
+              className="size-full border-none"
+              allow="local-network-access=*"
+            />
+          )}
         </div>
       </div>
     );

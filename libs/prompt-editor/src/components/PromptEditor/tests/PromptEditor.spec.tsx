@@ -1,4 +1,5 @@
 import type { EntityEditorProps } from '@epam/ai-dial-builder-form';
+import { RESIZABLE_FIELD_MAX_HEIGHT_CSS_VARIABLE } from '@epam/ai-dial-chat-shared';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
@@ -757,5 +758,41 @@ describe('PromptEditor', () => {
       expect(onSubmit).not.toHaveBeenCalled();
       expect(onRefineDescription).not.toHaveBeenCalled();
     });
+  });
+});
+
+/** The height cap `useAvailableHeightCap` wrote on the nearest ancestor of `element`. */
+const readHeightCap = (element: HTMLElement): string => {
+  for (
+    let node: HTMLElement | null = element;
+    node;
+    // eslint-disable-next-line testing-library/no-node-access -- the cap is a custom property on the editor's role-less wrapper
+    node = node.parentElement
+  ) {
+    const cap = node.style.getPropertyValue(
+      RESIZABLE_FIELD_MAX_HEIGHT_CSS_VARIABLE,
+    );
+    if (cap) return cap;
+  }
+  return '';
+};
+
+describe('PromptEditor height cap', () => {
+  it('caps the Instructions editor height when the form appears after loading', async () => {
+    const { rerender } = render(
+      <PromptEditor
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+        isEditMode
+        isLoading
+      />,
+    );
+    rerender(<PromptEditor onSubmit={vi.fn()} onCancel={vi.fn()} isEditMode />);
+
+    const editor = await screen.findByRole('textbox', {
+      name: /Instructions/,
+    });
+
+    expect(readHeightCap(editor)).not.toBe('');
   });
 });

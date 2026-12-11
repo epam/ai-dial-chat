@@ -4,9 +4,14 @@ import {
   OoxmlFileType,
   OoxmlHighlightKind,
 } from '@epam/ai-dial-attachment-canvas';
-import { AttachmentType, RequestStatus } from '@epam/ai-dial-chat-shared';
+import {
+  AttachmentType,
+  RequestStatus,
+  VisualizerColorScheme,
+} from '@epam/ai-dial-chat-shared';
 import type {
   Annotation,
+  ApplicationVisualizer,
   CustomVisualizer,
   DisplayAttachment,
 } from '@epam/ai-dial-chat-shared';
@@ -30,6 +35,7 @@ import {
   resolveMarkdownCanvasContent,
   resolveOoxmlCanvasContent,
   resolvePdfCanvasContent,
+  resolveGroupedVisualizerCanvasContent,
   resolveTextCanvasContent,
   resolveVisualizerCanvasContent,
 } from '../attachment-canvas';
@@ -2193,6 +2199,74 @@ describe('resolveVisualizerCanvasContent', () => {
         layout: expect.objectContaining({ themeId: 'light' }),
       }),
     );
+  });
+
+  it.each([
+    [
+      'with a colour scheme',
+      VisualizerColorScheme.Dark,
+      { colorScheme: 'dark' },
+    ],
+    ['without a colour scheme', undefined, {}],
+  ])('builds the layout %s', async (_case, colorScheme, extra) => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue({ ok: true, text: () => Promise.resolve('{}') }),
+    );
+
+    const result = await resolveVisualizerCanvasContent(
+      makeRemoteAttachment('chart.viz', 'files/bucket/path/chart.viz'),
+      resolvers,
+      visualizerEntry,
+      'acme-night',
+      colorScheme,
+    );
+
+    expect(result?.layout).toEqual({
+      width: undefined,
+      height: undefined,
+      mobileHeight: undefined,
+      themeId: 'acme-night',
+      ...extra,
+    });
+  });
+});
+
+describe('resolveGroupedVisualizerCanvasContent', () => {
+  const entry: ApplicationVisualizer = {
+    title: 'my-group',
+    url: 'https://viz.example.com',
+    width: 640,
+    height: 400,
+  };
+  const attachment = makeRemoteAttachment('a.json', 'files/bucket/a.json');
+
+  it.each([
+    [
+      'with a colour scheme',
+      VisualizerColorScheme.Light,
+      { colorScheme: 'light' },
+    ],
+    ['without a colour scheme', undefined, {}],
+  ])('builds the layout %s', (_case, colorScheme, extra) => {
+    const { content, resolved } = resolveGroupedVisualizerCanvasContent(
+      [attachment],
+      () => 'https://chat.example.com/files/bucket/a.json',
+      entry,
+      'acme-day',
+      colorScheme,
+    );
+
+    expect(resolved).toEqual([attachment]);
+    expect(content?.layout).toEqual({
+      width: 640,
+      height: 400,
+      mobileHeight: undefined,
+      themeId: 'acme-day',
+      ...extra,
+    });
   });
 });
 

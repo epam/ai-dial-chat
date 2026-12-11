@@ -162,6 +162,23 @@ export class AuthEnv {
   @IsBoolean()
   AUTH_HEADER_TOKEN_ENABLED?: boolean = false;
 
+  /*
+   * Anonymous mode: a request with no session cookie and no bearer token is
+   * served as one shared `anonymous` user whose DIAL Core calls carry
+   * DIAL_API_KEY. Every visitor shares that key's bucket, so conversations,
+   * files and prompts are visible to everyone who can reach the deployment.
+   * Off by default; `validate()` requires DIAL_API_KEY when it is on.
+   */
+  @IsOptional()
+  @Transform(({ obj, key }) => {
+    const raw = (obj as Record<string, unknown>)[key];
+    if (raw == null) return undefined;
+    if (typeof raw === 'boolean') return raw;
+    return !['false', '0', 'no'].includes(String(raw).toLowerCase());
+  })
+  @IsBoolean()
+  AUTH_ANONYMOUS_ENABLED?: boolean = false;
+
   @IsOptional()
   @Transform(({ value }) => {
     if (value == null || value === '') return undefined;

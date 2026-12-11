@@ -11,6 +11,14 @@ import {
   Notification,
   NotificationType,
   NotificationVariant,
+  SKELETON_BAR_CLASS_NAME,
+  SKELETON_BAR_HEIGHT,
+  SKELETON_SHORT_BAR_WIDTH,
+  Skeleton,
+  SkeletonShimmer,
+  SkeletonTone,
+  SkeletonVariant,
+  useSkeletonTiming,
 } from '@epam/ai-dial-ui-kit';
 import { FC, useId } from 'react';
 import { PUBLISH_PANEL_CLASS } from '../../constants/public-class-names';
@@ -79,6 +87,11 @@ const renderDependencyIcon = (
   );
 };
 
+/** Number of placeholder rows drawn while the dependencies load. */
+const SKELETON_ROW_COUNT = 2;
+
+const DEFAULT_LOADING_LABEL = 'Loading dependencies…';
+
 const DEFAULT_DESCRIPTION =
   'This item depends on personal private resources (listed below). After publishing, other users may not be able to use it fully, or may run into problems.';
 
@@ -93,6 +106,7 @@ const defaultAnnouncement = (count: number): string =>
  */
 export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
   dependencies,
+  isLoading = false,
   labels = {},
   headingClassName = 'dial-body-semi-text',
   nameClassName,
@@ -108,6 +122,7 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
     appearance = PublishDependenciesAppearance.Warning,
     typeLabels = {},
     getAnnouncement = defaultAnnouncement,
+    loadingLabel = DEFAULT_LOADING_LABEL,
   }: PublishDependenciesLabels = labels;
   const isPublished = appearance === PublishDependenciesAppearance.Published;
   const resolvedNameClassName =
@@ -126,6 +141,9 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
     ...stylesProp.cssVars,
   };
   const count = dependencies.length;
+  const { showPlaceholder, showSkeleton, placeholderClassName, showContent } =
+    useSkeletonTiming(isLoading);
+  const isListShown = showContent && count > 0;
 
   const renderWarningRow = (dependency: PublishDependency) => {
     const typeLabel =
@@ -219,12 +237,87 @@ export const PublishDependenciesList: FC<PublishDependenciesListProps> = ({
     );
   };
 
+  const renderPlaceholder = () => {
+    const boxSize = isPublished ? PUBLISHED_ICON_BOX_SIZE : ICON_BOX_SIZE;
+    return (
+      <SkeletonShimmer
+        className={mergeClasses(
+          'flex flex-col',
+          isPublished ? 'gap-2' : 'gap-3',
+          placeholderClassName,
+        )}
+      >
+        <Skeleton
+          variant={SkeletonVariant.Text}
+          width="100%"
+          height={SKELETON_BAR_HEIGHT}
+          tone={SkeletonTone.Base}
+          className={SKELETON_BAR_CLASS_NAME}
+        />
+        {Array.from({ length: SKELETON_ROW_COUNT }, (_, index) => (
+          <div
+            key={index}
+            className={mergeClasses(
+              'flex items-center gap-3',
+              isPublished ? 'py-3' : 'py-2',
+            )}
+          >
+            <Skeleton
+              variant={SkeletonVariant.Circular}
+              width={boxSize}
+              height={boxSize}
+              tone={SkeletonTone.Sunken}
+              className="shrink-0"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <Skeleton
+                variant={SkeletonVariant.Text}
+                width="70%"
+                height={SKELETON_BAR_HEIGHT}
+                tone={SkeletonTone.Sunken}
+                className={SKELETON_BAR_CLASS_NAME}
+              />
+              <Skeleton
+                variant={SkeletonVariant.Text}
+                width={SKELETON_SHORT_BAR_WIDTH}
+                height={SKELETON_BAR_HEIGHT}
+                tone={SkeletonTone.Base}
+                className={SKELETON_BAR_CLASS_NAME}
+              />
+            </div>
+          </div>
+        ))}
+      </SkeletonShimmer>
+    );
+  };
+
+  /* The count is announced only once loading has ended, in the region that was already mounted. */
+  let announcement = '';
+  if (showSkeleton) announcement = loadingLabel;
+  else if (isListShown) announcement = getAnnouncement(count);
+
   return (
     <>
       <LiveRegion visuallyHidden as={LiveRegionElement.Span}>
-        {count > 0 ? getAnnouncement(count) : ''}
+        {announcement}
       </LiveRegion>
-      {count > 0 && (
+      {showPlaceholder && (
+        <section
+          aria-label={title}
+          className={mergeClasses(
+            'flex flex-col',
+            isPublished ? 'gap-2' : 'gap-3',
+            PUBLISH_PANEL_CLASS.dependencies,
+          )}
+          style={cssVars}
+        >
+          <h2 className={mergeClasses(headingClassName, styles.heading)}>
+            {title}
+          </h2>
+          {renderPlaceholder()}
+        </section>
+      )}
+      {isListShown && (
         <section
           aria-labelledby={headingId}
           className={mergeClasses(

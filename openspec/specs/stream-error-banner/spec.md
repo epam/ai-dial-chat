@@ -91,6 +91,33 @@ re-rendered by a new function identity.
 - **THEN** the "Try again" button is rendered and disabled, and activating
   it does not call `onRegenerateMessage`
 
+### Requirement: The error banner shows the message's error recovery actions
+A DIAL application MAY mark starter entries of an assistant message's
+`custom_content.form_schema` with `dial:widgetOptions.isErrorAction: true`
+(`StarterWidgetOptions`, `deployment-configuration` spec). The banner of a
+failed message SHALL render each such entry as an outlined small button,
+labelled with the entry's `title`, after "Try again" in the same wrapping
+row; activating it SHALL select the starter exactly as a quick reply does.
+The buttons SHALL be disabled while the assistant is typing or starter
+selection is disabled. They SHALL be shown even when "Try again" is hidden.
+
+Entries flagged `isErrorAction` SHALL NOT be rendered among the message's
+quick replies, and a message without a stream error SHALL NOT show them at
+all. An entry without `dial:widgetOptions`, or with `isErrorAction` absent
+or `false`, SHALL stay a quick reply and SHALL NOT break rendering.
+
+#### Scenario: An error action is drawn next to Try again
+- **WHEN** a failed assistant message's schema has a starter flagged
+  `isErrorAction: true`
+- **THEN** its title appears as a button in the error banner and not among
+  the quick replies
+
+#### Scenario: A starter without widget options stays a quick reply
+- **WHEN** a finished assistant message's schema has the entry
+  `{ "const": 1, "title": "Yes" }` with no `dial:widgetOptions`
+- **THEN** it is rendered as a quick reply and the conversation renders
+  without an error
+
 ### Requirement: The error banner is accessible and direction-agnostic
 The banner SHALL keep the UI kit's `role="alert"` live region so the error
 is announced when it appears. "Try again" SHALL be a native button,

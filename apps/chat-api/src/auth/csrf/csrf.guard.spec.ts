@@ -180,6 +180,15 @@ describe('CsrfGuard', () => {
     expect(guard.canActivate(ctx)).toBe(true);
   });
 
+  it('passes a mutating anonymous request with no Origin, Referer, or X-CSRF-Token', () => {
+    const guard = buildGuard();
+    const ctx = buildContext({
+      authSource: AuthSource.Anonymous,
+      user: { ...VALID_USER, sid: undefined, csrf: undefined },
+    });
+    expect(guard.canActivate(ctx)).toBe(true);
+  });
+
   describe('header-authenticated requests', () => {
     it('passes a mutating request with no Origin, Referer, or X-CSRF-Token', () => {
       const guard = buildGuard();

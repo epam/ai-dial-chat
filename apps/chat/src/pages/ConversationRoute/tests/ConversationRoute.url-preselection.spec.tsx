@@ -64,7 +64,7 @@ vi.mock('../../../context/UserBudgetsContext', () => {
 
 vi.mock('../../../context/ThemeContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../context/ThemeContext')>()),
-  useTheme: () => ({ currentThemeWelcomeIcon: undefined }),
+  useTheme: () => ({ currentThemeWelcomeIconUrl: undefined }),
 }));
 vi.mock('@epam/ai-dial-attachment-canvas', async (importOriginal) => {
   const actual =

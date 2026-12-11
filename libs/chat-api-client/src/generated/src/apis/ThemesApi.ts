@@ -15,6 +15,10 @@
 import * as runtime from '../runtime';
 import type { ThemeCatalogDto, ThemeConfigResponseDto } from '../models/index';
 
+export interface GetThemeAssetRequest {
+  assetId: string;
+}
+
 export interface GetThemeIconRequest {
   iconName: string;
 }
@@ -23,6 +27,59 @@ export interface GetThemeIconRequest {
  *
  */
 export class ThemesApi extends runtime.BaseAPI {
+  /**
+   * Returns the bytes of a branding asset registered in the theme catalog, after checking its declared size and SHA-256, with the media type the catalog registers. The asset ID carries the content hash, so the response may be cached for a year.
+   * Get a branding asset
+   */
+  async getThemeAssetRaw(
+    requestParameters: GetThemeAssetRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<runtime.ApiResponse<Blob>> {
+    if (requestParameters['assetId'] == null) {
+      throw new runtime.RequiredError(
+        'assetId',
+        'Required parameter "assetId" was null or undefined when calling getThemeAsset().',
+      );
+    }
+
+    const queryParameters: runtime.HTTPQuery = {};
+
+    const headerParameters: runtime.HTTPHeaders = {};
+
+    let urlPath = `/api/v1/themes/assets/{assetId}`;
+    urlPath = urlPath.replace(
+      `{${'assetId'}}`,
+      encodeURIComponent(String(requestParameters['assetId'])),
+    );
+
+    const response = await this.request(
+      {
+        path: urlPath,
+        method: 'GET',
+        headers: headerParameters,
+        query: queryParameters,
+      },
+      initOverrides,
+    );
+
+    return new runtime.BlobApiResponse(response);
+  }
+
+  /**
+   * Returns the bytes of a branding asset registered in the theme catalog, after checking its declared size and SHA-256, with the media type the catalog registers. The asset ID carries the content hash, so the response may be cached for a year.
+   * Get a branding asset
+   */
+  async getThemeAsset(
+    requestParameters: GetThemeAssetRequest,
+    initOverrides?: RequestInit | runtime.InitOverrideFunction,
+  ): Promise<Blob> {
+    const response = await this.getThemeAssetRaw(
+      requestParameters,
+      initOverrides,
+    );
+    return await response.value();
+  }
+
   /**
    * Returns the configured themes and shared images in canonical camelCase, normalized from the themes host\'s config.json. Malformed themes and values are dropped; keys Chat does not read (Model Garden and admin images, topicColors, authColors) are omitted. Use this instead of the legacy getThemes passthrough. Results are cached for 5 minutes.
    * Get the canonical theme catalog

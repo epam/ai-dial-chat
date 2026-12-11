@@ -10,6 +10,7 @@ import {
   ToolsetCredentialsLevel,
   type ToolsetRedirectState,
 } from '@epam/ai-dial-chat-hooks/oauth';
+import { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import {
   decodeJsonFromBase64,
   encodeJsonToBase64,
@@ -200,6 +201,8 @@ describe('AppEditorIframe', () => {
       selectedTheme: 'dark',
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
     });
   });
 
@@ -210,6 +213,60 @@ describe('AppEditorIframe', () => {
     expect(url.searchParams.get('authProvider')).toBe('local');
     expect(url.searchParams.get('id')).toBe('abc');
     expect(url.searchParams.get('theme')).toBe('dark');
+    expect(url.searchParams.get('colorScheme')).toBe('dark');
+  });
+
+  /* A custom ID tells nothing about the scheme, so both must come from the context. */
+  it.each([
+    ['acme-night', ColorScheme.Dark],
+    ['acme-day', ColorScheme.Light],
+  ])('sends the resolved scheme of the custom theme %s', (themeId, scheme) => {
+    mockUseTheme.mockReturnValue({
+      currentTheme: themeId,
+      selectedTheme: themeId,
+      setTheme: vi.fn(),
+      isLoading: false,
+      colorScheme: scheme,
+      systemThemePair: null,
+    });
+    renderIframe();
+    const url = new URL(
+      (screen.getByTitle('QuickApp') as HTMLIFrameElement).src,
+    );
+    expect(url.searchParams.get('theme')).toBe(themeId);
+    expect(url.searchParams.get('colorScheme')).toBe(scheme);
+  });
+
+  it('mounts the editor once, after the theme catalog resolves the scheme', () => {
+    const onLoadStart = vi.fn();
+    mockUseTheme.mockReturnValue({
+      currentTheme: 'acme-night',
+      selectedTheme: 'acme-night',
+      setTheme: vi.fn(),
+      isLoading: true,
+      colorScheme: ColorScheme.Light,
+      systemThemePair: null,
+    });
+    const { rerender } = renderIframe({ onLoadStart });
+
+    expect(screen.queryByTitle('QuickApp')).toBeNull();
+    expect(onLoadStart).not.toHaveBeenCalled();
+
+    mockUseTheme.mockReturnValue({
+      currentTheme: 'acme-night',
+      selectedTheme: 'acme-night',
+      setTheme: vi.fn(),
+      isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
+    });
+    rerender(<AppEditorIframe {...DEFAULT_PROPS} onLoadStart={onLoadStart} />);
+
+    const url = new URL(
+      (screen.getByTitle('QuickApp') as HTMLIFrameElement).src,
+    );
+    expect(url.searchParams.get('colorScheme')).toBe('dark');
+    expect(onLoadStart).toHaveBeenCalledOnce();
   });
 
   it('includes applicationName in the iframe src', () => {
@@ -535,6 +592,8 @@ describe('AppEditorIframe — unresponsive editor', () => {
       selectedTheme: 'dark',
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
     });
   });
 
@@ -699,6 +758,8 @@ describe('AppEditorIframe — ready-to-save readiness', () => {
       selectedTheme: 'dark',
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
     });
   });
 
@@ -975,6 +1036,8 @@ describe('AppEditorIframe — triggerSave', () => {
       selectedTheme: 'dark',
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
     });
   });
 
@@ -1069,6 +1132,8 @@ describe('AppEditorIframe — toolset login request', () => {
       selectedTheme: 'dark',
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
     });
     capturedPopup = undefined;
     Object.defineProperty(window, 'open', {
@@ -1436,6 +1501,8 @@ describe('AppEditorIframe — toolset logout request', () => {
       selectedTheme: 'dark',
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
     });
     vi.mocked(deploymentsApi.getDeploymentDetails).mockRejectedValue(
       new Error('not mocked'),
@@ -1601,6 +1668,8 @@ describe('AppEditorIframe — toolset login broadcast', () => {
       selectedTheme: 'dark',
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
     });
     vi.mocked(deploymentsApi.getDeploymentDetails).mockRejectedValue(
       new Error('not mocked'),
@@ -1730,6 +1799,8 @@ describe('application credential requests from Quick apps', () => {
       selectedTheme: 'dark',
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
     });
   });
 
@@ -1871,6 +1942,8 @@ describe('AppEditorIframe — external-service login request', () => {
       selectedTheme: 'dark',
       setTheme: vi.fn(),
       isLoading: false,
+      colorScheme: ColorScheme.Dark,
+      systemThemePair: null,
     });
     popup = undefined;
     Object.defineProperty(window, 'open', {

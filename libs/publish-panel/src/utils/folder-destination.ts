@@ -14,7 +14,7 @@ import { sortFolderTree, toFolderPathKey } from './publish-folder-tree';
 const ROOT_TOKEN_PREFIX = ':';
 
 /** Returns the first path segment that stands for the root `rootKey` in a combined multi-root tree. */
-export const toRootToken = (rootKey: string): string =>
+const toRootToken = (rootKey: string): string =>
   `${ROOT_TOKEN_PREFIX}${rootKey}`;
 
 const fromRootToken = (segment: string | undefined): string | undefined =>

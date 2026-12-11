@@ -791,10 +791,10 @@ const publishFlow = usePublishFlow({
 ```
 
 `usePublishDependencies({ isOpen, entityId, loadDependencies })` (root and `./catalog`)
-returns the `PublishDependency[]` a publish panel lists as resources the item refers to
+returns `{ dependencies, isLoading }`: the `PublishDependency[]` a publish panel lists as resources the item refers to
 that are not in the public bucket. It follows `usePublishHistory`: it reads through your
 `loadDependencies(entityId)` each time `isOpen` turns true, leaves the list empty when a
-read fails (the list only informs, publishing does not depend on it), ignores a read that
+read fails (the list only informs, publishing does not depend on it), reports `isLoading` until the first read for the entity settles (pass it to the panel as `isDependenciesLoading` so it draws its skeleton), ignores a read that
 finishes after the panel closed or `entityId` changed, and never returns another entity's
 list. For a catalog entity the request is `createPublishApiClient(publishApi)
 .getCatalogPublishDependencies(entityType, entityId)`; both it and the conversation
@@ -809,7 +809,7 @@ import {
 
 const publishClient = createPublishApiClient(publishApi);
 
-const dependencies = usePublishDependencies({
+const { dependencies, isLoading } = usePublishDependencies({
   isOpen,
   entityId: 'applications/my-bucket/Support agent__1.0.0',
   loadDependencies: async (entityId) =>
@@ -4044,7 +4044,7 @@ formatCalendarDate(Date.now()); // e.g. '26/8/2026'
 
 ### getBrowserTimezone
 
-Resolves the browser's current IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), or `undefined` if detection fails.
+Resolves the browser's current IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`), or `undefined` if detection fails or the browser reports ICU's `Etc/Unknown` placeholder (a system zone it cannot map to an IANA name).
 
 ```ts
 import { getBrowserTimezone } from '@epam/ai-dial-chat-hooks';
@@ -6817,7 +6817,7 @@ const content = await resolveMarkdownCanvasContent(attachment, resolvers);
 clearAttachmentCache();
 ```
 
-Also exports `resolveImageCanvasContent`, `resolveTextCanvasContent`, `resolveCodeCanvasContent`, `resolveHtmlCanvasContent`, `resolveOoxmlCanvasContent`, `resolveJsonCanvasContent`, `resolveVisualizerCanvasContent`, `resolveGroupedVisualizerCanvasContent` (builds an application visualizer's grouped payload from the attachments its entry claims, taking a host `resolveAbsoluteUrl` callback — the URLs go to a cross-origin iframe, so a host-relative path would resolve against the visualizer's own origin — and reporting which claimed attachments it used so the caller can return the rest to the attachment tray), `annotationToPdfCanvasContent`, `referenceAttachmentToPdfCanvasContent`, `hasAttachmentTextSource`, `getUrlFileName`, `isExternalSourcePreviewable`, and `resolveExternalSourceContentType` (corrects a content type that mislabels an external citation — e.g. a web-search grounding API reporting `text/markdown` for every reference — against a `.pdf`/`.docx`/`.xlsx`/`.pptx`/`.csv` URL extension).
+Also exports `resolveImageCanvasContent`, `resolveTextCanvasContent`, `resolveCodeCanvasContent`, `resolveHtmlCanvasContent`, `resolveOoxmlCanvasContent`, `resolveJsonCanvasContent`, `resolveVisualizerCanvasContent`, `resolveGroupedVisualizerCanvasContent` (both take the host's `themeId` and an optional trailing `colorScheme` (`VisualizerColorScheme` from `@epam/ai-dial-chat-shared`), which lands in the payload's `layout`; the grouped one builds an application visualizer's grouped payload from the attachments its entry claims, taking a host `resolveAbsoluteUrl` callback — the URLs go to a cross-origin iframe, so a host-relative path would resolve against the visualizer's own origin — and reporting which claimed attachments it used so the caller can return the rest to the attachment tray), `annotationToPdfCanvasContent`, `referenceAttachmentToPdfCanvasContent`, `hasAttachmentTextSource`, `getUrlFileName`, `isExternalSourcePreviewable`, and `resolveExternalSourceContentType` (corrects a content type that mislabels an external citation — e.g. a web-search grounding API reporting `text/markdown` for every reference — against a `.pdf`/`.docx`/`.xlsx`/`.pptx`/`.csv` URL extension).
 
 PDF citation previews use `annotationToPdfCanvasContent(annotation, groups, resolvers)`.
 Pass the exact annotation object selected in the citation popup. The mapper finds
@@ -7281,6 +7281,8 @@ const mcpAppTools = useMcpAppTools(
 
 Builds the `McpAppHostAdapter` (`@epam/ai-dial-mcp-apps`) a host injects into that library's hooks/components, from a `McpAppsApiClient`, a sandbox-proxy URL, the host's theme/locale values, and the host's own identity (`hostInfo`). The fourth parameter (`McpAppHostContextParams`) also accepts `availableDisplayModes`, the display modes the host can switch an app between via `ui/request-display-mode`; it defaults to `['inline', 'fullscreen']` — the compact inline preview and the full-width canvas.
 
+The host context's `theme` is always `light` or `dark`, as the MCP UI host context requires: `mcpAppTheme` when it is one of those, else the optional `colorScheme` (`ColorScheme`, the host's resolved scheme), else `dark` only when `theme` is `'dark'`. Pass `colorScheme` whenever the host serves custom theme IDs, so a custom dark theme reaches the app as `dark`.
+
 ```tsx
 import { useMcpAppHostAdapter } from '@epam/ai-dial-chat-hooks/mcp-apps';
 
@@ -7290,6 +7292,7 @@ const hostAdapter = useMcpAppHostAdapter(
   sandboxUrl,
   {
     theme: currentTheme,
+    colorScheme, // ColorScheme.Light | ColorScheme.Dark
     locale: i18n.language,
   },
   { name: 'ai-dial-chat', version: appVersion },

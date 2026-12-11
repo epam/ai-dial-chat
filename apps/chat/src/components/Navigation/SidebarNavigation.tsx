@@ -49,7 +49,6 @@ import { useNavigationMenuGroups } from '../../hooks/navigation/useNavigationMen
 import { useNavigationUserProfile } from '../../hooks/navigation/useNavigationUserProfile';
 import { useUiFeature } from '../../hooks/useUiFeature';
 import { AuthStatus } from '../../types/auth-status';
-import { getIconPath } from '../../utils/icon-path';
 import { resetOnboardingTour } from '../../utils/onboarding-tour-reset';
 import LogoutConfirmationModal from '../LogoutConfirmation/LogoutConfirmationModal';
 import UsageLink from './UsageLink';
@@ -89,7 +88,7 @@ const SidebarNavigation: FC<Props> = ({
   const { status, user } = useUser();
   const { isLogoutOpen, openLogout, closeLogout, performLogout } = useLogout();
   const { hasUnsavedChanges, requestDiscard } = useUnsavedChanges();
-  const { currentThemeFavicon, currentThemeLogo } = useTheme();
+  const { currentThemeFaviconUrl, currentThemeLogoUrl } = useTheme();
   const isUserMenuHidden = useUiFeature(OverlayFeature.HideUserMenu);
   const isUserMenuIdentityHidden = useUiFeature(
     OverlayFeature.HideUserMenuIdentity,
@@ -174,11 +173,10 @@ const SidebarNavigation: FC<Props> = ({
     isNavigationShown;
   const items = isNavigationShown ? allItems : [];
   const isUsageShown = !isUsagePageHidden && isNavigationShown;
-  const iconUrl = currentThemeFavicon
-    ? (event?.iconUrl ?? getIconPath(currentThemeFavicon))
+  const iconUrl = currentThemeFaviconUrl
+    ? (event?.iconUrl ?? currentThemeFaviconUrl)
     : undefined;
-  const logoUrl = currentThemeLogo ? getIconPath(currentThemeLogo) : undefined;
-  const markUrl = iconUrl ?? logoUrl;
+  const markUrl = iconUrl ?? currentThemeLogoUrl;
   const getUserMenuTriggerVariant = (): UserMenuTriggerVariant =>
     isCollapsed && !isMobile
       ? UserMenuTriggerVariant.Compact
@@ -209,7 +207,7 @@ const SidebarNavigation: FC<Props> = ({
         markUrl
           ? {
               ariaLabel: t(ChatI18nKeys.Logo),
-              logoUrl,
+              logoUrl: currentThemeLogoUrl,
               iconUrl: markUrl,
             }
           : undefined

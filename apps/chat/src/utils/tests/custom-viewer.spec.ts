@@ -2,6 +2,7 @@ import type {
   ApplicationSchemaSummaryDto,
   DeploymentItemDto,
 } from '@epam/ai-dial-chat-api-client';
+import { VisualizerColorScheme } from '@epam/ai-dial-chat-shared';
 import { describe, expect, it } from 'vitest';
 import { buildCustomViewerUrl, resolveCustomViewer } from '../custom-viewer';
 
@@ -126,7 +127,8 @@ describe('buildCustomViewerUrl', () => {
       url: 'https://viewer.example.com/',
       applicationId: 'app',
       conversationId: 'conversations/bucket/My chat',
-      theme: 'dark',
+      theme: 'acme-night',
+      colorScheme: VisualizerColorScheme.Dark,
       authProvider: 'keycloak',
     });
     const parsed = new URL(url ?? '');
@@ -135,7 +137,8 @@ describe('buildCustomViewerUrl', () => {
     expect(parsed.searchParams.get('conversationId')).toBe(
       'conversations/bucket/My chat',
     );
-    expect(parsed.searchParams.get('theme')).toBe('dark');
+    expect(parsed.searchParams.get('theme')).toBe('acme-night');
+    expect(parsed.searchParams.get('colorScheme')).toBe('dark');
     expect(parsed.searchParams.has('playback')).toBe(false);
   });
 

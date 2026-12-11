@@ -10,7 +10,9 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ThemeService } from '../theme.service';
 import {
+  EXPECTED_EXTENDED_CATALOG,
   EXPECTED_LEGACY_CATALOG,
+  readExtendedThemeConfig,
   readLegacyThemeConfig,
 } from './theme-catalog.fixtures';
 
@@ -252,12 +254,27 @@ describe('ThemeService', () => {
       );
     };
 
-    it('returns the normalized camelCase catalog', async () => {
-      global.fetch = respondWith(readLegacyThemeConfig());
+    it.each([
+      ['legacy', readLegacyThemeConfig, EXPECTED_LEGACY_CATALOG],
+      ['extended', readExtendedThemeConfig, EXPECTED_EXTENDED_CATALOG],
+    ])(
+      'returns the normalized camelCase catalog for the %s fixture',
+      async (_case, read, expected) => {
+        global.fetch = respondWith(read());
 
-      await expect(service.getThemeCatalog()).resolves.toEqual(
-        EXPECTED_LEGACY_CATALOG,
+        await expect(service.getThemeCatalog()).resolves.toEqual(expected);
+      },
+    );
+
+    it('exposes the asset paths only through the internal normalization', async () => {
+      global.fetch = respondWith(readExtendedThemeConfig());
+
+      const normalization = await service.getThemeCatalogNormalization();
+
+      expect(normalization.assetPaths.get('acme-logo-3f9a1c2b7d4e5f60')).toBe(
+        'brands/acme/1.0.0/logo.3f9a1c2b7d4e5f60.svg',
       );
+      expect(JSON.stringify(normalization.catalog)).not.toContain('"path"');
     });
 
     it.each([
@@ -352,6 +369,24 @@ describe('ThemeService', () => {
       expect(warn).toHaveBeenCalledOnce();
       expect(warn).toHaveBeenCalledWith(
         'Dropped invalid theme configuration entries: themes[1]: missing id',
+      );
+    });
+
+    it('logs dropped S5 metadata once, without upstream values', async () => {
+      useMapBackedCache();
+      const warn = vi.spyOn(Logger.prototype, 'warn');
+      global.fetch = respondWith({
+        ...readExtendedThemeConfig(),
+        defaultThemeId: 'secret-theme',
+        systemThemeIds: { light: 'light', dark: 'secret-theme' },
+      });
+
+      await service.getThemeCatalog();
+      await service.getThemeCatalog();
+
+      expect(warn).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledWith(
+        'Dropped invalid theme configuration entries: defaultThemeId: not a served theme; systemThemeIds: not a valid light/dark pair',
       );
     });
   });

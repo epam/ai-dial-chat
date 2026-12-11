@@ -5,8 +5,6 @@ paths:
 applyTo: 'apps/**/*.ts,apps/**/*.tsx'
 ---
 
-@.claude/rules/rtl.md
-
 # Apps component conventions
 
 - Name the component props type/interface `Props` (not `<ComponentName>Props`).

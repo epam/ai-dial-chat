@@ -49,6 +49,8 @@ export interface StandalonePublishPanelProps {
   renderSummary?: () => ReactNode;
   /** Resources the item refers to that are not in the public bucket; see `PublishPanel`'s `dependencies` prop. Text and colours ride `labels` and `styles`. */
   dependencies?: PublishDependency[];
+  /** Whether `dependencies` is still loading; see `PublishPanel`'s `isDependenciesLoading` prop. Default: `false`. */
+  isDependenciesLoading?: boolean;
   /** Versions history shown as the last section of the panel; see `PublishPanel`'s `versionHistory` prop. */
   versionHistory?: VersionHistorySectionProps;
   /** Destination folders available for selection. */
@@ -154,6 +156,7 @@ export const StandalonePublishPanel: FC<StandalonePublishPanelProps> = ({
   resource,
   renderSummary,
   dependencies,
+  isDependenciesLoading,
   versionHistory,
   folderItems,
   selectedFolderPath,
@@ -343,6 +346,7 @@ export const StandalonePublishPanel: FC<StandalonePublishPanelProps> = ({
             resource={resource}
             renderSummary={renderSummary}
             dependencies={dependencies}
+            isDependenciesLoading={isDependenciesLoading}
             versionHistory={versionHistory}
             view={folderView.view}
             onChangeFolderClick={folderView.openFolderView}

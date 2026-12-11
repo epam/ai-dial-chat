@@ -16,6 +16,7 @@ export enum AppsEditorIframeQuery {
   AuthProvider = 'authProvider',
   Id = 'id',
   Theme = 'theme',
+  ColorScheme = 'colorScheme',
   ApplicationCredentials = 'applicationCredentials',
   ApplicationName = 'applicationName',
   ExternalServiceLogin = 'externalServiceLogin',

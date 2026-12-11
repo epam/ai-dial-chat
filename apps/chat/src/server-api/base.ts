@@ -3,11 +3,11 @@ import { getSelectedBudget } from './budget-header';
 
 export enum ApiEndpoints {
   THEME_ICON = '/api/themes/icon',
+  THEME_ASSETS = '/api/v1/themes/assets',
   CELEBRATION_ASSETS = '/api/v1/celebrations/assets',
   CHAT_COMPLETIONS = '/api/v1/chat/completions',
   CONVERSATIONS = '/api/v1/conversations',
   PROJECTS = '/api/v1/projects',
-  MODELS = '/api/v1/models',
   AUTH_ME = '/api/v1/auth/me',
   AUTH_LOGOUT = '/api/v1/auth/logout',
   CLIENT_CHANNEL = '/api/v1/client-channel',

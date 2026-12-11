@@ -219,7 +219,34 @@ OVERLAY_SANDBOX_ENABLED=false
 | `AUTH_SESSION_SECRET`    | 32-byte session encryption key encoded as 64 hex chars | `<64-character-hex-secret>` |
 | `AUTH_CALLBACK_BASE_URL` | Public API base URL used for OIDC redirect URIs        | `http://localhost:5000`     |
 
-At least one identity provider (see [Auth provider environment variables](#auth-provider-environment-variables) below) must also be configured for login to work; the application otherwise boots with no providers registered.
+At least one identity provider (see [Auth provider environment variables](#auth-provider-environment-variables) below) must also be configured for login to work; the application otherwise boots with no providers registered. The exception is [anonymous mode](#anonymous-mode-no-identity-provider).
+
+#### Anonymous mode (no identity provider)
+
+For a demo or an isolated environment with no identity provider, set:
+
+```bash
+AUTH_ANONYMOUS_ENABLED=true
+DIAL_API_KEY=<a DIAL Core API key>
+AUTH_SESSION_SECRET=<64-character-hex-secret>   # still required: openssl rand -hex 32
+AUTH_CALLBACK_BASE_URL=https://chat.example.com # the public URL of the deployment
+```
+
+A request with neither a session cookie nor a bearer token is then served as
+one shared user, `anonymous`, and every DIAL Core call it makes carries
+`DIAL_API_KEY` in the `Api-Key` header. The application fails to start when
+`AUTH_ANONYMOUS_ENABLED=true` and `DIAL_API_KEY` is unset or blank.
+
+> **Warning:** every visitor shares that key's DIAL Core bucket, so every
+> conversation, file, prompt and project in it is visible to, and editable by,
+> everyone who can reach the deployment. Every visitor also spends that key's
+> limits and has its roles. Enable anonymous mode only behind a network
+> boundary where that is acceptable.
+
+Configured identity providers keep working next to it: a visitor who signs in
+gets their own session, and a session cookie or bearer token always decides
+the request before anonymous mode does. Anonymous requests skip the CSRF
+check, because they carry no credential a forged request could borrow.
 
 Each configured provider needs two URLs registered in its own client
 configuration on the identity provider side:
@@ -856,15 +883,16 @@ maps each backend domain to its base path.
 
 ### Infrastructure
 
-| Method | Path                                            | Description                                                                                                                                                                                                    |
-| ------ | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/health`                                   | Health status: `{ status, timestamp, version, buildId }` (`version` from `CHAT_VERSION`; `buildId` — see [Docker image (BFF only)](#docker-image-bff-only))                                                    |
-| `GET`  | `/api/themes`                                   | Legacy passthrough of the themes host's `config.json`, unchanged (kebab-case keys). Errors: 404, 502, 503                                                                                                      |
-| `GET`  | `/api/v1/themes`                                | Canonical camelCase theme catalog (`getThemeCatalog`) normalized from `config.json`; Model Garden/admin keys dropped, malformed entries skipped, shares the 5-min `themes:config` cache. Errors: 404, 502, 503 |
-| `GET`  | `/api/themes/icon`                              | Theme icon SVG by validated `iconName`. Errors: 400, 404, 502, 503                                                                                                                                             |
-| `GET`  | `/api/v1/celebrations`                          | Public celebration catalog from `<THEMES_CONFIG_URL>/celebrations/index.json`, cached 60 s with an `ETag`. Errors: 404, 502, 503                                                                               |
-| `GET`  | `/api/v1/celebrations/packs/{packId}/{version}` | Validated celebration pack manifest, immutable. Errors: 400, 404, 502, 503                                                                                                                                     |
-| `GET`  | `/api/v1/celebrations/assets/{assetId}`         | Size- and hash-verified pack asset (Lottie JSON, SVG, PNG, WebP), immutable, `br`/`gzip` for JSON and SVG. Errors: 400, 404, 502, 503                                                                          |
+| Method | Path                                            | Description                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------ | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/health`                                   | Health status: `{ status, timestamp, version, buildId }` (`version` from `CHAT_VERSION`; `buildId` — see [Docker image (BFF only)](#docker-image-bff-only))                                                                                                                                                                                                                                                            |
+| `GET`  | `/api/themes`                                   | Legacy passthrough of the themes host's `config.json`, unchanged (kebab-case keys). Errors: 404, 502, 503                                                                                                                                                                                                                                                                                                              |
+| `GET`  | `/api/v1/themes`                                | Canonical camelCase theme catalog (`getThemeCatalog`) normalized from `config.json`; Model Garden/admin keys dropped, malformed entries skipped, shares the 5-min `themes:config` cache. Errors: 404, 502, 503                                                                                                                                                                                                         |
+| `GET`  | `/api/themes/icon`                              | Theme icon SVG by validated `iconName`. Errors: 400, 404, 502, 503                                                                                                                                                                                                                                                                                                                                                     |
+| `GET`  | `/api/v1/themes/assets/{assetId}`               | Branding asset (`getThemeAsset`) registered in the catalog's `assets`: SVG or PNG, size- and SHA-256-verified, served with the registered media type, immutable, sandboxed CSP. The upstream path never leaves the server. At most 16 assets are registered. Errors: 400, 404 (unregistered ID, no asset request; or no theme configuration), 502 (upstream error, invalid configuration or verification failure), 503 |
+| `GET`  | `/api/v1/celebrations`                          | Public celebration catalog from `<THEMES_CONFIG_URL>/celebrations/index.json`, cached 60 s with an `ETag`. Errors: 404, 502, 503                                                                                                                                                                                                                                                                                       |
+| `GET`  | `/api/v1/celebrations/packs/{packId}/{version}` | Validated celebration pack manifest, immutable. Errors: 400, 404, 502, 503                                                                                                                                                                                                                                                                                                                                             |
+| `GET`  | `/api/v1/celebrations/assets/{assetId}`         | Size- and hash-verified pack asset (Lottie JSON, SVG, PNG, WebP), immutable, `br`/`gzip` for JSON and SVG. Errors: 400, 404, 502, 503                                                                                                                                                                                                                                                                                  |
 
 ### Versioned domains (`/api/v1/...`)
 
