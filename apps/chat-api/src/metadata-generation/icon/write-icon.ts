@@ -3,6 +3,7 @@ import { BucketService } from '../../auth/bucket/bucket.service';
 import { getBearerAuthHeaders } from '../../common/utils/auth-header';
 import { generateUUID } from '../../common/utils/generate-uuid';
 import { DialClientService } from '../../dial/dial-client.service';
+import { toUploadBody } from '../../dial/upload-body';
 import { buildDialFileUrl } from '../../files/dial-resource-path.util';
 
 const ICON_FOLDER = 'uploads/generated-icons';
@@ -69,7 +70,7 @@ export const writeIcon = async (
       path,
       {
         headers: getBearerAuthHeaders(token),
-        body: body as unknown as string,
+        body: toUploadBody(body),
         signal,
       },
     )) as { error?: unknown; response: Response };
