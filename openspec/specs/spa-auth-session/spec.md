@@ -235,7 +235,7 @@ The `ApiEndpoints` enum in `apps/chat/src/server-api/base.ts` SHALL contain `AUT
 
 ### Requirement: Tests cover the auth integration surface
 
-The auth surface SHALL be covered by co-located Vitest specs: `apps/chat/src/context/auth/UserContext.spec.tsx`, `apps/chat/src/hooks/auth/useAuthRedirect.spec.tsx`, `apps/chat/src/pages/auth/Login.spec.tsx`, `apps/chat/src/server-api/tests/base.spec.ts`, `apps/chat/src/server-api/tests/auth.api.spec.ts`, `apps/chat/src/components/LogoutConfirmation/tests/LogoutConfirmationModal.spec.tsx`, and `libs/navigation-panel/src/components/UserMenu/tests/UserMenu.spec.tsx`. Tests MUST use `@testing-library/react` role/label/text queries instead of implementation-specific selectors and describe observable behaviour, not implementation details.
+The auth surface SHALL be covered by co-located Vitest specs: `apps/chat/src/context/auth/tests/UserContext.spec.tsx`, `apps/chat/src/hooks/auth/tests/useAuthRedirect.spec.tsx`, `apps/chat/src/pages/auth/tests/Login.spec.tsx`, `apps/chat/src/server-api/tests/base.spec.ts`, `apps/chat/src/server-api/tests/auth.api.spec.ts`, `apps/chat/src/components/LogoutConfirmation/tests/LogoutConfirmationModal.spec.tsx`, and `libs/navigation-panel/src/components/UserMenu/tests/UserMenu.spec.tsx`. Tests MUST use `@testing-library/react` role/label/text queries instead of implementation-specific selectors and describe observable behaviour, not implementation details.
 
 #### Scenario: UserContext bootstrap paths are tested
 

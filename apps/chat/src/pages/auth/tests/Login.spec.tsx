@@ -2,19 +2,19 @@ import { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthI18nKeys } from '../../constants/translation-keys';
-import * as UserContextModule from '../../context/auth/UserContext';
-import * as ThemeContextModule from '../../context/ThemeContext';
-import * as useAuthRedirectModule from '../../hooks/auth/useAuthRedirect';
-import * as authApi from '../../server-api/auth.api';
-import { AuthStatus } from '../../types/auth-status';
-import { ThemeId } from '../../types/theme-id';
-import LoginPage from './Login';
+import { AuthI18nKeys } from '../../../constants/translation-keys';
+import * as UserContextModule from '../../../context/auth/UserContext';
+import * as ThemeContextModule from '../../../context/ThemeContext';
+import * as useAuthRedirectModule from '../../../hooks/auth/useAuthRedirect';
+import * as authApi from '../../../server-api/auth.api';
+import { AuthStatus } from '../../../types/auth-status';
+import { ThemeId } from '../../../types/theme-id';
+import LoginPage from '../Login';
 
-vi.mock('../../context/auth/UserContext');
-vi.mock('../../context/ThemeContext');
-vi.mock('../../hooks/auth/useAuthRedirect');
-vi.mock('../../server-api/auth.api');
+vi.mock('../../../context/auth/UserContext');
+vi.mock('../../../context/ThemeContext');
+vi.mock('../../../hooks/auth/useAuthRedirect');
+vi.mock('../../../server-api/auth.api');
 
 const renderLogin = (initialPath = '/login') =>
   render(
