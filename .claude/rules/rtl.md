@@ -41,11 +41,11 @@ When no logical utility covers the layout change, use the `rtl:` variant (`rtl:r
 
 ## Slide-in drawers and panels
 
-A drawer anchored to the start edge must use `start-0` and a direction-aware hide transform:
+A drawer anchored to the start edge must use `inset-s-0` and a direction-aware hide transform:
 
 ```tsx
 className={mergeClasses(
-  'fixed inset-y-0 start-0',
+  'fixed inset-y-0 inset-s-0',
   isOpen ? 'translate-x-0' : 'ltr:-translate-x-full rtl:translate-x-full',
 )}
 ```
