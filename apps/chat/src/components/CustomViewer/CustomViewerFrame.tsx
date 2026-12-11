@@ -11,6 +11,7 @@ import { useUser } from '../../context/auth/UserContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../hooks/language/useLanguage';
 import type { CustomViewer } from '../../models/custom-viewer';
+import { toVisualizerColorScheme } from '../../utils/color-scheme';
 import {
   buildCustomViewerUrl,
   createLeadingDeduper,
@@ -42,7 +43,8 @@ const CustomViewerFrame: FC<Props> = ({
 }) => {
   const { t } = useTranslation();
   const { user } = useUser();
-  const { currentTheme } = useTheme();
+  const { currentTheme, colorScheme, isLoading: isThemeLoading } = useTheme();
+  const visualizerScheme = toVisualizerColorScheme(colorScheme);
   const { language } = useLanguage();
   const hostRef = useRef<HTMLDivElement>(null);
   const connectorRef = useRef<VisualizerConnector | null>(null);
@@ -58,9 +60,17 @@ const CustomViewerFrame: FC<Props> = ({
         applicationId,
         conversationId,
         theme: currentTheme,
+        colorScheme: visualizerScheme,
         authProvider: providerId,
       }),
-    [url, applicationId, conversationId, currentTheme, providerId],
+    [
+      url,
+      applicationId,
+      conversationId,
+      currentTheme,
+      visualizerScheme,
+      providerId,
+    ],
   );
 
   /* Read when the language changes, which re-renders through useLanguage. */
@@ -76,12 +86,13 @@ const CustomViewerFrame: FC<Props> = ({
           width: 0,
           height: 0,
           themeId: currentTheme,
+          colorScheme: visualizerScheme,
           currentLocale: language,
           dir,
         },
       },
     }),
-    [conversationId, currentTheme, language, dir],
+    [conversationId, currentTheme, visualizerScheme, language, dir],
   );
 
   /* Callbacks are read through refs so a new identity never remounts the iframe. */
@@ -96,9 +107,14 @@ const CustomViewerFrame: FC<Props> = ({
     viewerTitle: title,
   });
 
+  /*
+   * The iframe waits for the theme catalog: before it, a custom theme's
+   * scheme is only guessed from its ID, and correcting `colorScheme` in the
+   * URL afterwards would load the viewer twice.
+   */
   useEffect(() => {
     const hostElement = hostRef.current;
-    if (!hostElement || !iframeUrl) return;
+    if (!hostElement || !iframeUrl || isThemeLoading) return;
 
     setIsReady(false);
     const connector = new VisualizerConnector(hostElement, {
@@ -152,7 +168,7 @@ const CustomViewerFrame: FC<Props> = ({
       connector.destroy();
       connectorRef.current = null;
     };
-  }, [iframeUrl, title]);
+  }, [iframeUrl, title, isThemeLoading]);
 
   /* The connector owns the iframe element, so its accessible name is set on the node it created. */
   useEffect(() => {
@@ -160,7 +176,7 @@ const CustomViewerFrame: FC<Props> = ({
     if (!iframe) return;
     iframe.setAttribute('title', frameTitle);
     if (shouldAutoFocus) iframe.focus();
-  }, [frameTitle, iframeUrl, title, shouldAutoFocus]);
+  }, [frameTitle, iframeUrl, title, shouldAutoFocus, isThemeLoading]);
 
   useEffect(() => {
     const connector = connectorRef.current;

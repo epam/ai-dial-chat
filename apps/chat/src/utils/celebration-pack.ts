@@ -21,9 +21,11 @@ import {
   type CelebrationAnchor as CelebrationAnchorDto,
   type CelebrationAnchorEdge as CelebrationAnchorEdgeDto,
   type CelebrationAnchorFallback as CelebrationAnchorFallbackDto,
+  type CelebrationCatalogDto,
   type CelebrationDeliveryDto,
   type CelebrationEventDto,
   type CelebrationPackDto,
+  type CelebrationPackRefDto,
   type CelebrationPlacementDto,
   type CelebrationSceneDirection,
   type CelebrationSceneDto,
@@ -33,9 +35,9 @@ import {
   type CelebrationVariantConditionsDto,
   type CelebrationVariantLayout,
 } from '@epam/ai-dial-chat-api-client';
+import { ColorScheme } from '@epam/ai-dial-chat-hooks/utils';
 import type { CelebrationPackPlan } from '../models/celebration-pack';
 import { CelebrationPackTarget } from '../types/celebration-pack';
-import { ThemeId } from '../types/theme-id';
 
 /* The generated DTO enums and the library enums share their wire values; these
    tables make the compiler check that every DTO value has a library member. */
@@ -100,13 +102,34 @@ const isSupported = (capabilities: readonly string[]): boolean =>
     SUPPORTED_CELEBRATION_CAPABILITIES.has(capability),
   );
 
-/** Returns `dark` for the built-in dark theme and `light` for every other theme. */
+/** Returns the celebration variant scheme for the resolved theme's colour scheme. */
 export const toCelebrationColorScheme = (
-  themeId: string,
+  scheme: ColorScheme,
 ): CelebrationColorScheme =>
-  themeId === ThemeId.Dark
+  scheme === ColorScheme.Dark
     ? CelebrationColorScheme.Dark
     : CelebrationColorScheme.Light;
+
+/**
+ * Returns the pack an eligible event uses: the resolved theme's binding when
+ * the celebration index lists that exact `packId@version` for the same event,
+ * otherwise the index default, otherwise `undefined` (bundled).
+ */
+export const selectCelebrationPackRef = (
+  catalog: CelebrationCatalogDto,
+  eventId: string,
+  binding: CelebrationPackRefDto | null,
+): CelebrationPackRefDto | undefined => {
+  const isListed =
+    binding != null &&
+    catalog.packs.some(
+      (pack) =>
+        pack.packId === binding.packId &&
+        pack.version === binding.version &&
+        pack.eventId === eventId,
+    );
+  return isListed ? binding : catalog.defaults[eventId];
+};
 
 /** Returns what the policy lets the app request for an eligible event, or `null` when nothing may be requested. */
 export const resolveCelebrationPackPlan = (

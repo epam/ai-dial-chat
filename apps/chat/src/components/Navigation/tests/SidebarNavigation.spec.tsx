@@ -195,7 +195,7 @@ vi.mock('../../../context/UserBudgetsContext', () => ({
 }));
 
 vi.mock('../../../context/ThemeContext', () => ({
-  useTheme: () => ({ currentThemeFavicon: undefined }),
+  useTheme: () => ({ currentThemeFaviconUrl: undefined }),
 }));
 
 vi.mock(

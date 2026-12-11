@@ -1,114 +1,26 @@
-import { CacheModule } from '@nestjs/cache-manager';
-import {
-  Global,
-  INestApplication,
-  Module,
-  ValidationPipe,
-  VersioningType,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { APP_GUARD } from '@nestjs/core';
-import { Test } from '@nestjs/testing';
+import { INestApplication } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createAppCacheOptions } from '../../app/cache.config';
-import { BucketService } from '../../auth/bucket/bucket.service';
-import { generationCredentialsTestProvider } from '../../auth/credentials/tests/generation-credentials.fixtures';
-import { RefreshService } from '../../auth/refresh/refresh.service';
-import { SessionGuard } from '../../auth/session/session.guard';
-import { SessionService } from '../../auth/session/session.service';
-import { AUTH_STRATEGIES } from '../../auth/strategies/auth-strategies.token';
-import { CookieSessionStrategy } from '../../auth/strategies/cookie-session.strategy';
-import { ThemesModule } from '../themes.module';
 import {
+  EXPECTED_EXTENDED_CATALOG,
   EXPECTED_LEGACY_CATALOG,
+  readExtendedThemeConfig,
   readLegacyThemeConfig,
 } from './theme-catalog.fixtures';
-
-// supertest is CJS; use require to avoid vite ESM interop issues
-
-const request = require('supertest') as (
-  app: Parameters<typeof import('supertest')>[0],
-) => import('supertest').SuperTest<import('supertest').Test>;
-
-const THEMES_URL = 'https://themes.example.com';
-
-const configValues: Record<string, unknown> = {
-  THEMES_CONFIG_URL: THEMES_URL,
-  THEMES_SERVICE_TIMEOUT_MS: 5000,
-};
-
-/* Stands in for the global ConfigModule that AppModule registers. */
-@Global()
-@Module({
-  providers: [
-    {
-      provide: ConfigService,
-      useValue: { get: (key: string) => configValues[key] },
-    },
-  ],
-  exports: [ConfigService],
-})
-class TestConfigModule {}
-
-/*
- * SessionGuard dependencies: decryptFromRequest always throws, so any
- * non-public route would return 401; public routes must bypass it.
- */
-const sessionGuardProviders = [
-  {
-    provide: SessionService,
-    useValue: {
-      decryptFromRequest: vi.fn().mockRejectedValue(new Error('no session')),
-      encrypt: vi.fn(),
-    },
-  },
-  { provide: RefreshService, useValue: { refresh: vi.fn() } },
-  { provide: BucketService, useValue: { getUserBucket: vi.fn() } },
-  generationCredentialsTestProvider,
-  CookieSessionStrategy,
-  {
-    provide: AUTH_STRATEGIES,
-    useFactory: (cookieStrategy: CookieSessionStrategy) => [cookieStrategy],
-    inject: [CookieSessionStrategy],
-  },
-  { provide: APP_GUARD, useClass: SessionGuard },
-];
-
-const jsonResponse = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
+import {
+  THEMES_URL,
+  createThemesTestApp,
+  jsonResponse,
+  request,
+} from './themes-test-app';
 
 describe('ThemeCatalogController (integration)', () => {
   let app: INestApplication;
   let fetchMock: ReturnType<typeof vi.fn>;
 
-  /* The real ThemesModule over the production cache store, as main.ts wires it. */
   beforeEach(async () => {
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-
-    const moduleFixture = await Test.createTestingModule({
-      imports: [
-        TestConfigModule,
-        CacheModule.register({ ...createAppCacheOptions(), isGlobal: true }),
-        ThemesModule,
-      ],
-      providers: sessionGuardProviders,
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-      }),
-    );
-    await app.init();
+    app = await createThemesTestApp();
   });
 
   afterEach(async () => {
@@ -130,6 +42,18 @@ describe('ThemeCatalogController (integration)', () => {
         `${THEMES_URL}/config.json`,
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
+    });
+
+    it('serves the S5 metadata of an extended catalog without upstream paths', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(readExtendedThemeConfig()));
+
+      const response = await request(app.getHttpServer())
+        .get('/api/v1/themes')
+        .expect(200);
+
+      expect(response.body).toEqual(EXPECTED_EXTENDED_CATALOG);
+      expect(response.text).not.toContain('"path"');
+      expect(response.text).not.toContain('brandPortal');
     });
 
     it('is reachable without a session cookie under the global SessionGuard', async () => {
@@ -253,6 +177,16 @@ describe('ThemeCatalogController (integration)', () => {
         'admin-logo': 'admin-logo.svg',
       });
       expect(legacy.body.themes[0]).toHaveProperty('topicColors');
+    });
+
+    it('keeps asset paths and unknown fields in the legacy response for an extended catalog', async () => {
+      fetchMock.mockResolvedValue(jsonResponse(readExtendedThemeConfig()));
+      const server = app.getHttpServer();
+
+      await request(server).get('/api/v1/themes').expect(200);
+      const legacy = await request(server).get('/api/themes').expect(200);
+
+      expect(legacy.body).toEqual(readExtendedThemeConfig());
     });
   });
 });

@@ -49,8 +49,8 @@ import { useProjectViewLabels } from '../../hooks/projects/useProjectViewLabels'
 import { useBuilderLeaveGuard } from '../../hooks/unsaved-changes/useBuilderLeaveGuard';
 import { useTextRefinementCallback } from '../../hooks/useTextRefinementCallback';
 import { ROUTES } from '../../types/routes';
-import { ThemeId } from '../../types/theme-id';
 import { UserConfigStatus } from '../../types/user-config-status';
+import { toEditorTheme } from '../../utils/color-scheme';
 import { resolveProjectFileDownloadUrl } from '../../utils/dial-file';
 import { mapProjectCreateError } from '../../utils/project-create-errors';
 import { toProjectContextFileAttachment } from '../../utils/project-file-preview';
@@ -63,7 +63,7 @@ const ProjectEditPage: FC = () => {
   const { config, status: appConfigStatus } = useAppConfig();
   const isEnabled = useFeatureFlag('projectsEnabled');
   const { user } = useUser();
-  const { currentTheme } = useTheme();
+  const { colorScheme } = useTheme();
   const {
     showSuccessNotification,
     showErrorNotification,
@@ -151,8 +151,7 @@ const ProjectEditPage: FC = () => {
     () => getMimeTypesForExtensions(allowedExtensions, MIME_TYPE_EXT_MAP),
     [allowedExtensions],
   );
-  const markdownEditorTheme: EditorThemes =
-    currentTheme === ThemeId.Dark ? EditorThemes.dark : EditorThemes.light;
+  const markdownEditorTheme: EditorThemes = toEditorTheme(colorScheme);
 
   /* A project the caller cannot edit is shown, not edited. */
   useEffect(() => {

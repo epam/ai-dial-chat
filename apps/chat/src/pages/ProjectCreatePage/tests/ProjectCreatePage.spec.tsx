@@ -37,7 +37,7 @@ vi.mock(
 );
 vi.mock('../../../context/auth/UserContext', () => ({ useUser: vi.fn() }));
 vi.mock('../../../context/ThemeContext', () => ({
-  useTheme: () => ({ currentTheme: 'light' }),
+  useTheme: () => ({ currentTheme: 'light', colorScheme: 'light' }),
 }));
 const showNotificationMock = vi.fn();
 vi.mock('../../../context/NotificationContext', () => ({

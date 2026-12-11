@@ -3,6 +3,7 @@ import type {
   McpAppDisplayMode,
 } from '@epam/ai-dial-attachment-canvas';
 import { useMemo } from 'react';
+import { ColorScheme } from '../../shared/theme-colors';
 
 type McpUiHostContext = NonNullable<McpAppCanvasContent['hostContext']>;
 
@@ -135,8 +136,10 @@ const readMcpStyleExtensions = (): {
 
 /** Host values `useMcpAppHostContext` needs but cannot read itself — a lib must not import the app's theme/i18n/config context. */
 export interface McpAppHostContextParams {
-  /** Host's current theme id (e.g. `'light'`/`'dark'`), used when `mcpAppTheme` is unset. */
+  /** Host's current theme id; only `'dark'` counts as dark, and only when `colorScheme` is unset. */
   theme: string;
+  /** Resolved light/dark scheme of the host's theme, used when `mcpAppTheme` is unset. */
+  colorScheme?: ColorScheme;
   /** Operator-configured MCP App theme override, if any. */
   mcpAppTheme?: string;
   /** Host's current i18n locale (BCP 47). */
@@ -151,6 +154,26 @@ export interface McpAppHostContextParams {
   availableDisplayModes?: McpAppDisplayMode[];
 }
 
+const COLOR_SCHEMES = new Set<string>(Object.values(ColorScheme));
+
+const isColorScheme = (value: string | undefined): value is ColorScheme =>
+  value != null && COLOR_SCHEMES.has(value);
+
+/*
+ * The MCP UI host context allows only `light` or `dark`. A custom theme id
+ * such as `acme-night` must never reach the View, so the host's resolved
+ * scheme decides, and a host that passes none falls back to the id rule.
+ */
+const resolveMcpAppTheme = (
+  theme: string,
+  colorScheme: ColorScheme | undefined,
+  mcpAppTheme: string | undefined,
+): ColorScheme => {
+  if (isColorScheme(mcpAppTheme)) return mcpAppTheme;
+  if (colorScheme) return colorScheme;
+  return theme === ColorScheme.Dark ? ColorScheme.Dark : ColorScheme.Light;
+};
+
 /**
  * Builds the `McpUiHostContext` delivered to a mounted MCP App during its
  * `ui/initialize` handshake, shared by every place that mounts an app —
@@ -163,6 +186,7 @@ export const useMcpAppHostContext = (
   displayMode: 'inline' | 'fullscreen',
   {
     theme,
+    colorScheme,
     mcpAppTheme,
     locale,
     mcpAppUserAgent,
@@ -171,7 +195,7 @@ export const useMcpAppHostContext = (
 ): McpUiHostContext =>
   useMemo(
     () => ({
-      theme: (mcpAppTheme ?? theme) as 'light' | 'dark',
+      theme: resolveMcpAppTheme(theme, colorScheme, mcpAppTheme),
       locale,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       userAgent: mcpAppUserAgent ?? navigator.userAgent,
@@ -184,6 +208,7 @@ export const useMcpAppHostContext = (
     [
       mcpAppTheme,
       theme,
+      colorScheme,
       locale,
       mcpAppUserAgent,
       displayMode,

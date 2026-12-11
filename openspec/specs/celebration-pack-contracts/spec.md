@@ -34,11 +34,11 @@ The browser SHALL NOT fetch C1 resources from the themes host. `libs/celebration
 
 - `schemaVersion`: integer. Absent means a legacy catalog.
 - `revision`: string, 1 to 64 characters of `[A-Za-z0-9._-]`.
-- `defaultThemeId`: must name a configured theme. `systemThemeIds: { light, dark }`: both must name configured themes. An invalid reference is dropped by the BFF and the rest of the catalog is still served. Neither field is read by the code yet.
-- `assets`: a registry of branding assets keyed by asset ID.
+- `defaultThemeId`: must name a configured theme. `systemThemeIds: { light, dark }`: both must name configured themes, must differ, and must not contradict a declared `colorScheme`. An invalid reference is dropped by the BFF and the rest of the catalog is still served. Since S5 part 2 the app resolves both as `theme-selection` defines.
+- `assets`: a registry of branding assets keyed by asset ID. Each entry declares `path` (relative to the directory of `config.json`), `mediaType` (`image/svg+xml` or `image/png`), `bytes` (at most 102,400) and `sha256`, and its ID ends with the first 16 hex characters of its `sha256`. The browser reaches an asset only through `GET /api/v1/themes/assets/{assetId}`.
 Packs and per-event defaults are not `config.json` fields. They live in `celebrations/index.json` (see "Published celebration index"). S2 adds nothing to `config.json`; the fields above are the S5 (#9224) theme contract.
 
-Per-theme additions are `colorScheme`, `branding` and `celebrationPacks`. A theme's `celebrationPacks[eventId]` names a `{ packId, version }` that SHALL be listed in `celebrations/index.json`. The two files are published independently, so a binding to a pack the index does not list is dropped, and selection falls through to the index default. Example of the additions only; existing fields are abbreviated:
+Per-theme additions are `colorScheme` (`light` | `dark`), `branding` and `celebrationPacks`. `branding` holds `logoAssetId`, `faviconAssetId` and `welcomeIconAssetId`, each optional and each naming an `assets` entry; they replace the global `images.chat-logo-*`, `chat-favicon` and `chat-welcome-icon` for that theme. A theme's `celebrationPacks[eventId]` names a `{ packId, version }` that SHALL be listed in `celebrations/index.json`. The two files are published independently, so a binding to a pack the index does not list is ignored by the app, and selection falls through to the index default. The BFF checks only a binding's shape. Example of the additions only; existing fields are abbreviated:
 
 ```json
 {
@@ -79,6 +79,10 @@ Hashes shortened to `…(64 hex)` in these examples are full lowercase SHA-256 v
 #### Scenario: A legacy reader meets an extended catalog
 - **WHEN** a reader that knows only `themes`/`images` loads an extended `config.json`
 - **THEN** its existing fields resolve exactly as before, and the reader can ignore every new field
+
+#### Scenario: A theme brands every image
+- **WHEN** `acme-night` declares `branding` with `logoAssetId`, `faviconAssetId` and `welcomeIconAssetId`, all registered in `assets`
+- **THEN** the header logo, the favicon and the welcome icon of `acme-night` load from `GET /api/v1/themes/assets/{assetId}`, and other themes keep the global `images`
 
 ### Requirement: Published pack manifest v1
 
@@ -285,7 +289,10 @@ The theme catalog endpoint `GET /api/v1/themes` (`ThemeCatalogDto`, `getThemeCat
 | `themes[].topicColors`, `authColors`, `images.admin-*` | dropped from C2 | Not read by Chat; they stay available through legacy `/api/themes` |
 | `images.model-garden-logo-light` / `model-garden-logo-dark` / `model-garden-favicon` | dropped from C2 | Model Garden keys served from the same themes host; not read by Chat; they stay available through legacy `/api/themes` |
 | any other `images` key | dropped from C2 | `images` is an allowlist. A key Chat starts reading needs a row in this table and a regenerated DTO first |
-| new C1 camelCase fields | same name | Pass through only once `ThemeCatalogDto` declares and the BFF validates them (S5 part 2); until then dropped from C2 |
+| `schemaVersion`, `revision`, `defaultThemeId`, `systemThemeIds` | same name | Validated (S5 part 2); an invalid value or reference is dropped; an unsupported `schemaVersion` drops every S5 field |
+| `themes[].colorScheme`, `branding`, `celebrationPacks` | same name | Validated (S5 part 2); invalid entries dropped; a binding is shape-checked only, the app checks it against the index |
+| `assets[*]` | `assets[*]` with `mediaType`, `bytes`, `sha256` | The bytes are served by `GET /api/v1/themes/assets/{assetId}` (`getThemeAsset`) after a size, hash and media-type check |
+| any other new C1 camelCase field | dropped | Passes through only once `ThemeCatalogDto` declares and the BFF validates it |
 | `assets[*].path`, manifest `assets[*].file` | dropped | The server resolves them; they are never exposed |
 
 Cache (S2):
@@ -310,8 +317,16 @@ Cache (S2):
 - **THEN** `ThemeCatalogDto.images` has no Model Garden field, and legacy `GET /api/themes` still returns the key unchanged
 
 #### Scenario: New C1 metadata before its DTO exists (S5 part 1)
-- **WHEN** C1 contains `defaultThemeId` and a theme with `colorScheme`, and `ThemeCatalogDto` does not yet declare them
-- **THEN** `GET /api/v1/themes` omits both, and the remaining catalog is served unchanged
+- **WHEN** C1 contains a camelCase field that `ThemeCatalogDto` does not declare, such as a theme's `fontFamily`
+- **THEN** `GET /api/v1/themes` omits it, and the remaining catalog is served unchanged
+
+#### Scenario: New C1 metadata is validated (S5 part 2)
+- **WHEN** C1 contains `defaultThemeId: "acme-night"` and `acme-night` with `colorScheme: "dark"`, and `acme-night` is served
+- **THEN** `GET /api/v1/themes` carries both unchanged
+
+#### Scenario: Asset paths never reach C2 (S5 part 2)
+- **WHEN** C1 `assets` registers `acme-logo-3f9a1c2b7d4e5f60` with a `path`
+- **THEN** `ThemeCatalogDto.assets` carries the entry without `path`, and the bytes are only reachable as `GET /api/v1/themes/assets/acme-logo-3f9a1c2b7d4e5f60`
 
 ### Requirement: Library descriptors and asset-loader callbacks
 

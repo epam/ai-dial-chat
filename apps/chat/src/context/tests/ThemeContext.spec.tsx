@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as useFaviconModule from '../../hooks/favicon/useFavicon';
 import * as themesApi from '../../server-api/themes.api';
 import { StorageKey } from '../../types/storage-key';
+import { getIconPath } from '../../utils/icon-path';
 import * as localStorage from '../../utils/local-storage';
 import { THEME_PRELOAD_ATTRIBUTE } from '../../utils/theme-preload';
 import { ThemeProvider, useTheme } from '../ThemeContext';
@@ -160,16 +161,16 @@ describe('ThemeContext', () => {
     mockApplyThemeColors.mockClear();
 
     await act(async () => {
-      result.current.setTheme('light');
+      result.current.setTheme('dark');
     });
 
     await waitFor(() => {
-      expect(result.current.currentTheme).toBe('light');
+      expect(result.current.currentTheme).toBe('dark');
     });
 
     expect(mockApplyThemeColors).toHaveBeenCalledWith(
       document.documentElement,
-      mockThemeConfig.themes[1].colors,
+      mockThemeConfig.themes[0].colors,
     );
   });
 
@@ -180,7 +181,9 @@ describe('ThemeContext', () => {
 
     await waitFor(() => {
       expect(result.current.currentTheme).toBe('light');
-      expect(result.current.currentThemeLogo).toBe('logo-light.svg');
+      expect(result.current.currentThemeLogoUrl).toBe(
+        getIconPath('logo-light.svg'),
+      );
     });
 
     await act(async () => {
@@ -189,8 +192,44 @@ describe('ThemeContext', () => {
 
     await waitFor(() => {
       expect(result.current.currentTheme).toBe('dark');
-      expect(result.current.currentThemeLogo).toBe('logo-dark.svg');
+      expect(result.current.currentThemeLogoUrl).toBe(
+        getIconPath('logo-dark.svg'),
+      );
     });
+  });
+
+  describe('setTheme after the catalog loads', () => {
+    const LIGHT_ONLY: ThemeCatalogDto = {
+      ...mockThemeConfig,
+      themes: [mockThemeConfig.themes[1]],
+    };
+
+    it.each([
+      ['system without a system pair', 'system'],
+      ['an id the catalog does not serve', 'ghost'],
+    ])(
+      'resolves %s to the default and stores the raw choice',
+      async (_case, choice) => {
+        mockGet.mockResolvedValue(LIGHT_ONLY);
+        const { result } = renderHook(() => useTheme(), {
+          wrapper: ThemeProvider,
+        });
+        await waitFor(() => {
+          expect(result.current.isLoading).toBe(false);
+        });
+
+        act(() => {
+          result.current.setTheme(choice);
+        });
+
+        expect(result.current.currentTheme).toBe('light');
+        expect(result.current.selectedTheme).toBe('light');
+        expect(localStorage.setToLocalStorage).toHaveBeenCalledWith(
+          StorageKey.Theme,
+          choice,
+        );
+      },
+    );
   });
 
   it('should provide themes list from config', async () => {
@@ -256,9 +295,13 @@ describe('ThemeContext', () => {
         expect(result.current.currentTheme).toBe('contoso-night');
       });
 
+      /* A custom light theme sits on the light base theme. */
       expect(mockApplyThemeColors).toHaveBeenCalledWith(
         document.documentElement,
-        customThemeConfig.themes[2].colors,
+        {
+          ...customThemeConfig.themes[1].colors,
+          ...customThemeConfig.themes[2].colors,
+        },
       );
     });
 
@@ -516,7 +559,8 @@ describe('ThemeContext', () => {
 
     await waitFor(() => {
       expect(mockUseFavicon).toHaveBeenCalledWith(
-        'https://example.com/chat-favicon.png',
+        getIconPath('https://example.com/chat-favicon.png'),
+        'image/png',
       );
     });
   });
@@ -529,7 +573,8 @@ describe('ThemeContext', () => {
     // Wait for initial theme to load
     await waitFor(() => {
       expect(mockUseFavicon).toHaveBeenCalledWith(
-        'https://example.com/chat-favicon.png',
+        getIconPath('https://example.com/chat-favicon.png'),
+        'image/png',
       );
     });
 
@@ -538,13 +583,14 @@ describe('ThemeContext', () => {
 
     // Change theme
     await act(async () => {
-      result.current.setTheme('light');
+      result.current.setTheme('dark');
     });
 
     // Should call useFavicon again
     await waitFor(() => {
       expect(mockUseFavicon).toHaveBeenCalledWith(
-        'https://example.com/chat-favicon.png',
+        getIconPath('https://example.com/chat-favicon.png'),
+        'image/png',
       );
     });
   });
@@ -568,7 +614,7 @@ describe('ThemeContext', () => {
     });
 
     await waitFor(() => {
-      expect(mockUseFavicon).toHaveBeenCalledWith(undefined);
+      expect(mockUseFavicon).toHaveBeenCalledWith(undefined, undefined);
     });
   });
 
@@ -600,7 +646,23 @@ describe('ThemeContext', () => {
         expect(result.current.isLoading).toBe(false);
       });
       expect(mockApplyThemeColors).not.toHaveBeenCalled();
-      expect(result.current.currentThemeFavicon).toBeUndefined();
+      expect(result.current.currentThemeFaviconUrl).toBeUndefined();
+    });
+
+    it('keeps the stored theme and its ID-rule scheme when the catalog request fails', async () => {
+      mockGet.mockRejectedValue(new Error('503'));
+      mockGetFromLocalStorage.mockReturnValue('dark');
+
+      const { result } = renderHook(() => useTheme(), {
+        wrapper: ThemeProvider,
+      });
+
+      await waitFor(() => {
+        expect(result.current.isLoading).toBe(false);
+      });
+      expect(result.current.currentTheme).toBe('dark');
+      expect(result.current.colorScheme).toBe(hooksUtils.ColorScheme.Dark);
+      expect(mockApplyThemeColors).not.toHaveBeenCalled();
     });
 
     it('applies nothing when the catalog resolves after the provider unmounts', async () => {
@@ -644,19 +706,21 @@ describe('ThemeContext', () => {
       });
 
       await waitFor(() => {
-        expect(result.current.currentThemeLogo).toBe('logo-light.svg');
+        expect(result.current.currentThemeLogoUrl).toBe(
+          getIconPath('logo-light.svg'),
+        );
       });
       expect(result.current.currentTheme).toBe('contoso-night');
     });
 
-    it('exposes the catalog favicon as currentThemeFavicon', async () => {
+    it('exposes the catalog favicon as currentThemeFaviconUrl', async () => {
       const { result } = renderHook(() => useTheme(), {
         wrapper: ThemeProvider,
       });
 
       await waitFor(() => {
-        expect(result.current.currentThemeFavicon).toBe(
-          'https://example.com/chat-favicon.png',
+        expect(result.current.currentThemeFaviconUrl).toBe(
+          getIconPath('https://example.com/chat-favicon.png'),
         );
       });
     });
@@ -672,7 +736,9 @@ describe('ThemeContext', () => {
       });
 
       await waitFor(() => {
-        expect(result.current.currentThemeWelcomeIcon).toBe('welcome.svg');
+        expect(result.current.currentThemeWelcomeIconUrl).toBe(
+          getIconPath('welcome.svg'),
+        );
       });
     });
 
@@ -684,7 +750,7 @@ describe('ThemeContext', () => {
       await waitFor(() => {
         expect(result.current.isLoading).toBe(false);
       });
-      expect(result.current.currentThemeWelcomeIcon).toBeUndefined();
+      expect(result.current.currentThemeWelcomeIconUrl).toBeUndefined();
     });
 
     it('reports no favicon when the catalog has no chatFavicon', async () => {
@@ -700,7 +766,367 @@ describe('ThemeContext', () => {
       await waitFor(() => {
         expect(result.current.isLoading).toBe(false);
       });
-      expect(result.current.currentThemeFavicon).toBeUndefined();
+      expect(result.current.currentThemeFaviconUrl).toBeUndefined();
+    });
+  });
+
+  describe('resolved theme and colour scheme', () => {
+    const mockSetToLocalStorage = vi.mocked(localStorage.setToLocalStorage);
+    const theme = (
+      id: string,
+      colorScheme?: 'light' | 'dark',
+    ): ThemeCatalogDto['themes'][number] => ({
+      id,
+      displayName: id,
+      colors: { 'primary-color': `#${id.length}00000` },
+      ...(colorScheme ? { colorScheme } : {}),
+    });
+    const ACME_CATALOG: ThemeCatalogDto = {
+      ...mockThemeConfig,
+      themes: [
+        theme('light', 'light'),
+        theme('dark', 'dark'),
+        theme('acme-day', 'light'),
+        theme('acme-night', 'dark'),
+      ],
+    };
+
+    /* Storage backed by a map, so `setTheme` is visible to the restore step. */
+    const useMapStorage = (initial: Record<string, string> = {}) => {
+      const store = new Map(Object.entries(initial));
+      mockGetFromLocalStorage.mockImplementation(
+        (key?: string) => (key && store.get(key)) ?? null,
+      );
+      mockSetToLocalStorage.mockImplementation((key: string, value: string) => {
+        store.set(key, value);
+      });
+      return store;
+    };
+
+    const renderTheme = () =>
+      renderHook(() => useTheme(), { wrapper: ThemeProvider });
+
+    it.each([
+      ['an arbitrary dark ID', 'acme-night', 'dark'],
+      ['a light custom ID', 'acme-day', 'light'],
+      ['the legacy dark ID', 'dark', 'dark'],
+    ])('reports the declared scheme of %s', async (_case, stored, expected) => {
+      mockGet.mockResolvedValue(ACME_CATALOG);
+      mockGetFromLocalStorage.mockReturnValue(stored);
+
+      const { result } = renderTheme();
+
+      await waitFor(() => {
+        expect(result.current.themes).toBeDefined();
+        expect(result.current.currentTheme).toBe(stored);
+        expect(result.current.colorScheme).toBe(expected);
+      });
+    });
+
+    it.each([
+      ['nothing is stored', null, 'acme-night'],
+      ['a served theme is stored', 'light', 'light'],
+      ['an unserved theme is stored', 'gone', 'acme-night'],
+    ])(
+      'resolves the catalog default when %s, writing nothing',
+      async (_case, stored, expected) => {
+        mockGet.mockResolvedValue({
+          ...ACME_CATALOG,
+          defaultThemeId: 'acme-night',
+        });
+        mockGetFromLocalStorage.mockReturnValue(stored);
+
+        const { result } = renderTheme();
+
+        await waitFor(() => {
+          expect(result.current.themes).toBeDefined();
+          expect(result.current.selectedTheme).toBe(expected);
+        });
+        expect(mockSetToLocalStorage).not.toHaveBeenCalledWith(
+          StorageKey.Theme,
+          expect.anything(),
+        );
+      },
+    );
+
+    it('never renders the new catalog with a stored id it does not serve', async () => {
+      mockGetFromLocalStorage.mockReturnValue('contoso-night');
+      const seen: { hasThemes: boolean; currentTheme: string }[] = [];
+
+      const { result } = renderHook(
+        () => {
+          const value = useTheme();
+          seen.push({
+            hasThemes: value.themes != null,
+            currentTheme: value.currentTheme,
+          });
+          return value;
+        },
+        { wrapper: ThemeProvider },
+      );
+
+      await waitFor(() => expect(result.current.themes).toBeDefined());
+      expect(
+        seen.filter(({ hasThemes }) => hasThemes).map((s) => s.currentTheme),
+      ).not.toContain('contoso-night');
+      expect(mockApplyThemeColors).not.toHaveBeenCalledWith(
+        document.documentElement,
+        undefined,
+      );
+    });
+
+    it('keeps a stored theme the catalog drops and restores it on a later load', async () => {
+      useMapStorage({ [StorageKey.Theme]: 'acme-night' });
+      mockGet.mockResolvedValue(mockThemeConfig);
+
+      const { result: first, unmount } = renderTheme();
+      await waitFor(() => {
+        expect(first.current.themes).toBeDefined();
+        expect(first.current.currentTheme).toBe('light');
+      });
+      unmount();
+      expect(mockSetToLocalStorage).not.toHaveBeenCalledWith(
+        StorageKey.Theme,
+        expect.anything(),
+      );
+
+      mockGet.mockResolvedValue(ACME_CATALOG);
+      const { result: second } = renderTheme();
+      await waitFor(() => {
+        expect(second.current.themes).toBe(ACME_CATALOG.themes);
+        expect(second.current.currentTheme).toBe('acme-night');
+        expect(second.current.colorScheme).toBe('dark');
+      });
+    });
+
+    it('follows a custom system pair and its OS flips', async () => {
+      let handleChange: (() => void) | undefined;
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => ({
+          matches: true,
+          addEventListener: (_event: string, listener: () => void) => {
+            handleChange = listener;
+          },
+          removeEventListener: vi.fn(),
+        })),
+      );
+      vi.mocked(hooksUtils.getOsPreferredTheme).mockReturnValue(
+        hooksUtils.ColorScheme.Dark,
+      );
+      mockGet.mockResolvedValue({
+        ...mockThemeConfig,
+        themes: [theme('acme-day', 'light'), theme('acme-night', 'dark')],
+        systemThemeIds: { light: 'acme-day', dark: 'acme-night' },
+      });
+      mockGetFromLocalStorage.mockReturnValue('system');
+
+      const { result } = renderTheme();
+
+      await waitFor(() => {
+        expect(result.current.selectedTheme).toBe('system');
+        expect(result.current.currentTheme).toBe('acme-night');
+        expect(result.current.colorScheme).toBe('dark');
+        expect(handleChange).toBeDefined();
+      });
+
+      vi.mocked(hooksUtils.getOsPreferredTheme).mockReturnValue(
+        hooksUtils.ColorScheme.Light,
+      );
+      act(() => handleChange?.());
+
+      expect(result.current.currentTheme).toBe('acme-day');
+      expect(result.current.colorScheme).toBe('light');
+      expect(mockApplyThemeColors).toHaveBeenLastCalledWith(
+        document.documentElement,
+        theme('acme-day').colors,
+      );
+      vi.unstubAllGlobals();
+    });
+
+    it('keeps a choice made while the catalog loads over the catalog default', async () => {
+      const store = useMapStorage();
+      let resolveCatalog: ((value: ThemeCatalogDto) => void) | undefined;
+      mockGet.mockImplementationOnce(
+        () =>
+          new Promise<ThemeCatalogDto>((resolve) => {
+            resolveCatalog = resolve;
+          }),
+      );
+
+      const { result } = renderTheme();
+      act(() => result.current.setTheme('dark'));
+      await act(async () => {
+        resolveCatalog?.({ ...ACME_CATALOG, defaultThemeId: 'acme-night' });
+      });
+
+      await waitFor(() => {
+        expect(result.current.themes).toBeDefined();
+        expect(result.current.currentTheme).toBe('dark');
+      });
+      expect(store.get(StorageKey.Theme)).toBe('dark');
+    });
+
+    it('still restores a custom theme after its metadata is removed', async () => {
+      mockGet.mockResolvedValue({
+        ...mockThemeConfig,
+        themes: [...mockThemeConfig.themes, theme('acme-night')],
+      });
+      mockGetFromLocalStorage.mockReturnValue('acme-night');
+
+      const { result } = renderTheme();
+
+      await waitFor(() => {
+        expect(result.current.themes).toBeDefined();
+        expect(result.current.currentTheme).toBe('acme-night');
+      });
+      expect(result.current.colorScheme).toBe('light');
+    });
+  });
+
+  describe('palette, scheme and branding', () => {
+    const ASSET_ID = 'acme-logo-3f9a1c2b7d4e5f60';
+    const DARK_BASE = {
+      id: 'dark',
+      displayName: 'Dark',
+      colorScheme: 'dark' as const,
+      colors: { 'bg-layer-0': '#090D13', 'text-primary': '#F3F4F6' },
+    };
+    const renderTheme = () =>
+      renderHook(() => useTheme(), { wrapper: ThemeProvider });
+
+    beforeEach(() => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      vi.mocked(themesApi.getThemeAssetUrl).mockImplementation(
+        (assetId) => `/api/v1/themes/assets/${assetId}`,
+      );
+    });
+
+    it('lays a sparse dark theme over the dark base and marks the page dark', async () => {
+      mockGet.mockResolvedValue({
+        ...mockThemeConfig,
+        themes: [
+          mockThemeConfig.themes[1],
+          DARK_BASE,
+          {
+            id: 'acme-night',
+            displayName: 'Acme Night',
+            colorScheme: 'dark',
+            colors: {
+              'bg-accent-primary': '#2D6CDF',
+              'text-primary': '#000; background: red',
+            },
+          },
+        ],
+      });
+      mockGetFromLocalStorage.mockReturnValue('acme-night');
+
+      const { result } = renderTheme();
+
+      await waitFor(() => {
+        expect(result.current.currentTheme).toBe('acme-night');
+        expect(mockApplyThemeColors).toHaveBeenLastCalledWith(
+          document.documentElement,
+          {
+            'bg-layer-0': '#090D13',
+            'text-primary': '#F3F4F6',
+            'bg-accent-primary': '#2D6CDF',
+          },
+        );
+      });
+      expect(document.documentElement.style.colorScheme).toBe('dark');
+    });
+
+    it('caches the composed palette of a sparse theme for the next first paint', async () => {
+      mockGet.mockResolvedValue({
+        ...mockThemeConfig,
+        themes: [
+          mockThemeConfig.themes[1],
+          DARK_BASE,
+          {
+            id: 'acme-night',
+            displayName: 'Acme Night',
+            colorScheme: 'dark',
+            colors: {
+              'bg-accent-primary': '#2D6CDF',
+              'text-primary': '#000; background: red',
+            },
+          },
+        ],
+      });
+
+      const { result } = renderTheme();
+
+      await waitFor(() => {
+        expect(result.current.themes).toHaveLength(3);
+      });
+      const cacheCall = vi
+        .mocked(localStorage.setToLocalStorage)
+        .mock.calls.find(([key]) => key === StorageKey.ThemeColors);
+      expect(JSON.parse(String(cacheCall?.[1]))['acme-night']).toEqual({
+        'bg-layer-0': '#090D13',
+        'text-primary': '#F3F4F6',
+        'bg-accent-primary': '#2D6CDF',
+      });
+    });
+
+    it('sets a light colour scheme on the page for a light theme', async () => {
+      const { result } = renderTheme();
+
+      await waitFor(() => {
+        expect(result.current.themes).toBeDefined();
+        expect(document.documentElement.style.colorScheme).toBe('light');
+      });
+    });
+
+    it.each([
+      [
+        'branding beats the global images',
+        { branding: { logoAssetId: ASSET_ID } },
+        { chatLogoDark: 'logo-dark.svg' },
+        `/api/v1/themes/assets/${ASSET_ID}`,
+      ],
+      [
+        'a dark custom theme gets the dark logo',
+        {},
+        { chatLogoDark: 'logo-dark.svg', chatLogoLight: 'logo-light.svg' },
+        getIconPath('logo-dark.svg'),
+      ],
+      [
+        'a dark scheme without a dark logo gets none',
+        {},
+        { chatLogoLight: 'logo-light.svg' },
+        undefined,
+      ],
+    ])('resolves the logo when %s', async (_case, extra, images, expected) => {
+      mockGet.mockResolvedValue({
+        themes: [
+          {
+            id: 'acme-night',
+            displayName: 'Acme Night',
+            colorScheme: 'dark',
+            colors: {},
+            ...extra,
+          },
+        ],
+        images,
+        assets: {
+          [ASSET_ID]: {
+            mediaType: 'image/svg+xml',
+            bytes: 10,
+            sha256: 'a'.repeat(64),
+          },
+        },
+      });
+      mockGetFromLocalStorage.mockReturnValue('acme-night');
+
+      const { result } = renderTheme();
+
+      await waitFor(() => {
+        expect(result.current.currentTheme).toBe('acme-night');
+        expect(result.current.themes).toBeDefined();
+      });
+      expect(result.current.currentThemeLogoUrl).toBe(expected);
     });
   });
 });

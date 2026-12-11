@@ -108,18 +108,18 @@ The app receives `toolInput` and `toolResult` once per mount, because the MCP Ap
 
 Both surfaces build the `McpUiHostContext` sent on `ui/initialize` with `useMcpAppHostContext`:
 
-| Field                   | Value                                                                                                   |
-| ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| `theme`                 | `MCP_APP_THEME` when set, otherwise the user's active theme                                             |
-| `locale`                | Active i18n language                                                                                    |
-| `timeZone`              | Browser's IANA time zone                                                                                |
-| `userAgent`             | `MCP_APP_USER_AGENT` when set, otherwise `navigator.userAgent`                                          |
-| `platform`              | `'web'`                                                                                                 |
-| `displayMode`           | `'inline'` for the preview, `'fullscreen'` for the canvas                                               |
-| `availableDisplayModes` | `['inline', 'fullscreen']`                                                                              |
-| `styles.variables`      | The standard MCP UI CSS variables (`--color-background-primary`, …) read from `<html>`'s computed style |
-| `styleExtensions`       | Custom style variables (`--button-*`), read from `<html>`'s computed style                              |
-| `containerDimensions`   | Measured at init, then updated live (canvas only)                                                       |
+| Field                   | Value                                                                                                                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `theme`                 | `light` or `dark`: `MCP_APP_THEME` when it is one of those, otherwise the resolved scheme of the user's theme (a custom theme's `colorScheme`); never a theme ID |
+| `locale`                | Active i18n language                                                                                                                                             |
+| `timeZone`              | Browser's IANA time zone                                                                                                                                         |
+| `userAgent`             | `MCP_APP_USER_AGENT` when set, otherwise `navigator.userAgent`                                                                                                   |
+| `platform`              | `'web'`                                                                                                                                                          |
+| `displayMode`           | `'inline'` for the preview, `'fullscreen'` for the canvas                                                                                                        |
+| `availableDisplayModes` | `['inline', 'fullscreen']`                                                                                                                                       |
+| `styles.variables`      | The standard MCP UI CSS variables (`--color-background-primary`, …) read from `<html>`'s computed style                                                          |
+| `styleExtensions`       | Custom style variables (`--button-*`), read from `<html>`'s computed style                                                                                       |
+| `containerDimensions`   | Measured at init, then updated live (canvas only)                                                                                                                |
 
 `hostInfo` — the host's identity, separate from the context — is `{ name: MCP_APP_HOST_NAME ?? 'ai-dial-chat', version: <app version> }`.
 

@@ -137,9 +137,15 @@ const setActiveEvent = (
   } as ReturnType<typeof useAppConfig>);
 };
 
-const setTheme = (currentTheme: string) => {
+const setTheme = (
+  currentTheme: string,
+  colorScheme = currentTheme === 'dark' ? 'dark' : 'light',
+  themes?: ReturnType<typeof useTheme>['themes'],
+) => {
   vi.mocked(useTheme).mockReturnValue({
     currentTheme,
+    colorScheme,
+    themes,
   } as ReturnType<typeof useTheme>);
 };
 

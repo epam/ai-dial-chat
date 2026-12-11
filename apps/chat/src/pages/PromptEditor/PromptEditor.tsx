@@ -29,7 +29,6 @@ import {
   type PromptEditorLabels,
   type PromptEditorValues,
 } from '@epam/ai-dial-prompt-editor';
-import { EditorThemes } from '@epam/ai-dial-ui-kit';
 import type { FC } from 'react';
 import {
   lazy,
@@ -69,7 +68,7 @@ import {
   NotifiableEntity,
 } from '../../types/entity-notification';
 import { ROUTES } from '../../types/routes';
-import { ThemeId } from '../../types/theme-id';
+import { toEditorTheme } from '../../utils/color-scheme';
 
 const listPromptFolders = createPromptFolderLister(promptsApi);
 
@@ -91,7 +90,7 @@ const PromptEditorPage: FC = () => {
   const [searchParams] = useSearchParams();
   const { showErrorNotification } = useNotification();
   const { notifyOperationSuccess } = useOperationNotification();
-  const { currentTheme } = useTheme();
+  const { colorScheme } = useTheme();
   const isPromptsEnabled = useUiFeature(OverlayFeature.Prompts);
   const { refetchPrompts } = usePrompts();
 
@@ -437,9 +436,7 @@ const PromptEditorPage: FC = () => {
         descriptionMaxLength={PROMPT_DESCRIPTION_MAX_LENGTH}
         contentMaxLength={PROMPT_CONTENT_MAX_LENGTH}
         labels={labels}
-        markdownEditorTheme={
-          currentTheme === ThemeId.Dark ? EditorThemes.dark : EditorThemes.light
-        }
+        markdownEditorTheme={toEditorTheme(colorScheme)}
         onSubmit={handleSubmit}
         onFieldChange={handleFieldChange}
         onBack={handleBack}

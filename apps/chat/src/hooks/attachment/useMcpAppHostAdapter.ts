@@ -19,7 +19,7 @@ export const useMcpAppHostAdapter = (
   displayMode: 'inline' | 'fullscreen',
 ): McpAppHostAdapter => {
   const { status, config } = useAppConfig();
-  const { currentTheme } = useTheme();
+  const { currentTheme, colorScheme } = useTheme();
   const { i18n } = useTranslation();
   const sandboxUrl =
     status === UserConfigStatus.Ready ? config.mcpAppSandboxUrl : null;
@@ -30,6 +30,7 @@ export const useMcpAppHostAdapter = (
     sandboxUrl,
     {
       theme: currentTheme,
+      colorScheme,
       mcpAppTheme: config.mcpAppTheme ?? undefined,
       locale: i18n.language,
       mcpAppUserAgent: config.mcpAppUserAgent ?? undefined,

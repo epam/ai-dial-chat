@@ -10,6 +10,7 @@ import { useCallback, useMemo } from 'react';
 import type { ConversationMessageItemProps } from '../../components/ConversationView/ConversationMessageItem';
 import { useTheme } from '../../context/ThemeContext';
 import { useApplicationVisualizers } from '../../hooks/attachment/useApplicationVisualizers';
+import { toVisualizerColorScheme } from '../../utils/color-scheme';
 import { resolveAbsoluteDialUrl } from '../../utils/dial-file';
 import type { useMessageAttachments } from './useMessageAttachments';
 
@@ -36,7 +37,7 @@ export const useGroupedVisualizer = ({
   index,
   nonReferenceDisplayAttachments,
 }: UseGroupedVisualizerParams) => {
-  const { currentTheme } = useTheme();
+  const { currentTheme, colorScheme, isLoading: isThemeLoading } = useTheme();
   const applicationVisualizers = useApplicationVisualizers();
   const isMobile = useIsMobile();
   const { openCanvas } = useAttachmentCanvas();
@@ -50,6 +51,11 @@ export const useGroupedVisualizer = ({
    * `content` object on every parent render would still churn its props.
    */
   const groupedVisualizer = useMemo(() => {
+    /* Before the theme catalog arrives a custom theme's scheme is only
+     * guessed from its ID, and the frame reads its payload once, after the
+     * handshake, so it would keep the guess (as `CustomViewerFrame` avoids). */
+    if (isThemeLoading) return null;
+
     const entry = findVisualizerForApplication(
       effectiveDeploymentId,
       applicationVisualizers,
@@ -67,6 +73,7 @@ export const useGroupedVisualizer = ({
       resolveAbsoluteDialUrl,
       entry,
       currentTheme,
+      toVisualizerColorScheme(colorScheme),
     );
     if (content == null) return null;
 
@@ -95,6 +102,8 @@ export const useGroupedVisualizer = ({
     applicationVisualizers,
     nonReferenceDisplayAttachments,
     currentTheme,
+    colorScheme,
+    isThemeLoading,
     isMobile,
   ]);
 

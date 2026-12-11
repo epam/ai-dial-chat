@@ -7469,6 +7469,69 @@
         "security": []
       }
     },
+    "/api/v1/themes/assets/{assetId}": {
+      "get": {
+        "description": "Returns the bytes of a branding asset registered in the theme catalog, after checking its declared size and SHA-256, with the media type the catalog registers. The asset ID carries the content hash, so the response may be cached for a year.",
+        "operationId": "getThemeAsset",
+        "parameters": [
+          {
+            "name": "assetId",
+            "required": true,
+            "in": "path",
+            "description": "Branding asset ID: lowercase letters, digits and dashes, at most 96 characters, ending with the first 16 hex characters of its SHA-256.",
+            "schema": {
+              "example": "acme-logo-3f9a1c2b7d4e5f60",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The asset bytes with the registered media type",
+            "content": {
+              "image/svg+xml": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "assetId fails its allowlist",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "example": {
+                    "statusCode": 400,
+                    "message": ["assetId must be a lowercase asset identifier"],
+                    "error": "Bad Request"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The current theme catalog does not register the asset (no asset request is made), or the theme configuration itself is not found"
+          },
+          "502": {
+            "description": "The themes host returned an error for the asset or the configuration, the configuration is invalid, or the bytes do not match the registered size or hash"
+          },
+          "503": {
+            "description": "The themes host is not configured, or the asset or configuration request timed out or could not reach it"
+          }
+        },
+        "summary": "Get a branding asset",
+        "tags": ["themes"],
+        "security": []
+      }
+    },
     "/api/v1/celebrations": {
       "get": {
         "description": "Returns the validated celebration index: every published pack version and the default pack per event. Cached for 60 seconds, with an ETag; manifest paths and hashes are never exposed.",
@@ -21307,6 +21370,93 @@
         },
         "required": ["themes", "images"]
       },
+      "ThemeAssetMediaType": {
+        "type": "string",
+        "enum": ["image/svg+xml", "image/png"],
+        "description": "Media type the asset is served with."
+      },
+      "ThemeCatalogAssetDto": {
+        "type": "object",
+        "properties": {
+          "mediaType": {
+            "description": "Media type the asset is served with.",
+            "example": "image/svg+xml",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThemeAssetMediaType"
+              }
+            ]
+          },
+          "bytes": {
+            "type": "number",
+            "description": "Exact byte length of the asset.",
+            "example": 6287
+          },
+          "sha256": {
+            "type": "string",
+            "description": "Lowercase hex SHA-256 of the asset bytes.",
+            "example": "3f9a1c2b7d4e5f60a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718"
+          }
+        },
+        "required": ["mediaType", "bytes", "sha256"]
+      },
+      "ThemeCatalogSystemThemeIdsDto": {
+        "type": "object",
+        "properties": {
+          "light": {
+            "type": "string",
+            "description": "Theme ID used while the OS prefers a light scheme.",
+            "example": "light"
+          },
+          "dark": {
+            "type": "string",
+            "description": "Theme ID used while the OS prefers a dark scheme.",
+            "example": "dark"
+          }
+        },
+        "required": ["light", "dark"]
+      },
+      "ThemeCatalogPackRefDto": {
+        "type": "object",
+        "properties": {
+          "packId": {
+            "type": "string",
+            "description": "Pack ID, lowercase kebab-case.",
+            "example": "new-year-default"
+          },
+          "version": {
+            "type": "string",
+            "description": "Pack version, strict semver.",
+            "example": "1.5.1"
+          }
+        },
+        "required": ["packId", "version"]
+      },
+      "ThemeColorScheme": {
+        "type": "string",
+        "enum": ["light", "dark"],
+        "description": "Whether the theme paints light or dark surfaces. Absent: the client infers it."
+      },
+      "ThemeCatalogBrandingDto": {
+        "type": "object",
+        "properties": {
+          "logoAssetId": {
+            "type": "string",
+            "description": "Asset ID of the header logo for this theme.",
+            "example": "acme-logo-3f9a1c2b7d4e5f60"
+          },
+          "faviconAssetId": {
+            "type": "string",
+            "description": "Asset ID of the favicon for this theme.",
+            "example": "acme-favicon-0b1c2d3e4f5a6b7c"
+          },
+          "welcomeIconAssetId": {
+            "type": "string",
+            "description": "Asset ID of the empty-chat welcome icon for this theme.",
+            "example": "acme-welcome-8e2d4a6c0f1b3957"
+          }
+        }
+      },
       "ThemeCatalogThemeDto": {
         "type": "object",
         "properties": {
@@ -21335,6 +21485,36 @@
             "type": "string",
             "description": "Theme logo file name, usable with GET /api/themes/icon. From the legacy `app-logo` key.",
             "example": "logo-dark.svg"
+          },
+          "colorScheme": {
+            "description": "Whether the theme paints light or dark surfaces. Absent: the client infers it.",
+            "example": "dark",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThemeColorScheme"
+              }
+            ]
+          },
+          "branding": {
+            "description": "Theme-specific branding. Only references to registered assets are kept.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThemeCatalogBrandingDto"
+              }
+            ]
+          },
+          "celebrationPacks": {
+            "type": "object",
+            "description": "Preferred celebration pack per event ID. Shape-checked only; the client uses a binding only when the celebration index lists it.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ThemeCatalogPackRefDto"
+            },
+            "example": {
+              "new-year": {
+                "packId": "new-year-default",
+                "version": "1.5.1"
+              }
+            }
           }
         },
         "required": ["id", "displayName", "colors"]
@@ -21382,6 +21562,36 @@
       "ThemeCatalogDto": {
         "type": "object",
         "properties": {
+          "schemaVersion": {
+            "type": "number",
+            "description": "Catalog schema version. Absent: a legacy catalog.",
+            "example": 1
+          },
+          "revision": {
+            "type": "string",
+            "description": "Catalog revision published by the themes host.",
+            "example": "2026-12-10.1"
+          },
+          "defaultThemeId": {
+            "type": "string",
+            "description": "Theme a user who has never chosen gets. Always names a served theme.",
+            "example": "light"
+          },
+          "systemThemeIds": {
+            "description": "Themes the System option follows. Both name served themes and differ.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ThemeCatalogSystemThemeIdsDto"
+              }
+            ]
+          },
+          "assets": {
+            "type": "object",
+            "description": "Registered branding assets keyed by asset ID. Upstream paths are not exposed.",
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ThemeCatalogAssetDto"
+            }
+          },
           "themes": {
             "description": "Every valid configured theme, in configuration order.",
             "type": "array",
