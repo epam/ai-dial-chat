@@ -83,8 +83,6 @@ import {
 
 `searchEntity` ranks 2.0 results first, and a 1.0 result carries an explicit "Use instead" pointer — follow it. When migrating an existing `Dial*` call site, confirm the 2.0 prop signature with `getEntityDetails("component", "<Name>")` first; props are not always identical between generations.
 
-````
-
 ### `Dropdown` overlay roles
 
 A `Dropdown` overlay is `role="menu"` by default, and the trigger gets `aria-haspopup="menu"`. That is right only for `items` or a `renderOverlay` made of menu items. Set `overlayRole` whenever `renderOverlay` holds anything else:
@@ -131,7 +129,7 @@ const Outer: FC<OuterProps> = ({
   bar,
   baz,
 }) => <Inner foo={foo} bar={bar} baz={baz} derivedProp={derived(stylesProp)} />;
-````
+```
 
 Props with non-trivial defaults that are also needed locally must still be destructured with their defaults; pass them explicitly to the inner component before `{...innerProps}` so that caller-supplied values in the spread override the defaults correctly. Derived or locally-managed props (e.g. state, computed values) go after `{...innerProps}` so they always take precedence.
 
@@ -187,6 +185,6 @@ When a kit upgrade breaks a build or a prop disappears:
 
 The MCP server (`node_modules/@epam/ai-dial-ui-kit/dist/mcp-server.cjs`) reads the kit manifest once, at startup. After bumping the kit in a running session, reconnect it (`/mcp` → `ai-dial-ui-kit`) before trusting a "not found" — a stale process still answers for the previous version.
 
-## aria-label values go through i18n
+## User-visible strings go through i18n
 
-All `aria-label` values must go through i18n: in apps use `t()` with a key from `translation-keys.ts`; in libs expose an `ariaLabel`/`ariaLabels` prop with an English default string. Never hardcode English `aria-label` text in apps, and never use `useTranslation` in libs.
+Every user-visible string — `aria-label`, `title`, `placeholder`, `alt` and visible text alike — is translated. In apps use `t()` with a key from `translation-keys.ts`; in libs take it from a field of the component's `*Labels` prop with an English default (see `libs.md` "No i18n inside libs"). A text-labelled kit button needs no `aria-label` field at all (`a11y.md`). Audit with the `i18n-strings` skill.
