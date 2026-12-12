@@ -2,7 +2,7 @@
 name: create-ticket
 disable-model-invocation: true
 model: haiku
-description: Interactively create OR update GitHub issues (Bug, Feature, Task) for the current repository. Create from a discussion, from an openspec change (current branch or a specific change path), or update an existing issue with new details. Use for "create ticket/issue", "generate issue from spec", "document this feature as a ticket", or "update ticket/issue". Infrastructure changes are Tasks auto-labeled `infra-task`. Asks targeted questions, assigns labels, and runs the gh CLI.
+description: Interactively create OR update GitHub issues (Bug, Feature, Task) for the current repository. Create from a discussion, from an openspec change (current branch or a specific change path), or update an existing issue with new details. Use for "create ticket/issue", "generate issue from spec", "document this feature as a ticket", or "update ticket/issue". Infrastructure changes are Tasks with an infra-specific body. Asks targeted questions, assigns labels, and runs the gh CLI.
 metadata:
   author: project
   version: '1.0'
@@ -53,7 +53,7 @@ If the user provided arguments after `/create-ticket`, parse them:
   - `bug:` → Bug
   - `feature:` → Feature
   - `task:` → Task (general engineering)
-  - `infra:` → Task + force `infra-task` label (shortcut for infra change)
+  - `infra:` → Task, Infra Task variant (shortcut for infra change)
   - If found → set issue type, use the rest as a seed for the title/description
   - If not found → treat the entire arg string as a description seed and ask for type
 - If no args at all → start fully interactive from Step 1
@@ -192,7 +192,7 @@ Options (these match the repo's GitHub issue types):
 - **Feature** — Request a new feature or enhancement
 - **Task** — Engineering work that is not a user-facing feature (refactor, reuse, tech debt, cleanup, test/build improvements, AND infrastructure changes — env var, secret, config, deployment setting)
 
-Infrastructure changes are NOT a separate top-level type. They're a Task that gets auto-labeled `infra-task`. Detection happens in Step 3 from context keywords (env var, secret, prod/uat, deployment, config, LOG_LEVEL, etc.).
+Infrastructure changes are NOT a separate top-level type. They're a Task with the infra-specific field set and body (the repository has no infra label). Detection happens in Step 3 from context keywords (env var, secret, prod/uat, deployment, config, LOG_LEVEL, etc.).
 
 ---
 
@@ -269,7 +269,7 @@ Present the proposal to the user and ask for confirmation:
 > - `label1` (auto)
 > - `label2` (auto)
 > - Priority — TBD
-> - Severity — TBD
+> - Severity (bugs, goes into the body) — TBD
 > - ...
 >
 > Want to use this, or change anything?"
@@ -313,11 +313,12 @@ Use **AskUserQuestion**:
 
 > "What priority level?"
 
-Options:
+Options (each maps to one label in `labels.md`):
 
-- **High** — Requires immediate action
-- **Medium** — Important but not urgent
-- **Low** — Low urgency
+- **Critical** (`P1 – Critical`) — Blocks users or a release; drop everything
+- **High** (`P2 – High`) — Requires immediate action
+- **Medium** (`P3 – Medium`) — Important but not urgent
+- **Low** (`P4 – Low`) — Low urgency
 
 ---
 
@@ -339,17 +340,17 @@ Only ask the user when it's genuinely ambiguous (e.g., "improve the user list" �
 > "Does this issue require design work?"
 > Options: Yes / No
 
-### SIA (Security Impact Analysis)
+### Security impact
 
-Auto-assign `SIA-required` if the user mentions: authentication, authorization, tokens, secrets, passwords, permissions, session, credentials, encryption, PII.
+Auto-assign `security-review` if the user mentions: authentication, authorization, tokens, secrets, passwords, permissions, session, credentials, encryption, PII.
 
 Otherwise ask:
 
 > "Does this issue have a security impact that needs analysis?"
 > Options:
 
-- **SIA-required** — Yes, needs security review
-- **SIA-not required** — No security impact
+- **Yes** — add the `security-review` label
+- **No** — no label; nothing to add to the body
 
 ---
 
@@ -383,7 +384,7 @@ ISSUE PREVIEW
 
 Title:    <title>
 Type:     <Bug/Feature/Task> (reflected via labels)
-Labels:   <comma-separated list — includes `infra-task` if this is an infra change>
+Labels:   <comma-separated list — only labels from `labels.md`>
 Assignee: <@me (creator) / username>
 Project:  epam/68
 
@@ -426,8 +427,8 @@ gh issue create \
 
 Notes:
 
-- `--type` is not supported by `gh issue create`. Issue type (Bug/Feature/Task) is conveyed via labels (`bug`, `enhancement`, or task-specific labels) — there is no separate type flag.
-- There is no separate "Infra Task" type — infrastructure work is a Task with the `infra-task` label auto-applied and the infra-specific body structure (change type, target environment, task list).
+- `--type` is not supported by `gh issue create`. A Bug carries `bug` and a Feature `enhancement`; a Task carries no type label — there is no separate type flag.
+- There is no separate "Infra Task" type — infrastructure work is a Task with the infra-specific body structure (change type, target environment, task list).
 - `--assignee` is ALWAYS set (default `@me`). Never omit it — the skill guarantees every ticket has an owner.
 - The `<details-section>` placeholder in the body format is the code-research findings from Step 2a. If research was NOT performed, omit the entire `### Details` heading and its content — do not leave an empty section.
 - The body must match the GitHub issue template output format. Use the **"Body format"** section from the type file you read in Step 3 (`types/bug.md`, `types/feature.md`, or `types/task.md` — the general or infra variant as applicable).

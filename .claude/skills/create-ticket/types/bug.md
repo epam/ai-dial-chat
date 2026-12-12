@@ -1,6 +1,6 @@
 # Bug
 
-Type label: `bug`. A severity label (`Severity-*`) comes from the Severity question below. See `../labels.md`.
+Type label: `bug`. The repository has no severity labels, so the Severity answer below goes into the body. See `../labels.md`.
 
 ## Fields to gather (Step 3)
 
@@ -25,7 +25,7 @@ Ask each as a separate question via **AskUserQuestion** (open-ended unless a cho
 ## Body format (Step 8)
 
 ```markdown
-### EPAM AI DIAL Admin version
+### DIAL chat version
 
 <version>
 
@@ -40,6 +40,10 @@ Ask each as a separate question via **AskUserQuestion** (open-ended unless a cho
 ### Expected result
 
 <expected>
+
+### Severity
+
+<Critical | Major | Minor | Low>
 
 ### Additional information
 

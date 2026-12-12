@@ -73,7 +73,7 @@ Apply in order, stop at the first match:
 If the resolved `area` is **not already in a table above**, append one row so the taxonomy grows.
 Rules — be conservative:
 
-1. **Confirm it's new** — `grep -F "<area>" .agents/skills/git-ship/areas.md`. If present, do nothing.
+1. **Confirm it's new** — `grep -F "<area>" .claude/skills/git-ship/areas.md`. If present, do nothing.
 2. **Pick the right table**: a new `libs/*` → Library table; a new `apps/*` → Application table; a
    new non-project concern → Technical table.
 3. **One new row per run**, matching the single resolved area. Don't bulk-invent areas.
