@@ -47,7 +47,14 @@ export interface ConfirmationContentContext extends Pick<
 
 /** One confirmation kind: the action it confirms and the copy it shows. */
 export interface ConfirmationEntry {
-  /** Runs the confirmed action; resolves to `true` when the item left the view (only `Unpublish` can). */
+  /**
+   * Runs the confirmed action and resolves to whether the item left the
+   * caller's view, which closes the panel. `Delete` destroys the item and
+   * `Unshare` drops the caller's own grant, so both resolve `true`;
+   * `Unpublish` does only when the folder was removed right away;
+   * `Logout`, `RevokeAccess`, `DeleteApiKey` and `Repair` leave the item in
+   * place and resolve `false`.
+   */
   run: (ctx: ConfirmationRunContext) => Promise<boolean>;
   /** Builds the confirmation copy. */
   content: (ctx: ConfirmationContentContext) => ConfirmationContent;
@@ -146,7 +153,7 @@ export const CONFIRMATIONS: Record<DetailsConfirmationKind, ConfirmationEntry> =
     [DetailsConfirmationKind.Delete]: {
       run: async ({ item, onDelete }) => {
         await onDelete?.(item);
-        return false;
+        return true;
       },
       content: ({ item, texts }) => {
         const deleteLabel = texts?.deleteActionLabel ?? 'Delete';
@@ -169,7 +176,7 @@ export const CONFIRMATIONS: Record<DetailsConfirmationKind, ConfirmationEntry> =
     [DetailsConfirmationKind.Unshare]: {
       run: async ({ item, onUnshare }) => {
         await onUnshare?.(item);
-        return false;
+        return true;
       },
       content: ({ item, texts }) => {
         const unshareLabel = texts?.unshareLabel ?? 'Remove from My List';

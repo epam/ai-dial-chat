@@ -261,7 +261,7 @@ export const verifyMinimalPeerIsolation = (dir) => {
 /**
  * Checks the package's own rolled-up declaration imports without typechecking
  * every peer package's declarations. Several UI peers still publish React-18
- * global-JSX or extensionless Monaco imports that fail under React 19 with
+ * global-JSX declarations that fail under React 19 with
  * `moduleResolution: bundler`; those upstream declarations are outside this
  * package contract, while a missing direct type-only peer is not.
  */
@@ -863,11 +863,6 @@ export const typecheckFixture = (workspaceRoot, dir) => {
           skipLibCheck: false,
           noEmit: true,
           types: [],
-          paths: {
-            'monaco-editor/esm/vs/editor/editor.api': [
-              './node_modules/monaco-editor/esm/vs/editor/editor.api.d.ts',
-            ],
-          },
         },
         include: ['entry.ts', 'asset-modules.d.ts', 'react-jsx-compat.d.ts'],
       },

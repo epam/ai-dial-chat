@@ -32,11 +32,11 @@ The following exported types SHALL be string enums with unchanged member values,
 
 ### Requirement: App HTTP calls go through server-api
 
-Production code under `apps/chat/src` SHALL make HTTP requests only from modules under `apps/chat/src/server-api/`. Hooks, components, contexts, pages and utils SHALL call a `server-api` function instead of the global `fetch`. A hook may still decide request policy and pass it to that function as a plain value, such as whether a request carries browser credentials.
+Production code under `apps/chat/src` SHALL make HTTP requests only from modules under `apps/chat/src/server-api/`. Hooks, components, contexts, pages and utils SHALL call a `server-api` function instead of the global `fetch`. A hook may still read app config and pass it to that function as plain data, such as the origins allowed to receive browser credentials; the `server-api` function applies the request policy itself.
 
-`eslint.config.mjs` SHALL enforce this with `no-restricted-globals` for `fetch` on `apps/chat/src/**/*.{ts,tsx}`. The rule SHALL NOT apply to `apps/chat/src/server-api/**`, spec files or `tests/` folders.
+`eslint.config.mjs` SHALL enforce this on `apps/chat/src/**/*.{ts,tsx}` with `no-restricted-globals` for `fetch` and `no-restricted-properties` for `window.fetch`, `globalThis.fetch` and `self.fetch`; `tools/module-boundaries.spec.mjs` SHALL prove each form. The rule SHALL NOT apply to `apps/chat/src/server-api/**`, spec files or `tests/` folders.
 
-The PDF preview loader follows this rule. `usePdfPreviewLoader` (`apps/chat/src/hooks/attachment/usePdfPreviewLoader.ts`) decides whether the target origin gets browser credentials. `fetchPdfPreviewBlob` (`apps/chat/src/server-api/pdf-preview.api.ts`) sends the request and returns the blob. The adapter SHALL keep today's request options:
+The PDF preview loader follows this rule. `usePdfPreviewLoader` (`apps/chat/src/hooks/attachment/usePdfPreviewLoader.ts`) normalizes `allowedConnectOrigins` from app config and passes them as `allowedOrigins`. `fetchPdfPreviewBlob` (`apps/chat/src/server-api/pdf-preview.api.ts`) decides from that list whether the target origin gets browser credentials, sends the request and returns the blob. The adapter SHALL keep today's request options:
 
 - `credentials: 'include'` and `redirect: 'error'` for an allowed cross-origin target;
 - `credentials: 'same-origin'` otherwise.

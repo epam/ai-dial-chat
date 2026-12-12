@@ -131,7 +131,7 @@ While `onUnpublish` is in flight the sub-view SHALL show the shared confirming s
 
 `onUnpublish` MAY resolve with an `UnpublishOutcome` (`libs/catalog`, string enum with members `Requested = 'requested'` and `Removed = 'removed'`, exported from the package root). Its signature becomes `(item, folderPath: string[]) => Promise<UnpublishOutcome | void> | UnpublishOutcome | void`; a host that resolves with nothing keeps today's behaviour.
 
-On resolve with nothing or `UnpublishOutcome.Requested`, the confirmation closes and the panel returns to the details content. The panel SHALL NOT close, SHALL NOT remove the item from view, and SHALL NOT mutate its cached publish history: the removal is pending approval, so the folder is still published (see `catalog-publish-api`). `Unpublish` therefore stays out of `CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW`.
+On resolve with nothing or `UnpublishOutcome.Requested`, the confirmation closes and the panel returns to the details content. The panel SHALL NOT close, SHALL NOT remove the item from view, and SHALL NOT mutate its cached publish history: the removal is pending approval, so the folder is still published (see `catalog-publish-api`). Its `run` entry in `CONFIRMATIONS` (`libs/catalog/src/components/Details/hooks/details-confirmation-table.tsx`) therefore resolves `false`; that return value is the only thing that decides whether the panel closes.
 
 On resolve with `UnpublishOutcome.Removed`, the published copy no longer exists, so the confirmation closes and the panel closes as it does after `Delete` (`onClose`). The lib learns the outcome only from this return value; it never decides it.
 

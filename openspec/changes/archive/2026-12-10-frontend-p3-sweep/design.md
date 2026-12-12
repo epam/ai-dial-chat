@@ -58,9 +58,9 @@ const CONFIRMATIONS: Record<DetailsConfirmationKind, ConfirmationEntry> = { … 
 
 - **Module and size.** The table is a module-level constant in a sibling file, `hooks/details-confirmation-table.tsx`, because the copy builders return JSX. This keeps the hook under the about-450-line limit that `catalog-details-decomposition` sets for each module. The new file is not exported from `src/index.ts`, as that spec requires.
 - **Hook body.**
-  - `handleConfirm` becomes `isRemoved = await CONFIRMATIONS[confirmation].run(ctx)`.
+  - `handleConfirm` becomes `hasLeftView = await CONFIRMATIONS[confirmation].run(ctx)`.
   - `confirmationContent` becomes `confirmation == null ? null : CONFIRMATIONS[confirmation].content(ctx)`.
-  - `CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW` still decides `onClose()` together with `isRemoved`.
+  - `run`'s result alone decides `onClose()`: `Delete` and `Unshare` resolve `true`, so the former `CONFIRMATIONS_REMOVING_ITEM_FROM_VIEW` set is removed.
   - The `useCallback` and `useMemo` dependency lists keep the same values they read today.
 - **One reset helper.** `resetPendingConfirmation()` clears the confirmation and the three pending values. It replaces the three duplicated blocks. The `item.id` effect also clears `isConfirming`, so it calls the helper and then does that.
 - **The Unpublish entry** keeps its local `isFolderDirect`, single-, every- and some-folder logic inside `content`. It is the only entry that is more than a lookup, and keeping it whole preserves the exact message choice.
