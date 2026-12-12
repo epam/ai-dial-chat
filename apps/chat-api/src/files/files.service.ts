@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { ResourceFoldersResponseDto } from '../common/dto/resource-folder.dto';
 import type { ArchiveDownloadResult } from './archive/files-archive-download.service';
 import { FilesArchiveDownloadService } from './archive/files-archive-download.service';
 import { FilesBatchOperationsService } from './batch/files-batch-operations.service';
@@ -118,6 +119,14 @@ export class FilesService {
     at: string,
   ): Promise<ListFilesResponseDto> {
     return this.filesListingService.listFiles(bucket, path, query, at);
+  }
+
+  listFileFolders(
+    bucket: string,
+    folderPath: string,
+    at: string,
+  ): Promise<ResourceFoldersResponseDto> {
+    return this.filesListingService.listFileFolders(bucket, folderPath, at);
   }
 
   listPublicFiles(

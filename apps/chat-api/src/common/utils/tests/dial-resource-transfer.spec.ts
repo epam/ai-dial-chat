@@ -130,6 +130,42 @@ describe('listDialResourceFolders', () => {
     });
   });
 
+  it('follows every page of a files folder, sending each next token', async () => {
+    const getFileMetadata = vi
+      .fn()
+      .mockResolvedValueOnce(
+        page(
+          [
+            { name: 'Reports', nodeType: 'FOLDER' },
+            { name: 'notes.txt', nodeType: 'ITEM' },
+          ],
+          'next',
+        ),
+      )
+      .mockResolvedValueOnce(page([{ name: 'Design', nodeType: 'FOLDER' }]));
+
+    const folders = await listDialResourceFolders(
+      makeClient({ getFileMetadata }),
+      DialResourceType.Files,
+      {},
+      'b1',
+      '',
+      logger,
+    );
+
+    expect(folders).toEqual([
+      { name: 'Reports', path: 'Reports' },
+      { name: 'Design', path: 'Design' },
+    ]);
+    expect(getFileMetadata).toHaveBeenNthCalledWith(1, 'b1', '', {
+      headers: {},
+    });
+    expect(getFileMetadata).toHaveBeenNthCalledWith(2, 'b1', '', {
+      headers: {},
+      params: { query: { token: 'next' } },
+    });
+  });
+
   it('lists a nested folder with a trailing slash and relative paths', async () => {
     const getToolSetMetadata = vi
       .fn()

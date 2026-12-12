@@ -360,3 +360,32 @@ export const createSkillFolderLister =
     } while (token != null);
     return { folders };
   };
+
+/** Returns a lister that lists `path` through every given lister at once and merges their folders, each path once, sorted by name. */
+export const createMergedFolderLister =
+  (
+    listers: ReadonlyArray<
+      (path: string) => Promise<ResourceFoldersResponseDto>
+    >,
+  ) =>
+  async (path: string): Promise<ResourceFoldersResponseDto> => {
+    // `Promise.all` rejects on the first failure, so a level is never cached half-listed.
+    const responses = await Promise.all(listers.map((list) => list(path)));
+    const byPath = new Map<
+      string,
+      ResourceFoldersResponseDto['folders'][number]
+    >();
+    for (const { folders } of responses) {
+      for (const folder of folders) {
+        if (!byPath.has(folder.path)) byPath.set(folder.path, folder);
+      }
+    }
+    return {
+      folders: [...byPath.values()].sort((first, second) =>
+        first.name.localeCompare(second.name, undefined, {
+          numeric: true,
+          sensitivity: 'base',
+        }),
+      ),
+    };
+  };

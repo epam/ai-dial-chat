@@ -493,3 +493,94 @@ describe('FilesController — listSharedByMe', () => {
       .expect(401);
   });
 });
+
+describe('FilesController — listFileFolders', () => {
+  let app: INestApplication;
+  let service: { listFileFolders: ReturnType<typeof vi.fn> };
+
+  beforeEach(async () => {
+    service = {
+      listFileFolders: vi.fn().mockResolvedValue({
+        folders: [
+          { name: 'Reports', path: 'Reports' },
+          { name: 'Design', path: 'Design' },
+        ],
+      }),
+    };
+    app = await buildApp(service);
+  });
+
+  afterEach(async () => {
+    vi.clearAllMocks();
+    await app.close();
+  });
+
+  it("returns 200 with the root folders of the session's own bucket", async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/files/folders')
+      .expect(200);
+
+    expect(res.body).toEqual({
+      folders: [
+        { name: 'Reports', path: 'Reports' },
+        { name: 'Design', path: 'Design' },
+      ],
+    });
+    expect(service.listFileFolders).toHaveBeenCalledWith(
+      TEST_USER.bucket,
+      '',
+      TEST_USER.at,
+    );
+  });
+
+  it('passes a nested path through to the service', async () => {
+    service.listFileFolders.mockResolvedValue({
+      folders: [{ name: 'Mockups', path: 'Design/Mockups' }],
+    });
+
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/files/folders')
+      .query({ path: 'Design' })
+      .expect(200);
+
+    expect(res.body.folders).toEqual([
+      { name: 'Mockups', path: 'Design/Mockups' },
+    ]);
+    expect(service.listFileFolders).toHaveBeenCalledWith(
+      TEST_USER.bucket,
+      'Design',
+      TEST_USER.at,
+    );
+  });
+
+  it.each(['a//b', '../x', '/Design', 'Design/'])(
+    'returns 400 for the invalid path %s without calling the service',
+    async (path) => {
+      await request(app.getHttpServer())
+        .get('/api/v1/files/folders')
+        .query({ path })
+        .expect(400);
+      expect(service.listFileFolders).not.toHaveBeenCalled();
+    },
+  );
+
+  it('returns 400 for an unknown query parameter', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/files/folders')
+      .query({ bucket: 'other-bucket' })
+      .expect(400);
+    expect(service.listFileFolders).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [401, new UnauthorizedException()],
+    [502, new BadGatewayException()],
+    [503, new ServiceUnavailableException()],
+  ])('returns %i when the service throws it', async (status, error) => {
+    service.listFileFolders.mockRejectedValue(error);
+
+    await request(app.getHttpServer())
+      .get('/api/v1/files/folders')
+      .expect(status);
+  });
+});

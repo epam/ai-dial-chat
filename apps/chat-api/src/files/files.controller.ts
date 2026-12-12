@@ -26,6 +26,10 @@ import type { Request, Response } from 'express';
 import type { SessionUser } from '../auth/session/session.types';
 import { ApiDialCoreErrors } from '../common/dial/api-dial-core-errors.decorator';
 import {
+  ListResourceFoldersQueryDto,
+  ResourceFoldersResponseDto,
+} from '../common/dto/resource-folder.dto';
+import {
   applyHtmlPreviewHeaders,
   isHtmlContentType,
 } from '../common/utils/html-preview-headers';
@@ -316,6 +320,41 @@ export class FilesController {
       },
       at,
     );
+  }
+
+  @Get('folders')
+  @ApiOperation({
+    operationId: 'listFileFolders',
+    summary: "List the caller's file folders",
+    description:
+      "Lists the folders directly under `path` in the caller's own files bucket, without files and without the reserved root folders the file listing hides. " +
+      'A folder that does not exist yet lists as empty. Not cached.',
+  })
+  @ApiDialCoreErrors()
+  @ApiResponse({
+    status: 200,
+    description: 'Folders under the requested path',
+    type: ResourceFoldersResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Invalid folder path' })
+  @ApiResponse({
+    status: 401,
+    description: 'Not authenticated — valid session cookie required',
+  })
+  @ApiResponse({
+    status: 502,
+    description: 'DIAL Core returned an error response',
+  })
+  @ApiResponse({
+    status: 503,
+    description: 'DIAL Core is unavailable or timed out',
+  })
+  listFileFolders(
+    @Req() req: Request,
+    @Query() query: ListResourceFoldersQueryDto,
+  ): Promise<ResourceFoldersResponseDto> {
+    const { at, bucket } = req.user as SessionUser;
+    return this.filesService.listFileFolders(bucket, query.path ?? '', at);
   }
 
   @Get('public')

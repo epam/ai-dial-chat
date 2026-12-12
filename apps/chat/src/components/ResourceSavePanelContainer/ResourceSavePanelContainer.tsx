@@ -3,6 +3,7 @@ import type {
   ResourceFoldersResponseDto,
 } from '@epam/ai-dial-chat-api-client';
 import {
+  createMergedFolderLister,
   getDependencyTypeOfNamespace,
   getMissingDirectWriteNamespaces,
   getOrgUnitNamespace,
@@ -51,6 +52,7 @@ import {
   type SaveNotifiableEntity,
   useResourceSaveNotification,
 } from '../../hooks/resource-save/useResourceSaveNotification';
+import { listFileFolders } from '../../server-api/files.api';
 import { getPublishRules } from '../../server-api/publish-rules.api';
 import {
   publishApiClient,
@@ -72,7 +74,7 @@ interface Props {
   onClose: () => void;
   /** The resource-specific save operations. */
   adapter: ResourceSaveAdapter;
-  /** Lists one level of the resource type's Personal folders. */
+  /** Lists one level of the resource type's Personal folders; the container merges it with the user's File Manager folders. */
   listPersonalFolders: (path: string) => Promise<ResourceFoldersResponseDto>;
   /** Full id of the saved resource being edited. */
   resourceId: string;
@@ -150,6 +152,10 @@ const ResourceSavePanelContainer: FC<Props> = ({
     [editorAdapter, t],
   );
   const organization = usePublishFolders();
+  const listMergedPersonalFolders = useMemo(
+    () => createMergedFolderLister([listPersonalFolders, listFileFolders]),
+    [listPersonalFolders],
+  );
   const { canSaveDirectlyTo, getDisabledReason, canCreateFolderIn } =
     useOrgUnitFolderGuards({
       purpose: OrgUnitFolderGuardPurpose.Save,
@@ -275,7 +281,7 @@ const ResourceSavePanelContainer: FC<Props> = ({
     currentFolderPath,
     currentVersion,
     versionPattern: RESOURCE_VERSION_PATTERN,
-    listPersonalFolders,
+    listPersonalFolders: listMergedPersonalFolders,
     organizationFolders: canPublish ? organization : undefined,
     publishClient,
     canSaveDirectlyTo,

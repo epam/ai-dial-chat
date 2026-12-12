@@ -6191,6 +6191,13 @@ Each one takes a configured generated client and never creates one:
 - **`createSkillFolderLister(skillsApi, bucket)`** returns the
   `listPersonalFolders` for skills: the grouping folders of one level, across
   every listing page.
+- **`createMergedFolderLister(listers)`** combines several
+  `listPersonalFolders`-shaped listers into one: it calls every lister for the
+  same path in parallel, lists each folder `path` once (the first lister's
+  entry wins), sorts by name (numeric, case-insensitive) and rejects when any
+  lister rejects, so the Save panel's Retry fetches every source again. The
+  listers arrive already bound to the host's clients; the helper knows no
+  endpoint.
 - **`withResourceNameConflictMessages(adapter, messages)`** wraps the create,
   in-place and new-version steps of any `ResourceSaveAdapter` so that a `409`
   rejecting a duplicate name and version reaches the Save panel as a
@@ -6214,6 +6221,7 @@ The client parameters are typed as the narrow `Pick`s
 
 ```ts
 import {
+  createMergedFolderLister,
   createPromptFolderLister,
   createToolsetSaveAdapter,
 } from '@epam/ai-dial-chat-hooks/catalog';
@@ -6224,6 +6232,11 @@ const adapter = createToolsetSaveAdapter({
   body,
 });
 const listPromptFolders = createPromptFolderLister(promptsApi);
+// listFileFolders: the host's own wrapper of its file-folder listing.
+const listPersonalFolders = createMergedFolderLister([
+  listPromptFolders,
+  listFileFolders,
+]);
 ```
 
 ### useCatalogToolsetCredentials
