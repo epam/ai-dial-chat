@@ -1,6 +1,6 @@
 import { DialFileNodeType } from '@epam/ai-dial-ui-kit';
 import { describe, expect, it } from 'vitest';
-import { PublishFolderNode } from '../models/publish';
+import { PublishFolderNode } from '../../models/publish';
 import {
   collectFolderKeys,
   filterFolderTree,
@@ -12,7 +12,7 @@ import {
   toDialFileTree,
   toFolderPathKey,
   validateFolderName,
-} from './publish-folder-tree';
+} from '../publish-folder-tree';
 
 const tree: PublishFolderNode[] = [
   {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CatalogItemCredentials } from '../models/catalog-item-credentials';
+import type { CatalogItemCredentials } from '../../models/catalog-item-credentials';
 import {
   CredentialsBadgeState,
   CredentialsBannerState,
@@ -7,14 +7,14 @@ import {
   CredentialStatus,
   CredentialsUiState,
   ToolsetAuthenticationType,
-} from '../types/toolset-auth';
+} from '../../types/toolset-auth';
 import {
   canPublishCredentials,
   getCredentialsBadgeState,
   getCredentialsBannerState,
   getCredentialsUiState,
   getDirectCredentialsLevel,
-} from './toolset-credentials';
+} from '../toolset-credentials';
 
 const base = (
   overrides?: Partial<CatalogItemCredentials>,
