@@ -105,8 +105,11 @@ describe('publish-ready package artifact size', () => {
      * its README paragraph; measured at 264,978.
      * Raised from 266_000: PDF import and worker failures announced from the body's
      * always-mounted region, the skeleton kind held until the placeholder leaves, and
-     * their README lines; measured at 266,272. */
-    expect(artifact.unpackedSize).toBeLessThanOrEqual(267_000);
+     * their README lines; measured at 266,272.
+     * Raised from 267_000: `HtmlInlinePreview` with its `useHtmlPreviewFrame` and
+     * `useLoadedHtml` hooks, the HTML-preview size constants, their declarations and the
+     * README sections (inline HTML widgets, Issue #9984); measured at 281,293. */
+    expect(artifact.unpackedSize).toBeLessThanOrEqual(282_000);
   });
 
   it('contains no private OOXML renderer or worker chunks', () => {
