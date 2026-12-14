@@ -239,7 +239,7 @@ Use the repository skills and rules as the source of truth before applying gener
 | Responsive / mobile parity                                                            | `.claude/skills/responsive-design/SKILL.md`                                                                                                                                 |
 | MCP App adapters (`libs/mcp-apps/src/adapters/**`, `libs/chat-hooks/src/mcp-apps/**`) | `.claude/rules/mcp-apps-adapters.md` — kind-specific code stays in its adapter, no adapter imports another, the conformance suite has a sample and `docs/mcp-apps.md` a row |
 | READMEs, `docs/**`, lib public API                                                    | `.claude/rules/docs.md` plus `npm run validate:docs`; use the `dial-docs` skill to find the authoritative doc                                                               |
-| CI status or self-healing fixes                                                       | `.agents/skills/monitor-ci/SKILL.md`; do not replace it with ad hoc polling                                                                                                 |
+| CI status or self-healing fixes                                                       | `.claude/skills/monitor-ci/SKILL.md`; do not replace it with ad hoc polling                                                                                                 |
 
 Do not import generic standards that conflict with these repo rules. For example, do not require a new REST response envelope, direct frontend REST helpers, raw HTML controls, or a generic project structure when local conventions say otherwise.
 

@@ -70,7 +70,7 @@ When args provide a description seed (or the description comes from the current 
 
 ## From Spec (Mode B)
 
-Build the ticket from the openspec change(s) rather than free description. This produces a **User Story + Acceptance Criteria + Definition of Done** body, then flows through the normal pipeline (type, labels, priority, assignee, preview, create) so the ticket still gets `--project` and an assignee.
+Build the ticket from the openspec change(s) rather than free description. This produces a **User Story + Acceptance Criteria + Definition of Done** body, then flows through the normal pipeline (type, labels, priority, assignee, preview, create) so the ticket still gets its type, the project and an assignee.
 
 ### B1 — Locate the change
 
@@ -383,10 +383,10 @@ ISSUE PREVIEW
 ══════════════════════════════════════════
 
 Title:    <title>
-Type:     <Bug/Feature/Task> (reflected via labels)
+Type:     <Bug/Feature/Task>
 Labels:   <comma-separated list — only labels from `labels.md`>
 Assignee: <@me (creator) / username>
-Project:  epam/68
+Project:  epam/91
 
 ──────────────────────────────────────────
 BODY:
@@ -420,14 +420,21 @@ Build and execute the `gh` command:
 gh issue create \
   --title "<title>" \
   --body "<body>" \
+  --type "<Bug|Feature|Task>" \
   --label "<label1>,<label2>,..." \
-  --project "epam/68" \
   --assignee "<@me|username>"
+```
+
+Then add the issue to project `epam/91`, the project both issue templates use. `gh project item-add` takes the project number; `gh issue create --project` would need its title:
+
+```bash
+gh project item-add 91 --owner epam --url "<issue URL printed by gh issue create>"
 ```
 
 Notes:
 
-- `--type` is not supported by `gh issue create`. A Bug carries `bug` and a Feature `enhancement`; a Task carries no type label — there is no separate type flag.
+- `--type` sets the GitHub issue type; the repository defines `Bug`, `Feature` and `Task`. It needs `gh` 2.94 or later. On an older `gh`, drop `--type` and set the type after creation: `gh api -X PATCH repos/epam/ai-dial-chat/issues/<number> -f type=<Bug|Feature|Task>`.
+- `gh project item-add` needs the `project` token scope. If it fails for that reason, show the error and suggest `gh auth refresh -s project`; the issue itself is already created.
 - There is no separate "Infra Task" type — infrastructure work is a Task with the infra-specific body structure (change type, target environment, task list).
 - `--assignee` is ALWAYS set (default `@me`). Never omit it — the skill guarantees every ticket has an owner.
 - The `<details-section>` placeholder in the body format is the code-research findings from Step 2a. If research was NOT performed, omit the entire `### Details` heading and its content — do not leave an empty section.
@@ -447,7 +454,7 @@ The full label table lives in `labels.md`. Read it when assigning labels in Step
 - NEVER auto-assign a label unless you are 100% certain from the user's input
 - When uncertain about ANY label, ask directly — don't guess
 - Always use the exact label names as listed in `labels.md`
-- Always add `--project "epam/68"`
+- Always set `--type` and add the issue to project `epam/91`
 - The confidential information checkbox is always pre-checked in the body
 - If `gh` CLI fails, show the error and suggest the user check their auth (`gh auth status`)
 - For tickets touching hand-authored `libs/*`, include library isolation in the description or

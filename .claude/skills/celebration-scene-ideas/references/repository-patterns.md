@@ -40,7 +40,9 @@ The New Year gift-wrapping implementation uses local vector art and one scene-lo
 
 - `libs/celebrations/src/new-year/components/NewYearGiftWrapping/NewYearGiftWrapping.tsx`: activation, reduced-motion/static fallback and interruption.
 - `libs/celebrations/src/new-year/utils/gift-wrapping-composition.ts` and `gift-wrapping-rig.ts`: measured stage, shared character geometry, native vector shapes and timed props.
-- `libs/celebrations/src/utils/lottie-player.ts` (the shared lazy light-player import) and `libs/celebrations/src/new-year/utils/gift-wrapping-animation.ts`: bounded readiness, playback and cleanup.
+- `libs/celebrations/src/utils/lottie-scene-session.ts`, driven by `libs/celebrations/src/hooks/useLottieSceneSession.ts`: bounded readiness (load and ready deadlines), playback and cleanup.
+- `libs/celebrations/src/utils/lottie-player.ts`: the shared lazy light-player import.
+- `libs/celebrations/src/new-year/utils/gift-wrapping-animation.ts`: the scene's timings and observers.
 
 Use this example when a proposed scene benefits from a single authored character timeline. It does not imply that Lottie fits every DOM interaction or removes the need for browser profiling.
 
