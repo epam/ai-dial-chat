@@ -79,6 +79,7 @@ const Playground: FC<PlaygroundProps> = ({
 /* Everything a host can configure, on one page: click the trigger, type the phrase. */
 const meta = {
   title: 'Playground',
+  parameters: { layout: 'fullscreen' },
   component: Playground,
   args: {
     eventId: 'halloween',

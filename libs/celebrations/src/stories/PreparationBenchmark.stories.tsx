@@ -64,6 +64,7 @@ const PreparationBenchmarkPlayer: FC<PreparationBenchmarkPlayerProps> = ({
 
 const meta = {
   title: 'Packs/PreparationBenchmark',
+  parameters: { layout: 'fullscreen' },
   component: PreparationBenchmarkPlayer,
   args: { scene: BenchmarkScene.GiftWrapping, isMobile: false, runs: 20 },
 } satisfies Meta<typeof PreparationBenchmarkPlayer>;

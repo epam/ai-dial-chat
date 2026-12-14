@@ -602,7 +602,7 @@ background ancestors. No external/raster assets, filters, SVG masks,
 per-frame host reads or React updates. These limits are structural budgets,
 not a frame-rate guarantee. Run
 `node libs/celebrations/browser-tests/reindeer-takeoff.browser.spec.mjs`
-against Storybook at port 6010 (`STORYBOOK_URL` overrides it); captures and
+against the shared Storybook at port 6010 (`STORYBOOK_URL` overrides it); captures and
 profiles go to `tmp/reindeer-verification`.
 
 New Year's snowman delivery, "Delivery Without Losing Your Head", stars a
@@ -999,8 +999,10 @@ A host cannot style the library through its CSS-module locals, which are hashed 
 
 ## Storybook
 
-Every scene, decoration and decoration behavior has a story, plus a playground for host selection:
+Every scene, decoration and decoration behavior has a story, plus a playground for host selection. The stories are part of the workspace's shared Storybook ([`apps/storybook`](../../apps/storybook/README.md)) under the **Celebrations** group; their IDs start with `celebrations-` (for example `celebrations-new-year-scenes--penguin-star`):
 
 ```sh
-npm exec nx storybook @epam/ai-dial-celebrations
+npm exec nx storybook @epam/ai-dial-chat-storybook
 ```
+
+The browser targets (`test-*-browser`) build that Storybook first and read `apps/storybook/storybook-static`.

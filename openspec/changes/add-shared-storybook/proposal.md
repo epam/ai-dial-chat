@@ -39,7 +39,7 @@ The libraries already make one shared setup cheap:
   `tsconfig.storybook.json`.
 - **Migrate celebrations**: move its Storybook to the shared app; delete
   `libs/celebrations/.storybook`, `tsconfig.storybook.json` and its `tsconfig.json` reference; point the
-  `build-storybook` dependency of the seven browser-test targets, `storybook-harness.mjs`, the two
+  `build-storybook` dependency of the four browser-test targets, `storybook-harness.mjs`, the two
   port-6010 specs and every hard-coded story ID (new `celebrations-` prefix) at the shared build.
 - **CI**: a `build_storybook` job in the PR workflow runs `nx build-storybook storybook`, replacing the
   disabled celebrations-only job and the rule that no PR job builds Storybook.

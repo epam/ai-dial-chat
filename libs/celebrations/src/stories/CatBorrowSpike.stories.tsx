@@ -115,6 +115,7 @@ const CatBorrowSpikePlayer: FC<CatBorrowSpikePlayerProps> = ({
 
 const meta = {
   title: 'Packs/CatBorrowSpike',
+  parameters: { layout: 'fullscreen' },
   component: CatBorrowSpikePlayer,
   args: {
     asset: CatAsset.Spike,

@@ -75,7 +75,8 @@ apps/storybook/
     preview.ts          kit styles, preview.css, globalTypes, decorators, viewport parameters
     preview.css         Tailwind entry (D3)
     theme/              load-dark-theme.ts (fetch + normalise, D4), apply-theme.ts (uses applyThemeColors)
-    stories.ts          builds the `stories` array from the `libs/*` folders (D5)
+    stories.mjs (+ .d.mts)  builds the `stories` array from the `libs/*` folders (D5); `.mjs` because Storybook loads
+                        `main.ts` with native ESM, which needs an extension on relative imports
   tsconfig.json         references tsconfig.storybook.json
   tsconfig.storybook.json   includes .storybook/** and ../../libs/*/src/**/*.stories.{ts,tsx} (D8)
   README.md
@@ -116,6 +117,14 @@ Risk: celebrations also aliased `chat-shared`, with the comment that its publish
 modules that are not emitted to `dist`. With the condition active that import never reaches `dist`, so the
 alias should be redundant; task 1.4 removes it and confirms, and records the cause if something still
 needs it. Sub-entries (`@epam/ai-dial-chat-shared/file-manager`) resolve through the same condition.
+
+**Third-party exception (task 6.3):** `attachment-canvas`'s PDF viewer imports two vendor stylesheets by subpaths the
+packages do not list in `exports` (`@epam/ai-dial-react-pdf-highlighter/styles.css`,
+`@epam/pdf-highlighter-kit/dist/pdf-highlight-viewer.css`). `main.ts` carries the same two aliases `apps/chat` and the lib
+build carry; they point into `node_modules`, not at a workspace package.
+
+**Confirmed (task 1.4):** with every `libs/*/dist` moved away, `nx build-storybook` ran as a single task (no lib
+`build`) and bundled the celebrations stories with none of the four aliases, `chat-shared` included.
 
 Dependencies that are not workspace packages (`sass` for `.module.scss`, the kit, `lottie-web`, the
 OOXML/PDF engines in `attachment-canvas`) resolve from the root `node_modules` like in `apps/chat`.
@@ -186,10 +195,11 @@ a convenience).
 
 ### D5. Grouping by library through generated `stories` entries
 
-`stories.ts` reads the `libs/*` directories that contain a `src` tree and returns
+`stories.mjs` reads the `libs/*` directories whose `src` tree contains a `*.stories.ts(x)` file and returns
 `{ directory: '../../../libs/<lib>/src', files: '**/*.stories.@(ts|tsx)', titlePrefix: '<Lib Name>' }`
 for each, where `Lib Name` is the folder title-cased (`chat-shared` -> `Chat Shared`). A new lib with stories
-appears without editing the Storybook config; one without stories adds nothing.
+appears without editing the Storybook config (its first story needs a Storybook restart); a lib without stories
+adds nothing, which also avoids one "No story files found" warning per empty pattern.
 
 Titles: a story file SHOULD omit `title` so Storybook derives it from the path under the lib's `src`
 (prefix + folders + file). Celebrations' explicit titles (`Halloween/Scenes`, `New Year/Scenes`, `Packs/...`,
@@ -229,8 +239,10 @@ workspace Vitest 4.
   because celebrations keeps story-only helpers there (`StoryHostPage.tsx`, `pack-story-loaders.ts`); the
   rule is "story-only code lives in `*.stories.tsx` or `src/stories/`".
 - **Type-check.** Stories need `@storybook/react-vite` types and `moduleResolution: bundler` with the
-  `@epam/source` condition. `apps/storybook/tsconfig.storybook.json` includes `.storybook/**` and
-  `../../libs/*/src/**/*.stories.{ts,tsx}` and `../../libs/*/src/**/stories/**`. The `@nx/js/typescript`
+  `@epam/source` condition. `apps/storybook/tsconfig.storybook.json` includes `.storybook/**`,
+  `../../libs/*/src/**/*.stories.{ts,tsx}`, `../../libs/*/src/**/stories/**` and `../../libs/*/src/**/test-utils/**`, and lists each
+  lib's `tsconfig.lib.json` under `references` (the project is composite, so a story importing a lib source file otherwise fails with
+  TS6307; the README tells authors to add the reference for a new lib). The `@nx/js/typescript`
   plugin infers a `typecheck` target from `apps/storybook/tsconfig.json`; the PR's
   `run-many -t typecheck --all` then covers every story, and the "disabled typecheck targets" guard
   (`typecheck-targets.spec.mjs`) must still pass. It replaces
@@ -243,7 +255,7 @@ workspace Vitest 4.
   `nx.targets`) uses `inputs`: `default`, `{workspaceRoot}/libs/*/src/**/*`, `{workspaceRoot}/tools/tailwind/**/*`,
   `{workspaceRoot}/libs/*/package.json` and `{ externalDependencies: ["storybook", "@epam/ai-dial-ui-kit"] }`,
   and **does not** `dependsOn: ^build`, which is what makes "no lib build needed" true. The project lists the
-  UI libs under `nx.implicitDependencies` so `nx affected` reruns it when a lib changes (the graph sees no
+  UI libs (by Nx project name; `libs/usage-dashboard` is named `usage-dashboard`, not `@epam/ai-dial-usage-dashboard`) under `nx.implicitDependencies` so `nx affected` reruns it when a lib changes (the graph sees no
   import edge: the app has no source). The `^typecheck` default for `typecheck` follows the same list.
 
 ### D9. CI: one `build_storybook` job

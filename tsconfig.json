@@ -110,6 +110,9 @@
     },
     {
       "path": "./libs/onboarding-tour"
+    },
+    {
+      "path": "./apps/storybook"
     }
   ],
   "compilerOptions": {

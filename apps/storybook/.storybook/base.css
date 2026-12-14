@@ -1,0 +1,13 @@
+/*
+ * Document defaults for the preview iframe. Mirrors
+ * apps/chat/src/styles/base.css (colours and the Inter stack) without its
+ * `size-full overflow-hidden` sizing, which would clip stories with long
+ * content. Imported by `preview.css` between preflight and the utilities.
+ */
+html,
+body,
+#storybook-root {
+  @apply bg-layer-base text-primary;
+  font-family: 'Inter Variable', 'Inter', sans-serif;
+  --theme-font: 'Inter Variable', 'Inter', sans-serif;
+}

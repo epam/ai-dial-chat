@@ -19,11 +19,11 @@ extensionless; string enums over literal unions; `/* */` for multi-line comments
       `build-storybook` are inferred, then set port 6010 and `outputs`/`inputs` for `build-storybook` in
       `package.json` `nx.targets` as in design D8 (no `dependsOn: ^build`).
       Verification: `npm exec nx show project @epam/ai-dial-chat-storybook --json` lists both targets and no `^build` dependency.
-- [ ] 1.2 `.storybook/stories.ts` + `main.ts`: generate one `{ directory, files, titlePrefix }` entry per
-      `libs/*` folder that has a `src`; framework `@storybook/react-vite`; `viteFinal` adds
+- [ ] 1.2 `.storybook/stories.mjs` (+ `.d.mts`) + `main.ts`: generate one `{ directory, files, titlePrefix }` entry per
+      `libs/*` folder whose `src` has a story file; framework `@storybook/react-vite`; `viteFinal` adds
       `resolve.conditions: ['@epam/source', ...defaultClientConditions]` and `@tailwindcss/vite`; no
       `viteConfigPath`, no `alias`. Unit test for the title-prefix derivation (`chat-shared` -> `Chat Shared`)
-      and for skipping folders without `src`.
+      and for skipping folders without `src` or without a story file.
       Verification: `npm run test:file -- apps/storybook/.storybook/tests/stories.spec.ts`
 - [ ] 1.3 `.storybook/preview.css` (design D3: theme, preflight, preflight-v3, Storybook `base.css`,
       `libs/*/src` scan including stories, kit `dist/components`, excludes) and `preview.ts` importing
@@ -52,7 +52,7 @@ extensionless; string enums over literal unions; `/* */` for multi-line comments
       `eslint.config.mjs`; keep `src/**/*.stories.tsx`, `src/stories/**` and `src/test-utils/**` where they are.
       Celebrations' sibling-lib `@source` list in the old `preview.css` is covered by D3's `libs/*/src` glob.
 - [ ] 1.8 Re-point the browser targets: in `libs/celebrations/package.json` replace each
-      `dependsOn: ["build-storybook"]` with `@epam/ai-dial-chat-storybook:build-storybook` (seven targets) and drop the
+      `dependsOn: ["build-storybook"]` with `@epam/ai-dial-chat-storybook:build-storybook` (four targets) and drop the
       lib's own `build-storybook` `inputs` override; `browser-tests/storybook-harness.mjs` `storybook` path to
       `apps/storybook/storybook-static`; default URLs `http://localhost:6010` stay; replace every hard-coded
       story ID with the `celebrations-` prefixed one (13 distinct ID patterns across

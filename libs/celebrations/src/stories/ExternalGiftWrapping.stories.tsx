@@ -104,6 +104,7 @@ const ExternalGiftWrappingPlayer: FC<ExternalGiftWrappingPlayerProps> = ({
 
 const meta = {
   title: 'Packs/ExternalGiftWrapping',
+  parameters: { layout: 'fullscreen' },
   component: ExternalGiftWrappingPlayer,
   args: {
     dir: 'ltr',

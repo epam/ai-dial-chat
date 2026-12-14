@@ -1,0 +1,127 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "out-tsc/storybook",
+    "tsBuildInfoFile": "out-tsc/storybook/tsconfig.storybook.tsbuildinfo",
+    "rootDir": "../..",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "lib": ["dom", "dom.iterable", "es2022"],
+    "types": ["node", "vite/client"],
+    "forceConsistentCasingInFileNames": true,
+    "ignoreDeprecations": "6.0"
+  },
+  "include": [
+    ".storybook/**/*.ts",
+    ".storybook/**/*.tsx",
+    "../../libs/*/src/**/*.stories.ts",
+    "../../libs/*/src/**/*.stories.tsx",
+    "../../libs/*/src/**/stories/**/*.ts",
+    "../../libs/*/src/**/stories/**/*.tsx",
+    "../../libs/*/src/**/stories/**/*.json",
+    "../../libs/*/src/**/test-utils/**/*.ts",
+    "../../libs/*/src/**/test-utils/**/*.tsx"
+  ],
+  "exclude": [
+    ".storybook/tests/**",
+    "../../libs/*/src/**/*.spec.ts",
+    "../../libs/*/src/**/*.test.ts",
+    "../../libs/*/src/**/*.spec.tsx",
+    "../../libs/*/src/**/*.test.tsx",
+    "../../libs/*/src/**/tests/**"
+  ],
+  "files": [
+    "../../node_modules/@nx/react/typings/cssmodule.d.ts",
+    "../../node_modules/@nx/react/typings/image.d.ts"
+  ],
+  "references": [
+    {
+      "path": "../../libs/attachment-canvas/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/attachment-input/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/builder-form/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/catalog/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/celebrations/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/chat-hooks/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/chat-shared/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/conversation-input/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/conversation-messages/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/conversation-panel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/conversation-stages/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/mcp-apps/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/navigation-panel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/onboarding-tour/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/projects/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/prompt-editor/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/prompts/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/publish-panel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/quotations/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/scheduled-tasks/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/settings-panel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/share/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/sidebar/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/skill-editor/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/skills/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/source-panel/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/starter-buttons/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/toolset-editor/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/usage-dashboard/tsconfig.lib.json"
+    }
+  ]
+}

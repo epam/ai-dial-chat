@@ -134,6 +134,7 @@ const MidnightClockPlayer: FC<MidnightClockPlayerProps> = ({
 
 const meta = {
   title: 'New Year/Midnight Clock',
+  parameters: { layout: 'fullscreen' },
   component: MidnightClockPlayer,
   args: { dir: 'ltr', isMobile: false, hasComposer: true },
 } satisfies Meta<typeof MidnightClockPlayer>;
